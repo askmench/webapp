@@ -255,28 +255,36 @@ const readJson = req => new Promise((resolve, reject) => {
 });
 
 /* ---------- first start with a database: lock the keys, seal what the legacy migration left readable, check the chain ---------- */
-const state = { verified: null, contacts: null };
+// Sign-in opens only once the keys are ready and no contact value is left readable, so a half-prepared ledger never looks like a lost code.
+const state = { ledger: false, verified: null, contacts: null, ready: false, trouble: '', tries: 0 };
 async function start() {
   if (!pool) return;
   try {
-    if (!(await q(`SELECT to_regclass('mench.chains') IS NOT NULL AS there`))[0].there) return console.error('[start] the database is connected but holds no ledger yet');
+    if (!(await q(`SELECT to_regclass('mench.chains') IS NOT NULL AS there`))[0].there) throw new Error('the database is connected but holds no ledger yet');
+    state.ledger = true;
     const [last] = await q(`SELECT id, encode(hash, 'hex') AS hash, (SELECT count(*) FROM mench.chains) AS chains FROM mench.chains ORDER BY id DESC LIMIT 1`);
     console.log('[start] ledger: ' + last.chains + ' chains, latest ' + last.id + ' ' + last.hash);
     const k = await keys();
     console.log('[keys] ready, ' + (k.locked ? 'locked with MENCH_SECRET' : 'not locked yet: set MENCH_SECRET'));
     const r = await sealContacts(pool, k, line => console.log('[seal] ' + line));
+    if (r.busy) throw new Error('another process is writing to the ledger');
+    if (r.sealed) console.log('[seal] ' + r.sealed + ' contact values of ' + r.members + ' members sealed, ' + r.rehashed + ' hashes recomputed, ' + r.chains + ' chains verified, ' + r.seconds + 's');
     state.contacts = await contactCounts(q);
     console.log('[start] contact values: ' + state.contacts.sealed + ' sealed, ' + state.contacts.open + ' readable');
-    if (r.sealed) {
-      console.log('[seal] ' + r.sealed + ' contact values of ' + r.members + ' members sealed, ' + r.rehashed + ' hashes recomputed, ' + r.chains + ' chains verified, ' + r.seconds + 's');
-      state.verified = { chains: r.chains, bad: 0, at: new Date().toISOString() };
-    } else {
+    if (state.contacts.open) throw new Error(state.contacts.open + ' contact values are still readable');
+    state.ready = true; state.trouble = '';
+    console.log('[start] sign-in is open');
+    if (r.sealed) state.verified = { chains: r.chains, bad: 0, at: new Date().toISOString() };
+    else {
       await new Promise(done => setTimeout(done, DEV ? 0 : 30000));      // let the first pages load before a query that reads the whole ledger
       const [v] = await q('SELECT chains, bad FROM mench.verify()');
       state.verified = { chains: Number(v.chains), bad: Number(v.bad), at: new Date().toISOString() };
       console.log('[start] chain checked: ' + v.chains + ' chains, ' + v.bad + ' that do not follow');
     }
-  } catch (e) { console.error('[start] ' + e.message); }
+  } catch (e) {
+    console.error('[start] ' + e.message);
+    if (!state.ready) { state.trouble = e.message; keyring = null; if (++state.tries < 30) setTimeout(start, 60000).unref(); }   // try again each minute for half an hour
+  }
 }
 
 /* ---------- http ---------- */
@@ -288,8 +296,11 @@ http.createServer(async (req, res) => {
     const u = new URL(req.url || '/', 'http://x'), url = decodeURIComponent(u.pathname);
     if (url === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
     const site = await siteFor(req);
-    if (url.startsWith('/api/') || url === '/ledger.json' || url === '/site.json') {
+    if (url.startsWith('/api/') || url === '/ledger.json' || url === '/site.json' || url === '/status.json') {
       if (url === '/site.json' || url === '/api/site') return json(res, 200, site);
+      // how things stand, in words that give nothing away: the detail is in the server's log
+      if (url === '/status.json') return json(res, 200, { database: !pool ? 'not connected' : state.ledger ? 'ledger loaded' : 'connected, no ledger found yet',
+        signIn: state.ready ? 'open' : state.trouble ? 'not available' : pool ? 'being prepared' : 'waiting for the database', contacts: state.contacts, verified: state.verified });
       if (url === '/api/test-message') { const t = await testMessage(u.searchParams.get('channel')); return t === undefined ? json(res, 404, { error: 'No such address' }) : json(res, 200, t); }
       if (!pool) return json(res, 503, { error: 'The database is not connected yet' });
       if (req.method === 'POST') {
@@ -297,6 +308,7 @@ http.createServer(async (req, res) => {
         const body = await readJson(req), from = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
         if (url === '/api/logout') { res.setHeader('set-cookie', 'mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0'); return json(res, 200, { ok: true }); }
         if (url !== '/api/login/start' && url !== '/api/login/verify') return json(res, 404, { error: 'No such address' });
+        if (!state.ready) return json(res, 503, { ok: false, error: state.trouble ? 'Sign-in is not available right now. Try again in a few minutes' : 'Sign-in is being prepared. Try again in a few minutes' });
         try {
           if (url === '/api/login/start') return json(res, 200, await loginStart(site, body, from));
           const r = await loginVerify(body);
