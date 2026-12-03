@@ -3,21 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mench</title>
+<title>{{name}}</title>
 <style>
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #fff; color: #000; font: 400 18px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 30rem; padding: 2rem; }
-  h1 { font: 700 2.6rem/1.1 Georgia, serif; margin: 1rem 0 .5rem; }
-  p { color: #5d6673; margin: 0; }
-  svg { width: 72px; height: 72px; }
-  @media (prefers-color-scheme: dark) { body { background: #000; color: #f2f3f5; } p { color: #8b95a3; } }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #000; color: #fff; font: 400 18px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .backdrop { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; background-size: cover; background-position: center; z-index: -2; }
+  body::before { content: ""; position: fixed; inset: 0; background: rgba(0, 0, 0, .55); z-index: -1; }
+  main { max-width: 32rem; padding: 2rem; text-align: center; }
+  .cover { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; border: 3px solid #fff; }
+  h1 { font: 700 2.8rem/1.1 Georgia, serif; margin: 1rem 0 .4rem; }
+  p { margin: .3rem 0; color: rgba(255, 255, 255, .85); }
+  small { display: block; margin-top: 1.6rem; color: rgba(255, 255, 255, .7); }
 </style>
 </head>
 <body>
+{{backdrop}}
 <main>
-  <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="13" cy="13" r="9" fill="#1f6bff"/><path d="M35 4l10 18H25z" fill="#e5383b"/><path d="M13 26l10 10-10 10L3 36z" fill="#0f9d63"/><rect x="26" y="27" width="18" height="18" fill="#ffc21a"/></svg>
-  <h1>Mench</h1>
-  <p>The new version of Mench is being built. This address is its staging site, and the app will appear here as it is finished.</p>
+  {{cover}}
+  <h1>{{name}}</h1>
+  <p>{{tagline}}</p>
+  <small>@{{handle}} on Mench. The new version of this site is being built, and it will appear here as it is finished.</small>
 </main>
+<script>window.MENCH_SITE = {{site}};</script>
 </body>
 </html>
