@@ -170,3 +170,19 @@ a.post { display: grid; }
 .acts span { display: inline-flex; align-items: center; gap: 6px; }
 .now .acts { margin-top: 16px; }
 .go a.btn { background: var(--red); color: #fff; min-height: 46px; padding: 0 26px; }
+
+.signin { padding: 22px 16px; display: grid; gap: 10px; max-width: 26rem; }
+.signin h2 { margin: 0; font-size: 22px; }
+.signin p { margin: 0; }
+.signin label { font-weight: 500; margin-top: 8px; }
+.signin .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.signin [hidden] { display: none; }
+.signin [data-step2] { display: grid; gap: 10px; }
+.signin [data-step2][hidden] { display: none; }
+
+.tabs.sub { border-bottom: 1px solid var(--line); }
+.tabs i { font-style: normal; font-weight: 400; color: var(--muted); margin-left: 4px; }
+.more { padding: 18px 16px 28px; text-align: center; }
+.ok { color: var(--green); margin-top: 10px; font-weight: 500; }
+.small { font-size: 14px; }
+.who .ic, .nums .ic { width: .95em; height: .95em; }

@@ -2,13 +2,16 @@
    Addresses: /            the home feed of the site you are on
               /hashtag     one post; opening it enters discovery mode, where its author's sequence decides what comes next
               /@handle     one person or source
+              /@handle?tab=all   every post by that person, not only the ones that open a sequence
               /login, /explore, /ledger   built-in apps, which take precedence over a hashtag of the same name */
 (() => {
   'use strict';
   const SITE = window.MENCH_SITE || { name: 'Mench', handle: 'MENCH' };
-  const APPS = ['explore', 'ledger', 'login', 'notifications', 'saved'];
+  let ME = null;                                           // the signed-in member, or null
+  const APPS = ['explore', 'ledger', 'login', 'new', 'notifications', 'saved'];
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
   const get = async path => { const r = await fetch(path, { headers: { accept: 'application/json' } }); if (r.status === 404) return null; if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'The server did not answer'); return r.json(); };
 
   /* ---------- icons: the Font Awesome kit when it loads, a small free set otherwise ---------- */
@@ -27,7 +30,8 @@
   const ago = t => { const s = (Date.now() - new Date(t).getTime()) / 1000; if (!(s >= 0)) return ''; return s < 60 ? 'now' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : s < 31536000 ? Math.floor(s / 86400) + 'd' : Math.floor(s / 31536000) + 'y'; };
   const num = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(n || 0);
   const avatar = (u, size = '') => {
-    const pic = /^https:\/\/\S+$/.test(u.cover || '') ? '<img src="' + esc(u.cover) + '" alt="" loading="lazy">' : esc((u.name || u.handle || '?').trim().slice(0, 1).toUpperCase());
+    const letter = esc((u.name || u.handle || '?').trim().slice(0, 1).toUpperCase());
+    const pic = /^https:\/\/\S+$/.test(u.cover || '') ? '<img src="' + esc(u.cover) + '" alt="" loading="lazy" data-letter="' + letter + '">' : letter;
     return '<span class="av ' + size + '">' + pic + '</span>';
   };
   const MEDIA = /^https:\/\/\S+\.(jpe?g|png|gif|webp|mp4|webm|mov)(\?\S*)?$/i;
@@ -47,12 +51,13 @@
   function card(p) {
     const body = rich(p.text.length > 420 ? p.text.slice(0, 420) + '…' : p.text);
     return '<article class="post" data-go="/' + esc(p.hashtag) + '">' + '<a href="/@' + esc(p.author.handle) + '" aria-label="' + esc(p.author.name) + '">' + avatar(p.author) + '</a><div>'
-      + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + (p.pinned ? ' · Pinned' : '') + '</span></div>'
+      + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + (p.pinned ? ' · Pinned' : '') + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div>'
       + '<div class="text"><p class="t">' + esc(p.title) + '</p>' + body.html + '</div>' + body.media
       + (p.counts.next ? '<div class="seq">' + icon('play') + '<b>Sequence</b><span class="dim">' + p.counts.next + (p.counts.next === 1 ? ' post follows' : ' posts follow') + '</span></div>' : '')
       + '<div class="acts"><span>' + icon('comment') + '</span><span>' + icon('retweet') + ' ' + num(p.counts.next) + '</span><span>' + icon('heart') + ' ' + num(p.counts.likes) + '</span><span>' + icon('chart-bar') + ' ' + num(p.counts.views) + '</span><span>' + icon('bookmark') + '</span></div>'
       + '</div></article>';
   }
+  const more = u => u.more ? '<div class="more"><button class="btn line" data-more="/api/user/' + encodeURIComponent(u.handle) + '?tab=' + u.tab + '&before=' + u.more + '">Show more</button></div>' : '';
   const empty = (title, line) => '<div class="empty"><b>' + esc(title) + '</b>' + esc(line) + '</div>';
   const head = (title, back) => '<div class="head"><h1>' + (back ? '<a href="/" data-back aria-label="Back">' + icon('arrow-left') + '</a>' : '') + esc(title) + '</h1></div>';
 
@@ -69,7 +74,7 @@
     async post(tag) {
       const p = await get('/api/post/' + encodeURIComponent(tag));
       if (!p) return head('Post', true) + empty('#' + tag + ' does not exist', 'The hashtag may have been renamed or removed.');
-      if (p.locked) return head('Post', true) + '<div class="empty">' + icon('lock') + '<b>#' + esc(p.hashtag) + ' is limited</b>Sign in to see whether it is open to you.<br><br><a class="btn" href="/login">Sign in</a></div>';
+      if (p.locked) return head('Post', true) + '<div class="empty">' + icon('lock') + '<b>#' + esc(p.hashtag) + ' is limited</b>' + (ME ? 'Its author opened it only to certain people.' : 'Sign in to see whether it is open to you.<br><br><a class="btn" href="/login">Sign in</a>') + '</div>';
       const body = rich(p.text), choice = p.input === 'single' || p.input === 'multi';
       const next = p.nexts[0];
       document.title = p.title + ' | ' + SITE.name;
@@ -87,12 +92,17 @@
         + (!p.nexts.length && !p.closedNexts ? '<div class="done"><b>End of this sequence</b><span class="dim">' + (p.previous ? 'You reached the last post.' : 'This post stands on its own.') + '</span></div>' : '');
     },
     async user(handle) {
-      const u = await get('/api/user/' + encodeURIComponent(handle));
+      const tab = new URLSearchParams(location.search).get('tab') === 'all' ? 'all' : 'first';
+      const u = await get('/api/user/' + encodeURIComponent(handle) + (tab === 'all' ? '?tab=all' : ''));
       if (!u) return head('Profile', true) + empty('@' + handle + ' does not exist', 'The handle may have changed.');
       document.title = u.name + ' (@' + u.handle + ') | ' + SITE.name;
-      return head(u.name || u.handle, true) + '<div class="cover"></div><div class="prof"><div class="top">' + avatar(u, 'l') + '</div><h2>' + esc(u.name || u.handle) + '</h2><span class="dim">@' + esc(u.handle) + '</span>'
-        + '<div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div><div class="nums"><span><b>' + num(u.postCount) + '</b> posts</span></div></div>'
-        + (u.posts.length ? u.posts.map(card).join('') : empty('No public posts', '@' + u.handle + ' has not published anything open to everyone.'));
+      const at = '/@' + esc(u.handle), n = x => Number(x || 0).toLocaleString(), on = t => t === tab ? ' aria-current="page"' : '';
+      return head(u.name || u.handle, true) + '<div class="cover"></div><div class="prof"><div class="top">' + avatar(u, 'l') + (u.own ? '<button class="btn line" data-logout>Sign out</button>' : '') + '</div>'
+        + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">@' + esc(u.handle) + '</span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>'
+        + '<div class="nums"><span><b>' + n(u.counts.all) + '</b> ' + (u.counts.all === 1 ? 'post' : 'posts') + '</span>' + (u.counts.limited ? '<span>' + icon('lock') + ' <b>' + n(u.counts.limited) + '</b> limited</span>' : '') + '</div></div>'
+        + '<div class="tabs sub"><a href="' + at + '"' + on('first') + '><span>First posts <i>' + n(u.counts.first) + '</i></span></a><a href="' + at + '?tab=all"' + on('all') + '><span>All posts <i>' + n(u.counts.all) + '</i></span></a></div>'
+        + (u.posts.length ? u.posts.map(card).join('') + more(u)
+          : empty(u.own ? 'You have not posted yet' : 'No public posts', u.own ? 'Posts you write will be listed here.' : '@' + u.handle + ' has not published anything open to everyone.'));
     },
     async explore() {
       const text = new URLSearchParams(location.search).get('q') || '';
@@ -105,13 +115,26 @@
       const l = await get('/ledger.json');
       return head('Ledger') + '<div class="note"><span>Everything on Mench is one chain of records. Each record carries the hash of the one before it, so nothing can be changed without it showing.</span></div>'
         + '<div class="scroll"><table class="ledger"><tr><th>Chains</th><td>' + l.chains.toLocaleString() + '</td></tr><tr><th>People and sources</th><td>' + l.users.toLocaleString() + '</td></tr><tr><th>Posts</th><td>' + l.posts.toLocaleString() + '</td></tr><tr><th>Live links</th><td>' + l.links.toLocaleString() + '</td></tr>'
-        + '<tr><th>Latest chain</th><td>' + esc(l.last.id) + '</td></tr><tr><th>Its hash</th><td>' + esc(l.last.hash) + '</td></tr></table></div>';
+        + '<tr><th>Latest chain</th><td>' + esc(l.last.id) + '</td></tr><tr><th>Its hash</th><td>' + esc(l.last.hash) + '</td></tr>'
+        + (l.verified ? '<tr><th>Last full check</th><td>' + (l.verified.bad ? l.verified.bad.toLocaleString() + ' hashes do not follow' : 'All ' + l.verified.chains.toLocaleString() + ' hashes follow') + ' · ' + (ago(l.verified.at) === 'now' ? 'just now' : ago(l.verified.at) + ' ago') + '</td></tr>' : '')
+        + (l.contacts ? '<tr><th>Private values</th><td>' + l.contacts.sealed.toLocaleString() + ' sealed' + (l.contacts.open ? ', ' + l.contacts.open.toLocaleString() + ' not yet' : '') + '</td></tr>' : '') + '</table></div>'
+        + '<div class="note"><span class="dim">Emails and phone numbers are sealed before they are written, each under its member\'s own key, so a copy of the ledger says nothing about how to reach anyone.</span></div>';
     },
     async login() {
-      return head('Sign in') + '<div class="empty"><b>Sign in to ' + esc(SITE.name) + '</b>You will enter your email and receive a one-time code. This is being connected and will open here shortly.</div>';
+      if (ME) return head('Signed in') + '<div class="empty">' + avatar(ME, 'l') + '<b style="margin-top:12px">' + esc(ME.name || ME.handle) + '</b>@' + esc(ME.handle) + '<br><br><a class="btn" href="/@' + esc(ME.handle) + '">Your posts</a> <button class="btn line" data-logout>Sign out</button></div>';
+      return head('Sign in') + '<form class="signin" data-signin><h2>Sign in to ' + esc(SITE.name) + '</h2><p class="dim">Enter the email or mobile number on your account. We send a six-digit code; there is no password.</p>'
+        + '<label for="contact">Email or mobile number</label><input class="field" id="contact" name="contact" autocomplete="username" inputmode="email" required>'
+        + '<div class="row"><button class="btn" name="by" value="email">Email me a code</button><button class="btn line" name="by" value="text">Text me a code</button></div>'
+        + '<div data-step2 hidden><label for="code">Six-digit code</label><input class="field" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7"><div class="row"><button class="btn" name="go" value="verify">Sign in</button></div></div>'
+        + '<p class="err" data-msg role="status"></p><p class="dim small">Sign-in is open to existing members. New accounts open soon.</p></form>';
+    },
+    async new() {
+      return head('New post') + (ME ? empty('Posting opens next', 'You are signed in as @' + ME.handle + '. Writing new posts from here is the next piece being built.')
+        : '<div class="empty"><b>Sign in to post</b><a class="btn" href="/login" style="margin-top:12px">Sign in</a></div>');
     }
   };
-  views.notifications = views.saved = async () => head('Sign in') + '<div class="empty"><b>Sign in to see this</b><a class="btn" href="/login" style="margin-top:12px">Sign in</a></div>';
+  views.notifications = async () => ME ? head('Notifications') + empty('Nothing new', 'Notifications are not switched on yet.') : head('Sign in') + '<div class="empty"><b>Sign in to see this</b><a class="btn" href="/login" style="margin-top:12px">Sign in</a></div>';
+  views.saved = async () => ME ? head('Saved') + empty('Nothing here yet', 'Saved posts are not switched on yet.') : views.notifications();
 
   /* ---------- shell and routing ---------- */
   function route() {
@@ -124,10 +147,12 @@
   const NAV = [['/', 'home', 'Home'], ['/explore', 'search', 'Explore'], ['/notifications', 'bell', 'Notifications'], ['/saved', 'bookmark', 'Saved'], ['/ledger', 'link', 'Ledger'], ['/login', 'user', 'Sign in']];
   function chrome(name) {
     const cur = href => (href === '/' ? name === 'home' : href.slice(1) === name) ? ' aria-current="page"' : '';
+    NAV[5] = ME ? ['/@' + ME.handle, 'user', ME.name || ME.handle] : ['/login', 'user', 'Sign in'];
     $('nav').innerHTML = NAV.map(([href, ic, label]) => '<a href="' + href + '"' + cur(href) + '>' + icon(ic) + '<span>' + label + '</span></a>').join('');
     $('tabbar').innerHTML = [NAV[0], NAV[1], NAV[4], NAV[5]].map(([href, ic, label]) => '<a href="' + href + '" aria-label="' + label + '"' + cur(href) + '>' + icon(ic) + '</a>').join('');
     $('postbtn').innerHTML = icon('feather') + '<span>Post</span>';
     $('fab').innerHTML = icon('plus');
+    $('postbtn').href = $('fab').href = ME ? '/new' : '/login';
   }
   let turn = 0;
   async function render() {
@@ -152,6 +177,35 @@
     const post = e.target.closest('[data-go]');
     if (post && !window.getSelection().toString()) go(post.dataset.go);
   });
+  document.addEventListener('click', async e => { if (e.target.closest('[data-logout]')) { await post('/api/logout'); ME = null; go('/'); } });
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-more]');
+    if (!b || b.disabled) return;
+    b.disabled = true;
+    try {
+      const u = await get(b.dataset.more);
+      b.parentElement.insertAdjacentHTML('beforebegin', u.posts.map(card).join(''));
+      if (u.more) { b.dataset.more = b.dataset.more.replace(/before=\d+/, 'before=' + u.more); b.disabled = false; } else b.parentElement.remove();
+    } catch (err) { b.disabled = false; }
+  });
+  document.addEventListener('submit', async e => {
+    const f = e.target; if (!f.matches('[data-signin]')) return;
+    e.preventDefault();
+    const msg = f.querySelector('[data-msg]'), verifying = e.submitter && e.submitter.name === 'go', contact = f.contact.value.trim();
+    msg.textContent = ''; msg.className = 'err';
+    try {
+      if (verifying) {
+        const r = await post('/api/login/verify', { contact, code: f.code.value });
+        if (!r.ok) { msg.textContent = r.error; return; }
+        ME = (await get('/api/me')).user; go(ME ? '/@' + ME.handle : '/');
+      } else {
+        const r = await post('/api/login/start', { contact, by: e.submitter ? e.submitter.value : 'email' });
+        if (!r.ok) { msg.textContent = r.error; return; }
+        f.querySelector('[data-step2]').hidden = false; f.code.focus();
+        msg.className = 'ok'; msg.textContent = 'If that belongs to an account, a six-digit code is on its way. It expires in 10 minutes.';
+      }
+    } catch (err) { msg.textContent = 'That did not go through. Try again in a moment.'; }
+  });
   document.addEventListener('submit', e => { if (e.target.matches('[data-search]')) { e.preventDefault(); go('/explore?q=' + encodeURIComponent(new FormData(e.target).get('q') || '')); } });
   document.addEventListener('keydown', e => { if ((e.key === 'ArrowDown' || e.key === 'Enter') && views.nextHref && route()[0] === 'post' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName) && e.key !== 'Enter') { e.preventDefault(); go(views.nextHref); } });
   let y0 = null;
@@ -162,6 +216,7 @@
     if (atEnd && y0 - e.changedTouches[0].clientY > 80) go(views.nextHref);
     y0 = null;
   }, { passive: true });
+  document.addEventListener('error', e => { const img = e.target; if (img.tagName === 'IMG' && img.dataset.letter) img.replaceWith(img.dataset.letter); }, true);   // a picture that is gone
   window.addEventListener('popstate', render);
 
   $('brand').innerHTML = '<img src="/logo.svg" alt="" width="34" height="34"><span>' + esc(SITE.name) + '</span>';
@@ -170,5 +225,6 @@
     + '<div class="card"><h2>' + esc(SITE.name) + '</h2><div class="li"><div>' + esc(SITE.tagline || 'A site on the Mench network.') + '</div></div><a class="li" href="/@' + esc(SITE.handle) + '"><div class="dim">@' + esc(SITE.handle) + ' on Mench</div></a></div>'
     + '<div class="card"><h2>How it works</h2><div class="li"><div>Every <b>#hashtag</b> is one post and every <b>@handle</b> is one source. Open a post and its author decides what you discover next.</div></div><a class="li" href="/ledger"><div class="dim">See the ledger</div></a></div>'
     + '<div class="foot"><a href="https://github.com/askmench/webapp" target="_blank" rel="noopener">Open source</a><span>Runs on the Mench ledger</span></div>';
+  get('/api/me').then(r => { ME = r && r.user; render(); }).catch(() => {});
   render();
 })();

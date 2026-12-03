@@ -1,4 +1,4 @@
-// Mench web server: the web app, the protocol engine and a read API over the ledger's caches.
+// Mench web server: the web app, the protocol engine, sign-in, and a read API over the ledger's caches.
 // One server answers for many domains. Each domain is a user on the ledger (mench.com is @MENCH),
 // and the request's host name decides whose home page loads.
 const http = require('http');
@@ -68,17 +68,19 @@ async function present(rows) {
     const s = r.stats || {}, n = k => Number(s[k] || 0);
     return { id: Number(r.id), hashtag: r.hashtag, title: first < 0 ? '' : named[first].trim(), text: first < 0 ? '' : named.slice(first + 1).join('\n').trim(),
       time: r.time, author: { id: Number(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' },
-      counts: { views: n(T.start) + n(T.cont), next: n(T.next), likes: n(T.agree), saves: n(T.save) }, pinned: !!r.pinned };
+      counts: { views: n(T.start) + n(T.cont), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save) }, pinned: !!r.pinned, limited: r.open === false };
   });
 }
-const CARD = `p.id, p.hashtag, p.body, p.creator, p.stats, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time`;
+const CARD = `p.id, p.hashtag, p.body, p.creator, p.stats, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time,
+  (SELECT count(*) FROM mench.links f WHERE f.post_in = p.id AND f.type = ${T.next}) AS follows`;
 
+const profileCounts = new Map();                            // a profile's post counts, remembered for a minute
 const api = {
   async site(site) { return site; },
   async ledger() {
     const [r] = await q(`SELECT (SELECT count(*) FROM mench.chains) AS chains, (SELECT count(*) FROM mench.users) AS users, (SELECT count(*) FROM mench.posts) AS posts, (SELECT count(*) FROM mench.links) AS links`);
     const [last] = await q(`SELECT id, time, encode(hash, 'hex') AS hash FROM mench.chains ORDER BY id DESC LIMIT 1`);
-    return { chains: Number(r.chains), users: Number(r.users), posts: Number(r.posts), links: Number(r.links), last };
+    return { chains: Number(r.chains), users: Number(r.users), posts: Number(r.posts), links: Number(r.links), last, contacts: state.contacts, verified: state.verified };
   },
   // A site's home: the posts its domain user pinned, then what those posts lead to.
   // The network's own home (mench.com) also shows every open post that starts a sequence.
@@ -90,27 +92,44 @@ const api = {
     const seen = new Set(), all = [...pinned, ...led, ...started].filter(x => !seen.has(String(x.id)) && seen.add(String(x.id)));
     return { posts: await present(all) };
   },
-  async post(site, tag) {
+  async post(site, tag, me) {
+    const mine = me ? me.id : 0;
     const [p] = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag, LIMITS]);
     if (!p) return null;
-    if (!p.open) return { locked: true, hashtag: p.hashtag };
+    if (!p.open && Number(p.creator) !== mine) return { locked: true, hashtag: p.hashtag };
     const [card] = await present([p]);
     const nexts = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = $1 AND l.type = $2 ORDER BY l.num NULLS LAST, l.id`, [p.id, T.next, LIMITS]);
-    const prev = await q(`SELECT p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = $2 AND ${OPEN.replace('$L', '$3')} ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS]);
+    const prev = await q(`SELECT p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine]);
     const marks = (await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND type = $2 AND user_in = ANY($3)`, [p.id, T.mention, [T.single, T.multi, T.text, T.required, T.startUser]])).map(x => Number(x.user_in));
     const [size] = await q(`SELECT count(*) AS n FROM mench.tree($1, ARRAY[$2]::bigint[])`, [p.id, T.next]);
-    const open = nexts.filter(n => n.open), shown = await present(open);
+    const open = nexts.filter(n => n.open || Number(n.creator) === mine), shown = await present(open);
     return { ...card, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
       input: marks.includes(T.single) ? 'single' : marks.includes(T.multi) ? 'multi' : marks.includes(T.text) ? 'text' : null,
       start: marks.includes(T.startUser), tree: Number(size.n) };
   },
-  async user(site, handle) {
+  // A profile: the posts that open a sequence or stand alone ("first"), or every post ("all"), newest first, 30 at a time.
+  // Visitors see what is open to everyone. The member sees everything they wrote.
+  async user(site, handle, me, tab, before) {
     const [u] = await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE lower(handle) = lower($1)`, [handle]);
     if (!u) return null;
-    const posts = await q(`SELECT ${CARD} FROM mench.posts p WHERE p.creator = $1 AND ${OPEN.replace('$L', '$2')}
-      AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.post_out = p.id AND x.type = $3) ORDER BY p.id DESC LIMIT 30`, [u.id, LIMITS, T.next]);
-    const [n] = await q(`SELECT count(*) AS posts FROM mench.posts WHERE creator = $1`, [u.id]);
-    return { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', postCount: Number(n.posts), posts: await present(posts) };
+    const own = !!me && me.id === Number(u.id), all = tab === 'all', paging = /^\d{1,18}$/.test(before || '');
+    const FIRST = `NOT (p.stats ? '${T.next}')`, IS_OPEN = OPEN.replace('$L', '$2');     // stats counts the links that arrive at a post: none of type next means nothing leads to it
+    let counts = null;
+    if (!paging) {
+      const memo = profileCounts.get(u.id);
+      if (memo && Date.now() - memo.at < 60000) counts = memo.counts;
+      else {
+        const [n] = await q(`SELECT count(*) AS all, count(*) FILTER (WHERE ${FIRST}) AS first, count(*) FILTER (WHERE ${IS_OPEN}) AS open, count(*) FILTER (WHERE ${IS_OPEN} AND ${FIRST}) AS open_first FROM mench.posts p WHERE p.creator = $1`, [u.id, LIMITS]);
+        counts = { all: Number(n.all), first: Number(n.first), open: Number(n.open), openFirst: Number(n.open_first) };
+        if (profileCounts.size > 500) profileCounts.clear();
+        profileCounts.set(u.id, { at: Date.now(), counts });
+      }
+      counts = own ? { all: counts.all, first: counts.first, limited: counts.all - counts.open } : { all: counts.open, first: counts.openFirst, limited: 0 };
+    }
+    const rows = await q(`SELECT ${CARD}, (${IS_OPEN}) AS open FROM mench.posts p WHERE p.creator = $1${own ? '' : ' AND ' + IS_OPEN}${all ? '' : ' AND ' + FIRST}${paging ? ' AND p.id < $3' : ''}
+      ORDER BY p.id DESC LIMIT 31`, paging ? [u.id, LIMITS, before] : [u.id, LIMITS]);
+    return { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, tab: all ? 'all' : 'first', counts,
+      posts: await present(rows.slice(0, 30)), more: rows.length > 30 ? String(rows[29].id) : null };
   },
   async search(site, text) {
     const like = '%' + String(text || '').replace(/[%_\\]/g, '\\$&').slice(0, 60) + '%';
@@ -156,9 +175,113 @@ async function testMessage(channel) {
   } catch (e) { return { ok: false, channel, error: (e.name || 'Error') + ': ' + String(e.message || '').slice(0, 300) }; }
 }
 
+/* ---------- private values: emails and phone numbers are sealed on the ledger (see seal.js) ---------- */
+const crypto = require('crypto');
+const seal = require('./seal');
+const { sealContacts, contactCounts } = require('./db/seal_contacts');
+const EMAIL = 3288, PHONE = 4783;                       // the fields a member's email and phone are stored under
+let keyring = null;
+async function keys() { return keyring || (keyring = await seal.openKeyring(q, process.env.MENCH_SECRET)); }
+
+// Who signs in with this email or phone number, and where a member can be reached. Values are opened only for these two purposes.
+async function findMember(contact) {
+  const email = seal.email(contact), phone = email ? null : seal.phone(contact), field = email ? EMAIL : phone ? PHONE : 0, text = email || phone;
+  const id = field ? await seal.findBy(q, await keys(), field, text) : null;
+  return id ? { id, field, text } : null;
+}
+async function contactOf(id, field) {
+  for (const text of await seal.readOf(q, await keys(), field, id)) { const ok = field === EMAIL ? seal.email(text) : seal.phone(text); if (ok) return ok; }
+  return null;
+}
+
+/* ---------- signing in: a one-time code by email or text, then a signed cookie ---------- */
+const DEV = process.env.MENCH_DEV === '1' && !process.env.RENDER;      // on a developer's machine the code is printed instead of sent
+const sha = text => crypto.createHash('sha256').update(text).digest('hex');
+const sign = async text => crypto.createHmac('sha256', (await keys()).session).update(text).digest('base64url');
+async function sessionCookie(userId) {
+  const body = userId + '.' + (Date.now() + 30 * 86400000);
+  return 'mench_session=' + body + '.' + await sign(body) + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000';
+}
+async function whoIs(req) {
+  const m = /(?:^|;\s*)mench_session=(\d+)\.(\d+)\.([A-Za-z0-9_-]+)/.exec(req.headers.cookie || '');
+  if (!m || !pool || Number(m[2]) < Date.now()) return null;
+  try {
+    const want = Buffer.from(await sign(m[1] + '.' + m[2])), got = Buffer.from(m[3]);
+    if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
+    const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [m[1]]);
+    return u ? { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '' } : null;
+  } catch (e) { console.error('[session] ' + e.message); return null; }
+}
+// Pending codes and recent sends are kept in memory: a restart only means asking for a new code.
+const codes = new Map(), sends = new Map();
+function mayAsk(target, ip, now) {                      // per member: 5 an hour, 45 seconds apart. Per address: 30 an hour. Everyone: 300 an hour.
+  if (sends.size > 5000) for (const [k, v] of sends) if (now - v[v.length - 1] > 3600000) sends.delete(k);
+  const recent = key => (sends.get(key) || []).filter(t => now - t < 3600000);
+  const a = recent(target), b = recent('from ' + ip), c = recent('everyone');
+  if (a.length >= 5 || (a.length && now - a[a.length - 1] < 45000) || b.length >= 30 || c.length >= 300) return false;
+  sends.set(target, [...a, now]); sends.set('from ' + ip, [...b, now]); sends.set('everyone', [...c, now]);
+  return true;
+}
+const quiet = e => ((e && e.name ? e.name + ': ' : '') + String((e && e.message) || e)).replace(/\S+@\S+/g, '[address]').replace(/\+?\d[\d\s().-]{6,}\d/g, '[number]').slice(0, 240);
+async function loginStart(site, body, ip) {
+  const typed = String(body.contact || '').trim().toLowerCase().slice(0, 254), who = await findMember(typed), now = Date.now();
+  if (!mayAsk(who ? 'member ' + who.id : typed, ip, now)) return { ok: false, error: 'Please wait a little before asking for another code' };
+  if (!who) return { ok: true };                        // the same answer either way, so nobody can test which addresses are members
+  const reach = async field => who.field === field ? who.text : contactOf(who.id, field);
+  let field = body.by === 'text' ? PHONE : EMAIL, to = await reach(field);
+  if (!to) { field = field === PHONE ? EMAIL : PHONE; to = await reach(field); }
+  for (const [k, v] of codes) if (v.until < now) codes.delete(k);
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  codes.set(who.text, { hash: sha(code), user: who.id, until: now + 600000, tries: 0 });
+  const line = code + ' is your ' + site.name + ' sign-in code. It expires in 10 minutes.';
+  if (DEV) console.log('[dev] sign-in code for member ' + who.id + ' by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
+  else (field === PHONE ? sendText(to, line) : sendEmail(to, code + ' is your ' + site.name + ' sign-in code', line + '\n\nIf you did not ask for it, you can ignore this message.'))
+    .then(() => console.log('[sign-in] a code went out by ' + (field === PHONE ? 'text' : 'email')), e => console.error('[sign-in] the code was not sent by ' + (field === PHONE ? 'text' : 'email') + ': ' + quiet(e)));
+  return { ok: true };
+}
+async function loginVerify(body) {
+  const key = seal.email(body.contact) || seal.phone(body.contact) || '', c = codes.get(key), wrong = { ok: false, error: 'That code is not right, or it has expired. You can ask for a new one' };
+  if (!c || c.until < Date.now()) return wrong;
+  if (++c.tries > 5) { codes.delete(key); return wrong; }
+  if (sha(String(body.code || '').replace(/\D/g, '')) !== c.hash) return wrong;
+  codes.delete(key);
+  return { ok: true, cookie: await sessionCookie(c.user) };
+}
+const readJson = req => new Promise((resolve, reject) => {
+  let size = 0; const parts = [];
+  req.on('data', d => { size += d.length; if (size > 20000) { reject(new Error('Too large')); req.destroy(); } else parts.push(d); });
+  req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(parts).toString('utf8') || '{}')); } catch (e) { reject(new Error('Not JSON')); } });
+  req.on('error', reject);
+});
+
+/* ---------- first start with a database: lock the keys, seal what the legacy migration left readable, check the chain ---------- */
+const state = { verified: null, contacts: null };
+async function start() {
+  if (!pool) return;
+  try {
+    if (!(await q(`SELECT to_regclass('mench.chains') IS NOT NULL AS there`))[0].there) return console.error('[start] the database is connected but holds no ledger yet');
+    const [last] = await q(`SELECT id, encode(hash, 'hex') AS hash, (SELECT count(*) FROM mench.chains) AS chains FROM mench.chains ORDER BY id DESC LIMIT 1`);
+    console.log('[start] ledger: ' + last.chains + ' chains, latest ' + last.id + ' ' + last.hash);
+    const k = await keys();
+    console.log('[keys] ready, ' + (k.locked ? 'locked with MENCH_SECRET' : 'not locked yet: set MENCH_SECRET'));
+    const r = await sealContacts(pool, k, line => console.log('[seal] ' + line));
+    state.contacts = await contactCounts(q);
+    console.log('[start] contact values: ' + state.contacts.sealed + ' sealed, ' + state.contacts.open + ' readable');
+    if (r.sealed) {
+      console.log('[seal] ' + r.sealed + ' contact values of ' + r.members + ' members sealed, ' + r.rehashed + ' hashes recomputed, ' + r.chains + ' chains verified, ' + r.seconds + 's');
+      state.verified = { chains: r.chains, bad: 0, at: new Date().toISOString() };
+    } else {
+      await new Promise(done => setTimeout(done, DEV ? 0 : 30000));      // let the first pages load before a query that reads the whole ledger
+      const [v] = await q('SELECT chains, bad FROM mench.verify()');
+      state.verified = { chains: Number(v.chains), bad: Number(v.bad), at: new Date().toISOString() };
+      console.log('[start] chain checked: ' + v.chains + ' chains, ' + v.bad + ' that do not follow');
+    }
+  } catch (e) { console.error('[start] ' + e.message); }
+}
+
 /* ---------- http ---------- */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache' }); res.end(JSON.stringify(body)); };
+const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
 
 http.createServer(async (req, res) => {
   try {
@@ -169,10 +292,25 @@ http.createServer(async (req, res) => {
       if (url === '/site.json' || url === '/api/site') return json(res, 200, site);
       if (url === '/api/test-message') { const t = await testMessage(u.searchParams.get('channel')); return t === undefined ? json(res, 404, { error: 'No such address' }) : json(res, 200, t); }
       if (!pool) return json(res, 503, { error: 'The database is not connected yet' });
+      if (req.method === 'POST') {
+        if (!/application\/json/.test(req.headers['content-type'] || '')) return json(res, 415, { error: 'Send JSON' });
+        const body = await readJson(req), from = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+        if (url === '/api/logout') { res.setHeader('set-cookie', 'mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0'); return json(res, 200, { ok: true }); }
+        if (url !== '/api/login/start' && url !== '/api/login/verify') return json(res, 404, { error: 'No such address' });
+        try {
+          if (url === '/api/login/start') return json(res, 200, await loginStart(site, body, from));
+          const r = await loginVerify(body);
+          if (r.cookie) res.setHeader('set-cookie', r.cookie);
+          return json(res, 200, { ok: r.ok, error: r.error });
+        } catch (e) { console.error('[sign-in] ' + quiet(e)); return json(res, 503, { ok: false, error: 'Sign-in is not available right now. Try again in a few minutes' }); }
+      }
+      const me = /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null;
+      if (url === '/api/me') return json(res, 200, { user: me });
       const [, , name, ...rest] = url.split('/');
       const out = url === '/ledger.json' ? await api.ledger()
-        : name === 'feed' ? await api.feed(site) : name === 'post' ? await api.post(site, rest.join('/'))
-        : name === 'user' ? await api.user(site, rest.join('/')) : name === 'search' ? await api.search(site, u.searchParams.get('q')) : undefined;
+        : name === 'feed' ? await api.feed(site) : name === 'post' ? await api.post(site, rest.join('/'), me)
+        : name === 'user' ? await api.user(site, rest.join('/'), me, u.searchParams.get('tab'), u.searchParams.get('before'))
+        : name === 'search' ? await api.search(site, u.searchParams.get('q')) : undefined;
       return out === undefined ? json(res, 404, { error: 'No such address' }) : out === null ? json(res, 404, { error: 'Not found' }) : json(res, 200, out);
     }
     let file = FILES[url] || path.join(WEB, path.normalize(url));
@@ -190,4 +328,4 @@ http.createServer(async (req, res) => {
     console.error(req.url, e.message);
     json(res, 500, { error: 'Something went wrong on the server' });
   }
-}).listen(process.env.PORT || 3000, () => console.log('Mench is listening on port ' + (process.env.PORT || 3000) + (pool ? ', database connected' : ', no database')));
+}).listen(process.env.PORT || 3000, () => { console.log('Mench is listening on port ' + (process.env.PORT || 3000) + (pool ? ', database connected' : ', no database')); start(); });
