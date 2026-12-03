@@ -121,6 +121,41 @@ const api = {
   }
 };
 
+/* ---------- messages: email through Amazon SES, texts through Twilio ---------- */
+// Credentials come from the environment only: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, EMAIL_FROM,
+// TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM.
+async function sendEmail(to, subject, text) {
+  const { SESv2Client, SendEmailCommand } = require('@aws-sdk/client-sesv2');
+  const ses = new SESv2Client({ region: process.env.AWS_REGION || 'us-west-2' });
+  const out = await ses.send(new SendEmailCommand({ FromEmailAddress: process.env.EMAIL_FROM, Destination: { ToAddresses: [to] },
+    Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text } } } } }));
+  return out.MessageId;
+}
+async function sendText(to, body) {
+  const sid = process.env.TWILIO_ACCOUNT_SID || '', auth = Buffer.from(sid + ':' + (process.env.TWILIO_AUTH_TOKEN || '')).toString('base64');
+  const r = await fetch('https://api.twilio.com/2010-04-01/Accounts/' + encodeURIComponent(sid) + '/Messages.json', { method: 'POST',
+    headers: { authorization: 'Basic ' + auth, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ To: to, From: process.env.TWILIO_FROM || '', Body: body }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error('Twilio answered ' + r.status + ': ' + (j.message || 'no detail'));
+  return j.sid;
+}
+// A test send, for the owner only: it goes to the two addresses in TEST_EMAIL_TO and TEST_SMS_TO, at most once a minute,
+// and stops answering at the time in TEST_UNTIL.
+const lastTest = {};
+async function testMessage(channel) {
+  const to = channel === 'email' ? process.env.TEST_EMAIL_TO : channel === 'sms' ? process.env.TEST_SMS_TO : '';
+  if (!(Date.parse(process.env.TEST_UNTIL || '') > Date.now()) || !to) return undefined;
+  if (Date.now() - (lastTest[channel] || 0) < 60000) return { ok: false, channel, error: 'Wait a minute between tests' };
+  lastTest[channel] = Date.now();
+  try {
+    const id = channel === 'email'
+      ? await sendEmail(to, 'Mench test email', 'This is a test from the new Mench server.\n\nIf you can read it, email through Amazon SES is working.')
+      : await sendText(to, 'Mench test: text messages from the new server are working.');
+    return { ok: true, channel, id };
+  } catch (e) { return { ok: false, channel, error: (e.name || 'Error') + ': ' + String(e.message || '').slice(0, 300) }; }
+}
+
 /* ---------- http ---------- */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache' }); res.end(JSON.stringify(body)); };
@@ -132,6 +167,7 @@ http.createServer(async (req, res) => {
     const site = await siteFor(req);
     if (url.startsWith('/api/') || url === '/ledger.json' || url === '/site.json') {
       if (url === '/site.json' || url === '/api/site') return json(res, 200, site);
+      if (url === '/api/test-message') { const t = await testMessage(u.searchParams.get('channel')); return t === undefined ? json(res, 404, { error: 'No such address' }) : json(res, 200, t); }
       if (!pool) return json(res, 503, { error: 'The database is not connected yet' });
       const [, , name, ...rest] = url.split('/');
       const out = url === '/ledger.json' ? await api.ledger()

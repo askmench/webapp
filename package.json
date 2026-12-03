@@ -12,6 +12,7 @@
     "test": "node engine/mench.test.js"
   },
   "dependencies": {
+    "@aws-sdk/client-sesv2": "^3.1184.0",
     "pg": "^8.23.1"
   }
 }
