@@ -4,7 +4,9 @@
   "description": "Mench: a social network where every #hashtag is one post and every @handle is one source",
   "license": "AGPL-3.0-only",
   "private": true,
+  "engines": { "node": ">=20" },
   "scripts": {
+    "start": "node server.js",
     "test": "node engine/mench.test.js"
   }
 }
