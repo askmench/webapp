@@ -301,9 +301,10 @@ END $$;
 -- ---------------------------------------------------------------------------
 -- 7. THE KEYRING
 -- ---------------------------------------------------------------------------
--- One data key per person, wrapped by a domain key held in a key service. Values that
--- must stay private (an email, a phone number, a service credential) are encrypted with
--- it before they reach mench.append(), so the ledger holds only ciphertext.
+-- Row 0 is the site key, locked with a secret the host keeps outside the database (MENCH_SECRET).
+-- Every other row is one person's key, locked with the site key. Values that must stay private
+-- (an email, a phone number, a service credential) are sealed with it before they reach
+-- mench.append(), so the ledger holds only ciphertext, with a blind index in num. See seal.js.
 -- Deleting a row here erases that person's private values for good. No chain changes.
 CREATE TABLE mench.keyring (
   user_id bigint PRIMARY KEY,

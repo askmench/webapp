@@ -3,6 +3,8 @@
 --   psql -d <db> -f db/schema.sql -f db/migrate_legacy.sql
 -- Every chain is re-entered through mench.append(), so every hash is computed from scratch.
 -- Nothing in the three old tables is changed.
+-- Emails and phone numbers arrive as they were. db/seal_contacts.js seals them afterwards, with the site's own keys,
+-- and recomputes the hashes: run it (or start the server once) before the ledger is shown to anyone.
 \set ON_ERROR_STOP on
 \pset pager off
 SET client_min_messages = warning;
