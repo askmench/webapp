@@ -10,8 +10,10 @@ This repository is the new version of the platform. It replaces the PHP code bas
 |---|---|
 | `db/schema.sql` | The ledger (`mench.chains`) and its three caches (`mench.users`, `mench.posts`, `mench.links`). One write path, `mench.append()`. The caches can be rebuilt from the ledger at any time. |
 | `db/schema.test.sql` | A scenario that writes a small conversation, edits and voids, takes content down, verifies the hash chain and rebuilds the caches. |
+| `engine/mench.js` | The protocol engine, with no dependencies: the grammar (`#` and `@` references with their prefixes), publishing, the four gates, and the step-by-step reader. It runs in a browser and in Node, and produces the same hashes as PostgreSQL. |
+| `engine/mench.test.js` | The engine's tests, including a hash vector written by `mench.append()`. Run `npm test`. |
 
-The protocol engine, the API server and the web app are being added next.
+The API server and the web app are being added next.
 
 ## Try the database
 

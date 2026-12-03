@@ -1,0 +1,10 @@
+{
+  "name": "mench",
+  "version": "0.1.0",
+  "description": "Mench: a social network where every #hashtag is one post and every @handle is one source",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "scripts": {
+    "test": "node engine/mench.test.js"
+  }
+}
