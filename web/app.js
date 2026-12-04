@@ -66,14 +66,14 @@
     return { html, media: shown };
   }
   const via = v => v && v.name ? '<span class="via">' + (v.mark ? '<code>' + esc(v.mark) + '</code>' : '') + esc(v.name) + '</span>' : '';
-  function card(p) {
+  function card(p, bare) {                                // bare: without the row of counts under it, as on a home page
     const body = rich(p.text.length > 420 ? p.text.slice(0, 420) + '…' : p.text, p.known);
     return '<article class="post" data-go="/' + esc(p.hashtag) + '">' + '<a href="/@' + esc(p.author.handle) + '" aria-label="' + esc(p.author.name) + '">' + avatar(p.author) + '</a><div>'
       + (p.via ? '<div class="ctx">' + via(p.via) + '</div>' : '')
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + (p.pinned ? ' · Pinned' : '') + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div>'
       + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + body.media
       + (p.counts.next ? '<div class="seq">' + icon('play') + '<b>Sequence</b><span class="dim">' + p.counts.next + (p.counts.next === 1 ? ' post follows' : ' posts follow') + '</span></div>' : '')
-      + '<div class="acts"><span>' + icon('comment') + '</span><span>' + icon('retweet') + ' ' + num(p.counts.next) + '</span><span>' + icon('heart') + ' ' + num(p.counts.likes) + '</span>' + viewsOf(p) + '<span>' + icon('bookmark') + '</span></div>'
+      + (bare === true ? '' : '<div class="acts"><span>' + icon('comment') + '</span><span>' + icon('retweet') + ' ' + num(p.counts.next) + '</span><span>' + icon('heart') + ' ' + num(p.counts.likes) + '</span>' + viewsOf(p) + '<span>' + icon('bookmark') + '</span></div>')
       + '</div></article>';
   }
   // The count of views. For an administrator, and for the post's author, it opens the list of every view with its type.
@@ -296,7 +296,7 @@
       // a visitor gets the posts alone; the two tabs are for someone signed in
       const tabs = ME ? '<div class="head"><div class="tabs"><a href="/" aria-current="page"><span>For you</span></a><a href="/@' + esc(ME.handle) + '?tab=following"><span>Following</span></a></div></div>' : '';
       const feed = await get('/api/feed');
-      return hero + '<div class="sheet">' + tabs + (feed.posts.length ? feed.posts.map(card).join('') : empty('Nothing here yet', 'Posts that start a sequence on ' + SITE.name + ' will appear here.')) + '</div>';
+      return hero + '<div class="sheet">' + tabs + (feed.posts.length ? feed.posts.map(p => card(p, true)).join('') : empty('Nothing here yet', 'Posts that start a sequence on ' + SITE.name + ' will appear here.')) + '</div>';
     },
     async post(tag) {
       const sp = new URLSearchParams(location.search), lk = sp.get('links') === 'by' || sp.get('links') === 'activity' ? sp.get('links') : '';
@@ -482,6 +482,7 @@
   function backdrop(on) {
     const box = $('backdrop'), bg = SITE.background || '';
     document.body.classList.toggle('lit', on && !!bg);
+    document.body.classList.toggle('ink-dark', on && !!bg && SITE.ink === 'dark');     // a bright picture: the ledger says to write over it in black
     if (!box || !bg) return;
     let v = box.querySelector('video');
     if (on && !box.firstChild) {

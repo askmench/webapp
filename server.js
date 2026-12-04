@@ -28,7 +28,8 @@ const T = { next: 4228, mention: 31835, pin: 34513, start: 4235, startUser: 4235
   domains: 14870, background: 28621, single: 6684, multi: 7231, text: 6683, required: 28239,
   // groups the sheet of a post reads: the types that mean a member went through a post, the kinds of number a column adds up,
   // the references that make a post or a user a column, and the apps (an app is not a column)
-  interactions: 3470619, adds: 39609, sheetPosts: 2108854, sheetUsers: 2108865, apps: 6287 };
+  interactions: 3470619, adds: 39609, sheetPosts: 2108854, sheetUsers: 2108865, apps: 6287,
+  blackFont: 30984 };                                        // @HomeBlackFont: a site listed under it has a bright home picture, so its menu and name are written in black
 const LIMITS = [43513, 27984, 26600, 43514, 40791, 44161, 44162, 40793];   // any of these on a post closes it to visitors who are not signed in
 const OPEN = `NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = p.id AND x.type = ANY($L))`;
 
@@ -70,8 +71,9 @@ let sites = { at: 0, list: [] };
 async function loadSites() {
   if (!pool || Date.now() - sites.at < 300000) return sites.list;
   const rows = await q(`SELECT d.user_out AS id, u.handle, u.name, u.cover, u.bio AS tagline, lower(d.value) AS hosts,
-      (SELECT b.value FROM mench.links b WHERE b.user_in = $2 AND b.user_out = d.user_out AND b.value ~ '^https://' ORDER BY b.id DESC LIMIT 1) AS background
-    FROM mench.links d JOIN mench.users u ON u.id = d.user_out WHERE d.user_in = $1 AND d.value ~ '[.]'`, [T.domains, T.background]);
+      (SELECT b.value FROM mench.links b WHERE b.user_in = $2 AND b.user_out = d.user_out AND b.value ~ '^https://' ORDER BY b.id DESC LIMIT 1) AS background,
+      EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = $3 AND k.user_out = d.user_out AND k.post_in IS NULL AND k.post_out IS NULL) AS dark
+    FROM mench.links d JOIN mench.users u ON u.id = d.user_out WHERE d.user_in = $1 AND d.value ~ '[.]'`, [T.domains, T.background, T.blackFont]);
   sites = { at: Date.now(), list: rows };
   return rows;
 }
@@ -83,7 +85,7 @@ async function siteFor(req) {
   const s = { ...HOME, ...(found || {}), ...env, host };
   // every site wears its own name and logo; Mench's own home keeps the mark in /logo.svg
   return { id: Number(s.id), handle: s.handle, name: s.name, tagline: (s.tagline || '').split('\n')[0], cover: s.cover || '',
-    logo: Number(s.id) === HOME.id ? '/logo.svg' : s.cover || '', background: s.background || '', host };
+    logo: Number(s.id) === HOME.id ? '/logo.svg' : s.cover || '', background: s.background || '', ink: s.dark || s.ink === 'dark' ? 'dark' : 'light', host };
 }
 // The icon a browser tab shows for a site: its picture, its emoji, or its first letter.
 const isPicture = c => /^https:\/\/\S+$/.test(c || '');

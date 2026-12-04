@@ -199,20 +199,15 @@ a.post { display: grid; }
 .powered a { text-decoration: underline; text-underline-offset: 2px; }
 #backdrop { position: fixed; inset: 0; z-index: -1; display: none; background: #000; }
 #backdrop img, #backdrop video { display: block; width: 100%; height: 100%; object-fit: cover; }
-/* A shade over the picture: deepest behind the menu on the left, and almost clear from the content column to the right edge,
-   where nothing is written. The two columns are 910px wide together and centred, so the stops are measured from the middle. */
-#backdrop::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0, 0, 0, .6) 0, rgba(0, 0, 0, .5) calc(50% - 455px), rgba(0, 0, 0, .42) calc(50% - 255px), rgba(0, 0, 0, .16) calc(50% - 140px), rgba(0, 0, 0, .12) 100%); }
+/* Nothing is laid over the picture or video: no shade, no gradient. The menu and the site's name are kept readable by the
+   shadow of their own letters, and only the posts have a pane behind them. */
 body.lit #backdrop { display: block; }
 /* On a home page with a picture the column runs on for one more window below the last post, so a reader can scroll every
    post out of sight and see the whole picture or video. */
 body.lit .main { border-color: transparent; padding-bottom: 100vh; padding-bottom: 100dvh; }
-/* Over a picture the site's name stands on a soft pool of shade, so it reads over a bright sky as well as a dark one. The pool
-   is wider than the column and fades to nothing on every side, so it has no edge of its own. The posts follow straight after
-   the description, with a small margin. */
-body.lit .hero { position: relative; background: none; text-shadow: 0 1px 3px rgba(0, 0, 0, .55), 0 2px 22px rgba(0, 0, 0, .7); }
+/* The site's name stands straight on the picture, and the posts follow after a small margin. */
+body.lit .hero { background: none; text-shadow: 0 1px 2px rgba(0, 0, 0, .8), 0 0 12px rgba(0, 0, 0, .55), 0 2px 26px rgba(0, 0, 0, .5); }
 body.lit .hero > div { padding-bottom: 28px; }
-body.lit .hero::before { content: ""; position: absolute; z-index: -1; pointer-events: none; left: -260px; right: 0; top: -40px; height: 420px;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, .42), rgba(0, 0, 0, .22) 55%, rgba(0, 0, 0, 0)); }
 /* The feed on a home page is a pane you can see through: tinted lightly at its top and deeper below, so the picture or video
    behind the page still shows while the words stay readable. The tint and the frosting sit on a layer of their own, behind
    the posts. Were they on the pane itself, the tab bar inside it could not frost what scrolls beneath it: a browser lets a
@@ -227,16 +222,22 @@ body.lit .sheet::before { content: ""; position: absolute; inset: 0; z-index: -1
 body.lit .sheet .head { background: rgba(0, 0, 0, .42); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 body.lit .sheet .post, body.lit .sheet .text { text-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
 @media (prefers-reduced-transparency: reduce) { body.lit .sheet::before { background: rgba(0, 0, 0, .88); backdrop-filter: none; -webkit-backdrop-filter: none; } body.lit .sheet .head { background: #000; } }
-body.lit .rail { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7), 0 2px 16px rgba(0, 0, 0, .6); }
-body.lit .nav a svg, body.lit .nav a i { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
+body.lit .rail { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8), 0 0 12px rgba(0, 0, 0, .55), 0 2px 22px rgba(0, 0, 0, .5); }
+body.lit .nav a svg, body.lit .nav a i { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .75)) drop-shadow(0 0 8px rgba(0, 0, 0, .4)); }
 body.lit .nav a:hover { background: rgba(255, 255, 255, .16); }
 body.lit .rail .btn.big, body.lit .brand .av.b { background: #fff; color: #000; text-shadow: none; }
+body.lit .rail .btn.big { box-shadow: 0 2px 14px rgba(0, 0, 0, .22); }                 /* so a white button does not vanish into a bright sky */
+/* A site the ledger lists under @HomeBlackFont has a bright picture: its menu and its name are written in black, as before. */
+body.ink-dark .rail, body.ink-dark .hero { color: #000; text-shadow: 0 1px 2px rgba(255, 255, 255, .85), 0 0 12px rgba(255, 255, 255, .6); }
+body.ink-dark .nav a svg, body.ink-dark .nav a i { filter: drop-shadow(0 1px 2px rgba(255, 255, 255, .8)); }
+body.ink-dark .nav a:hover { background: rgba(0, 0, 0, .1); }
+body.ink-dark .rail .btn.big { background: #000; color: #fff; }
 /* on a phone the bar of tabs at the foot of a home page is dark glass too, and the button that writes a post is white */
 body.lit .tabbar { background: rgba(0, 0, 0, .46); border-top-color: rgba(255, 255, 255, .16); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 body.lit .tabbar a { color: rgba(255, 255, 255, .88); }
 body.lit .fab { background: #fff; color: #000; }
 /* on a phone there is no menu beside the content, so the logo starts just under the top edge */
-@media (max-width: 690px) { #backdrop::after { background: rgba(0, 0, 0, .34); } .hero > div { padding-top: max(24px, calc(env(safe-area-inset-top) + 14px)); } }
+@media (max-width: 690px) { .hero > div { padding-top: max(24px, calc(env(safe-area-inset-top) + 14px)); } }
 
 /* ---------- writing a post ---------- */
 .head h1 > .btn, .head h1 > .btns { margin-left: auto; }
