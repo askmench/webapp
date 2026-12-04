@@ -20,6 +20,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `registry.js` | The few users the platform writes for itself, once, when the ledger has never held them. |
 | `publish.js` | Writing a post on the real ledger: reads what a member typed, turns every name into an id, and appends one post chain and one link chain per reference. What each prefix means is read from the ledger's own type tree. |
 | `server.js` | The web server, with no framework: one process answers for many domains, serves the app, signs members in, publishes posts and reads the ledger's caches. |
+| `genie/` | Genie's dashboard, a second app beside Mench that reads the same ledger and signs its readers in through Mench. It has its own README. |
 | `web/` | The web app. `/` is the home of the domain you are on, `/hashtag` is one post, `/@handle` is one person or source, `/new` writes a post, `/stats` shows the ledger in numbers. Built-in pages such as `/login` and `/ledger` take precedence over a hashtag of the same name. |
 
 Tests: `npm test` runs the engine's tests (including a hash vector written by `mench.append()`), the sealing tests and the tests of who an email is from.
