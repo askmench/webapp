@@ -252,14 +252,95 @@ const api = {
     out.only = pick;
     return out;
   },
-  async search(site, text) {
-    const like = '%' + String(text || '').replace(/[%_\\]/g, '\\$&').slice(0, 60) + '%';
-    if (like.length < 4) return { posts: [], users: [] };
-    const posts = await q(`SELECT ${CARD} FROM mench.posts p WHERE (p.hashtag ILIKE $1 OR ${TITLE('p.body')} ILIKE $1) AND ${OPEN.replace('$L', '$2')} ORDER BY p.id DESC LIMIT 20`, [like, LIMITS]);
-    const users = await q(`SELECT id, handle, name, cover FROM mench.users WHERE handle ILIKE $1 OR name ILIKE $1 ORDER BY id LIMIT 12`, [like]);
-    return { posts: await present(posts), users: users.map(u => ({ id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '' })) };
+  // Search people and posts with PostgreSQL's own text indexes; nothing outside the database is asked.
+  // Three passes for each, cheapest first: the name itself (exact, then starting with what was typed), the words in names and
+  // titles, the words in the text. Every word typed may be the start of a longer one. "@" in front looks at people only, "#" at
+  // posts only, and a number finds the user or the post with that id. When almost nothing is found, names spelled nearly the
+  // same are offered (pg_trgm, where the database has it). Posts: candidates are chosen first and checked for access after.
+  async search(site, text, me, full) {
+    const raw = String(text || '').trim().slice(0, 80), only = raw[0] === '@' ? 'users' : raw[0] === '#' ? 'posts' : '';
+    const s = raw.replace(/^[@#]\s*/, '').toLowerCase().trim(), words = (s.match(/[\p{L}\p{N}]+/gu) || []).slice(0, 8);
+    const out = { q: raw, users: [], posts: [], fuzzy: false };
+    if (!words.length || (s.length < 2 && !/^\d+$/.test(s))) return out;
+    const admin = !!me && ADMINS.has(me.id), mine = me ? me.id : 0, nU = full ? 20 : 6, nP = full ? 30 : 6;
+    const like = x => x.replace(/[\\%_]/g, '\\$&') + '%', compact = words.join(''), pre = like(s), cpre = like(compact);
+    const tq = words.map(w => w + ':*').join(' & '), id = /^\d{1,15}$/.test(s) ? s : null, long = compact.length >= 3;
+    const U = `u.id, u.handle, u.name, u.cover, left(coalesce(u.bio, ''), 160) AS bio, (SELECT count(*) FROM mench.posts c WHERE c.creator = u.id) AS posts`;
+    const VIEWS = `coalesce((p.stats->>'${T.start}')::bigint, 0) + coalesce((p.stats->>'${T.cont}')::bigint, 0)`;
+    const posts = (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60) => q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, lower(${TITLE('p.body')}) AS low
+      FROM (SELECT p.id, ${tier} AS tier FROM mench.posts p WHERE ${where} ORDER BY ${order} LIMIT ${limit}) x JOIN mench.posts p ON p.id = x.id
+      WHERE (${OPEN.replace('$L', '$1')} OR p.creator = $2 OR $3)`, [LIMITS, mine, admin, ...args]);
+    if (!searching.ready) {                                  // the indexes are not there (yet): plain matching on names
+      const any = '%' + pre;
+      if (only !== 'posts') out.users = await q(`SELECT ${U}, 60 AS tier FROM mench.users u WHERE lower(u.handle) LIKE $1 OR lower(u.name) LIKE $1 ORDER BY posts DESC, u.id LIMIT ${nU}`, [any]);
+      if (only !== 'users') out.posts = await posts(`lower(p.hashtag) LIKE $4 OR lower(${TITLE('p.body')}) LIKE $4`, '60', [any]);
+    } else {
+      const [ua, ub, uc, pa, pb, pc] = await Promise.all([
+        only === 'posts' ? [] : q(`SELECT ${U}, CASE WHEN u.id = $5 THEN 110 WHEN lower(u.handle) IN ($1, $2) THEN 100 WHEN lower(u.name) = $1 THEN 95 WHEN lower(u.handle) LIKE $4 THEN 80 ELSE 75 END AS tier
+          FROM mench.users u WHERE lower(u.handle) LIKE $4 OR lower(u.handle) LIKE $3 OR lower(u.name) LIKE $3 OR u.id = $5 ORDER BY tier DESC, posts DESC, length(u.handle), u.id LIMIT 12`, [s, compact, pre, cpre, id]),
+        only === 'posts' ? [] : q(`SELECT ${U}, 60 AS tier FROM mench.users u WHERE ${DOC(U_NAME('u.'))} @@ to_tsquery('simple', $1) ORDER BY posts DESC, length(u.handle), u.id LIMIT ${nU + 6}`, [tq]),
+        only === 'posts' || !long ? [] : q(`SELECT ${U}, 30 AS tier FROM mench.users u WHERE ${DOC(U_BIO('u.'))} @@ to_tsquery('simple', $1) ORDER BY posts DESC, u.id LIMIT 12`, [tq]),
+        only === 'users' ? [] : posts(`lower(p.hashtag) LIKE $5 OR p.id = $6`, `CASE WHEN p.id = $6 THEN 110 WHEN lower(p.hashtag) = $4 THEN 100 ELSE 80 END`, [compact, cpre, id], undefined, 40),
+        only === 'users' ? [] : posts(`${DOC(P_NAME('p.'))} @@ to_tsquery('simple', $4)`, '60', [tq]),
+        only === 'users' || !long ? [] : posts(`${DOC(P_TEXT('p.'))} @@ to_tsquery('simple', $4)`, '30', [tq])]);
+      for (const r of pb) if (r.low === s) r.tier = 95; else if (String(r.low || '').startsWith(s)) r.tier = 75;      // a title that is, or opens with, what was typed
+      out.users = [...ua, ...ub, ...uc]; out.posts = [...pa, ...pb, ...pc];
+      if (searching.fuzzy && out.users.length + out.posts.length < 3 && compact.length >= 4) {      // almost nothing: names spelled nearly the same
+        const G = searching.trgm, NEAR = `OPERATOR(${G}.%)`;
+        const [fu, fp] = await Promise.all([
+          only === 'posts' ? [] : q(`SELECT ${U}, 20 AS tier FROM mench.users u WHERE lower(u.handle) ${NEAR} $1 OR lower(coalesce(u.name, '')) ${NEAR} $2
+            ORDER BY greatest(${G}.similarity(lower(u.handle), $1), ${G}.similarity(lower(coalesce(u.name, '')), $2)) DESC, u.id LIMIT 5`, [compact, s]),
+          only === 'users' ? [] : posts(`lower(p.hashtag) ${NEAR} $4`, '20', [compact], `${G}.similarity(lower(p.hashtag), $4) DESC, p.id DESC`, 8)]);
+        out.fuzzy = fu.length + fp.length > 0 && out.users.length + out.posts.length === 0;
+        out.users.push(...fu); out.posts.push(...fp);
+      }
+    }
+    // one row for each, in its best tier; within a tier the busiest and most viewed first
+    const best = (rows, weight) => { const m = new Map(); for (const r of rows) { const k = String(r.id), had = m.get(k); if (!had || Number(r.tier) > Number(had.tier)) m.set(k, r); }
+      return [...m.values()].sort((a, b) => Number(b.tier) - Number(a.tier) || weight(b) - weight(a) || Number(b.id) - Number(a.id)); };
+    const views = r => Number((r.stats || {})[T.start] || 0) + Number((r.stats || {})[T.cont] || 0);
+    out.users = best(out.users, r => Number(r.posts)).slice(0, nU).map(u => ({ id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: String(u.bio || '').split('\n')[0], posts: Number(u.posts) }));
+    const cards = await present(best(out.posts, views).slice(0, nP));
+    const snip = body => { const low = body.toLowerCase(); let at = -1; for (const w of words) { const i = low.search(new RegExp('(^|[^\\p{L}\\p{N}])' + w, 'u')); if (i >= 0 && (at < 0 || i < at)) at = i; }
+      return at < 0 ? '' : (at > 40 ? '…' : '') + body.slice(Math.max(0, at - 40), at + 90).replace(/\s+/g, ' ').trim() + (at + 90 < body.length ? '…' : ''); };
+    out.posts = full ? cards : cards.map(c => ({ id: c.id, hashtag: c.hashtag, title: c.title, limited: c.limited, author: { handle: c.author.handle, name: c.author.name },
+      snippet: words.every(w => (c.title + ' ' + c.hashtag).toLowerCase().includes(w)) ? '' : snip(c.text) }));
+    return out;
   }
 };
+
+/* ---------- search: what is indexed, and making sure the indexes are there ---------- */
+// The words inside a name ("AtlasCamp2025" is "atlas camp 2025"), the name itself, and the title or the text beside them.
+const U_NAME = a => `mench.words(${a}handle) || ' ' || lower(${a}handle) || ' ' || coalesce(${a}name, '')`, U_BIO = a => `coalesce(${a}bio, '')`;
+const P_NAME = a => `mench.words(${a}hashtag) || ' ' || lower(${a}hashtag) || ' ' || coalesce(${TITLE(a + 'body')}, '')`, P_TEXT = a => `coalesce(${a}body, '')`;
+const DOC = text => `to_tsvector('simple', ${text})`;
+const searching = { ready: false, fuzzy: false, trgm: '' };   // trgm: the schema the pg_trgm extension lives in
+async function prepareSearch() {
+  const run = async (sql, what) => { try { await q(sql); return true; } catch (e) { console.error('[search] ' + what + ': ' + e.message); return false; } };
+  const t0 = Date.now();
+  // the function is used inside indexes, so it is created once and never replaced
+  searching.ready = await run(`DO $do$ BEGIN IF to_regprocedure('mench.words(text)') IS NULL THEN
+      CREATE FUNCTION mench.words(name text) RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE AS
+      $f$ SELECT lower(regexp_replace(regexp_replace(regexp_replace(coalesce($1, ''), '([a-z0-9])([A-Z])', '\\1 \\2', 'g'), '([A-Z])([A-Z][a-z])', '\\1 \\2', 'g'), '([A-Za-z])([0-9])', '\\1 \\2', 'g')) $f$;
+    END IF; END $do$`, 'the words function')
+    && await run(`CREATE INDEX IF NOT EXISTS users_name_search ON mench.users USING gin (${DOC(U_NAME(''))})`, 'index on names of users')
+    && await run(`CREATE INDEX IF NOT EXISTS users_bio_search ON mench.users USING gin (${DOC(U_BIO(''))})`, 'index on bios')
+    && await run(`CREATE INDEX IF NOT EXISTS posts_name_search ON mench.posts USING gin (${DOC(P_NAME(''))})`, 'index on hashtags and titles')
+    && await run(`CREATE INDEX IF NOT EXISTS posts_text_search ON mench.posts USING gin (${DOC(P_TEXT(''))})`, 'index on the text of posts');
+  // names spelled nearly the same: an extension the database may or may not offer
+  // (in the database's usual schema if this role may create there, otherwise beside the ledger)
+  if (searching.ready) {
+    await q(`CREATE EXTENSION IF NOT EXISTS pg_trgm`).catch(() => run(`CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA mench`, 'near spellings are off (pg_trgm)'));
+    const [x] = await q(`SELECT n.nspname AS at FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pg_trgm'`).catch(() => []);
+    if (x && /^[a-z_][a-z0-9_]*$/.test(x.at)) {
+      searching.trgm = x.at;
+      searching.fuzzy = await run(`CREATE INDEX IF NOT EXISTS users_handle_like ON mench.users USING gin (lower(handle) ${x.at}.gin_trgm_ops)`, 'index for near handles')
+        && await run(`CREATE INDEX IF NOT EXISTS users_name_like ON mench.users USING gin (lower(coalesce(name, '')) ${x.at}.gin_trgm_ops)`, 'index for near names')
+        && await run(`CREATE INDEX IF NOT EXISTS posts_hashtag_like ON mench.posts USING gin (lower(hashtag) ${x.at}.gin_trgm_ops)`, 'index for near hashtags');
+    }
+  }
+  console.log('[search] ' + (searching.ready ? 'text indexes ready' : 'plain matching only') + ', near spellings ' + (searching.fuzzy ? 'on' : 'off') + ', ' + (Date.now() - t0) + ' ms');
+}
 
 /* ---------- messages: email through Amazon SES, texts through Twilio ---------- */
 // Credentials come from the environment only: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, EMAIL_FROM,
@@ -374,6 +455,13 @@ async function loginVerify(body) {
   codes.delete(key);
   return { ok: true, cookie: await sessionCookie(c.user) };
 }
+const looked = new Map();                                  // searches and suggestions: 240 a minute from one address
+function mayLook(ip, now = Date.now()) {
+  if (looked.size > 5000) for (const [k, v] of looked) if (now - v.at > 60000) looked.delete(k);
+  const l = looked.get(ip);
+  if (!l || now - l.at > 60000) { looked.set(ip, { at: now, n: 1 }); return true; }
+  return ++l.n <= 240;
+}
 const posted = new Map();
 function mayPost(id, now = Date.now()) {
   const log = (posted.get(id) || []).filter(t => now - t < 3600000);
@@ -418,6 +506,7 @@ async function start() {
     if (state.contacts.open) throw new Error(state.contacts.open + ' contact values are still readable');
     state.ready = true; state.trouble = '';
     console.log('[start] sign-in is open');
+    await prepareSearch();
     if (r.sealed) state.verified = { chains: r.chains, bad: 0, at: new Date().toISOString() };
     else {
       await new Promise(done => setTimeout(done, DEV ? 0 : 30000));      // let the first pages load before a query that reads the whole ledger
@@ -477,6 +566,7 @@ http.createServer(async (req, res) => {
         } catch (e) { console.error('[sign-in] ' + quiet(e)); return json(res, 503, { ok: false, error: 'Sign-in is not available right now. Try again in a few minutes' }); }
       }
       if (url === '/api/me') return json(res, 200, { user: me });
+      if ((url === '/api/search' || url === '/api/suggest') && !mayLook(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim())) return json(res, 429, { error: 'Too many searches. Try again in a minute' });
       const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);
       const out = url === '/ledger.json' ? await api.ledger()
         : name === 'feed' ? await api.feed(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
@@ -484,7 +574,7 @@ http.createServer(async (req, res) => {
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
         : name === 'stats' ? await api.stats()
         : name === 'suggest' ? await pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS)
-        : name === 'search' ? await api.search(site, arg('q')) : undefined;
+        : name === 'search' ? await api.search(site, arg('q'), me, arg('full') === '1') : undefined;
       return out === undefined ? json(res, 404, { error: 'No such address' }) : out === null ? json(res, 404, { error: 'Not found' }) : json(res, 200, out);
     }
     let file = FILES[url] || path.join(WEB, path.normalize(url));

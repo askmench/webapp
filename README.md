@@ -62,6 +62,18 @@ Each reference also becomes a link chain of its own, typed by the character in f
 
 `/stats` shows the totals and every type of link with its count, read from the ledger's own type tree and checked every five seconds.
 
+## Search
+
+Search runs on PostgreSQL's own text indexes; no outside search engine is involved. `GET /api/search?q=` answers with people and posts, and `full=1` with whole cards.
+
+- Three passes for each, cheapest first: the name itself (exact, then starting with what was typed), the words in names and titles, the words in bios and in the text of posts. Every word typed may be the start of a longer one, so results follow the typing.
+- `mench.words()` splits a joined name into its words, so "atlas camp" finds `@AtlasCamp`.
+- `@` in front looks at people only, `#` at posts only, and a number finds the user or the post with that id.
+- When almost nothing is found, names spelled nearly the same are offered. This uses the `pg_trgm` extension where the database has it, and is skipped where it does not.
+- Posts are chosen first and checked for access after, so a post with a limit is found only by its author and the members in `ADMINS`.
+
+The function and the indexes are in `db/schema.sql`, and the server creates them at its start if they are missing.
+
 ## Who sees what
 
 | What | Who |

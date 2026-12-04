@@ -199,6 +199,46 @@
     box.hidden = !box.hidden; btn.setAttribute('aria-expanded', String(!box.hidden));
   }
 
+  /* ---------- search: results while typing, under the search box and on Explore ---------- */
+  const wordsOf = text => (String(text).toLowerCase().replace(/^[@#]\s*/, '').match(/[\p{L}\p{N}]+/gu) || []).slice(0, 8);
+  function mark(text, words) {                              // the typed words, marked where a word of the text starts with one
+    text = String(text || '');
+    if (!words.length) return esc(text);
+    const re = new RegExp('(^|[^\\p{L}\\p{N}])(' + words.join('|') + ')', 'giu');
+    let out = '', at = 0, m;
+    while ((m = re.exec(text))) { const from = m.index + m[1].length; out += esc(text.slice(at, from)) + '<mark>' + esc(m[2]) + '</mark>'; at = from + m[2].length; if (!m[0]) re.lastIndex++; }
+    return out + esc(text.slice(at));
+  }
+  const fd = { seq: 0, timer: 0, at: -1 };
+  function closeFound() { fd.at = -1; fd.seq++; clearTimeout(fd.timer); const box = $('found'); if (box) { box.hidden = true; box.innerHTML = ''; } }
+  async function find(input) {
+    const text = input.value.trim(), box = $('found');
+    if (!box) return;
+    if (text.replace(/^[@#]/, '').length < 2 && !/^[@#]?\d$/.test(text)) return closeFound();
+    const mine = ++fd.seq;
+    let r; try { r = await get('/api/search?q=' + encodeURIComponent(text)); } catch (e) { return; }
+    if (mine !== fd.seq || input.value.trim() !== text) return;          // a newer keystroke has taken over
+    const words = wordsOf(text); let k = 0;
+    const row = (href, pic, title, sub) => '<a class="fr" role="option" id="fr' + (k++) + '" href="' + href + '">' + pic + '<div><b>' + title + '</b><span>' + sub + '</span></div></a>';
+    box.innerHTML = (r.fuzzy ? '<p class="tip">Nothing by that exact name. These are close:</p>' : '')
+      + (r.users.length ? '<h3>People and sources</h3>' + r.users.map(u => row('/@' + esc(u.handle), avatar(u, 's'), mark(u.name || u.handle, words), '@' + mark(u.handle, words))).join('') : '')
+      + (r.posts.length ? '<h3>Posts</h3>' + r.posts.map(p => row('/' + esc(p.hashtag), '<span class="av s sq">#</span>', mark(p.title || '#' + p.hashtag, words), '#' + mark(p.hashtag, words) + (p.snippet ? ' · ' + mark(p.snippet, words) : ''))).join('') : '')
+      + (!r.users.length && !r.posts.length ? '<p class="tip">Nothing found for “' + esc(text) + '”.</p>' : '')
+      + '<a class="fr all" role="option" id="fr' + (k++) + '" href="/explore?q=' + encodeURIComponent(text) + '">' + icon('search') + '<div><b>See all results</b></div></a>';
+    fd.at = -1; box.hidden = false;
+  }
+  let xs = 0, xt = 0;
+  async function exploreHtml(text) {
+    const t = String(text || '').trim();
+    if (t.replace(/^[@#]/, '').length < 2 && !/^[@#]?\d$/.test(t)) return empty('Search ' + SITE.name, 'Find a person or a source by name or handle, and a post by its hashtag, its title or its words. Start with @ or # to look at one kind only.');
+    const r = await get('/api/search?full=1&q=' + encodeURIComponent(t)), words = wordsOf(t);
+    return (r.fuzzy ? '<div class="sample">Nothing by that exact name. These are close.</div>' : '')
+      + r.users.map(u => '<a class="post" href="/@' + esc(u.handle) + '">' + avatar(u) + '<div><div class="who"><b>' + mark(u.name || u.handle, words) + '</b><span>@' + mark(u.handle, words) + (u.posts ? ' · ' + n(u.posts) + (u.posts === 1 ? ' post' : ' posts') : '') + '</span></div>'
+        + (u.bio ? '<div class="dim clamp">' + mark(u.bio, words) + '</div>' : '') + '</div></a>').join('')
+      + r.posts.map(card).join('')
+      + (!r.users.length && !r.posts.length ? empty('No results', 'Nothing matches “' + t + '”. Try fewer or different words.') : '');
+  }
+
   /* ---------- views ---------- */
   let ready = null;                                         // what a view wants done once its HTML is on the page
   const views = {
@@ -265,10 +305,9 @@
     },
     async explore() {
       const text = new URLSearchParams(location.search).get('q') || '';
-      const r = text.trim().length >= 2 ? await get('/api/search?q=' + encodeURIComponent(text)) : { posts: [], users: [] };
-      return head('Explore') + '<form class="note" data-search><input class="field" name="q" value="' + esc(text) + '" placeholder="Search posts and people" aria-label="Search posts and people"></form>'
-        + r.users.map(u => '<a class="post" href="/@' + esc(u.handle) + '">' + avatar(u) + '<div><b>' + esc(u.name || u.handle) + '</b><br><span class="dim">@' + esc(u.handle) + '</span></div></a>').join('')
-        + r.posts.map(card).join('') + (text && !r.posts.length && !r.users.length ? empty('No results', 'Try a different word.') : !text ? empty('Search ' + SITE.name, 'Find a post by its hashtag or first line, or a person by name.') : '');
+      ready = () => { const box = $('xq'); if (box && window.matchMedia('(pointer: fine)').matches) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } };
+      return head('Explore') + '<form class="note" data-search role="search"><input class="field" id="xq" name="q" type="search" value="' + esc(text) + '" placeholder="Search people and posts" aria-label="Search people and posts" autocomplete="off"></form>'
+        + '<div id="xres" aria-live="polite">' + await exploreHtml(text) + '</div>';
     },
     async ledger() {
       const l = await get('/ledger.json');
@@ -405,7 +444,44 @@
       }
     } catch (err) { msg.textContent = 'That did not go through. Try again in a moment.'; }
   });
-  document.addEventListener('submit', e => { if (e.target.matches('[data-search]')) { e.preventDefault(); go('/explore?q=' + encodeURIComponent(new FormData(e.target).get('q') || '')); } });
+  document.addEventListener('submit', e => {
+    if (!e.target.matches('[data-search]')) return;
+    e.preventDefault(); closeFound();
+    const text = String(new FormData(e.target).get('q') || '');
+    if (e.target.querySelector('#xq')) return;              // on Explore the results already follow the typing
+    go('/explore?q=' + encodeURIComponent(text));
+  });
+  document.addEventListener('input', e => {
+    if (e.target.id === 'q') { clearTimeout(fd.timer); fd.timer = setTimeout(() => find(e.target), 140); }
+    if (e.target.id === 'xq') {
+      const text = e.target.value; clearTimeout(xt);
+      xt = setTimeout(async () => {
+        const mine = ++xs; history.replaceState(null, '', '/explore' + (text.trim() ? '?q=' + encodeURIComponent(text.trim()) : ''));
+        let html; try { html = await exploreHtml(text); } catch (err) { return; }
+        if (mine === xs && $('xres')) $('xres').innerHTML = html;
+      }, 180);
+    }
+  });
+  document.addEventListener('focusin', e => { if (e.target.id === 'q' && e.target.value.trim().length >= 2 && $('found').hidden) find(e.target); });
+  document.addEventListener('keydown', e => {
+    const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    if ((e.key === '/' && !typing && !e.metaKey && !e.ctrlKey) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {       // "/" or Cmd-K: go to the search box
+      e.preventDefault();
+      const box = $('q'), there = $('xq');
+      if (there) there.focus(); else if (box && box.offsetParent) { box.focus(); box.select(); } else go('/explore');
+      return;
+    }
+    if (e.target.id !== 'q') return;
+    const rows = [...document.querySelectorAll('#found .fr')];
+    if (e.key === 'Escape') { closeFound(); e.target.blur(); }
+    else if (rows.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      fd.at = e.key === 'ArrowDown' ? (fd.at + 1) % rows.length : (fd.at <= 0 ? rows.length : fd.at) - 1;
+      rows.forEach((r, k) => { if (k === fd.at) { r.setAttribute('aria-selected', 'true'); r.scrollIntoView({ block: 'nearest' }); } else r.removeAttribute('aria-selected'); });
+      e.target.setAttribute('aria-activedescendant', 'fr' + fd.at);
+    } else if (e.key === 'Enter' && fd.at >= 0 && rows[fd.at]) { e.preventDefault(); const href = rows[fd.at].getAttribute('href'); closeFound(); e.target.blur(); go(href); }
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('.search') || e.target.closest('#found a')) closeFound(); });
 
   /* writing: typing, the list of names, the keyboard, and publishing */
   document.addEventListener('input', e => {
@@ -458,7 +534,7 @@
   window.addEventListener('popstate', render);
 
   const profile = '/@' + esc(SITE.handle);
-  $('side').innerHTML = '<form class="search" data-search><input name="q" placeholder="Search" aria-label="Search"></form>'
+  $('side').innerHTML = '<form class="search" data-search role="search"><input id="q" name="q" type="search" placeholder="Search" aria-label="Search people and posts" autocomplete="off" aria-controls="found"><div class="found" id="found" role="listbox" hidden></div></form>'
     + '<div class="card"><h2>' + esc(SITE.name) + '</h2><div class="li"><div>' + esc(SITE.tagline || 'A home on the open ledger.') + '</div></div><a class="li" href="' + profile + '"><div class="dim">@' + esc(SITE.handle) + '</div></a></div>'
     + '<div class="card"><h2>How it works</h2><div class="li"><div>Every <b>#hashtag</b> is one post and every <b>@handle</b> is one source. Open a post and its author decides what you discover next.</div></div><a class="li" href="/stats"><div class="dim">See the ledger live</div></a></div>'
     + '<div class="foot">' + (SITE.host === 'mench.com' ? '' : '<span>Powered by <a href="https://mench.com" target="_blank" rel="noopener">mench.com</a></span>') + '<a href="https://github.com/askmench/webapp" target="_blank" rel="noopener">Open source</a></div>';

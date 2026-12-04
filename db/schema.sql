@@ -125,6 +125,18 @@ CREATE INDEX links_user_post ON mench.links (user_in, post_in DESC) WHERE user_i
 CREATE INDEX links_member    ON mench.links (user_out, user_in)   WHERE user_out IS NOT NULL;  -- is this user under that user; everything a user is under
 CREATE INDEX links_under     ON mench.links (user_in, num)        WHERE user_out IS NOT NULL;  -- everyone under a user; find a user by a blind index (email, API key)
 
+-- Search, on PostgreSQL's own text indexes. mench.words() gives the words inside a name ("AtlasCamp2025" is "atlas camp 2025").
+-- It is used inside two of the indexes, so its definition must not change once they exist.
+-- The server creates the same function and indexes at its start if they are missing, and, where the database offers pg_trgm,
+-- three more for names spelled nearly the same (users_handle_like, users_name_like, posts_hashtag_like).
+CREATE FUNCTION mench.words(name text) RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE AS
+$f$ SELECT lower(regexp_replace(regexp_replace(regexp_replace(coalesce($1, ''), '([a-z0-9])([A-Z])', '\1 \2', 'g'), '([A-Z])([A-Z][a-z])', '\1 \2', 'g'), '([A-Za-z])([0-9])', '\1 \2', 'g')) $f$;
+CREATE INDEX users_name_search ON mench.users USING gin (to_tsvector('simple', mench.words(handle) || ' ' || lower(handle) || ' ' || coalesce(name, '')));   -- a user by handle or name
+CREATE INDEX users_bio_search  ON mench.users USING gin (to_tsvector('simple', coalesce(bio, '')));                                                         -- a user by the words of their bio
+CREATE INDEX posts_name_search ON mench.posts USING gin (to_tsvector('simple', mench.words(hashtag) || ' ' || lower(hashtag) || ' ' ||                      -- a post by hashtag or title: the title is its
+  coalesce(btrim(substring(left(body, 4000) from '(?n)^(?![ \t]*[-+!?:;.,|=_~^*]?[@#][0-9]+(?![A-Za-z0-9]))[ \t]*([^ \t\n].*)$'), E' \t\r'), '')));        -- first line of text that is not a reference by id
+CREATE INDEX posts_text_search ON mench.posts USING gin (to_tsvector('simple', coalesce(body, '')));                                                        -- a post by the words in it
+
 -- ---------------------------------------------------------------------------
 -- 4. PROJECTION: ledger -> caches
 -- ---------------------------------------------------------------------------
