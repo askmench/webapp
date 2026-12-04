@@ -368,7 +368,7 @@ const api = {
     const nexts = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = $1 AND l.type = $2 ORDER BY l.num NULLS LAST, l.id`, [p.id, T.next, LIMITS]);
     const prev = await q(`SELECT p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine, admin]);
     const marks = (await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND type = $2 AND user_in = ANY($3)`, [p.id, T.mention, [T.single, T.multi, T.text, T.required, T.startUser]])).map(x => Number(x.user_in));
-    const [size] = await q(`SELECT count(*) AS n FROM mench.tree($1, ARRAY[$2]::bigint[])`, [p.id, T.next]);
+    const [size] = await q(`SELECT count(DISTINCT id) AS n FROM mench.tree($1, ARRAY[$2]::bigint[])`, [p.id, T.next]);
     const open = nexts.filter(n => n.open || Number(n.creator) === mine || admin), shown = await present(open);
     // The post's own menu, as the ledger lays it out (@IdeationMenu): its entries, in its order, under their own names.
     //   @Quoted "Replies"      the posts that link to this one (its author and administrators: the ledger asks a superpower for it)
@@ -593,7 +593,7 @@ const api = {
     let example = null;
     try {
       const lead = (await api.feed(site)).posts.find(p => p.counts.next > 0 && !p.limited);
-      if (lead) example = { hashtag: lead.hashtag, title: lead.title, posts: Number((await q(`SELECT count(*) AS n FROM mench.tree($1, ARRAY[$2]::bigint[])`, [lead.id, T.next]))[0].n) };
+      if (lead) example = { hashtag: lead.hashtag, title: lead.title, posts: Number((await q(`SELECT count(DISTINCT id) AS n FROM mench.tree($1, ARRAY[$2]::bigint[])`, [lead.id, T.next]))[0].n) };
     } catch (e) { console.error('[about] ' + e.message); }
     const data = { chains: s.chains, users: s.users, posts: s.posts, links: s.links, voided: s.voided, last: s.last,
       tail: tail.reverse().map(r => ({ id: String(r.id), hash: r.hash })),
@@ -629,16 +629,16 @@ const api = {
     const cards = new Map((await present(rows)).map(c => [String(c.id), c])), kids = new Map();
     for (const e of edges) if (e.parent !== null) { const k = String(e.parent); if (!kids.has(k)) kids.set(k, []); if (!kids.get(k).includes(String(e.id))) kids.get(k).push(String(e.id)); }
     const out = [], seen = new Set();
-    const walk = (id, depth) => {                            // depth first, in the order the author set
+    const walk = (id, depth, parent) => {                    // depth first, in the order the author set; a post met again is listed once, under its first parent
       const c = cards.get(id);
       if (!c || seen.has(id)) return;
       seen.add(id);
       const may = !c.limited || c.author.id === mine || admin, next = may ? (kids.get(id) || []).filter(k => cards.has(k)) : [];
-      out.push(may ? { id: c.id, hashtag: c.hashtag, depth, title: c.title, text: c.text, known: c.known, time: c.time, author: { handle: c.author.handle, name: c.author.name }, limited: c.limited, next: next.map(k => cards.get(k).hashtag) }
-        : { id: c.id, hashtag: c.hashtag, depth, limited: true, closed: true, next: [] });
-      for (const k of next) walk(k, depth + 1);
+      out.push(may ? { id: c.id, hashtag: c.hashtag, depth, parent, title: c.title, text: c.text, known: c.known, time: c.time, author: { handle: c.author.handle, name: c.author.name }, limited: c.limited, next: next.map(k => cards.get(k).hashtag) }
+        : { id: c.id, hashtag: c.hashtag, depth, parent, limited: true, closed: true, next: [] });
+      for (const k of next) walk(k, depth + 1, c.hashtag);
     };
-    walk(String(root.id), 0);
+    walk(String(root.id), 0, null);
     return { root: root.hashtag, count: out.length, more: ids.length < new Set(edges.map(e => String(e.id))).size, posts: out };
   },
   // Search people and posts with PostgreSQL's own text indexes; nothing outside the database is asked.

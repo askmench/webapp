@@ -120,6 +120,7 @@ A user, a post or a link carries a dropdown where the reader may change it. The 
 |---|---|
 | `@SourceEditor` User Editor | Handle, name, picture and words of a user. Opened on a link between two users, it also holds that link's type, value and number. |
 | `@IdeaEditor` Post Editor | Opens the post in `/new?edit=`. A post's references to users and posts are written in its text, and that is where they are changed. |
+| `@TreeMap` Tree Map | The whole tree a post leads to, nested in the author's order, in a window. A post reached from two places sits under the first and is named again under the second. For the post's author and administrators. |
 | `@Unlink` Unlink | Voids a link between two users, or a view. |
 | `@SourceDeleted` Deleted Users | Removes a user: every link it has is voided, then the user. |
 | `@DeleteIdea` Delete Post | Removes a post: every link to it and from it is voided, then the post. |

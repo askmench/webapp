@@ -144,11 +144,11 @@
      ledger's own (the eight lists under @Dropdowns), each under its user's name and picture; the page shows the entries
      it can carry out for this reader. An administrator may use them all, a member edits their own profile, an author
      edits and removes their own post. The server decides again when it is asked. */
-  const LACKS = { editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times' };      // the picture to fall back on
+  const LACKS = { treeMap: 'list-ul', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times' };      // the picture to fall back on
   const mayDo = (does, c) => !!ME && (
     does === 'editUser' ? !!c.user && (!!ME.admin || !!c.own)
     : does === 'removeUser' ? !!c.user && !!ME.admin && !c.own
-    : does === 'editPost' || does === 'removePost' ? !!c.post && (!!ME.admin || !!c.mine)
+    : does === 'editPost' || does === 'removePost' || does === 'treeMap' ? !!c.post && (!!ME.admin || !!c.mine)
     : does === 'unlink' ? !!c.link && !!ME.admin && (!!c.between || !!c.view) : false);
   const dd = (kind, c) => {
     const m = (LEDGER.menus || {})[kind];
@@ -207,7 +207,7 @@
     return d;
   }
   const fl = (id, label, input, hint) => '<label class="fl" for="' + id + '"><span>' + esc(label) + '</span>' + input + (hint ? '<small>' + hint + '</small>' : '') + '</label>';
-  const dlgEnd = (button, bad, plain) => '<p class="err" role="alert" hidden></p><div class="dlgbtns"><button type="button" class="btn line" data-close>' + esc(W('CancelEditing')) + '</button>'
+  const dlgEnd = (button, bad, plain) => '<p class="err" role="alert" hidden></p><div class="dlgbtns"><button type="button" class="btn line" data-close>' + esc(button ? W('CancelEditing') : W('Back')) + '</button>'
     + (button ? '<button type="submit" class="btn' + (bad ? ' bad' : '') + '">' + (plain || '') + esc(button) + '</button>' : '') + '</div>';
   const sayIn = (form, text) => { const p = form.querySelector('.err'); if (p) { p.textContent = text; p.hidden = !text; } };
 
@@ -215,6 +215,7 @@
     if (does === 'editPost') return go('/new?edit=' + encodeURIComponent(c.post));
     const entry = entryOf(c.k, does);
     try {
+      if (does === 'treeMap') return treeMap(entry, c.post);
       if (does === 'editUser') {
         const ed = await get('/api/manage/user/' + encodeURIComponent(c.user) + (c.link && c.between ? '?link=' + encodeURIComponent(c.link) : ''));
         if (!ed) return toast('@' + c.user + ' no longer exists');
@@ -247,6 +248,34 @@
         + dlgEnd(entry.name, true), { save: user ? 'removeUser' : 'removePost', id: r.id, name: r.name });
     } catch (e) { toast(e.message); }
   }
+  // The whole tree of a post in one view: every post it leads to, nested as the author ordered them. A post reached from two
+  // places sits under the first and is named again where it is reached once more. A press on a post opens it.
+  async function treeMap(entry, tag) {
+    const d = dialog(entry.name, coverIcon(entry.cover, LACKS.treeMap), '<p class="say dim">Reading the tree…</p>' + dlgEnd(''), {});
+    d.classList.add('wide');
+    const t = await get('/api/tree/' + encodeURIComponent(tag));
+    if (!d.open) return;
+    if (!t) { d.querySelector('.say').textContent = '#' + tag + ' no longer exists.'; return; }
+    const kids = new Map(), deepest = Math.max(0, ...t.posts.map(p => p.depth));
+    for (const p of t.posts) { const k = p.parent || ''; if (!kids.has(k)) kids.set(k, []); kids.get(k).push(p); }
+    const node = p => {
+      const under = kids.get(p.hashtag) || [], again = (p.next || []).filter(h => !under.some(u => u.hashtag === h));
+      const row = '<span class="tn"><a href="/' + esc(p.hashtag) + '" data-tree-go>' + (p.closed ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</a>'
+        + '<span class="dim">#' + esc(p.hashtag) + (p.limited && !p.closed ? ' · ' + icon('lock') + ' Limited' : '') + (under.length ? ' · ' + under.length + (under.length === 1 ? ' step' : ' steps') : '') + '</span></span>';
+      const rest = again.map(h => '<li class="again"><a href="/' + esc(h) + '" data-tree-go>' + icon('redo') + ' #' + esc(h) + '</a><span class="dim"> also reached from here</span></li>').join('');
+      return '<li>' + (under.length || rest ? '<details open><summary>' + row + '</summary><ul>' + under.map(node).join('') + rest + '</ul></details>' : '<span class="leaf">' + row + '</span>') + '</li>';
+    };
+    const root = (kids.get('') || [])[0];
+    d.querySelector('form').innerHTML = '<h2>' + coverIcon(entry.cover, LACKS.treeMap) + '<span>' + esc(entry.name) + '</span></h2>'
+      + '<p class="say">' + n(t.count) + (t.count === 1 ? ' post' : ' posts') + ', ' + (deepest + 1) + (deepest ? ' levels' : ' level') + ' deep, starting at <b>#' + esc(t.root) + '</b>.' + (t.more ? ' Only the first ' + n(t.count) + ' are shown.' : '') + '</p>'
+      + '<p class="treebtns"><button type="button" class="btn line small" data-tree-all="1">Open all</button><button type="button" class="btn line small" data-tree-all="0">Close all</button></p>'
+      + '<ul class="tree" role="tree">' + (root ? node(root) : '') + '</ul>' + dlgEnd('');
+  }
+  document.addEventListener('click', e => {
+    const all = e.target.closest('[data-tree-all]'), to = e.target.closest('[data-tree-go]');
+    if (all) { e.preventDefault(); document.querySelectorAll('#dlg .tree details').forEach(x => { x.open = all.dataset.treeAll === '1'; }); }
+    if (to) { e.preventDefault(); e.stopPropagation(); const d = $('dlg'); if (d) d.close(); go(to.getAttribute('href')); }
+  }, true);
   document.addEventListener('input', e => { if (e.target.id === 'ec') { const box = $('ecp'); if (box) box.innerHTML = avatar({ cover: e.target.value, name: ($('en') || {}).value || '?' }); } });
   document.addEventListener('submit', async e => {
     const form = e.target.closest('#dlg form');

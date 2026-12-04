@@ -16,7 +16,7 @@
 const USER = 12274, POST = 12273, VOID = 44395, INCLUDE = 4230;
 const DROPDOWNS = 14980;                                     // @Dropdowns: lists the eight dropdowns
 const WHERE = { 11047: 'post', 14955: 'postLink', 32069: 'postView', 28787: 'postUser', 12887: 'user', 14956: 'userLink', 32070: 'userView', 28792: 'userPost' };
-const DOES = { 31912: 'editUser', 31911: 'editPost', 10673: 'unlink', 42649: 'removeUser', 42648: 'removePost' };   // the entries this code knows how to carry out
+const DOES = { 31912: 'editUser', 31911: 'editPost', 44335: 'treeMap', 10673: 'unlink', 42649: 'removeUser', 42648: 'removePost' };   // the entries this code knows how to carry out
 const LOCKED = 42125;                                        // @HandleLocked: an address or the code depends on the handle of a user listed here
 const DOMAINS = 14870;                                       // @chainuserdomain: a user listed here with a host name is a site
 const CONTACT = [3288, 4783];                                // @EmailAddress, @Phone: a member's sealed contact, written when they sign in or sign up
