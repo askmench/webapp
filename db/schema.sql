@@ -285,6 +285,13 @@ CREATE FUNCTION mench.verify() RETURNS TABLE (chains bigint, bad bigint) LANGUAG
   FROM (SELECT x AS c, lag(x.hash) OVER (ORDER BY x.id) AS before FROM mench.chains x) s
 $$;
 
+-- The ledger as a person reads it. Ids are the names of things and never change, so they have gaps:
+-- position counts every chain from 1, and previous is the hash each chain was built on (the first follows 64 zeros).
+CREATE VIEW mench.ledger AS
+  SELECT row_number() OVER (ORDER BY id) AS position, id, time, domain, creator, type, user_in, user_out, post_in, post_out, num, voids,
+         encode(coalesce(lag(hash) OVER (ORDER BY id), decode(repeat('00', 32), 'hex')), 'hex') AS previous, encode(hash, 'hex') AS hash, value
+    FROM mench.chains;
+
 -- Empty the three caches and rebuild them from the ledger alone.
 CREATE FUNCTION mench.rebuild() RETURNS bigint LANGUAGE plpgsql AS $$
 DECLARE c mench.chains; n bigint := 0;

@@ -1,0 +1,213 @@
+// Writing posts. A member types names (@handle, #hashtag). The ledger stores ids (@1, #107766), so a handle or a
+// hashtag can change without breaking a reference; names are put back whenever a post is shown.
+// The grammar is the engine's. What each prefix means (":@" opens a post only to people under that user,
+// "+#" is a public reply, and so on) is not written here: it is read from the ledger's own type tree.
+'use strict';
+const Mench = require('./engine/mench.js');
+
+const KIND = { follows: 32292, views: 31777, mentions: 13550, ideas: 4486 };   // the four kinds of link: each is a user that lists its types
+const GROUPS = 3470452, INCLUDE = 4230, POST = 12273, VOID = 44395;
+class Say extends Error {}                                  // something to tell the member, not a fault
+
+/* ---------- names: the ledger stores references as ids, these put the names back ---------- */
+const REF = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])(\d+)(?![A-Za-z0-9])/g;
+async function lookup(q, texts, userIds = []) {
+  const pids = new Set(), uids = new Set(userIds.map(Number));
+  for (const t of texts) for (const m of String(t || '').matchAll(REF)) (m[3] === '#' ? pids : uids).add(Number(m[4]));
+  const [ps, us] = await Promise.all([
+    pids.size ? q('SELECT id, hashtag FROM mench.posts WHERE id = ANY($1)', [[...pids]]) : [],
+    uids.size ? q('SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)', [[...uids]]) : []]);
+  return { pn: new Map(ps.map(x => [Number(x.id), x.hashtag])), un: new Map(us.map(x => [Number(x.id), x])) };
+}
+const named = (text, { pn, un }, seen) => String(text || '').replace(REF, (all, lead, prefix, sign, id) => {
+  const name = sign === '#' ? pn.get(Number(id)) : (un.get(Number(id)) || {}).handle;
+  if (name && seen) seen.add(sign + name);                  // which names in a text are real references
+  return name ? lead + prefix + sign + name : all;
+});
+// A post's title, in SQL: its first line that has text and does not open with a reference by id (such a line wires the post).
+const TITLE = col => `btrim(substring(left(${col}, 4000) from '(?n)^(?![ \\t]*[-+!?:;.,|=_~^*]?[@#][0-9]+(?![A-Za-z0-9]))[ \\t]*([^ \\t\\n].*)$'), E' \\t\\r')`;
+
+/* ---------- the type tree: kinds, their types, and the prefix each type is written with ---------- */
+let tree = null;
+async function types(q) {
+  if (tree && Date.now() - tree.at < 300000) return tree;
+  const heads = await q(`SELECT id, handle, name FROM mench.users WHERE id = ANY($1)`, [Object.values(KIND)]);
+  const rows = await q(`SELECT l.user_in AS kind, l.user_out AS id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio,
+      (SELECT g.name FROM mench.links gl JOIN mench.users g ON g.id = gl.user_in
+         JOIN mench.links gg ON gg.user_out = g.id AND gg.user_in = $2 AND gg.type = $3 AND gg.post_in IS NULL AND gg.post_out IS NULL
+        WHERE gl.user_out = l.user_out AND gl.type = $3 AND gl.post_in IS NULL AND gl.post_out IS NULL ORDER BY gg.num NULLS LAST LIMIT 1) AS grp
+    FROM mench.links l JOIN mench.users u ON u.id = l.user_out
+    WHERE l.user_in = ANY($1) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [Object.values(KIND), GROUPS, INCLUDE]);
+  const kinds = Object.entries(KIND).map(([key, id]) => ({ key, id, name: (heads.find(h => Number(h.id) === id) || {}).name || key, types: [] }));
+  const byId = new Map(), ref = { '@': new Map(), '#': new Map(), user: new Map() };
+  for (const r of rows) {
+    const kind = kinds.find(k => k.id === Number(r.kind)), m = /^([+\-!?:;.,|=_~^*x]?)([@#])$/.exec(r.cover);     // a reference type's cover is its prefix and its sign
+    const t = { id: Number(r.id), kind: kind.key, handle: r.handle, name: r.name, group: r.grp || '', about: r.bio.split('\n')[0],
+      prefix: m ? (m[1] === 'x' ? '=' : m[1]) : null, sign: m ? m[2] : null, icon: m ? '' : r.cover };
+    kind.types.push(t); byId.set(t.id, t);
+    if (m && kind.key === 'mentions' && t.sign === '@') ref['@'].set(t.prefix, t);        // in a post: # to @
+    if (m && kind.key === 'ideas' && t.sign === '#') ref['#'].set(t.prefix, t);           // in a post: # to #
+    if (m && kind.key === 'follows' && t.sign === '@') ref.user.set(t.prefix, t);         // in a profile: @ to @
+  }
+  tree = { at: Date.now(), kinds, byId, ref, refIds: [...ref['@'].values(), ...ref['#'].values()].map(t => t.id) };
+  return tree;
+}
+
+/* ---------- reading what a member typed ---------- */
+// Look up every name and id in the text, then let the engine read it against just those.
+async function parse(q, text) {
+  const t = await types(q), names = { '@': new Set(), '#': new Set() }, ids = { '@': new Set(), '#': new Set() };
+  for (const ln of Mench.tokenize(text)) for (const s of ln.segs) {
+    if (!s.ref) continue;
+    if (/^[0-9]+$/.test(s.name)) { if (s.name.length <= 15) ids[s.sign].add(s.name); } else names[s.sign].add(s.name.toLowerCase());
+  }
+  const [us, ps] = await Promise.all([
+    names['@'].size + ids['@'].size ? q(`SELECT id, handle, name, cover FROM mench.users WHERE lower(handle) = ANY($1) OR id = ANY($2::bigint[])`, [[...names['@']], [...ids['@']]]) : [],
+    names['#'].size + ids['#'].size ? q(`SELECT id, hashtag, creator, ${TITLE('body')} AS title FROM mench.posts WHERE lower(hashtag) = ANY($1) OR id = ANY($2::bigint[])`, [[...names['#']], [...ids['#']]]) : []]);
+  const tn = await lookup(q, ps.map(p => p.title));
+  const users = new Map(us.map(u => [Number(u.id), { id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', voided_by: null }]));
+  const posts = new Map(ps.map(p => [Number(p.id), { id: Number(p.id), hashtag: p.hashtag, creator: Number(p.creator), title: named(p.title || '', tn), voided_by: null }]));
+  const byHandle = new Map([...users.values()].map(u => [u.handle.toLowerCase(), u])), byTag = new Map([...posts.values()].map(p => [p.hashtag.toLowerCase(), p]));
+  const parsed = Mench.read({ users, posts, user: n => byHandle.get(String(n).replace(/^@/, '').toLowerCase()), post: n => byTag.get(String(n).replace(/^#/, '').toLowerCase()) }, text);
+  parsed.refs = parsed.refs.filter(s => {                    // a prefix means something only when this ledger has a type for it
+    s.as = t.ref[s.sign].get(s.prefix);
+    if (!s.as) { s.ref = false; s.text = s.prefix + s.sign + s.name; }
+    return !!s.as;
+  });
+  for (const ln of parsed.lines) {                           // a line wires the post only if what it opens with is still a reference
+    const first = ln.segs.findIndex(s => s.ref);
+    ln.structural = !ln.code && first >= 0 && ln.segs.slice(0, first).every(s => !(s.text || '').trim());
+  }
+  parsed.title = (parsed.lines.find(l => !l.structural && l.raw.trim()) || { raw: '' }).raw.trim();
+  return parsed;
+}
+
+const baseTag = title => {
+  let base = String(title).replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('').slice(0, 40);
+  if (base.length < 3 || !/[A-Za-z]/.test(base)) base = 'Post' + base;
+  return base;
+};
+async function freeTag(q, base) {                           // the hashtag itself if nobody has it, otherwise with the next number
+  const taken = new Set((await q(`SELECT lower(hashtag) AS h FROM mench.posts WHERE lower(hashtag) = lower($1) OR lower(hashtag) ~ ('^' || lower($1) || '[0-9]{1,5}$')`, [base])).map(r => r.h));
+  let name = base, n = 1;
+  while (taken.has(name.toLowerCase())) name = base + (++n);
+  return name;
+}
+const clean = text => String(text ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/^\n+|\n+$/g, '');
+
+/* ---------- a post's reference links: the ones it has, and the one a reference asks for ---------- */
+const num = x => x === null || x === undefined ? null : Number(x);
+async function linksOf(run, post, t) {
+  return (await run(`SELECT id, type, user_in, post_out, num, value FROM mench.links
+    WHERE post_in = $1 AND type = ANY($2) AND user_out IS NULL AND num_nonnulls(user_in, post_out) = 1 ORDER BY num NULLS LAST, id`, [post, t.refIds]))
+    .map(l => ({ id: Number(l.id), type: Number(l.type), user_in: num(l.user_in), post_out: num(l.post_out), num: num(l.num), value: l.value }));
+}
+const wantOf = (r, post) => ({ type: r.as.id, post_in: post, user_in: r.sign === '@' ? r.node.id : null, post_out: r.sign === '#' ? r.node.id : null, value: r.value || null });
+const keyOf = l => l.type + ':' + (l.user_in ?? '') + ':' + (l.post_out ?? '') + ':' + (l.value ?? '');
+
+// What publishing this text would write, without writing anything. When it edits a post, also what the edit adds and removes.
+async function preview(q, text, me, edit) {
+  text = clean(text);
+  if (!text.trim()) return { title: '', hashtag: '', refs: [], problems: [], removes: [], editing: false };
+  const t = await types(q), parsed = await parse(q, text.slice(0, 20000));
+  let current = null;
+  if (edit && me) { [current] = await q(`SELECT id, hashtag, creator FROM mench.posts WHERE id = $1`, [edit]); if (!current || Number(current.creator) !== me.id) current = null; }
+  const before = current ? await linksOf(q, Number(current.id), t) : [], kept = new Set();
+  const refs = parsed.refs.map(s => {
+    const want = s.creates ? null : wantOf(s, current ? Number(current.id) : 0);
+    const same = want && before.find(l => !kept.has(l.id) && keyOf(l) === keyOf(want));
+    if (same) kept.add(same.id);
+    return { sign: s.sign, prefix: s.prefix, type: s.as.name, about: s.as.about, group: s.as.group, creates: !!s.creates, value: s.value || '',
+      id: s.creates ? null : s.node.id, name: s.creates ? s.name : s.sign === '@' ? s.node.handle : s.node.hashtag, title: s.creates ? '' : s.sign === '@' ? s.node.name : s.node.title,
+      hidden: !!parsed.lines[s.line].structural, state: !current ? '' : same ? 'kept' : 'new' };
+  });
+  const gone = before.filter(l => !kept.has(l.id));
+  const [gu, gp] = await Promise.all([
+    gone.some(l => l.user_in) ? q(`SELECT id, handle FROM mench.users WHERE id = ANY($1)`, [gone.filter(l => l.user_in).map(l => l.user_in)]) : [],
+    gone.some(l => l.post_out) ? q(`SELECT id, hashtag FROM mench.posts WHERE id = ANY($1)`, [gone.filter(l => l.post_out).map(l => l.post_out)]) : []]);
+  const removes = gone.map(l => { const ty = t.byId.get(l.type), row = l.user_in ? gu.find(x => Number(x.id) === l.user_in) : gp.find(x => Number(x.id) === l.post_out);
+    return { sign: ty.sign, prefix: ty.prefix, type: ty.name, name: row ? row.handle || row.hashtag : String(l.user_in ?? l.post_out), value: l.value || '' }; });
+  return { title: parsed.title, hashtag: current ? current.hashtag : parsed.title ? await freeTag(q, baseTag(parsed.title)) : '', problems: parsed.problems, refs, removes, editing: !!current };
+}
+
+/* ---------- publishing: one post chain, one link chain for every reference ---------- */
+async function publish(pool, q, { site, me, text, hashtag, edit }) {
+  text = clean(text);
+  if (!text.trim()) throw new Say('Write something first');
+  if (text.length > 20000) throw new Say('That is too long: 20,000 characters at most');
+  const t = await types(q), parsed = await parse(q, text);
+  if (!parsed.title) throw new Say('Add a line of text. A post needs a first line that is not a reference');
+  if (parsed.refs.length > 100) throw new Say('That has too many references: 100 at most');
+  let tag = String(hashtag || '').trim().replace(/^#/, '');
+  if (tag && (!/^[A-Za-z0-9]{1,55}$/.test(tag) || !/[A-Za-z]/.test(tag))) throw new Say('A hashtag is letters and digits only, with at least one letter, 55 at most');
+
+  const client = await pool.connect();
+  const run = async (sql, args) => (await client.query(sql, args)).rows;
+  const add = async c => Number((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_post_out => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`,
+    [site.id, me.id, c.type, c.user_in ?? null, c.post_in ?? null, c.post_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(64167)');                       // the ledger's writer lock, taken first so the checks below stay true
+    let current = null;
+    if (edit) {
+      [current] = await run(`SELECT id, version, hashtag, creator FROM mench.posts WHERE id = $1`, [edit]);
+      if (!current) throw new Say('That post no longer exists');
+      if (Number(current.creator) !== me.id) throw new Say('Only its author can change a post');
+    }
+    if (!tag) tag = current ? current.hashtag : await freeTag(run, baseTag(parsed.title));
+    const holder = (await run(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]))[0];
+    if (holder && (!current || Number(holder.id) !== Number(current.id))) throw new Say('#' + tag + ' is taken. Choose another hashtag');
+
+    const made = new Map();                                                           // a #hashtag nobody has yet becomes a new post of its own
+    for (const r of parsed.refs) {
+      if (!r.creates) continue;
+      const key = r.name.toLowerCase();
+      if (key === tag.toLowerCase()) throw new Say('A post cannot reference itself');
+      if (!made.has(key)) made.set(key, { id: await add({ type: POST, value: '#' + r.name + '\n' + r.name.replace(/([a-z0-9])([A-Z])/g, '$1 $2') }), hashtag: r.name });
+      r.node = made.get(key);
+    }
+    const body = Mench.canonical(parsed, s => s.node.id);                             // every name replaced by its id
+    const chain = await add({ type: POST, post_in: current ? Number(current.id) : null, voids: current ? Number(current.version) : null, value: '#' + tag + '\n' + body });
+    const post = current ? Number(current.id) : chain;
+
+    // links: keep the ones that still stand, add the new ones, void the ones that left
+    const before = current ? await linksOf(run, post, t) : [], kept = new Set();
+    let n = 0, written = 1 + made.size;
+    for (const r of parsed.refs) {
+      const want = { ...wantOf(r, post), num: ++n };
+      if (want.post_out === post) throw new Say('A post cannot reference itself');
+      const same = before.find(l => !kept.has(l.id) && keyOf(l) === keyOf(want));
+      if (same) { kept.add(same.id); if (same.num !== n) { await add({ ...want, voids: same.id }); written++; } }
+      else { await add(want); written++; }
+    }
+    for (const l of before) if (!kept.has(l.id)) { await add({ type: VOID, voids: l.id }); written++; }
+    await client.query('COMMIT');
+    return { id: post, hashtag: tag, chains: written, created: [...made.values()].map(m => m.hashtag) };
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (e.code === '23505') throw new Say('#' + tag + ' is taken. Choose another hashtag');
+    throw e;
+  } finally { client.release(); }
+}
+
+/* ---------- suggestions while typing @ or # ---------- */
+async function suggest(q, sign, text, me, openSql, limits) {
+  const s = String(text || '').toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 40);
+  if (!s) return [];
+  const like = s.replace(/[_]/g, '\\_');
+  // an exact handle first, then handles that start with what was typed, the busiest authors ahead of the rest
+  if (sign === '@') return (await q(`SELECT u.handle, u.name, u.cover FROM mench.users u WHERE lower(u.handle) LIKE $1 OR lower(u.name) LIKE $2
+      ORDER BY (lower(u.handle) = $3) DESC, (lower(u.handle) LIKE $1) DESC, (SELECT count(*) FROM mench.posts p WHERE p.creator = u.id) DESC, length(u.handle), u.handle LIMIT 8`, [like + '%', '%' + like + '%', s]))
+    .map(u => ({ sign: '@', name: u.handle, title: u.name || '', cover: u.cover || '' }));
+  // posts: the best sixty by name first, then only the ones this reader may see (checking every match would be slow)
+  const rows = await q(`SELECT p.hashtag, p.title FROM (
+      SELECT p.id, p.creator, p.hashtag, ${TITLE('p.body')} AS title, (lower(p.hashtag) = $3) AS exact, (lower(p.hashtag) LIKE $1) AS starts
+        FROM mench.posts p WHERE lower(p.hashtag) LIKE $1 OR ($6 AND lower(${TITLE('p.body')}) LIKE $2)
+       ORDER BY exact DESC, starts DESC, length(p.hashtag), p.hashtag LIMIT 60) p
+    WHERE (${openSql.replace('$L', '$4')} OR p.creator = $5)
+    ORDER BY p.exact DESC, p.starts DESC, length(p.hashtag), p.hashtag LIMIT 8`, [like + '%', '%' + like + '%', s, limits, me ? me.id : 0, s.length >= 2]);
+  const names = await lookup(q, rows.map(r => r.title));
+  return rows.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
+}
+
+module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, lookup, named, types, parse, preview, publish, suggest };

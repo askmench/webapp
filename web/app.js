@@ -1,18 +1,20 @@
-/* Mench web app: reads the ledger through the server's API.
-   Addresses: /            the home feed of the site you are on
+/* Mench web app: reads and writes the ledger through the server's API.
+   Addresses: /            the home of the site you are on
               /hashtag     one post; opening it enters discovery mode, where its author's sequence decides what comes next
-              /@handle     one person or source
-              /@handle?tab=all   every post by that person, not only the ones that open a sequence
-              /login, /explore, /ledger   built-in apps, which take precedence over a hashtag of the same name */
+              /@handle     one person or source; ?tab= picks a list: all, mentions, activity, following, followers
+              /new         write a post; /new?edit=hashtag changes one of yours
+              /stats       the ledger in numbers, refreshed every 5 seconds
+              /login, /explore, /ledger   built-in pages, which take precedence over a hashtag of the same name */
 (() => {
   'use strict';
   const SITE = window.MENCH_SITE || { name: 'Mench', handle: 'MENCH' };
   let ME = null;                                           // the signed-in member, or null
-  const APPS = ['explore', 'ledger', 'login', 'new', 'notifications', 'saved'];
+  const APPS = ['explore', 'ledger', 'login', 'new', 'notifications', 'saved', 'stats'];
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
   const get = async path => { const r = await fetch(path, { headers: { accept: 'application/json' } }); if (r.status === 404) return null; if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'The server did not answer'); return r.json(); };
+  const n = x => Number(x || 0).toLocaleString();
 
   /* ---------- icons: the Font Awesome kit when it loads, a small free set otherwise ---------- */
   let kit = false;
@@ -21,88 +23,233 @@
     const d = (window.MENCH_ICONS || {})[name] || (window.MENCH_ICONS || {})[name.replace(/-on$/, '')];
     return d ? '<svg class="ic" viewBox="0 0 ' + d[0] + ' ' + d[1] + '" aria-hidden="true"><path d="' + d[2] + '"/></svg>' : '';
   };
+  const ICON_CLASS = /^fa[a-z]? [a-z0-9 -]+$/;              // a picture kept on the ledger as icon classes, such as "far fa-deer"
   let tries = 0;
   const probe = setInterval(() => {
-    if (window.FontAwesome || window.FontAwesomeKitConfig) { kit = true; clearInterval(probe); render(); } else if (++tries > 20) clearInterval(probe);
+    if (window.FontAwesome || window.FontAwesomeKitConfig) { kit = true; clearInterval(probe); if (route()[0] === 'new') chrome('new'); else render(); } else if (++tries > 20) clearInterval(probe);
   }, 300);
 
   /* ---------- small renderers ---------- */
   const ago = t => { const s = (Date.now() - new Date(t).getTime()) / 1000; if (!(s >= 0)) return ''; return s < 60 ? 'now' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : s < 31536000 ? Math.floor(s / 86400) + 'd' : Math.floor(s / 31536000) + 'y'; };
-  const num = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(n || 0);
+  const num = x => x >= 1e6 ? (x / 1e6).toFixed(1) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(1) + 'K' : String(x || 0);
+  // The picture of a person, a source or a site: an image, an icon, an emoji, or failing those a first letter.
   const avatar = (u, size = '') => {
-    const letter = esc((u.name || u.handle || '?').trim().slice(0, 1).toUpperCase());
-    const pic = /^https:\/\/\S+$/.test(u.cover || '') ? '<img src="' + esc(u.cover) + '" alt="" loading="lazy" data-letter="' + letter + '">' : letter;
-    return '<span class="av ' + size + '">' + pic + '</span>';
+    const c = String(u.cover || '').trim(), letter = esc((u.name || u.handle || '?').trim().slice(0, 1).toUpperCase());
+    const inner = /^(https:\/\/|\/)\S+$/.test(c) ? '<img src="' + esc(c) + '" alt="" loading="lazy" data-letter="' + letter + '">'
+      : ICON_CLASS.test(c) && kit ? '<i class="' + c + '" aria-hidden="true"></i>'
+      : c && c.length <= 16 && !/[\w<>&\s]/.test(c) ? esc(c) : letter;
+    return '<span class="av ' + size + '">' + inner + '</span>';
   };
   const MEDIA = /^https:\/\/\S+\.(jpe?g|png|gif|webp|mp4|webm|mov)(\?\S*)?$/i;
-  function rich(text) {
-    const media = [];
+  function rich(text, known) {                              // known: the references the ledger resolved; without it every name is linked
+    const media = [], real = known ? new Set(known) : null;
     const html = String(text || '').split('\n').map(line => {
       const t = line.trim();
       if (MEDIA.test(t)) { media.push(t); return ''; }
-      return '<p>' + esc(line).replace(/(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9][A-Za-z0-9._]{0,80})/g, (all, lead, prefix, sign, name) => {
-        name = name.replace(/[._]+$/, '');
-        return lead + prefix + '<a class="' + (sign === '#' ? 'tag' : 'at') + '" href="/' + (sign === '@' ? '@' : '') + name + '">' + (sign === '@' ? '@' : '') + name + '</a>';
+      return '<p>' + esc(line).replace(/(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9][A-Za-z0-9._]{0,80})/g, (all, lead, prefix, sign, typed) => {
+        const name = typed.replace(/[._]+$/, ''), tail = typed.slice(name.length);     // a full stop after a name belongs to the sentence
+        if (real && !real.has(sign + name)) return all;
+        return lead + prefix + '<a class="' + (sign === '#' ? 'tag' : 'at') + '" href="/' + (sign === '@' ? '@' : '') + name + '">' + (sign === '@' ? '@' : '') + name + '</a>' + tail;
       }).replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (all, lead, url) => lead + '<a href="' + url + '" rel="noopener nofollow" target="_blank">' + url.replace(/^https?:\/\//, '').slice(0, 48) + '</a>') + '</p>';
     }).join('');
     const shown = media.map(u => '<div class="media">' + (/\.(mp4|webm|mov)(\?|$)/i.test(u) ? '<video src="' + esc(u) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u) + '" alt="" loading="lazy">') + '</div>').join('');
     return { html, media: shown };
   }
+  const via = v => v && v.name ? '<span class="via">' + (v.mark ? '<code>' + esc(v.mark) + '</code>' : '') + esc(v.name) + '</span>' : '';
   function card(p) {
-    const body = rich(p.text.length > 420 ? p.text.slice(0, 420) + '…' : p.text);
+    const body = rich(p.text.length > 420 ? p.text.slice(0, 420) + '…' : p.text, p.known);
     return '<article class="post" data-go="/' + esc(p.hashtag) + '">' + '<a href="/@' + esc(p.author.handle) + '" aria-label="' + esc(p.author.name) + '">' + avatar(p.author) + '</a><div>'
+      + (p.via ? '<div class="ctx">' + via(p.via) + '</div>' : '')
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + (p.pinned ? ' · Pinned' : '') + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div>'
-      + '<div class="text"><p class="t">' + esc(p.title) + '</p>' + body.html + '</div>' + body.media
+      + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + body.media
       + (p.counts.next ? '<div class="seq">' + icon('play') + '<b>Sequence</b><span class="dim">' + p.counts.next + (p.counts.next === 1 ? ' post follows' : ' posts follow') + '</span></div>' : '')
       + '<div class="acts"><span>' + icon('comment') + '</span><span>' + icon('retweet') + ' ' + num(p.counts.next) + '</span><span>' + icon('heart') + ' ' + num(p.counts.likes) + '</span><span>' + icon('chart-bar') + ' ' + num(p.counts.views) + '</span><span>' + icon('bookmark') + '</span></div>'
       + '</div></article>';
   }
-  const more = u => u.more ? '<div class="more"><button class="btn line" data-more="/api/user/' + encodeURIComponent(u.handle) + '?tab=' + u.tab + '&before=' + u.more + '">Show more</button></div>' : '';
   const empty = (title, line) => '<div class="empty"><b>' + esc(title) + '</b>' + esc(line) + '</div>';
-  const head = (title, back) => '<div class="head"><h1>' + (back ? '<a href="/" data-back aria-label="Back">' + icon('arrow-left') + '</a>' : '') + esc(title) + '</h1></div>';
+  const head = (title, back, extra = '') => '<div class="head"><h1>' + (back ? '<a href="/" data-back aria-label="Back">' + icon('arrow-left') + '</a>' : '') + '<span>' + esc(title) + '</span>' + extra + '</h1></div>';
+  const signInFirst = title => head(title) + '<div class="empty"><b>Sign in to ' + (title === 'New post' ? 'post' : 'see this') + '</b><a class="btn" href="/login" style="margin-top:12px">Sign in</a></div>';
+  function toast(text) { document.querySelectorAll('.toast').forEach(x => x.remove()); const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = text; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+
+  /* ---------- a profile's lists: posts, the posts that mention it, what it did, and the users above and below it ---------- */
+  const LABEL = { first: 'First posts', all: 'All posts', mentions: 'Mentions', activity: 'Activity', following: 'Following', followers: 'Followers' };
+  const relRow = r => '<a class="rel" href="/@' + esc(r.handle) + '">' + avatar(r) + '<div><div class="who"><b>' + esc(r.name || r.handle) + '</b><span>@' + esc(r.handle) + ' · ' + ago(r.time) + '</span></div>'
+    + '<div class="ctx">' + via(r.type) + '</div>' + (r.sealed ? '<div class="val dim">' + icon('lock') + ' Sealed</div>' : r.value ? '<div class="val">' + esc(r.value) + '</div>' : '') + '</div></a>';
+  const actRow = r => '<a class="rel" href="/' + esc(r.hashtag) + '"><span class="av sq">#</span><div><div class="who"><b>' + esc(r.title || '#' + r.hashtag) + '</b><span>' + ago(r.time) + '</span></div>'
+    + '<div class="ctx">' + via(r.type) + '<span class="dim">#' + esc(r.hashtag) + (r.chose ? ' · chose #' + esc(r.chose) : '') + '</span></div></div></a>';
+  const listOf = u => u.tab === 'activity' ? u.rows.map(actRow).join('') : u.tab === 'following' || u.tab === 'followers' ? u.rows.map(relRow).join('') : u.posts.map(card).join('');
+  const moreOf = u => u.more ? '<div class="more"><button class="btn line" data-more="/api/user/' + encodeURIComponent(u.handle) + '?tab=' + u.tab + (u.only ? '&type=' + u.only : '') + '&before=' + u.more + '">Show more</button></div>' : '';
+
+  /* ---------- the ledger in numbers ---------- */
+  const DIR = { follows: '@ → @', views: '@ → #', mentions: '# → @', ideas: '# → #' };
+  const typeIcon = t => t.mark ? '<code>' + esc(t.mark) + '</code>' : !ICON_CLASS.test(t.icon || '') ? '' : kit ? '<i class="' + t.icon + '" aria-hidden="true"></i>'
+    : icon((t.icon.match(/fa-[a-z-]+/g) || []).map(x => x.slice(3)).find(x => (window.MENCH_ICONS || {})[x]) || '');
+  const groupsOf = k => { const g = new Map(); for (const t of k.types) { const key = t.group || 'Other'; if (!g.has(key)) g.set(key, []); g.get(key).push(t); } return [...g]; };
+  function statValues(s) {
+    const v = { chains: s.chains, users: s.users, posts: s.posts, links: s.links, voided: s.voided, nodes: s.users + s.posts };
+    for (const k of s.kinds) { v['k_' + k.key] = k.count; groupsOf(k).forEach(([, list], i) => { v['g_' + k.key + '_' + i] = list.reduce((sum, t) => sum + t.count, 0); }); for (const t of k.types) v['t_' + t.id] = t.count; }
+    return v;
+  }
+  const lastLine = s => 'Latest chain <code>' + esc(s.last.id) + '</code>, written ' + (ago(s.last.time) === 'now' ? 'just now' : ago(s.last.time) + ' ago') + '.';
+  function statsHtml(s) {
+    const v = statValues(s), b = key => '<b data-n="' + key + '">' + n(v[key]) + '</b>';
+    const row = (ic, name, key, href, about) => '<a class="st' + (v[key] ? '' : ' zero') + '" href="' + href + '"' + (about ? ' title="' + esc(about) + '"' : '') + '><span class="ico">' + ic + '</span><span class="nm">' + esc(name) + '</span>' + b(key) + '</a>';
+    return '<div class="stats"><div class="total">' + b('chains') + '<span>chains on the ledger</span><p class="hint"><span class="pulse"></span>Live, checked every 5 seconds. <span data-last>' + lastLine(s) + '</span></p></div>'
+      + '<h2 class="sec"><span>Nodes</span>' + b('nodes') + '</h2><div class="grp">' + row('<code>#</code>', 'Posts', 'posts', '/@posts', 'Every #hashtag is one post') + row('<code>@</code>', 'Users and sources', 'users', '/@users', 'Every @handle is one person or source') + '</div>'
+      + '<h2 class="sec"><span>Links</span>' + b('links') + '</h2>'
+      + s.kinds.map(k => '<details class="kind" open><summary><span class="nm">' + esc(k.name) + '</span><code>' + DIR[k.key] + '</code>' + b('k_' + k.key) + '</summary>'
+        + groupsOf(k).map(([g, list], i) => '<h3><span>' + esc(g) + '</span>' + b('g_' + k.key + '_' + i) + '</h3>' + list.map(t => row(typeIcon(t), t.name, 't_' + t.id, '/@' + esc(t.handle), t.about)).join('')).join('') + '</details>').join('')
+      + '<h2 class="sec"><span>Voided</span>' + b('voided') + '</h2><p class="hint pad">Chains that replaced or removed an earlier one. Nothing is erased: the earlier chain stays on the ledger, marked as voided.</p></div>';
+  }
+  let live = 0;                                             // the timer that keeps /stats current; stopped on every navigation
+  async function tick() {
+    if (document.hidden || route()[0] !== 'stats') return;
+    let s; try { s = await get('/api/stats'); } catch (e) { return; }
+    const v = statValues(s);
+    for (const el of document.querySelectorAll('[data-n]')) {
+      const text = n(v[el.dataset.n]);
+      if (v[el.dataset.n] === undefined || el.textContent === text) continue;
+      el.textContent = text; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+      const r = el.closest('.st'); if (r) r.classList.toggle('zero', !v[el.dataset.n]);
+    }
+    const last = document.querySelector('[data-last]'); if (last) last.innerHTML = lastLine(s);
+  }
+
+  /* ---------- writing a post ---------- */
+  const BLANK = () => ({ text: '', hashtag: '', edit: null, tag: '' });
+  let draft = BLANK();                                      // kept while you move around the site, so a half-written post is not lost
+  const TRIGGER = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9._]{0,40})$/;
+  const sg = { open: false, items: [], at: 0, from: 0, seq: 0, timer: 0 };
+  const grow = ta => { ta.style.height = 'auto'; ta.style.height = Math.max(120, ta.scrollHeight + 2) + 'px'; };
+  const trigger = ta => { if (ta.selectionStart !== ta.selectionEnd) return null; const upto = ta.value.slice(0, ta.selectionStart), m = TRIGGER.exec(upto); return m ? { sign: m[3], q: m[4], from: upto.length - m[4].length } : null; };
+  function closeSug() { sg.open = false; sg.items = []; sg.seq++; const box = $('sug'); if (box) { box.hidden = true; box.innerHTML = ''; } }
+  const tip = text => '<li class="tip">' + text + '</li>';
+  async function suggest(ta) {
+    const t = trigger(ta), box = $('sug');
+    if (!box) return;
+    if (!t) return closeSug();
+    sg.from = t.from;
+    if (!t.q) { sg.items = []; sg.open = true; sg.seq++; box.innerHTML = tip(t.sign === '@' ? 'Type a name to find a person or source.' : 'Type to find a post. A hashtag nobody has yet starts a new post.'); box.hidden = false; return; }
+    const mine = ++sg.seq;
+    let items = []; try { items = await get('/api/suggest?sign=' + encodeURIComponent(t.sign) + '&q=' + encodeURIComponent(t.q)) || []; } catch (e) { /* no suggestions this time */ }
+    const now = $('ta') && trigger($('ta'));
+    if (mine !== sg.seq || !now || now.q !== t.q || now.sign !== t.sign) return;      // a newer keystroke has taken over
+    sg.items = items; sg.at = 0; sg.open = true;
+    const free = t.sign === '#' && /^[A-Za-z0-9]+$/.test(t.q) && /[A-Za-z]/.test(t.q) && !items.some(i => i.name.toLowerCase() === t.q.toLowerCase());
+    box.innerHTML = items.map((i, k) => '<li role="option" id="sug' + k + '" data-k="' + k + '"' + (k === 0 ? ' aria-selected="true"' : '') + '>'
+        + (i.sign === '@' ? avatar({ cover: i.cover, name: i.title || i.name }, 's') : '<span class="av s sq">#</span>')
+        + '<div><b>' + esc(i.sign === '@' ? i.title || i.name : '#' + i.name) + '</b><span>' + esc(i.sign === '@' ? '@' + i.name : i.title) + '</span></div></li>').join('')
+      + (free ? tip('<b>#' + esc(t.q) + '</b> is free. Publishing starts it as a new post.') : '')
+      + (!items.length && !free ? tip(t.sign === '@' ? 'Nobody by that name. It will stay as plain text.' : 'No post by that name.') : '');
+    box.hidden = false;
+  }
+  const suggestSoon = ta => { clearTimeout(sg.timer); sg.timer = setTimeout(() => suggest(ta), 110); };
+  function pick(k) {
+    const ta = $('ta'), i = sg.items[k];
+    if (!ta || !i) return;
+    ta.setRangeText(i.name + ' ', sg.from, ta.selectionStart, 'end');
+    draft.text = ta.value; closeSug(); grow(ta); planSoon(); ta.focus();
+  }
+  function insert(mark) {                                   // put @, # or a prefixed reference where the caret is, then offer names
+    const ta = $('ta'); if (!ta) return;
+    const at = ta.selectionStart, lead = at && !/[\s(\[{"']$/.test(ta.value.slice(0, at)) ? ' ' : '';
+    ta.setRangeText(lead + mark, at, ta.selectionEnd, 'end');
+    draft.text = ta.value; ta.focus(); grow(ta); suggest(ta);
+  }
+  // What publishing would write: every reference the server recognised, with the type of link it becomes.
+  let planTimer = 0, planSeq = 0;
+  const planSoon = () => { clearTimeout(planTimer); planTimer = setTimeout(plan, 350); };
+  async function plan() {
+    const box = $('plan'), ta = $('ta');
+    if (!box || !ta) return;
+    const c = $('count'); if (c) c.textContent = ta.value.length > 15000 ? n(ta.value.length) + ' / 20,000' : '';
+    if (!ta.value.trim()) { planSeq++; box.innerHTML = ''; $('tag').placeholder = 'chosen from your first line'; return; }
+    const mine = ++planSeq;
+    let r; try { r = await post('/api/preview', { text: ta.value, edit: draft.edit }); } catch (e) { return; }
+    if (mine !== planSeq || !$('plan')) return;
+    if (!r.ok) { box.innerHTML = '<p class="warn">' + esc(r.error || 'The preview did not load') + '</p>'; return; }
+    $('tag').placeholder = r.hashtag || 'chosen from your first line';
+    const made = new Set(r.refs.filter(x => x.creates).map(x => x.name.toLowerCase())).size, links = r.refs.length;
+    const added = r.refs.filter(x => x.state === 'new').length, s = (k, word) => '<b>' + k + ' ' + word + (k === 1 ? '' : 's') + '</b>';
+    const line = r.editing ? 'Saving writes a new version of the post' + (added || r.removes.length ? ', ' + [added ? 'adds ' + s(added, 'link') : '', r.removes.length ? 'removes ' + s(r.removes.length, 'link') : ''].filter(Boolean).join(' and ') : ' and leaves its ' + s(links, 'link') + ' as they are') + '.'
+      : 'Publishing writes <b>1 post</b>' + (links ? ' and ' + s(links, 'link') : '') + ' to the ledger' + (made ? ', and starts ' + s(made, 'new post') : '') + '.';
+    const item = (x, gone) => '<li' + (gone ? ' class="gone"' : '') + '><code class="mk">' + esc(x.prefix + x.sign) + '</code><div>'
+      + (x.creates || gone ? '<b>' + esc(x.sign + x.name) + '</b>' : '<a href="/' + (x.sign === '@' ? '@' : '') + esc(x.name) + '" target="_blank" rel="noopener"><b>' + esc(x.sign + x.name) + '</b></a>') + ' <span class="dim">' + esc(x.type) + '</span>'
+      + (gone ? '<em class="out">removed</em>' : x.creates ? '<em>new post</em>' : x.state === 'new' ? '<em>new link</em>' : '')
+      + (x.value ? '<br><span class="val">' + esc(x.value) + '</span>' : x.title && x.title !== x.name ? '<br><span class="dim">' + esc(x.title) + '</span>' : '') + '</div>'
+      + (x.id ? '<code class="dim" title="How the ledger stores it">' + esc(x.sign + x.id) + '</code>' : '') + '</li>';
+    box.innerHTML = '<p class="sum">' + line + '</p>' + (links || r.removes.length ? '<ul class="refl">' + r.refs.map(x => item(x)).join('') + r.removes.map(x => item(x, true)).join('') + '</ul>' : '')
+      + r.problems.map(p => '<p class="warn">' + esc(p) + '</p>').join('')
+      + (r.refs.some(x => x.hidden) ? '<p class="hint">A line that opens with a reference wires the post and is not shown in its text. After an @ reference, the rest of that line is kept with the link.</p>' : '');
+  }
+  async function guide(btn) {                               // the prefixes this ledger knows, read from its own type tree
+    const box = $('guide'); if (!box) return;
+    if (!box.dataset.done) {
+      let s; try { s = await get('/api/stats'); } catch (e) { return; }
+      const col = (key, title) => '<div><h3>' + title + '</h3>' + s.kinds.find(k => k.key === key).types.filter(t => t.mark).map(t => '<button type="button" data-ins="' + esc(t.mark) + '"' + (t.about ? ' title="' + esc(t.about) + '"' : '') + '><code>' + esc(t.mark) + '</code><span>' + esc(t.name) + '</span><i>' + esc(t.group) + '</i></button>').join('') + '</div>';
+      box.innerHTML = '<p class="hint">A reference is @ or # followed by a name. One character in front says what kind of link it is. Choose one to insert it.</p><div class="gcols">' + col('mentions', 'To a person or source') + col('ideas', 'To a post') + '</div>';
+      box.dataset.done = '1';
+    }
+    box.hidden = !box.hidden; btn.setAttribute('aria-expanded', String(!box.hidden));
+  }
 
   /* ---------- views ---------- */
+  let ready = null;                                         // what a view wants done once its HTML is on the page
   const views = {
     async home() {
-      const bg = SITE.background || '', video = /\.(mp4|webm|mov)(\?|$)/i.test(bg);
-      const hero = '<div class="hero">' + (!bg ? '' : video ? '<video src="' + esc(bg) + '" autoplay muted loop playsinline></video>' : '<img src="' + esc(bg) + '" alt="">')
-        + '<div>' + avatar(SITE, 'l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p></div></div>';
+      const bg = SITE.background || '';
+      const hero = '<div class="hero' + (bg ? ' lit' : '') + '"><div>' + avatar({ cover: SITE.logo, name: SITE.name }, 'l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p></div></div>';
       const tabs = '<div class="head"><div class="tabs"><a href="/" aria-current="page"><span>For you</span></a><a href="/login"><span>Following</span></a></div></div>';
       const feed = await get('/api/feed');
-      return tabs + hero + (feed.posts.length ? feed.posts.map(card).join('') : empty('Nothing here yet', 'Posts that start a sequence on ' + SITE.name + ' will appear here.'));
+      return hero + '<div class="sheet">' + tabs + (feed.posts.length ? feed.posts.map(card).join('') : empty('Nothing here yet', 'Posts that start a sequence on ' + SITE.name + ' will appear here.')) + '</div>';
     },
     async post(tag) {
       const p = await get('/api/post/' + encodeURIComponent(tag));
       if (!p) return head('Post', true) + empty('#' + tag + ' does not exist', 'The hashtag may have been renamed or removed.');
       if (p.locked) return head('Post', true) + '<div class="empty">' + icon('lock') + '<b>#' + esc(p.hashtag) + ' is limited</b>' + (ME ? 'Its author opened it only to certain people.' : 'Sign in to see whether it is open to you.<br><br><a class="btn" href="/login">Sign in</a>') + '</div>';
-      const body = rich(p.text), choice = p.input === 'single' || p.input === 'multi';
+      const body = rich(p.text, p.known), choice = p.input === 'single' || p.input === 'multi';
       const next = p.nexts[0];
-      document.title = p.title + ' | ' + SITE.name;
+      document.title = (p.title || '#' + p.hashtag) + ' | ' + SITE.name;
       views.nextHref = !choice && next ? '/' + next.hashtag : null;
-      return head('Discovery', true)
+      const refs = !p.refs || !p.refs.length ? '' : '<details class="card refs"' + (p.refs.length <= 6 ? ' open' : '') + '><summary><h2>References <i>' + p.refs.length + '</i></h2><span class="dim">links this post wrote to the ledger</span></summary>'
+        + p.refs.map(r => '<a class="li" href="/' + (r.sign === '@' ? '@' : '') + esc(r.name) + '"><code class="mk">' + esc(r.prefix + r.sign) + '</code><div><b>' + esc(r.sign + r.name) + '</b> <span class="dim">' + esc(r.type) + '</span>'
+          + (r.value ? '<br><span class="val">' + esc(r.value) + '</span>' : r.title && r.title !== r.name ? '<br><span class="dim">' + esc(r.title) + '</span>' : '') + '</div><code class="dim" title="How the ledger stores it">' + esc(r.sign + r.id) + '</code></a>').join('') + '</details>';
+      return head('Discovery', true, p.mine ? '<a class="btn line small" href="/new?edit=' + encodeURIComponent(p.hashtag) + '">Edit</a>' : '')
         + (p.previous ? '<div class="prog">' + icon('link') + '<span>Follows <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
-        + '<div class="now"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + '</span></div></div>'
-        + '<div class="text"><p class="t">' + esc(p.title) + '</p>' + body.html + '</div>' + body.media
-        + (choice ? '<div class="opts">' + p.nexts.map(n => '<a class="opt" href="/' + esc(n.hashtag) + '">' + esc(n.title || n.hashtag) + '</a>').join('') + '</div>' : '')
+        + '<div class="now"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div></div>'
+        + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + body.media
+        + (choice ? '<div class="opts">' + p.nexts.map(x => '<a class="opt" href="/' + esc(x.hashtag) + '">' + esc(x.title || x.hashtag) + '</a>').join('') + '</div>' : '')
         + (p.input === 'text' ? '<p class="hint">This step asks for a written answer. <a class="at" href="/login">Sign in</a> to answer it.</p>' : '')
         + '<div class="go">' + (views.nextHref ? '<a class="btn" href="' + esc(views.nextHref) + '">' + (p.start ? 'Start' : 'Next') + '</a>' : '')
         + '<span class="hint">' + (p.tree > 1 ? 'A sequence of ' + p.tree + ' posts by @' + esc(p.author.handle) + '.' : '') + (views.nextHref ? ' Swipe up or press ↓ to continue.' : choice ? ' Pick one to continue.' : '') + (p.closedNexts ? ' ' + p.closedNexts + ' further ' + (p.closedNexts === 1 ? 'step is' : 'steps are') + ' limited.' : '') + '</span></div>'
         + '<div class="acts"><span>' + icon('retweet') + ' ' + num(p.counts.next) + '</span><span>' + icon('heart') + ' ' + num(p.counts.likes) + '</span><span>' + icon('chart-bar') + ' ' + num(p.counts.views) + '</span><span>' + icon('bookmark') + ' ' + num(p.counts.saves) + '</span></div></div>'
-        + (!choice && p.nexts.length > 1 ? '<div class="card" style="margin:14px 16px"><h2>Also leads to</h2>' + p.nexts.slice(1).map(n => '<a class="li" href="/' + esc(n.hashtag) + '"><div><b>' + esc(n.title || n.hashtag) + '</b><br><span class="dim">#' + esc(n.hashtag) + '</span></div>' + icon('chevron-right') + '</a>').join('') + '</div>' : '')
+        + (!choice && p.nexts.length > 1 ? '<div class="card" style="margin:14px 16px"><h2>Also leads to</h2>' + p.nexts.slice(1).map(x => '<a class="li" href="/' + esc(x.hashtag) + '"><div><b>' + esc(x.title || x.hashtag) + '</b><br><span class="dim">#' + esc(x.hashtag) + '</span></div>' + icon('chevron-right') + '</a>').join('') + '</div>' : '')
+        + refs
         + (!p.nexts.length && !p.closedNexts ? '<div class="done"><b>End of this sequence</b><span class="dim">' + (p.previous ? 'You reached the last post.' : 'This post stands on its own.') + '</span></div>' : '');
     },
     async user(handle) {
-      const tab = new URLSearchParams(location.search).get('tab') === 'all' ? 'all' : 'first';
-      const u = await get('/api/user/' + encodeURIComponent(handle) + (tab === 'all' ? '?tab=all' : ''));
+      const sp = new URLSearchParams(location.search), type = sp.get('type') || '';
+      const u = await get('/api/user/' + encodeURIComponent(handle) + '?tab=' + encodeURIComponent(sp.get('tab') || 'first') + (/^\d+$/.test(type) ? '&type=' + type : ''));
       if (!u) return head('Profile', true) + empty('@' + handle + ' does not exist', 'The handle may have changed.');
-      document.title = u.name + ' (@' + u.handle + ') | ' + SITE.name;
-      const at = '/@' + esc(u.handle), n = x => Number(x || 0).toLocaleString(), on = t => t === tab ? ' aria-current="page"' : '';
+      document.title = (u.name || u.handle) + ' (@' + u.handle + ') | ' + SITE.name;
+      const at = '/@' + esc(u.handle), who = '@' + esc(u.handle), plain = '@' + u.handle;
+      const NOTE = { mentions: 'Posts that reference ' + who + '.',
+        activity: 'What ' + who + ' did on posts. ' + icon('lock') + (u.own ? ' Only you see this list.' : ' Only ' + who + ' and administrators see this list.'),
+        following: 'The sources ' + who + ' is under. ' + icon('lock') + ' Only administrators see this list: it can hold personal details.',
+        followers: 'The people and sources under ' + who + '. ' + icon('lock') + ' Only administrators see this list: it can hold personal details.' };
+      const NONE = { first: [u.own ? 'You have not posted yet' : 'No public posts', u.own ? 'Posts you write will be listed here.' : plain + ' has not published anything open to everyone.'], all: ['No posts', 'Nothing has been published here yet.'],
+        mentions: ['No mentions', 'No open post references this profile.'], activity: ['No activity', 'Nothing has been recorded on any post.'], following: ['Under nothing', 'No link places this profile under another.'], followers: ['Nothing under it', 'No link places another profile under this one.'] };
+      const chips = u.types && u.types.length > 1 ? '<div class="chips"><a href="' + at + '?tab=' + u.tab + '"' + (u.only ? '' : ' aria-current="true"') + '>All <i>' + n(u.counts[u.tab]) + '</i></a>'
+        + u.types.map(t => '<a href="' + at + '?tab=' + u.tab + '&type=' + t.id + '"' + (u.only === t.id ? ' aria-current="true"' : '') + '>' + (t.mark ? '<code>' + esc(t.mark) + '</code>' : '') + esc(t.name) + ' <i>' + n(t.count) + '</i></a>').join('') + '</div>' : '';
+      const c = u.contact, reach = c && (c.emails.length || c.phones.length) ? '<p class="mine">' + icon('lock') + '<span>Only you see this. ' + [...c.emails, ...c.phones].map(esc).join(' · ') + '</span></p>' : '';
+      const list = listOf(u);
+      ready = () => { const strip = document.querySelector('.tabs.sub'), cur = strip && strip.querySelector('[aria-current]'); if (cur) strip.scrollLeft = cur.offsetLeft - (strip.clientWidth - cur.offsetWidth) / 2; };   // bring the chosen tab into view
       return head(u.name || u.handle, true) + '<div class="cover"></div><div class="prof"><div class="top">' + avatar(u, 'l') + (u.own ? '<button class="btn line" data-logout>Sign out</button>' : '') + '</div>'
-        + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">@' + esc(u.handle) + '</span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>'
+        + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + reach
         + '<div class="nums"><span><b>' + n(u.counts.all) + '</b> ' + (u.counts.all === 1 ? 'post' : 'posts') + '</span>' + (u.counts.limited ? '<span>' + icon('lock') + ' <b>' + n(u.counts.limited) + '</b> limited</span>' : '') + '</div></div>'
-        + '<div class="tabs sub"><a href="' + at + '"' + on('first') + '><span>First posts <i>' + n(u.counts.first) + '</i></span></a><a href="' + at + '?tab=all"' + on('all') + '><span>All posts <i>' + n(u.counts.all) + '</i></span></a></div>'
-        + (u.posts.length ? u.posts.map(card).join('') + more(u)
-          : empty(u.own ? 'You have not posted yet' : 'No public posts', u.own ? 'Posts you write will be listed here.' : '@' + u.handle + ' has not published anything open to everyone.'));
+        + '<div class="tabs sub" role="tablist">' + u.tabs.map(t => '<a href="' + at + (t === 'first' ? '' : '?tab=' + t) + '"' + (t === u.tab ? ' aria-current="page"' : '') + '><span>' + LABEL[t] + ' <i>' + n(u.counts[t]) + '</i></span></a>').join('') + '</div>'
+        + (NOTE[u.tab] ? '<div class="sample">' + NOTE[u.tab] + '</div>' : '') + chips
+        + (list ? list + moreOf(u) : empty(NONE[u.tab][0], NONE[u.tab][1]));
     },
     async explore() {
       const text = new URLSearchParams(location.search).get('q') || '';
@@ -113,28 +260,47 @@
     },
     async ledger() {
       const l = await get('/ledger.json');
-      return head('Ledger') + '<div class="note"><span>Everything on Mench is one chain of records. Each record carries the hash of the one before it, so nothing can be changed without it showing.</span></div>'
+      return head('Ledger') + '<div class="note"><span>Everything here is one chain of records. Each record carries the hash of the one before it, so nothing can be changed without it showing.</span><a class="btn line" href="/stats">Live stats</a></div>'
         + '<div class="scroll"><table class="ledger"><tr><th>Chains</th><td>' + l.chains.toLocaleString() + '</td></tr><tr><th>People and sources</th><td>' + l.users.toLocaleString() + '</td></tr><tr><th>Posts</th><td>' + l.posts.toLocaleString() + '</td></tr><tr><th>Live links</th><td>' + l.links.toLocaleString() + '</td></tr>'
         + '<tr><th>Latest chain</th><td>' + esc(l.last.id) + '</td></tr><tr><th>Its hash</th><td>' + esc(l.last.hash) + '</td></tr>'
         + (l.verified ? '<tr><th>Last full check</th><td>' + (l.verified.bad ? l.verified.bad.toLocaleString() + ' hashes do not follow' : 'All ' + l.verified.chains.toLocaleString() + ' hashes follow') + ' · ' + (ago(l.verified.at) === 'now' ? 'just now' : ago(l.verified.at) + ' ago') + '</td></tr>' : '')
         + (l.contacts ? '<tr><th>Private values</th><td>' + l.contacts.sealed.toLocaleString() + ' sealed' + (l.contacts.open ? ', ' + l.contacts.open.toLocaleString() + ' not yet' : '') + '</td></tr>' : '') + '</table></div>'
         + '<div class="note"><span class="dim">Emails and phone numbers are sealed before they are written, each under its member\'s own key, so a copy of the ledger says nothing about how to reach anyone.</span></div>';
     },
+    async stats() {
+      const s = await get('/api/stats');
+      ready = () => { live = setInterval(tick, 5000); };
+      return head('Stats', false, '<a class="btn line small" href="/ledger">Ledger</a>') + statsHtml(s);
+    },
     async login() {
-      if (ME) return head('Signed in') + '<div class="empty">' + avatar(ME, 'l') + '<b style="margin-top:12px">' + esc(ME.name || ME.handle) + '</b>@' + esc(ME.handle) + '<br><br><a class="btn" href="/@' + esc(ME.handle) + '">Your posts</a> <button class="btn line" data-logout>Sign out</button></div>';
+      const powered = SITE.host === 'mench.com' ? '' : '<p class="powered">Powered by <a href="https://mench.com" target="_blank" rel="noopener">mench.com</a></p>';
+      if (ME) return head('Signed in') + '<div class="empty">' + avatar(ME, 'l') + '<b style="margin-top:12px">' + esc(ME.name || ME.handle) + '</b>@' + esc(ME.handle) + '<br><br><a class="btn" href="/@' + esc(ME.handle) + '">Your posts</a> <button class="btn line" data-logout>Sign out</button></div>' + powered;
       return head('Sign in') + '<form class="signin" data-signin><h2>Sign in to ' + esc(SITE.name) + '</h2><p class="dim">Enter the email or mobile number on your account. We send a six-digit code; there is no password.</p>'
         + '<label for="contact">Email or mobile number</label><input class="field" id="contact" name="contact" autocomplete="username" inputmode="email" required>'
         + '<div class="row"><button class="btn" name="by" value="email">Email me a code</button><button class="btn line" name="by" value="text">Text me a code</button></div>'
         + '<div data-step2 hidden><label for="code">Six-digit code</label><input class="field" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7"><div class="row"><button class="btn" name="go" value="verify">Sign in</button></div></div>'
-        + '<p class="err" data-msg role="status"></p><p class="dim small">Sign-in is open to existing members. New accounts open soon.</p></form>';
+        + '<p class="err" data-msg role="status"></p><p class="dim small">Sign-in is open to existing members. New accounts open soon.</p></form>' + powered;
     },
     async new() {
-      return head('New post') + (ME ? empty('Posting opens next', 'You are signed in as @' + ME.handle + '. Writing new posts from here is the next piece being built.')
-        : '<div class="empty"><b>Sign in to post</b><a class="btn" href="/login" style="margin-top:12px">Sign in</a></div>');
+      if (!ME) return signInFirst('New post');
+      const tag = new URLSearchParams(location.search).get('edit');
+      if (tag && draft.tag.toLowerCase() !== tag.toLowerCase()) {
+        const s = await get('/api/source/' + encodeURIComponent(tag));
+        if (!s) return head('Edit post', true) + empty('#' + tag + ' cannot be changed here', 'Only its author can change a post.');
+        draft = { text: s.text, hashtag: s.hashtag, edit: s.id, tag: s.hashtag };
+      } else if (!tag && draft.edit) draft = BLANK();
+      ready = () => { const ta = $('ta'); if (!ta) return; grow(ta); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); plan(); };
+      return head(draft.edit ? 'Edit #' + draft.tag : 'New post', true) + '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
+        + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="What do you want to share?" aria-label="Post text" aria-autocomplete="list" aria-controls="sug">' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="Suggestions" hidden></ul></div>'
+        + '<label class="tagin"><span>#</span><input id="tag" name="hashtag" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Hashtag" value="' + esc(draft.hashtag) + '" placeholder="chosen from your first line"></label>'
+        + '<div class="plan" id="plan" aria-live="polite"></div><p class="err" data-msg role="alert"></p>'
+        + '<div class="row"><button type="button" class="ins" data-ins="@" aria-label="Mention a person or source">@</button><button type="button" class="ins" data-ins="#" aria-label="Reference a post">#</button>'
+        + '<button type="button" class="ins wide" data-guide aria-expanded="false" aria-controls="guide">All references</button><span class="count" id="count"></span>'
+        + '<button class="btn" id="pub">' + (draft.edit ? 'Save' : 'Publish') + '</button></div></div></div><div class="guide" id="guide" hidden></div></form>';
     }
   };
-  views.notifications = async () => ME ? head('Notifications') + empty('Nothing new', 'Notifications are not switched on yet.') : head('Sign in') + '<div class="empty"><b>Sign in to see this</b><a class="btn" href="/login" style="margin-top:12px">Sign in</a></div>';
-  views.saved = async () => ME ? head('Saved') + empty('Nothing here yet', 'Saved posts are not switched on yet.') : views.notifications();
+  views.notifications = async () => ME ? head('Notifications') + empty('Nothing new', 'Notifications are not switched on yet.') : signInFirst('Notifications');
+  views.saved = async () => ME ? head('Saved') + empty('Nothing here yet', 'Saved posts are not switched on yet.') : signInFirst('Saved');
 
   /* ---------- shell and routing ---------- */
   function route() {
@@ -144,25 +310,46 @@
     if (APPS.includes(path.toLowerCase())) return [path.toLowerCase()];
     return ['post', path.split('/')[0]];
   }
-  const NAV = [['/', 'home', 'Home'], ['/explore', 'search', 'Explore'], ['/notifications', 'bell', 'Notifications'], ['/saved', 'bookmark', 'Saved'], ['/ledger', 'link', 'Ledger'], ['/login', 'user', 'Sign in']];
+  const NAV = [['/', 'home', 'Home'], ['/explore', 'search', 'Explore'], ['/notifications', 'bell', 'Notifications'], ['/saved', 'bookmark', 'Saved'], ['/ledger', 'link', 'Ledger'], ['/stats', 'chart-bar', 'Stats']];
   function chrome(name) {
     const cur = href => (href === '/' ? name === 'home' : href.slice(1) === name) ? ' aria-current="page"' : '';
-    NAV[5] = ME ? ['/@' + ME.handle, 'user', ME.name || ME.handle] : ['/login', 'user', 'Sign in'];
-    $('nav').innerHTML = NAV.map(([href, ic, label]) => '<a href="' + href + '"' + cur(href) + '>' + icon(ic) + '<span>' + label + '</span></a>').join('');
-    $('tabbar').innerHTML = [NAV[0], NAV[1], NAV[4], NAV[5]].map(([href, ic, label]) => '<a href="' + href + '" aria-label="' + label + '"' + cur(href) + '>' + icon(ic) + '</a>').join('');
+    const me = ME ? ['/@' + ME.handle, 'user', ME.name || ME.handle] : ['/login', 'user', 'Sign in'], all = [...NAV, me];
+    $('nav').innerHTML = all.map(([href, ic, label]) => '<a href="' + esc(href) + '"' + cur(href) + '>' + icon(ic) + '<span>' + esc(label) + '</span></a>').join('');
+    $('tabbar').innerHTML = [NAV[0], NAV[1], NAV[5], me].map(([href, ic, label]) => '<a href="' + esc(href) + '" aria-label="' + esc(label) + '"' + cur(href) + '>' + icon(ic) + '</a>').join('');
     $('postbtn').innerHTML = icon('feather') + '<span>Post</span>';
     $('fab').innerHTML = icon('plus');
     $('postbtn').href = $('fab').href = ME ? '/new' : '/login';
+    $('fab').hidden = name === 'new';                       // no floating button over the page it leads to
+    for (const el of [$('brand'), $('mbrand')]) {            // every site wears its own name and logo
+      el.innerHTML = avatar({ cover: SITE.logo, name: SITE.name }, 'b') + '<span>' + esc(SITE.name) + '</span>';
+      el.classList.toggle('long', String(SITE.name).length > 11);
+    }
+  }
+  // On a site's home page its background picture or video fills the whole window, behind the three columns.
+  function backdrop(on) {
+    const box = $('backdrop'), bg = SITE.background || '';
+    document.body.classList.toggle('lit', on && !!bg);
+    if (!box || !bg) return;
+    let v = box.querySelector('video');
+    if (on && !box.firstChild) {
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      box.innerHTML = /\.(mp4|webm|mov)(\?|$)/i.test(bg) ? '<video src="' + esc(bg) + (still ? '#t=0.1' : '') + '" muted loop playsinline preload="auto"' + (still ? '' : ' autoplay') + '></video>' : '<img src="' + esc(bg) + '" alt="">';
+      v = box.querySelector('video');
+      box.firstChild.addEventListener('error', () => { SITE.background = ''; box.innerHTML = ''; document.body.classList.remove('lit'); if (route()[0] === 'home') render(); });   // a background that is gone
+    }
+    if (v && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) { if (on) v.play().catch(() => {}); else v.pause(); }
   }
   let turn = 0;
   async function render() {
     const [name, arg] = route(), mine = ++turn;
-    chrome(name);
+    clearInterval(live); live = 0; ready = null;
+    chrome(name); backdrop(name === 'home');
     document.title = SITE.name;
     try {
       const html = await (views[name] || views.home)(arg);
       if (mine !== turn) return;
       $('main').innerHTML = html;
+      if (ready) ready();
     } catch (e) { if (mine === turn) $('main').innerHTML = head(SITE.name) + empty('That did not load', e.message + '. Try again in a moment.'); }
   }
   function go(href) { history.pushState(null, '', href); window.scrollTo(0, 0); render(); }
@@ -177,14 +364,14 @@
     const post = e.target.closest('[data-go]');
     if (post && !window.getSelection().toString()) go(post.dataset.go);
   });
-  document.addEventListener('click', async e => { if (e.target.closest('[data-logout]')) { await post('/api/logout'); ME = null; go('/'); } });
+  document.addEventListener('click', async e => { if (e.target.closest('[data-logout]')) { await post('/api/logout'); ME = null; draft = BLANK(); go('/'); } });
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-more]');
     if (!b || b.disabled) return;
     b.disabled = true;
     try {
       const u = await get(b.dataset.more);
-      b.parentElement.insertAdjacentHTML('beforebegin', u.posts.map(card).join(''));
+      b.parentElement.insertAdjacentHTML('beforebegin', listOf(u));
       if (u.more) { b.dataset.more = b.dataset.more.replace(/before=\d+/, 'before=' + u.more); b.disabled = false; } else b.parentElement.remove();
     } catch (err) { b.disabled = false; }
   });
@@ -207,7 +394,45 @@
     } catch (err) { msg.textContent = 'That did not go through. Try again in a moment.'; }
   });
   document.addEventListener('submit', e => { if (e.target.matches('[data-search]')) { e.preventDefault(); go('/explore?q=' + encodeURIComponent(new FormData(e.target).get('q') || '')); } });
-  document.addEventListener('keydown', e => { if ((e.key === 'ArrowDown' || e.key === 'Enter') && views.nextHref && route()[0] === 'post' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName) && e.key !== 'Enter') { e.preventDefault(); go(views.nextHref); } });
+
+  /* writing: typing, the list of names, the keyboard, and publishing */
+  document.addEventListener('input', e => {
+    if (e.target.id === 'ta') { draft.text = e.target.value; grow(e.target); suggestSoon(e.target); planSoon(); }
+    if (e.target.id === 'tag') { const clean = e.target.value.replace(/[^A-Za-z0-9]/g, ''); if (clean !== e.target.value) e.target.value = clean; draft.hashtag = clean; }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.target.id !== 'ta') return;
+    if (sg.open && sg.items.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      sg.at = (sg.at + (e.key === 'ArrowDown' ? 1 : sg.items.length - 1)) % sg.items.length;
+      document.querySelectorAll('#sug [role=option]').forEach((li, k) => { if (k === sg.at) { li.setAttribute('aria-selected', 'true'); li.scrollIntoView({ block: 'nearest' }); } else li.removeAttribute('aria-selected'); });
+      e.target.setAttribute('aria-activedescendant', 'sug' + sg.at);
+    } else if (sg.open && sg.items.length && (e.key === 'Enter' || e.key === 'Tab') && !e.metaKey && !e.ctrlKey) { e.preventDefault(); pick(sg.at); }
+    else if (sg.open && e.key === 'Escape') { e.preventDefault(); closeSug(); }
+    else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.target.form.requestSubmit(); }
+  });
+  document.addEventListener('keyup', e => { if (e.target.id === 'ta' && /^(Arrow(Left|Right)|Home|End)$/.test(e.key)) suggestSoon(e.target); });
+  document.addEventListener('mousedown', e => { const li = e.target.closest('#sug [role=option]'); if (li) { e.preventDefault(); pick(Number(li.dataset.k)); } });
+  document.addEventListener('click', e => {
+    if (e.target.id === 'ta') return suggestSoon(e.target);
+    const ins = e.target.closest('[data-ins]'), g = e.target.closest('[data-guide]');
+    if (ins) insert(ins.dataset.ins); else if (g) guide(g); else if (sg.open && !e.target.closest('#sug')) closeSug();
+  });
+  document.addEventListener('submit', async e => {
+    const f = e.target; if (!f.matches('[data-write]')) return;
+    e.preventDefault();
+    const msg = f.querySelector('[data-msg]'), btn = $('pub');
+    if (btn.disabled) return;
+    msg.textContent = ''; btn.disabled = true; closeSug();
+    try {
+      const r = await post('/api/posts', { text: f.text.value, hashtag: f.hashtag.value.trim(), edit: draft.edit });
+      if (!r.ok) { msg.textContent = r.error || 'That was not published'; btn.disabled = false; return; }
+      const saved = !!draft.edit; draft = BLANK();
+      go('/' + r.hashtag); toast(saved ? 'Saved' : 'Published');
+    } catch (err) { msg.textContent = 'That did not go through. Your text is still here: try again in a moment.'; btn.disabled = false; }
+  });
+
+  document.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && views.nextHref && route()[0] === 'post' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); go(views.nextHref); } });
   let y0 = null;
   document.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
   document.addEventListener('touchend', e => {
@@ -217,14 +442,14 @@
     y0 = null;
   }, { passive: true });
   document.addEventListener('error', e => { const img = e.target; if (img.tagName === 'IMG' && img.dataset.letter) img.replaceWith(img.dataset.letter); }, true);   // a picture that is gone
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && live) tick(); });
   window.addEventListener('popstate', render);
 
-  $('brand').innerHTML = '<img src="/logo.svg" alt="" width="34" height="34"><span>' + esc(SITE.name) + '</span>';
-  $('mbrand').innerHTML = $('brand').innerHTML;
+  const profile = '/@' + esc(SITE.handle);
   $('side').innerHTML = '<form class="search" data-search><input name="q" placeholder="Search" aria-label="Search"></form>'
-    + '<div class="card"><h2>' + esc(SITE.name) + '</h2><div class="li"><div>' + esc(SITE.tagline || 'A site on the Mench network.') + '</div></div><a class="li" href="/@' + esc(SITE.handle) + '"><div class="dim">@' + esc(SITE.handle) + ' on Mench</div></a></div>'
-    + '<div class="card"><h2>How it works</h2><div class="li"><div>Every <b>#hashtag</b> is one post and every <b>@handle</b> is one source. Open a post and its author decides what you discover next.</div></div><a class="li" href="/ledger"><div class="dim">See the ledger</div></a></div>'
-    + '<div class="foot"><a href="https://github.com/askmench/webapp" target="_blank" rel="noopener">Open source</a><span>Runs on the Mench ledger</span></div>';
+    + '<div class="card"><h2>' + esc(SITE.name) + '</h2><div class="li"><div>' + esc(SITE.tagline || 'A home on the open ledger.') + '</div></div><a class="li" href="' + profile + '"><div class="dim">@' + esc(SITE.handle) + '</div></a></div>'
+    + '<div class="card"><h2>How it works</h2><div class="li"><div>Every <b>#hashtag</b> is one post and every <b>@handle</b> is one source. Open a post and its author decides what you discover next.</div></div><a class="li" href="/stats"><div class="dim">See the ledger live</div></a></div>'
+    + '<div class="foot">' + (SITE.host === 'mench.com' ? '' : '<span>Powered by <a href="https://mench.com" target="_blank" rel="noopener">mench.com</a></span>') + '<a href="https://github.com/askmench/webapp" target="_blank" rel="noopener">Open source</a></div>';
   get('/api/me').then(r => { ME = r && r.user; render(); }).catch(() => {});
   render();
 })();

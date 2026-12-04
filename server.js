@@ -19,6 +19,9 @@ if (process.env.DATABASE_URL) {
   pool.on('error', e => console.error('database', e.message));
 }
 const q = async (sql, args = []) => (await pool.query(sql, args)).rows;
+const pub = require('./publish');
+// Members who may see every relation on every profile. Ids, separated by commas. Empty means nobody.
+const ADMINS = new Set(String(process.env.ADMINS || '').split(',').map(x => Number(x.trim())).filter(n => n > 0));
 
 // Type ids are users on the ledger. These are the ones the read side needs to know by name.
 const T = { next: 4228, mention: 31835, pin: 34513, start: 4235, startUser: 4235, cont: 4559, choose: 7712, agree: 42292, save: 12896,
@@ -45,36 +48,51 @@ async function siteFor(req) {
   try { found = (await loadSites()).find(s => host && s.hosts.includes(host)) || null; } catch (e) { console.error('sites', e.message); }
   const env = SITES_ENV[host] || (found ? null : SITES_ENV['mench.com']) || {};
   const s = { ...HOME, ...(found || {}), ...env, host };
-  return { id: Number(s.id), handle: s.handle, name: s.name, tagline: (s.tagline || '').split('\n')[0], cover: s.cover || '', background: s.background || '', host };
+  // every site wears its own name and logo; Mench's own home keeps the mark in /logo.svg
+  return { id: Number(s.id), handle: s.handle, name: s.name, tagline: (s.tagline || '').split('\n')[0], cover: s.cover || '',
+    logo: Number(s.id) === HOME.id ? '/logo.svg' : s.cover || '', background: s.background || '', host };
+}
+// The icon a browser tab shows for a site: its picture, its emoji, or its first letter.
+const isPicture = c => /^https:\/\/\S+$/.test(c || '');
+function tabIcon(site) {
+  if (site.logo === '/logo.svg') return '/favicon.png';
+  if (isPicture(site.logo)) return site.logo;
+  const c = String(site.logo || '').trim(), emoji = c && c.length <= 16 && !/[\w<>&\s]/.test(c);
+  const letter = String(site.name || '?').trim().slice(0, 1).toUpperCase().replace(/[<>&]/g, '');
+  return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' + (emoji
+    ? '<text x="50" y="78" font-size="78" text-anchor="middle">' + c + '</text>'
+    : '<circle cx="50" cy="50" r="50"/><text x="50" y="70" font-size="58" font-weight="700" font-family="Georgia,serif" text-anchor="middle" fill="#fff">' + letter + '</text>') + '</svg>');
 }
 
 /* ---------- reading posts ---------- */
-const REF = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])(\d+)(?![A-Za-z0-9])/g;
-// Turn stored ids back into names, drop the structural lines, and split title from text.
+// The ledger stores references as ids. These two put the names back: lookup() finds them, named() writes them in.
+const { named, TITLE } = pub, lookup = (texts, userIds) => pub.lookup(q, texts, userIds);
+// A card: names put back, the lines that wire the post dropped, the title split from the text.
 async function present(rows) {
-  const pids = new Set(), uids = new Set();
-  for (const r of rows) { uids.add(r.creator); for (const m of String(r.body || '').matchAll(REF)) (m[3] === '#' ? pids : uids).add(Number(m[4])); }
-  const [ps, us] = await Promise.all([
-    pids.size ? q('SELECT id, hashtag FROM mench.posts WHERE id = ANY($1)', [[...pids]]) : [],
-    uids.size ? q('SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)', [[...uids]]) : []]);
-  const pn = new Map(ps.map(x => [Number(x.id), x.hashtag])), un = new Map(us.map(x => [Number(x.id), x]));
+  typeTree = await pub.types(q);
+  const names = await lookup(rows.map(r => r.body), rows.map(r => r.creator));
+  // a line wires the post, and is not shown, when it opens with a reference the ledger knows: a prefix that is a type, an id that exists
+  const wires = l => { const m = /^\s*([+\-!?:;.,|=_~^*]?)([@#])(\d+)(?![A-Za-z0-9])/.exec(l); return !!m && typeTree.ref[m[2]].has(m[1]) && (m[2] === '#' ? names.pn : names.un).has(Number(m[3])); };
   return rows.map(r => {
-    const lines = String(r.body || '').split('\n').filter(l => !/^\s*[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9]/.test(l));   // a line that opens with a reference wires the post
-    const named = lines.map(l => l.replace(REF, (all, lead, prefix, sign, id) => {
-      const name = sign === '#' ? pn.get(Number(id)) : (un.get(Number(id)) || {}).handle;
-      return name ? lead + prefix + sign + name : all;
-    }));
-    const first = named.findIndex(l => l.trim()), a = un.get(Number(r.creator)) || {};
+    let fence = false;
+    const lines = String(r.body || '').split('\n').filter(l => { if (/^\s*(```|~~~)/.test(l)) { fence = !fence; return true; } return fence || !wires(l); });
+    const known = new Set(), shown = lines.map(l => named(l, names, known));
+    const first = shown.findIndex(l => l.trim()), a = names.un.get(Number(r.creator)) || {};
     const s = r.stats || {}, n = k => Number(s[k] || 0);
-    return { id: Number(r.id), hashtag: r.hashtag, title: first < 0 ? '' : named[first].trim(), text: first < 0 ? '' : named.slice(first + 1).join('\n').trim(),
+    return { id: Number(r.id), hashtag: r.hashtag, title: first < 0 ? '' : shown[first].trim(), text: first < 0 ? '' : shown.slice(first + 1).join('\n').trim(),
+      known: [...known],                                       // the references in the text that exist, so the page links those and nothing else
       time: r.time, author: { id: Number(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' },
-      counts: { views: n(T.start) + n(T.cont), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save) }, pinned: !!r.pinned, limited: r.open === false };
+      counts: { views: n(T.start) + n(T.cont), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save) }, pinned: !!r.pinned, limited: r.open === false,
+      via: r.via ? viaOf(r.via) : undefined };
   });
 }
+let typeTree = null;                                         // the last type tree read, for labelling a link without another round trip
+const viaOf = id => { const t = typeTree && typeTree.byId.get(Number(id)); return t ? { name: t.name, mark: t.prefix === null ? '' : t.prefix + t.sign } : undefined; };
 const CARD = `p.id, p.hashtag, p.body, p.creator, p.stats, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time,
   (SELECT count(*) FROM mench.links f WHERE f.post_in = p.id AND f.type = ${T.next}) AS follows`;
 
 const profileCounts = new Map();                            // a profile's post counts, remembered for a minute
+let statsMemo = { key: '', at: 0, data: null, busy: null };
 const api = {
   async site(site) { return site; },
   async ledger() {
@@ -93,48 +111,120 @@ const api = {
     return { posts: await present(all) };
   },
   async post(site, tag, me) {
-    const mine = me ? me.id : 0;
+    const mine = me ? me.id : 0, admin = !!me && ADMINS.has(me.id);
     const [p] = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag, LIMITS]);
     if (!p) return null;
-    if (!p.open && Number(p.creator) !== mine) return { locked: true, hashtag: p.hashtag };
+    if (!p.open && Number(p.creator) !== mine && !admin) return { locked: true, hashtag: p.hashtag };
     const [card] = await present([p]);
     const nexts = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = $1 AND l.type = $2 ORDER BY l.num NULLS LAST, l.id`, [p.id, T.next, LIMITS]);
-    const prev = await q(`SELECT p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine]);
+    const prev = await q(`SELECT p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine, admin]);
     const marks = (await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND type = $2 AND user_in = ANY($3)`, [p.id, T.mention, [T.single, T.multi, T.text, T.required, T.startUser]])).map(x => Number(x.user_in));
     const [size] = await q(`SELECT count(*) AS n FROM mench.tree($1, ARRAY[$2]::bigint[])`, [p.id, T.next]);
-    const open = nexts.filter(n => n.open || Number(n.creator) === mine), shown = await present(open);
-    return { ...card, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
+    const open = nexts.filter(n => n.open || Number(n.creator) === mine || admin), shown = await present(open);
+    typeTree = await pub.types(q);
+    const links = await q(`SELECT l.type, l.user_in, l.post_out, l.value, u.handle, u.name, x.hashtag FROM mench.links l
+        LEFT JOIN mench.users u ON u.id = l.user_in LEFT JOIN mench.posts x ON x.id = l.post_out
+      WHERE l.post_in = $1 AND l.type = ANY($2) AND l.user_out IS NULL AND num_nonnulls(l.user_in, l.post_out) = 1 ORDER BY l.num NULLS LAST, l.id`, [p.id, typeTree.refIds]);
+    const refs = links.filter(l => l.handle || l.hashtag).map(l => { const t = typeTree.byId.get(Number(l.type));
+      return { sign: t.sign, prefix: t.prefix, type: t.name, group: t.group, about: t.about, id: Number(l.user_in ?? l.post_out), name: l.handle || l.hashtag, title: l.handle ? l.name || '' : '', value: l.value || '' }; });
+    return { ...card, refs, mine: Number(p.creator) === mine, limited: !p.open, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
       input: marks.includes(T.single) ? 'single' : marks.includes(T.multi) ? 'multi' : marks.includes(T.text) ? 'text' : null,
       start: marks.includes(T.startUser), tree: Number(size.n) };
   },
-  // A profile: the posts that open a sequence or stand alone ("first"), or every post ("all"), newest first, 30 at a time.
-  // Visitors see what is open to everyone. The member sees everything they wrote.
-  async user(site, handle, me, tab, before) {
+  // What its author typed, with names: the text to edit.
+  async source(site, tag, me) {
+    if (!me) return null;
+    const [p] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]);
+    if (!p || Number(p.creator) !== me.id) return null;
+    return { id: Number(p.id), hashtag: p.hashtag, text: named(p.body, await lookup([p.body])).replace(/^\n+/, '') };
+  },
+  // The ledger in numbers, by kind and type as its own type tree lists them. Recounted only when a chain has been added.
+  async stats() {
+    const [last] = await q(`SELECT id, time FROM mench.chains ORDER BY id DESC LIMIT 1`);
+    if (statsMemo.data && statsMemo.key === String(last.id) && Date.now() - statsMemo.at < 600000) return statsMemo.data;
+    if (!statsMemo.busy) statsMemo.busy = (async () => {
+      typeTree = await pub.types(q);
+      const [n] = await q(`SELECT (SELECT count(*) FROM mench.chains) AS chains, (SELECT count(*) FROM mench.chains WHERE voids IS NOT NULL) AS voided,
+        (SELECT count(*) FROM mench.users) AS users, (SELECT count(*) FROM mench.posts) AS posts, (SELECT count(*) FROM mench.links) AS links`);
+      const by = new Map((await q(`SELECT type, count(*) AS n FROM mench.links GROUP BY type`)).map(r => [Number(r.type), Number(r.n)]));
+      const kinds = typeTree.kinds.map(k => ({ key: k.key, name: k.name, count: k.types.reduce((sum, t) => sum + (by.get(t.id) || 0), 0),
+        types: k.types.map(t => ({ id: t.id, handle: t.handle, name: t.name, group: t.group, mark: t.prefix === null ? '' : t.prefix + t.sign, icon: t.icon, about: t.about, count: by.get(t.id) || 0 })) }));
+      statsMemo = { key: String(last.id), at: Date.now(), busy: null,
+        data: { chains: Number(n.chains), voided: Number(n.voided), users: Number(n.users), posts: Number(n.posts), links: Number(n.links), last: { id: String(last.id), time: last.time }, kinds } };
+      return statsMemo.data;
+    })().catch(e => { statsMemo.busy = null; throw e; });
+    return statsMemo.busy;
+  },
+  // A profile. Tabs: first (posts that open a sequence or stand alone), all (every post), mentions (posts that reference this user),
+  // activity (what this user did on posts), following (the users this one is under), followers (the users under this one).
+  // Visitors see posts and mentions that are open to everyone. A member also sees their own limited posts and their own activity.
+  // The two lists of users hold personal details, so only the members named in ADMINS see them.
+  async user(site, handle, me, tab, before, only) {
     const [u] = await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE lower(handle) = lower($1)`, [handle]);
     if (!u) return null;
-    const own = !!me && me.id === Number(u.id), all = tab === 'all', paging = /^\d{1,18}$/.test(before || '');
+    typeTree = await pub.types(q);
+    const own = !!me && me.id === Number(u.id), admin = !!me && ADMINS.has(me.id), mine = me ? me.id : 0, paging = /^\d{1,18}$/.test(before || '');
+    const TABS = ['first', 'all', 'mentions', ...(own || admin ? ['activity'] : []), ...(admin ? ['following', 'followers'] : [])];
+    if (!TABS.includes(tab)) tab = 'first';
     const FIRST = `NOT (p.stats ? '${T.next}')`, IS_OPEN = OPEN.replace('$L', '$2');     // stats counts the links that arrive at a post: none of type next means nothing leads to it
+    const SEEN = admin ? '$2::bigint[] IS NOT NULL' : `(${IS_OPEN} OR p.creator = ${Number(mine)})`;   // which posts this reader may see: an admin, all of them
+    const group = (kind, skip) => typeTree.kinds.find(k => k.key === kind).types.filter(t => !skip.includes(t.group)).map(t => t.id);
+    const follow = group('follows', ['User Impressions']), acts = group('views', ['Post Impressions']), ment = group('mentions', []);
+    const U2U = `l.post_in IS NULL AND l.post_out IS NULL`;
     let counts = null;
     if (!paging) {
-      const memo = profileCounts.get(u.id);
+      const key = u.id + (admin ? 'a' : own ? 'o' : 'v');
+      const memo = profileCounts.get(key);
       if (memo && Date.now() - memo.at < 60000) counts = memo.counts;
       else {
         const [n] = await q(`SELECT count(*) AS all, count(*) FILTER (WHERE ${FIRST}) AS first, count(*) FILTER (WHERE ${IS_OPEN}) AS open, count(*) FILTER (WHERE ${IS_OPEN} AND ${FIRST}) AS open_first FROM mench.posts p WHERE p.creator = $1`, [u.id, LIMITS]);
-        counts = { all: Number(n.all), first: Number(n.first), open: Number(n.open), openFirst: Number(n.open_first) };
+        const seeAll = own || admin;
+        counts = { all: Number(seeAll ? n.all : n.open), first: Number(seeAll ? n.first : n.open_first), limited: seeAll ? Number(n.all) - Number(n.open) : 0 };
+        counts.mentions = Number((await q(`SELECT count(*) AS n FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($3) AND ${SEEN}`, [u.id, LIMITS, ment]))[0].n);
+        if (own || admin) counts.activity = Number((await q(`SELECT count(*) AS n FROM mench.links l WHERE l.user_in = $1 AND l.user_out IS NULL AND num_nonnulls(l.post_in, l.post_out) > 0 AND l.type = ANY($2)`, [u.id, acts]))[0].n);
+        if (admin) {
+          counts.following = Number((await q(`SELECT count(*) AS n FROM mench.links l WHERE l.user_out = $1 AND l.user_in IS NOT NULL AND ${U2U} AND l.type = ANY($2)`, [u.id, follow]))[0].n);
+          counts.followers = Number((await q(`SELECT count(*) AS n FROM mench.links l WHERE l.user_in = $1 AND l.user_out IS NOT NULL AND ${U2U} AND l.type = ANY($2)`, [u.id, follow]))[0].n);
+        }
         if (profileCounts.size > 500) profileCounts.clear();
-        profileCounts.set(u.id, { at: Date.now(), counts });
+        profileCounts.set(key, { at: Date.now(), counts });
       }
-      counts = own ? { all: counts.all, first: counts.first, limited: counts.all - counts.open } : { all: counts.open, first: counts.openFirst, limited: 0 };
     }
-    const rows = await q(`SELECT ${CARD}, (${IS_OPEN}) AS open FROM mench.posts p WHERE p.creator = $1${own ? '' : ' AND ' + IS_OPEN}${all ? '' : ' AND ' + FIRST}${paging ? ' AND p.id < $3' : ''}
-      ORDER BY p.id DESC LIMIT 31`, paging ? [u.id, LIMITS, before] : [u.id, LIMITS]);
-    return { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, tab: all ? 'all' : 'first', counts,
-      posts: await present(rows.slice(0, 30)), more: rows.length > 30 ? String(rows[29].id) : null };
+    const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, admin, tab, tabs: TABS, counts, posts: [], rows: [], more: null };
+    if (own && !paging) out.contact = await ownContact(Number(u.id));                // opened for the member themselves, never for anyone else
+    const cut = n => paging ? ` AND l.id < $${n}` : '';
+    const page = (rows, id) => { out.more = rows.length > 30 ? String(rows[29][id]) : null; return rows.slice(0, 30); };
+    if (tab === 'first' || tab === 'all') {
+      const rows = await q(`SELECT ${CARD}, (${IS_OPEN}) AS open FROM mench.posts p WHERE p.creator = $1${own || admin ? '' : ' AND ' + IS_OPEN}${tab === 'all' ? '' : ' AND ' + FIRST}${paging ? ' AND p.id < $3' : ''}
+        ORDER BY p.id DESC LIMIT 31`, paging ? [u.id, LIMITS, before] : [u.id, LIMITS]);
+      out.posts = await present(page(rows, 'id'));
+    } else if (tab === 'mentions') {
+      const rows = await q(`SELECT ${CARD}, (${IS_OPEN}) AS open, l.id AS link, l.type AS via FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
+        WHERE l.user_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($3) AND ${SEEN}${cut(4)} ORDER BY l.id DESC LIMIT 31`, paging ? [u.id, LIMITS, ment, before] : [u.id, LIMITS, ment]);
+      out.posts = await present(page(rows, 'link'));
+    } else if (tab === 'activity') {
+      const rows = await q(`SELECT l.id, l.type, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time, p.hashtag, ${TITLE('p.body')} AS title, x.hashtag AS chose
+        FROM mench.links l JOIN mench.posts p ON p.id = coalesce(l.post_in, l.post_out) LEFT JOIN mench.posts x ON x.id = l.post_out AND l.post_in IS NOT NULL
+        WHERE l.user_in = $1 AND l.user_out IS NULL AND num_nonnulls(l.post_in, l.post_out) > 0 AND l.type = ANY($2)${cut(3)} ORDER BY l.id DESC LIMIT 31`, paging ? [u.id, acts, before] : [u.id, acts]);
+      const names = await lookup(rows.map(r => r.title));
+      out.rows = page(rows, 'id').map(r => ({ type: viaOf(r.type) || { name: '' }, time: r.time, hashtag: r.hashtag, title: named(r.title, names), chose: r.chose || '' }));
+    } else {
+      const up = tab === 'following', pick = /^\d{1,18}$/.test(only || '') && follow.includes(Number(only)) ? [Number(only)] : follow;
+      const rows = await q(`SELECT l.id, l.type, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time, o.handle, o.name, o.cover
+        FROM mench.links l JOIN mench.users o ON o.id = ${up ? 'l.user_in' : 'l.user_out'}
+        WHERE ${up ? 'l.user_out' : 'l.user_in'} = $1 AND ${up ? 'l.user_in' : 'l.user_out'} IS NOT NULL AND ${U2U} AND l.type = ANY($2)${cut(3)} ORDER BY l.id DESC LIMIT 31`, paging ? [u.id, pick, before] : [u.id, pick]);
+      out.rows = page(rows, 'id').map(r => ({ type: viaOf(r.type) || { name: '' }, time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '',
+        sealed: seal.isSealed(r.value), value: seal.isSealed(r.value) ? '' : String(r.value || '').slice(0, 400) }));
+      if (!paging) out.types = (await q(`SELECT l.type, count(*) AS n FROM mench.links l WHERE ${up ? 'l.user_out' : 'l.user_in'} = $1 AND ${up ? 'l.user_in' : 'l.user_out'} IS NOT NULL AND ${U2U} AND l.type = ANY($2) GROUP BY 1 ORDER BY 2 DESC`, [u.id, follow]))
+        .map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
+      out.only = pick.length === 1 ? pick[0] : null;
+    }
+    return out;
   },
   async search(site, text) {
     const like = '%' + String(text || '').replace(/[%_\\]/g, '\\$&').slice(0, 60) + '%';
     if (like.length < 4) return { posts: [], users: [] };
-    const posts = await q(`SELECT ${CARD} FROM mench.posts p WHERE (p.hashtag ILIKE $1 OR split_part(p.body, E'\n', 1) ILIKE $1) AND ${OPEN.replace('$L', '$2')} ORDER BY p.id DESC LIMIT 20`, [like, LIMITS]);
+    const posts = await q(`SELECT ${CARD} FROM mench.posts p WHERE (p.hashtag ILIKE $1 OR ${TITLE('p.body')} ILIKE $1) AND ${OPEN.replace('$L', '$2')} ORDER BY p.id DESC LIMIT 20`, [like, LIMITS]);
     const users = await q(`SELECT id, handle, name, cover FROM mench.users WHERE handle ILIKE $1 OR name ILIKE $1 ORDER BY id LIMIT 12`, [like]);
     return { posts: await present(posts), users: users.map(u => ({ id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '' })) };
   }
@@ -189,6 +279,12 @@ async function findMember(contact) {
   const id = field ? await seal.findBy(q, await keys(), field, text) : null;
   return id ? { id, field, text } : null;
 }
+async function ownContact(id) {
+  try {
+    const k = await keys(), list = async (field, tidy) => [...new Set((await seal.readOf(q, k, field, id)).map(tidy).filter(Boolean))];
+    return { emails: await list(EMAIL, seal.email), phones: await list(PHONE, seal.phone) };
+  } catch (e) { console.error('[contact] ' + quiet(e)); return null; }
+}
 async function contactOf(id, field) {
   for (const text of await seal.readOf(q, await keys(), field, id)) { const ok = field === EMAIL ? seal.email(text) : seal.phone(text); if (ok) return ok; }
   return null;
@@ -209,7 +305,7 @@ async function whoIs(req) {
     const want = Buffer.from(await sign(m[1] + '.' + m[2])), got = Buffer.from(m[3]);
     if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
     const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [m[1]]);
-    return u ? { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '' } : null;
+    return u ? { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) } : null;
   } catch (e) { console.error('[session] ' + e.message); return null; }
 }
 // Pending codes and recent sends are kept in memory: a restart only means asking for a new code.
@@ -247,14 +343,30 @@ async function loginVerify(body) {
   codes.delete(key);
   return { ok: true, cookie: await sessionCookie(c.user) };
 }
-const readJson = req => new Promise((resolve, reject) => {
+const posted = new Map();
+function mayPost(id, now = Date.now()) {
+  const log = (posted.get(id) || []).filter(t => now - t < 3600000);
+  if (log.length >= 30) return false;
+  posted.set(id, [...log, now]);
+  return true;
+}
+const readJson = req => new Promise((resolve, reject) => {       // a body past 120 KB is read to its end and refused, so the answer still reaches the sender
   let size = 0; const parts = [];
-  req.on('data', d => { size += d.length; if (size > 20000) { reject(new Error('Too large')); req.destroy(); } else parts.push(d); });
-  req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(parts).toString('utf8') || '{}')); } catch (e) { reject(new Error('Not JSON')); } });
+  req.on('data', d => { size += d.length; if (size <= 120000) parts.push(d); });
+  req.on('end', () => {
+    if (size > 120000) return reject(Object.assign(new Error('Too large'), { status: 413, say: 'That is too long to send' }));
+    try { resolve(JSON.parse(Buffer.concat(parts).toString('utf8') || '{}')); } catch (e) { reject(Object.assign(new Error('Not JSON'), { status: 400, say: 'That was not readable' })); }
+  });
   req.on('error', reject);
 });
 
 /* ---------- first start with a database: lock the keys, seal what the legacy migration left readable, check the chain ---------- */
+// A reading view of the ledger. Ids are the names of things and never change, so they have gaps; position counts every chain
+// from 1, and previous shows the hash each chain was built on (the first one follows 64 zeros). Nothing is stored twice.
+const LEDGER_VIEW = `CREATE OR REPLACE VIEW mench.ledger AS
+  SELECT row_number() OVER (ORDER BY id) AS position, id, time, domain, creator, type, user_in, user_out, post_in, post_out, num, voids,
+         encode(coalesce(lag(hash) OVER (ORDER BY id), decode(repeat('00', 32), 'hex')), 'hex') AS previous, encode(hash, 'hex') AS hash, value
+    FROM mench.chains`;
 // Sign-in opens only once the keys are ready and no contact value is left readable, so a half-prepared ledger never looks like a lost code.
 const state = { ledger: false, verified: null, contacts: null, ready: false, trouble: '', tries: 0 };
 async function start() {
@@ -262,6 +374,7 @@ async function start() {
   try {
     if (!(await q(`SELECT to_regclass('mench.chains') IS NOT NULL AS there`))[0].there) throw new Error('the database is connected but holds no ledger yet');
     state.ledger = true;
+    await q(LEDGER_VIEW).catch(e => console.error('[start] the mench.ledger view was not created: ' + e.message));
     const [last] = await q(`SELECT id, encode(hash, 'hex') AS hash, (SELECT count(*) FROM mench.chains) AS chains FROM mench.chains ORDER BY id DESC LIMIT 1`);
     console.log('[start] ledger: ' + last.chains + ' chains, latest ' + last.id + ' ' + last.hash);
     const k = await keys();
@@ -303,10 +416,26 @@ http.createServer(async (req, res) => {
         signIn: state.ready ? 'open' : state.trouble ? 'not available' : pool ? 'being prepared' : 'waiting for the database', contacts: state.contacts, verified: state.verified });
       if (url === '/api/test-message') { const t = await testMessage(u.searchParams.get('channel')); return t === undefined ? json(res, 404, { error: 'No such address' }) : json(res, 200, t); }
       if (!pool) return json(res, 503, { error: 'The database is not connected yet' });
+      const me = /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null;
       if (req.method === 'POST') {
         if (!/application\/json/.test(req.headers['content-type'] || '')) return json(res, 415, { error: 'Send JSON' });
         const body = await readJson(req), from = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
         if (url === '/api/logout') { res.setHeader('set-cookie', 'mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0'); return json(res, 200, { ok: true }); }
+        if (url === '/api/preview' || url === '/api/posts') {                         // writing: what a text would publish, and publishing it
+          if (!me) return json(res, 401, { ok: false, error: 'Sign in to post' });
+          try {
+            const edit = /^\d{1,18}$/.test(String(body.edit || '')) ? String(body.edit) : null;
+            if (url === '/api/preview') return json(res, 200, { ok: true, ...(await pub.preview(q, body.text, me, edit)) });
+            if (!mayPost(me.id)) return json(res, 429, { ok: false, error: 'That is a lot of posts in one hour. Try again a little later' });
+            const done = await pub.publish(pool, q, { site, me, text: body.text, hashtag: body.hashtag, edit });
+            profileCounts.clear();
+            console.log('[post] member ' + me.id + ' ' + (edit ? 'changed' : 'published') + ' #' + done.hashtag + ' in ' + done.chains + ' chains');
+            return json(res, 200, { ok: true, ...done });
+          } catch (e) {
+            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
+            throw e;
+          }
+        }
         if (url !== '/api/login/start' && url !== '/api/login/verify') return json(res, 404, { error: 'No such address' });
         if (!state.ready) return json(res, 503, { ok: false, error: state.trouble ? 'Sign-in is not available right now. Try again in a few minutes' : 'Sign-in is being prepared. Try again in a few minutes' });
         try {
@@ -316,13 +445,15 @@ http.createServer(async (req, res) => {
           return json(res, 200, { ok: r.ok, error: r.error });
         } catch (e) { console.error('[sign-in] ' + quiet(e)); return json(res, 503, { ok: false, error: 'Sign-in is not available right now. Try again in a few minutes' }); }
       }
-      const me = /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null;
       if (url === '/api/me') return json(res, 200, { user: me });
-      const [, , name, ...rest] = url.split('/');
+      const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);
       const out = url === '/ledger.json' ? await api.ledger()
         : name === 'feed' ? await api.feed(site) : name === 'post' ? await api.post(site, rest.join('/'), me)
-        : name === 'user' ? await api.user(site, rest.join('/'), me, u.searchParams.get('tab'), u.searchParams.get('before'))
-        : name === 'search' ? await api.search(site, u.searchParams.get('q')) : undefined;
+        : name === 'source' ? await api.source(site, rest.join('/'), me)
+        : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
+        : name === 'stats' ? await api.stats()
+        : name === 'suggest' ? await pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS)
+        : name === 'search' ? await api.search(site, arg('q')) : undefined;
       return out === undefined ? json(res, 404, { error: 'No such address' }) : out === null ? json(res, 404, { error: 'Not found' }) : json(res, 200, out);
     }
     let file = FILES[url] || path.join(WEB, path.normalize(url));
@@ -333,10 +464,14 @@ http.createServer(async (req, res) => {
         if (e) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Not found'); }
         const type = MIME[path.extname(file)] || 'application/octet-stream', html = type.startsWith('text/html');
         res.writeHead(200, { 'content-type': type, 'cache-control': html ? 'no-cache' : 'public, max-age=300' });
-        res.end(html ? data.toString('utf8').replace(/\{\{name\}\}/g, esc(site.name)).replace('{{site}}', JSON.stringify(site).replace(/</g, '\\u003c')) : data);
+        // each value is given through a function, so a "$" in a name or a tagline is never read as a pattern
+        const fill = { name: esc(site.name), tagline: esc(site.tagline || site.name), icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? site.logo : '/apple-touch-icon.png'),
+          site: JSON.stringify(site).replace(/</g, '\\u003c') };
+        res.end(!html ? data : data.toString('utf8').replace(/\{\{(name|tagline|icon|touch|site)\}\}/g, (all, key) => fill[key]));
       });
     });
   } catch (e) {
+    if (e.status) return json(res, e.status, { ok: false, error: e.say });
     console.error(req.url, e.message);
     json(res, 500, { error: 'Something went wrong on the server' });
   }

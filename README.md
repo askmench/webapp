@@ -14,8 +14,9 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `db/seal_contacts.js` | Seals the emails and phone numbers the legacy ledger held in the clear, then recomputes and verifies every hash. The server runs it on its first start. |
 | `engine/mench.js` | The protocol engine, with no dependencies: the grammar (`#` and `@` references with their prefixes), publishing, the four gates, and the step-by-step reader. It runs in a browser and in Node, and produces the same hashes as PostgreSQL. |
 | `seal.js` | Private values: the keys, the sealing of a value before it reaches the ledger, and the blind index that finds a member by email or phone. |
-| `server.js` | The web server, with no framework: one process answers for many domains, serves the app, signs members in and reads the ledger's caches. |
-| `web/` | The web app. `/` is the home feed of the domain you are on, `/hashtag` is one post, `/@handle` is one person or source. Built-in pages such as `/login` and `/ledger` take precedence over a hashtag of the same name. |
+| `publish.js` | Writing a post on the real ledger: reads what a member typed, turns every name into an id, and appends one post chain and one link chain per reference. What each prefix means is read from the ledger's own type tree. |
+| `server.js` | The web server, with no framework: one process answers for many domains, serves the app, signs members in, publishes posts and reads the ledger's caches. |
+| `web/` | The web app. `/` is the home of the domain you are on, `/hashtag` is one post, `/@handle` is one person or source, `/new` writes a post, `/stats` shows the ledger in numbers. Built-in pages such as `/login` and `/ledger` take precedence over a hashtag of the same name. |
 
 Tests: `npm test` runs the engine's tests (including a hash vector written by `mench.append()`) and the sealing tests.
 
@@ -33,9 +34,43 @@ DATABASE_URL=postgres://... MENCH_SECRET=... npm start
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `EMAIL_FROM` | Email through Amazon SES. |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Text messages through Twilio. |
 | `SITES` | Optional JSON, keyed by host name, that overrides what the ledger says about a domain. |
+| `ADMINS` | Member ids, separated by commas, who may read every post and every relation on every profile. Empty means nobody. |
 | `MENCH_DEV` | Set to `1` on your own machine to print sign-in codes instead of sending them. Ignored on Render. |
 
-Each domain is a user on the ledger. The server reads the request's host name, finds the user that lists it, and loads that user's home.
+Each domain is a user on the ledger. The server reads the request's host name, finds the user that lists it, and loads that user's home: its name, its picture as the logo and the tab icon, and its background image or video across the whole home page. Mench itself is named only as the technology underneath.
+
+## Writing posts
+
+A member types names. The ledger stores ids.
+
+```
+Hello @Shervin, read #Reimagine for context.      what is typed
+Hello @1, read #107766 for context.                what the post chain holds
+```
+
+Each reference also becomes a link chain of its own, typed by the character in front of it: `@` is a mention, `:@` opens the post only to people under that source, `+#` is a public reply, and so on. The list is not in the code: the four kinds of link (`@ → @`, `@ → #`, `# → @`, `# → #`) and their types are users on the ledger, and a type's picture is its prefix. Names are put back every time a post is shown, so a handle or a hashtag can change without breaking a reference.
+
+- A line that opens with a reference wires the post and is not shown in its text. After an `@` reference, the rest of that line is stored with the link.
+- A `#hashtag` nobody has yet becomes a new post of its own.
+- Editing appends a new version of the post, adds the links that are new and voids the ones that left. The preview shows both before anything is written.
+
+`POST /api/preview` answers what a text would write, `POST /api/posts` writes it, `GET /api/suggest?sign=@|#&q=` offers names while typing.
+
+## Reading the ledger
+
+`mench.chains` is the ledger. Its `id` is the identity of whatever the chain created (user 1 is chain 1), so ids are never renumbered and have gaps. The view `mench.ledger` adds what a reader expects to see: `position`, counting every chain from 1, and `previous`, the hash each chain was built on. The first chain follows 64 zeros.
+
+`/stats` shows the totals and every type of link with its count, read from the ledger's own type tree and checked every five seconds.
+
+## Who sees what
+
+| What | Who |
+|---|---|
+| A profile, its open posts, the open posts that mention it | Everyone |
+| A post with a limit on it (`:@`, `;@`, `.@`, `,@`, `:#`, `;#`, `.#`, `,#`) | Its author and the members in `ADMINS`. Checking a reader against the limit is not connected yet. |
+| A member's activity on posts | That member and `ADMINS` |
+| Who a profile is under, and who is under it | `ADMINS` only: these links hold names and other personal details |
+| A member's email and phone | That member alone, on their own profile |
 
 ## Signing in
 
