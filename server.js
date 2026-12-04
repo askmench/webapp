@@ -586,6 +586,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 // Readers are told which platform a site runs on in one place only, its sign-in page. Programs are told on every answer:
 // in this header, in the "generator" line and the opening comment of each page (web/index.html), and at the top of /robots.txt.
 const PLATFORM = 'Mench (https://mench.com)';
+// The page names its stylesheet and scripts with the version that is running, so a new deploy shows at the next page load
+// and nobody keeps looking at the files of the one before. Render names the commit; elsewhere the start time stands in.
+const BUILD = String(process.env.RENDER_GIT_COMMIT || Date.now().toString(36)).replace(/[^A-Za-z0-9]/g, '').slice(0, 12);
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-powered-by': PLATFORM }); res.end(JSON.stringify(body)); };
 
 http.createServer(async (req, res) => {
@@ -660,8 +663,8 @@ http.createServer(async (req, res) => {
         res.writeHead(200, { 'content-type': type, 'cache-control': html ? 'no-cache' : 'public, max-age=300', ...(html ? { 'x-powered-by': PLATFORM } : {}) });
         // each value is given through a function, so a "$" in a name or a tagline is never read as a pattern
         const fill = { name: esc(site.name), tagline: esc(site.tagline || site.name), icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? site.logo : '/apple-touch-icon.png'),
-          site: JSON.stringify(site).replace(/</g, '\\u003c') };
-        res.end(!html ? data : data.toString('utf8').replace(/\{\{(name|tagline|icon|touch|site)\}\}/g, (all, key) => fill[key]));
+          site: JSON.stringify(site).replace(/</g, '\\u003c'), v: BUILD };
+        res.end(!html ? data : data.toString('utf8').replace(/\{\{(name|tagline|icon|touch|site|v)\}\}/g, (all, key) => fill[key]));
       });
     });
   } catch (e) {
