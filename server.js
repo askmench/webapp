@@ -110,7 +110,9 @@ const api = {
     const seen = new Set(), all = [...pinned, ...led, ...started].filter(x => !seen.has(String(x.id)) && seen.add(String(x.id)));
     return { posts: await present(all) };
   },
-  async post(site, tag, me) {
+  // One post. Its author and the members in ADMINS also get every link it has: the references it makes (refs), the posts that
+  // reference it (links=by, which everyone gets for open posts) and what people did on it (links=activity).
+  async post(site, tag, me, tab, before, only) {
     const mine = me ? me.id : 0, admin = !!me && ADMINS.has(me.id);
     const [p] = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag, LIMITS]);
     if (!p) return null;
@@ -127,7 +129,32 @@ const api = {
       WHERE l.post_in = $1 AND l.type = ANY($2) AND l.user_out IS NULL AND num_nonnulls(l.user_in, l.post_out) = 1 ORDER BY l.num NULLS LAST, l.id`, [p.id, typeTree.refIds]);
     const refs = links.filter(l => l.handle || l.hashtag).map(l => { const t = typeTree.byId.get(Number(l.type));
       return { sign: t.sign, prefix: t.prefix, type: t.name, group: t.group, about: t.about, id: Number(l.user_in ?? l.post_out), name: l.handle || l.hashtag, title: l.handle ? l.name || '' : '', value: l.value || '' }; });
-    return { ...card, refs, mine: Number(p.creator) === mine, limited: !p.open, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
+    const every = Number(p.creator) === mine || admin, ment = typeTree.kinds.find(k => k.key === 'mentions').types.map(t => t.id), B_OPEN = OPEN.replace('p.id', 'b.id');
+    const BY = `mench.links l JOIN mench.posts b ON b.id = l.post_in WHERE l.post_out = $1 AND l.user_in IS NULL AND l.user_out IS NULL AND (${B_OPEN.replace('$L', '$2')} OR b.creator = $3 OR $4)`;
+    const ACT = `mench.links l WHERE (l.post_in = $1 OR l.post_out = $1) AND l.user_in IS NOT NULL AND NOT (l.post_in = $1 AND l.post_out IS NULL AND l.user_out IS NULL AND l.type = ANY($2))`;
+    const byArgs = [p.id, LIMITS, mine, admin], actArgs = [p.id, ment];
+    const linkCounts = { refs: refs.length, by: Number((await q(`SELECT count(*) AS n FROM ${BY}`, byArgs))[0].n) };
+    if (every) linkCounts.activity = Number((await q(`SELECT count(*) AS n FROM ${ACT}`, actArgs))[0].n);
+    let list = null;
+    if (tab === 'by' || (tab === 'activity' && every)) {
+      const paging = /^\d{1,18}$/.test(before || ''), pick = /^\d{1,18}$/.test(only || '') && typeTree.byId.has(Number(only)) ? Number(only) : null;
+      const cut = (pick ? ` AND l.type = ${pick}` : '') + (paging ? ` AND l.id < ${before}` : ''), TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`;
+      let rows;
+      if (tab === 'by') {
+        const got = await q(`SELECT l.id, l.type, ${TIME}, b.hashtag, ${TITLE('b.body')} AS title FROM ${BY}${cut} ORDER BY l.id DESC LIMIT 31`, byArgs);
+        const names = await lookup(got.map(r => r.title));
+        rows = got.map(r => ({ id: String(r.id), type: viaOf(r.type) || { name: '' }, time: r.time, hashtag: r.hashtag, title: named(r.title, names) }));
+      } else {
+        const got = await q(`SELECT l.id, l.type, l.value, ${TIME}, u.handle, u.name, u.cover, o.handle AS other, y.hashtag AS post
+          FROM (SELECT l.* FROM ${ACT}${cut} ORDER BY l.id DESC LIMIT 31) l JOIN mench.users u ON u.id = l.user_in LEFT JOIN mench.users o ON o.id = l.user_out
+          LEFT JOIN mench.posts y ON y.id = CASE WHEN l.post_in = $1 THEN l.post_out ELSE l.post_in END ORDER BY l.id DESC`, actArgs);
+        rows = got.map(r => ({ id: String(r.id), type: viaOf(r.type) || { name: '' }, time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', other: r.other || '', hashtag: r.post || '',
+          sealed: seal.isSealed(r.value), value: seal.isSealed(r.value) ? '' : String(r.value || '').slice(0, 400) }));
+      }
+      list = { tab, rows: rows.slice(0, 30), more: rows.length > 30 ? rows[29].id : null, only: pick,
+        types: paging ? undefined : (await q(`SELECT l.type, count(*) AS n FROM ${tab === 'by' ? BY : ACT} GROUP BY 1 ORDER BY 2 DESC`, tab === 'by' ? byArgs : actArgs)).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) })) };
+    }
+    return { ...card, refs, linkCounts, list, every, mine: Number(p.creator) === mine, limited: !p.open, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
       input: marks.includes(T.single) ? 'single' : marks.includes(T.multi) ? 'multi' : marks.includes(T.text) ? 'text' : null,
       start: marks.includes(T.startUser), tree: Number(size.n) };
   },
@@ -157,20 +184,28 @@ const api = {
   },
   // A profile. Tabs: first (posts that open a sequence or stand alone), all (every post), mentions (posts that reference this user),
   // activity (what this user did on posts), following (the users this one is under), followers (the users under this one).
-  // Visitors see posts and mentions that are open to everyone. A member also sees their own limited posts and their own activity.
-  // The two lists of users hold personal details, so only the members named in ADMINS see them.
+  // Every link a user has on the ledger falls in exactly one of the last four, by its shape, so together they are all of them.
+  // Visitors see posts and mentions that are open to everyone. The member themselves, and the members in ADMINS, see every list.
   async user(site, handle, me, tab, before, only) {
     const [u] = await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE lower(handle) = lower($1)`, [handle]);
     if (!u) return null;
     typeTree = await pub.types(q);
-    const own = !!me && me.id === Number(u.id), admin = !!me && ADMINS.has(me.id), mine = me ? me.id : 0, paging = /^\d{1,18}$/.test(before || '');
-    const TABS = ['first', 'all', 'mentions', ...(own || admin ? ['activity'] : []), ...(admin ? ['following', 'followers'] : [])];
+    const own = !!me && me.id === Number(u.id), admin = !!me && ADMINS.has(me.id), every = own || admin, mine = me ? me.id : 0, paging = /^\d{1,18}$/.test(before || '');
+    const TABS = ['first', 'all', 'mentions', ...(every ? ['activity', 'following', 'followers'] : [])];
     if (!TABS.includes(tab)) tab = 'first';
     const FIRST = `NOT (p.stats ? '${T.next}')`, IS_OPEN = OPEN.replace('$L', '$2');     // stats counts the links that arrive at a post: none of type next means nothing leads to it
     const SEEN = admin ? '$2::bigint[] IS NOT NULL' : `(${IS_OPEN} OR p.creator = ${Number(mine)})`;   // which posts this reader may see: an admin, all of them
-    const group = (kind, skip) => typeTree.kinds.find(k => k.key === kind).types.filter(t => !skip.includes(t.group)).map(t => t.id);
-    const follow = group('follows', ['User Impressions']), acts = group('views', ['Post Impressions']), ment = group('mentions', []);
-    const U2U = `l.post_in IS NULL AND l.post_out IS NULL`;
+    const ment = typeTree.kinds.find(k => k.key === 'mentions').types.map(t => t.id);
+    // the four lists of links, each as FROM and WHERE; $1 is the user, $2 the limiting types, $3 the types that are a post's reference to a user
+    const LIST = {
+      // mentions: for the member and for administrators every one of them, for anyone else those in posts open to all
+      mentions: `mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.user_out IS NULL AND l.type = ANY($3) AND ${every ? '$2::bigint[] IS NOT NULL' : SEEN}`,
+      // activity: everything else this user did that touches a post (a mention whose post is gone is listed here, as there is no post to show)
+      activity: `mench.links l WHERE l.user_in = $1 AND num_nonnulls(l.post_in, l.post_out) > 0 AND $2::bigint[] IS NOT NULL
+        AND NOT (l.user_out IS NULL AND l.type = ANY($3) AND EXISTS (SELECT 1 FROM mench.posts e WHERE e.id = l.post_in))`,
+      following: `mench.links l WHERE l.user_out = $1 AND $2::bigint[] IS NOT NULL AND $3::bigint[] IS NOT NULL`,
+      followers: `mench.links l WHERE l.user_in = $1 AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL AND $2::bigint[] IS NOT NULL AND $3::bigint[] IS NOT NULL` };
+    const args = [u.id, LIMITS, ment];
     let counts = null;
     if (!paging) {
       const key = u.id + (admin ? 'a' : own ? 'o' : 'v');
@@ -178,47 +213,43 @@ const api = {
       if (memo && Date.now() - memo.at < 60000) counts = memo.counts;
       else {
         const [n] = await q(`SELECT count(*) AS all, count(*) FILTER (WHERE ${FIRST}) AS first, count(*) FILTER (WHERE ${IS_OPEN}) AS open, count(*) FILTER (WHERE ${IS_OPEN} AND ${FIRST}) AS open_first FROM mench.posts p WHERE p.creator = $1`, [u.id, LIMITS]);
-        const seeAll = own || admin;
-        counts = { all: Number(seeAll ? n.all : n.open), first: Number(seeAll ? n.first : n.open_first), limited: seeAll ? Number(n.all) - Number(n.open) : 0 };
-        counts.mentions = Number((await q(`SELECT count(*) AS n FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($3) AND ${SEEN}`, [u.id, LIMITS, ment]))[0].n);
-        if (own || admin) counts.activity = Number((await q(`SELECT count(*) AS n FROM mench.links l WHERE l.user_in = $1 AND l.user_out IS NULL AND num_nonnulls(l.post_in, l.post_out) > 0 AND l.type = ANY($2)`, [u.id, acts]))[0].n);
-        if (admin) {
-          counts.following = Number((await q(`SELECT count(*) AS n FROM mench.links l WHERE l.user_out = $1 AND l.user_in IS NOT NULL AND ${U2U} AND l.type = ANY($2)`, [u.id, follow]))[0].n);
-          counts.followers = Number((await q(`SELECT count(*) AS n FROM mench.links l WHERE l.user_in = $1 AND l.user_out IS NOT NULL AND ${U2U} AND l.type = ANY($2)`, [u.id, follow]))[0].n);
-        }
+        counts = { all: Number(every ? n.all : n.open), first: Number(every ? n.first : n.open_first), limited: every ? Number(n.all) - Number(n.open) : 0 };
+        for (const t of TABS.slice(2)) counts[t] = Number((await q(`SELECT count(*) AS n FROM ${LIST[t]}`, args))[0].n);
         if (profileCounts.size > 500) profileCounts.clear();
         profileCounts.set(key, { at: Date.now(), counts });
       }
     }
     const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, admin, tab, tabs: TABS, counts, posts: [], rows: [], more: null };
     if (own && !paging) out.contact = await ownContact(Number(u.id));                // opened for the member themselves, never for anyone else
-    const cut = n => paging ? ` AND l.id < $${n}` : '';
     const page = (rows, id) => { out.more = rows.length > 30 ? String(rows[29][id]) : null; return rows.slice(0, 30); };
     if (tab === 'first' || tab === 'all') {
-      const rows = await q(`SELECT ${CARD}, (${IS_OPEN}) AS open FROM mench.posts p WHERE p.creator = $1${own || admin ? '' : ' AND ' + IS_OPEN}${tab === 'all' ? '' : ' AND ' + FIRST}${paging ? ' AND p.id < $3' : ''}
+      const rows = await q(`SELECT ${CARD}, (${IS_OPEN}) AS open FROM mench.posts p WHERE p.creator = $1${every ? '' : ' AND ' + IS_OPEN}${tab === 'all' ? '' : ' AND ' + FIRST}${paging ? ' AND p.id < $3' : ''}
         ORDER BY p.id DESC LIMIT 31`, paging ? [u.id, LIMITS, before] : [u.id, LIMITS]);
       out.posts = await present(page(rows, 'id'));
-    } else if (tab === 'mentions') {
-      const rows = await q(`SELECT ${CARD}, (${IS_OPEN}) AS open, l.id AS link, l.type AS via FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
-        WHERE l.user_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($3) AND ${SEEN}${cut(4)} ORDER BY l.id DESC LIMIT 31`, paging ? [u.id, LIMITS, ment, before] : [u.id, LIMITS, ment]);
-      out.posts = await present(page(rows, 'link'));
-    } else if (tab === 'activity') {
-      const rows = await q(`SELECT l.id, l.type, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time, p.hashtag, ${TITLE('p.body')} AS title, x.hashtag AS chose
-        FROM mench.links l JOIN mench.posts p ON p.id = coalesce(l.post_in, l.post_out) LEFT JOIN mench.posts x ON x.id = l.post_out AND l.post_in IS NOT NULL
-        WHERE l.user_in = $1 AND l.user_out IS NULL AND num_nonnulls(l.post_in, l.post_out) > 0 AND l.type = ANY($2)${cut(3)} ORDER BY l.id DESC LIMIT 31`, paging ? [u.id, acts, before] : [u.id, acts]);
-      const names = await lookup(rows.map(r => r.title));
-      out.rows = page(rows, 'id').map(r => ({ type: viaOf(r.type) || { name: '' }, time: r.time, hashtag: r.hashtag, title: named(r.title, names), chose: r.chose || '' }));
-    } else {
-      const up = tab === 'following', pick = /^\d{1,18}$/.test(only || '') && follow.includes(Number(only)) ? [Number(only)] : follow;
-      const rows = await q(`SELECT l.id, l.type, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time, o.handle, o.name, o.cover
-        FROM mench.links l JOIN mench.users o ON o.id = ${up ? 'l.user_in' : 'l.user_out'}
-        WHERE ${up ? 'l.user_out' : 'l.user_in'} = $1 AND ${up ? 'l.user_in' : 'l.user_out'} IS NOT NULL AND ${U2U} AND l.type = ANY($2)${cut(3)} ORDER BY l.id DESC LIMIT 31`, paging ? [u.id, pick, before] : [u.id, pick]);
-      out.rows = page(rows, 'id').map(r => ({ type: viaOf(r.type) || { name: '' }, time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '',
-        sealed: seal.isSealed(r.value), value: seal.isSealed(r.value) ? '' : String(r.value || '').slice(0, 400) }));
-      if (!paging) out.types = (await q(`SELECT l.type, count(*) AS n FROM mench.links l WHERE ${up ? 'l.user_out' : 'l.user_in'} = $1 AND ${up ? 'l.user_in' : 'l.user_out'} IS NOT NULL AND ${U2U} AND l.type = ANY($2) GROUP BY 1 ORDER BY 2 DESC`, [u.id, follow]))
-        .map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
-      out.only = pick.length === 1 ? pick[0] : null;
+      return out;
     }
+    const pick = /^\d{1,18}$/.test(only || '') && typeTree.byId.has(Number(only)) ? Number(only) : null;
+    const cut = (pick ? ` AND l.type = ${pick}` : '') + (paging ? ' AND l.id < $4' : ''), more = paging ? [...args, before] : args;
+    const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, shown = v => seal.isSealed(v) ? '' : String(v || '').slice(0, 400);
+    if (tab === 'mentions') {
+      const rows = await q(`SELECT ${CARD}, (${IS_OPEN}) AS open, l.id AS link, l.type AS via FROM ${LIST.mentions}${cut} ORDER BY l.id DESC LIMIT 31`, more);
+      out.posts = await present(page(rows, 'link'));
+      // a post this reader may not open is listed, since the link is theirs, but its words are kept back
+      if (!admin) out.posts = out.posts.map(c => c.limited && c.author.id !== mine ? { ...c, title: '', text: '', known: [], locked: true } : c);
+    } else if (tab === 'activity') {
+      const rows = await q(`SELECT l.id, l.type, l.value, ${TIME}, p.hashtag, ${TITLE('p.body')} AS title, x.hashtag AS chose, o.handle AS other
+        FROM (SELECT l.* FROM ${LIST.activity}${cut} ORDER BY l.id DESC LIMIT 31) l LEFT JOIN mench.posts p ON p.id = coalesce(l.post_in, l.post_out)
+        LEFT JOIN mench.posts x ON x.id = l.post_out AND l.post_in IS NOT NULL LEFT JOIN mench.users o ON o.id = l.user_out ORDER BY l.id DESC`, more);
+      const names = await lookup(rows.map(r => r.title));
+      out.rows = page(rows, 'id').map(r => ({ type: viaOf(r.type) || { name: '' }, time: r.time, hashtag: r.hashtag || '', title: named(r.title, names), chose: r.chose || '', other: r.other || '', sealed: seal.isSealed(r.value), value: shown(r.value) }));
+    } else {
+      const up = tab === 'following';
+      const rows = await q(`SELECT l.id, l.type, l.value, ${TIME}, o.handle, o.name, o.cover, p.hashtag
+        FROM (SELECT l.* FROM ${LIST[tab]}${cut} ORDER BY l.id DESC LIMIT 31) l JOIN mench.users o ON o.id = ${up ? 'l.user_in' : 'l.user_out'} LEFT JOIN mench.posts p ON p.id = l.post_in ORDER BY l.id DESC`, more);
+      out.rows = page(rows, 'id').map(r => ({ type: viaOf(r.type) || { name: '' }, time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', hashtag: r.hashtag || '', sealed: seal.isSealed(r.value), value: shown(r.value) }));
+    }
+    if (!paging) out.types = (await q(`SELECT l.type, count(*) AS n FROM ${LIST[tab]} GROUP BY 1 ORDER BY 2 DESC`, args)).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
+    out.only = pick;
     return out;
   },
   async search(site, text) {
@@ -448,7 +479,7 @@ http.createServer(async (req, res) => {
       if (url === '/api/me') return json(res, 200, { user: me });
       const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);
       const out = url === '/ledger.json' ? await api.ledger()
-        : name === 'feed' ? await api.feed(site) : name === 'post' ? await api.post(site, rest.join('/'), me)
+        : name === 'feed' ? await api.feed(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
         : name === 'stats' ? await api.stats()

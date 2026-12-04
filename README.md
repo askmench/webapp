@@ -68,8 +68,8 @@ Each reference also becomes a link chain of its own, typed by the character in f
 |---|---|
 | A profile, its open posts, the open posts that mention it | Everyone |
 | A post with a limit on it (`:@`, `;@`, `.@`, `,@`, `:#`, `;#`, `.#`, `,#`) | Its author and the members in `ADMINS`. Checking a reader against the limit is not connected yet. |
-| A member's activity on posts | That member and `ADMINS` |
-| Who a profile is under, and who is under it | `ADMINS` only: these links hold names and other personal details |
+| Every link a member has: the posts that mention them, what they did on posts, who they are under, who is under them | That member and `ADMINS`. The four lists hold every link, each in exactly one of them. |
+| Every link a post has: its references, the posts that reference it, what people did on it | References and "referenced by": everyone who can open the post. Activity: its author and `ADMINS`. |
 | A member's email and phone | That member alone, on their own profile |
 
 ## Signing in

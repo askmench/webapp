@@ -300,3 +300,5 @@ code.dim { font: 400 12.5px/1.6 var(--mono); }
   .bump { animation: bump 1.4s ease-out; } @keyframes bump { from { background: var(--yellow); color: #000; } }
 }
 .fab[hidden] { display: none; }
+.rel.ref { grid-template-columns: 40px minmax(0, 1fr) auto; align-items: start; }
+.rel.ref .who span { white-space: nowrap; }
