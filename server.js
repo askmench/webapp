@@ -21,6 +21,10 @@ if (process.env.DATABASE_URL) {
 const q = async (sql, args = []) => (await pool.query(sql, args)).rows;
 const pub = require('./publish');
 const registry = require('./registry');
+const pass = require('./pass');
+const PASS_HOSTS = pass.hostsIn(process.env.PASS_HOSTS);    // hosts a pass may be made out to, besides "app." in front of a site's own domain
+let passKey = null;
+const signer = () => passKey || (passKey = pass.keyFrom(process.env.MENCH_SECRET));
 // Members who may see every relation on every profile. Ids, separated by commas. Empty means nobody.
 const ADMINS = new Set(String(process.env.ADMINS || '').split(',').map(x => Number(x.trim())).filter(n => n > 0));
 
@@ -823,8 +827,9 @@ function mayAsk(target, ip, now) {                      // per member: 5 an hour
 const quiet = e => ((e && e.name ? e.name + ': ' : '') + String((e && e.message) || e)).replace(/\S+@\S+/g, '[address]').replace(/\+?\d[\d\s().-]{6,}\d/g, '[number]').slice(0, 240);
 // A code goes to whoever asks: to a member at the address on their account, and to someone new at the address they typed,
 // which is how a new account begins. The answer is the same either way, so nobody can test which addresses are members.
-// Codes for people who are not members yet are rationed more tightly, and a text to a number that is not a member's goes
-// only to North America: a sign-up form that texts any number in the world is an invitation to run up a bill.
+// Codes for people who are not members yet are rationed more tightly. A text goes to a number in any country, but texts
+// to numbers that are not members' are rationed by where they go (see mayText): a sign-up form that texts the whole world
+// is what "SMS pumping" fraud runs up bills through, and it shows as a burst of texts to one country or one range.
 async function loginStart(site, body, ip) {
   const typed = String(body.contact || '').trim().toLowerCase().slice(0, 254), who = await findMember(typed), now = Date.now();
   const fresh = who ? null : seal.email(typed) ? { field: EMAIL, text: seal.email(typed) } : seal.phone(typed) ? { field: PHONE, text: seal.phone(typed) } : null;
@@ -843,7 +848,7 @@ async function loginStart(site, body, ip) {
     if (DEV) console.log('[dev] sign-in code for member ' + who.id + ' by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
   } else {
     field = fresh.field; to = fresh.text;
-    if (field === PHONE && !/^\+1\d{10}$/.test(to)) return { ok: true };        // a new number outside North America: no text is sent; the page says to use an email
+    if (field === PHONE && !mayText(to, now)) { console.log('[sign-in] a text to a new number was held back: too many to its country or range this hour'); return { ok: true }; }
     if (!mayInvite(ip, field === PHONE, now)) return { ok: false, error: 'Please wait a little before asking for another code' };
     codes.set(to, { hash: sha(code), user: 0, field, until: now + valid * 60000, tries: 0 });
     if (DEV) console.log('[dev] sign-up code by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
@@ -851,6 +856,24 @@ async function loginStart(site, body, ip) {
   if (!DEV) (field === PHONE ? sendText(to, line) : sendEmail(to, code + ' is your ' + called + ' for ' + site.name, line + '\n\nIf you did not ask for it, you can ignore this message.', site))
     .then(() => console.log('[sign-in] a code went out by ' + (field === PHONE ? 'text' : 'email') + (who ? '' : ' to someone new')), e => console.error('[sign-in] the code was not sent by ' + (field === PHONE ? 'text' : 'email') + ': ' + quiet(e)));
   return { ok: true };
+}
+// Texts to numbers that are not members' yet, by where they go. Outside North America: 6 an hour to one country (the
+// first three digits), 3 an hour to one range (the first six). North America: 30 and 6. SMS_COUNTRIES, when set, lists
+// the only calling codes new numbers are texted at ("1,44,61"); SMS_BLOCK lists prefixes that are never texted.
+const texted = new Map();
+const codesIn = text => String(text || '').split(/[^0-9]+/).filter(Boolean);
+const SMS_ONLY = codesIn(process.env.SMS_COUNTRIES), SMS_BLOCK = codesIn(process.env.SMS_BLOCK);
+function mayText(to, now = Date.now()) {
+  const d = String(to).replace(/\D/g, ''), home = d.startsWith('1');
+  if (!/^\+\d{8,15}$/.test(to)) return false;
+  if (SMS_ONLY.length && !SMS_ONLY.some(c => d.startsWith(c))) return false;
+  if (SMS_BLOCK.some(c => d.startsWith(c))) return false;
+  const keys = [['country ' + d.slice(0, home ? 1 : 3), home ? 30 : 6], ['range ' + d.slice(0, home ? 7 : 6), home ? 6 : 3]];
+  const recent = k => (texted.get(k) || []).filter(t => now - t < 3600000);
+  if (keys.some(([k, most]) => recent(k).length >= most)) return false;
+  if (texted.size > 5000) texted.clear();
+  for (const [k] of keys) texted.set(k, [...recent(k), now]);
+  return true;
 }
 const invited = new Map();                                 // codes sent to people who are not members: 6 an hour from one address; 200 emails and 40 texts an hour in all
 function mayInvite(ip, byText, now) {
@@ -1045,6 +1068,24 @@ http.createServer(async (req, res) => {
       // on this site, or an address typed by hand, does.
       const own = req.headers['sec-fetch-site'] !== 'cross-site';
       res.writeHead(302, { location: '/', 'cache-control': 'no-store', ...(own ? { 'set-cookie': 'mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' } : {}) });
+      return res.end();
+    }
+    // A pass for an app that runs beside Mench (pass.js): the public half of the key, and the way through for a signed-in member.
+    if (url === '/pass/key') {
+      if (!process.env.MENCH_SECRET) return json(res, 503, { error: 'Not available yet' });
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', 'x-powered-by': PLATFORM });
+      return res.end(JSON.stringify({ alg: 'Ed25519', x: signer().x, seconds: 60 }));
+    }
+    if (url === '/pass' && u.searchParams.has('to')) {
+      const to = String(u.searchParams.get('to') || '').toLowerCase(), st = String(u.searchParams.get('state') || '');
+      const known = pool ? (await loadSites()).flatMap(x => pass.hostsIn(x.hosts)) : [];
+      if (!process.env.MENCH_SECRET || !pass.STATE.test(st) || !pass.allowed(to, PASS_HOSTS, known)) { res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end('No pass is made out to that address.'); }
+      const who = pool && /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null;
+      if (!who) { res.writeHead(302, { location: '/login?next=' + encodeURIComponent('/pass?to=' + to + '&state=' + st), 'cache-control': 'no-store' }); return res.end(); }      // sign in first, then come back here
+      const plain = DEV && /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(to);          // on a developer's machine the app beside it has no certificate
+      const ticket = pass.issue(signer(), { iss: site.host, aud: to, sub: who.id, handle: who.handle, name: who.name || '', cover: who.cover || '', admin: !!who.admin, state: st });
+      console.log('[pass] member ' + who.id + ' was given a pass for ' + to);
+      res.writeHead(302, { location: (plain ? 'http://' : 'https://') + to + '/auth?ticket=' + ticket + '&state=' + st, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
       return res.end();
     }
     if (pool && /^\/json\/[A-Za-z0-9]{1,55}$/.test(url)) {                         // the old platform's address for a post's sequence as JSON

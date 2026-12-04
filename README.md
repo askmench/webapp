@@ -15,6 +15,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `engine/mench.js` | The protocol engine, with no dependencies: the grammar (`#` and `@` references with their prefixes), publishing, the four gates, and the step-by-step reader. It runs in a browser and in Node, and produces the same hashes as PostgreSQL. |
 | `seal.js` | Private values: the keys, the sealing of a value before it reaches the ledger, and the blind index that finds a member by email or phone. |
 | `manage.js` | Changing the ledger by hand: editing and removing users and posts, and adding, changing and removing the links between users. |
+| `pass.js` | A pass: how an app that runs beside Mench (a site's own dashboard) signs a member in through Mench, with no password of its own. |
 | `mail.js` | Who an email is from: the address each site keeps for itself on the ledger, and the default when Amazon SES has not verified it. |
 | `registry.js` | The few users the platform writes for itself, once, when the ledger has never held them. |
 | `publish.js` | Writing a post on the real ledger: reads what a member typed, turns every name into an id, and appends one post chain and one link chain per reference. What each prefix means is read from the ledger's own type tree. |
@@ -38,6 +39,8 @@ DATABASE_URL=postgres://... MENCH_SECRET=... npm start
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Text messages through Twilio. |
 | `SITES` | Optional JSON, keyed by host name, that overrides what the ledger says about a domain. |
 | `ADMINS` | Member ids, separated by commas, who may read every post and every relation on every profile. Empty means nobody. |
+| `PASS_HOSTS` | Optional. Hosts, separated by commas, that a pass may be made out to besides `app.` in front of a site's domain (see "Signing in"). |
+| `SMS_COUNTRIES`, `SMS_BLOCK` | Optional. Calling codes new numbers are texted at (all, when empty), and prefixes never texted. |
 | `MENCH_DEV` | Set to `1` on your own machine to print sign-in codes instead of sending them. Ignored on Render. |
 
 Each domain is a user on the ledger. The server reads the request's host name, finds the user that lists it, and loads that user's home: its name, its picture as the logo and the tab icon, and its background image or video across the whole home page.
@@ -181,9 +184,11 @@ The function and the indexes are in `db/schema.sql`, and the server creates them
 
 A member types the email or mobile number on their account and receives a six-digit code by email or text. The code lasts ten minutes and five tries. The answer to "send me a code" is the same whether or not the address belongs to anyone.
 
-Someone new begins the same way. The code goes to the address they typed. With the right code nobody is signed in yet: the page asks for the rest of the profile (a name, and if they like a handle and a few words), and the account is made from that. What is written is what the earlier platform wrote when a member joined: the user, created by `@Guest`, with a picture drawn from the ledger's own `@AnimalIcons` and a handle made from the name; the address they proved, sealed, under `@EmailAddress` or `@Phone`; their place under `@ActiveUsers`; and their place under the site they joined on. Codes for people who are not members are rationed more tightly than codes for members, and a mobile number that is not a member's is texted only when it is North American: someone abroad starts with an email.
+Someone new begins the same way. The code goes to the address they typed. With the right code nobody is signed in yet: the page asks for the rest of the profile (a name, and if they like a handle and a few words), and the account is made from that. What is written is what the earlier platform wrote when a member joined: the user, created by `@Guest`, with a picture drawn from the ledger's own `@AnimalIcons` and a handle made from the name; the address they proved, sealed, under `@EmailAddress` or `@Phone`; their place under `@ActiveUsers`; and their place under the site they joined on. A text goes to a number in any country Twilio is allowed to reach. Texts to numbers that are not members' yet are rationed by where they go: outside North America six an hour to one country and three to one range, which is how SMS-pumping fraud is kept from running up a bill. `SMS_COUNTRIES` limits new numbers to the listed calling codes, and `SMS_BLOCK` lists prefixes never texted.
 
 An email goes out from the site it is sent for. Each site keeps its own address on the ledger, as the value of the link that places it under `@EmailUs`, so a code asked for on atlascamp.org comes from that site's address, under that site's name. Amazon SES sends only from addresses it has verified: when it refuses a site's address the same message goes out from the default (the home site's own address under `@EmailUs`), and that site's address is left alone for an hour. Verify an address in SES, or change one on the ledger, and it is used from the next message on (`mail.js`).
+
+An app that runs beside Mench and reads the same ledger signs its readers in through Mench (`pass.js`). It sends them to `/pass?to=<its host>&state=<a number it made up>`; a member signed in here is sent on to `https://<its host>/auth` with a pass, a note this server signed saying who they are, made out to that host and good for one minute. The app checks it with the public key at `/pass/key` (an Ed25519 key worked out from `MENCH_SECRET`, so there is nothing more to keep). A pass is made out only to `app.` in front of a site's own domain, or to a host listed in `PASS_HOSTS`.
 
 Leaving goes through an address, `/logout`. The server removes the session there (the page cannot reach that cookie) and sends the reader to the home page of the site they are on. A link on someone else's site cannot sign a member out.
 

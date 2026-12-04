@@ -795,6 +795,7 @@
       // said here and nowhere else, and not on Mench's own site, which has no need to say what it runs on
       const powered = SITE.home ? '' : '<p class="powered">Powered by <a href="https://mench.com" target="_blank" rel="noopener">mench.com</a> · <a href="https://github.com/askmench/webapp" target="_blank" rel="noopener">open source</a></p>';
       document.title = W('login') + ' | ' + SITE.name;
+      if (ME && onward()) { location.replace(onward()); return appHead('login') + empty('One moment', 'Taking you on.'); }      // already signed in, and on the way somewhere
       if (ME) return appHead('login') + '<div class="empty">' + avatar(ME, 'l') + '<b style="margin-top:12px">' + esc(ME.name || ME.handle) + '</b>@' + esc(ME.handle) + '<br><br><a class="btn" href="/@' + esc(ME.handle) + '">@' + esc(ME.handle) + '</a> ' + leave() + '</div>' + powered;
       // One box for members and for someone new alike: an address, a code sent to it, and no password. A member is signed in;
       // someone new is asked for the rest of their profile, and the account is made from that. The fields are named as the ledger names them.
@@ -802,7 +803,7 @@
         + '<label for="contact">' + esc(W('EmailAddress')) + ' or ' + esc(W('Phone')) + '</label><input class="field" id="contact" name="contact" autocomplete="username" inputmode="email" required>'
         + '<div class="row"><button class="btn" name="by" value="email">Email me a code</button><button class="btn line" name="by" value="text">Text me a code</button></div>'
         + '<div data-step2 hidden><label for="code">' + esc(W('LoginCode')) + '</label><input class="field" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7"><div class="row"><button class="btn" name="go" value="verify">' + esc(W('login')) + '</button></div></div>'
-        + '<p class="err" data-msg role="status"></p><p class="dim small">A new mobile number outside North America is not sent a text. Use your email to start an account.</p></form>' + powered;
+        + '<p class="err" data-msg role="status"></p><p class="dim small">If a text does not arrive, use your email instead.</p></form>' + powered;
     },
     async new() {
       if (!ME) return signInFirst(W('NewIdea'));
@@ -1008,6 +1009,10 @@
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-more]'); if (b) loadMore(b); });
   // Someone new, once the code has shown the address is theirs: the rest of the profile, then the account.
+  // Signed in. A reader who was sent here on the way to an app beside this site (its address asks for a pass, see pass.js on
+  // the server) goes on to it; everyone else lands on their profile. Only this site's own pass address is followed.
+  const onward = () => { const next = new URLSearchParams(location.search).get('next') || ''; return /^\/pass\?to=[a-z0-9.:-]{4,260}&state=[A-Za-z0-9_-]{16,128}$/.test(next) ? next : ''; };
+  const arrived = () => { const next = onward(); if (next) location.assign(next); else go(ME ? '/@' + ME.handle : '/'); };
   const joinForm = (contact, ticket, suggest) => '<form class="signin" data-join data-ticket="' + esc(ticket) + '"><h2>' + pic('NewSource') + ' ' + esc(W('NewSource')) + '</h2>'
     + '<p class="dim">' + esc(contact) + ' is confirmed. Tell us who you are and your account is ready.</p>'
     + '<label for="jname">' + esc(W('username')) + '</label><input class="field" id="jname" name="name" required maxlength="233" autocomplete="name" value="' + esc(suggest || '') + '">'
@@ -1024,7 +1029,7 @@
     try {
       const r = await post('/api/signup', { ticket: f.dataset.ticket, name: f.name.value, handle: f.handle.value, bio: f.bio.value });
       if (!r.ok) { msg.textContent = r.error || 'That did not go through'; btn.disabled = false; return; }
-      ME = (await get('/api/me')).user; go(ME ? '/@' + ME.handle : '/');
+      ME = (await get('/api/me')).user; arrived();
     } catch (err) { msg.textContent = 'That did not go through. Try again in a moment.'; btn.disabled = false; }
   });
   document.addEventListener('submit', async e => {
@@ -1037,7 +1042,7 @@
         const r = await post('/api/login/verify', { contact, code: f.code.value });
         if (!r.ok) { msg.textContent = r.error; return; }
         if (r.fresh) { f.outerHTML = joinForm(contact, r.ticket, r.suggest); const first = $('jname'); if (first) { first.focus(); first.select(); } return; }      // not a member yet: the rest of the profile
-        ME = (await get('/api/me')).user; go(ME ? '/@' + ME.handle : '/');
+        ME = (await get('/api/me')).user; arrived();
       } else {
         const r = await post('/api/login/start', { contact, by: e.submitter ? e.submitter.value : 'email' });
         if (!r.ok) { msg.textContent = r.error; return; }
