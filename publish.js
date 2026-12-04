@@ -28,7 +28,9 @@ const named = (text, { pn, un }, seen) => String(text || '').replace(REF, (all, 
 const TITLE = col => `btrim(substring(left(${col}, 4000) from '(?n)^(?![ \\t]*[-+!?:;.,|=_~^*]?[@#][0-9]+(?![A-Za-z0-9]))[ \\t]*([^ \\t\\n].*)$'), E' \\t\\r')`;
 
 /* ---------- the type tree: kinds, their types, and the prefix each type is written with ---------- */
+// The tree is read from the ledger and kept until the server sees the ledger change (forget), or five minutes at the most.
 let tree = null;
+const forget = () => { tree = null; };
 async function types(q) {
   if (tree && Date.now() - tree.at < 300000) return tree;
   const heads = await q(`SELECT id, handle, name FROM mench.users WHERE id = ANY($1)`, [Object.values(KIND)]);
@@ -210,4 +212,4 @@ async function suggest(q, sign, text, me, openSql, limits) {
   return rows.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
 }
 
-module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, lookup, named, types, parse, preview, publish, suggest };
+module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, lookup, named, types, forget, parse, preview, publish, suggest };

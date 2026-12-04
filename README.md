@@ -66,6 +66,16 @@ Each reference also becomes a link chain of its own, typed by the character in f
 
 `/stats` shows the totals and every type of link with its count, read from the ledger's own type tree and checked every five seconds.
 
+## Staying current
+
+Nothing the site shows is written into the code or kept for long. Every page and every API answer is read from the database when it is asked for, so a chain added through `mench.append()` from anywhere (the site, a script, a database client) is on the site at the next request.
+
+- **The pulse.** `GET /api/pulse` answers with the id of the newest chain and the number of rows ever written to the `mench` tables, as PostgreSQL counts them. An appended chain moves the first part as soon as it is committed. A change made straight in a cache table, or a `mench.rebuild()`, moves the second within about ten seconds, because PostgreSQL publishes those counts in batches. The server reads the pulse once a second at the most.
+- **The server's memory.** The few things the server holds in memory (each site's name and pictures, the tree of link types, the totals on `/stats`, a profile's counts) are dropped when the pulse moves and read again.
+- **Open pages.** Every five seconds an open page asks for the pulse. When it has moved, the page reads its content again and, if the answers differ, shows the new reading in place: a new post appears, a removed one leaves, a renamed site changes its name in the menu. The reader keeps their place. A page someone is writing on is left alone, and a list lengthened with "Show more" keeps its rows and offers the latest instead.
+
+Two limits. The check of every hash is made when the server starts, and `/ledger.json` says when that was. An email address or phone number typed straight into the database stays readable there until the server next starts, which seals it, and it cannot be used to sign in until then.
+
 ## The apps of the old platform
 
 The 2017 to 2026 platform had some eighty apps, each a user under `@apps` with a PHP view of the same name. `/apps` lists them from the ledger with where each stands here: live, ready to build, waiting on a named piece, or to retire. Members see the live ones; the members in `ADMINS` see all of them. The table that says where each stands is `APP_STATE` in `server.js`.

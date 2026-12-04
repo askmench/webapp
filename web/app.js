@@ -14,7 +14,16 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
-  const get = async path => { const r = await fetch(path, { headers: { accept: 'application/json' } }); if (r.status === 404) return null; if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'The server did not answer'); return r.json(); };
+  let heard = null;                                        // while a view is being read: what the server answered, so two readings can be compared
+  const get = async path => {
+    const r = await fetch(path, { headers: { accept: 'application/json' } });
+    if (r.status === 404) { if (heard) heard.push(path + ' 404'); return null; }
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'The server did not answer');
+    const text = await r.text();
+    if (heard) heard.push(path + ' ' + text);
+    return JSON.parse(text);
+  };
+  const ask = async path => { try { const r = await fetch(path, { headers: { accept: 'application/json' } }); return r.ok ? await r.json() : null; } catch (e) { return null; } };   // a plain question that is never part of a view's reading
   const n = x => Number(x || 0).toLocaleString();
 
   /* ---------- icons: the Font Awesome kit when it loads, a small free set otherwise ---------- */
@@ -109,9 +118,14 @@
       + '<h2 class="sec"><span>Voided</span>' + b('voided') + '</h2><p class="hint pad">Chains that replaced or removed an earlier one. Nothing is erased: the earlier chain stays on the ledger, marked as voided.</p></div>';
   }
   let live = 0;                                             // the timer that keeps /stats current; stopped on every navigation
+  const statShape = s => s.kinds.map(k => k.name + ':' + k.types.map(x => [x.id, x.name, x.mark, x.group, x.icon, x.about].join('~')).join(',')).join('|');
+  let statsDrawn = '';
+  const statsPage = s => { statsDrawn = statShape(s); return head('Stats', false, '<a class="btn line small" href="/ledger">Ledger</a>') + statsHtml(s); };
   async function tick() {
     if (document.hidden || route()[0] !== 'stats') return;
     let s; try { s = await get('/api/stats'); } catch (e) { return; }
+    if (route()[0] !== 'stats') return;
+    if (statShape(s) !== statsDrawn) { $('main').innerHTML = statsPage(s); return; }      // a type was added, renamed or removed: draw the page again
     const v = statValues(s);
     for (const el of document.querySelectorAll('[data-n]')) {
       const text = n(v[el.dataset.n]);
@@ -326,7 +340,7 @@
     async stats() {
       const s = await get('/api/stats');
       ready = () => { live = setInterval(tick, 5000); };
-      return head('Stats', false, '<a class="btn line small" href="/ledger">Ledger</a>') + statsHtml(s);
+      return statsPage(s);
     },
     async login() {
       const powered = '<p class="powered">Powered by <a href="https://mench.com" target="_blank" rel="noopener">mench.com</a> · <a href="https://github.com/askmench/webapp" target="_blank" rel="noopener">open source</a></p>';   // said here and nowhere else
@@ -402,19 +416,84 @@
     }
     if (v && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) { if (on) v.play().catch(() => {}); else v.pause(); }
   }
-  let turn = 0;
+  let turn = 0, read = '', grown = false;                   // read: what the server answered for the page on screen; grown: its list was lengthened with "Show more"
   async function render() {
-    const [name, arg] = route(), mine = ++turn;
+    const [name, arg] = route(), mine = ++turn, said = heard = [];
+    ask('/api/pulse').then(p => { if (p && mine === turn) pulseSeen = p.v; });       // read as the page starts to load, so a change made meanwhile is not missed
     clearInterval(live); live = 0; ready = null;
     chrome(name); backdrop(name === 'home');
     document.title = SITE.name;
     try {
       const html = await (views[name] || views.home)(arg);
+      if (heard === said) heard = null;
       if (mine !== turn) return;
-      $('main').innerHTML = html;
+      $('main').innerHTML = html; read = said.join('\n'); grown = false;
       if (ready) ready();
-    } catch (e) { if (mine === turn) $('main').innerHTML = head(SITE.name) + empty('That did not load', e.message + '. Try again in a moment.'); }
+    } catch (e) { if (heard === said) heard = null; if (mine === turn) { $('main').innerHTML = head(SITE.name) + empty('That did not load', e.message + '. Try again in a moment.'); read = ''; } }
   }
+
+  /* ---------- staying current ----------
+     Every five seconds an open page asks the server for the ledger's pulse. When the pulse has moved, the page reads its
+     content again, and if the server now answers differently it shows the new reading in place. The reader keeps their
+     place. Nothing is touched while someone is typing, pressing or selecting, and a list the reader lengthened with
+     "Show more" is not pulled from under them: they are offered the latest instead. The site's own name and pictures and
+     the signed-in member's name are read again the same way. */
+  const QUIET = new Set(['new', 'login', 'explore', 'stats']);    // pages someone types on, and the one that already keeps itself current
+  let pulseSeen = '', stale = false, syncing = false, pressed = false, siteSeen = JSON.stringify(window.MENCH_SITE || null);
+  document.addEventListener('pointerdown', () => { pressed = true; }, true);
+  for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { pressed = false; }, true);
+  function swap(html) {
+    const main = $('main'), y = window.scrollY, on = document.activeElement, focus = on && main.contains(on) ? on.getAttribute('href') : null;
+    let key = '', top = 0;
+    if (y > 0) for (const el of main.querySelectorAll('[data-go]')) { const r = el.getBoundingClientRect(); if (r.bottom > 60) { key = el.dataset.go; top = r.top; break; } }
+    main.innerHTML = html;
+    if (key) { const now = [...main.querySelectorAll('[data-go]')].find(el => el.dataset.go === key); if (now) window.scrollBy(0, now.getBoundingClientRect().top - top); }   // the row being read stays where it was
+    if (focus) { const a = [...main.querySelectorAll('a[href]')].find(x => x.getAttribute('href') === focus); if (a) a.focus({ preventScroll: true }); }
+  }
+  function offer() {
+    if (document.querySelector('[data-fresh]')) return;
+    const b = document.createElement('button');
+    b.className = 'fresh'; b.type = 'button'; b.setAttribute('data-fresh', ''); b.textContent = 'This page has changed. Show the latest';
+    $('main').prepend(b);
+  }
+  document.addEventListener('click', e => { if (e.target.closest('[data-fresh]')) { window.scrollTo(0, 0); render(); } });
+  async function sync() {
+    if (document.hidden || syncing) return;
+    syncing = true;
+    try {
+      const p = await ask('/api/pulse');
+      if (!p) return;
+      if (!pulseSeen) { pulseSeen = p.v; return; }
+      if (p.v !== pulseSeen) { pulseSeen = p.v; stale = true; }
+      if (!stale || pressed || window.getSelection().toString()) return;     // nothing new, or someone is busy: the next beat tries again
+      const [name, arg] = route(), mine = turn;
+      const [site, me] = await Promise.all([ask('/site.json'), ask('/api/me')]);
+      if (mine !== turn) return;
+      let frame = false;
+      if (site && JSON.stringify(site) !== siteSeen) {         // the site was renamed, or its logo or background changed
+        siteSeen = JSON.stringify(site);
+        const was = SITE.background;
+        Object.assign(SITE, site);
+        if (SITE.background !== was) $('backdrop').innerHTML = '';
+        frame = true;
+      }
+      if (me && JSON.stringify(me.user || null) !== JSON.stringify(ME)) { ME = me.user || null; frame = true; }      // signed out elsewhere, or renamed
+      if (frame) { chrome(name); backdrop(name === 'home'); }
+      if (QUIET.has(name)) { stale = false; if (frame && name !== 'new') document.title = SITE.name; return; }
+      const kept = ready, said = heard = [];
+      ready = null;
+      let html, after;
+      try { html = await (views[name] || views.home)(arg); } finally { after = ready; ready = kept; if (heard === said) heard = null; }
+      if (mine !== turn) return;                               // the reader moved on meanwhile, and that page was read fresh
+      stale = false;
+      if (said.join('\n') === read && !frame) return;          // the server answers as before: leave the page alone
+      if (pressed || window.getSelection().toString()) { stale = true; return; }
+      if (grown) return offer();
+      swap(html); read = said.join('\n');
+      if (after) after();
+    } catch (e) { /* the next beat tries again */ } finally { syncing = false; }
+  }
+  setInterval(sync, 5000);
   function go(href, keep) { history.pushState(null, '', href); if (!keep) window.scrollTo(0, 0); render(); }   // keep: stay where you are, for tabs lower on a page
   document.addEventListener('click', e => {
     const a = e.target.closest('a');
@@ -435,6 +514,7 @@
     try {
       const u = await get(b.dataset.more), more = u.list ? u.list.more : u.more;       // a profile's list, or a post's
       b.parentElement.insertAdjacentHTML('beforebegin', u.list ? linkRows(u.list) : listOf(u));
+      grown = true;
       if (more) { b.dataset.more = b.dataset.more.replace(/before=\d+/, 'before=' + more); b.disabled = false; } else b.parentElement.remove();
     } catch (err) { b.disabled = false; }
   });
@@ -528,9 +608,9 @@
     y0 = null;
   }, { passive: true });
   document.addEventListener('error', e => { const img = e.target; if (img.tagName === 'IMG' && img.dataset.letter) img.replaceWith(img.dataset.letter); }, true);   // a picture that is gone
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && live) tick(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (live) tick(); sync(); });
   window.addEventListener('popstate', render);
 
-  get('/api/me').then(r => { ME = r && r.user; render(); }).catch(() => {});
+  get('/api/me').then(r => { ME = (r && r.user) || null; render(); }).catch(() => {});
   render();
 })();

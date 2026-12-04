@@ -325,6 +325,10 @@ code.dim { font: 400 12.5px/1.6 var(--mono); }
   .bump { animation: bump 1.4s ease-out; } @keyframes bump { from { background: var(--yellow); color: #000; } }
 }
 .fab[hidden], .btn[hidden] { display: none; }
+/* offered when the ledger has changed under a list the reader lengthened: one press shows the latest */
+.fresh { position: fixed; top: 14px; left: calc(50% + 125px); transform: translateX(-50%); z-index: 20; padding: 9px 18px; border: 0; border-radius: 999px; background: var(--blue); color: #fff; font: 600 14px/1.2 var(--font); cursor: pointer; box-shadow: 0 4px 16px rgba(0, 0, 0, .22); }
+@media (max-width: 960px) { .fresh { left: calc(50% + 38px); } }
+@media (max-width: 690px) { .fresh { left: 50%; top: 60px; } }
 .rel.ref { grid-template-columns: 40px minmax(0, 1fr) auto; align-items: start; }
 .rel.ref .who span { white-space: nowrap; }
 

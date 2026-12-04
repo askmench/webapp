@@ -29,6 +29,36 @@ const T = { next: 4228, mention: 31835, pin: 34513, start: 4235, startUser: 4235
 const LIMITS = [43513, 27984, 26600, 43514, 40791, 44161, 44162, 40793];   // any of these on a post closes it to visitors who are not signed in
 const OPEN = `NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = p.id AND x.type = ANY($L))`;
 
+/* ---------- the pulse: how the server and every open page know the ledger has changed ---------- */
+// Nothing the site shows is written into the code or kept for long: every answer is read from the database when it is
+// asked for. The few things the server holds in memory (each site's name and pictures, the tree of link types, the totals
+// on the stats page, a profile's counts) are dropped the moment the pulse moves, and read again.
+// The pulse is the id of the newest chain, then the number of rows ever written to the mench tables as PostgreSQL counts
+// them. A chain appended through mench.append() moves the first as soon as it is committed. A change made straight in a
+// cache table, or a rebuild, moves the second within a few seconds (PostgreSQL publishes those counts in batches).
+// It is read once a second at the most, whatever the number of readers.
+const beat = { at: 0, v: '0', seen: '', busy: null };
+async function pulse() {
+  if (!pool || Date.now() - beat.at < 1000) return beat.v;
+  if (!beat.busy) beat.busy = (async () => {
+    try {
+      const [r] = await q(`SELECT (SELECT id FROM mench.chains ORDER BY id DESC LIMIT 1) AS last,
+        (SELECT coalesce(sum(pg_stat_get_tuples_inserted(c.oid) + pg_stat_get_tuples_updated(c.oid) + pg_stat_get_tuples_deleted(c.oid)), 0)
+           FROM pg_class c WHERE c.relnamespace = 'mench'::regnamespace AND c.relkind = 'r') AS writes`);
+      beat.v = String(r.last || 0) + '.' + String(r.writes || 0);
+    } catch (e) { /* the database did not answer: keep the last reading */ }
+    beat.at = Date.now(); beat.busy = null;
+    return beat.v;
+  })();
+  return beat.busy;
+}
+// Called before a page or an API answer is prepared: when the pulse has moved, forget what was remembered.
+async function fresh() {
+  const v = await pulse();
+  if (v !== beat.seen) { beat.seen = v; sites.at = 0; profileCounts.clear(); pub.forget(); }
+  return v;
+}
+
 /* ---------- sites: one per domain ---------- */
 let SITES_ENV = {};
 try { SITES_ENV = JSON.parse(process.env.SITES || '{}'); } catch (e) { console.error('SITES is not valid JSON'); }
@@ -187,10 +217,11 @@ const api = {
     if (!p || Number(p.creator) !== me.id) return null;
     return { id: Number(p.id), hashtag: p.hashtag, text: named(p.body, await lookup([p.body])).replace(/^\n+/, '') };
   },
-  // The ledger in numbers, by kind and type as its own type tree lists them. Recounted only when a chain has been added.
+  // The ledger in numbers, by kind and type as its own type tree lists them. Recounted only when the pulse has moved.
   async stats() {
     const [last] = await q(`SELECT id, time FROM mench.chains ORDER BY id DESC LIMIT 1`);
-    if (statsMemo.data && statsMemo.key === String(last.id) && Date.now() - statsMemo.at < 600000) return statsMemo.data;
+    const key = last.id + '/' + await pulse();              // the newest chain, read this instant, and the pulse (which also moves with the caches)
+    if (statsMemo.data && statsMemo.key === key && Date.now() - statsMemo.at < 600000) return statsMemo.data;
     if (!statsMemo.busy) statsMemo.busy = (async () => {
       typeTree = await pub.types(q);
       const [n] = await q(`SELECT (SELECT count(*) FROM mench.chains) AS chains, (SELECT count(*) FROM mench.chains WHERE voids IS NOT NULL) AS voided,
@@ -198,7 +229,7 @@ const api = {
       const by = new Map((await q(`SELECT type, count(*) AS n FROM mench.links GROUP BY type`)).map(r => [Number(r.type), Number(r.n)]));
       const kinds = typeTree.kinds.map(k => ({ key: k.key, name: k.name, count: k.types.reduce((sum, t) => sum + (by.get(t.id) || 0), 0),
         types: k.types.map(t => ({ id: t.id, handle: t.handle, name: t.name, group: t.group, mark: t.prefix === null ? '' : t.prefix + t.sign, icon: t.icon, about: t.about, count: by.get(t.id) || 0 })) }));
-      statsMemo = { key: String(last.id), at: Date.now(), busy: null,
+      statsMemo = { key, at: Date.now(), busy: null,
         data: { chains: Number(n.chains), voided: Number(n.voided), users: Number(n.users), posts: Number(n.posts), links: Number(n.links), last: { id: String(last.id), time: last.time }, kinds } };
       return statsMemo.data;
     })().catch(e => { statsMemo.busy = null; throw e; });
@@ -595,6 +626,9 @@ http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url || '/', 'http://x'), url = decodeURIComponent(u.pathname);
     if (url === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
+    const asset = /\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(url);
+    if (!asset) await fresh();                                                     // a page or an answer: first see whether the ledger has moved
+    if (url === '/api/pulse') return json(res, 200, { v: beat.v });                // what an open page asks every few seconds
     const site = await siteFor(req);
     if (url === '/robots.txt') {                                                   // open to every crawler, and it says what the site runs on
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-powered-by': PLATFORM });
@@ -624,7 +658,7 @@ http.createServer(async (req, res) => {
             if (url === '/api/preview') return json(res, 200, { ok: true, ...(await pub.preview(q, body.text, me, edit)) });
             if (!mayPost(me.id)) return json(res, 429, { ok: false, error: 'That is a lot of posts in one hour. Try again a little later' });
             const done = await pub.publish(pool, q, { site, me, text: body.text, hashtag: body.hashtag, edit });
-            profileCounts.clear();
+            beat.at = 0;                                                             // the server's own write: read the pulse again for the very next answer
             console.log('[post] member ' + me.id + ' ' + (edit ? 'changed' : 'published') + ' #' + done.hashtag + ' in ' + done.chains + ' chains');
             return json(res, 200, { ok: true, ...done });
           } catch (e) {
