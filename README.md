@@ -14,11 +14,13 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `db/seal_contacts.js` | Seals the emails and phone numbers the legacy ledger held in the clear, then recomputes and verifies every hash. The server runs it on its first start. |
 | `engine/mench.js` | The protocol engine, with no dependencies: the grammar (`#` and `@` references with their prefixes), publishing, the four gates, and the step-by-step reader. It runs in a browser and in Node, and produces the same hashes as PostgreSQL. |
 | `seal.js` | Private values: the keys, the sealing of a value before it reaches the ledger, and the blind index that finds a member by email or phone. |
+| `mail.js` | Who an email is from: the address each site keeps for itself on the ledger, and the default when Amazon SES has not verified it. |
+| `registry.js` | The few users the platform writes for itself, once, when the ledger has never held them. |
 | `publish.js` | Writing a post on the real ledger: reads what a member typed, turns every name into an id, and appends one post chain and one link chain per reference. What each prefix means is read from the ledger's own type tree. |
 | `server.js` | The web server, with no framework: one process answers for many domains, serves the app, signs members in, publishes posts and reads the ledger's caches. |
 | `web/` | The web app. `/` is the home of the domain you are on, `/hashtag` is one post, `/@handle` is one person or source, `/new` writes a post, `/stats` shows the ledger in numbers. Built-in pages such as `/login` and `/ledger` take precedence over a hashtag of the same name. |
 
-Tests: `npm test` runs the engine's tests (including a hash vector written by `mench.append()`) and the sealing tests.
+Tests: `npm test` runs the engine's tests (including a hash vector written by `mench.append()`), the sealing tests and the tests of who an email is from.
 
 ## Run it
 
@@ -31,7 +33,7 @@ DATABASE_URL=postgres://... MENCH_SECRET=... npm start
 |---|---|
 | `DATABASE_URL` | The PostgreSQL database that holds the `mench` schema. Without it the server starts and serves the app, with no data. |
 | `MENCH_SECRET` | At least 32 random characters, for example from `openssl rand -base64 32`. It locks the site key. Keep a copy somewhere safe: without it, sealed values cannot be opened. |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `EMAIL_FROM` | Email through Amazon SES. |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `EMAIL_FROM` | Email through Amazon SES. `EMAIL_FROM` is used only when the ledger holds no address for the home site (see "Signing in"). |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Text messages through Twilio. |
 | `SITES` | Optional JSON, keyed by host name, that overrides what the ledger says about a domain. |
 | `ADMINS` | Member ids, separated by commas, who may read every post and every relation on every profile. Empty means nobody. |
@@ -39,7 +41,7 @@ DATABASE_URL=postgres://... MENCH_SECRET=... npm start
 
 Each domain is a user on the ledger. The server reads the request's host name, finds the user that lists it, and loads that user's home: its name, its picture as the logo and the tab icon, and its background image or video across the whole home page.
 
-Every page has two columns: the menu and the content. The logo at the top of the menu leads home, so the menu has no Home entry, and on the home page itself that logo steps aside for the page's own. Signed out, the menu's one large button signs in; signed in, it writes a post. A visitor's menu holds only what a visitor can use, Explore and Stats; Notifications, Saved and the member's own profile come with signing in. Search is the Explore page, and `/` or Ctrl/Cmd-K opens it from anywhere. A home page opens with the site's logo, name and description at the top of the content column, level with the first entry of the menu. The posts follow straight after, in a tinted, frosted pane that is exactly as tall as the posts, so the picture or video shows through it and below it. The page runs on for one more window below the last post, so a reader can scroll every post out of sight and see the whole picture. Nothing is laid over the picture or video itself: no shade and no gradient. The menu and the site's name are kept readable by the shadow of their letters, and a site the ledger lists under `@HomeBlackFont` has them written in black. A post on a home page shows its author, title and text, without the row of counts it has elsewhere. A visitor sees the posts alone; the "For you" and "Following" tabs are for someone signed in.
+Every page has two columns: the menu and the content. The logo at the top of the menu leads home, so the menu has no Home entry, and on the home page itself that logo steps aside for the page's own. Signed out, the menu's one large button signs in; signed in, it writes a post. A visitor's menu holds only what a visitor can use, the search page and the stats page, each under the name the ledger gives it (`@Search`, `@stats`); Notifications, Saved and the member's own profile come with signing in. `/` or Ctrl/Cmd-K opens the search page from anywhere. A home page opens with the site's logo, name and description at the top of the content column, level with the first entry of the menu. The posts follow straight after, in a tinted, frosted pane that is exactly as tall as the posts, so the picture or video shows through it and below it. The page runs on for one more window below the last post, so a reader can scroll every post out of sight and see the whole picture. Nothing is laid over the picture or video itself: no shade and no gradient. The menu and the site's name are kept readable by the shadow of their letters, and a site the ledger lists under `@HomeBlackFont` has them written in black. A post on a home page shows its author, title and text, without the row of counts it has elsewhere. A visitor sees the posts alone; the two tabs above them, named by `@Home` and `@Followings`, are for someone signed in.
 
 Readers are told that a site runs on Mench in one place only, its sign-in page. Programs are told on every answer: an `X-Powered-By: Mench (https://mench.com)` header, a `generator` line and a comment in the head of each page, and the first lines of `/robots.txt`.
 
@@ -64,19 +66,40 @@ Each reference also becomes a link chain of its own, typed by the character in f
 
 `mench.chains` is the ledger. Its `id` is the identity of whatever the chain created (user 1 is chain 1), so ids are never renumbered and have gaps. The view `mench.ledger` adds what a reader expects to see: `position`, counting every chain from 1, and `previous`, the hash each chain was built on. The first chain follows 64 zeros.
 
-`/stats` shows the totals and every type of link with its count, read from the ledger's own type tree and checked every five seconds.
+`/stats` shows the totals and every type of link with its count, read from the ledger's own type tree and checked as often as the ledger says (see "What things are called").
 
 ## Lists
 
 - **They go on by themselves.** Where a list has more (a profile's posts and links, a post's links, the home feed), the next batch loads when the reader comes within a window's height of its end. There is nothing to press; the button stays in the page for a browser that cannot watch the scroll.
-- **Only what holds something is offered.** A profile shows the lists that have something in them, and so does a post: a list with nothing in it is not in the menu. With no list asked for, or an empty one, the first that holds something opens.
+- **Only what holds something is offered.** A profile shows the entries of its menu that have something in them, and so does a post: an entry with nothing in it is not offered. With no entry asked for, or an empty one, the one the ledger's loading order names first opens.
+- **A page is as long as the ledger says.** The number of rows in a batch is the value the ledger keeps for `@ItemsPerPage` under `@PlatformDefault` (34).
+- **A list cannot end early.** The users a list is made of are joined before a page is cut from it, so a link whose user is gone neither shortens a page nor is counted.
 - **A profile is plain.** The picture, the name, the words and the counts. A background belongs to a site's home page, not to a profile.
 
 ## What things are called
 
-The ledger is the source of truth for names as well as for content. A part of the site that stands for a user on the ledger shows that user's own name, cover and description, read live: the search page is `@Search`, the stats page is `@stats` ("Interactions"), the button that signs in is `@login`, the way out is `@logout`, "See More" under a list is `@SeeMore`. Rename one on the ledger and every open page follows within seconds, with no deploy. The code holds the ids it has to find (`LEDGER` and `WORDS` in `server.js`), never what they are called.
+The ledger is the source of truth for names as well as for content. A part of the site that stands for a user on the ledger shows that user's own name, cover and description, read live: the search page is `@Search`, the stats page is `@stats` ("Interactions"), the button that signs in is `@login`, the way out is `@logout`, "See More" under a list is `@SeeMore`. Rename one on the ledger and every open page follows within seconds, with no deploy. The code holds the ids it has to find (`LEDGER` and `WORDS` in `server.js`), never what they are called. Because a word is kept by its id, a handle changed on the ledger is followed like a changed name, and the addresses a page builds use the handle of the day.
 
 The same holds for structure. `/stats` is `@stats` as the ledger lays it out: the parts it lists (Chain Nodes, Chain Links, Chain Voided), what each part lists, in the ledger's order (the number on the listing link, and among equal numbers the newest link first), with the forms under posts and the groups under users. How often the page refreshes is the value the ledger keeps for `@stats` under `@PlatformDefault`.
+
+The two menus are the ledger's as well. A profile's is `@SourceMenu` ("User Menu") and a post's is `@IdeationMenu` ("Post Menu"): the entries each lists, in its order, under their own names, covers and descriptions. What an entry holds is what the earlier platform listed under it:
+
+| Menu | Entry (handle, name today) | What it lists |
+|---|---|---|
+| User | `@posts` Prompts | The posts the user wrote |
+| User | `@Ideas` Ideas | The links between two posts the user made |
+| User | `@Mentions` Mentions | The posts that reference the user |
+| User | `@Views` Views | What the user did on posts, and what others did that names the user |
+| User | `@users` Players | The users this user created |
+| User | `@Followings` Followings | The users this one is under, with the value of each link |
+| User | `@Followers` Followers | The users under this one |
+| User | `@Follows` Follows | Links between two other users that this user made |
+| Post | `@Quoted` Replies | The posts that link to this one |
+| Post | `@Quotes` References | The posts this one links to, in the order its author gave them |
+| Post | `@Mentions` Mentions | The users it references, with what each reference says |
+| Post | `@Views` Views | What people did on it |
+
+An entry is asked for by its handle (`/@handle?tab=Followers`, `/hashtag?links=Quotes`), and the types inside it are offered as filters. Which entry opens first is the ledger's to say too: `@SourceLoadingOrder` for a profile, `@IdeaLoadingOrder` for a post. Add an entry to a menu on the ledger and it appears only once the code knows what to list for it; remove or reorder one and the pages follow.
 
 `GET /api/legend` answers the words a page borrows. They also travel inside the page itself (`window.MENCH_WORDS`), so a menu is named from its first moment.
 
@@ -127,8 +150,9 @@ The function and the indexes are in `db/schema.sql`, and the server creates them
 |---|---|
 | A profile, its open posts, the open posts that mention it | Everyone |
 | A post with a limit on it (`:@`, `;@`, `.@`, `,@`, `:#`, `;#`, `.#`, `,#`) | Its author and the members in `ADMINS`. Checking a reader against the limit is not connected yet. |
-| Every link a member has: the posts that mention them, what they did on posts, who they are under, who is under them | That member and `ADMINS`. The four lists hold every link, each in exactly one of them. |
-| Every link a post has: its references, the posts that reference it, what people did on it | References and "referenced by": everyone who can open the post. Activity: its author and `ADMINS`. |
+| The other entries of a profile's menu: Ideas, Views, Players, Followings, Followers, Follows | That member and `ADMINS`. They hold what a member did and the values kept about them, so the site keeps them closed although the ledger asks no superpower for them. |
+| A post's References and Mentions | Everyone who can open the post |
+| A post's Replies and Views | Its author and `ADMINS`. The ledger asks the Ideation superpower for Replies; Views name the members who came. |
 | A member's email and phone | That member alone, on their own profile |
 
 ## Signing in
@@ -136,6 +160,8 @@ The function and the indexes are in `db/schema.sql`, and the server creates them
 A member types the email or mobile number on their account and receives a six-digit code by email or text. The code lasts ten minutes and five tries. The answer to "send me a code" is the same whether or not the address belongs to anyone.
 
 Someone new begins the same way. The code goes to the address they typed. With the right code nobody is signed in yet: the page asks for the rest of the profile (a name, and if they like a handle and a few words), and the account is made from that. What is written is what the earlier platform wrote when a member joined: the user, created by `@Guest`, with a picture drawn from the ledger's own `@AnimalIcons` and a handle made from the name; the address they proved, sealed, under `@EmailAddress` or `@Phone`; their place under `@ActiveUsers`; and their place under the site they joined on. Codes for people who are not members are rationed more tightly than codes for members, and a mobile number that is not a member's is texted only when it is North American: someone abroad starts with an email.
+
+An email goes out from the site it is sent for. Each site keeps its own address on the ledger, as the value of the link that places it under `@EmailUs`, so a code asked for on atlascamp.org comes from that site's address, under that site's name. Amazon SES sends only from addresses it has verified: when it refuses a site's address the same message goes out from the default (the home site's own address under `@EmailUs`), and that site's address is left alone for an hour. Verify an address in SES, or change one on the ledger, and it is used from the next message on (`mail.js`).
 
 Leaving goes through an address, `/logout`. The server removes the session there (the page cannot reach that cookie) and sends the reader to the home page of the site they are on. A link on someone else's site cannot sign a member out.
 

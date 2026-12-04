@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node engine/mench.test.js && node seal.test.js"
+    "test": "node engine/mench.test.js && node seal.test.js && node mail.test.js"
   },
   "dependencies": {
     "@aws-sdk/client-sesv2": "^3.1184.0",

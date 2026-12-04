@@ -74,11 +74,15 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   forms: 4737, groups: 3465306, byMembers: 3469913,          // what the stats page lists under posts and under users, and the groups counted through their members
   mentionOf: 42252, placedBy: 13548,                          // the types that count as "a post of this form" and "a user of this group"
   defaults: 6404, perPage: 11064, codeSeconds: 11065, nameMax: 6197, nameMin: 12232,   // @PlatformDefault holds settings as the values of its links: items a page, how long a code lasts, how long and short a name may be
-  userMenu: 31916, postMenu: 31890 };
-// The users whose names the interface borrows, by handle. One that the ledger does not have is simply not shown by name.
-const WORDS = ['Search', 'stats', 'login', 'logout', 'apps', 'about', 'NewIdea', 'NewSource', 'username', 'userhandle', 'UserBio', 'IdeaEditor', 'SourceEditor', 'SeeMore', 'chainhash', 'ideachains', 'history', 'doc', 'JSON', 'sheet', 'list',
-  'NextStep', 'start', 'Skip', 'Youre100Done', 'Back', 'Save', 'ViewProfile', 'EditProfile', 'Home', 'PageNotFound', 'LoginCode', 'EmailAddress', 'Phone', 'Undiscovered', 'Subscriber',
-  'posts', 'users', 'nodes', 'links', 'chainvoid', 'memory'];
+  emailUs: 28614,                                             // each site's own address is the value of the link that places it under @EmailUs
+  userMenu: 31916, postMenu: 31890, userOrder: 32596, postOrder: 26005,      // the two menus, and which of their entries opens first
+  followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
+// The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
+// renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
+const WORDS = { Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+  SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Youre100Done: 14730, Back: 12991, Save: 12896,
+  ViewProfile: 26105, EditProfile: 42246, Home: 14565, PageNotFound: 14563, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
+  chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840 };
 const asWord = u => ({ id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: String(u.bio || '').split('\n')[0] });
 const lists = new Map();                                     // a user's list, remembered until the pulse moves
 async function under(id) {
@@ -93,7 +97,9 @@ async function legend() {
   const key = await pulse();
   if (legendMemo.data && legendMemo.key === key) return legendMemo.data;
   const words = {};
-  for (const r of await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE lower(handle) = ANY($1)`, [WORDS.map(w => w.toLowerCase())])) words[r.handle.toLowerCase()] = asWord(r);
+  const keys = Object.keys(WORDS), found = await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE id = ANY($1) OR lower(handle) = ANY($2)`,
+    [keys.map(k => WORDS[k]).filter(Boolean), keys.filter(k => !WORDS[k]).map(k => k.toLowerCase())]);
+  for (const k of keys) { const r = found.find(x => WORDS[k] ? Number(x.id) === WORDS[k] : x.handle.toLowerCase() === k.toLowerCase()); if (r) words[k.toLowerCase()] = asWord(r); }
   const set = await under(LEDGER.defaults), num = (id, low, high, or) => { const v = Number((set.find(x => x.id === id) || {}).value); return v >= low && v <= high ? v : or; };
   const data = { words, statsEvery: num(LEDGER.stats, 2000, 600000, 8000), perPage: num(LEDGER.perPage, 5, 200, 34),
     codeSeconds: num(LEDGER.codeSeconds, 60, 3600, 600), nameMax: num(LEDGER.nameMax, 20, 400, 233), nameMin: num(LEDGER.nameMin, 1, 20, 2) };
@@ -205,7 +211,7 @@ const api = {
   // A home feed: the posts the site pins, the posts those lead to, and on the home site the posts that mention @start,
   // newest first. That last list goes on in batches: `more` is where the next batch starts, and `before` asks for it.
   async feed(site, before) {
-    const paging = /^\d{1,18}$/.test(before || ''), BATCH = 30;
+    const paging = /^\d{1,18}$/.test(before || ''), BATCH = (await legend()).perPage;      // a batch is as long as the ledger says a page is (@ItemsPerPage)
     const pinned = await q(`SELECT ${CARD}, true AS pinned FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $1 AND l.user_in = $2 AND ${OPEN.replace('$L', '$3')} ORDER BY l.id DESC LIMIT 10`, [T.pin, site.id, LIMITS]);
     const led = pinned.length ? await q(`SELECT ${CARD} FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $1 AND l.post_in = ANY($2) AND ${OPEN.replace('$L', '$3')} ORDER BY l.post_in, l.num NULLS LAST, l.id LIMIT 40`, [T.next, pinned.map(x => x.id), LIMITS]) : [];
     const top = [...pinned, ...led].map(x => x.id);
@@ -344,8 +350,7 @@ const api = {
       rows: members.map(m => { const u = people.get(m); return { id: m, handle: u.handle, name: u.name || u.handle, cover: u.cover || '', c: cells.get(m) }; }),
       count: members.length, capped, hidden };
   },
-  // One post. Its author and the members in ADMINS also get every link it has: the references it makes (refs), the posts that
-  // reference it (links=by, which everyone gets for open posts) and what people did on it (links=activity).
+  // One post, with the lists of its own menu (see below). `tab` is an entry's handle, as in ?links=Quotes.
   async post(site, tag, me, tab, before, only) {
     const mine = me ? me.id : 0, admin = !!me && ADMINS.has(me.id);
     const [p] = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag, LIMITS]);
@@ -357,41 +362,57 @@ const api = {
     const marks = (await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND type = $2 AND user_in = ANY($3)`, [p.id, T.mention, [T.single, T.multi, T.text, T.required, T.startUser]])).map(x => Number(x.user_in));
     const [size] = await q(`SELECT count(*) AS n FROM mench.tree($1, ARRAY[$2]::bigint[])`, [p.id, T.next]);
     const open = nexts.filter(n => n.open || Number(n.creator) === mine || admin), shown = await present(open);
+    // The post's own menu, as the ledger lays it out (@IdeationMenu): its entries, in its order, under their own names.
+    //   @Quoted "Replies"      the posts that link to this one (its author and administrators: the ledger asks a superpower for it)
+    //   @Quotes "References"   the posts this one links to, in the order its author gave them
+    //   @Mentions              the users it references, with what each reference says
+    //   @Views                 what people did on it (its author and administrators)
+    // An entry with nothing in it is not offered; the one that opens first is the ledger's to say (@IdeaLoadingOrder).
     typeTree = await pub.types(q);
-    const links = await q(`SELECT l.type, l.user_in, l.post_out, l.value, u.handle, u.name, x.hashtag FROM mench.links l
-        LEFT JOIN mench.users u ON u.id = l.user_in LEFT JOIN mench.posts x ON x.id = l.post_out
-      WHERE l.post_in = $1 AND l.type = ANY($2) AND l.user_out IS NULL AND num_nonnulls(l.user_in, l.post_out) = 1 ORDER BY l.num NULLS LAST, l.id`, [p.id, typeTree.refIds]);
-    const refs = links.filter(l => l.handle || l.hashtag).map(l => { const t = typeTree.byId.get(Number(l.type));
-      return { sign: t.sign, prefix: t.prefix, type: t.name, group: t.group, about: t.about, id: Number(l.user_in ?? l.post_out), name: l.handle || l.hashtag, title: l.handle ? l.name || '' : '', value: l.value || '' }; });
-    const every = Number(p.creator) === mine || admin, ment = typeTree.kinds.find(k => k.key === 'mentions').types.map(t => t.id), B_OPEN = OPEN.replace('p.id', 'b.id');
-    const BY = `mench.links l JOIN mench.posts b ON b.id = l.post_in WHERE l.post_out = $1 AND l.user_in IS NULL AND l.user_out IS NULL AND (${B_OPEN.replace('$L', '$2')} OR b.creator = $3 OR $4)`;
-    const ACT = `mench.links l WHERE (l.post_in = $1 OR l.post_out = $1) AND l.user_in IS NOT NULL AND NOT (l.post_in = $1 AND l.post_out IS NULL AND l.user_out IS NULL AND l.type = ANY($2))`;
-    const byArgs = [p.id, LIMITS, mine, admin], actArgs = [p.id, ment];
-    const linkCounts = { refs: refs.length, by: Number((await q(`SELECT count(*) AS n FROM ${BY}`, byArgs))[0].n) };
-    if (every) linkCounts.activity = Number((await q(`SELECT count(*) AS n FROM ${ACT}`, actArgs))[0].n);
-    let list = null;
-    // only the lists that hold something are offered, and the first of them opens when none, or an empty one, is asked for
-    const holds = { refs: linkCounts.refs, by: linkCounts.by, activity: every ? linkCounts.activity : 0 };
-    if (!/^\d{1,18}$/.test(before || '') && !holds[tab === 'by' || tab === 'activity' ? tab : 'refs']) tab = ['refs', 'by', 'activity'].find(x => holds[x]) || '';
-    if (tab === 'by' || (tab === 'activity' && every)) {
-      const paging = /^\d{1,18}$/.test(before || ''), pick = /^\d{1,18}$/.test(only || '') && typeTree.byId.has(Number(only)) ? Number(only) : null;
-      const cut = (pick ? ` AND l.type = ${pick}` : '') + (paging ? ` AND l.id < ${before}` : ''), TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`;
-      let rows;
-      if (tab === 'by') {
-        const got = await q(`SELECT l.id, l.type, ${TIME}, b.hashtag, ${TITLE('b.body')} AS title FROM ${BY}${cut} ORDER BY l.id DESC LIMIT 31`, byArgs);
-        const names = await lookup(got.map(r => r.title));
-        rows = got.map(r => ({ id: String(r.id), type: viaOf(r.type) || { name: '' }, time: r.time, hashtag: r.hashtag, title: named(r.title, names) }));
+    const every = Number(p.creator) === mine || admin, set = await legend(), PER = set.perPage, K = pub.KIND;
+    const kindTypes = key => typeTree.kinds.find(k => k.key === key).types.map(t => t.id), listed = async id => (await under(id)).map(x => x.id);
+    const B_OPEN = OPEN.replace('p.id', 'b.id').replace('$L', '$3'), MAY = admin ? '$3::bigint[] IS NOT NULL' : `(${B_OPEN} OR b.creator = ${Number(mine)})`;
+    const KNOWN = {
+      [LEDGER.replies]: { shape: 'replies', types: () => listed(LEDGER.replies), from: `mench.links l JOIN mench.posts b ON b.id = l.post_in WHERE l.post_out = $1 AND l.user_in IS NULL AND l.user_out IS NULL AND l.type = ANY($2) AND ${MAY}`, at: 'l.id' },
+      [LEDGER.references]: { open: true, shape: 'references', types: () => listed(LEDGER.references), from: `mench.links l JOIN mench.posts b ON b.id = l.post_out WHERE l.post_in = $1 AND l.user_in IS NULL AND l.user_out IS NULL AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
+      [K.mentions]: { open: true, shape: 'mentions', types: () => kindTypes('mentions'), from: `mench.links l JOIN mench.users o ON o.id = l.user_in WHERE l.post_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
+      [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l JOIN mench.users u ON u.id = coalesce(l.user_in, l.creator) WHERE l.post_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, at: 'l.id' } };
+    const menu = (await under(LEDGER.postMenu)).filter(e => KNOWN[e.id] && (every || KNOWN[e.id].open));
+    const counts = {};
+    for (const e of menu) { e.types = await KNOWN[e.id].types(); e.args = [p.id, e.types, LIMITS]; counts[e.id] = Number((await q(`SELECT count(*) AS n FROM ${KNOWN[e.id].from}`, e.args))[0].n); }
+    const tabs = menu.filter(e => counts[e.id] > 0).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id], closed: !KNOWN[e.id].open }));
+    // an entry is asked for by the handle it has on the ledger today; the names older addresses used still lead to the entry they became
+    const OLD = { refs: LEDGER.references, by: LEDGER.replies, activity: K.views }, asked = String(tab || '').toLowerCase(), isAsked = t => t.key.toLowerCase() === asked || t.id === OLD[asked];
+    const paging = /^(o?\d{1,18})$/.test(before || '');
+    const order = (await under(LEDGER.postOrder)).map(x => x.id), first = order.map(id => tabs.find(t => t.id === id)).find(Boolean) || tabs[0] || null;
+    const now = tabs.find(isAsked) || first;
+    const list = { tab: now ? now.key : '', first: first ? first.key : '', shape: '', rows: [], more: null, only: null, types: [] };
+    if (now) {
+      const k = KNOWN[now.id], e = menu.find(x => x.id === now.id);
+      list.shape = k.shape;
+      const pick = /^\d{1,18}$/.test(only || '') && e.types.includes(Number(only)) ? Number(only) : null;
+      list.only = pick;
+      const skip = k.byNum && /^o\d+$/.test(before || '') ? Number(String(before).slice(1)) : 0;
+      const cut = (pick ? ` AND l.type = ${pick}` : '') + (!k.byNum && /^\d+$/.test(before || '') ? ` AND l.id < ${before}` : '');
+      const ORDER = k.byNum ? `ORDER BY l.num NULLS LAST, l.id LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY l.id DESC LIMIT ${PER + 1}`;
+      const page = rows => { list.more = rows.length > PER ? (k.byNum ? 'o' + (skip + PER) : String(rows[PER - 1].id)) : null; return rows.slice(0, PER); };
+      const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, typeOf = r => viaOf(r.type) || { name: '' }, plain = v => seal.isSealed(v) ? '' : String(v || '').slice(0, 400);
+      if (k.shape === 'replies' || k.shape === 'references') {
+        // a post this reader may not open is named by its hashtag alone, as it is in the text: its words are kept back
+        const rows = await q(`SELECT l.id, l.type, ${TIME}, b.id AS post, b.hashtag, ${TITLE('b.body')} AS title, ${admin ? 'true' : `(${B_OPEN} OR b.creator = ${Number(mine)})`} AS may FROM ${k.from}${cut} ${ORDER}`, e.args);
+        const names = await lookup(rows.filter(r => r.may).map(r => r.title));
+        list.rows = page(rows).map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag, title: r.may ? named(r.title, names) : '', locked: !r.may || undefined, stored: '#' + r.post }));      // stored: how the ledger keeps the reference
+      } else if (k.shape === 'mentions') {
+        list.rows = page(await q(`SELECT l.id, l.type, l.value, ${TIME}, o.id AS uid, o.handle, o.name, o.cover FROM ${k.from}${cut} ${ORDER}`, e.args))
+          .map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', sealed: seal.isSealed(r.value), value: plain(r.value), stored: '@' + r.uid }));
       } else {
-        const got = await q(`SELECT l.id, l.type, l.value, ${TIME}, u.handle, u.name, u.cover, o.handle AS other, y.hashtag AS post
-          FROM (SELECT l.* FROM ${ACT}${cut} ORDER BY l.id DESC LIMIT 31) l JOIN mench.users u ON u.id = l.user_in LEFT JOIN mench.users o ON o.id = l.user_out
-          LEFT JOIN mench.posts y ON y.id = CASE WHEN l.post_in = $1 THEN l.post_out ELSE l.post_in END ORDER BY l.id DESC`, actArgs);
-        rows = got.map(r => ({ id: String(r.id), type: viaOf(r.type) || { name: '' }, time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', other: r.other || '', hashtag: r.post || '',
-          sealed: seal.isSealed(r.value), value: seal.isSealed(r.value) ? '' : String(r.value || '').slice(0, 400) }));
+        list.rows = page(await q(`SELECT l.id, l.type, l.value, ${TIME}, l.handle, l.name, l.cover, o.handle AS other, y.hashtag AS post
+          FROM (SELECT l.*, u.handle, u.name, u.cover FROM ${k.from}${cut} ${ORDER}) l LEFT JOIN mench.users o ON o.id = l.user_out LEFT JOIN mench.posts y ON y.id = l.post_out ORDER BY l.id DESC`, e.args))
+          .map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', other: r.other || '', hashtag: r.post || '', sealed: seal.isSealed(r.value), value: plain(r.value) }));
       }
-      list = { tab, rows: rows.slice(0, 30), more: rows.length > 30 ? rows[29].id : null, only: pick,
-        types: paging ? undefined : (await q(`SELECT l.type, count(*) AS n FROM ${tab === 'by' ? BY : ACT} GROUP BY 1 ORDER BY 2 DESC`, tab === 'by' ? byArgs : actArgs)).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) })) };
+      if (!paging) list.types = (await q(`SELECT l.type, count(*) AS n FROM ${k.from} GROUP BY 1 ORDER BY 2 DESC`, e.args)).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
     }
-    return { ...card, refs, linkCounts, list, every, mine: Number(p.creator) === mine, limited: !p.open, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
+    return { ...card, menu: tabs, list, every, mine: Number(p.creator) === mine, limited: !p.open, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
       input: marks.includes(T.single) ? 'single' : marks.includes(T.multi) ? 'multi' : marks.includes(T.text) ? 'text' : null,
       start: marks.includes(T.startUser), tree: Number(size.n) };
   },
@@ -454,77 +475,96 @@ const api = {
     })().catch(e => { statsMemo.busy = null; throw e; });
     return statsMemo.busy;
   },
-  // A profile. Tabs: first (posts that open a sequence or stand alone), all (every post), mentions (posts that reference this user),
-  // activity (what this user did on posts), following (the users this one is under), followers (the users under this one).
-  // Every link a user has on the ledger falls in exactly one of the last four, by its shape, so together they are all of them.
-  // Visitors see posts and mentions that are open to everyone. The member themselves, and the members in ADMINS, see every list.
+  // A profile, laid out by the ledger's own user menu (@SourceMenu): its entries, in its order, under their own names.
+  // What each entry lists is what the earlier platform listed under it:
+  //   @posts       the posts this user wrote                      @users       the users this user created
+  //   @Ideas       the links between posts this user made         @Followings  the users this one is under
+  //   @Mentions    the posts that reference this user             @Followers   the users under this one
+  //   @Views       what this user did on posts, and what          @Follows     the links this user made between
+  //                was sent to or by them                                      two other users
+  // An entry with nothing in it is not offered. Visitors see the posts and the mentions that are open to everyone; the
+  // member themselves, and the members in ADMINS, see every entry. The entry that opens first is the ledger's to say
+  // (@SourceLoadingOrder), then the first that holds something. `tab` is an entry's handle.
   async user(site, handle, me, tab, before, only) {
     const [u] = await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE lower(handle) = lower($1)`, [handle]);
     if (!u) return null;
     typeTree = await pub.types(q);
-    const own = !!me && me.id === Number(u.id), admin = !!me && ADMINS.has(me.id), every = own || admin, mine = me ? me.id : 0, paging = /^\d{1,18}$/.test(before || '');
-    const TABS = ['first', 'all', 'mentions', ...(every ? ['activity', 'following', 'followers'] : [])];
-    if (!TABS.includes(tab)) tab = 'first';
-    const FIRST = `NOT (p.stats ? '${T.next}')`, IS_OPEN = OPEN.replace('$L', '$2');     // stats counts the links that arrive at a post: none of type next means nothing leads to it
-    const SEEN = admin ? '$2::bigint[] IS NOT NULL' : `(${IS_OPEN} OR p.creator = ${Number(mine)})`;   // which posts this reader may see: an admin, all of them
-    const ment = typeTree.kinds.find(k => k.key === 'mentions').types.map(t => t.id);
-    // the four lists of links, each as FROM and WHERE; $1 is the user, $2 the limiting types, $3 the types that are a post's reference to a user
-    const LIST = {
-      // mentions: for the member and for administrators every one of them, for anyone else those in posts open to all
-      mentions: `mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.user_out IS NULL AND l.type = ANY($3) AND ${every ? '$2::bigint[] IS NOT NULL' : SEEN}`,
-      // activity: everything else this user did that touches a post (a mention whose post is gone is listed here, as there is no post to show)
-      activity: `mench.links l WHERE l.user_in = $1 AND num_nonnulls(l.post_in, l.post_out) > 0 AND $2::bigint[] IS NOT NULL
-        AND NOT (l.user_out IS NULL AND l.type = ANY($3) AND EXISTS (SELECT 1 FROM mench.posts e WHERE e.id = l.post_in))`,
-      following: `mench.links l WHERE l.user_out = $1 AND $2::bigint[] IS NOT NULL AND $3::bigint[] IS NOT NULL`,
-      followers: `mench.links l WHERE l.user_in = $1 AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL AND $2::bigint[] IS NOT NULL AND $3::bigint[] IS NOT NULL` };
-    const args = [u.id, LIMITS, ment];
-    let counts = null;
-    if (!paging) {
-      const key = u.id + (admin ? 'a' : own ? 'o' : 'v');
-      const memo = profileCounts.get(key);
-      if (memo && Date.now() - memo.at < 60000) counts = memo.counts;
-      else {
-        const [n] = await q(`SELECT count(*) AS all, count(*) FILTER (WHERE ${FIRST}) AS first, count(*) FILTER (WHERE ${IS_OPEN}) AS open, count(*) FILTER (WHERE ${IS_OPEN} AND ${FIRST}) AS open_first FROM mench.posts p WHERE p.creator = $1`, [u.id, LIMITS]);
-        counts = { all: Number(every ? n.all : n.open), first: Number(every ? n.first : n.open_first), limited: every ? Number(n.all) - Number(n.open) : 0 };
-        for (const t of TABS.slice(2)) counts[t] = Number((await q(`SELECT count(*) AS n FROM ${LIST[t]}`, args))[0].n);
-        if (profileCounts.size > 500) profileCounts.clear();
-        profileCounts.set(key, { at: Date.now(), counts });
-      }
+    const own = !!me && me.id === Number(u.id), admin = !!me && ADMINS.has(me.id), every = own || admin, mine = me ? me.id : 0;
+    const set = await legend(), PER = set.perPage, K = pub.KIND, kindTypes = key => typeTree.kinds.find(k => k.key === key).types.map(t => t.id);
+    const listed = async id => (await under(id)).map(x => x.id);
+    const IS_OPEN = OPEN.replace('$L', '$3'), SEEN = admin ? '$3::bigint[] IS NOT NULL' : `(${IS_OPEN} OR p.creator = ${Number(mine)})`, ALL = '$2::bigint[] IS NOT NULL AND $3::bigint[] IS NOT NULL';
+    // what the code knows how to list: who may see it, what it is made of ($1 the user, $2 the entry's types, $3 the types that limit a post), and its order
+    const KNOWN = {
+      [LEDGER.posts]: { open: true, shape: 'posts', from: `mench.posts p WHERE p.creator = $1 AND $2::bigint[] IS NOT NULL AND ${SEEN}`, at: 'p.id' },
+      [K.ideas]: { shape: 'ideas', types: () => kindTypes('ideas'), from: `mench.links l WHERE l.creator = $1 AND l.type = ANY($2) AND l.post_in IS NOT NULL AND l.post_out IS NOT NULL AND $3::bigint[] IS NOT NULL`, at: 'l.id' },
+      [K.mentions]: { open: true, shape: 'mentions', types: () => kindTypes('mentions'), from: `mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.type = ANY($2) AND l.user_out IS NULL AND ${every ? '$3::bigint[] IS NOT NULL' : SEEN}`, at: 'l.id' },
+      [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l WHERE (l.creator = $1 OR l.user_in = $1 OR l.user_out = $1) AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, at: 'l.id' },
+      [LEDGER.users]: { shape: 'users', from: `mench.users x WHERE x.creator = $1 AND x.id <> $1 AND ${ALL}`, at: 'x.id' },
+      [LEDGER.followings]: { shape: 'up', types: () => listed(LEDGER.followings), from: `mench.links l JOIN mench.users o ON o.id = l.user_in WHERE l.user_out = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
+      [LEDGER.followers]: { shape: 'down', types: () => listed(LEDGER.followers), from: `mench.links l JOIN mench.users o ON o.id = l.user_out WHERE l.user_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
+      [K.follows]: { shape: 'between', types: () => kindTypes('follows'), from: `mench.links l JOIN mench.users o ON o.id = l.user_out JOIN mench.users i ON i.id = l.user_in WHERE l.creator = $1 AND l.type = ANY($2) AND l.user_in <> $1 AND l.user_out <> $1 AND $3::bigint[] IS NOT NULL`, at: 'l.id' } };
+    // (the users a list is made of are joined before a page is cut from it, so a link whose user is gone neither shortens a page nor ends the list early)
+    const menu = (await under(LEDGER.userMenu)).filter(e => KNOWN[e.id] && (every || KNOWN[e.id].open));
+    for (const e of menu) { const k = KNOWN[e.id]; e.types = k.types ? await k.types() : []; e.args = [u.id, e.types, LIMITS]; }
+    const paging = /^(o?\d{1,18})$/.test(before || '');
+    // how many each entry holds, remembered for a minute (and dropped when the ledger changes)
+    const memoKey = u.id + (admin ? 'a' : own ? 'o' : 'v');
+    let counts = (profileCounts.get(memoKey) || {}).counts;
+    if (!counts || Date.now() - profileCounts.get(memoKey).at > 60000) {
+      counts = {};
+      for (const e of menu) counts[e.id] = Number((await q(`SELECT count(*) AS n FROM ${KNOWN[e.id].from}`, e.args))[0].n);
+      if (profileCounts.size > 500) profileCounts.clear();
+      profileCounts.set(memoKey, { at: Date.now(), counts });
     }
-    // only the lists that hold something are offered, and the first of them opens when none, or an empty one, is asked for
-    const tabs = paging ? TABS : TABS.filter(x => counts[x] > 0);
-    if (!paging && !tabs.includes(tab)) tab = tabs[0] || 'first';
-    const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, admin, tab, tabs, counts, posts: [], rows: [], more: null };
+    const tabs = menu.filter(e => counts[e.id] > 0).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id], closed: !KNOWN[e.id].open }));      // closed: shown to the member and to administrators only
+    // old addresses still lead somewhere: ?tab=following, ?tab=activity and the rest name the entry they became
+    const OLD = { first: LEDGER.posts, all: LEDGER.posts, mentions: K.mentions, activity: K.views, following: LEDGER.followings, followers: LEDGER.followers };
+    const asked = String(tab || '').toLowerCase(), isAsked = t => t.key.toLowerCase() === asked || t.id === OLD[asked];
+    const order = (await under(LEDGER.userOrder)).map(x => x.id);
+    const first = order.map(id => tabs.find(t => t.id === id)).find(Boolean) || tabs[0] || null;
+    const now = tabs.find(isAsked) || (paging ? menu.map(e => ({ key: e.handle, id: e.id })).find(isAsked) : null) || first;
+    const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, admin, tab: now ? now.key : '', first: first ? first.key : '', tabs, shape: '', posts: [], rows: [], more: null, only: null };
     if (own && !paging) out.contact = await ownContact(Number(u.id));                // opened for the member themselves, never for anyone else
-    const page = (rows, id) => { out.more = rows.length > 30 ? String(rows[29][id]) : null; return rows.slice(0, 30); };
-    if (tab === 'first' || tab === 'all') {
-      const rows = await q(`SELECT ${CARD}, (${IS_OPEN}) AS open FROM mench.posts p WHERE p.creator = $1${every ? '' : ' AND ' + IS_OPEN}${tab === 'all' ? '' : ' AND ' + FIRST}${paging ? ' AND p.id < $3' : ''}
-        ORDER BY p.id DESC LIMIT 31`, paging ? [u.id, LIMITS, before] : [u.id, LIMITS]);
-      out.posts = await present(page(rows, 'id'));
-      return out;
-    }
-    const pick = /^\d{1,18}$/.test(only || '') && typeTree.byId.has(Number(only)) ? Number(only) : null;
-    const cut = (pick ? ` AND l.type = ${pick}` : '') + (paging ? ' AND l.id < $4' : ''), more = paging ? [...args, before] : args;
+    if (!now) return out;
+    const k = KNOWN[now.id], e = menu.find(x => x.id === now.id);
+    out.shape = k.shape;
+    const pick = /^\d{1,18}$/.test(only || '') && e.types.includes(Number(only)) ? Number(only) : null;
+    out.only = pick;
+    // a page of a list: by id, newest first, going on from the last one shown; a list the ledger keeps in its own order goes on by position
+    const skip = k.byNum && /^o\d+$/.test(before || '') ? Number(String(before).slice(1)) : 0;
+    const cut = (pick ? ` AND l.type = ${pick}` : '') + (!k.byNum && /^\d+$/.test(before || '') ? ` AND ${k.at} < ${before}` : '');
+    const ORDER = k.byNum ? `ORDER BY l.num NULLS LAST, l.id DESC LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY ${k.at} DESC LIMIT ${PER + 1}`;
+    const page = (rows, id) => { out.more = rows.length > PER ? (k.byNum ? 'o' + (skip + PER) : String(rows[PER - 1][id])) : null; return rows.slice(0, PER); };
     const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, shown = v => seal.isSealed(v) ? '' : String(v || '').slice(0, 400);
-    if (tab === 'mentions') {
-      const rows = await q(`SELECT ${CARD}, (${IS_OPEN}) AS open, l.id AS link, l.type AS via FROM ${LIST.mentions}${cut} ORDER BY l.id DESC LIMIT 31`, more);
-      out.posts = await present(page(rows, 'link'));
+    const typeOf = r => viaOf(r.type) || { name: '' };
+    if (k.shape === 'posts') {
+      out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open FROM ${k.from}${cut} ${ORDER}`, e.args), 'id'));
+    } else if (k.shape === 'mentions') {
+      out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open, l.id AS link, l.type AS via FROM ${k.from}${cut} ${ORDER}`, e.args), 'link'));
       // a post this reader may not open is listed, since the link is theirs, but its words are kept back
       if (!admin) out.posts = out.posts.map(c => c.limited && c.author.id !== mine ? { ...c, title: '', text: '', known: [], locked: true } : c);
-    } else if (tab === 'activity') {
+    } else if (k.shape === 'users') {
+      out.rows = page(await q(`SELECT x.id, x.handle, x.name, x.cover, (SELECT c.time FROM mench.chains c WHERE c.id = x.id) AS time FROM ${k.from}${cut} ${ORDER}`, e.args), 'id')
+        .map(r => ({ id: String(r.id), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '' }));
+    } else if (k.shape === 'ideas') {
+      const rows = await q(`SELECT l.id, l.type, ${TIME}, a.hashtag AS from_tag, b.hashtag, ${TITLE('b.body')} AS title, ${admin ? 'true' : `(b.id IS NULL OR ${IS_OPEN.replace('p.id', 'b.id')} OR b.creator = ${Number(mine)})`} AS may
+        FROM (SELECT l.* FROM ${k.from}${cut} ${ORDER}) l LEFT JOIN mench.posts a ON a.id = l.post_in LEFT JOIN mench.posts b ON b.id = l.post_out ORDER BY l.id DESC`, e.args);
+      const names = await lookup(rows.filter(r => r.may).map(r => r.title));
+      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag || '', title: r.may ? named(r.title, names) : '', locked: !r.may || undefined, from: r.from_tag || '' }));
+    } else if (k.shape === 'views') {
       const rows = await q(`SELECT l.id, l.type, l.value, ${TIME}, p.hashtag, ${TITLE('p.body')} AS title, x.hashtag AS chose, o.handle AS other
-        FROM (SELECT l.* FROM ${LIST.activity}${cut} ORDER BY l.id DESC LIMIT 31) l LEFT JOIN mench.posts p ON p.id = coalesce(l.post_in, l.post_out)
-        LEFT JOIN mench.posts x ON x.id = l.post_out AND l.post_in IS NOT NULL LEFT JOIN mench.users o ON o.id = l.user_out ORDER BY l.id DESC`, more);
+        FROM (SELECT l.* FROM ${k.from}${cut} ${ORDER}) l LEFT JOIN mench.posts p ON p.id = coalesce(l.post_in, l.post_out)
+        LEFT JOIN mench.posts x ON x.id = l.post_out AND l.post_in IS NOT NULL LEFT JOIN mench.users o ON o.id = CASE WHEN l.user_out = $1 THEN l.user_in ELSE l.user_out END AND o.id <> $1 ORDER BY l.id DESC`, e.args);
       const names = await lookup(rows.map(r => r.title));
-      out.rows = page(rows, 'id').map(r => ({ type: viaOf(r.type) || { name: '' }, time: r.time, hashtag: r.hashtag || '', title: named(r.title, names), chose: r.chose || '', other: r.other || '', sealed: seal.isSealed(r.value), value: shown(r.value) }));
-    } else {
-      const up = tab === 'following';
-      const rows = await q(`SELECT l.id, l.type, l.value, ${TIME}, o.handle, o.name, o.cover, p.hashtag
-        FROM (SELECT l.* FROM ${LIST[tab]}${cut} ORDER BY l.id DESC LIMIT 31) l JOIN mench.users o ON o.id = ${up ? 'l.user_in' : 'l.user_out'} LEFT JOIN mench.posts p ON p.id = l.post_in ORDER BY l.id DESC`, more);
-      out.rows = page(rows, 'id').map(r => ({ type: viaOf(r.type) || { name: '' }, time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', hashtag: r.hashtag || '', sealed: seal.isSealed(r.value), value: shown(r.value) }));
+      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag || '', title: named(r.title, names), chose: r.chose || '', other: r.other || '', sealed: seal.isSealed(r.value), value: shown(r.value) }));
+    } else if (k.shape === 'between') {
+      const rows = await q(`SELECT l.id, l.type, l.value, ${TIME}, o.handle, o.name, o.cover, i.handle AS above FROM ${k.from}${cut} ${ORDER}`, e.args);
+      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', other: r.above, sealed: seal.isSealed(r.value), value: shown(r.value) }));
+    } else {                                                                         // up, down: the users above this one, the users under it
+      const rows = await q(`SELECT l.id, l.type, l.value, l.num, ${TIME}, o.handle, o.name, o.cover FROM ${k.from}${cut} ${ORDER}`, e.args);
+      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', sealed: seal.isSealed(r.value), value: shown(r.value) }));
     }
-    if (!paging) out.types = (await q(`SELECT l.type, count(*) AS n FROM ${LIST[tab]} GROUP BY 1 ORDER BY 2 DESC`, args)).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
-    out.only = pick;
+    if (!paging && e.types.length) out.types = (await q(`SELECT l.type, count(*) AS n FROM ${k.from} GROUP BY 1 ORDER BY 2 DESC`, e.args)).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
     return out;
   },
   // What the About page reads. Its words are in the app; every number, every name of a kind or a type, the newest chains
@@ -681,12 +721,17 @@ async function prepareSearch() {
 /* ---------- messages: email through Amazon SES, texts through Twilio ---------- */
 // Credentials come from the environment only: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, EMAIL_FROM,
 // TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM.
-async function sendEmail(to, subject, text) {
+// An email goes out from the address the site keeps for itself on the ledger, under @EmailUs (mail.js says how, and what
+// happens when Amazon SES has not verified that address).
+const mail = require('./mail');
+async function sendEmail(to, subject, text, site) {
   const { SESv2Client, SendEmailCommand } = require('@aws-sdk/client-sesv2');
   const ses = new SESv2Client({ region: process.env.AWS_REGION || 'us-west-2' });
-  const out = await ses.send(new SendEmailCommand({ FromEmailAddress: process.env.EMAIL_FROM, Destination: { ToAddresses: [to] },
-    Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text } } } } }));
-  return out.MessageId;
+  const from = mail.sender(site, pool ? await under(LEDGER.emailUs).catch(() => []) : [], HOME.id, process.env.EMAIL_FROM);
+  const out = await mail.send(async written => (await ses.send(new SendEmailCommand({ FromEmailAddress: written, Destination: { ToAddresses: [to] },
+    Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text } } } } }))).MessageId, from);
+  if (out.refused) console.error('[email] Amazon SES has not verified the address site ' + (site ? site.id : '') + ' keeps under @EmailUs: sent from the default instead');
+  return out.id;
 }
 async function sendText(to, body) {
   const sid = process.env.TWILIO_ACCOUNT_SID || '', auth = Buffer.from(sid + ':' + (process.env.TWILIO_AUTH_TOKEN || '')).toString('base64');
@@ -794,7 +839,7 @@ async function loginStart(site, body, ip) {
     codes.set(to, { hash: sha(code), user: 0, field, until: now + valid * 60000, tries: 0 });
     if (DEV) console.log('[dev] sign-up code by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
   }
-  if (!DEV) (field === PHONE ? sendText(to, line) : sendEmail(to, code + ' is your ' + called + ' for ' + site.name, line + '\n\nIf you did not ask for it, you can ignore this message.'))
+  if (!DEV) (field === PHONE ? sendText(to, line) : sendEmail(to, code + ' is your ' + called + ' for ' + site.name, line + '\n\nIf you did not ask for it, you can ignore this message.', site))
     .then(() => console.log('[sign-in] a code went out by ' + (field === PHONE ? 'text' : 'email') + (who ? '' : ' to someone new')), e => console.error('[sign-in] the code was not sent by ' + (field === PHONE ? 'text' : 'email') + ': ' + quiet(e)));
   return { ok: true };
 }
@@ -934,6 +979,7 @@ async function start() {
     state.ready = true; state.trouble = '';
     console.log('[start] sign-in is open');
     await prepareSearch();
+    await q(`CREATE INDEX IF NOT EXISTS links_by ON mench.links (creator, id DESC)`).catch(e => console.error('[start] the index on who made a link was not created: ' + e.message));   // "the links this user made", for the user menu
     // the users the platform itself needs (registry.js): written once, by the site's own user, when the ledger has never held them
     await registry.seed(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { for (const m of made) console.log('[registry] wrote @' + m.handle + ' as user ' + m.id + (m.under.length ? ', under ' + m.under.map(g => '@' + g).join(', ') : '')); if (made.length) beat.at = 0; },

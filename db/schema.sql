@@ -118,12 +118,13 @@ CREATE TABLE mench.links (
   num       bigint,
   value     text
 );
--- five indexes, one per question
+-- six indexes, one per question
 CREATE INDEX links_of_post   ON mench.links (post_in, type, num)  WHERE post_in  IS NOT NULL;  -- a post's references, settings, next posts and viewers
 CREATE INDEX links_to_post   ON mench.links (post_out, type)      WHERE post_out IS NOT NULL;  -- what leads to a post: parents, replies, choices
 CREATE INDEX links_user_post ON mench.links (user_in, post_in DESC) WHERE user_in IS NOT NULL; -- what a reader has viewed; posts that mention a user (the feed is "mentions @start")
 CREATE INDEX links_member    ON mench.links (user_out, user_in)   WHERE user_out IS NOT NULL;  -- is this user under that user; everything a user is under
 CREATE INDEX links_under     ON mench.links (user_in, num)        WHERE user_out IS NOT NULL;  -- everyone under a user; find a user by a blind index (email, API key)
+CREATE INDEX links_by        ON mench.links (creator, id DESC);                                -- the links a user made, newest first (the server creates it at its start if it is missing)
 
 -- Search, on PostgreSQL's own text indexes. mench.words() gives the words inside a name ("AtlasCamp2025" is "atlas camp 2025").
 -- It is used inside two of the indexes, so its definition must not change once they exist.
