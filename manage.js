@@ -1,0 +1,276 @@
+// Managing the ledger by hand: changing and removing users and posts, and adding, changing and removing the links
+// between users. This is what the earlier platform offered behind its dropdowns, and the dropdowns are still the ledger's
+// own lists (@SourceDropdown, @IdeaDropdown and the six beside them, all under @Dropdowns).
+//
+// Nothing here edits a row. A change is a new version that voids the one before, a removal is a void, and each is
+// appended through mench.append() by the member who did it, on the site they did it on. The ledger keeps all of it.
+//
+// Who may do what, until superpowers are read from the ledger:
+//   an administrator ........ everything here
+//   a member ................ their own name, handle, picture and words
+//   a post's author ......... removing their own post
+// A post's references to users and to other posts are not changed here: they are written in its text, and the text is
+// where they are changed (the Post Editor).
+'use strict';
+
+const USER = 12274, POST = 12273, VOID = 44395, INCLUDE = 4230;
+const DROPDOWNS = 14980;                                     // @Dropdowns: lists the eight dropdowns
+const WHERE = { 11047: 'post', 14955: 'postLink', 32069: 'postView', 28787: 'postUser', 12887: 'user', 14956: 'userLink', 32070: 'userView', 28792: 'userPost' };
+const DOES = { 31912: 'editUser', 31911: 'editPost', 10673: 'unlink', 42649: 'removeUser', 42648: 'removePost' };   // the entries this code knows how to carry out
+const LOCKED = 42125;                                        // @HandleLocked: an address or the code depends on the handle of a user listed here
+const DOMAINS = 14870;                                       // @chainuserdomain: a user listed here with a host name is a site
+const CONTACT = [3288, 4783];                                // @EmailAddress, @Phone: a member's sealed contact, written when they sign in or sign up
+const SECRET = [30860, 30859, 44355, 44354];                 // fields that once held service secrets. Those live in the server's settings; nothing is written here
+const OWN = new Set([DROPDOWNS, LOCKED, DOMAINS, ...CONTACT, ...SECRET, ...Object.keys(WHERE).map(Number), ...Object.keys(DOES).map(Number)]);   // the users this file finds by id
+const MOST = 3000;                                           // the most links one removal may void
+const TYPED = 25;                                            // a removal that voids more links than this asks for the name to be typed
+
+const ICON = /^(?=.*(?:^| )fa-[a-z0-9-]+(?: |$))[A-Za-z0-9_ -]{1,80}$/;      // a picture kept as icon classes
+const isEmoji = c => c.length <= 16 && !/[\w<>&"'\s]/.test(c);
+const line = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const N = Number;
+
+module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () => false }) => {
+  const { Say } = pub;
+  class Refuse extends Say {}                                // not theirs to do: answered as 403 rather than 400
+  const admin = me => { if (!me || !me.admin) throw new Refuse('Only an administrator can do that'); };
+
+  // One change to the ledger: every check and every chain inside one transaction, under the ledger's writer lock.
+  async function write(work) {
+    const client = await pool.connect();
+    const run = async (sql, args) => (await client.query(sql, args)).rows;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(64167)');
+      const out = await work(run);
+      await client.query('COMMIT');
+      return out;
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw e;
+    } finally { client.release(); }
+  }
+  const voidAll = async (run, site, me, ids) => !ids.length ? 0
+    : N((await run(`SELECT count(mench.append($1, $2, $3, p_voids => x.id)) AS n FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x`, [site.id, me.id, VOID, ids]))[0].n);
+  const findUser = async (run, ref) => {
+    const s = String(ref ?? '').trim().replace(/^@/, '');
+    if (!s) return null;
+    return (await run(/^\d{1,18}$/.test(s) ? `SELECT id, version, handle, name, cover, bio FROM mench.users WHERE id = $1` : `SELECT id, version, handle, name, cover, bio FROM mench.users WHERE lower(handle) = lower($1)`, [s]))[0] || null;
+  };
+  const isUnder = async (run, group, id) => (await run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [group, id, INCLUDE])).length > 0;
+  const followTypes = async () => (await pub.types(q)).kinds.find(k => k.key === 'follows').types.map(t => ({ id: t.id, name: t.name, mark: t.prefix === null ? '' : t.prefix + t.sign, group: t.group }));
+  const viewTypes = async () => (await pub.types(q)).kinds.find(k => k.key === 'views').types.map(t => t.id);
+
+  /* ---------- the dropdowns: the ledger's lists, cut down to what this code can carry out ---------- */
+  // Each is a user under @Dropdowns that lists its entries. The page shows a dropdown under that user's name and
+  // picture, and in it the entries it has a use for, in the ledger's order. Names only: nothing here is private.
+  async function menus() {
+    const out = {};
+    for (const d of await under(DROPDOWNS)) {
+      const key = WHERE[d.id];
+      if (!key) continue;
+      out[key] = { id: d.id, name: d.name, cover: d.cover, items: (await under(d.id)).filter(e => DOES[e.id]).map(e => ({ id: e.id, name: e.name, cover: e.cover, does: DOES[e.id] })) };
+    }
+    return out;
+  }
+
+  /* ---------- a user ---------- */
+  const coverOk = (cover, me, was) => cover === '' || cover === was || isEmoji(cover) || ICON.test(cover) || (!!me.admin && /^https:\/\/[^\s"'<>]{4,400}$/.test(cover));
+  const valueOf = u => '@' + u.handle + '\n' + u.cover + '\n' + u.name + (u.bio ? '\n' + u.bio : '');
+  async function readFields(body, was) {
+    const set = await legend();
+    const name = line(body.name, 4000), handle = String(body.handle ?? '').trim().replace(/^@/, ''), cover = String(body.cover ?? '').trim();
+    const bio = String(body.bio ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').trim();
+    if (name.length < (set.nameMin || 2)) throw new Say('Enter a name');
+    if (name.length > (set.nameMax || 233)) throw new Say('A name is ' + (set.nameMax || 233) + ' characters at most');
+    if (bio.length > 5000) throw new Say('That is too long: 5,000 characters at most');
+    if (was === undefined && !handle) return { name, handle: '', cover, bio };          // a new user: the handle is made from the name
+    if (!/^[A-Za-z0-9]{1,55}$/.test(handle) || !/[A-Za-z]/.test(handle)) throw new Say('A handle is letters and digits only, with at least one letter, 55 at most');
+    return { name, handle, cover, bio };
+  }
+
+  // What the editor opens with: the user, the link it was opened on (between two users, for an administrator), and
+  // the types that link may have.
+  async function userEditor(me, ref, linkId) {
+    if (!me) throw new Refuse('Sign in first');
+    const u = await findUser(q, ref);
+    if (!u) return null;
+    const own = me.id === N(u.id);
+    if (!me.admin && !own) throw new Refuse('Only an administrator can change another user');
+    const out = { user: { id: N(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', own, handleLocked: await isUnder(q, LOCKED, u.id), pictures: !!me.admin }, link: null };
+    if (me.admin && /^\d{1,18}$/.test(String(linkId || ''))) {
+      const [l] = await q(`SELECT l.id, l.type, l.user_in, l.user_out, l.num, l.value, i.handle AS above, i.name AS above_name, o.handle AS below, o.name AS below_name
+        FROM mench.links l JOIN mench.users i ON i.id = l.user_in JOIN mench.users o ON o.id = l.user_out WHERE l.id = $1 AND l.post_in IS NULL AND l.post_out IS NULL`, [linkId]);
+      if (l && (N(l.user_in) === N(u.id) || N(l.user_out) === N(u.id))) {
+        const fixed = CONTACT.includes(N(l.user_in)), kept = fixed || seal.isSealed(l.value) || SECRET.includes(N(l.user_in));
+        out.link = { id: String(l.id), type: N(l.type), num: fixed || l.num === null ? '' : String(l.num), value: kept ? '' : l.value || '', sealed: seal.isSealed(l.value), fixed, kept,
+          above: { handle: l.above, name: l.above_name || '' }, below: { handle: l.below, name: l.below_name || '' }, types: await followTypes() };
+      }
+    }
+    return out;
+  }
+
+  // A link between two users, changed: its type, its value, its number. The new link voids the old one.
+  async function changeLink(run, site, me, want, user) {
+    const [l] = await run(`SELECT id, type, user_in, user_out, post_in, post_out, num, value FROM mench.links WHERE id = $1`, [String(want.id)]);
+    if (!l) throw new Say('That link no longer exists');
+    if (l.post_in !== null || l.post_out !== null || l.user_in === null || l.user_out === null) throw new Say('Only a link between two users is changed here');
+    if (N(l.user_in) !== user && N(l.user_out) !== user) throw new Say('That link is not this user\'s');
+    const fixed = CONTACT.includes(N(l.user_in)), kept = fixed || seal.isSealed(l.value) || SECRET.includes(N(l.user_in));
+    const type = want.type === undefined || want.type === null || want.type === '' ? N(l.type) : N(want.type);
+    if (!(await followTypes()).some(t => t.id === type) && type !== N(l.type)) throw new Say('That is not a type of link between two users');
+    const typedNum = String(want.num ?? '').trim();
+    if (typedNum && !/^-?\d{1,15}$/.test(typedNum)) throw new Say('The number of a link is a whole number');
+    const num = fixed ? l.num : typedNum === '' ? null : typedNum;
+    const value = kept ? l.value : (String(want.value ?? '').replace(/\r/g, '').trim().slice(0, 4000) || null);
+    if (fixed && type !== N(l.type)) throw new Say('A member\'s sealed contact is not changed here');
+    if (type === N(l.type) && String(num ?? '') === String(l.num ?? '') && (value ?? '') === (l.value ?? '')) return 0;
+    await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [site.id, me.id, type, l.user_in, l.user_out, num, value, l.id]);
+    return 1;
+  }
+
+  // Save what the editor holds. Only what changed is written: a new version of the user, a new version of the link.
+  async function saveUser(site, me, id, body) {
+    if (!me) throw new Refuse('Sign in first');
+    if (!/^\d{1,18}$/.test(String(id))) throw new Say('No such user');
+    const typed = await readFields(body, null);
+    return write(async run => {
+      const [u] = await run(`SELECT id, version, handle, name, cover, bio FROM mench.users WHERE id = $1`, [String(id)]);
+      if (!u) throw new Say('That user no longer exists');
+      const own = me.id === N(u.id);
+      if (!me.admin && !own) throw new Refuse('Only an administrator can change another user');
+      const was = { handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '' };
+      if (!coverOk(typed.cover, me, was.cover)) throw new Say(me.admin ? 'A picture is an emoji, an icon such as "far fa-user", or the https address of an image' : 'A picture is an emoji or an icon such as "far fa-user"');
+      if (typed.handle !== was.handle) {
+        if (await isUnder(run, LOCKED, u.id)) throw new Say('@' + was.handle + ' is listed under @HandleLocked: an address depends on its handle, so it stays as it is');
+        if (typed.handle.toLowerCase() !== was.handle.toLowerCase() && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1) AND id <> $2`, [typed.handle, u.id])).length) throw new Say('@' + typed.handle + ' is taken. Choose another handle');
+      }
+      let chains = 0;
+      if (typed.handle !== was.handle || typed.name !== was.name || typed.cover !== was.cover || typed.bio !== was.bio) {
+        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [site.id, me.id, USER, u.id, u.version, valueOf(typed)]);
+        chains++;
+      }
+      if (body.link && body.link.id) { admin(me); chains += await changeLink(run, site, me, body.link, N(u.id)); }
+      return { ok: true, id: N(u.id), handle: typed.handle, chains };
+    }).catch(e => { if (e.code === '23505') throw new Say('@' + typed.handle + ' is taken. Choose another handle'); throw e; });
+  }
+
+  /* ---------- a link between two users ---------- */
+  // Add one. `who` is "@handle" for a user that exists, or a name: then the user is made first, as the earlier platform
+  // made one (a handle from the name, the plain picture), by the administrator who typed it.
+  async function addLink(site, me, body) {
+    admin(me);
+    const side = body.side === 'above' ? 'above' : body.side === 'under' ? 'under' : null, who = String(body.who ?? '').trim();
+    if (!side || !/^\d{1,18}$/.test(String(body.of ?? ''))) throw new Say('Say which user this is added to');
+    if (!who) throw new Say('Type @handle for a user that exists, or a name for a new one');
+    const type = body.type === undefined || body.type === null || body.type === '' ? INCLUDE : N(body.type);
+    if (!(await followTypes()).some(t => t.id === type)) throw new Say('That is not a type of link between two users');
+    const typedNum = String(body.num ?? '').trim();
+    if (typedNum && !/^-?\d{1,15}$/.test(typedNum)) throw new Say('The number of a link is a whole number');
+    const value = String(body.value ?? '').replace(/\r/g, '').trim().slice(0, 4000) || null;
+    const fresh = who.startsWith('@') ? null : await readFields({ name: who, handle: '', cover: 'far fa-at', bio: '' });
+    return write(async run => {
+      const [focus] = await run(`SELECT id, handle FROM mench.users WHERE id = $1`, [String(body.of)]);
+      if (!focus) throw new Say('That user no longer exists');
+      let other, created = false;
+      if (who.startsWith('@')) {
+        other = await findUser(run, who.slice(1).split(/\s/)[0]);
+        if (!other) throw new Say(who.split(/\s/)[0] + ' does not exist. Type a name without @ to make a new user');
+      } else {
+        const handle = await freeHandle(run, fresh.name);
+        const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, USER, valueOf({ ...fresh, handle })]);
+        other = { id, handle }; created = true;
+      }
+      if (N(other.id) === N(focus.id)) throw new Say('A user is not placed under itself');
+      const upper = side === 'above' ? other : focus, lower = side === 'above' ? focus : other;
+      if (CONTACT.includes(N(upper.id))) throw new Say('A contact is added by the member, when they sign in or sign up');
+      if (SECRET.includes(N(upper.id)) && value) throw new Say('Service secrets are kept in the server\'s settings, not on the ledger');
+      if ((await run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [upper.id, lower.id, type])).length)
+        throw new Say('@' + lower.handle + ' is already under @' + upper.handle + ' with that type');
+      const [{ id: link }] = await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`, [site.id, me.id, type, upper.id, lower.id, typedNum === '' ? null : typedNum, value]);
+      return { ok: true, created, handle: other.handle, link: String(link), chains: created ? 2 : 1 };
+    });
+  }
+
+  // Remove one: a link between two users, or a view. The link is voided; what it joined stays.
+  async function unlink(site, me, id) {
+    admin(me);
+    if (!/^\d{1,18}$/.test(String(id))) throw new Say('No such link');
+    const views = await viewTypes();
+    return write(async run => {
+      const [l] = await run(`SELECT id, type, user_in, user_out, post_in, post_out FROM mench.links WHERE id = $1`, [String(id)]);
+      if (!l) throw new Say('That link is already gone');
+      const between = l.user_in !== null && l.user_out !== null && l.post_in === null && l.post_out === null;
+      if (!between && !views.includes(N(l.type))) throw new Say('A post\'s references are written in its text. Change them in the Post Editor');
+      await voidAll(run, site, me, [l.id]);
+      return { ok: true, chains: 1 };
+    });
+  }
+
+  /* ---------- removing a user or a post ---------- */
+  // What a removal would take with it, told before anything is done.
+  async function userRemoval(run, u, me) {
+    const [c] = await run(`SELECT (SELECT count(*) FROM mench.links WHERE user_in = $1 OR user_out = $1) AS links, (SELECT count(*) FROM mench.posts WHERE creator = $1) AS posts,
+        EXISTS (SELECT 1 FROM mench.links d WHERE d.user_in = $2 AND d.user_out = $1 AND d.value ~ '[.]') AS site,
+        EXISTS (SELECT 1 FROM mench.links t WHERE t.type = $1) OR $1 = ANY($3::bigint[]) AS typing`, [u.id, DOMAINS, [USER, POST, VOID]]);
+    const links = N(c.links), posts = N(c.posts);
+    const why = N(u.id) === me.id ? 'You cannot remove yourself'
+      : holds(N(u.id)) || OWN.has(N(u.id)) ? '@' + u.handle + ' is a user the site itself reads, so it stays. It can still be renamed'
+      : c.site ? '@' + u.handle + ' is a site. Take its domain off it first'
+      : c.typing ? '@' + u.handle + ' is a type that chains on the ledger carry, so it stays'
+      : posts ? '@' + u.handle + ' wrote ' + posts.toLocaleString('en') + (posts === 1 ? ' post' : ' posts') + '. Remove ' + (posts === 1 ? 'it' : 'them') + ' first'
+      : links > MOST ? '@' + u.handle + ' has ' + links.toLocaleString('en') + ' links, more than one removal may void (' + MOST.toLocaleString('en') + '). Unlink some first' : '';
+    return { kind: 'user', id: N(u.id), name: '@' + u.handle, may: !why, why, links, posts, typed: links > TYPED };
+  }
+  async function postRemoval(run, p) {
+    const [c] = await run(`SELECT (SELECT count(*) FROM mench.links WHERE post_in = $1 OR post_out = $1) AS links`, [p.id]);
+    const links = N(c.links), why = links > MOST ? '#' + p.hashtag + ' has ' + links.toLocaleString('en') + ' links, more than one removal may void (' + MOST.toLocaleString('en') + ')' : '';
+    return { kind: 'post', id: N(p.id), name: '#' + p.hashtag, may: !why, why, links, posts: 0, typed: links > TYPED };
+  }
+  const findPost = async (run, ref) => {
+    const s = String(ref ?? '').trim().replace(/^#/, '');
+    if (!s) return null;
+    return (await run(/^\d{1,18}$/.test(s) ? `SELECT id, version, hashtag, creator FROM mench.posts WHERE id = $1` : `SELECT id, version, hashtag, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [s]))[0] || null;
+  };
+  async function removalOf(me, kind, ref) {
+    if (!me) throw new Refuse('Sign in first');
+    if (kind === 'user') { admin(me); const u = await findUser(q, ref); return u ? userRemoval(q, u, me) : null; }
+    const p = await findPost(q, ref);
+    if (!p) return null;
+    if (!me.admin && N(p.creator) !== me.id) throw new Refuse('Only its author or an administrator can remove a post');
+    return postRemoval(q, p);
+  }
+  const sameName = (typed, name) => String(typed ?? '').trim().replace(/^[@#]/, '').toLowerCase() === name.slice(1).toLowerCase();
+
+  // Remove a user: every link that has it above or under is voided, then the user itself.
+  async function removeUser(site, me, id, body) {
+    admin(me);
+    return write(async run => {
+      const u = /^\d{1,18}$/.test(String(id)) ? await findUser(run, String(id)) : null;
+      if (!u) throw new Say('That user is already gone');
+      const r = await userRemoval(run, u, me);
+      if (!r.may) throw new Say(r.why);
+      if (r.typed && !sameName(body.confirm, r.name)) throw new Say('Type ' + r.name + ' to remove it');
+      const links = (await run(`SELECT id FROM mench.links WHERE user_in = $1 OR user_out = $1`, [u.id])).map(x => x.id);
+      const chains = await voidAll(run, site, me, links) + await voidAll(run, site, me, [u.version]);
+      return { ok: true, name: r.name, chains };
+    });
+  }
+  // Remove a post: every link to it and from it is voided, then the post itself.
+  async function removePost(site, me, id, body) {
+    if (!me) throw new Refuse('Sign in first');
+    return write(async run => {
+      const p = /^\d{1,18}$/.test(String(id)) ? await findPost(run, String(id)) : null;
+      if (!p) throw new Say('That post is already gone');
+      if (!me.admin && N(p.creator) !== me.id) throw new Refuse('Only its author or an administrator can remove a post');
+      const r = await postRemoval(run, p);
+      if (!r.may) throw new Say(r.why);
+      if (r.typed && !sameName(body.confirm, r.name)) throw new Say('Type ' + r.name + ' to remove it');
+      const links = (await run(`SELECT id FROM mench.links WHERE post_in = $1 OR post_out = $1`, [p.id])).map(x => x.id);
+      const chains = await voidAll(run, site, me, links) + await voidAll(run, site, me, [p.version]);
+      return { ok: true, name: r.name, chains };
+    });
+  }
+
+  return { Refuse, menus, userEditor, saveUser, addLink, unlink, removalOf, removeUser, removePost, MOST, TYPED };
+};

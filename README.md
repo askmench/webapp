@@ -14,6 +14,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `db/seal_contacts.js` | Seals the emails and phone numbers the legacy ledger held in the clear, then recomputes and verifies every hash. The server runs it on its first start. |
 | `engine/mench.js` | The protocol engine, with no dependencies: the grammar (`#` and `@` references with their prefixes), publishing, the four gates, and the step-by-step reader. It runs in a browser and in Node, and produces the same hashes as PostgreSQL. |
 | `seal.js` | Private values: the keys, the sealing of a value before it reaches the ledger, and the blind index that finds a member by email or phone. |
+| `manage.js` | Changing the ledger by hand: editing and removing users and posts, and adding, changing and removing the links between users. |
 | `mail.js` | Who an email is from: the address each site keeps for itself on the ledger, and the default when Amazon SES has not verified it. |
 | `registry.js` | The few users the platform writes for itself, once, when the ledger has never held them. |
 | `publish.js` | Writing a post on the real ledger: reads what a member typed, turns every name into an id, and appends one post chain and one link chain per reference. What each prefix means is read from the ledger's own type tree. |
@@ -71,7 +72,7 @@ Each reference also becomes a link chain of its own, typed by the character in f
 ## Lists
 
 - **They go on by themselves.** Where a list has more (a profile's posts and links, a post's links, the home feed), the next batch loads when the reader comes within a window's height of its end. There is nothing to press; the button stays in the page for a browser that cannot watch the scroll.
-- **Only what holds something is offered.** A profile shows the entries of its menu that have something in them, and so does a post: an entry with nothing in it is not offered. With no entry asked for, or an empty one, the one the ledger's loading order names first opens.
+- **Only what holds something is offered.** A profile shows the entries of its menu that have something in them, and so does a post: an entry with nothing in it is not offered. An administrator, who can add to them, is offered the ones the ledger lists under `@ShowEvenifEmpty` all the same. With no entry asked for, or an empty one, the one the ledger's loading order names first opens.
 - **A page is as long as the ledger says.** The number of rows in a batch is the value the ledger keeps for `@ItemsPerPage` under `@PlatformDefault` (34).
 - **A list cannot end early.** The users a list is made of are joined before a page is cut from it, so a link whose user is gone neither shortens a page nor is counted.
 - **A profile is plain.** The picture, the name, the words and the counts. A background belongs to a site's home page, not to a profile.
@@ -106,6 +107,26 @@ An entry is asked for by its handle (`/@handle?tab=Followers`, `/hashtag?links=Q
 `/about` explains Mench on one page, with parts to jump to. Its numbers, the names of the kinds and types, the newest chains and the sequence it offers as an example are read from the ledger.
 
 `registry.js` lists the few users the platform needs to exist (the user of a new app, for one). The server writes one, as the site's own user, only when the ledger has never held that handle. After that the ledger decides: a user renamed or removed there is not put back.
+
+## Managing by hand
+
+A user, a post or a link carries a dropdown where the reader may change it. The dropdowns are the ledger's own: the eight lists under `@Dropdowns` (`@SourceDropdown` for a user, `@IdeaDropdown` for a post, and the six for a user or a post met inside a link), each shown under its own name and picture. The page offers the entries this code can carry out, in the ledger's order and under the ledger's names:
+
+| Entry | What it does |
+|---|---|
+| `@SourceEditor` User Editor | Handle, name, picture and words of a user. Opened on a link between two users, it also holds that link's type, value and number. |
+| `@IdeaEditor` Post Editor | Opens the post in `/new?edit=`. A post's references to users and posts are written in its text, and that is where they are changed. |
+| `@Unlink` Unlink | Voids a link between two users, or a view. |
+| `@SourceDeleted` Deleted Users | Removes a user: every link it has is voided, then the user. |
+| `@DeleteIdea` Delete Post | Removes a post: every link to it and from it is voided, then the post. |
+
+On a profile's Followings and Followers an administrator also has a box to add with: `@handle` links a user that exists, a name makes a new user first (handle from the name, the plain picture), and the type is any type of link between two users.
+
+Nothing is edited in place. A change is a new version that voids the one before, a removal is a void, and each is appended through `mench.append()` by the member who did it, in one transaction. The ledger keeps all of it.
+
+- **Who.** An administrator (`ADMINS`) may do all of it. A member edits their own name, handle, picture and words. An author edits and removes their own post. The server decides again on every request.
+- **Kept safe.** A user listed under `@HandleLocked` keeps its handle. A site, a user that types chains, a user the code finds by its id, and a user who still has posts are not removed. A removal that voids more than 25 links asks for the name to be typed, and one removal voids 3,000 links at most. A member's sealed contact is shown as sealed and is never changed here.
+- **Pictures.** An emoji or icon classes for everyone; the https address of an image for administrators.
 
 ## Staying current
 
@@ -154,6 +175,7 @@ The function and the indexes are in `db/schema.sql`, and the server creates them
 | A post's References and Mentions | Everyone who can open the post |
 | A post's Replies and Views | Its author and `ADMINS`. The ledger asks the Ideation superpower for Replies; Views name the members who came. |
 | A member's email and phone | That member alone, on their own profile |
+| Changing a user, a post or a link | See "Managing by hand" |
 
 ## Signing in
 

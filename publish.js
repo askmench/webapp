@@ -120,7 +120,7 @@ async function preview(q, text, me, edit) {
   if (!text.trim()) return { title: '', hashtag: '', refs: [], problems: [], removes: [], editing: false };
   const t = await types(q), parsed = await parse(q, text.slice(0, 20000));
   let current = null;
-  if (edit && me) { [current] = await q(`SELECT id, hashtag, creator FROM mench.posts WHERE id = $1`, [edit]); if (!current || Number(current.creator) !== me.id) current = null; }
+  if (edit && me) { [current] = await q(`SELECT id, hashtag, creator FROM mench.posts WHERE id = $1`, [edit]); if (!current || (Number(current.creator) !== me.id && !me.admin)) current = null; }
   const before = current ? await linksOf(q, Number(current.id), t) : [], kept = new Set();
   const refs = parsed.refs.map(s => {
     const want = s.creates ? null : wantOf(s, current ? Number(current.id) : 0);
@@ -161,7 +161,7 @@ async function publish(pool, q, { site, me, text, hashtag, edit }) {
     if (edit) {
       [current] = await run(`SELECT id, version, hashtag, creator FROM mench.posts WHERE id = $1`, [edit]);
       if (!current) throw new Say('That post no longer exists');
-      if (Number(current.creator) !== me.id) throw new Say('Only its author can change a post');
+      if (Number(current.creator) !== me.id && !me.admin) throw new Say('Only its author or an administrator can change a post');
     }
     if (!tag) tag = current ? current.hashtag : await freeTag(run, baseTag(parsed.title));
     const holder = (await run(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]))[0];

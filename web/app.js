@@ -82,9 +82,10 @@
     return { html, media: shown };
   }
   const via = v => v && v.name ? '<span class="via">' + (v.mark ? '<code>' + esc(v.mark) + '</code>' : '') + esc(v.name) + '</span>' : '';
-  function card(p, bare) {                                // bare: without the row of counts under it, as on a home page
+  function card(p, bare, menu) {                          // bare: without the row of counts under it, as on a home page; menu: which of the ledger's dropdowns it carries
     const body = rich(p.text.length > 420 ? p.text.slice(0, 420) + '…' : p.text, p.known);
     return '<article class="post" data-go="/' + esc(p.hashtag) + '">' + '<a href="/@' + esc(p.author.handle) + '" aria-label="' + esc(p.author.name) + '">' + avatar(p.author) + '</a><div>'
+      + (bare === true || p.locked ? '' : dd(typeof menu === 'string' ? menu : 'post', { post: p.hashtag, mine: !!ME && ME.id === p.author.id }))
       + (p.via ? '<div class="ctx">' + via(p.via) + '</div>' : '')
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + (p.pinned ? ' · Pinned' : '') + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div>'
       + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + body.media
@@ -107,16 +108,26 @@
   /* ---------- a profile's lists: posts, the posts that mention it, what it did, and the users above and below it ---------- */
   const storedAs = r => r.stored ? '<code class="dim" title="How the ledger stores it">' + esc(r.stored) + '</code>' : '';
   const valOf = r => r.sealed ? '<div class="val dim">' + icon('lock') + ' Sealed</div>' : r.value ? '<div class="val">' + esc(r.value) + '</div>' : '';
-  const relRow = r => '<a class="rel" href="/@' + esc(r.handle) + '">' + avatar(r) + '<div><div class="who"><b>' + esc(r.name || r.handle) + '</b><span>@' + esc(r.handle) + ' · ' + ago(r.time) + '</span></div>'
-    + '<div class="ctx">' + via(r.type) + (r.hashtag || r.other ? '<span class="dim">' + [r.hashtag ? '#' + esc(r.hashtag) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' · ') + '</span>' : '') + storedAs(r) + '</div>' + valOf(r) + '</div></a>';
-  const actRow = r => (r.hashtag ? '<a class="rel" href="/' + esc(r.hashtag) + '">' : '<div class="rel">') + '<span class="av sq">#</span><div><div class="who"><b>' + esc(r.title || (r.hashtag ? '#' + r.hashtag : 'A post that was removed')) + '</b><span>' + ago(r.time) + '</span></div>'
-    + '<div class="ctx">' + via(r.type) + '<span class="dim">' + [r.from ? '#' + esc(r.from) + ' \u2192' : '', r.hashtag ? '#' + esc(r.hashtag) : '', r.chose ? '#' + esc(r.chose) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' ').replace(/ (?=#|@)(?<!\u2192 )/g, ' · ') + '</span>' + (r.locked ? '<span class="dim">' + icon('lock') + ' Limited</span>' : '') + storedAs(r) + '</div>' + valOf(r) + '</div>' + (r.hashtag ? '</a>' : '</div>');
+  // A row about a user, and a row about a post. `menu` is the dropdown the ledger gives a row of that kind and `c` what it
+  // acts on; a row someone may change is wrapped so the dropdown sits beside the link, not inside it.
+  const beside = (row, menu) => menu ? '<div class="row">' + row + menu + '</div>' : row;
+  const relRow = (r, menu, c) => beside('<a class="rel" href="/@' + esc(r.handle) + '">' + avatar(r) + '<div><div class="who"><b>' + esc(r.name || r.handle) + '</b><span>@' + esc(r.handle) + ' · ' + ago(r.time) + '</span></div>'
+    + '<div class="ctx">' + via(r.type) + (r.hashtag || r.other ? '<span class="dim">' + [r.hashtag ? '#' + esc(r.hashtag) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' · ') + '</span>' : '') + storedAs(r) + '</div>' + valOf(r) + '</div></a>',
+    typeof menu === 'string' ? dd(menu, { user: r.handle, own: !!ME && ME.handle === r.handle, ...c }) : '');
+  const actRow = (r, menu, c) => beside((r.hashtag ? '<a class="rel" href="/' + esc(r.hashtag) + '">' : '<div class="rel">') + '<span class="av sq">#</span><div><div class="who"><b>' + esc(r.title || (r.hashtag ? '#' + r.hashtag : 'A post that was removed')) + '</b><span>' + ago(r.time) + '</span></div>'
+    + '<div class="ctx">' + via(r.type) + '<span class="dim">' + [r.from ? '#' + esc(r.from) + ' \u2192' : '', r.hashtag ? '#' + esc(r.hashtag) : '', r.chose ? '#' + esc(r.chose) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' ').replace(/ (?=#|@)(?<!\u2192 )/g, ' · ') + '</span>' + (r.locked ? '<span class="dim">' + icon('lock') + ' Limited</span>' : '') + storedAs(r) + '</div>' + valOf(r) + '</div>' + (r.hashtag ? '</a>' : '</div>'),
+    typeof menu === 'string' && r.hashtag && !r.locked ? dd(menu, { post: r.hashtag, ...c }) : '');
   const chipsOf = (types, only, total, href) => types && types.length > 1 ? '<div class="chips"><a data-keep href="' + href + '"' + (only ? '' : ' aria-current="true"') + '>All <i>' + n(total) + '</i></a>'
     + types.map(t => '<a data-keep href="' + href + (href.includes('?') ? '&' : '?') + 'type=' + t.id + '"' + (only === t.id ? ' aria-current="true"' : '') + '>' + (t.mark ? '<code>' + esc(t.mark) + '</code>' : '') + esc(t.name) + ' <i>' + n(t.count) + '</i></a>').join('') + '</div>' : '';
   // A list is drawn by what it is made of: posts as cards, links to a post as rows about that post, links to a user as rows about that user.
   const POSTLIKE = new Set(['ideas', 'views', 'replies', 'references']);
-  const linkRows = l => POSTLIKE.has(l.shape) && l.shape !== 'views' ? l.rows.map(actRow).join('') : l.rows.map(relRow).join('');      // on a post: its replies and references are posts, its mentions and views are users
-  const listOf = u => u.shape === 'posts' || u.shape === 'mentions' ? u.posts.map(card).join('') : POSTLIKE.has(u.shape) ? u.rows.map(actRow).join('') : u.rows.map(relRow).join('');
+  // on a post: its replies and references are posts, its mentions and views are users
+  const linkRows = l => l.shape === 'replies' || l.shape === 'references' ? l.rows.map(r => actRow(r, 'postLink', { link: r.id })).join('')
+    : l.rows.map(r => relRow(r, l.shape === 'views' ? 'userView' : 'userPost', { link: r.id, view: l.shape === 'views' })).join('');
+  // on a profile: posts as cards, what the user did on posts as rows about those posts, the users around it as rows about those users
+  const listOf = u => u.shape === 'posts' ? u.posts.map(p => card(p, false, 'post')).join('') : u.shape === 'mentions' ? u.posts.map(p => card(p, false, 'postUser')).join('')
+    : u.shape === 'ideas' ? u.rows.map(r => actRow(r, 'postLink', { link: r.id })).join('') : u.shape === 'views' ? u.rows.map(r => actRow(r, 'postView', { link: r.id, view: true })).join('')
+    : u.shape === 'users' ? u.rows.map(r => relRow(r, 'user', {})).join('') : u.rows.map(r => relRow(r, 'userLink', { link: r.id, between: true })).join('');
   // Under the menu: what the ledger says the chosen entry is, and, for an entry that is not everyone's to see, who sees it.
   const noteOf = (entry, whose) => !entry || (!entry.about && !entry.closed) ? '' : '<div class="sample">' + esc(entry.about || '') + (entry.closed ? (entry.about ? ' ' : '') + icon('lock') + (whose ? ' Only ' + esc(whose) + ' and administrators see this list.' : ' Only you and administrators see this list.') : '') + '</div>';
   // The entries of a menu the ledger lays out (a user's, a post's): each under its own name and icon, with how many it holds.
@@ -127,6 +138,175 @@
   // not simply the place just above the button; `bare` asks for cards without their row of counts.
   const moreAt = (href, into, bare) => '<div class="more"><button type="button" class="btn line" data-more="' + esc(href) + '"' + (into ? ' data-into="' + into + '"' : '') + (bare ? ' data-bare' : '') + '>' + esc(W('SeeMore')) + '</button></div>';
   const moreOf = u => u.more ? moreAt('/api/user/' + encodeURIComponent(u.handle) + '?tab=' + encodeURIComponent(u.tab) + (u.only ? '&type=' + u.only : '') + '&before=' + u.more) : '';
+
+  /* ---------- managing: the ledger's dropdowns, the editor, removals ----------
+     A user, a post or a link carries a dropdown where the reader may change it. The dropdowns and their entries are the
+     ledger's own (the eight lists under @Dropdowns), each under its user's name and picture; the page shows the entries
+     it can carry out for this reader. An administrator may use them all, a member edits their own profile, an author
+     edits and removes their own post. The server decides again when it is asked. */
+  const LACKS = { editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times' };      // the picture to fall back on
+  const mayDo = (does, c) => !!ME && (
+    does === 'editUser' ? !!c.user && (!!ME.admin || !!c.own)
+    : does === 'removeUser' ? !!c.user && !!ME.admin && !c.own
+    : does === 'editPost' || does === 'removePost' ? !!c.post && (!!ME.admin || !!c.mine)
+    : does === 'unlink' ? !!c.link && !!ME.admin && (!!c.between || !!c.view) : false);
+  const dd = (kind, c) => {
+    const m = (LEDGER.menus || {})[kind];
+    if (!m || !m.items.some(i => mayDo(i.does, c))) return '';
+    return '<span class="dd"><button type="button" class="dots" data-dd="' + esc(JSON.stringify({ k: kind, ...c })) + '" aria-haspopup="menu" aria-expanded="false" aria-label="' + esc(m.name) + '" title="' + esc(m.name) + '">' + coverIcon(m.cover, 'ellipsis-h') + '</button></span>';
+  };
+  const entryOf = (kind, does) => (((LEDGER.menus || {})[kind] || { items: [] }).items.find(i => i.does === does)) || { name: '', cover: '' };
+  let shown = null;                                         // the dropdown on screen: its button, its menu, what it acts on
+  function closeDd(back) { if (!shown) return; shown.menu.remove(); shown.btn.setAttribute('aria-expanded', 'false'); if (back && shown.btn.isConnected) shown.btn.focus(); shown = null; }
+  function openDd(btn) {
+    const c = JSON.parse(btn.dataset.dd), m = (LEDGER.menus || {})[c.k];
+    closeDd();
+    if (!m) return;
+    const menu = document.createElement('div');
+    menu.className = 'ddmenu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', m.name);
+    menu.innerHTML = m.items.filter(i => mayDo(i.does, c)).map(i => '<button type="button" role="menuitem" data-do="' + i.does + '"' + (/^remove/.test(i.does) ? ' class="bad"' : '') + '>' + coverIcon(i.cover, LACKS[i.does]) + '<span>' + esc(i.name) + '</span></button>').join('');
+    document.body.appendChild(menu);
+    const r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+    menu.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+    menu.style.top = (r.bottom + h + 8 > innerHeight && r.top - h - 6 > 0 ? r.top - h - 6 : r.bottom + 6) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+    shown = { btn, menu, c };
+    menu.querySelector('button').focus({ preventScroll: true });
+  }
+  // The dropdown is heard before anything else, so a press on it never opens the card or the row it sits on.
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('[data-dd]'), item = e.target.closest('.ddmenu [data-do]');
+    if (btn) { e.preventDefault(); e.stopPropagation(); return shown && shown.btn === btn ? closeDd() : openDd(btn); }
+    if (item && shown) { e.preventDefault(); e.stopPropagation(); const c = shown.c; closeDd(); return act(item.dataset.do, c); }
+    closeDd();
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (!shown) return;
+    if (e.key === 'Escape') { e.preventDefault(); return closeDd(true); }
+    if (e.key === 'Tab') return closeDd();
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault(); e.stopPropagation();
+    const all = [...shown.menu.querySelectorAll('button')], at = all.indexOf(document.activeElement);
+    all[(at + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus();
+  }, true);
+  window.addEventListener('scroll', () => closeDd(), { passive: true });
+  window.addEventListener('resize', () => closeDd());
+
+  // One dialog for the editor and for every confirmation. Its title is the entry that opened it, as the ledger names it.
+  function dialog(title, cover, body, data) {
+    let d = $('dlg');
+    if (!d) {
+      d = document.createElement('dialog'); d.id = 'dlg'; d.className = 'dlg'; document.body.appendChild(d);
+      d.addEventListener('close', () => { d.innerHTML = ''; });
+      d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+    }
+    d.innerHTML = '<form novalidate ' + Object.entries(data || {}).map(([k, v]) => 'data-' + k + '="' + esc(v) + '"').join(' ') + '><h2>' + cover + '<span>' + esc(title) + '</span></h2>' + body + '</form>';
+    if (!d.open) d.showModal();
+    const first = d.querySelector('[autofocus], input:not([type=hidden]):not([readonly]):not([disabled]), textarea, button[type=submit]');
+    if (first) first.focus();
+    return d;
+  }
+  const fl = (id, label, input, hint) => '<label class="fl" for="' + id + '"><span>' + esc(label) + '</span>' + input + (hint ? '<small>' + hint + '</small>' : '') + '</label>';
+  const dlgEnd = (button, bad, plain) => '<p class="err" role="alert" hidden></p><div class="dlgbtns"><button type="button" class="btn line" data-close>' + esc(W('CancelEditing')) + '</button>'
+    + (button ? '<button type="submit" class="btn' + (bad ? ' bad' : '') + '">' + (plain || '') + esc(button) + '</button>' : '') + '</div>';
+  const sayIn = (form, text) => { const p = form.querySelector('.err'); if (p) { p.textContent = text; p.hidden = !text; } };
+
+  async function act(does, c) {
+    if (does === 'editPost') return go('/new?edit=' + encodeURIComponent(c.post));
+    const entry = entryOf(c.k, does);
+    try {
+      if (does === 'editUser') {
+        const ed = await get('/api/manage/user/' + encodeURIComponent(c.user) + (c.link && c.between ? '?link=' + encodeURIComponent(c.link) : ''));
+        if (!ed) return toast('@' + c.user + ' no longer exists');
+        const u = ed.user, l = ed.link, types = l ? (l.types.some(t => t.id === l.type) ? l.types : [{ id: l.type, name: 'Type ' + l.type, mark: '' }, ...l.types]) : [];
+        return dialog(entry.name, coverIcon(entry.cover, LACKS.editUser),
+          fl('eh', W('userhandle'), '<input class="field" id="eh" name="handle" value="' + esc(u.handle) + '" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"' + (u.handleLocked ? ' readonly' : '') + '>',
+            u.handleLocked ? 'Listed under @HandleLocked: an address depends on this handle, so it stays.' : 'Letters and digits. Posts keep pointing here when it changes.')
+          + fl('en', W('username'), '<input class="field" id="en" name="name" value="' + esc(u.name) + '" maxlength="' + (LEDGER.nameMax || 233) + '" autocomplete="off">')
+          + fl('ec', W('usercover'), '<span class="coverin"><span id="ecp">' + avatar(u) + '</span><input class="field" id="ec" name="cover" value="' + esc(u.cover) + '" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false"></span>',
+            u.pictures ? 'An emoji, an icon such as <code>far fa-user</code>, or the https address of an image.' : 'An emoji, or an icon such as <code>far fa-user</code>.')
+          + fl('eb', W('UserBio'), '<textarea class="field" id="eb" name="bio" rows="4" maxlength="5000">' + esc(u.bio) + '</textarea>')
+          + (!l ? '' : '<fieldset class="lk"><div class="lkhead"><span>' + esc(W('chainuserinput')) + '</span><b>@' + esc(l.above.handle) + '</b><span>' + esc(W('chainuseroutput')) + '</span><b>@' + esc(l.below.handle) + '</b></div>'
+            + fl('lt', W('chainusertype'), '<select class="field" id="lt" name="ltype"' + (l.fixed ? ' disabled' : '') + '>' + types.map(t => '<option value="' + t.id + '"' + (t.id === l.type ? ' selected' : '') + '>' + esc((t.mark ? t.mark + '  ' : '') + t.name) + '</option>').join('') + '</select>')
+            + fl('lv', W('chainvalue'), l.kept ? '<input class="field" id="lv" value="' + (l.sealed ? 'Sealed' : '') + '" disabled>' : '<textarea class="field" id="lv" name="lvalue" rows="2" maxlength="4000">' + esc(l.value) + '</textarea>',
+              l.sealed ? 'A sealed value is opened only for its member.' : l.kept ? 'Kept in the server\'s settings, not on the ledger.' : '')
+            + fl('ln', W('chainkey'), '<input class="field" id="ln" name="lnum" inputmode="numeric" value="' + esc(l.num) + '"' + (l.fixed ? ' disabled' : '') + '>', l.fixed ? '' : 'A whole number. A list is kept in its order.') + '</fieldset>')
+          + dlgEnd(W('ApplyChanges'), false, pic('ApplyChanges', 'check')),
+          { save: 'user', id: u.id, link: l ? l.id : '', was: u.handle });
+      }
+      if (does === 'unlink') return dialog(entry.name, coverIcon(entry.cover, LACKS.unlink),
+        '<p class="say">This voids the link' + (c.user ? ' with <b>@' + esc(c.user) + '</b>' : c.post ? ' with <b>#' + esc(c.post) + '</b>' : '') + '. What it joined stays, and the ledger keeps the record.</p>' + dlgEnd(entry.name, true),
+        { save: 'unlink', id: c.link });
+      const user = does === 'removeUser', r = await get('/api/manage/removal?' + (user ? 'user=' + encodeURIComponent(c.user) : 'post=' + encodeURIComponent(c.post)));
+      if (!r) return toast((user ? '@' + c.user : '#' + c.post) + ' is already gone');
+      if (!r.may) return dialog(entry.name, coverIcon(entry.cover, LACKS[does]), '<p class="say">' + esc(r.why) + '.</p>' + dlgEnd(''), {});
+      return dialog(entry.name, coverIcon(entry.cover, LACKS[does]),
+        '<p class="say">This removes <b>' + esc(r.name) + '</b>' + (r.links ? ' and voids the ' + n(r.links) + (r.links === 1 ? ' link' : ' links') + ' it has' + (user ? ': its place above and under other users, and what ties it to posts' : ': what leads to it, what it leads to, and its views') : '')
+        + '. The site stops showing it. The ledger keeps the record, so nothing here can be taken back with a press.</p>'
+        + (r.typed ? fl('rc', 'Type ' + r.name + ' to go on', '<input class="field" id="rc" name="confirm" autocomplete="off" autocapitalize="off" spellcheck="false">') : '')
+        + dlgEnd(entry.name, true), { save: user ? 'removeUser' : 'removePost', id: r.id, name: r.name });
+    } catch (e) { toast(e.message); }
+  }
+  document.addEventListener('input', e => { if (e.target.id === 'ec') { const box = $('ecp'); if (box) box.innerHTML = avatar({ cover: e.target.value, name: ($('en') || {}).value || '?' }); } });
+  document.addEventListener('submit', async e => {
+    const form = e.target.closest('#dlg form');
+    if (!form) return;
+    e.preventDefault();
+    const kind = form.dataset.save, d = new FormData(form), btn = form.querySelector('[type=submit]');
+    if (!kind || !btn || btn.disabled) return;
+    btn.disabled = true; sayIn(form, '');
+    try {
+      const body = kind === 'user' ? { handle: d.get('handle'), name: d.get('name'), cover: d.get('cover'), bio: d.get('bio'),
+          ...(form.dataset.link ? { link: { id: form.dataset.link, type: d.get('ltype'), value: d.get('lvalue'), num: d.get('lnum') } } : {}) }
+        : { confirm: d.get('confirm') || '' };
+      const r = await post(kind === 'user' ? '/api/manage/user/' + form.dataset.id : kind === 'unlink' ? '/api/manage/link/' + form.dataset.id + '/remove'
+        : '/api/manage/' + (kind === 'removeUser' ? 'user/' : 'post/') + form.dataset.id + '/remove', body);
+      if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || 'That did not work. Try again'); }
+      $('dlg').close();
+      const [name, arg] = route();
+      if (kind === 'user') {
+        toast(r.chains ? W('Updated') : 'Nothing was changed');
+        if (ME && ME.id === r.id) { const me = await ask('/api/me'); if (me) ME = me.user || null; chrome(name); }
+        if (name === 'user' && String(arg).toLowerCase() === String(form.dataset.was).toLowerCase() && r.handle !== form.dataset.was) history.replaceState(null, '', '/@' + r.handle + location.search);
+        return render();
+      }
+      toast(kind === 'unlink' ? W('Updated') : r.name + ' was removed');
+      // the page of what was just removed has nothing left to show: go back to where the reader came from, or home
+      if ((kind === 'removeUser' && name === 'user' && '@' + String(arg).toLowerCase() === String(r.name).toLowerCase()) || (kind === 'removePost' && name === 'post' && '#' + String(arg).toLowerCase() === String(r.name).toLowerCase())) return go(views.backHref || '/');
+      render();
+    } catch (err) { btn.disabled = false; sayIn(form, 'That did not reach the server. Try again'); }
+  });
+
+  // Adding to the users above or under a profile (an administrator): "@handle" links a user that exists, a name makes a new one first.
+  const adder = u => !u.adds || !ME || !ME.admin ? '' : '<form class="adder" data-adder data-of="' + u.adds.of + '" data-side="' + u.adds.side + '" novalidate>'
+    + '<input class="field" name="who" list="addsug" placeholder="' + esc(W('LinkSource') + ': @handle   ' + W('NewSource') + ': a name') + '" aria-label="' + esc(W('LinkSource') + ', or ' + W('NewSource')) + '" maxlength="233" autocomplete="off" autocapitalize="off" spellcheck="false"><datalist id="addsug"></datalist>'
+    + '<select class="field" name="type" aria-label="' + esc(W('chainusertype')) + '">' + u.adds.types.map(t => '<option value="' + t.id + '"' + (t.id === 4230 ? ' selected' : '') + '>' + esc((t.mark ? t.mark + '  ' : '') + t.name) + '</option>').join('') + '</select>'
+    + '<input class="field" name="value" placeholder="' + esc(W('chainvalue')) + '" aria-label="' + esc(W('chainvalue')) + '" maxlength="4000" autocomplete="off">'
+    + '<button class="btn" type="submit">' + pic('SourceAdd', 'plus') + esc(W('SourceAdd')) + '</button><p class="err" role="alert" hidden></p></form>';
+  let addTimer = 0;
+  document.addEventListener('input', e => {
+    const box = e.target.closest('[data-adder] [name=who]');
+    if (!box) return;
+    clearTimeout(addTimer);
+    const typed = box.value.trim();
+    if (!/^@[A-Za-z0-9]{1,40}$/.test(typed)) return;
+    addTimer = setTimeout(async () => { const got = await ask('/api/suggest?sign=%40&q=' + encodeURIComponent(typed.slice(1))), list = $('addsug'); if (got && list && box.isConnected) list.innerHTML = got.map(x => '<option value="@' + esc(x.name) + '">' + esc(x.title || '') + '</option>').join(''); }, 160);
+  });
+  document.addEventListener('submit', async e => {
+    const form = e.target.closest('[data-adder]');
+    if (!form) return;
+    e.preventDefault();
+    const d = new FormData(form), btn = form.querySelector('[type=submit]');
+    if (btn.disabled) return;
+    if (!String(d.get('who') || '').trim()) return sayIn(form, 'Type @handle for a user that exists, or a name for a new one');
+    btn.disabled = true; sayIn(form, '');
+    try {
+      const r = await post('/api/manage/link', { of: form.dataset.of, side: form.dataset.side, who: d.get('who'), type: d.get('type'), value: d.get('value') });
+      if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || 'That did not work. Try again'); }
+      toast(r.created ? W('NewSource') + ': @' + r.handle : W('LinkSource') + ': @' + r.handle);
+      render();
+    } catch (err) { btn.disabled = false; sayIn(form, 'That did not reach the server. Try again'); }
+  });
 
   /* ---------- the sheet of a post: its members down the side, its columns across the top ---------- */
   const sheet = { data: null, by: '', down: false, full: false };      // by: the column the rows are ordered by ('' is the order they arrived in)
@@ -474,9 +654,9 @@
     if (t.replace(/^[@#]/, '').length < 2 && !/^[@#]?\d$/.test(t)) return empty('Search ' + SITE.name, 'Find a person or a source by name or handle, and a post by its hashtag, its title or its words. Start with @ or # to look at one kind only.');
     const r = await get('/api/search?full=1&q=' + encodeURIComponent(t)), words = wordsOf(t);
     return (r.fuzzy ? '<div class="sample">Nothing by that exact name. These are close.</div>' : '')
-      + r.users.map(u => '<a class="post" href="/@' + esc(u.handle) + '">' + avatar(u) + '<div><div class="who"><b>' + mark(u.name || u.handle, words) + '</b><span>@' + mark(u.handle, words) + (u.posts ? ' · ' + n(u.posts) + (u.posts === 1 ? ' post' : ' posts') : '') + '</span></div>'
-        + (u.bio ? '<div class="dim clamp">' + mark(u.bio, words) + '</div>' : '') + '</div></a>').join('')
-      + r.posts.map(card).join('')
+      + r.users.map(u => beside('<a class="post" href="/@' + esc(u.handle) + '">' + avatar(u) + '<div><div class="who"><b>' + mark(u.name || u.handle, words) + '</b><span>@' + mark(u.handle, words) + (u.posts ? ' · ' + n(u.posts) + (u.posts === 1 ? ' post' : ' posts') : '') + '</span></div>'
+        + (u.bio ? '<div class="dim clamp">' + mark(u.bio, words) + '</div>' : '') + '</div></a>', dd('user', { user: u.handle, own: !!ME && ME.handle === u.handle }))).join('')
+      + r.posts.map(p => card(p, false, 'post')).join('')
       + (!r.users.length && !r.posts.length ? empty('No results', 'Nothing matches “' + t + '”. Try fewer or different words.') : '');
   }
 
@@ -505,7 +685,9 @@
       const more = l.more ? moreAt('/api/post/' + encodeURIComponent(p.hashtag) + '?links=' + encodeURIComponent(l.tab) + (l.only ? '&type=' + l.only : '') + '&before=' + l.more) : '';
       const refs = menuOf(p.menu, l.tab, l.first, key => base + (key ? '?links=' + encodeURIComponent(key) : ''), true)
         + noteOf(cur, p.mine ? '' : '@' + p.author.handle) + (cur ? chipsOf(l.types, l.only, cur.count, base + '?links=' + encodeURIComponent(l.tab)) : '') + linkRows(l) + more;
-      return head('#' + p.hashtag, true, !p.every ? '' : '<span class="btns"><a class="btn line small" href="/sheet/' + encodeURIComponent(p.hashtag) + '">' + esc(W('sheet')) + '</a>' + (p.mine ? '<a class="btn line small" href="/new?edit=' + encodeURIComponent(p.hashtag) + '">' + esc(W('IdeaEditor')) + '</a>' : '') + '</span>')
+      const tools = (p.every ? '<a class="btn line small" href="/sheet/' + encodeURIComponent(p.hashtag) + '">' + esc(W('sheet')) + '</a>' : '') + dd('post', { post: p.hashtag, mine: p.mine });
+      views.backHref = p.previous ? '/' + p.previous : '/';
+      return head('#' + p.hashtag, true, tools ? '<span class="btns">' + tools + '</span>' : '')
         + (p.previous ? '<div class="prog">' + icon('link') + '<span>Follows <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
         + '<div class="now"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div></div>'
         + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + body.media
@@ -528,10 +710,11 @@
       const c = u.contact, reach = c && (c.emails.length || c.phones.length) ? '<p class="mine">' + icon('lock') + '<span>Only you see this. ' + [...c.emails, ...c.phones].map(esc).join(' · ') + '</span></p>' : '';
       const list = listOf(u);
       ready = () => { const strip = document.querySelector('.tabs.sub'), on = strip && strip.querySelector('[aria-current]'); if (on) strip.scrollLeft = on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2; };   // bring the chosen entry into view
-      return head(u.name || u.handle, true) + '<div class="prof"><div class="top">' + avatar(u, 'l') + (u.own ? leave() : '') + '</div>'
+      views.backHref = '/';
+      return head(u.name || u.handle, true) + '<div class="prof"><div class="top">' + avatar(u, 'l') + '<span class="btns">' + dd('user', { user: u.handle, own: u.own }) + (u.own ? leave() : '') + '</span></div>'
         + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + reach + '</div>'
         + menuOf(u.tabs, u.tab, u.first, key => at + (key ? '?tab=' + encodeURIComponent(key) : ''))
-        + noteOf(cur, u.own ? '' : '@' + u.handle) + chips
+        + noteOf(cur, u.own ? '' : '@' + u.handle) + chips + adder(u)
         + list + moreOf(u);
     },
     async explore() {
@@ -699,6 +882,7 @@
   let turn = 0, read = '', grown = false;                   // read: what the server answered for the page on screen; grown: its list was lengthened with "Show more"
   async function render() {
     const [name, arg] = route(), mine = ++turn, said = heard = [];
+    closeDd();
     ask('/api/pulse').then(p => { if (p && mine === turn) pulseSeen = p.v; });       // read as the page starts to load, so a change made meanwhile is not missed
     clearInterval(live); live = 0; ready = null;
     if (spy) { spy(); spy = null; }
@@ -764,6 +948,8 @@
       if (me && JSON.stringify(me.user || null) !== JSON.stringify(ME)) { ME = me.user || null; frame = true; }      // signed out elsewhere, or renamed
       if (frame) { chrome(name); backdrop(name === 'home'); }
       if (QUIET.has(name)) { stale = false; if (renamed && name !== 'new' && name !== 'explore') render(); else if (frame && name !== 'new') document.title = SITE.name; return; }
+      // a box someone is typing in (the one that adds to a list) and an open dropdown are not pulled from under them: the next beat tries again
+      if (shown || (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && $('main').contains(document.activeElement))) return;
       const kept = ready, said = heard = [];
       ready = null;
       let html, after;
@@ -781,6 +967,7 @@
   setInterval(sync, 5000);
   function go(href, keep) { history.pushState(null, '', href); if (!keep) window.scrollTo(0, 0); render(); }   // keep: stay where you are, for tabs lower on a page
   document.addEventListener('click', e => {
+    if (e.target.closest('.dd, .ddmenu, dialog, [data-adder]')) return;      // a dropdown, a dialog, the box that adds to a list: not a press on what lies under them
     const a = e.target.closest('a');
     if (a) {
       const href = a.getAttribute('href') || '';
@@ -878,6 +1065,7 @@
   });
   document.addEventListener('keydown', e => {
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    if (busy()) return;
     if ((e.key === '/' && !typing && !e.metaKey && !e.ctrlKey) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {       // "/" or Cmd-K: go to search
       e.preventDefault();
       const box = $('xq');
@@ -921,18 +1109,19 @@
     } catch (err) { msg.textContent = 'That did not go through. Your text is still here: try again in a moment.'; btn.disabled = false; }
   });
 
-  document.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && views.nextHref && route()[0] === 'post' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); go(views.nextHref); } });
+  const busy = () => !!document.querySelector('dialog[open]');     // an editor or a question is on screen: the page under it stays where it is
+  document.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && views.nextHref && route()[0] === 'post' && !busy() && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); go(views.nextHref); } });
   let y0 = null;
   document.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
   document.addEventListener('touchend', e => {
-    if (y0 === null || route()[0] !== 'post' || !views.nextHref) return;
+    if (y0 === null || route()[0] !== 'post' || !views.nextHref || busy()) return;
     const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
     if (atEnd && y0 - e.changedTouches[0].clientY > 80) go(views.nextHref);
     y0 = null;
   }, { passive: true });
   document.addEventListener('error', e => { const img = e.target; if (img.tagName === 'IMG' && img.dataset.letter) img.replaceWith(img.dataset.letter); }, true);   // a picture that is gone
   document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (live) tick(); sync(); });
-  window.addEventListener('popstate', render);
+  window.addEventListener('popstate', () => { const d = $('dlg'); if (d && d.open) d.close(); render(); });
 
   get('/api/me').then(r => { ME = (r && r.user) || null; render(); }).catch(() => {});
   render();

@@ -76,13 +76,16 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   defaults: 6404, perPage: 11064, codeSeconds: 11065, nameMax: 6197, nameMin: 12232,   // @PlatformDefault holds settings as the values of its links: items a page, how long a code lasts, how long and short a name may be
   emailUs: 28614,                                             // each site's own address is the value of the link that places it under @EmailUs
   userMenu: 31916, postMenu: 31890, userOrder: 32596, postOrder: 26005,      // the two menus, and which of their entries opens first
+  evenEmpty: 42945,                                           // @ShowEvenifEmpty: entries offered with nothing in them, to whoever can add to them
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
 const WORDS = { Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, PageNotFound: 14563, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
-  chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840 };
+  chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
+  usercover: 6198, chainvalue: 4372, chainkey: 4370, chainusertype: 4593, chainuserinput: 4366, chainuseroutput: 4429, ApplyChanges: 14039, CancelEditing: 40639, SourceAdd: 14421, Updated: 14424,
+  LinkSource: 26013, Unlink: 10673, DeleteIdea: 42648, SourceDeleted: 42649 };
 const asWord = u => ({ id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: String(u.bio || '').split('\n')[0] });
 const lists = new Map();                                     // a user's list, remembered until the pulse moves
 async function under(id) {
@@ -102,7 +105,8 @@ async function legend() {
   for (const k of keys) { const r = found.find(x => WORDS[k] ? Number(x.id) === WORDS[k] : x.handle.toLowerCase() === k.toLowerCase()); if (r) words[k.toLowerCase()] = asWord(r); }
   const set = await under(LEDGER.defaults), num = (id, low, high, or) => { const v = Number((set.find(x => x.id === id) || {}).value); return v >= low && v <= high ? v : or; };
   const data = { words, statsEvery: num(LEDGER.stats, 2000, 600000, 8000), perPage: num(LEDGER.perPage, 5, 200, 34),
-    codeSeconds: num(LEDGER.codeSeconds, 60, 3600, 600), nameMax: num(LEDGER.nameMax, 20, 400, 233), nameMin: num(LEDGER.nameMin, 1, 20, 2) };
+    codeSeconds: num(LEDGER.codeSeconds, 60, 3600, 600), nameMax: num(LEDGER.nameMax, 20, 400, 233), nameMin: num(LEDGER.nameMin, 1, 20, 2),
+    menus: await manage.menus() };                           // the dropdowns on users, posts and links (manage.js)
   legendMemo = { key, data };
   return data;
 }
@@ -420,7 +424,7 @@ const api = {
   async source(site, tag, me) {
     if (!me) return null;
     const [p] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]);
-    if (!p || Number(p.creator) !== me.id) return null;
+    if (!p || (Number(p.creator) !== me.id && !me.admin)) return null;
     return { id: Number(p.id), hashtag: p.hashtag, text: named(p.body, await lookup([p.body])).replace(/^\n+/, '') };
   },
   // The ledger in numbers, laid out as the ledger lays it out: @stats lists its parts (the nodes, the links, the voided),
@@ -516,18 +520,23 @@ const api = {
       if (profileCounts.size > 500) profileCounts.clear();
       profileCounts.set(memoKey, { at: Date.now(), counts });
     }
-    const tabs = menu.filter(e => counts[e.id] > 0).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id], closed: !KNOWN[e.id].open }));      // closed: shown to the member and to administrators only
+    // An entry with nothing in it is not offered. The ledger names the ones to offer all the same (@ShowEvenifEmpty); here that
+    // holds for an administrator, who can add to them.
+    const evenEmpty = admin ? (await under(LEDGER.evenEmpty)).map(x => x.id) : [];
+    const tabs = menu.filter(e => counts[e.id] > 0 || evenEmpty.includes(e.id)).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id], closed: !KNOWN[e.id].open }));      // closed: shown to the member and to administrators only
     // old addresses still lead somewhere: ?tab=following, ?tab=activity and the rest name the entry they became
     const OLD = { first: LEDGER.posts, all: LEDGER.posts, mentions: K.mentions, activity: K.views, following: LEDGER.followings, followers: LEDGER.followers };
     const asked = String(tab || '').toLowerCase(), isAsked = t => t.key.toLowerCase() === asked || t.id === OLD[asked];
     const order = (await under(LEDGER.userOrder)).map(x => x.id);
-    const first = order.map(id => tabs.find(t => t.id === id)).find(Boolean) || tabs[0] || null;
+    const first = order.map(id => tabs.find(t => t.id === id && t.count > 0)).find(Boolean) || tabs.find(t => t.count > 0) || tabs[0] || null;
     const now = tabs.find(isAsked) || (paging ? menu.map(e => ({ key: e.handle, id: e.id })).find(isAsked) : null) || first;
     const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, admin, tab: now ? now.key : '', first: first ? first.key : '', tabs, shape: '', posts: [], rows: [], more: null, only: null };
     if (own && !paging) out.contact = await ownContact(Number(u.id));                // opened for the member themselves, never for anyone else
     if (!now) return out;
     const k = KNOWN[now.id], e = menu.find(x => x.id === now.id);
     out.shape = k.shape;
+    // an administrator can add to the users above and under this one: which side this list is, and the types a link there may have
+    if (admin && !paging && (k.shape === 'up' || k.shape === 'down')) out.adds = { side: k.shape === 'up' ? 'above' : 'under', of: Number(u.id), types: e.types.map(id => ({ id, ...(viaOf(id) || { name: '' }) })).filter(t => t.name) };
     const pick = /^\d{1,18}$/.test(only || '') && e.types.includes(Number(only)) ? Number(only) : null;
     out.only = pick;
     // a page of a list: by id, newest first, going on from the last one shown; a list the ledger keeps in its own order goes on by position
@@ -927,6 +936,9 @@ async function signup(site, body, ip) {
     throw e;
   } finally { client.release(); }
 }
+// Managing users, posts and links by hand (manage.js). The users this code finds by id are kept from being removed there.
+const HELD = new Set([...Object.values(LEDGER), ...Object.values(WORDS), ...Object.values(pub.KIND), ...Object.values(T), ...LIMITS, HOME.id, GUEST, ACTIVE, ANIMALS, EMAIL, PHONE, APPS_HOME, pub.POST, pub.VOID, pub.INCLUDE].filter(Boolean));
+const manage = require('./manage')({ pool, q, pub, seal, under, legend, freeHandle, holds: id => HELD.has(id) });
 const looked = new Map();                                  // searches and suggestions: 240 a minute from one address
 function mayLook(ip, now = Date.now()) {
   if (looked.size > 5000) for (const [k, v] of looked) if (now - v.at > 60000) looked.delete(k);
@@ -939,6 +951,13 @@ function mayPost(id, now = Date.now()) {
   const log = (posted.get(id) || []).filter(t => now - t < 3600000);
   if (log.length >= 30) return false;
   posted.set(id, [...log, now]);
+  return true;
+}
+const edited = new Map();                                  // a member's own changes by hand (their profile, their posts removed): 30 an hour, as for posts
+function mayEdit(id, now = Date.now()) {
+  const log = (edited.get(id) || []).filter(t => now - t < 3600000);
+  if (log.length >= 30) return false;
+  edited.set(id, [...log, now]);
   return true;
 }
 const readJson = req => new Promise((resolve, reject) => {       // a body past 120 KB is read to its end and refused, so the answer still reaches the sender
@@ -1059,6 +1078,27 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
+        if (url.startsWith('/api/manage/')) {                                         // changing the ledger by hand: users, posts, and the links between users
+          if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
+          const [, , , what, id, verb] = url.split('/');
+          if (!me.admin && !mayEdit(me.id)) return json(res, 429, { ok: false, error: 'That is a lot of changes in one hour. Try again a little later' });
+          try {
+            const done = what === 'user' && id && !verb ? await manage.saveUser(site, me, id, body)
+              : what === 'user' && verb === 'remove' ? await manage.removeUser(site, me, id, body)
+              : what === 'post' && verb === 'remove' ? await manage.removePost(site, me, id, body)
+              : what === 'link' && !id ? await manage.addLink(site, me, body)
+              : what === 'link' && verb === 'remove' ? await manage.unlink(site, me, id)
+              : undefined;
+            if (done === undefined) return json(res, 404, { error: 'No such address' });
+            beat.at = 0;                                                             // the server's own write: read the pulse again for the very next answer
+            console.log('[manage] member ' + me.id + ' ' + (verb || (what === 'link' ? 'linked' : 'saved')) + ' ' + what + ' ' + (id || done.link || '') + ' in ' + done.chains + ' chains');
+            return json(res, 200, done);
+          } catch (e) {
+            if (e instanceof manage.Refuse) return json(res, 403, { ok: false, error: e.message });
+            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
+            throw e;
+          }
+        }
         if (url !== '/api/login/start' && url !== '/api/login/verify' && url !== '/api/signup') return json(res, 404, { error: 'No such address' });
         if (!state.ready) return json(res, 503, { ok: false, error: state.trouble ? 'Sign-in is not available right now. Try again in a few minutes' : 'Sign-in is being prepared. Try again in a few minutes' });
         try {
@@ -1072,6 +1112,18 @@ http.createServer(async (req, res) => {
       if (url === '/api/legend') return json(res, 200, await legend());
       if ((url === '/api/search' || url === '/api/suggest') && !mayLook(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim())) return json(res, 429, { error: 'Too many searches. Try again in a minute' });
       const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);
+      if (name === 'manage') {                                                        // what an editor opens with, and what a removal would take with it
+        if (!me) return json(res, 401, { error: 'Sign in first' });
+        try {
+          const got = rest[0] === 'user' && rest[1] ? await manage.userEditor(me, rest[1], arg('link'))
+            : rest[0] === 'removal' && (arg('user') || arg('post')) ? await manage.removalOf(me, arg('user') ? 'user' : 'post', arg('user') || arg('post')) : undefined;
+          return got === undefined ? json(res, 404, { error: 'No such address' }) : got === null ? json(res, 404, { error: 'Not found' }) : json(res, 200, got);
+        } catch (e) {
+          if (e instanceof manage.Refuse) return json(res, 403, { error: e.message });
+          if (e instanceof pub.Say) return json(res, 400, { error: e.message });
+          throw e;
+        }
+      }
       const out = url === '/ledger.json' ? await api.ledger()
         : name === 'feed' ? await api.feed(site, arg('before')) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
