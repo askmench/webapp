@@ -20,6 +20,7 @@ if (process.env.DATABASE_URL) {
 }
 const q = async (sql, args = []) => (await pool.query(sql, args)).rows;
 const pub = require('./publish');
+const registry = require('./registry');
 // Members who may see every relation on every profile. Ids, separated by commas. Empty means nobody.
 const ADMINS = new Set(String(process.env.ADMINS || '').split(',').map(x => Number(x.trim())).filter(n => n > 0));
 
@@ -59,8 +60,44 @@ async function pulse() {
 // Called before a page or an API answer is prepared: when the pulse has moved, forget what was remembered.
 async function fresh() {
   const v = await pulse();
-  if (v !== beat.seen) { beat.seen = v; sites.at = 0; profileCounts.clear(); pub.forget(); }
+  if (v !== beat.seen) { beat.seen = v; sites.at = 0; profileCounts.clear(); lists.clear(); pub.forget(); }
   return v;
+}
+
+/* ---------- the ledger's own words ---------- */
+// Nothing the site calls a thing is typed in this code. A part of the interface that stands for a user on the ledger (an
+// app, an entry of a menu, a kind of link, a button) shows that user's name, cover and description, read from the ledger
+// and read again when the pulse moves: rename one on the ledger and the site follows. The lists are the ledger's too,
+// in its order: the number on the link that lists a user, and among equal numbers the newest link first.
+// These ids are the names of the users the code has to find; what they are called is theirs to say.
+const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains: 4341, users: 12274, posts: 12273,
+  forms: 4737, groups: 3465306, byMembers: 3469913,          // what the stats page lists under posts and under users, and the groups counted through their members
+  mentionOf: 42252, placedBy: 13548,                          // the types that count as "a post of this form" and "a user of this group"
+  defaults: 6404, perPage: 11064,                             // @PlatformDefault holds settings as the values of its links
+  userMenu: 31916, postMenu: 31890 };
+// The users whose names the interface borrows, by handle. One that the ledger does not have is simply not shown by name.
+const WORDS = ['Search', 'stats', 'login', 'logout', 'apps', 'about', 'NewIdea', 'IdeaEditor', 'SeeMore', 'chainhash', 'ideachains', 'history', 'doc', 'JSON', 'sheet', 'list',
+  'NextStep', 'start', 'Skip', 'Youre100Done', 'Back', 'Save', 'ViewProfile', 'EditProfile', 'Home', 'PageNotFound', 'LoginCode', 'EmailAddress', 'Phone', 'Undiscovered', 'Subscriber',
+  'posts', 'users', 'nodes', 'links', 'chainvoid', 'memory'];
+const asWord = u => ({ id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: String(u.bio || '').split('\n')[0] });
+const lists = new Map();                                     // a user's list, remembered until the pulse moves
+async function under(id) {
+  if (lists.has(id)) return lists.get(id);
+  const rows = (await q(`SELECT u.id, u.handle, u.name, u.cover, u.bio, l.value FROM mench.links l JOIN mench.users u ON u.id = l.user_out
+    WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id DESC`, [id, pub.INCLUDE])).map(r => ({ ...asWord(r), value: r.value || '' }));
+  lists.set(id, rows);
+  return rows;
+}
+let legendMemo = { key: '', data: null };
+async function legend() {
+  const key = await pulse();
+  if (legendMemo.data && legendMemo.key === key) return legendMemo.data;
+  const words = {};
+  for (const r of await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE lower(handle) = ANY($1)`, [WORDS.map(w => w.toLowerCase())])) words[r.handle.toLowerCase()] = asWord(r);
+  const set = await under(LEDGER.defaults), num = (id, low, high, or) => { const v = Number((set.find(x => x.id === id) || {}).value); return v >= low && v <= high ? v : or; };
+  const data = { words, statsEvery: num(LEDGER.stats, 2000, 600000, 8000), perPage: num(LEDGER.perPage, 5, 200, 34) };
+  legendMemo = { key, data };
+  return data;
 }
 
 /* ---------- sites: one per domain ---------- */
@@ -85,7 +122,8 @@ async function siteFor(req) {
   const s = { ...HOME, ...(found || {}), ...env, host };
   // every site wears its own name and logo; Mench's own home keeps the mark in /logo.svg
   return { id: Number(s.id), handle: s.handle, name: s.name, tagline: (s.tagline || '').split('\n')[0], cover: s.cover || '',
-    logo: Number(s.id) === HOME.id ? '/logo.svg' : s.cover || '', background: s.background || '', ink: s.dark || s.ink === 'dark' ? 'dark' : 'light', host };
+    logo: Number(s.id) === HOME.id ? '/logo.svg' : s.cover || '', background: s.background || '', ink: s.dark || s.ink === 'dark' ? 'dark' : 'light', host,
+    home: Number(s.id) === HOME.id };                          // Mench's own site, which does not say what it is powered by
 }
 // The icon a browser tab shows for a site: its picture, its emoji, or its first letter.
 const isPicture = c => /^https:\/\/\S+$/.test(c || '');
@@ -130,7 +168,7 @@ const CARD = `p.id, p.hashtag, p.body, p.creator, p.stats, (SELECT c.time FROM m
 // ready (reads data that exists; can be built now), waiting (on the piece named) or retire. An app not named is "waiting".
 const APPS_HOME = 6287, WAIT = { steps: 'Waits for recording a reader\'s steps and answers', send: 'Waits for scheduled sending by email and text', pay: 'Waits for PayPal',
   power: 'Waits for superpowers, since it opens or changes private values', ai: 'Waits for a key from the AI provider', new: 'Registered on the old ledger without a page of its own' };
-const APP_STATE = { home: ['live', '/'], login: ['live', '/login'], logout: ['live', '', 'Sign out, on your profile'], stats: ['live', '/stats'], apps: ['live', '/apps'], ideation: ['live', '/new', 'Writing and editing posts'],
+const APP_STATE = { home: ['live', '/'], login: ['live', '/login'], logout: ['live', '', 'Sign out, on your profile'], stats: ['live', '/stats'], apps: ['live', '/apps'], about: ['live', '/about', 'Mench explained on one page'], ideation: ['live', '/new', 'Writing and editing posts'],
   history: ['live', '/ledger', 'The ledger page, and every link on each profile and post'], ideachains: ['live', '/ledger'], chainusertype: ['live', '/stats', 'Every type with its count'], chainhash: ['live', '/ledger', 'Every hash is re-checked at each start'],
   json: ['live', '', 'A post\'s whole sequence as JSON, at /json/hashtag'], doc: ['live', '', 'A post\'s whole sequence as one document, at /doc/hashtag'], playing: ['live', '', 'The lists on every profile'], checkmy: ['live', '', 'Your own links, under Following on your profile'],
   up: ['live', '', 'Following, on a profile'], community: ['live', '', 'Followers, on a profile'], communities: ['live', '', 'Followers, on a profile'], step: ['live', '', 'A post\'s page; recording steps is not connected yet'],
@@ -149,7 +187,11 @@ const APP_STATE = { home: ['live', '/'], login: ['live', '/login'], logout: ['li
   phpinfo: ['retire'], servertime: ['retire'], multiapply: ['retire', '', 'Marked for retirement in the old code'], syncgephi: ['retire'], cleanupdeletedideas: ['retire', '', 'An empty file'], graphcleanup: ['retire'] };
 
 const profileCounts = new Map();                            // a profile's post counts, remembered for a minute
-let statsMemo = { key: '', at: 0, data: null, busy: null };
+let statsMemo = { key: '', at: 0, data: null, busy: null }, aboutMemo = { key: '', at: 0, data: null };
+// Where this version stands, as the About page says it: what works, and what the earlier platform did that is still to be
+// connected here. Kept in this one place; move a line from the second list to the first when its piece ships.
+const WORKS = ['reading posts and whole sequences', 'search', 'writing and editing posts', 'sign-in by a code', 'the ledger in numbers, live', 'sheets for authors', 'many sites on one ledger'];
+const SOON = ['recording your steps and answers', 'opening a limited post to the members of its group', 'notifications', 'saved posts', 'new accounts', 'photo and video uploads', 'AI models that answer when mentioned'];
 const api = {
   async site(site) { return site; },
   async ledger() {
@@ -359,7 +401,9 @@ const api = {
     if (!p || Number(p.creator) !== me.id) return null;
     return { id: Number(p.id), hashtag: p.hashtag, text: named(p.body, await lookup([p.body])).replace(/^\n+/, '') };
   },
-  // The ledger in numbers, by kind and type as its own type tree lists them. Recounted only when the pulse has moved.
+  // The ledger in numbers, laid out as the ledger lays it out: @stats lists its parts (the nodes, the links, the voided),
+  // each part lists what it holds, and every name, cover and description shown is that user's own. Recounted only when
+  // the pulse has moved.
   async stats() {
     const [last] = await q(`SELECT id, time FROM mench.chains ORDER BY id DESC LIMIT 1`);
     const key = last.id + '/' + await pulse();              // the newest chain, read this instant, and the pulse (which also moves with the caches)
@@ -369,10 +413,42 @@ const api = {
       const [n] = await q(`SELECT (SELECT count(*) FROM mench.chains) AS chains, (SELECT count(*) FROM mench.chains WHERE voids IS NOT NULL) AS voided,
         (SELECT count(*) FROM mench.users) AS users, (SELECT count(*) FROM mench.posts) AS posts, (SELECT count(*) FROM mench.links) AS links`);
       const by = new Map((await q(`SELECT type, count(*) AS n FROM mench.links GROUP BY type`)).map(r => [Number(r.type), Number(r.n)]));
-      const kinds = typeTree.kinds.map(k => ({ key: k.key, name: k.name, count: k.types.reduce((sum, t) => sum + (by.get(t.id) || 0), 0),
+      const kinds = typeTree.kinds.map(k => ({ key: k.key, id: k.id, handle: k.handle, name: k.name, cover: k.cover, about: k.about, count: k.types.reduce((sum, t) => sum + (by.get(t.id) || 0), 0),
         types: k.types.map(t => ({ id: t.id, handle: t.handle, name: t.name, group: t.group, mark: t.prefix === null ? '' : t.prefix + t.sign, icon: t.icon, about: t.about, count: by.get(t.id) || 0 })) }));
+      const heads = new Map((await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE id = ANY($1)`, [[LEDGER.stats, LEDGER.chains, LEDGER.forms, LEDGER.groups]])).map(u => [Number(u.id), asWord(u)]));
+      const ids = async id => (await under(id)).map(x => x.id);
+      // under posts: its forms, each with the posts that mention it. Under users: its groups, each with the users placed under it,
+      // or under any of its members where the ledger says to count a group that way.
+      const forms = await under(LEDGER.forms), groups = await under(LEDGER.groups), through = new Set(await ids(LEDGER.byMembers));
+      const mentionOf = await ids(LEDGER.mentionOf), placedBy = await ids(LEDGER.placedBy);
+      const formCount = new Map((await q(`SELECT user_in, count(*) AS n FROM mench.links WHERE type = ANY($1) AND user_in = ANY($2) AND post_in IS NOT NULL GROUP BY 1`, [mentionOf, forms.map(f => f.id)])).map(r => [Number(r.user_in), Number(r.n)]));
+      const groupRows = [];
+      for (const g of groups) {
+        const targets = through.has(g.id) ? await ids(g.id) : [g.id];
+        const [c] = targets.length ? await q(`SELECT count(*) AS n FROM mench.links WHERE type = ANY($1) AND user_in = ANY($2) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [placedBy, targets]) : [{ n: 0 }];
+        groupRows.push({ ...g, value: undefined, count: Number(c.n) });
+      }
+      const sections = [];
+      for (const part of await under(LEDGER.stats)) {
+        const sec = { id: part.id, handle: part.handle, name: part.name, cover: part.cover, about: part.about };
+        if (part.id === LEDGER.nodes) {
+          sec.is = 'nodes';
+          sec.items = (await under(part.id)).filter(x => x.id === LEDGER.users || x.id === LEDGER.posts).map(x => x.id === LEDGER.users
+            ? { id: x.id, handle: x.handle, name: x.name, cover: x.cover, about: x.about, is: 'users', count: Number(n.users), list: heads.get(LEDGER.groups) || null, rows: groupRows }
+            : { id: x.id, handle: x.handle, name: x.name, cover: x.cover, about: x.about, is: 'posts', count: Number(n.posts), list: heads.get(LEDGER.forms) || null, rows: forms.map(f => ({ ...f, value: undefined, count: formCount.get(f.id) || 0 })) });
+          sec.count = sec.items.reduce((sum, x) => sum + x.count, 0);
+        } else if (part.id === LEDGER.links) {
+          sec.is = 'links';
+          sec.kinds = (await under(part.id)).map(x => x.id).filter(id => kinds.some(k => k.id === id));
+          sec.count = Number(n.links);
+        } else if (part.id === LEDGER.voided) { sec.is = 'voided'; sec.count = Number(n.voided); }
+        else sec.is = '';                                        // a part this code does not know how to count is still named
+        sections.push(sec);
+      }
+      const { statsEvery } = await legend();
       statsMemo = { key, at: Date.now(), busy: null,
-        data: { chains: Number(n.chains), voided: Number(n.voided), users: Number(n.users), posts: Number(n.posts), links: Number(n.links), last: { id: String(last.id), time: last.time }, kinds } };
+        data: { app: heads.get(LEDGER.stats) || null, total: heads.get(LEDGER.chains) || null, every: statsEvery, sections,
+          chains: Number(n.chains), voided: Number(n.voided), users: Number(n.users), posts: Number(n.posts), links: Number(n.links), last: { id: String(last.id), time: last.time }, kinds } };
       return statsMemo.data;
     })().catch(e => { statsMemo.busy = null; throw e; });
     return statsMemo.busy;
@@ -449,6 +525,28 @@ const api = {
     if (!paging) out.types = (await q(`SELECT l.type, count(*) AS n FROM ${LIST[tab]} GROUP BY 1 ORDER BY 2 DESC`, args)).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
     out.only = pick;
     return out;
+  },
+  // What the About page reads. Its words are in the app; every number, every name of a kind or a type, the newest chains
+  // and the example it offers come from the ledger, so the page describes the ledger as it stands. Remembered until the
+  // pulse moves, a minute at the most.
+  async about(site) {
+    const key = site.id + '/' + await pulse();
+    if (aboutMemo.data && aboutMemo.key === key && Date.now() - aboutMemo.at < 60000) return aboutMemo.data;
+    const s = await api.stats();
+    const tail = await q(`SELECT id, encode(hash, 'hex') AS hash FROM mench.chains ORDER BY id DESC LIMIT 4`);        // three chains to show, and the one they follow
+    const { apps } = await api.apps(site, null);
+    // a sequence to try: the first open post on this site's home that leads somewhere
+    let example = null;
+    try {
+      const lead = (await api.feed(site)).posts.find(p => p.counts.next > 0 && !p.limited);
+      if (lead) example = { hashtag: lead.hashtag, title: lead.title, posts: Number((await q(`SELECT count(*) AS n FROM mench.tree($1, ARRAY[$2]::bigint[])`, [lead.id, T.next]))[0].n) };
+    } catch (e) { console.error('[about] ' + e.message); }
+    const data = { chains: s.chains, users: s.users, posts: s.posts, links: s.links, voided: s.voided, last: s.last,
+      tail: tail.reverse().map(r => ({ id: String(r.id), hash: r.hash })),
+      kinds: s.kinds.map(k => ({ key: k.key, handle: k.handle, name: k.name, about: k.about, count: k.count, types: k.types.map(t => ({ handle: t.handle, name: t.name, mark: t.mark, about: t.about, count: t.count })) })),
+      sites: (await loadSites()).length, apps: apps.length, sealed: state.contacts ? Number(state.contacts.sealed) : null, verified: state.verified, example, works: WORKS, soon: SOON };
+    aboutMemo = { key, at: Date.now(), data };
+    return data;
   },
   // The apps of the old platform, read from the ledger (the users under @apps), each with where it stands here.
   // Members see the ones that are live. The members in ADMINS see all of them: it is the list of what is left to bring over.
@@ -744,6 +842,10 @@ async function start() {
     state.ready = true; state.trouble = '';
     console.log('[start] sign-in is open');
     await prepareSearch();
+    // the users the platform itself needs (registry.js): written once, by the site's own user, when the ledger has never held them
+    await registry.seed(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
+      .then(made => { for (const m of made) console.log('[registry] wrote @' + m.handle + ' as user ' + m.id + (m.under.length ? ', under ' + m.under.map(g => '@' + g).join(', ') : '')); if (made.length) beat.at = 0; },
+        e => console.error('[registry] nothing was written: ' + e.message));
     if (r.sealed) state.verified = { chains: r.chains, bad: 0, at: new Date().toISOString() };
     else {
       await new Promise(done => setTimeout(done, DEV ? 0 : 30000));      // let the first pages load before a query that reads the whole ledger
@@ -779,6 +881,14 @@ http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-powered-by': PLATFORM });
       return res.end('# ' + String(site.name).replace(/\s+/g, ' ') + ' runs on Mench (https://mench.com), an open-source ledger for posts and the links between them.\n'
         + '# Source code: https://github.com/askmench/webapp\n\nUser-agent: *\nAllow: /\n');
+    }
+    if (url === '/logout') {
+      // Leaving: the session is removed here, on the server (the page cannot reach that cookie), and the reader is sent to the
+      // home page of the site they are on. A link on someone else's site cannot sign a member out: only a visit that starts
+      // on this site, or an address typed by hand, does.
+      const own = req.headers['sec-fetch-site'] !== 'cross-site';
+      res.writeHead(302, { location: '/', 'cache-control': 'no-store', ...(own ? { 'set-cookie': 'mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' } : {}) });
+      return res.end();
     }
     if (pool && /^\/json\/[A-Za-z0-9]{1,55}$/.test(url)) {                         // the old platform's address for a post's sequence as JSON
       const tree = await api.tree(site, url.slice(6), /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null);
@@ -821,13 +931,14 @@ http.createServer(async (req, res) => {
         } catch (e) { console.error('[sign-in] ' + quiet(e)); return json(res, 503, { ok: false, error: 'Sign-in is not available right now. Try again in a few minutes' }); }
       }
       if (url === '/api/me') return json(res, 200, { user: me });
+      if (url === '/api/legend') return json(res, 200, await legend());
       if ((url === '/api/search' || url === '/api/suggest') && !mayLook(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim())) return json(res, 429, { error: 'Too many searches. Try again in a minute' });
       const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);
       const out = url === '/ledger.json' ? await api.ledger()
         : name === 'feed' ? await api.feed(site, arg('before')) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
-        : name === 'stats' ? await api.stats() : name === 'apps' ? await api.apps(site, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me)
+        : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me)
         : name === 'sheet' ? await api.sheet(site, rest.join('/'), me)
         : name === 'suggest' ? await pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS)
         : name === 'search' ? await api.search(site, arg('q'), me, arg('full') === '1') : undefined;
@@ -835,6 +946,8 @@ http.createServer(async (req, res) => {
     }
     let file = FILES[url] || path.join(WEB, path.normalize(url));
     if (!FILES[url] && !file.startsWith(WEB + path.sep) && file !== WEB) { res.writeHead(403); return res.end(); }
+    // the page carries the ledger's words with it, so its menu is named from the first moment
+    const words = !asset && pool && state.ledger ? await legend().catch(e => { console.error('[legend] ' + e.message); return null; }) : null;
     fs.stat(file, (err, stat) => {
       if (err || stat.isDirectory()) file = path.join(WEB, 'index.html');          // every other path is the app: /hashtag, /@handle, /login
       fs.readFile(file, (e, data) => {
@@ -843,8 +956,8 @@ http.createServer(async (req, res) => {
         res.writeHead(200, { 'content-type': type, 'cache-control': html ? 'no-cache' : 'public, max-age=300', ...(html ? { 'x-powered-by': PLATFORM } : {}) });
         // each value is given through a function, so a "$" in a name or a tagline is never read as a pattern
         const fill = { name: esc(site.name), tagline: esc(site.tagline || site.name), icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? site.logo : '/apple-touch-icon.png'),
-          site: JSON.stringify(site).replace(/</g, '\\u003c'), v: BUILD };
-        res.end(!html ? data : data.toString('utf8').replace(/\{\{(name|tagline|icon|touch|site|v)\}\}/g, (all, key) => fill[key]));
+          site: JSON.stringify(site).replace(/</g, '\\u003c'), words: JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD };
+        res.end(!html ? data : data.toString('utf8').replace(/\{\{(name|tagline|icon|touch|site|words|v)\}\}/g, (all, key) => fill[key]));
       });
     });
   } catch (e) {

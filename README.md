@@ -72,6 +72,18 @@ Each reference also becomes a link chain of its own, typed by the character in f
 - **Only what holds something is offered.** A profile shows the lists that have something in them, and so does a post: a list with nothing in it is not in the menu. With no list asked for, or an empty one, the first that holds something opens.
 - **A profile is plain.** The picture, the name, the words and the counts. A background belongs to a site's home page, not to a profile.
 
+## What things are called
+
+The ledger is the source of truth for names as well as for content. A part of the site that stands for a user on the ledger shows that user's own name, cover and description, read live: the search page is `@Search`, the stats page is `@stats` ("Interactions"), the button that signs in is `@login`, the way out is `@logout`, "See More" under a list is `@SeeMore`. Rename one on the ledger and every open page follows within seconds, with no deploy. The code holds the ids it has to find (`LEDGER` and `WORDS` in `server.js`), never what they are called.
+
+The same holds for structure. `/stats` is `@stats` as the ledger lays it out: the parts it lists (Chain Nodes, Chain Links, Chain Voided), what each part lists, in the ledger's order (the number on the listing link, and among equal numbers the newest link first), with the forms under posts and the groups under users. How often the page refreshes is the value the ledger keeps for `@stats` under `@PlatformDefault`.
+
+`GET /api/legend` answers the words a page borrows. They also travel inside the page itself (`window.MENCH_WORDS`), so a menu is named from its first moment.
+
+`/about` explains Mench on one page, with parts to jump to. Its numbers, the names of the kinds and types, the newest chains and the sequence it offers as an example are read from the ledger.
+
+`registry.js` lists the few users the platform needs to exist (the user of a new app, for one). The server writes one, as the site's own user, only when the ledger has never held that handle. After that the ledger decides: a user renamed or removed there is not put back.
+
 ## Staying current
 
 Nothing the site shows is written into the code or kept for long. Every page and every API answer is read from the database when it is asked for, so a chain added through `mench.append()` from anywhere (the site, a script, a database client) is on the site at the next request.
@@ -122,6 +134,8 @@ The function and the indexes are in `db/schema.sql`, and the server creates them
 ## Signing in
 
 A member types the email or mobile number on their account and receives a six-digit code by email or text. The code lasts ten minutes and five tries. The answer to "send me a code" is the same whether or not the address belongs to anyone.
+
+Leaving goes through an address, `/logout`. The server removes the session there (the page cannot reach that cookie) and sends the reader to the home page of the site they are on. A link on someone else's site cannot sign a member out.
 
 ## Private values
 

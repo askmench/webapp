@@ -6,7 +6,7 @@
 const Mench = require('./engine/mench.js');
 
 const KIND = { follows: 32292, views: 31777, mentions: 13550, ideas: 4486 };   // the four kinds of link: each is a user that lists its types
-const GROUPS = 3470452, INCLUDE = 4230, POST = 12273, VOID = 44395;
+const GROUPS = 3470452, INCLUDE = 4230, POST = 12273, VOID = 44395, LINKS = 31770;           // LINKS: @links, the user that lists the four kinds in their order
 class Say extends Error {}                                  // something to tell the member, not a fault
 
 /* ---------- names: the ledger stores references as ids, these put the names back ---------- */
@@ -33,14 +33,21 @@ let tree = null;
 const forget = () => { tree = null; };
 async function types(q) {
   if (tree && Date.now() - tree.at < 300000) return tree;
-  const heads = await q(`SELECT id, handle, name FROM mench.users WHERE id = ANY($1)`, [Object.values(KIND)]);
+  // Everything a kind or a type is called comes from its user on the ledger: name, cover, the first line of its bio.
+  // The order is the ledger's as well: the number on the link that lists it, and among equal numbers the newest link first.
+  const heads = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio,
+      (SELECT row_number FROM (SELECT l.user_out, row_number() OVER (ORDER BY l.num NULLS LAST, l.id DESC) FROM mench.links l
+         WHERE l.user_in = $2 AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL) o WHERE o.user_out = u.id LIMIT 1) AS place
+    FROM mench.users u WHERE u.id = ANY($1)`, [Object.values(KIND), LINKS, INCLUDE]);
   const rows = await q(`SELECT l.user_in AS kind, l.user_out AS id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio,
       (SELECT g.name FROM mench.links gl JOIN mench.users g ON g.id = gl.user_in
          JOIN mench.links gg ON gg.user_out = g.id AND gg.user_in = $2 AND gg.type = $3 AND gg.post_in IS NULL AND gg.post_out IS NULL
         WHERE gl.user_out = l.user_out AND gl.type = $3 AND gl.post_in IS NULL AND gl.post_out IS NULL ORDER BY gg.num NULLS LAST LIMIT 1) AS grp
     FROM mench.links l JOIN mench.users u ON u.id = l.user_out
-    WHERE l.user_in = ANY($1) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [Object.values(KIND), GROUPS, INCLUDE]);
-  const kinds = Object.entries(KIND).map(([key, id]) => ({ key, id, name: (heads.find(h => Number(h.id) === id) || {}).name || key, types: [] }));
+    WHERE l.user_in = ANY($1) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id DESC`, [Object.values(KIND), GROUPS, INCLUDE]);
+  const kinds = Object.entries(KIND).map(([key, id]) => { const h = heads.find(x => Number(x.id) === id) || {};
+    return { key, id, handle: h.handle || key, name: h.name || key, cover: h.cover || '', about: String(h.bio || '').split('\n')[0], place: Number(h.place || 99), types: [] }; })
+    .sort((x, y) => x.place - y.place);
   const byId = new Map(), ref = { '@': new Map(), '#': new Map(), user: new Map() };
   for (const r of rows) {
     const kind = kinds.find(k => k.id === Number(r.kind)), m = /^([+\-!?:;.,|=_~^*x]?)([@#])$/.exec(r.cover);     // a reference type's cover is its prefix and its sign

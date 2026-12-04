@@ -4,13 +4,19 @@
               /@handle     one person or source; ?tab= picks a list: all, mentions, activity, following, followers
               /new         write a post; /new?edit=hashtag changes one of yours
               /stats       the ledger in numbers, refreshed every 5 seconds
+              /about       Mench explained on one page, with parts to jump to
               /apps        the apps of the platform; /doc/hashtag reads a post and all it leads to as one document
               /login, /explore, /ledger   built-in pages, which take precedence over a hashtag of the same name */
 (() => {
   'use strict';
   const SITE = window.MENCH_SITE || { name: 'Mench', handle: 'MENCH' };
   let ME = null;                                           // the signed-in member, or null
-  const APPS = ['apps', 'explore', 'ledger', 'login', 'new', 'notifications', 'saved', 'stats'];
+  // What things are called. A part of this page that stands for a user on the ledger (an app, a menu entry, a button)
+  // shows that user's own name and cover. They arrive with the page and are read again whenever the ledger changes.
+  let LEDGER = window.MENCH_WORDS || { words: {} };
+  const word = handle => (LEDGER.words || {})[String(handle).toLowerCase()] || null;
+  const W = handle => (word(handle) || {}).name || handle;   // the name the ledger gives it; its handle when the ledger does not have it
+  const APPS = ['about', 'apps', 'explore', 'ledger', 'login', 'new', 'notifications', 'saved', 'stats'];
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
@@ -33,7 +39,16 @@
     const d = (window.MENCH_ICONS || {})[name] || (window.MENCH_ICONS || {})[name.replace(/-on$/, '')];
     return d ? '<svg class="ic" viewBox="0 0 ' + d[0] + ' ' + d[1] + '" aria-hidden="true"><path d="' + d[2] + '"/></svg>' : '';
   };
-  const ICON_CLASS = /^fa[a-z]? [a-z0-9 -]+$/;              // a picture kept on the ledger as icon classes, such as "far fa-deer"
+  const ICON_CLASS = /^(?=.*(?:^| )fa-[a-z0-9-]+(?: |$))[A-Za-z0-9_ -]+$/;   // a picture kept on the ledger as icon classes, such as "far fa-deer"
+  // The cover of a user on the ledger, as an icon: its own classes when the icon kit has loaded, the nearest of the small
+  // free set when it has not, and `or` (a name in that set) when the cover is not an icon at all.
+  const coverIcon = (cover, or) => {
+    const c = String(cover || '').trim();
+    if (ICON_CLASS.test(c) && kit) return '<i class="' + c + '" aria-hidden="true"></i>';
+    const known = ICON_CLASS.test(c) ? (c.match(/fa-[a-z0-9-]+/g) || []).map(x => x.slice(3)).find(x => (window.MENCH_ICONS || {})[x]) : '';
+    return known || or ? icon(known || or) : '';
+  };
+  const pic = (handle, or) => coverIcon((word(handle) || {}).cover, or);     // the icon the ledger gives a part of the interface
   let tries = 0;
   const probe = setInterval(() => {
     if (window.FontAwesome || window.FontAwesomeKitConfig) { kit = true; clearInterval(probe); if (route()[0] === 'new') chrome('new'); else render(); } else if (++tries > 20) clearInterval(probe);
@@ -82,7 +97,9 @@
     : '<span>' + icon('chart-bar') + ' ' + num(p.counts.views) + '</span>';
   const empty = (title, line) => '<div class="empty"><b>' + esc(title) + '</b>' + esc(line) + '</div>';
   const head = (title, back, extra = '') => '<div class="head"><h1>' + (back ? '<a href="/" data-back aria-label="Back">' + icon('arrow-left') + '</a>' : '') + '<span>' + esc(title) + '</span>' + extra + '</h1></div>';
-  const signInFirst = title => head(title) + '<div class="empty"><b>Sign in to ' + (title === 'New post' ? 'post' : 'see this') + '</b><a class="btn" href="/login" style="margin-top:12px">Sign in</a></div>';
+  const signInFirst = title => head(title) + '<div class="empty"><a class="btn" href="/login" style="margin-top:12px">' + pic('login', 'user') + esc(W('login')) + '</a></div>';
+  // Leaving goes through an address, /logout: the server removes the session there and sends the reader to the site's home page.
+  const leave = () => '<a class="btn line" href="/logout">' + pic('logout') + esc(W('logout')) + '</a>';
   function toast(text) { document.querySelectorAll('.toast').forEach(x => x.remove()); const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = text; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
 
   /* ---------- a profile's lists: posts, the posts that mention it, what it did, and the users above and below it ---------- */
@@ -101,7 +118,7 @@
   // Where a list goes on. The next batch loads by itself as the reader nears this point; the button is what does it, and is
   // there to press where a browser cannot watch the page scroll. `into` names the box the batch is added to, when that is
   // not simply the place just above the button; `bare` asks for cards without their row of counts.
-  const moreAt = (href, into, bare) => '<div class="more"><button type="button" class="btn line" data-more="' + esc(href) + '"' + (into ? ' data-into="' + into + '"' : '') + (bare ? ' data-bare' : '') + '>Show more</button></div>';
+  const moreAt = (href, into, bare) => '<div class="more"><button type="button" class="btn line" data-more="' + esc(href) + '"' + (into ? ' data-into="' + into + '"' : '') + (bare ? ' data-bare' : '') + '>' + esc(W('SeeMore')) + '</button></div>';
   const moreOf = u => u.more ? moreAt('/api/user/' + encodeURIComponent(u.handle) + '?tab=' + u.tab + (u.only ? '&type=' + u.only : '') + '&before=' + u.more) : '';
 
   /* ---------- the sheet of a post: its members down the side, its columns across the top ---------- */
@@ -151,45 +168,210 @@
     const box = $('sheetbox'), x = box.scrollLeft; box.outerHTML = sheetTable(sheet.data); $('sheetbox').scrollLeft = x;
   });
 
-  /* ---------- the ledger in numbers ---------- */
-  const DIR = { follows: '@ → @', views: '@ → #', mentions: '# → @', ideas: '# → #' };
-  const typeIcon = t => t.mark ? '<code>' + esc(t.mark) + '</code>' : !ICON_CLASS.test(t.icon || '') ? '' : kit ? '<i class="' + t.icon + '" aria-hidden="true"></i>'
-    : icon((t.icon.match(/fa-[a-z-]+/g) || []).map(x => x.slice(3)).find(x => (window.MENCH_ICONS || {})[x]) || '');
-  const groupsOf = k => { const g = new Map(); for (const t of k.types) { const key = t.group || 'Other'; if (!g.has(key)) g.set(key, []); g.get(key).push(t); } return [...g]; };
+  /* ---------- the ledger in numbers ----------
+     Laid out as the ledger lays it out. @stats lists its parts, each part lists what it holds, and every name, icon and
+     description on the page is that user's own on the ledger. Nothing here is named by this code. */
+  const typeIcon = t => t.mark ? '<code>' + esc(t.mark) + '</code>' : coverIcon(t.icon);
+  const groupsOf = k => { const g = new Map(); for (const t of k.types) { const key = t.group || ''; if (!g.has(key)) g.set(key, []); g.get(key).push(t); } return [...g]; };
   function statValues(s) {
-    const v = { chains: s.chains, users: s.users, posts: s.posts, links: s.links, voided: s.voided, nodes: s.users + s.posts };
+    const v = { chains: s.chains };
+    for (const sec of s.sections || []) { v['s_' + sec.id] = sec.count; for (const it of sec.items || []) { v['i_' + it.id] = it.count; for (const r of it.rows || []) v['r_' + it.id + '_' + r.id] = r.count; } }
     for (const k of s.kinds) { v['k_' + k.key] = k.count; groupsOf(k).forEach(([, list], i) => { v['g_' + k.key + '_' + i] = list.reduce((sum, t) => sum + t.count, 0); }); for (const t of k.types) v['t_' + t.id] = t.count; }
     return v;
   }
-  const lastLine = s => 'Latest chain <code>' + esc(s.last.id) + '</code>, written ' + (ago(s.last.time) === 'now' ? 'just now' : ago(s.last.time) + ' ago') + '.';
   function statsHtml(s) {
-    const v = statValues(s), b = key => '<b data-n="' + key + '">' + n(v[key]) + '</b>';
-    const row = (ic, name, key, href, about) => '<a class="st' + (v[key] ? '' : ' zero') + '" href="' + href + '"' + (about ? ' title="' + esc(about) + '"' : '') + '><span class="ico">' + ic + '</span><span class="nm">' + esc(name) + '</span>' + b(key) + '</a>';
-    return '<div class="stats"><div class="total">' + b('chains') + '<span>chains on the ledger</span><p class="hint"><span class="pulse"></span>Live, checked every 5 seconds. <span data-last>' + lastLine(s) + '</span></p></div>'
-      + '<h2 class="sec"><span>Nodes</span>' + b('nodes') + '</h2><div class="grp">' + row('<code>#</code>', 'Posts', 'posts', '/@posts', 'Every #hashtag is one post') + row('<code>@</code>', 'Users and sources', 'users', '/@users', 'Every @handle is one person or source') + '</div>'
-      + '<h2 class="sec"><span>Links</span>' + b('links') + '</h2>'
-      + s.kinds.map(k => '<details class="kind" open><summary><span class="nm">' + esc(k.name) + '</span><code>' + DIR[k.key] + '</code>' + b('k_' + k.key) + '</summary>'
-        + groupsOf(k).map(([g, list], i) => '<h3><span>' + esc(g) + '</span>' + b('g_' + k.key + '_' + i) + '</h3>' + list.map(t => row(typeIcon(t), t.name, 't_' + t.id, '/@' + esc(t.handle), t.about)).join('')).join('') + '</details>').join('')
-      + '<h2 class="sec"><span>Voided</span>' + b('voided') + '</h2><p class="hint pad">Chains that replaced or removed an earlier one. Nothing is erased: the earlier chain stays on the ledger, marked as voided.</p></div>';
+    const v = statValues(s), b = key => v[key] === undefined ? '' : '<b data-n="' + key + '">' + n(v[key]) + '</b>';
+    const named = u => '<a href="/@' + esc(u.handle) + '"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '>' + esc(u.name) + '</a>';
+    const row = (ic, u, key) => '<a class="st' + (v[key] ? '' : ' zero') + '" href="/@' + esc(u.handle) + '"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '><span class="ico">' + ic + '</span><span class="nm">' + esc(u.name) + '</span>' + b(key) + '</a>';
+    const kindOf = id => s.kinds.find(k => k.id === id);
+    const part = sec => {
+      const top = '<h2 class="sec"><span><span class="ico">' + coverIcon(sec.cover) + '</span>' + named(sec) + '</span>' + b('s_' + sec.id) + '</h2>' + (sec.about ? '<p class="hint pad">' + esc(sec.about) + '</p>' : '');
+      if (sec.is === 'nodes') return top + sec.items.map(it => '<details class="kind"><summary><span class="ico">' + coverIcon(it.cover) + '</span><span class="nm">' + named(it) + '</span>' + b('i_' + it.id) + '</summary>'
+        + (it.about ? '<p class="hint pad">' + esc(it.about) + '</p>' : '')
+        + (it.list ? '<h3><span>' + named(it.list) + '</span></h3>' : '') + it.rows.map(r => row(coverIcon(r.cover), r, 'r_' + it.id + '_' + r.id)).join('') + '</details>').join('');
+      if (sec.is === 'links') return top + sec.kinds.map(kindOf).map(k => '<details class="kind" open><summary><span class="ico">' + coverIcon(k.cover) + '</span><span class="nm">' + named(k) + '</span>' + b('k_' + k.key) + '</summary>'
+        + (k.about ? '<p class="hint pad">' + esc(k.about) + '</p>' : '')
+        + groupsOf(k).map(([g, list], i) => (g ? '<h3><span>' + esc(g) + '</span>' + b('g_' + k.key + '_' + i) + '</h3>' : '') + list.map(t => row(typeIcon(t), t, 't_' + t.id)).join('')).join('') + '</details>').join('');
+      return top;
+    };
+    return '<div class="stats"><div class="total">' + b('chains') + (s.total ? '<span><span class="pulse"></span>' + named(s.total) + '</span>' : '') + '</div>' + s.sections.map(part).join('') + '</div>';
   }
   let live = 0;                                             // the timer that keeps /stats current; stopped on every navigation
-  const statShape = s => s.kinds.map(k => k.name + ':' + k.types.map(x => [x.id, x.name, x.mark, x.group, x.icon, x.about].join('~')).join(',')).join('|');
+  const statShape = s => JSON.stringify([s.app, s.total, s.every, (s.sections || []).map(x => [x.id, x.name, x.cover, x.about, x.is, x.kinds, (x.items || []).map(i => [i.id, i.name, i.cover, i.about, i.list, i.rows.map(r => [r.id, r.name, r.cover, r.about])])]),
+    s.kinds.map(k => [k.name, k.cover, k.about, k.types.map(x => [x.id, x.name, x.mark, x.group, x.icon, x.about])])]);
   let statsDrawn = '';
-  const statsPage = s => { statsDrawn = statShape(s); return head('Stats', false, '<a class="btn line small" href="/ledger">Ledger</a>') + statsHtml(s); };
+  const appHead = (handle, extra = '') => '<div class="head"><h1><span class="apn">' + pic(handle) + esc(W(handle)) + '</span>' + extra + '</h1></div>';     // an app's own name and icon over its page
+  const statsPage = s => { statsDrawn = statShape(s); document.title = (s.app ? s.app.name : W('stats')) + ' | ' + SITE.name;
+    return '<div class="head"><h1><span class="apn">' + (s.app ? coverIcon(s.app.cover) + esc(s.app.name) : esc(W('stats'))) + '</span><a class="btn line small" href="/ledger">' + esc(W('chainhash')) + '</a></h1></div>' + statsHtml(s); };
   async function tick() {
     if (document.hidden || route()[0] !== 'stats') return;
     let s; try { s = await get('/api/stats'); } catch (e) { return; }
     if (route()[0] !== 'stats') return;
-    if (statShape(s) !== statsDrawn) { $('main').innerHTML = statsPage(s); return; }      // a type was added, renamed or removed: draw the page again
-    const v = statValues(s);
+    if (statShape(s) !== statsDrawn) { const open = [...document.querySelectorAll('#main details')].map(d => d.open); $('main').innerHTML = statsPage(s);
+      document.querySelectorAll('#main details').forEach((d, i) => { if (open[i] !== undefined) d.open = open[i]; }); return; }      // something was added, renamed or removed on the ledger: draw the page again, as it was open
+    paint(statValues(s));
+  }
+  function paint(v) {                                       // write the numbers that changed, each with a short flash
     for (const el of document.querySelectorAll('[data-n]')) {
       const text = n(v[el.dataset.n]);
-      if (v[el.dataset.n] === undefined || el.textContent === text) continue;
+      if (v[el.dataset.n] === undefined || v[el.dataset.n] === null || el.textContent === text) continue;
       el.textContent = text; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
       const r = el.closest('.st'); if (r) r.classList.toggle('zero', !v[el.dataset.n]);
     }
-    const last = document.querySelector('[data-last]'); if (last) last.innerHTML = lastLine(s);
   }
+
+  /* ---------- Mench on one page (/about) ----------
+     The words are written here. Every number, the name of each kind and type, the newest chains and the sequence offered
+     as an example are read from the ledger, and the numbers keep themselves current like the ones on /stats. */
+  const PARTS = [['overview', 'Overview'], ['signs', 'Posts and users'], ['links', 'Links'], ['sequences', 'Sequences'], ['writing', 'Writing'], ['privacy', 'Privacy'], ['ledger', 'Ledger'], ['sites', 'Sites'], ['apps', 'Apps'], ['source', 'Open source'], ['status', 'Status']];
+  const KIND_SHOWS = { views: ['start', 'continue', 'reply'] };   // the types named first as examples of a kind (by handle); the rest follow by how often they are used
+  const DIR = { follows: '@ \u2192 @', views: '@ \u2192 #', mentions: '# \u2192 @', ideas: '# \u2192 #' };
+  const KIND_FROM = { ideas: 'from a post to a post', mentions: 'from a post to a user', views: 'from a user to a post', follows: 'from a user to a user' };
+  const aboutValues = a => { const v = { chains: a.chains, users: a.users, posts: a.posts, links: a.links, voided: a.voided, sites: a.sites, apps: a.apps, sealed: a.sealed }; for (const k of a.kinds) v['k_' + k.key] = k.count; return v; };
+  const shortHash = h => String(h || '').slice(0, 6) + '…' + String(h || '').slice(-4);
+  // The newest chains, each showing the hash it follows and its own. A hash wears the same colour where it is made and where the next chain repeats it.
+  const chainFig = a => '<ol class="chainfig" id="chainfig" data-at="' + esc(a.last.id) + '" aria-label="The three newest chains on the ledger">' + a.tail.slice(1).map((c, i) =>
+    '<li><code class="id">' + esc(c.id) + '</code><span>follows <code class="h' + (i ? ' p' + ((i - 1) % 3) : '') + '">' + esc(shortHash(a.tail[i].hash)) + '</code></span><span>hash <code class="h p' + (i % 3) + '">' + esc(shortHash(c.hash)) + '</code></span></li>').join('') + '</ol>';
+  const checkedLine = a => !a.verified ? 'Every hash is recomputed when the server starts.' : a.verified.bad ? n(a.verified.bad) + ' hashes did not follow at the last check.'
+    : 'At the last check, ' + (ago(a.verified.at) === 'now' ? 'just now' : ago(a.verified.at) + ' ago') + ', all ' + n(a.verified.chains) + ' hashes followed.';
+  const SEQ_FIG = (() => {                                  // a sequence drawn: three posts in a row, then a choice between two ways on
+    const node = (x, y, label) => '<rect class="nd" x="' + x + '" y="' + y + '" width="36" height="36" rx="10"/><text class="ng" x="' + (x + 18) + '" y="' + (y + 24) + '">#</text><text class="nl" x="' + (x + 18) + '" y="' + (y + 54) + '">' + label + '</text>';
+    const arrow = (x, y) => '<path class="e" d="M' + (x - 7) + ' ' + (y - 4.5) + 'L' + x + ' ' + y + 'L' + (x - 7) + ' ' + (y + 4.5) + '"/>';
+    const line = (x1, x2, y) => '<path class="e" d="M' + x1 + ' ' + y + 'H' + x2 + '"/>' + arrow(x2, y);
+    const bend = (y2) => '<path class="e" d="M320 68C362 68 352 ' + y2 + ' 400 ' + y2 + '"/>' + arrow(400, y2);
+    return '<svg class="seqfig" viewBox="0 0 600 152" role="img" aria-label="A sequence: three posts in a row, then a choice between two ways on"><title>A sequence of posts with one choice</title>'
+      + line(60, 136, 68) + line(180, 256, 68) + bend(28) + bend(108) + line(444, 520, 28) + line(444, 520, 108)
+      + node(20, 50, 'Start') + node(140, 50, 'Next') + node(260, 50, 'A choice') + node(404, 10, 'One way') + node(404, 90, 'Another') + node(524, 10, 'Goes on') + node(524, 90, 'Ends') + '</svg>';
+  })();
+  function aboutHtml(a) {
+    const v = aboutValues(a), b = key => '<b data-n="' + key + '">' + n(v[key]) + '</b>', c = text => '<code class="c">' + esc(text) + '</code>';
+    const kind = key => a.kinds.find(k => k.key === key) || { name: key, about: '', count: 0, types: [] };
+    const called = h => '<b>' + esc(W(h)) + '</b>', said = h => esc((word(h) || {}).about || '');      // a thing's name, and its description, as the ledger has them
+    const byMark = new Map(); for (const k of a.kinds) if (k.key === 'mentions' || k.key === 'ideas') for (const t of k.types) if (t.mark) byMark.set(t.mark, t.name);
+    const typeName = (mark, fallback) => byMark.get(mark) || fallback;
+    const cell = key => { const k = kind(key), used = k.types.filter(t => t.count > 0).sort((x, y) => y.count - x.count), first = (KIND_SHOWS[key] || []).map(h => used.find(t => t.handle.toLowerCase() === h)).filter(Boolean);
+      const top = [...first, ...used.filter(t => !first.includes(t))].slice(0, 3);
+      return '<a class="kcell" href="/stats" aria-label="' + esc(k.name) + ': ' + KIND_FROM[key] + ', ' + n(k.count) + ' links"><span class="kd"><code>' + DIR[key] + '</code>' + b('k_' + key) + '</span><b class="kn">' + esc(k.name) + '</b><span class="ks">' + esc(k.about || '') + '</span>'
+        + '<span class="km">' + top.map(t => '<i>' + (t.mark ? '<code>' + esc(t.mark) + '</code>' : '') + esc(t.name) + '</i>').join('') + '</span></a>'; };
+    const refs = key => kind(key).types.filter(t => t.mark).map(t => '<li' + (t.about ? ' title="' + esc(t.about) + '"' : '') + '><code class="mk">' + esc(t.mark) + '</code><span>' + esc(t.name) + '</span></li>').join('');
+    const marks = kind('mentions').types.filter(t => t.mark).length + kind('ideas').types.filter(t => t.mark).length;
+    const wrote = (mark, name, type, says) => '<li><code class="mk">' + esc(mark) + '</code><div><b>' + esc(name) + '</b> <span class="dim">' + esc(type) + '</span><br><span class="dim">' + says + '</span></div></li>';
+    const pt = (term, says) => '<div><dt>' + term + '</dt><dd>' + says + '</dd></div>';
+    const sec = (id, title, body) => '<section id="' + id + '"><h2>' + title + '</h2>' + body + '</section>';
+    const start = ME ? '<a class="btn" href="/new">' + esc(W('NewIdea')) + '</a><a class="btn line" href="/explore">' + esc(W('Search')) + '</a>' : '<a class="btn" href="/explore">' + esc(W('Search')) + '</a><a class="btn line" href="/login">' + esc(W('login')) + '</a>';
+    return '<div class="head"><h1><span class="apn">' + pic('about') + esc(W('about')) + '</span></h1><nav class="chips jump" aria-label="On this page">' + PARTS.map(([id, label], i) => '<a href="#' + id + '" data-jump="' + id + '"' + (i ? '' : ' aria-current="true"') + '>' + esc(id === 'signs' ? W('posts') + ' and ' + W('users') : id === 'apps' ? W('apps') : label) + '</a>').join('') + '</nav></div>'
+      + '<article class="about">'
+      + '<section class="lede" id="overview"><h2>One ledger. Two signs. Four links.</h2>'
+        + '<p class="big">Mench is an open-source social network made of very few parts. Every ' + c('#hashtag') + ' is one post. Every ' + c('@handle') + ' is one person, group or source. Whatever happens between them is a link. All of it is written, in order, on a single ledger that anyone can check.</p>'
+        + '<p class="row">' + start + '</p>'
+        + '<h3>What it gives someone who makes things</h3><dl class="pts">'
+        + pt('An address for every idea', 'A post is not lost down a feed. It has one name and one address, on every site that runs Mench. Link to it, reply to it, build on it.')
+        + pt('A way to lead people', 'Join posts into a sequence: a lesson, a sign-up, a guide. Readers take it one step at a time, and you decide what comes next.')
+        + pt('Questions with answers', 'A step can offer choices or ask for a written answer. Its author gets a sheet with a row for each person and a column for each question.')
+        + pt('A say in who reads', 'A post is open to everyone unless you open it only to the people under a group you name.')
+        + pt('Work that stays yours', 'Your posts sit on an open ledger in a format anyone can read, and Mench can run under your own domain, name and logo.')
+        + '</dl></section>'
+      + sec('signs', 'Two signs',
+        '<p>Everything on Mench is one of two things, and each has a sign you already know. The ledger calls them ' + called('posts') + ' and ' + called('users') + '.</p>'
+        + '<div class="signs"><div><span class="av sq">#</span><h3><a href="/@posts">' + esc(W('posts')) + '</a></h3><p class="own">' + said('posts') + '</p><p>A post: text with a name. Its first line is its title, and its hashtag is made from that line: “How to brew filter coffee” becomes ' + c('#HowToBrewFilterCoffee') + '. A hashtag names exactly one post.</p><a class="n" href="/stats">' + b('posts') + ' ' + esc(W('posts')) + '</a></div>'
+        + '<div><span class="av">@</span><h3><a href="/@users">' + esc(W('users')) + '</a></h3><p class="own">' + said('users') + '</p><p>A user: anyone or anything that can be named. A person, a group, a website, a field such as Email, even each type of link. One handle each.</p><a class="n" href="/stats">' + b('users') + ' ' + esc(W('users')) + '</a></div></div>'
+        + '<p class="dim">A name is a label. The ledger keeps every reference by its number, so a handle or a hashtag can change without breaking a single link.</p>')
+      + sec('links', 'Four kinds of link',
+        '<p>A link joins two things. With two things there are four directions, and Mench has one kind of link for each.</p>'
+        + '<div class="matrix"><span aria-hidden="true"></span><span class="mh" aria-hidden="true">to a post <code>#</code></span><span class="mh" aria-hidden="true">to a user <code>@</code></span>'
+        + '<span class="mv" aria-hidden="true">from a post <code>#</code></span>' + cell('ideas') + cell('mentions') + '<span class="mv" aria-hidden="true">from a user <code>@</code></span>' + cell('views') + cell('follows') + '</div>'
+        + '<p class="dim">Each kind has its own types, ' + n(a.kinds.reduce((sum, k) => sum + k.types.length, 0)) + ' in all. A type is itself a user on the ledger, so a new one can be added without changing the code. Every name in this table is the ledger\'s own. <a class="u" href="/stats">See every type with its count on ' + esc(W('stats')) + '.</a></p>')
+      + sec('sequences', 'Posts that lead somewhere',
+        '<p>When a post references another post, that post becomes its next step. A few posts joined this way are a sequence, and a sequence can branch.</p>' + SEQ_FIG
+        + '<dl class="pts">' + pt(esc(W('start')) + ', then ' + esc(W('NextStep')), 'Opening a post puts you on its path. One step fills the page at a time.')
+        + pt('Choices', 'A step can end in options, and each option leads its own way.')
+        + pt(esc(W('doc')), 'Any sequence also reads from top to bottom as a single page, at ' + c('/doc/') + ' followed by its hashtag.')
+        + pt(esc(W('sheet')), 'For its author: who went through it, and what each person answered.') + '</dl>'
+        + (a.example ? '<p class="try">Try one: <a class="u" href="/' + esc(a.example.hashtag) + '">' + esc(a.example.title || '#' + a.example.hashtag) + '</a> <span class="dim">' + n(a.example.posts) + (a.example.posts === 1 ? ' post' : ' posts') + '</span></p>' : ''))
+      + sec('writing', 'Writing a post',
+        '<p>Type as you would anywhere. A name after ' + c('@') + ' or ' + c('#') + ' becomes a link, and one character in front of the sign says which type of link.</p>'
+        + '<div class="spec"><pre class="typed" aria-label="A post as it is typed">How to brew filter coffee\nSix steps, about four minutes.\n<b class="at">@CoffeeClub</b>\n<b class="tg">#GrindTheBeans</b>\n:<b class="at">@Members</b></pre>'
+        + '<ul class="refl" aria-label="What that post writes to the ledger">' + wrote('#', '#HowToBrewFilterCoffee', 'the post', 'One chain holds the text. The hashtag comes from the first line.')
+        + wrote('@', '@CoffeeClub', typeName('@', 'Mention'), 'The post names the club, and shows on its profile.')
+        + wrote('#', '#GrindTheBeans', typeName('#', 'Next'), 'That post becomes the next step.')
+        + wrote(':@', '@Members', typeName(':@', 'Includes All'), 'Only people under @Members may open it.') + '</ul></div>'
+        + '<p>Before anything is published, the page lists exactly what will be written: one post, and one link for each reference.</p>'
+        + '<details class="allrefs"><summary>All ' + n(marks) + ' references</summary><div class="gcols"><div><h3>To a person or source</h3><ul>' + refs('mentions') + '</ul></div><div><h3>To a post</h3><ul>' + refs('ideas') + '</ul></div></div></details>')
+      + sec('privacy', 'Who sees what',
+        '<dl class="pts">' + pt('Posts are open', 'Anyone can read a post unless its author limits it to the people under a group.')
+        + pt('Contact details are sealed', 'An email or a phone number is encrypted before it is written, under its member\'s own key.' + (a.sealed ? ' ' + b('sealed') + ' are sealed on this ledger, and a copy of it says nothing about how to reach anyone.' : ''))
+        + pt('Your activity is yours', 'The list of who viewed a post is shown to its author. The list of what you viewed is shown to you. Administrators of the site can see both.')
+        + pt('No passwords', 'You sign in with a six-digit code sent by email or text.') + '</dl>')
+      + sec('ledger', 'One ledger',
+        '<p>Every post, every link and every view is one record, called a chain. A chain carries a hash worked out from its own content and from the hash of the chain before it. Change anything, anywhere, and every hash after it stops matching.</p>'
+        + chainFig(a)
+        + '<dl class="pts">' + pt('Nothing is erased', 'An edit is a new version. A removal is a new chain that voids an earlier one. ' + b('voided') + ' chains have been voided, and every one of them is still there to read.')
+        + pt('It checks itself', '<span data-checked>' + checkedLine(a) + '</span>')
+        + pt('It reads fast', 'Three tables hold the posts, users and links as they stand now. They are a convenience: drop them and they rebuild from the ledger.') + '</dl>'
+        + '<p class="row"><a class="btn line" href="/ledger">' + esc(W('chainhash')) + '</a><a class="btn line" href="/stats">' + b('chains') + '&nbsp;' + esc(W('ideachains')) + '</a></p>')
+      + sec('sites', 'Many sites, one ledger',
+        '<p>A website is a user too. Point a domain at Mench and that user\'s name, picture and background become its home page, and the posts it pins become its feed.</p>'
+        + '<p>You are on <b>' + esc(SITE.name) + '</b> now. ' + b('sites') + ' sites are named on this ledger, so a post or a handle made on one is the same post and the same handle on every other.</p>')
+      + sec('apps', 'Apps',
+        '<p>An app is a page that reads the ledger in its own way. Each app is a user under ' + c('@apps') + ', so the list of apps is on the ledger too.</p>'
+        + '<dl class="pts">' + pt('<a class="u" href="/stats">' + esc(W('stats')) + '</a>', 'The ledger in numbers, by kind and type, counted live.')
+        + pt('<a class="u" href="/ledger">' + esc(W('chainhash')) + '</a>', 'The newest chain, its hash, and the result of the last full check.')
+        + pt(esc(W('doc')), 'A post and everything it leads to as one page, at ' + c('/doc/hashtag') + '.')
+        + pt(esc(W('JSON')), 'The same as data, at ' + c('/json/hashtag') + '.')
+        + pt(esc(W('sheet')), 'For a post\'s author: its members and their answers as a table, at ' + c('/sheet/hashtag') + '.') + '</dl>'
+        + '<p><a class="u" href="/apps">' + esc(W('apps')) + ': the ' + b('apps') + ' that are live.</a></p>')
+      + sec('source', 'Open source',
+        '<p>The code that sent you this page is public, under the AGPL-3.0 licence. Read it, run your own copy, or fork it and make it yours. A copy that keeps the ledger\'s format can read any other copy\'s ledger.</p>'
+        + '<p class="row"><a class="btn line" href="https://github.com/askmench/webapp" target="_blank" rel="noopener">Source code on GitHub</a></p>')
+      + sec('status', 'Where things stand',
+        '<p>Mench has run since 2017. In December 2026 it moved to new code on the same ledger, and the pieces are being connected one at a time.</p>'
+        + '<dl class="pts">' + pt('Working now', esc(a.works.join(', ')) + '.') + pt('Coming back next', esc(a.soon.join(', ')) + '.') + '</dl>'
+        + '<p class="row">' + start + '</p>')
+      + '</article>';
+  }
+  let aboutShape = '', spy = null;
+  const shapeOfAbout = a => JSON.stringify([a.kinds.map(k => [k.name, k.about, k.types.map(t => [t.name, t.mark])]), a.example, a.works, a.soon, !!a.sealed]);
+  async function aboutTick() {
+    if (document.hidden || route()[0] !== 'about') return;
+    const a = await ask('/api/about');
+    if (!a || route()[0] !== 'about') return;
+    if (shapeOfAbout(a) !== aboutShape) return render();     // a kind or a type was renamed, or the example changed: draw the page again
+    paint(aboutValues(a));
+    const fig = $('chainfig'); if (fig && fig.dataset.at !== String(a.last.id)) fig.outerHTML = chainFig(a);
+    const chk = document.querySelector('[data-checked]'); if (chk) chk.textContent = checkedLine(a);
+  }
+  // The row of parts under the title: a press goes to that part, and the part being read is the one marked.
+  function watchParts() {
+    if (spy) { spy(); spy = null; }
+    const chips = [...document.querySelectorAll('[data-jump]')], parts = [...document.querySelectorAll('.about section[id]')];
+    if (!chips.length || !parts.length) return;
+    let due = false, on = '';
+    const look = () => {
+      due = false;
+      const line = (chips[0].closest('.head') || chips[0]).getBoundingClientRect().bottom + 56;       // a little under the title bar, where a part lands when it is jumped to
+      let now = parts[0].id;
+      for (const part of parts) if (part.getBoundingClientRect().top <= line) now = part.id;
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) now = parts[parts.length - 1].id;
+      if (now === on) return;
+      on = now;
+      for (const chip of chips) {
+        if (chip.dataset.jump !== now) { chip.removeAttribute('aria-current'); continue; }
+        chip.setAttribute('aria-current', 'true');
+        const strip = chip.parentElement; strip.scrollLeft = chip.offsetLeft - (strip.clientWidth - chip.offsetWidth) / 2;
+      }
+    };
+    const heard = () => { if (!due) { due = true; requestAnimationFrame(look); } };
+    window.addEventListener('scroll', heard, { passive: true });
+    spy = () => window.removeEventListener('scroll', heard);
+    look();
+  }
+  document.addEventListener('click', e => {
+    const chip = e.target.closest('[data-jump]'), part = chip && $(chip.dataset.jump);
+    if (!part) return;
+    e.preventDefault();
+    history.replaceState(null, '', '#' + chip.dataset.jump);
+    part.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  });
 
   /* ---------- writing a post ---------- */
   const BLANK = () => ({ text: '', hashtag: '', edit: null, tag: '' });
@@ -306,8 +488,8 @@
     async post(tag) {
       const sp = new URLSearchParams(location.search), lk = ['refs', 'by', 'activity'].includes(sp.get('links')) ? sp.get('links') : '';
       const p = await get('/api/post/' + encodeURIComponent(tag) + (lk ? '?links=' + lk + (/^\d+$/.test(sp.get('type') || '') ? '&type=' + sp.get('type') : '') : ''));
-      if (!p) return head('Post', true) + empty('#' + tag + ' does not exist', 'The hashtag may have been renamed or removed.');
-      if (p.locked) return head('Post', true) + '<div class="empty">' + icon('lock') + '<b>#' + esc(p.hashtag) + ' is limited</b>' + (ME ? 'Its author opened it only to certain people.' : 'Sign in to see whether it is open to you.<br><br><a class="btn" href="/login">Sign in</a>') + '</div>';
+      if (!p) return head('#' + tag, true) + empty('#' + tag + ' does not exist', 'The hashtag may have been renamed or removed.');
+      if (p.locked) return head('#' + p.hashtag, true) + '<div class="empty">' + icon('lock') + '<b>#' + esc(p.hashtag) + ' is limited</b>' + (ME ? 'Its author opened it only to certain people.' : 'Sign in to see whether it is open to you.<br><br><a class="btn" href="/login">Sign in</a>') + '</div>';
       const body = rich(p.text, p.known), choice = p.input === 'single' || p.input === 'multi';
       const next = p.nexts[0];
       document.title = (p.title || '#' + p.hashtag) + ' | ' + SITE.name;
@@ -321,23 +503,23 @@
       const refs = !(lc.refs || lc.by || lc.activity) ? '' : '<div class="tabs sub" id="links">' + LT.map(([k, label, count, href]) => '<a data-keep href="' + href + '"' + (k === now ? ' aria-current="page"' : '') + '><span>' + label + ' <i>' + n(count) + '</i></span></a>').join('') + '</div>'
         + '<div class="sample">' + LNOTE[now] + '</div>' + (p.list ? chipsOf(p.list.types, p.list.only, lc[now], base + '?links=' + now) : '')
         + (body2 || empty(now === 'refs' ? 'No references' : now === 'by' ? 'Nothing references it' : 'No views', now === 'refs' ? 'This post links to nothing.' : now === 'by' ? 'No post that you can see links here.' : 'Nobody has viewed this post yet.'));
-      return head('Discovery', true, !p.every ? '' : '<span class="btns"><a class="btn line small" href="/sheet/' + encodeURIComponent(p.hashtag) + '">Sheet</a>' + (p.mine ? '<a class="btn line small" href="/new?edit=' + encodeURIComponent(p.hashtag) + '">Edit</a>' : '') + '</span>')
+      return head('#' + p.hashtag, true, !p.every ? '' : '<span class="btns"><a class="btn line small" href="/sheet/' + encodeURIComponent(p.hashtag) + '">' + esc(W('sheet')) + '</a>' + (p.mine ? '<a class="btn line small" href="/new?edit=' + encodeURIComponent(p.hashtag) + '">' + esc(W('IdeaEditor')) + '</a>' : '') + '</span>')
         + (p.previous ? '<div class="prog">' + icon('link') + '<span>Follows <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
         + '<div class="now"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div></div>'
         + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + body.media
         + (choice ? '<div class="opts">' + p.nexts.map(x => '<a class="opt" href="/' + esc(x.hashtag) + '">' + esc(x.title || x.hashtag) + '</a>').join('') + '</div>' : '')
         + (p.input === 'text' ? '<p class="hint">This step asks for a written answer. <a class="at" href="/login">Sign in</a> to answer it.</p>' : '')
-        + '<div class="go">' + (views.nextHref ? '<a class="btn" href="' + esc(views.nextHref) + '">' + (p.start ? 'Start' : 'Next') + '</a>' : '')
+        + '<div class="go">' + (views.nextHref ? '<a class="btn" href="' + esc(views.nextHref) + '">' + esc(p.start ? W('start') : W('NextStep')) + '</a>' : '')
         + '<span class="hint">' + (p.tree > 1 ? 'A sequence of ' + p.tree + ' posts by @' + esc(p.author.handle) + '. <a class="at" href="/doc/' + esc(p.hashtag) + '">Read it as one document.</a>' : '') + (views.nextHref ? ' Swipe up or press ↓ to continue.' : choice ? ' Pick one to continue.' : '') + (p.closedNexts ? ' ' + p.closedNexts + ' further ' + (p.closedNexts === 1 ? 'step is' : 'steps are') + ' limited.' : '') + '</span></div>'
         + '<div class="acts"><span>' + icon('retweet') + ' ' + num(p.counts.next) + '</span><span>' + icon('heart') + ' ' + num(p.counts.likes) + '</span>' + viewsOf(p, true) + '<span>' + icon('bookmark') + ' ' + num(p.counts.saves) + '</span></div></div>'
         + (!choice && p.nexts.length > 1 ? '<div class="card" style="margin:14px 16px"><h2>Also leads to</h2>' + p.nexts.slice(1).map(x => '<a class="li" href="/' + esc(x.hashtag) + '"><div><b>' + esc(x.title || x.hashtag) + '</b><br><span class="dim">#' + esc(x.hashtag) + '</span></div>' + icon('chevron-right') + '</a>').join('') + '</div>' : '')
-        + (!p.nexts.length && !p.closedNexts ? '<div class="done"><b>End of this sequence</b><span class="dim">' + (p.previous ? 'You reached the last post.' : 'This post stands on its own.') + '</span></div>' : '')
+        + (!p.nexts.length && !p.closedNexts ? '<div class="done"><b>' + esc(W('Youre100Done')) + '</b></div>' : '')
         + refs;
     },
     async user(handle) {
       const sp = new URLSearchParams(location.search), type = sp.get('type') || '';
       const u = await get('/api/user/' + encodeURIComponent(handle) + '?tab=' + encodeURIComponent(sp.get('tab') || '') + (/^\d+$/.test(type) ? '&type=' + type : ''));
-      if (!u) return head('Profile', true) + empty('@' + handle + ' does not exist', 'The handle may have changed.');
+      if (!u) return head('@' + handle, true) + empty('@' + handle + ' does not exist', 'The handle may have changed.');
       document.title = (u.name || u.handle) + ' (@' + u.handle + ') | ' + SITE.name;
       const at = '/@' + esc(u.handle), who = '@' + esc(u.handle), plain = '@' + u.handle;
       const mineOnly = u.own ? ' Only you and administrators see this list.' : ' Only ' + who + ' and administrators see this list.';
@@ -351,7 +533,7 @@
       const c = u.contact, reach = c && (c.emails.length || c.phones.length) ? '<p class="mine">' + icon('lock') + '<span>Only you see this. ' + [...c.emails, ...c.phones].map(esc).join(' · ') + '</span></p>' : '';
       const list = listOf(u);
       ready = () => { const strip = document.querySelector('.tabs.sub'), cur = strip && strip.querySelector('[aria-current]'); if (cur) strip.scrollLeft = cur.offsetLeft - (strip.clientWidth - cur.offsetWidth) / 2; };   // bring the chosen tab into view
-      return head(u.name || u.handle, true) + '<div class="prof"><div class="top">' + avatar(u, 'l') + (u.own ? '<button class="btn line" data-logout>Sign out</button>' : '') + '</div>'
+      return head(u.name || u.handle, true) + '<div class="prof"><div class="top">' + avatar(u, 'l') + (u.own ? leave() : '') + '</div>'
         + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + reach
         + '<div class="nums"><span><b>' + n(u.counts.all) + '</b> ' + (u.counts.all === 1 ? 'post' : 'posts') + '</span>' + (u.counts.limited ? '<span>' + icon('lock') + ' <b>' + n(u.counts.limited) + '</b> limited</span>' : '') + '</div></div>'
         + (u.tabs.length ? '<div class="tabs sub" role="tablist">' + u.tabs.map(t => '<a href="' + at + (t === u.tabs[0] ? '' : '?tab=' + t) + '"' + (t === u.tab ? ' aria-current="page"' : '') + '><span>' + LABEL[t] + ' <i>' + n(u.counts[t]) + '</i></span></a>').join('') + '</div>' : '')   // only the lists that hold something
@@ -361,12 +543,14 @@
     async explore() {
       const text = new URLSearchParams(location.search).get('q') || '';
       ready = () => { const box = $('xq'); if (box && window.matchMedia('(pointer: fine)').matches) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } };
-      return head('Explore') + '<form class="note" data-search role="search"><input class="field" id="xq" name="q" type="search" value="' + esc(text) + '" placeholder="Search people and posts" aria-label="Search people and posts" autocomplete="off"></form>'
+      document.title = W('Search') + ' | ' + SITE.name;
+      return appHead('Search') + '<form class="note" data-search role="search"><input class="field" id="xq" name="q" type="search" value="' + esc(text) + '" placeholder="' + esc(W('Search')) + '" aria-label="' + esc(W('Search')) + '" autocomplete="off"></form>'
         + '<div id="xres" aria-live="polite">' + await exploreHtml(text) + '</div>';
     },
     async ledger() {
       const l = await get('/ledger.json');
-      return head('Ledger') + '<div class="note"><span>Everything here is one chain of records. Each record carries the hash of the one before it, so nothing can be changed without it showing.</span><span><a class="btn line" href="/stats">Live stats</a> <a class="btn line" href="/apps">Apps</a></span></div>'
+      document.title = W('chainhash') + ' | ' + SITE.name;
+      return appHead('chainhash') + '<div class="note"><span>Everything here is one chain of records. Each record carries the hash of the one before it, so nothing can be changed without it showing.</span><span><a class="btn line" href="/stats">' + esc(W('stats')) + '</a> <a class="btn line" href="/apps">' + esc(W('apps')) + '</a></span></div>'
         + '<div class="scroll"><table class="ledger"><tr><th>Chains</th><td>' + l.chains.toLocaleString() + '</td></tr><tr><th>People and sources</th><td>' + l.users.toLocaleString() + '</td></tr><tr><th>Posts</th><td>' + l.posts.toLocaleString() + '</td></tr><tr><th>Live links</th><td>' + l.links.toLocaleString() + '</td></tr>'
         + '<tr><th>Latest chain</th><td>' + esc(l.last.id) + '</td></tr><tr><th>Its hash</th><td>' + esc(l.last.hash) + '</td></tr>'
         + (l.verified ? '<tr><th>Last full check</th><td>' + (l.verified.bad ? l.verified.bad.toLocaleString() + ' hashes do not follow' : 'All ' + l.verified.chains.toLocaleString() + ' hashes follow') + ' · ' + (ago(l.verified.at) === 'now' ? 'just now' : ago(l.verified.at) + ' ago') + '</td></tr>' : '')
@@ -379,16 +563,17 @@
       const row = x => { const inner = avatar({ cover: x.cover, name: x.name }) + '<div><div class="who"><b>' + esc(x.name) + '</b><span>@' + esc(x.handle) + '</span></div>' + (x.note || x.about ? '<div class="dim">' + esc(x.note || x.about) + '</div>' : '')
           + '<div class="ctx">' + [x.power ? 'Needs ' + x.power : '', x.scheduled ? 'Runs on a schedule' : '', x.featured ? 'Featured' : '', x.hidden ? 'Hidden' : ''].filter(Boolean).map(t => '<span class="via">' + esc(t) + '</span>').join('') + '</div></div>';
         return x.href ? '<a class="rel" href="' + esc(x.href) + '">' + inner + '</a>' : '<div class="rel">' + inner + '</div>'; };
-      return head('Apps') + (r.admin ? '<div class="sample">' + icon('lock') + ' Members see the live apps only. You see all ' + r.apps.length + ' that the old platform registered, and where each one stands.</div>' : '')
+      document.title = W('apps') + ' | ' + SITE.name;
+      return appHead('apps') + (r.admin ? '<div class="sample">' + icon('lock') + ' Members see the live apps only. You see all ' + r.apps.length + ' that the old platform registered, and where each one stands.</div>' : '')
         + GROUP.map(([k, title, line]) => { const list = r.apps.filter(x => x.status === k); return !list.length ? '' : (r.admin ? '<h2 class="sec"><span>' + title + '</span><b>' + list.length + '</b></h2><p class="hint pad">' + line + '</p>' : '') + list.map(row).join(''); }).join('')
         + (r.apps.length ? '' : empty('No apps yet', 'Apps will be listed here as they open.'));
     },
     async doc(tag) {
       const t = tag ? await get('/api/tree/' + encodeURIComponent(tag)) : null;
-      if (!t) return head('Document', true) + empty('#' + (tag || '') + ' does not exist', 'The hashtag may have been renamed or removed.');
-      if (t.posts[0] && t.posts[0].closed) return head('Document', true) + '<div class="empty">' + icon('lock') + '<b>#' + esc(t.root) + ' is limited</b>Its author opened it only to certain people.</div>';
+      if (!t) return head(W('doc'), true) + empty('#' + (tag || '') + ' does not exist', 'The hashtag may have been renamed or removed.');
+      if (t.posts[0] && t.posts[0].closed) return head(W('doc'), true) + '<div class="empty">' + icon('lock') + '<b>#' + esc(t.root) + ' is limited</b>Its author opened it only to certain people.</div>';
       document.title = ((t.posts[0] || {}).title || '#' + t.root) + ' | ' + SITE.name;
-      return head('Document', true, '<a class="btn line small" href="/' + esc(t.root) + '">Open as steps</a>') + '<div class="doc">' + t.posts.map(p => {
+      return head(W('doc'), true, '<a class="btn line small" href="/' + esc(t.root) + '">#' + esc(t.root) + '</a>') + '<div class="doc">' + t.posts.map(p => {
         if (p.closed) return '<p class="hint">' + icon('lock') + ' #' + esc(p.hashtag) + ' is limited.</p>';
         const body = rich(p.text, p.known), h = 'h' + Math.min(p.depth + 2, 5);
         return '<section class="d' + Math.min(p.depth, 3) + '"><' + h + '><a href="/' + esc(p.hashtag) + '">' + esc(p.title || '#' + p.hashtag) + '</a></' + h + '><div class="text">' + body.html + '</div>' + body.media + '</section>';
@@ -397,19 +582,19 @@
     async sheet(tag) {
       const s = tag ? await get('/api/sheet/' + encodeURIComponent(tag)) : null;
       if (!s || s.locked) sheet.data = null;
-      if (!s) return head('Sheet', true) + empty('#' + (tag || '') + ' does not exist', 'The hashtag may have been renamed or removed.');
-      if (s.locked) return head('Sheet', true) + '<div class="empty">' + icon('lock') + '<b>A sheet is for the post\'s author</b>' + (ME ? 'It lists the members of a post with what each of them answered, so only its author and administrators may open it.' : 'Sign in as the author of this post to open it.<br><br><a class="btn" href="/login">Sign in</a>') + '</div>';
+      if (!s) return head(W('sheet'), true) + empty('#' + (tag || '') + ' does not exist', 'The hashtag may have been renamed or removed.');
+      if (s.locked) return head(W('sheet'), true) + '<div class="empty">' + icon('lock') + '<b>A sheet is for the post\'s author</b>' + (ME ? 'It lists the members of a post with what each of them answered, so only its author and administrators may open it.' : 'Sign in as the author of this post to open it.<br><br><a class="btn" href="/login">Sign in</a>') + '</div>';
       if (sheet.tag !== s.hashtag) { sheet.by = ''; sheet.down = false; sheet.full = false; }       // another post's sheet starts in the order of arrival
       sheet.data = s; sheet.tag = s.hashtag;
       if (sheet.by && sheet.by !== 'name' && !s.columns.some(c => c.key === sheet.by)) sheet.by = '';
-      document.title = 'Sheet: ' + s.title + ' | ' + SITE.name;
+      document.title = W('sheet') + ': ' + s.title + ' | ' + SITE.name;
       const h = s.hidden, notes = [
         s.capped ? 'Only the latest ' + n(s.count) + ' members are listed.' : '',
         h.users ? n(h.users) + (h.users === 1 ? ' column that is' : ' columns that are') + ' members\' own details ' + (h.users === 1 ? 'is' : 'are') + ' shown to administrators only.' : '',
         h.posts ? n(h.posts) + (h.posts === 1 ? ' column is a post by someone else with nothing in it that is yours to see.' : ' columns are posts by someone else with nothing in them that is yours to see.') : '',
         h.apps ? 'The ' + (h.apps === 1 ? 'column for an app is' : n(h.apps) + ' columns for apps are') + ' left out until that app is rebuilt.' : '',
         h.more ? n(h.more) + ' more columns do not fit and are left out.' : ''].filter(Boolean);
-      return head('Sheet', true, '<a class="btn line small" href="/' + esc(s.hashtag) + '">Open the post</a>')
+      return head(W('sheet'), true, '<a class="btn line small" href="/' + esc(s.hashtag) + '">#' + esc(s.hashtag) + '</a>')
         + '<div class="sheethead"><h2><a href="/' + esc(s.hashtag) + '">' + esc(s.title) + '</a></h2><p>' + ruleOf(s) + '</p>'
         + '<p class="dim">' + icon('lock') + ' ' + (s.admin ? 'Only administrators' + (s.mine ? ' and you, as its author,' : ' and the post\'s author') + ' can open this sheet.' : 'Only you, as its author, and administrators can open this sheet.')
         + (s.pinned.length ? ' Columns come from ' + s.pinned.map(x => '<a class="at" href="/' + esc(x) + '">' + esc(x) + '</a>').join(', ') + '.' : s.columns.length ? ' Columns are the posts it leads to and the users it mentions.' : '') + '</p>'
@@ -419,28 +604,38 @@
     },
     async stats() {
       const s = await get('/api/stats');
-      ready = () => { live = setInterval(tick, 5000); };
+      ready = () => { live = setInterval(tick, s.every || 8000); };      // how often is the ledger's to say (@PlatformDefault lists it for @stats)
       return statsPage(s);
     },
+    async about() {
+      const a = await get('/api/about');
+      document.title = 'About | ' + SITE.name;
+      aboutShape = shapeOfAbout(a);
+      ready = () => { watchParts(); live = setInterval(aboutTick, 5000); };
+      return aboutHtml(a);
+    },
     async login() {
-      const powered = '<p class="powered">Powered by <a href="https://mench.com" target="_blank" rel="noopener">mench.com</a> · <a href="https://github.com/askmench/webapp" target="_blank" rel="noopener">open source</a></p>';   // said here and nowhere else
-      if (ME) return head('Signed in') + '<div class="empty">' + avatar(ME, 'l') + '<b style="margin-top:12px">' + esc(ME.name || ME.handle) + '</b>@' + esc(ME.handle) + '<br><br><a class="btn" href="/@' + esc(ME.handle) + '">Your posts</a> <button class="btn line" data-logout>Sign out</button></div>' + powered;
-      return head('Sign in') + '<form class="signin" data-signin><h2>Sign in to ' + esc(SITE.name) + '</h2><p class="dim">Enter the email or mobile number on your account. We send a six-digit code; there is no password.</p>'
+      // said here and nowhere else, and not on Mench's own site, which has no need to say what it runs on
+      const powered = SITE.home ? '' : '<p class="powered">Powered by <a href="https://mench.com" target="_blank" rel="noopener">mench.com</a> · <a href="https://github.com/askmench/webapp" target="_blank" rel="noopener">open source</a></p>';
+      document.title = W('login') + ' | ' + SITE.name;
+      if (ME) return appHead('login') + '<div class="empty">' + avatar(ME, 'l') + '<b style="margin-top:12px">' + esc(ME.name || ME.handle) + '</b>@' + esc(ME.handle) + '<br><br><a class="btn" href="/@' + esc(ME.handle) + '">@' + esc(ME.handle) + '</a> ' + leave() + '</div>' + powered;
+      return appHead('login') + '<form class="signin" data-signin><h2>' + esc(SITE.name) + '</h2><p class="dim">Enter the email or mobile number on your account. We send a six-digit code; there is no password.</p>'
         + '<label for="contact">Email or mobile number</label><input class="field" id="contact" name="contact" autocomplete="username" inputmode="email" required>'
         + '<div class="row"><button class="btn" name="by" value="email">Email me a code</button><button class="btn line" name="by" value="text">Text me a code</button></div>'
         + '<div data-step2 hidden><label for="code">Six-digit code</label><input class="field" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7"><div class="row"><button class="btn" name="go" value="verify">Sign in</button></div></div>'
         + '<p class="err" data-msg role="status"></p><p class="dim small">Sign-in is open to existing members. New accounts open soon.</p></form>' + powered;
     },
     async new() {
-      if (!ME) return signInFirst('New post');
+      if (!ME) return signInFirst(W('NewIdea'));
       const tag = new URLSearchParams(location.search).get('edit');
       if (tag && draft.tag.toLowerCase() !== tag.toLowerCase()) {
         const s = await get('/api/source/' + encodeURIComponent(tag));
-        if (!s) return head('Edit post', true) + empty('#' + tag + ' cannot be changed here', 'Only its author can change a post.');
+        if (!s) return head(W('IdeaEditor'), true) + empty('#' + tag + ' cannot be changed here', 'Only its author can change a post.');
         draft = { text: s.text, hashtag: s.hashtag, edit: s.id, tag: s.hashtag };
       } else if (!tag && draft.edit) draft = BLANK();
       ready = () => { const ta = $('ta'); if (!ta) return; grow(ta); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); plan(); };
-      return head(draft.edit ? 'Edit #' + draft.tag : 'New post', true) + '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
+      document.title = W(draft.edit ? 'IdeaEditor' : 'NewIdea') + ' | ' + SITE.name;
+      return head(draft.edit ? W('IdeaEditor') + ' #' + draft.tag : W('NewIdea'), true) + '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
         + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="What do you want to share?" aria-label="Post text" aria-autocomplete="list" aria-controls="sug">' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="Suggestions" hidden></ul></div>'
         + '<label class="tagin"><span>#</span><input id="tag" name="hashtag" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Hashtag" value="' + esc(draft.hashtag) + '" placeholder="chosen from your first line"></label>'
         + '<div class="plan" id="plan" aria-live="polite"></div><p class="err" data-msg role="alert"></p>'
@@ -464,18 +659,23 @@
     return ['post', first];
   }
   // The menu has no Home: the logo at its top leads there, and on the home page itself the logo steps aside for the page's own.
-  const NAV = [['/explore', 'search', 'Explore'], ['/notifications', 'bell', 'Notifications'], ['/saved', 'bookmark', 'Saved'], ['/stats', 'chart-bar', 'Stats']];
+  // An entry that stands for a user on the ledger is named and drawn by that user: Search is @Search, the stats page is
+  // @stats, leaving is @logout. [address, the user on the ledger, an icon of the small free set, a name when the ledger has no user for it]
+  const NAV = [['/explore', 'Search', 'search'], ['/notifications', '', 'bell', 'Notifications'], ['/saved', '', 'bookmark', 'Saved'], ['/stats', 'stats', 'chart-bar']];
+  const OUT = ['/logout', 'logout', 'arrow-left'];
   function chrome(name) {
     const cur = href => href.slice(1) === name ? ' aria-current="page"' : '';
-    // a visitor is offered only what a visitor can use: Explore and Stats. Notifications, Saved and the profile come with signing in.
-    const all = ME ? [...NAV, ['/@' + ME.handle, 'user', ME.name || ME.handle]] : NAV.filter(x => x[0] === '/explore' || x[0] === '/stats');
+    const label = e => e[1] ? W(e[1]) : e[3], draw = e => e[4] || (e[1] ? pic(e[1], e[2]) : icon(e[2]));
+    // a visitor is offered only what a visitor can use: Search and the stats. The rest, and the way out, come with signing in.
+    const mine = ME ? ['/@' + ME.handle, '', 'user', ME.name || ME.handle] : null;
+    const all = ME ? [...NAV, mine, OUT] : NAV.filter(x => x[0] === '/explore' || x[0] === '/stats');
     document.body.classList.toggle('at-home', name === 'home');
     document.body.classList.toggle('wide', name === 'sheet');   // a sheet takes all the room beside the menu
-    $('nav').innerHTML = all.map(([href, ic, label]) => '<a href="' + esc(href) + '"' + cur(href) + '>' + icon(ic) + '<span>' + esc(label) + '</span></a>').join('');
-    $('tabbar').innerHTML = (ME ? [NAV[0], NAV[1], NAV[3], all[all.length - 1]] : [...all, ['/login', 'user', 'Sign in']]).map(([href, ic, label]) => '<a href="' + esc(href) + '" aria-label="' + esc(label) + '"' + cur(href) + '>' + icon(ic) + '</a>').join('');
-    $('postbtn').innerHTML = ME ? icon('feather') + '<span>Post</span>' : icon('user') + '<span>Sign in</span>';      // the one big button: write when signed in, sign in when not
+    $('nav').innerHTML = all.map(e => '<a href="' + esc(e[0]) + '"' + cur(e[0]) + '>' + draw(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
+    $('tabbar').innerHTML = (ME ? [NAV[0], NAV[1], NAV[3], mine] : [...all, ['/login', 'login', 'user']]).map(e => '<a href="' + esc(e[0]) + '" aria-label="' + esc(label(e)) + '"' + cur(e[0]) + '>' + draw(e) + '</a>').join('');
+    $('postbtn').innerHTML = ME ? pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span>' : pic('login', 'user') + '<span>' + esc(W('login')) + '</span>';      // the one big button: write when signed in, sign in when not
     $('postbtn').href = ME ? '/new' : '/login';
-    $('postbtn').setAttribute('aria-label', ME ? 'Post' : 'Sign in');
+    $('postbtn').setAttribute('aria-label', ME ? W('NewIdea') : W('login'));
     $('postbtn').hidden = !ME && name === 'login';          // on the sign-in page itself the button would lead nowhere new
     $('fab').innerHTML = icon('plus');
     $('fab').href = '/new';
@@ -505,6 +705,7 @@
     const [name, arg] = route(), mine = ++turn, said = heard = [];
     ask('/api/pulse').then(p => { if (p && mine === turn) pulseSeen = p.v; });       // read as the page starts to load, so a change made meanwhile is not missed
     clearInterval(live); live = 0; ready = null;
+    if (spy) { spy(); spy = null; }
     chrome(name); backdrop(name === 'home');
     document.title = SITE.name;
     try {
@@ -524,7 +725,7 @@
      place. Nothing is touched while someone is typing, pressing or selecting, and a list the reader lengthened with
      "Show more" is not pulled from under them: they are offered the latest instead. The site's own name and pictures and
      the signed-in member's name are read again the same way. */
-  const QUIET = new Set(['new', 'login', 'explore', 'stats']);    // pages someone types on, and the one that already keeps itself current
+  const QUIET = new Set(['new', 'login', 'explore', 'stats', 'about']);    // pages someone types on, and the two that already keep themselves current
   let pulseSeen = '', stale = false, syncing = false, pressed = false, siteSeen = JSON.stringify(window.MENCH_SITE || null);
   document.addEventListener('pointerdown', () => { pressed = true; }, true);
   for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { pressed = false; }, true);
@@ -553,9 +754,10 @@
       if (p.v !== pulseSeen) { pulseSeen = p.v; stale = true; }
       if (!stale || pressed || window.getSelection().toString()) return;     // nothing new, or someone is busy: the next beat tries again
       const [name, arg] = route(), mine = turn;
-      const [site, me] = await Promise.all([ask('/site.json'), ask('/api/me')]);
+      const [site, me, legend] = await Promise.all([ask('/site.json'), ask('/api/me'), ask('/api/legend')]);
       if (mine !== turn) return;
-      let frame = false;
+      let frame = false, renamed = false;
+      if (legend && JSON.stringify(legend) !== JSON.stringify(LEDGER)) { LEDGER = legend; frame = renamed = true; }      // something the page names was renamed on the ledger
       if (site && JSON.stringify(site) !== siteSeen) {         // the site was renamed, or its logo or background changed
         siteSeen = JSON.stringify(site);
         const was = SITE.background;
@@ -565,7 +767,7 @@
       }
       if (me && JSON.stringify(me.user || null) !== JSON.stringify(ME)) { ME = me.user || null; frame = true; }      // signed out elsewhere, or renamed
       if (frame) { chrome(name); backdrop(name === 'home'); }
-      if (QUIET.has(name)) { stale = false; if (frame && name !== 'new') document.title = SITE.name; return; }
+      if (QUIET.has(name)) { stale = false; if (renamed && name !== 'new' && name !== 'explore') render(); else if (frame && name !== 'new') document.title = SITE.name; return; }
       const kept = ready, said = heard = [];
       ready = null;
       let html, after;
@@ -587,13 +789,13 @@
     if (a) {
       const href = a.getAttribute('href') || '';
       if (a.hasAttribute('data-back') && history.length > 1 && document.referrer.startsWith(location.origin)) { e.preventDefault(); return history.back(); }
+      if (href === '/logout') return;                         // the server answers this one itself: it removes the session and sends the reader home
       if (href.startsWith('/') && !a.target && !e.metaKey && !e.ctrlKey) { e.preventDefault(); go(href, a.hasAttribute('data-keep')); }
       return;
     }
     const post = e.target.closest('[data-go]');
     if (post && !window.getSelection().toString()) go(post.dataset.go);
   });
-  document.addEventListener('click', async e => { if (e.target.closest('[data-logout]')) { await post('/api/logout'); ME = null; draft = BLANK(); go('/'); } });
   /* ---------- lists that go on ----------
      The next batch of a list loads by itself when the reader comes within a window's height of its end, on every list
      that has more: a profile's posts and links, a post's links, the home feed. Nothing is pressed. */
@@ -610,9 +812,9 @@
       const into = b.dataset.into && $(b.dataset.into);
       if (into) into.insertAdjacentHTML('beforeend', html); else b.parentElement.insertAdjacentHTML('beforebegin', html);
       grown = true;
-      if (more) { b.dataset.more = b.dataset.more.replace(/before=\d+/, 'before=' + more); b.disabled = false; b.textContent = 'Show more'; watchMore(); }
+      if (more) { b.dataset.more = b.dataset.more.replace(/before=\d+/, 'before=' + more); b.disabled = false; b.textContent = W('SeeMore'); watchMore(); }
       else b.parentElement.remove();
-    } catch (err) { b.disabled = false; b.textContent = 'Show more'; }      // left as a button to press; the next scroll does not hammer a server that is not answering
+    } catch (err) { b.disabled = false; b.textContent = W('SeeMore'); }      // left as a button to press; the next scroll does not hammer a server that is not answering
   }
   let moreEye = null;
   function watchMore() {
