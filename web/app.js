@@ -98,7 +98,11 @@
     + types.map(t => '<a data-keep href="' + href + (href.includes('?') ? '&' : '?') + 'type=' + t.id + '"' + (only === t.id ? ' aria-current="true"' : '') + '>' + (t.mark ? '<code>' + esc(t.mark) + '</code>' : '') + esc(t.name) + ' <i>' + n(t.count) + '</i></a>').join('') + '</div>' : '';
   const linkRows = l => l.tab === 'by' ? l.rows.map(actRow).join('') : l.rows.map(relRow).join('');
   const listOf = u => u.tab === 'activity' ? u.rows.map(actRow).join('') : u.tab === 'following' || u.tab === 'followers' ? u.rows.map(relRow).join('') : u.posts.map(card).join('');
-  const moreOf = u => u.more ? '<div class="more"><button class="btn line" data-more="/api/user/' + encodeURIComponent(u.handle) + '?tab=' + u.tab + (u.only ? '&type=' + u.only : '') + '&before=' + u.more + '">Show more</button></div>' : '';
+  // Where a list goes on. The next batch loads by itself as the reader nears this point; the button is what does it, and is
+  // there to press where a browser cannot watch the page scroll. `into` names the box the batch is added to, when that is
+  // not simply the place just above the button; `bare` asks for cards without their row of counts.
+  const moreAt = (href, into, bare) => '<div class="more"><button type="button" class="btn line" data-more="' + esc(href) + '"' + (into ? ' data-into="' + into + '"' : '') + (bare ? ' data-bare' : '') + '>Show more</button></div>';
+  const moreOf = u => u.more ? moreAt('/api/user/' + encodeURIComponent(u.handle) + '?tab=' + u.tab + (u.only ? '&type=' + u.only : '') + '&before=' + u.more) : '';
 
   /* ---------- the sheet of a post: its members down the side, its columns across the top ---------- */
   const sheet = { data: null, by: '', down: false, full: false };      // by: the column the rows are ordered by ('' is the order they arrived in)
@@ -296,10 +300,11 @@
       // a visitor gets the posts alone; the two tabs are for someone signed in
       const tabs = ME ? '<div class="head"><div class="tabs"><a href="/" aria-current="page"><span>For you</span></a><a href="/@' + esc(ME.handle) + '?tab=following"><span>Following</span></a></div></div>' : '';
       const feed = await get('/api/feed');
-      return hero + '<div class="sheet">' + tabs + (feed.posts.length ? feed.posts.map(p => card(p, true)).join('') : empty('Nothing here yet', 'Posts that start a sequence on ' + SITE.name + ' will appear here.')) + '</div>';
+      return hero + '<div class="sheet" id="feed">' + tabs + (feed.posts.length ? feed.posts.map(p => card(p, true)).join('') : empty('Nothing here yet', 'Posts that start a sequence on ' + SITE.name + ' will appear here.')) + '</div>'
+        + (feed.more ? moreAt('/api/feed?before=' + feed.more, 'feed', true) : '');
     },
     async post(tag) {
-      const sp = new URLSearchParams(location.search), lk = sp.get('links') === 'by' || sp.get('links') === 'activity' ? sp.get('links') : '';
+      const sp = new URLSearchParams(location.search), lk = ['refs', 'by', 'activity'].includes(sp.get('links')) ? sp.get('links') : '';
       const p = await get('/api/post/' + encodeURIComponent(tag) + (lk ? '?links=' + lk + (/^\d+$/.test(sp.get('type') || '') ? '&type=' + sp.get('type') : '') : ''));
       if (!p) return head('Post', true) + empty('#' + tag + ' does not exist', 'The hashtag may have been renamed or removed.');
       if (p.locked) return head('Post', true) + '<div class="empty">' + icon('lock') + '<b>#' + esc(p.hashtag) + ' is limited</b>' + (ME ? 'Its author opened it only to certain people.' : 'Sign in to see whether it is open to you.<br><br><a class="btn" href="/login">Sign in</a>') + '</div>';
@@ -308,10 +313,11 @@
       document.title = (p.title || '#' + p.hashtag) + ' | ' + SITE.name;
       views.nextHref = !choice && next ? '/' + next.hashtag : null;
       const lc = p.linkCounts || {}, now = p.list ? p.list.tab : 'refs', base = '/' + esc(p.hashtag), author = '@' + esc(p.author.handle);
-      const LT = [['refs', 'References', lc.refs, base], ['by', 'Referenced by', lc.by, base + '?links=by'], ...(p.every ? [['activity', 'Views', lc.activity, base + '?links=activity']] : [])];
+      const LT = [['refs', 'References', lc.refs, base + '?links=refs'], ['by', 'Referenced by', lc.by, base + '?links=by'], ...(p.every ? [['activity', 'Views', lc.activity, base + '?links=activity']] : [])].filter(x => x[2] > 0);   // only the lists that hold something
+      if (LT.length) LT[0][3] = base;                        // the first of them is the post's plain address
       const LNOTE = { refs: 'The links this post wrote to the ledger, with the ids it stores them by.', by: 'Posts that reference this one.',
         activity: 'Every view of this post, and of the steps people took from it, newest first: who, when, the type of view, and what they answered. The count on the post adds up starts and continues. ' + icon('lock') + (p.mine ? ' Only you and administrators see this list.' : ' Only ' + author + ' and administrators see this list.') };
-      const body2 = now === 'refs' ? p.refs.map(refRow).join('') : linkRows(p.list) + (p.list.more ? '<div class="more"><button class="btn line" data-more="/api/post/' + encodeURIComponent(p.hashtag) + '?links=' + now + (p.list.only ? '&type=' + p.list.only : '') + '&before=' + p.list.more + '">Show more</button></div>' : '');
+      const body2 = now === 'refs' ? p.refs.map(refRow).join('') : linkRows(p.list) + (p.list.more ? moreAt('/api/post/' + encodeURIComponent(p.hashtag) + '?links=' + now + (p.list.only ? '&type=' + p.list.only : '') + '&before=' + p.list.more) : '');
       const refs = !(lc.refs || lc.by || lc.activity) ? '' : '<div class="tabs sub" id="links">' + LT.map(([k, label, count, href]) => '<a data-keep href="' + href + '"' + (k === now ? ' aria-current="page"' : '') + '><span>' + label + ' <i>' + n(count) + '</i></span></a>').join('') + '</div>'
         + '<div class="sample">' + LNOTE[now] + '</div>' + (p.list ? chipsOf(p.list.types, p.list.only, lc[now], base + '?links=' + now) : '')
         + (body2 || empty(now === 'refs' ? 'No references' : now === 'by' ? 'Nothing references it' : 'No views', now === 'refs' ? 'This post links to nothing.' : now === 'by' ? 'No post that you can see links here.' : 'Nobody has viewed this post yet.'));
@@ -330,7 +336,7 @@
     },
     async user(handle) {
       const sp = new URLSearchParams(location.search), type = sp.get('type') || '';
-      const u = await get('/api/user/' + encodeURIComponent(handle) + '?tab=' + encodeURIComponent(sp.get('tab') || 'first') + (/^\d+$/.test(type) ? '&type=' + type : ''));
+      const u = await get('/api/user/' + encodeURIComponent(handle) + '?tab=' + encodeURIComponent(sp.get('tab') || '') + (/^\d+$/.test(type) ? '&type=' + type : ''));
       if (!u) return head('Profile', true) + empty('@' + handle + ' does not exist', 'The handle may have changed.');
       document.title = (u.name || u.handle) + ' (@' + u.handle + ') | ' + SITE.name;
       const at = '/@' + esc(u.handle), who = '@' + esc(u.handle), plain = '@' + u.handle;
@@ -345,10 +351,10 @@
       const c = u.contact, reach = c && (c.emails.length || c.phones.length) ? '<p class="mine">' + icon('lock') + '<span>Only you see this. ' + [...c.emails, ...c.phones].map(esc).join(' · ') + '</span></p>' : '';
       const list = listOf(u);
       ready = () => { const strip = document.querySelector('.tabs.sub'), cur = strip && strip.querySelector('[aria-current]'); if (cur) strip.scrollLeft = cur.offsetLeft - (strip.clientWidth - cur.offsetWidth) / 2; };   // bring the chosen tab into view
-      return head(u.name || u.handle, true) + '<div class="cover"></div><div class="prof"><div class="top">' + avatar(u, 'l') + (u.own ? '<button class="btn line" data-logout>Sign out</button>' : '') + '</div>'
+      return head(u.name || u.handle, true) + '<div class="prof"><div class="top">' + avatar(u, 'l') + (u.own ? '<button class="btn line" data-logout>Sign out</button>' : '') + '</div>'
         + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + reach
         + '<div class="nums"><span><b>' + n(u.counts.all) + '</b> ' + (u.counts.all === 1 ? 'post' : 'posts') + '</span>' + (u.counts.limited ? '<span>' + icon('lock') + ' <b>' + n(u.counts.limited) + '</b> limited</span>' : '') + '</div></div>'
-        + '<div class="tabs sub" role="tablist">' + u.tabs.map(t => '<a href="' + at + (t === 'first' ? '' : '?tab=' + t) + '"' + (t === u.tab ? ' aria-current="page"' : '') + '><span>' + LABEL[t] + ' <i>' + n(u.counts[t]) + '</i></span></a>').join('') + '</div>'
+        + (u.tabs.length ? '<div class="tabs sub" role="tablist">' + u.tabs.map(t => '<a href="' + at + (t === u.tabs[0] ? '' : '?tab=' + t) + '"' + (t === u.tab ? ' aria-current="page"' : '') + '><span>' + LABEL[t] + ' <i>' + n(u.counts[t]) + '</i></span></a>').join('') + '</div>' : '')   // only the lists that hold something
         + (NOTE[u.tab] ? '<div class="sample">' + NOTE[u.tab] + '</div>' : '') + chips
         + (list ? list + moreOf(u) : empty(NONE[u.tab][0], NONE[u.tab][1]));
     },
@@ -461,11 +467,12 @@
   const NAV = [['/explore', 'search', 'Explore'], ['/notifications', 'bell', 'Notifications'], ['/saved', 'bookmark', 'Saved'], ['/stats', 'chart-bar', 'Stats']];
   function chrome(name) {
     const cur = href => href.slice(1) === name ? ' aria-current="page"' : '';
-    const all = ME ? [...NAV, ['/@' + ME.handle, 'user', ME.name || ME.handle]] : NAV;
+    // a visitor is offered only what a visitor can use: Explore and Stats. Notifications, Saved and the profile come with signing in.
+    const all = ME ? [...NAV, ['/@' + ME.handle, 'user', ME.name || ME.handle]] : NAV.filter(x => x[0] === '/explore' || x[0] === '/stats');
     document.body.classList.toggle('at-home', name === 'home');
     document.body.classList.toggle('wide', name === 'sheet');   // a sheet takes all the room beside the menu
     $('nav').innerHTML = all.map(([href, ic, label]) => '<a href="' + esc(href) + '"' + cur(href) + '>' + icon(ic) + '<span>' + esc(label) + '</span></a>').join('');
-    $('tabbar').innerHTML = [NAV[0], NAV[1], NAV[3], ME ? all[all.length - 1] : ['/login', 'user', 'Sign in']].map(([href, ic, label]) => '<a href="' + esc(href) + '" aria-label="' + esc(label) + '"' + cur(href) + '>' + icon(ic) + '</a>').join('');
+    $('tabbar').innerHTML = (ME ? [NAV[0], NAV[1], NAV[3], all[all.length - 1]] : [...all, ['/login', 'user', 'Sign in']]).map(([href, ic, label]) => '<a href="' + esc(href) + '" aria-label="' + esc(label) + '"' + cur(href) + '>' + icon(ic) + '</a>').join('');
     $('postbtn').innerHTML = ME ? icon('feather') + '<span>Post</span>' : icon('user') + '<span>Sign in</span>';      // the one big button: write when signed in, sign in when not
     $('postbtn').href = ME ? '/new' : '/login';
     $('postbtn').setAttribute('aria-label', ME ? 'Post' : 'Sign in');
@@ -506,6 +513,7 @@
       if (mine !== turn) return;
       $('main').innerHTML = html; read = said.join('\n'); grown = false;
       if (ready) ready();
+      watchMore();
       if (location.hash.length > 1) { const part = document.getElementById(location.hash.slice(1)); if (part) part.scrollIntoView({ block: 'start' }); }   // an address that names a part of the page goes to that part
     } catch (e) { if (heard === said) heard = null; if (mine === turn) { $('main').innerHTML = head(SITE.name) + empty('That did not load', e.message + '. Try again in a moment.'); read = ''; } }
   }
@@ -566,9 +574,10 @@
       stale = false;
       if (said.join('\n') === read && !frame) return;          // the server answers as before: leave the page alone
       if (pressed || window.getSelection().toString()) { stale = true; return; }
-      if (grown) return offer();
-      swap(html); read = said.join('\n');
+      if (grown && window.scrollY > 400) return offer();        // deep in a list that has grown: offer the latest; at its top, simply show it
+      swap(html); read = said.join('\n'); grown = false;
       if (after) after();
+      watchMore();
     } catch (e) { /* the next beat tries again */ } finally { syncing = false; }
   }
   setInterval(sync, 5000);
@@ -585,17 +594,34 @@
     if (post && !window.getSelection().toString()) go(post.dataset.go);
   });
   document.addEventListener('click', async e => { if (e.target.closest('[data-logout]')) { await post('/api/logout'); ME = null; draft = BLANK(); go('/'); } });
-  document.addEventListener('click', async e => {
-    const b = e.target.closest('[data-more]');
-    if (!b || b.disabled) return;
-    b.disabled = true;
+  /* ---------- lists that go on ----------
+     The next batch of a list loads by itself when the reader comes within a window's height of its end, on every list
+     that has more: a profile's posts and links, a post's links, the home feed. Nothing is pressed. */
+  async function loadMore(b) {
+    if (!b || b.disabled || !b.isConnected) return;
+    b.disabled = true; b.textContent = 'Loading\u2026';
+    const mine = turn;
     try {
-      const u = await get(b.dataset.more), more = u.list ? u.list.more : u.more;       // a profile's list, or a post's
-      b.parentElement.insertAdjacentHTML('beforebegin', u.list ? linkRows(u.list) : listOf(u));
+      const u = await ask(b.dataset.more);
+      if (mine !== turn || !b.isConnected) return;           // the reader has moved on
+      if (!u) throw new Error('no answer');
+      const more = u.list ? u.list.more : u.more;           // a post's list of links, or a profile's or the home feed's
+      const html = u.list ? linkRows(u.list) : b.hasAttribute('data-bare') ? u.posts.map(p => card(p, true)).join('') : listOf(u);
+      const into = b.dataset.into && $(b.dataset.into);
+      if (into) into.insertAdjacentHTML('beforeend', html); else b.parentElement.insertAdjacentHTML('beforebegin', html);
       grown = true;
-      if (more) { b.dataset.more = b.dataset.more.replace(/before=\d+/, 'before=' + more); b.disabled = false; } else b.parentElement.remove();
-    } catch (err) { b.disabled = false; }
-  });
+      if (more) { b.dataset.more = b.dataset.more.replace(/before=\d+/, 'before=' + more); b.disabled = false; b.textContent = 'Show more'; watchMore(); }
+      else b.parentElement.remove();
+    } catch (err) { b.disabled = false; b.textContent = 'Show more'; }      // left as a button to press; the next scroll does not hammer a server that is not answering
+  }
+  let moreEye = null;
+  function watchMore() {
+    if (!('IntersectionObserver' in window)) return;
+    if (moreEye) moreEye.disconnect();
+    moreEye = new IntersectionObserver(seen => { for (const s of seen) if (s.isIntersecting) loadMore(s.target.querySelector('[data-more]')); }, { rootMargin: '0px 0px ' + Math.max(600, window.innerHeight) + 'px 0px' });
+    document.querySelectorAll('#main .more').forEach(el => moreEye.observe(el));
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-more]'); if (b) loadMore(b); });
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches('[data-signin]')) return;
     e.preventDefault();

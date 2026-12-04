@@ -118,9 +118,9 @@ i.far, i.fas { width: 1.25em; text-align: center; }
 .card .li:hover { background: var(--soft); }
 .card .li > div { min-width: 0; flex: 1; }
 .card .li .btn { min-height: 32px; padding: 0 14px; font-size: 14px; }
-.cover { height: 130px; background: linear-gradient(120deg, var(--yellow), var(--red) 60%, var(--blue)); }
-.prof { padding: 0 16px 14px; border-bottom: 1px solid var(--line); }
-.prof .top { display: flex; justify-content: space-between; align-items: flex-end; margin-top: -42px; }
+/* a profile opens with the picture, the name and the words: no banner behind it (a background belongs to a site's home page) */
+.prof { padding: 16px 16px 14px; border-bottom: 1px solid var(--line); }
+.prof .top { display: flex; justify-content: space-between; align-items: flex-end; }
 .prof h2 { margin: 8px 0 0; font-size: 21px; }
 .prof .nums { display: flex; gap: 18px; margin-top: 10px; color: var(--muted); }
 .prof .nums b { color: var(--ink); }
@@ -182,6 +182,8 @@ a.post { display: grid; }
 .tabs.sub { border-bottom: 1px solid var(--line); }
 .tabs i { font-style: normal; font-weight: 400; color: var(--muted); margin-left: 4px; }
 .more { padding: 18px 16px 28px; text-align: center; }
+.more .btn[disabled] { opacity: .6; cursor: default; }
+body.lit .more .btn { color: #fff; border-color: rgba(255, 255, 255, .5); background: rgba(0, 0, 0, .3); text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
 .ok { color: var(--green); margin-top: 10px; font-weight: 500; }
 .small { font-size: 14px; }
 .who .ic, .nums .ic { width: .95em; height: .95em; }

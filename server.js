@@ -159,13 +159,19 @@ const api = {
   },
   // A site's home: the posts its domain user pinned, then what those posts lead to.
   // The network's own home (mench.com) also shows every open post that starts a sequence.
-  async feed(site) {
+  // A home feed: the posts the site pins, the posts those lead to, and on the home site the posts that mention @start,
+  // newest first. That last list goes on in batches: `more` is where the next batch starts, and `before` asks for it.
+  async feed(site, before) {
+    const paging = /^\d{1,18}$/.test(before || ''), BATCH = 30;
     const pinned = await q(`SELECT ${CARD}, true AS pinned FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $1 AND l.user_in = $2 AND ${OPEN.replace('$L', '$3')} ORDER BY l.id DESC LIMIT 10`, [T.pin, site.id, LIMITS]);
     const led = pinned.length ? await q(`SELECT ${CARD} FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $1 AND l.post_in = ANY($2) AND ${OPEN.replace('$L', '$3')} ORDER BY l.post_in, l.num NULLS LAST, l.id LIMIT 40`, [T.next, pinned.map(x => x.id), LIMITS]) : [];
-    const started = site.id !== HOME.id ? [] : await q(`SELECT ${CARD} FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
-      WHERE l.type = $1 AND l.user_in = $2 AND ${OPEN.replace('$L', '$3')} ORDER BY p.id DESC LIMIT 40`, [T.mention, T.startUser, LIMITS]);
-    const seen = new Set(), all = [...pinned, ...led, ...started].filter(x => !seen.has(String(x.id)) && seen.add(String(x.id)));
-    return { posts: await present(all) };
+    const top = [...pinned, ...led].map(x => x.id);
+    const started = site.id !== HOME.id ? [] : await q(`SELECT ${CARD} FROM mench.posts p
+      WHERE p.id IN (SELECT l.post_in FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.post_in IS NOT NULL) AND NOT p.id = ANY($4) AND ${OPEN.replace('$L', '$3')}${paging ? ' AND p.id < $5' : ''}
+      ORDER BY p.id DESC LIMIT ${BATCH + 1}`, paging ? [T.mention, T.startUser, LIMITS, top, before] : [T.mention, T.startUser, LIMITS, top]);
+    const more = started.length > BATCH ? String(started[BATCH - 1].id) : null, batch = started.slice(0, BATCH);
+    const seen = new Set(), all = (paging ? batch : [...pinned, ...led, ...batch]).filter(x => !seen.has(String(x.id)) && seen.add(String(x.id)));
+    return { posts: await present(all), more };
   },
   // The sheet of a post (the old platform's "sheet" and "list" apps). Down the side: the members the post's limits name, or
   // with no limits whoever went through it. Across the top: the users listed under the groups that pin the post, and the posts
@@ -321,6 +327,9 @@ const api = {
     const linkCounts = { refs: refs.length, by: Number((await q(`SELECT count(*) AS n FROM ${BY}`, byArgs))[0].n) };
     if (every) linkCounts.activity = Number((await q(`SELECT count(*) AS n FROM ${ACT}`, actArgs))[0].n);
     let list = null;
+    // only the lists that hold something are offered, and the first of them opens when none, or an empty one, is asked for
+    const holds = { refs: linkCounts.refs, by: linkCounts.by, activity: every ? linkCounts.activity : 0 };
+    if (!/^\d{1,18}$/.test(before || '') && !holds[tab === 'by' || tab === 'activity' ? tab : 'refs']) tab = ['refs', 'by', 'activity'].find(x => holds[x]) || '';
     if (tab === 'by' || (tab === 'activity' && every)) {
       const paging = /^\d{1,18}$/.test(before || ''), pick = /^\d{1,18}$/.test(only || '') && typeTree.byId.has(Number(only)) ? Number(only) : null;
       const cut = (pick ? ` AND l.type = ${pick}` : '') + (paging ? ` AND l.id < ${before}` : ''), TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`;
@@ -405,7 +414,10 @@ const api = {
         profileCounts.set(key, { at: Date.now(), counts });
       }
     }
-    const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, admin, tab, tabs: TABS, counts, posts: [], rows: [], more: null };
+    // only the lists that hold something are offered, and the first of them opens when none, or an empty one, is asked for
+    const tabs = paging ? TABS : TABS.filter(x => counts[x] > 0);
+    if (!paging && !tabs.includes(tab)) tab = tabs[0] || 'first';
+    const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, admin, tab, tabs, counts, posts: [], rows: [], more: null };
     if (own && !paging) out.contact = await ownContact(Number(u.id));                // opened for the member themselves, never for anyone else
     const page = (rows, id) => { out.more = rows.length > 30 ? String(rows[29][id]) : null; return rows.slice(0, 30); };
     if (tab === 'first' || tab === 'all') {
@@ -812,7 +824,7 @@ http.createServer(async (req, res) => {
       if ((url === '/api/search' || url === '/api/suggest') && !mayLook(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim())) return json(res, 429, { error: 'Too many searches. Try again in a minute' });
       const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);
       const out = url === '/ledger.json' ? await api.ledger()
-        : name === 'feed' ? await api.feed(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
+        : name === 'feed' ? await api.feed(site, arg('before')) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
         : name === 'stats' ? await api.stats() : name === 'apps' ? await api.apps(site, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me)
