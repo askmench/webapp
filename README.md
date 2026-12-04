@@ -21,7 +21,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `publish.js` | Writing a post on the real ledger: reads what a member typed, turns every name into an id, and appends one post chain and one link chain per reference. What each prefix means is read from the ledger's own type tree. |
 | `server.js` | The web server, with no framework: one process answers for many domains, serves the app, signs members in, publishes posts and reads the ledger's caches. |
 | `genie/` | Genie's dashboard, a second app beside Mench that reads the same ledger and signs its readers in through Mench. It has its own README. |
-| `web/` | The web app. `/` is the home of the domain you are on, `/hashtag` is one post, `/@handle` is one person or source, `/new` writes a post, `/stats` shows the ledger in numbers. Built-in pages such as `/login` and `/ledger` take precedence over a hashtag of the same name. |
+| `web/` | The web app. `/` is the home of the domain you are on, `/hashtag` is one post, `/@handle` is one person or source, `/new` writes a post, `/stats` shows the ledger in numbers, `/ledger` shows what the ledger holds and, to administrators, every chain on it. Built-in pages such as `/login` and `/ledger` take precedence over a hashtag of the same name. |
 
 Tests: `npm test` runs the engine's tests (including a hash vector written by `mench.append()`), the sealing tests and the tests of who an email is from.
 
@@ -73,9 +73,28 @@ Each reference also becomes a link chain of its own, typed by the character in f
 
 `/stats` shows the totals and every type of link with its count, read from the ledger's own type tree and checked as often as the ledger says (see "What things are called").
 
+## The ledger page
+
+`/ledger` shows everyone what the ledger holds: how many chains, users, posts and live links, the latest chain and its hash, and the result of the last check of every hash. On the ledger this is the app `@chainhash`.
+
+To the members in `ADMINS` the same address is also `@history`, the app that reads the ledger itself, chain by chain. The ledger places it under the Administration superpower, so nobody else is given the list.
+
+- **One line for each chain, newest first.** What it is (a user, a post, a link between them, a void), its type, who created it, on which site, and when. The list goes on by itself as the reader scrolls, a page at a time.
+- **A chain opens in place** to show every field it has. The fields are the users the ledger lists under `@ideachains`, in its order and under its names: Chain ID, Chain Voided, Chain Time, Chain Type, Chain Domain, Chain Creator, Chain Up, Chain Down, Chain Left, Chain Right, Chain Key, Chain Value, Chain Previous, Chain Hash. Rename, reorder or unlist one on the ledger and the page follows.
+- **Its hash is checked in the browser.** The page makes the sum again from the hash of the chain before and the chain's own fields, and says whether it comes out the same. `/ledger/123` is one chain on its own, with the whole of a long value.
+- **Filter By.** Chips choose what a chain is: users, posts, or one of the four kinds of link. Behind one button there is a filter for each field: its type, the site, its creator, the user up or down, the post left or right, words in its value, a range of days, whether a later chain voided it, and a chain's own number. What is on shows as chips that come off one at a time, and all of it is in the address, so a narrowed list can be bookmarked and sent.
+- **Sort By.** By Chain ID or by Chain Time, either way, or the longest Chain Value first.
+- **It keeps itself current.** Every five seconds the page asks what was written since, and new chains arrive at the top. A reader further down the list is told instead and decides.
+- **History of one thing.** The ledger lists History in the dropdowns of a user, a post and a link (see "Managing by hand"). There it opens this page on every chain that names that user or that post, or on the chain of that link.
+
+`GET /api/chains` is what the page reads, and it answers only `{"locked": true}` to anyone outside `ADMINS`. `type=`, `site=`, `by=`, `up=`, `down=`, `left=` and `right=` name one field each; `user=` and `post=` look on either side; `kind=` is `user`, `post`, `link`, `follows`, `views`, `mentions` or `ideas`; `from=` and `to=` are days or instants; `state=` is `live` or `voided`; `q=` is words in the value; `order=` is `new`, `old`, `late`, `early` or `long`. `before=` asks for the next batch, `after=` for what was written since, `id=` for one chain, and `count=1` for how many chains the list holds. A sealed value, and anything under the email and phone fields, is only ever reported as sealed, to an administrator as to anyone.
+
+- **Indexes.** The page is the one place that reads `mench.chains` itself, so the ledger carries ten more indexes for it (about 130 MB beside a ledger of 800,000 chains): type, creator, domain and time, each ending with the chain id so a narrowed list is read already in order; the four places where a chain names a user or a post; the length of the value; and, where the database has `pg_trgm`, the words inside values. They are in `db/schema.sql`, and the server creates the missing ones at its start.
+- **Its own connections.** These reads go through two database connections of their own, and the database stops any of them after five seconds, so an administrator browsing the ledger cannot slow the rest of the site. A list that takes too long says so and asks to be narrowed.
+
 ## Lists
 
-- **They go on by themselves.** Where a list has more (a profile's posts and links, a post's links, the home feed), the next batch loads when the reader comes within a window's height of its end. There is nothing to press; the button stays in the page for a browser that cannot watch the scroll.
+- **They go on by themselves.** Where a list has more (a profile's posts and links, a post's links, the home feed, the chains on the ledger page), the next batch loads when the reader comes within a window's height of its end. There is nothing to press; the button stays in the page for a browser that cannot watch the scroll.
 - **Only what holds something is offered.** A profile shows the entries of its menu that have something in them, and so does a post: an entry with nothing in it is not offered. An administrator, who can add to them, is offered the ones the ledger lists under `@ShowEvenifEmpty` all the same. With no entry asked for, or an empty one, the one the ledger's loading order names first opens.
 - **A page is as long as the ledger says.** The number of rows in a batch is the value the ledger keeps for `@ItemsPerPage` under `@PlatformDefault` (34).
 - **A list cannot end early.** The users a list is made of are joined before a page is cut from it, so a link whose user is gone neither shortens a page nor is counted.
@@ -124,6 +143,7 @@ A user, a post or a link carries a dropdown where the reader may change it. The 
 | `@Unlink` Unlink | Voids a link between two users, or a view. |
 | `@SourceDeleted` Deleted Users | Removes a user: every link it has is voided, then the user. |
 | `@DeleteIdea` Delete Post | Removes a post: every link to it and from it is voided, then the post. |
+| `@history` History | Opens the ledger page on what the dropdown is about: every chain that names that user or that post, or the chain of that link, shown whole. For administrators (see "The ledger page"). |
 
 On a profile's Followings and Followers an administrator also has a box to add with: `@handle` links a user that exists, a name makes a new user first (handle from the name, the plain picture), and the type is any type of link between two users.
 
@@ -181,6 +201,8 @@ The function and the indexes are in `db/schema.sql`, and the server creates them
 | A post's Replies and Views | Its author and `ADMINS`. The ledger asks the Ideation superpower for Replies; Views name the members who came. |
 | A member's email and phone | That member alone, on their own profile |
 | Changing a user, a post or a link | See "Managing by hand" |
+| What the ledger holds, its latest hash and the last check of every hash (`/ledger`) | Everyone |
+| The ledger chain by chain, and one chain shown whole (`/ledger`, `/ledger/123`, `GET /api/chains`) | `ADMINS`. On the ledger `@history` sits under the Administration superpower. A sealed value, and anything under the email and phone fields, stays sealed there too. |
 
 ## Signing in
 

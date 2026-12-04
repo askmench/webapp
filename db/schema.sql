@@ -49,10 +49,25 @@ CREATE TABLE mench.chains (
 );
 CREATE SEQUENCE mench.chains_id_seq OWNED BY mench.chains.id;
 
--- Nothing reads the ledger in normal use, so it carries three small partial indexes.
+-- The site's pages read the caches, not the ledger, so for them it carries three small partial indexes.
 CREATE INDEX chains_voids ON mench.chains (voids) WHERE voids IS NOT NULL;                                    -- what replaced or cancelled a chain
 CREATE INDEX chains_user  ON mench.chains (user_in, id) WHERE user_out IS NULL AND post_in IS NULL;           -- every version of a user
 CREATE INDEX chains_post  ON mench.chains (post_in, id) WHERE user_in IS NULL AND post_out IS NULL;           -- every version of a post
+-- One page does read the ledger itself: /ledger lists every chain for administrators, newest first, narrowed as they ask.
+-- A list narrowed by type, creator, domain or time is read from an index that ends with the chain id, already in order,
+-- however rare or old its chains are. The four places where a chain names a user or a post have a plain index each:
+-- those chains are gathered first and put in order after. The last one serves the order "longest values first".
+-- The server creates the same indexes at its start if they are missing and, where the database offers pg_trgm,
+-- one more for the words inside values (chains_value_like).
+CREATE INDEX chains_type     ON mench.chains (type, id);
+CREATE INDEX chains_creator  ON mench.chains (creator, id);
+CREATE INDEX chains_domain   ON mench.chains (domain, id);
+CREATE INDEX chains_time     ON mench.chains (time, id);
+CREATE INDEX chains_user_in  ON mench.chains (user_in)  WHERE user_in  IS NOT NULL;
+CREATE INDEX chains_user_out ON mench.chains (user_out) WHERE user_out IS NOT NULL;
+CREATE INDEX chains_post_in  ON mench.chains (post_in)  WHERE post_in  IS NOT NULL;
+CREATE INDEX chains_post_out ON mench.chains (post_out) WHERE post_out IS NOT NULL;
+CREATE INDEX chains_size     ON mench.chains (octet_length(value), id) WHERE value IS NOT NULL;
 
 -- Append-only. The single sanctioned edit is blanking a value (mench.takedown).
 CREATE FUNCTION mench.chains_guard() RETURNS trigger LANGUAGE plpgsql AS $$
