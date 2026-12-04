@@ -156,8 +156,12 @@
   // A row about a user, and a row about a post. `menu` is the dropdown the ledger gives a row of that kind and `c` what it
   // acts on; a row someone may change is wrapped so the dropdown sits beside the link, not inside it.
   const beside = (row, menu) => menu ? '<div class="row">' + row + menu + '</div>' : row;
+  // What a user's row shows under the name, as a post's card shows its counts: followers, followings and posts, each
+  // under the picture and the name the ledger gives that entry of the user menu.
+  const statOf = (key, count, or) => '<span title="' + esc(n(count) + ' ' + W(key)) + '" aria-label="' + esc(n(count) + ' ' + W(key)) + '">' + pic(key, or) + ' ' + num(count) + '</span>';
+  const userStats = r => !r.counts ? '' : '<div class="acts u">' + statOf('Followers', r.counts.followers, 'user') + statOf('Followings', r.counts.following, 'at') + statOf('posts', r.counts.posts, 'hashtag') + '</div>';
   const relRow = (r, menu, c) => beside('<a class="rel" href="/@' + esc(r.handle) + '">' + avatar(r) + '<div><div class="who"><b>' + esc(r.name || r.handle) + '</b><span>@' + esc(r.handle) + ' · ' + ago(r.time) + '</span></div>'
-    + '<div class="ctx">' + via(r.type) + (r.hashtag || r.other ? '<span class="dim">' + [r.hashtag ? '#' + esc(r.hashtag) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' · ') + '</span>' : '') + storedAs(r) + '</div>' + valOf(r) + '</div></a>',
+    + '<div class="ctx">' + via(r.type) + (r.hashtag || r.other ? '<span class="dim">' + [r.hashtag ? '#' + esc(r.hashtag) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' · ') + '</span>' : '') + storedAs(r) + '</div>' + valOf(r) + userStats(r) + '</div></a>',
     typeof menu === 'string' ? dd(menu, { user: r.handle, own: !!ME && ME.handle === r.handle, ...c }) : '');
   const actRow = (r, menu, c) => beside((r.hashtag ? '<a class="rel" href="/' + esc(r.hashtag) + '">' : '<div class="rel">') + '<span class="av sq">#</span><div><div class="who"><b>' + esc(r.title || (r.hashtag ? '#' + r.hashtag : 'A post that was removed')) + '</b><span>' + ago(r.time) + '</span></div>'
     + '<div class="ctx">' + via(r.type) + '<span class="dim">' + [r.from ? '#' + esc(r.from) + ' \u2192' : '', r.hashtag ? '#' + esc(r.hashtag) : '', r.chose ? '#' + esc(r.chose) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' ').replace(/ (?=#|@)(?<!\u2192 )/g, ' · ') + '</span>' + (r.locked ? '<span class="dim">' + icon('lock') + ' Limited</span>' : '') + storedAs(r) + '</div>' + valOf(r) + '</div>' + (r.hashtag ? '</a>' : '</div>'),
@@ -352,6 +356,7 @@
     if (!kind || !btn || btn.disabled) return;
     btn.disabled = true; sayIn(form, '');
     try {
+      if (kind === 'bulk') { const r = await bulkSend(form, d); if (!r.ok) { btn.disabled = false; sayIn(form, r.error || 'That did not work. Try again'); } return; }
       if (kind === 'report') {
         const r = await post('/api/report', { post: form.dataset.post, user: form.dataset.user, reason: d.get('reason') });
         if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || 'That did not work. Try again'); }
@@ -379,6 +384,75 @@
     } catch (err) { btn.disabled = false; sayIn(form, 'That did not reach the server. Try again'); }
   });
 
+  /* ---------- many at once: select rows, then do one thing to all of them ----------
+     An administrator can turn a list into a list to pick from. Each row or card that carries a dropdown can be picked; a bar
+     at the foot of the window says how many are, and offers what can be done to them all. Those are the ledger's own
+     lists of mass actions (@PlayerApps for users, @IdeaApps for posts) and the removals of the dropdowns, each under
+     its own name. Every one picked is changed by the same rules as one at a time; what could not be changed is named. */
+  const sel = { on: false, kind: '', items: new Map() };       // items: key → { ref, link }
+  const PICKABLE = '#main .row, #main article.post';
+  const pickOf = el => { const b = el.querySelector(':scope > .dd [data-dd], :scope > div > .dd [data-dd]'); if (!b) return null;
+    const c = JSON.parse(b.dataset.dd), kind = c.user ? 'users' : c.post ? 'posts' : ''; return kind ? { kind, key: kind + ':' + (c.user || c.post).toLowerCase(), ref: c.user || c.post, link: c.link && (c.between || c.view) ? c.link : '' } : null; };
+  const bulkOf = () => { const b = (LEDGER.menus || {}).bulk || {}, items = [...sel.items.values()];
+    return [...(b[sel.kind] || []), ...(items.length && items.every(x => x.link) ? (b.links || []) : [])]; };
+  function selBar() {
+    let bar = $('selbar');
+    const can = !!ME && !!ME.admin && !!document.querySelector(PICKABLE) && [...document.querySelectorAll(PICKABLE)].some(pickOf);
+    if (!can && !sel.on) { if (bar) bar.remove(); document.body.classList.remove('selecting'); return; }
+    if (!bar) { bar = document.createElement('div'); bar.id = 'selbar'; bar.className = 'selbar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Select many'); document.body.appendChild(bar); }
+    document.body.classList.toggle('selecting', sel.on);
+    for (const el of document.querySelectorAll(PICKABLE)) { const p = pickOf(el); el.classList.toggle('picked', sel.on && !!p && sel.items.has(p.key)); }
+    const count = sel.items.size;
+    bar.innerHTML = !sel.on ? '<button type="button" class="btn line small" data-sel="on">' + icon('check') + 'Select</button>'
+      : '<b aria-live="polite">' + n(count) + ' selected</b><button type="button" class="btn line small" data-sel="all">All on this page</button>'
+        + '<select class="field" id="selact" aria-label="What to do with the selected"' + (count ? '' : ' disabled') + '><option value="">' + (count ? 'Choose what to do…' : 'Pick rows first') + '</option>'
+        + bulkOf().map(a => '<option value="' + a.id + '">' + esc(a.name) + '</option>').join('') + '</select>'
+        + '<button type="button" class="btn small" data-sel="off">Done</button>';
+  }
+  const selStop = () => { sel.on = false; sel.kind = ''; sel.items.clear(); selBar(); };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-sel]');
+    if (b) {
+      e.preventDefault(); e.stopPropagation();
+      if (b.dataset.sel === 'on') sel.on = true;
+      else if (b.dataset.sel === 'off') return selStop();
+      else for (const el of document.querySelectorAll(PICKABLE)) { const p = pickOf(el); if (p && (!sel.kind || sel.kind === p.kind)) { sel.kind = p.kind; sel.items.set(p.key, p); } }
+      return selBar();
+    }
+    if (!sel.on || e.target.closest('#selbar, dialog, .ddmenu, .head, #nav, #tabbar, .tabs, .chips, [data-adder], .more')) return;
+    const row = e.target.closest(PICKABLE), p = row && pickOf(row);
+    if (!row) return;
+    e.preventDefault(); e.stopPropagation();                // while picking, a press on a row picks it and goes nowhere
+    if (!p) return;
+    if (sel.kind && sel.kind !== p.kind) return toast('Pick ' + sel.kind + ' only, or press Done and start again');
+    if (sel.items.has(p.key)) sel.items.delete(p.key); else { if (sel.items.size >= ((LEDGER.menus || {}).many || 200)) return toast('That is the most for one go'); sel.items.set(p.key, p); }
+    if (!sel.items.size) sel.kind = ''; else sel.kind = p.kind;
+    selBar();
+  }, true);
+  const ASK = { user: ['@handle', '@handle of the user'], text: ['Text', 'The text to add'], find: ['Find', 'The text to look for'], with: ['Replace with', 'What to put in its place'], cover: [W('usercover'), 'An emoji, an icon such as far fa-user, or the https address of an image'] };
+  document.addEventListener('change', e => {
+    if (e.target.id !== 'selact' || !e.target.value) return;
+    const a = bulkOf().find(x => String(x.id) === e.target.value), count = sel.items.size;
+    e.target.value = '';
+    if (!a || !count) return;
+    const removes = /^remove/.test(a.does), what = a.does === 'unlink' ? 'links' : sel.kind;
+    dialog(a.name, coverIcon('', removes ? 'times' : 'check'),
+      '<p class="say">' + esc(a.name) + ' on <b>' + n(count) + ' ' + (count === 1 ? what.slice(0, -1) : what) + '</b>.' + (removes ? ' Each is removed by the same rules as one at a time; the ledger keeps the record, and nothing here is taken back with a press.' : a.does === 'unlink' ? ' Each link is voided; what it joined stays.' : ' Each is changed by the same rules as one at a time.') + '</p>'
+      + a.ask.map(k => fl('bk_' + k, ASK[k][0], '<input class="field" id="bk_' + k + '" name="' + k + '" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false">', esc(ASK[k][1]))).join('')
+      + (removes ? fl('bk_confirm', 'Type ' + count + ' to go on', '<input class="field" id="bk_confirm" name="confirm" inputmode="numeric" autocomplete="off">') : '')
+      + dlgEnd(a.name, removes || a.does === 'unlink'), { save: 'bulk', action: a.id, links: a.does === 'unlink' ? '1' : '' });
+  });
+  async function bulkSend(form, d) {
+    const items = [...sel.items.values()], links = form.dataset.links === '1';
+    const r = await post('/api/manage/bulk', { on: links ? 'links' : sel.kind, ids: items.map(x => links ? x.link : x.ref), action: Number(form.dataset.action), user: d.get('user') || '', text: d.get('text') || '', find: d.get('find') || '', with: d.get('with') || '', cover: d.get('cover') || '', confirm: d.get('confirm') || '' });
+    if (!r.ok) return r;
+    const left = r.skipped.length + (r.more || 0);
+    selStop();
+    dialog(r.action, coverIcon('', 'check'), '<p class="say"><b>' + n(r.done) + '</b> changed' + (r.same ? ', <b>' + n(r.same) + '</b> already so' : '') + (left ? ', <b>' + n(left) + '</b> left as ' + (left === 1 ? 'it was' : 'they were') : '') + '.</p>'
+      + (r.skipped.length ? '<ul class="left">' + r.skipped.map(x => '<li><b>' + esc(x.name) + '</b> ' + esc(x.why) + '</li>').join('') + (r.more ? '<li>and ' + n(r.more) + ' more</li>' : '') + '</ul>' : '') + dlgEnd(''), {});
+    render();
+    return r;
+  }
   // Adding to the users above or under a profile (an administrator): "@handle" links a user that exists, a name makes a new one first.
   const adder = u => !u.adds || !ME || !ME.admin ? '' : '<form class="adder" data-adder data-of="' + u.adds.of + '" data-side="' + u.adds.side + '" novalidate>'
     + '<input class="field" name="who" list="addsug" placeholder="' + esc(W('LinkSource') + ': @handle   ' + W('NewSource') + ': a name') + '" aria-label="' + esc(W('LinkSource') + ', or ' + W('NewSource')) + '" maxlength="233" autocomplete="off" autocapitalize="off" spellcheck="false"><datalist id="addsug"></datalist>'
@@ -1060,8 +1134,8 @@
     if (t.replace(/^[@#]/, '').length < 2 && !/^[@#]?\d$/.test(t)) return empty('Search ' + SITE.name, 'Find a person or a source by name or handle, and a post by its hashtag, its title or its words. Start with @ or # to look at one kind only.');
     const r = await get('/api/search?full=1&q=' + encodeURIComponent(t)), words = wordsOf(t);
     return (r.fuzzy ? '<div class="sample">Nothing by that exact name. These are close.</div>' : '')
-      + r.users.map(u => beside('<a class="post" href="/@' + esc(u.handle) + '">' + avatar(u) + '<div><div class="who"><b>' + mark(u.name || u.handle, words) + '</b><span>@' + mark(u.handle, words) + (u.posts ? ' · ' + n(u.posts) + (u.posts === 1 ? ' post' : ' posts') : '') + '</span></div>'
-        + (u.bio ? '<div class="dim clamp">' + mark(u.bio, words) + '</div>' : '') + '</div></a>', dd('user', { user: u.handle, own: !!ME && ME.handle === u.handle }))).join('')
+      + r.users.map(u => beside('<a class="post" href="/@' + esc(u.handle) + '">' + avatar(u) + '<div><div class="who"><b>' + mark(u.name || u.handle, words) + '</b><span>@' + mark(u.handle, words) + (u.posts && !u.counts ? ' · ' + n(u.posts) + (u.posts === 1 ? ' post' : ' posts') : '') + '</span></div>'
+        + (u.bio ? '<div class="dim clamp">' + mark(u.bio, words) + '</div>' : '') + userStats(u) + '</div></a>', dd('user', { user: u.handle, own: !!ME && ME.handle === u.handle }))).join('')
       + r.posts.map(p => card(p, false, 'post')).join('')
       + (!r.users.length && !r.posts.length ? empty('No results', 'Nothing matches “' + t + '”. Try fewer or different words.') : '');
   }
@@ -1379,7 +1453,7 @@
     } catch (e) { /* the next beat tries again */ } finally { syncing = false; }
   }
   setInterval(sync, 5000);
-  function go(href, keep) { history.pushState(null, '', href); if (!keep) window.scrollTo(0, 0); render(); }   // keep: stay where you are, for tabs lower on a page
+  function go(href, keep) { if (sel.on && !keep) selStop(); history.pushState(null, '', href); if (!keep) window.scrollTo(0, 0); render(); }   // keep: stay where you are, for tabs lower on a page
   document.addEventListener('click', e => {
     if (e.target.closest('.dd, .ddmenu, dialog, [data-adder], [data-act], .reply')) return;      // a dropdown, a dialog, a button, a box to type in: not a press on what lies under them
     const a = e.target.closest('a');
@@ -1419,6 +1493,7 @@
   let moreEye = null;
   function watchMore() {
     decorate();                                              // every time a page or a batch is drawn: mark what this member has liked and saved
+    selBar();                                                // and, for an administrator, offer to pick many of what is listed
     if (!('IntersectionObserver' in window)) return;
     if (moreEye) moreEye.disconnect();
     moreEye = new IntersectionObserver(seen => { for (const s of seen) if (s.isIntersecting) loadMore(s.target.querySelector('[data-more]')); }, { rootMargin: '0px 0px ' + Math.max(600, window.innerHeight) + 'px 0px' });

@@ -171,6 +171,20 @@ Nothing is edited in place. A change is a new version that voids the one before,
 - **Kept safe.** A user listed under `@HandleLocked` keeps its handle. A site, a user that types chains, a user the code finds by its id, and a user who still has posts are not removed. A removal that voids more than 25 links asks for the name to be typed, and one removal voids 3,000 links at most. A member's sealed contact is shown as sealed and is never changed here.
 - **Pictures.** An emoji or icon classes for everyone; the https address of an image for administrators.
 
+### Many at once
+
+On any page that lists users or posts an administrator has a **Select** button at the foot of the window. While selecting, a press on a row picks it (a second lets it go, "All on this page" picks every row), and one action is chosen for all of them. What can be chosen is read from the ledger: the entries of `@PlayerApps` for users and `@IdeaApps` for posts that this code can carry out, in the ledger's order and under the ledger's names, followed by the removals and the unlinking of the dropdowns.
+
+| On | Entries carried out |
+|---|---|
+| Users | Following Add, Following Remove (place under a user, take out from under it), User Title Replace, Add Prefix, Add Postfix, User Cover Update All, Update If None, Replace, Deleted Users |
+| Posts | Post Link Users, Post Unlink Users (a reference to a user, written into each post's text or taken out of it), Delete Post |
+| Rows that are links | Unlink |
+
+The other entries of those two lists are on the ledger and not carried out yet, so they are not offered. Each selected user or post is changed by the same function, and the same rules, as one at a time: its own chain, by the administrator who did it. What could not be changed is named with the reason and the rest goes on. A removal of many asks for their number to be typed. One request takes up to 200 (`POST /api/manage/bulk`).
+
+A user in a list carries its counts as a post does: followers, following and posts, each under the ledger's name for it. A visitor's counts are of Follow links, which everyone may see; an administrator's take in every type, as their lists do.
+
 ## Staying current
 
 Nothing the site shows is written into the code or kept for long. Every page and every API answer is read from the database when it is asked for, so a chain added through `mench.append()` from anywhere (the site, a script, a database client) is on the site at the next request.

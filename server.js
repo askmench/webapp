@@ -224,6 +224,18 @@ const APP_STATE = { home: ['live', '/'], login: ['live', '/login'], logout: ['li
   syncposts: ['retire', '', 'mench.rebuild() does this'], syncusers: ['retire', '', 'mench.rebuild() does this'], syncsearchindex: ['retire', '', 'Search runs inside the database now'], weights: ['retire', '', 'mench.recount() does this'],
   phpinfo: ['retire'], servertime: ['retire'], multiapply: ['retire', '', 'Marked for retirement in the old code'], syncgephi: ['retire'], cleanupdeletedideas: ['retire', '', 'An empty file'], graphcleanup: ['retire'] };
 
+// What a row about a user shows under the name, as a post shows its counts: how many follow it, how many it follows, and
+// how many posts it wrote. Everyone is told the Follow type; an administrator, who sees the whole of those two lists on a
+// profile, is told all of them (the types the ledger lists there, without the ones that mean "see less of").
+async function countsOf(ids, full) {
+  const list = [...new Set(ids.map(Number).filter(Boolean))], out = new Map();
+  if (!list.length) return out;
+  const types = full ? (await under(LEDGER.followers)).map(x => x.id).filter(t => ![social.TYPE.mute, social.TYPE.block, social.TYPE.seenUser].includes(t)) : [social.TYPE.follow];
+  for (const r of await q(`SELECT u.id, u.stats, (SELECT count(*) FROM mench.links l WHERE l.user_out = u.id AND l.type = ANY($2) AND l.post_in IS NULL AND l.post_out IS NULL) AS following,
+      (SELECT count(*) FROM mench.posts p WHERE p.creator = u.id) AS posts FROM mench.users u WHERE u.id = ANY($1)`, [list, types]))
+    out.set(Number(r.id), { followers: types.reduce((n, t) => n + Number((r.stats || {})[t] || 0), 0), following: Number(r.following), posts: Number(r.posts) });
+  return out;
+}
 const profileCounts = new Map();                            // a profile's post counts, remembered for a minute
 let statsMemo = { key: '', at: 0, data: null, busy: null }, aboutMemo = { key: '', at: 0, data: null };
 let countsMemo = { key: '', data: null };                    // the totals on the ledger page, counted again only when the pulse has moved
@@ -742,8 +754,8 @@ const api = {
       // a post this reader may not open is listed, since the link is theirs, but its words are kept back
       if (!admin) out.posts = out.posts.map(c => c.limited && c.author.id !== mine ? { ...c, title: '', text: '', known: [], locked: true } : c);
     } else if (k.shape === 'users') {
-      out.rows = page(await q(`SELECT x.id, x.handle, x.name, x.cover, (SELECT c.time FROM mench.chains c WHERE c.id = x.id) AS time FROM ${k.from}${cut} ${ORDER}`, e.args), 'id')
-        .map(r => ({ id: String(r.id), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '' }));
+      out.rows = page(await q(`SELECT x.id, x.id AS uid, x.handle, x.name, x.cover, (SELECT c.time FROM mench.chains c WHERE c.id = x.id) AS time FROM ${k.from}${cut} ${ORDER}`, e.args), 'id')
+        .map(r => ({ id: String(r.id), uid: Number(r.uid), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '' }));
     } else if (k.shape === 'ideas') {
       const rows = await q(`SELECT l.id, l.type, ${TIME}, a.hashtag AS from_tag, b.hashtag, ${TITLE('b.body')} AS title, ${admin ? 'true' : `(b.id IS NULL OR ${IS_OPEN.replace('p.id', 'b.id')} OR b.creator = ${Number(mine)})`} AS may
         FROM (SELECT l.* FROM ${k.from}${cut} ${ORDER}) l LEFT JOIN mench.posts a ON a.id = l.post_in LEFT JOIN mench.posts b ON b.id = l.post_out ORDER BY l.id DESC`, e.args);
@@ -756,12 +768,13 @@ const api = {
       const names = await lookup(rows.map(r => r.title));
       out.rows = page(rows, 'id').map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, hashtag: r.hashtag || '', title: named(r.title, names), chose: r.chose || '', other: r.other || '', sealed: seal.isSealed(r.value), value: shown(r.value) }));
     } else if (k.shape === 'between') {
-      const rows = await q(`SELECT l.id, l.type, l.value, ${TIME}, o.handle, o.name, o.cover, i.handle AS above FROM ${k.from}${cut} ${ORDER}`, e.args);
-      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', other: r.above, sealed: seal.isSealed(r.value), value: shown(r.value) }));
+      const rows = await q(`SELECT l.id, l.type, l.value, ${TIME}, o.id AS uid, o.handle, o.name, o.cover, i.handle AS above FROM ${k.from}${cut} ${ORDER}`, e.args);
+      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), uid: Number(r.uid), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', other: r.above, sealed: seal.isSealed(r.value), value: shown(r.value) }));
     } else {                                                                         // up, down: the users above this one, the users under it
-      const rows = await q(`SELECT l.id, l.type, l.value, l.num, ${TIME}, o.handle, o.name, o.cover FROM ${k.from}${cut} ${ORDER}`, e.args);
-      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', sealed: every && seal.isSealed(r.value), value: every ? shown(r.value) : '' }));
+      const rows = await q(`SELECT l.id, l.type, l.value, l.num, ${TIME}, o.id AS uid, o.handle, o.name, o.cover FROM ${k.from}${cut} ${ORDER}`, e.args);
+      out.rows = page(rows, 'id').map(r => ({ id: String(r.id), uid: Number(r.uid), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', sealed: every && seal.isSealed(r.value), value: every ? shown(r.value) : '' }));
     }
+    if (['users', 'up', 'down', 'between'].includes(k.shape)) { const cs = await countsOf(out.rows.map(r => r.uid), admin); out.rows = out.rows.map(r => ({ ...r, counts: cs.get(r.uid) })); }
     if (!paging && e.types.length) out.types = (await q(`SELECT l.type, count(*) AS n FROM ${k.from} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, e.args)).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
     return out;
   },
@@ -874,6 +887,7 @@ const api = {
       return [...m.values()].sort((a, b) => Number(b.tier) - Number(a.tier) || weight(b) - weight(a) || Number(b.id) - Number(a.id)); };
     const views = r => Number((r.stats || {})[T.start] || 0) + Number((r.stats || {})[T.cont] || 0);
     out.users = best(out.users, r => Number(r.posts)).slice(0, nU).map(u => ({ id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: String(u.bio || '').split('\n')[0], posts: Number(u.posts) }));
+    if (full) { const cs = await countsOf(out.users.map(u => u.id), admin); out.users = out.users.map(u => ({ ...u, counts: cs.get(u.id) })); }      // on the search page a user shows its counts, as a post does
     const cards = await present(best(out.posts, views).slice(0, nP));
     const snip = body => { const low = body.toLowerCase(); let at = -1; for (const w of words) { const i = low.search(new RegExp('(^|[^\\p{L}\\p{N}])' + w, 'u')); if (i >= 0 && (at < 0 || i < at)) at = i; }
       return at < 0 ? '' : (at > 40 ? '…' : '') + body.slice(Math.max(0, at - 40), at + 90).replace(/\s+/g, ' ').trim() + (at + 90 < body.length ? '…' : ''); };
@@ -1173,7 +1187,8 @@ async function signup(site, body, ip) {
 }
 // Managing users, posts and links by hand (manage.js). The users this code finds by id are kept from being removed there.
 const HELD = new Set([...Object.values(LEDGER), ...Object.values(WORDS), ...CHAIN_FIELD.keys(), ...Object.values(pub.KIND), ...Object.values(T), ...LIMITS, HOME.id, GUEST, ACTIVE, ANIMALS, EMAIL, PHONE, APPS_HOME, pub.POST, pub.VOID, pub.INCLUDE].filter(Boolean));
-const manage = require('./manage')({ pool, q, pub, seal, under, legend, freeHandle, holds: id => HELD.has(id) });
+const manage = require('./manage')({ pool, q, pub, seal, under, legend, freeHandle, holds: id => HELD.has(id),
+  sourceOf: async id => { const [p] = await q(`SELECT body FROM mench.posts WHERE id = $1`, [id]); return p ? named(p.body, await lookup([p.body])).replace(/^\n+/, '') : ''; } });
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN });      // like, save, follow, subscribe, mute, block, report
 for (const id of [...Object.values(social.TYPE), 12700]) HELD.add(id);     // the types those presses write are users the site reads by id, so they stay
 const looked = new Map();                                  // searches and suggestions: 240 a minute from one address
@@ -1355,12 +1370,14 @@ http.createServer(async (req, res) => {
             const done = what === 'user' && id && !verb ? await manage.saveUser(site, me, id, body)
               : what === 'user' && verb === 'remove' ? await manage.removeUser(site, me, id, body)
               : what === 'post' && verb === 'remove' ? await manage.removePost(site, me, id, body)
+              : what === 'bulk' && !id ? await manage.bulk(site, me, body)
               : what === 'link' && !id ? await manage.addLink(site, me, body)
               : what === 'link' && verb === 'remove' ? await manage.unlink(site, me, id)
               : undefined;
             if (done === undefined) return json(res, 404, { error: 'No such address' });
             beat.at = 0;                                                             // the server's own write: read the pulse again for the very next answer
-            console.log('[manage] member ' + me.id + ' ' + (verb || (what === 'link' ? 'linked' : 'saved')) + ' ' + what + ' ' + (id || done.link || '') + ' in ' + done.chains + ' chains');
+            console.log('[manage] member ' + me.id + ' ' + (what === 'bulk' ? 'bulk on ' + (Array.isArray(body.ids) ? body.ids.length : 0) + ' ' + String(body.on).replace(/[^a-z]/g, '') + ': ' + done.done + ' changed, ' + done.skipped.length + ' left,'
+              : (verb || (what === 'link' ? 'linked' : 'saved')) + ' ' + what + ' ' + (id || done.link || '')) + ' in ' + done.chains + ' chains');
             return json(res, 200, done);
           } catch (e) {
             if (e instanceof manage.Refuse) return json(res, 403, { ok: false, error: e.message });

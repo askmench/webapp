@@ -634,3 +634,25 @@ code.hash { font: 400 12px/1.5 var(--mono); overflow-wrap: anywhere; }
 .prof .top .btn[aria-pressed="true"] .ic, .prof .top .btn[aria-pressed="true"] i { margin-right: -2px; }
 .ddmenu [aria-checked="true"] > i, .ddmenu [aria-checked="true"] > .ic { color: var(--green); }
 @media (max-width: 520px) { .reply { grid-template-columns: minmax(0, 1fr) auto; } .reply > .av { display: none; } }
+
+/* ---------- a user's counts under its name, and picking many rows at once ---------- */
+.acts.u { justify-content: flex-start; gap: 22px; margin-top: 6px; }
+.acts.u span { display: inline-flex; align-items: center; gap: 6px; }
+.acts.u .ic, .acts.u i { opacity: .8; }
+.selbar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 25; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 20px); padding: 8px 10px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 8px 28px rgba(0, 0, 0, .18); }
+.selbar b { padding: 0 6px 0 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.selbar .field { width: auto; min-width: 0; max-width: 240px; min-height: 32px; padding: 4px 10px; border-radius: 999px; }
+.selbar .btn { white-space: nowrap; }
+body.selecting #main .row, body.selecting #main article.post { cursor: copy; }
+body.selecting #main .row .dd, body.selecting #main article.post .dd { visibility: hidden; }
+#main .picked, #main .picked > .rel, #main .picked > a.post { background: color-mix(in srgb, var(--blue) 12%, transparent); }
+#main .picked { box-shadow: inset 4px 0 0 var(--blue); }
+.dlg .left { margin: 0; padding: 0 0 0 18px; display: grid; gap: 6px; max-height: 40vh; overflow: auto; font-size: 14px; }
+@media (max-width: 690px) {
+  .selbar { left: 8px; right: 8px; bottom: 66px; transform: none; max-width: none; gap: 6px; padding: 6px; }
+  .selbar b { padding: 0 2px 0 8px; }
+  .selbar .field { flex: 1; max-width: none; }
+  .selbar [data-sel=all] { font-size: 0; } .selbar [data-sel=all]::after { content: 'All'; font-size: 14px; }
+  .selbar:has([data-sel=on]) { left: auto; right: 84px; }
+  body.selecting .fab { display: none; }
+}

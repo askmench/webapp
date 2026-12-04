@@ -17,11 +17,22 @@ const USER = 12274, POST = 12273, VOID = 44395, INCLUDE = 4230;
 const DROPDOWNS = 14980;                                     // @Dropdowns: lists the eight dropdowns
 const WHERE = { 11047: 'post', 14955: 'postLink', 32069: 'postView', 28787: 'postUser', 12887: 'user', 14956: 'userLink', 32070: 'userView', 28792: 'userPost' };
 const DOES = { 31912: 'editUser', 31911: 'editPost', 44335: 'treeMap', 10673: 'unlink', 42649: 'removeUser', 42648: 'removePost', 3445693: 'history' };   // the entries this code knows how to carry out
+// Bulk: the ledger lists what can be done to many users at once (@PlayerApps, "User Apps") and to many posts at once
+// (@IdeaApps, "Post Mass Updates"). These are the entries of those two lists this code carries out, and what each asks for.
+const BULK_LISTS = { users: 4997, posts: 12589 };
+const BULK = {
+  5981: { does: 'under', ask: ['user'] }, 5982: { does: 'notUnder', ask: ['user'] },
+  4998: { does: 'namePrefix', ask: ['text'] }, 4999: { does: 'namePostfix', ask: ['text'] }, 5000: { does: 'nameReplace', ask: ['find', 'with'] },
+  5943: { does: 'cover', ask: ['cover'] }, 12318: { does: 'coverIfNone', ask: ['cover'] }, 10625: { does: 'coverReplace', ask: ['find', 'with'] },
+  12591: { does: 'mention', ask: ['user'] }, 12592: { does: 'unmention', ask: ['user'] } };
+// and the entries of the dropdowns that also work on many: removing, and unlinking
+const BULK_ALSO = { users: [[42649, 'removeUser']], posts: [[42648, 'removePost']], links: [[10673, 'unlink']] };
+const MANY = 200;                                            // the most one bulk action takes
 const LOCKED = 42125;                                        // @HandleLocked: an address or the code depends on the handle of a user listed here
 const DOMAINS = 14870;                                       // @chainuserdomain: a user listed here with a host name is a site
 const CONTACT = [3288, 4783];                                // @EmailAddress, @Phone: a member's sealed contact, written when they sign in or sign up
 const SECRET = [30860, 30859, 44355, 44354];                 // fields that once held service secrets. Those live in the server's settings; nothing is written here
-const OWN = new Set([DROPDOWNS, LOCKED, DOMAINS, ...CONTACT, ...SECRET, ...Object.keys(WHERE).map(Number), ...Object.keys(DOES).map(Number)]);   // the users this file finds by id
+const OWN = new Set([DROPDOWNS, LOCKED, DOMAINS, ...CONTACT, ...SECRET, ...Object.keys(WHERE).map(Number), ...Object.keys(DOES).map(Number), ...Object.keys(BULK).map(Number), ...Object.values(BULK_LISTS)]);   // the users this file finds by id
 const MOST = 3000;                                           // the most links one removal may void
 const TYPED = 25;                                            // a removal that voids more links than this asks for the name to be typed
 
@@ -30,7 +41,7 @@ const isEmoji = c => c.length <= 16 && !/[\w<>&"'\s]/.test(c);
 const line = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const N = Number;
 
-module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () => false }) => {
+module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () => false, sourceOf = null }) => {
   const { Say } = pub;
   class Refuse extends Say {}                                // not theirs to do: answered as 403 rather than 400
   const admin = me => { if (!me || !me.admin) throw new Refuse('Only an administrator can do that'); };
@@ -71,6 +82,15 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
       if (!key) continue;
       out[key] = { id: d.id, name: d.name, cover: d.cover, items: (await under(d.id)).filter(e => DOES[e.id]).map(e => ({ id: e.id, name: e.name, cover: e.cover, does: DOES[e.id] })) };
     }
+    // what can be done to many at once, for the bar that appears when rows are selected
+    const named = new Map((await q(`SELECT id, name, cover FROM mench.users WHERE id = ANY($1)`, [Object.values(BULK_ALSO).flat().map(x => x[0])])).map(r => [N(r.id), r]));
+    out.bulk = {};
+    for (const kind of ['users', 'posts', 'links']) {
+      const list = BULK_LISTS[kind] ? (await under(BULK_LISTS[kind])).filter(e => BULK[e.id]).map(e => ({ id: e.id, name: e.name, cover: e.cover, does: BULK[e.id].does, ask: BULK[e.id].ask })) : [];
+      const also = BULK_ALSO[kind].filter(([id]) => named.has(id)).map(([id, does]) => ({ id, name: named.get(id).name, cover: named.get(id).cover || '', does, ask: [] }));
+      out.bulk[kind] = [...list, ...also];
+    }
+    out.many = MANY;
     return out;
   }
 
@@ -272,5 +292,76 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
     });
   }
 
-  return { Refuse, menus, userEditor, saveUser, addLink, unlink, removalOf, removeUser, removePost, MOST, TYPED };
+  /* ---------- many at once ---------- */
+  // One action on up to 200 users, posts or links. Each is changed on its own, by the same rules as one at a time, so one
+  // that cannot be changed is left as it was and named in the answer with the reason. Administrators only.
+  async function bulk(site, me, body) {
+    admin(me);
+    const kind = ['users', 'posts', 'links'].includes(body.on) ? body.on : null, action = N(body.action);
+    const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).map(x => String(x).replace(/^[@#]/, '')).filter(x => (kind === 'links' ? /^\d{1,18}$/ : /^[A-Za-z0-9]{1,55}$/).test(x)))];      // users by handle, posts by hashtag, links by id
+    const entry = kind && (await menus()).bulk[kind].find(e => e.id === action);
+    if (!entry) throw new Say('That is not something that can be done to many at once here');
+    if (!ids.length) throw new Say('Nothing is selected');
+    if (ids.length > MANY) throw new Say('That is more than ' + MANY + ' at once. Do it in parts');
+    const text = k => String(body[k] ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, 400);
+    const other = entry.ask.includes('user') ? await findUser(q, text('user')) : null;
+    if (entry.ask.includes('user') && !other) throw new Say((text('user') || 'That user') + ' does not exist. Type @handle');
+    if ((entry.ask.includes('text') && !text('text')) || (entry.ask.includes('find') && !text('find'))) throw new Say('Fill in what to ' + (entry.ask.includes('find') ? 'find' : 'add'));
+    if (/^remove/.test(entry.does) && String(body.confirm ?? '').trim() !== String(ids.length)) throw new Say('Type ' + ids.length + ' to remove ' + ids.length);
+    const out = { ok: true, action: entry.name, done: 0, same: 0, chains: 0, skipped: [] };
+    const skip = (name, why) => { if (out.skipped.length < 50) out.skipped.push({ name, why }); else out.more = (out.more || 0) + 1; };
+    for (const id of ids) {
+      let name = '#' + id;
+      try {
+        let r = null;
+        if (kind === 'links') {
+          name = 'link ' + id; r = await unlink(site, me, id);
+        } else if (kind === 'users') {
+          const u = await findUser(q, id);
+          if (!u) { skip('user ' + id, 'It no longer exists'); continue; }
+          name = '@' + u.handle;
+          const was = { handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '' }, save = now => saveUser(site, me, String(u.id), { ...was, ...now });
+          const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const uid = String(u.id);
+          if (entry.does === 'removeUser') r = await removeUser(site, me, uid, { confirm: name });
+          else if (entry.does === 'under') r = await addLink(site, me, { of: uid, side: 'above', who: '@' + other.handle });
+          else if (entry.does === 'notUnder') {
+            const links = (await q(`SELECT id FROM mench.links WHERE user_in = $1 AND user_out = $2 AND post_in IS NULL AND post_out IS NULL`, [other.id, u.id])).map(x => x.id);
+            if (!links.length) { out.same++; continue; }
+            r = { chains: 0 }; for (const l of links) r.chains += (await unlink(site, me, l)).chains;
+          }
+          else if (entry.does === 'namePrefix') r = await save({ name: (text('text') + ' ' + was.name) });
+          else if (entry.does === 'namePostfix') r = await save({ name: (was.name + ' ' + text('text')) });
+          else if (entry.does === 'nameReplace') r = await save({ name: was.name.replace(new RegExp(esc(text('find')), 'gi'), () => text('with')) });
+          else if (entry.does === 'cover') r = await save({ cover: text('cover') });
+          else if (entry.does === 'coverIfNone') r = was.cover ? { chains: 0 } : await save({ cover: text('cover') });
+          else if (entry.does === 'coverReplace') r = await save({ cover: was.cover.split(text('find')).join(text('with')) });
+        } else {
+          const p = await findPost(q, id);
+          if (!p) { skip('post ' + id, 'It no longer exists'); continue; }
+          name = '#' + p.hashtag;
+          const pid = String(p.id);
+          if (entry.does === 'removePost') r = await removePost(site, me, pid, { confirm: name });
+          else {
+            // A post's references are written in its text, so that is where one is added or taken away: a line of its
+            // own, "@handle". A post whose text and links have drifted apart (as some older ones have) is left alone,
+            // because saving it would change more than was asked.
+            const src = await sourceOf(pid), line = new RegExp('^\\s*@' + other.handle + '(?![A-Za-z0-9])[^\\n]*$', 'im');
+            const next = entry.does === 'mention' ? (line.test(src) ? src : src.replace(/\s+$/, '') + '\n@' + other.handle) : src.split('\n').filter(l => !line.test(l)).join('\n');
+            if (next === src) { out.same++; continue; }
+            const pv = await pub.preview(q, next, me, pid), fresh = pv.refs.filter(x => x.state === 'new').length;
+            if (!pv.editing || pv.problems.length || (entry.does === 'mention' ? pv.removes.length !== 0 || fresh !== 1 : pv.removes.length !== 1 || fresh !== 0)) { skip(name, 'Its text and its links differ. Open it in the Post Editor'); continue; }
+            r = await pub.publish(pool, q, { site, me, text: next, edit: pid });
+          }
+        }
+        if (r && r.chains) { out.done++; out.chains += r.chains; } else out.same++;
+      } catch (e) {
+        if (!(e instanceof Say)) throw e;
+        skip(name, e.message);
+      }
+    }
+    return out;
+  }
+
+  return { Refuse, menus, userEditor, saveUser, addLink, unlink, removalOf, removeUser, removePost, bulk, MOST, TYPED, MANY };
 };
