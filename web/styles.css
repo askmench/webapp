@@ -201,11 +201,14 @@ a.post { display: grid; }
    where nothing is written. The two columns are 910px wide together and centred, so the stops are measured from the middle. */
 #backdrop::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0, 0, 0, .6) 0, rgba(0, 0, 0, .5) calc(50% - 455px), rgba(0, 0, 0, .42) calc(50% - 255px), rgba(0, 0, 0, .16) calc(50% - 140px), rgba(0, 0, 0, .12) 100%); }
 body.lit #backdrop { display: block; }
-body.lit .main { border-color: transparent; }
+/* On a home page with a picture the column runs on for one more window below the last post, so a reader can scroll every
+   post out of sight and see the whole picture or video. */
+body.lit .main { border-color: transparent; padding-bottom: 100vh; padding-bottom: 100dvh; }
 /* Over a picture the site's name stands on a soft pool of shade, so it reads over a bright sky as well as a dark one. The pool
-   is wider than the column and fades to nothing on every side, so it has no edge of its own. Below the description the page
-   stays open, to show the picture, and the posts begin towards the foot of the window. */
-body.lit .hero { position: relative; background: none; min-height: clamp(420px, 62vh, 660px); text-shadow: 0 1px 3px rgba(0, 0, 0, .55), 0 2px 22px rgba(0, 0, 0, .7); }
+   is wider than the column and fades to nothing on every side, so it has no edge of its own. The posts follow straight after
+   the description, with a small margin. */
+body.lit .hero { position: relative; background: none; text-shadow: 0 1px 3px rgba(0, 0, 0, .55), 0 2px 22px rgba(0, 0, 0, .7); }
+body.lit .hero > div { padding-bottom: 28px; }
 body.lit .hero::before { content: ""; position: absolute; z-index: -1; pointer-events: none; left: -260px; right: 0; top: -40px; height: 420px;
   background: radial-gradient(closest-side, rgba(0, 0, 0, .42), rgba(0, 0, 0, .22) 55%, rgba(0, 0, 0, 0)); }
 /* The feed on a home page is a pane you can see through: tinted lightly at its top and deeper below, so the picture or video
@@ -231,7 +234,7 @@ body.lit .tabbar { background: rgba(0, 0, 0, .46); border-top-color: rgba(255, 2
 body.lit .tabbar a { color: rgba(255, 255, 255, .88); }
 body.lit .fab { background: #fff; color: #000; }
 /* on a phone there is no menu beside the content, so the logo starts just under the top edge */
-@media (max-width: 690px) { #backdrop::after { background: rgba(0, 0, 0, .34); } body.lit .hero { min-height: 52vh; } .hero > div { padding-top: max(24px, calc(env(safe-area-inset-top) + 14px)); } }
+@media (max-width: 690px) { #backdrop::after { background: rgba(0, 0, 0, .34); } .hero > div { padding-top: max(24px, calc(env(safe-area-inset-top) + 14px)); } }
 
 /* ---------- writing a post ---------- */
 .head h1 > .btn { margin-left: auto; }
