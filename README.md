@@ -93,6 +93,19 @@ To the members in `ADMINS` the same address is also `@history`, the app that rea
 - **Indexes.** The page is the one place that reads `mench.chains` itself, so the ledger carries ten more indexes for it (about 130 MB beside a ledger of 800,000 chains): type, creator, domain and time, each ending with the chain id so a narrowed list is read already in order; the four places where a chain names a user or a post; the length of the value; and, where the database has `pg_trgm`, the words inside values. They are in `db/schema.sql`, and the server creates the missing ones at its start.
 - **Its own connections.** These reads go through two database connections of their own, and the database stops any of them after five seconds, so an administrator browsing the ledger cannot slow the rest of the site. A list that takes too long says so and asks to be narrowed.
 
+## A home page chosen on the ledger
+
+A site's home page is its name, its words, its background and the posts it pins. Which page it wears is on the ledger too: a site listed under an entry of `@HomePageTheme` wears that entry.
+
+`@HomeTree` (written once by `registry.js`, with Mench's own site under it) opens a site on its posts as a tree to walk. The site stands at the root, as the user it is. The posts it pins are its first branches, and each post branches into the posts it leads to. One node is "here": what it leads to is named beside it, and a press steps there. The way walked is drawn in yellow and listed beside the tree, where a step back is a press as well. The arrow keys walk it too. A site with one pinned post opens on that post.
+
+- **Give a site this home, or take it away.** On `@HomeTree`'s profile, add the site under it or unlink it (see "Managing by hand"). The change shows within five minutes.
+- **Grow the tree.** Pin posts to the site, or reference more posts from the ones in it. Nothing is drawn that is not a post on the ledger, and a post behind a limit is left out with everything after it.
+- **The words.** The line under the site's name is the first line of `@HomeTree`'s description. The button to `/about` says the name of `@LearnMore`. Rename either on the ledger and the page follows.
+- `GET /api/forest` answers the tree for the site asked: `{ roots, posts: { hashtag: { title, text, by, next } } }`. The About page shows the same tree under "Posts that lead somewhere".
+
+A reader who asked their device for less motion gets the tree standing still.
+
 ## Lists
 
 - **They go on by themselves.** Where a list has more (a profile's posts and links, a post's links, the home feed, the chains on the ledger page), the next batch loads when the reader comes within a window's height of its end. There is nothing to press; the button stays in the page for a browser that cannot watch the scroll.

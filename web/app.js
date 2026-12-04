@@ -643,7 +643,7 @@
     const wrote = (mark, name, type, says) => '<li><code class="mk">' + esc(mark) + '</code><div><b>' + esc(name) + '</b> <span class="dim">' + esc(type) + '</span><br><span class="dim">' + says + '</span></div></li>';
     const pt = (term, says) => '<div><dt>' + term + '</dt><dd>' + says + '</dd></div>';
     const sec = (id, title, body) => '<section id="' + id + '"><h2>' + title + '</h2>' + body + '</section>';
-    const start = ME ? '<a class="btn" href="/new">' + esc(W('NewIdea')) + '</a><a class="btn line" href="/explore">' + esc(W('Search')) + '</a>' : '<a class="btn" href="/explore">' + esc(W('Search')) + '</a><a class="btn line" href="/login">' + esc(W('login')) + '</a>';
+    const start = ME ? '<a class="btn" href="/new">' + esc(W('NewIdea')) + '</a><a class="btn line" href="/explore">' + esc(W('Search')) + '</a>' : '<a class="btn" href="/login">' + esc(W('login')) + '</a><a class="btn line" href="/explore">' + esc(W('Search')) + '</a>';
     return '<div class="head"><h1><span class="apn">' + pic('about') + esc(W('about')) + '</span></h1><nav class="chips jump" aria-label="On this page">' + PARTS.map(([id, label], i) => '<a href="#' + id + '" data-jump="' + id + '"' + (i ? '' : ' aria-current="true"') + '>' + esc(id === 'signs' ? W('posts') + ' and ' + W('users') : id === 'apps' ? W('apps') : label) + '</a>').join('') + '</nav></div>'
       + '<article class="about">'
       + '<section class="lede" id="overview"><h2>One ledger. Two signs. Four links.</h2>'
@@ -652,6 +652,7 @@
         + '<h3>What it gives someone who makes things</h3><dl class="pts">'
         + pt('An address for every idea', 'A post is not lost down a feed. It has one name and one address, on every site that runs Mench. Link to it, reply to it, build on it.')
         + pt('A way to lead people', 'Join posts into a sequence: a lesson, a sign-up, a guide. Readers take it one step at a time, and you decide what comes next.')
+        + pt('People around it', esc(W('Follow')) + ' someone and their posts come to you. Under every post: ' + esc(W('PublicReply')) + ', ' + esc(W('VoteUp')) + ' and ' + esc(W('Save')) + '.')
         + pt('Questions with answers', 'A step can offer choices or ask for a written answer. Its author gets a sheet with a row for each person and a column for each question.')
         + pt('A say in who reads', 'A post is open to everyone unless you open it only to the people under a group you name.')
         + pt('Work that stays yours', 'Your posts sit on an open ledger in a format anyone can read, and Mench can run under your own domain, name and logo.')
@@ -667,7 +668,10 @@
         + '<span class="mv" aria-hidden="true">from a post <code>#</code></span>' + cell('ideas') + cell('mentions') + '<span class="mv" aria-hidden="true">from a user <code>@</code></span>' + cell('views') + cell('follows') + '</div>'
         + '<p class="dim">Each kind has its own types, ' + n(a.kinds.reduce((sum, k) => sum + k.types.length, 0)) + ' in all. A type is itself a user on the ledger, so a new one can be added without changing the code. Every name in this table is the ledger\'s own. <a class="u" href="/stats">See every type with its count on ' + esc(W('stats')) + '.</a></p>')
       + sec('sequences', 'Posts that lead somewhere',
-        '<p>When a post references another post, that post becomes its next step. A few posts joined this way are a sequence, and a sequence can branch.</p>' + SEQ_FIG
+        '<p>When a post references another post, that post becomes its next step. A few posts joined this way are a sequence, and a sequence can branch.</p>'
+        // the site's own tree to walk, as on a home page under @HomeTree; a site with nothing pinned gets the drawing instead
+        + (aboutForest ? '<div class="grove inset" id="abtree"><div class="trail" aria-live="polite"></div><div class="canopy" role="group" aria-label="' + esc((word('HomeTree') || {}).about || SITE.name) + '" tabindex="-1"><svg class="edges" aria-hidden="true"></svg></div></div>'
+          + '<p class="dim">These are posts on ' + esc(SITE.name) + ', read from the ledger as you look. Press one to step to it; the list above the tree is the way you came.</p>' : SEQ_FIG)
         + '<dl class="pts">' + pt(esc(W('start')) + ', then ' + esc(W('NextStep')), 'Opening a post puts you on its path. One step fills the page at a time.')
         + pt('Choices', 'A step can end in options, and each option leads its own way.')
         + pt(esc(W('doc')), 'Any sequence also reads from top to bottom as a single page, at ' + c('/doc/') + ' followed by its hashtag.')
@@ -714,7 +718,7 @@
         + '<p class="row">' + start + '</p>')
       + '</article>';
   }
-  let aboutShape = '', spy = null;
+  let aboutShape = '', aboutForest = null, spy = null;
   const shapeOfAbout = a => JSON.stringify([a.kinds.map(k => [k.name, k.about, k.types.map(t => [t.name, t.mark])]), a.example, a.works, a.soon, !!a.sealed]);
   async function aboutTick() {
     if (document.hidden || route()[0] !== 'about') return;
@@ -1140,6 +1144,155 @@
       + (!r.users.length && !r.posts.length ? empty('No results', 'Nothing matches “' + t + '”. Try fewer or different words.') : '');
   }
 
+  /* ---------- a home page that is a tree to walk (a site the ledger lists under @HomeTree) ----------
+     The site stands at the root as the user it is, a circle. The posts it pins are its first branches, squares, and each
+     post branches into the posts it leads to. One node is "here": the posts it leads to are named beside it, and a press on
+     one steps there. The way walked is drawn in yellow and listed beside the tree, where a step back is a press too.
+     Everything named is a post on the ledger; nothing is drawn that is not there. */
+  const grove = { path: null, grown: false, stop: null }, aboutGrove = { path: null, grown: false, stop: null };      // where the reader is in each tree: the home page's, and the one on the About page
+  function groveHtml(forest) {
+    const hint = (word('HomeTree') || {}).about || '', more = word('LearnMore');
+    return '<section class="grove' + (ME ? ' brief' : '') + '" id="grove">'
+      + '<div class="hero"><div>' + avatar({ cover: SITE.logo, name: SITE.name }, 'l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p>'
+      + '<div class="go">' + (more ? '<a class="btn" href="/about">' + esc(more.name) + icon('arrow-right') + '</a>' : '') + (ME ? '' : '<a class="btn line" href="/login">' + esc(W('login')) + '</a>') + '</div></div></div>'
+      + '<div class="trail" id="trail" aria-live="polite"></div>'
+      + '<div class="canopy" id="canopy" role="group" aria-label="' + esc(hint || SITE.name) + '" tabindex="-1"><svg class="edges" aria-hidden="true"></svg></div>'
+      + '<a class="down" href="#feed" data-down aria-label="' + esc(W('posts')) + '">' + icon('chevron-down') + '</a></section>';
+  }
+  function groveStart(forest, sec, grove) {
+    const box = sec && sec.querySelector('.canopy'), trail = sec && sec.querySelector('.trail'), svg = box && box.querySelector('svg'), inset = !!sec && sec.classList.contains('inset');
+    if (!box || !svg) return;
+    if (grove.stop) grove.stop();
+    const P = forest.posts, hint = (word('HomeTree') || {}).about || '', calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches, NS = 'http://www.w3.org/2000/svg';
+    const kids = path => path.length ? ((P[path[path.length - 1]] || { next: [] }).next.filter(t => P[t] && !path.includes(t))) : forest.roots.filter(t => P[t]);
+    const ok = path => Array.isArray(path) && path.every((t, i) => kids(path.slice(0, i)).includes(t));
+    let path = ok(grove.path) ? grove.path : forest.roots.length === 1 ? [forest.roots[0]] : [];      // a site with one pinned post opens on it
+    const idOf = p => p.join('/'), nodes = new Map(), edges = new Map(), at = new Map();               // what is drawn, by the path that leads to it
+    let frame = 0, want = new Map(), lines = [];
+    // where everything stands for the node that is "here": the step before it to the left, what it leads to on the right
+    function layout() {
+      const Wd = box.clientWidth, Hd = box.clientHeight, small = Wd < 560, out = new Map(), ln = [];
+      const first = kids(path), few = first.length <= 4, pad = parseFloat(getComputedStyle(box).paddingBottom) || 0;      // a few choices are drawn large
+      const xNow = small ? 42 : 96, x1 = xNow + (small ? 66 : 150), lw = Math.max(110, Math.min(few ? 300 : 340, Wd - x1 - 40 - (small ? 44 : few ? 64 : 110)));
+      const xs = [xNow, x1, x1 + 40 + lw + (small ? 4 : 26)]; while (xs.length < 5 && xs[xs.length - 1] + 56 < Wd - 14) xs.push(xs[xs.length - 1] + 56);
+      const SLOT = few ? (small ? 74 : 104) : small ? 50 : 54, FAR = few ? 22 : 15, cy = (Hd - pad) / 2;
+      box.style.setProperty('--lw', lw + 'px'); box.classList.toggle('few', few);
+      if (path.length) { const pp = path.slice(0, -1); out.set(idOf(pp), { path: pp, x: small ? -24 : xNow - 120, y: cy, role: 'past', r: 7 }); ln.push([idOf(pp), idOf(path), 'walked']); }
+      out.set(idOf(path), { path, x: xNow, y: cy, role: 'here', r: path.length ? 20 : 26 });
+      const size = (p, level) => { const k = level < xs.length - 1 ? kids(p) : []; return Math.max(level === 1 ? SLOT : FAR, k.reduce((sum, t) => sum + size([...p, t], level + 1), 0)); };
+      const total = first.reduce((sum, t) => sum + size([...path, t], 1), 0), fit = Math.min(1, (Hd - pad - 12) / Math.max(1, total));
+      const place = (p, level, top) => {
+        const h = size(p, level) * fit, k = level < xs.length - 1 ? kids(p) : [];
+        out.set(idOf(p), { path: p, x: xs[level], y: top + h / 2, role: level === 1 ? 'next' : 'far', r: level === 1 ? (few ? 12 : 9) : 4, leaf: !kids(p).length, i: out.size });
+        ln.push([idOf(p.slice(0, -1)), idOf(p), level === 1 ? 'choice' : 'far']);
+        let y = top + (h - k.reduce((sum, t) => sum + size([...p, t], level + 1), 0) * fit) / 2;
+        for (const t of k) { place([...p, t], level + 1, y); y += size([...p, t], level + 1) * fit; }
+      };
+      let y = cy - total * fit / 2;
+      for (const t of first) { place([...path, t], 1, y); y += size([...path, t], 1) * fit; }
+      box.classList.toggle('tight', SLOT * fit < 40);
+      return [out, ln];
+    }
+    const curve = (a, b) => { const x0 = a.x + a.r + 3, x1 = b.x - b.r - 3, mx = (x0 + x1) / 2; return 'M' + x0.toFixed(1) + ' ' + a.y.toFixed(1) + 'C' + mx.toFixed(1) + ' ' + a.y.toFixed(1) + ' ' + mx.toFixed(1) + ' ' + b.y.toFixed(1) + ' ' + x1.toFixed(1) + ' ' + b.y.toFixed(1); };
+    function paint() {
+      for (const [id, el] of nodes) { const p = at.get(id); if (p) { el.style.transform = 'translate(' + (p.x - p.r).toFixed(1) + 'px,' + p.y.toFixed(1) + 'px) translateY(-50%)'; el.style.opacity = p.o.toFixed(3); } }
+      for (const [key, el] of edges) { const [a, b] = key.split('>'), pa = at.get(a), pb = at.get(b); if (pa && pb) { el.setAttribute('d', curve(pa, pb)); el.style.opacity = Math.min(pa.o, pb.o).toFixed(3); } }
+    }
+    function signals() {                                     // a point of light runs along each way that can be taken from here
+      svg.querySelectorAll('.sig').forEach(x => x.remove());
+      if (calm) return;
+      let i = 0;
+      for (const [a, b, kind] of lines) if (kind === 'choice' && edges.has(a + '>' + b)) {
+        const dot = document.createElementNS(NS, 'circle'), move = document.createElementNS(NS, 'animateMotion');
+        dot.setAttribute('r', '2.4'); dot.setAttribute('class', 'sig');
+        move.setAttribute('dur', '2.8s'); move.setAttribute('begin', (-0.45 * i++).toFixed(2) + 's'); move.setAttribute('repeatCount', 'indefinite'); move.setAttribute('path', edges.get(a + '>' + b).getAttribute('d'));
+        dot.appendChild(move); svg.appendChild(dot);
+      }
+    }
+    function draw(grow) {
+      const [next, ln] = layout(), here = at.get(idOf(path)) || { x: next.get(idOf(path)).x, y: next.get(idOf(path)).y };
+      want = next; lines = ln;
+      // nodes: one button for each, made once and moved
+      for (const [id, w] of next) {
+        let el = nodes.get(id);
+        const post = w.path.length ? P[w.path[w.path.length - 1]] : null, title = post ? post.title : SITE.name;
+        if (!el) {
+          el = document.createElement('button'); el.type = 'button'; el.dataset.node = id;
+          el.innerHTML = '<span class="g">' + (post ? '' : avatar({ cover: SITE.logo, name: SITE.name })) + '</span><span class="lb"></span>';
+          el.querySelector('.lb').textContent = title;
+          box.appendChild(el); nodes.set(id, el);
+          const from = at.get(idOf(w.path.slice(0, -1))) || here;                       // a new node grows out of the one it follows
+          at.set(id, { x: from.x, y: from.y, r: w.r, o: 0 });
+        }
+        el.className = 'nd ' + (post ? 'npost ' : 'nsite ') + w.role + (w.leaf ? ' leaf' : ''); el.removeAttribute('aria-hidden');
+        el.style.setProperty('--i', w.i || 0);
+        el.tabIndex = w.role === 'far' ? -1 : 0;
+        el.setAttribute('aria-label', w.role === 'here' ? title + (post ? '. Open this post' : '') : w.role === 'past' ? 'Back to ' + title : title);
+        if (w.role === 'here') el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current');
+      }
+      // the order in the page is the order on the screen, so the Tab key walks it as the eye does: back, here, the choices from the top
+      const rank = { past: 0, here: 1, next: 2, far: 3 }, order = [...next].sort((a, b) => rank[a[1].role] - rank[b[1].role] || a[1].y - b[1].y).map(x => nodes.get(x[0])), held = document.activeElement;
+      order.forEach((el, i) => { const before = box.children[i + 1] || null; if (before !== el) box.insertBefore(el, before); });      // children[0] is the drawing of the links
+      if (held && held !== document.activeElement && box.contains(held)) held.focus({ preventScroll: true });
+      for (const [a, b, kind] of ln) { const key = a + '>' + b; let el = edges.get(key); if (!el) { el = document.createElementNS(NS, 'path'); svg.insertBefore(el, svg.firstChild); edges.set(key, el); } el.setAttribute('class', kind); }
+      const keep = new Set(ln.map(l => l[0] + '>' + l[1]));
+      for (const [id, el] of nodes) if (!next.has(id)) { el.className = 'nd gone'; el.tabIndex = -1; el.setAttribute('aria-hidden', 'true'); }      // on its way out: not a choice any more
+      svg.querySelectorAll('.sig').forEach(x => x.remove());
+      // then everything moves to where it now stands; what is no longer in sight fades where it is
+      const from = new Map([...at].map(([id, p]) => [id, { ...p }])), t0 = performance.now(), DUR = calm ? 0 : 620;
+      const delay = id => grow && !calm ? Math.max(0, (id ? id.split('/').length : 0) - path.length) * 150 : 0;
+      cancelAnimationFrame(frame);
+      const tick = now => {
+        let busy = false;
+        for (const [id, p] of from) {
+          const w = next.get(id), t = DUR ? Math.min(1, Math.max(0, (now - t0 - delay(id)) / DUR)) : 1, e = 1 - Math.pow(1 - t, 3);
+          if (t < 1) busy = true;
+          at.set(id, w ? { x: p.x + (w.x - p.x) * e, y: p.y + (w.y - p.y) * e, r: p.r + (w.r - p.r) * e, o: p.o + (1 - p.o) * e } : { ...p, o: p.o * (1 - e) });
+        }
+        paint();
+        if (busy) return void (frame = requestAnimationFrame(tick));
+        for (const [id, el] of nodes) if (!next.has(id)) { el.remove(); nodes.delete(id); at.delete(id); }
+        for (const [key, el] of edges) if (!keep.has(key)) { el.remove(); edges.delete(key); }
+        signals();
+      };
+      frame = requestAnimationFrame(tick);
+      // beside the tree: the way walked, and what the post that is "here" says
+      const post = path.length ? P[path[path.length - 1]] : null, steps = [[], ...path.map((t, i) => path.slice(0, i + 1))], shown = steps.length > 5 ? [steps[0], null, ...steps.slice(-3)] : steps;
+      trail.innerHTML = '<ol class="crumbs">' + shown.map(s => s === null ? '<li class="gap" aria-hidden="true">…</li>'
+        : '<li class="' + (s.length ? 'npost' : 'nsite') + (s.length === path.length ? ' here' : '') + '"><button type="button" data-step="' + esc(idOf(s)) + '"' + (s.length === path.length ? ' aria-current="step"' : '') + '>' + esc(s.length ? P[s[s.length - 1]].title : SITE.name) + '</button></li>').join('') + '</ol>'
+        + '<p class="said">' + esc(post ? post.text : hint) + '</p>'
+        + (post ? '<a class="open" href="/' + esc(path[path.length - 1]) + '">' + icon('arrow-right') + '<span>#' + esc(path[path.length - 1]) + '</span></a>' : '');
+      const row = trail.querySelector('.crumbs'); row.scrollLeft = row.scrollWidth;
+    }
+    const step = to => { if (!ok(to)) return; path = to; grove.path = to; draw(false); };
+    const onClick = e => {
+      if (e.target.closest('[data-down]')) { e.preventDefault(); const feed = $('feed'); if (feed) feed.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }); return; }
+      const b = e.target.closest('[data-node], [data-step]');
+      if (!b || !sec.contains(b)) return;
+      const id = b.dataset.node !== undefined ? b.dataset.node : b.dataset.step, to = id ? id.split('/') : [];
+      if (idOf(to) === idOf(path)) { if (path.length && b.dataset.node !== undefined) go('/' + path[path.length - 1]); return; }      // the node that is "here" opens its post
+      step(to);
+      if (b.dataset.node !== undefined) { const first = box.querySelector('.nd.next') || box.querySelector('.nd.here'); if (first && e.detail === 0) first.focus(); }   // by keyboard, the reader goes on from the first choice
+    };
+    const onKey = e => {
+      const on = document.activeElement && document.activeElement.closest ? document.activeElement.closest('.nd') : null, list = [...box.querySelectorAll('.nd.next')].sort((a, b) => at.get(a.dataset.node).y - at.get(b.dataset.node).y);
+      if (e.key === 'ArrowLeft' && path.length) { e.preventDefault(); step(path.slice(0, -1)); requestAnimationFrame(() => { const el = box.querySelector('.nd.here'); if (el) el.focus(); }); }
+      else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && list.length) { e.preventDefault(); const i = list.indexOf(on), el = list[i < 0 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length]; el.focus(); }
+      else if (e.key === 'ArrowRight' && on && on.classList.contains('next')) { e.preventDefault(); on.click(); }
+    };
+    // the tree reaches from the column to the edge of the window, and stands beside the words when there is room
+    const fit = () => {
+      const main = sec.parentElement.getBoundingClientRect(), lit = document.body.classList.contains('lit'), bleed = lit && !inset ? Math.max(0, document.documentElement.clientWidth - main.right - 20) : 0;
+      sec.style.setProperty('--bleed', bleed + 'px'); sec.classList.toggle('beside', !inset && main.width + bleed >= 880);
+      if (box.clientWidth && nodes.size) { const [next, ln] = layout(); want = next; lines = ln; for (const [id, w] of next) if (at.has(id)) at.set(id, { x: w.x, y: w.y, r: w.r, o: 1 }); paint(); signals(); }
+    };
+    sec.addEventListener('click', onClick); box.addEventListener('keydown', onKey);
+    const seen = 'ResizeObserver' in window ? new ResizeObserver(fit) : null; if (seen) seen.observe(document.documentElement);
+    window.addEventListener('resize', fit);
+    grove.stop = () => { cancelAnimationFrame(frame); window.removeEventListener('resize', fit); if (seen) seen.disconnect(); grove.stop = null; };
+    fit(); draw(!grove.grown); grove.grown = true;
+  }
+
   /* ---------- views ---------- */
   let ready = null;                                         // what a view wants done once its HTML is on the page
   const views = {
@@ -1148,8 +1301,11 @@
       const hero = '<div class="hero' + (bg ? ' lit' : '') + '"><div>' + avatar({ cover: SITE.logo, name: SITE.name }, 'l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p></div></div>';
       // a visitor gets the posts alone; the two tabs are for someone signed in
       const tabs = ME ? '<div class="head"><div class="tabs"><a href="/" aria-current="page"><span>' + esc(W('Home')) + '</span></a><a href="/@' + esc(ME.handle) + '?tab=' + encodeURIComponent(H('Followings')) + '"><span>' + esc(W('Followings')) + '</span></a></div></div>' : '';
-      const feed = await get('/api/feed');
-      return hero + '<div class="sheet" id="feed">' + tabs + (feed.posts.length ? feed.posts.map(p => card(p, true)).join('') : empty('Nothing here yet', 'Posts that start a sequence on ' + SITE.name + ' will appear here.')) + '</div>'
+      // a site the ledger lists under @HomeTree opens on its own posts as a tree; with nothing to walk it opens as any other
+      const [feed, forest] = await Promise.all([get('/api/feed'), SITE.homeKind === 'tree' ? get('/api/forest').catch(() => null) : null]);
+      const walk = !!forest && !!forest.roots && forest.roots.length > 0;
+      if (walk) ready = () => groveStart(forest, $('grove'), grove);
+      return (walk ? groveHtml(forest) : hero) + '<div class="sheet" id="feed">' + tabs + (feed.posts.length ? feed.posts.map(p => card(p, true)).join('') : empty('Nothing here yet', 'Posts that start a sequence on ' + SITE.name + ' will appear here.')) + '</div>'
         + (feed.more ? moreAt('/api/feed?before=' + feed.more, 'feed', true) : '');
     },
     async post(tag) {
@@ -1260,10 +1416,11 @@
       return statsPage(s);
     },
     async about() {
-      const a = await get('/api/about');
+      const [a, forest] = await Promise.all([get('/api/about'), get('/api/forest').catch(() => null)]);
       document.title = 'About | ' + SITE.name;
       aboutShape = shapeOfAbout(a);
-      ready = () => { watchParts(); live = setInterval(aboutTick, 5000); };
+      aboutForest = forest && forest.roots && forest.roots.length ? forest : null;
+      ready = () => { watchParts(); live = setInterval(aboutTick, 5000); if (aboutForest && $('abtree')) groveStart(aboutForest, $('abtree'), aboutGrove); };
       return aboutHtml(a);
     },
     async login() {
@@ -1373,6 +1530,7 @@
     closeDd();
     ask('/api/pulse').then(p => { if (p && mine === turn) pulseSeen = p.v; });       // read as the page starts to load, so a change made meanwhile is not missed
     clearInterval(live); live = 0; ready = null;
+    for (const g of [grove, aboutGrove]) if (g.stop) g.stop(); // a tree stops listening when its page is left or drawn again
     if (spy) { spy(); spy = null; }
     chrome(name); backdrop(name === 'home');
     document.title = SITE.name;

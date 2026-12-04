@@ -98,7 +98,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, PageNotFound: 14563, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -119,6 +119,7 @@ async function under(id) {
   return rows;
 }
 let legendMemo = { key: '', data: null };
+const forestMemo = new Map();                                // the tree a home page opens on, until the pulse moves
 async function legend() {
   const key = await pulse();
   if (legendMemo.data && legendMemo.key === key) return legendMemo.data;
@@ -143,8 +144,9 @@ async function loadSites() {
   if (!pool || Date.now() - sites.at < 300000) return sites.list;
   const rows = await q(`SELECT d.user_out AS id, u.handle, u.name, u.cover, u.bio AS tagline, lower(d.value) AS hosts,
       (SELECT b.value FROM mench.links b WHERE b.user_in = $2 AND b.user_out = d.user_out AND b.value ~ '^https://' ORDER BY b.id DESC LIMIT 1) AS background,
-      EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = $3 AND k.user_out = d.user_out AND k.post_in IS NULL AND k.post_out IS NULL) AS dark
-    FROM mench.links d JOIN mench.users u ON u.id = d.user_out WHERE d.user_in = $1 AND d.value ~ '[.]'`, [T.domains, T.background, T.blackFont]);
+      EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = $3 AND k.user_out = d.user_out AND k.post_in IS NULL AND k.post_out IS NULL) AS dark,
+      EXISTS (SELECT 1 FROM mench.links k JOIN mench.users h ON h.id = k.user_in WHERE lower(h.handle) = 'hometree' AND k.user_out = d.user_out AND k.type = $4 AND k.post_in IS NULL AND k.post_out IS NULL) AS tree
+    FROM mench.links d JOIN mench.users u ON u.id = d.user_out WHERE d.user_in = $1 AND d.value ~ '[.]'`, [T.domains, T.background, T.blackFont, pub.INCLUDE]);
   sites = { at: Date.now(), list: rows };
   return rows;
 }
@@ -157,7 +159,8 @@ async function siteFor(req) {
   // every site wears its own name and logo; Mench's own home keeps the mark in /logo.svg
   return { id: Number(s.id), handle: s.handle, name: s.name, tagline: (s.tagline || '').split('\n')[0], cover: s.cover || '',
     logo: Number(s.id) === HOME.id ? '/logo.svg' : s.cover || '', background: s.background || '', ink: s.dark || s.ink === 'dark' ? 'dark' : 'light', host,
-    home: Number(s.id) === HOME.id };                          // Mench's own site, which does not say what it is powered by
+    home: Number(s.id) === HOME.id,
+    homeKind: s.tree ? 'tree' : '' };                         // which home page the ledger gives this site: listed under @HomeTree, its posts as a tree to walk                          // Mench's own site, which does not say what it is powered by
 }
 // The icon a browser tab shows for a site: its picture, its emoji, or its first letter.
 const isPicture = c => /^https:\/\/\S+$/.test(c || '');
@@ -241,8 +244,8 @@ let statsMemo = { key: '', at: 0, data: null, busy: null }, aboutMemo = { key: '
 let countsMemo = { key: '', data: null };                    // the totals on the ledger page, counted again only when the pulse has moved
 // Where this version stands, as the About page says it: what works, and what the earlier platform did that is still to be
 // connected here. Kept in this one place; move a line from the second list to the first when its piece ships.
-const WORKS = ['reading posts and whole sequences', 'search', 'writing and editing posts', 'sign-in and new accounts by a code', 'the ledger in numbers, live', 'sheets for authors', 'many sites on one ledger'];
-const SOON = ['recording your steps and answers', 'opening a limited post to the members of its group', 'notifications', 'saved posts', 'photo and video uploads', 'AI models that answer when mentioned'];
+const WORKS = ['reading posts and whole sequences', 'search', 'writing and editing posts', 'replies, likes, saves and follows', 'reports to moderators', 'sign-in and new accounts by a code', 'the ledger in numbers and chain by chain, live', 'sheets for authors', 'many sites on one ledger'];
+const SOON = ['recording your steps and answers', 'opening a limited post to the members of its group', 'notifications', 'photo and video uploads', 'AI models that answer when mentioned'];
 const api = {
   async site(site) { return site; },
   async ledger() {
@@ -839,6 +842,29 @@ const api = {
     walk(String(root.id), 0, null);
     return { root: root.hashtag, count: out.length, more: ids.length < new Set(edges.map(e => String(e.id))).size, posts: out };
   },
+  // The home page of a site listed under @HomeTree: the posts its home opens on, and what each of those leads to, as a
+  // visitor may read them. A post behind a limit is left out, and so is everything after it.
+  async forest(site) {
+    const key = site.id + '/' + await pulse();
+    if (forestMemo.has(key)) return forestMemo.get(key);
+    // the roots are the posts the site pins: that is how a site says what its home opens on. A site that pins none
+    // starts from the first posts of its feed that lead somewhere.
+    const open = (await api.feed(site)).posts.filter(p => !p.limited), pins = open.filter(p => p.pinned);
+    const feed = pins.length ? pins : open.filter(p => p.counts.next > 0), roots = [], posts = {};
+    const brief = text => { const t = String(text || '').replace(/\s+/g, ' ').trim(); return t.length > 220 ? t.slice(0, 217).replace(/\s+\S*$/, '') + '\u2026' : t; };
+    for (const lead of feed) {
+      if (roots.length >= 8 || Object.keys(posts).length >= 160) break;
+      if (posts[lead.hashtag]) continue;                                                // a post already met inside an earlier tree is not a root again
+      const tree = await api.tree(site, lead.hashtag, null);
+      if (!tree) continue;
+      for (const p of tree.posts.slice(0, 60)) if (!p.closed && !posts[p.hashtag]) posts[p.hashtag] = { title: p.title || '#' + p.hashtag, text: brief(p.text), by: p.author.handle, next: p.next.slice(0, 12) };
+      roots.push(lead.hashtag);
+    }
+    for (const p of Object.values(posts)) p.next = p.next.filter(t => posts[t]);
+    const data = { roots, posts };
+    forestMemo.clear(); forestMemo.set(key, data);
+    return data;
+  },
   // Search people and posts with PostgreSQL's own text indexes; nothing outside the database is asked.
   // Three passes for each, cheapest first: the name itself (exact, then starting with what was typed), the words in names and
   // titles, the words in the text. Every word typed may be the start of a longer one. "@" in front looks at people only, "#" at
@@ -1254,7 +1280,7 @@ async function start() {
     await q(`CREATE INDEX IF NOT EXISTS links_by ON mench.links (creator, id DESC)`).catch(e => console.error('[start] the index on who made a link was not created: ' + e.message));   // "the links this user made", for the user menu
     // the users the platform itself needs (registry.js): written once, by the site's own user, when the ledger has never held them
     await registry.seed(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
-      .then(made => { for (const m of made) console.log('[registry] wrote @' + m.handle + ' as user ' + m.id + (m.under.length ? ', under ' + m.under.map(g => '@' + g).join(', ') : '')); if (made.length) beat.at = 0; },
+      .then(made => { for (const m of made) console.log('[registry] wrote @' + m.handle + ' as user ' + m.id + (m.under.length ? ', under ' + m.under.map(g => '@' + g).join(', ') : '') + (m.holds && m.holds.length ? ', holding ' + m.holds.map(g => '@' + g).join(', ') : '')); if (made.length) beat.at = 0; },
         e => console.error('[registry] nothing was written: ' + e.message));
     if (r.sealed) state.verified = { chains: r.chains, bad: 0, at: new Date().toISOString() };
     else {
@@ -1415,7 +1441,7 @@ http.createServer(async (req, res) => {
       if (name === 'saved' && !me) return json(res, 401, { error: 'Sign in first' });
       const out = url === '/ledger.json' ? await api.ledger()
         : name === 'saved' ? await api.saved(me, arg('before'))
-        : name === 'feed' ? await api.feed(site, arg('before')) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
+        : name === 'feed' ? await api.feed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
         : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me)
