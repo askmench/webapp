@@ -14,6 +14,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `db/seal_contacts.js` | Seals the emails and phone numbers the legacy ledger held in the clear, then recomputes and verifies every hash. The server runs it on its first start. |
 | `engine/mench.js` | The protocol engine, with no dependencies: the grammar (`#` and `@` references with their prefixes), publishing, the four gates, and the step-by-step reader. It runs in a browser and in Node, and produces the same hashes as PostgreSQL. |
 | `seal.js` | Private values: the keys, the sealing of a value before it reaches the ledger, and the blind index that finds a member by email or phone. |
+| `social.js` | What a member does with one press: like, save, follow, subscribe, mute, block, and reporting. Each is a link of a type the ledger already has. |
 | `manage.js` | Changing the ledger by hand: editing and removing users and posts, and adding, changing and removing the links between users. |
 | `pass.js` | A pass: how an app that runs beside Mench (a site's own dashboard) signs a member in through Mench, with no password of its own. |
 | `mail.js` | Who an email is from: the address each site keeps for itself on the ledger, and the default when Amazon SES has not verified it. |
@@ -130,6 +131,23 @@ An entry is asked for by its handle (`/@handle?tab=Followers`, `/hashtag?links=Q
 `/about` explains Mench on one page, with parts to jump to. Its numbers, the names of the kinds and types, the newest chains and the sequence it offers as an example are read from the ledger.
 
 `registry.js` lists the few users the platform needs to exist (the user of a new app, for one). The server writes one, as the site's own user, only when the ledger has never held that handle. After that the ledger decides: a user renamed or removed there is not put back.
+
+## One press: like, save, reply, follow
+
+Under every post there is a row named by the ledger's own types: Public Reply, Vote Up, Save. A member's press writes a link of that type, and pressing again appends its void. On a profile, Follow places the member under the user, the way the ledger has always placed a follower; Subscribe, Mute and Block are in the profile's dropdown.
+
+| Press | What is written |
+|---|---|
+| Vote Up | the member → the post (`user_in` the member, `post_out` the post) |
+| Save | the member → the post (`user_in` the member, `post_in` and `post_out` the post). `/saved` lists them. |
+| Follow, Subscribe, Mute, Block | a link with the user above and the member under it |
+| Reply | a post like any other, whose text names the post it answers with `+#` (Public Reply) |
+| Report | a post the reporter writes with `?@handle` or `?#hashtag`, limited with `:@` to the users under `@SuperpowerOfModeration`. Administrators read them at `/reports`. |
+
+- **Who sees what.** Public replies and community notes are read by everyone who can open the post; the rest of a post's Replies entry stays with its author and administrators. Who follows whom (the Follow type alone, without values) is public on a profile, with the two counts; every other link there stays private.
+- **Mute and block.** A member does not meet the replies of people they muted or blocked. Blocking ends the following both ways, and the blocked cannot follow again or reference the blocker's posts.
+- **Not membership.** The links a member places on themselves with a press never count as being in a group, so following a group does not open what is limited to it.
+- **Views open on Start.** A list of views opens on the Start type when there are any, with All beside it.
 
 ## Managing by hand
 
