@@ -619,11 +619,13 @@
       const powered = SITE.home ? '' : '<p class="powered">Powered by <a href="https://mench.com" target="_blank" rel="noopener">mench.com</a> · <a href="https://github.com/askmench/webapp" target="_blank" rel="noopener">open source</a></p>';
       document.title = W('login') + ' | ' + SITE.name;
       if (ME) return appHead('login') + '<div class="empty">' + avatar(ME, 'l') + '<b style="margin-top:12px">' + esc(ME.name || ME.handle) + '</b>@' + esc(ME.handle) + '<br><br><a class="btn" href="/@' + esc(ME.handle) + '">@' + esc(ME.handle) + '</a> ' + leave() + '</div>' + powered;
-      return appHead('login') + '<form class="signin" data-signin><h2>' + esc(SITE.name) + '</h2><p class="dim">Enter the email or mobile number on your account. We send a six-digit code; there is no password.</p>'
-        + '<label for="contact">Email or mobile number</label><input class="field" id="contact" name="contact" autocomplete="username" inputmode="email" required>'
+      // One box for members and for someone new alike: an address, a code sent to it, and no password. A member is signed in;
+      // someone new is asked for the rest of their profile, and the account is made from that. The fields are named as the ledger names them.
+      return appHead('login') + '<form class="signin" data-signin><h2>' + esc(SITE.name) + '</h2><p class="dim">Enter your email or mobile number. A code is sent to it, and there is no password. If you are new here, that is also how an account begins.</p>'
+        + '<label for="contact">' + esc(W('EmailAddress')) + ' or ' + esc(W('Phone')) + '</label><input class="field" id="contact" name="contact" autocomplete="username" inputmode="email" required>'
         + '<div class="row"><button class="btn" name="by" value="email">Email me a code</button><button class="btn line" name="by" value="text">Text me a code</button></div>'
-        + '<div data-step2 hidden><label for="code">Six-digit code</label><input class="field" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7"><div class="row"><button class="btn" name="go" value="verify">Sign in</button></div></div>'
-        + '<p class="err" data-msg role="status"></p><p class="dim small">Sign-in is open to existing members. New accounts open soon.</p></form>' + powered;
+        + '<div data-step2 hidden><label for="code">' + esc(W('LoginCode')) + '</label><input class="field" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7"><div class="row"><button class="btn" name="go" value="verify">' + esc(W('login')) + '</button></div></div>'
+        + '<p class="err" data-msg role="status"></p><p class="dim small">A new mobile number outside North America is not sent a text. Use your email to start an account.</p></form>' + powered;
     },
     async new() {
       if (!ME) return signInFirst(W('NewIdea'));
@@ -824,6 +826,26 @@
     document.querySelectorAll('#main .more').forEach(el => moreEye.observe(el));
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-more]'); if (b) loadMore(b); });
+  // Someone new, once the code has shown the address is theirs: the rest of the profile, then the account.
+  const joinForm = (contact, ticket, suggest) => '<form class="signin" data-join data-ticket="' + esc(ticket) + '"><h2>' + pic('NewSource') + ' ' + esc(W('NewSource')) + '</h2>'
+    + '<p class="dim">' + esc(contact) + ' is confirmed. Tell us who you are and your account is ready.</p>'
+    + '<label for="jname">' + esc(W('username')) + '</label><input class="field" id="jname" name="name" required maxlength="233" autocomplete="name" value="' + esc(suggest || '') + '">'
+    + '<label for="jhandle">' + esc(W('userhandle')) + '</label><div class="tagin"><span>@</span><input id="jhandle" name="handle" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="made from your name if left empty"></div>'
+    + '<label for="jbio">' + esc(W('UserBio')) + '</label><textarea class="field" id="jbio" name="bio" rows="3" maxlength="2000"></textarea>'
+    + '<div class="row"><button class="btn">' + esc(W('login')) + '</button></div><p class="err" data-msg role="alert"></p></form>';
+  document.addEventListener('input', e => { if (e.target.id === 'jhandle') { const clean = e.target.value.replace(/[^A-Za-z0-9]/g, ''); if (clean !== e.target.value) e.target.value = clean; } });
+  document.addEventListener('submit', async e => {
+    const f = e.target; if (!f.matches('[data-join]')) return;
+    e.preventDefault();
+    const msg = f.querySelector('[data-msg]'), btn = f.querySelector('button');
+    if (btn.disabled) return;
+    msg.textContent = ''; btn.disabled = true;
+    try {
+      const r = await post('/api/signup', { ticket: f.dataset.ticket, name: f.name.value, handle: f.handle.value, bio: f.bio.value });
+      if (!r.ok) { msg.textContent = r.error || 'That did not go through'; btn.disabled = false; return; }
+      ME = (await get('/api/me')).user; go(ME ? '/@' + ME.handle : '/');
+    } catch (err) { msg.textContent = 'That did not go through. Try again in a moment.'; btn.disabled = false; }
+  });
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches('[data-signin]')) return;
     e.preventDefault();
@@ -833,12 +855,13 @@
       if (verifying) {
         const r = await post('/api/login/verify', { contact, code: f.code.value });
         if (!r.ok) { msg.textContent = r.error; return; }
+        if (r.fresh) { f.outerHTML = joinForm(contact, r.ticket, r.suggest); const first = $('jname'); if (first) { first.focus(); first.select(); } return; }      // not a member yet: the rest of the profile
         ME = (await get('/api/me')).user; go(ME ? '/@' + ME.handle : '/');
       } else {
         const r = await post('/api/login/start', { contact, by: e.submitter ? e.submitter.value : 'email' });
         if (!r.ok) { msg.textContent = r.error; return; }
         f.querySelector('[data-step2]').hidden = false; f.code.focus();
-        msg.className = 'ok'; msg.textContent = 'If that belongs to an account, a six-digit code is on its way. It expires in 10 minutes.';
+        msg.className = 'ok'; msg.textContent = 'A six-digit code is on its way. It expires in 10 minutes.';
       }
     } catch (err) { msg.textContent = 'That did not go through. Try again in a moment.'; }
   });

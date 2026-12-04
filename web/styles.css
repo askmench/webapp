@@ -178,6 +178,9 @@ a.post { display: grid; }
 .signin [hidden] { display: none; }
 .signin [data-step2] { display: grid; gap: 10px; }
 .signin [data-step2][hidden] { display: none; }
+.signin h2 .ic, .signin h2 i { margin-right: 4px; }
+.signin textarea.field { resize: vertical; min-height: 84px; font: inherit; }
+.signin .tagin { margin-top: 0; }
 
 .tabs.sub { border-bottom: 1px solid var(--line); }
 .tabs i { font-style: normal; font-weight: 400; color: var(--muted); margin-left: 4px; }

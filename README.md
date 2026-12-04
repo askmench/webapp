@@ -135,6 +135,8 @@ The function and the indexes are in `db/schema.sql`, and the server creates them
 
 A member types the email or mobile number on their account and receives a six-digit code by email or text. The code lasts ten minutes and five tries. The answer to "send me a code" is the same whether or not the address belongs to anyone.
 
+Someone new begins the same way. The code goes to the address they typed. With the right code nobody is signed in yet: the page asks for the rest of the profile (a name, and if they like a handle and a few words), and the account is made from that. What is written is what the earlier platform wrote when a member joined: the user, created by `@Guest`, with a picture drawn from the ledger's own `@AnimalIcons` and a handle made from the name; the address they proved, sealed, under `@EmailAddress` or `@Phone`; their place under `@ActiveUsers`; and their place under the site they joined on. Codes for people who are not members are rationed more tightly than codes for members, and a mobile number that is not a member's is texted only when it is North American: someone abroad starts with an email.
+
 Leaving goes through an address, `/logout`. The server removes the session there (the page cannot reach that cookie) and sends the reader to the home page of the site they are on. A link on someone else's site cannot sign a member out.
 
 ## Private values

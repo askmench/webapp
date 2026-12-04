@@ -73,10 +73,10 @@ async function fresh() {
 const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains: 4341, users: 12274, posts: 12273,
   forms: 4737, groups: 3465306, byMembers: 3469913,          // what the stats page lists under posts and under users, and the groups counted through their members
   mentionOf: 42252, placedBy: 13548,                          // the types that count as "a post of this form" and "a user of this group"
-  defaults: 6404, perPage: 11064,                             // @PlatformDefault holds settings as the values of its links
+  defaults: 6404, perPage: 11064, codeSeconds: 11065, nameMax: 6197, nameMin: 12232,   // @PlatformDefault holds settings as the values of its links: items a page, how long a code lasts, how long and short a name may be
   userMenu: 31916, postMenu: 31890 };
 // The users whose names the interface borrows, by handle. One that the ledger does not have is simply not shown by name.
-const WORDS = ['Search', 'stats', 'login', 'logout', 'apps', 'about', 'NewIdea', 'IdeaEditor', 'SeeMore', 'chainhash', 'ideachains', 'history', 'doc', 'JSON', 'sheet', 'list',
+const WORDS = ['Search', 'stats', 'login', 'logout', 'apps', 'about', 'NewIdea', 'NewSource', 'username', 'userhandle', 'UserBio', 'IdeaEditor', 'SourceEditor', 'SeeMore', 'chainhash', 'ideachains', 'history', 'doc', 'JSON', 'sheet', 'list',
   'NextStep', 'start', 'Skip', 'Youre100Done', 'Back', 'Save', 'ViewProfile', 'EditProfile', 'Home', 'PageNotFound', 'LoginCode', 'EmailAddress', 'Phone', 'Undiscovered', 'Subscriber',
   'posts', 'users', 'nodes', 'links', 'chainvoid', 'memory'];
 const asWord = u => ({ id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: String(u.bio || '').split('\n')[0] });
@@ -95,7 +95,8 @@ async function legend() {
   const words = {};
   for (const r of await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE lower(handle) = ANY($1)`, [WORDS.map(w => w.toLowerCase())])) words[r.handle.toLowerCase()] = asWord(r);
   const set = await under(LEDGER.defaults), num = (id, low, high, or) => { const v = Number((set.find(x => x.id === id) || {}).value); return v >= low && v <= high ? v : or; };
-  const data = { words, statsEvery: num(LEDGER.stats, 2000, 600000, 8000), perPage: num(LEDGER.perPage, 5, 200, 34) };
+  const data = { words, statsEvery: num(LEDGER.stats, 2000, 600000, 8000), perPage: num(LEDGER.perPage, 5, 200, 34),
+    codeSeconds: num(LEDGER.codeSeconds, 60, 3600, 600), nameMax: num(LEDGER.nameMax, 20, 400, 233), nameMin: num(LEDGER.nameMin, 1, 20, 2) };
   legendMemo = { key, data };
   return data;
 }
@@ -190,8 +191,8 @@ const profileCounts = new Map();                            // a profile's post 
 let statsMemo = { key: '', at: 0, data: null, busy: null }, aboutMemo = { key: '', at: 0, data: null };
 // Where this version stands, as the About page says it: what works, and what the earlier platform did that is still to be
 // connected here. Kept in this one place; move a line from the second list to the first when its piece ships.
-const WORKS = ['reading posts and whole sequences', 'search', 'writing and editing posts', 'sign-in by a code', 'the ledger in numbers, live', 'sheets for authors', 'many sites on one ledger'];
-const SOON = ['recording your steps and answers', 'opening a limited post to the members of its group', 'notifications', 'saved posts', 'new accounts', 'photo and video uploads', 'AI models that answer when mentioned'];
+const WORKS = ['reading posts and whole sequences', 'search', 'writing and editing posts', 'sign-in and new accounts by a code', 'the ledger in numbers, live', 'sheets for authors', 'many sites on one ledger'];
+const SOON = ['recording your steps and answers', 'opening a limited post to the members of its group', 'notifications', 'saved posts', 'photo and video uploads', 'AI models that answer when mentioned'];
 const api = {
   async site(site) { return site; },
   async ledger() {
@@ -766,21 +767,45 @@ function mayAsk(target, ip, now) {                      // per member: 5 an hour
   return true;
 }
 const quiet = e => ((e && e.name ? e.name + ': ' : '') + String((e && e.message) || e)).replace(/\S+@\S+/g, '[address]').replace(/\+?\d[\d\s().-]{6,}\d/g, '[number]').slice(0, 240);
+// A code goes to whoever asks: to a member at the address on their account, and to someone new at the address they typed,
+// which is how a new account begins. The answer is the same either way, so nobody can test which addresses are members.
+// Codes for people who are not members yet are rationed more tightly, and a text to a number that is not a member's goes
+// only to North America: a sign-up form that texts any number in the world is an invitation to run up a bill.
 async function loginStart(site, body, ip) {
   const typed = String(body.contact || '').trim().toLowerCase().slice(0, 254), who = await findMember(typed), now = Date.now();
-  if (!mayAsk(who ? 'member ' + who.id : typed, ip, now)) return { ok: false, error: 'Please wait a little before asking for another code' };
-  if (!who) return { ok: true };                        // the same answer either way, so nobody can test which addresses are members
-  const reach = async field => who.field === field ? who.text : contactOf(who.id, field);
-  let field = body.by === 'text' ? PHONE : EMAIL, to = await reach(field);
-  if (!to) { field = field === PHONE ? EMAIL : PHONE; to = await reach(field); }
+  const fresh = who ? null : seal.email(typed) ? { field: EMAIL, text: seal.email(typed) } : seal.phone(typed) ? { field: PHONE, text: seal.phone(typed) } : null;
+  if (!mayAsk(who ? 'member ' + who.id : fresh ? fresh.text : typed, ip, now)) return { ok: false, error: 'Please wait a little before asking for another code' };
+  if (!who && !fresh) return { ok: true };              // not an address at all
   for (const [k, v] of codes) if (v.until < now) codes.delete(k);
-  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-  codes.set(who.text, { hash: sha(code), user: who.id, until: now + 600000, tries: 0 });
-  const line = code + ' is your ' + site.name + ' sign-in code. It expires in 10 minutes.';
-  if (DEV) console.log('[dev] sign-in code for member ' + who.id + ' by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
-  else (field === PHONE ? sendText(to, line) : sendEmail(to, code + ' is your ' + site.name + ' sign-in code', line + '\n\nIf you did not ask for it, you can ignore this message.'))
-    .then(() => console.log('[sign-in] a code went out by ' + (field === PHONE ? 'text' : 'email')), e => console.error('[sign-in] the code was not sent by ' + (field === PHONE ? 'text' : 'email') + ': ' + quiet(e)));
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0'), valid = Math.round(((await legend()).codeSeconds || 600) / 60);
+  const words = (await legend()).words, called = (words.logincode || {}).name || 'sign-in code';
+  const line = code + ' is your ' + called + ' for ' + site.name + '. It expires in ' + valid + ' minutes.';
+  let field, to;
+  if (who) {
+    const reach = async f => who.field === f ? who.text : contactOf(who.id, f);
+    field = body.by === 'text' ? PHONE : EMAIL; to = await reach(field);
+    if (!to) { field = field === PHONE ? EMAIL : PHONE; to = await reach(field); }
+    codes.set(who.text, { hash: sha(code), user: who.id, until: now + valid * 60000, tries: 0 });
+    if (DEV) console.log('[dev] sign-in code for member ' + who.id + ' by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
+  } else {
+    field = fresh.field; to = fresh.text;
+    if (field === PHONE && !/^\+1\d{10}$/.test(to)) return { ok: true };        // a new number outside North America: no text is sent; the page says to use an email
+    if (!mayInvite(ip, field === PHONE, now)) return { ok: false, error: 'Please wait a little before asking for another code' };
+    codes.set(to, { hash: sha(code), user: 0, field, until: now + valid * 60000, tries: 0 });
+    if (DEV) console.log('[dev] sign-up code by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
+  }
+  if (!DEV) (field === PHONE ? sendText(to, line) : sendEmail(to, code + ' is your ' + called + ' for ' + site.name, line + '\n\nIf you did not ask for it, you can ignore this message.'))
+    .then(() => console.log('[sign-in] a code went out by ' + (field === PHONE ? 'text' : 'email') + (who ? '' : ' to someone new')), e => console.error('[sign-in] the code was not sent by ' + (field === PHONE ? 'text' : 'email') + ': ' + quiet(e)));
   return { ok: true };
+}
+const invited = new Map();                                 // codes sent to people who are not members: 6 an hour from one address; 200 emails and 40 texts an hour in all
+function mayInvite(ip, byText, now) {
+  const recent = key => (invited.get(key) || []).filter(t => now - t < 3600000);
+  const mine = recent('from ' + ip), all = recent(byText ? 'texts' : 'emails');
+  if (mine.length >= 6 || all.length >= (byText ? 40 : 200)) return false;
+  if (invited.size > 5000) for (const [k, v] of invited) if (now - v[v.length - 1] > 3600000) invited.delete(k);
+  invited.set('from ' + ip, [...mine, now]); invited.set(byText ? 'texts' : 'emails', [...all, now]);
+  return true;
 }
 async function loginVerify(body) {
   const key = seal.email(body.contact) || seal.phone(body.contact) || '', c = codes.get(key), wrong = { ok: false, error: 'That code is not right, or it has expired. You can ask for a new one' };
@@ -788,7 +813,74 @@ async function loginVerify(body) {
   if (++c.tries > 5) { codes.delete(key); return wrong; }
   if (sha(String(body.code || '').replace(/\D/g, '')) !== c.hash) return wrong;
   codes.delete(key);
-  return { ok: true, cookie: await sessionCookie(c.user) };
+  if (c.user) return { ok: true, cookie: await sessionCookie(c.user) };
+  // someone new has shown the address is theirs: they are handed a pass, good for half an hour, to finish the account with
+  const until = Date.now() + 1800000, pass = c.field + '.' + Buffer.from(key).toString('base64url') + '.' + until;
+  return { ok: true, fresh: true, ticket: pass + '.' + await sign('signup:' + pass), suggest: c.field === EMAIL ? key.split('@')[0].replace(/[._-]+/g, ' ').replace(/\d+$/, '').trim().slice(0, 60) : '' };
+}
+
+/* ---------- a new member ---------- */
+// What the earlier platform wrote when someone joined, written the same way: the user, with a picture drawn from the
+// ledger's own @AnimalIcons and a handle made from the name; the address they proved, sealed, under @EmailAddress or
+// @Phone; their place under @ActiveUsers; and their place under the site they joined on. The user is created by @Guest,
+// as before, and the links are the member's own.
+const GUEST = 14068, ACTIVE = 4430, ANIMALS = 12279, USER_CHAIN = 12274;
+const joined = new Map();
+function mayJoin(ip, now) {                                // 5 new accounts an hour from one address, 120 in all
+  const recent = key => (joined.get(key) || []).filter(t => now - t < 3600000), mine = recent(ip), all = recent('everyone');
+  if (mine.length >= 5 || all.length >= 120) return false;
+  if (joined.size > 5000) for (const [k, v] of joined) if (now - v[v.length - 1] > 3600000) joined.delete(k);
+  joined.set(ip, [...mine, now]); joined.set('everyone', [...all, now]);
+  return true;
+}
+const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+async function freeHandle(run, wanted) {                   // made from the name; the handle itself if nobody has it, otherwise with the next number, as before
+  let base = String(wanted).normalize('NFKD').replace(/[^A-Za-z0-9]/g, '').slice(0, 50);
+  if (!/[A-Za-z]/.test(base)) base = 'User' + base;         // a handle needs a letter
+  const taken = new Set((await run(`SELECT lower(handle) AS h FROM mench.users WHERE lower(handle) = lower($1) OR lower(handle) ~ ('^' || lower($1) || '[0-9]{1,5}$')`, [base])).map(r => r.h));
+  let name = base, n = 0;
+  while (taken.has(name.toLowerCase())) name = base + (++n);
+  return name;
+}
+async function signup(site, body, ip) {
+  const say = error => ({ ok: false, error });
+  const m = /^(\d+)\.([A-Za-z0-9_-]+)\.(\d+)\.([A-Za-z0-9_-]+)$/.exec(String(body.ticket || ''));
+  if (!m || Number(m[3]) < Date.now()) return say('That took a little long. Ask for a new code to start again');
+  const want = Buffer.from(await sign('signup:' + m[1] + '.' + m[2] + '.' + m[3])), got = Buffer.from(m[4]);
+  if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return say('That took a little long. Ask for a new code to start again');
+  const field = Number(m[1]), typed = Buffer.from(m[2], 'base64url').toString('utf8'), text = field === EMAIL ? seal.email(typed) : field === PHONE ? seal.phone(typed) : null;
+  if (!text) return say('That took a little long. Ask for a new code to start again');
+  const set = await legend(), name = oneLine(body.name, set.nameMax || 233), bio = String(body.bio ?? '').replace(/\r/g, '').trim().slice(0, 2000);
+  if (name.length < (set.nameMin || 2)) return say('Enter your name');
+  const asked = String(body.handle || '').trim().replace(/^@/, '');
+  if (asked && (!/^[A-Za-z0-9]{1,55}$/.test(asked) || !/[A-Za-z]/.test(asked))) return say('A handle is letters and digits only, with at least one letter, 55 at most');
+  if (!mayJoin(ip, Date.now())) return say('Too many new accounts from here just now. Try again a little later');
+  const k = await keys(), client = await pool.connect();
+  const run = async (sql, args) => (await client.query(sql, args)).rows;
+  const add = async (creator, type, c) => Number((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`,
+    [site.id, creator, type, c.user_in ?? null, c.user_out ?? null, c.num ?? null, c.value ?? null]))[0].id);
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(64167)');                       // the ledger's writer lock, so the checks below stay true until the commit
+    if (await seal.findBy(run, k, field, text)) throw new pub.Say('That address already has an account. Sign in with it');
+    if (asked && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [asked])).length) throw new pub.Say('@' + asked + ' is taken. Choose another handle');
+    const handle = asked || await freeHandle(run, name);
+    const [pick] = await run(`SELECT u.cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND u.cover ~ '^fa' ORDER BY random() LIMIT 1`, [ANIMALS, pub.INCLUDE]);
+    const id = await add(GUEST, USER_CHAIN, { value: '@' + handle + '\n' + (pick ? pick.cover : 'far fa-at') + '\n' + name + (bio ? '\n' + bio : '') });
+    const key = await seal.memberKey(run, k, id, true);
+    await add(id, pub.INCLUDE, { user_in: field, user_out: id, num: seal.blind(k, field, text), value: seal.seal(key, field, id, text) });
+    await add(id, pub.INCLUDE, { user_in: ACTIVE, user_out: id });
+    if (!(await run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [site.id, id, pub.INCLUDE])).length) await add(id, pub.INCLUDE, { user_in: site.id, user_out: id });
+    await client.query('COMMIT');
+    beat.at = 0;
+    console.log('[sign-up] member ' + id + ' joined on site ' + site.id + ' by ' + (field === PHONE ? 'text' : 'email'));
+    return { ok: true, handle, cookie: await sessionCookie(id) };
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (e instanceof pub.Say) return say(e.message);
+    if (e.code === '23505') return say('That handle was just taken. Choose another');
+    throw e;
+  } finally { client.release(); }
 }
 const looked = new Map();                                  // searches and suggestions: 240 a minute from one address
 function mayLook(ip, now = Date.now()) {
@@ -921,13 +1013,13 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
-        if (url !== '/api/login/start' && url !== '/api/login/verify') return json(res, 404, { error: 'No such address' });
+        if (url !== '/api/login/start' && url !== '/api/login/verify' && url !== '/api/signup') return json(res, 404, { error: 'No such address' });
         if (!state.ready) return json(res, 503, { ok: false, error: state.trouble ? 'Sign-in is not available right now. Try again in a few minutes' : 'Sign-in is being prepared. Try again in a few minutes' });
         try {
           if (url === '/api/login/start') return json(res, 200, await loginStart(site, body, from));
-          const r = await loginVerify(body);
+          const r = url === '/api/signup' ? await signup(site, body, from) : await loginVerify(body);
           if (r.cookie) res.setHeader('set-cookie', r.cookie);
-          return json(res, 200, { ok: r.ok, error: r.error });
+          return json(res, 200, { ok: r.ok, error: r.error, fresh: r.fresh, ticket: r.ticket, suggest: r.suggest, handle: r.handle });
         } catch (e) { console.error('[sign-in] ' + quiet(e)); return json(res, 503, { ok: false, error: 'Sign-in is not available right now. Try again in a few minutes' }); }
       }
       if (url === '/api/me') return json(res, 200, { user: me });
