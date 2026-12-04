@@ -151,8 +151,12 @@ table.ledger { width: 100%; border-collapse: collapse; font: 400 12.5px/1.5 var(
 
 /* ---------- added with the API-driven app ---------- */
 .brand img { width: 34px; height: 34px; border-radius: 50%; }
-.hero { min-height: 200px; display: flex; align-items: flex-end; background: #000; color: #fff; }
-.hero > div { padding: 18px 16px 20px; }
+/* A home page opens with the site's logo, name and description at the very top of the content column. The logo starts level
+   with the first entry of the menu beside it: 10px of menu padding, the 54px row of the menu's own logo, a 2px gap and the
+   entry's 12px of padding come to 78px. */
+:root { --menu-top: 78px; }
+.hero { display: flex; align-items: flex-start; background: #000; color: #fff; }
+.hero > div { padding: var(--menu-top) 16px 20px; }
 .hero h2 { margin: 12px 0 4px; font: 700 34px/1.05 "Bodoni Moda", Georgia, serif; }
 .hero p { margin: 0; max-width: 34rem; }
 .hero .av.l { border: 0; background: rgba(255, 255, 255, .16); }
@@ -199,16 +203,19 @@ a.post { display: grid; }
 body.lit #backdrop { display: block; }
 body.lit .main { border-color: transparent; }
 /* Over a picture the site's name stands on a soft pool of shade, so it reads over a bright sky as well as a dark one. The pool
-   is wider than the column and fades to nothing on every side, so it has no edge of its own. */
-body.lit .hero { position: relative; background: none; min-height: min(58vh, 480px); text-shadow: 0 1px 3px rgba(0, 0, 0, .55), 0 2px 22px rgba(0, 0, 0, .7); }
-body.lit .hero::before { content: ""; position: absolute; z-index: -1; pointer-events: none; left: -260px; right: 0; bottom: -110px; height: 420px;
+   is wider than the column and fades to nothing on every side, so it has no edge of its own. Below the description the page
+   stays open, to show the picture, and the posts begin towards the foot of the window. */
+body.lit .hero { position: relative; background: none; min-height: clamp(420px, 62vh, 660px); text-shadow: 0 1px 3px rgba(0, 0, 0, .55), 0 2px 22px rgba(0, 0, 0, .7); }
+body.lit .hero::before { content: ""; position: absolute; z-index: -1; pointer-events: none; left: -260px; right: 0; top: -40px; height: 420px;
   background: radial-gradient(closest-side, rgba(0, 0, 0, .42), rgba(0, 0, 0, .22) 55%, rgba(0, 0, 0, 0)); }
 /* The feed on a home page is a pane you can see through: tinted lightly at its top and deeper below, so the picture or video
    behind the page still shows while the words stay readable. The tint and the frosting sit on a layer of their own, behind
    the posts. Were they on the pane itself, the tab bar inside it could not frost what scrolls beneath it: a browser lets a
    frosted element see only as far back as the nearest frosted element around it. */
 body.lit .sheet { --ink: #fff; --muted: rgba(255, 255, 255, .76); --line: rgba(255, 255, 255, .16); --soft: rgba(255, 255, 255, .07); --hover: rgba(255, 255, 255, .12); --blue: #8fb8ff;
-  color: var(--ink); position: relative; z-index: 0; min-height: 60vh; border-radius: 18px 18px 0 0; overflow: clip; }
+  color: var(--ink); position: relative; z-index: 0; border-radius: 18px; overflow: clip; }
+/* the pane is exactly as tall as its posts: where they end it ends, and below it there is only the picture */
+body.lit .sheet > :last-child { border-bottom: 0; }
 body.lit .sheet::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(180deg, rgba(0, 0, 0, .38), rgba(0, 0, 0, .54) 320px, rgba(0, 0, 0, .62) 900px);
   backdrop-filter: blur(8px) saturate(1.15); -webkit-backdrop-filter: blur(8px) saturate(1.15); }
@@ -223,7 +230,8 @@ body.lit .rail .btn.big, body.lit .brand .av.b { background: #fff; color: #000; 
 body.lit .tabbar { background: rgba(0, 0, 0, .46); border-top-color: rgba(255, 255, 255, .16); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 body.lit .tabbar a { color: rgba(255, 255, 255, .88); }
 body.lit .fab { background: #fff; color: #000; }
-@media (max-width: 690px) { #backdrop::after { background: rgba(0, 0, 0, .34); } body.lit .hero { min-height: 46vh; } }
+/* on a phone there is no menu beside the content, so the logo starts just under the top edge */
+@media (max-width: 690px) { #backdrop::after { background: rgba(0, 0, 0, .34); } body.lit .hero { min-height: 52vh; } .hero > div { padding-top: max(24px, calc(env(safe-area-inset-top) + 14px)); } }
 
 /* ---------- writing a post ---------- */
 .head h1 > .btn { margin-left: auto; }

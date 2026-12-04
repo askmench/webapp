@@ -228,7 +228,8 @@
     async home() {
       const bg = SITE.background || '';
       const hero = '<div class="hero' + (bg ? ' lit' : '') + '"><div>' + avatar({ cover: SITE.logo, name: SITE.name }, 'l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p></div></div>';
-      const tabs = '<div class="head"><div class="tabs"><a href="/" aria-current="page"><span>For you</span></a><a href="/login"><span>Following</span></a></div></div>';
+      // a visitor gets the posts alone; the two tabs are for someone signed in
+      const tabs = ME ? '<div class="head"><div class="tabs"><a href="/" aria-current="page"><span>For you</span></a><a href="/@' + esc(ME.handle) + '?tab=following"><span>Following</span></a></div></div>' : '';
       const feed = await get('/api/feed');
       return hero + '<div class="sheet">' + tabs + (feed.posts.length ? feed.posts.map(card).join('') : empty('Nothing here yet', 'Posts that start a sequence on ' + SITE.name + ' will appear here.')) + '</div>';
     },
