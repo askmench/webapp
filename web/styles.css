@@ -1,4 +1,4 @@
-/* Mench web app. Layout: navigation rail, feed column, side column; bottom tabs on phones. */
+/* Mench web app. Layout: two columns, the menu and the content; a top bar and bottom tabs on phones. */
 :root {
   --bg: #fff; --ink: #000; --muted: #5d6673; --line: #e7e9ec; --soft: #f5f6f7; --hover: #f0f1f3;
   --blue: #1f6bff; --red: #e5383b; --green: #0f9d63; --yellow: #ffc21a;
@@ -17,7 +17,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 i.far, i.fas { width: 1.25em; text-align: center; }
 
 /* ---------- shell ---------- */
-.shell { display: grid; grid-template-columns: 250px minmax(0, 600px) 340px; justify-content: center; min-height: 100vh; }
+.shell { display: grid; grid-template-columns: 250px minmax(0, 660px); justify-content: center; min-height: 100vh; }
 .rail { position: sticky; top: 0; height: 100vh; padding: 10px 14px 16px; display: flex; flex-direction: column; gap: 2px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; padding: 10px 12px; font: 700 26px/1 "Bodoni Moda", Georgia, serif; }
 .brand svg { width: 30px; height: 30px; }
@@ -34,7 +34,6 @@ i.far, i.fas { width: 1.25em; text-align: center; }
 .me { margin-top: auto; display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 999px; }
 .me:hover { background: var(--hover); }
 .main { border-inline: 1px solid var(--line); min-height: 100vh; padding-bottom: 80px; }
-.side { position: sticky; top: 0; height: 100vh; overflow: auto; padding: 8px 0 20px 24px; display: flex; flex-direction: column; gap: 14px; }
 
 .head { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
 .head h1 { margin: 0; padding: 14px 16px; font-size: 20px; display: flex; align-items: center; gap: 18px; }
@@ -113,16 +112,12 @@ i.far, i.fas { width: 1.25em; text-align: center; }
 .done b { font-size: 22px; display: block; }
 
 /* ---------- side column, profile, ledger ---------- */
-.search { position: sticky; top: 0; background: var(--bg); padding: 6px 0; }
-.search input { width: 100%; border: 1px solid var(--line); background: var(--soft); border-radius: 999px; padding: 11px 18px; color: inherit; font: inherit; }
 .card { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
 .card h2 { margin: 0; padding: 12px 16px 6px; font-size: 19px; }
 .card .li { display: flex; gap: 10px; align-items: center; padding: 10px 16px; }
 .card .li:hover { background: var(--soft); }
 .card .li > div { min-width: 0; flex: 1; }
 .card .li .btn { min-height: 32px; padding: 0 14px; font-size: 14px; }
-.foot { color: var(--muted); font-size: 13px; padding: 0 16px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
-.foot a:hover { text-decoration: underline; }
 .cover { height: 130px; background: linear-gradient(120deg, var(--yellow), var(--red) 60%, var(--blue)); }
 .prof { padding: 0 16px 14px; border-bottom: 1px solid var(--line); }
 .prof .top { display: flex; justify-content: space-between; align-items: flex-end; margin-top: -42px; }
@@ -138,12 +133,13 @@ table.ledger { width: 100%; border-collapse: collapse; font: 400 12.5px/1.5 var(
 .toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 999px; font-weight: 500; z-index: 30; }
 .tabbar, .fab, .mhead { display: none; }
 
-@media (max-width: 1240px) { .shell { grid-template-columns: 76px minmax(0, 600px) 320px; } .rail { align-items: center; padding-inline: 6px; } .nav a span, .rail .brand > span:not(.av), .me div, .btn.big span { display: none; } .nav a { padding: 12px; } .btn.big { width: 50px; padding: 0; } }
-@media (max-width: 1000px) { .shell { grid-template-columns: 76px minmax(0, 600px); } .side { display: none; } }
+@media (max-width: 960px) { .shell { grid-template-columns: 76px minmax(0, 660px); } .rail { align-items: center; padding-inline: 6px; } .nav a span, .rail .brand > span:not(.av), .me div, .btn.big span { display: none; } .nav a { padding: 12px; } .btn.big { width: 50px; padding: 0; } }
 @media (max-width: 690px) {
   .shell { display: block; } .rail { display: none; } .main { border: 0; padding-bottom: 120px; }
-  .mhead { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px 0; }
+  .mhead { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 6; height: 50px; padding: 0 14px; background: var(--bg); }
   .mhead .brand { padding: 4px 0; font-size: 22px; }
+  .head { top: 50px; }                                       /* a page's own title bar stays under the logo */
+  body.at-home .mhead { display: none; } body.at-home .head { top: 0; }
   .tabbar { display: flex; position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; background: var(--bg); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
   .tabbar a { flex: 1; text-align: center; padding: 13px 0 12px; font-size: 21px; color: var(--muted); }
   .tabbar a[aria-current="page"] { color: var(--ink); }
@@ -194,21 +190,39 @@ a.post { display: grid; }
 .brand span { line-height: 1.05; overflow-wrap: anywhere; }
 .brand.long { font-size: 19px; }
 .powered { margin: 0; padding: 18px 16px; color: var(--muted); font-size: 14px; }
-.powered a, .foot a { text-decoration: underline; text-underline-offset: 2px; }
+.powered a { text-decoration: underline; text-underline-offset: 2px; }
 #backdrop { position: fixed; inset: 0; z-index: -1; display: none; background: #000; }
 #backdrop img, #backdrop video { display: block; width: 100%; height: 100%; object-fit: cover; }
-#backdrop::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0, 0, 0, .64), rgba(0, 0, 0, .2) 34%, rgba(0, 0, 0, .2) 62%, rgba(0, 0, 0, .64)); }
+/* A shade over the picture: deepest behind the menu on the left, and almost clear from the content column to the right edge,
+   where nothing is written. The two columns are 910px wide together and centred, so the stops are measured from the middle. */
+#backdrop::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0, 0, 0, .6) 0, rgba(0, 0, 0, .5) calc(50% - 455px), rgba(0, 0, 0, .42) calc(50% - 255px), rgba(0, 0, 0, .16) calc(50% - 140px), rgba(0, 0, 0, .12) 100%); }
 body.lit #backdrop { display: block; }
 body.lit .main { border-color: transparent; }
-body.lit .hero { background: none; min-height: min(58vh, 480px); text-shadow: 0 1px 14px rgba(0, 0, 0, .7); }
-body.lit .sheet { background: color-mix(in srgb, var(--bg) 93%, transparent); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); border-radius: 18px 18px 0 0; overflow: clip; }
-body.lit .rail, body.lit .mhead { color: #fff; text-shadow: 0 1px 10px rgba(0, 0, 0, .6); }
+/* Over a picture the site's name stands on a soft pool of shade, so it reads over a bright sky as well as a dark one. The pool
+   is wider than the column and fades to nothing on every side, so it has no edge of its own. */
+body.lit .hero { position: relative; background: none; min-height: min(58vh, 480px); text-shadow: 0 1px 3px rgba(0, 0, 0, .55), 0 2px 22px rgba(0, 0, 0, .7); }
+body.lit .hero::before { content: ""; position: absolute; z-index: -1; pointer-events: none; left: -260px; right: 0; bottom: -110px; height: 420px;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, .42), rgba(0, 0, 0, .22) 55%, rgba(0, 0, 0, 0)); }
+/* The feed on a home page is a pane you can see through: tinted lightly at its top and deeper below, so the picture or video
+   behind the page still shows while the words stay readable. The tint and the frosting sit on a layer of their own, behind
+   the posts. Were they on the pane itself, the tab bar inside it could not frost what scrolls beneath it: a browser lets a
+   frosted element see only as far back as the nearest frosted element around it. */
+body.lit .sheet { --ink: #fff; --muted: rgba(255, 255, 255, .76); --line: rgba(255, 255, 255, .16); --soft: rgba(255, 255, 255, .07); --hover: rgba(255, 255, 255, .12); --blue: #8fb8ff;
+  color: var(--ink); position: relative; z-index: 0; min-height: 60vh; border-radius: 18px 18px 0 0; overflow: clip; }
+body.lit .sheet::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .38), rgba(0, 0, 0, .54) 320px, rgba(0, 0, 0, .62) 900px);
+  backdrop-filter: blur(8px) saturate(1.15); -webkit-backdrop-filter: blur(8px) saturate(1.15); }
+body.lit .sheet .head { background: rgba(0, 0, 0, .42); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+body.lit .sheet .post, body.lit .sheet .text { text-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
+@media (prefers-reduced-transparency: reduce) { body.lit .sheet::before { background: rgba(0, 0, 0, .88); backdrop-filter: none; -webkit-backdrop-filter: none; } body.lit .sheet .head { background: #000; } }
+body.lit .rail { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7), 0 2px 16px rgba(0, 0, 0, .6); }
+body.lit .nav a svg, body.lit .nav a i { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
 body.lit .nav a:hover { background: rgba(255, 255, 255, .16); }
 body.lit .rail .btn.big, body.lit .brand .av.b { background: #fff; color: #000; text-shadow: none; }
-body.lit .search { background: none; }
-body.lit .search input, body.lit .side .card { background: rgba(0, 0, 0, .5); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); color: #fff; border-color: rgba(255, 255, 255, .2); }
-body.lit .search input::placeholder, body.lit .side .dim, body.lit .side .foot { color: rgba(255, 255, 255, .78); }
-body.lit .side .card .li:hover { background: rgba(255, 255, 255, .1); }
+/* on a phone the bar of tabs at the foot of a home page is dark glass too, and the button that writes a post is white */
+body.lit .tabbar { background: rgba(0, 0, 0, .46); border-top-color: rgba(255, 255, 255, .16); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+body.lit .tabbar a { color: rgba(255, 255, 255, .88); }
+body.lit .fab { background: #fff; color: #000; }
 @media (max-width: 690px) { #backdrop::after { background: rgba(0, 0, 0, .34); } body.lit .hero { min-height: 46vh; } }
 
 /* ---------- writing a post ---------- */
@@ -299,23 +313,12 @@ code.dim { font: 400 12.5px/1.6 var(--mono); }
   .pulse { animation: pulse 2.4s ease-in-out infinite; } @keyframes pulse { 50% { opacity: .25; } }
   .bump { animation: bump 1.4s ease-out; } @keyframes bump { from { background: var(--yellow); color: #000; } }
 }
-.fab[hidden] { display: none; }
+.fab[hidden], .btn[hidden] { display: none; }
 .rel.ref { grid-template-columns: 40px minmax(0, 1fr) auto; align-items: start; }
 .rel.ref .who span { white-space: nowrap; }
 
 /* ---------- search ---------- */
-.search input::-webkit-search-cancel-button, .field::-webkit-search-cancel-button { cursor: pointer; }
-.found { position: absolute; left: 0; right: 0; top: calc(100% - 2px); z-index: 9; max-height: min(72vh, 600px); overflow: auto; padding: 6px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 34px rgba(0, 0, 0, .18); }
-.found[hidden] { display: none; }
-.found h3 { margin: 8px 10px 4px; font-size: 13px; font-weight: 500; color: var(--muted); }
-.found .tip { margin: 8px 10px; color: var(--muted); font-size: 14px; }
-.fr { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; }
-.fr:hover, .fr[aria-selected="true"] { background: var(--hover); }
-.fr > div { display: grid; min-width: 0; }
-.fr > div > b, .fr > div > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fr > div > span { color: var(--muted); font-size: 14px; }
-.fr.all { color: var(--blue); margin-top: 4px; }
-.fr.all .ic, .fr.all i { width: 28px; text-align: center; }
+.field::-webkit-search-cancel-button { cursor: pointer; }
 mark { background: color-mix(in srgb, var(--yellow) 55%, transparent); color: inherit; border-radius: 3px; }
 .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .who b { flex: 0 1 auto; max-width: 72%; }
@@ -332,3 +335,6 @@ mark { background: color-mix(in srgb, var(--yellow) 55%, transparent); color: in
 .hint a.at { color: var(--blue); }
 div.rel:hover { background: none; }
 .rel .dim { overflow-wrap: anywhere; }
+
+/* ---------- the logo at the top of the menu leads home; on the home page it steps aside for the page's own ---------- */
+body.at-home .rail .brand { visibility: hidden; }

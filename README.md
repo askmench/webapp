@@ -37,7 +37,11 @@ DATABASE_URL=postgres://... MENCH_SECRET=... npm start
 | `ADMINS` | Member ids, separated by commas, who may read every post and every relation on every profile. Empty means nobody. |
 | `MENCH_DEV` | Set to `1` on your own machine to print sign-in codes instead of sending them. Ignored on Render. |
 
-Each domain is a user on the ledger. The server reads the request's host name, finds the user that lists it, and loads that user's home: its name, its picture as the logo and the tab icon, and its background image or video across the whole home page. Mench itself is named only as the technology underneath.
+Each domain is a user on the ledger. The server reads the request's host name, finds the user that lists it, and loads that user's home: its name, its picture as the logo and the tab icon, and its background image or video across the whole home page.
+
+Every page has two columns: the menu and the content. The logo at the top of the menu leads home, so the menu has no Home entry, and on the home page itself that logo steps aside for the page's own. Signed out, the menu's one large button signs in; signed in, it writes a post. Search is the Explore page, and `/` or Ctrl/Cmd-K opens it from anywhere. On a home page the feed is a tinted, frosted pane, so the picture or video behind it still shows.
+
+Readers are told that a site runs on Mench in one place only, its sign-in page. Programs are told on every answer: an `X-Powered-By: Mench (https://mench.com)` header, a `generator` line and a comment in the head of each page, and the first lines of `/robots.txt`.
 
 ## Writing posts
 

@@ -210,24 +210,6 @@
     while ((m = re.exec(text))) { const from = m.index + m[1].length; out += esc(text.slice(at, from)) + '<mark>' + esc(m[2]) + '</mark>'; at = from + m[2].length; if (!m[0]) re.lastIndex++; }
     return out + esc(text.slice(at));
   }
-  const fd = { seq: 0, timer: 0, at: -1 };
-  function closeFound() { fd.at = -1; fd.seq++; clearTimeout(fd.timer); const box = $('found'); if (box) { box.hidden = true; box.innerHTML = ''; } }
-  async function find(input) {
-    const text = input.value.trim(), box = $('found');
-    if (!box) return;
-    if (text.replace(/^[@#]/, '').length < 2 && !/^[@#]?\d$/.test(text)) return closeFound();
-    const mine = ++fd.seq;
-    let r; try { r = await get('/api/search?q=' + encodeURIComponent(text)); } catch (e) { return; }
-    if (mine !== fd.seq || input.value.trim() !== text) return;          // a newer keystroke has taken over
-    const words = wordsOf(text); let k = 0;
-    const row = (href, pic, title, sub) => '<a class="fr" role="option" id="fr' + (k++) + '" href="' + href + '">' + pic + '<div><b>' + title + '</b><span>' + sub + '</span></div></a>';
-    box.innerHTML = (r.fuzzy ? '<p class="tip">Nothing by that exact name. These are close:</p>' : '')
-      + (r.users.length ? '<h3>People and sources</h3>' + r.users.map(u => row('/@' + esc(u.handle), avatar(u, 's'), mark(u.name || u.handle, words), '@' + mark(u.handle, words))).join('') : '')
-      + (r.posts.length ? '<h3>Posts</h3>' + r.posts.map(p => row('/' + esc(p.hashtag), '<span class="av s sq">#</span>', mark(p.title || '#' + p.hashtag, words), '#' + mark(p.hashtag, words) + (p.snippet ? ' · ' + mark(p.snippet, words) : ''))).join('') : '')
-      + (!r.users.length && !r.posts.length ? '<p class="tip">Nothing found for “' + esc(text) + '”.</p>' : '')
-      + '<a class="fr all" role="option" id="fr' + (k++) + '" href="/explore?q=' + encodeURIComponent(text) + '">' + icon('search') + '<div><b>See all results</b></div></a>';
-    fd.at = -1; box.hidden = false;
-  }
   let xs = 0, xt = 0;
   async function exploreHtml(text) {
     const t = String(text || '').trim();
@@ -312,7 +294,7 @@
     },
     async ledger() {
       const l = await get('/ledger.json');
-      return head('Ledger') + '<div class="note"><span>Everything here is one chain of records. Each record carries the hash of the one before it, so nothing can be changed without it showing.</span><a class="btn line" href="/stats">Live stats</a></div>'
+      return head('Ledger') + '<div class="note"><span>Everything here is one chain of records. Each record carries the hash of the one before it, so nothing can be changed without it showing.</span><span><a class="btn line" href="/stats">Live stats</a> <a class="btn line" href="/apps">Apps</a></span></div>'
         + '<div class="scroll"><table class="ledger"><tr><th>Chains</th><td>' + l.chains.toLocaleString() + '</td></tr><tr><th>People and sources</th><td>' + l.users.toLocaleString() + '</td></tr><tr><th>Posts</th><td>' + l.posts.toLocaleString() + '</td></tr><tr><th>Live links</th><td>' + l.links.toLocaleString() + '</td></tr>'
         + '<tr><th>Latest chain</th><td>' + esc(l.last.id) + '</td></tr><tr><th>Its hash</th><td>' + esc(l.last.hash) + '</td></tr>'
         + (l.verified ? '<tr><th>Last full check</th><td>' + (l.verified.bad ? l.verified.bad.toLocaleString() + ' hashes do not follow' : 'All ' + l.verified.chains.toLocaleString() + ' hashes follow') + ' · ' + (ago(l.verified.at) === 'now' ? 'just now' : ago(l.verified.at) + ' ago') + '</td></tr>' : '')
@@ -346,7 +328,7 @@
       return head('Stats', false, '<a class="btn line small" href="/ledger">Ledger</a>') + statsHtml(s);
     },
     async login() {
-      const powered = SITE.host === 'mench.com' ? '' : '<p class="powered">Powered by <a href="https://mench.com" target="_blank" rel="noopener">mench.com</a></p>';
+      const powered = '<p class="powered">Powered by <a href="https://mench.com" target="_blank" rel="noopener">mench.com</a> · <a href="https://github.com/askmench/webapp" target="_blank" rel="noopener">open source</a></p>';   // said here and nowhere else
       if (ME) return head('Signed in') + '<div class="empty">' + avatar(ME, 'l') + '<b style="margin-top:12px">' + esc(ME.name || ME.handle) + '</b>@' + esc(ME.handle) + '<br><br><a class="btn" href="/@' + esc(ME.handle) + '">Your posts</a> <button class="btn line" data-logout>Sign out</button></div>' + powered;
       return head('Sign in') + '<form class="signin" data-signin><h2>Sign in to ' + esc(SITE.name) + '</h2><p class="dim">Enter the email or mobile number on your account. We send a six-digit code; there is no password.</p>'
         + '<label for="contact">Email or mobile number</label><input class="field" id="contact" name="contact" autocomplete="username" inputmode="email" required>'
@@ -385,16 +367,21 @@
     if (first.toLowerCase() === 'doc') return ['doc', second || ''];
     return ['post', first];
   }
-  const NAV = [['/', 'home', 'Home'], ['/explore', 'search', 'Explore'], ['/notifications', 'bell', 'Notifications'], ['/saved', 'bookmark', 'Saved'], ['/ledger', 'link', 'Ledger'], ['/stats', 'chart-bar', 'Stats'], ['/apps', 'list-ul', 'Apps']];
+  // The menu has no Home: the logo at its top leads there, and on the home page itself the logo steps aside for the page's own.
+  const NAV = [['/explore', 'search', 'Explore'], ['/notifications', 'bell', 'Notifications'], ['/saved', 'bookmark', 'Saved'], ['/stats', 'chart-bar', 'Stats']];
   function chrome(name) {
-    const cur = href => (href === '/' ? name === 'home' : href.slice(1) === name) ? ' aria-current="page"' : '';
-    const me = ME ? ['/@' + ME.handle, 'user', ME.name || ME.handle] : ['/login', 'user', 'Sign in'], all = [...NAV, me];
+    const cur = href => href.slice(1) === name ? ' aria-current="page"' : '';
+    const all = ME ? [...NAV, ['/@' + ME.handle, 'user', ME.name || ME.handle]] : NAV;
+    document.body.classList.toggle('at-home', name === 'home');
     $('nav').innerHTML = all.map(([href, ic, label]) => '<a href="' + esc(href) + '"' + cur(href) + '>' + icon(ic) + '<span>' + esc(label) + '</span></a>').join('');
-    $('tabbar').innerHTML = [NAV[0], NAV[1], NAV[5], me].map(([href, ic, label]) => '<a href="' + esc(href) + '" aria-label="' + esc(label) + '"' + cur(href) + '>' + icon(ic) + '</a>').join('');
-    $('postbtn').innerHTML = icon('feather') + '<span>Post</span>';
+    $('tabbar').innerHTML = [NAV[0], NAV[1], NAV[3], ME ? all[all.length - 1] : ['/login', 'user', 'Sign in']].map(([href, ic, label]) => '<a href="' + esc(href) + '" aria-label="' + esc(label) + '"' + cur(href) + '>' + icon(ic) + '</a>').join('');
+    $('postbtn').innerHTML = ME ? icon('feather') + '<span>Post</span>' : icon('user') + '<span>Sign in</span>';      // the one big button: write when signed in, sign in when not
+    $('postbtn').href = ME ? '/new' : '/login';
+    $('postbtn').setAttribute('aria-label', ME ? 'Post' : 'Sign in');
+    $('postbtn').hidden = !ME && name === 'login';          // on the sign-in page itself the button would lead nowhere new
     $('fab').innerHTML = icon('plus');
-    $('postbtn').href = $('fab').href = ME ? '/new' : '/login';
-    $('fab').hidden = name === 'new';                       // no floating button over the page it leads to
+    $('fab').href = '/new';
+    $('fab').hidden = !ME || name === 'new';               // the floating button writes a post, so it shows only to someone signed in
     for (const el of [$('brand'), $('mbrand')]) {            // every site wears its own name and logo
       el.innerHTML = avatar({ cover: SITE.logo, name: SITE.name }, 'b') + '<span>' + esc(SITE.name) + '</span>';
       el.classList.toggle('long', String(SITE.name).length > 11);
@@ -470,13 +457,12 @@
   });
   document.addEventListener('submit', e => {
     if (!e.target.matches('[data-search]')) return;
-    e.preventDefault(); closeFound();
+    e.preventDefault();
     const text = String(new FormData(e.target).get('q') || '');
     if (e.target.querySelector('#xq')) return;              // on Explore the results already follow the typing
     go('/explore?q=' + encodeURIComponent(text));
   });
   document.addEventListener('input', e => {
-    if (e.target.id === 'q') { clearTimeout(fd.timer); fd.timer = setTimeout(() => find(e.target), 140); }
     if (e.target.id === 'xq') {
       const text = e.target.value; clearTimeout(xt);
       xt = setTimeout(async () => {
@@ -486,27 +472,14 @@
       }, 180);
     }
   });
-  document.addEventListener('focusin', e => { if (e.target.id === 'q' && e.target.value.trim().length >= 2 && $('found').hidden) find(e.target); });
   document.addEventListener('keydown', e => {
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
-    if ((e.key === '/' && !typing && !e.metaKey && !e.ctrlKey) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {       // "/" or Cmd-K: go to the search box
+    if ((e.key === '/' && !typing && !e.metaKey && !e.ctrlKey) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {       // "/" or Cmd-K: go to search
       e.preventDefault();
-      const box = $('q'), there = $('xq');
-      if (there) there.focus(); else if (box && box.offsetParent) { box.focus(); box.select(); } else go('/explore');
-      return;
+      const box = $('xq');
+      if (box) { box.focus(); box.select(); } else go('/explore');
     }
-    if (e.target.id !== 'q') return;
-    const rows = [...document.querySelectorAll('#found .fr')];
-    if (e.key === 'Escape') { closeFound(); e.target.blur(); }
-    else if (rows.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-      e.preventDefault();
-      fd.at = e.key === 'ArrowDown' ? (fd.at + 1) % rows.length : (fd.at <= 0 ? rows.length : fd.at) - 1;
-      rows.forEach((r, k) => { if (k === fd.at) { r.setAttribute('aria-selected', 'true'); r.scrollIntoView({ block: 'nearest' }); } else r.removeAttribute('aria-selected'); });
-      e.target.setAttribute('aria-activedescendant', 'fr' + fd.at);
-    } else if (e.key === 'Enter' && fd.at >= 0 && rows[fd.at]) { e.preventDefault(); const href = rows[fd.at].getAttribute('href'); closeFound(); e.target.blur(); go(href); }
   });
-  document.addEventListener('click', e => { if (!e.target.closest('.search') || e.target.closest('#found a')) closeFound(); });
-
   /* writing: typing, the list of names, the keyboard, and publishing */
   document.addEventListener('input', e => {
     if (e.target.id === 'ta') { draft.text = e.target.value; grow(e.target); suggestSoon(e.target); planSoon(); }
@@ -557,11 +530,6 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && live) tick(); });
   window.addEventListener('popstate', render);
 
-  const profile = '/@' + esc(SITE.handle);
-  $('side').innerHTML = '<form class="search" data-search role="search"><input id="q" name="q" type="search" placeholder="Search" aria-label="Search people and posts" autocomplete="off" aria-controls="found"><div class="found" id="found" role="listbox" hidden></div></form>'
-    + '<div class="card"><h2>' + esc(SITE.name) + '</h2><div class="li"><div>' + esc(SITE.tagline || 'A home on the open ledger.') + '</div></div><a class="li" href="' + profile + '"><div class="dim">@' + esc(SITE.handle) + '</div></a></div>'
-    + '<div class="card"><h2>How it works</h2><div class="li"><div>Every <b>#hashtag</b> is one post and every <b>@handle</b> is one source. Open a post and its author decides what you discover next.</div></div><a class="li" href="/stats"><div class="dim">See the ledger live</div></a></div>'
-    + '<div class="foot">' + (SITE.host === 'mench.com' ? '' : '<span>Powered by <a href="https://mench.com" target="_blank" rel="noopener">mench.com</a></span>') + '<a href="https://github.com/askmench/webapp" target="_blank" rel="noopener">Open source</a></div>';
   get('/api/me').then(r => { ME = r && r.user; render(); }).catch(() => {});
   render();
 })();

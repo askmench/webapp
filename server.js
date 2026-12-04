@@ -583,13 +583,21 @@ async function start() {
 
 /* ---------- http ---------- */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
+// Readers are told which platform a site runs on in one place only, its sign-in page. Programs are told on every answer:
+// in this header, in the "generator" line and the opening comment of each page (web/index.html), and at the top of /robots.txt.
+const PLATFORM = 'Mench (https://mench.com)';
+const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-powered-by': PLATFORM }); res.end(JSON.stringify(body)); };
 
 http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url || '/', 'http://x'), url = decodeURIComponent(u.pathname);
     if (url === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
     const site = await siteFor(req);
+    if (url === '/robots.txt') {                                                   // open to every crawler, and it says what the site runs on
+      res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-powered-by': PLATFORM });
+      return res.end('# ' + String(site.name).replace(/\s+/g, ' ') + ' runs on Mench (https://mench.com), an open-source ledger for posts and the links between them.\n'
+        + '# Source code: https://github.com/askmench/webapp\n\nUser-agent: *\nAllow: /\n');
+    }
     if (pool && /^\/json\/[A-Za-z0-9]{1,55}$/.test(url)) {                         // the old platform's address for a post's sequence as JSON
       const tree = await api.tree(site, url.slice(6), /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null);
       return tree ? json(res, 200, tree) : json(res, 404, { error: 'Not found' });
@@ -649,7 +657,7 @@ http.createServer(async (req, res) => {
       fs.readFile(file, (e, data) => {
         if (e) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Not found'); }
         const type = MIME[path.extname(file)] || 'application/octet-stream', html = type.startsWith('text/html');
-        res.writeHead(200, { 'content-type': type, 'cache-control': html ? 'no-cache' : 'public, max-age=300' });
+        res.writeHead(200, { 'content-type': type, 'cache-control': html ? 'no-cache' : 'public, max-age=300', ...(html ? { 'x-powered-by': PLATFORM } : {}) });
         // each value is given through a function, so a "$" in a name or a tagline is never read as a pattern
         const fill = { name: esc(site.name), tagline: esc(site.tagline || site.name), icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? site.logo : '/apple-touch-icon.png'),
           site: JSON.stringify(site).replace(/</g, '\\u003c') };
