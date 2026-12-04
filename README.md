@@ -82,6 +82,15 @@ The 2017 to 2026 platform had some eighty apps, each a user under `@apps` with a
 
 Two are back as they were addressed before: `/json/hashtag` answers a post and everything it leads to as JSON, each post once and in reading order, and `/doc/hashtag` shows the same as one document.
 
+`/sheet/hashtag` (and `/list/hashtag`, as before) is the sheet of a post: its members down the side, its columns across the top.
+
+- **Members.** The eight limits that open or close a post decide who is on its sheet: went through all or any of these posts (`:#`, `;#`), or not (`.#`, `,#`); is under all or any of these users (`:@`, `;@`), or not (`.@`, `,@`). With no limit, the members are whoever went through the post. "Went through" means one of the view types the ledger lists as interactions (start, next, reply, skip).
+- **Columns.** A user that pins the post supplies them: each user listed under it is a column, and so is each post that mentions it. With nothing pinned, the columns are the posts the post leads to and the users it mentions. A column whose user is under a kind of number (dollars, a percentage) adds up.
+- **Cells.** Under a user: a mark, a value or a link. Under a post: a mark for having gone through it, the written answer, the options chosen, or the text of a post the member wrote in answer.
+- **Who may open it.** The members in `ADMINS` see the whole sheet. The post's author sees the members and the columns that are posts, with the answers to their own posts and the answers given inside their own sequences; what a member has under a user is not shown to them. Anything under the email and phone fields, and any sealed value, is only ever reported as sealed.
+
+The count of views on a post opens the list of its views for the post's author and the members in `ADMINS`: who, when, the type of view and what was answered. A profile has the same list, turned the other way: every view that member made.
+
 ## Search
 
 Search runs on PostgreSQL's own text indexes; no outside search engine is involved. `GET /api/search?q=` answers with people and posts, and `full=1` with whole cards.

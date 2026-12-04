@@ -164,7 +164,9 @@ table.ledger { width: 100%; border-collapse: collapse; font: 400 12.5px/1.5 var(
 .opts a.opt:hover { background: var(--hover); border-color: var(--ink); }
 .post > a, a.post { display: contents; }
 a.post { display: grid; }
-.acts span { display: inline-flex; align-items: center; gap: 6px; }
+.acts span, .acts a.stat { display: inline-flex; align-items: center; gap: 6px; }
+.acts a.stat { padding: 5px 9px; margin: -5px -9px; border-radius: 999px; }           /* the views count, where it opens the list of views */
+.acts a.stat:hover { background: var(--hover); color: var(--blue); }
 .now .acts { margin-top: 16px; }
 .go a.btn { background: var(--red); color: #fff; min-height: 46px; padding: 0 26px; }
 
@@ -237,7 +239,8 @@ body.lit .fab { background: #fff; color: #000; }
 @media (max-width: 690px) { #backdrop::after { background: rgba(0, 0, 0, .34); } .hero > div { padding-top: max(24px, calc(env(safe-area-inset-top) + 14px)); } }
 
 /* ---------- writing a post ---------- */
-.head h1 > .btn { margin-left: auto; }
+.head h1 > .btn, .head h1 > .btns { margin-left: auto; }
+.head .btns { display: inline-flex; gap: 8px; }
 .btn.small { min-height: 32px; padding: 0 14px; font-size: 14px; }
 .ta { position: relative; }
 .sug { position: absolute; left: 0; right: 0; top: 100%; z-index: 8; margin: 2px 0 0; padding: 4px; list-style: none; max-height: 330px; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .16); }
@@ -353,3 +356,34 @@ div.rel:hover { background: none; }
 
 /* ---------- the logo at the top of the menu leads home; on the home page it steps aside for the page's own ---------- */
 body.at-home .rail .brand { visibility: hidden; }
+
+/* ---------- the sheet of a post ---------- */
+/* a sheet takes all the room beside the menu; the table scrolls inside its own box, so its first row and first column stay in sight */
+body.wide .shell { grid-template-columns: 250px minmax(0, 1fr); justify-content: stretch; }
+@media (max-width: 960px) { body.wide .shell { grid-template-columns: 76px minmax(0, 1fr); } }
+.sheethead { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.sheethead h2 { margin: 0 0 6px; font-size: 22px; line-height: 1.25; }
+.sheethead p { margin: 0 0 6px; max-width: 70ch; }
+.sheethead p.dim { font-size: 14px; }
+.sheethead .btn { margin-top: 6px; }
+.sheetbox { overflow: auto; max-height: calc(100vh - 150px); border-bottom: 1px solid var(--line); }
+.sheet { border-collapse: separate; border-spacing: 0; font-size: 14px; white-space: nowrap; }
+.sheet th, .sheet td { padding: 7px 10px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); text-align: left; vertical-align: top; background: var(--bg); }
+.sheet thead th { position: sticky; top: 0; z-index: 2; font-weight: 600; cursor: pointer; vertical-align: bottom; max-width: 150px; }
+.sheet thead th:hover { background: var(--soft); }
+.sheet thead .ci { display: block; height: 20px; font-size: 16px; line-height: 20px; }
+.sheet thead .cn { display: block; overflow: hidden; text-overflow: ellipsis; }
+.sheet thead b { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.sheet .ord { font-style: normal; margin-left: 4px; color: var(--blue); }
+.sheet .mem { position: sticky; left: 0; z-index: 1; min-width: 190px; max-width: 240px; font-weight: 600; }
+.sheet thead .mem { z-index: 3; }
+.sheet .mem a { display: flex; align-items: center; gap: 8px; }
+.sheet .mem a span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.sheet .mem a:hover span:last-child { text-decoration: underline; }
+.sheet tbody tr:hover td, .sheet tbody tr:hover th { background: var(--soft); }
+.sheet td.on { text-align: center; }
+.sheet td.dim { text-align: center; color: var(--muted); }
+.sheet .tx { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.sheet.full { white-space: normal; }
+.sheet.full .tx { max-width: 320px; min-width: 140px; white-space: pre-wrap; overflow: visible; }
+@media (max-width: 690px) { .sheet .mem { min-width: 130px; max-width: 150px; } .sheetbox { max-height: calc(100vh - 210px); } }

@@ -73,16 +73,20 @@
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + (p.pinned ? ' · Pinned' : '') + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div>'
       + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + body.media
       + (p.counts.next ? '<div class="seq">' + icon('play') + '<b>Sequence</b><span class="dim">' + p.counts.next + (p.counts.next === 1 ? ' post follows' : ' posts follow') + '</span></div>' : '')
-      + '<div class="acts"><span>' + icon('comment') + '</span><span>' + icon('retweet') + ' ' + num(p.counts.next) + '</span><span>' + icon('heart') + ' ' + num(p.counts.likes) + '</span><span>' + icon('chart-bar') + ' ' + num(p.counts.views) + '</span><span>' + icon('bookmark') + '</span></div>'
+      + '<div class="acts"><span>' + icon('comment') + '</span><span>' + icon('retweet') + ' ' + num(p.counts.next) + '</span><span>' + icon('heart') + ' ' + num(p.counts.likes) + '</span>' + viewsOf(p) + '<span>' + icon('bookmark') + '</span></div>'
       + '</div></article>';
   }
+  // The count of views. For an administrator, and for the post's author, it opens the list of every view with its type.
+  const seesViews = p => !!ME && (ME.admin || ME.id === p.author.id);
+  const viewsOf = (p, keep) => seesViews(p) ? '<a class="stat"' + (keep ? ' data-keep' : '') + ' href="/' + esc(p.hashtag) + '?links=activity#links" title="See every view of this post" aria-label="' + num(p.counts.views) + ' views. See every view of this post">' + icon('chart-bar') + ' ' + num(p.counts.views) + '</a>'
+    : '<span>' + icon('chart-bar') + ' ' + num(p.counts.views) + '</span>';
   const empty = (title, line) => '<div class="empty"><b>' + esc(title) + '</b>' + esc(line) + '</div>';
   const head = (title, back, extra = '') => '<div class="head"><h1>' + (back ? '<a href="/" data-back aria-label="Back">' + icon('arrow-left') + '</a>' : '') + '<span>' + esc(title) + '</span>' + extra + '</h1></div>';
   const signInFirst = title => head(title) + '<div class="empty"><b>Sign in to ' + (title === 'New post' ? 'post' : 'see this') + '</b><a class="btn" href="/login" style="margin-top:12px">Sign in</a></div>';
   function toast(text) { document.querySelectorAll('.toast').forEach(x => x.remove()); const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = text; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
 
   /* ---------- a profile's lists: posts, the posts that mention it, what it did, and the users above and below it ---------- */
-  const LABEL = { first: 'First posts', all: 'All posts', mentions: 'Mentions', activity: 'Activity', following: 'Following', followers: 'Followers' };
+  const LABEL = { first: 'First posts', all: 'All posts', mentions: 'Mentions', activity: 'Views', following: 'Following', followers: 'Followers' };
   const valOf = r => r.sealed ? '<div class="val dim">' + icon('lock') + ' Sealed</div>' : r.value ? '<div class="val">' + esc(r.value) + '</div>' : '';
   const relRow = r => '<a class="rel" href="/@' + esc(r.handle) + '">' + avatar(r) + '<div><div class="who"><b>' + esc(r.name || r.handle) + '</b><span>@' + esc(r.handle) + ' · ' + ago(r.time) + '</span></div>'
     + '<div class="ctx">' + via(r.type) + (r.hashtag || r.other ? '<span class="dim">' + [r.hashtag ? '#' + esc(r.hashtag) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' · ') + '</span>' : '') + '</div>' + valOf(r) + '</div></a>';
@@ -95,6 +99,53 @@
   const linkRows = l => l.tab === 'by' ? l.rows.map(actRow).join('') : l.rows.map(relRow).join('');
   const listOf = u => u.tab === 'activity' ? u.rows.map(actRow).join('') : u.tab === 'following' || u.tab === 'followers' ? u.rows.map(relRow).join('') : u.posts.map(card).join('');
   const moreOf = u => u.more ? '<div class="more"><button class="btn line" data-more="/api/user/' + encodeURIComponent(u.handle) + '?tab=' + u.tab + (u.only ? '&type=' + u.only : '') + '&before=' + u.more + '">Show more</button></div>' : '';
+
+  /* ---------- the sheet of a post: its members down the side, its columns across the top ---------- */
+  const sheet = { data: null, by: '', down: false, full: false };      // by: the column the rows are ordered by ('' is the order they arrived in)
+  const isEmoji = c => !!c && c.length <= 16 && !/[\w<>&\s]/.test(c);
+  const HOW = { all: ['went through', 'went through all of'], any: ['went through', 'went through any of'], notAll: ['did not go through', 'did not go through all of'], notAny: ['did not go through', 'went through none of'],
+    allU: ['are under', 'are under all of'], anyU: ['are under', 'are under any of'], notAllU: ['are not under', 'are not under all of'], notAnyU: ['are not under', 'are under none of'] };
+  const ruleOf = s => !s.rule.length ? 'Members who went through this post.'
+    : 'Members who ' + s.rule.map(r => HOW[r.how][r.names.length > 1 ? 1 : 0] + ' ' + r.names.map(x => '<a class="at" href="/' + esc(x[0] === '#' ? x.slice(1) : x) + '">' + esc(x) + '</a>').join(', ')).join(', and ') + '.';
+  const cellText = c => c === undefined ? '' : c === 1 ? '✓' : c.s ? 'sealed' : c.u ? c.u : [c.t, ...(c.c || [])].filter(Boolean).join(' · ');
+  function sheetRows(s) {
+    if (!sheet.by) return s.rows;
+    const col = s.columns.find(c => c.key === sheet.by), dir = sheet.down ? -1 : 1;
+    const amount = c => c === undefined ? null : c === 1 ? 1 : parseFloat(String(c.t || '').replace(/[^0-9.-]+/g, '')) || 0;
+    return [...s.rows].sort((a, b) => {
+      if (sheet.by === 'name') return dir * a.name.localeCompare(b.name);
+      const x = a.c[sheet.by], y = b.c[sheet.by];
+      if ((x === undefined) !== (y === undefined)) return x === undefined ? 1 : -1;             // a member with nothing in this column goes last, either way
+      if (x === undefined) return 0;
+      return dir * (col && col.sum !== undefined ? amount(x) - amount(y) : cellText(x).localeCompare(cellText(y)));
+    });
+  }
+  function sheetTable(s) {
+    const arrow = key => sheet.by === key ? '<i class="ord">' + (sheet.down ? '↓' : '↑') + '</i>' : '';
+    const th = c => {
+      const label = c.kind === 'post' ? c.title : c.name, pic = c.kind === 'post' ? '<code>#</code>' : isEmoji(c.cover) ? esc(c.cover) : ICON_CLASS.test(c.cover || '') && kit ? '<i class="' + c.cover + '" aria-hidden="true"></i>' : '<code>@</code>';
+      const total = c.sum !== undefined ? n(c.sum) : n(c.count);
+      return '<th scope="col" data-sort="' + c.key + '" title="' + esc(label) + (c.kind === 'post' ? ' (#' + esc(c.hashtag) + ')' : ' (@' + esc(c.handle) + ')') + ': ' + total + (c.sum !== undefined ? ' in all' : ' of ' + n(s.count)) + '"><span class="ci">' + pic + '</span><span class="cn">' + esc(label) + '</span><b>' + total + '</b>' + arrow(c.key) + '</th>';
+    };
+    const td = (c, col) => {
+      if (c === undefined) return '<td></td>';
+      if (c === 1) return '<td class="on">' + (col.kind === 'user' && isEmoji(col.cover) ? esc(col.cover) : '✓') + '</td>';
+      if (c.s) return '<td class="dim" title="Sealed: kept on the ledger, and not shown here">' + icon('lock') + '</td>';
+      if (c.u) return '<td><a class="at" href="' + esc(c.u) + '" target="_blank" rel="noopener nofollow" title="' + esc(c.u) + '">' + icon('link') + '</a></td>';
+      const text = cellText(c);
+      return '<td><span class="tx" title="' + esc(text) + '">' + esc(text) + '</span></td>';
+    };
+    return '<div class="sheetbox" id="sheetbox"><table class="sheet' + (sheet.full ? ' full' : '') + '"><thead><tr><th scope="col" class="mem" data-sort="name">' + n(s.count) + (s.count === 1 ? ' member' : ' members') + arrow('name') + '</th>' + s.columns.map(th).join('') + '</tr></thead><tbody>'
+      + sheetRows(s).map(r => '<tr><th scope="row" class="mem"><a href="/@' + esc(r.handle) + '">' + avatar(r, 's') + '<span>' + esc(r.name) + '</span></a></th>' + s.columns.map(c => td(r.c[c.key], c)).join('') + '</tr>').join('') + '</tbody></table></div>';
+  }
+  document.addEventListener('click', e => {
+    const th = e.target.closest('th[data-sort]'), full = e.target.closest('[data-full]');
+    if (!sheet.data || (!th && !full)) return;
+    if (full) { sheet.full = !sheet.full; full.setAttribute('aria-pressed', String(sheet.full)); full.textContent = sheet.full ? 'Shorten answers' : 'Show whole answers'; }
+    else if (sheet.by === th.dataset.sort) { if (sheet.down) { sheet.by = ''; sheet.down = false; } else sheet.down = true; }         // up, then down, then back to the order of arrival
+    else { sheet.by = th.dataset.sort; sheet.down = false; }
+    const box = $('sheetbox'), x = box.scrollLeft; box.outerHTML = sheetTable(sheet.data); $('sheetbox').scrollLeft = x;
+  });
 
   /* ---------- the ledger in numbers ---------- */
   const DIR = { follows: '@ → @', views: '@ → #', mentions: '# → @', ideas: '# → #' };
@@ -257,14 +308,14 @@
       document.title = (p.title || '#' + p.hashtag) + ' | ' + SITE.name;
       views.nextHref = !choice && next ? '/' + next.hashtag : null;
       const lc = p.linkCounts || {}, now = p.list ? p.list.tab : 'refs', base = '/' + esc(p.hashtag), author = '@' + esc(p.author.handle);
-      const LT = [['refs', 'References', lc.refs, base], ['by', 'Referenced by', lc.by, base + '?links=by'], ...(p.every ? [['activity', 'Activity', lc.activity, base + '?links=activity']] : [])];
+      const LT = [['refs', 'References', lc.refs, base], ['by', 'Referenced by', lc.by, base + '?links=by'], ...(p.every ? [['activity', 'Views', lc.activity, base + '?links=activity']] : [])];
       const LNOTE = { refs: 'The links this post wrote to the ledger, with the ids it stores them by.', by: 'Posts that reference this one.',
-        activity: 'What people did on this post. ' + icon('lock') + (p.mine ? ' Only you and administrators see this list.' : ' Only ' + author + ' and administrators see this list.') };
+        activity: 'Every view of this post, and of the steps people took from it, newest first: who, when, the type of view, and what they answered. The count on the post adds up starts and continues. ' + icon('lock') + (p.mine ? ' Only you and administrators see this list.' : ' Only ' + author + ' and administrators see this list.') };
       const body2 = now === 'refs' ? p.refs.map(refRow).join('') : linkRows(p.list) + (p.list.more ? '<div class="more"><button class="btn line" data-more="/api/post/' + encodeURIComponent(p.hashtag) + '?links=' + now + (p.list.only ? '&type=' + p.list.only : '') + '&before=' + p.list.more + '">Show more</button></div>' : '');
       const refs = !(lc.refs || lc.by || lc.activity) ? '' : '<div class="tabs sub" id="links">' + LT.map(([k, label, count, href]) => '<a data-keep href="' + href + '"' + (k === now ? ' aria-current="page"' : '') + '><span>' + label + ' <i>' + n(count) + '</i></span></a>').join('') + '</div>'
         + '<div class="sample">' + LNOTE[now] + '</div>' + (p.list ? chipsOf(p.list.types, p.list.only, lc[now], base + '?links=' + now) : '')
-        + (body2 || empty(now === 'refs' ? 'No references' : now === 'by' ? 'Nothing references it' : 'No activity', now === 'refs' ? 'This post links to nothing.' : now === 'by' ? 'No post that you can see links here.' : 'Nobody has acted on this post yet.'));
-      return head('Discovery', true, p.mine ? '<a class="btn line small" href="/new?edit=' + encodeURIComponent(p.hashtag) + '">Edit</a>' : '')
+        + (body2 || empty(now === 'refs' ? 'No references' : now === 'by' ? 'Nothing references it' : 'No views', now === 'refs' ? 'This post links to nothing.' : now === 'by' ? 'No post that you can see links here.' : 'Nobody has viewed this post yet.'));
+      return head('Discovery', true, !p.every ? '' : '<span class="btns"><a class="btn line small" href="/sheet/' + encodeURIComponent(p.hashtag) + '">Sheet</a>' + (p.mine ? '<a class="btn line small" href="/new?edit=' + encodeURIComponent(p.hashtag) + '">Edit</a>' : '') + '</span>')
         + (p.previous ? '<div class="prog">' + icon('link') + '<span>Follows <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
         + '<div class="now"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div></div>'
         + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + body.media
@@ -272,7 +323,7 @@
         + (p.input === 'text' ? '<p class="hint">This step asks for a written answer. <a class="at" href="/login">Sign in</a> to answer it.</p>' : '')
         + '<div class="go">' + (views.nextHref ? '<a class="btn" href="' + esc(views.nextHref) + '">' + (p.start ? 'Start' : 'Next') + '</a>' : '')
         + '<span class="hint">' + (p.tree > 1 ? 'A sequence of ' + p.tree + ' posts by @' + esc(p.author.handle) + '. <a class="at" href="/doc/' + esc(p.hashtag) + '">Read it as one document.</a>' : '') + (views.nextHref ? ' Swipe up or press ↓ to continue.' : choice ? ' Pick one to continue.' : '') + (p.closedNexts ? ' ' + p.closedNexts + ' further ' + (p.closedNexts === 1 ? 'step is' : 'steps are') + ' limited.' : '') + '</span></div>'
-        + '<div class="acts"><span>' + icon('retweet') + ' ' + num(p.counts.next) + '</span><span>' + icon('heart') + ' ' + num(p.counts.likes) + '</span><span>' + icon('chart-bar') + ' ' + num(p.counts.views) + '</span><span>' + icon('bookmark') + ' ' + num(p.counts.saves) + '</span></div></div>'
+        + '<div class="acts"><span>' + icon('retweet') + ' ' + num(p.counts.next) + '</span><span>' + icon('heart') + ' ' + num(p.counts.likes) + '</span>' + viewsOf(p, true) + '<span>' + icon('bookmark') + ' ' + num(p.counts.saves) + '</span></div></div>'
         + (!choice && p.nexts.length > 1 ? '<div class="card" style="margin:14px 16px"><h2>Also leads to</h2>' + p.nexts.slice(1).map(x => '<a class="li" href="/' + esc(x.hashtag) + '"><div><b>' + esc(x.title || x.hashtag) + '</b><br><span class="dim">#' + esc(x.hashtag) + '</span></div>' + icon('chevron-right') + '</a>').join('') + '</div>' : '')
         + (!p.nexts.length && !p.closedNexts ? '<div class="done"><b>End of this sequence</b><span class="dim">' + (p.previous ? 'You reached the last post.' : 'This post stands on its own.') + '</span></div>' : '')
         + refs;
@@ -285,11 +336,11 @@
       const at = '/@' + esc(u.handle), who = '@' + esc(u.handle), plain = '@' + u.handle;
       const mineOnly = u.own ? ' Only you and administrators see this list.' : ' Only ' + who + ' and administrators see this list.';
       const NOTE = { mentions: 'Posts that reference ' + who + '.',
-        activity: 'What ' + who + ' did on posts. ' + icon('lock') + mineOnly,
+        activity: 'Every view ' + who + ' made of a post, newest first, each with its type and what was answered. ' + icon('lock') + mineOnly,
         following: 'The sources ' + who + ' is under. ' + icon('lock') + mineOnly,
         followers: 'The people and sources under ' + who + '. ' + icon('lock') + mineOnly };
       const NONE = { first: [u.own ? 'You have not posted yet' : 'No public posts', u.own ? 'Posts you write will be listed here.' : plain + ' has not published anything open to everyone.'], all: ['No posts', 'Nothing has been published here yet.'],
-        mentions: ['No mentions', 'No open post references this profile.'], activity: ['No activity', 'Nothing has been recorded on any post.'], following: ['Under nothing', 'No link places this profile under another.'], followers: ['Nothing under it', 'No link places another profile under this one.'] };
+        mentions: ['No mentions', 'No open post references this profile.'], activity: ['No views', 'No view of any post has been recorded.'], following: ['Under nothing', 'No link places this profile under another.'], followers: ['Nothing under it', 'No link places another profile under this one.'] };
       const chips = chipsOf(u.types, u.only, u.counts[u.tab], at + '?tab=' + u.tab);
       const c = u.contact, reach = c && (c.emails.length || c.phones.length) ? '<p class="mine">' + icon('lock') + '<span>Only you see this. ' + [...c.emails, ...c.phones].map(esc).join(' · ') + '</span></p>' : '';
       const list = listOf(u);
@@ -337,6 +388,29 @@
         return '<section class="d' + Math.min(p.depth, 3) + '"><' + h + '><a href="/' + esc(p.hashtag) + '">' + esc(p.title || '#' + p.hashtag) + '</a></' + h + '><div class="text">' + body.html + '</div>' + body.media + '</section>';
       }).join('') + '<p class="hint">' + n(t.count) + (t.count === 1 ? ' post' : ' posts') + (t.more ? ', and the sequence goes on beyond what is shown here' : '') + '.</p></div>';
     },
+    async sheet(tag) {
+      const s = tag ? await get('/api/sheet/' + encodeURIComponent(tag)) : null;
+      if (!s || s.locked) sheet.data = null;
+      if (!s) return head('Sheet', true) + empty('#' + (tag || '') + ' does not exist', 'The hashtag may have been renamed or removed.');
+      if (s.locked) return head('Sheet', true) + '<div class="empty">' + icon('lock') + '<b>A sheet is for the post\'s author</b>' + (ME ? 'It lists the members of a post with what each of them answered, so only its author and administrators may open it.' : 'Sign in as the author of this post to open it.<br><br><a class="btn" href="/login">Sign in</a>') + '</div>';
+      if (sheet.tag !== s.hashtag) { sheet.by = ''; sheet.down = false; sheet.full = false; }       // another post's sheet starts in the order of arrival
+      sheet.data = s; sheet.tag = s.hashtag;
+      if (sheet.by && sheet.by !== 'name' && !s.columns.some(c => c.key === sheet.by)) sheet.by = '';
+      document.title = 'Sheet: ' + s.title + ' | ' + SITE.name;
+      const h = s.hidden, notes = [
+        s.capped ? 'Only the latest ' + n(s.count) + ' members are listed.' : '',
+        h.users ? n(h.users) + (h.users === 1 ? ' column that is' : ' columns that are') + ' members\' own details ' + (h.users === 1 ? 'is' : 'are') + ' shown to administrators only.' : '',
+        h.posts ? n(h.posts) + (h.posts === 1 ? ' column is a post by someone else with nothing in it that is yours to see.' : ' columns are posts by someone else with nothing in them that is yours to see.') : '',
+        h.apps ? 'The ' + (h.apps === 1 ? 'column for an app is' : n(h.apps) + ' columns for apps are') + ' left out until that app is rebuilt.' : '',
+        h.more ? n(h.more) + ' more columns do not fit and are left out.' : ''].filter(Boolean);
+      return head('Sheet', true, '<a class="btn line small" href="/' + esc(s.hashtag) + '">Open the post</a>')
+        + '<div class="sheethead"><h2><a href="/' + esc(s.hashtag) + '">' + esc(s.title) + '</a></h2><p>' + ruleOf(s) + '</p>'
+        + '<p class="dim">' + icon('lock') + ' ' + (s.admin ? 'Only administrators' + (s.mine ? ' and you, as its author,' : ' and the post\'s author') + ' can open this sheet.' : 'Only you, as its author, and administrators can open this sheet.')
+        + (s.pinned.length ? ' Columns come from ' + s.pinned.map(x => '<a class="at" href="/' + esc(x) + '">' + esc(x) + '</a>').join(', ') + '.' : s.columns.length ? ' Columns are the posts it leads to and the users it mentions.' : '') + '</p>'
+        + notes.map(x => '<p class="dim">' + esc(x) + '</p>').join('')
+        + (s.columns.some(c => c.kind === 'post') || s.rows.some(r => Object.values(r.c).some(c => c !== 1 && c.t)) ? '<button type="button" class="btn line small" data-full aria-pressed="' + sheet.full + '">' + (sheet.full ? 'Shorten answers' : 'Show whole answers') + '</button>' : '') + '</div>'
+        + (s.count ? sheetTable(s) : empty('Nobody yet', s.rule.length ? 'No member fits what this post asks for.' : 'Nobody has gone through this post yet.'));
+    },
     async stats() {
       const s = await get('/api/stats');
       ready = () => { live = setInterval(tick, 5000); };
@@ -380,6 +454,7 @@
     if (APPS.includes(path.toLowerCase())) return [path.toLowerCase()];
     const [first, second] = path.split('/');
     if (first.toLowerCase() === 'doc') return ['doc', second || ''];
+    if (first.toLowerCase() === 'sheet' || first.toLowerCase() === 'list') return ['sheet', second || ''];
     return ['post', first];
   }
   // The menu has no Home: the logo at its top leads there, and on the home page itself the logo steps aside for the page's own.
@@ -388,6 +463,7 @@
     const cur = href => href.slice(1) === name ? ' aria-current="page"' : '';
     const all = ME ? [...NAV, ['/@' + ME.handle, 'user', ME.name || ME.handle]] : NAV;
     document.body.classList.toggle('at-home', name === 'home');
+    document.body.classList.toggle('wide', name === 'sheet');   // a sheet takes all the room beside the menu
     $('nav').innerHTML = all.map(([href, ic, label]) => '<a href="' + esc(href) + '"' + cur(href) + '>' + icon(ic) + '<span>' + esc(label) + '</span></a>').join('');
     $('tabbar').innerHTML = [NAV[0], NAV[1], NAV[3], ME ? all[all.length - 1] : ['/login', 'user', 'Sign in']].map(([href, ic, label]) => '<a href="' + esc(href) + '" aria-label="' + esc(label) + '"' + cur(href) + '>' + icon(ic) + '</a>').join('');
     $('postbtn').innerHTML = ME ? icon('feather') + '<span>Post</span>' : icon('user') + '<span>Sign in</span>';      // the one big button: write when signed in, sign in when not
@@ -429,6 +505,7 @@
       if (mine !== turn) return;
       $('main').innerHTML = html; read = said.join('\n'); grown = false;
       if (ready) ready();
+      if (location.hash.length > 1) { const part = document.getElementById(location.hash.slice(1)); if (part) part.scrollIntoView({ block: 'start' }); }   // an address that names a part of the page goes to that part
     } catch (e) { if (heard === said) heard = null; if (mine === turn) { $('main').innerHTML = head(SITE.name) + empty('That did not load', e.message + '. Try again in a moment.'); read = ''; } }
   }
 
