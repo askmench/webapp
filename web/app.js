@@ -4,12 +4,13 @@
               /@handle     one person or source; ?tab= picks a list: all, mentions, activity, following, followers
               /new         write a post; /new?edit=hashtag changes one of yours
               /stats       the ledger in numbers, refreshed every 5 seconds
+              /apps        the apps of the platform; /doc/hashtag reads a post and all it leads to as one document
               /login, /explore, /ledger   built-in pages, which take precedence over a hashtag of the same name */
 (() => {
   'use strict';
   const SITE = window.MENCH_SITE || { name: 'Mench', handle: 'MENCH' };
   let ME = null;                                           // the signed-in member, or null
-  const APPS = ['explore', 'ledger', 'login', 'new', 'notifications', 'saved', 'stats'];
+  const APPS = ['apps', 'explore', 'ledger', 'login', 'new', 'notifications', 'saved', 'stats'];
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
@@ -273,7 +274,7 @@
         + (choice ? '<div class="opts">' + p.nexts.map(x => '<a class="opt" href="/' + esc(x.hashtag) + '">' + esc(x.title || x.hashtag) + '</a>').join('') + '</div>' : '')
         + (p.input === 'text' ? '<p class="hint">This step asks for a written answer. <a class="at" href="/login">Sign in</a> to answer it.</p>' : '')
         + '<div class="go">' + (views.nextHref ? '<a class="btn" href="' + esc(views.nextHref) + '">' + (p.start ? 'Start' : 'Next') + '</a>' : '')
-        + '<span class="hint">' + (p.tree > 1 ? 'A sequence of ' + p.tree + ' posts by @' + esc(p.author.handle) + '.' : '') + (views.nextHref ? ' Swipe up or press ↓ to continue.' : choice ? ' Pick one to continue.' : '') + (p.closedNexts ? ' ' + p.closedNexts + ' further ' + (p.closedNexts === 1 ? 'step is' : 'steps are') + ' limited.' : '') + '</span></div>'
+        + '<span class="hint">' + (p.tree > 1 ? 'A sequence of ' + p.tree + ' posts by @' + esc(p.author.handle) + '. <a class="at" href="/doc/' + esc(p.hashtag) + '">Read it as one document.</a>' : '') + (views.nextHref ? ' Swipe up or press ↓ to continue.' : choice ? ' Pick one to continue.' : '') + (p.closedNexts ? ' ' + p.closedNexts + ' further ' + (p.closedNexts === 1 ? 'step is' : 'steps are') + ' limited.' : '') + '</span></div>'
         + '<div class="acts"><span>' + icon('retweet') + ' ' + num(p.counts.next) + '</span><span>' + icon('heart') + ' ' + num(p.counts.likes) + '</span><span>' + icon('chart-bar') + ' ' + num(p.counts.views) + '</span><span>' + icon('bookmark') + ' ' + num(p.counts.saves) + '</span></div></div>'
         + (!choice && p.nexts.length > 1 ? '<div class="card" style="margin:14px 16px"><h2>Also leads to</h2>' + p.nexts.slice(1).map(x => '<a class="li" href="/' + esc(x.hashtag) + '"><div><b>' + esc(x.title || x.hashtag) + '</b><br><span class="dim">#' + esc(x.hashtag) + '</span></div>' + icon('chevron-right') + '</a>').join('') + '</div>' : '')
         + (!p.nexts.length && !p.closedNexts ? '<div class="done"><b>End of this sequence</b><span class="dim">' + (p.previous ? 'You reached the last post.' : 'This post stands on its own.') + '</span></div>' : '')
@@ -318,6 +319,27 @@
         + (l.contacts ? '<tr><th>Private values</th><td>' + l.contacts.sealed.toLocaleString() + ' sealed' + (l.contacts.open ? ', ' + l.contacts.open.toLocaleString() + ' not yet' : '') + '</td></tr>' : '') + '</table></div>'
         + '<div class="note"><span class="dim">Emails and phone numbers are sealed before they are written, each under its member\'s own key, so a copy of the ledger says nothing about how to reach anyone.</span></div>';
     },
+    async apps() {
+      const r = await get('/api/apps');
+      const GROUP = [['live', 'Live', 'Working here now.'], ['ready', 'Ready to build', 'They read what the ledger already holds.'], ['waiting', 'Waiting', 'Each one names the piece it waits for.'], ['retire', 'To retire', 'Replaced by how this platform works.']];
+      const row = x => { const inner = avatar({ cover: x.cover, name: x.name }) + '<div><div class="who"><b>' + esc(x.name) + '</b><span>@' + esc(x.handle) + '</span></div>' + (x.note || x.about ? '<div class="dim">' + esc(x.note || x.about) + '</div>' : '')
+          + '<div class="ctx">' + [x.power ? 'Needs ' + x.power : '', x.scheduled ? 'Runs on a schedule' : '', x.featured ? 'Featured' : '', x.hidden ? 'Hidden' : ''].filter(Boolean).map(t => '<span class="via">' + esc(t) + '</span>').join('') + '</div></div>';
+        return x.href ? '<a class="rel" href="' + esc(x.href) + '">' + inner + '</a>' : '<div class="rel">' + inner + '</div>'; };
+      return head('Apps') + (r.admin ? '<div class="sample">' + icon('lock') + ' Members see the live apps only. You see all ' + r.apps.length + ' that the old platform registered, and where each one stands.</div>' : '')
+        + GROUP.map(([k, title, line]) => { const list = r.apps.filter(x => x.status === k); return !list.length ? '' : (r.admin ? '<h2 class="sec"><span>' + title + '</span><b>' + list.length + '</b></h2><p class="hint pad">' + line + '</p>' : '') + list.map(row).join(''); }).join('')
+        + (r.apps.length ? '' : empty('No apps yet', 'Apps will be listed here as they open.'));
+    },
+    async doc(tag) {
+      const t = tag ? await get('/api/tree/' + encodeURIComponent(tag)) : null;
+      if (!t) return head('Document', true) + empty('#' + (tag || '') + ' does not exist', 'The hashtag may have been renamed or removed.');
+      if (t.posts[0] && t.posts[0].closed) return head('Document', true) + '<div class="empty">' + icon('lock') + '<b>#' + esc(t.root) + ' is limited</b>Its author opened it only to certain people.</div>';
+      document.title = ((t.posts[0] || {}).title || '#' + t.root) + ' | ' + SITE.name;
+      return head('Document', true, '<a class="btn line small" href="/' + esc(t.root) + '">Open as steps</a>') + '<div class="doc">' + t.posts.map(p => {
+        if (p.closed) return '<p class="hint">' + icon('lock') + ' #' + esc(p.hashtag) + ' is limited.</p>';
+        const body = rich(p.text, p.known), h = 'h' + Math.min(p.depth + 2, 5);
+        return '<section class="d' + Math.min(p.depth, 3) + '"><' + h + '><a href="/' + esc(p.hashtag) + '">' + esc(p.title || '#' + p.hashtag) + '</a></' + h + '><div class="text">' + body.html + '</div>' + body.media + '</section>';
+      }).join('') + '<p class="hint">' + n(t.count) + (t.count === 1 ? ' post' : ' posts') + (t.more ? ', and the sequence goes on beyond what is shown here' : '') + '.</p></div>';
+    },
     async stats() {
       const s = await get('/api/stats');
       ready = () => { live = setInterval(tick, 5000); };
@@ -359,9 +381,11 @@
     if (!path) return ['home'];
     if (path.startsWith('@')) return ['user', path.slice(1)];
     if (APPS.includes(path.toLowerCase())) return [path.toLowerCase()];
-    return ['post', path.split('/')[0]];
+    const [first, second] = path.split('/');
+    if (first.toLowerCase() === 'doc') return ['doc', second || ''];
+    return ['post', first];
   }
-  const NAV = [['/', 'home', 'Home'], ['/explore', 'search', 'Explore'], ['/notifications', 'bell', 'Notifications'], ['/saved', 'bookmark', 'Saved'], ['/ledger', 'link', 'Ledger'], ['/stats', 'chart-bar', 'Stats']];
+  const NAV = [['/', 'home', 'Home'], ['/explore', 'search', 'Explore'], ['/notifications', 'bell', 'Notifications'], ['/saved', 'bookmark', 'Saved'], ['/ledger', 'link', 'Ledger'], ['/stats', 'chart-bar', 'Stats'], ['/apps', 'list-ul', 'Apps']];
   function chrome(name) {
     const cur = href => (href === '/' ? name === 'home' : href.slice(1) === name) ? ' aria-current="page"' : '';
     const me = ME ? ['/@' + ME.handle, 'user', ME.name || ME.handle] : ['/login', 'user', 'Sign in'], all = [...NAV, me];

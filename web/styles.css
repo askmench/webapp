@@ -320,3 +320,15 @@ mark { background: color-mix(in srgb, var(--yellow) 55%, transparent); color: in
 .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .who b { flex: 0 1 auto; max-width: 72%; }
 .who span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- a sequence as one document; the apps list ---------- */
+.doc { padding: 4px 16px 34px; }
+.doc section { padding: 14px 0 12px; border-bottom: 1px solid var(--line); }
+.doc .d1 { padding-left: 16px; } .doc .d2 { padding-left: 32px; } .doc .d3 { padding-left: 48px; }
+.doc h2, .doc h3, .doc h4, .doc h5 { margin: 0 0 6px; line-height: 1.25; }
+.doc h2 { font-size: 26px; } .doc h3 { font-size: 20px; } .doc h4, .doc h5 { font-size: 17px; }
+.doc a:hover { text-decoration: underline; }
+.doc > .hint { margin: 14px 0 0; }
+.hint a.at { color: var(--blue); }
+div.rel:hover { background: none; }
+.rel .dim { overflow-wrap: anywhere; }

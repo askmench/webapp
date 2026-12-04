@@ -62,6 +62,12 @@ Each reference also becomes a link chain of its own, typed by the character in f
 
 `/stats` shows the totals and every type of link with its count, read from the ledger's own type tree and checked every five seconds.
 
+## The apps of the old platform
+
+The 2017 to 2026 platform had some eighty apps, each a user under `@apps` with a PHP view of the same name. `/apps` lists them from the ledger with where each stands here: live, ready to build, waiting on a named piece, or to retire. Members see the live ones; the members in `ADMINS` see all of them. The table that says where each stands is `APP_STATE` in `server.js`.
+
+Two are back as they were addressed before: `/json/hashtag` answers a post and everything it leads to as JSON, each post once and in reading order, and `/doc/hashtag` shows the same as one document.
+
 ## Search
 
 Search runs on PostgreSQL's own text indexes; no outside search engine is involved. `GET /api/search?q=` answers with people and posts, and `full=1` with whole cards.

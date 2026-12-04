@@ -91,6 +91,28 @@ const viaOf = id => { const t = typeTree && typeTree.byId.get(Number(id)); retur
 const CARD = `p.id, p.hashtag, p.body, p.creator, p.stats, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time,
   (SELECT count(*) FROM mench.links f WHERE f.post_in = p.id AND f.type = ${T.next}) AS follows`;
 
+// The apps of the 2017-2026 platform are users under @apps. This says where each one stands here: live (with its address),
+// ready (reads data that exists; can be built now), waiting (on the piece named) or retire. An app not named is "waiting".
+const APPS_HOME = 6287, WAIT = { steps: 'Waits for recording a reader\'s steps and answers', send: 'Waits for scheduled sending by email and text', pay: 'Waits for PayPal',
+  power: 'Waits for superpowers, since it opens or changes private values', ai: 'Waits for a key from the AI provider', new: 'Registered on the old ledger without a page of its own' };
+const APP_STATE = { home: ['live', '/'], login: ['live', '/login'], logout: ['live', '', 'Sign out, on your profile'], stats: ['live', '/stats'], apps: ['live', '/apps'], ideation: ['live', '/new', 'Writing and editing posts'],
+  history: ['live', '/ledger', 'The ledger page, and every link on each profile and post'], ideachains: ['live', '/ledger'], chainusertype: ['live', '/stats', 'Every type with its count'], chainhash: ['live', '/ledger', 'Every hash is re-checked at each start'],
+  json: ['live', '', 'A post\'s whole sequence as JSON, at /json/hashtag'], doc: ['live', '', 'A post\'s whole sequence as one document, at /doc/hashtag'], playing: ['live', '', 'The lists on every profile'], checkmy: ['live', '', 'Your own links, under Following on your profile'],
+  up: ['live', '', 'Following, on a profile'], community: ['live', '', 'Followers, on a profile'], communities: ['live', '', 'Followers, on a profile'], step: ['live', '', 'A post\'s page; recording steps is not connected yet'],
+  pagenotfound: ['live', ''], websiteheader: ['live', '', 'The page frame'], websitefooter: ['live', '', 'The page frame'], websitecss: ['live', '', 'The page frame'], websitejs: ['live', '', 'The page frame'],
+  flattentree: ['ready'], tree: ['ready'], treemap: ['ready'], treelister: ['ready'], discoverytreeinfo: ['ready'], list: ['ready'], sheet: ['ready', '', 'Members and their answers for a post, as a sheet'], monthlytokens: ['ready'],
+  interactionmetadataview: ['ready', '', 'One chain, shown whole'], ideaduplicates: ['ready'], ideaorphaned: ['ready'], sourceduplicates: ['ready'], sourceorphaned: ['ready'], iconsearch: ['ready'],
+  slide: ['waiting', '', WAIT.steps], timelimit: ['waiting', '', WAIT.steps], resetdiscoveries: ['waiting', '', WAIT.steps], syncaddfollower: ['waiting', '', WAIT.steps], snoozingsubscriber: ['waiting', '', WAIT.steps],
+  matchpattern: ['waiting', '', WAIT.steps], cleanuppattern: ['waiting', '', WAIT.steps], guestlogin: ['waiting', '', WAIT.steps], nextnext: ['waiting', '', WAIT.steps],
+  messenger: ['waiting', '', WAIT.send], eventreminder: ['waiting', '', WAIT.send], reports: ['waiting', '', WAIT.send], notificationlevel: ['waiting', '', WAIT.send], receivedsms: ['waiting', '', WAIT.send], messages: ['waiting', '', WAIT.send],
+  paypalinvoice: ['waiting', '', WAIT.pay], paypalwebhook: ['waiting', '', WAIT.pay],
+  contacts: ['waiting', '', WAIT.power], emailimporter: ['waiting', '', WAIT.power], loginas: ['waiting', '', WAIT.power], sourcesearchreplace: ['waiting', '', WAIT.power], sourcerandomavatars: ['waiting', '', WAIT.power],
+  chatgpt: ['waiting', '', WAIT.ai], claude: ['waiting', '', WAIT.ai], geminiai: ['waiting', '', WAIT.ai], grok: ['waiting', '', WAIT.ai], sora: ['waiting', '', WAIT.ai], allaiagents: ['waiting', '', WAIT.ai], prompt: ['waiting', '', WAIT.ai],
+  calendar: ['waiting', '', WAIT.new], presentation: ['waiting', '', WAIT.new],
+  memory: ['retire', '', 'The server reads the type tree itself'], cacheappseconds: ['retire', '', 'Nothing is cached that way any more'], cronjobs: ['retire', '', 'Schedules will live with the server'],
+  syncposts: ['retire', '', 'mench.rebuild() does this'], syncusers: ['retire', '', 'mench.rebuild() does this'], syncsearchindex: ['retire', '', 'Search runs inside the database now'], weights: ['retire', '', 'mench.recount() does this'],
+  phpinfo: ['retire'], servertime: ['retire'], multiapply: ['retire', '', 'Marked for retirement in the old code'], syncgephi: ['retire'], cleanupdeletedideas: ['retire', '', 'An empty file'], graphcleanup: ['retire'] };
+
 const profileCounts = new Map();                            // a profile's post counts, remembered for a minute
 let statsMemo = { key: '', at: 0, data: null, busy: null };
 const api = {
@@ -251,6 +273,45 @@ const api = {
     if (!paging) out.types = (await q(`SELECT l.type, count(*) AS n FROM ${LIST[tab]} GROUP BY 1 ORDER BY 2 DESC`, args)).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
     out.only = pick;
     return out;
+  },
+  // The apps of the old platform, read from the ledger (the users under @apps), each with where it stands here.
+  // Members see the ones that are live. The members in ADMINS see all of them: it is the list of what is left to bring over.
+  async apps(site, me) {
+    const admin = !!me && ADMINS.has(me.id);
+    const rows = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
+        ARRAY(SELECT g.handle::text FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.post_in IS NULL AND x.post_out IS NULL) AS groups
+      FROM mench.links l JOIN mench.users u ON u.id = l.user_out
+      WHERE l.user_in = $1 AND l.post_in IS NULL AND l.post_out IS NULL AND u.id <> $1
+        AND NOT EXISTS (SELECT 1 FROM mench.links c WHERE c.user_out = u.id AND c.user_in = ANY($2))         -- a person listed under @apps is not an app
+      ORDER BY lower(u.name)`, [APPS_HOME, [EMAIL, PHONE]]);
+    const apps = rows.map(r => { const st = APP_STATE[r.handle.toLowerCase()] || ['waiting', '', WAIT.new], power = (r.groups.find(g => /^SuperpowerOf/.test(g)) || '').replace('SuperpowerOf', '');
+      return { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, status: st[0], href: st[1] || '', note: st[2] || '', power,
+        hidden: r.groups.some(g => /^HiddenApps?$/.test(g)), featured: r.groups.includes('FeaturedApps'), scheduled: r.groups.includes('CronJobs') }; });
+    return { admin, apps: admin ? apps : apps.filter(a => a.status === 'live' && a.href && !a.hidden && !a.power) };
+  },
+  // A post and everything it leads to, each post once, in reading order: the old "json" and "doc" apps.
+  // A post the reader may not open is named but not shown, and nothing beyond it is followed.
+  async tree(site, tag, me) {
+    const mine = me ? me.id : 0, admin = !!me && ADMINS.has(me.id);
+    const [root] = await q(`SELECT p.id, p.hashtag FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag]);
+    if (!root) return null;
+    const edges = await q(`SELECT id, parent, depth, num FROM mench.tree($1, ARRAY[$2]::bigint[], 12) ORDER BY depth, parent, num NULLS LAST, id LIMIT 4000`, [root.id, T.next]);
+    const ids = [...new Set(edges.map(e => String(e.id)))].slice(0, 600);
+    const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE p.id = ANY($1)`, [ids, LIMITS]);
+    const cards = new Map((await present(rows)).map(c => [String(c.id), c])), kids = new Map();
+    for (const e of edges) if (e.parent !== null) { const k = String(e.parent); if (!kids.has(k)) kids.set(k, []); if (!kids.get(k).includes(String(e.id))) kids.get(k).push(String(e.id)); }
+    const out = [], seen = new Set();
+    const walk = (id, depth) => {                            // depth first, in the order the author set
+      const c = cards.get(id);
+      if (!c || seen.has(id)) return;
+      seen.add(id);
+      const may = !c.limited || c.author.id === mine || admin, next = may ? (kids.get(id) || []).filter(k => cards.has(k)) : [];
+      out.push(may ? { id: c.id, hashtag: c.hashtag, depth, title: c.title, text: c.text, known: c.known, time: c.time, author: { handle: c.author.handle, name: c.author.name }, limited: c.limited, next: next.map(k => cards.get(k).hashtag) }
+        : { id: c.id, hashtag: c.hashtag, depth, limited: true, closed: true, next: [] });
+      for (const k of next) walk(k, depth + 1);
+    };
+    walk(String(root.id), 0);
+    return { root: root.hashtag, count: out.length, more: ids.length < new Set(edges.map(e => String(e.id))).size, posts: out };
   },
   // Search people and posts with PostgreSQL's own text indexes; nothing outside the database is asked.
   // Three passes for each, cheapest first: the name itself (exact, then starting with what was typed), the words in names and
@@ -529,6 +590,10 @@ http.createServer(async (req, res) => {
     const u = new URL(req.url || '/', 'http://x'), url = decodeURIComponent(u.pathname);
     if (url === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
     const site = await siteFor(req);
+    if (pool && /^\/json\/[A-Za-z0-9]{1,55}$/.test(url)) {                         // the old platform's address for a post's sequence as JSON
+      const tree = await api.tree(site, url.slice(6), /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null);
+      return tree ? json(res, 200, tree) : json(res, 404, { error: 'Not found' });
+    }
     if (url.startsWith('/api/') || url === '/ledger.json' || url === '/site.json' || url === '/status.json') {
       if (url === '/site.json' || url === '/api/site') return json(res, 200, site);
       // how things stand, in words that give nothing away: the detail is in the server's log
@@ -572,7 +637,7 @@ http.createServer(async (req, res) => {
         : name === 'feed' ? await api.feed(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
-        : name === 'stats' ? await api.stats()
+        : name === 'stats' ? await api.stats() : name === 'apps' ? await api.apps(site, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me)
         : name === 'suggest' ? await pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS)
         : name === 'search' ? await api.search(site, arg('q'), me, arg('full') === '1') : undefined;
       return out === undefined ? json(res, 404, { error: 'No such address' }) : out === null ? json(res, 404, { error: 'Not found' }) : json(res, 200, out);
