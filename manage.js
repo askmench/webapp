@@ -126,8 +126,36 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
         out.link = { id: String(l.id), type: N(l.type), num: fixed || l.num === null ? '' : String(l.num), value: kept ? '' : l.value || '', sealed: seal.isSealed(l.value), fixed, kept,
           above: { handle: l.above, name: l.above_name || '' }, below: { handle: l.below, name: l.below_name || '' }, types: await followTypes() };
       }
+      // ...or the link of a post that references this user: the value is what the post says after "@handle" on that line
+      const [m] = l ? [] : await q(`SELECT l.id, l.type, l.value, p.hashtag, t.name AS type_name FROM mench.links l JOIN mench.posts p ON p.id = l.post_in LEFT JOIN mench.users t ON t.id = l.type
+        WHERE l.id = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_out IS NULL`, [linkId, u.id]);
+      if (m) out.link = { id: String(m.id), type: N(m.type), typeName: m.type_name || '', post: m.hashtag, value: seal.isSealed(m.value) ? '' : m.value || '', sealed: seal.isSealed(m.value), kept: seal.isSealed(m.value) };
     }
     return out;
+  }
+
+  // The value on the link of a post that references a user. A post's links are written in its text, so that is where the
+  // value is changed: the rest of the line that starts with the reference. The post is saved as an edit by whoever changed
+  // it, which voids the old link and writes the new one. A post between two posts has no value to change: there the
+  // posts themselves say everything.
+  async function changePostLink(site, me, want, user) {
+    admin(me);
+    const [l] = await q(`SELECT l.id, l.type, l.value, l.post_in, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_in
+      WHERE l.id = $1 AND l.user_in = $2 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL`, [String(want.id), user]);
+    if (!l) throw new Say('That link no longer exists');
+    if (seal.isSealed(l.value)) throw new Say('A sealed value is not changed here');
+    const value = String(want.value ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim().slice(0, 4000), was = (l.value || '').trim();
+    if (value === was) return 0;
+    const pid = String(l.post_in), src = await sourceOf(pid), rows = src.split('\n');
+    const line = new RegExp('^(\\s*[^\\sA-Za-z0-9@#]{0,2}@' + l.handle + ')(?![A-Za-z0-9])(.*)$', 'i');
+    const at = rows.findIndex(r => { const m = line.exec(r); return !!m && m[2].trim() === was; });
+    const differ = new Say('The text of that post and its links differ. Open it in the Post Editor');
+    if (at < 0) throw differ;
+    rows[at] = line.exec(rows[at])[1] + (value ? ' ' + value : '');
+    const next = rows.join('\n'), pv = await pub.preview(q, next, me, pid);
+    if (!pv.editing || pv.problems.length || pv.removes.length !== 1 || pv.refs.filter(x => x.state === 'new').length !== 1) throw differ;
+    const r = await pub.publish(pool, q, { site, me, text: next, edit: pid });
+    return r.chains || 0;
   }
 
   // A link between two users, changed: its type, its value, its number. The new link voids the old one.
@@ -154,7 +182,8 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
     if (!me) throw new Refuse('Sign in first');
     if (!/^\d{1,18}$/.test(String(id))) throw new Say('No such user');
     const typed = await readFields(body, null);
-    return write(async run => {
+    const onPost = !!(body.link && body.link.id) && /^\d{1,18}$/.test(String(body.link.id)) && (await q(`SELECT 1 FROM mench.links WHERE id = $1 AND post_in IS NOT NULL`, [String(body.link.id)])).length > 0;
+    const saved = await write(async run => {
       const [u] = await run(`SELECT id, version, handle, name, cover, bio FROM mench.users WHERE id = $1`, [String(id)]);
       if (!u) throw new Say('That user no longer exists');
       const own = me.id === N(u.id);
@@ -170,9 +199,11 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
         await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [site.id, me.id, USER, u.id, u.version, valueOf(typed)]);
         chains++;
       }
-      if (body.link && body.link.id) { admin(me); chains += await changeLink(run, site, me, body.link, N(u.id)); }
+      if (body.link && body.link.id && !onPost) { admin(me); chains += await changeLink(run, site, me, body.link, N(u.id)); }
       return { ok: true, id: N(u.id), handle: typed.handle, chains };
     }).catch(e => { if (e.code === '23505') throw new Say('@' + typed.handle + ' is taken. Choose another handle'); throw e; });
+    if (onPost) saved.chains += await changePostLink(site, me, body.link, saved.id);      // after the user is saved, so the post is written with the handle it now has
+    return saved;
   }
 
   /* ---------- a link between two users ---------- */

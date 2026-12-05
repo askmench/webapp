@@ -197,7 +197,9 @@ async function present(rows) {
       known: [...known],                                       // the references in the text that exist, so the page links those and nothing else
       time: r.time, author: { id: Number(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' },
       counts: { views: n(T.start) + n(T.cont), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply) }, pinned: !!r.pinned, limited: r.open === false,
-      via: r.via ? viaOf(r.via) : undefined };
+      via: r.via ? viaOf(r.via) : undefined,
+      link: r.said !== undefined && r.link ? String(r.link) : undefined,                                    // the link this card is listed by, where it can carry a value
+      said: r.said && !seal.isSealed(r.said) ? String(r.said) : undefined, sealed: r.said && seal.isSealed(r.said) ? true : undefined };
   });
 }
 let typeTree = null;                                         // the last type tree read, for labelling a link without another round trip
@@ -753,9 +755,10 @@ const api = {
     if (k.shape === 'posts') {
       out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open FROM ${k.from}${cut} ${ORDER}`, e.args), 'id'));
     } else if (k.shape === 'mentions') {
-      out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open, l.id AS link, l.type AS via FROM ${k.from}${cut} ${ORDER}`, e.args), 'link'));
+      out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open, l.id AS link, l.type AS via, l.value AS said FROM ${k.from}${cut} ${ORDER}`, e.args), 'link'));
       // a post this reader may not open is listed, since the link is theirs, but its words are kept back
-      if (!admin) out.posts = out.posts.map(c => c.limited && c.author.id !== mine ? { ...c, title: '', text: '', known: [], locked: true } : c);
+      if (!admin) out.posts = out.posts.map(c => c.limited && c.author.id !== mine ? { ...c, title: '', text: '', known: [], locked: true, said: undefined, sealed: undefined } : c);
+      out.posts = out.posts.map(c => ({ ...c, of: u.handle }));                         // whose link it is: the value on it is changed from this row
     } else if (k.shape === 'users') {
       out.rows = page(await q(`SELECT x.id, x.id AS uid, x.handle, x.name, x.cover, (SELECT c.time FROM mench.chains c WHERE c.id = x.id) AS time FROM ${k.from}${cut} ${ORDER}`, e.args), 'id')
         .map(r => ({ id: String(r.id), uid: Number(r.uid), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '' }));

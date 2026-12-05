@@ -184,6 +184,16 @@ Nothing is edited in place. A change is a new version that voids the one before,
 - **Kept safe.** A user listed under `@HandleLocked` keeps its handle. A site, a user that types chains, a user the code finds by its id, and a user who still has posts are not removed. A removal that voids more than 25 links asks for the name to be typed, and one removal voids 3,000 links at most. A member's sealed contact is shown as sealed and is never changed here.
 - **Pictures.** An emoji or icon classes for everyone; the https address of an image for administrators.
 
+### The value on a link
+
+A link carries a value only when a user is on it.
+
+- **A post and a user.** When a line of a post starts with a reference to a user, the rest of that line is the value of the link: `@Ada plays the lead` links the post to `@Ada` with the value "plays the lead". The post lists it beside the user under Mentions, and the user's profile lists it on the post's card.
+- **Two users.** The value is typed when the link is added, in the box beside the type.
+- **Two posts.** No value: the posts themselves say everything. Whatever follows a `#reference` on its line stays text and is never stored on the link.
+
+A value is changed from the row of its link, not from the user or the post on its own. The User Editor opened on a profile has no value in it; opened from a row that is a link, it carries that link's value under the user's fields (an administrator). For a link between two users the new link voids the old one. For a post's link the value is written into the post's text, on the line that references the user, and saved as an edit of that post, since a post's links are what its text says. An author changes the values of their own post in the Post Editor, on those lines. A sealed value is never shown or changed here.
+
 ### Many at once
 
 On any page that lists users or posts an administrator has a **Select** button at the foot of the window. While selecting, a press on a row picks it (a second lets it go, "All on this page" picks every row), and one action is chosen for all of them. What can be chosen is read from the ledger: the entries of `@PlayerApps` for users and `@IdeaApps` for posts that this code can carry out, in the ledger's order and under the ledger's names, followed by the removals and the unlinking of the dropdowns.

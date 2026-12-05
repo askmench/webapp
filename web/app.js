@@ -87,8 +87,9 @@
   function card(p, bare, menu) {                          // bare: without the row of counts under it, as on a home page; menu: which of the ledger's dropdowns it carries
     const body = rich(p.text.length > 420 ? p.text.slice(0, 420) + '…' : p.text, p.known);
     return '<article class="post" data-go="/' + esc(p.hashtag) + '">' + '<a href="/@' + esc(p.author.handle) + '" aria-label="' + esc(p.author.name) + '">' + avatar(p.author) + '</a><div>'
-      + (bare === true || p.locked ? '' : dd(typeof menu === 'string' ? menu : 'post', { post: p.hashtag, mine: !!ME && ME.id === p.author.id }))
+      + (bare === true || p.locked ? '' : dd(typeof menu === 'string' ? menu : 'post', { post: p.hashtag, mine: !!ME && ME.id === p.author.id, ...(p.link && p.of ? { user: p.of, own: !!ME && ME.handle === p.of, link: p.link, on: true } : {}) }))
       + (p.via ? '<div class="ctx">' + via(p.via) + '</div>' : '')
+      + (p.sealed ? '<div class="val dim">' + icon('lock') + ' Sealed</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the user
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + (p.pinned ? ' · Pinned' : '') + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div>'
       + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + body.media
       + (p.counts.next ? '<div class="seq">' + icon('play') + '<b>Sequence</b><span class="dim">' + p.counts.next + (p.counts.next === 1 ? ' post follows' : ' posts follow') + '</span></div>' : '')
@@ -172,7 +173,7 @@
   const POSTLIKE = new Set(['ideas', 'views', 'replies', 'references']);
   // on a post: its replies and references are posts, its mentions and views are users
   const linkRows = l => l.shape === 'replies' ? l.posts.map(p => card(p, false, 'post')).join('') : l.shape === 'references' ? l.rows.map(r => actRow(r, 'postLink', { link: r.id })).join('')
-    : l.rows.map(r => relRow(r, l.shape === 'views' ? 'userView' : 'userPost', { link: r.id, view: l.shape === 'views' })).join('');
+    : l.rows.map(r => relRow(r, l.shape === 'views' ? 'userView' : 'userPost', { link: r.id, view: l.shape === 'views', on: l.shape === 'mentions' })).join('');
   // on a profile: posts as cards, what the user did on posts as rows about those posts, the users around it as rows about those users
   const listOf = u => u.shape === 'posts' ? u.posts.map(p => card(p, false, 'post')).join('') : u.shape === 'mentions' ? u.posts.map(p => card(p, false, 'postUser')).join('')
     : u.shape === 'ideas' ? u.rows.map(r => actRow(r, 'postLink', { link: r.id })).join('') : u.shape === 'views' ? u.rows.map(r => actRow(r, 'postView', { link: r.id, view: true })).join('')
@@ -288,9 +289,9 @@
         + dlgEnd(W(EXTRA_WORD[does]), true), { save: 'report', post: c.post && does === 'reportPost' ? c.post : '', user: does === 'reportUser' ? c.user : '' });
       if (does === 'treeMap') return treeMap(entry, c.post);
       if (does === 'editUser') {
-        const ed = await get('/api/manage/user/' + encodeURIComponent(c.user) + (c.link && c.between ? '?link=' + encodeURIComponent(c.link) : ''));
+        const ed = await get('/api/manage/user/' + encodeURIComponent(c.user) + (c.link && (c.between || c.on) ? '?link=' + encodeURIComponent(c.link) : ''));
         if (!ed) return toast('@' + c.user + ' no longer exists');
-        const u = ed.user, l = ed.link, types = l ? (l.types.some(t => t.id === l.type) ? l.types : [{ id: l.type, name: 'Type ' + l.type, mark: '' }, ...l.types]) : [];
+        const u = ed.user, l = ed.link, types = l && l.types ? (l.types.some(t => t.id === l.type) ? l.types : [{ id: l.type, name: 'Type ' + l.type, mark: '' }, ...l.types]) : [];
         return dialog(entry.name, coverIcon(entry.cover, LACKS.editUser),
           fl('eh', W('userhandle'), '<input class="field" id="eh" name="handle" value="' + esc(u.handle) + '" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"' + (u.handleLocked ? ' readonly' : '') + '>',
             u.handleLocked ? 'Listed under @HandleLocked: an address depends on this handle, so it stays.' : 'Letters and digits. Posts keep pointing here when it changes.')
@@ -298,7 +299,10 @@
           + fl('ec', W('usercover'), '<span class="coverin"><span id="ecp">' + avatar(u) + '</span><input class="field" id="ec" name="cover" value="' + esc(u.cover) + '" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false"></span>',
             u.pictures ? 'An emoji, an icon such as <code>far fa-user</code>, or the https address of an image.' : 'An emoji, or an icon such as <code>far fa-user</code>.')
           + fl('eb', W('UserBio'), '<textarea class="field" id="eb" name="bio" rows="4" maxlength="5000">' + esc(u.bio) + '</textarea>')
-          + (!l ? '' : '<fieldset class="lk"><div class="lkhead"><span>' + esc(W('chainuserinput')) + '</span><b>@' + esc(l.above.handle) + '</b><span>' + esc(W('chainuseroutput')) + '</span><b>@' + esc(l.below.handle) + '</b></div>'
+          + (l && l.post ? '<fieldset class="lk"><div class="lkhead"><span>' + esc(W('chainusertype')) + '</span><b>' + esc(l.typeName || String(l.type)) + '</b><span>#' + esc(l.post) + '</span><b>@' + esc(u.handle) + '</b></div>'
+            + fl('lv', W('chainvalue'), l.kept ? '<input class="field" id="lv" value="Sealed" disabled>' : '<input class="field" id="lv" name="lvalue" maxlength="4000" autocomplete="off" value="' + esc(l.value) + '">',
+              l.kept ? 'A sealed value is opened only for its member.' : 'What #' + esc(l.post) + ' says after @' + esc(u.handle) + ' on the line that references it. Saving writes it into that post.') + '</fieldset>'
+          : !l ? '' : '<fieldset class="lk"><div class="lkhead"><span>' + esc(W('chainuserinput')) + '</span><b>@' + esc(l.above.handle) + '</b><span>' + esc(W('chainuseroutput')) + '</span><b>@' + esc(l.below.handle) + '</b></div>'
             + fl('lt', W('chainusertype'), '<select class="field" id="lt" name="ltype"' + (l.fixed ? ' disabled' : '') + '>' + types.map(t => '<option value="' + t.id + '"' + (t.id === l.type ? ' selected' : '') + '>' + esc((t.mark ? t.mark + '  ' : '') + t.name) + '</option>').join('') + '</select>')
             + fl('lv', W('chainvalue'), l.kept ? '<input class="field" id="lv" value="' + (l.sealed ? 'Sealed' : '') + '" disabled>' : '<textarea class="field" id="lv" name="lvalue" rows="2" maxlength="4000">' + esc(l.value) + '</textarea>',
               l.sealed ? 'A sealed value is opened only for its member.' : l.kept ? 'Kept in the server\'s settings, not on the ledger.' : '')
@@ -392,7 +396,7 @@
   const sel = { on: false, kind: '', items: new Map() };       // items: key → { ref, link }
   const PICKABLE = '#main .row, #main article.post';
   const pickOf = el => { const b = el.querySelector(':scope > .dd [data-dd], :scope > div > .dd [data-dd]'); if (!b) return null;
-    const c = JSON.parse(b.dataset.dd), kind = c.user ? 'users' : c.post ? 'posts' : ''; return kind ? { kind, key: kind + ':' + (c.user || c.post).toLowerCase(), ref: c.user || c.post, link: c.link && (c.between || c.view) ? c.link : '' } : null; };
+    const c = JSON.parse(b.dataset.dd), kind = c.post ? 'posts' : c.user ? 'users' : ''; return kind ? { kind, key: kind + ':' + (kind === 'posts' ? c.post : c.user).toLowerCase(), ref: kind === 'posts' ? c.post : c.user, link: c.link && (c.between || c.view) ? c.link : '' } : null; };
   const bulkOf = () => { const b = (LEDGER.menus || {}).bulk || {}, items = [...sel.items.values()];
     return [...(b[sel.kind] || []), ...(items.length && items.every(x => x.link) ? (b.links || []) : [])]; };
   function selBar() {
