@@ -157,6 +157,16 @@ When a signed-in member opens a profile or a post's page, the visit is written t
 
 The same page opened again within half an hour is the same visit. A member's own profile, a glance, and a visitor write nothing. View Post counts among a post's views, as the ledger lists it under `@Views`. View User is kept out of the lists of who is above and under a user.
 
+## Name Search
+
+Mench is a name server: a handle names one user and a hashtag one post. The app `@NameSearch` (`/namesearch`, `GET /api/names?q=&kind=`) says at once whether a name is taken. One box at the top, three ways to ask (all, users, posts), and two halves that never change places: users on the left, posts on the right. Each half gives the verdict for the exact name, then the nearest taken names that contain it. A post behind a limit is named, since its hashtag is taken all the same, but its title is kept back.
+
+## Asking first
+
+Taking something back is asked first. Unfollowing and unsubscribing open a sheet at the foot of the window with the button that does it; removing a user, a post or a link opens a window that says what will happen. The server refuses a removal that does not say it was confirmed.
+
+## Focus: walking a tree
+
 A post that leads somewhere, or asks something, has one button: **Start** (`@start`) on the first post of a tree, **Next** (`@NextStep`) further in. It opens focus: the menu and the page step out of the way and one post fills the screen.
 
 - **The whole tree is read once** (`GET /api/discover/hashtag`): every post the reader may open, its pictures, what it asks and what it leads to. After that no step waits for the server.
