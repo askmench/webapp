@@ -68,6 +68,14 @@ Each reference also becomes a link chain of its own, typed by the character in f
 
 `POST /api/preview` answers what a text would write, `POST /api/posts` writes it, `GET /api/suggest?sign=@|#&q=` offers names while typing.
 
+### Written in a window
+
+A new post, a reply and a change to a post are written in a window that opens over the page the reader is on. Publishing closes it and leaves the reader where they were, with a link to the post at the foot of the window. Closing the window keeps what was typed. A new user (an administrator) and a change to a user open in a window the same way.
+
+- **All references** lists what can go in front of an `@` or a `#`, and two lists read from the ledger: the forms under `@PostType` (a post that references one asks its reader for that: a choice, a text, a date, an upload) and the AI apps under `@AIApps`. Choosing an entry writes it on a line of its own.
+- **Emoji** opens every emoji of the standard, by group or by a word. The list is `web/emoji.json`, built from [unicode-emoji-json](https://github.com/muan/unicode-emoji-json) and [emojilib](https://github.com/muan/emojilib) (both MIT).
+- **S** (or `/`) goes to the search box from anywhere a letter is not being typed.
+
 ## Reading the ledger
 
 `mench.chains` is the ledger. Its `id` is the identity of whatever the chain created (user 1 is chain 1), so ids are never renumbered and have gaps. The view `mench.ledger` adds what a reader expects to see: `position`, counting every chain from 1, and `previous`, the hash each chain was built on. The first chain follows 64 zeros.
@@ -130,6 +138,10 @@ A member adds a file in the composer: the Upload button (named by `@FileUpload`)
 
 At start the server writes one one-pixel picture to the bucket and says in its log whether uploads are ready and whether the bucket's files are open: look for the lines that start with `[media]`.
 
+## Trees
+
+A post and everything it leads to is read level by level to its whole depth, each post once however many ways lead to it, up to 2,000 posts (`TREE_MOST` in `server.js`). That is what the Tree Map, `/doc/hashtag`, `/json/hashtag` and `GET /api/tree/hashtag` show. A tree that is cut off says so.
+
 ## Lists
 
 - **They go on by themselves.** Where a list has more (a profile's posts and links, a post's links, the home feed, the chains on the ledger page), the next batch loads when the reader comes within a window's height of its end. There is nothing to press; the button stays in the page for a browser that cannot watch the scroll.
@@ -170,6 +182,8 @@ An entry is asked for by its handle (`/@handle?tab=Followers`, `/hashtag?links=Q
 `registry.js` lists the few users the platform needs to exist (the user of a new app, for one). The server writes one, as the site's own user, only when the ledger has never held that handle. After that the ledger decides: a user renamed or removed there is not put back.
 
 ## One press: like, save, reply, follow
+
+The number beside each button, and each number on a user's row, opens the first eight of what it counts, there in the list, with the way to the whole list (`GET /api/peek?post=|user=&what=`). Replies, followers, followings and a user's posts are for everyone. Who liked, saved or viewed a post is for its author and administrators; anyone else is told the number alone.
 
 Under every post there is a row named by the ledger's own types: Public Reply, Vote Up, Save. A member's press writes a link of that type, and pressing again appends its void. On a profile, Follow places the member under the user, the way the ledger has always placed a follower; Subscribe, Mute and Block are in the profile's dropdown.
 

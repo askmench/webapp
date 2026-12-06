@@ -149,19 +149,22 @@
   }
   // The row under a post. Reply, like and save are the ledger's own types (Public Reply, Vote Up, Save): each button wears
   // that type's name, shows how many the post has, and is pressed by a member to add theirs or take it back.
-  const pressBtn = (verb, on, ic, count, label, at) => '<button type="button" class="actb ' + verb + '" data-act="' + verb + '" ' + at + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(ic + (on ? '-on' : '')) + '<b>' + num(count) + '</b></button>';
+  const pressBtn = (verb, on, ic, count, label, at) => '<button type="button" class="actb ' + verb + '" data-act="' + verb + '" ' + at + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(ic + (on ? '-on' : '')) + (count === null ? '' : '<b>' + num(count) + '</b>') + '</button>';
   const actsOf = (p, keep) => '<div class="acts" data-pid="' + p.id + '">'
-    + '<a class="actb"' + (keep ? ' data-keep' : '') + ' href="/' + esc(p.hashtag) + '#reply" aria-label="' + esc(W('PublicReply')) + '" title="' + esc(W('PublicReply')) + '">' + icon('comment') + '<b>' + num(p.counts.replies) + '</b></a>'
-    + pressBtn('like', false, 'heart', p.counts.likes, W('VoteUp'), 'data-post="' + esc(p.hashtag) + '"')
-    + viewsOf(p, keep)
-    + pressBtn('save', false, 'bookmark', p.counts.saves, W('Save'), 'data-post="' + esc(p.hashtag) + '"')
+    + '<span class="actg"><button type="button" class="actb" data-reply-to="' + esc(p.hashtag) + '" aria-label="' + esc(W('PublicReply')) + '" title="' + esc(W('PublicReply')) + '">' + icon('comment') + '</button>' + countOf(p, 'replies', p.counts.replies, W('PublicReply'), '?links=' + encodeURIComponent(H('Quoted')) + '#links') + '</span>'
+    + '<span class="actg">' + pressBtn('like', false, 'heart', null, W('VoteUp'), 'data-post="' + esc(p.hashtag) + '"') + countOf(p, 'likes', p.counts.likes, W('VoteUp'), seesViews(p) ? '?links=' + encodeURIComponent(H('Views')) + '#links' : '') + '</span>'
+    + '<span class="actg"><span class="acti">' + icon('chart-bar') + '</span>' + countOf(p, 'views', p.counts.views, W('Views'), seesViews(p) ? '?links=' + encodeURIComponent(H('Views')) + '#links' : '') + '</span>'
+    + '<span class="actg">' + pressBtn('save', false, 'bookmark', null, W('Save'), 'data-post="' + esc(p.hashtag) + '"') + countOf(p, 'saves', p.counts.saves, W('Save'), seesViews(p) ? '?links=' + encodeURIComponent(H('Views')) + '#links' : '') + '</span>'
     + '</div>';
+  // a number under a post: a press opens the first eight of what it counts
+  const countOf = (p, what, count, name, tail) => peekBtn({ post: p.hashtag, what, name, href: tail ? '/' + p.hashtag + tail : '' }, '<b data-n="' + what + '">' + num(count) + '</b>', n(count) + ' ' + name + '. See who');
   const ACT_ICON = { like: 'heart', save: 'bookmark' };
   function setPressed(btn, on, count) {
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     const ic = ACT_ICON[btn.dataset.act];
-    if (ic) btn.innerHTML = icon(ic + (on ? '-on' : '')) + '<b>' + num(count === undefined ? Number(btn.dataset.n || 0) : count) + '</b>';
-    if (count !== undefined) btn.dataset.n = count;
+    if (ic) btn.innerHTML = icon(ic + (on ? '-on' : ''));
+    const shown = count !== undefined && btn.parentElement ? btn.parentElement.querySelector('[data-n]') : null;      // the number beside it, which opens who they are
+    if (shown) shown.textContent = num(count);
   }
   // Once a page is drawn, a signed-in member's own likes and saves are marked on it.
   async function decorate() {
@@ -173,7 +176,7 @@
     if (!mine) return;
     for (const r of rows) for (const [verb, list] of [['like', mine.liked], ['save', mine.saved]]) {
       const b = r.querySelector('[data-act="' + verb + '"]');
-      if (b && list.includes(Number(r.dataset.pid))) setPressed(b, true, Number((b.querySelector('b') || {}).textContent) || undefined);
+      if (b && list.includes(Number(r.dataset.pid))) setPressed(b, true);
     }
   }
   document.addEventListener('click', async e => {
@@ -200,7 +203,12 @@
   const signInFirst = title => head(title) + '<div class="empty"><a class="btn" href="/login" style="margin-top:12px">' + pic('login', 'user') + esc(W('login')) + '</a></div>';
   // Leaving goes through an address, /logout: the server removes the session there and sends the reader to the site's home page.
   const leave = () => '<a class="btn line" href="/logout">' + pic('logout') + esc(W('logout')) + '</a>';
-  function toast(text) { document.querySelectorAll('.toast').forEach(x => x.remove()); const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = text; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+  function toast(text, href, label) {                       // a word at the foot of the window, with a way on when there is one
+    document.querySelectorAll('.toast').forEach(x => x.remove());
+    const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = text;
+    if (href) { const a = document.createElement('a'); a.href = href; a.textContent = label; t.append(' ', a); }
+    document.body.appendChild(t); setTimeout(() => t.remove(), href ? 6000 : 2600);
+  }
 
   /* ---------- a profile's lists: posts, the posts that mention it, what it did, and the users above and below it ---------- */
   const storedAs = r => r.stored ? '<code class="dim" title="How the ledger stores it">' + esc(r.stored) + '</code>' : '';
@@ -210,8 +218,8 @@
   const beside = (row, menu) => menu ? '<div class="row">' + row + menu + '</div>' : row;
   // What a user's row shows under the name, as a post's card shows its counts: followers, followings and posts, each
   // under the picture and the name the ledger gives that entry of the user menu.
-  const statOf = (key, count, or) => '<span title="' + esc(n(count) + ' ' + W(key)) + '" aria-label="' + esc(n(count) + ' ' + W(key)) + '">' + pic(key, or) + ' ' + num(count) + '</span>';
-  const userStats = r => !r.counts ? '' : '<div class="acts u">' + statOf('Followers', r.counts.followers, 'user') + statOf('Followings', r.counts.following, 'at') + statOf('posts', r.counts.posts, 'hashtag') + '</div>';
+  const statOf = (r, key, what, count, or, tab) => peekBtn({ user: r.handle, what, name: W(key), href: '/@' + r.handle + '?tab=' + encodeURIComponent(tab) }, pic(key, or) + ' ' + num(count), n(count) + ' ' + W(key) + '. See them', true);
+  const userStats = r => !r.counts ? '' : '<div class="acts u">' + statOf(r, 'Followers', 'followers', r.counts.followers, 'user', H('Followers')) + statOf(r, 'Followings', 'following', r.counts.following, 'at', H('Followings')) + statOf(r, 'posts', 'posts', r.counts.posts, 'hashtag', 'posts') + '</div>';
   const relRow = (r, menu, c) => beside('<a class="rel" href="/@' + esc(r.handle) + '">' + avatar(r) + '<div><div class="who"><b>' + esc(r.name || r.handle) + '</b><span>@' + esc(r.handle) + ' · ' + ago(r.time) + '</span></div>'
     + '<div class="ctx">' + via(r.type) + (r.hashtag || r.other ? '<span class="dim">' + [r.hashtag ? '#' + esc(r.hashtag) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' · ') + '</span>' : '') + storedAs(r) + '</div>' + valOf(r) + userStats(r) + '</div></a>',
     typeof menu === 'string' ? dd(menu, { user: r.handle, own: !!ME && ME.handle === r.handle, ...c }) : '');
@@ -324,7 +332,7 @@
   const sayIn = (form, text) => { const p = form.querySelector('.err'); if (p) { p.textContent = text; p.hidden = !text; } };
 
   async function act(does, c) {
-    if (does === 'editPost') return go('/new?edit=' + encodeURIComponent(c.post));
+    if (does === 'editPost') return composer({ edit: c.post });
     if (does === 'history') return go(c.link ? '/ledger/' + encodeURIComponent(c.link) : c.post ? '/ledger?post=' + encodeURIComponent(c.post) : '/ledger?user=' + encodeURIComponent(c.user));
     const entry = entryOf(c.k, does);
     try {
@@ -411,6 +419,11 @@
     if (!kind || !btn || btn.disabled) return;
     btn.disabled = true; sayIn(form, '');
     try {
+      if (kind === 'newuser') {
+        const r = await post('/api/manage/user', { name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio'), under: form.dataset.of ? { of: form.dataset.of, side: form.dataset.side } : null });
+        if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || 'That did not work. Try again'); }
+        $('dlg').close(); render(); toast(W('NewSource'), '/@' + r.handle, '@' + r.handle); return;
+      }
       if (kind === 'bulk') { const r = await bulkSend(form, d); if (!r.ok) { btn.disabled = false; sayIn(form, r.error || 'That did not work. Try again'); } return; }
       if (kind === 'report') {
         const r = await post('/api/report', { post: form.dataset.post, user: form.dataset.user, reason: d.get('reason') });
@@ -513,7 +526,8 @@
     + '<input class="field" name="who" list="addsug" placeholder="' + esc(W('LinkSource') + ': @handle   ' + W('NewSource') + ': a name') + '" aria-label="' + esc(W('LinkSource') + ', or ' + W('NewSource')) + '" maxlength="233" autocomplete="off" autocapitalize="off" spellcheck="false"><datalist id="addsug"></datalist>'
     + '<select class="field" name="type" aria-label="' + esc(W('chainusertype')) + '">' + u.adds.types.map(t => '<option value="' + t.id + '"' + (t.id === 4230 ? ' selected' : '') + '>' + esc((t.mark ? t.mark + '  ' : '') + t.name) + '</option>').join('') + '</select>'
     + '<input class="field" name="value" placeholder="' + esc(W('chainvalue')) + '" aria-label="' + esc(W('chainvalue')) + '" maxlength="4000" autocomplete="off">'
-    + '<button class="btn" type="submit">' + pic('SourceAdd', 'plus') + esc(W('SourceAdd')) + '</button><p class="err" role="alert" hidden></p></form>';
+    + '<button class="btn" type="submit">' + pic('SourceAdd', 'plus') + esc(W('SourceAdd')) + '</button>'
+    + '<button class="btn line" type="button" data-newuser data-of="' + u.adds.of + '" data-side="' + u.adds.side + '">' + pic('NewSource', 'user') + esc(W('NewSource')) + '</button><p class="err" role="alert" hidden></p></form>';
   let addTimer = 0;
   document.addEventListener('input', e => {
     const box = e.target.closest('[data-adder] [name=who]');
@@ -1149,7 +1163,7 @@
     const c = $('count'); if (c) c.textContent = ta.value.length > 15000 ? n(ta.value.length) + ' / 20,000' : '';
     if (!ta.value.trim()) { planSeq++; box.innerHTML = ''; upPreview([]); $('tag').placeholder = 'chosen from your first line'; return; }
     const mine = ++planSeq;
-    let r; try { r = await post('/api/preview', { text: ta.value, edit: draft.edit }); } catch (e) { return; }
+    let r; try { r = await post('/api/preview', { text: fullText(ta.value), edit: draft.edit }); } catch (e) { return; }
     if (mine !== planSeq || !$('plan')) return;
     if (!r.ok) { box.innerHTML = '<p class="warn">' + esc(r.error || 'The preview did not load') + '</p>'; return; }
     $('tag').placeholder = r.hashtag || 'chosen from your first line';
@@ -1172,7 +1186,11 @@
     if (!box.dataset.done) {
       let s; try { s = await get('/api/stats'); } catch (e) { return; }
       const col = (key, title) => '<div><h3>' + title + '</h3>' + s.kinds.find(k => k.key === key).types.filter(t => t.mark).map(t => '<button type="button" data-ins="' + esc(t.mark) + '"' + (t.about ? ' title="' + esc(t.about) + '"' : '') + '><code>' + esc(t.mark) + '</code><span>' + esc(t.name) + '</span><i>' + esc(t.group) + '</i></button>').join('') + '</div>';
-      box.innerHTML = '<p class="hint">A reference is @ or # followed by a name. One character in front says what kind of link it is. Choose one to insert it.</p><div class="gcols">' + col('mentions', 'To a person or source') + col('ideas', 'To a post') + '</div>';
+      // the ledger's own lists of what a reference can turn a post into: a form (@PostType), a question to an AI (@AIApps)
+      const L = LEDGER.lists || {}, listCol = (l, note) => !l || !l.items.length ? '' : '<div><h3>' + coverIcon(l.cover, 'at') + ' ' + esc(l.name) + '</h3><p class="hint">' + esc(l.about || note) + '</p>'
+        + l.items.map(u => '<button type="button" data-insline="@' + esc(u.handle) + '"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '><code>@' + esc(u.handle) + '</code><span>' + esc(u.name) + '</span></button>').join('') + '</div>';
+      box.innerHTML = '<p class="hint">A reference is @ or # followed by a name. One character in front says what kind of link it is. Choose one to insert it.</p><div class="gcols">' + col('mentions', 'To a person or source') + col('ideas', 'To a post')
+        + listCol(L.forms, 'Reference one on a line of its own and the post asks its reader for that.') + listCol(L.ai, 'Reference one on a line of its own and it answers the post.') + '</div>';
       box.dataset.done = '1';
     }
     box.hidden = !box.hidden; btn.setAttribute('aria-expanded', String(!box.hidden));
@@ -1275,6 +1293,148 @@
   document.addEventListener('dragover', e => { if (SITE.uploads && $('ta') && e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); document.querySelector('.write').classList.add('over'); } });
   document.addEventListener('dragleave', e => { const w = document.querySelector('.write'); if (w && !e.relatedTarget) w.classList.remove('over'); });
   document.addEventListener('drop', e => { const w = document.querySelector('.write'); if (!w || !SITE.uploads || !e.dataTransfer || !e.dataTransfer.files.length) return; e.preventDefault(); w.classList.remove('over'); upload(e.dataTransfer.files); });
+
+  /* ---------- writing in a window over the page ----------
+     A new post, a reply and a change to a post are all written in a window that opens over the page the reader is on,
+     and closes back onto it: the page underneath is not left. (The address /new still opens the same form as a page.) */
+  const replyMark = () => { const mark = ((word('PublicReply') || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : '+#'; };
+  const fullText = text => draft.reply ? String(text).replace(/\s+$/, '') + '\n' + replyMark() + draft.reply : text;      // a reply is a post that names the post it answers
+  function composeForm() {
+    return '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
+      + (draft.reply ? '<p class="reto">' + icon('comment') + ' ' + esc(W('PublicReply')) + ' <a class="tag" href="/' + esc(draft.reply) + '">' + esc(draft.reply) + '</a></p>' : '')
+      + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="' + (draft.reply ? esc(W('PublicReply')) : 'What do you want to share?') + '" aria-label="Post text" aria-autocomplete="list" aria-controls="sug">' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="Suggestions" hidden></ul></div>'
+      + '<label class="tagin"><span>#</span><input id="tag" name="hashtag" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Hashtag" value="' + esc(draft.hashtag) + '" placeholder="chosen from your first line"></label>'
+      + '<div class="upbar" id="upbar" role="status" aria-live="polite" hidden></div><div class="uppre" id="uppre"></div>'
+      + '<div class="plan" id="plan" aria-live="polite"></div><p class="err" data-msg role="alert"></p>'
+      + '<div class="row">'
+      // a photo or a video: the button carries the ledger's name and picture for an upload
+      + (SITE.uploads ? '<button type="button" class="ins up" data-upload aria-label="' + esc(W('FileUpload')) + ': ' + esc(W('Image')) + ', ' + esc(W('Video')) + '" title="' + esc(W('FileUpload')) + '">' + pic('FileUpload', 'image') + '</button>'
+        + '<input type="file" id="upfile" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden>' : '')
+      + '<button type="button" class="ins emob" data-emoji aria-expanded="false" aria-controls="emo" aria-label="Emoji" title="Emoji">\u{1F642}</button>'
+      + '<button type="button" class="ins wide" data-guide aria-expanded="false" aria-controls="guide">@ # All references</button><span class="count" id="count"></span>'
+      + '<button class="btn" id="pub">' + (draft.edit ? 'Save' : draft.reply ? esc(W('PublicReply')) : 'Publish') + '</button></div>'
+      + '<div class="emo" id="emo" hidden></div></div></div><div class="guide" id="guide" hidden></div></form>';
+  }
+  async function composer(o = {}) {
+    if (!ME) return go('/login');
+    if (route()[0] === 'new' && !o.edit && !o.reply) { const ta = $('ta'); if (ta) ta.focus(); return; }
+    if (o.edit) {
+      if (!(draft.edit && draft.tag.toLowerCase() === o.edit.toLowerCase())) {
+        const s = await get('/api/source/' + encodeURIComponent(o.edit)).catch(() => null);
+        if (!s) return toast('#' + o.edit + ' cannot be changed here: only its author can change a post');
+        draft = { text: s.text, hashtag: s.hashtag, edit: s.id, tag: s.hashtag };
+      }
+    } else if (o.reply) { if (draft.reply !== o.reply) draft = { ...BLANK(), reply: o.reply }; }
+    else if (draft.edit || draft.reply) draft = BLANK();
+    let d = $('wr');
+    if (!d) {
+      d = document.createElement('dialog'); d.id = 'wr'; d.className = 'dlg wr'; document.body.appendChild(d);
+      d.addEventListener('close', () => { d.innerHTML = ''; });
+      d.addEventListener('mousedown', e => { d.dataset.down = e.target === d ? '1' : ''; });
+      d.addEventListener('click', e => { if ((e.target === d && d.dataset.down === '1') || e.target.closest('[data-close]')) d.close(); });      // a press beside the window closes it; what was typed is kept
+    }
+    const title = draft.edit ? W('IdeaEditor') + ' #' + draft.tag : draft.reply ? W('PublicReply') : W('NewIdea');
+    d.setAttribute('aria-label', title);
+    d.innerHTML = '<div class="wrhead"><h2>' + (draft.reply ? icon('comment') : pic(draft.edit ? 'IdeaEditor' : 'NewIdea', 'feather')) + '<span>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="Close">' + icon('times') + '</button></div>' + composeForm();
+    if (!d.open) d.showModal();
+    const ta = $('ta'); grow(ta); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); plan();
+  }
+  document.addEventListener('click', e => {
+    const r = e.target.closest('[data-reply-to]'), nu = e.target.closest('[data-newuser]');
+    if (r) { e.preventDefault(); e.stopPropagation(); return composer({ reply: r.dataset.replyTo }); }
+    if (nu) { e.preventDefault(); e.stopPropagation(); return newUser(nu.dataset.of ? { of: nu.dataset.of, side: nu.dataset.side } : null); }
+    const a = e.target.closest('a[href="/new"]');
+    if (a && ME && !e.metaKey && !e.ctrlKey && !e.shiftKey && route()[0] !== 'new') { e.preventDefault(); e.stopPropagation(); composer(); }
+  }, true);
+
+  // A new user, written by an administrator, in a window of its own. Opened from a list of users it is placed there too.
+  function newUser(under) {
+    if (!ME || !ME.admin) return;
+    dialog(W('NewSource'), pic('NewSource', 'user'),
+      fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" maxlength="233" autocomplete="off" required>')
+      + fl('nu_handle', '@handle', '<input class="field" id="nu_handle" name="handle" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false">', 'Letters and digits. Leave it empty and one is made from the name.')
+      + fl('nu_cover', W('usercover'), '<input class="field" id="nu_cover" name="cover" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false">', 'An emoji, an icon such as far fa-user, or the https address of an image. Optional.')
+      + fl('nu_bio', W('UserBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="5000"></textarea>')
+      + dlgEnd(W('NewSource')), { save: 'newuser', of: under ? under.of : '', side: under ? under.side : '' });
+  }
+
+  /* ---------- emoji: every one of them, by group or by a word ---------- */
+  const EMO = { data: null, recent: [] };
+  try { EMO.recent = JSON.parse(localStorage.getItem('mench.emoji') || '[]').filter(x => typeof x === 'string').slice(0, 24); } catch (e) { /* no storage here: recents last for this visit */ }
+  async function emojiOpen(btn) {
+    const box = $('emo'); if (!box) return;
+    if (!box.hidden) { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); return; }
+    box.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    if (!EMO.data) { box.innerHTML = '<p class="dim">Loading…</p>'; try { EMO.data = await (await fetch('/emoji.json')).json(); } catch (e) { box.innerHTML = '<p class="warn">The emojis did not load. Try again</p>'; return; } }
+    box.innerHTML = '<input class="field" id="emoq" type="search" placeholder="Search emojis" aria-label="Search emojis" autocomplete="off">'
+      + '<div class="emotabs" role="tablist" aria-label="Groups">' + EMO.data.map((g, i) => '<button type="button" role="tab" data-emog="' + i + '" title="' + esc(g.g) + '" aria-label="' + esc(g.g) + '">' + g.e[0][0] + '</button>').join('') + '</div>'
+      + '<div class="emolist" id="emolist" tabindex="-1"></div>';
+    emojiList(''); $('emoq').focus();
+  }
+  const emoBtn = e => '<button type="button" data-e="' + esc(e[0]) + '" title="' + esc(e[1]) + '" aria-label="' + esc(e[1]) + '">' + e[0] + '</button>';
+  function emojiList(query) {
+    const list = $('emolist'); if (!list || !EMO.data) return;
+    const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    if (words.length) {
+      const hits = []; for (const g of EMO.data) for (const e of g.e) { const hay = e[1] + ' ' + e[2]; if (words.every(w => hay.includes(w))) hits.push(e); }
+      list.innerHTML = hits.length ? '<div class="emogrid">' + hits.slice(0, 400).map(emoBtn).join('') + '</div>' : '<p class="dim">No emoji is called that.</p>';
+      return;
+    }
+    const byChar = new Map(); for (const g of EMO.data) for (const e of g.e) byChar.set(e[0], e);
+    const recent = EMO.recent.map(c => byChar.get(c)).filter(Boolean);
+    list.innerHTML = (recent.length ? '<h4>Recently used</h4><div class="emogrid">' + recent.map(emoBtn).join('') + '</div>' : '')
+      + EMO.data.map((g, i) => '<h4 id="emog' + i + '">' + esc(g.g) + '</h4><div class="emogrid">' + g.e.map(emoBtn).join('') + '</div>').join('');
+  }
+  document.addEventListener('click', e => {
+    const open = e.target.closest('[data-emoji]'), pick = e.target.closest('#emo [data-e]'), tab = e.target.closest('[data-emog]');
+    if (open) { e.preventDefault(); return emojiOpen(open); }
+    if (tab) { e.preventDefault(); if ($('emoq').value) { $('emoq').value = ''; emojiList(''); } const h = $('emog' + tab.dataset.emog); if (h) $('emolist').scrollTop = h.offsetTop - $('emolist').offsetTop; return; }
+    if (!pick) return;
+    e.preventDefault();
+    const ta = $('ta'), c = pick.dataset.e; if (!ta) return;
+    ta.setRangeText(c, ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input', { bubbles: true }));      // where the cursor is; the list stays open for the next one
+    EMO.recent = [c, ...EMO.recent.filter(x => x !== c)].slice(0, 24);
+    try { localStorage.setItem('mench.emoji', JSON.stringify(EMO.recent)); } catch (err) { /* kept for this visit only */ }
+  });
+  document.addEventListener('input', e => { if (e.target.id === 'emoq') emojiList(e.target.value); });
+  document.addEventListener('keydown', e => { const box = $('emo'); if (e.key === 'Escape' && box && !box.hidden && e.target.closest && e.target.closest('#emo')) { e.preventDefault(); e.stopPropagation(); box.hidden = true; const b = document.querySelector('[data-emoji]'); if (b) { b.setAttribute('aria-expanded', 'false'); b.focus(); } } }, true);
+
+  /* ---------- a look behind a number ----------
+     Under a post and on a user's row every number counts something: replies, likes, views, saves; followers, followings,
+     posts. A press on the number opens the first eight of what it counts, there, with the way to the whole list. */
+  let peekBox = null;
+  const peekClose = () => { if (peekBox) { peekBox.remove(); peekBox = null; document.querySelectorAll('[data-peek][aria-expanded=true]').forEach(b => b.setAttribute('aria-expanded', 'false')); } };
+  async function peekOpen(btn) {
+    const was = btn.getAttribute('aria-expanded') === 'true'; peekClose(); if (was) return;
+    const c = JSON.parse(btn.dataset.peek), box = document.createElement('div');
+    box.className = 'peek'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', c.name);
+    box.innerHTML = '<h4>' + esc(c.name) + '</h4><p class="dim">Loading…</p>';
+    document.body.appendChild(box); peekBox = box; btn.setAttribute('aria-expanded', 'true');
+    const place = () => { const r = btn.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight; let x = Math.min(window.innerWidth - w - 8, Math.max(8, r.left)), y = r.bottom + 6; if (y + h > window.innerHeight - 8 && r.top - h - 6 > 8) y = r.top - h - 6;
+      box.style.left = (x + window.scrollX) + 'px'; box.style.top = (y + window.scrollY) + 'px'; };
+    place();
+    let r = null; try { r = await get('/api/peek?' + (c.post ? 'post=' + encodeURIComponent(c.post) : 'user=' + encodeURIComponent(c.user)) + '&what=' + c.what); } catch (e) { /* said below */ }
+    if (peekBox !== box) return;
+    const all = c.href ? '<a class="all" href="' + esc(c.href) + '">' + esc(W('SeeMore')) + '</a>' : '';
+    box.innerHTML = '<h4>' + esc(c.name) + (r ? ' <span class="dim">' + n(r.count) + '</span>' : '') + '</h4>'
+      + (!r ? '<p class="dim">That did not load. Try again</p>'
+        : r.closed ? '<p class="dim">' + icon('lock') + ' Who they are is shown to the author.</p>'
+        : !r.rows.length ? '<p class="dim">None yet.</p>'
+        : '<ul>' + r.rows.map(x => x.post ? '<li><a href="/' + esc(x.post) + '">' + (x.by ? avatar({ cover: x.cover, name: x.name, handle: x.by }) : '<span class="av sq">#</span>') + '<span><b>' + esc(x.title) + '</b><small>' + (x.by ? '@' + esc(x.by) + ' · ' : '') + ago(x.time) + '</small></span></a></li>'
+          : '<li><a href="/@' + esc(x.user) + '">' + avatar({ cover: x.cover, name: x.name, handle: x.user }) + '<span><b>' + esc(x.name) + '</b><small>@' + esc(x.user) + '</small></span></a></li>').join('') + '</ul>'
+          + all);
+    place();
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-peek]');
+    if (b) { if (sel.on) return; e.preventDefault(); e.stopPropagation(); return peekOpen(b); }
+    if (peekBox && !e.target.closest('.peek')) peekClose(); else if (peekBox && e.target.closest('.peek a')) peekClose();
+  }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && peekBox) { const b = document.querySelector('[data-peek][aria-expanded=true]'); peekClose(); if (b) b.focus(); } });
+  // inside a row that is itself a link the number cannot be a button (a button may not stand inside a link), so there it is
+  // a span that behaves as one: reached with Tab, pressed with Enter or the space bar
+  const peekBtn = (c, inner, label, inLink) => '<' + (inLink ? 'span role="button" tabindex="0"' : 'button type="button"') + ' class="pk" data-peek="' + esc(JSON.stringify(c)) + '" aria-haspopup="dialog" aria-expanded="false" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + inner + '</' + (inLink ? 'span' : 'button') + '>';
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('span[data-peek]')) { e.preventDefault(); e.stopPropagation(); peekOpen(e.target); } }, true);
 
   /* ---------- a home page that is a tree to walk (a site the ledger lists under @HomeTree) ----------
      The site stands at the root as the user it is, a circle. The posts it pins are its first branches, squares, and each
@@ -1431,19 +1591,18 @@
     async home() {
       const bg = SITE.background || '';
       const hero = '<div class="hero' + (bg ? ' lit' : '') + '"><div>' + avatar({ cover: SITE.logo, name: SITE.name }, 'l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p></div></div>';
-      // a visitor gets the posts alone; the two tabs are for someone signed in
-      const tabs = ME ? '<div class="head"><div class="tabs"><a href="/" aria-current="page"><span>' + esc(W('Home')) + '</span></a><a href="/@' + esc(ME.handle) + '?tab=' + encodeURIComponent(H('Followings')) + '"><span>' + esc(W('Followings')) + '</span></a></div></div>' : '';
       // a site the ledger lists under @HomeTree opens on its own posts as a tree; with nothing to walk it opens as any other
       const [feed, forest] = await Promise.all([get('/api/feed'), SITE.homeKind === 'tree' ? get('/api/forest').catch(() => null) : null]);
       const walk = !!forest && !!forest.roots && forest.roots.length > 0;
       if (walk) ready = () => groveStart(forest, $('grove'), grove);
-      return (walk ? groveHtml(forest) : hero) + '<div class="sheet" id="feed">' + tabs + (feed.posts.length ? feed.posts.map(p => card(p, true)).join('') : empty('Nothing here yet', 'Posts that start a sequence on ' + SITE.name + ' will appear here.')) + '</div>'
+      return (walk ? groveHtml(forest) : hero) + '<div class="sheet" id="feed">' + (feed.posts.length ? feed.posts.map(p => card(p, true)).join('') : empty('Nothing here yet', 'Posts that start a sequence on ' + SITE.name + ' will appear here.')) + '</div>'
         + (feed.more ? moreAt('/api/feed?before=' + feed.more, 'feed', true) : '');
     },
     async post(tag) {
       const sp = new URLSearchParams(location.search), lk = /^[A-Za-z0-9]{1,55}$/.test(sp.get('links') || '') ? sp.get('links') : '';
       const p = await get('/api/post/' + encodeURIComponent(tag) + (lk ? '?links=' + lk + (/^(\d+|all)$/.test(sp.get('type') || '') ? '&type=' + sp.get('type') : '') : ''));
       if (!p) return head('#' + tag, true) + empty('#' + tag + ' does not exist', 'The hashtag may have been renamed or removed.');
+      if (p.hashtag && p.hashtag !== tag && p.hashtag.toLowerCase() === tag.toLowerCase()) history.replaceState(null, '', '/' + p.hashtag + location.search + location.hash);      // the address is spelled as the ledger spells the hashtag
       if (p.locked) return head('#' + p.hashtag, true) + '<div class="empty">' + icon('lock') + '<b>#' + esc(p.hashtag) + ' is limited</b>' + (ME ? 'Its author opened it only to certain people.' : 'Sign in to see whether it is open to you.<br><br><a class="btn" href="/login">Sign in</a>') + '</div>';
       const body = rich(p.text, p.known), choice = p.input === 'single' || p.input === 'multi';
       const next = p.nexts[0];
@@ -1472,6 +1631,7 @@
       const sp = new URLSearchParams(location.search), type = sp.get('type') || '';
       const u = await get('/api/user/' + encodeURIComponent(handle) + '?tab=' + encodeURIComponent(sp.get('tab') || '') + (/^(\d+|all)$/.test(type) ? '&type=' + type : ''));
       if (!u) return head('@' + handle, true) + empty('@' + handle + ' does not exist', 'The handle may have changed.');
+      if (u.handle !== handle && u.handle.toLowerCase() === handle.toLowerCase()) history.replaceState(null, '', '/@' + u.handle + location.search + location.hash);      // the address is spelled as the ledger spells the handle
       document.title = (u.name || u.handle) + ' (@' + u.handle + ') | ' + SITE.name;
       const at = '/@' + esc(u.handle), who = '@' + esc(u.handle), cur = u.tabs.find(t => t.key === u.tab);
       const chips = cur ? chipsOf(u.types, u.only, cur.count, at + '?tab=' + encodeURIComponent(u.tab), u.shape === 'views') : '';
@@ -1576,20 +1736,10 @@
         const s = await get('/api/source/' + encodeURIComponent(tag));
         if (!s) return head(W('IdeaEditor'), true) + empty('#' + tag + ' cannot be changed here', 'Only its author can change a post.');
         draft = { text: s.text, hashtag: s.hashtag, edit: s.id, tag: s.hashtag };
-      } else if (!tag && draft.edit) draft = BLANK();
+      } else if (!tag && (draft.edit || draft.reply)) draft = BLANK();
       ready = () => { const ta = $('ta'); if (!ta) return; grow(ta); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); plan(); };
       document.title = W(draft.edit ? 'IdeaEditor' : 'NewIdea') + ' | ' + SITE.name;
-      return head(draft.edit ? W('IdeaEditor') + ' #' + draft.tag : W('NewIdea'), true) + '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
-        + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="What do you want to share?" aria-label="Post text" aria-autocomplete="list" aria-controls="sug">' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="Suggestions" hidden></ul></div>'
-        + '<label class="tagin"><span>#</span><input id="tag" name="hashtag" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Hashtag" value="' + esc(draft.hashtag) + '" placeholder="chosen from your first line"></label>'
-        + '<div class="upbar" id="upbar" role="status" aria-live="polite" hidden></div><div class="uppre" id="uppre"></div>'
-        + '<div class="plan" id="plan" aria-live="polite"></div><p class="err" data-msg role="alert"></p>'
-        + '<div class="row"><button type="button" class="ins" data-ins="@" aria-label="Mention a person or source">@</button><button type="button" class="ins" data-ins="#" aria-label="Reference a post">#</button>'
-        // a photo or a video: the button carries the ledger's name and picture for an upload
-        + (SITE.uploads ? '<button type="button" class="ins up" data-upload aria-label="' + esc(W('FileUpload')) + ': ' + esc(W('Image')) + ', ' + esc(W('Video')) + '" title="' + esc(W('FileUpload')) + '">' + pic('FileUpload', 'image') + '</button>'
-          + '<input type="file" id="upfile" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden>' : '')
-        + '<button type="button" class="ins wide" data-guide aria-expanded="false" aria-controls="guide">All references</button><span class="count" id="count"></span>'
-        + '<button class="btn" id="pub">' + (draft.edit ? 'Save' : 'Publish') + '</button></div></div></div><div class="guide" id="guide" hidden></div></form>';
+      return head(draft.edit ? W('IdeaEditor') + ' #' + draft.tag : W('NewIdea'), true) + composeForm();
     }
   };
   views.notifications = async () => ME ? head('Notifications') + empty('Nothing new', 'Notifications are not switched on yet.') : signInFirst('Notifications');
@@ -1621,22 +1771,25 @@
   // The menu has no Home: the logo at its top leads there, and on the home page itself the logo steps aside for the page's own.
   // An entry that stands for a user on the ledger is named and drawn by that user: Search is @Search, the stats page is
   // @stats, leaving is @logout. [address, the user on the ledger, an icon of the small free set, a name when the ledger has no user for it]
-  const NAV = [['/explore', 'Search', 'search'], ['/notifications', '', 'bell', 'Notifications'], ['/saved', 'Save', 'bookmark'], ['/stats', 'stats', 'chart-bar']];
+  const NAV = [['/explore', 'Search', 'search'], ['/notifications', '', 'bell', 'Notifications'], ['/saved', 'Save', 'bookmark'], ['/stats', 'stats', 'chart-bar'], ['/apps', 'apps', 'grid']];
   const OUT = ['/logout', 'logout', 'arrow-left'];
   function chrome(name) {
     const cur = href => href.slice(1) === name ? ' aria-current="page"' : '';
     const label = e => e[1] ? W(e[1]) : e[3], draw = e => e[4] || (e[1] ? pic(e[1], e[2]) : icon(e[2]));
     // a visitor is offered only what a visitor can use: Search and the stats. The rest, and the way out, come with signing in.
     const mine = ME ? ['/@' + ME.handle, '', 'user', ME.name || ME.handle] : null;
-    const all = ME ? [...NAV, mine, OUT] : NAV.filter(x => x[0] === '/explore' || x[0] === '/stats');
+    const all = ME ? [...NAV, mine, OUT] : NAV.filter(x => x[0] === '/explore' || x[0] === '/stats' || x[0] === '/apps');
     document.body.classList.toggle('at-home', name === 'home');
     document.body.classList.toggle('wide', name === 'sheet');   // a sheet takes all the room beside the menu
     $('nav').innerHTML = all.map(e => '<a href="' + esc(e[0]) + '"' + cur(e[0]) + '>' + draw(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
-    $('tabbar').innerHTML = (ME ? [NAV[0], NAV[1], NAV[3], mine] : [...all, ['/login', 'login', 'user']]).map(e => '<a href="' + esc(e[0]) + '" aria-label="' + esc(label(e)) + '"' + cur(e[0]) + '>' + draw(e) + '</a>').join('');
+    $('tabbar').innerHTML = (ME ? [NAV[0], NAV[1], NAV[4], NAV[3], mine] : [...all, ['/login', 'login', 'user']]).map(e => '<a href="' + esc(e[0]) + '" aria-label="' + esc(label(e)) + '"' + cur(e[0]) + '>' + draw(e) + '</a>').join('');
     $('postbtn').innerHTML = ME ? pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span>' : pic('login', 'user') + '<span>' + esc(W('login')) + '</span>';      // the one big button: write when signed in, sign in when not
     $('postbtn').href = ME ? '/new' : '/login';
     $('postbtn').setAttribute('aria-label', ME ? W('NewIdea') : W('login'));
-    $('postbtn').hidden = !ME && name === 'login';          // on the sign-in page itself the button would lead nowhere new
+    $('postbtn').hidden = !ME && name === 'login';
+    let ub = $('userbtn');                                   // an administrator's second button: a new user, in a window
+    if (ME && ME.admin && !ub) { ub = document.createElement('button'); ub.type = 'button'; ub.id = 'userbtn'; ub.className = 'btn line big'; ub.setAttribute('data-newuser', ''); $('postbtn').after(ub); }
+    if (ub) { ub.hidden = !(ME && ME.admin); ub.innerHTML = pic('NewSource', 'user') + '<span>' + esc(W('NewSource')) + '</span>'; ub.setAttribute('aria-label', W('NewSource')); }          // on the sign-in page itself the button would lead nowhere new
     $('fab').innerHTML = icon('plus');
     $('fab').href = '/new';
     $('fab').hidden = !ME || name === 'new';               // the floating button writes a post, so it shows only to someone signed in
@@ -1883,6 +2036,9 @@
   document.addEventListener('mousedown', e => { const li = e.target.closest('#sug [role=option]'); if (li) { e.preventDefault(); pick(Number(li.dataset.k)); } });
   document.addEventListener('click', e => {
     if (e.target.id === 'ta') return suggestSoon(e.target);
+    const whole = e.target.closest('[data-insline]');
+    if (whole) { const ta = $('ta'); if (ta) { const at = ta.selectionStart, before = ta.value.slice(0, at), after = ta.value.slice(ta.selectionEnd);
+      ta.setRangeText((before && !before.endsWith('\n') ? '\n' : '') + whole.dataset.insline + (after.startsWith('\n') ? '' : '\n'), at, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); } return; }
     const ins = e.target.closest('[data-ins]'), g = e.target.closest('[data-guide]');
     if (ins) insert(ins.dataset.ins); else if (g) guide(g); else if (sg.open && !e.target.closest('#sug')) closeSug();
   });
@@ -1893,14 +2049,25 @@
     if (btn.disabled) return;
     msg.textContent = ''; btn.disabled = true; closeSug();
     try {
-      const r = await post('/api/posts', { text: f.text.value, hashtag: f.hashtag.value.trim(), edit: draft.edit });
+      const r = await post('/api/posts', { text: fullText(f.text.value), hashtag: f.hashtag.value.trim(), edit: draft.edit });
       if (!r.ok) { msg.textContent = r.error || 'That was not published'; btn.disabled = false; return; }
-      const saved = !!draft.edit; draft = BLANK();
-      go('/' + r.hashtag); toast(saved ? 'Saved' : 'Published');
+      const saved = !!draft.edit, replied = draft.reply, was = draft.tag || '', win = $('wr'); draft = BLANK();
+      if (win && win.open) { win.close();
+        if (saved && was && decodeURIComponent(location.pathname.slice(1)).toLowerCase() === was.toLowerCase() && was.toLowerCase() !== r.hashtag.toLowerCase()) history.replaceState(null, '', '/' + r.hashtag + location.search);      // the page underneath is this post, under the hashtag it had
+        render(); toast(saved ? 'Saved' : replied ? W('PublicReply') : 'Published', '/' + r.hashtag, '#' + r.hashtag); }      // written over a page: the page stays, with the way to the post
+      else { go('/' + r.hashtag); toast(saved ? 'Saved' : 'Published'); }
     } catch (err) { msg.textContent = 'That did not go through. Your text is still here: try again in a moment.'; btn.disabled = false; }
   });
 
-  const busy = () => !!document.querySelector('dialog[open]');     // an editor or a question is on screen: the page under it stays where it is
+  const busy = () => !!document.querySelector('dialog[open]');
+  // S goes to the search box, from anywhere a letter is not being typed
+  document.addEventListener('keydown', e => {
+    if ((e.key !== 's' && e.key !== 'S' && e.key !== '/') || e.metaKey || e.ctrlKey || e.altKey || busy()) return;
+    const t = document.activeElement; if (t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable)) return;
+    e.preventDefault();
+    const box = $('xq'); if (box) { box.focus(); box.select(); return; }
+    go('/explore'); const wait = setInterval(() => { const b = $('xq'); if (b) { clearInterval(wait); b.focus(); } }, 40); setTimeout(() => clearInterval(wait), 3000);
+  });     // an editor or a question is on screen: the page under it stays where it is
   document.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && views.nextHref && route()[0] === 'post' && !busy() && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); go(views.nextHref); } });
   let y0 = null;
   document.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });

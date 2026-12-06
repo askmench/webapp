@@ -807,3 +807,49 @@ dialog.zoom::backdrop { background: rgba(0, 0, 0, .92); }
 .zoom .zx { top: 10px; left: 10px; } .zoom .zprev { left: 10px; top: 50%; margin-top: -22px; } .zoom .znext { right: 10px; top: 50%; margin-top: -22px; }
 .zoom [hidden] { display: none; }
 @media (max-width: 690px) { .zoom .zstage { padding: 60px 0 8px; } .zoom .zprev, .zoom .znext { top: auto; bottom: 64px; margin: 0; } }
+
+/* ---------- writing in a window over the page ---------- */
+dialog.wr { width: min(640px, calc(100vw - 16px)); max-height: calc(100dvh - 24px); padding: 0; overflow: auto; }
+.wr .wrhead { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 12px 18px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.wr .wrhead h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 18px; min-width: 0; }
+.wr .wrhead h2 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr .wrx { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer; }
+.wr .wrx:hover { background: var(--hover); } .wr .wrx svg, .wr .wrx i { width: 14px; height: 14px; font-size: 14px; }
+.wr .write { padding: 14px 16px 16px; }
+.wr #ta { min-height: 120px; }
+.write .reto { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 14px; color: var(--muted); }
+.write .reto svg, .write .reto i { width: 13px; height: 13px; font-size: 13px; }
+.toast a { margin-left: 6px; color: inherit; text-decoration: underline; font-weight: 700; }
+#userbtn { margin-top: 10px; width: 100%; }
+@media (max-width: 690px) { dialog.wr { width: 100vw; max-width: none; max-height: none; height: 100dvh; margin: 0; border-radius: 0; } }
+/* ---------- emoji ---------- */
+.write .ins.emob { font-size: 18px; line-height: 1; }
+.emo { margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.emo .emotabs { display: flex; gap: 2px; margin: 8px 0 6px; overflow-x: auto; scrollbar-width: none; }
+.emo .emotabs button, .emo .emogrid button { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; font-size: 22px; line-height: 1; cursor: pointer; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.emo .emotabs button:hover, .emo .emogrid button:hover, .emo .emogrid button:focus-visible { background: var(--hover); outline: 0; }
+.emo .emolist { position: relative; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
+.emo .emolist h4 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 6px 2px; background: var(--bg); font-size: 13px; color: var(--muted); font-weight: 600; }
+.emo .emogrid { display: grid; grid-template-columns: repeat(auto-fill, 36px); gap: 2px; content-visibility: auto; }
+/* ---------- a look behind a number ---------- */
+.actg { display: inline-flex; align-items: center; gap: 2px; }
+.actg .acti { display: inline-grid; place-items: center; color: var(--muted); }
+.pk { display: inline-flex; align-items: center; gap: 6px; min-width: 24px; min-height: 28px; padding: 2px 6px; margin: 0; border: 0; border-radius: 999px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.pk:hover, .pk[aria-expanded=true] { background: var(--hover); color: var(--ink); }
+.pk b { font-weight: 500; }
+.peek { position: absolute; z-index: 40; width: min(320px, calc(100vw - 16px)); padding: 10px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 34px rgba(0, 0, 0, .2); }
+.peek h4 { margin: 2px 6px 8px; font-size: 15px; } .peek h4 .dim { font-weight: 500; margin-left: 4px; }
+.peek p { margin: 4px 6px 6px; font-size: 14px; }
+.peek ul { margin: 0; padding: 0; list-style: none; }
+.peek li a { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 10px; color: inherit; }
+.peek li a:hover { background: var(--hover); }
+.peek li .av { width: 32px; height: 32px; font-size: 13px; flex: none; }
+.peek li span:last-child { display: grid; min-width: 0; }
+.peek li b, .peek li small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.peek li small { color: var(--muted); font-size: 13px; }
+.peek .all { display: block; margin-top: 6px; padding: 8px 6px 2px; border-top: 1px solid var(--line); font-weight: 600; font-size: 14px; color: var(--blue); }
+
+/* on its own profile a user's picture is three times the size it has in a hero */
+.prof .top .av.l { width: min(252px, 58vw); height: min(252px, 58vw); font-size: min(90px, 20vw); }
+.prof .top .av.l i { font-size: min(102px, 23vw); }
+.prof .top .av.l svg { width: 45%; height: 45%; }

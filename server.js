@@ -120,6 +120,14 @@ async function under(id) {
 }
 let legendMemo = { key: '', data: null };
 const forestMemo = new Map();                                // the tree a home page opens on, until the pulse moves
+// A list of the ledger with what the composer needs to offer each entry: its handle to reference, its name, cover and first line.
+async function ledgerList(id) {
+  const [head] = await q(`SELECT id, handle, name, cover, split_part(coalesce(bio, ''), E'\n', 1) AS about FROM mench.users WHERE id = $1`, [id]);
+  if (!head) return null;
+  const items = await q(`SELECT u.id, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about FROM mench.links l JOIN mench.users u ON u.id = l.user_out
+    WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id DESC`, [id, pub.INCLUDE]);
+  return { id: Number(head.id), handle: head.handle, name: head.name, cover: head.cover || '', about: head.about || '', items: items.map(u => ({ id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', about: u.about || '' })) };
+}
 async function legend() {
   const key = await pulse();
   if (legendMemo.data && legendMemo.key === key) return legendMemo.data;
@@ -130,7 +138,9 @@ async function legend() {
   const set = await under(LEDGER.defaults), num = (id, low, high, or) => { const v = Number((set.find(x => x.id === id) || {}).value); return v >= low && v <= high ? v : or; };
   const data = { words, statsEvery: num(LEDGER.stats, 2000, 600000, 8000), perPage: num(LEDGER.perPage, 5, 200, 34),
     codeSeconds: num(LEDGER.codeSeconds, 60, 3600, 600), nameMax: num(LEDGER.nameMax, 20, 400, 233), nameMin: num(LEDGER.nameMin, 1, 20, 2),
-    menus: await manage.menus() };                           // the dropdowns on users, posts and links (manage.js)
+    menus: await manage.menus(),
+    // what a post can reference to become something more: the forms of @PostType, and the AI apps of @AIApps, as the ledger lists them
+    lists: { forms: await ledgerList(4737), ai: await ledgerList(3467924) } };                           // the dropdowns on users, posts and links (manage.js)
   legendMemo = { key, data };
   return data;
 }
@@ -255,6 +265,7 @@ let countsMemo = { key: '', data: null };                    // the totals on th
 // connected here. Kept in this one place; move a line from the second list to the first when its piece ships.
 const WORKS = ['reading posts and whole sequences', 'search', 'writing and editing posts', 'photos and videos in posts', 'replies, likes, saves and follows', 'reports to moderators', 'sign-in and new accounts by a code', 'the ledger in numbers and chain by chain, live', 'sheets for authors', 'many sites on one ledger'];
 const SOON = ['recording your steps and answers', 'opening a limited post to the members of its group', 'notifications', 'AI models that answer when mentioned'];
+const TREE_MOST = 2000;                                     // the most posts one tree is read to: its map, its document, its JSON
 const api = {
   async site(site) { return site; },
   async ledger() {
@@ -829,14 +840,66 @@ const api = {
         hidden: r.groups.some(g => /^HiddenApps?$/.test(g)), featured: r.groups.includes('FeaturedApps'), scheduled: r.groups.includes('CronJobs') }; });
     return { admin, apps: admin ? apps : apps.filter(a => a.status === 'live' && a.href && !a.hidden && !a.power) };
   },
+  // A look behind one of the numbers on a card or a row: the first eight of what it counts, with where the whole list is.
+  // Each list keeps the rule of its full page: replies, followers, followings and a user's posts are for everyone;
+  // who liked, saved or viewed a post is for its author and administrators, so anyone else is told the number alone.
+  async peek(site, args, me) {
+    const mine = me ? me.id : 0, admin = !!me && ADMINS.has(me.id), what = String(args.what || ''), TOP = 8;
+    const users = rows => rows.map(r => ({ user: r.handle, name: r.name || r.handle, cover: r.cover || '', time: r.time }));
+    if (args.post) {
+      const [p] = await q(`SELECT p.id, p.hashtag, p.creator, p.stats, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(args.post), LIMITS]);
+      if (!p || (!p.open && Number(p.creator) !== mine && !admin)) return null;
+      const own = Number(p.creator) === mine || admin, st = p.stats || {};
+      if (what === 'replies') {
+        const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = ANY($2) AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.id DESC LIMIT 40`, [p.id, social.PUBLIC_REPLIES, LIMITS]);
+        const cards = (await present(rows.filter(r => r.open || admin || Number(r.creator) === mine))).slice(0, TOP);
+        return { count: social.PUBLIC_REPLIES.reduce((sum, t) => sum + Number(st[t] || 0), 0), rows: cards.map(c => ({ post: c.hashtag, title: c.title || '#' + c.hashtag, by: c.author.handle, cover: c.author.cover, name: c.author.name, time: c.time })) };
+      }
+      const types = what === 'likes' ? [T.agree] : what === 'saves' ? [T.save] : what === 'views' ? [T.start, T.cont] : null;
+      if (!types) return null;
+      const count = types.reduce((sum, t) => sum + Number(st[t] || 0), 0);
+      if (!own) return { count, rows: [], closed: true };
+      return { count, rows: users(await q(`SELECT u.handle, u.name, u.cover, max(c.time) AS time FROM mench.links l JOIN mench.users u ON u.id = l.user_in JOIN mench.chains c ON c.id = l.id
+        WHERE coalesce(l.post_in, l.post_out) = $1 AND l.type = ANY($2) AND l.user_in IS NOT NULL GROUP BY u.id ORDER BY max(l.id) DESC LIMIT ${TOP}`, [p.id, types])) };
+    }
+    if (args.user) {
+      const [u] = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [String(args.user).replace(/^@/, '')]);
+      if (!u) return null;
+      if (what === 'followers' || what === 'following') {
+        const [mineCol, theirs] = what === 'followers' ? ['user_in', 'user_out'] : ['user_out', 'user_in'];
+        const base = `FROM mench.links l JOIN mench.users u ON u.id = l.${theirs} WHERE l.${mineCol} = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL`;
+        const [{ n }] = await q(`SELECT count(*) AS n ${base}`, [u.id, social.TYPE.follow]);
+        return { count: Number(n), rows: users(await q(`SELECT u.handle, u.name, u.cover, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time ${base} ORDER BY l.id DESC LIMIT ${TOP}`, [u.id, social.TYPE.follow])) };
+      }
+      if (what === 'posts') {
+        const seen = admin ? 'TRUE' : `(${OPEN.replace('$L', '$2')} OR p.creator = ${Number(mine)})`;
+        const [{ n }] = await q(`SELECT count(*) AS n FROM mench.posts p WHERE p.creator = $1 AND ${seen} AND $2::bigint[] IS NOT NULL`, [u.id, LIMITS]);
+        const cards = await present(await q(`SELECT ${CARD} FROM mench.posts p WHERE p.creator = $1 AND ${seen} AND $2::bigint[] IS NOT NULL ORDER BY p.id DESC LIMIT ${TOP}`, [u.id, LIMITS]));
+        return { count: Number(n), rows: cards.map(c => ({ post: c.hashtag, title: c.title || '#' + c.hashtag, time: c.time })) };
+      }
+    }
+    return null;
+  },
   // A post and everything it leads to, each post once, in reading order: the old "json" and "doc" apps.
   // A post the reader may not open is named but not shown, and nothing beyond it is followed.
   async tree(site, tag, me) {
     const mine = me ? me.id : 0, admin = !!me && ADMINS.has(me.id);
     const [root] = await q(`SELECT p.id, p.hashtag FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag]);
     if (!root) return null;
-    const edges = await q(`SELECT id, parent, depth, num FROM mench.tree($1, ARRAY[$2]::bigint[], 12) ORDER BY depth, parent, num NULLS LAST, id LIMIT 4000`, [root.id, T.next]);
-    const ids = [...new Set(edges.map(e => String(e.id)))].slice(0, 600);
+    // level by level, as deep as the tree goes: each post is taken once however many ways lead to it, so a tree that
+    // folds back on itself ends, and the work grows with the posts and not with the ways through them. Up to TREE_MOST posts.
+    const edges = [], met = new Set([String(root.id)]);
+    let front = [String(root.id)], cut = false;
+    for (let level = 0; front.length && !cut && level < 1000; level++) {
+      const rows = await q(`SELECT l.post_in AS parent, l.post_out AS id, l.num FROM mench.links l WHERE l.type = $2 AND l.post_in = ANY($1) AND l.post_out IS NOT NULL AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [front, T.next]);
+      front = [];
+      for (const r of rows) {
+        const id = String(r.id);
+        if (!met.has(id)) { if (met.size >= TREE_MOST) { cut = true; continue; } met.add(id); front.push(id); }
+        edges.push({ id: r.id, parent: r.parent });
+      }
+    }
+    const ids = [...met];
     const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE p.id = ANY($1)`, [ids, LIMITS]);
     const cards = new Map((await present(rows)).map(c => [String(c.id), c])), kids = new Map();
     for (const e of edges) if (e.parent !== null) { const k = String(e.parent); if (!kids.has(k)) kids.set(k, []); if (!kids.get(k).includes(String(e.id))) kids.get(k).push(String(e.id)); }
@@ -851,7 +914,7 @@ const api = {
       for (const k of next) walk(k, depth + 1, c.hashtag);
     };
     walk(String(root.id), 0, null);
-    return { root: root.hashtag, count: out.length, more: ids.length < new Set(edges.map(e => String(e.id))).size, posts: out };
+    return { root: root.hashtag, count: out.length, more: cut, most: TREE_MOST, posts: out };
   },
   // The home page of a site listed under @HomeTree: the posts its home opens on, and what each of those leads to, as a
   // visitor may read them. A post behind a limit is left out, and so is everything after it.
@@ -1473,7 +1536,8 @@ http.createServer(async (req, res) => {
           const [, , , what, id, verb] = url.split('/');
           if (!me.admin && !mayEdit(me.id)) return json(res, 429, { ok: false, error: 'That is a lot of changes in one hour. Try again a little later' });
           try {
-            const done = what === 'user' && id && !verb ? await manage.saveUser(site, me, id, body)
+            const done = what === 'user' && !id ? await manage.createUser(site, me, body)
+              : what === 'user' && id && !verb ? await manage.saveUser(site, me, id, body)
               : what === 'user' && verb === 'remove' ? await manage.removeUser(site, me, id, body)
               : what === 'post' && verb === 'remove' ? await manage.removePost(site, me, id, body)
               : what === 'bulk' && !id ? await manage.bulk(site, me, body)
@@ -1521,7 +1585,7 @@ http.createServer(async (req, res) => {
       if (name === 'saved' && !me) return json(res, 401, { error: 'Sign in first' });
       const out = url === '/ledger.json' ? await api.ledger()
         : name === 'saved' ? await api.saved(me, arg('before'))
-        : name === 'feed' ? await api.feed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
+        : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await api.feed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
         : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me)

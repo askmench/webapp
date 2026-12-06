@@ -134,6 +134,23 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
     return out;
   }
 
+  // A new user, written by an administrator: a name, and a handle, cover and description if they are given. With no handle
+  // one is made from the name. `under` places it at once above or under another user, as the box on a profile does.
+  async function createUser(site, me, body) {
+    admin(me);
+    const typed = await readFields({ ...body, handle: String(body.handle ?? '').trim() || undefined }, undefined);
+    if (typed.cover && !(await coverOk(typed.cover, me))) throw new Say('A cover is an emoji, an icon such as far fa-user, or the https address of an image');
+    const made = await write(async run => {
+      if (typed.handle && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [typed.handle])).length) throw new Say('@' + typed.handle + ' is taken. Choose another handle');
+      const handle = typed.handle || await freeHandle(run, typed.name);
+      const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, USER, valueOf({ ...typed, handle, cover: typed.cover || 'far fa-at' })]);
+      return { ok: true, id: N(id), handle, chains: 1 };
+    });
+    const u = body.under;
+    if (u && u.of) { const placed = await addLink(site, me, { of: u.of, side: u.side === 'above' ? 'above' : 'under', who: '@' + made.handle, type: u.type, value: u.value }); made.chains += placed.chains; }
+    return made;
+  }
+
   // The value on the link of a post that references a user. A post's links are written in its text, so that is where the
   // value is changed: the rest of the line that starts with the reference. The post is saved as an edit by whoever changed
   // it, which voids the old link and writes the new one. A post between two posts has no value to change: there the
@@ -394,5 +411,5 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
     return out;
   }
 
-  return { Refuse, menus, userEditor, saveUser, addLink, unlink, removalOf, removeUser, removePost, bulk, MOST, TYPED, MANY };
+  return { Refuse, menus, userEditor, saveUser, createUser, addLink, unlink, removalOf, removeUser, removePost, bulk, MOST, TYPED, MANY };
 };
