@@ -779,3 +779,31 @@ figure.media .fileat { display: block; padding: 6px 12px; font-size: 13px; color
 .prof .filebig { margin: 14px 0 4px; }
 .prof .filebig img, .prof .filebig video { max-height: 70vh; width: auto; max-width: 100%; }
 .av svg { width: 50%; height: 50%; }
+
+/* ---------- several photos and videos side by side, and one of them large ---------- */
+.media.one .mcell { display: block; width: 100%; }
+.media.mgrid { display: grid; gap: 2px; aspect-ratio: 16 / 9; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; border: 1px solid var(--line); }
+.media.mgrid.n2 { grid-template-rows: 1fr; }
+.media.mgrid.n3 .mcell:first-child { grid-row: 1 / span 2; }
+.mcell { position: relative; display: block; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; background: var(--soft); cursor: zoom-in; overflow: hidden; }
+.media.mgrid .mcell img, .media.mgrid .mcell video { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: cover; }
+.mcell:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; z-index: 1; }
+.mcell .mplay { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: rgba(0, 0, 0, .62); color: #fff; pointer-events: none; }
+.mcell .mplay svg, .mcell .mplay i { display: block; width: 18px; height: 18px; max-height: none; font-size: 18px; margin-left: 3px; }
+.mcell .mmore { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .55); color: #fff; font-size: 26px; font-weight: 700; pointer-events: none; }
+dialog.zoom { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgba(0, 0, 0, .92); color: #fff; overflow: hidden; }
+dialog.zoom[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+dialog.zoom::backdrop { background: rgba(0, 0, 0, .92); }
+.zoom .zstage { display: grid; place-items: center; min-height: 0; padding: 56px 64px 8px; cursor: zoom-out; }
+.zoom .zstage img, .zoom .zstage video { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; cursor: default; border-radius: 4px; }
+.zoom .zfoot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 6px 16px; padding: 10px 20px 18px; font-size: 15px; text-align: center; }
+.zoom .zfoot:empty { padding: 0 0 12px; }
+.zoom .zfoot a { color: #fff; opacity: .75; } .zoom .zfoot a:hover { opacity: 1; text-decoration: underline; }
+.zoom .zn { opacity: .75; font-variant-numeric: tabular-nums; }
+.zoom .zx, .zoom .zprev, .zoom .znext { position: absolute; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(40, 40, 40, .8); color: #fff; cursor: pointer; }
+.zoom .zx:hover, .zoom .zprev:hover, .zoom .znext:hover { background: rgba(80, 80, 80, .9); }
+.zoom button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.zoom button svg, .zoom button i { width: 16px; height: 16px; font-size: 16px; }
+.zoom .zx { top: 10px; left: 10px; } .zoom .zprev { left: 10px; top: 50%; margin-top: -22px; } .zoom .znext { right: 10px; top: 50%; margin-top: -22px; }
+.zoom [hidden] { display: none; }
+@media (max-width: 690px) { .zoom .zstage { padding: 60px 0 8px; } .zoom .zprev, .zoom .znext { top: auto; bottom: 64px; margin: 0; } }

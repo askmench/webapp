@@ -71,10 +71,56 @@
   };
   const MEDIA = /^https:\/\/\S+\.(jpe?g|png|gif|webp|mp4|webm|mov)(\?\S*)?$/i;
   const isVideo = u => /\.(mp4|webm|mov)(\?|$)/i.test(u);
-  // the photos and videos a post shows: each is a user on the ledger that the post references, and opens that user
-  const filesOf = p => (p.files || []).map(f => '<figure class="media">' + (f.kind === 'video' ? '<video src="' + esc(f.url) + '" controls playsinline preload="metadata"></video>'
-    : '<a href="/@' + esc(f.handle) + '"><img src="' + esc(f.url) + '" alt="' + esc(f.says || '') + '" loading="lazy"></a>') + (f.says ? '<figcaption>' + esc(f.says) + '</figcaption>' : '')
-    + (f.kind === 'video' ? '<a class="fileat" href="/@' + esc(f.handle) + '">@' + esc(f.handle) + '</a>' : '') + '</figure>').join('');
+  // The photos and videos of a post. One is shown whole. Two, three or four stand beside each other, cropped to fit: two
+  // side by side, three as one tall and two stacked, four as two rows. More than four show the first four, the last
+  // of them counting the rest. A press opens the one pressed, large, with the others a step to either side. Each is a
+  // user on the ledger that the post references (older posts hold a file's address on a line instead).
+  function mediaOf(p, urls) {
+    const items = [...(p.files || []).map(f => ({ url: f.url, kind: f.kind, handle: f.handle, says: f.says || '' })), ...(urls || []).map(u => ({ url: u, kind: isVideo(u) ? 'video' : 'photo', handle: '', says: '' }))];
+    if (!items.length) return '';
+    const cell = (f, i, extra) => '<button type="button" class="mcell' + (f.kind === 'video' ? ' vid' : '') + '" data-zoom="' + i + '" aria-label="Open ' + (f.kind === 'video' ? 'video' : 'photo') + ' ' + (i + 1) + ' of ' + items.length + (f.says ? ': ' + esc(f.says) : '') + '">'
+      + (f.kind === 'video' ? '<video src="' + esc(f.url) + '#t=0.1" muted playsinline preload="metadata" tabindex="-1"></video><span class="mplay">' + icon('play') + '</span>' : '<img src="' + esc(f.url) + '" alt="' + esc(f.says) + '" loading="lazy">')
+      + (extra ? '<span class="mmore">+' + extra + '</span>' : '') + '</button>';
+    const data = ' data-media="' + esc(JSON.stringify(items)) + '"';
+    if (items.length === 1) { const f = items[0];
+      return '<figure class="media one"' + data + '>' + (f.kind === 'video' ? '<video src="' + esc(f.url) + '" controls playsinline preload="metadata"></video>' : cell(f, 0))
+        + (f.says ? '<figcaption>' + esc(f.says) + '</figcaption>' : '') + (f.kind === 'video' && f.handle ? '<a class="fileat" href="/@' + esc(f.handle) + '">@' + esc(f.handle) + '</a>' : '') + '</figure>'; }
+    const shown = items.slice(0, 4);
+    return '<div class="media mgrid n' + shown.length + '"' + data + '>' + shown.map((f, i) => cell(f, i, i === 3 && items.length > 4 ? items.length - 4 : 0)).join('') + '</div>';
+  }
+  // one of them, large: the others a press or an arrow key away, with what its post says about it and the user it is
+  const zoom = { items: [], at: 0, box: null };
+  function zoomShow() {
+    const f = zoom.items[zoom.at], many = zoom.items.length > 1, box = zoom.box;
+    box.querySelector('.zstage').innerHTML = f.kind === 'video' ? '<video src="' + esc(f.url) + '" controls autoplay playsinline></video>' : '<img src="' + esc(f.url) + '" alt="' + esc(f.says) + '">';
+    box.querySelector('.zfoot').innerHTML = (many ? '<span class="zn">' + (zoom.at + 1) + ' / ' + zoom.items.length + '</span>' : '') + (f.says ? '<span class="zsays">' + esc(f.says) + '</span>' : '') + (f.handle ? '<a href="/@' + esc(f.handle) + '">@' + esc(f.handle) + '</a>' : '');
+    for (const b of box.querySelectorAll('[data-zstep]')) b.hidden = !many;
+  }
+  function zoomOpen(items, at) {
+    if (!zoom.box) {
+      const d = document.createElement('dialog'); d.className = 'zoom'; d.setAttribute('aria-label', 'Photos and videos');
+      d.innerHTML = '<button type="button" class="zx" data-zclose aria-label="Close">' + icon('times') + '</button><button type="button" class="zprev" data-zstep="-1" aria-label="The one before">' + icon('chevron-left') + '</button>'
+        + '<div class="zstage"></div><button type="button" class="znext" data-zstep="1" aria-label="The next one">' + icon('chevron-right') + '</button><div class="zfoot"></div>';
+      document.body.appendChild(d); zoom.box = d;
+      d.addEventListener('click', e => {
+        const step = e.target.closest('[data-zstep]');
+        if (step) { zoom.at = (zoom.at + Number(step.dataset.zstep) + zoom.items.length) % zoom.items.length; return zoomShow(); }
+        if (e.target.closest('a')) return d.close();                                   // on to the user that stands for the file
+        if (e.target.closest('[data-zclose]') || e.target === d || e.target.classList.contains('zstage')) d.close();      // the cross, or anywhere beside the picture
+      });
+      d.addEventListener('keydown', e => { if (zoom.items.length > 1 && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); zoom.at = (zoom.at + (e.key === 'ArrowLeft' ? -1 : 1) + zoom.items.length) % zoom.items.length; zoomShow(); } });
+      d.addEventListener('close', () => { d.querySelector('.zstage').innerHTML = ''; });      // a video stops when the window closes
+    }
+    zoom.items = items; zoom.at = at; zoomShow();
+    if (!zoom.box.open) zoom.box.showModal();
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-zoom]');
+    if (!b || (sel.on && b.closest('#main'))) return;                                   // while many are being selected a press picks the row
+    const host = b.closest('[data-media]'); if (!host) return;
+    e.preventDefault(); e.stopPropagation();
+    zoomOpen(JSON.parse(host.dataset.media), Number(b.dataset.zoom));
+  }, true);
   function rich(text, known) {                              // known: the references the ledger resolved; without it every name is linked
     const media = [], real = known ? new Set(known) : null;
     const html = String(text || '').split('\n').map(line => {
@@ -86,8 +132,7 @@
         return lead + prefix + '<a class="' + (sign === '#' ? 'tag' : 'at') + '" href="/' + (sign === '@' ? '@' : '') + name + '">' + (sign === '@' ? '@' : '') + name + '</a>' + tail;
       }).replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (all, lead, url) => lead + '<a href="' + url + '" rel="noopener nofollow" target="_blank">' + url.replace(/^https?:\/\//, '').slice(0, 48) + '</a>') + '</p>';
     }).join('');
-    const shown = media.map(u => '<div class="media">' + (/\.(mp4|webm|mov)(\?|$)/i.test(u) ? '<video src="' + esc(u) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u) + '" alt="" loading="lazy">') + '</div>').join('');
-    return { html, media: shown };
+    return { html, media };                                  // media: the addresses of files that older posts hold on lines of their own
   }
   const via = v => v && v.name ? '<span class="via">' + (v.mark ? '<code>' + esc(v.mark) + '</code>' : '') + esc(v.name) + '</span>' : '';
   function card(p, bare, menu) {                          // bare: without the row of counts under it, as on a home page; menu: which of the ledger's dropdowns it carries
@@ -97,7 +142,7 @@
       + (p.via ? '<div class="ctx">' + via(p.via) + '</div>' : '')
       + (p.sealed ? '<div class="val dim">' + icon('lock') + ' Sealed</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the user
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + (p.pinned ? ' · Pinned' : '') + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div>'
-      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + body.media + filesOf(p)
+      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + mediaOf(p, body.media)
       + (p.counts.next ? '<div class="seq">' + icon('play') + '<b>Sequence</b><span class="dim">' + p.counts.next + (p.counts.next === 1 ? ' post follows' : ' posts follow') + '</span></div>' : '')
       + (bare === true || p.locked ? '' : actsOf(p))
       + '</div></article>';
@@ -1413,7 +1458,7 @@
       return head('#' + p.hashtag, true, tools ? '<span class="btns">' + tools + '</span>' : '')
         + (p.previous ? '<div class="prog">' + icon('link') + '<span>Follows <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
         + '<div class="now"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div></div>'
-        + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + body.media + filesOf(p)
+        + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + mediaOf(p, body.media)
         + (choice ? '<div class="opts">' + p.nexts.map(x => '<a class="opt" href="/' + esc(x.hashtag) + '">' + esc(x.title || x.hashtag) + '</a>').join('') + '</div>' : '')
         + (p.input === 'text' ? '<p class="hint">This step asks for a written answer. <a class="at" href="/login">Sign in</a> to answer it.</p>' : '')
         + '<div class="go">' + (views.nextHref ? '<a class="btn" href="' + esc(views.nextHref) + '">' + esc(p.start ? W('start') : W('NextStep')) + '</a>' : '')
@@ -1471,7 +1516,7 @@
       return head(W('doc'), true, '<a class="btn line small" href="/' + esc(t.root) + '">#' + esc(t.root) + '</a>') + '<div class="doc">' + t.posts.map(p => {
         if (p.closed) return '<p class="hint">' + icon('lock') + ' #' + esc(p.hashtag) + ' is limited.</p>';
         const body = rich(p.text, p.known), h = 'h' + Math.min(p.depth + 2, 5);
-        return '<section class="d' + Math.min(p.depth, 3) + '"><' + h + '><a href="/' + esc(p.hashtag) + '">' + esc(p.title || '#' + p.hashtag) + '</a></' + h + '><div class="text">' + body.html + '</div>' + body.media + filesOf(p) + '</section>';
+        return '<section class="d' + Math.min(p.depth, 3) + '"><' + h + '><a href="/' + esc(p.hashtag) + '">' + esc(p.title || '#' + p.hashtag) + '</a></' + h + '><div class="text">' + body.html + '</div>' + mediaOf(p, body.media) + '</section>';
       }).join('') + '<p class="hint">' + n(t.count) + (t.count === 1 ? ' post' : ' posts') + (t.more ? ', and the sequence goes on beyond what is shown here' : '') + '.</p></div>';
     },
     async sheet(tag) {
@@ -1704,7 +1749,7 @@
   setInterval(sync, 5000);
   function go(href, keep) { if (sel.on && !keep) selStop(); history.pushState(null, '', href); if (!keep) window.scrollTo(0, 0); render(); }   // keep: stay where you are, for tabs lower on a page
   document.addEventListener('click', e => {
-    if (e.target.closest('.dd, .ddmenu, dialog, [data-adder], [data-act], .reply')) return;      // a dropdown, a dialog, a button, a box to type in: not a press on what lies under them
+    if (e.target.closest('.dd, .ddmenu, dialog, [data-adder], [data-act], [data-zoom], .reply')) return;      // a dropdown, a dialog, a button, a box to type in: not a press on what lies under them
     const a = e.target.closest('a');
     if (a) {
       const href = a.getAttribute('href') || '';
