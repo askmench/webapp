@@ -1517,7 +1517,30 @@ const PLATFORM = 'Mench (https://mench.com)';
 // The page names its stylesheet and scripts with the version that is running, so a new deploy shows at the next page load
 // and nobody keeps looking at the files of the one before. Render names the commit; elsewhere the start time stands in.
 const BUILD = String(process.env.RENDER_GIT_COMMIT || Date.now().toString(36)).replace(/[^A-Za-z0-9]/g, '').slice(0, 12);
-const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-powered-by': PLATFORM }); res.end(JSON.stringify(body)); };
+// A cover may be a reference to a user that stands for a photo ("@Image0ba0…"). Wherever an answer carries such a cover,
+// it leaves with the picture's address in its place and the reference beside it (coverRef), so every page draws it as it
+// draws any picture. Answers with no such cover, which is nearly all of them, are sent as they are.
+const coverMemo = new Map();
+function coversIn(x, found, depth = 0) {
+  if (!x || typeof x !== 'object' || depth > 12) return found;
+  if (Array.isArray(x)) { for (const v of x) coversIn(v, found, depth + 1); return found; }
+  for (const k in x) { const v = x[k]; if (k === 'cover') { if (typeof v === 'string' && v.charCodeAt(0) === 64 && /^@[A-Za-z0-9]{1,55}$/.test(v)) found.push(x); } else if (v && typeof v === 'object') coversIn(v, found, depth + 1); }
+  return found;
+}
+async function coverUrls(handles) {
+  const now = Date.now(), ask = handles.filter(h => !(coverMemo.has(h) && now - coverMemo.get(h).at < 120000));
+  if (ask.length) {
+    const rows = await q(`SELECT lower(handle) AS h, cover FROM mench.users WHERE lower(handle) = ANY($1) AND cover ~* '^https://'`, [ask]);
+    if (coverMemo.size > 5000) coverMemo.clear();
+    for (const h of ask) coverMemo.set(h, { at: now, url: (rows.find(r => r.h === h) || {}).cover || '' });
+  }
+}
+const json = (res, code, body) => {
+  const send = () => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-powered-by': PLATFORM }); res.end(JSON.stringify(body)); };
+  const held = code === 200 ? coversIn(body, []) : [];
+  if (!held.length) return send();
+  coverUrls([...new Set(held.map(o => o.cover.slice(1).toLowerCase()))]).then(() => { for (const o of held) { const url = (coverMemo.get(o.cover.slice(1).toLowerCase()) || {}).url; o.coverRef = o.cover; o.cover = url || ''; } }).catch(() => {}).then(send);
+};
 
 http.createServer(async (req, res) => {
   try {

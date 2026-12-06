@@ -95,7 +95,10 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
   }
 
   /* ---------- a user ---------- */
-  const coverOk = (cover, me, was) => cover === '' || cover === was || isEmoji(cover) || ICON.test(cover) || (!!me.admin && /^https:\/\/[^\s"'<>]{4,400}$/.test(cover));
+  // A cover is an emoji, icon classes, the address of an image (administrators), or a reference to a user that stands
+  // for a photo ("@Image0ba0…"): the picture is then that user's, and changes with it.
+  const coverOk = async (cover, me, was) => cover === '' || cover === was || isEmoji(cover) || ICON.test(cover) || (!!me.admin && /^https:\/\/[^\s"'<>]{4,400}$/.test(cover))
+    || (/^@[A-Za-z0-9]{1,55}$/.test(cover) && (await q(`SELECT 1 FROM mench.users u WHERE lower(u.handle) = lower($1) AND u.cover ~* '^https://[^[:space:]]+[.](jpe?g|png|gif|webp)([?][^[:space:]]*)?$'`, [cover.slice(1)])).length > 0);
   const valueOf = u => '@' + u.handle + '\n' + u.cover + '\n' + u.name + (u.bio ? '\n' + u.bio : '');
   async function readFields(body, was) {
     const set = await legend();
@@ -206,7 +209,7 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
       const own = me.id === N(u.id);
       if (!me.admin && !own) throw new Refuse('Only an administrator can change another user');
       const was = { handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '' };
-      if (!coverOk(typed.cover, me, was.cover)) throw new Say(me.admin ? 'A picture is an emoji, an icon such as "far fa-user", or the https address of an image' : 'A picture is an emoji or an icon such as "far fa-user"');
+      if (!(await coverOk(typed.cover, me, was.cover))) throw new Say(me.admin ? 'A picture is an emoji, an icon such as "far fa-user", a photo you send, or the https address of an image' : 'A picture is an emoji or an icon such as "far fa-user"');
       if (typed.handle !== was.handle) {
         if (await isUnder(run, LOCKED, u.id)) throw new Say('@' + was.handle + ' is listed under @HandleLocked: an address depends on its handle, so it stays as it is');
         if (typed.handle.toLowerCase() !== was.handle.toLowerCase() && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1) AND id <> $2`, [typed.handle, u.id])).length) throw new Say('@' + typed.handle + ' is taken. Choose another handle');

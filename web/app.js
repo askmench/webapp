@@ -380,11 +380,10 @@
         if (!ed) return toast('@' + c.user + ' no longer exists');
         const u = ed.user, l = ed.link, types = l && l.types ? (l.types.some(t => t.id === l.type) ? l.types : [{ id: l.type, name: 'Type ' + l.type, mark: '' }, ...l.types]) : [];
         return dialog(entry.name, coverIcon(entry.cover, LACKS.editUser),
-          fl('eh', W('userhandle'), '<input class="field" id="eh" name="handle" value="' + esc(u.handle) + '" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"' + (u.handleLocked ? ' readonly' : '') + '>',
+          fl('eh', W('userhandle'), '<input class="field" id="eh" name="handle" data-handle data-was="' + esc(u.handle) + '" value="' + esc(u.handle) + '" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"' + (u.handleLocked ? ' readonly' : '') + '><span class="hsay" role="status" aria-live="polite"></span>',
             u.handleLocked ? 'Listed under @HandleLocked: an address depends on this handle, so it stays.' : 'Letters and digits. Posts keep pointing here when it changes.')
           + fl('en', W('username'), '<input class="field" id="en" name="name" value="' + esc(u.name) + '" maxlength="' + (LEDGER.nameMax || 233) + '" autocomplete="off">')
-          + fl('ec', W('usercover'), '<span class="coverin"><span id="ecp">' + avatar(u) + '</span><input class="field" id="ec" name="cover" value="' + esc(u.cover) + '" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false"></span>',
-            u.pictures ? 'An emoji, an icon such as <code>far fa-user</code>, or the https address of an image.' : 'An emoji, or an icon such as <code>far fa-user</code>.')
+          + coverField('ec', u, u.pictures)
           + fl('eb', W('UserBio'), '<textarea class="field" id="eb" name="bio" rows="4" maxlength="5000">' + esc(u.bio) + '</textarea>')
           + (l && l.post ? '<fieldset class="lk"><div class="lkhead"><span>' + esc(W('chainusertype')) + '</span><b>' + esc(l.typeName || String(l.type)) + '</b><span>#' + esc(l.post) + '</span><b>@' + esc(u.handle) + '</b></div>'
             + fl('lv', W('chainvalue'), l.kept ? '<input class="field" id="lv" value="Sealed" disabled>' : '<input class="field" id="lv" name="lvalue" maxlength="4000" autocomplete="off" value="' + esc(l.value) + '">',
@@ -438,7 +437,80 @@
     if (all) { e.preventDefault(); document.querySelectorAll('#dlg .tree details').forEach(x => { x.open = all.dataset.treeAll === '1'; }); }
     if (to) { e.preventDefault(); e.stopPropagation(); const d = $('dlg'); if (d) d.close(); go(to.getAttribute('href')); }
   }, true);
-  document.addEventListener('input', e => { if (e.target.id === 'ec') { const box = $('ecp'); if (box) box.innerHTML = avatar({ cover: e.target.value, name: ($('en') || {}).value || '?' }); } });
+  /* ---------- a user's cover: typed, picked or sent ----------
+     The picture of a user is one line: an emoji, icon classes ("far fa-unicorn"), the address of an image, or a reference to
+     a user that stands for a photo. The field shows what the line draws as it is typed, and three buttons fill it in: an
+     emoji from the full set, a sample icon to learn the form from, and a photo, which is sent, becomes a user of its own
+     (or is found, if the ledger has that file already) and is referenced here as @thatUser. */
+  const cvUrls = new Map();                                  // "@handle" → the picture it stands for, as far as this page has learned
+  const coverField = (id, u, pictures) => fl(id, W('usercover'), '<span class="coverin"><span class="cvp" id="' + id + '_p">' + avatar(u) + '</span><input class="field" id="' + id + '" name="cover" data-cover value="' + esc(u.coverRef || u.cover || '') + '" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="An emoji, an icon, a photo"></span>')
+    + '<div class="cvset" data-for="' + id + '"><div class="cvtools"><button type="button" class="btn line small" data-cv="emoji" aria-expanded="false">😀 Emoji</button><button type="button" class="btn line small" data-cv="icon">🦄 Icon</button>'
+    + (ME && SITE.uploads ? '<button type="button" class="btn line small" data-cv="upload">' + pic('FileUpload', 'image') + ' ' + esc(W('FileUpload')) + '</button><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden data-cvfile>' : '') + '</div>'
+    + '<p class="cvsay" role="status" aria-live="polite">' + (pictures ? 'Or type one: an emoji, icon classes, @ and the handle of a photo, or the https address of an image.' : 'Or type one: an emoji, icon classes, or @ and the handle of a photo.') + '</p><div class="cvemo" hidden></div></div>';
+  async function coverShow(input) {                          // draw what the line stands for, beside it
+    const box = $(input.id + '_p'); if (!box) return;
+    const v = input.value.trim(), name = ((input.form && input.form.elements.name) || {}).value || '?', low = v.toLowerCase();
+    if (/^@[A-Za-z0-9]{1,55}$/.test(v)) {
+      if (!cvUrls.has(low)) { let r = null; try { r = await get('/api/glance?user=' + encodeURIComponent(v.slice(1))); } catch (e) { /* drawn as unknown */ } cvUrls.set(low, r && /^https:\/\//.test(r.cover || '') ? r.cover : ''); if (input.value.trim().toLowerCase() !== low) return; }
+      box.innerHTML = avatar({ cover: cvUrls.get(low), name }); return;
+    }
+    box.innerHTML = avatar({ cover: v, name });
+  }
+  function coverSet(input, value, say) { input.value = value; coverShow(input); const set = document.querySelector('.cvset[data-for="' + input.id + '"]'); if (set && say) set.querySelector('.cvsay').innerHTML = say; }
+  function cvEmoList(box, query) {
+    const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean), hits = [];
+    for (const g of EMO.data) for (const e of g.e) { if (!words.length || words.every(w => (e[1] + ' ' + e[2]).includes(w))) hits.push(e); if (hits.length >= 240) break; }
+    box.querySelector('.cvgrid').innerHTML = hits.length ? hits.map(emoBtn).join('') : '<p class="dim">No emoji is called that.</p>';
+  }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-cv]'), set = e.target.closest('.cvset'); if (!set) return;
+    const input = $(set.dataset.for), emo = set.querySelector('.cvemo'), say = t => { set.querySelector('.cvsay').innerHTML = t; };
+    const pick = e.target.closest('.cvemo [data-e]');
+    if (pick) { e.preventDefault(); emo.hidden = true; set.querySelector('[data-cv=emoji]').setAttribute('aria-expanded', 'false'); coverSet(input, pick.dataset.e, 'An emoji is the picture as it is.'); return input.focus(); }
+    if (!b) return;
+    e.preventDefault();
+    if (b.dataset.cv === 'emoji') {
+      if (!emo.hidden) { emo.hidden = true; return b.setAttribute('aria-expanded', 'false'); }
+      emo.hidden = false; b.setAttribute('aria-expanded', 'true');
+      if (!EMO.data) { emo.innerHTML = '<p class="dim">Loading…</p>'; try { EMO.data = await (await fetch('/emoji.json')).json(); } catch (err) { emo.innerHTML = '<p class="warn">The emojis did not load. Try again</p>'; return; } }
+      emo.innerHTML = '<input class="field" type="search" data-cvq placeholder="Search emojis" aria-label="Search emojis" autocomplete="off"><div class="emogrid cvgrid"></div>';
+      cvEmoList(emo, ''); emo.querySelector('[data-cvq]').focus();
+    } else if (b.dataset.cv === 'icon') {
+      coverSet(input, 'far fa-unicorn', 'A Font Awesome icon is written as a style and a name: <code>far</code> (regular; also <code>fas</code> solid, <code>fal</code> light, <code>fad</code> duotone), then <code>fa-</code> and the icon. Change <code>unicorn</code> to any name from <a href="https://fontawesome.com/search" target="_blank" rel="noopener">fontawesome.com</a>.' + (kit ? '' : ' The icon set has not loaded here, so the preview shows a letter.'));
+      input.focus(); input.setSelectionRange(7, input.value.length);
+    } else if (b.dataset.cv === 'upload') set.querySelector('[data-cvfile]').click();
+  });
+  document.addEventListener('change', async e => {
+    if (!e.target.matches('[data-cvfile]') || !e.target.files.length) return;
+    const set = e.target.closest('.cvset'), input = $(set.dataset.for), f = e.target.files[0], lim = SITE.uploads, say = t => { set.querySelector('.cvsay').textContent = t; };
+    e.target.value = '';
+    if (!lim || !/^image\//.test(f.type)) return say('A cover is a photo: JPEG, PNG, WebP or GIF.');
+    say('Preparing…'); const blob = await smaller(f);
+    if (blob.size > lim.photo) return say('That photo is too large: up to ' + sizeOf(lim.photo));
+    const r = await sendFile(blob, part => say('Sending: ' + Math.round(part * 100) + '%'));
+    if (!r.ok) return say(r.error || 'That did not work. Try again');
+    cvUrls.set(('@' + r.handle).toLowerCase(), r.url);
+    coverSet(input, '@' + r.handle, (r.created ? 'The photo is now the user <b>@' + esc(r.handle) + '</b>' : 'The ledger had this photo already, as <b>@' + esc(r.handle) + '</b>') + ', and the cover references it.');
+  });
+  document.addEventListener('input', e => {
+    if (e.target.matches('[data-cvq]')) return cvEmoList(e.target.closest('.cvemo'), e.target.value);
+    if (e.target.matches('[data-cover]')) coverShow(e.target);
+    if (e.target.name === 'name' && e.target.form) { const c = e.target.form.querySelector('[data-cover]'); if (c) coverShow(c); }
+  });
+  // a handle, checked against every handle on the ledger while it is typed
+  let hWait = 0, hTurn = 0;
+  document.addEventListener('input', e => {
+    const box = e.target; if (!box.matches || !box.matches('[data-handle]')) return;
+    const out = box.parentElement.querySelector('.hsay'), v = box.value.trim().replace(/^@/, ''), mine = ++hTurn;
+    clearTimeout(hWait); out.className = 'hsay'; out.textContent = '';
+    if (!v || v.toLowerCase() === (box.dataset.was || '').toLowerCase()) return;
+    hWait = setTimeout(async () => {
+      let r = null; try { r = await get('/api/names?kind=users&q=' + encodeURIComponent(v)); } catch (err) { return; }
+      if (mine !== hTurn || !r) return;
+      out.className = 'hsay ' + (!r.valid ? 'no' : r.users.taken ? 'no' : 'yes');
+      out.textContent = !r.valid ? r.why : r.users.taken ? '@' + r.users.taken.handle + ' is taken' + (r.users.taken.name ? ', by ' + r.users.taken.name : '') : '@' + r.name + ' is available';
+    }, 140);
+  });
   document.addEventListener('submit', async e => {
     const form = e.target.closest('#dlg form');
     if (!form) return;
@@ -1382,8 +1454,8 @@
     if (!ME || !ME.admin) return;
     dialog(W('NewSource'), pic('NewSource', 'user'),
       fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" maxlength="233" autocomplete="off" required>')
-      + fl('nu_handle', '@handle', '<input class="field" id="nu_handle" name="handle" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false">', 'Letters and digits. Leave it empty and one is made from the name.')
-      + fl('nu_cover', W('usercover'), '<input class="field" id="nu_cover" name="cover" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false">', 'An emoji, an icon such as far fa-user, or the https address of an image. Optional.')
+      + fl('nu_handle', W('userhandle'), '<input class="field" id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="hsay" role="status" aria-live="polite"></span>', 'Letters and digits. Leave it empty and one is made from the name.')
+      + coverField('nu_cover', { cover: '', name: '' }, true)
       + fl('nu_bio', W('UserBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="5000"></textarea>')
       + dlgEnd(W('NewSource')), { save: 'newuser', of: under ? under.of : '', side: under ? under.side : '' });
   }

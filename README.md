@@ -161,6 +161,12 @@ The same page opened again within half an hour is the same visit. A member's own
 
 Mench is a name server: a handle names one user and a hashtag one post. The app `@NameSearch` (`/namesearch`, `GET /api/names?q=&kind=`) says at once whether a name is taken. One box at the top, three ways to ask (all, users, posts), and two halves that never change places: users on the left, posts on the right. Each half gives the verdict for the exact name, then the nearest taken names that contain it. A post behind a limit is named, since its hashtag is taken all the same, but its title is kept back.
 
+## A user's cover and handle
+
+A user's picture is one line on the ledger: an emoji, icon classes (`far fa-unicorn`), the https address of an image (administrators), or a reference to a user that stands for a photo (`@Image0ba0…`). The editor draws what the line stands for as it is typed and offers three buttons: an emoji from the full set, a sample icon that shows how the code is written, and a photo. A photo sent from there becomes a user of its own first (or is found, if the ledger holds that file already) and the cover references it. The ledger keeps the reference; every answer the server gives carries the picture's address in its place, with the reference beside it as `coverRef`.
+
+A handle is checked against every handle on the ledger while it is typed, in the new-user window and in the editor.
+
 ## Asking first
 
 Taking something back is asked first. Unfollowing and unsubscribing open a sheet at the foot of the window with the button that does it; removing a user, a post or a link opens a window that says what will happen. The server refuses a removal that does not say it was confirmed.

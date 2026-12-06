@@ -984,3 +984,16 @@ dialog.sheet .btn { min-height: 46px; justify-content: center; }
 dialog.sheet .btn.danger { background: var(--red); color: #fff; border-color: var(--red); }
 @keyframes sheetup { from { transform: translateY(30px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { dialog.sheet { animation: none; } }
+
+/* a user's cover: tools under the field, and the handle's verdict */
+.cvset { margin: -6px 0 14px; }
+.cvtools { display: flex; flex-wrap: wrap; gap: 8px; }
+.cvtools .btn { gap: 6px; }
+.cvsay { margin: 8px 0 0; font-size: 13px; color: var(--muted); line-height: 1.4; }
+.cvsay code { font-family: var(--mono); font-size: 12.5px; background: var(--soft); padding: 1px 4px; border-radius: 4px; }
+.cvsay a { text-decoration: underline; }
+.cvemo { margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 14px; }
+.cvemo .cvgrid { max-height: 190px; overflow-y: auto; margin-top: 8px; }
+.cvp .av { width: 40px; height: 40px; }
+.hsay { display: block; font-size: 13px; font-weight: 600; min-height: 0; }
+.hsay.yes { color: #1a9f53; } .hsay.no { color: var(--red); }
