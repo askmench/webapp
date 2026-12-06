@@ -106,6 +106,25 @@ A site's home page is its name, its words, its background and the posts it pins.
 
 A reader who asked their device for less motion gets the tree standing still.
 
+## Photos and videos
+
+A member adds a photo or a video in the composer: the Upload button (named by `@FileUpload`), a file dropped on the composer, or a picture pasted into the text. The file is sent to the server by itself and its address is put into the post on a line of its own. A card shows such a line as the picture or the video. So the ledger holds the post, the post names the file, and nothing else about the file is kept anywhere.
+
+- **What is taken.** JPEG, PNG, GIF and WebP up to 25 MB; MP4, MOV and WebM up to 300 MB. A file is known by its first bytes, never by its name or by what the sender calls it, so a page or a script dressed as a picture is refused. HEIC is refused with a note to send a JPEG. Forty files an hour for one member.
+- **What is taken out.** The browser draws a large photo again at 2560 points on its long side before sending. The server then removes from every JPEG, PNG and WebP what the camera wrote beside the picture: where it was taken, on which device, when, comments. Which way up a JPEG is stays. A video is kept as sent: its own record of where it was filmed is **not** removed.
+- **Its name is its hash.** A file is kept as `<SHA-256 of its bytes>.<ext>`, so the same file sent twice is kept once, and anyone can check that a file is the one a post meant.
+- **Where it is kept.** An S3 bucket, with the server's AWS key from the environment. If the bucket hands its files to anyone who asks, a post holds the bucket's own address. If it keeps them closed, a post holds `https://<site>/media/<name>`, which passes each reader on to the file for an hour.
+
+| Setting | Default | |
+|---|---|---|
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | | The key that may write to the bucket (`s3:PutObject`, `s3:GetObject`). Without them uploads are off and the button is not shown. |
+| `MEDIA_BUCKET` | `s3foundation` | |
+| `MEDIA_REGION` | `us-west-2` | The bucket's region, which need not be the one email is sent from. |
+| `MEDIA_PREFIX` | `m/` | The folder inside the bucket. |
+| `MEDIA_DIR` | | Development only: keep files in this local folder instead. |
+
+At start the server writes one one-pixel picture to the bucket and says in its log whether uploads are ready and whether the bucket's files are open: look for the lines that start with `[media]`.
+
 ## Lists
 
 - **They go on by themselves.** Where a list has more (a profile's posts and links, a post's links, the home feed, the chains on the ledger page), the next batch loads when the reader comes within a window's height of its end. There is nothing to press; the button stays in the page for a browser that cannot watch the scroll.

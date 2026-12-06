@@ -1,0 +1,200 @@
+'use strict';
+// Photos and videos. A member sends a file; it is checked for what it really is, stripped of what a camera wrote into it,
+// named by the SHA-256 of its bytes, and kept in an S3 bucket. What comes back is its address, which the member's post
+// holds on a line of its own: the ledger keeps the post, the post names the file, and the name is the file's own hash,
+// so anyone can check that the file is the one the post meant.
+//
+// Credentials come from the environment only (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY); nothing here reads or logs them.
+//   MEDIA_BUCKET   the bucket (default s3foundation, where the old platform kept its files)
+//   MEDIA_REGION   its region (default us-west-2)
+//   MEDIA_PREFIX   the folder inside it (default "m/")
+//   MEDIA_DIR      development only: keep files in this local folder instead, served at /media/<name>
+const crypto = require('crypto'), fs = require('fs'), os = require('os'), path = require('path');
+
+const MB = 1024 * 1024;
+const LIMIT = { photo: 25 * MB, video: 300 * MB };
+const KINDS = { jpg: ['photo', 'image/jpeg'], png: ['photo', 'image/png'], gif: ['photo', 'image/gif'], webp: ['photo', 'image/webp'], mp4: ['video', 'video/mp4'], mov: ['video', 'video/quicktime'], webm: ['video', 'video/webm'] };
+const NAME = /^[0-9a-f]{64}\.(jpg|png|gif|webp|mp4|mov|webm)$/;
+
+class Refuse extends Error { constructor(say, status = 400) { super(say); this.say = say; this.status = status; } }
+
+// What a file is, by its first bytes: never by its name or by what the sender says it is.
+function sniff(b) {
+  if (b.length < 12) return null;
+  if (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) return 'jpg';
+  if (b.readUInt32BE(0) === 0x89504E47 && b.readUInt32BE(4) === 0x0D0A1A0A) return 'png';
+  const head = b.toString('latin1', 0, 12);
+  if (head.startsWith('GIF87a') || head.startsWith('GIF89a')) return 'gif';
+  if (head.startsWith('RIFF') && head.slice(8, 12) === 'WEBP') return 'webp';
+  if (b.readUInt32BE(0) === 0x1A45DFA3) return 'webm';
+  if (head.slice(4, 8) === 'ftyp') {
+    const brand = head.slice(8, 12);
+    if (/^(heic|heix|hevc|hevx|mif1|msf1|avif|avis)$/.test(brand)) return 'heic';
+    return brand === 'qt  ' ? 'mov' : 'mp4';
+  }
+  return null;
+}
+
+// A JPEG without what the camera wrote into it: where it was taken, on which device, when. The one thing kept is which
+// way up the picture is, written back as an Exif block that says nothing else. Colour profiles stay.
+function cleanJpeg(buf) {
+  const out = [buf.subarray(0, 2)];
+  let i = 2, turn = 0;
+  while (i + 4 <= buf.length && buf[i] === 0xFF) {
+    const m = buf[i + 1];
+    if (m === 0xDA) break;                                                       // the picture itself starts here
+    if (m === 0xFF) { i++; continue; }
+    if (m === 0x01 || (m >= 0xD0 && m <= 0xD7)) { out.push(buf.subarray(i, i + 2)); i += 2; continue; }
+    const len = buf.readUInt16BE(i + 2), seg = buf.subarray(i, i + 2 + len);
+    if (len < 2 || i + 2 + len > buf.length) throw new Refuse('That picture could not be read');
+    if (m === 0xE1 && seg.toString('latin1', 4, 10) === 'Exif\0\0' && !turn) turn = orientationOf(seg.subarray(10));
+    const drop = m === 0xE1 || m === 0xFE || (m >= 0xE3 && m <= 0xED) || m === 0xEF;      // Exif and XMP, comments, makers' blocks; JFIF, the colour profile and Adobe's stay
+    if (!drop) out.push(seg);
+    i += 2 + len;
+  }
+  if (turn >= 2 && turn <= 8) {
+    const tiff = Buffer.from([0x4D, 0x4D, 0, 0x2A, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, turn, 0, 0, 0, 0, 0, 0]);
+    const exif = Buffer.concat([Buffer.from([0xFF, 0xE1, 0, 0]), Buffer.from('Exif\0\0', 'latin1'), tiff]);
+    exif.writeUInt16BE(exif.length - 2, 2);
+    out.splice(1, 0, exif);
+  }
+  out.push(buf.subarray(i));
+  return Buffer.concat(out);
+}
+function orientationOf(t) {
+  try {
+    const le = t.toString('latin1', 0, 2) === 'II', u16 = o => le ? t.readUInt16LE(o) : t.readUInt16BE(o), u32 = o => le ? t.readUInt32LE(o) : t.readUInt32BE(o);
+    const at = u32(4), n = u16(at);
+    for (let k = 0; k < n && k < 200; k++) { const e = at + 2 + k * 12; if (u16(e) === 0x0112) return u16(e + 8); }
+  } catch (e) { /* a broken block says nothing */ }
+  return 0;
+}
+// A PNG without its text and Exif chunks.
+function cleanPng(buf) {
+  const out = [buf.subarray(0, 8)];
+  let i = 8;
+  while (i + 12 <= buf.length) {
+    const len = buf.readUInt32BE(i), type = buf.toString('latin1', i + 4, i + 8), end = i + 12 + len;
+    if (end > buf.length) throw new Refuse('That picture could not be read');
+    if (!/^(tEXt|zTXt|iTXt|eXIf|tIME)$/.test(type)) out.push(buf.subarray(i, end));
+    i = end;
+    if (type === 'IEND') break;
+  }
+  return Buffer.concat(out);
+}
+// A WebP without its Exif and XMP chunks; the flags in its header that announced them are cleared.
+function cleanWebp(buf) {
+  if (buf.toString('latin1', 12, 16) !== 'VP8X') return buf;                     // the simple forms carry no such chunks
+  const out = [];
+  let i = 12;
+  while (i + 8 <= buf.length) {
+    const type = buf.toString('latin1', i, i + 4), len = buf.readUInt32LE(i + 4), end = Math.min(buf.length, i + 8 + len + (len & 1));
+    if (type !== 'EXIF' && type !== 'XMP ') { const c = Buffer.from(buf.subarray(i, end)); if (type === 'VP8X') c[8] &= ~0x0C; out.push(c); }
+    i = end;
+  }
+  const body = Buffer.concat(out), head = Buffer.alloc(12);
+  head.write('RIFF', 0, 'latin1'); head.writeUInt32LE(body.length + 4, 4); head.write('WEBP', 8, 'latin1');
+  return Buffer.concat([head, body]);
+}
+const CLEAN = { jpg: cleanJpeg, png: cleanPng, webp: cleanWebp };
+
+module.exports = ({ env = process.env, log = () => {} } = {}) => {
+  const bucket = env.MEDIA_BUCKET || 's3foundation', region = env.MEDIA_REGION || 'us-west-2', prefix = env.MEDIA_PREFIX === undefined ? 'm/' : env.MEDIA_PREFIX;
+  const dir = env.MEDIA_DIR || '', cloud = !dir && !!env.AWS_ACCESS_KEY_ID && !!env.AWS_SECRET_ACCESS_KEY;
+  const on = !!dir || cloud;
+  let s3 = null, open = null;                                                    // open: whether the bucket hands its files to anyone who asks (found out once)
+  const client = () => { if (!s3) { const { S3Client } = require('@aws-sdk/client-s3'); s3 = new S3Client({ region }); } return s3; };
+  const publicUrl = name => 'https://' + bucket + '.s3.' + region + '.amazonaws.com/' + prefix + name;
+
+  // The body of a request, written to a file of its own while it is hashed, and stopped the moment it is too large.
+  function receive(req) {
+    return new Promise((resolve, reject) => {
+      const tmp = path.join(os.tmpdir(), 'mench-up-' + crypto.randomBytes(12).toString('hex')), file = fs.createWriteStream(tmp, { mode: 0o600 });
+      let size = 0, ext = null, limit = LIMIT.video, head = Buffer.alloc(0), done = false;
+      const fail = e => { if (done) return; done = true; file.once('close', () => fs.unlink(tmp, () => {})); file.destroy(); req.resume(); reject(e); };      // the rest of the body is read and dropped, so the answer still reaches the sender
+      const said = Number(req.headers['content-length'] || 0);
+      if (said > LIMIT.video) return fail(new Refuse('That file is too large: a video can be up to ' + LIMIT.video / MB + ' MB', 413));
+      req.on('data', d => {
+        if (done) return;
+        size += d.length;
+        if (!ext && head.length < 16) {
+          head = Buffer.concat([head, d]);
+          if (head.length >= 12) {
+            ext = sniff(head);
+            if (ext === 'heic') return fail(new Refuse('That is a HEIC or AVIF picture, which browsers do not show. Send it as a JPEG'));
+            if (!ext) return fail(new Refuse('That is not a photo or a video this site takes: JPEG, PNG, GIF, WebP, MP4, MOV or WebM'));
+            limit = LIMIT[KINDS[ext][0]];
+          }
+        }
+        if (size > limit) return fail(new Refuse('That file is too large: a ' + KINDS[ext || 'mp4'][0] + ' can be up to ' + limit / MB + ' MB', 413));
+        if (!file.write(d)) { req.pause(); file.once('drain', () => req.resume()); }
+      });
+      req.on('error', fail); file.on('error', fail);
+      req.on('aborted', () => fail(new Refuse('The upload was interrupted')));
+      req.on('end', () => { if (done) return; if (!ext) return fail(new Refuse('That file is empty')); file.end(() => { if (done) return; done = true; resolve({ tmp, ext, size }); }); });
+    });
+  }
+  const hashOf = file => new Promise((resolve, reject) => { const h = crypto.createHash('sha256'); fs.createReadStream(file).on('data', d => h.update(d)).on('error', reject).on('end', () => resolve(h.digest('hex'))); });
+
+  async function keep(tmp, name, type, size) {
+    if (dir) { await fs.promises.mkdir(dir, { recursive: true }); await fs.promises.copyFile(tmp, path.join(dir, name)); return; }
+    const { PutObjectCommand, HeadObjectCommand } = require('@aws-sdk/client-s3'), Key = prefix + name;
+    try { await client().send(new HeadObjectCommand({ Bucket: bucket, Key })); return; } catch (e) { if (!e.$metadata || (e.$metadata.httpStatusCode !== 404 && e.$metadata.httpStatusCode !== 403)) throw e; }      // the same bytes are kept once
+    const put = acl => client().send(new PutObjectCommand({ Bucket: bucket, Key, Body: fs.createReadStream(tmp), ContentLength: size, ContentType: type, CacheControl: 'public, max-age=31536000, immutable', ...(acl ? { ACL: 'public-read' } : {}) }));
+    try { await put(true); } catch (e) { if (!/AccessControlListNotSupported|InvalidBucketAclWithObjectOwnership|AccessDenied/.test(e.name + ' ' + e.Code)) throw e; await put(false); }      // a bucket that has switched its ACLs off opens its files by its policy, or not at all
+  }
+  // Does the bucket hand this file to anyone who asks? If it does, the post holds the bucket's own address. If not, the
+  // post holds an address on the site, which sends each reader on to the file with a pass good for an hour.
+  async function isOpen(name) {
+    if (dir) return false;
+    if (open !== null) return open;
+    try { const r = await fetch(publicUrl(name), { method: 'HEAD' }); open = r.status === 200; } catch (e) { return false; }
+    log('[media] the bucket ' + (open ? 'hands its files to everyone: posts hold its addresses' : 'keeps its files closed: posts hold addresses on the site, which pass each reader on'));
+    return open;
+  }
+
+  // POST /api/media: one file as the body of the request. Answers its address.
+  async function take(req, host) {
+    if (!on) throw new Refuse('Uploads are not set up on this server', 503);
+    const got = await receive(req);
+    let { tmp, ext, size } = got;
+    try {
+      const [kind, type] = KINDS[ext];
+      if (CLEAN[ext]) { const clean = CLEAN[ext](await fs.promises.readFile(tmp)); await fs.promises.writeFile(tmp, clean); size = clean.length; }
+      const name = await hashOf(tmp) + '.' + ext;
+      await keep(tmp, name, type, size);
+      const url = await isOpen(name) ? publicUrl(name) : 'https://' + host + '/media/' + name;
+      return { ok: true, url, kind, type, bytes: size, name };
+    } catch (e) {
+      if (e instanceof Refuse) throw e;
+      log('[media] not kept: ' + (e.name || 'Error') + (e.$metadata ? ' (' + e.$metadata.httpStatusCode + ')' : ''));
+      throw new Refuse(/AccessDenied|Forbidden/.test(e.name) ? 'The file store refused the upload. The server\'s AWS key is not allowed to write to the bucket' : 'The file could not be kept. Try again', 502);
+    } finally { fs.unlink(tmp, () => {}); }
+  }
+
+  // GET /media/<name>: where a file kept in a closed bucket (or, in development, a local folder) is read from.
+  async function where(name) {
+    if (!on || !NAME.test(name)) return null;
+    if (dir) { const file = path.join(dir, name); return fs.existsSync(file) ? { file, type: KINDS[name.split('.')[1]][1] } : null; }
+    if (open) return { to: publicUrl(name), age: 86400 };
+    const { GetObjectCommand } = require('@aws-sdk/client-s3'), { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
+    return { to: await getSignedUrl(client(), new GetObjectCommand({ Bucket: bucket, Key: prefix + name }), { expiresIn: 3600 }), age: 3000 };
+  }
+
+  // At start: can this server write to the bucket, and does the bucket hand files out? Said once in the log, so whoever
+  // runs the site knows before a member finds out. The file it writes is a one-pixel picture, kept like any other.
+  async function check() {
+    if (!cloud) return void log('[media] ' + (dir ? 'development: files are kept in a local folder' : 'uploads are off: no AWS key in the environment'));
+    const dot = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64'), name = crypto.createHash('sha256').update(dot).digest('hex') + '.gif';
+    const tmp = path.join(os.tmpdir(), 'mench-up-check-' + process.pid);
+    try {
+      await fs.promises.writeFile(tmp, dot);
+      await keep(tmp, name, 'image/gif', dot.length);
+      await isOpen(name);
+      log('[media] uploads are ready: ' + bucket + ' (' + region + '), folder ' + (prefix || '/'));
+    } catch (e) { log('[media] uploads will fail: ' + (e.name || 'Error') + (e.$metadata ? ' (' + e.$metadata.httpStatusCode + ')' : '') + ' writing to ' + bucket + ' in ' + region); }
+    finally { fs.unlink(tmp, () => {}); }
+  }
+
+  return { on, take, where, check, Refuse, LIMIT, sniff, cleanJpeg, cleanPng, cleanWebp, NAME };
+};

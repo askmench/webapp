@@ -756,3 +756,17 @@ body.ink-dark .grove .down { color: #000; filter: none; }
 .grove.inset .trail .said { -webkit-line-clamp: 2; min-height: 2.9em; }
 .about .grove.inset a.open { color: #fff; }
 @media (max-width: 690px) { .grove.inset { grid-template-rows: auto 270px; border-radius: 14px; } }
+
+/* ---------- photos and videos in the composer ---------- */
+.write .ins.up { display: inline-grid; place-items: center; }
+.write .ins.up svg, .write .ins.up i { width: 17px; height: 17px; font-size: 17px; }
+.write.over .ta { outline: 2px dashed var(--blue); outline-offset: 4px; border-radius: 8px; }
+.upbar { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; }
+.upbar.bad { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
+.uppre { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.uppre:empty { display: none; }
+.uppre figure { position: relative; margin: 0; width: 112px; height: 112px; border-radius: 10px; overflow: hidden; background: var(--soft); border: 1px solid var(--line); }
+.uppre img, .uppre video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.uppre button { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .68); color: #fff; cursor: pointer; }
+.uppre button svg, .uppre button i { width: 11px; height: 11px; font-size: 11px; }
+.uppre button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }

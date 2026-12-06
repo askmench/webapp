@@ -1148,6 +1148,82 @@
       + (!r.users.length && !r.posts.length ? empty('No results', 'Nothing matches “' + t + '”. Try fewer or different words.') : '');
   }
 
+  /* ---------- photos and videos in a post ----------
+     A file is sent to the server by itself, which answers its address; the address goes into the post on a line of its
+     own, where a card shows it as a picture or a video. A photo is made smaller here first (at most 2560 points on its
+     long side), which also leaves behind what the camera wrote into it; the server checks and cleans whatever arrives. */
+  const UP = { busy: 0 };
+  const sizeOf = b => b >= 1048576 ? (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+  async function smaller(file) {                            // a JPEG, PNG or WebP, drawn again no larger than it needs to be; anything else as it is
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || !window.createImageBitmap) return file;
+    try {
+      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }), MAX = 2560, k = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
+      if (k === 1 && file.size < 1500000 && file.type !== 'image/jpeg') { bmp.close(); return file; }
+      const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+      const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+      const out = await new Promise(done => c.toBlob(done, type, 0.9));
+      return out && (k < 1 || out.size < file.size || type === 'image/jpeg') ? out : file;
+    } catch (e) { return file; }
+  }
+  function sendFile(blob, onPart) {
+    return new Promise(resolve => {
+      const x = new XMLHttpRequest();
+      x.open('POST', '/api/media'); x.setRequestHeader('x-mench', 'upload'); x.setRequestHeader('content-type', blob.type || 'application/octet-stream');
+      x.upload.onprogress = e => { if (e.lengthComputable) onPart(e.loaded / e.total); };
+      x.onload = () => { let r = null; try { r = JSON.parse(x.responseText); } catch (e) { /* not ours */ } resolve(r && typeof r === 'object' ? r : { ok: false, error: 'That did not work. Try again' }); };
+      x.onerror = x.onabort = () => resolve({ ok: false, error: 'The upload was interrupted. Check your connection and try again' });
+      x.send(blob);
+    });
+  }
+  async function upload(files) {
+    const ta = $('ta'), bar = $('upbar'), lim = SITE.uploads;
+    if (!ta || !bar || !lim || !files.length) return;
+    const say = (text, bad) => { bar.hidden = !text; bar.className = 'upbar' + (bad ? ' bad' : ''); bar.textContent = text; };
+    if (UP.busy) return say('One at a time: wait for the upload to finish', true);
+    const list = [...files].slice(0, 10);
+    UP.busy = 1; $('pub').disabled = true;
+    let failed = '';
+    for (let i = 0; i < list.length; i++) {
+      const f = list[i], video = /^video\//.test(f.type), label = (list.length > 1 ? (i + 1) + ' of ' + list.length + ': ' : '') + (f.name || (video ? 'video' : 'photo'));
+      if (!/^(image|video)\//.test(f.type)) { failed = (f.name || 'That file') + ' is not a photo or a video'; continue; }
+      say('Preparing ' + label + '…');
+      const blob = video ? f : await smaller(f);
+      if (blob.size > (video ? lim.video : lim.photo)) { failed = (f.name || 'That file') + ' is too large: a ' + (video ? 'video' : 'photo') + ' can be up to ' + sizeOf(video ? lim.video : lim.photo); continue; }
+      const r = await sendFile(blob, part => say('Sending ' + label + ': ' + Math.round(part * 100) + '% of ' + sizeOf(blob.size)));
+      if (!r.ok) { failed = r.error || 'That did not work. Try again'; continue; }
+      if (!$('ta')) break;                                   // the reader left the page while it was on its way
+      const at = ta.selectionStart, before = ta.value.slice(0, at), after = ta.value.slice(ta.selectionEnd);
+      ta.setRangeText((before && !before.endsWith('\n') ? '\n' : '') + r.url + (after.startsWith('\n') ? '' : '\n'), at, ta.selectionEnd, 'end');      // an address on a line of its own is shown as the picture or the video
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    UP.busy = 0; if ($('pub')) $('pub').disabled = false;
+    say(failed, true);
+  }
+  // under the text: every photo and video the post holds, as it will be shown, each with a way to take it out again
+  function upPreview() {
+    const box = $('uppre'), ta = $('ta');
+    if (!box || !ta) return;
+    const urls = ta.value.split('\n').map(l => l.trim()).filter(l => MEDIA.test(l)), key = urls.join('\n');
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.innerHTML = urls.map((u, i) => '<figure>' + (/\.(mp4|webm|mov)(\?|$)/i.test(u) ? '<video src="' + esc(u) + '#t=0.1" muted playsinline preload="metadata"></video>' : '<img src="' + esc(u) + '" alt="" loading="lazy">')
+      + '<button type="button" data-unup="' + i + '" aria-label="Take this ' + (/\.(mp4|webm|mov)(\?|$)/i.test(u) ? 'video' : 'photo') + ' out of the post">' + icon('times') + '</button></figure>').join('');
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-unup]'), ta = $('ta');
+    if (!b || !ta) return;
+    let k = -1; const want = Number(b.dataset.unup);
+    ta.value = ta.value.split('\n').filter(l => !(MEDIA.test(l.trim()) && ++k === want)).join('\n');
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  document.addEventListener('change', e => { if (e.target.id === 'upfile') { upload(e.target.files); e.target.value = ''; } });
+  document.addEventListener('click', e => { if (e.target.closest('[data-upload]')) { e.preventDefault(); const f = $('upfile'); if (f) f.click(); } });
+  document.addEventListener('paste', e => { if (e.target.id !== 'ta' || !SITE.uploads) return; const files = [...(e.clipboardData ? e.clipboardData.files : [])].filter(f => /^(image|video)\//.test(f.type)); if (files.length) { e.preventDefault(); upload(files); } });
+  document.addEventListener('dragover', e => { if (SITE.uploads && $('ta') && e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); document.querySelector('.write').classList.add('over'); } });
+  document.addEventListener('dragleave', e => { const w = document.querySelector('.write'); if (w && !e.relatedTarget) w.classList.remove('over'); });
+  document.addEventListener('drop', e => { const w = document.querySelector('.write'); if (!w || !SITE.uploads || !e.dataTransfer || !e.dataTransfer.files.length) return; e.preventDefault(); w.classList.remove('over'); upload(e.dataTransfer.files); });
+
   /* ---------- a home page that is a tree to walk (a site the ledger lists under @HomeTree) ----------
      The site stands at the root as the user it is, a circle. The posts it pins are its first branches, squares, and each
      post branches into the posts it leads to. One node is "here": the posts it leads to are named beside it, and a press on
@@ -1449,13 +1525,17 @@
         if (!s) return head(W('IdeaEditor'), true) + empty('#' + tag + ' cannot be changed here', 'Only its author can change a post.');
         draft = { text: s.text, hashtag: s.hashtag, edit: s.id, tag: s.hashtag };
       } else if (!tag && draft.edit) draft = BLANK();
-      ready = () => { const ta = $('ta'); if (!ta) return; grow(ta); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); plan(); };
+      ready = () => { const ta = $('ta'); if (!ta) return; grow(ta); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); plan(); upPreview(); };
       document.title = W(draft.edit ? 'IdeaEditor' : 'NewIdea') + ' | ' + SITE.name;
       return head(draft.edit ? W('IdeaEditor') + ' #' + draft.tag : W('NewIdea'), true) + '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
         + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="What do you want to share?" aria-label="Post text" aria-autocomplete="list" aria-controls="sug">' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="Suggestions" hidden></ul></div>'
         + '<label class="tagin"><span>#</span><input id="tag" name="hashtag" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Hashtag" value="' + esc(draft.hashtag) + '" placeholder="chosen from your first line"></label>'
+        + '<div class="upbar" id="upbar" role="status" aria-live="polite" hidden></div><div class="uppre" id="uppre"></div>'
         + '<div class="plan" id="plan" aria-live="polite"></div><p class="err" data-msg role="alert"></p>'
         + '<div class="row"><button type="button" class="ins" data-ins="@" aria-label="Mention a person or source">@</button><button type="button" class="ins" data-ins="#" aria-label="Reference a post">#</button>'
+        // a photo or a video: the button carries the ledger's name and picture for an upload
+        + (SITE.uploads ? '<button type="button" class="ins up" data-upload aria-label="' + esc(W('FileUpload')) + ': ' + esc(W('Image')) + ', ' + esc(W('Video')) + '" title="' + esc(W('FileUpload')) + '">' + pic('FileUpload', 'image') + '</button>'
+          + '<input type="file" id="upfile" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden>' : '')
         + '<button type="button" class="ins wide" data-guide aria-expanded="false" aria-controls="guide">All references</button><span class="count" id="count"></span>'
         + '<button class="btn" id="pub">' + (draft.edit ? 'Save' : 'Publish') + '</button></div></div></div><div class="guide" id="guide" hidden></div></form>';
     }
@@ -1733,7 +1813,7 @@
   });
   /* writing: typing, the list of names, the keyboard, and publishing */
   document.addEventListener('input', e => {
-    if (e.target.id === 'ta') { draft.text = e.target.value; grow(e.target); suggestSoon(e.target); planSoon(); }
+    if (e.target.id === 'ta') { draft.text = e.target.value; grow(e.target); suggestSoon(e.target); planSoon(); upPreview(); }
     if (e.target.id === 'tag') { const clean = e.target.value.replace(/[^A-Za-z0-9]/g, ''); if (clean !== e.target.value) e.target.value = clean; draft.hashtag = clean; }
   });
   document.addEventListener('keydown', e => {

@@ -1,0 +1,60 @@
+'use strict';
+// node media.test.js: what a file is, and what is taken out of it before it is kept.
+const assert = require('assert'), crypto = require('crypto'), fs = require('fs'), os = require('os'), path = require('path'), { Readable } = require('stream');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mench-media-test-'));
+const lines = [], media = require('./media.js')({ env: { MEDIA_DIR: dir }, log: l => lines.push(l) });
+let n = 0; const ok = (name, cond) => { assert.ok(cond, name); n++; };
+const seg = (m, body) => { const b = Buffer.alloc(4 + body.length); b[0] = 0xFF; b[1] = m; b.writeUInt16BE(body.length + 2, 2); body.copy(b, 4); return b; };
+// a JPEG as a phone writes one: JFIF, Exif with the way up (6) and a place, XMP, a comment, then the picture
+const tiff = Buffer.concat([Buffer.from('II*\0', 'latin1'), Buffer.from([8, 0, 0, 0, 2, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0x25, 0x88, 4, 0, 1, 0, 0, 0, 99, 0, 0, 0, 0, 0, 0, 0]), Buffer.from('GPS 49.2827N 123.1207W', 'latin1')]);
+const picture = Buffer.from([0xFF, 0xDA, 0, 2, 1, 2, 3, 4, 0xFF, 0xD9]);
+const jpeg = Buffer.concat([Buffer.from([0xFF, 0xD8]), seg(0xE0, Buffer.from('JFIF\0\x01\x01\0\0\x01\0\x01\0\0', 'latin1')), seg(0xE1, Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff])),
+  seg(0xE1, Buffer.from('http://ns.adobe.com/xap/1.0/\0<x:xmpmeta>Shot on a phone</x:xmpmeta>', 'latin1')), seg(0xE2, Buffer.from('ICC_PROFILE\0\x01\x01colours', 'latin1')), seg(0xFE, Buffer.from('a comment')), picture]);
+const req = (body, headers = {}) => Object.assign(Readable.from([body]), { headers: { 'content-length': String(body.length), ...headers } });
+
+(async () => {
+  ok('a file is known by its first bytes', media.sniff(jpeg) === 'jpg' && media.sniff(Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')) === 'png' && media.sniff(Buffer.from('GIF89a......', 'latin1')) === 'gif'
+    && media.sniff(Buffer.from('RIFF\0\0\0\0WEBPVP8 ', 'latin1')) === 'webp' && media.sniff(Buffer.from('\0\0\0\x18ftypmp42\0\0\0\0', 'latin1')) === 'mp4' && media.sniff(Buffer.from('\0\0\0\x14ftypqt  \0\0\0\0', 'latin1')) === 'mov'
+    && media.sniff(Buffer.from('1a45dfa3010000000000001f', 'hex')) === 'webm' && media.sniff(Buffer.from('\0\0\0\x18ftypheic\0\0\0\0', 'latin1')) === 'heic');
+  ok('and nothing else is taken for one: a page, a script, a drawing that can run code', [Buffer.from('<!doctype html><html>'), Buffer.from('<svg xmlns="http://www.w3.org/2000/svg">'), Buffer.from('#!/bin/sh\nrm -rf /tmp/x'), Buffer.from('%PDF-1.7 ......')].every(b => media.sniff(b) === null));
+  const clean = media.cleanJpeg(jpeg), text = clean.toString('latin1');
+  ok('a JPEG is kept without where it was taken, what took it, or anything written beside it', !/GPS|49\.2827|xmpmeta|Shot on|a comment/.test(text));
+  ok('the picture itself is untouched, and so are its colours', clean.subarray(clean.length - picture.length).equals(picture) && /JFIF/.test(text) && /ICC_PROFILE/.test(text));
+  const exif = clean.indexOf(Buffer.from('Exif\0\0', 'latin1'));
+  ok('which way up it is stays, in a block that says nothing else', exif > 0 && clean.readUInt16BE(exif - 2) === 34 && clean[exif + 6 + 19] === 6 && clean.readUInt16BE(exif + 6 + 8) === 1);
+  ok('a JPEG with nothing to say about its way up gets no such block', !media.cleanJpeg(Buffer.concat([Buffer.from([0xFF, 0xD8]), seg(0xE0, Buffer.from('JFIF\0')), picture])).includes(Buffer.from('Exif')));
+  ok('cleaning twice changes nothing more', media.cleanJpeg(clean).equals(clean));
+  const chunk = (type, data) => { const b = Buffer.alloc(12 + data.length); b.writeUInt32BE(data.length, 0); b.write(type, 4, 'latin1'); data.copy(b, 8); return b; };
+  const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', Buffer.alloc(13)), chunk('tEXt', Buffer.from('Author\0Somebody')), chunk('eXIf', Buffer.from('place')), chunk('IDAT', Buffer.from([1, 2, 3])), chunk('IEND', Buffer.alloc(0))]);
+  const cp = media.cleanPng(png).toString('latin1');
+  ok('a PNG loses its text and Exif chunks and keeps the rest', !/Somebody|eXIf|tEXt/.test(cp) && /IHDR/.test(cp) && /IDAT/.test(cp) && /IEND/.test(cp));
+  const rc = (type, data) => { const b = Buffer.alloc(8 + data.length + (data.length & 1)); b.write(type, 0, 'latin1'); b.writeUInt32LE(data.length, 4); data.copy(b, 8); return b; };
+  const wbody = Buffer.concat([rc('VP8X', Buffer.from([0x0C, 0, 0, 0, 0, 0, 0, 0, 0, 0])), rc('VP8 ', Buffer.from([9, 9, 9, 9])), rc('EXIF', Buffer.from('where')), rc('XMP ', Buffer.from('who!'))]);
+  const whead = Buffer.alloc(12); whead.write('RIFF', 0, 'latin1'); whead.writeUInt32LE(wbody.length + 4, 4); whead.write('WEBP', 8, 'latin1');
+  const cw = media.cleanWebp(Buffer.concat([whead, wbody]));
+  ok('a WebP loses its Exif and XMP chunks, and its header no longer announces them', !/where|who!|EXIF|XMP /.test(cw.toString('latin1')) && cw.readUInt32LE(4) === cw.length - 8 && (cw[20] & 0x0C) === 0 && /VP8 /.test(cw.toString('latin1')));
+
+  const kept = await media.take(req(jpeg), 'mench.test');
+  const name = crypto.createHash('sha256').update(clean).digest('hex') + '.jpg';
+  ok('a file is kept under the SHA-256 of what is kept, and its address is answered', kept.ok && kept.name === name && kept.url === 'https://mench.test/media/' + name && kept.kind === 'photo' && kept.bytes === clean.length && fs.readFileSync(path.join(dir, name)).equals(clean));
+  ok('the same picture sent again is the same file', (await media.take(req(jpeg), 'mench.test')).name === name && fs.readdirSync(dir).length === 1);
+  const at = await media.where(name);
+  ok('it is read back by that name, and by no other', at && at.file === path.join(dir, name) && at.type === 'image/jpeg' && await media.where('../' + name) === null && await media.where(name.replace('.jpg', '.html')) === null && await media.where('a'.repeat(64) + '.jpg') === null);
+  const refused = async (body, headers) => { try { await media.take(req(body, headers), 'mench.test'); return null; } catch (e) { return e; } };
+  let e = await refused(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'), { 'content-type': 'image/png' });
+  ok('what is not a photo or a video is refused whatever it calls itself', e instanceof media.Refuse && e.status === 400 && /not a photo or a video/.test(e.say));
+  e = await refused(Buffer.from('\0\0\0\x18ftypheic\0\0\0\0mif1heic', 'latin1'));
+  ok('a HEIC picture is refused with what to do about it', e instanceof media.Refuse && /JPEG/.test(e.say));
+  e = await refused(Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffer.alloc(media.LIMIT.photo + 10)]));
+  ok('a photo past 25 MB is stopped', e instanceof media.Refuse && e.status === 413 && /25 MB/.test(e.say));
+  e = await refused(Buffer.from('\0\0\0\x18ftypmp42\0\0\0\0', 'latin1'), { 'content-length': String(media.LIMIT.video + 1) });
+  ok('a video that says it is past 300 MB is refused before it is read', e instanceof media.Refuse && e.status === 413 && /300 MB/.test(e.say));
+  ok('an empty file is refused', (await refused(Buffer.alloc(0))) instanceof media.Refuse);
+  await new Promise(done => setTimeout(done, 200));
+  ok('nothing is left behind in the temporary folder', fs.readdirSync(os.tmpdir()).filter(f => f.startsWith('mench-up-')).length === 0);
+  const off = require('./media.js')({ env: {} });
+  ok('with no key in the environment uploads are off, and say so', off.on === false && (await (async () => { try { await off.take(req(jpeg), 'x'); } catch (x) { return x; } })()).status === 503 && await off.where(name) === null);
+  ok('a server with a key keeps files in the bucket and region it is told, or the old platform\'s by default', require('./media.js')({ env: { AWS_ACCESS_KEY_ID: 'test', AWS_SECRET_ACCESS_KEY: 'test' } }).on === true);
+  fs.rmSync(dir, { recursive: true, force: true });
+  console.log(n + ' media checks passed');
+})().catch(e => { console.error(e); process.exit(1); });

@@ -98,7 +98,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, PageNotFound: 14563, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -160,6 +160,7 @@ async function siteFor(req) {
   return { id: Number(s.id), handle: s.handle, name: s.name, tagline: (s.tagline || '').split('\n')[0], cover: s.cover || '',
     logo: Number(s.id) === HOME.id ? '/logo.svg' : s.cover || '', background: s.background || '', ink: s.dark || s.ink === 'dark' ? 'dark' : 'light', host,
     home: Number(s.id) === HOME.id,
+    uploads: media.on ? { photo: media.LIMIT.photo, video: media.LIMIT.video } : null,      // whether members can send photos and videos here, and how large
     homeKind: s.tree ? 'tree' : '' };                         // which home page the ledger gives this site: listed under @HomeTree, its posts as a tree to walk                          // Mench's own site, which does not say what it is powered by
 }
 // The icon a browser tab shows for a site: its picture, its emoji, or its first letter.
@@ -246,8 +247,8 @@ let statsMemo = { key: '', at: 0, data: null, busy: null }, aboutMemo = { key: '
 let countsMemo = { key: '', data: null };                    // the totals on the ledger page, counted again only when the pulse has moved
 // Where this version stands, as the About page says it: what works, and what the earlier platform did that is still to be
 // connected here. Kept in this one place; move a line from the second list to the first when its piece ships.
-const WORKS = ['reading posts and whole sequences', 'search', 'writing and editing posts', 'replies, likes, saves and follows', 'reports to moderators', 'sign-in and new accounts by a code', 'the ledger in numbers and chain by chain, live', 'sheets for authors', 'many sites on one ledger'];
-const SOON = ['recording your steps and answers', 'opening a limited post to the members of its group', 'notifications', 'photo and video uploads', 'AI models that answer when mentioned'];
+const WORKS = ['reading posts and whole sequences', 'search', 'writing and editing posts', 'photos and videos in posts', 'replies, likes, saves and follows', 'reports to moderators', 'sign-in and new accounts by a code', 'the ledger in numbers and chain by chain, live', 'sheets for authors', 'many sites on one ledger'];
+const SOON = ['recording your steps and answers', 'opening a limited post to the members of its group', 'notifications', 'AI models that answer when mentioned'];
 const api = {
   async site(site) { return site; },
   async ledger() {
@@ -1234,6 +1235,14 @@ function mayPost(id, now = Date.now()) {
   posted.set(id, [...log, now]);
   return true;
 }
+const media = require('./media.js')({ log: line => console.log(line) });      // photos and videos: checked, cleaned, named by their hash, kept in S3
+const sent = new Map();                                    // files a member sent: 40 an hour
+function mayUpload(id, now = Date.now()) {
+  const log = (sent.get(id) || []).filter(t => now - t < 3600000);
+  if (log.length >= 40) return false;
+  sent.set(id, [...log, now]);
+  return true;
+}
 const edited = new Map();                                  // a member's own changes by hand (their profile, their posts removed): 30 an hour, as for posts
 function mayEdit(id, now = Date.now()) {
   const log = (edited.get(id) || []).filter(t => now - t < 3600000);
@@ -1285,6 +1294,7 @@ async function start() {
     await registry.seed(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { for (const m of made) console.log('[registry] wrote @' + m.handle + ' as user ' + m.id + (m.under.length ? ', under ' + m.under.map(g => '@' + g).join(', ') : '') + (m.holds && m.holds.length ? ', holding ' + m.holds.map(g => '@' + g).join(', ') : '')); if (made.length) beat.at = 0; },
         e => console.error('[registry] nothing was written: ' + e.message));
+    media.check().catch(e => console.error('[media] the check did not run: ' + e.message));      // can this server write to the bucket? said once in the log
     if (r.sealed) state.verified = { chains: r.chains, bad: 0, at: new Date().toISOString() };
     else {
       await new Promise(done => setTimeout(done, DEV ? 0 : 30000));      // let the first pages load before a query that reads the whole ledger
@@ -1329,6 +1339,15 @@ http.createServer(async (req, res) => {
       res.writeHead(302, { location: '/', 'cache-control': 'no-store', ...(own ? { 'set-cookie': 'mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' } : {}) });
       return res.end();
     }
+    // A photo or a video kept in a bucket that does not hand its files out: the reader is passed on to it for an hour.
+    if (url.startsWith('/media/') && (req.method === 'GET' || req.method === 'HEAD')) {
+      const at = await media.where(url.slice(7)).catch(() => null);
+      if (!at) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end('Not found'); }
+      if (at.to) { res.writeHead(302, { location: at.to, 'cache-control': 'public, max-age=' + at.age }); return res.end(); }
+      const size = fs.statSync(at.file).size;
+      res.writeHead(200, { 'content-type': at.type, 'content-length': size, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' });
+      return req.method === 'HEAD' ? res.end() : fs.createReadStream(at.file).pipe(res);
+    }
     // A pass for an app that runs beside Mench (pass.js): the public half of the key, and the way through for a signed-in member.
     if (url === '/pass/key') {
       if (!process.env.MENCH_SECRET) return json(res, 503, { error: 'Not available yet' });
@@ -1359,6 +1378,18 @@ http.createServer(async (req, res) => {
       if (url === '/api/test-message') { const t = await testMessage(u.searchParams.get('channel')); return t === undefined ? json(res, 404, { error: 'No such address' }) : json(res, 200, t); }
       if (!pool) return json(res, 503, { error: 'The database is not connected yet' });
       const me = /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null;
+      if (req.method === 'POST' && url === '/api/media') {                             // a photo or a video: the file itself is the body of the request
+        const refuse = (code, error) => { req.resume(); return json(res, code, { ok: false, error }); };
+        if (req.headers['x-mench'] !== 'upload' || req.headers['sec-fetch-site'] === 'cross-site') return refuse(400, 'Send the file from this site');
+        if (!me) return refuse(401, 'Sign in first');
+        if (!media.on) return refuse(503, 'Uploads are not set up on this server');
+        if (!mayUpload(me.id)) return refuse(429, 'That is a lot of files. Wait a while and try again');
+        try {
+          const kept = await media.take(req, site.host);
+          console.log('[media] member ' + me.id + ' sent a ' + kept.kind + ' of ' + kept.bytes + ' bytes: ' + kept.name);
+          return json(res, 200, { ok: true, url: kept.url, kind: kept.kind, bytes: kept.bytes });
+        } catch (e) { if (e instanceof media.Refuse) return json(res, e.status, { ok: false, error: e.say }); throw e; }
+      }
       if (req.method === 'POST') {
         if (!/application\/json/.test(req.headers['content-type'] || '')) return json(res, 415, { error: 'Send JSON' });
         const body = await readJson(req), from = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
