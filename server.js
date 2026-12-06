@@ -83,7 +83,7 @@ async function pulse() {
 // Called before a page or an API answer is prepared: when the pulse has moved, forget what was remembered.
 async function fresh() {
   const v = await pulse();
-  if (v !== beat.seen) { beat.seen = v; sites.at = 0; profileCounts.clear(); lists.clear(); pub.forget(); }
+  if (v !== beat.seen) { beat.seen = v; sites.at = 0; profileCounts.clear(); lists.clear(); shapeMemo.clear(); pub.forget(); }
   return v;
 }
 
@@ -231,6 +231,7 @@ async function present(rows) {
   if (rows.length) for (const f of await q(`SELECT l.post_in, u.id AS uid, u.handle, u.cover, l.value, (SELECT k.user_in FROM mench.links k WHERE k.user_in = ANY($2) AND k.user_out = u.id AND k.type = $3 AND k.post_in IS NULL AND k.post_out IS NULL ORDER BY k.id LIMIT 1) AS kind
     FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = ANY($1) AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = $4 AND u.cover ~ '^https://' ORDER BY l.id`, [rows.map(r => r.id), Object.values(FILE_KIND), pub.INCLUDE, T.mention]))
     if (f.kind && fileIds.add(Number(f.uid))) shows.set(String(f.post_in), [...(shows.get(String(f.post_in)) || []), { handle: f.handle, url: f.cover, kind: Number(f.kind) === FILE_KIND.video ? 'video' : 'photo', says: f.value && !seal.isSealed(f.value) ? f.value : '' }]);
+  const shaped = await shapes(rows.filter(r => Number(r.follows || 0) > 0).map(r => r.id));
   return rows.map(r => {
     const known = new Set(), { title, text } = readable(r.body, names, known, fileIds), a = names.un.get(Number(r.creator)) || {};
     const s = r.stats || {}, n = k => Number(s[k] || 0);
@@ -238,12 +239,13 @@ async function present(rows) {
       known: [...known],                                       // the references in the text that exist, so the page links those and nothing else
       files: shows.get(String(r.id)) || [],
       time: r.time, author: { id: Number(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' },
-      counts: { views: n(T.start) + n(T.cont) + n(T.seen), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply) }, pinned: !!r.pinned, limited: r.open === false, granted: r.granted === true || undefined,
+      counts: { views: n(T.start) + n(T.cont) + n(T.seen), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply) }, shape: shaped.has(String(r.id)) ? shapeOut(shaped.get(String(r.id))) : undefined, pinned: !!r.pinned, limited: r.open === false, granted: r.granted === true || undefined,
       via: r.via ? viaOf(r.via) : undefined,
       link: r.said !== undefined && r.link ? String(r.link) : undefined,                                    // the link this card is listed by, where it can carry a value
       said: r.said && !seal.isSealed(r.said) ? String(r.said) : undefined, sealed: r.said && seal.isSealed(r.said) ? true : undefined };
   });
 }
+const shapeOut = x => x && { min: x.min, max: x.max, dmin: x.dmin, dmax: x.dmax, more: x.more };
 let typeTree = null;                                         // the last type tree read, for labelling a link without another round trip
 const viaOf = id => { const t = typeTree && typeTree.byId.get(Number(id)); return t ? { name: t.name, mark: t.prefix === null ? '' : t.prefix + t.sign } : undefined; };
 const CARD = `p.id, p.hashtag, p.body, p.creator, p.stats, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time,
@@ -292,6 +294,40 @@ let countsMemo = { key: '', data: null };                    // the totals on th
 const WORKS = ['reading posts and whole sequences', 'search', 'writing and editing posts', 'photos and videos in posts', 'replies, likes, saves and follows', 'reports to moderators', 'sign-in and new accounts by a code', 'the ledger in numbers and chain by chain, live', 'sheets for authors', 'many sites on one ledger'];
 const SOON = ['recording your steps and answers', 'opening a limited post to the members of its group', 'notifications', 'AI models that answer when mentioned'];
 const TREE_MOST = 2000;                                     // the most posts one tree is read to: its map, its document, its JSON
+// How long each tree is to walk (shape.js): the fewest and the most posts, and choices, from a post to the end of its
+// tree. A post asks a choice when it mentions a user the ledger lists under @Choose; @MultipleChoice lets the reader take
+// any or all, every other one (@SingleChoice) one. Remembered per post until the pulse moves.
+const CHOOSE = 7712, shapeMemo = new Map();
+async function choosers() {
+  const asks = discover.ASKS;
+  return new Map((await under(CHOOSE)).map(u => [u.id, asks[u.id] === 'multi' ? 'multi' : 'single']));
+}
+async function shapes(roots) {
+  const want = [...new Set(roots.map(String))].filter(id => !shapeMemo.has(id));
+  if (want.length) {
+    const kids = new Map(), met = new Set(want);
+    let front = want;
+    for (let level = 0; front.length && level < 1000 && met.size < TREE_MOST * 10; level++) {
+      const rows = await q(`SELECT l.post_in AS parent, l.post_out AS id FROM mench.links l WHERE l.type = $2 AND l.post_in = ANY($1) AND l.post_out IS NOT NULL AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [front, T.next]);
+      front = [];
+      for (const r of rows) {
+        const p = String(r.parent), id = String(r.id);
+        if (!kids.has(p)) kids.set(p, []);
+        kids.get(p).push(id);
+        if (!met.has(id)) { met.add(id); front.push(id); }
+      }
+    }
+    const who = await choosers(), kinds = new Map();
+    if (who.size) for (const r of await q(`SELECT post_in, user_in FROM mench.links WHERE type = $1 AND post_in = ANY($2) AND user_in = ANY($3) AND post_out IS NULL AND user_out IS NULL ORDER BY id`, [T.mention, [...met], [...who.keys()]]))
+      if (!kinds.has(String(r.post_in))) kinds.set(String(r.post_in), who.get(Number(r.user_in)));
+    for (const id of want) {
+      const { at, cut } = measure(id, kids, kinds, TREE_MOST), r = at.get(id);
+      shapeMemo.set(id, { min: r.min, max: r.max, dmin: r.dmin, dmax: r.dmax, kind: r.kind || undefined, more: cut || undefined });
+    }
+  }
+  return new Map(roots.map(id => [String(id), shapeMemo.get(String(id))]));
+}
+const { measure } = require('./shape');
 const api = {
   async site(site) { return site; },
   async ledger() {
@@ -966,7 +1002,7 @@ const api = {
     if (!r) return null;
     if (!r.open && !r.granted && Number(r.creator) !== mine && !admin) return { post: r.hashtag, closed: true };
     const [c] = await present([r]), text = String(c.text || '');
-    return { post: c.hashtag, id: c.id, title: c.title || '#' + c.hashtag, text: text.length > 280 ? text.slice(0, 279).trimEnd() + '…' : text, known: c.known, author: c.author, time: c.time, counts: c.counts, files: (c.files || []).slice(0, 1), own: Number(r.creator) === mine || admin };
+    return { post: c.hashtag, id: c.id, title: c.title || '#' + c.hashtag, text: text.length > 280 ? text.slice(0, 279).trimEnd() + '…' : text, known: c.known, author: c.author, time: c.time, counts: c.counts, shape: c.shape, files: (c.files || []).slice(0, 1), own: Number(r.creator) === mine || admin };
   },
   async peek(site, args, me) {
     const mine = me ? me.id : 0, admin = !!me && ADMINS.has(me.id), what = String(args.what || ''), TOP = 8;
@@ -1038,18 +1074,28 @@ const api = {
     const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.posts p WHERE p.id = ANY($1)`, [ids, LIMITS]);
     const cards = new Map((await present(rows)).map(c => [String(c.id), c])), kids = new Map(), granted = new Set(rows.filter(r => r.granted).map(r => String(r.id)));
     for (const e of edges) if (e.parent !== null) { const k = String(e.parent); if (!kids.has(k)) kids.set(k, []); if (!kids.get(k).includes(String(e.id))) kids.get(k).push(String(e.id)); }
+    // what each post asks, and how long the rest of the tree is from it: on the whole tree, read as it stands
+    const who = await choosers(), kinds = new Map(), kidsAll = new Map();
+    if (who.size) for (const r of await q(`SELECT post_in, user_in FROM mench.links WHERE type = $1 AND post_in = ANY($2) AND user_in = ANY($3) AND post_out IS NULL AND user_out IS NULL ORDER BY id`, [T.mention, ids, [...who.keys()]]))
+      if (!kinds.has(String(r.post_in))) kinds.set(String(r.post_in), { kind: who.get(Number(r.user_in)), by: Number(r.user_in) });
+    for (const e of edges) if (e.parent !== null) { const k = String(e.parent); if (!kidsAll.has(k)) kidsAll.set(k, []); kidsAll.get(k).push(String(e.id)); }
+    const sized = measure(String(root.id), kidsAll, new Map([...kinds].map(([k, v]) => [k, v.kind])), TREE_MOST).at;
+    const chooser = new Map((await under(CHOOSE)).map(u => [u.id, u]));
+    const sizeOf = id => { const r = sized.get(id); if (!r) return {}; const k = r.kind ? kinds.get(id) : null;
+      return { steps: [r.min, r.max], choices: [r.dmin, r.dmax], choose: k ? { kind: k.kind, handle: chooser.get(k.by).handle, name: chooser.get(k.by).name, cover: chooser.get(k.by).cover } : undefined }; };
     const out = [], seen = new Set();
     const walk = (id, depth, parent) => {                    // depth first, in the order the author set; a post met again is listed once, under its first parent
       const c = cards.get(id);
       if (!c || seen.has(id)) return;
       seen.add(id);
       const may = !c.limited || granted.has(id) || c.author.id === mine || admin, next = may ? (kids.get(id) || []).filter(k => cards.has(k)) : [];
-      out.push(may ? { id: c.id, hashtag: c.hashtag, depth, parent, title: c.title, text: c.text, known: c.known, files: c.files, time: c.time, author: { handle: c.author.handle, name: c.author.name, cover: c.author.cover || '' }, limited: c.limited, next: next.map(k => cards.get(k).hashtag) }
+      out.push(may ? { ...sizeOf(id), id: c.id, hashtag: c.hashtag, depth, parent, title: c.title, text: c.text, known: c.known, files: c.files, time: c.time, author: { handle: c.author.handle, name: c.author.name, cover: c.author.cover || '' }, limited: c.limited, next: next.map(k => cards.get(k).hashtag) }
         : { id: c.id, hashtag: c.hashtag, depth, parent, limited: true, closed: true, next: [] });
       for (const k of next) walk(k, depth + 1, c.hashtag);
     };
     walk(String(root.id), 0, null);
-    return { root: root.hashtag, count: out.length, more: cut, most: TREE_MOST, posts: out };
+    const top = sized.get(String(root.id)) || { min: 1, max: 1, dmin: 0, dmax: 0 };
+    return { root: root.hashtag, count: out.length, more: cut, most: TREE_MOST, steps: [top.min, top.max], choices: [top.dmin, top.dmax], posts: out };
   },
   // A whole tree, ready to be walked one post at a time without asking again: every post this reader may open, what
   // each asks (a choice, words, a number, a date, an address, a file), what it leads to in the author's order, and what

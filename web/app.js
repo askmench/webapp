@@ -157,7 +157,14 @@
   const pressBtn = (verb, on, ic, count, label, at) => '<button type="button" class="actb ' + verb + '" data-act="' + verb + '" ' + at + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(ic + (on ? '-on' : '')) + (count === null ? '' : '<b>' + num(count) + '</b>') + '</button>';
   // First in the row, where a post leads somewhere: how many posts follow it, and a press opens the tree it starts.
   // A post that leads nowhere keeps the place empty, so the rest of the row lines up from post to post.
-  const seqOf = p => p.counts.next ? '<span class="actg seqg"><button type="button" class="actb seq" data-seq="' + esc(p.hashtag) + '" aria-label="' + n(p.counts.next) + (p.counts.next === 1 ? ' post follows' : ' posts follow') + '. See the tree" title="Sequence">' + icon('play') + '<b>' + num(p.counts.next) + '</b></button></span>' : '<span class="actg seqg" aria-hidden="true"></span>';
+  // the first item under a post: how many posts its tree takes to walk, the fewest to the most, which opens the tree's map
+  const span = (a, b) => a === b ? num(a) : num(a) + '–' + num(b);
+  const seqBtn = (tag, next, shape) => {
+    if (!next) return '';
+    const s = shape || { min: next + 1, max: next + 1, dmin: 0, dmax: 0 }, steps = s.min === s.max ? n(s.min) : n(s.min) + ' to ' + n(s.max), picks = s.dmax ? ', ' + (s.dmin === s.dmax ? n(s.dmin) : n(s.dmin) + ' to ' + n(s.dmax)) + (s.dmax === 1 ? ' choice' : ' choices') : '';
+    return '<button type="button" class="actb seq" data-seq="' + esc(tag) + '" aria-label="' + steps + (s.max === 1 ? ' idea' : ' ideas') + ' to discover' + picks + (s.more ? ', and more' : '') + '. See the tree" title="' + esc(W('TreeMap')) + ': ' + steps + ' ideas' + picks + '">' + icon('play') + '<b>' + span(s.min, s.max) + (s.more ? '+' : '') + '</b></button>';
+  };
+  const seqOf = p => p.counts.next ? '<span class="actg seqg">' + seqBtn(p.hashtag, p.counts.next, p.shape) + '</span>' : '<span class="actg seqg" aria-hidden="true"></span>';
   const actsOf = (p, keep) => '<div class="acts" data-pid="' + p.id + '">' + seqOf(p)
     + '<span class="actg"><button type="button" class="actb" data-reply-to="' + esc(p.hashtag) + '" aria-label="' + esc(W('PublicReply')) + '" title="' + esc(W('PublicReply')) + '">' + icon('comment') + '</button>' + countOf(p, 'replies', p.counts.replies, W('PublicReply'), '?links=' + encodeURIComponent(H('Quoted')) + '#links') + '</span>'
     + '<span class="actg">' + pressBtn('like', false, 'heart', null, W('VoteUp'), 'data-post="' + esc(p.hashtag) + '"') + countOf(p, 'likes', p.counts.likes, W('VoteUp'), seesViews(p) ? '?links=' + encodeURIComponent(H('Views')) + '#links' : '') + '</span>'
@@ -435,14 +442,19 @@
     for (const p of t.posts) { const k = p.parent || ''; if (!kids.has(k)) kids.set(k, []); kids.get(k).push(p); }
     const node = p => {
       const under = kids.get(p.hashtag) || [], again = (p.next || []).filter(h => !under.some(u => u.hashtag === h));
-      const row = '<span class="tn"><a href="/' + esc(p.hashtag) + '" data-tree-go>' + (p.closed ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</a>'
-        + '<span class="dim">#' + esc(p.hashtag) + (p.limited && !p.closed ? ' · ' + icon('lock') + ' Limited' : '') + (under.length ? ' · ' + under.length + (under.length === 1 ? ' step' : ' steps') : '') + '</span></span>';
+      const ch = p.choose, st = p.steps, cs = p.choices;
+      const row = '<span class="tn' + (ch ? ' choose' : '') + '"><a href="/' + esc(p.hashtag) + '" data-tree-go>' + (p.closed ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</a>'
+        + (ch ? '<span class="tchoose" title="' + esc(ch.kind === 'multi' ? 'The reader takes any or all of what follows' : 'The reader takes one of what follows') + '">' + coverIcon(ch.cover, 'code-branch') + ' ' + esc(ch.name || ch.handle) + '</span>' : '')
+        + '<span class="dim">#' + esc(p.hashtag) + (p.limited && !p.closed ? ' · ' + icon('lock') + ' Limited' : '')
+        + (under.length && st ? ' · ' + span(st[0], st[1]) + (st[1] === 1 ? ' idea' : ' ideas') + (cs && cs[1] ? ', ' + span(cs[0], cs[1]) + (cs[1] === 1 ? ' choice' : ' choices') : '') : '') + '</span></span>';
       const rest = again.map(h => '<li class="again"><a href="/' + esc(h) + '" data-tree-go>' + icon('redo') + ' #' + esc(h) + '</a><span class="dim"> also reached from here</span></li>').join('');
       return '<li>' + (under.length || rest ? '<details open><summary>' + row + '</summary><ul>' + under.map(node).join('') + rest + '</ul></details>' : '<span class="leaf">' + row + '</span>') + '</li>';
     };
     const root = (kids.get('') || [])[0];
     d.querySelector('form').innerHTML = '<h2>' + coverIcon(entry.cover, LACKS.treeMap) + '<span>' + esc(entry.name) + '</span></h2>'
-      + '<p class="say">' + n(t.count) + (t.count === 1 ? ' post' : ' posts') + ', ' + (deepest + 1) + (deepest ? ' levels' : ' level') + ' deep, starting at <b>#' + esc(t.root) + '</b>.' + (t.more ? ' Only the first ' + n(t.count) + ' are shown.' : '') + '</p>'
+      + '<p class="say">' + n(t.count) + (t.count === 1 ? ' post' : ' posts') + ', ' + (deepest + 1) + (deepest ? ' levels' : ' level') + ' deep, starting at <b>#' + esc(t.root) + '</b>.'
+      + (t.steps ? ' A reader goes through ' + (t.steps[0] === t.steps[1] ? n(t.steps[0]) : 'at least ' + n(t.steps[0]) + ' and at most ' + n(t.steps[1])) + (t.steps[1] === 1 ? ' post' : ' posts')
+        + (t.choices && t.choices[1] ? ' and makes ' + (t.choices[0] === t.choices[1] ? n(t.choices[0]) : n(t.choices[0]) + ' to ' + n(t.choices[1])) + (t.choices[1] === 1 ? ' choice' : ' choices') + ', at the posts marked with what they choose by' : '') + '.' : '') + (t.more ? ' Only the first ' + n(t.count) + ' are shown.' : '') + '</p>'
       + '<p class="treebtns"><button type="button" class="btn line small" data-tree-all="1">Open all</button><button type="button" class="btn line small" data-tree-all="0">Close all</button></p>'
       + '<ul class="tree" role="tree">' + (root ? node(root) : '') + '</ul>' + dlgEnd('');
   }
@@ -1602,7 +1614,7 @@
     return '<a class="glhead" href="/@' + esc(r.author.handle) + '">' + avatar(r.author) + '<span><b>' + esc(r.author.name || r.author.handle) + '</b><small>@' + esc(r.author.handle) + ' · ' + ago(r.time) + '</small></span></a>'
       + '<a class="gltitle" href="/' + esc(r.post) + '"><b>' + esc(r.title) + '</b><small>#' + esc(r.post) + '</small></a>'
       + (r.text ? '<p class="glbio">' + body.html + '</p>' : '') + (pic && pic.kind !== 'video' ? '<img class="glpic" src="' + esc(pic.url) + '" alt="" loading="lazy">' : '')
-      + '<div class="acts gls">' + (r.counts.next ? '<span class="actg"><button type="button" class="actb seq" data-seq="' + esc(r.post) + '" title="Sequence" aria-label="' + n(r.counts.next) + ' follow. See the tree">' + icon('play') + '<b>' + num(r.counts.next) + '</b></button></span>' : '')
+      + '<div class="acts gls">' + (r.counts.next ? '<span class="actg">' + seqBtn(r.post, r.counts.next, r.shape) + '</span>' : '')
       + [['replies', 'comment', 'PublicReply'], ['likes', 'heart', 'VoteUp'], ['views', 'chart-bar', 'Views'], ['saves', 'bookmark', 'Save']].map(([what, ic, word]) => '<span class="actg"><span class="acti">' + icon(ic) + '</span>' + countOf({ hashtag: r.post }, what, r.counts[what], W(word), '') + '</span>').join('') + '</div>';
   }
   async function glOpen(a) {
