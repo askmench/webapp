@@ -13,7 +13,7 @@
 'use strict';
 
 const TYPE = { like: 42292, save: 12896, follow: 3453406, subscribe: 32486, mute: 42580, block: 3484679,
-  reportUser: 3464720, reportPost: 3464734, reply: 31834, privateReply: 1734047, notes: 42337, seenUser: 44176, seenPost: 1309378 };      // @UserSeen "View User" and @CreatorView "View Post"
+  reportUser: 3464720, reportPost: 3464734, reply: 31834, privateReply: 1734047, notes: 42337, seenUser: 44176, seenPost: 1309378, listedUser: 3459270 };      // @UserSeen "View User" and @CreatorView "View Post"
 const ON_POST = { like: TYPE.like, save: TYPE.save }, ON_USER = { follow: TYPE.follow, subscribe: TYPE.subscribe, mute: TYPE.mute, block: TYPE.block };
 // Links a member places on themselves with a press. They say what the member wants to see, never what the member may
 // open: being "under" a user in this way does not pass a post's limits (see walk.js).
@@ -22,7 +22,7 @@ const PUBLIC_REPLIES = [TYPE.reply, TYPE.notes];              // the replies eve
 const MODERATORS = 12700, VOID = 44395;                       // @SuperpowerOfModeration: reports are limited to the users under it
 const N = Number;
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false' }) => {
   const { Say } = pub;
   class Refuse extends Say {}                                // not theirs to do: answered as 403
   async function write(work) {                               // one change: every check and every chain in one transaction, under the ledger's writer lock
@@ -72,11 +72,31 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN }) => {
         await add(run, site, me, TYPE.seenUser, { user_in: u.id, user_out: me.id });
         return { ok: true, chains: 1 };
       }
-      const [p] = await run(`SELECT p.id, p.creator, (${IS_OPEN}) AS open FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(body.post || '').replace(/^#/, ''), LIMITS]);
-      if (!p || (!p.open && N(p.creator) !== me.id && !me.admin)) return { ok: true, chains: 0 };
+      const [p] = await run(`SELECT p.id, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(body.post || '').replace(/^#/, ''), LIMITS]);
+      if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin)) return { ok: true, chains: 0 };
       if ((await run(`SELECT 1 FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.post_in = $3 ${recent} LIMIT 1`, [TYPE.seenPost, me.id, p.id])).length) return { ok: true, chains: 0 };
       await add(run, site, me, TYPE.seenPost, { user_in: me.id, post_in: p.id });
       return { ok: true, chains: 1 };
+    });
+  }
+
+  // Users were listed to a member as suggestions of who to follow: one "List User" link each, as the ledger shapes them
+  // (the member placed under the user listed, written by the member). Listed again within five minutes is the same showing.
+  // The suggestions read these back: a user shown twice and not followed gives way to another.
+  async function listed(site, me, body) {
+    if (!me) throw new Refuse('Sign in first');
+    const handles = [...new Set((Array.isArray(body.users) ? body.users : []).slice(0, 12).map(h => String(h).replace(/^@/, '').toLowerCase()).filter(h => /^[a-z0-9]{1,55}$/.test(h)))];
+    const now = Date.now(), log = (looked.get(me.id) || []).filter(t => now - t < 3600000);
+    if (!handles.length || log.length >= 600) return { ok: true, chains: 0 };
+    looked.set(me.id, [...log, now]);
+    return write(async run => {
+      let chains = 0;
+      for (const u of await run(`SELECT id FROM mench.users WHERE lower(handle) = ANY($1) AND id <> $2`, [handles, me.id])) {
+        if ((await run(`SELECT 1 FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.user_out = $3 AND l.post_in IS NULL AND l.post_out IS NULL
+          AND EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = l.id AND c.time > now() - interval '5 minutes') LIMIT 1`, [TYPE.listedUser, u.id, me.id])).length) continue;
+        await add(run, site, me, TYPE.listedUser, { user_in: u.id, user_out: me.id }); chains++;
+      }
+      return { ok: true, chains };
     });
   }
 
@@ -88,9 +108,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN }) => {
     if (!mayPress(me.id)) throw new Say('That is a lot in one hour. Try again a little later');
     hiddenMemo.delete(me.id);
     if (ON_POST[verb]) return write(async run => {
-      const [p] = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(body.post || '').replace(/^#/, ''), LIMITS]);
+      const [p] = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(body.post || '').replace(/^#/, ''), LIMITS]);
       if (!p) throw new Say('That post no longer exists');
-      if (!p.open && N(p.creator) !== me.id && !me.admin) throw new Refuse('That post is not open to you');
+      if (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin) throw new Refuse('That post is not open to you');
       const type = ON_POST[verb], save = verb === 'save';
       const has = (await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out IS NULL AND ${save ? 'post_in = $3' : 'post_out = $3 AND post_in IS NULL'}`, [type, me.id, p.id])).map(x => x.id);
       const turnOn = want === null ? !has.length : want;
@@ -174,8 +194,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN }) => {
       if (N(u.id) === me.id) throw new Say('That is you');
       target = '@' + u.handle; line = '?@' + u.handle + (why ? ' ' + why : '');
     } else {
-      const [p] = await q(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(body.post || '').replace(/^#/, ''), LIMITS]);
-      if (!p || (!p.open && N(p.creator) !== me.id && !me.admin)) throw new Say('That post no longer exists');
+      const [p] = await q(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(body.post || '').replace(/^#/, ''), LIMITS]);
+      if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin)) throw new Say('That post no longer exists');
       target = '#' + p.hashtag; line = '?#' + p.hashtag;
     }
     reported.set(me.id, [...log, now]);
@@ -193,5 +213,5 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN }) => {
     return { reports: rows.map(r => ({ id: String(r.id), time: r.time, hashtag: r.hashtag, title: named(r.title, names), by: { handle: r.by_handle, name: r.by_name || '' }, about: r.about_user ? '@' + r.about_user : r.about_post ? '#' + r.about_post : 'something that was removed' })) };
   }
 
-  return { TYPE, seen, SELF, PUBLIC_REPLIES, Refuse, act, mine, around, hidden, guard, report, reports };
+  return { TYPE, seen, listed, SELF, PUBLIC_REPLIES, Refuse, act, mine, around, hidden, guard, report, reports };
 };

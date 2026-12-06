@@ -34,10 +34,13 @@ const WANT = [
     under: ['apps', 'FeaturedApps', 'HandleLocked', 'InputsNothing', 'MemberMenu', 'GuestMenu', 'MENCH'] },
   // Who to follow: a short list at the foot of the menu, and a page of its own. It starts with the AI apps (@AIApps), since
   // following one is how a member connects it with their own key; after those, the members most followed.
-  { handle: 'WhoToFollow', name: 'Suggested Users to Follow', cover: 'far fa-user-plus fa-sharp',
+  { handle: 'WhoToFollow', name: 'Who to Follow', cover: 'far fa-user-plus fa-sharp',
     bio: 'Who to follow next. The AI apps come first: follow one and connect it with your own key, and it answers the posts where you reference it.',
     under: ['apps', 'HandleLocked', 'InputsNothing'] }
 ];
+// A name this registry gave and was later asked to change. It is changed only while the user still carries exactly the
+// name written here: once anyone has renamed it on the ledger, the ledger's name stands. [handle, the name given, the new name]
+const RENAME = [['WhoToFollow', 'Suggested Users to Follow', 'Who to Follow']];
 // Users the ledger held already that the site serves a page or an address for: each is listed under @apps, once, so the
 // page it stands for is an app like the others. [the list, the user to place under it]
 const PLACE = [['apps', 'Search'], ['HandleLocked', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media'], ['HandleLocked', 'Media']];
@@ -113,4 +116,24 @@ async function place(pool, { domain, creator, pairs = PLACE, log = () => {} }) {
   return made;
 }
 
-module.exports = { WANT, PLACE, seed, place };
+// Give a user the registry wrote its new name, as a new version of that user (the old one is voided, nothing is edited).
+async function rename(pool, { domain, creator, names = RENAME, log = () => {} }) {
+  const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
+  for (const [handle, was, now] of names) {
+    if (!(await q(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1) AND name = $2`, [handle, was])).length) continue;
+    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(64167)');
+      const [u] = await run(`SELECT id, version, handle, cover, bio FROM mench.users WHERE lower(handle) = lower($1) AND name = $2`, [handle, was]);
+      if (u) {
+        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [domain, creator, USER, u.id, u.version, '@' + u.handle + '\n' + line(u.cover) + '\n' + line(now) + (u.bio ? '\n' + String(u.bio).trim() : '')]);
+        made.push([u.handle, was, now]); log('@' + u.handle + ' is now named "' + now + '" (it was "' + was + '")');
+      }
+      await client.query('COMMIT');
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+  return made;
+}
+
+module.exports = { WANT, PLACE, RENAME, seed, place, rename };

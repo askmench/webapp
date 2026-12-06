@@ -207,9 +207,74 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
     return { to: await getSignedUrl(client(), new GetObjectCommand({ Bucket: bucket, Key: prefix + name }), { expiresIn: 3600 }), age: 3000 };
   }
 
+  // The bytes of a file, by the address a user that stands for it holds: for an AI that is shown what a post shows. A file
+  // kept here is read from where it is kept (a local folder, or the bucket with the server's own key); any other address
+  // is read from the web. Nothing larger than `most` bytes is read: such a file answers { big: true } and its size.
+  async function read(url, most) {
+    url = String(url || '');
+    const m = /([0-9a-f]{64}\.(jpg|png|gif|webp|mp4|mov|webm))(?:[?#].*)?$/.exec(url), ext = m ? m[2] : (/\.(jpe?g|png|gif|webp|mp4|mov|webm)(?:[?#].*)?$/i.exec(url) || [])[1];
+    const kind = ext ? KINDS[ext.toLowerCase().replace('jpeg', 'jpg')] : null;
+    try {
+      if (m && dir) {
+        const file = path.join(dir, m[1]), st = await fs.promises.stat(file).catch(() => null);
+        if (st) return st.size > most ? { big: true, size: st.size, type: kind[1] } : { bytes: await fs.promises.readFile(file), type: kind[1], ext: m[2] };
+      }
+      if (m && cloud) {
+        const { GetObjectCommand } = require('@aws-sdk/client-s3');
+        const got = await client().send(new GetObjectCommand({ Bucket: bucket, Key: prefix + m[1] }));
+        if (Number(got.ContentLength || 0) > most) { got.Body.destroy && got.Body.destroy(); return { big: true, size: Number(got.ContentLength), type: kind[1] }; }
+        return { bytes: Buffer.from(await got.Body.transformToByteArray()), type: kind[1], ext: m[2] };
+      }
+      if (!/^https:\/\//.test(url)) return null;
+      const res = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(30000) });
+      if (!res.ok) return null;
+      const said = Number(res.headers.get('content-length') || 0);
+      if (said > most) { res.body && res.body.cancel && res.body.cancel(); return { big: true, size: said, type: kind ? kind[1] : '' }; }
+      const parts = []; let size = 0;
+      for await (const chunk of res.body) { size += chunk.length; if (size > most) return { big: true, size, type: kind ? kind[1] : '' }; parts.push(chunk); }
+      const bytes = Buffer.concat(parts), real = sniff(bytes);
+      return real && KINDS[real] ? { bytes, type: KINDS[real][1], ext: real } : null;
+    } catch (e) { log('[media] a file could not be read for an AI: ' + (e.name || 'Error')); return null; }
+  }
+
+  // ffmpeg, where the server has it: a photo made smaller, and still frames from a video, for an AI that cannot take the
+  // file as it is. Where it is missing, both answer null and the AI is told what it is not shown.
+  let ffmpeg = null;
+  const run = (args, ms) => new Promise(done => require('child_process').execFile('ffmpeg', args, { timeout: ms, maxBuffer: 4 * MB }, (e, out, err) => done({ ok: !e, err: String(err || '') })));
+  async function hasFfmpeg() { if (ffmpeg === null) ffmpeg = (await run(['-hide_banner', '-version'], 5000)).ok; return ffmpeg; }
+  async function scratch(bytes, ext, work) {
+    const base = path.join(os.tmpdir(), 'mench-ai-' + crypto.randomBytes(8).toString('hex')), src = base + '.' + ext;
+    await fs.promises.writeFile(src, bytes, { mode: 0o600 });
+    try { return await work(src, base); } finally { fs.promises.readdir(os.tmpdir()).then(names => names.filter(n => n.startsWith(path.basename(base))).forEach(n => fs.unlink(path.join(os.tmpdir(), n), () => {}))).catch(() => {}); }
+  }
+  // a photo as a JPEG no wider or taller than `side` pixels
+  async function shrink(bytes, ext, side = 1568) {
+    if (!(await hasFfmpeg())) return null;
+    return scratch(bytes, ext, async (src, base) => {
+      const out = base + '.out.jpg', r = await run(['-hide_banner', '-loglevel', 'error', '-y', '-i', src, '-frames:v', '1', '-vf', `scale='min(${side},iw)':'min(${side},ih)':force_original_aspect_ratio=decrease`, '-q:v', '4', out], 30000);
+      return r.ok ? fs.promises.readFile(out).catch(() => null) : null;
+    });
+  }
+  // up to `count` frames spread over a video, as JPEGs, each with the second it was taken at
+  async function frames(bytes, ext, count = 6, side = 768) {
+    if (!(await hasFfmpeg())) return null;
+    return scratch(bytes, ext, async (src, base) => {
+      const probe = await run(['-hide_banner', '-i', src], 15000), d = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/.exec(probe.err);
+      const length = d ? Number(d[1]) * 3600 + Number(d[2]) * 60 + Number(d[3]) : 0, out = [];
+      const at = length > 0 ? [...Array(count).keys()].map(i => Math.min(length - 0.05, (length * (i + 0.5)) / count)) : [0];
+      for (const [i, t] of at.entries()) {
+        const file = base + '.f' + i + '.jpg', r = await run(['-hide_banner', '-loglevel', 'error', '-y', '-ss', t.toFixed(2), '-i', src, '-frames:v', '1', '-vf', `scale='min(${side},iw)':-2`, '-q:v', '5', file], 30000);
+        const jpg = r.ok ? await fs.promises.readFile(file).catch(() => null) : null;
+        if (jpg && jpg.length) out.push({ at: t, bytes: jpg });
+      }
+      return out.length ? { length, frames: out } : null;
+    });
+  }
+
   // At start: can this server write to the bucket, and does the bucket hand files out? Said once in the log, so whoever
   // runs the site knows before a member finds out. The file it writes is a one-pixel picture, kept like any other.
   async function check() {
+    hasFfmpeg().then(yes => log('[media] ffmpeg ' + (yes ? 'is here: an AI that cannot watch a video is shown frames of it' : 'is not on this server: an AI that cannot watch a video is told it is there')));
     if (!cloud) return void log('[media] ' + (dir ? 'development: files are kept in a local folder' : 'uploads are off: no AWS key in the environment'));
     const dot = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64'), name = crypto.createHash('sha256').update(dot).digest('hex') + '.gif';
     const tmp = path.join(os.tmpdir(), 'mench-up-check-' + process.pid);
@@ -222,5 +287,5 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
     finally { fs.unlink(tmp, () => {}); }
   }
 
-  return { on, take, where, check, Refuse, LIMIT, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
+  return { on, take, where, check, read, shrink, frames, hasFfmpeg, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
 };

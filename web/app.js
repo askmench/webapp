@@ -147,6 +147,8 @@
       + (p.sealed ? '<div class="val dim">' + icon('lock') + ' Sealed</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the user
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + (p.pinned ? ' · Pinned' : '') + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div>'
       + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + mediaOf(p, body.media)
+      // what it leads on to, by title: an AI's answer shows the ideas it was divided into, each a post of its own
+      + (p.leads && p.leads.length ? '<ol class="leads">' + p.leads.map(x => '<li><a class="tag" href="/' + esc(x.hashtag) + '">' + esc(x.title) + '</a></li>').join('') + '</ol>' : '')
       + (bare === true || p.locked ? '' : actsOf(p))
       + '</div></article>';
   }
@@ -269,6 +271,17 @@
   const noteOf = (entry, whose) => entry && entry.partly ? '<div class="sample">' + esc(entry.about ? entry.about + ' ' : '') + 'Everyone sees who follows whom here (' + esc(W('Follow')) + '). ' + icon('lock') + (whose ? ' The rest only ' + esc(whose) + ' and administrators see.' : ' The rest only you and administrators see.') + '</div>'
     : !entry || (!entry.about && !entry.closed) ? '' : '<div class="sample">' + esc(entry.about || '') + (entry.closed ? (entry.about ? ' ' : '') + icon('lock') + (whose ? ' Only ' + esc(whose) + ' and administrators see this list.' : ' Only you and administrators see this list.') : '') + '</div>';
   // The entries of a menu the ledger lays out (a user's, a post's): each under its own name and icon, with how many it holds.
+  // The menu of a user or a post stays where the reader left it: pressing an entry redraws the page, and the strip of
+  // entries comes back scrolled exactly as it was. Only an entry that would be out of sight is brought just into view.
+  const strip = { path: '', left: 0 };
+  document.addEventListener('click', e => { const s = e.target.closest('.tabs.sub'); if (s) { strip.path = location.pathname.toLowerCase(); strip.left = s.scrollLeft; } }, true);
+  function stripHold() {
+    const s = document.querySelector('.tabs.sub'); if (!s) return;
+    if (strip.path === location.pathname.toLowerCase()) s.scrollLeft = strip.left;
+    const on = s.querySelector('[aria-current]'); if (!on) return;
+    const box = s.getBoundingClientRect(), r = on.getBoundingClientRect();
+    if (r.left < box.left) s.scrollLeft -= box.left - r.left + 12; else if (r.right > box.right) s.scrollLeft += r.right - box.right + 12;
+  }
   const menuOf = (tabs, now, first, href, keep) => !tabs.length ? '' : '<div class="tabs sub" id="links" role="tablist">' + tabs.map(t => '<a' + (keep ? ' data-keep' : '') + ' href="' + href(t.key === first ? '' : t.key) + '"' + (t.key === now ? ' aria-current="page"' : '')
     + (t.about ? ' title="' + esc(t.about) + '"' : '') + '><span>' + coverIcon(t.cover) + ' ' + esc(t.name) + ' <i>' + n(t.count) + '</i></span></a>').join('') + '</div>';
   // Where a list goes on. The next batch loads by itself as the reader nears this point; the button is what does it, and is
@@ -2055,7 +2068,15 @@
   /* ---------- who to follow: five at the foot of the menu ----------
      The app @WhoToFollow. The AI apps come first, since following one is how it is connected; then the members most
      followed. Five are shown. Each follow keeps its row (now followed) and brings one more in under the list, up to ten. */
-  const sug = { all: null, shown: 5, done: new Set(), busy: false };
+  const sug = { all: null, shown: 5, done: new Set(), busy: false, told: new Set() };
+  // each user listed to a signed-in member is told to the server once a page: shown twice without a follow, they give way to others
+  function sugTell() {
+    if (!ME || !sug.all) return;
+    const fresh = sug.all.slice(0, sug.shown).map(x => x.handle).filter(h => !sug.told.has(h) && !sug.done.has(h));
+    if (!fresh.length) return;
+    fresh.forEach(h => sug.told.add(h));
+    post('/api/shown', { users: fresh }).catch(() => {});
+  }
   const sugRow = x => { const on = sug.done.has(x.handle); return '<li><a href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '">' + avatar(x) + '<span><b>' + esc(x.name) + '</b><small>@' + esc(x.handle) + '</small></span></a>'
     + '<button type="button" class="btn small' + (on ? ' line' : '') + '" data-sfollow="' + esc(x.handle) + '"' + (x.ai ? ' data-ai' : '') + (on ? ' disabled' : '') + ' aria-label="' + esc(W('Follow')) + ' @' + esc(x.handle) + '">' + (on ? icon('check') : esc(W('Follow'))) + '</button></li>'; };
   const sugHtml = () => !sug.all || !sug.all.length ? '' : '<h2><a href="' + urlOf('suggest') + '">' + pic('WhoToFollow', 'user') + '<span>' + esc(W('WhoToFollow')) + '</span></a></h2><ul>' + sug.all.slice(0, sug.shown).map(sugRow).join('') + '</ul>';
@@ -2063,6 +2084,7 @@
     let box = $('sugg'); if (!box) { const rail = document.querySelector('.rail'); if (!rail) return; box = document.createElement('section'); box.id = 'sugg'; box.className = 'sugg'; rail.appendChild(box); }
     box.setAttribute('aria-label', W('WhoToFollow')); box.innerHTML = sugHtml(); box.hidden = !box.innerHTML;
     const page = $('suggpage'); if (page) page.innerHTML = sugHtml() || '<p class="dim" style="padding:16px">You follow everyone suggested here.</p>';
+    if ((!box.hidden && box.offsetParent !== null) || page) sugTell();      // only what is on screen: on a narrow screen the menu, and the list in it, are hidden
   }
   async function sugLoad() { if (sug.busy) return; sug.busy = true; try { const r = await get('/api/tofollow'); sug.all = r.users; sug.shown = 5; sug.done = new Set(); } catch (e) { /* the menu simply has no such list */ } sug.busy = false; sugDraw(); }
   function sugRefresh() { if (sug.all && !sug.done.size) sugLoad(); }      // followed or unfollowed elsewhere: the list is read again, unless it is mid-way through growing
@@ -2157,7 +2179,7 @@
       const at = '/@' + esc(u.handle), who = '@' + esc(u.handle), cur = u.tabs.find(t => t.key === u.tab);
       const chips = cur ? chipsOf(u.types, u.only, cur.count, at + '?tab=' + encodeURIComponent(u.tab), u.shape === 'views') : '';
       const list = listOf(u);
-      ready = () => { const strip = document.querySelector('.tabs.sub'), on = strip && strip.querySelector('[aria-current]'); if (on) strip.scrollLeft = on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2; };   // bring the chosen entry into view
+      ready = () => stripHold();
       views.backHref = '/';
       const so = u.social || { followers: 0, following: 0 }, rel = so.rel || null;
       const follow = !ME ? (u.own ? '' : '<a class="btn small" href="' + urlOf('login') + '">' + esc(W('Follow')) + '</a>') : u.own || !rel || rel.blockedBy ? ''

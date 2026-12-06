@@ -42,7 +42,7 @@ const clean = (input, raw) => {
   return { v };
 };
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false' }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   const IS_OPEN = OPEN.replace('$L', '$2');
@@ -89,16 +89,16 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE }) => {
     try {
       await client.query('BEGIN');
       await client.query('SELECT pg_advisory_xact_lock(64167)');
-      const posts = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open FROM mench.posts p WHERE lower(p.hashtag) = ANY($1)`, [[...new Set([tag(body.root), tag(body.post)])], LIMITS]);
+      const posts = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = ANY($1)`, [[...new Set([tag(body.root), tag(body.post)])], LIMITS]);
       const root = posts.find(p => p.hashtag.toLowerCase() === tag(body.root)), post = posts.find(p => p.hashtag.toLowerCase() === tag(body.post));
       if (!root || !post) throw new Say('That post no longer exists');
-      for (const p of [root, post]) if (!p.open && N(p.creator) !== me.id && !me.admin) throw new Refuse('That post is not open to you');
+      for (const p of [root, post]) if (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin) throw new Refuse('That post is not open to you');
       const isRoot = String(root.id) === String(post.id);
       if (!isRoot && !(await run(`SELECT 1 FROM mench.tree($1, ARRAY[$2]::bigint[]) t WHERE t.id = $3 LIMIT 1`, [root.id, TYPE.next, post.id])).length) throw new Say('That post is not part of this tree');
       const m = (await marksOf(run, [String(post.id)])).get(String(post.id)) || { input: null, required: false, pay: false };
       if (m.pay) throw new Say('This step takes a payment, and payments are not connected yet');
-      const kids = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $3 AND l.post_in = $1 AND l.user_in IS NULL AND l.user_out IS NULL`, [post.id, LIMITS, TYPE.next]);
-      const open = kids.filter(k => k.open || N(k.creator) === me.id || me.admin);
+      const kids = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $3 AND l.post_in = $1 AND l.user_in IS NULL AND l.user_out IS NULL`, [post.id, LIMITS, TYPE.next]);
+      const open = kids.filter(k => k.open || k.granted || N(k.creator) === me.id || me.admin);
       let chains = 0;
       const add = async (type, c) => { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_post_in => $6, p_post_out => $7, p_value => $8)`, [site.id, me.id, type, me.id, c.user_out ?? null, c.post_in, c.post_out, c.value || null]); chains++; };
       const gone = async ids => { for (const id of ids) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, id]); chains++; } };

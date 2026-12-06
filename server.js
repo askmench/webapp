@@ -51,6 +51,11 @@ const T = { seen: 1309378, next: 4228, mention: 31835, pin: 34513, start: 4235, 
   blackFont: 30984 };                                        // @HomeBlackFont: a site listed under it has a bright home picture, so its menu and name are written in black
 const LIMITS = [43513, 27984, 26600, 43514, 40791, 44161, 44162, 40793];   // any of these on a post closes it to visitors who are not signed in
 const OPEN = `NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = p.id AND x.type = ANY($L))`;
+// Who may open a post behind a limit: its author, an administrator, and a member the post itself names with an
+// "Admin User" link (_@, a user permission on the ledger). An AI's answer to a limited post keeps its limits and names
+// the member who asked this way, so they can read it. `who` is a member's id, or a query parameter such as '$4'.
+const GRANT = 3453361;
+const GRANTED = (alias, who) => `EXISTS (SELECT 1 FROM mench.links gr WHERE gr.post_in = ${alias}.id AND gr.type = ${GRANT} AND gr.user_in = ${typeof who === 'string' && who[0] === '$' ? who : Number(who) || 0} AND gr.user_out IS NULL AND gr.post_out IS NULL)`;
 
 /* ---------- the pulse: how the server and every open page know the ledger has changed ---------- */
 // Nothing the site shows is written into the code or kept for long: every answer is read from the database when it is
@@ -233,7 +238,7 @@ async function present(rows) {
       known: [...known],                                       // the references in the text that exist, so the page links those and nothing else
       files: shows.get(String(r.id)) || [],
       time: r.time, author: { id: Number(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' },
-      counts: { views: n(T.start) + n(T.cont) + n(T.seen), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply) }, pinned: !!r.pinned, limited: r.open === false,
+      counts: { views: n(T.start) + n(T.cont) + n(T.seen), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply) }, pinned: !!r.pinned, limited: r.open === false, granted: r.granted === true || undefined,
       via: r.via ? viaOf(r.via) : undefined,
       link: r.said !== undefined && r.link ? String(r.link) : undefined,                                    // the link this card is listed by, where it can carry a value
       said: r.said && !seal.isSealed(r.said) ? String(r.said) : undefined, sealed: r.said && seal.isSealed(r.said) ? true : undefined };
@@ -269,7 +274,7 @@ const APP_STATE = { whotofollow: ['live', 'self', 'Who to follow, starting with 
 // What a row about a user shows under the name, as a post shows its counts: how many follow it, how many it follows, and
 // how many posts it wrote. Everyone is told the Follow type; an administrator, who sees the whole of those two lists on a
 // profile, is told all of them (the types the ledger lists there, without the ones that mean "see less of").
-const followTypes = async full => full ? (await under(LEDGER.followers)).map(x => x.id).filter(t => ![social.TYPE.mute, social.TYPE.block, social.TYPE.seenUser].includes(t)) : [social.TYPE.follow];
+const followTypes = async full => full ? (await under(LEDGER.followers)).map(x => x.id).filter(t => ![social.TYPE.mute, social.TYPE.block, social.TYPE.seenUser, social.TYPE.listedUser].includes(t)) : [social.TYPE.follow];
 async function countsOf(ids, full) {
   const list = [...new Set(ids.map(Number).filter(Boolean))], out = new Map();
   if (!list.length) return out;
@@ -579,15 +584,15 @@ const api = {
   // One post, with the lists of its own menu (see below). `tab` is an entry's handle, as in ?links=Quotes.
   async post(site, tag, me, tab, before, only) {
     const mine = me ? me.id : 0, admin = !!me && ADMINS.has(me.id);
-    const [p] = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag, LIMITS]);
+    const [p] = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag, LIMITS]);
     if (!p) return null;
-    if (!p.open && Number(p.creator) !== mine && !admin) return { locked: true, hashtag: p.hashtag };
+    if (!p.open && !p.granted && Number(p.creator) !== mine && !admin) return { locked: true, hashtag: p.hashtag };
     const [card] = await present([p]);
-    const nexts = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = $1 AND l.type = $2 ORDER BY l.num NULLS LAST, l.id`, [p.id, T.next, LIMITS]);
-    const prev = await q(`SELECT p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine, admin]);
+    const nexts = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = $1 AND l.type = $2 ORDER BY l.num NULLS LAST, l.id`, [p.id, T.next, LIMITS]);
+    const prev = await q(`SELECT p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5 OR ${GRANTED('p', '$4')}) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine, admin]);
     const marks = (await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND type = $2 AND user_in = ANY($3)`, [p.id, T.mention, [T.single, T.multi, T.text, T.required, T.startUser]])).map(x => Number(x.user_in));
     const [size] = await q(`SELECT count(DISTINCT id) AS n FROM mench.tree($1, ARRAY[$2]::bigint[])`, [p.id, T.next]);
-    const open = nexts.filter(n => n.open || Number(n.creator) === mine || admin), shown = await present(open);
+    const open = nexts.filter(n => n.open || n.granted || Number(n.creator) === mine || admin), shown = await present(open);
     // The post's own menu, as the ledger lays it out (@IdeationMenu): its entries, in its order, under their own names.
     //   @Quoted "Replies"      the posts that link to this one (its author and administrators: the ledger asks a superpower for it)
     //   @Quotes "References"   the posts this one links to, in the order its author gave them
@@ -597,7 +602,7 @@ const api = {
     typeTree = await pub.types(q);
     const every = Number(p.creator) === mine || admin, set = await legend(), PER = set.perPage, K = pub.KIND;
     const kindTypes = key => typeTree.kinds.find(k => k.key === key).types.map(t => t.id), listed = async id => (await under(id)).map(x => x.id);
-    const B_OPEN = OPEN.replace('p.id', 'b.id').replace('$L', '$3'), MAY = admin ? '$3::bigint[] IS NOT NULL' : `(${OPEN.replace('$L', '$3')} OR p.creator = ${Number(mine)})`;
+    const B_OPEN = OPEN.replace('p.id', 'b.id').replace('$L', '$3'), MAY = admin ? '$3::bigint[] IS NOT NULL' : `(${OPEN.replace('$L', '$3')} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`;
     // a reader does not meet the people they muted or blocked, nor the ones who blocked them (ids from the ledger, so safe to write into the query)
     const away = [...await social.hidden(me)], QUIET = away.length ? ` AND p.creator <> ALL(ARRAY[${away.join(',')}]::bigint[])` : '';
     const KNOWN = {
@@ -634,7 +639,7 @@ const api = {
       const page = rows => { list.more = rows.length > PER ? (k.byNum ? 'o' + (skip + PER) : String(rows[PER - 1].link ?? rows[PER - 1].id)) : null; return rows.slice(0, PER); };
       const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, typeOf = r => viaOf(r.type) || { name: '' }, plain = v => seal.isSealed(v) ? '' : String(v || '').slice(0, 400);
       if (k.shape === 'replies') {                           // the posts that answer this one, as the posts they are, newest first
-        list.posts = (await present(page(await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, l.id AS link, l.type AS via FROM ${k.from}${cut} ${ORDER}`, e.args)))).map(c => ({ ...c, pinned: false }));
+        list.posts = await leadsOf((await present(page(await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, l.id AS link, l.type AS via FROM ${k.from}${cut} ${ORDER}`, e.args)))).map(c => ({ ...c, pinned: false })), mine, admin);
       } else if (k.shape === 'references') {
         // a post this reader may not open is named by its hashtag alone, as it is in the text: its words are kept back
         const rows = await q(`SELECT l.id, l.type, ${TIME}, b.id AS post, b.hashtag, ${TITLE('b.body')} AS title, ${admin ? 'true' : `(${B_OPEN} OR b.creator = ${Number(mine)})`} AS may FROM ${k.from}${cut} ${ORDER}`, e.args);
@@ -666,7 +671,7 @@ const api = {
     if (!me) return null;
     const PER = (await legend()).perPage, cut = /^\d{1,18}$/.test(before || '') ? ` AND l.id < ${before}` : '';
     const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, l.id AS link FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
-      WHERE l.type = $3 AND l.user_in = $1 AND l.user_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4)${cut} ORDER BY l.id DESC LIMIT ${PER + 1}`, [me.id, LIMITS, T.save, ADMINS.has(me.id)]);
+      WHERE l.type = $3 AND l.user_in = $1 AND l.user_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1')})${cut} ORDER BY l.id DESC LIMIT ${PER + 1}`, [me.id, LIMITS, T.save, ADMINS.has(me.id)]);
     return { shape: 'posts', posts: await present(rows.slice(0, PER)), rows: [], more: rows.length > PER ? String(rows[PER - 1].link) : null };
   },
   // The ledger in numbers, laid out as the ledger lays it out: @stats lists its parts (the nodes, the links, the voided),
@@ -737,8 +742,8 @@ const api = {
     typeTree = await pub.types(q);
     const own = !!me && me.id === Number(u.id), admin = !!me && ADMINS.has(me.id), every = own || admin, mine = me ? me.id : 0;
     const set = await legend(), PER = set.perPage, K = pub.KIND, kindTypes = key => typeTree.kinds.find(k => k.key === key).types.map(t => t.id);
-    const listed = async id => (await under(id)).map(x => x.id).filter(t => t !== social.TYPE.seenUser);      // a visit is not a place under a user: View User links stay out of who is above and under
-    const IS_OPEN = OPEN.replace('$L', '$3'), SEEN = admin ? '$3::bigint[] IS NOT NULL' : `(${IS_OPEN} OR p.creator = ${Number(mine)})`, ALL = '$2::bigint[] IS NOT NULL AND $3::bigint[] IS NOT NULL';
+    const listed = async id => (await under(id)).map(x => x.id).filter(t => t !== social.TYPE.seenUser && t !== social.TYPE.listedUser);      // an impression is not a place under a user: View User and List User links stay out of who is above and under
+    const IS_OPEN = OPEN.replace('$L', '$3'), SEEN = admin ? '$3::bigint[] IS NOT NULL' : `(${IS_OPEN} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`, ALL = '$2::bigint[] IS NOT NULL AND $3::bigint[] IS NOT NULL';
     // what the code knows how to list: who may see it, what it is made of ($1 the user, $2 the entry's types, $3 the types that limit a post), and its order
     const KNOWN = {
       [LEDGER.posts]: { open: true, shape: 'posts', from: `mench.posts p WHERE p.creator = $1 AND $2::bigint[] IS NOT NULL AND ${SEEN}`, at: 'p.id' },
@@ -797,9 +802,9 @@ const api = {
     if (k.shape === 'posts') {
       out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open FROM ${k.from}${cut} ${ORDER}`, e.args), 'id'));
     } else if (k.shape === 'mentions') {
-      out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open, l.id AS link, l.type AS via, l.value AS said FROM ${k.from}${cut} ${ORDER}`, e.args), 'link'));
+      out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open, ${GRANTED('p', mine)} AS granted, l.id AS link, l.type AS via, l.value AS said FROM ${k.from}${cut} ${ORDER}`, e.args), 'link'));
       // a post this reader may not open is listed, since the link is theirs, but its words are kept back
-      if (!admin) out.posts = out.posts.map(c => c.limited && c.author.id !== mine ? { ...c, title: '', text: '', known: [], files: [], locked: true, said: undefined, sealed: undefined } : c);
+      if (!admin) out.posts = out.posts.map(c => c.limited && !c.granted && c.author.id !== mine ? { ...c, title: '', text: '', known: [], files: [], locked: true, said: undefined, sealed: undefined } : c);
       out.posts = out.posts.map(c => ({ ...c, of: u.handle }));                         // whose link it is: the value on it is changed from this row
     } else if (k.shape === 'users') {
       out.rows = page(await q(`SELECT x.id, x.id AS uid, x.handle, x.name, x.cover, (SELECT c.time FROM mench.chains c WHERE c.id = x.id) AS time FROM ${k.from}${cut} ${ORDER}`, e.args), 'id')
@@ -867,21 +872,44 @@ const api = {
   // A look behind one of the numbers on a card or a row: the first eight of what it counts, with where the whole list is.
   // Each list keeps the rule of its full page: replies, followers, followings and a user's posts are for everyone;
   // who liked, saved or viewed a post is for its author and administrators, so anyone else is told the number alone.
+  // What on Mench bears on a post, for an AI that answers it: the users and posts the post names, then those a search on
+  // its words finds. Only what is open to everyone, so an answer never points into a post its readers may not open.
+  async aiAround(site, me, text, postId) {
+    const quiet = await quietIds(), users = new Map(), posts = new Map(), files = new Set();
+    const named = await q(`SELECT u.id, u.handle, u.name, u.bio FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id`, [postId]);
+    for (const f of (await filesAmong(named.map(r => Number(r.id)))).keys()) files.add(f);
+    for (const r of named) if (!quiet.has(Number(r.id)) && !files.has(Number(r.id))) users.set(r.handle.toLowerCase(), { handle: r.handle, name: r.name || r.handle, about: String(r.bio || '').split('\n')[0].slice(0, 140) });
+    for (const r of await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = $1 AND l.user_in IS NULL AND l.user_out IS NULL AND ${OPEN.replace('$L', '$2')} ORDER BY l.id`, [postId, LIMITS]))
+      posts.set(r.hashtag.toLowerCase(), { hashtag: r.hashtag, title: r.title || '#' + r.hashtag });
+    const { words } = pub.intentTag(text, String(text).split('\n')[0]);
+    for (let n = Math.min(words.length, 3); n >= 1 && (users.size < 15 || posts.size < 20); n--)
+      for (let i = 0; i + n <= words.length && (users.size < 15 || posts.size < 20); i++) {
+        const said = words.slice(i, i + n).join(' '), found = await api.search(site, said, null, true);
+        for (const u of found.users) if (users.size < 15 && !quiet.has(Number(u.id)) && !users.has(u.handle.toLowerCase())) users.set(u.handle.toLowerCase(), { handle: u.handle, name: u.name || u.handle, about: String(u.bio || '').split('\n')[0].slice(0, 140) });
+        for (const c of found.posts) if (posts.size < 20 && !c.limited && Number(c.id) !== Number(postId) && !posts.has(c.hashtag.toLowerCase())) posts.set(c.hashtag.toLowerCase(), { hashtag: c.hashtag, title: (c.title || '#' + c.hashtag).slice(0, 140) });
+      }
+    return { users: [...users.values()], posts: [...posts.values()] };
+  },
   // Who to follow: the AI apps first, in the ledger's order, since following one is how a member connects it; then the
   // members most followed and most written. Never the reader, never someone they follow already. Ten at most: the page
   // shows five and brings in the next each time one is followed.
   async tofollow(site, me) {
-    const mine = me ? me.id : 0, out = [];
+    const mine = me ? me.id : 0, IMP = social.TYPE.listedUser;
     const followed = new Set(mine ? (await q(`SELECT user_in FROM mench.links WHERE type = $1 AND user_out = $2 AND post_in IS NULL AND post_out IS NULL`, [social.TYPE.follow, mine])).map(r => Number(r.user_in)) : []);
-    for (const a of await ai.apps()) if (!followed.has(a.id)) out.push({ handle: a.handle, name: a.name, cover: a.cover, ai: true, connectable: !!a.service });
-    if (out.length < 10) {
-      const rows = await q(`SELECT u.handle, u.name, u.cover FROM mench.users u
-        WHERE EXISTS (SELECT 1 FROM mench.links a WHERE a.type = $1 AND a.user_in = $2 AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL)
-          AND u.id <> $3 AND u.id <> ALL($4::bigint[])
-        ORDER BY coalesce((u.stats->>'${social.TYPE.follow}')::bigint, 0) DESC, (SELECT count(*) FROM mench.posts p WHERE p.creator = u.id) DESC, u.id LIMIT ${10 - out.length}`, [pub.INCLUDE, ACTIVE, mine, [...followed]]);
-      for (const r of rows) out.push({ handle: r.handle, name: r.name || r.handle, cover: r.cover || '' });
+    if (!tofollowMemo.rows || Date.now() - tofollowMemo.at > 300000) tofollowMemo = { at: Date.now(), rows: await q(`SELECT u.id, u.handle, u.name, u.cover FROM mench.users u
+      WHERE EXISTS (SELECT 1 FROM mench.links a WHERE a.type = $1 AND a.user_in = $2 AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL)
+      ORDER BY coalesce((u.stats->>'${social.TYPE.follow}')::bigint, 0) DESC, (SELECT count(*) FROM mench.posts p WHERE p.creator = u.id) DESC, u.id LIMIT 200`, [pub.INCLUDE, ACTIVE]) };
+    const all = [];                                           // everyone who could be suggested, best first: the AI apps in the ledger's order, then members by followers and posts
+    for (const a of await ai.apps()) if (!followed.has(a.id)) all.push({ id: a.id, handle: a.handle, name: a.name, cover: a.cover, ai: true, connectable: !!a.service });
+    for (const r of tofollowMemo.rows) if (Number(r.id) !== mine && !followed.has(Number(r.id)) && !all.some(x => x.id === Number(r.id))) all.push({ id: Number(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover || '' });
+    // A member who was shown someone twice and did not follow is not interested: those give way to the ones not shown
+    // yet. When everyone has had two showings the round starts again, so the list keeps moving until a follow.
+    if (mine && all.length) {
+      const times = new Map((await q(`SELECT user_in, count(*) AS n FROM mench.links WHERE type = $1 AND user_out = $2 AND user_in = ANY($3) AND post_in IS NULL AND post_out IS NULL GROUP BY 1`, [IMP, mine, all.map(x => x.id)])).map(r => [Number(r.user_in), Number(r.n)]));
+      all.forEach((x, i) => { x.round = Math.floor((times.get(x.id) || 0) / 2); x.at = i; });
+      all.sort((a, b) => a.round - b.round || a.at - b.at);
     }
-    return { users: out.slice(0, 10), signed: !!me };
+    return { users: all.slice(0, mine ? 10 : 40).map(({ id, round, at, ...x }) => x), signed: !!me };
   },
   // Before a new post is published: a hashtag that says what the post is about, free to take, and the posts already on
   // the ledger that may say the same thing, so the writer can look before adding another. The words come from the whole
@@ -915,9 +943,9 @@ const api = {
     }
     if (kind !== 'users') {
       const [{ n }] = await q(`SELECT count(*) AS n FROM mench.posts p WHERE lower(p.hashtag) LIKE '%' || $1 || '%'`, [low]);
-      const rows = await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (${OPEN.replace('$L', '$2')}) AS open, u.handle AS by FROM mench.posts p JOIN mench.users u ON u.id = p.creator WHERE lower(p.hashtag) LIKE '%' || $1 || '%' AND $2::bigint[] IS NOT NULL ${order('p.hashtag')}`, [low, LIMITS]);
+      const rows = await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted, u.handle AS by FROM mench.posts p JOIN mench.users u ON u.id = p.creator WHERE lower(p.hashtag) LIKE '%' || $1 || '%' AND $2::bigint[] IS NOT NULL ${order('p.hashtag')}`, [low, LIMITS]);
       const tn = await lookup(rows.map(r => r.title), []);
-      const list = rows.map(r => { const may = r.open || admin || Number(r.creator) === mine; return { hashtag: r.hashtag, title: may ? named(r.title || '', tn) : '', by: r.by, limited: !r.open || undefined }; });
+      const list = rows.map(r => { const may = r.open || r.granted || admin || Number(r.creator) === mine; return { hashtag: r.hashtag, title: may ? named(r.title || '', tn) : '', by: r.by, limited: !r.open || undefined }; });
       out.posts = { count: Number(n), taken: list.find(r => r.hashtag.toLowerCase() === low) || null, rows: list };
     }
     return out;
@@ -934,9 +962,9 @@ const api = {
         counts: { ...((await countsOf([u.id], admin)).get(Number(u.id)) || { followers: 0, following: 0, posts: 0 }), mentions: Number((await q(`SELECT count(*) AS n ${api.mentionsOf(admin, mine)}`, [u.id, LIMITS]))[0].n) } };
     }
     if (!args.post) return null;
-    const [r] = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(args.post).replace(/^#/, ''), LIMITS]);
+    const [r] = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(args.post).replace(/^#/, ''), LIMITS]);
     if (!r) return null;
-    if (!r.open && Number(r.creator) !== mine && !admin) return { post: r.hashtag, closed: true };
+    if (!r.open && !r.granted && Number(r.creator) !== mine && !admin) return { post: r.hashtag, closed: true };
     const [c] = await present([r]), text = String(c.text || '');
     return { post: c.hashtag, id: c.id, title: c.title || '#' + c.hashtag, text: text.length > 280 ? text.slice(0, 279).trimEnd() + '…' : text, known: c.known, author: c.author, time: c.time, counts: c.counts, files: (c.files || []).slice(0, 1), own: Number(r.creator) === mine || admin };
   },
@@ -944,12 +972,12 @@ const api = {
     const mine = me ? me.id : 0, admin = !!me && ADMINS.has(me.id), what = String(args.what || ''), TOP = 8;
     const users = rows => rows.map(r => ({ user: r.handle, name: r.name || r.handle, cover: r.cover || '', time: r.time }));
     if (args.post) {
-      const [p] = await q(`SELECT p.id, p.hashtag, p.creator, p.stats, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(args.post), LIMITS]);
-      if (!p || (!p.open && Number(p.creator) !== mine && !admin)) return null;
+      const [p] = await q(`SELECT p.id, p.hashtag, p.creator, p.stats, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(args.post), LIMITS]);
+      if (!p || (!p.open && !p.granted && Number(p.creator) !== mine && !admin)) return null;
       const own = Number(p.creator) === mine || admin, st = p.stats || {};
       if (what === 'replies') {
-        const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = ANY($2) AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.id DESC LIMIT 40`, [p.id, social.PUBLIC_REPLIES, LIMITS]);
-        const cards = (await present(rows.filter(r => r.open || admin || Number(r.creator) === mine))).slice(0, TOP);
+        const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = ANY($2) AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.id DESC LIMIT 40`, [p.id, social.PUBLIC_REPLIES, LIMITS]);
+        const cards = (await present(rows.filter(r => r.open || r.granted || admin || Number(r.creator) === mine))).slice(0, TOP);
         return { count: social.PUBLIC_REPLIES.reduce((sum, t) => sum + Number(st[t] || 0), 0), rows: cards.map(c => ({ post: c.hashtag, title: c.title || '#' + c.hashtag, by: c.author.handle, cover: c.author.cover, name: c.author.name, time: c.time })) };
       }
       const types = what === 'likes' ? [T.agree] : what === 'saves' ? [T.save] : what === 'views' ? [T.start, T.cont, T.seen] : null;
@@ -972,7 +1000,7 @@ const api = {
         return { count: Number(n), rows: users(await q(`SELECT u.handle, u.name, u.cover, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time ${base} ORDER BY l.id DESC LIMIT ${TOP}`, [u.id, types])) };
       }
       if (what === 'posts') {
-        const seen = admin ? 'TRUE' : `(${OPEN.replace('$L', '$2')} OR p.creator = ${Number(mine)})`;
+        const seen = admin ? 'TRUE' : `(${OPEN.replace('$L', '$2')} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`;
         const [{ n }] = await q(`SELECT count(*) AS n FROM mench.posts p WHERE p.creator = $1 AND ${seen} AND $2::bigint[] IS NOT NULL`, [u.id, LIMITS]);
         const cards = await present(await q(`SELECT ${CARD} FROM mench.posts p WHERE p.creator = $1 AND ${seen} AND $2::bigint[] IS NOT NULL ORDER BY p.id DESC LIMIT ${TOP}`, [u.id, LIMITS]));
         return { count: Number(n), rows: cards.map(c => ({ post: c.hashtag, title: c.title || '#' + c.hashtag, time: c.time })) };
@@ -986,7 +1014,7 @@ const api = {
     }
     return null;
   },
-  mentionsOf: (admin, mine) => `FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.type = ${T.mention} AND l.user_out IS NULL AND l.post_out IS NULL AND ${admin ? 'TRUE' : `(${OPEN.replace('$L', '$2')} OR p.creator = ${Number(mine)})`} AND $2::bigint[] IS NOT NULL`,
+  mentionsOf: (admin, mine) => `FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.type = ${T.mention} AND l.user_out IS NULL AND l.post_out IS NULL AND ${admin ? 'TRUE' : `(${OPEN.replace('$L', '$2')} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`} AND $2::bigint[] IS NOT NULL`,
   // A post and everything it leads to, each post once, in reading order: the old "json" and "doc" apps.
   // A post the reader may not open is named but not shown, and nothing beyond it is followed.
   async tree(site, tag, me) {
@@ -1007,15 +1035,15 @@ const api = {
       }
     }
     const ids = [...met];
-    const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE p.id = ANY($1)`, [ids, LIMITS]);
-    const cards = new Map((await present(rows)).map(c => [String(c.id), c])), kids = new Map();
+    const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.posts p WHERE p.id = ANY($1)`, [ids, LIMITS]);
+    const cards = new Map((await present(rows)).map(c => [String(c.id), c])), kids = new Map(), granted = new Set(rows.filter(r => r.granted).map(r => String(r.id)));
     for (const e of edges) if (e.parent !== null) { const k = String(e.parent); if (!kids.has(k)) kids.set(k, []); if (!kids.get(k).includes(String(e.id))) kids.get(k).push(String(e.id)); }
     const out = [], seen = new Set();
     const walk = (id, depth, parent) => {                    // depth first, in the order the author set; a post met again is listed once, under its first parent
       const c = cards.get(id);
       if (!c || seen.has(id)) return;
       seen.add(id);
-      const may = !c.limited || c.author.id === mine || admin, next = may ? (kids.get(id) || []).filter(k => cards.has(k)) : [];
+      const may = !c.limited || granted.has(id) || c.author.id === mine || admin, next = may ? (kids.get(id) || []).filter(k => cards.has(k)) : [];
       out.push(may ? { id: c.id, hashtag: c.hashtag, depth, parent, title: c.title, text: c.text, known: c.known, files: c.files, time: c.time, author: { handle: c.author.handle, name: c.author.name, cover: c.author.cover || '' }, limited: c.limited, next: next.map(k => cards.get(k).hashtag) }
         : { id: c.id, hashtag: c.hashtag, depth, parent, limited: true, closed: true, next: [] });
       for (const k of next) walk(k, depth + 1, c.hashtag);
@@ -1081,7 +1109,7 @@ const api = {
     const VIEWS = `coalesce((p.stats->>'${T.start}')::bigint, 0) + coalesce((p.stats->>'${T.cont}')::bigint, 0) + coalesce((p.stats->>'${T.seen}')::bigint, 0)`;
     const posts = (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60) => q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, lower(${TITLE('p.body')}) AS low
       FROM (SELECT p.id, ${tier} AS tier FROM mench.posts p WHERE ${where} ORDER BY ${order} LIMIT ${limit}) x JOIN mench.posts p ON p.id = x.id
-      WHERE (${OPEN.replace('$L', '$1')} OR p.creator = $2 OR $3)`, [LIMITS, mine, admin, ...args]);
+      WHERE (${OPEN.replace('$L', '$1')} OR p.creator = $2 OR $3 OR ${GRANTED('p', '$2')})`, [LIMITS, mine, admin, ...args]);
     if (!searching.ready) {                                  // the indexes are not there (yet): plain matching on names
       const any = '%' + pre;
       if (only !== 'posts') out.users = await q(`SELECT ${U}, 60 AS tier FROM mench.users u WHERE lower(u.handle) LIKE $1 OR lower(u.name) LIKE $1 ORDER BY posts DESC, u.id LIMIT ${nU}`, [any]);
@@ -1414,8 +1442,16 @@ async function signup(site, body, ip) {
 const HELD = new Set([...Object.values(LEDGER), ...Object.values(WORDS), ...CHAIN_FIELD.keys(), ...Object.values(pub.KIND), ...Object.values(T), ...LIMITS, HOME.id, GUEST, ACTIVE, ANIMALS, EMAIL, PHONE, APPS_HOME, pub.POST, pub.VOID, pub.INCLUDE].filter(Boolean));
 const manage = require('./manage')({ pool, q, pub, seal, under, legend, freeHandle, holds: id => HELD.has(id),
   sourceOf: async id => { const [p] = await q(`SELECT body FROM mench.posts WHERE id = $1`, [id]); return p ? named(p.body, await lookup([p.body])).replace(/^\n+/, '') : ''; } });
-const social = require('./social')({ pool, q, pub, LIMITS, OPEN });      // like, save, follow, subscribe, mute, block, report
-const ai = require('./ai')({ pool, q, pub, seal, keys, LIMITS, OPEN, log: m => console.log(m) });      // a member's own connection to an AI app, and its answers
+const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED });      // like, save, follow, subscribe, mute, block, report
+const ai = require('./ai')({ pool, q, pub, seal, keys, LIMITS, OPEN, log: m => console.log(m),
+  media: { read: (...a) => media.read(...a), shrink: (...a) => media.shrink(...a), frames: (...a) => media.frames(...a) },      // made further down: asked for when an answer is written
+  filesOf: async postId => {                                  // the photos and videos a post shows, in the order it references them
+    const ids = [...new Set((await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL ORDER BY id`, [postId])).map(r => Number(r.user_in)))];
+    const files = await filesAmong(ids);
+    return ids.filter(id => files.has(id)).map(id => files.get(id));
+  },
+  context: (site, me, text, postId) => aiContext(site, me, text, postId),
+  settings: () => quietIds() });      // a member's own connection to an AI app, and its answers
 for (const id of [...Object.values(social.TYPE), 12700]) HELD.add(id);     // the types those presses write are users the site reads by id, so they stay
 const looked = new Map();                                  // searches and suggestions: 240 a minute from one address
 function mayLook(ip, now = Date.now()) {
@@ -1445,7 +1481,7 @@ function mayUpload(id, now = Date.now()) {
 // the file's name is its hash, so its address is the same, and the user with that cover is found instead of written.
 const FILE_KIND = { photo: 4260, video: 4258 };                // @Image and @Video
 const IS_FILE = `EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.user_out = u.id AND k.type = ${pub.INCLUDE} AND k.post_in IS NULL AND k.post_out IS NULL)`;
-const discover = require('./discover')({ pool, q, pub, LIMITS, OPEN, IS_FILE: () => IS_FILE });      // walking a tree: start, next, skip, choose
+const discover = require('./discover')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE: () => IS_FILE });      // walking a tree: start, next, skip, choose
 const sizeSaid = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 async function fileUser(site, me, kept) {
   const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
@@ -1466,6 +1502,19 @@ async function fileUser(site, me, kept) {
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
 }
 // The files among these users: id → { handle, url, kind }.
+let tofollowMemo = { at: 0, rows: null };                      // the members most followed, the same for every reader, read again every five minutes
+const aiContext = (...a) => api.aiAround(...a);
+// What each of these posts leads on to, by title: an answer that was divided into its ideas shows them under it, so two
+// answers to the same post can be read side by side without opening either. Only what this reader may open.
+async function leadsOf(cards, mine, admin) {
+  const ids = cards.filter(c => c.counts.next > 0).map(c => c.id);
+  if (!ids.length) return cards;
+  const rows = await q(`SELECT l.post_in AS at, p.hashtag, ${TITLE('p.body')} AS title FROM mench.links l JOIN mench.posts p ON p.id = l.post_out
+    WHERE l.post_in = ANY($1) AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5 OR ${GRANTED('p', '$4')}) ORDER BY l.num NULLS LAST, l.id`, [ids, T.next, LIMITS, mine || 0, !!admin]);
+  const names = await lookup(rows.map(r => r.title), []), by = new Map();
+  for (const r of rows) { const k = String(r.at); if (!by.has(k)) by.set(k, []); if (by.get(k).length < 8) by.get(k).push({ hashtag: r.hashtag, title: named(r.title || '', names) || '#' + r.hashtag }); }
+  return cards.map(c => by.has(String(c.id)) ? { ...c, leads: by.get(String(c.id)) } : c);
+}
 async function filesAmong(ids) {
   const out = new Map();
   if (!ids.length) return out;
@@ -1525,6 +1574,7 @@ async function start() {
     await registry.seed(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { for (const m of made) console.log('[registry] wrote @' + m.handle + ' as user ' + m.id + (m.under.length ? ', under ' + m.under.map(g => '@' + g).join(', ') : '') + (m.holds && m.holds.length ? ', holding ' + m.holds.map(g => '@' + g).join(', ') : '')); if (made.length) beat.at = 0; },
         e => console.error('[registry] nothing was written: ' + e.message));
+    await registry.rename(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a rename was not written: ' + e.message));
     await registry.place(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { for (const [g, u] of made) console.log('[registry] placed @' + u + ' under @' + g); }, e => console.error('[registry] nothing was placed: ' + e.message));
     media.check().catch(e => console.error('[media] the check did not run: ' + e.message));      // can this server write to the bucket? said once in the log
@@ -1689,6 +1739,10 @@ http.createServer(async (req, res) => {
         if (url === '/api/naming') {                                                  // a hashtag for the post about to be published, and the posts that may say the same
           if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
           return json(res, 200, { ok: true, ...(await api.naming(site, body, me)) });
+        }
+        if (url === '/api/shown') {                                                   // suggestions of who to follow were listed to a member: written as List User
+          if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
+          return json(res, 200, await social.listed(site, me, body));
         }
         if (url === '/api/seen') {                                                    // a member opened a profile or a post: written as View User or View Post
           if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
