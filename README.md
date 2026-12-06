@@ -22,7 +22,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `publish.js` | Writing a post on the real ledger: reads what a member typed, turns every name into an id, and appends one post chain and one link chain per reference. What each prefix means is read from the ledger's own type tree. |
 | `server.js` | The web server, with no framework: one process answers for many domains, serves the app, signs members in, publishes posts and reads the ledger's caches. |
 | `genie/` | Genie's dashboard, a second app beside Mench that reads the same ledger and signs its readers in through Mench. It has its own README. |
-| `web/` | The web app. `/` is the home of the domain you are on, `/hashtag` is one post, `/@handle` is one person or source, `/new` writes a post, `/stats` shows the ledger in numbers, `/ledger` shows what the ledger holds and, to administrators, every chain on it. Built-in pages such as `/login` and `/ledger` take precedence over a hashtag of the same name. |
+| `web/` | The web app. `/` is the home of the domain you are on, `/hashtag` is one post, `/@handle` is one person or source, and every other page is `/` followed by the handle of an app, a user the ledger lists under `@apps`: `/stats`, `/history`, `/search`. See [Every address is on the ledger](#every-address-is-on-the-ledger). |
 
 Tests: `npm test` runs the engine's tests (including a hash vector written by `mench.append()`), the sealing tests and the tests of who an email is from.
 
@@ -84,7 +84,7 @@ A new post, a reply and a change to a post are written in a window that opens ov
 
 ## The ledger page
 
-`/ledger` shows everyone what the ledger holds: how many chains, users, posts and live links, the latest chain and its hash, and the result of the last check of every hash. On the ledger this is the app `@chainhash`.
+`/history` (the app `@history`) shows everyone what the ledger holds: how many chains, users, posts and live links, the latest chain and its hash, and the result of the last check of every hash. On the ledger this is the app `@chainhash`.
 
 To the members in `ADMINS` the same address is also `@history`, the app that reads the ledger itself, chain by chain. The ledger places it under the Administration superpower, so nobody else is given the list.
 
@@ -150,6 +150,23 @@ A post and everything it leads to is read level by level to its whole depth, eac
 - **A list cannot end early.** The users a list is made of are joined before a page is cut from it, so a link whose user is gone neither shortens a page nor is counted.
 - **A profile is plain.** The picture, the name, the words and the counts. A background belongs to a site's home page, not to a profile.
 
+## Every address is on the ledger
+
+A page has an address only if the ledger holds something by that name. There are four shapes and no others:
+
+| Address | What it is on the ledger |
+| --- | --- |
+| `/` | the home of the site you are on: the user whose handle is the domain |
+| `/@handle` | a user |
+| `/hashtag` | a post |
+| `/handle` of an app | a user listed under `@apps`, such as `@stats`, `@history`, `@Search`, `@login` |
+
+The code knows each app by its id and reads the handle when it builds a link, so renaming `@history` on the ledger moves the page with it, and the menu on the left is those users under their own names and covers. Nothing in the menu, and no page, is named by this code.
+
+Five pages this code needed had no user. Three were written as users of the platform (`registry.js`): `@saved`, `@moderation`, `@pass`. Two existed and were only placed under `@apps`: `@Search` and `@Media`. A page that has no user is not built: writing a post is a window over the page you are on, not an address.
+
+An app takes precedence over a post with the same name, as it did on the old platform. What is not a page is not on the ledger: `/api/...` is how the web app talks to the server, and files such as `/app.js`, `/robots.txt`, `/healthz` and `/site.json` are read by programs.
+
 ## What things are called
 
 The ledger is the source of truth for names as well as for content. A part of the site that stands for a user on the ledger shows that user's own name, cover and description, read live: the search page is `@Search`, the stats page is `@stats` ("Interactions"), the button that signs in is `@login`, the way out is `@logout`, "See More" under a list is `@SeeMore`. Rename one on the ledger and every open page follows within seconds, with no deploy. The code holds the ids it has to find (`LEDGER` and `WORDS` in `server.js`), never what they are called. Because a word is kept by its id, a handle changed on the ledger is followed like a changed name, and the addresses a page builds use the handle of the day.
@@ -193,7 +210,7 @@ Under every post there is a row named by the ledger's own types: Public Reply, V
 | Save | the member → the post (`user_in` the member, `post_in` and `post_out` the post). `/saved` lists them. |
 | Follow, Subscribe, Mute, Block | a link with the user above and the member under it |
 | Reply | a post like any other, whose text names the post it answers with `+#` (Public Reply) |
-| Report | a post the reporter writes with `?@handle` or `?#hashtag`, limited with `:@` to the users under `@SuperpowerOfModeration`. Administrators read them at `/reports`. |
+| Report | a post the reporter writes with `?@handle` or `?#hashtag`, limited with `:@` to the users under `@SuperpowerOfModeration`. Administrators read them at `/moderation`. |
 
 - **Who sees what.** Public replies and community notes are read by everyone who can open the post; the rest of a post's Replies entry stays with its author and administrators. Who follows whom (the Follow type alone, without values) is public on a profile, with the two counts; every other link there stays private.
 - **Mute and block.** A member does not meet the replies of people they muted or blocked. Blocking ends the following both ways, and the blocked cannot follow again or reference the blocker's posts.
@@ -207,7 +224,7 @@ A user, a post or a link carries a dropdown where the reader may change it. The 
 | Entry | What it does |
 |---|---|
 | `@SourceEditor` User Editor | Handle, name, picture and words of a user. Opened on a link between two users, it also holds that link's type, value and number. |
-| `@IdeaEditor` Post Editor | Opens the post in `/new?edit=`. A post's references to users and posts are written in its text, and that is where they are changed. |
+| `@IdeaEditor` Post Editor | Opens the post in a window over the page. A post's references to users and posts are written in its text, and that is where they are changed. |
 | `@TreeMap` Tree Map | The whole tree a post leads to, nested in the author's order, in a window. A post reached from two places sits under the first and is named again under the second. For the post's author and administrators. |
 | `@Unlink` Unlink | Voids a link between two users, or a view. |
 | `@SourceDeleted` Deleted Users | Removes a user: every link it has is voided, then the user. |
@@ -296,8 +313,8 @@ The function and the indexes are in `db/schema.sql`, and the server creates them
 | A post's Replies and Views | Its author and `ADMINS`. The ledger asks the Ideation superpower for Replies; Views name the members who came. |
 | A member's email and phone | That member alone, on their own profile |
 | Changing a user, a post or a link | See "Managing by hand" |
-| What the ledger holds, its latest hash and the last check of every hash (`/ledger`) | Everyone |
-| The ledger chain by chain, and one chain shown whole (`/ledger`, `/ledger/123`, `GET /api/chains`) | `ADMINS`. On the ledger `@history` sits under the Administration superpower. A sealed value, and anything under the email and phone fields, stays sealed there too. |
+| What the ledger holds, its latest hash and the last check of every hash (`/history`) | Everyone |
+| The ledger chain by chain, and one chain shown whole (`/history`, `/history/123`, `GET /api/chains`) | `ADMINS`. On the ledger `@history` sits under the Administration superpower. A sealed value, and anything under the email and phone fields, stays sealed there too. |
 
 ## Signing in
 

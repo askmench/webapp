@@ -8,7 +8,7 @@
 //   MEDIA_BUCKET   the bucket (default s3foundation, where the old platform kept its files)
 //   MEDIA_REGION   its region (default us-west-2)
 //   MEDIA_PREFIX   the folder inside it (default "m/")
-//   MEDIA_DIR      development only: keep files in this local folder instead, served at /media/<name>
+//   MEDIA_DIR      development only: keep files in this local folder instead, served at the address of the app @Media
 const crypto = require('crypto'), fs = require('fs'), os = require('os'), path = require('path');
 
 const MB = 1024 * 1024;
@@ -179,7 +179,7 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
   }
 
   // POST /api/media: one file as the body of the request. Answers its address.
-  async function take(req, host) {
+  async function take(req, base) {                           // base: where this site reads its files from when the bucket is closed, e.g. https://mench.com/media
     if (!on) throw new Refuse('Uploads are not set up on this server', 503);
     const got = await receive(req);
     let { tmp, ext, size } = got;
@@ -189,7 +189,7 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
       if (kind === 'photo') { const raw = await fs.promises.readFile(tmp), clean = CLEAN[ext] ? CLEAN[ext](raw) : raw; if (clean !== raw) await fs.promises.writeFile(tmp, clean); size = clean.length; [wide, high] = sizeOf(clean, ext); }
       const sha = await hashOf(tmp), name = sha + '.' + ext;
       await keep(tmp, name, type, size);
-      const url = await isOpen(name) ? publicUrl(name) : 'https://' + host + '/media/' + name;
+      const url = await isOpen(name) ? publicUrl(name) : base + '/' + name;
       return { ok: true, url, kind, type, bytes: size, name, sha, wide, high };
     } catch (e) {
       if (e instanceof Refuse) throw e;

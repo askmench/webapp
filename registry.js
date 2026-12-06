@@ -17,8 +17,20 @@ const WANT = [
     bio: 'Every post is a node. Pick one and follow where it leads.',
     under: ['HomePageTheme', 'HandleLocked'], holds: ['MENCH'] },
   // the button on that home page that opens the About page: the button says this user's name
-  { handle: 'LearnMore', name: 'Learn More', cover: 'far fa-arrow-right', bio: 'Opens the About page.', under: ['HandleLocked'] }
+  { handle: 'LearnMore', name: 'Learn More', cover: 'far fa-arrow-right', bio: 'Opens the About page.', under: ['HandleLocked'] },
+  // Every page of the site that is not a user (/@handle) or a post (/hashtag) is an app: a user under @apps, at the
+  // address its handle spells. These three had pages before they had users; now the ledger holds them like the rest.
+  { handle: 'saved', name: 'Saved', cover: 'far fa-bookmark', bio: 'The posts you saved, newest first.',
+    under: ['apps', 'HandleLocked', 'InputsNothing', 'RequireMemberApps'] },
+  { handle: 'moderation', name: 'Moderation', cover: 'far fa-flag', bio: 'What members reported: each report is a post, limited to the moderators.',
+    under: ['apps', 'HandleLocked', 'InputsNothing', 'SuperpowerOfModeration'] },
+  { handle: 'pass', name: 'Pass', cover: 'far fa-key',
+    bio: 'Signs a member in to an app that runs beside Mench: the address a member is sent through, and the key such an app checks the pass with.',
+    under: ['apps', 'HandleLocked', 'InputsNothing', 'HiddenApp'] }
 ];
+// Users the ledger held already that the site serves a page or an address for: each is listed under @apps, once, so the
+// page it stands for is an app like the others. [the list, the user to place under it]
+const PLACE = [['apps', 'Search'], ['HandleLocked', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media'], ['HandleLocked', 'Media']];
 
 // The first line of every version of every user that was ever written: "@handle". A handle found here has been held by
 // someone, whatever became of it since, so it is not made again.
@@ -69,4 +81,26 @@ async function seed(pool, { domain, creator, want = WANT, log = () => {} }) {
   return made;
 }
 
-module.exports = { WANT, seed };
+// Place users that exist under lists that exist, where the ledger has never held that link: not now, and not in a link
+// that was later unlinked. So what is unlinked on the ledger stays unlinked. Returns what was written: [[list, user]].
+async function place(pool, { domain, creator, pairs = PLACE, log = () => {} }) {
+  const q = async (sql, args) => (await pool.query(sql, args)).rows;
+  const EVER = `SELECT 1 FROM mench.chains c WHERE c.type = $3 AND c.user_in = $1 AND c.user_out = $2 AND c.post_in IS NULL AND c.post_out IS NULL LIMIT 1`;
+  const find = async (run, pair) => {
+    const [g] = await run(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [pair[0]]), [u] = await run(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [pair[1]]);
+    if (!g || !u) { log('@' + pair[1] + ' was not placed under @' + pair[0] + ': ' + (!g ? 'no such list' : 'no such user')); return null; }
+    return (await run(EVER, [g.id, u.id, INCLUDE])).length ? null : { g, u };
+  };
+  const todo = []; for (const pair of pairs) if (await find(q, pair)) todo.push(pair);
+  if (!todo.length) return [];
+  const client = await pool.connect(), made = [], run = async (sql, args) => (await client.query(sql, args)).rows;
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(64167)');
+    for (const pair of todo) { const f = await find(run, pair); if (!f) continue; await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [domain, creator, INCLUDE, f.g.id, f.u.id]); made.push([f.g.handle, f.u.handle]); }
+    await client.query('COMMIT');
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  return made;
+}
+
+module.exports = { WANT, PLACE, seed, place };

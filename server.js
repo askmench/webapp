@@ -98,7 +98,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { saved: 0, moderation: 0, pass: 0, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, PageNotFound: 14563, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -127,6 +127,13 @@ async function ledgerList(id) {
   const items = await q(`SELECT u.id, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about FROM mench.links l JOIN mench.users u ON u.id = l.user_out
     WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id DESC`, [id, pub.INCLUDE]);
   return { id: Number(head.id), handle: head.handle, name: head.name, cover: head.cover || '', about: head.about || '', items: items.map(u => ({ id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', about: u.about || '' })) };
+}
+// The address of a page that is an app: "/" and the handle of its user on the ledger, as @URLStructure lays it down for
+// @apps. The code knows an app by its id (WORDS); what it is called and where it lives are read from the ledger, so a
+// renamed handle moves the address with it. Before the ledger is read, the handle the app had when this was written.
+async function pathOf(key) {
+  const w = pool ? (await legend().catch(() => null)) : null, word = w && w.words[key.toLowerCase()];
+  return '/' + String(word ? word.handle : key).toLowerCase();
 }
 async function legend() {
   const key = await pulse();
@@ -228,13 +235,13 @@ const CARD = `p.id, p.hashtag, p.body, p.creator, p.stats, (SELECT c.time FROM m
 // ready (reads data that exists; can be built now), waiting (on the piece named) or retire. An app not named is "waiting".
 const APPS_HOME = 6287, WAIT = { steps: 'Waits for recording a reader\'s steps and answers', send: 'Waits for scheduled sending by email and text', pay: 'Waits for PayPal',
   power: 'Waits for superpowers, since it opens or changes private values', ai: 'Waits for a key from the AI provider', new: 'Registered on the old ledger without a page of its own' };
-const APP_STATE = { home: ['live', '/'], login: ['live', '/login'], logout: ['live', '', 'Sign out, on your profile'], stats: ['live', '/stats'], apps: ['live', '/apps'], about: ['live', '/about', 'Mench explained on one page'], ideation: ['live', '/new', 'Writing and editing posts'],
-  history: ['live', '/ledger', 'Every chain, newest first, with filters and orders (administrators)'], ideachains: ['live', '/ledger'], chainusertype: ['live', '/stats', 'Every type with its count'], chainhash: ['live', '/ledger', 'Every hash is re-checked at each start'],
-  json: ['live', '', 'A post\'s whole sequence as JSON, at /json/hashtag'], doc: ['live', '', 'A post\'s whole sequence as one document, at /doc/hashtag'], playing: ['live', '', 'The lists on every profile'], checkmy: ['live', '', 'Your own links, under Following on your profile'],
+const APP_STATE = { home: ['live', '/'], login: ['live', 'self'], logout: ['live', '', 'Sign out, on your profile'], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', 'Mench explained on one page'], ideation: ['live', '', 'Writing and editing posts, in a window over any page'], search: ['live', 'self', 'People and posts, while you type'], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', 'Signs a member in to an app beside Mench'], media: ['live', '', 'Where a photo or a video is read from when the file store keeps its files closed'],
+  history: ['live', 'self', 'Every chain, newest first, with filters and orders (administrators)'], ideachains: ['live', '@history'], chainusertype: ['live', '@stats', 'Every type with its count'], chainhash: ['live', '@history', 'Every hash is re-checked at each start'],
+  json: ['live', '', 'A post\'s whole sequence as JSON, at its address followed by a hashtag'], doc: ['live', '', 'A post\'s whole sequence as one document, at its address followed by a hashtag'], playing: ['live', '', 'The lists on every profile'], checkmy: ['live', '', 'Your own links, under Following on your profile'],
   up: ['live', '', 'Following, on a profile'], community: ['live', '', 'Followers, on a profile'], communities: ['live', '', 'Followers, on a profile'], step: ['live', '', 'A post\'s page; recording steps is not connected yet'],
   pagenotfound: ['live', ''], websiteheader: ['live', '', 'The page frame'], websitefooter: ['live', '', 'The page frame'], websitecss: ['live', '', 'The page frame'], websitejs: ['live', '', 'The page frame'],
-  flattentree: ['ready'], tree: ['ready'], treemap: ['ready'], treelister: ['ready'], discoverytreeinfo: ['ready'], list: ['live', '', 'The same sheet, at /list/hashtag'], sheet: ['live', '', 'A post\'s members and what each answered, at /sheet/hashtag (its author and administrators)'], monthlytokens: ['ready'],
-  interactionmetadataview: ['live', '', 'One chain, shown whole, at /ledger/ and its number (administrators)'], ideaduplicates: ['ready'], ideaorphaned: ['ready'], sourceduplicates: ['ready'], sourceorphaned: ['ready'], iconsearch: ['ready'],
+  flattentree: ['ready'], tree: ['ready'], treemap: ['ready'], treelister: ['ready'], discoverytreeinfo: ['ready'], list: ['live', '', 'The same sheet, at its address followed by a hashtag'], sheet: ['live', '', 'A post\'s members and what each answered, at its address followed by a hashtag (its author and administrators)'], monthlytokens: ['ready'],
+  interactionmetadataview: ['live', '', 'One chain, shown whole, at the History app\'s address followed by its number (administrators)'], ideaduplicates: ['ready'], ideaorphaned: ['ready'], sourceduplicates: ['ready'], sourceorphaned: ['ready'], iconsearch: ['ready'],
   slide: ['waiting', '', WAIT.steps], timelimit: ['waiting', '', WAIT.steps], resetdiscoveries: ['waiting', '', WAIT.steps], syncaddfollower: ['waiting', '', WAIT.steps], snoozingsubscriber: ['waiting', '', WAIT.steps],
   matchpattern: ['waiting', '', WAIT.steps], cleanuppattern: ['waiting', '', WAIT.steps], guestlogin: ['waiting', '', WAIT.steps], nextnext: ['waiting', '', WAIT.steps],
   messenger: ['waiting', '', WAIT.send], eventreminder: ['waiting', '', WAIT.send], reports: ['waiting', '', WAIT.send], notificationlevel: ['waiting', '', WAIT.send], receivedsms: ['waiting', '', WAIT.send], messages: ['waiting', '', WAIT.send],
@@ -249,10 +256,11 @@ const APP_STATE = { home: ['live', '/'], login: ['live', '/login'], logout: ['li
 // What a row about a user shows under the name, as a post shows its counts: how many follow it, how many it follows, and
 // how many posts it wrote. Everyone is told the Follow type; an administrator, who sees the whole of those two lists on a
 // profile, is told all of them (the types the ledger lists there, without the ones that mean "see less of").
+const followTypes = async full => full ? (await under(LEDGER.followers)).map(x => x.id).filter(t => ![social.TYPE.mute, social.TYPE.block, social.TYPE.seenUser].includes(t)) : [social.TYPE.follow];
 async function countsOf(ids, full) {
   const list = [...new Set(ids.map(Number).filter(Boolean))], out = new Map();
   if (!list.length) return out;
-  const types = full ? (await under(LEDGER.followers)).map(x => x.id).filter(t => ![social.TYPE.mute, social.TYPE.block, social.TYPE.seenUser].includes(t)) : [social.TYPE.follow];
+  const types = await followTypes(full);
   for (const r of await q(`SELECT u.id, u.stats, (SELECT count(*) FROM mench.links l WHERE l.user_out = u.id AND l.type = ANY($2) AND l.post_in IS NULL AND l.post_out IS NULL) AS following,
       (SELECT count(*) FROM mench.posts p WHERE p.creator = u.id) AS posts FROM mench.users u WHERE u.id = ANY($1)`, [list, types]))
     out.set(Number(r.id), { followers: types.reduce((n, t) => n + Number((r.stats || {})[t] || 0), 0), following: Number(r.following), posts: Number(r.posts) });
@@ -837,7 +845,8 @@ const api = {
         AND NOT EXISTS (SELECT 1 FROM mench.links c WHERE c.user_out = u.id AND c.user_in = ANY($2))         -- a person listed under @apps is not an app
       ORDER BY lower(u.name)`, [APPS_HOME, [EMAIL, PHONE]]);
     const apps = rows.map(r => { const st = APP_STATE[r.handle.toLowerCase()] || ['waiting', '', WAIT.new], power = (r.groups.find(g => /^SuperpowerOf/.test(g)) || '').replace('SuperpowerOf', '');
-      return { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, status: st[0], href: st[1] || '', note: st[2] || '', power,
+      const to = st[1] === 'self' ? r.handle : String(st[1] || '').startsWith('@') ? (rows.find(x => x.handle.toLowerCase() === st[1].slice(1)) || {}).handle : '';      // a page's address is the handle of its app, as the ledger spells it today
+      return { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, status: st[0], href: st[1] === '/' ? '/' : to ? '/' + to.toLowerCase() : '', note: st[2] || '', power,
         hidden: r.groups.some(g => /^HiddenApps?$/.test(g)), featured: r.groups.includes('FeaturedApps'), scheduled: r.groups.includes('CronJobs') }; });
     return { admin, apps: admin ? apps : apps.filter(a => a.status === 'live' && a.href && !a.hidden && !a.power) };
   },
@@ -868,9 +877,12 @@ const api = {
       if (!u) return null;
       if (what === 'followers' || what === 'following') {
         const [mineCol, theirs] = what === 'followers' ? ['user_in', 'user_out'] : ['user_out', 'user_in'];
-        const base = `FROM mench.links l JOIN mench.users u ON u.id = l.${theirs} WHERE l.${mineCol} = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL`;
-        const [{ n }] = await q(`SELECT count(*) AS n ${base}`, [u.id, social.TYPE.follow]);
-        return { count: Number(n), rows: users(await q(`SELECT u.handle, u.name, u.cover, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time ${base} ORDER BY l.id DESC LIMIT ${TOP}`, [u.id, social.TYPE.follow])) };
+        // the same links the number on the row counts (countsOf): the Follow type for everyone, and for an administrator
+        // every type the ledger lists there. A number and what opens behind it must never be two different questions.
+        const types = await followTypes(admin);
+        const base = `FROM mench.links l JOIN mench.users u ON u.id = l.${theirs} WHERE l.${mineCol} = $1 AND l.type = ANY($2) AND l.post_in IS NULL AND l.post_out IS NULL`;
+        const [{ n }] = await q(`SELECT count(*) AS n ${base}`, [u.id, types]);
+        return { count: Number(n), rows: users(await q(`SELECT u.handle, u.name, u.cover, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time ${base} ORDER BY l.id DESC LIMIT ${TOP}`, [u.id, types])) };
       }
       if (what === 'posts') {
         const seen = admin ? 'TRUE' : `(${OPEN.replace('$L', '$2')} OR p.creator = ${Number(mine)})`;
@@ -1399,6 +1411,8 @@ async function start() {
     await registry.seed(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { for (const m of made) console.log('[registry] wrote @' + m.handle + ' as user ' + m.id + (m.under.length ? ', under ' + m.under.map(g => '@' + g).join(', ') : '') + (m.holds && m.holds.length ? ', holding ' + m.holds.map(g => '@' + g).join(', ') : '')); if (made.length) beat.at = 0; },
         e => console.error('[registry] nothing was written: ' + e.message));
+    await registry.place(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
+      .then(made => { for (const [g, u] of made) console.log('[registry] placed @' + u + ' under @' + g); }, e => console.error('[registry] nothing was placed: ' + e.message));
     media.check().catch(e => console.error('[media] the check did not run: ' + e.message));      // can this server write to the bucket? said once in the log
     if (r.sealed) state.verified = { chains: r.chains, bad: 0, at: new Date().toISOString() };
     else {
@@ -1436,7 +1450,7 @@ http.createServer(async (req, res) => {
       return res.end('# ' + String(site.name).replace(/\s+/g, ' ') + ' runs on Mench (https://mench.com), an open-source ledger for posts and the links between them.\n'
         + '# Source code: https://github.com/askmench/webapp\n\nUser-agent: *\nAllow: /\n');
     }
-    if (url === '/logout') {
+    if (url === await pathOf('logout')) {
       // Leaving: the session is removed here, on the server (the page cannot reach that cookie), and the reader is sent to the
       // home page of the site they are on. A link on someone else's site cannot sign a member out: only a visit that starts
       // on this site, or an address typed by hand, does.
@@ -1445,8 +1459,9 @@ http.createServer(async (req, res) => {
       return res.end();
     }
     // A photo or a video kept in a bucket that does not hand its files out: the reader is passed on to it for an hour.
-    if (url.startsWith('/media/') && (req.method === 'GET' || req.method === 'HEAD')) {
-      const at = await media.where(url.slice(7)).catch(() => null);
+    const mediaAt = await pathOf('Media') + '/';
+    if (url.startsWith(mediaAt) && (req.method === 'GET' || req.method === 'HEAD')) {
+      const at = await media.where(url.slice(mediaAt.length)).catch(() => null);
       if (!at) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end('Not found'); }
       if (at.to) { res.writeHead(302, { location: at.to, 'cache-control': 'public, max-age=' + at.age }); return res.end(); }
       const size = fs.statSync(at.file).size;
@@ -1454,25 +1469,27 @@ http.createServer(async (req, res) => {
       return req.method === 'HEAD' ? res.end() : fs.createReadStream(at.file).pipe(res);
     }
     // A pass for an app that runs beside Mench (pass.js): the public half of the key, and the way through for a signed-in member.
-    if (url === '/pass/key') {
+    const passAt = await pathOf('pass');
+    if (url === passAt + '/key') {
       if (!process.env.MENCH_SECRET) return json(res, 503, { error: 'Not available yet' });
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', 'x-powered-by': PLATFORM });
       return res.end(JSON.stringify({ alg: 'Ed25519', x: signer().x, seconds: 60 }));
     }
-    if (url === '/pass' && u.searchParams.has('to')) {
+    if (url === passAt && u.searchParams.has('to')) {
       const to = String(u.searchParams.get('to') || '').toLowerCase(), st = String(u.searchParams.get('state') || '');
       const known = pool ? (await loadSites()).flatMap(x => pass.hostsIn(x.hosts)) : [];
       if (!process.env.MENCH_SECRET || !pass.STATE.test(st) || !pass.allowed(to, PASS_HOSTS, known)) { res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end('No pass is made out to that address.'); }
       const who = pool && /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null;
-      if (!who) { res.writeHead(302, { location: '/login?next=' + encodeURIComponent('/pass?to=' + to + '&state=' + st), 'cache-control': 'no-store' }); return res.end(); }      // sign in first, then come back here
+      if (!who) { res.writeHead(302, { location: await pathOf('login') + '?next=' + encodeURIComponent(passAt + '?to=' + to + '&state=' + st), 'cache-control': 'no-store' }); return res.end(); }      // sign in first, then come back here
       const plain = DEV && /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(to);          // on a developer's machine the app beside it has no certificate
       const ticket = pass.issue(signer(), { iss: site.host, aud: to, sub: who.id, handle: who.handle, name: who.name || '', cover: who.cover || '', admin: !!who.admin, state: st });
       console.log('[pass] member ' + who.id + ' was given a pass for ' + to);
       res.writeHead(302, { location: (plain ? 'http://' : 'https://') + to + '/auth?ticket=' + ticket + '&state=' + st, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
       return res.end();
     }
-    if (pool && /^\/json\/[A-Za-z0-9]{1,55}$/.test(url)) {                         // the old platform's address for a post's sequence as JSON
-      const tree = await api.tree(site, url.slice(6), /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null);
+    const jsonAt = await pathOf('JSON') + '/';
+    if (pool && url.startsWith(jsonAt) && /^[A-Za-z0-9]{1,55}$/.test(url.slice(jsonAt.length))) {      // the app @JSON: a post's sequence as JSON
+      const tree = await api.tree(site, url.slice(jsonAt.length), /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null);
       return tree ? json(res, 200, tree) : json(res, 404, { error: 'Not found' });
     }
     if (url.startsWith('/api/') || url === '/ledger.json' || url === '/site.json' || url === '/status.json') {
@@ -1490,7 +1507,7 @@ http.createServer(async (req, res) => {
         if (!media.on) return refuse(503, 'Uploads are not set up on this server');
         if (!mayUpload(me.id)) return refuse(429, 'That is a lot of files. Wait a while and try again');
         try {
-          const kept = await media.take(req, site.host), as = await fileUser(site, me, kept);
+          const kept = await media.take(req, 'https://' + site.host + await pathOf('Media')), as = await fileUser(site, me, kept);
           if (as.created) beat.at = 0;
           console.log('[media] member ' + me.id + ' sent a ' + kept.kind + ' of ' + kept.bytes + ' bytes: ' + kept.name + (as.created ? ', written as user ' + as.id : ', which is user ' + as.id + ' already'));
           return json(res, 200, { ok: true, handle: as.handle, created: as.created, url: kept.url, kind: kept.kind, bytes: kept.bytes });

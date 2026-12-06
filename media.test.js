@@ -34,13 +34,13 @@ const req = (body, headers = {}) => Object.assign(Readable.from([body]), { heade
   const cw = media.cleanWebp(Buffer.concat([whead, wbody]));
   ok('a WebP loses its Exif and XMP chunks, and its header no longer announces them', !/where|who!|EXIF|XMP /.test(cw.toString('latin1')) && cw.readUInt32LE(4) === cw.length - 8 && (cw[20] & 0x0C) === 0 && /VP8 /.test(cw.toString('latin1')));
 
-  const kept = await media.take(req(jpeg), 'mench.test');
+  const kept = await media.take(req(jpeg), 'https://mench.test/media');
   const name = crypto.createHash('sha256').update(clean).digest('hex') + '.jpg';
   ok('a file is kept under the SHA-256 of what is kept, and its address is answered', kept.ok && kept.name === name && kept.url === 'https://mench.test/media/' + name && kept.kind === 'photo' && kept.bytes === clean.length && fs.readFileSync(path.join(dir, name)).equals(clean));
-  ok('the same picture sent again is the same file', (await media.take(req(jpeg), 'mench.test')).name === name && fs.readdirSync(dir).length === 1);
+  ok('the same picture sent again is the same file', (await media.take(req(jpeg), 'https://mench.test/media')).name === name && fs.readdirSync(dir).length === 1);
   const at = await media.where(name);
   ok('it is read back by that name, and by no other', at && at.file === path.join(dir, name) && at.type === 'image/jpeg' && await media.where('../' + name) === null && await media.where(name.replace('.jpg', '.html')) === null && await media.where('a'.repeat(64) + '.jpg') === null);
-  const refused = async (body, headers) => { try { await media.take(req(body, headers), 'mench.test'); return null; } catch (e) { return e; } };
+  const refused = async (body, headers) => { try { await media.take(req(body, headers), 'https://mench.test/media'); return null; } catch (e) { return e; } };
   let e = await refused(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'), { 'content-type': 'image/png' });
   ok('what is not a photo or a video is refused whatever it calls itself', e instanceof media.Refuse && e.status === 400 && /not a photo or a video/.test(e.say));
   e = await refused(Buffer.from('\0\0\0\x18ftypheic\0\0\0\0mif1heic', 'latin1'));
@@ -53,7 +53,7 @@ const req = (body, headers = {}) => Object.assign(Readable.from([body]), { heade
   await new Promise(done => setTimeout(done, 200));
   ok('nothing is left behind in the temporary folder', fs.readdirSync(os.tmpdir()).filter(f => f.startsWith('mench-up-')).length === 0);
   const off = require('./media.js')({ env: {} });
-  ok('with no key in the environment uploads are off, and say so', off.on === false && (await (async () => { try { await off.take(req(jpeg), 'x'); } catch (x) { return x; } })()).status === 503 && await off.where(name) === null);
+  ok('with no key in the environment uploads are off, and say so', off.on === false && (await (async () => { try { await off.take(req(jpeg), 'https://x/media'); } catch (x) { return x; } })()).status === 503 && await off.where(name) === null);
   ok('a server with a key keeps files in the bucket and region it is told, or the old platform\'s by default', require('./media.js')({ env: { AWS_ACCESS_KEY_ID: 'test', AWS_SECRET_ACCESS_KEY: 'test' } }).on === true);
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(n + ' media checks passed');
