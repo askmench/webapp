@@ -1198,10 +1198,14 @@
     const box = $('guide'); if (!box) return;
     if (!box.dataset.done) {
       let s; try { s = await get('/api/stats'); } catch (e) { return; }
-      const col = (key, title) => '<div><h3>' + title + '</h3>' + s.kinds.find(k => k.key === key).types.filter(t => t.mark).map(t => '<button type="button" data-ins="' + esc(t.mark) + '"' + (t.about ? ' title="' + esc(t.about) + '"' : '') + '><code>' + esc(t.mark) + '</code><span>' + esc(t.name) + '</span><i>' + esc(t.group) + '</i></button>').join('') + '</div>';
+      // One line each: the mark and the type's name for a kind of link, the @handle alone for an entry of a list. What a
+      // row is about opens as a glance: on hover or with the keyboard, and from the eye at the end of the row where there is no hover.
+      const row = (ins, attr, inner, handle) => '<div class="gref"><button type="button" ' + attr + '="' + esc(ins) + '" data-glance="@' + esc(handle) + '">' + inner + '</button>'
+        + '<button type="button" class="eye" data-eye aria-label="About @' + esc(handle) + '">' + icon('eye') + '</button></div>';
+      const col = (key, title) => '<div><h3>' + title + '</h3>' + s.kinds.find(k => k.key === key).types.filter(t => t.mark).map(t => row(t.mark, 'data-ins', '<code>' + esc(t.mark) + '</code><span>' + esc(t.name) + '</span>', t.handle)).join('') + '</div>';
       // the ledger's own lists of what a reference can turn a post into: a form (@PostType), a question to an AI (@AIApps)
       const L = LEDGER.lists || {}, listCol = (l, note) => !l || !l.items.length ? '' : '<div><h3>' + coverIcon(l.cover, 'at') + ' ' + esc(l.name) + '</h3><p class="hint">' + esc(l.about || note) + '</p>'
-        + l.items.map(u => '<button type="button" data-insline="@' + esc(u.handle) + '"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '><code>@' + esc(u.handle) + '</code><span>' + esc(u.name) + '</span></button>').join('') + '</div>';
+        + l.items.map(u => row('@' + u.handle, 'data-insline', '<code class="h">@' + esc(u.handle) + '</code>', u.handle)).join('') + '</div>';
       box.innerHTML = '<p class="hint">A reference is @ or # followed by a name. One character in front says what kind of link it is. Choose one to insert it.</p><div class="gcols">' + col('mentions', 'To a person or source') + col('ideas', 'To a post')
         + listCol(L.forms, 'Reference one on a line of its own and the post asks its reader for that.') + listCol(L.ai, 'Reference one on a line of its own and it answers the post.') + '</div>';
       box.dataset.done = '1';
@@ -1448,12 +1452,14 @@
   const glHolds = () => !!gl.box && (gl.box.matches(':hover') || (!!gl.for && gl.for.matches(':hover')) || (!!peekBox && gl.box.contains(document.querySelector('[data-peek][aria-expanded=true]'))));      // a list opened from the card keeps the card
   const glLater = () => { clearTimeout(gl.gone); gl.gone = setTimeout(() => { if (!glHolds()) glClose(); }, 260); };
   const APP_HANDLES = () => new Set(Object.keys(APP_VIEWS).map(v => urlOf(v).slice(1)));
-  const glRef = t => { const a = t && t.closest && t.closest('a.at[href^="/@"], a.tag[href^="/"]'); if (!a || a.closest('.glance, .peek, #nav')) return null; const h = a.getAttribute('href'); return /^\/@?[A-Za-z0-9_]+$/.test(h) ? a : null; };
+  // what can be glanced at: a reference in a text (its link says which), and anything that names its subject in data-glance
+  const glName = a => a.dataset.glance ? (a.dataset.glance[0] === '@' ? '/' + a.dataset.glance : '/' + a.dataset.glance.slice(1)) : a.getAttribute('href');
+  const glRef = t => { const a = t && t.closest && t.closest('a.at[href^="/@"], a.tag[href^="/"], [data-glance]'); if (!a || a.closest('.glance, .peek, #nav')) return null; return /^\/@?[A-Za-z0-9_]+$/.test(glName(a)) ? a : null; };
   function glHtml(r) {
     if (!r) return '<p class="dim">This is no longer on the ledger.</p>';
     if (r.closed) return '<p class="dim">' + icon('lock') + ' #' + esc(r.post) + ' is open to some members only.</p>';
     if (r.user) return '<a class="glhead" href="/@' + esc(r.user) + '">' + avatar({ cover: r.cover, name: r.name, handle: r.user }) + '<span><b>' + esc(r.name) + '</b><small>@' + esc(r.user) + '</small></span></a>'
-      + (r.bio ? '<p class="glbio">' + rich(r.bio, []).html + '</p>' : '') + userStats({ handle: r.user, counts: r.counts }).replace('acts u', 'acts u gls');
+      + (r.bio ? '<p class="glbio">' + rich(r.bio, []).html + '</p>' : '') + userStats({ handle: r.user, counts: r.counts }).replace('acts u', 'acts u gls').replace(/<\/div>$/, statOf({ handle: r.user }, 'Mentions', 'mentions', r.counts.mentions, 'comment', H('Mentions')) + '</div>');
     const body = rich(r.text, r.known), pic = (r.files || [])[0];
     return '<a class="glhead" href="/@' + esc(r.author.handle) + '">' + avatar(r.author) + '<span><b>' + esc(r.author.name || r.author.handle) + '</b><small>@' + esc(r.author.handle) + ' · ' + ago(r.time) + '</small></span></a>'
       + '<a class="gltitle" href="/' + esc(r.post) + '"><b>' + esc(r.title) + '</b><small>#' + esc(r.post) + '</small></a>'
@@ -1464,7 +1470,7 @@
   async function glOpen(a) {
     if (gl.for === a && gl.box) return;
     glClose();
-    const href = a.getAttribute('href'), user = href.startsWith('/@'), name = href.slice(user ? 2 : 1), key = (user ? '@' : '#') + name.toLowerCase();
+    const href = glName(a), user = href.startsWith('/@'), name = href.slice(user ? 2 : 1), key = (user ? '@' : '#') + name.toLowerCase();
     if (!user && APP_HANDLES().has(name.toLowerCase())) return;                // a link to an app's page is not a post
     const box = document.createElement('div'); box.className = 'glance'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', (user ? '@' : '#') + name);
     box.innerHTML = '<p class="dim">Loading…</p>';
@@ -1490,7 +1496,13 @@
   document.addEventListener('focusin', e => { const a = glRef(e.target); if (a && a.matches(':focus-visible')) glOpen(a); else if (gl.box && !e.target.closest('.glance, .peek')) glClose(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && gl.box && !peekBox) glClose(); });
   window.addEventListener('popstate', glClose);
-  document.addEventListener('click', e => { if (gl.box && !e.target.closest('.glance, .peek')) glClose(); else if (gl.box && e.target.closest('.glance a, .glance [data-seq]')) setTimeout(glClose, 0); }, true);
+  document.addEventListener('click', e => {                 // the eye at the end of a row: the same card, for a screen with nothing to hover with
+    const eye = e.target.closest('[data-eye]'); if (!eye) return;
+    e.preventDefault(); e.stopPropagation();
+    const of = eye.parentElement.querySelector('[data-glance]'); if (!of) return;
+    if (gl.for === of && gl.box) glClose(); else glOpen(of);
+  }, true);
+  document.addEventListener('click', e => { if (e.target.closest('[data-eye]')) return; if (gl.box && !e.target.closest('.glance, .peek')) glClose(); else if (gl.box && e.target.closest('.glance a, .glance [data-seq]')) setTimeout(glClose, 0); }, true);
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-peek]');
     if (b) { if (sel.on) return; e.preventDefault(); e.stopPropagation(); return peekOpen(b); }

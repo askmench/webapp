@@ -874,7 +874,8 @@ const api = {
       const [u] = await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE lower(handle) = lower($1)`, [String(args.user).replace(/^@/, '')]);
       if (!u) return null;
       const bio = String(u.bio || '').trim();
-      return { user: u.handle, name: u.name || u.handle, cover: u.cover || '', bio: bio.length > 280 ? bio.slice(0, 279).trimEnd() + '…' : bio, counts: (await countsOf([u.id], admin)).get(Number(u.id)) || { followers: 0, following: 0, posts: 0 } };
+      return { user: u.handle, name: u.name || u.handle, cover: u.cover || '', bio: bio.length > 280 ? bio.slice(0, 279).trimEnd() + '…' : bio,
+        counts: { ...((await countsOf([u.id], admin)).get(Number(u.id)) || { followers: 0, following: 0, posts: 0 }), mentions: Number((await q(`SELECT count(*) AS n ${api.mentionsOf(admin, mine)}`, [u.id, LIMITS]))[0].n) } };
     }
     if (!args.post) return null;
     const [r] = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(args.post).replace(/^#/, ''), LIMITS]);
@@ -920,9 +921,16 @@ const api = {
         const cards = await present(await q(`SELECT ${CARD} FROM mench.posts p WHERE p.creator = $1 AND ${seen} AND $2::bigint[] IS NOT NULL ORDER BY p.id DESC LIMIT ${TOP}`, [u.id, LIMITS]));
         return { count: Number(n), rows: cards.map(c => ({ post: c.hashtag, title: c.title || '#' + c.hashtag, time: c.time })) };
       }
+      if (what === 'mentions') {                             // the posts that mention this user, as this reader may open them: the count and the list are one question
+        const base = api.mentionsOf(admin, mine);
+        const [{ n }] = await q(`SELECT count(*) AS n ${base}`, [u.id, LIMITS]);
+        const cards = await present(await q(`SELECT ${CARD} ${base} ORDER BY l.id DESC LIMIT ${TOP}`, [u.id, LIMITS]));
+        return { count: Number(n), rows: cards.map(c => ({ post: c.hashtag, title: c.title || '#' + c.hashtag, by: c.author.handle, cover: c.author.cover, name: c.author.name, time: c.time })) };
+      }
     }
     return null;
   },
+  mentionsOf: (admin, mine) => `FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.type = ${T.mention} AND l.user_out IS NULL AND l.post_out IS NULL AND ${admin ? 'TRUE' : `(${OPEN.replace('$L', '$2')} OR p.creator = ${Number(mine)})`} AND $2::bigint[] IS NOT NULL`,
   // A post and everything it leads to, each post once, in reading order: the old "json" and "doc" apps.
   // A post the reader may not open is named but not shown, and nothing beyond it is followed.
   async tree(site, tag, me) {

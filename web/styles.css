@@ -275,10 +275,15 @@ code.dim { font: 400 12.5px/1.6 var(--mono); }
 .guide .hint { margin: 0 0 4px; }
 .gcols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; }
 .guide h3 { margin: 10px 0 4px; font-size: 14px; font-weight: 500; color: var(--muted); }
-.guide button { display: grid; grid-template-columns: 38px minmax(0, 1fr); column-gap: 8px; align-items: center; width: 100%; padding: 5px 6px; border-radius: 9px; text-align: left; }
-.guide button:hover { background: var(--hover); }
-.guide button code { grid-row: span 2; text-align: center; font: 500 14px/1.2 var(--mono); }
-.guide button i { font-style: normal; font-size: 12.5px; color: var(--muted); }
+.gref { display: flex; align-items: center; gap: 2px; }
+.gref > button:first-child { flex: 1; min-width: 0; display: grid; grid-template-columns: 38px minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 6px; border-radius: 9px; text-align: left; }
+.gref > button:first-child:has(code.h) { grid-template-columns: minmax(0, 1fr); }
+.gref > button:hover { background: var(--hover); }
+.gref code { text-align: center; font: 500 14px/1.2 var(--mono); }
+.gref code.h { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gref span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gref .eye { flex: none; width: 36px; height: 36px; display: none; place-items: center; border-radius: 50%; color: var(--muted); }
+@media (hover: none) { .gref .eye { display: grid; } }
 @media (max-width: 520px) { .gcols { grid-template-columns: 1fr; } }
 
 /* ---------- a post's references, a profile's lists ---------- */
