@@ -13,7 +13,7 @@
 'use strict';
 
 const TYPE = { like: 42292, save: 12896, follow: 3453406, subscribe: 32486, mute: 42580, block: 3484679,
-  reportUser: 3464720, reportPost: 3464734, reply: 31834, privateReply: 1734047, notes: 42337, seenUser: 44176 };
+  reportUser: 3464720, reportPost: 3464734, reply: 31834, privateReply: 1734047, notes: 42337, seenUser: 44176, seenPost: 1309378 };      // @UserSeen "View User" and @CreatorView "View Post"
 const ON_POST = { like: TYPE.like, save: TYPE.save }, ON_USER = { follow: TYPE.follow, subscribe: TYPE.subscribe, mute: TYPE.mute, block: TYPE.block };
 // Links a member places on themselves with a press. They say what the member wants to see, never what the member may
 // open: being "under" a user in this way does not pass a post's limits (see walk.js).
@@ -51,6 +51,34 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN }) => {
     [site.id, me.id, type, c.user_in ?? null, c.user_out ?? null, c.post_in ?? null, c.post_out ?? null]);
   const voidAll = async (run, site, me, ids) => { for (const id of ids) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, id]); return ids.length; };
   const IS_OPEN = OPEN.replace('$L', '$2');
+
+  // A member opened a profile or a post's page: one link, as the ledger shapes them. View User places the viewer under
+  // the user seen (as Follow does); View Post is the member on the post. Opening the same one again within half an hour
+  // is the same visit and writes nothing. A member's own profile is not a view. Never refused: a view that cannot be
+  // written (no such page, a post behind a limit, too many in an hour) is simply not written.
+  const looked = new Map();
+  async function seen(site, me, body) {
+    if (!me) throw new Refuse('Sign in first');
+    const now = Date.now(), log = (looked.get(me.id) || []).filter(t => now - t < 3600000);
+    if (log.length >= 600) return { ok: true, chains: 0 };
+    if (looked.size > 5000) looked.clear();
+    looked.set(me.id, [...log, now]);
+    return write(async run => {
+      const recent = `AND EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = l.id AND c.time > now() - interval '30 minutes')`;
+      if (body.user) {
+        const [u] = await run(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [String(body.user).replace(/^@/, '')]);
+        if (!u || N(u.id) === me.id) return { ok: true, chains: 0 };
+        if ((await run(`SELECT 1 FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.user_out = $3 AND l.post_in IS NULL AND l.post_out IS NULL ${recent} LIMIT 1`, [TYPE.seenUser, u.id, me.id])).length) return { ok: true, chains: 0 };
+        await add(run, site, me, TYPE.seenUser, { user_in: u.id, user_out: me.id });
+        return { ok: true, chains: 1 };
+      }
+      const [p] = await run(`SELECT p.id, p.creator, (${IS_OPEN}) AS open FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(body.post || '').replace(/^#/, ''), LIMITS]);
+      if (!p || (!p.open && N(p.creator) !== me.id && !me.admin)) return { ok: true, chains: 0 };
+      if ((await run(`SELECT 1 FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.post_in = $3 ${recent} LIMIT 1`, [TYPE.seenPost, me.id, p.id])).length) return { ok: true, chains: 0 };
+      await add(run, site, me, TYPE.seenPost, { user_in: me.id, post_in: p.id });
+      return { ok: true, chains: 1 };
+    });
+  }
 
   // Press, or press again. `on` says which, when the page knows; without it the press flips what is there.
   async function act(site, me, body) {
@@ -165,5 +193,5 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN }) => {
     return { reports: rows.map(r => ({ id: String(r.id), time: r.time, hashtag: r.hashtag, title: named(r.title, names), by: { handle: r.by_handle, name: r.by_name || '' }, about: r.about_user ? '@' + r.about_user : r.about_post ? '#' + r.about_post : 'something that was removed' })) };
   }
 
-  return { TYPE, SELF, PUBLIC_REPLIES, Refuse, act, mine, around, hidden, guard, report, reports };
+  return { TYPE, seen, SELF, PUBLIC_REPLIES, Refuse, act, mine, around, hidden, guard, report, reports };
 };

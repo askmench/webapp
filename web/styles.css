@@ -923,3 +923,17 @@ dialog.fx :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; 
 .acts { max-width: 500px; }
 .acts:not(.u) { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-items: start; }      /* five places of one width, so every row lines up with the next */
 .acts .actb.seq:hover { color: var(--blue); }
+
+/* a glance: the card over a hovered reference */
+.glance { position: absolute; z-index: 39; width: min(340px, calc(100vw - 16px)); padding: 14px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 34px rgba(0, 0, 0, .2); font-size: 14px; }
+.glance > p { margin: 0; }
+.glhead { display: flex; align-items: center; gap: 10px; color: inherit; }
+.glhead .av { width: 44px; height: 44px; font-size: 17px; flex: none; }
+.glhead span:last-child, .gltitle { display: grid; min-width: 0; }
+.glhead b, .glhead small, .gltitle small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.glhead b { font-size: 15px; } .glhead small, .gltitle small { color: var(--muted); font-size: 13px; }
+.glhead:hover b, .gltitle:hover b { text-decoration: underline; }
+.gltitle { margin-top: 10px; color: inherit; } .gltitle b { font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
+.glance .glbio { margin: 8px 0 0; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; white-space: pre-line; }
+.glpic { display: block; width: 100%; max-height: 150px; object-fit: cover; border-radius: 12px; margin-top: 10px; }
+.glance .acts.gls { display: flex; gap: 18px; justify-content: flex-start; max-width: none; margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }

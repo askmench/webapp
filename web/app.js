@@ -1439,6 +1439,58 @@
           + all);
     place();
   }
+  /* ---------- a glance: the card that opens over a reference ----------
+     Resting the pointer on an @user or a #post anywhere (or reaching it with the keyboard) opens a small card: who or what
+     it is, and its numbers. Each number is a button that opens its first eight, as everywhere else, so a reader can look
+     at a user's followers or a post's replies without leaving the page they are reading. */
+  const gl = { box: null, for: null, wait: 0, gone: 0, memo: new Map() };
+  const glClose = () => { clearTimeout(gl.wait); clearTimeout(gl.gone); if (gl.box) { if (peekBox && gl.box.contains(document.querySelector('[data-peek][aria-expanded=true]'))) peekClose(); gl.box.remove(); gl.box = null; gl.for = null; } };
+  const glHolds = () => !!gl.box && (gl.box.matches(':hover') || (!!gl.for && gl.for.matches(':hover')) || (!!peekBox && gl.box.contains(document.querySelector('[data-peek][aria-expanded=true]'))));      // a list opened from the card keeps the card
+  const glLater = () => { clearTimeout(gl.gone); gl.gone = setTimeout(() => { if (!glHolds()) glClose(); }, 260); };
+  const APP_HANDLES = () => new Set(Object.keys(APP_VIEWS).map(v => urlOf(v).slice(1)));
+  const glRef = t => { const a = t && t.closest && t.closest('a.at[href^="/@"], a.tag[href^="/"]'); if (!a || a.closest('.glance, .peek, #nav')) return null; const h = a.getAttribute('href'); return /^\/@?[A-Za-z0-9_]+$/.test(h) ? a : null; };
+  function glHtml(r) {
+    if (!r) return '<p class="dim">This is no longer on the ledger.</p>';
+    if (r.closed) return '<p class="dim">' + icon('lock') + ' #' + esc(r.post) + ' is open to some members only.</p>';
+    if (r.user) return '<a class="glhead" href="/@' + esc(r.user) + '">' + avatar({ cover: r.cover, name: r.name, handle: r.user }) + '<span><b>' + esc(r.name) + '</b><small>@' + esc(r.user) + '</small></span></a>'
+      + (r.bio ? '<p class="glbio">' + rich(r.bio, []).html + '</p>' : '') + userStats({ handle: r.user, counts: r.counts }).replace('acts u', 'acts u gls');
+    const body = rich(r.text, r.known), pic = (r.files || [])[0];
+    return '<a class="glhead" href="/@' + esc(r.author.handle) + '">' + avatar(r.author) + '<span><b>' + esc(r.author.name || r.author.handle) + '</b><small>@' + esc(r.author.handle) + ' · ' + ago(r.time) + '</small></span></a>'
+      + '<a class="gltitle" href="/' + esc(r.post) + '"><b>' + esc(r.title) + '</b><small>#' + esc(r.post) + '</small></a>'
+      + (r.text ? '<p class="glbio">' + body.html + '</p>' : '') + (pic && pic.kind !== 'video' ? '<img class="glpic" src="' + esc(pic.url) + '" alt="" loading="lazy">' : '')
+      + '<div class="acts gls">' + (r.counts.next ? '<span class="actg"><button type="button" class="actb seq" data-seq="' + esc(r.post) + '" title="Sequence" aria-label="' + n(r.counts.next) + ' follow. See the tree">' + icon('play') + '<b>' + num(r.counts.next) + '</b></button></span>' : '')
+      + [['replies', 'comment', 'PublicReply'], ['likes', 'heart', 'VoteUp'], ['views', 'chart-bar', 'Views'], ['saves', 'bookmark', 'Save']].map(([what, ic, word]) => '<span class="actg"><span class="acti">' + icon(ic) + '</span>' + countOf({ hashtag: r.post }, what, r.counts[what], W(word), '') + '</span>').join('') + '</div>';
+  }
+  async function glOpen(a) {
+    if (gl.for === a && gl.box) return;
+    glClose();
+    const href = a.getAttribute('href'), user = href.startsWith('/@'), name = href.slice(user ? 2 : 1), key = (user ? '@' : '#') + name.toLowerCase();
+    if (!user && APP_HANDLES().has(name.toLowerCase())) return;                // a link to an app's page is not a post
+    const box = document.createElement('div'); box.className = 'glance'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', (user ? '@' : '#') + name);
+    box.innerHTML = '<p class="dim">Loading…</p>';
+    const over = a.closest('dialog[open]'); (over || document.body).appendChild(box); if (over) box.style.position = 'fixed';
+    gl.box = box; gl.for = a;
+    const place = () => { const r = a.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight; let x = Math.min(window.innerWidth - w - 8, Math.max(8, r.left)), y = r.bottom + 6; if (y + h > window.innerHeight - 8 && r.top - h - 6 > 8) y = r.top - h - 6;
+      box.style.left = (x + (over ? 0 : window.scrollX)) + 'px'; box.style.top = (y + (over ? 0 : window.scrollY)) + 'px'; };
+    place();
+    box.addEventListener('mouseenter', () => clearTimeout(gl.gone)); box.addEventListener('mouseleave', glLater);
+    let hit = gl.memo.get(key);
+    if (!hit || Date.now() - hit.at > 60000) { let r = null, ok = true; try { r = await get('/api/glance?' + (user ? 'user=' : 'post=') + encodeURIComponent(name)); } catch (e) { ok = false; } hit = { at: ok ? Date.now() : 0, r }; if (gl.memo.size > 300) gl.memo.clear(); gl.memo.set(key, hit); }
+    if (gl.box !== box) return;
+    box.innerHTML = glHtml(hit.r); place();
+  }
+  document.addEventListener('mouseover', e => {
+    if (!window.matchMedia('(hover: hover)').matches) return;
+    const a = glRef(e.target);
+    if (!a) return;
+    clearTimeout(gl.gone); if (gl.for === a) return;
+    clearTimeout(gl.wait); gl.wait = setTimeout(() => { if (a.matches(':hover') && document.contains(a)) glOpen(a); }, 380);
+  });
+  document.addEventListener('mouseout', e => { const a = glRef(e.target); if (a) { clearTimeout(gl.wait); if (gl.for === a) glLater(); } });
+  document.addEventListener('focusin', e => { const a = glRef(e.target); if (a && a.matches(':focus-visible')) glOpen(a); else if (gl.box && !e.target.closest('.glance, .peek')) glClose(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && gl.box && !peekBox) glClose(); });
+  window.addEventListener('popstate', glClose);
+  document.addEventListener('click', e => { if (gl.box && !e.target.closest('.glance, .peek')) glClose(); else if (gl.box && e.target.closest('.glance a, .glance [data-seq]')) setTimeout(glClose, 0); }, true);
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-peek]');
     if (b) { if (sel.on) return; e.preventDefault(); e.stopPropagation(); return peekOpen(b); }
@@ -2019,6 +2071,8 @@
   async function render() {
     const [name, arg] = route(), mine = ++turn, said = heard = [];
     closeDd();
+    // a member's visit to a profile or a post is written to the ledger, once per arrival: drawing the same page again is not another visit
+    if (ME && (name === 'post' || name === 'user') && arg) { const at = name + ':' + String(arg).toLowerCase(); if (at !== render.at) { render.at = at; post('/api/seen', name === 'user' ? { user: String(arg).split('?')[0] } : { post: String(arg).split('?')[0] }).catch(() => {}); } } else render.at = '';
     ask('/api/pulse').then(p => { if (p && mine === turn) pulseSeen = p.v; });       // read as the page starts to load, so a change made meanwhile is not missed
     clearInterval(live); live = 0; ready = null;
     for (const g of [grove, aboutGrove]) if (g.stop) g.stop(); // a tree stops listening when its page is left or drawn again

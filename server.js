@@ -43,7 +43,7 @@ const signer = () => passKey || (passKey = pass.keyFrom(process.env.MENCH_SECRET
 const ADMINS = new Set(String(process.env.ADMINS || '').split(',').map(x => Number(x.trim())).filter(n => n > 0));
 
 // Type ids are users on the ledger. These are the ones the read side needs to know by name.
-const T = { next: 4228, mention: 31835, pin: 34513, start: 4235, startUser: 4235, cont: 4559, choose: 7712, agree: 42292, save: 12896, reply: 31834,
+const T = { seen: 1309378, next: 4228, mention: 31835, pin: 34513, start: 4235, startUser: 4235, cont: 4559, choose: 7712, agree: 42292, save: 12896, reply: 31834,
   domains: 14870, background: 28621, single: 6684, multi: 7231, text: 6683, required: 28239,
   // groups the sheet of a post reads: the types that mean a member went through a post, the kinds of number a column adds up,
   // the references that make a post or a user a column, and the apps (an app is not a column)
@@ -233,7 +233,7 @@ async function present(rows) {
       known: [...known],                                       // the references in the text that exist, so the page links those and nothing else
       files: shows.get(String(r.id)) || [],
       time: r.time, author: { id: Number(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' },
-      counts: { views: n(T.start) + n(T.cont), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply) }, pinned: !!r.pinned, limited: r.open === false,
+      counts: { views: n(T.start) + n(T.cont) + n(T.seen), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply) }, pinned: !!r.pinned, limited: r.open === false,
       via: r.via ? viaOf(r.via) : undefined,
       link: r.said !== undefined && r.link ? String(r.link) : undefined,                                    // the link this card is listed by, where it can carry a value
       said: r.said && !seal.isSealed(r.said) ? String(r.said) : undefined, sealed: r.said && seal.isSealed(r.said) ? true : undefined };
@@ -737,7 +737,7 @@ const api = {
     typeTree = await pub.types(q);
     const own = !!me && me.id === Number(u.id), admin = !!me && ADMINS.has(me.id), every = own || admin, mine = me ? me.id : 0;
     const set = await legend(), PER = set.perPage, K = pub.KIND, kindTypes = key => typeTree.kinds.find(k => k.key === key).types.map(t => t.id);
-    const listed = async id => (await under(id)).map(x => x.id);
+    const listed = async id => (await under(id)).map(x => x.id).filter(t => t !== social.TYPE.seenUser);      // a visit is not a place under a user: View User links stay out of who is above and under
     const IS_OPEN = OPEN.replace('$L', '$3'), SEEN = admin ? '$3::bigint[] IS NOT NULL' : `(${IS_OPEN} OR p.creator = ${Number(mine)})`, ALL = '$2::bigint[] IS NOT NULL AND $3::bigint[] IS NOT NULL';
     // what the code knows how to list: who may see it, what it is made of ($1 the user, $2 the entry's types, $3 the types that limit a post), and its order
     const KNOWN = {
@@ -866,6 +866,23 @@ const api = {
   // A look behind one of the numbers on a card or a row: the first eight of what it counts, with where the whole list is.
   // Each list keeps the rule of its full page: replies, followers, followings and a user's posts are for everyone;
   // who liked, saved or viewed a post is for its author and administrators, so anyone else is told the number alone.
+  // A user or a post at a glance, for the card that opens when a reference is hovered: who or what it is, and the
+  // numbers whose lists open from there. A post behind a limit says only that it is limited.
+  async glance(site, args, me) {
+    const mine = me ? me.id : 0, admin = !!me && ADMINS.has(me.id);
+    if (args.user) {
+      const [u] = await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE lower(handle) = lower($1)`, [String(args.user).replace(/^@/, '')]);
+      if (!u) return null;
+      const bio = String(u.bio || '').trim();
+      return { user: u.handle, name: u.name || u.handle, cover: u.cover || '', bio: bio.length > 280 ? bio.slice(0, 279).trimEnd() + '…' : bio, counts: (await countsOf([u.id], admin)).get(Number(u.id)) || { followers: 0, following: 0, posts: 0 } };
+    }
+    if (!args.post) return null;
+    const [r] = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(args.post).replace(/^#/, ''), LIMITS]);
+    if (!r) return null;
+    if (!r.open && Number(r.creator) !== mine && !admin) return { post: r.hashtag, closed: true };
+    const [c] = await present([r]), text = String(c.text || '');
+    return { post: c.hashtag, id: c.id, title: c.title || '#' + c.hashtag, text: text.length > 280 ? text.slice(0, 279).trimEnd() + '…' : text, known: c.known, author: c.author, time: c.time, counts: c.counts, files: (c.files || []).slice(0, 1), own: Number(r.creator) === mine || admin };
+  },
   async peek(site, args, me) {
     const mine = me ? me.id : 0, admin = !!me && ADMINS.has(me.id), what = String(args.what || ''), TOP = 8;
     const users = rows => rows.map(r => ({ user: r.handle, name: r.name || r.handle, cover: r.cover || '', time: r.time }));
@@ -878,7 +895,7 @@ const api = {
         const cards = (await present(rows.filter(r => r.open || admin || Number(r.creator) === mine))).slice(0, TOP);
         return { count: social.PUBLIC_REPLIES.reduce((sum, t) => sum + Number(st[t] || 0), 0), rows: cards.map(c => ({ post: c.hashtag, title: c.title || '#' + c.hashtag, by: c.author.handle, cover: c.author.cover, name: c.author.name, time: c.time })) };
       }
-      const types = what === 'likes' ? [T.agree] : what === 'saves' ? [T.save] : what === 'views' ? [T.start, T.cont] : null;
+      const types = what === 'likes' ? [T.agree] : what === 'saves' ? [T.save] : what === 'views' ? [T.start, T.cont, T.seen] : null;
       if (!types) return null;
       const count = types.reduce((sum, t) => sum + Number(st[t] || 0), 0);
       if (!own) return { count, rows: [], closed: true };
@@ -997,7 +1014,7 @@ const api = {
     const like = x => x.replace(/[\\%_]/g, '\\$&') + '%', compact = words.join(''), pre = like(s), cpre = like(compact);
     const tq = words.map(w => w + ':*').join(' & '), id = /^\d{1,15}$/.test(s) ? s : null, long = compact.length >= 3;
     const U = `u.id, u.handle, u.name, u.cover, left(coalesce(u.bio, ''), 160) AS bio, (SELECT count(*) FROM mench.posts c WHERE c.creator = u.id) AS posts`;
-    const VIEWS = `coalesce((p.stats->>'${T.start}')::bigint, 0) + coalesce((p.stats->>'${T.cont}')::bigint, 0)`;
+    const VIEWS = `coalesce((p.stats->>'${T.start}')::bigint, 0) + coalesce((p.stats->>'${T.cont}')::bigint, 0) + coalesce((p.stats->>'${T.seen}')::bigint, 0)`;
     const posts = (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60) => q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, lower(${TITLE('p.body')}) AS low
       FROM (SELECT p.id, ${tier} AS tier FROM mench.posts p WHERE ${where} ORDER BY ${order} LIMIT ${limit}) x JOIN mench.posts p ON p.id = x.id
       WHERE (${OPEN.replace('$L', '$1')} OR p.creator = $2 OR $3)`, [LIMITS, mine, admin, ...args]);
@@ -1029,7 +1046,7 @@ const api = {
     // one row for each, in its best tier; within a tier the busiest and most viewed first
     const best = (rows, weight) => { const m = new Map(); for (const r of rows) { const k = String(r.id), had = m.get(k); if (!had || Number(r.tier) > Number(had.tier)) m.set(k, r); }
       return [...m.values()].sort((a, b) => Number(b.tier) - Number(a.tier) || weight(b) - weight(a) || Number(b.id) - Number(a.id)); };
-    const views = r => Number((r.stats || {})[T.start] || 0) + Number((r.stats || {})[T.cont] || 0);
+    const views = r => Number((r.stats || {})[T.start] || 0) + Number((r.stats || {})[T.cont] || 0) + Number((r.stats || {})[T.seen] || 0);
     out.users = best(out.users, r => Number(r.posts)).slice(0, nU).map(u => ({ id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: String(u.bio || '').split('\n')[0], posts: Number(u.posts) }));
     if (full) { const cs = await countsOf(out.users.map(u => u.id), admin); out.users = out.users.map(u => ({ ...u, counts: cs.get(u.id) })); }      // on the search page a user shows its counts, as a post does
     const cards = await present(best(out.posts, views).slice(0, nP));
@@ -1569,6 +1586,11 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
+        if (url === '/api/seen') {                                                    // a member opened a profile or a post: written as View User or View Post
+          if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
+          const done = await social.seen(site, me, body); if (done.chains) beat.at = 0;
+          return json(res, 200, done);
+        }
         if (url === '/api/act' || url === '/api/report') {                            // one press: like, save, follow, subscribe, mute, block; and a report
           if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
           try {
@@ -1644,7 +1666,7 @@ http.createServer(async (req, res) => {
       if (name === 'saved' && !me) return json(res, 401, { error: 'Sign in first' });
       const out = url === '/ledger.json' ? await api.ledger()
         : name === 'saved' ? await api.saved(me, arg('before'))
-        : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await api.feed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
+        : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await api.feed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
         : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me) : name === 'discover' ? await api.discover(site, rest.join('/'), me)

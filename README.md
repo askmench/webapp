@@ -144,7 +144,18 @@ At start the server writes one one-pixel picture to the bucket and says in its l
 
 A post and everything it leads to is read level by level to its whole depth, each post once however many ways lead to it, up to 2,000 posts (`TREE_MOST` in `server.js`). That is what the Tree Map, `/doc/hashtag`, `/json/hashtag` and `GET /api/tree/hashtag` show. A tree that is cut off says so.
 
-## Focus: walking a tree
+## A glance, and visits
+
+Resting the pointer on an `@user` or a `#post` anywhere, or reaching it with the keyboard, opens a small card (`GET /api/glance`): who or what it is, the start of its text, and its numbers. Each number is a button that opens its first eight, so a reader can look through a user's followers or a post's replies without leaving the page.
+
+When a signed-in member opens a profile or a post's page, the visit is written to the ledger by that member (`POST /api/seen`):
+
+| Link | Shape |
+| --- | --- |
+| `@UserSeen` View User | the viewer placed under the user seen (`user_in` the user, `user_out` the viewer) |
+| `@CreatorView` View Post | the member on the post (`user_in` the member, `post_in` the post) |
+
+The same page opened again within half an hour is the same visit. A member's own profile, a glance, and a visitor write nothing. View Post counts among a post's views, as the ledger lists it under `@Views`. View User is kept out of the lists of who is above and under a user.
 
 A post that leads somewhere, or asks something, has one button: **Start** (`@start`) on the first post of a tree, **Next** (`@NextStep`) further in. It opens focus: the menu and the page step out of the way and one post fills the screen.
 
