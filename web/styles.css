@@ -942,3 +942,45 @@ dialog.fx :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; 
 .glance .glbio { margin: 8px 0 0; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; white-space: pre-line; }
 .glpic { display: block; width: 100%; max-height: 150px; object-fit: cover; border-radius: 12px; margin-top: 10px; }
 .glance .acts.gls { display: flex; gap: 18px; justify-content: flex-start; max-width: none; margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
+
+/* ---------- name search: one box, two halves ---------- */
+.ns { padding: 18px 16px 40px; }
+.nsbar { max-width: 620px; margin: 6px auto 22px; display: grid; gap: 12px; justify-items: center; }
+.nsbar .field { width: 100%; height: 56px; padding: 0 22px; border-radius: 28px; font-size: 20px; font-family: var(--mono); text-align: center; }
+.nsk { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--soft); }
+.nsk button { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 16px; border-radius: 999px; font-weight: 600; font-size: 14px; color: var(--muted); }
+.nsk button[aria-pressed="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, .14); }
+.nscols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid var(--line); }
+.nsside { padding: 16px 16px 0; min-width: 0; }
+.nsside + .nsside { border-left: 1px solid var(--line); }
+.nsside h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 17px; }
+.nsside h2 b { margin-left: auto; font: 500 13px/1 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.nsv { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 14px; border: 1.5px solid var(--line); margin-bottom: 14px; overflow-wrap: anywhere; }
+.nsv > svg, .nsv > i { flex: none; margin-top: 3px; }
+.nsv span { display: grid; gap: 2px; min-width: 0; }
+.nsv b { font-family: var(--mono); }
+.nsv small { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+.nsv.free { border-color: #1a9f53; background: color-mix(in srgb, #1a9f53 9%, transparent); } .nsv.free > svg, .nsv.free > i { color: #1a9f53; }
+.nsv.taken { border-color: var(--line); background: var(--soft); }
+.nsv.no { border-color: var(--red); } .nsv.no > svg, .nsv.no > i { color: var(--red); }
+.nsnote { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.nsl { display: grid; }
+.nsr { display: flex; align-items: center; gap: 10px; padding: 7px 6px; border-radius: 10px; color: inherit; min-width: 0; }
+.nsr:hover { background: var(--hover); }
+.nsr .av { width: 34px; height: 34px; font-size: 14px; flex: none; }
+.nsr span:last-child { display: grid; min-width: 0; }
+.nsr b { font: 600 14px/1.3 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nsr small { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nsr mark { background: color-mix(in srgb, var(--yellow) 55%, transparent); color: inherit; border-radius: 3px; }
+@media (max-width: 560px) { .ns { padding: 12px 0 30px; } .nsbar { padding: 0 12px; } .nsbar .field { font-size: 17px; height: 50px; } .nsside { padding: 12px 8px 0; } .nsr .av { display: none; } .nsk button { padding: 0 12px; } .nsv { padding: 10px; gap: 8px; } }
+
+/* a question at the foot of the window, before something is taken back */
+dialog.sheet { margin: auto auto 0; width: min(100vw, 460px); max-width: 100vw; padding: 20px 20px max(20px, env(safe-area-inset-bottom)); border: 0; border-radius: 20px 20px 0 0; background: var(--bg); color: var(--ink); box-shadow: 0 -10px 40px rgba(0, 0, 0, .25); animation: sheetup .2s ease-out; }
+dialog.sheet::backdrop { background: rgba(0, 0, 0, .4); }
+dialog.sheet .q { margin: 0 0 4px; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+dialog.sheet .dim { margin: 0; }
+dialog.sheet .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+dialog.sheet .btn { min-height: 46px; justify-content: center; }
+dialog.sheet .btn.danger { background: var(--red); color: #fff; border-color: var(--red); }
+@keyframes sheetup { from { transform: translateY(30px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { dialog.sheet { animation: none; } }

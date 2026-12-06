@@ -21,9 +21,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { explore: 'Search', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass' };
+  const APP_VIEWS = { explore: 'Search', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['explore', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['explore', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
@@ -185,6 +185,19 @@
       if (b && list.includes(Number(r.dataset.pid))) setPressed(b, true);
     }
   }
+  // Taking something back is asked first, in a sheet at the foot of the window: the question, a button that does it, and
+  // a way out. Answers true only for the button; Escape, the backdrop and Cancel all mean no.
+  function sure(question, doIt, note) {
+    return new Promise(done => {
+      const d = document.createElement('dialog'); d.className = 'sheet'; d.setAttribute('aria-label', question);
+      d.innerHTML = '<p class="q">' + esc(question) + '</p>' + (note ? '<p class="dim">' + esc(note) + '</p>' : '') + '<div class="row"><button type="button" class="btn line" data-no>Cancel</button><button type="button" class="btn danger" data-yes>' + esc(doIt) + '</button></div>';
+      let said = false; const end = yes => { if (said) return; said = true; d.close(); d.remove(); done(yes); };
+      d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-no]')) end(false); else if (e.target.closest('[data-yes]')) end(true); });
+      d.addEventListener('cancel', e => { e.preventDefault(); end(false); });
+      document.body.appendChild(d); d.showModal(); d.querySelector('[data-no]').focus();
+    });
+  }
+  const UNDO = { follow: 'Unfollow', subscribe: 'Unsubscribe' };      // what stopping each is called
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
@@ -192,6 +205,7 @@
     if (!ME) return go(urlOf('login'));
     if (b.disabled) return;
     const verb = b.dataset.act, was = b.getAttribute('aria-pressed') === 'true';
+    if (was && UNDO[verb] && b.dataset.user && !(await sure(UNDO[verb] + ' @' + b.dataset.user + '?', UNDO[verb], 'You can follow again at any time.'))) return;
     b.disabled = true;
     try {
       const r = await post('/api/act', { verb, post: b.dataset.post, user: b.dataset.user, on: !was });
@@ -350,6 +364,7 @@
     const entry = entryOf(c.k, does);
     try {
       if (does === 'subscribe' || does === 'mute' || does === 'block') {
+        if (does === 'subscribe' && c.rel && c.rel.subscribe && !(await sure('Unsubscribe from @' + c.user + '?', 'Unsubscribe'))) return;
         const r = await post('/api/act', { verb: does, user: c.user, on: !(c.rel && c.rel[does]) });
         if (!r.ok) return toast(r.error || 'That did not work. Try again');
         toast(W(EXTRA_WORD[does]) + (r.on ? ': on' : ': off'));
@@ -1868,6 +1883,34 @@
   document.addEventListener('click', e => { const b = e.target.closest('[data-seq]'); if (b && !busy()) { e.preventDefault(); e.stopPropagation(); treeMap({ name: W('TreeMap'), cover: '' }, b.dataset.seq); } }, true);
   document.addEventListener('click', e => { const b = e.target.closest('[data-focus]'); if (b && !busy()) { e.preventDefault(); e.stopPropagation(); focusOpen(b.dataset.focus, b.dataset.pickFirst || ''); } }, true);
 
+  /* ---------- name search ---------- */
+  const markIn = (text, part) => { const i = text.toLowerCase().indexOf(part.toLowerCase()); return i < 0 ? esc(text) : esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + part.length)) + '</mark>' + esc(text.slice(i + part.length)); };
+  function namesHtml(r) {
+    const side = (key, sign, word, s) => {
+      const headline = '<h2>' + pic(key, key === 'users' ? 'at' : 'hashtag') + '<span>' + esc(W(key)) + '</span>' + (s ? '<b>' + n(s.count) + '</b>' : r.totals ? '<b>' + n(r.totals[key]) + '</b>' : '') + '</h2>';
+      if (!r.name) return headline + '<p class="nsnote">' + (r.totals ? n(r.totals[key]) + ' ' + word + ' are taken. Type a name to see whether yours is.' : '') + '</p>';
+      if (!s) return headline + '<p class="nsnote">Not looked up: the search is set to ' + esc(W(key === 'users' ? 'posts' : 'users')) + ' only.</p>';
+      const name = sign + r.name, there = s.taken;
+      const verdict = !r.valid ? '<div class="nsv no">' + icon('times') + '<span><b>' + esc(sign + r.q) + '</b> cannot be a ' + (key === 'users' ? 'handle' : 'hashtag') + '<small>' + esc(r.why) + '</small></span></div>'
+        : there ? '<div class="nsv taken">' + icon('lock') + '<span><b>' + esc(sign + (there.handle || there.hashtag)) + '</b> is taken<small>' + (key === 'users' ? (there.app ? 'An app: its page is /' + esc(there.handle.toLowerCase()) : esc(there.name)) : there.limited && !there.title ? 'A post open to some members only' : esc(there.title || '') + ' · @' + esc(there.by)) + '</small></span></div>'
+        : '<div class="nsv free">' + icon('check') + '<span><b>' + esc(name) + '</b> is available<small>No ' + (key === 'users' ? 'user holds this handle' : 'post holds this hashtag') + '.</small></span></div>';
+      const rows = s.rows.map(x => key === 'users'
+        ? '<a class="nsr" href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '">' + avatar({ cover: x.cover, name: x.name, handle: x.handle }) + '<span><b>@' + markIn(x.handle, r.name) + '</b><small>' + esc(x.name) + (x.app ? ' · app' : '') + '</small></span></a>'
+        : '<a class="nsr" href="/' + esc(x.hashtag) + '"' + (x.limited && !x.title ? '' : ' data-glance="#' + esc(x.hashtag) + '"') + '><span class="av sq">' + (x.limited ? icon('lock') : '#') + '</span><span><b>#' + markIn(x.hashtag, r.name) + '</b><small>' + esc(x.title || (x.limited ? 'Open to some members only' : '')) + '</small></span></a>').join('');
+      return headline + verdict + (s.rows.length ? '<p class="nsnote">' + (s.count > s.rows.length ? 'The nearest ' + s.rows.length + ' of ' + n(s.count) : n(s.count)) + ' taken ' + (s.count === 1 ? 'name contains' : 'names contain') + ' “' + esc(r.name) + '”</p><div class="nsl">' + rows + '</div>' : '');
+    };
+    return '<section class="nsside" aria-label="' + esc(W('users')) + '">' + side('users', '@', 'handles', r.users) + '</section><section class="nsside" aria-label="' + esc(W('posts')) + '">' + side('posts', '#', 'hashtags', r.posts) + '</section>';
+  }
+  let nsTurn = 0, nsWait = 0;
+  function namesAsk() {
+    const box = $('nsq'), res = $('nsres'); if (!box || !res) return;
+    const kind = (document.querySelector('[data-nsk][aria-pressed=true]') || { dataset: { nsk: 'all' } }).dataset.nsk, text = box.value.trim(), mine = ++nsTurn;
+    history.replaceState(history.state, '', urlOf('names') + (text || kind !== 'all' ? '?' + new URLSearchParams({ ...(text ? { q: text } : {}), ...(kind !== 'all' ? { kind } : {}) }) : ''));
+    get('/api/names?q=' + encodeURIComponent(text) + '&kind=' + kind).then(r => { if (mine === nsTurn && $('nsres') === res) res.innerHTML = namesHtml(r); }).catch(() => {});
+  }
+  document.addEventListener('input', e => { if (e.target.id === 'nsq') { clearTimeout(nsWait); nsWait = setTimeout(namesAsk, 90); } });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-nsk]'); if (!b) return; document.querySelectorAll('[data-nsk]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); namesAsk(); const box = $('nsq'); if (box) box.focus(); });
+
   /* ---------- views ---------- */
   let ready = null;                                         // what a view wants done once its HTML is on the page
   const views = {
@@ -1935,6 +1978,18 @@
       document.title = W('Search') + ' | ' + SITE.name;
       return appHead('Search') + '<form class="note" data-search role="search"><input class="field" id="xq" name="q" type="search" value="' + esc(text) + '" placeholder="' + esc(W('Search')) + '" aria-label="' + esc(W('Search')) + '" autocomplete="off"></form>'
         + '<div id="xres" aria-live="polite">' + await exploreHtml(text) + '</div>';
+    },
+    // Name Search: Mench as a name server. One box, three ways to ask (all, users, posts), and the screen in two halves
+    // that never change places: users on the left, posts on the right. Whatever is typed lands on one side, the other, or both.
+    async names() {
+      const at = new URLSearchParams(location.search), text = at.get('q') || '', kind = ['users', 'posts'].includes(at.get('kind')) ? at.get('kind') : 'all';
+      document.title = W('NameSearch') + ' | ' + SITE.name;
+      ready = () => { const box = $('nsq'); if (box && window.matchMedia('(pointer: fine)').matches) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } };
+      const k = (key, label, pict) => '<button type="button" data-nsk="' + key + '" aria-pressed="' + (kind === key) + '">' + pict + '<span>' + esc(label) + '</span></button>';
+      return appHead('NameSearch') + '<div class="ns"><form class="nsbar" data-names role="search" onsubmit="return false">'
+        + '<input class="field" id="nsq" type="search" value="' + esc(text) + '" placeholder="Type a name" aria-label="A name to look up" maxlength="80" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">'
+        + '<div class="nsk" role="group" aria-label="Look among">' + k('all', 'All', icon('search')) + k('users', W('users'), pic('users', 'at')) + k('posts', W('posts'), pic('posts', 'hashtag')) + '</div></form>'
+        + '<div class="nscols" id="nsres" aria-live="polite">' + namesHtml(await get('/api/names?q=' + encodeURIComponent(text) + '&kind=' + kind)) + '</div></div>';
     },
     async ledger(id) { return /^\d{1,18}$/.test(id || '') ? chainPage(id) : ledgerPage(); },
     async apps() {
@@ -2046,7 +2101,7 @@
     const mine = ME ? ['/@' + ME.handle, '', 'user', ME.name || ME.handle] : null;
     const all = ME ? [...NAV, mine] : NAV.filter(x => x[0] !== 'saved');
     document.body.classList.toggle('at-home', name === 'home');
-    document.body.classList.toggle('wide', name === 'sheet');   // a sheet takes all the room beside the menu
+    document.body.classList.toggle('wide', name === 'sheet' || name === 'names');   // a sheet takes all the room beside the menu
     $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + cur(e) + '>' + draw(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
     $('tabbar').innerHTML = (ME ? [...NAV, mine] : [...all, ['login', 'login', 'user']]).map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + '>' + draw(e) + '</a>').join('');
     $('postbtn').innerHTML = ME ? pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span>' : pic('login', 'user') + '<span>' + esc(W('login')) + '</span>';      // the one big button: write when signed in, sign in when not

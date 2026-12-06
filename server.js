@@ -98,7 +98,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { saved: 0, moderation: 0, pass: 0, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { saved: 0, moderation: 0, pass: 0, NameSearch: 0, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, PageNotFound: 14563, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -248,7 +248,7 @@ const CARD = `p.id, p.hashtag, p.body, p.creator, p.stats, (SELECT c.time FROM m
 // ready (reads data that exists; can be built now), waiting (on the piece named) or retire. An app not named is "waiting".
 const APPS_HOME = 6287, WAIT = { steps: 'Waits for recording a reader\'s steps and answers', send: 'Waits for scheduled sending by email and text', pay: 'Waits for PayPal',
   power: 'Waits for superpowers, since it opens or changes private values', ai: 'Waits for a key from the AI provider', new: 'Registered on the old ledger without a page of its own' };
-const APP_STATE = { home: ['live', '/'], login: ['live', 'self'], logout: ['live', '', 'Sign out, on your profile'], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', 'Mench explained on one page'], ideation: ['live', '', 'Writing and editing posts, in a window over any page'], search: ['live', 'self', 'People and posts, while you type'], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', 'Signs a member in to an app beside Mench'], media: ['live', '', 'Where a photo or a video is read from when the file store keeps its files closed'],
+const APP_STATE = { namesearch: ['live', 'self', 'Whether a name is taken, as a handle and as a hashtag, while you type'], home: ['live', '/'], login: ['live', 'self'], logout: ['live', '', 'Sign out, on your profile'], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', 'Mench explained on one page'], ideation: ['live', '', 'Writing and editing posts, in a window over any page'], search: ['live', 'self', 'People and posts, while you type'], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', 'Signs a member in to an app beside Mench'], media: ['live', '', 'Where a photo or a video is read from when the file store keeps its files closed'],
   history: ['live', 'self', 'Every chain, newest first, with filters and orders (administrators)'], ideachains: ['live', '@history'], chainusertype: ['live', '@stats', 'Every type with its count'], chainhash: ['live', '@history', 'Every hash is re-checked at each start'],
   json: ['live', '', 'A post\'s whole sequence as JSON, at its address followed by a hashtag'], doc: ['live', '', 'A post\'s whole sequence as one document, at its address followed by a hashtag'], playing: ['live', '', 'The lists on every profile'], checkmy: ['live', '', 'Your own links, under Following on your profile'],
   up: ['live', '', 'Following, on a profile'], community: ['live', '', 'Followers, on a profile'], communities: ['live', '', 'Followers, on a profile'], step: ['live', '', 'A post\'s page, and the walk through its tree with one post on the screen'],
@@ -866,6 +866,31 @@ const api = {
   // A look behind one of the numbers on a card or a row: the first eight of what it counts, with where the whole list is.
   // Each list keeps the rule of its full page: replies, followers, followings and a user's posts are for everyone;
   // who liked, saved or viewed a post is for its author and administrators, so anyone else is told the number alone.
+  // The name server, asked: is this name taken? A handle names one user and a hashtag one post. Answers for both sides at
+  // once (or one, when asked): the exact name if it is held, how many names contain what was typed, and the nearest of them.
+  // A post behind a limit is named (its hashtag is taken all the same) but its title is kept back.
+  async names(site, args, me) {
+    const mine = me ? me.id : 0, admin = !!me && ADMINS.has(me.id), TOP = 30;
+    const raw = String(args.q || '').trim().replace(/^[@#]\s*/, '').slice(0, 80), name = raw.replace(/[^A-Za-z0-9]/g, '').slice(0, 55), kind = ['users', 'posts'].includes(args.kind) ? args.kind : 'all';
+    const why = !raw ? '' : raw.length > 55 ? 'A name is 55 characters at most.' : name !== raw ? 'A name is letters and digits only: no spaces and no punctuation.' : !/[A-Za-z]/.test(name) ? 'A name needs at least one letter.' : '';
+    const out = { q: raw, name, kind, valid: !!raw && !why, why, users: null, posts: null };
+    if (!name) { const [t] = await q(`SELECT (SELECT count(*) FROM mench.users) AS users, (SELECT count(*) FROM mench.posts) AS posts`); out.totals = { users: Number(t.users), posts: Number(t.posts) }; return out; }
+    const low = name.toLowerCase(), order = col => `ORDER BY (lower(${col}) = $1) DESC, (lower(${col}) LIKE $1 || '%') DESC, length(${col}), lower(${col}) LIMIT ${TOP}`;
+    if (kind !== 'posts') {
+      const [{ n }] = await q(`SELECT count(*) AS n FROM mench.users u WHERE lower(u.handle) LIKE '%' || $1 || '%'`, [low]);
+      const rows = await q(`SELECT u.handle, u.name, u.cover, EXISTS (SELECT 1 FROM mench.links a WHERE a.type = ${pub.INCLUDE} AND a.user_in = ${WORDS.apps} AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL) AS app FROM mench.users u WHERE lower(u.handle) LIKE '%' || $1 || '%' ${order('u.handle')}`, [low]);
+      const list = rows.map(r => ({ handle: r.handle, name: r.name || r.handle, cover: r.cover || '', app: r.app || undefined }));
+      out.users = { count: Number(n), taken: list.find(r => r.handle.toLowerCase() === low) || null, rows: list };
+    }
+    if (kind !== 'users') {
+      const [{ n }] = await q(`SELECT count(*) AS n FROM mench.posts p WHERE lower(p.hashtag) LIKE '%' || $1 || '%'`, [low]);
+      const rows = await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (${OPEN.replace('$L', '$2')}) AS open, u.handle AS by FROM mench.posts p JOIN mench.users u ON u.id = p.creator WHERE lower(p.hashtag) LIKE '%' || $1 || '%' AND $2::bigint[] IS NOT NULL ${order('p.hashtag')}`, [low, LIMITS]);
+      const tn = await lookup(rows.map(r => r.title), []);
+      const list = rows.map(r => { const may = r.open || admin || Number(r.creator) === mine; return { hashtag: r.hashtag, title: may ? named(r.title || '', tn) : '', by: r.by, limited: !r.open || undefined }; });
+      out.posts = { count: Number(n), taken: list.find(r => r.hashtag.toLowerCase() === low) || null, rows: list };
+    }
+    return out;
+  },
   // A user or a post at a glance, for the card that opens when a reference is hovered: who or what it is, and the
   // numbers whose lists open from there. A post behind a limit says only that it is limited.
   async glance(site, args, me) {
@@ -1674,7 +1699,7 @@ http.createServer(async (req, res) => {
       if (name === 'saved' && !me) return json(res, 401, { error: 'Sign in first' });
       const out = url === '/ledger.json' ? await api.ledger()
         : name === 'saved' ? await api.saved(me, arg('before'))
-        : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await api.feed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
+        : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await api.feed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
         : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me) : name === 'discover' ? await api.discover(site, rest.join('/'), me)

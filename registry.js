@@ -26,7 +26,12 @@ const WANT = [
     under: ['apps', 'HandleLocked', 'InputsNothing', 'SuperpowerOfModeration'] },
   { handle: 'pass', name: 'Pass', cover: 'far fa-key',
     bio: 'Signs a member in to an app that runs beside Mench: the address a member is sent through, and the key such an app checks the pass with.',
-    under: ['apps', 'HandleLocked', 'InputsNothing', 'HiddenApp'] }
+    under: ['apps', 'HandleLocked', 'InputsNothing', 'HiddenApp'] },
+  // Mench is a name server: a handle names one user and a hashtag one post, everywhere. This app answers at once whether a
+  // name is taken. It is placed as @stats is: an app, featured, in the menus of a member and of a guest, on Mench's own site.
+  { handle: 'NameSearch', name: 'Name Search', cover: 'far fa-magnifying-glass-plus fa-sharp',
+    bio: 'Find out at once whether a name is free. Every user has one handle and every post one hashtag; type a name to see who holds it.',
+    under: ['apps', 'FeaturedApps', 'HandleLocked', 'InputsNothing', 'MemberMenu', 'GuestMenu', 'MENCH'] }
 ];
 // Users the ledger held already that the site serves a page or an address for: each is listed under @apps, once, so the
 // page it stands for is an app like the others. [the list, the user to place under it]
