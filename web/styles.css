@@ -770,3 +770,12 @@ body.ink-dark .grove .down { color: #000; filter: none; }
 .uppre button { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .68); color: #fff; cursor: pointer; }
 .uppre button svg, .uppre button i { width: 11px; height: 11px; font-size: 11px; }
 .uppre button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+
+/* a photo or a video is a user on the ledger: what a post says about it is its caption, and its own profile shows it large */
+figure.media { margin-left: 0; margin-right: 0; }
+figure.media > a { display: block; }
+figure.media figcaption { padding: 8px 12px; font-size: 14px; background: var(--bg); }
+figure.media .fileat { display: block; padding: 6px 12px; font-size: 13px; color: var(--muted); background: var(--bg); }
+.prof .filebig { margin: 14px 0 4px; }
+.prof .filebig img, .prof .filebig video { max-height: 70vh; width: auto; max-width: 100%; }
+.av svg { width: 50%; height: 50%; }

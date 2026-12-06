@@ -63,12 +63,18 @@
   // The picture of a person, a source or a site: an image, an icon, an emoji, or failing those a first letter.
   const avatar = (u, size = '') => {
     const c = String(u.cover || '').trim(), letter = esc((u.name || u.handle || '?').trim().slice(0, 1).toUpperCase());
-    const inner = /^(https:\/\/|\/)\S+$/.test(c) ? '<img src="' + esc(c) + '" alt="" loading="lazy" data-letter="' + letter + '">'
+    const inner = /^https:\/\/\S+$/.test(c) && isVideo(c) ? icon('play')      // a user that stands for a video
+      : /^(https:\/\/|\/)\S+$/.test(c) ? '<img src="' + esc(c) + '" alt="" loading="lazy" data-letter="' + letter + '">'
       : ICON_CLASS.test(c) && kit ? '<i class="' + c + '" aria-hidden="true"></i>'
       : c && c.length <= 16 && !/[\w<>&\s]/.test(c) ? esc(c) : letter;
     return '<span class="av ' + size + '">' + inner + '</span>';
   };
   const MEDIA = /^https:\/\/\S+\.(jpe?g|png|gif|webp|mp4|webm|mov)(\?\S*)?$/i;
+  const isVideo = u => /\.(mp4|webm|mov)(\?|$)/i.test(u);
+  // the photos and videos a post shows: each is a user on the ledger that the post references, and opens that user
+  const filesOf = p => (p.files || []).map(f => '<figure class="media">' + (f.kind === 'video' ? '<video src="' + esc(f.url) + '" controls playsinline preload="metadata"></video>'
+    : '<a href="/@' + esc(f.handle) + '"><img src="' + esc(f.url) + '" alt="' + esc(f.says || '') + '" loading="lazy"></a>') + (f.says ? '<figcaption>' + esc(f.says) + '</figcaption>' : '')
+    + (f.kind === 'video' ? '<a class="fileat" href="/@' + esc(f.handle) + '">@' + esc(f.handle) + '</a>' : '') + '</figure>').join('');
   function rich(text, known) {                              // known: the references the ledger resolved; without it every name is linked
     const media = [], real = known ? new Set(known) : null;
     const html = String(text || '').split('\n').map(line => {
@@ -91,7 +97,7 @@
       + (p.via ? '<div class="ctx">' + via(p.via) + '</div>' : '')
       + (p.sealed ? '<div class="val dim">' + icon('lock') + ' Sealed</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the user
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + (p.pinned ? ' · Pinned' : '') + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div>'
-      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + body.media
+      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + body.media + filesOf(p)
       + (p.counts.next ? '<div class="seq">' + icon('play') + '<b>Sequence</b><span class="dim">' + p.counts.next + (p.counts.next === 1 ? ' post follows' : ' posts follow') + '</span></div>' : '')
       + (bare === true || p.locked ? '' : actsOf(p))
       + '</div></article>';
@@ -1096,12 +1102,13 @@
     const box = $('plan'), ta = $('ta');
     if (!box || !ta) return;
     const c = $('count'); if (c) c.textContent = ta.value.length > 15000 ? n(ta.value.length) + ' / 20,000' : '';
-    if (!ta.value.trim()) { planSeq++; box.innerHTML = ''; $('tag').placeholder = 'chosen from your first line'; return; }
+    if (!ta.value.trim()) { planSeq++; box.innerHTML = ''; upPreview([]); $('tag').placeholder = 'chosen from your first line'; return; }
     const mine = ++planSeq;
     let r; try { r = await post('/api/preview', { text: ta.value, edit: draft.edit }); } catch (e) { return; }
     if (mine !== planSeq || !$('plan')) return;
     if (!r.ok) { box.innerHTML = '<p class="warn">' + esc(r.error || 'The preview did not load') + '</p>'; return; }
     $('tag').placeholder = r.hashtag || 'chosen from your first line';
+    upPreview(r.refs);
     const made = new Set(r.refs.filter(x => x.creates).map(x => x.name.toLowerCase())).size, links = r.refs.length;
     const added = r.refs.filter(x => x.state === 'new').length, s = (k, word) => '<b>' + k + ' ' + word + (k === 1 ? '' : 's') + '</b>';
     const line = r.editing ? 'Saving writes a new version of the post' + (added || r.removes.length ? ', ' + [added ? 'adds ' + s(added, 'link') : '', r.removes.length ? 'removes ' + s(r.removes.length, 'link') : ''].filter(Boolean).join(' and ') : ' and leaves its ' + s(links, 'link') + ' as they are') + '.'
@@ -1155,10 +1162,9 @@
   const UP = { busy: 0 };
   const sizeOf = b => b >= 1048576 ? (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
   async function smaller(file) {                            // a JPEG, PNG or WebP, drawn again no larger than it needs to be; anything else as it is
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || !window.createImageBitmap) return file;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || !window.createImageBitmap || file.size <= SITE.uploads.photo) return file;      // only a photo too large to take: the same file must stay the same bytes, so the ledger knows it again
     try {
       const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }), MAX = 2560, k = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
-      if (k === 1 && file.size < 1500000 && file.type !== 'image/jpeg') { bmp.close(); return file; }
       const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
       c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
       const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
@@ -1194,28 +1200,29 @@
       if (!r.ok) { failed = r.error || 'That did not work. Try again'; continue; }
       if (!$('ta')) break;                                   // the reader left the page while it was on its way
       const at = ta.selectionStart, before = ta.value.slice(0, at), after = ta.value.slice(ta.selectionEnd);
-      ta.setRangeText((before && !before.endsWith('\n') ? '\n' : '') + r.url + (after.startsWith('\n') ? '' : '\n'), at, ta.selectionEnd, 'end');      // an address on a line of its own is shown as the picture or the video
-      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      ta.setRangeText((before && !before.endsWith('\n') ? '\n' : '') + '@' + r.handle + (after.startsWith('\n') ? '' : '\n'), at, ta.selectionEnd, 'end');      // the post references the user that stands for the file, on a line of its own
+      ta.dispatchEvent(new Event('input', { bubbles: true })); plan();
     }
     UP.busy = 0; if ($('pub')) $('pub').disabled = false;
     say(failed, true);
   }
-  // under the text: every photo and video the post holds, as it will be shown, each with a way to take it out again
-  function upPreview() {
-    const box = $('uppre'), ta = $('ta');
-    if (!box || !ta) return;
-    const urls = ta.value.split('\n').map(l => l.trim()).filter(l => MEDIA.test(l)), key = urls.join('\n');
+  // under the text: every photo and video the post references, as it will be shown, each with a way to take it out again
+  function upPreview(refs) {
+    const box = $('uppre');
+    if (!box) return;
+    const files = (refs || []).filter(x => x.file), key = files.map(x => x.name + ' ' + x.value).join('\n');
     if (box.dataset.key === key) return;
     box.dataset.key = key;
-    box.innerHTML = urls.map((u, i) => '<figure>' + (/\.(mp4|webm|mov)(\?|$)/i.test(u) ? '<video src="' + esc(u) + '#t=0.1" muted playsinline preload="metadata"></video>' : '<img src="' + esc(u) + '" alt="" loading="lazy">')
-      + '<button type="button" data-unup="' + i + '" aria-label="Take this ' + (/\.(mp4|webm|mov)(\?|$)/i.test(u) ? 'video' : 'photo') + ' out of the post">' + icon('times') + '</button></figure>').join('');
+    box.innerHTML = files.map(x => '<figure>' + (x.file.kind === 'video' ? '<video src="' + esc(x.file.url) + '#t=0.1" muted playsinline preload="metadata"></video>' : '<img src="' + esc(x.file.url) + '" alt="" loading="lazy">')
+      + '<button type="button" data-unup="' + esc(x.name) + '" aria-label="Take this ' + (x.file.kind === 'video' ? 'video' : 'photo') + ' out of the post">' + icon('times') + '</button></figure>').join('');
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-unup]'), ta = $('ta');
     if (!b || !ta) return;
-    let k = -1; const want = Number(b.dataset.unup);
-    ta.value = ta.value.split('\n').filter(l => !(MEDIA.test(l.trim()) && ++k === want)).join('\n');
+    const line = new RegExp('^\\s*@' + b.dataset.unup + '(?![A-Za-z0-9])', 'i'); let done = false;
+    ta.value = ta.value.split('\n').filter(l => done || !(done = line.test(l))).join('\n');
     ta.dispatchEvent(new Event('input', { bubbles: true }));
+    plan();
   });
   document.addEventListener('change', e => { if (e.target.id === 'upfile') { upload(e.target.files); e.target.value = ''; } });
   document.addEventListener('click', e => { if (e.target.closest('[data-upload]')) { e.preventDefault(); const f = $('upfile'); if (f) f.click(); } });
@@ -1406,7 +1413,7 @@
       return head('#' + p.hashtag, true, tools ? '<span class="btns">' + tools + '</span>' : '')
         + (p.previous ? '<div class="prog">' + icon('link') + '<span>Follows <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
         + '<div class="now"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div></div>'
-        + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + body.media
+        + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + body.media + filesOf(p)
         + (choice ? '<div class="opts">' + p.nexts.map(x => '<a class="opt" href="/' + esc(x.hashtag) + '">' + esc(x.title || x.hashtag) + '</a>').join('') + '</div>' : '')
         + (p.input === 'text' ? '<p class="hint">This step asks for a written answer. <a class="at" href="/login">Sign in</a> to answer it.</p>' : '')
         + '<div class="go">' + (views.nextHref ? '<a class="btn" href="' + esc(views.nextHref) + '">' + esc(p.start ? W('start') : W('NextStep')) + '</a>' : '')
@@ -1432,7 +1439,7 @@
         : '<button type="button" class="btn small' + (rel.follow ? ' line' : '') + '" data-act="follow" data-user="' + esc(u.handle) + '" aria-pressed="' + rel.follow + '">' + (rel.follow ? icon('check') : '') + esc(W('Follow')) + '</button>';
       const nums = so.followers || so.following ? '<div class="nums"><a data-keep href="' + at + '?tab=' + encodeURIComponent(H('Followers')) + '#links"><b>' + n(so.followers) + '</b> ' + esc(W('Followers')) + '</a><a data-keep href="' + at + '?tab=' + encodeURIComponent(H('Followings')) + '#links"><b>' + n(so.following) + '</b> ' + esc(W('Followings')) + '</a></div>' : '';
       return head(u.name || u.handle, true) + '<div class="prof"><div class="top">' + avatar(u, 'l') + '<span class="btns">' + dd('user', { user: u.handle, own: u.own, rel: rel ? { subscribe: rel.subscribe, mute: rel.mute, block: rel.block } : null }) + follow + (u.own ? leave() : '') + '</span></div>'
-        + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + reach + nums + '</div>'
+        + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + (u.file ? '<div class="media filebig">' + (u.file.kind === 'video' ? '<video src="' + esc(u.file.url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u.file.url) + '" alt="">') + '</div>' : '') + reach + nums + '</div>'
         + menuOf(u.tabs, u.tab, u.first, key => at + (key ? '?tab=' + encodeURIComponent(key) : ''))
         + noteOf(cur, u.own ? '' : '@' + u.handle) + chips + adder(u)
         + list + moreOf(u);
@@ -1464,7 +1471,7 @@
       return head(W('doc'), true, '<a class="btn line small" href="/' + esc(t.root) + '">#' + esc(t.root) + '</a>') + '<div class="doc">' + t.posts.map(p => {
         if (p.closed) return '<p class="hint">' + icon('lock') + ' #' + esc(p.hashtag) + ' is limited.</p>';
         const body = rich(p.text, p.known), h = 'h' + Math.min(p.depth + 2, 5);
-        return '<section class="d' + Math.min(p.depth, 3) + '"><' + h + '><a href="/' + esc(p.hashtag) + '">' + esc(p.title || '#' + p.hashtag) + '</a></' + h + '><div class="text">' + body.html + '</div>' + body.media + '</section>';
+        return '<section class="d' + Math.min(p.depth, 3) + '"><' + h + '><a href="/' + esc(p.hashtag) + '">' + esc(p.title || '#' + p.hashtag) + '</a></' + h + '><div class="text">' + body.html + '</div>' + body.media + filesOf(p) + '</section>';
       }).join('') + '<p class="hint">' + n(t.count) + (t.count === 1 ? ' post' : ' posts') + (t.more ? ', and the sequence goes on beyond what is shown here' : '') + '.</p></div>';
     },
     async sheet(tag) {
@@ -1525,7 +1532,7 @@
         if (!s) return head(W('IdeaEditor'), true) + empty('#' + tag + ' cannot be changed here', 'Only its author can change a post.');
         draft = { text: s.text, hashtag: s.hashtag, edit: s.id, tag: s.hashtag };
       } else if (!tag && draft.edit) draft = BLANK();
-      ready = () => { const ta = $('ta'); if (!ta) return; grow(ta); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); plan(); upPreview(); };
+      ready = () => { const ta = $('ta'); if (!ta) return; grow(ta); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); plan(); };
       document.title = W(draft.edit ? 'IdeaEditor' : 'NewIdea') + ' | ' + SITE.name;
       return head(draft.edit ? W('IdeaEditor') + ' #' + draft.tag : W('NewIdea'), true) + '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
         + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="What do you want to share?" aria-label="Post text" aria-autocomplete="list" aria-controls="sug">' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="Suggestions" hidden></ul></div>'
@@ -1813,7 +1820,7 @@
   });
   /* writing: typing, the list of names, the keyboard, and publishing */
   document.addEventListener('input', e => {
-    if (e.target.id === 'ta') { draft.text = e.target.value; grow(e.target); suggestSoon(e.target); planSoon(); upPreview(); }
+    if (e.target.id === 'ta') { draft.text = e.target.value; grow(e.target); suggestSoon(e.target); planSoon(); }
     if (e.target.id === 'tag') { const clean = e.target.value.replace(/[^A-Za-z0-9]/g, ''); if (clean !== e.target.value) e.target.value = clean; draft.hashtag = clean; }
   });
   document.addEventListener('keydown', e => {

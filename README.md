@@ -108,12 +108,17 @@ A reader who asked their device for less motion gets the tree standing still.
 
 ## Photos and videos
 
-A member adds a photo or a video in the composer: the Upload button (named by `@FileUpload`), a file dropped on the composer, or a picture pasted into the text. The file is sent to the server by itself and its address is put into the post on a line of its own. A card shows such a line as the picture or the video. So the ledger holds the post, the post names the file, and nothing else about the file is kept anywhere.
+**Every photo and every video is a user on the ledger**, and a post shows one by referencing that user. A post never holds a file's address.
 
+A member adds a file in the composer: the Upload button (named by `@FileUpload`), a file dropped on the composer, or a picture pasted into the text. The server keeps the file and answers the user that stands for it, and the composer writes `@handle` on a line of its own. Whatever the member types after it on that line is the link's value, shown as the caption.
+
+- **The user.** Listed under `@Image` or `@Video`, written by the member who sent the file. Its cover is the file's address. Its handle and name carry the start of the file's hash (`@Image2418d2ddc167`, "Image 2418d2dd"). Its description says what the file is: kind, size in points, size in bytes, and the whole SHA-256. Its page shows the file and lists the posts that reference it.
+- **One file, one user.** The same bytes sent again, by anyone, are answered with the user that already stands for them, and nothing is written. Two people sending the same new file at the same moment still make one user. For that reason a photo is sent as it is, and drawn smaller in the browser only when it is past the size limit.
+- **In a post.** A card shows the files of the users its post references, in the post's order. A user is shown as a file only when the ledger lists it under `@Image` or `@Video`.
 - **What is taken.** JPEG, PNG, GIF and WebP up to 25 MB; MP4, MOV and WebM up to 300 MB. A file is known by its first bytes, never by its name or by what the sender calls it, so a page or a script dressed as a picture is refused. HEIC is refused with a note to send a JPEG. Forty files an hour for one member.
-- **What is taken out.** The browser draws a large photo again at 2560 points on its long side before sending. The server then removes from every JPEG, PNG and WebP what the camera wrote beside the picture: where it was taken, on which device, when, comments. Which way up a JPEG is stays. A video is kept as sent: its own record of where it was filmed is **not** removed.
-- **Its name is its hash.** A file is kept as `<SHA-256 of its bytes>.<ext>`, so the same file sent twice is kept once, and anyone can check that a file is the one a post meant.
-- **Where it is kept.** An S3 bucket, with the server's AWS key from the environment. If the bucket hands its files to anyone who asks, a post holds the bucket's own address. If it keeps them closed, a post holds `https://<site>/media/<name>`, which passes each reader on to the file for an hour.
+- **What is taken out.** The server removes from every JPEG, PNG and WebP what the camera wrote beside the picture: where it was taken, on which device, when, comments. Which way up a JPEG is stays. A video is kept as sent: its own record of where it was filmed is **not** removed.
+- **Its name is its hash.** A file is kept as `<SHA-256 of its bytes>.<ext>`, taken after the cleaning above, so anyone can check that a file is the one its user says it is.
+- **Where it is kept.** An S3 bucket, with the server's AWS key from the environment. If the bucket hands its files to anyone who asks, the user's cover is the bucket's own address. If it keeps them closed, the cover is `https://<site>/media/<name>`, which passes each reader on to the file for an hour.
 
 | Setting | Default | |
 |---|---|---|

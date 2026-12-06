@@ -1,8 +1,8 @@
 'use strict';
 // Photos and videos. A member sends a file; it is checked for what it really is, stripped of what a camera wrote into it,
-// named by the SHA-256 of its bytes, and kept in an S3 bucket. What comes back is its address, which the member's post
-// holds on a line of its own: the ledger keeps the post, the post names the file, and the name is the file's own hash,
-// so anyone can check that the file is the one the post meant.
+// named by the SHA-256 of its bytes, and kept in an S3 bucket. The server then writes a user on the ledger that stands for
+// the file (server.js, fileUser), and posts reference that user. The name is the file's own hash, so the same bytes are
+// always the same file and the same user, and anyone can check that a file is the one its user says it is.
 //
 // Credentials come from the environment only (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY); nothing here reads or logs them.
 //   MEDIA_BUCKET   the bucket (default s3foundation, where the old platform kept its files)
@@ -97,6 +97,31 @@ function cleanWebp(buf) {
   return Buffer.concat([head, body]);
 }
 const CLEAN = { jpg: cleanJpeg, png: cleanPng, webp: cleanWebp };
+// How wide and high a picture is, read from its own header. [0, 0] when it does not say.
+function sizeOf(b, ext) {
+  try {
+    if (ext === 'png') return [b.readUInt32BE(16), b.readUInt32BE(20)];
+    if (ext === 'gif') return [b.readUInt16LE(6), b.readUInt16LE(8)];
+    if (ext === 'webp') {
+      const form = b.toString('latin1', 12, 16);
+      if (form === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];
+      if (form === 'VP8 ') return [b.readUInt16LE(26) & 0x3FFF, b.readUInt16LE(28) & 0x3FFF];
+      if (form === 'VP8L') { const v = b.readUInt32LE(21); return [1 + (v & 0x3FFF), 1 + ((v >>> 14) & 0x3FFF)]; }
+    }
+    if (ext === 'jpg') {
+      let i = 2;
+      while (i + 9 < b.length && b[i] === 0xFF) {
+        const m = b[i + 1];
+        if (m === 0xFF) { i++; continue; }
+        if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) { const turned = orientedSideways(b); const w = b.readUInt16BE(i + 7), h = b.readUInt16BE(i + 5); return turned ? [h, w] : [w, h]; }
+        if (m === 0xDA) break;
+        i += 2 + b.readUInt16BE(i + 2);
+      }
+    }
+  } catch (e) { /* a header cut short says nothing */ }
+  return [0, 0];
+}
+function orientedSideways(b) { const at = b.indexOf(Buffer.from('Exif\0\0', 'latin1')); const t = at > 0 && at < 64 ? orientationOf(b.subarray(at + 6)) : 0; return t >= 5 && t <= 8; }
 
 module.exports = ({ env = process.env, log = () => {} } = {}) => {
   const bucket = env.MEDIA_BUCKET || 's3foundation', region = env.MEDIA_REGION || 'us-west-2', prefix = env.MEDIA_PREFIX === undefined ? 'm/' : env.MEDIA_PREFIX;
@@ -160,11 +185,12 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
     let { tmp, ext, size } = got;
     try {
       const [kind, type] = KINDS[ext];
-      if (CLEAN[ext]) { const clean = CLEAN[ext](await fs.promises.readFile(tmp)); await fs.promises.writeFile(tmp, clean); size = clean.length; }
-      const name = await hashOf(tmp) + '.' + ext;
+      let wide = 0, high = 0;
+      if (kind === 'photo') { const raw = await fs.promises.readFile(tmp), clean = CLEAN[ext] ? CLEAN[ext](raw) : raw; if (clean !== raw) await fs.promises.writeFile(tmp, clean); size = clean.length; [wide, high] = sizeOf(clean, ext); }
+      const sha = await hashOf(tmp), name = sha + '.' + ext;
       await keep(tmp, name, type, size);
       const url = await isOpen(name) ? publicUrl(name) : 'https://' + host + '/media/' + name;
-      return { ok: true, url, kind, type, bytes: size, name };
+      return { ok: true, url, kind, type, bytes: size, name, sha, wide, high };
     } catch (e) {
       if (e instanceof Refuse) throw e;
       log('[media] not kept: ' + (e.name || 'Error') + (e.$metadata ? ' (' + e.$metadata.httpStatusCode + ')' : ''));
@@ -196,5 +222,5 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
     finally { fs.unlink(tmp, () => {}); }
   }
 
-  return { on, take, where, check, Refuse, LIMIT, sniff, cleanJpeg, cleanPng, cleanWebp, NAME };
+  return { on, take, where, check, Refuse, LIMIT, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
 };

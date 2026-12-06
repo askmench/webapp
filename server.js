@@ -191,11 +191,17 @@ function readable(body, names, known) {
 async function present(rows) {
   typeTree = await pub.types(q);
   const names = await lookup(rows.map(r => r.body), rows.map(r => r.creator));
+  // the photos and videos a post shows: the users it references that stand for a file, in the order it names them
+  const shows = new Map();
+  if (rows.length) for (const f of await q(`SELECT l.post_in, u.handle, u.cover, l.value, (SELECT k.user_in FROM mench.links k WHERE k.user_in = ANY($2) AND k.user_out = u.id AND k.type = $3 AND k.post_in IS NULL AND k.post_out IS NULL ORDER BY k.id LIMIT 1) AS kind
+    FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = ANY($1) AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = $4 AND u.cover ~ '^https://' ORDER BY l.id`, [rows.map(r => r.id), Object.values(FILE_KIND), pub.INCLUDE, T.mention]))
+    if (f.kind) shows.set(String(f.post_in), [...(shows.get(String(f.post_in)) || []), { handle: f.handle, url: f.cover, kind: Number(f.kind) === FILE_KIND.video ? 'video' : 'photo', says: f.value && !seal.isSealed(f.value) ? f.value : '' }]);
   return rows.map(r => {
     const known = new Set(), { title, text } = readable(r.body, names, known), a = names.un.get(Number(r.creator)) || {};
     const s = r.stats || {}, n = k => Number(s[k] || 0);
     return { id: Number(r.id), hashtag: r.hashtag, title, text,
       known: [...known],                                       // the references in the text that exist, so the page links those and nothing else
+      files: shows.get(String(r.id)) || [],
       time: r.time, author: { id: Number(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' },
       counts: { views: n(T.start) + n(T.cont), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply) }, pinned: !!r.pinned, limited: r.open === false,
       via: r.via ? viaOf(r.via) : undefined,
@@ -737,6 +743,7 @@ const api = {
     const now = tabs.find(isAsked) || (paging ? menu.map(e => ({ key: e.handle, id: e.id })).find(isAsked) : null) || first;
     const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, admin, tab: now ? now.key : '', first: first ? first.key : '', tabs, shape: '', posts: [], rows: [], more: null, only: null };
     if (own && !paging) out.contact = await ownContact(Number(u.id));                // opened for the member themselves, never for anyone else
+    if (!paging) out.file = (await filesAmong([Number(u.id)])).get(Number(u.id)) || null;      // a user that stands for a photo or a video shows it
     if (!paging) out.social = await social.around(me, u.id);                         // how many follow and are followed, and what this reader has pressed
     if (!now) return out;
     const k = KNOWN[now.id], e = menu.find(x => x.id === now.id);
@@ -758,7 +765,7 @@ const api = {
     } else if (k.shape === 'mentions') {
       out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open, l.id AS link, l.type AS via, l.value AS said FROM ${k.from}${cut} ${ORDER}`, e.args), 'link'));
       // a post this reader may not open is listed, since the link is theirs, but its words are kept back
-      if (!admin) out.posts = out.posts.map(c => c.limited && c.author.id !== mine ? { ...c, title: '', text: '', known: [], locked: true, said: undefined, sealed: undefined } : c);
+      if (!admin) out.posts = out.posts.map(c => c.limited && c.author.id !== mine ? { ...c, title: '', text: '', known: [], files: [], locked: true, said: undefined, sealed: undefined } : c);
       out.posts = out.posts.map(c => ({ ...c, of: u.handle }));                         // whose link it is: the value on it is changed from this row
     } else if (k.shape === 'users') {
       out.rows = page(await q(`SELECT x.id, x.id AS uid, x.handle, x.name, x.cover, (SELECT c.time FROM mench.chains c WHERE c.id = x.id) AS time FROM ${k.from}${cut} ${ORDER}`, e.args), 'id')
@@ -839,7 +846,7 @@ const api = {
       if (!c || seen.has(id)) return;
       seen.add(id);
       const may = !c.limited || c.author.id === mine || admin, next = may ? (kids.get(id) || []).filter(k => cards.has(k)) : [];
-      out.push(may ? { id: c.id, hashtag: c.hashtag, depth, parent, title: c.title, text: c.text, known: c.known, time: c.time, author: { handle: c.author.handle, name: c.author.name }, limited: c.limited, next: next.map(k => cards.get(k).hashtag) }
+      out.push(may ? { id: c.id, hashtag: c.hashtag, depth, parent, title: c.title, text: c.text, known: c.known, files: c.files, time: c.time, author: { handle: c.author.handle, name: c.author.name }, limited: c.limited, next: next.map(k => cards.get(k).hashtag) }
         : { id: c.id, hashtag: c.hashtag, depth, parent, limited: true, closed: true, next: [] });
       for (const k of next) walk(k, depth + 1, c.hashtag);
     };
@@ -1243,6 +1250,40 @@ function mayUpload(id, now = Date.now()) {
   sent.set(id, [...log, now]);
   return true;
 }
+// Every photo and video is a user on the ledger. The user is listed under @Image or @Video, its cover is the file's
+// address, and its description says what the file is, down to the SHA-256 of its bytes. A post shows a file by
+// referencing that user, never by holding the file's address. The same bytes sent again, by anyone, are the same user:
+// the file's name is its hash, so its address is the same, and the user with that cover is found instead of written.
+const FILE_KIND = { photo: 4260, video: 4258 };                // @Image and @Video
+const IS_FILE = `EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.user_out = u.id AND k.type = ${pub.INCLUDE} AND k.post_in IS NULL AND k.post_out IS NULL)`;
+const sizeSaid = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+async function fileUser(site, me, kept) {
+  const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(64167)');                             // the ledger's writer lock: two people sending the same file at once still make one user
+    const [had] = await run(`SELECT u.id, u.handle FROM mench.users u WHERE u.cover = $1 AND ${IS_FILE} ORDER BY u.id LIMIT 1`, [kept.url]);
+    if (had) { await client.query('COMMIT'); return { id: Number(had.id), handle: had.handle, created: false }; }
+    const [group] = await run(`SELECT handle, name FROM mench.users WHERE id = $1`, [FILE_KIND[kept.kind]]);
+    if (!group) throw new Error('the ledger has no user ' + FILE_KIND[kept.kind]);
+    let handle = '', len = 12;
+    do { handle = group.handle + kept.sha.slice(0, len); len += 4; } while (len <= 64 && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [handle])).length);
+    const about = kept.type + (kept.wide ? ', ' + kept.wide + ' \u00d7 ' + kept.high : '') + ', ' + sizeSaid(kept.bytes) + '\nSHA-256 ' + kept.sha;
+    const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, 12274, '@' + handle + '\n' + kept.url + '\n' + group.name + ' ' + kept.sha.slice(0, 8) + '\n' + about]);
+    await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, pub.INCLUDE, FILE_KIND[kept.kind], id]);
+    await client.query('COMMIT');
+    return { id: Number(id), handle, created: true };
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+}
+// The files among these users: id → { handle, url, kind }.
+async function filesAmong(ids) {
+  const out = new Map();
+  if (!ids.length) return out;
+  for (const r of await q(`SELECT u.id, u.handle, u.cover, (SELECT k.user_in FROM mench.links k WHERE k.user_in = ANY($2) AND k.user_out = u.id AND k.type = $3 AND k.post_in IS NULL AND k.post_out IS NULL ORDER BY k.id LIMIT 1) AS kind
+    FROM mench.users u WHERE u.id = ANY($1) AND u.cover ~ '^https://'`, [ids, Object.values(FILE_KIND), pub.INCLUDE]))
+    if (r.kind) out.set(Number(r.id), { handle: r.handle, url: r.cover, kind: Number(r.kind) === FILE_KIND.video ? 'video' : 'photo' });
+  return out;
+}
 const edited = new Map();                                  // a member's own changes by hand (their profile, their posts removed): 30 an hour, as for posts
 function mayEdit(id, now = Date.now()) {
   const log = (edited.get(id) || []).filter(t => now - t < 3600000);
@@ -1385,9 +1426,10 @@ http.createServer(async (req, res) => {
         if (!media.on) return refuse(503, 'Uploads are not set up on this server');
         if (!mayUpload(me.id)) return refuse(429, 'That is a lot of files. Wait a while and try again');
         try {
-          const kept = await media.take(req, site.host);
-          console.log('[media] member ' + me.id + ' sent a ' + kept.kind + ' of ' + kept.bytes + ' bytes: ' + kept.name);
-          return json(res, 200, { ok: true, url: kept.url, kind: kept.kind, bytes: kept.bytes });
+          const kept = await media.take(req, site.host), as = await fileUser(site, me, kept);
+          if (as.created) beat.at = 0;
+          console.log('[media] member ' + me.id + ' sent a ' + kept.kind + ' of ' + kept.bytes + ' bytes: ' + kept.name + (as.created ? ', written as user ' + as.id : ', which is user ' + as.id + ' already'));
+          return json(res, 200, { ok: true, handle: as.handle, created: as.created, url: kept.url, kind: kept.kind, bytes: kept.bytes });
         } catch (e) { if (e instanceof media.Refuse) return json(res, e.status, { ok: false, error: e.say }); throw e; }
       }
       if (req.method === 'POST') {
@@ -1398,7 +1440,11 @@ http.createServer(async (req, res) => {
           if (!me) return json(res, 401, { ok: false, error: 'Sign in to post' });
           try {
             const edit = /^\d{1,18}$/.test(String(body.edit || '')) ? String(body.edit) : null;
-            if (url === '/api/preview') return json(res, 200, { ok: true, ...(await pub.preview(q, body.text, me, edit)) });
+            if (url === '/api/preview') {
+              const pv = await pub.preview(q, body.text, me, edit), files = await filesAmong(pv.refs.filter(x => x.sign === '@' && x.id).map(x => Number(x.id)));
+              for (const x of pv.refs) { const f = x.sign === '@' && x.id ? files.get(Number(x.id)) : null; if (f) x.file = { url: f.url, kind: f.kind }; }      // a reference to a photo or a video: shown as one
+              return json(res, 200, { ok: true, ...pv });
+            }
             if (!mayPost(me.id)) return json(res, 429, { ok: false, error: 'That is a lot of posts in one hour. Try again a little later' });
             await social.guard(me, body.text);                                       // nobody replies to, or references, the posts of someone who blocked them
             const done = await pub.publish(pool, q, { site, me, text: body.text, hashtag: body.hashtag, edit });
