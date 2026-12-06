@@ -1590,6 +1590,205 @@
     fit(); draw(!grove.grown); grove.grown = true;
   }
 
+  /* ---------- focus: walking a tree with nothing else on the screen ----------
+     Start on a post that leads somewhere opens this. The whole tree is read once, with its pictures, so every step after
+     that is already here: one post fills the screen, a swipe up (or ↓, or the button) goes on, a swipe down goes back.
+     A post that asks something is answered where it stands. The way through follows the answers: a choice leads to what
+     was picked, and what the other posts lead to waits its turn, in the author's order. A member's steps and answers are
+     written to the ledger as they go (see discover.js); at the end the reader is back on the page they started from.
+     It is a way of reading, not a page: it has no address of its own. */
+  const fx = { box: null, data: null, path: [], ans: {}, sent: {}, saving: Promise.resolve(), failed: '', moving: false, done: false, wheelAt: 0, y0: null };
+  const fxCur = () => fx.path[fx.path.length - 1];
+  const fxPost = tag => fx.data.posts[tag];
+  const fxAns = tag => fx.ans[tag] || (fx.ans[tag] = { picks: [], value: '', file: '' });
+  const fxChoice = p => !!p.options && p.options.length > 0;
+  const fxTyped = p => ['text', 'number', 'date', 'url'].includes(p.input);
+  const fxAnswered = p => { const a = fxAns(p.hashtag); return fxChoice(p) ? a.picks.length > 0 : p.input === 'file' ? !!a.file : fxTyped(p) ? !!a.value.trim() : true; };
+  // why the reader cannot go on from here, or '' when they can
+  function fxHeld(p) {
+    if (p.pay) return 'This step takes a payment, and payments are not connected yet.';
+    if (fxAnswered(p)) return '';
+    if (p.input === 'single') return 'Pick one to go on';
+    if (!p.required) return '';
+    return !fx.data.signed && !fxChoice(p) ? 'Sign in to answer this step' : p.input === 'multi' ? 'Pick at least one to go on' : p.input === 'file' ? 'This step asks for a photo or a video' : 'This step asks for an answer';
+  }
+  // where the way leads from a step: what was picked (or everything it leads to), then what was waiting, each post once
+  function fxAfter(c) {
+    const p = fxPost(c.tag), seen = new Set(fx.path.map(x => x.tag)), kids = fxChoice(p) ? p.next.filter(t => fxAns(c.tag).picks.includes(t)) : p.next;
+    const line = [...kids, ...c.pending].filter((t, i, all) => fxPost(t) && !seen.has(t) && all.indexOf(t) === i);
+    return line.length ? { tag: line[0], pending: line.slice(1) } : null;
+  }
+  function fxSlide(p) {
+    const body = rich(p.text, p.known), a = fxAns(p.hashtag), signed = fx.data.signed, must = p.required ? ' <span class="fxmust">' + esc(W('Required')) + '</span>' : '';
+    const login = '<p class="fxnote">' + icon('lock') + '<span><a href="' + urlOf('login') + '">' + esc(W('login')) + '</a> to answer this step.' + (p.required ? '' : ' You can pass it.') + '</span></p>';
+    let ask = '';
+    if (p.pay) ask = '<p class="fxnote">' + icon('lock') + '<span>This step takes a payment, and payments are not connected yet.</span></p>';
+    else if (fxChoice(p)) ask = '<div class="fxopts" role="group" aria-label="' + (p.input === 'single' ? 'Pick one' : 'Pick any that apply') + '"><p class="fxhow">' + (p.input === 'single' ? 'Pick one' : 'Pick any that apply') + must + '</p>'
+      + p.options.map((o, i) => '<button type="button" class="fxopt" data-pick="' + esc(o.hashtag) + '" aria-pressed="' + a.picks.includes(o.hashtag) + '">' + (i < 9 ? '<kbd>' + (i + 1) + '</kbd>' : '<kbd></kbd>') + '<span>' + esc(o.title) + '</span>' + icon('check') + '</button>').join('') + '</div>';
+    else if (p.input === 'file') ask = !signed ? login : '<div class="fxfile"><p class="fxhow">' + esc(W('FileUpload')) + must + '</p><button type="button" class="btn line" data-fx="file">' + icon('image') + 'Choose a photo or a video</button><input type="file" id="fxup" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" hidden>'
+      + '<p class="fxfiled" id="fxfiled"' + (a.file ? '' : ' hidden') + '>' + icon('check') + '<span>' + (a.file ? 'Sent: @' + esc(a.file) : '') + '</span></p></div>';
+    else if (fxTyped(p)) ask = !signed ? login : '<label class="fxfield"><span class="fxhow">' + ({ text: 'Your answer', number: 'A number', date: 'A date', url: 'A web address' })[p.input] + must + '</span>'
+      + (p.input === 'text' ? '<textarea id="fxv" rows="4" maxlength="5000">' + esc(a.value) + '</textarea>'
+        : '<input id="fxv" ' + (p.input === 'number' ? 'type="text" inputmode="decimal"' : p.input === 'date' ? 'type="date"' : 'type="url" placeholder="https://"') + ' value="' + esc(a.value) + '">') + '</label>';
+    return '<div class="fxin"><div class="fxwho">' + avatar(p.author) + '<span><b>' + esc(p.author.name || p.author.handle) + '</b> <span class="dim">@' + esc(p.author.handle) + '</span></span></div>'
+      + '<h2 class="fxt">' + esc(p.title || '#' + p.hashtag) + '</h2><div class="text">' + body.html + '</div>' + mediaOf(p, body.media) + ask + '</div>';
+  }
+  function fxFoot() {
+    const box = fx.box, c = fxCur(), back = box.querySelector('[data-fx=back]'), next = box.querySelector('[data-fx=next]'), say = box.querySelector('.fxsay');
+    if (fx.done) { back.hidden = true; next.disabled = false; next.textContent = 'Done'; say.textContent = fx.failed || ''; say.classList.toggle('bad', !!fx.failed); box.querySelector('.fxbar i').style.width = '100%'; box.querySelector('.fxn').textContent = ''; return; }
+    const p = fxPost(c.tag), held = fxHeld(p), passing = !held && !!p.input && !fxAnswered(p);
+    back.hidden = fx.path.length < 2; back.textContent = W('Back');
+    next.disabled = !!held; next.textContent = passing ? W('Skip') : fx.path.length === 1 && !fx.data.started ? W('start') : W('NextStep');
+    say.textContent = fx.failed || held; say.classList.toggle('bad', !!fx.failed);
+    const to = fxAfter(c), all = fx.path.length + (to ? to.pending.length + 1 : c.pending.length);      // what is known to be left: a choice not yet made may add to it
+    box.querySelector('.fxbar i').style.width = Math.round(100 * (fx.path.length - 1) / Math.max(1, all)) + '%';
+    box.querySelector('.fxbar').setAttribute('aria-valuenow', String(fx.path.length));
+    box.querySelector('.fxn').textContent = fx.path.length + ' / ' + Math.max(all, fx.path.length);
+  }
+  // put a slide on the stage; dir 1 comes up from below, -1 comes down from above, 0 is simply there
+  function fxShow(html, dir) {
+    const stage = fx.box.querySelector('.fxstage'), old = stage.querySelector('.fxslide:not(.out)'), el = document.createElement('article');
+    el.className = 'fxslide'; el.tabIndex = -1; el.innerHTML = html;
+    const calm = !dir || !old || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    stage.querySelectorAll('.fxslide.out').forEach(x => x.remove());
+    if (calm) { if (old) old.remove(); stage.appendChild(el); }
+    else {
+      fx.moving = true; el.classList.add(dir > 0 ? 'below' : 'above'); stage.appendChild(el); old.classList.add('out');
+      requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.remove('below', 'above'); old.classList.add(dir > 0 ? 'above' : 'below'); }));
+      setTimeout(() => { old.remove(); fx.moving = false; }, 300);
+    }
+    fxFoot();
+    const typing = el.querySelector('#fxv');
+    if (typing && window.matchMedia('(pointer: fine)').matches) setTimeout(() => typing.focus({ preventScroll: true }), calm ? 0 : 310); else el.focus({ preventScroll: true });
+  }
+  function fxSave(tag) {                                     // what the member left at a step, to the ledger, one after another and without making them wait
+    if (!fx.data.signed) return;
+    const p = fxPost(tag), a = fxAns(tag), body = { root: fx.data.root, post: tag, picks: fxChoice(p) ? a.picks : undefined, value: fxTyped(p) ? a.value : undefined, file: p.input === 'file' ? a.file : undefined }, key = JSON.stringify(body);
+    if (fx.sent[tag] === key) return;
+    fx.sent[tag] = key;
+    fx.saving = fx.saving.then(async () => {
+      let r = null; try { r = await post('/api/step', body); } catch (e) { /* said below */ }
+      if (!r || !r.ok) { delete fx.sent[tag]; fx.failed = (r && r.error) || 'A step was not saved. Check your connection'; } else { fx.failed = ''; fx.data.started = true; }
+      if (fx.box && fx.box.open) fxFoot();
+    });
+  }
+  function fxNext() {
+    if (!fx.data) return;
+    if (fx.done) return fxLeave();
+    if (fx.moving) return;
+    const c = fxCur(), p = fxPost(c.tag), v = fx.box.querySelector('#fxv');
+    if (v) fxAns(c.tag).value = v.value;
+    if (fxHeld(p)) return fxFoot();
+    if (v && v.value.trim() && !v.checkValidity()) { fx.box.querySelector('.fxsay').textContent = p.input === 'url' ? 'That is not a web address' : 'That is not a ' + p.input; return; }
+    fxSave(c.tag);
+    const to = fxAfter(c);
+    if (!to) return fxEnd();
+    fx.path.push(to); fxShow(fxSlide(fxPost(to.tag)), 1);
+  }
+  function fxBack() {
+    if (fx.moving || !fx.data || fx.done || fx.path.length < 2) return;
+    const v = fx.box.querySelector('#fxv'); if (v) fxAns(fxCur().tag).value = v.value;
+    fx.path.pop(); fxShow(fxSlide(fxPost(fxCur().tag)), -1);
+  }
+  function fxEnd() {
+    fx.done = true;
+    const count = fx.path.length, signed = fx.data.signed;
+    fxShow('<div class="fxin fxdone"><span class="fxcheck">' + icon('check') + '</span><h2 class="fxt">' + esc(W('Youre100Done')) + '</h2><p class="dim">' + count + (count === 1 ? ' post' : ' posts') + ', start to end.</p>'
+      + '<p class="fxkept" id="fxkept">' + (signed ? 'Saving your steps…' : 'Nothing was kept: you are not signed in. <a href="' + urlOf('login') + '">' + esc(W('login')) + '</a> and your steps and answers stay with you.') + '</p></div>', 1);
+    if (signed) fx.saving.then(() => { const k = document.getElementById('fxkept'); if (k) k.textContent = fx.failed ? 'Not everything was saved: ' + fx.failed : 'Your steps and answers are on the ledger.'; if (fx.box && fx.box.open) fxFoot(); });
+  }
+  // leaving, at the end or before it: back on the page that was under it, read again so its numbers are current
+  function fxLeave(href) {
+    if (!fx.box || !fx.box.open) return;
+    fx.box.close(); fx.box.querySelector('.fxstage').innerHTML = ''; fx.data = null;
+    if (href) { if (history.state && history.state.fx) history.replaceState(null, '', href); else history.pushState(null, '', href); window.scrollTo(0, 0); return render(); }
+    if (history.state && history.state.fx) history.back(); else render();
+  }
+  function fxBox() {
+    if (fx.box) return fx.box;
+    const d = document.createElement('dialog'); d.className = 'fx'; d.id = 'fx'; d.setAttribute('aria-label', 'One post at a time');
+    d.innerHTML = '<header class="fxtop"><button type="button" class="fxx" data-fx="leave" aria-label="Leave and go back to the page" title="Leave">' + icon('times') + '</button>'
+      + '<div class="fxbar" role="progressbar" aria-label="How far through" aria-valuemin="1"><i></i></div><span class="fxn" aria-hidden="true"></span></header>'
+      + '<div class="fxstage"></div>'
+      + '<footer class="fxfoot"><button type="button" class="btn line" data-fx="back"></button><span class="fxsay" role="status" aria-live="polite"></span><button type="button" class="btn" data-fx="next"></button></footer>';
+    document.body.appendChild(d); fx.box = d;
+    d.addEventListener('cancel', e => { e.preventDefault(); fxLeave(); });           // Escape
+    d.addEventListener('click', async e => {
+      const a = e.target.closest('a[href]');
+      if (a && !a.closest('.media')) { const href = a.getAttribute('href'); if (href.startsWith('/') && !a.target) { e.preventDefault(); fxLeave(href); } return; }
+      const b = e.target.closest('[data-fx]'), pick = e.target.closest('[data-pick]');
+      if (b) { const does = b.dataset.fx; if (does === 'leave') fxLeave(); else if (does === 'next') fxNext(); else if (does === 'back') fxBack(); else if (does === 'file') d.querySelector('#fxup').click(); return; }
+      if (pick && fx.data && !fx.done) fxPick(pick.dataset.pick);
+    });
+    d.addEventListener('input', e => { if (e.target.id === 'fxv' && fx.data) { fxAns(fxCur().tag).value = e.target.value; fx.failed = ''; fxFoot(); } });
+    d.addEventListener('change', async e => {
+      if (e.target.id !== 'fxup' || !e.target.files.length || !fx.data) return;
+      const f = e.target.files[0], tag = fxCur().tag, lim = SITE.uploads, out = d.querySelector('#fxfiled'), say = t => { out.hidden = false; out.querySelector('span').textContent = t; };
+      const video = /^video\//.test(f.type);
+      if (!lim || !/^(image|video)\//.test(f.type)) return say('That is not a photo or a video');
+      say('Preparing…'); const blob = video ? f : await smaller(f);
+      if (blob.size > (video ? lim.video : lim.photo)) return say('That file is too large: up to ' + sizeOf(video ? lim.video : lim.photo));
+      const r = await sendFile(blob, part => say('Sending: ' + Math.round(part * 100) + '%'));
+      if (!r.ok) return say(r.error || 'That did not work. Try again');
+      fxAns(tag).file = r.handle; if (fx.data && fxCur().tag === tag) { say('Sent: @' + r.handle); fxFoot(); }
+    });
+    // a swipe: up goes on, down goes back, once the post itself has no further to scroll that way
+    const edge = dir => { const s = d.querySelector('.fxslide:not(.out)'); return !s || (dir > 0 ? s.scrollTop + s.clientHeight >= s.scrollHeight - 4 : s.scrollTop <= 2); };
+    d.addEventListener('touchstart', e => { fx.y0 = e.target.closest('.fxfoot, .fxtop, textarea') ? null : e.touches[0].clientY; fx.edge0 = [edge(-1), edge(1)]; }, { passive: true });
+    d.addEventListener('touchend', e => {
+      if (fx.y0 === null || !fx.data) return;
+      const dy = fx.y0 - e.changedTouches[0].clientY; fx.y0 = null;
+      if (dy > 70 && fx.edge0[1] && edge(1)) fxNext(); else if (dy < -70 && fx.edge0[0] && edge(-1)) fxBack();
+    }, { passive: true });
+    d.addEventListener('wheel', e => {
+      if (!fx.data || Math.abs(e.deltaY) < 30 || e.target.closest('textarea')) return;
+      const dir = e.deltaY > 0 ? 1 : -1, now = Date.now();
+      if (!edge(dir) || now - fx.wheelAt < 700) return;
+      fx.wheelAt = now; if (dir > 0) fxNext(); else fxBack();
+    }, { passive: true });
+    d.addEventListener('keydown', e => {
+      if (!fx.data || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target, typing = /INPUT|TEXTAREA/.test(t.tagName);
+      if (e.key === 'Enter' && t.tagName === 'INPUT') { e.preventDefault(); return fxNext(); }      // in a box of several lines Enter is a new line
+      if (typing) return;
+      if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === 'ArrowRight') { e.preventDefault(); fxNext(); }
+      else if (e.key === 'ArrowUp' || e.key === 'PageUp' || e.key === 'ArrowLeft') { e.preventDefault(); fxBack(); }
+      else if (/^[1-9]$/.test(e.key) && !fx.done) { const p = fxPost(fxCur().tag); if (fxChoice(p) && p.options[e.key - 1]) { e.preventDefault(); fxPick(p.options[e.key - 1].hashtag); } }
+    });
+    return d;
+  }
+  function fxPick(tag) {
+    const c = fxCur(), p = fxPost(c.tag), a = fxAns(c.tag);
+    if (!fxChoice(p) || !p.next.includes(tag)) return;
+    a.picks = p.input === 'single' ? [tag] : a.picks.includes(tag) ? a.picks.filter(x => x !== tag) : [...a.picks, tag];
+    fx.box.querySelectorAll('.fxslide:not(.out) [data-pick]').forEach(b => b.setAttribute('aria-pressed', String(a.picks.includes(b.dataset.pick))));
+    fx.failed = ''; fxFoot();
+  }
+  async function focusOpen(tag, pick) {
+    const d = fxBox();
+    Object.assign(fx, { data: null, path: [], ans: {}, sent: {}, saving: Promise.resolve(), failed: '', moving: false, done: false });
+    d.querySelector('.fxstage').innerHTML = '<div class="fxslide"><div class="fxin"><p class="dim" role="status">Reading the tree…</p></div></div>';
+    d.querySelector('[data-fx=back]').hidden = true; const nx = d.querySelector('[data-fx=next]'); nx.disabled = true; nx.textContent = W('NextStep'); d.querySelector('.fxsay').textContent = ''; d.querySelector('.fxn').textContent = ''; d.querySelector('.fxbar i').style.width = '0';
+    if (!d.open) { d.showModal(); history.pushState({ fx: 1 }, '', location.href); }
+    let data = null; try { data = await get('/api/discover/' + encodeURIComponent(tag)); } catch (e) { /* said below */ }
+    if (!d.open) return;
+    if (!data) { d.querySelector('.fxstage').innerHTML = '<div class="fxslide"><div class="fxin"><p role="alert">That tree did not load. Leave and try again.</p></div></div>'; return; }
+    fx.data = data;
+    for (const [t, was] of Object.entries(data.done || {})) { fx.ans[t] = { picks: (was.picks || []).filter(x => data.posts[x]), value: was.value || '', file: was.file || '' }; }
+    if (pick && data.posts[data.root].next.includes(pick) && fxChoice(data.posts[data.root])) { const a = fxAns(data.root); a.picks = data.posts[data.root].input === 'single' ? [pick] : [...new Set([...a.picks, pick])]; }
+    // every picture of every post, asked for now, so no step waits for one
+    Object.values(data.posts).flatMap(p => p.files || []).filter(f => f.kind !== 'video').slice(0, 200).forEach(f => { const im = new Image(); im.decoding = 'async'; im.src = f.url; });
+    // a member who walked part of it before picks up at the first post they have not been through
+    fx.path = [{ tag: data.root, pending: [] }];
+    if (data.started && !pick) {
+      for (let i = 0; i < 2000; i++) { const c = fxCur(), p = fxPost(c.tag); if (!data.done[c.tag] || fxHeld(p)) break; const to = fxAfter(c); if (!to) { fx.path = [{ tag: data.root, pending: [] }]; break; } fx.path.push(to); }
+      for (const x of fx.path.slice(0, -1)) { const p = fxPost(x.tag), a = fxAns(x.tag); fx.sent[x.tag] = JSON.stringify({ root: data.root, post: x.tag, picks: fxChoice(p) ? a.picks : undefined, value: fxTyped(p) ? a.value : undefined, file: p.input === 'file' ? a.file : undefined }); }
+    }
+    fxShow(fxSlide(fxPost(fxCur().tag)), 0);
+    if (fx.path.length > 1) d.querySelector('.fxsay').textContent = 'Picking up where you left off';
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-focus]'); if (b && !busy()) { e.preventDefault(); e.stopPropagation(); focusOpen(b.dataset.focus, b.dataset.pickFirst || ''); } }, true);
+
   /* ---------- views ---------- */
   let ready = null;                                         // what a view wants done once its HTML is on the page
   const views = {
@@ -1612,7 +1811,7 @@
       const body = rich(p.text, p.known), choice = p.input === 'single' || p.input === 'multi';
       const next = p.nexts[0];
       document.title = (p.title || '#' + p.hashtag) + ' | ' + SITE.name;
-      views.nextHref = !choice && next ? '/' + next.hashtag : null;
+      views.nextHref = null; views.focusTag = next || p.input ? p.hashtag : null;      // a post that leads somewhere, or asks something, is walked with nothing else on the screen
       const base = '/' + esc(p.hashtag), l = p.list, cur = p.menu.find(t => t.key === l.tab);
       const more = l.more ? moreAt('/api/post/' + encodeURIComponent(p.hashtag) + '?links=' + encodeURIComponent(l.tab) + (l.only ? '&type=' + l.only : '') + '&before=' + l.more) : '';
       const refs = menuOf(p.menu, l.tab, l.first, key => base + (key ? '?links=' + encodeURIComponent(key) : ''), true)
@@ -1623,10 +1822,9 @@
         + (p.previous ? '<div class="prog">' + icon('link') + '<span>Follows <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
         + '<div class="now"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div></div>'
         + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + mediaOf(p, body.media)
-        + (choice ? '<div class="opts">' + p.nexts.map(x => '<a class="opt" href="/' + esc(x.hashtag) + '">' + esc(x.title || x.hashtag) + '</a>').join('') + '</div>' : '')
-        + (p.input === 'text' ? '<p class="hint">This step asks for a written answer. <a class="at" href="' + urlOf('login') + '">Sign in</a> to answer it.</p>' : '')
-        + '<div class="go">' + (views.nextHref ? '<a class="btn" href="' + esc(views.nextHref) + '">' + esc(p.start ? W('start') : W('NextStep')) + '</a>' : '')
-        + '<span class="hint">' + (p.tree > 1 ? 'A sequence of ' + p.tree + ' posts by @' + esc(p.author.handle) + '. <a class="at" href="' + urlOf('doc') + '/' + esc(p.hashtag) + '">Read it as one document.</a>' : '') + (views.nextHref ? ' Swipe up or press ↓ to continue.' : choice ? ' Pick one to continue.' : '') + (p.closedNexts ? ' ' + p.closedNexts + ' further ' + (p.closedNexts === 1 ? 'step is' : 'steps are') + ' limited.' : '') + '</span></div>'
+        + (choice ? '<div class="opts">' + p.nexts.map(x => '<a class="opt" href="/' + esc(x.hashtag) + '" data-focus="' + esc(p.hashtag) + '" data-pick-first="' + esc(x.hashtag) + '">' + esc(x.title || x.hashtag) + '</a>').join('') + '</div>' : '')
+        + '<div class="go">' + (views.focusTag ? '<button type="button" class="btn" data-focus="' + esc(p.hashtag) + '">' + esc(p.start || !p.previous ? W('start') : W('NextStep')) + '</button>' : '')
+        + '<span class="hint">' + (p.tree > 1 ? 'A sequence of ' + p.tree + ' posts by @' + esc(p.author.handle) + '. <a class="at" href="' + urlOf('doc') + '/' + esc(p.hashtag) + '">Read it as one document.</a>' : '') + (views.focusTag ? ' Swipe up or press ↓ to go through it one post at a time.' : '') + (p.closedNexts ? ' ' + p.closedNexts + ' further ' + (p.closedNexts === 1 ? 'step is' : 'steps are') + ' limited.' : '') + '</span></div>'
         + actsOf(p, true) + '</div>' + replyBox(p)
         + (!choice && p.nexts.length > 1 ? '<div class="card" style="margin:14px 16px"><h2>Also leads to</h2>' + p.nexts.slice(1).map(x => '<a class="li" href="/' + esc(x.hashtag) + '"><div><b>' + esc(x.title || x.hashtag) + '</b><br><span class="dim">#' + esc(x.hashtag) + '</span></div>' + icon('chevron-right') + '</a>').join('') + '</div>' : '')
         + (!p.nexts.length && !p.closedNexts ? '<div class="done"><b>' + esc(W('Youre100Done')) + '</b></div>' : '')
@@ -1858,7 +2056,7 @@
       if (!p) return;
       if (!pulseSeen) { pulseSeen = p.v; return; }
       if (p.v !== pulseSeen) { pulseSeen = p.v; stale = true; }
-      if (!stale || pressed || window.getSelection().toString()) return;     // nothing new, or someone is busy: the next beat tries again
+      if (!stale || pressed || window.getSelection().toString() || (fx.box && fx.box.open)) return;     // nothing new, or someone is busy, or the page is out of sight under a walk: the next beat tries again
       const [name, arg] = route(), mine = turn;
       const [site, me, legend] = await Promise.all([ask('/site.json'), ask('/api/me'), ask('/api/legend')]);
       if (mine !== turn) return;
@@ -2059,18 +2257,18 @@
     const box = $('xq'); if (box) { box.focus(); box.select(); return; }
     go(urlOf('explore')); const wait = setInterval(() => { const b = $('xq'); if (b) { clearInterval(wait); b.focus(); } }, 40); setTimeout(() => clearInterval(wait), 3000);
   });     // an editor or a question is on screen: the page under it stays where it is
-  document.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && views.nextHref && route()[0] === 'post' && !busy() && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); go(views.nextHref); } });
+  document.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && views.focusTag && route()[0] === 'post' && !busy() && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); focusOpen(views.focusTag); } });
   let y0 = null;
   document.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
   document.addEventListener('touchend', e => {
-    if (y0 === null || route()[0] !== 'post' || !views.nextHref || busy()) return;
+    if (y0 === null || route()[0] !== 'post' || !views.focusTag || busy()) return;
     const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
-    if (atEnd && y0 - e.changedTouches[0].clientY > 80) go(views.nextHref);
+    if (atEnd && y0 - e.changedTouches[0].clientY > 80) focusOpen(views.focusTag);
     y0 = null;
   }, { passive: true });
   document.addEventListener('error', e => { const img = e.target; if (img.tagName === 'IMG' && img.dataset.letter) img.replaceWith(img.dataset.letter); }, true);   // a picture that is gone
   document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (live) { tick(); lgTick(); } sync(); });
-  window.addEventListener('popstate', () => { const d = $('dlg'); if (d && d.open) d.close(); render(); });
+  window.addEventListener('popstate', () => { const d = $('dlg'); if (d && d.open) d.close(); if (fx.box && fx.box.open) { fx.box.close(); fx.data = null; } render(); });
 
   get('/api/me').then(r => { ME = (r && r.user) || null; render(); }).catch(() => {});
   render();

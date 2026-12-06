@@ -99,7 +99,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
 const WORDS = { saved: 0, moderation: 0, pass: 0, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
-  SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Youre100Done: 14730, Back: 12991, Save: 12896,
+  SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, PageNotFound: 14563, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
   usercover: 6198, chainvalue: 4372, chainkey: 4370, chainusertype: 4593, chainuserinput: 4366, chainuseroutput: 4429, ApplyChanges: 14039, CancelEditing: 40639, SourceAdd: 14421, Updated: 14424,
@@ -238,12 +238,12 @@ const APPS_HOME = 6287, WAIT = { steps: 'Waits for recording a reader\'s steps a
 const APP_STATE = { home: ['live', '/'], login: ['live', 'self'], logout: ['live', '', 'Sign out, on your profile'], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', 'Mench explained on one page'], ideation: ['live', '', 'Writing and editing posts, in a window over any page'], search: ['live', 'self', 'People and posts, while you type'], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', 'Signs a member in to an app beside Mench'], media: ['live', '', 'Where a photo or a video is read from when the file store keeps its files closed'],
   history: ['live', 'self', 'Every chain, newest first, with filters and orders (administrators)'], ideachains: ['live', '@history'], chainusertype: ['live', '@stats', 'Every type with its count'], chainhash: ['live', '@history', 'Every hash is re-checked at each start'],
   json: ['live', '', 'A post\'s whole sequence as JSON, at its address followed by a hashtag'], doc: ['live', '', 'A post\'s whole sequence as one document, at its address followed by a hashtag'], playing: ['live', '', 'The lists on every profile'], checkmy: ['live', '', 'Your own links, under Following on your profile'],
-  up: ['live', '', 'Following, on a profile'], community: ['live', '', 'Followers, on a profile'], communities: ['live', '', 'Followers, on a profile'], step: ['live', '', 'A post\'s page; recording steps is not connected yet'],
+  up: ['live', '', 'Following, on a profile'], community: ['live', '', 'Followers, on a profile'], communities: ['live', '', 'Followers, on a profile'], step: ['live', '', 'A post\'s page, and the walk through its tree with one post on the screen'],
   pagenotfound: ['live', ''], websiteheader: ['live', '', 'The page frame'], websitefooter: ['live', '', 'The page frame'], websitecss: ['live', '', 'The page frame'], websitejs: ['live', '', 'The page frame'],
-  flattentree: ['ready'], tree: ['ready'], treemap: ['ready'], treelister: ['ready'], discoverytreeinfo: ['ready'], list: ['live', '', 'The same sheet, at its address followed by a hashtag'], sheet: ['live', '', 'A post\'s members and what each answered, at its address followed by a hashtag (its author and administrators)'], monthlytokens: ['ready'],
+  flattentree: ['ready'], tree: ['live', '', 'The walk through a tree: Start on a post that leads somewhere'], treemap: ['live', '', 'In the menu of a post, for its author and administrators'], treelister: ['ready'], discoverytreeinfo: ['ready'], list: ['live', '', 'The same sheet, at its address followed by a hashtag'], sheet: ['live', '', 'A post\'s members and what each answered, at its address followed by a hashtag (its author and administrators)'], monthlytokens: ['ready'],
   interactionmetadataview: ['live', '', 'One chain, shown whole, at the History app\'s address followed by its number (administrators)'], ideaduplicates: ['ready'], ideaorphaned: ['ready'], sourceduplicates: ['ready'], sourceorphaned: ['ready'], iconsearch: ['ready'],
   slide: ['waiting', '', WAIT.steps], timelimit: ['waiting', '', WAIT.steps], resetdiscoveries: ['waiting', '', WAIT.steps], syncaddfollower: ['waiting', '', WAIT.steps], snoozingsubscriber: ['waiting', '', WAIT.steps],
-  matchpattern: ['waiting', '', WAIT.steps], cleanuppattern: ['waiting', '', WAIT.steps], guestlogin: ['waiting', '', WAIT.steps], nextnext: ['waiting', '', WAIT.steps],
+  matchpattern: ['waiting', '', WAIT.steps], cleanuppattern: ['waiting', '', WAIT.steps], guestlogin: ['waiting', '', WAIT.steps], nextnext: ['live', '', 'Going on to the next post of a walk, written to the ledger as Start, Next, Skip and Choose'],
   messenger: ['waiting', '', WAIT.send], eventreminder: ['waiting', '', WAIT.send], reports: ['waiting', '', WAIT.send], notificationlevel: ['waiting', '', WAIT.send], receivedsms: ['waiting', '', WAIT.send], messages: ['waiting', '', WAIT.send],
   paypalinvoice: ['waiting', '', WAIT.pay], paypalwebhook: ['waiting', '', WAIT.pay],
   contacts: ['waiting', '', WAIT.power], emailimporter: ['waiting', '', WAIT.power], loginas: ['waiting', '', WAIT.power], sourcesearchreplace: ['waiting', '', WAIT.power], sourcerandomavatars: ['waiting', '', WAIT.power],
@@ -922,12 +922,30 @@ const api = {
       if (!c || seen.has(id)) return;
       seen.add(id);
       const may = !c.limited || c.author.id === mine || admin, next = may ? (kids.get(id) || []).filter(k => cards.has(k)) : [];
-      out.push(may ? { id: c.id, hashtag: c.hashtag, depth, parent, title: c.title, text: c.text, known: c.known, files: c.files, time: c.time, author: { handle: c.author.handle, name: c.author.name }, limited: c.limited, next: next.map(k => cards.get(k).hashtag) }
+      out.push(may ? { id: c.id, hashtag: c.hashtag, depth, parent, title: c.title, text: c.text, known: c.known, files: c.files, time: c.time, author: { handle: c.author.handle, name: c.author.name, cover: c.author.cover || '' }, limited: c.limited, next: next.map(k => cards.get(k).hashtag) }
         : { id: c.id, hashtag: c.hashtag, depth, parent, limited: true, closed: true, next: [] });
       for (const k of next) walk(k, depth + 1, c.hashtag);
     };
     walk(String(root.id), 0, null);
     return { root: root.hashtag, count: out.length, more: cut, most: TREE_MOST, posts: out };
+  },
+  // A whole tree, ready to be walked one post at a time without asking again: every post this reader may open, what
+  // each asks (a choice, words, a number, a date, an address, a file), what it leads to in the author's order, and what
+  // this member has already left in it. A post behind a limit is left out, with everything only it leads to.
+  async discover(site, tag, me) {
+    const tree = await api.tree(site, tag, me);
+    if (!tree || !tree.posts.length || tree.posts[0].closed) return null;
+    const open = tree.posts.filter(p => !p.closed), by = new Map(open.map(p => [p.hashtag, p])), ids = open.map(p => String(p.id));
+    const marks = await discover.marksOf(ids), mine = await discover.mine(me, tree.posts[0].id, ids, seal.isSealed), tagOf = new Map(open.map(p => [String(p.id), p.hashtag]));
+    const posts = {};
+    for (const p of open) {
+      const m = marks.get(String(p.id)) || { input: null, required: false, pay: false }, next = p.next.filter(h => by.has(h));
+      posts[p.hashtag] = { id: String(p.id), hashtag: p.hashtag, title: p.title, text: p.text, known: p.known, files: p.files, author: p.author, input: m.input, required: m.required, pay: m.pay || undefined,
+        next, options: m.input === 'single' || m.input === 'multi' ? next.map(h => ({ hashtag: h, title: by.get(h).title || '#' + h })) : undefined, closed: p.next.length - next.length || undefined };
+    }
+    const done = {};
+    for (const [id, d] of Object.entries(mine.done)) if (tagOf.has(id)) done[tagOf.get(id)] = { ...d, picks: d.picks ? d.picks.map(x => tagOf.get(x)).filter(Boolean) : undefined };
+    return { root: tree.root, count: open.length, more: tree.more, signed: !!me, started: mine.started, done, posts };
   },
   // The home page of a site listed under @HomeTree: the posts its home opens on, and what each of those leads to, as a
   // visitor may read them. A post behind a limit is left out, and so is everything after it.
@@ -1332,6 +1350,7 @@ function mayUpload(id, now = Date.now()) {
 // the file's name is its hash, so its address is the same, and the user with that cover is found instead of written.
 const FILE_KIND = { photo: 4260, video: 4258 };                // @Image and @Video
 const IS_FILE = `EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.user_out = u.id AND k.type = ${pub.INCLUDE} AND k.post_in IS NULL AND k.post_out IS NULL)`;
+const discover = require('./discover')({ pool, q, pub, LIMITS, OPEN, IS_FILE: () => IS_FILE });      // walking a tree: start, next, skip, choose
 const sizeSaid = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 async function fileUser(site, me, kept) {
   const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
@@ -1549,6 +1568,15 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
+        if (url === '/api/step') {                                                    // one step through a tree: went through, answered, picked or passed
+          if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
+          try { const done = await discover.step(site, me, body); beat.at = 0; return json(res, 200, done); }
+          catch (e) {
+            if (e instanceof discover.Refuse) return json(res, 403, { ok: false, error: e.message });
+            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
+            throw e;
+          }
+        }
         if (url.startsWith('/api/manage/')) {                                         // changing the ledger by hand: users, posts, and the links between users
           if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
           const [, , , what, id, verb] = url.split('/');
@@ -1606,7 +1634,7 @@ http.createServer(async (req, res) => {
         : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await api.feed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
-        : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me)
+        : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me) : name === 'discover' ? await api.discover(site, rest.join('/'), me)
         : name === 'chains' ? await api.chains(site, me, arg)
         : name === 'sheet' ? await api.sheet(site, rest.join('/'), me)
         : name === 'suggest' ? await pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS)

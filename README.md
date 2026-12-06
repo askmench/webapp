@@ -15,6 +15,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `engine/mench.js` | The protocol engine, with no dependencies: the grammar (`#` and `@` references with their prefixes), publishing, the four gates, and the step-by-step reader. It runs in a browser and in Node, and produces the same hashes as PostgreSQL. |
 | `seal.js` | Private values: the keys, the sealing of a value before it reaches the ledger, and the blind index that finds a member by email or phone. |
 | `social.js` | What a member does with one press: like, save, follow, subscribe, mute, block, and reporting. Each is a link of a type the ledger already has. |
+| `discover.js` | Walking a tree of posts: what each post asks, what a member has left in it, and the one step that writes Start, Next, Skip and Choose. |
 | `manage.js` | Changing the ledger by hand: editing and removing users and posts, and adding, changing and removing the links between users. |
 | `pass.js` | A pass: how an app that runs beside Mench (a site's own dashboard) signs a member in through Mench, with no password of its own. |
 | `mail.js` | Who an email is from: the address each site keeps for itself on the ledger, and the default when Amazon SES has not verified it. |
@@ -141,6 +142,29 @@ At start the server writes one one-pixel picture to the bucket and says in its l
 ## Trees
 
 A post and everything it leads to is read level by level to its whole depth, each post once however many ways lead to it, up to 2,000 posts (`TREE_MOST` in `server.js`). That is what the Tree Map, `/doc/hashtag`, `/json/hashtag` and `GET /api/tree/hashtag` show. A tree that is cut off says so.
+
+## Focus: walking a tree
+
+A post that leads somewhere, or asks something, has one button: **Start** (`@start`) on the first post of a tree, **Next** (`@NextStep`) further in. It opens focus: the menu and the page step out of the way and one post fills the screen.
+
+- **The whole tree is read once** (`GET /api/discover/hashtag`): every post the reader may open, its pictures, what it asks and what it leads to. After that no step waits for the server.
+- **Swipe up, press ↓ or the button to go on; swipe down or ↑ to go back.** Number keys pick an answer. Escape or the cross leaves at any point.
+- **The way follows the answers.** A post marked `@SingleChoice` or `@MultipleChoice` offers the posts it leads to as answers, and only the picked ones are walked. Everything else a post leads to waits its turn, in the author's order, and a post reached twice is met once.
+- **A post asks by what it mentions**, as the ledger lists under `@PostType`: `@LongText` words, `@InputNumber`, `@InputDate`, `@URLinput`, `@FileUpload` a photo or video. With `@Required` there is no passing it; without, the button reads `@Skip`. `@Ticket` and `@PayPalInvoice` stop the walk until payments are connected.
+- **At the end** the reader is told so (`@Youre100Done`) and is back on the page they started from.
+
+Focus is a way of reading and has no address: the address bar keeps the post's own.
+
+A member's walk is written as they go (`POST /api/step`, `discover.js`), in the links the ledger has always used, each written by the member:
+
+| Link | Shape |
+| --- | --- |
+| `@start` Start | member → the post they started at (`post_in = post_out`), once per tree |
+| `@Continue` Next | member → each post gone through, `post_out` the post the walk started at; a written answer is the link's value, a file its `user_out` |
+| `@Skip` | the same shape, for a question passed without an answer |
+| `@Reply` Choose | member → from the question to each post picked |
+
+Going back and answering differently voids the old link and writes the new one. A member who leaves part-way picks up at the first post not yet gone through. Answers are read by the member, the post's author (on its sheet) and administrators. A visitor can walk a tree, but nothing is written and a required answer asks them to sign in.
 
 ## Lists
 

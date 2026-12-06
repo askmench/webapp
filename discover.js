@@ -1,0 +1,149 @@
+// Walking a tree of posts, one post at a time, and what the ledger keeps of it.
+//
+// A member who walks a tree leaves the links the ledger has always kept for it, written by the member:
+//
+//   Start    the member began the tree here        (user_in = member, post_in = post_out = the post they started at)
+//   Next     the member went through a post        (user_in = member, post_in = the post, post_out = where they started)
+//            what they wrote there, if it asked    value = the answer; a file they sent: user_out = the user that stands for it
+//   Skip     the same shape, for a question they passed without answering
+//   Choose   the member picked an answer           (user_in = member, post_in = the question, post_out = the post picked)
+//
+// Going back and answering differently voids the old link and writes the new one: nothing is edited. The sheet of a post
+// reads these same links, which is how an author sees who went through and what each answered.
+'use strict';
+
+const TYPE = { next: 4228, mention: 31835, start: 4235, went: 4559, skip: 31022, choose: 7712 };
+// What a post asks of whoever walks through it: each is a user the post mentions, as the ledger lists them under @PostType.
+const ASKS = { 6684: 'single', 7231: 'multi', 6683: 'text', 30350: 'date', 31794: 'number', 42915: 'url', 7637: 'file' };
+const PAY = [26560, 43758], REQUIRED = 28239;               // @Ticket and @PayPalInvoice take a payment; @Required: no passing without an answer
+const MARKS = [...Object.keys(ASKS).map(Number), ...PAY, REQUIRED];
+const VOID = 44395, N = Number, MOST = 5000;                // the longest written answer
+
+// The marks of many posts at once: id → { input, required, pay }
+async function marksOf(q, ids) {
+  const out = new Map();
+  if (!ids.length) return out;
+  for (const r of await q(`SELECT post_in, user_in FROM mench.links WHERE type = $1 AND post_in = ANY($2) AND user_in = ANY($3) AND post_out IS NULL ORDER BY id`, [TYPE.mention, ids, MARKS])) {
+    const m = out.get(String(r.post_in)) || { input: null, required: false, pay: false }, u = N(r.user_in);
+    if (ASKS[u] && !m.input) m.input = ASKS[u];
+    if (u === REQUIRED) m.required = true;
+    if (PAY.includes(u)) m.pay = true;
+    out.set(String(r.post_in), m);
+  }
+  return out;
+}
+const clean = (input, raw) => {
+  const v = String(raw ?? '').replace(/\r\n?/g, '\n').trim();
+  if (!v) return { v: '' };
+  if (v.length > MOST) return { bad: 'That answer is too long: ' + MOST.toLocaleString() + ' characters at most' };
+  if (input === 'number' && !/^-?\d{1,15}([.,]\d{1,6})?$/.test(v)) return { bad: 'This step asks for a number' };
+  if (input === 'date' && !(/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2})?$/.test(v) && !isNaN(Date.parse(v.replace(' ', 'T'))))) return { bad: 'This step asks for a date' };
+  if (input === 'url' && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(v)) return { bad: 'This step asks for a web address that starts with https://' };
+  return { v };
+};
+
+module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE }) => {
+  const { Say } = pub;
+  class Refuse extends Say {}
+  const IS_OPEN = OPEN.replace('$L', '$2');
+  const steps = new Map();                                   // 900 steps an hour for one member: a long tree walked twice, and then some
+  function mayStep(id, now = Date.now()) {
+    const log = (steps.get(id) || []).filter(t => now - t < 3600000);
+    if (log.length >= 900) return false;
+    if (steps.size > 5000) steps.clear();
+    steps.set(id, [...log, now]);
+    return true;
+  }
+
+  // What this member has already left in the tree that starts at `root`, among the posts `ids`:
+  // { started, done: { postId: { value?, file?, skipped?, picks?: [postId] } } }. Their own answers, back to them alone.
+  async function mine(me, root, ids, sealed) {
+    const out = { started: false, done: {} };
+    if (!me || !ids.length) return out;
+    const rows = await q(`SELECT l.type, l.post_in, l.post_out, l.value, f.handle AS file FROM mench.links l LEFT JOIN mench.users f ON f.id = l.user_out
+      WHERE l.user_in = $1 AND l.type = ANY($2) AND l.post_in = ANY($3) AND ((l.type = $4 AND l.post_out = ANY($3)) OR (l.type <> $4 AND l.post_out = $5)) ORDER BY l.id`,
+      [me.id, [TYPE.start, TYPE.went, TYPE.skip, TYPE.choose], ids, TYPE.choose, root]);
+    for (const r of rows) {
+      const t = N(r.type), at = String(r.post_in), d = out.done[at] || (out.done[at] = {});
+      if (t === TYPE.start) { out.started = true; continue; }
+      if (t === TYPE.choose) { (d.picks = d.picks || []).includes(String(r.post_out)) || d.picks.push(String(r.post_out)); continue; }
+      d.skipped = t === TYPE.skip;
+      const v = String(r.value || '');
+      if (v && !sealed(v)) d.value = v; else delete d.value;
+      if (r.file) d.file = r.file; else delete d.file;
+    }
+    if (out.started && !out.done[String(root)]) out.done[String(root)] = {};
+    return out;
+  }
+
+  // One step forward: the member went through `post` in the tree they started at `root`.
+  //   picks   the posts picked, by hashtag, where the post is a choice
+  //   value   what was written, where it asks for words, a number, a date or an address
+  //   file    the handle of the user that stands for a file the member sent, where it asks for one
+  async function step(site, me, body) {
+    if (!me) throw new Refuse('Sign in first');
+    if (!mayStep(me.id)) throw new Say('That is a lot in one hour. Try again a little later');
+    const tag = s => String(s || '').replace(/^#/, '').toLowerCase();
+    const client = await pool.connect();
+    const run = async (sql, args) => (await client.query(sql, args)).rows;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(64167)');
+      const posts = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open FROM mench.posts p WHERE lower(p.hashtag) = ANY($1)`, [[...new Set([tag(body.root), tag(body.post)])], LIMITS]);
+      const root = posts.find(p => p.hashtag.toLowerCase() === tag(body.root)), post = posts.find(p => p.hashtag.toLowerCase() === tag(body.post));
+      if (!root || !post) throw new Say('That post no longer exists');
+      for (const p of [root, post]) if (!p.open && N(p.creator) !== me.id && !me.admin) throw new Refuse('That post is not open to you');
+      const isRoot = String(root.id) === String(post.id);
+      if (!isRoot && !(await run(`SELECT 1 FROM mench.tree($1, ARRAY[$2]::bigint[]) t WHERE t.id = $3 LIMIT 1`, [root.id, TYPE.next, post.id])).length) throw new Say('That post is not part of this tree');
+      const m = (await marksOf(run, [String(post.id)])).get(String(post.id)) || { input: null, required: false, pay: false };
+      if (m.pay) throw new Say('This step takes a payment, and payments are not connected yet');
+      const kids = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $3 AND l.post_in = $1 AND l.user_in IS NULL AND l.user_out IS NULL`, [post.id, LIMITS, TYPE.next]);
+      const open = kids.filter(k => k.open || N(k.creator) === me.id || me.admin);
+      let chains = 0;
+      const add = async (type, c) => { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_post_in => $6, p_post_out => $7, p_value => $8)`, [site.id, me.id, type, me.id, c.user_out ?? null, c.post_in, c.post_out, c.value || null]); chains++; };
+      const gone = async ids => { for (const id of ids) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, id]); chains++; } };
+
+      // what was answered
+      const choice = m.input === 'single' || m.input === 'multi';
+      let picks = [], value = '', file = null;
+      if (choice && open.length) {
+        const want = [...new Set((Array.isArray(body.picks) ? body.picks : []).slice(0, 200).map(tag))];
+        picks = open.filter(k => want.includes(k.hashtag.toLowerCase()));
+        if (picks.length !== want.length) throw new Say('One of those answers is no longer there. Open the tree again');
+        if (m.input === 'single' && picks.length !== 1) throw new Say('Pick one to go on');
+        if (m.input === 'multi' && !picks.length && m.required) throw new Say('Pick at least one to go on');
+      } else if (m.input === 'file') {
+        const h = String(body.file || '').replace(/^@/, '');
+        if (h) { [file] = await run(`SELECT u.id FROM mench.users u WHERE lower(u.handle) = lower($1) AND ${IS_FILE('u')}`, [h]); if (!file) throw new Say('That file is not on the ledger. Send it again'); }
+        else if (m.required) throw new Say('This step asks for a photo or a video');
+      } else if (m.input && !choice) {
+        const c = clean(m.input, body.value);
+        if (c.bad) throw new Say(c.bad);
+        if (!c.v && m.required) throw new Say('This step asks for an answer');
+        value = c.v;
+      }
+      const skipped = !!m.input && (choice ? open.length > 0 && !picks.length : m.input === 'file' ? !file : !value);
+
+      // the tree is started once, at its first post
+      if (!(await run(`SELECT 1 FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = $3 AND post_out = $3 LIMIT 1`, [TYPE.start, me.id, root.id])).length) await add(TYPE.start, { post_in: root.id, post_out: root.id });
+      // going through the post: one link, of the type that says whether it was answered or passed. The first post is
+      // marked by Start already, and gets a link of its own only when it asked something.
+      const had = await run(`SELECT id, type, value, user_out FROM mench.links WHERE type = ANY($1) AND user_in = $2 AND post_in = $3 AND post_out = $4 ORDER BY id`, [[TYPE.went, TYPE.skip], me.id, post.id, root.id]);
+      const type = skipped ? TYPE.skip : TYPE.went, need = !isRoot || !!value || !!file || skipped;
+      const same = had.find(h => N(h.type) === type && String(h.value || '') === value && String(h.user_out || '') === String(file ? file.id : ''));
+      await gone(had.filter(h => h !== same || !need).map(h => h.id));
+      if (need && !same) await add(type, { post_in: post.id, post_out: root.id, value, user_out: file ? file.id : null });
+      // the picks: the ones no longer picked are voided, the new ones written
+      if (choice) {
+        const was = await run(`SELECT id, post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = $3 AND post_out = ANY($4)`, [TYPE.choose, me.id, post.id, kids.map(k => k.id)]);
+        const keep = new Set(picks.map(k => String(k.id)));
+        await gone(was.filter(w => !keep.has(String(w.post_out))).map(w => w.id));
+        for (const k of picks) if (!was.some(w => String(w.post_out) === String(k.id))) await add(TYPE.choose, { post_in: post.id, post_out: k.id });
+      }
+      await client.query('COMMIT');
+      return { ok: true, chains, post: post.hashtag, skipped };
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+
+  return { TYPE, ASKS, Refuse, marksOf: ids => marksOf(q, ids), mine, step };
+};
