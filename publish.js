@@ -25,7 +25,10 @@ const named = (text, { pn, un }, seen) => String(text || '').replace(REF, (all, 
   return name ? lead + prefix + sign + name : all;
 });
 // A post's title, in SQL: its first line that has text and does not open with a reference by id (such a line wires the post).
-const TITLE = col => `btrim(substring(left(${col}, 4000) from '(?n)^(?![ \\t]*[-+!?:;.,|=_~^*]?[@#][0-9]+(?![A-Za-z0-9]))[ \\t]*([^ \\t\\n].*)$'), E' \\t\\r')`;
+// The search index on a post's name (db/schema.sql, posts_name_search) was built on the older rule, where no line that
+// opens with a reference is a title. Search keeps to that expression so the index answers it; everything shown uses TITLE.
+const TITLE_INDEXED = col => `btrim(substring(left(${col}, 4000) from '(?n)^(?![ \\t]*[-+!?:;.,|=_~^*]?[@#][0-9]+(?![A-Za-z0-9]))[ \\t]*([^ \\t\\n].*)$'), E' \\t\\r')`;
+const TITLE = col => `btrim(substring(left(${col}, 4000) from '(?n)^(?![ \\t]*[-+!?:;.,|=_~^*]?[@#][0-9]+[ \\t]*$)[ \\t]*([^ \\t\\n].*)$'), E' \\t\\r')`;
 
 /* ---------- the type tree: kinds, their types, and the prefix each type is written with ---------- */
 // The tree is read from the ledger and kept until the server sees the ledger change (forget), or five minutes at the most.
@@ -87,7 +90,11 @@ async function parse(q, text) {
     const first = ln.segs.findIndex(s => s.ref);
     ln.structural = !ln.code && first >= 0 && ln.segs.slice(0, first).every(s => !(s.text || '').trim());
   }
-  parsed.title = (parsed.lines.find(l => !l.structural && l.raw.trim()) || { raw: '' }).raw.trim();
+  // The title is the first line that says something. A line that opens with a reference and goes on counts; a line that
+  // is a reference and nothing else is passed over while another line can be the title, and stands as the title when none can.
+  const bare = l => l.structural && l.segs.filter(s => s.ref).length === 1 && l.segs.every(s => s.ref || !(s.text || '').trim());
+  for (const ln of parsed.lines) ln.bare = bare(ln);
+  parsed.title = (parsed.lines.find(l => !l.bare && l.raw.trim()) || parsed.lines.find(l => l.raw.trim()) || { raw: '' }).raw.trim();
   return parsed;
 }
 
@@ -128,7 +135,7 @@ async function preview(q, text, me, edit) {
     if (same) kept.add(same.id);
     return { sign: s.sign, prefix: s.prefix, type: s.as.name, about: s.as.about, group: s.as.group, creates: !!s.creates, value: s.value || '',
       id: s.creates ? null : s.node.id, name: s.creates ? s.name : s.sign === '@' ? s.node.handle : s.node.hashtag, title: s.creates ? '' : s.sign === '@' ? s.node.name : s.node.title,
-      hidden: !!parsed.lines[s.line].structural, state: !current ? '' : same ? 'kept' : 'new' };
+      hidden: !!parsed.lines[s.line].bare && s.sign === '#', state: !current ? '' : same ? 'kept' : 'new' };
   });
   const gone = before.filter(l => !kept.has(l.id));
   const [gu, gp] = await Promise.all([
@@ -145,8 +152,7 @@ async function publish(pool, q, { site, me, text, hashtag, edit }) {
   if (!text.trim()) throw new Say('Write something first');
   if (text.length > 20000) throw new Say('That is too long: 20,000 characters at most');
   const t = await types(q), parsed = await parse(q, text);
-  if (!parsed.title) throw new Say('Add a line of text. A post needs a first line that is not a reference');
-  if (parsed.refs.length > 100) throw new Say('That has too many references: 100 at most');
+  if (parsed.refs.length > 500) throw new Say('That has too many references: 500 at most');
   let tag = String(hashtag || '').trim().replace(/^#/, '');
   if (tag && (!/^[A-Za-z0-9]{1,55}$/.test(tag) || !/[A-Za-z]/.test(tag))) throw new Say('A hashtag is letters and digits only, with at least one letter, 55 at most');
 
@@ -219,4 +225,4 @@ async function suggest(q, sign, text, me, openSql, limits) {
   return rows.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
 }
 
-module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, lookup, named, types, forget, parse, preview, publish, suggest };
+module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_INDEXED, lookup, named, types, forget, parse, preview, publish, suggest };

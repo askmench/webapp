@@ -99,7 +99,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
 const WORDS = { saved: 0, moderation: 0, pass: 0, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
-  SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, Youre100Done: 14730, Back: 12991, Save: 12896,
+  SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, PageNotFound: 14563, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
   usercover: 6198, chainvalue: 4372, chainkey: 4370, chainusertype: 4593, chainuserinput: 4366, chainuseroutput: 4429, ApplyChanges: 14039, CancelEditing: 40639, SourceAdd: 14421, Updated: 14424,
@@ -195,26 +195,39 @@ function tabIcon(site) {
 /* ---------- reading posts ---------- */
 // The ledger stores references as ids. These two put the names back: lookup() finds them, named() writes them in.
 const { named, TITLE } = pub, lookup = (texts, userIds) => pub.lookup(q, texts, userIds);
-// What a post's body shows: names put back, the lines that wire the post dropped, the title split from the text.
-// A line wires the post, and is not shown, when it opens with a reference the ledger knows: a prefix that is a type, an id that exists.
-function readable(body, names, known) {
-  const wires = l => { const m = /^\s*([+\-!?:;.,|=_~^*]?)([@#])(\d+)(?![A-Za-z0-9])/.exec(l); return !!m && typeTree.ref[m[2]].has(m[1]) && (m[2] === '#' ? names.pn : names.un).has(Number(m[3])); };
+// What a post's body shows: the post as it was written, with names put back and the title split from the text. A line
+// that opens with a reference is shown like any other, so a reader sees what the post refers to. Only a line that is one
+// reference and nothing else is left out, and only where the page already shows the same thing another way:
+//   a post (#): the page lists what a post leads to, and walks it
+//   a file: the page shows the photo or the video itself
+//   a setting: what the post asks or how it behaves (the users under @PostType, @Required, the old unlock marks)
+const QUIET_UNDER = [4737, 6402], QUIET_ALSO = [28239];
+let hush = { at: 0, ids: new Set() };
+async function quietIds() {
+  if (Date.now() - hush.at < 300000) return hush.ids;
+  const ids = new Set([...QUIET_UNDER, ...QUIET_ALSO]);
+  for (const r of await q(`SELECT user_out FROM mench.links WHERE user_in = ANY($1) AND type = $2 AND post_in IS NULL AND post_out IS NULL`, [QUIET_UNDER, pub.INCLUDE])) ids.add(Number(r.user_out));
+  hush = { at: Date.now(), ids };
+  return ids;
+}
+function readable(body, names, known, files) {
+  const left = l => { const m = /^\s*([+\-!?:;.,|=_~^*]?)([@#])(\d+)(?![A-Za-z0-9])(.*)$/.exec(l); if (!m || !typeTree.ref[m[2]].has(m[1])) return false; const id = Number(m[3]), bare = !m[4].trim();
+    return m[2] === '#' ? bare && names.pn.has(id) : names.un.has(id) && ((!!files && files.has(id)) || (bare && hush.ids.has(id))); };      // a file's line is left out with its caption: the caption is shown under the picture
   let fence = false;
-  const lines = String(body || '').split('\n').filter(l => { if (/^\s*(```|~~~)/.test(l)) { fence = !fence; return true; } return fence || !wires(l); });
+  const lines = String(body || '').split('\n').filter(l => { if (/^\s*(```|~~~)/.test(l)) { fence = !fence; return true; } return fence || !left(l); });
   const shown = lines.map(l => named(l, names, known)), first = shown.findIndex(l => l.trim());
   return { title: first < 0 ? '' : shown[first].trim(), text: first < 0 ? '' : shown.slice(first + 1).join('\n').trim() };
 }
-// A card: a post as its page and every list show it.
 async function present(rows) {
-  typeTree = await pub.types(q);
+  typeTree = await pub.types(q); await quietIds();
   const names = await lookup(rows.map(r => r.body), rows.map(r => r.creator));
   // the photos and videos a post shows: the users it references that stand for a file, in the order it names them
-  const shows = new Map();
-  if (rows.length) for (const f of await q(`SELECT l.post_in, u.handle, u.cover, l.value, (SELECT k.user_in FROM mench.links k WHERE k.user_in = ANY($2) AND k.user_out = u.id AND k.type = $3 AND k.post_in IS NULL AND k.post_out IS NULL ORDER BY k.id LIMIT 1) AS kind
+  const shows = new Map(), fileIds = new Set();
+  if (rows.length) for (const f of await q(`SELECT l.post_in, u.id AS uid, u.handle, u.cover, l.value, (SELECT k.user_in FROM mench.links k WHERE k.user_in = ANY($2) AND k.user_out = u.id AND k.type = $3 AND k.post_in IS NULL AND k.post_out IS NULL ORDER BY k.id LIMIT 1) AS kind
     FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = ANY($1) AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = $4 AND u.cover ~ '^https://' ORDER BY l.id`, [rows.map(r => r.id), Object.values(FILE_KIND), pub.INCLUDE, T.mention]))
-    if (f.kind) shows.set(String(f.post_in), [...(shows.get(String(f.post_in)) || []), { handle: f.handle, url: f.cover, kind: Number(f.kind) === FILE_KIND.video ? 'video' : 'photo', says: f.value && !seal.isSealed(f.value) ? f.value : '' }]);
+    if (f.kind && fileIds.add(Number(f.uid))) shows.set(String(f.post_in), [...(shows.get(String(f.post_in)) || []), { handle: f.handle, url: f.cover, kind: Number(f.kind) === FILE_KIND.video ? 'video' : 'photo', says: f.value && !seal.isSealed(f.value) ? f.value : '' }]);
   return rows.map(r => {
-    const known = new Set(), { title, text } = readable(r.body, names, known), a = names.un.get(Number(r.creator)) || {};
+    const known = new Set(), { title, text } = readable(r.body, names, known, fileIds), a = names.un.get(Number(r.creator)) || {};
     const s = r.stats || {}, n = k => Number(s[k] || 0);
     return { id: Number(r.id), hashtag: r.hashtag, title, text,
       known: [...known],                                       // the references in the text that exist, so the page links those and nothing else
@@ -1031,7 +1044,7 @@ const api = {
 /* ---------- search: what is indexed, and making sure the indexes are there ---------- */
 // The words inside a name ("AtlasCamp2025" is "atlas camp 2025"), the name itself, and the title or the text beside them.
 const U_NAME = a => `mench.words(${a}handle) || ' ' || lower(${a}handle) || ' ' || coalesce(${a}name, '')`, U_BIO = a => `coalesce(${a}bio, '')`;
-const P_NAME = a => `mench.words(${a}hashtag) || ' ' || lower(${a}hashtag) || ' ' || coalesce(${TITLE(a + 'body')}, '')`, P_TEXT = a => `coalesce(${a}body, '')`;
+const P_NAME = a => `mench.words(${a}hashtag) || ' ' || lower(${a}hashtag) || ' ' || coalesce(${pub.TITLE_INDEXED(a + 'body')}, '')`, P_TEXT = a => `coalesce(${a}body, '')`;
 const DOC = text => `to_tsvector('simple', ${text})`;
 const searching = { ready: false, fuzzy: false, trgm: '' };   // trgm: the schema the pg_trgm extension lives in
 async function prepareSearch() {

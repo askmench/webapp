@@ -63,7 +63,8 @@ Hello @1, read #107766 for context.                what the post chain holds
 
 Each reference also becomes a link chain of its own, typed by the character in front of it: `@` is a mention, `:@` opens the post only to people under that source, `+#` is a public reply, and so on. The list is not in the code: the four kinds of link (`@ → @`, `@ → #`, `# → @`, `# → #`) and their types are users on the ledger, and a type's picture is its prefix. Names are put back every time a post is shown, so a handle or a hashtag can change without breaking a reference.
 
-- A line that opens with a reference wires the post and is not shown in its text. After an `@` reference, the rest of that line is stored with the link.
+- A post is shown as it was written. A line that opens with a reference still wires the post, and after an `@` reference the rest of that line is stored with the link, but the line stays in the text so a reader sees what is referenced. Only a line that is one reference and nothing else is left out, and only where the page shows the same thing another way: a post it leads to (the sequence), a file (the photo or video itself), a setting such as `@SingleChoice` or `@Required`.
+- A post needs no plain first line: one line that opens with a reference is a post.
 - A `#hashtag` nobody has yet becomes a new post of its own.
 - Editing appends a new version of the post, adds the links that are new and voids the ones that left. The preview shows both before anything is written.
 

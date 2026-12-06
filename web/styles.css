@@ -908,3 +908,18 @@ dialog.fx :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; 
 @media (max-width: 520px) { .fxfoot [data-fx=back] { padding: 0 16px; } .fxsay { font-size: 13px; } .fxslide { padding: 8px 18px 24px; } }
 @media (prefers-reduced-motion: reduce) { .fxslide, .fxbar i { transition: none; } }
 .go button.btn { background: var(--red); color: #fff; min-height: 46px; padding: 0 26px; }
+
+/* a confirmation with a way on: laid over the page, read at leisure */
+.toast.way { display: flex; align-items: center; gap: 12px; max-width: min(92vw, 460px); padding: 12px 12px 12px 14px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, .28); z-index: 60; font-size: 15px; animation: toastin .22s ease-out; }
+.toast.way .tick { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--yellow); color: #000; }
+.toast.way .said { display: grid; min-width: 0; }
+.toast.way .said a { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast.way button { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; color: inherit; opacity: .7; }
+.toast.way button:hover, .toast.way button:focus-visible { opacity: 1; background: rgba(128, 128, 128, .3); }
+@keyframes toastin { from { opacity: 0; transform: translate(-50%, 12px); } }
+@media (prefers-reduced-motion: reduce) { .toast.way { animation: none; } }
+
+/* the row under a post opens with its sequence, or with that place left empty */
+.acts { max-width: 500px; }
+.acts:not(.u) { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-items: start; }      /* five places of one width, so every row lines up with the next */
+.acts .actb.seq:hover { color: var(--blue); }
