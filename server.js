@@ -98,7 +98,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { saved: 0, moderation: 0, pass: 0, NameSearch: 0, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, PageNotFound: 14563, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -248,7 +248,7 @@ const CARD = `p.id, p.hashtag, p.body, p.creator, p.stats, (SELECT c.time FROM m
 // ready (reads data that exists; can be built now), waiting (on the piece named) or retire. An app not named is "waiting".
 const APPS_HOME = 6287, WAIT = { steps: 'Waits for recording a reader\'s steps and answers', send: 'Waits for scheduled sending by email and text', pay: 'Waits for PayPal',
   power: 'Waits for superpowers, since it opens or changes private values', ai: 'Waits for a key from the AI provider', new: 'Registered on the old ledger without a page of its own' };
-const APP_STATE = { namesearch: ['live', 'self', 'Whether a name is taken, as a handle and as a hashtag, while you type'], home: ['live', '/'], login: ['live', 'self'], logout: ['live', '', 'Sign out, on your profile'], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', 'Mench explained on one page'], ideation: ['live', '', 'Writing and editing posts, in a window over any page'], search: ['live', 'self', 'People and posts, while you type'], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', 'Signs a member in to an app beside Mench'], media: ['live', '', 'Where a photo or a video is read from when the file store keeps its files closed'],
+const APP_STATE = { whotofollow: ['live', 'self', 'Who to follow, starting with the AI apps: at the foot of the menu, and on a page of its own'], namesearch: ['live', 'self', 'Whether a name is taken, as a handle and as a hashtag, while you type'], home: ['live', '/'], login: ['live', 'self'], logout: ['live', '', 'Sign out, on your profile'], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', 'Mench explained on one page'], ideation: ['live', '', 'Writing and editing posts, in a window over any page'], search: ['live', 'self', 'People and posts, while you type'], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', 'Signs a member in to an app beside Mench'], media: ['live', '', 'Where a photo or a video is read from when the file store keeps its files closed'],
   history: ['live', 'self', 'Every chain, newest first, with filters and orders (administrators)'], ideachains: ['live', '@history'], chainusertype: ['live', '@stats', 'Every type with its count'], chainhash: ['live', '@history', 'Every hash is re-checked at each start'],
   json: ['live', '', 'A post\'s whole sequence as JSON, at its address followed by a hashtag'], doc: ['live', '', 'A post\'s whole sequence as one document, at its address followed by a hashtag'], playing: ['live', '', 'The lists on every profile'], checkmy: ['live', '', 'Your own links, under Following on your profile'],
   up: ['live', '', 'Following, on a profile'], community: ['live', '', 'Followers, on a profile'], communities: ['live', '', 'Followers, on a profile'], step: ['live', '', 'A post\'s page, and the walk through its tree with one post on the screen'],
@@ -777,6 +777,7 @@ const api = {
     if (own && !paging) out.contact = await ownContact(Number(u.id));                // opened for the member themselves, never for anyone else
     if (!paging) out.made = !!mine && Number(u.creator) === mine && !own;                 // the reader wrote this user (a photo they sent): they are offered to remove it
     if (!paging) out.file = (await filesAmong([Number(u.id)])).get(Number(u.id)) || null;      // a user that stands for a photo or a video shows it
+    if (!paging) { const mine = await ai.stateOf(me, u.id); if (mine) out.ai = mine; }      // an AI app: whether this member is connected to it. Never the key
     if (!paging) out.social = await social.around(me, u.id);                         // how many follow and are followed, and what this reader has pressed
     if (!now) return out;
     const k = KNOWN[now.id], e = menu.find(x => x.id === now.id);
@@ -866,6 +867,22 @@ const api = {
   // A look behind one of the numbers on a card or a row: the first eight of what it counts, with where the whole list is.
   // Each list keeps the rule of its full page: replies, followers, followings and a user's posts are for everyone;
   // who liked, saved or viewed a post is for its author and administrators, so anyone else is told the number alone.
+  // Who to follow: the AI apps first, in the ledger's order, since following one is how a member connects it; then the
+  // members most followed and most written. Never the reader, never someone they follow already. Ten at most: the page
+  // shows five and brings in the next each time one is followed.
+  async tofollow(site, me) {
+    const mine = me ? me.id : 0, out = [];
+    const followed = new Set(mine ? (await q(`SELECT user_in FROM mench.links WHERE type = $1 AND user_out = $2 AND post_in IS NULL AND post_out IS NULL`, [social.TYPE.follow, mine])).map(r => Number(r.user_in)) : []);
+    for (const a of await ai.apps()) if (!followed.has(a.id)) out.push({ handle: a.handle, name: a.name, cover: a.cover, ai: true, connectable: !!a.service });
+    if (out.length < 10) {
+      const rows = await q(`SELECT u.handle, u.name, u.cover FROM mench.users u
+        WHERE EXISTS (SELECT 1 FROM mench.links a WHERE a.type = $1 AND a.user_in = $2 AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL)
+          AND u.id <> $3 AND u.id <> ALL($4::bigint[])
+        ORDER BY coalesce((u.stats->>'${social.TYPE.follow}')::bigint, 0) DESC, (SELECT count(*) FROM mench.posts p WHERE p.creator = u.id) DESC, u.id LIMIT ${10 - out.length}`, [pub.INCLUDE, ACTIVE, mine, [...followed]]);
+      for (const r of rows) out.push({ handle: r.handle, name: r.name || r.handle, cover: r.cover || '' });
+    }
+    return { users: out.slice(0, 10), signed: !!me };
+  },
   // Before a new post is published: a hashtag that says what the post is about, free to take, and the posts already on
   // the ledger that may say the same thing, so the writer can look before adding another. The words come from the whole
   // post (see intentTag); the posts are the ones that share the most of them, by hashtag, title and text.
@@ -1398,6 +1415,7 @@ const HELD = new Set([...Object.values(LEDGER), ...Object.values(WORDS), ...CHAI
 const manage = require('./manage')({ pool, q, pub, seal, under, legend, freeHandle, holds: id => HELD.has(id),
   sourceOf: async id => { const [p] = await q(`SELECT body FROM mench.posts WHERE id = $1`, [id]); return p ? named(p.body, await lookup([p.body])).replace(/^\n+/, '') : ''; } });
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN });      // like, save, follow, subscribe, mute, block, report
+const ai = require('./ai')({ pool, q, pub, seal, keys, LIMITS, OPEN, log: m => console.log(m) });      // a member's own connection to an AI app, and its answers
 for (const id of [...Object.values(social.TYPE), 12700]) HELD.add(id);     // the types those presses write are users the site reads by id, so they stay
 const looked = new Map();                                  // searches and suggestions: 240 a minute from one address
 function mayLook(ip, now = Date.now()) {
@@ -1650,10 +1668,22 @@ http.createServer(async (req, res) => {
             const done = await pub.publish(pool, q, { site, me, text: body.text, hashtag: body.hashtag, edit });
             beat.at = 0;                                                             // the server's own write: read the pulse again for the very next answer
             console.log('[post] member ' + me.id + ' ' + (edit ? 'changed' : 'published') + ' #' + done.hashtag + ' in ' + done.chains + ' chains');
+            if (!edit) { try { done.asks = await ai.wake(site, me, done); } catch (e) { console.error('[ai] ' + quiet(e)); } }      // an AI app the author is connected to, referenced in the post, answers it; the reader does not wait
             return json(res, 200, { ok: true, ...done });
           } catch (e) {
             if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
             throw e;
+          }
+        }
+        if (url === '/api/ai/connect' || url === '/api/ai/model' || url === '/api/ai/disconnect') {      // a member's own key for an AI app: tried, sealed, changed, removed
+          if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
+          try {
+            const done = url === '/api/ai/connect' ? await ai.connect(site, me, body) : url === '/api/ai/model' ? await ai.setModel(site, me, body) : await ai.disconnect(site, me, body);
+            beat.at = 0; return json(res, 200, done);
+          } catch (e) {
+            if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message });
+            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
+            console.error('[ai] ' + quiet(e)); return json(res, 500, { ok: false, error: 'That did not work. Try again in a moment' });
           }
         }
         if (url === '/api/naming') {                                                  // a hashtag for the post about to be published, and the posts that may say the same
@@ -1740,7 +1770,7 @@ http.createServer(async (req, res) => {
       if (name === 'saved' && !me) return json(res, 401, { error: 'Sign in first' });
       const out = url === '/ledger.json' ? await api.ledger()
         : name === 'saved' ? await api.saved(me, arg('before'))
-        : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await api.feed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
+        : name === 'tofollow' ? await api.tofollow(site, me) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await api.feed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
         : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me) : name === 'discover' ? await api.discover(site, rest.join('/'), me)

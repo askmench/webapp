@@ -15,6 +15,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `engine/mench.js` | The protocol engine, with no dependencies: the grammar (`#` and `@` references with their prefixes), publishing, the four gates, and the step-by-step reader. It runs in a browser and in Node, and produces the same hashes as PostgreSQL. |
 | `seal.js` | Private values: the keys, the sealing of a value before it reaches the ledger, and the blind index that finds a member by email or phone. |
 | `social.js` | What a member does with one press: like, save, follow, subscribe, mute, block, and reporting. Each is a link of a type the ledger already has. |
+| `ai.js` | AI apps: a member's own key for one, sealed on their Follow link, and the public reply it writes when they reference it. |
 | `discover.js` | Walking a tree of posts: what each post asks, what a member has left in it, and the one step that writes Start, Next, Skip and Choose. |
 | `manage.js` | Changing the ledger by hand: editing and removing users and posts, and adding, changing and removing the links between users. |
 | `pass.js` | A pass: how an app that runs beside Mench (a site's own dashboard) signs a member in through Mench, with no password of its own. |
@@ -160,6 +161,28 @@ The same page opened again within half an hour is the same visit. A member's own
 ## Name Search
 
 Mench is a name server: a handle names one user and a hashtag one post. The app `@NameSearch` (`/namesearch`, `GET /api/names?q=&kind=`) says at once whether a name is taken. One box at the top, three ways to ask (all, users, posts), and two halves that never change places: users on the left, posts on the right. Each half gives the verdict for the exact name, then the nearest taken names that contain it. A post behind a limit is named, since its hashtag is taken all the same, but its title is kept back.
+
+## AI apps: answers with a member's own key
+
+The AI apps are the users the ledger lists under `@AIApps`. A member follows one like any user, and can connect it with an API key of their own (`ai.js`).
+
+- **Following an AI app opens the window that connects it.** The member pastes a key; the server tries it with the service (it asks for the list of models) and keeps it only if it is accepted. `Not now` leaves a plain follow.
+- **The key lives on the member's Follow link**, as its value: `{ key, model }` sealed with that member's own key (see Private values). A Follow link with a value is a connected follow; with none it is a plain one. The key is never sent to a browser, never logged, and used for nothing but answering that member's posts.
+- **On the app's profile** the member sees whether they are connected and with which model, and can change the model, replace the key or remove the connection. Removing voids the link and writes a plain follow. The ledger is append-only, so the voided chain still holds the sealed value: a member who stops using a key should revoke it with its service too.
+- **Asking.** When a member publishes a post that references a connected app (`@Claude`), the post is published at once and the server asks the service with the member's key: the post as it reads, with the posts it replies to before it. `@AllAIAgents` asks every app the member has connected.
+- **The answer is a public reply** to the post, written by the user that stands for the exact model (`@ClaudeSonnet…`, listed under the app's `…Versions`, both written the first time that model answers). Its last line names the member who asked. An `@` or `#` in what the AI wrote stays text: it links to nobody and makes no post.
+- A post behind a limit is not answered. One member gets 30 answers and 12 key attempts an hour.
+
+Services the code speaks to: Anthropic for `@Claude`, OpenAI for `@ChatGPT`, xAI for `@Grok`, Google for `@GeminiAI`. An app under `@AIApps` that is not among them can be followed but not connected yet.
+
+| Address | Does |
+| --- | --- |
+| `POST /api/ai/connect` `{ app, key }` | tries the key and seals it |
+| `GET /api/ai/models?app=` | the models the stored key offers |
+| `POST /api/ai/model` `{ app, model }` | chooses another model |
+| `POST /api/ai/disconnect` `{ app }` | back to a plain follow |
+
+**Who to follow.** The app `@WhoToFollow` ("Suggested Users to Follow") is a short list at the foot of the menu and a page of its own (`GET /api/tofollow`): the AI apps the reader does not follow yet, in the ledger's order, then the members most followed. Five are shown; each follow keeps its row and brings in one more, up to ten.
 
 ## Naming a post when it is done
 

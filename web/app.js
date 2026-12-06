@@ -21,9 +21,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { explore: 'Search', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch' };
+  const APP_VIEWS = { explore: 'Search', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['explore', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['explore', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
@@ -210,7 +210,8 @@
     try {
       const r = await post('/api/act', { verb, post: b.dataset.post, user: b.dataset.user, on: !was });
       if (!r.ok) return toast(r.error || 'That did not work. Try again');
-      if (b.dataset.post) setPressed(b, r.on, r.count); else render();      // a press on a user redraws the profile: the count, the button, what the menu offers
+      if (b.dataset.post) setPressed(b, r.on, r.count); else { render(); sugRefresh(); }      // a press on a user redraws the profile: the count, the button, what the menu offers
+      if (verb === 'follow' && r.on && b.hasAttribute('data-ai')) aiOpen(b.dataset.user, true);      // following an AI app is how it is connected: the window opens at once
     } catch (err) { toast('That did not reach the server. Try again'); } finally { b.disabled = false; }
   }, true);
   // The count of views. For an administrator, and for the post's author, it opens the list of every view with its type,
@@ -1994,6 +1995,90 @@
   document.addEventListener('click', e => { const b = e.target.closest('[data-seq]'); if (b && !busy()) { e.preventDefault(); e.stopPropagation(); treeMap({ name: W('TreeMap'), cover: '' }, b.dataset.seq); } }, true);
   document.addEventListener('click', e => { const b = e.target.closest('[data-focus]'); if (b && !busy()) { e.preventDefault(); e.stopPropagation(); focusOpen(b.dataset.focus, b.dataset.pickFirst || ''); } }, true);
 
+  /* ---------- AI apps: connecting one with your own key ----------
+     Following an AI app (a user under @AIApps) opens this window. The member pastes an API key of their own; the server
+     tries it with the service and, if it is accepted, seals it on the member's Follow link. From then on a post of theirs
+     that references the app is answered by it, in public, as a reply written by the exact model. The same window, opened
+     from the app's profile, changes the model, replaces the key, or removes the connection (the follow stays). */
+  async function aiOpen(handle, fresh) {
+    let u = null; try { u = await get('/api/user/' + encodeURIComponent(handle)); } catch (e) { /* said below */ }
+    if (!u || !u.ai) return toast('@' + handle + ' is not an AI app');
+    const ai = u.ai;
+    let d = $('aid'); if (!d) { d = document.createElement('dialog'); d.id = 'aid'; d.className = 'dlg aid'; document.body.appendChild(d); d.addEventListener('close', () => { d.innerHTML = ''; render(); sugRefresh(); }); d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); }); }
+    const top = '<h2>' + avatar(u) + '<span>' + (ai.connected ? '@' + esc(u.handle) + ' is connected' : 'Connect @' + esc(u.handle)) + '</span></h2>';
+    const keyField = label => fl('aikey', label, '<input class="field" id="aikey" name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="400" placeholder="' + esc(ai.who) + ' API key">',
+      'Create one at ' + esc(ai.where) + '. It is tried with ' + esc(ai.who) + ' once, then sealed on the ledger with your own key: nobody can read it back, you included.');
+    if (!ai.connectable) d.innerHTML = '<form novalidate>' + top + '<p class="say">' + (fresh ? 'You now follow @' + esc(u.handle) + '. ' : '') + (ai.all ? 'It needs no key of its own: reference @' + esc(u.handle) + ' in a post and every AI app you have connected answers it.' : 'It cannot be connected with a key yet. When it can, this is where you will do it.') + '</p><div class="dlgbtns"><button type="button" class="btn" data-close>Done</button></div></form>';
+    else if (!ai.connected) d.innerHTML = '<form novalidate data-aiform="connect" data-app="' + esc(u.handle) + '">' + top
+      + '<p class="say">' + (fresh ? 'You now follow @' + esc(u.handle) + '. ' : '') + 'Connect it with your own ' + esc(ai.who) + ' key and it answers the posts where you reference <b>@' + esc(u.handle) + '</b>: in public, as a reply written by the model that answered, at your key\'s cost.</p>'
+      + keyField('Your ' + ai.who + ' API key') + '<p class="err" data-msg role="alert"></p>'
+      + '<div class="dlgbtns"><button type="button" class="btn line" data-close>' + (fresh ? 'Not now, just follow' : 'Cancel') + '</button><button class="btn" data-go>Verify and connect</button></div></form>';
+    else {
+      d.innerHTML = '<form novalidate data-aiform="edit" data-app="' + esc(u.handle) + '">' + top
+        + '<p class="aiok big">' + icon('check') + '<span>Your ' + esc(ai.who) + ' key is connected<small>Reference @' + esc(u.handle) + ' in a post and it replies in public.</small></span></p>'
+        + fl('aimodel', 'Model that answers', '<select class="field" id="aimodel" name="model"><option value="' + esc(ai.model) + '">' + esc(ai.model) + '</option></select>', 'The reply is written by the user that stands for this exact model.')
+        + '<details class="aimore"><summary>Replace the key</summary>' + keyField('A new ' + ai.who + ' API key') + '</details><p class="err" data-msg role="alert"></p>'
+        + '<div class="dlgbtns"><button type="button" class="btn line danger" data-airemove>Remove the connection</button><button class="btn" data-go>Save</button></div></form>';
+      get('/api/ai/models?app=' + encodeURIComponent(u.handle)).then(r => { const sel = $('aimodel'); if (sel && r && r.ok) sel.innerHTML = r.models.map(m => '<option' + (m === r.model ? ' selected' : '') + '>' + esc(m) + '</option>').join(''); else if (sel && r && r.error) d.querySelector('[data-msg]').textContent = r.error; }).catch(() => {});
+    }
+    if (!d.open) d.showModal();
+    const first = d.querySelector('form[data-aiform=connect] #aikey, [data-close], [data-go]'); if (first) first.focus();
+  }
+  const aiDone = (d, handle, model, changed) => { d.innerHTML = '<form novalidate><h2>' + icon('check') + '<span>@' + esc(handle) + ' is connected</span></h2><p class="say" data-aidone>' + (changed || 'Your key was accepted and sealed.') + ' It answers with <b>' + esc(model) + '</b>.</p><p class="say">Write a post, reference <b>@' + esc(handle) + '</b> in it, and its reply appears under your post.</p><div class="dlgbtns"><button type="button" class="btn" data-close>Done</button></div></form>'; d.querySelector('[data-close]').focus(); };
+  document.addEventListener('submit', async e => {
+    const f = e.target; if (!f.matches('[data-aiform]')) return;
+    e.preventDefault();
+    const d = $('aid'), msg = f.querySelector('[data-msg]'), go = f.querySelector('[data-go]'), app = f.dataset.app, key = f.key ? f.key.value.trim() : '';
+    if (go.disabled) return;
+    msg.textContent = '';
+    if (f.dataset.aiform === 'connect' && !key) { msg.textContent = 'Paste your key first'; return; }
+    go.disabled = true; const was = go.textContent; go.textContent = key ? 'Checking the key…' : 'Saving…';
+    try {
+      const r = key ? await post('/api/ai/connect', { app, key, model: f.model ? f.model.value : '' }) : await post('/api/ai/model', { app, model: f.model.value });
+      if (f.key) f.key.value = '';                           // the key is not kept on the page a moment longer than it takes to send
+      if (!r.ok) { msg.textContent = r.error || 'That did not work. Try again'; go.disabled = false; go.textContent = was; return; }
+      aiDone(d, app, r.model, key ? '' : 'Saved.');
+    } catch (err) { msg.textContent = 'That did not reach the server. Try again'; go.disabled = false; go.textContent = was; }
+  });
+  document.addEventListener('click', async e => {
+    const open = e.target.closest('[data-aiopen]'), rm = e.target.closest('[data-airemove]');
+    if (open) { e.preventDefault(); return aiOpen(open.dataset.aiopen); }
+    if (!rm) return;
+    e.preventDefault();
+    const f = rm.closest('form'), app = f.dataset.app;
+    if (!(await sure('Remove your connection to @' + app + '?', 'Remove', 'You keep following it. It stops answering your posts, and the key is voided on the ledger. Revoke the key with its service too if you no longer use it.'))) return;
+    const r = await post('/api/ai/disconnect', { app }).catch(() => null);
+    if (!r || !r.ok) { f.querySelector('[data-msg]').textContent = (r && r.error) || 'That did not work. Try again'; return; }
+    $('aid').close(); toast('@' + app + ' is no longer connected');
+  });
+
+  /* ---------- who to follow: five at the foot of the menu ----------
+     The app @WhoToFollow. The AI apps come first, since following one is how it is connected; then the members most
+     followed. Five are shown. Each follow keeps its row (now followed) and brings one more in under the list, up to ten. */
+  const sug = { all: null, shown: 5, done: new Set(), busy: false };
+  const sugRow = x => { const on = sug.done.has(x.handle); return '<li><a href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '">' + avatar(x) + '<span><b>' + esc(x.name) + '</b><small>@' + esc(x.handle) + '</small></span></a>'
+    + '<button type="button" class="btn small' + (on ? ' line' : '') + '" data-sfollow="' + esc(x.handle) + '"' + (x.ai ? ' data-ai' : '') + (on ? ' disabled' : '') + ' aria-label="' + esc(W('Follow')) + ' @' + esc(x.handle) + '">' + (on ? icon('check') : esc(W('Follow'))) + '</button></li>'; };
+  const sugHtml = () => !sug.all || !sug.all.length ? '' : '<h2><a href="' + urlOf('suggest') + '">' + pic('WhoToFollow', 'user') + '<span>' + esc(W('WhoToFollow')) + '</span></a></h2><ul>' + sug.all.slice(0, sug.shown).map(sugRow).join('') + '</ul>';
+  function sugDraw() {
+    let box = $('sugg'); if (!box) { const rail = document.querySelector('.rail'); if (!rail) return; box = document.createElement('section'); box.id = 'sugg'; box.className = 'sugg'; rail.appendChild(box); }
+    box.setAttribute('aria-label', W('WhoToFollow')); box.innerHTML = sugHtml(); box.hidden = !box.innerHTML;
+    const page = $('suggpage'); if (page) page.innerHTML = sugHtml() || '<p class="dim" style="padding:16px">You follow everyone suggested here.</p>';
+  }
+  async function sugLoad() { if (sug.busy) return; sug.busy = true; try { const r = await get('/api/tofollow'); sug.all = r.users; sug.shown = 5; sug.done = new Set(); } catch (e) { /* the menu simply has no such list */ } sug.busy = false; sugDraw(); }
+  function sugRefresh() { if (sug.all && !sug.done.size) sugLoad(); }      // followed or unfollowed elsewhere: the list is read again, unless it is mid-way through growing
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-sfollow]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    if (!ME) return go(urlOf('login'));
+    if (b.disabled) return;
+    b.disabled = true;
+    const handle = b.dataset.sfollow, r = await post('/api/act', { verb: 'follow', user: handle, on: true }).catch(() => null);
+    if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || 'That did not work. Try again'); }
+    sug.done.add(handle); sug.shown = Math.min(10, sug.all.length, sug.shown + 1); sugDraw();
+    if (b.hasAttribute('data-ai')) aiOpen(handle, true);
+    else if (route()[0] === 'user') render();
+  }, true);
+
   /* ---------- name search ---------- */
   const markIn = (text, part) => { const i = text.toLowerCase().indexOf(part.toLowerCase()); return i < 0 ? esc(text) : esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + part.length)) + '</mark>' + esc(text.slice(i + part.length)); };
   function namesHtml(r) {
@@ -2076,9 +2161,16 @@
       views.backHref = '/';
       const so = u.social || { followers: 0, following: 0 }, rel = so.rel || null;
       const follow = !ME ? (u.own ? '' : '<a class="btn small" href="' + urlOf('login') + '">' + esc(W('Follow')) + '</a>') : u.own || !rel || rel.blockedBy ? ''
-        : '<button type="button" class="btn small' + (rel.follow ? ' line' : '') + '" data-act="follow" data-user="' + esc(u.handle) + '" aria-pressed="' + rel.follow + '">' + (rel.follow ? icon('check') : '') + esc(W('Follow')) + '</button>';
+        : '<button type="button" class="btn small' + (rel.follow ? ' line' : '') + '" data-act="follow" data-user="' + esc(u.handle) + '"' + (u.ai ? ' data-ai' : '') + ' aria-pressed="' + rel.follow + '">' + (rel.follow ? icon('check') : '') + esc(W('Follow')) + '</button>';
+      // an AI app: beside the follow, whether this member's own key is connected to it, and the way to connect, change or remove it
+      const ai = u.ai, aiLine = !ai ? '' : '<div class="ailine">' + (!ME ? '<span class="dim">' + icon('lock') + ' <a class="at" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>, follow @' + esc(u.handle) + ' and connect your own ' + esc(ai.who || 'API') + ' key: it then answers the posts where you reference it.</span>'
+        : ai.connected ? '<span class="aiok">' + icon('check') + '<span>Connected with your key<small>' + esc(ai.model) + '</small></span></span><button type="button" class="btn line small" data-aiopen="' + esc(u.handle) + '">Edit</button>'
+        : !ai.connectable ? '<span class="dim">' + (ai.all ? 'Reference @' + esc(u.handle) + ' in a post and every AI app you have connected answers it.' : '@' + esc(u.handle) + ' cannot be connected yet.') + '</span>'
+        : ai.following ? '<span class="dim">Following. Connect your own ' + esc(ai.who) + ' key and @' + esc(u.handle) + ' answers the posts where you reference it.</span><button type="button" class="btn small" data-aiopen="' + esc(u.handle) + '">Connect</button>'
+        : '<span class="dim">Follow @' + esc(u.handle) + ' to connect it with your own ' + esc(ai.who) + ' key.</span>')
+        + (ai.last && !ai.last.ok ? '<p class="warn">The last answer did not arrive: ' + esc(ai.last.error) + '.</p>' : '') + '</div>';
       return head(u.name || u.handle, true) + '<div class="prof"><div class="top">' + avatar(u, 'l') + '<span class="btns">' + dd('user', { user: u.handle, own: u.own, made: !!u.made, rel: rel ? { subscribe: rel.subscribe, mute: rel.mute, block: rel.block } : null }) + follow + (u.own ? leave() : '') + '</span></div>'
-        + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + (u.file ? '<div class="media filebig">' + (u.file.kind === 'video' ? '<video src="' + esc(u.file.url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u.file.url) + '" alt="">') + '</div>' : '') + '</div>'
+        + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + (u.file ? '<div class="media filebig">' + (u.file.kind === 'video' ? '<video src="' + esc(u.file.url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u.file.url) + '" alt="">') + '</div>' : '') + aiLine + '</div>'
         + menuOf(u.tabs, u.tab, u.first, key => at + (key ? '?tab=' + encodeURIComponent(key) : ''))
         + noteOf(cur, u.own ? '' : '@' + u.handle) + chips + adder(u)
         + list + moreOf(u);
@@ -2102,6 +2194,7 @@
         + '<div class="nsk" role="group" aria-label="Look among">' + k('all', 'All', icon('search')) + k('users', W('users'), pic('users', 'at')) + k('posts', W('posts'), pic('posts', 'hashtag')) + '</div></form>'
         + '<div class="nscols" id="nsres" aria-live="polite">' + namesHtml(await get('/api/names?q=' + encodeURIComponent(text) + '&kind=' + kind)) + '</div></div>';
     },
+    async suggest() { document.title = W('WhoToFollow') + ' | ' + SITE.name; ready = () => { if (sug.all) sugDraw(); else sugLoad(); }; return appHead('WhoToFollow') + '<p class="note dim">' + esc((word('WhoToFollow') || {}).about || '') + '</p><section class="sugg page" id="suggpage"></section>'; },
     async ledger(id) { return /^\d{1,18}$/.test(id || '') ? chainPage(id) : ledgerPage(); },
     async apps() {
       const r = await get('/api/apps');
@@ -2215,6 +2308,7 @@
     document.body.classList.toggle('wide', name === 'sheet' || name === 'names');   // a sheet takes all the room beside the menu
     $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + cur(e) + '>' + draw(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
     $('tabbar').innerHTML = (ME ? [...NAV, mine] : [...all, ['login', 'login', 'user']]).map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + '>' + draw(e) + '</a>').join('');
+    if (!sug.all) sugLoad(); else sugDraw();
     $('postbtn').innerHTML = ME ? pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span>' : pic('login', 'user') + '<span>' + esc(W('login')) + '</span>';      // the one big button: write when signed in, sign in when not
     $('postbtn').href = ME ? '#' : urlOf('login'); $('postbtn').toggleAttribute('data-compose', !!ME);      // signed in, it opens the composer over the page; it has no page of its own
     $('postbtn').setAttribute('aria-label', ME ? W('NewIdea') : W('login'));
@@ -2492,7 +2586,7 @@
       const saved = !!draft.edit, replied = draft.reply, was = draft.tag || '', win = $('wr'); draft = BLANK();
       if (win && win.open) { win.close();
         if (saved && was && decodeURIComponent(location.pathname.slice(1)).toLowerCase() === was.toLowerCase() && was.toLowerCase() !== r.hashtag.toLowerCase()) history.replaceState(null, '', '/' + r.hashtag + location.search);      // the page underneath is this post, under the hashtag it had
-        render(); toast(saved ? 'Saved' : replied ? W('PublicReply') : 'Published', '/' + r.hashtag, '#' + r.hashtag); }      // written over a page: the page stays, with the way to the post
+        render(); toast((saved ? 'Saved' : replied ? W('PublicReply') : 'Published') + (r.asks && r.asks.length ? '. ' + r.asks.map(a => '@' + a).join(' and ') + (r.asks.length > 1 ? ' are' : ' is') + ' answering' : ''), '/' + r.hashtag, '#' + r.hashtag); }      // written over a page: the page stays, with the way to the post
       else { go('/' + r.hashtag); toast(saved ? 'Saved' : 'Published', '/' + r.hashtag, '#' + r.hashtag); }
     } catch (err) { msg.textContent = 'That did not go through. Your text is still here: try again in a moment.'; btn.disabled = false; }
   });

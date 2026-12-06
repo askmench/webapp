@@ -31,7 +31,12 @@ const WANT = [
   // name is taken. It is placed as @stats is: an app, featured, in the menus of a member and of a guest, on Mench's own site.
   { handle: 'NameSearch', name: 'Name Search', cover: 'far fa-magnifying-glass-plus fa-sharp',
     bio: 'Find out at once whether a name is free. Every user has one handle and every post one hashtag; type a name to see who holds it.',
-    under: ['apps', 'FeaturedApps', 'HandleLocked', 'InputsNothing', 'MemberMenu', 'GuestMenu', 'MENCH'] }
+    under: ['apps', 'FeaturedApps', 'HandleLocked', 'InputsNothing', 'MemberMenu', 'GuestMenu', 'MENCH'] },
+  // Who to follow: a short list at the foot of the menu, and a page of its own. It starts with the AI apps (@AIApps), since
+  // following one is how a member connects it with their own key; after those, the members most followed.
+  { handle: 'WhoToFollow', name: 'Suggested Users to Follow', cover: 'far fa-user-plus fa-sharp',
+    bio: 'Who to follow next. The AI apps come first: follow one and connect it with your own key, and it answers the posts where you reference it.',
+    under: ['apps', 'HandleLocked', 'InputsNothing'] }
 ];
 // Users the ledger held already that the site serves a page or an address for: each is listed under @apps, once, so the
 // page it stands for is an app like the others. [the list, the user to place under it]
