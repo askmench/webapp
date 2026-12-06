@@ -161,6 +161,15 @@ The same page opened again within half an hour is the same visit. A member's own
 
 Mench is a name server: a handle names one user and a hashtag one post. The app `@NameSearch` (`/namesearch`, `GET /api/names?q=&kind=`) says at once whether a name is taken. One box at the top, three ways to ask (all, users, posts), and two halves that never change places: users on the left, posts on the right. Each half gives the verdict for the exact name, then the nearest taken names that contain it. A post behind a limit is named, since its hashtag is taken all the same, but its title is kept back.
 
+## Naming a post when it is done
+
+A new post has no hashtag line while it is written. Publishing is two presses:
+
+1. The first press reads the whole post (`POST /api/naming`) and proposes a hashtag from what it is about: the words its title uses and the ones it keeps coming back to, at most three, passing over references, addresses and the small words of the language. If that hashtag is held, the next free number is added. This is a word count, not a language model.
+2. Under the Publish row the hashtag appears, with the posts already on the ledger that may say the same thing. They are not links. Resting on one opens its glance, and everything in that card opens a new tab, so the post being written stays where it is.
+
+The writer can type another hashtag, which is checked against every hashtag on the ledger as it is typed; a taken one holds Publish back. Changing the post after that puts the naming away until the next press. The second press publishes. Changing a post already published stays one press, with its hashtag line always shown.
+
 ## A user's cover and handle
 
 A user's picture is one line on the ledger: an emoji, icon classes (`far fa-unicorn`), the https address of an image (administrators), or a reference to a user that stands for a photo (`@Image0ba0…`). The editor draws what the line stands for as it is typed and offers three buttons: an emoji from the full set, a sample icon that shows how the code is written, and a photo. A photo sent from there becomes a user of its own first (or is found, if the ledger holds that file already) and the cover references it. The ledger keeps the reference; every answer the server gives carries the picture's address in its place, with the reference beside it as `coverRef`.

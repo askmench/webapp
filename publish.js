@@ -103,6 +103,31 @@ const baseTag = title => {
   if (base.length < 3 || !/[A-Za-z]/.test(base)) base = 'Post' + base;
   return base;
 };
+// What a post is about, in a few words, for its hashtag. Read from the whole post, not only its first line: the words
+// that carry it are the ones its title uses and the ones it keeps coming back to. References, addresses, numbers and the
+// small words of the language are passed over. The words come back in the order the post first uses them.
+const SMALL = new Set(`a about above after again against all am an and any are as at be because been before being below between both but by can could did do does doing down during each few for from further had has have having he her here hers herself him himself his how i if in into is it its itself just let me more most my myself no nor not now of off on once only or other our ours ourselves out over own same she should so some such than that the their theirs them themselves then there these they this those through to too under until up very was we were what when where which while who whom why will with would you your yours yourself yourselves
+  also get got one two three new want wants need needs make makes made like really thing things way ways lot lots much many going still even ever every us im ive dont cant please thanks thank hello hi hey using use used
+  first last next best good great big small little long short old looking look looks think thinks thought share shared sharing know known knows see seen say said says tell told feel feels find found give given gives take taken takes come comes go goes went try tried tries help helps start started starts
+  today tomorrow yesterday week weeks day days year years time times people everyone someone something anything nothing below near around include includes including got getting put keep keeps kept let lets may might must shall yes yeah okay ok`.split(/\s+/));
+function intentWords(text, title) {
+  const strip = t => String(t || '').replace(/https?:\/\/\S+/g, ' ').replace(/(^|[^A-Za-z0-9])[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]+/g, '$1 ');
+  const wordsOf = t => (strip(t).match(/[A-Za-z][A-Za-z0-9']{2,}/g) || []).map(w => w.replace(/'s$|'/g, '')).filter(w => w.length > 2 && !SMALL.has(w.toLowerCase()));
+  // one word in its forms (train, trained, training) is one word here; it is written as the post writes it most
+  const stem = w => { let k = w.toLowerCase(); if (k.length > 5 && k.endsWith('ing')) k = k.slice(0, -3); else if (k.length > 4 && k.endsWith('ed')) k = k.slice(0, -2); else if (k.endsWith('ies')) k = k.slice(0, -3) + 'y'; else if (k.length > 3 && k.endsWith('s') && !k.endsWith('ss')) k = k.slice(0, -1); return k.replace(/e$/, ''); };
+  const score = new Map(), first = new Map(), forms = new Map();
+  let at = 0;
+  const count = (w, weight) => { const k = stem(w); score.set(k, (score.get(k) || 0) + weight); if (!first.has(k)) { first.set(k, at++); forms.set(k, new Map()); } const f = forms.get(k), low = w.toLowerCase(); f.set(low, (f.get(low) || 0) + 1); };
+  for (const w of wordsOf(title)) count(w, 3);
+  for (const w of wordsOf(String(text || '').split('\n').slice(1).join('\n').slice(0, 6000))) count(w, 1);
+  const top = [...score.keys()].sort((a, b) => score.get(b) - score.get(a) || first.get(a) - first.get(b)).slice(0, 3).sort((a, b) => first.get(a) - first.get(b));
+  return top.map(k => [...forms.get(k).entries()].sort((a, b) => b[1] - a[1])[0][0]);
+}
+const intentTag = (text, title) => {
+  const words = intentWords(text, title);
+  let tag = ''; for (const w of words) { const next = tag + w[0].toUpperCase() + w.slice(1); if (next.length > 40) break; tag = next; }
+  return { words, base: tag.length >= 3 ? tag : baseTag(title) };
+};
 async function freeTag(q, base) {                           // the hashtag itself if nobody has it, otherwise with the next number
   const taken = new Set((await q(`SELECT lower(hashtag) AS h FROM mench.posts WHERE lower(hashtag) = lower($1) OR lower(hashtag) ~ ('^' || lower($1) || '[0-9]{1,5}$')`, [base])).map(r => r.h));
   let name = base, n = 1;
@@ -225,4 +250,4 @@ async function suggest(q, sign, text, me, openSql, limits) {
   return rows.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
 }
 
-module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_INDEXED, lookup, named, types, forget, parse, preview, publish, suggest };
+module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_INDEXED, intentTag, freeTag, clean, lookup, named, types, forget, parse, preview, publish, suggest };

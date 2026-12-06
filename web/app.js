@@ -1407,7 +1407,7 @@
     return '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
       + (draft.reply ? '<p class="reto">' + icon('comment') + ' ' + esc(W('PublicReply')) + ' <a class="tag" href="/' + esc(draft.reply) + '">' + esc(draft.reply) + '</a></p>' : '')
       + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="' + (draft.reply ? esc(W('PublicReply')) : 'What do you want to share?') + '" aria-label="Post text" aria-autocomplete="list" aria-controls="sug">' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="Suggestions" hidden></ul></div>'
-      + '<label class="tagin"><span>#</span><input id="tag" name="hashtag" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Hashtag" value="' + esc(draft.hashtag) + '" placeholder="chosen from your first line"></label>'
+      + (draft.edit ? tagLine() : '')
       + '<div class="upbar" id="upbar" role="status" aria-live="polite" hidden></div><div class="uppre" id="uppre"></div>'
       + '<div class="plan" id="plan" aria-live="polite"></div><p class="err" data-msg role="alert"></p>'
       + '<div class="row">'
@@ -1417,7 +1417,44 @@
       + '<button type="button" class="ins emob" data-emoji aria-expanded="false" aria-controls="emo" aria-label="Emoji" title="Emoji">\u{1F642}</button>'
       + '<button type="button" class="ins wide" data-guide aria-expanded="false" aria-controls="guide">@ # All references</button><span class="count" id="count"></span>'
       + '<button class="btn" id="pub">' + (draft.edit ? 'Save' : draft.reply ? esc(W('PublicReply')) : 'Publish') + '</button></div>'
+      // a new post is named when it is done: the hashtag and the posts that may say the same come up under this row at the first press of Publish
+      + (draft.edit ? '' : '<div class="naming" id="naming" hidden>' + tagLine() + '<div class="similar" id="similar"></div></div>')
       + '<div class="emo" id="emo" hidden></div></div></div><div class="guide" id="guide" hidden></div></form>';
+  }
+  const tagLine = () => '<label class="tagin"><span>#</span><input id="tag" name="hashtag" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Hashtag" value="' + esc(draft.hashtag) + '" placeholder="chosen from your first line"></label><p class="tagsay" id="tagsay" role="status" aria-live="polite"></p>';
+  const pubWord = () => draft.edit ? 'Save' : draft.reply ? W('PublicReply') : 'Publish';
+  // the hashtag in the box, checked against every hashtag on the ledger while it is typed
+  let tagWait = 0, tagTurn = 0;
+  function tagCheck(now) {
+    const box = $('tag'), out = $('tagsay'), btn = $('pub'); if (!box || !out) return;
+    const v = box.value.trim(), mine = ++tagTurn, named = !draft.edit && (box.form.dataset.named === '1');
+    clearTimeout(tagWait); out.className = 'tagsay';
+    if (btn && named) btn.textContent = pubWord() + (v ? ' #' + v : '');
+    if (!v || (draft.edit && v.toLowerCase() === (draft.tag || '').toLowerCase())) { out.textContent = !v && named ? 'Left empty, the hashtag is made from the post.' : ''; if (btn) btn.disabled = false; return; }
+    tagWait = setTimeout(async () => {
+      let r = null; try { r = await get('/api/names?kind=posts&q=' + encodeURIComponent(v)); } catch (e) { return; }
+      if (mine !== tagTurn || !r || !$('tagsay')) return;
+      const bad = !r.valid || !!r.posts.taken;
+      out.className = 'tagsay ' + (bad ? 'no' : 'yes');
+      out.textContent = !r.valid ? r.why : r.posts.taken ? '#' + r.posts.taken.hashtag + ' is taken' + (r.posts.taken.title ? ': ' + r.posts.taken.title : '') + '. Choose another.' : '#' + r.name + ' is available';
+      if (btn) btn.disabled = bad;
+    }, now ? 0 : 140);
+  }
+  // step one of publishing a new post: read it, name it, and show what the ledger already holds on the same thing
+  async function nameIt(f) {
+    const btn = $('pub'), msg = f.querySelector('[data-msg]');
+    btn.disabled = true; btn.textContent = 'Reading your post…';
+    let r = null; try { r = await post('/api/naming', { text: fullText(f.text.value) }); } catch (e) { /* said below */ }
+    btn.disabled = false; btn.textContent = pubWord();
+    if (!r || !r.ok) { msg.textContent = (r && r.error) || 'That did not go through. Your text is still here: try again in a moment.'; return; }
+    const box = $('tag'), typed = box.value.trim() && box.value.trim() !== f.dataset.auto;
+    if (!typed) { box.value = r.hashtag; draft.hashtag = r.hashtag; f.dataset.auto = r.hashtag; }
+    $('similar').innerHTML = r.similar.length
+      ? '<h3>' + (r.similar.length === 1 ? 'One post may say the same' : r.similar.length + ' posts may say the same') + '</h3><p class="hint">Rest on one to look at it' + (window.matchMedia('(hover: hover)').matches ? '' : ' (the eye)') + '. It opens in a new tab, so your post stays here.</p>'
+        + r.similar.map(x => '<div class="gref simr"><div class="simb" tabindex="0" data-glance="#' + esc(x.hashtag) + '"><b>#' + esc(x.hashtag) + '</b><span>' + esc(x.title) + '</span><small>@' + esc(x.by) + '</small></div><button type="button" class="eye" data-eye aria-label="About #' + esc(x.hashtag) + '">' + icon('eye') + '</button></div>').join('')
+      : '<p class="hint">Nothing on the ledger looks like this post yet.</p>';
+    f.dataset.named = '1'; $('naming').hidden = false; tagCheck(true);
+    msg.textContent = ''; btn.focus(); $('naming').scrollIntoView({ block: 'nearest' });
   }
   async function composer(o = {}) {
     if (!ME) return go(urlOf('login'));
@@ -1570,7 +1607,9 @@
     let hit = gl.memo.get(key);
     if (!hit || Date.now() - hit.at > 60000) { let r = null, ok = true; try { r = await get('/api/glance?' + (user ? 'user=' : 'post=') + encodeURIComponent(name)); } catch (e) { ok = false; } hit = { at: ok ? Date.now() : 0, r }; if (gl.memo.size > 300) gl.memo.clear(); gl.memo.set(key, hit); }
     if (gl.box !== box) return;
-    box.innerHTML = glHtml(hit.r); place();
+    box.innerHTML = glHtml(hit.r) + (hit.r && !hit.r.closed ? '<a class="glnew" href="' + esc(href) + '" target="_blank" rel="noopener">' + icon('share') + 'Open in a new tab</a>' : '');
+    if (over) box.querySelectorAll('a[href]').forEach(l => { l.target = '_blank'; l.rel = 'noopener'; });      // over a window (a post being written, a walk) nothing in the card may take the reader away from it
+    place();
   }
   document.addEventListener('mouseover', e => {
     if (!window.matchMedia('(hover: hover)').matches) return;
@@ -2414,7 +2453,9 @@
   /* writing: typing, the list of names, the keyboard, and publishing */
   document.addEventListener('input', e => {
     if (e.target.id === 'ta') { draft.text = e.target.value; grow(e.target); suggestSoon(e.target); planSoon(); }
-    if (e.target.id === 'tag') { const clean = e.target.value.replace(/[^A-Za-z0-9]/g, ''); if (clean !== e.target.value) e.target.value = clean; draft.hashtag = clean; }
+    if (e.target.id === 'tag') { const clean = e.target.value.replace(/[^A-Za-z0-9]/g, ''); if (clean !== e.target.value) e.target.value = clean; draft.hashtag = clean; tagCheck(); }
+    // the post changed after it was named: the name was for the post as it stood, so it is asked for again at the next press
+    if (e.target.id === 'ta' && e.target.form && e.target.form.dataset.named === '1') { const f = e.target.form, box = $('tag'); f.dataset.named = ''; $('naming').hidden = true; if (box.value === f.dataset.auto) { box.value = ''; draft.hashtag = ''; } const b = $('pub'); b.textContent = pubWord(); b.disabled = false; }
   });
   document.addEventListener('keydown', e => {
     if (e.target.id !== 'ta') return;
@@ -2442,7 +2483,9 @@
     e.preventDefault();
     const msg = f.querySelector('[data-msg]'), btn = $('pub');
     if (btn.disabled) return;
-    msg.textContent = ''; btn.disabled = true; closeSug();
+    msg.textContent = ''; closeSug();
+    if (!draft.edit && f.dataset.named !== '1') return nameIt(f);      // the first press names the post; the second publishes it
+    btn.disabled = true;
     try {
       const r = await post('/api/posts', { text: fullText(f.text.value), hashtag: f.hashtag.value.trim(), edit: draft.edit });
       if (!r.ok) { msg.textContent = r.error || 'That was not published'; btn.disabled = false; return; }

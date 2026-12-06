@@ -866,6 +866,20 @@ const api = {
   // A look behind one of the numbers on a card or a row: the first eight of what it counts, with where the whole list is.
   // Each list keeps the rule of its full page: replies, followers, followings and a user's posts are for everyone;
   // who liked, saved or viewed a post is for its author and administrators, so anyone else is told the number alone.
+  // Before a new post is published: a hashtag that says what the post is about, free to take, and the posts already on
+  // the ledger that may say the same thing, so the writer can look before adding another. The words come from the whole
+  // post (see intentTag); the posts are the ones that share the most of them, by hashtag, title and text.
+  async naming(site, body, me) {
+    const text = pub.clean(String(body.text || '')).slice(0, 20000);
+    if (!text.trim()) return { hashtag: '', words: [], similar: [] };
+    const parsed = await pub.parse(q, text), { words, base } = pub.intentTag(text, parsed.title);
+    const hashtag = await pub.freeTag(q, base), found = new Map();
+    const take = rows => { for (const p of rows) if (!found.has(p.hashtag) && found.size < 6) found.set(p.hashtag, { hashtag: p.hashtag, title: p.title || '#' + p.hashtag, by: p.author.handle }); };
+    // all the words first, then fewer, so the closest posts come before the loosely related ones
+    for (let nWords = Math.min(words.length, 3); nWords >= 1 && found.size < 6; nWords--)
+      for (let i = 0; i + nWords <= words.length && found.size < 6; i++) take((await api.search(site, '#' + words.slice(i, i + nWords).join(' '), me, false)).posts);
+    return { hashtag, base, exact: hashtag.toLowerCase() !== base.toLowerCase() ? base : '', words, similar: [...found.values()] };
+  },
   // The name server, asked: is this name taken? A handle names one user and a hashtag one post. Answers for both sides at
   // once (or one, when asked): the exact name if it is held, how many names contain what was typed, and the nearest of them.
   // A post behind a limit is named (its hashtag is taken all the same) but its title is kept back.
@@ -1641,6 +1655,10 @@ http.createServer(async (req, res) => {
             if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
             throw e;
           }
+        }
+        if (url === '/api/naming') {                                                  // a hashtag for the post about to be published, and the posts that may say the same
+          if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
+          return json(res, 200, { ok: true, ...(await api.naming(site, body, me)) });
         }
         if (url === '/api/seen') {                                                    // a member opened a profile or a post: written as View User or View Post
           if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
