@@ -66,7 +66,7 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
   const findUser = async (run, ref) => {
     const s = String(ref ?? '').trim().replace(/^@/, '');
     if (!s) return null;
-    return (await run(/^\d{1,18}$/.test(s) ? `SELECT id, version, handle, name, cover, bio FROM mench.users WHERE id = $1` : `SELECT id, version, handle, name, cover, bio FROM mench.users WHERE lower(handle) = lower($1)`, [s]))[0] || null;
+    return (await run(/^\d{1,18}$/.test(s) ? `SELECT id, version, handle, name, cover, bio, creator FROM mench.users WHERE id = $1` : `SELECT id, version, handle, name, cover, bio, creator FROM mench.users WHERE lower(handle) = lower($1)`, [s]))[0] || null;
   };
   const isUnder = async (run, group, id) => (await run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [group, id, INCLUDE])).length > 0;
   const followTypes = async () => (await pub.types(q)).kinds.find(k => k.key === 'follows').types.map(t => ({ id: t.id, name: t.name, mark: t.prefix === null ? '' : t.prefix + t.sign, group: t.group }));
@@ -201,7 +201,7 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
     const typed = await readFields(body, null);
     const onPost = !!(body.link && body.link.id) && /^\d{1,18}$/.test(String(body.link.id)) && (await q(`SELECT 1 FROM mench.links WHERE id = $1 AND post_in IS NOT NULL`, [String(body.link.id)])).length > 0;
     const saved = await write(async run => {
-      const [u] = await run(`SELECT id, version, handle, name, cover, bio FROM mench.users WHERE id = $1`, [String(id)]);
+      const [u] = await run(`SELECT id, version, handle, name, cover, bio, creator FROM mench.users WHERE id = $1`, [String(id)]);
       if (!u) throw new Say('That user no longer exists');
       const own = me.id === N(u.id);
       if (!me.admin && !own) throw new Refuse('Only an administrator can change another user');
@@ -277,12 +277,25 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
 
   /* ---------- removing a user or a post ---------- */
   // What a removal would take with it, told before anything is done.
+  // Who may remove a user. An administrator may remove any user that can be removed at all. Anyone else may remove only a
+  // user they wrote themselves (a photo they sent, say), never a member, and only while nobody else has linked to it:
+  // once another person's post shows that photo, it is no longer theirs alone to take away.
+  async function removerOf(run, u, me) {
+    if (me.admin) return '';
+    if (N(u.creator) !== me.id) return null;                                             // not theirs: refused outright
+    const [c] = await run(`SELECT EXISTS (SELECT 1 FROM mench.links m WHERE m.user_out = $1 AND m.user_in = ANY($2)) AS member,
+      (SELECT count(*) FROM mench.links l WHERE (l.user_in = $1 OR l.user_out = $1) AND l.creator <> $3) AS others`, [u.id, CONTACT, me.id]);
+    return c.member ? 'A member is removed by an administrator' : N(c.others) ? 'Others have linked to @' + u.handle + ', so only an administrator can remove it now' : '';
+  }
   async function userRemoval(run, u, me) {
     const [c] = await run(`SELECT (SELECT count(*) FROM mench.links WHERE user_in = $1 OR user_out = $1) AS links, (SELECT count(*) FROM mench.posts WHERE creator = $1) AS posts,
         EXISTS (SELECT 1 FROM mench.links d WHERE d.user_in = $2 AND d.user_out = $1 AND d.value ~ '[.]') AS site,
         EXISTS (SELECT 1 FROM mench.links t WHERE t.type = $1) OR $1 = ANY($3::bigint[]) AS typing`, [u.id, DOMAINS, [USER, POST, VOID]]);
     const links = N(c.links), posts = N(c.posts);
+    const mine = await removerOf(run, u, me);
+    if (mine === null) throw new Refuse('Only an administrator can remove a user somebody else made');
     const why = N(u.id) === me.id ? 'You cannot remove yourself'
+      : mine ? mine
       : holds(N(u.id)) || OWN.has(N(u.id)) ? '@' + u.handle + ' is a user the site itself reads, so it stays. It can still be renamed'
       : c.site ? '@' + u.handle + ' is a site. Take its domain off it first'
       : c.typing ? '@' + u.handle + ' is a type that chains on the ledger carry, so it stays'
@@ -302,7 +315,7 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
   };
   async function removalOf(me, kind, ref) {
     if (!me) throw new Refuse('Sign in first');
-    if (kind === 'user') { admin(me); const u = await findUser(q, ref); return u ? userRemoval(q, u, me) : null; }
+    if (kind === 'user') { const u = await findUser(q, ref); return u ? userRemoval(q, u, me) : null; }
     const p = await findPost(q, ref);
     if (!p) return null;
     if (!me.admin && N(p.creator) !== me.id) throw new Refuse('Only its author or an administrator can remove a post');
@@ -311,14 +324,16 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
   const sameName = (typed, name) => String(typed ?? '').trim().replace(/^[@#]/, '').toLowerCase() === name.slice(1).toLowerCase();
 
   // Remove a user: every link that has it above or under is voided, then the user itself.
+  // Nothing is removed on a bare request: the page asks first, and the request says that it did (`confirm`).
   async function removeUser(site, me, id, body) {
-    admin(me);
+    if (!me) throw new Refuse('Sign in first');
     return write(async run => {
       const u = /^\d{1,18}$/.test(String(id)) ? await findUser(run, String(id)) : null;
       if (!u) throw new Say('That user is already gone');
       const r = await userRemoval(run, u, me);
       if (!r.may) throw new Say(r.why);
       if (r.typed && !sameName(body.confirm, r.name)) throw new Say('Type ' + r.name + ' to remove it');
+      if (!body.confirm) throw new Say('Confirm that ' + r.name + ' is to be removed');
       const links = (await run(`SELECT id FROM mench.links WHERE user_in = $1 OR user_out = $1`, [u.id])).map(x => x.id);
       const chains = await voidAll(run, site, me, links) + await voidAll(run, site, me, [u.version]);
       return { ok: true, name: r.name, chains };
@@ -334,6 +349,7 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
       const r = await postRemoval(run, p);
       if (!r.may) throw new Say(r.why);
       if (r.typed && !sameName(body.confirm, r.name)) throw new Say('Type ' + r.name + ' to remove it');
+      if (!body.confirm) throw new Say('Confirm that ' + r.name + ' is to be removed');
       const links = (await run(`SELECT id FROM mench.links WHERE post_in = $1 OR post_out = $1`, [p.id])).map(x => x.id);
       const chains = await voidAll(run, site, me, links) + await voidAll(run, site, me, [p.version]);
       return { ok: true, name: r.name, chains };

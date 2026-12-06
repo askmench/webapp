@@ -711,7 +711,7 @@ const api = {
   // member themselves, and the members in ADMINS, see every entry. The entry that opens first is the ledger's to say
   // (@SourceLoadingOrder), then the first that holds something. `tab` is an entry's handle.
   async user(site, handle, me, tab, before, only) {
-    const [u] = await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE lower(handle) = lower($1)`, [handle]);
+    const [u] = await q(`SELECT id, handle, name, cover, bio, creator FROM mench.users WHERE lower(handle) = lower($1)`, [handle]);
     if (!u) return null;
     typeTree = await pub.types(q);
     const own = !!me && me.id === Number(u.id), admin = !!me && ADMINS.has(me.id), every = own || admin, mine = me ? me.id : 0;
@@ -754,6 +754,7 @@ const api = {
     const now = tabs.find(isAsked) || (paging ? menu.map(e => ({ key: e.handle, id: e.id })).find(isAsked) : null) || first;
     const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, admin, tab: now ? now.key : '', first: first ? first.key : '', tabs, shape: '', posts: [], rows: [], more: null, only: null };
     if (own && !paging) out.contact = await ownContact(Number(u.id));                // opened for the member themselves, never for anyone else
+    if (!paging) out.made = !!mine && Number(u.creator) === mine && !own;                 // the reader wrote this user (a photo they sent): they are offered to remove it
     if (!paging) out.file = (await filesAmong([Number(u.id)])).get(Number(u.id)) || null;      // a user that stands for a photo or a video shows it
     if (!paging) out.social = await social.around(me, u.id);                         // how many follow and are followed, and what this reader has pressed
     if (!now) return out;

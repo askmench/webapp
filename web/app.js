@@ -261,7 +261,7 @@
   const LACKS = { reportPost: 'eye', reportUser: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times', history: 'redo' };      // the picture to fall back on
   const mayDo = (does, c) => !!ME && (
     does === 'editUser' ? !!c.user && (!!ME.admin || !!c.own)
-    : does === 'removeUser' ? !!c.user && !!ME.admin && !c.own
+    : does === 'removeUser' ? !!c.user && !c.own && (!!ME.admin || !!c.made)      // an administrator; or whoever made it (a photo they sent), which the server checks again
     : does === 'editPost' || does === 'removePost' || does === 'treeMap' ? !!c.post && (!!ME.admin || !!c.mine)
     : does === 'unlink' ? !!c.link && !!ME.admin && (!!c.between || !!c.view)
     : does === 'history' ? !!ME.admin && (!!c.link || !!c.post || !!c.user)
@@ -433,7 +433,7 @@
       }
       const body = kind === 'user' ? { handle: d.get('handle'), name: d.get('name'), cover: d.get('cover'), bio: d.get('bio'),
           ...(form.dataset.link ? { link: { id: form.dataset.link, type: d.get('ltype'), value: d.get('lvalue'), num: d.get('lnum') } } : {}) }
-        : { confirm: d.get('confirm') || '' };
+        : { confirm: d.get('confirm') || (kind === 'removeUser' || kind === 'removePost' ? 'asked' : '') };      // the window that asked is the confirmation; a large removal also has the name typed
       const r = await post(kind === 'user' ? '/api/manage/user/' + form.dataset.id : kind === 'unlink' ? '/api/manage/link/' + form.dataset.id + '/remove'
         : '/api/manage/' + (kind === 'removeUser' ? 'user/' : 'post/') + form.dataset.id + '/remove', body);
       if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || 'That did not work. Try again'); }
@@ -1643,7 +1643,7 @@
       const follow = !ME ? (u.own ? '' : '<a class="btn small" href="/login">' + esc(W('Follow')) + '</a>') : u.own || !rel || rel.blockedBy ? ''
         : '<button type="button" class="btn small' + (rel.follow ? ' line' : '') + '" data-act="follow" data-user="' + esc(u.handle) + '" aria-pressed="' + rel.follow + '">' + (rel.follow ? icon('check') : '') + esc(W('Follow')) + '</button>';
       const nums = so.followers || so.following ? '<div class="nums"><a data-keep href="' + at + '?tab=' + encodeURIComponent(H('Followers')) + '#links"><b>' + n(so.followers) + '</b> ' + esc(W('Followers')) + '</a><a data-keep href="' + at + '?tab=' + encodeURIComponent(H('Followings')) + '#links"><b>' + n(so.following) + '</b> ' + esc(W('Followings')) + '</a></div>' : '';
-      return head(u.name || u.handle, true) + '<div class="prof"><div class="top">' + avatar(u, 'l') + '<span class="btns">' + dd('user', { user: u.handle, own: u.own, rel: rel ? { subscribe: rel.subscribe, mute: rel.mute, block: rel.block } : null }) + follow + (u.own ? leave() : '') + '</span></div>'
+      return head(u.name || u.handle, true) + '<div class="prof"><div class="top">' + avatar(u, 'l') + '<span class="btns">' + dd('user', { user: u.handle, own: u.own, made: !!u.made, rel: rel ? { subscribe: rel.subscribe, mute: rel.mute, block: rel.block } : null }) + follow + (u.own ? leave() : '') + '</span></div>'
         + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + (u.file ? '<div class="media filebig">' + (u.file.kind === 'video' ? '<video src="' + esc(u.file.url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u.file.url) + '" alt="">') + '</div>' : '') + reach + nums + '</div>'
         + menuOf(u.tabs, u.tab, u.first, key => at + (key ? '?tab=' + encodeURIComponent(key) : ''))
         + noteOf(cur, u.own ? '' : '@' + u.handle) + chips + adder(u)
