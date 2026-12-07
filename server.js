@@ -103,7 +103,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, PageNotFound: 14563, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -126,6 +126,12 @@ async function under(id) {
 let legendMemo = { key: '', data: null };
 const forestMemo = new Map();                                // the tree a home page opens on, until the pulse moves
 // A list of the ledger with what the composer needs to offer each entry: its handle to reference, its name, cover and first line.
+// The AI apps as the composer offers them: each app, and under it its versions, newest first, to reference one by one.
+async function aiList() {
+  const l = await ledgerList(3467924);
+  if (l) for (const u of l.items) { const vs = await ai.versions(u); if (vs.length) u.versions = vs.map(v => ({ handle: v.handle, name: v.name, cover: v.cover, model: v.model })); }
+  return l;
+}
 async function ledgerList(id) {
   const [head] = await q(`SELECT id, handle, name, cover, split_part(coalesce(bio, ''), E'\n', 1) AS about FROM mench.users WHERE id = $1`, [id]);
   if (!head) return null;
@@ -152,7 +158,7 @@ async function legend() {
     codeSeconds: num(LEDGER.codeSeconds, 60, 3600, 600), nameMax: num(LEDGER.nameMax, 20, 400, 233), nameMin: num(LEDGER.nameMin, 1, 20, 2),
     menus: await manage.menus(),
     // what a post can reference to become something more: the forms of @PostType, and the AI apps of @AIApps, as the ledger lists them
-    lists: { forms: await ledgerList(4737), ai: await ledgerList(3467924) } };                           // the dropdowns on users, posts and links (manage.js)
+    lists: { forms: await ledgerList(4737), ai: await aiList() } };                           // the dropdowns on users, posts and links (manage.js)
   legendMemo = { key, data };
   return data;
 }
@@ -206,7 +212,8 @@ const { named, TITLE } = pub, lookup = (texts, userIds) => pub.lookup(q, texts, 
 //   a post (#): the page lists what a post leads to, and walks it
 //   a file: the page shows the photo or the video itself
 //   a setting: what the post asks or how it behaves (the users under @PostType, @Required, the old unlock marks)
-const QUIET_UNDER = [4737, 6402], QUIET_ALSO = [28239];
+//   a language: the post says beside its time which language it is in
+const QUIET_UNDER = [4737, 6402, pub.LANGUAGES], QUIET_ALSO = [28239];      // a language (a user under @Languages) is shown beside the post's time instead
 let hush = { at: 0, ids: new Set() };
 async function quietIds() {
   if (Date.now() - hush.at < 300000) return hush.ids;
@@ -232,6 +239,7 @@ async function present(rows) {
     FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = ANY($1) AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = $4 AND u.cover ~ '^https://' ORDER BY l.id`, [rows.map(r => r.id), Object.values(FILE_KIND), pub.INCLUDE, T.mention]))
     if (f.kind && fileIds.add(Number(f.uid))) shows.set(String(f.post_in), [...(shows.get(String(f.post_in)) || []), { handle: f.handle, url: f.cover, kind: Number(f.kind) === FILE_KIND.video ? 'video' : 'photo', says: f.value && !seal.isSealed(f.value) ? f.value : '' }]);
   const shaped = await shapes(rows.filter(r => Number(r.follows || 0) > 0).map(r => r.id));
+  const tongues = await pub.languages(q), langOf = body => { for (const m of String(body || '').matchAll(/(^|[\s(\[{"'])@(\d+)(?![A-Za-z0-9])/g)) { const l = tongues.byId.get(Number(m[2])); if (l) return { handle: l.handle, name: l.name, code: l.code }; } return undefined; };
   return rows.map(r => {
     const known = new Set(), { title, text } = readable(r.body, names, known, fileIds), a = names.un.get(Number(r.creator)) || {};
     const s = r.stats || {}, n = k => Number(s[k] || 0);
@@ -239,7 +247,7 @@ async function present(rows) {
       known: [...known],                                       // the references in the text that exist, so the page links those and nothing else
       files: shows.get(String(r.id)) || [],
       time: r.time, author: { id: Number(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' },
-      counts: { views: n(T.start) + n(T.cont) + n(T.seen), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply) }, shape: shaped.has(String(r.id)) ? shapeOut(shaped.get(String(r.id))) : undefined, pinned: !!r.pinned, limited: r.open === false, granted: r.granted === true || undefined,
+      counts: { views: n(T.start) + n(T.cont) + n(T.seen), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply) }, shape: shaped.has(String(r.id)) ? shapeOut(shaped.get(String(r.id))) : undefined, lang: langOf(r.body), pinned: !!r.pinned, limited: r.open === false, granted: r.granted === true || undefined,
       via: r.via ? viaOf(r.via) : undefined,
       link: r.said !== undefined && r.link ? String(r.link) : undefined,                                    // the link this card is listed by, where it can carry a value
       said: r.said && !seal.isSealed(r.said) ? String(r.said) : undefined, sealed: r.said && seal.isSealed(r.said) ? true : undefined };
@@ -253,9 +261,15 @@ const CARD = `p.id, p.hashtag, p.body, p.creator, p.stats, (SELECT c.time FROM m
 
 // The apps of the 2017-2026 platform are users under @apps. This says where each one stands here: live (with its address),
 // ready (reads data that exists; can be built now), waiting (on the piece named) or retire. An app not named is "waiting".
+// What an app asks for when it opens: the lists under @AppInputs, each a user on the ledger. An app under one of them is
+// opened with that: one user, one post, two posts, a post and a user, or either a post or a user.
+const INPUTS = { 42922: '', 42905: 'user', 42911: 'post', 44329: 'post post', 44330: 'post user', 3460085: 'post|user' };
+// Where an app that takes a post or a user opens, once it has been given one. {Followers} and {Followings} are the
+// entries of a profile's menu, by the handles the ledger gives them.
+const APP_OPEN = { doc: '/doc/{post}', json: '/json/{post}', list: '/list/{post}', sheet: '/sheet/{post}', tree: '/{post}', treemap: 'map:{post}', up: '/@{user}?tab={Followings}', community: '/@{user}?tab={Followers}' };
 const APPS_HOME = 6287, WAIT = { steps: 'Waits for recording a reader\'s steps and answers', send: 'Waits for scheduled sending by email and text', pay: 'Waits for PayPal',
   power: 'Waits for superpowers, since it opens or changes private values', ai: 'Waits for a key from the AI provider', new: 'Registered on the old ledger without a page of its own' };
-const APP_STATE = { whotofollow: ['live', 'self', 'Who to follow, starting with the AI apps: at the foot of the menu, and on a page of its own'], namesearch: ['live', 'self', 'Whether a name is taken, as a handle and as a hashtag, while you type'], home: ['live', '/'], login: ['live', 'self'], logout: ['live', '', 'Sign out, on your profile'], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', 'Mench explained on one page'], ideation: ['live', '', 'Writing and editing posts, in a window over any page'], search: ['live', 'self', 'People and posts, while you type'], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', 'Signs a member in to an app beside Mench'], media: ['live', '', 'Where a photo or a video is read from when the file store keeps its files closed'],
+const APP_STATE = { aiusage: ['live', 'self', 'The tokens and cost of your AI answers, by app, version and month'], whotofollow: ['live', 'self', 'Who to follow, starting with the AI apps: at the foot of the menu, and on a page of its own'], namesearch: ['live', 'self', 'Whether a name is taken, as a handle and as a hashtag, while you type'], home: ['live', '/'], login: ['live', 'self'], logout: ['live', '', 'Sign out, on your profile'], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', 'Mench explained on one page'], ideation: ['live', '', 'Writing and editing posts, in a window over any page'], search: ['live', 'self', 'People and posts, while you type'], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', 'Signs a member in to an app beside Mench'], media: ['live', '', 'Where a photo or a video is read from when the file store keeps its files closed'],
   history: ['live', 'self', 'Every chain, newest first, with filters and orders (administrators)'], ideachains: ['live', '@history'], chainusertype: ['live', '@stats', 'Every type with its count'], chainhash: ['live', '@history', 'Every hash is re-checked at each start'],
   json: ['live', '', 'A post\'s whole sequence as JSON, at its address followed by a hashtag'], doc: ['live', '', 'A post\'s whole sequence as one document, at its address followed by a hashtag'], playing: ['live', '', 'The lists on every profile'], checkmy: ['live', '', 'Your own links, under Following on your profile'],
   up: ['live', '', 'Following, on a profile'], community: ['live', '', 'Followers, on a profile'], communities: ['live', '', 'Followers, on a profile'], step: ['live', '', 'A post\'s page, and the walk through its tree with one post on the screen'],
@@ -894,16 +908,22 @@ const api = {
   async apps(site, me) {
     const admin = !!me && ADMINS.has(me.id);
     const rows = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
-        ARRAY(SELECT g.handle::text FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.post_in IS NULL AND x.post_out IS NULL) AS groups
+        ARRAY(SELECT g.handle::text FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.post_in IS NULL AND x.post_out IS NULL) AS groups,
+        ARRAY(SELECT x.user_in FROM mench.links x WHERE x.user_out = u.id AND x.type = ${pub.INCLUDE} AND x.post_in IS NULL AND x.post_out IS NULL) AS ids
       FROM mench.links l JOIN mench.users u ON u.id = l.user_out
       WHERE l.user_in = $1 AND l.post_in IS NULL AND l.post_out IS NULL AND u.id <> $1
         AND NOT EXISTS (SELECT 1 FROM mench.links c WHERE c.user_out = u.id AND c.user_in = ANY($2))         -- a person listed under @apps is not an app
       ORDER BY lower(u.name)`, [APPS_HOME, [EMAIL, PHONE]]);
-    const apps = rows.map(r => { const st = APP_STATE[r.handle.toLowerCase()] || ['waiting', '', WAIT.new], power = (r.groups.find(g => /^SuperpowerOf/.test(g)) || '').replace('SuperpowerOf', '');
+    const talks = new Map((await ai.apps()).map(a => [a.id, a]));                       // the AI apps: live where this code can speak to them, or need no key of their own
+    const apps = rows.map(r => { const bot = talks.get(Number(r.id)), st = bot && (bot.service || bot.all || bot.every) ? ['live', '', 'Follow it and connect your own key: it answers the posts where you reference it'] : APP_STATE[r.handle.toLowerCase()] || ['waiting', '', WAIT.new], power = (r.groups.find(g => /^SuperpowerOf/.test(g)) || '').replace('SuperpowerOf', '');
       const to = st[1] === 'self' ? r.handle : String(st[1] || '').startsWith('@') ? (rows.find(x => x.handle.toLowerCase() === st[1].slice(1)) || {}).handle : '';      // a page's address is the handle of its app, as the ledger spells it today
-      return { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, status: st[0], href: st[1] === '/' ? '/' : to ? '/' + to.toLowerCase() : '', note: st[2] || '', power,
-        hidden: r.groups.some(g => /^HiddenApps?$/.test(g)), featured: r.groups.includes('FeaturedApps'), scheduled: r.groups.includes('CronJobs') }; });
-    return { admin, apps: admin ? apps : apps.filter(a => a.status === 'live' && a.href && !a.hidden && !a.power) };
+      return { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, status: st[0], href: st[1] === '/' ? '/' : to ? '/' + to.toLowerCase() : bot && st[0] === 'live' ? '/@' + r.handle : '', note: st[2] || '', power, ai: !!bot || undefined,
+        hidden: r.groups.some(g => /^HiddenApps?$/.test(g)), featured: r.groups.includes('FeaturedApps'), scheduled: r.groups.includes('CronJobs'),
+        inputs: INPUTS[(r.ids || []).map(Number).find(id => INPUTS[id] !== undefined)] || '',
+        // where the app opens once it has what it asks for: an address with {post} or {user} in it, or what the page does with them
+        open: st[0] !== 'live' ? '' : bot ? 'ask:{post}' : APP_OPEN[r.handle.toLowerCase()] || '' }; })
+      .map(a => ({ ...a, inputs: a.open ? ['post', 'user'].filter(k => a.open.includes('{' + k + '}')).join(' ') : a.href ? '' : a.inputs }));      // what it is asked before it opens; an app that opens at its own address asks for nothing
+    return { admin, apps: admin ? apps : apps.filter(a => a.status === 'live' && (a.href || a.open) && !a.hidden && !a.power) };
   },
   // A look behind one of the numbers on a card or a row: the first eight of what it counts, with where the whole list is.
   // Each list keeps the rule of its full page: replies, followers, followings and a user's posts are for everyone;
@@ -926,26 +946,57 @@ const api = {
       }
     return { users: [...users.values()], posts: [...posts.values()] };
   },
-  // Who to follow: the AI apps first, in the ledger's order, since following one is how a member connects it; then the
-  // members most followed and most written. Never the reader, never someone they follow already. Ten at most: the page
-  // shows five and brings in the next each time one is followed.
-  async tofollow(site, me) {
-    const mine = me ? me.id : 0, IMP = social.TYPE.listedUser;
+  // Who to follow. The AI apps come first, in the ledger's order, since following one is how a member connects it. After
+  // them, people: active members rated by how many follow them and how much they write, and, for a member, by how close
+  // they are to that member: followed by the people the member follows, and written by the authors of the posts the member
+  // liked, saved, replied to or walked through. Never the reader, never someone they follow already.
+  //   the list at the foot of the menu: ten, drawn by lot each time it is asked for, the better rated the more likely,
+  //     so a member almost never sees the same people twice; whoever was shown twice and not followed gives way to the rest
+  //   the page: the same people by rating, best first, fifty at a time as the reader scrolls, 250 at the most
+  async tofollow(site, me, at) {
+    const mine = me ? me.id : 0, IMP = social.TYPE.listedUser, POOL = 600, PAGE = 50, MOST = 250;
     const followed = new Set(mine ? (await q(`SELECT user_in FROM mench.links WHERE type = $1 AND user_out = $2 AND post_in IS NULL AND post_out IS NULL`, [social.TYPE.follow, mine])).map(r => Number(r.user_in)) : []);
-    if (!tofollowMemo.rows || Date.now() - tofollowMemo.at > 300000) tofollowMemo = { at: Date.now(), rows: await q(`SELECT u.id, u.handle, u.name, u.cover FROM mench.users u
+    // followers are counted as a profile counts them: every kind of follow link that points at the user
+    const FOLLOWERS = `(SELECT coalesce(sum((u.stats->>t::text)::bigint), 0) FROM unnest($3::bigint[]) t)`, kinds = await followTypes(false);
+    if (!tofollowMemo.rows || Date.now() - tofollowMemo.at > 300000) tofollowMemo = { at: Date.now(), rows: await q(`SELECT u.id, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
+        ${FOLLOWERS} AS followers, (SELECT count(*) FROM mench.posts p WHERE p.creator = u.id) AS posts FROM mench.users u
       WHERE EXISTS (SELECT 1 FROM mench.links a WHERE a.type = $1 AND a.user_in = $2 AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL)
-      ORDER BY coalesce((u.stats->>'${social.TYPE.follow}')::bigint, 0) DESC, (SELECT count(*) FROM mench.posts p WHERE p.creator = u.id) DESC, u.id LIMIT 200`, [pub.INCLUDE, ACTIVE]) };
-    const all = [];                                           // everyone who could be suggested, best first: the AI apps in the ledger's order, then members by followers and posts
-    for (const a of await ai.apps()) if (!followed.has(a.id)) all.push({ id: a.id, handle: a.handle, name: a.name, cover: a.cover, ai: true, connectable: !!a.service });
-    for (const r of tofollowMemo.rows) if (Number(r.id) !== mine && !followed.has(Number(r.id)) && !all.some(x => x.id === Number(r.id))) all.push({ id: Number(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover || '' });
+      ORDER BY 6 DESC, 7 DESC, u.id LIMIT ${POOL}`, [pub.INCLUDE, ACTIVE, kinds]) };
+    const pool = tofollowMemo.rows, near = new Map();
+    if (mine) {
+      // who the people I follow follow, and whose posts I have acted on: each counts toward someone's rating for me
+      for (const r of await q(`SELECT f2.user_in AS id, count(*) AS n FROM mench.links f1 JOIN mench.links f2 ON f2.user_out = f1.user_in AND f2.type = $1 AND f2.post_in IS NULL AND f2.post_out IS NULL
+          WHERE f1.type = $1 AND f1.user_out = $2 AND f1.post_in IS NULL AND f1.post_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 400`, [social.TYPE.follow, mine])) near.set(Number(r.id), (near.get(Number(r.id)) || 0) + Math.min(Number(r.n), 10) * 3);
+      for (const r of await q(`SELECT p.creator AS id, count(*) AS n FROM (SELECT post_in FROM mench.links WHERE user_in = $1 AND type = ANY($2) AND post_in IS NOT NULL ORDER BY id DESC LIMIT 2000) l JOIN mench.posts p ON p.id = l.post_in
+          GROUP BY 1 ORDER BY 2 DESC LIMIT 400`, [mine, [T.agree, T.save, T.start, T.cont]])) near.set(Number(r.id), (near.get(Number(r.id)) || 0) + Math.min(Number(r.n), 10) * 2);
+      for (const r of await q(`SELECT o.creator AS id, count(*) AS n FROM mench.posts p JOIN mench.links l ON l.post_in = p.id AND l.type = $2 AND l.post_out IS NOT NULL JOIN mench.posts o ON o.id = l.post_out
+          WHERE p.creator = $1 GROUP BY 1 ORDER BY 2 DESC LIMIT 200`, [mine, T.reply])) near.set(Number(r.id), (near.get(Number(r.id)) || 0) + Math.min(Number(r.n), 10) * 2);
+    }
+    // people someone is close to who are not among the best known are read in as well, so closeness can bring them up
+    const known = new Set(pool.map(r => Number(r.id))), extra = [...near.keys()].filter(id => !known.has(id)).slice(0, 300);
+    const more = extra.length ? await q(`SELECT u.id, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about, ${FOLLOWERS.replace('$3', '$4')} AS followers, 0 AS posts FROM mench.users u
+      WHERE u.id = ANY($1) AND EXISTS (SELECT 1 FROM mench.links a WHERE a.type = $2 AND a.user_in = $3 AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL)`, [extra, pub.INCLUDE, ACTIVE, kinds]) : [];
+    const bots = (await ai.apps()).filter(a => !followed.has(a.id)).map(a => ({ id: a.id, handle: a.handle, name: a.name, cover: a.cover, about: String(a.about || '').split('\n')[0], ai: true, connectable: !!a.service }));
+    const botIds = new Set((await ai.apps()).map(a => a.id));
+    const people = [...pool, ...more].filter(r => Number(r.id) !== mine && !followed.has(Number(r.id)) && !botIds.has(Number(r.id)))
+      .map((r, i) => ({ id: Number(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: r.about || '', followers: Number(r.followers), rate: (i < pool.length ? 1 - i / (pool.length + 1) : 0.05) + (near.get(Number(r.id)) || 0) / 10 }));
+    const lean = ({ id, rate, round, lot, ...x }) => x;
+    if (at !== undefined) {                                  // the page: best first, in pages
+      const skip = Math.max(0, Math.min(MOST, Number(at) || 0)), all = [...bots, ...people.sort((a, b) => b.rate - a.rate || a.id - b.id)].slice(0, MOST);
+      return { users: all.slice(skip, skip + PAGE).map(lean), more: skip + PAGE < all.length, total: all.length, signed: !!me };
+    }
+    // the list in the menu: by lot, the better rated the more likely (Efraimidis and Spirakis: the largest of u^(1/w))
+    for (const x of people) x.lot = Math.pow(Math.random(), 1 / (0.08 + x.rate * x.rate));
+    people.sort((a, b) => b.lot - a.lot);
+    const all = [...bots, ...people.slice(0, 60)];
     // A member who was shown someone twice and did not follow is not interested: those give way to the ones not shown
     // yet. When everyone has had two showings the round starts again, so the list keeps moving until a follow.
     if (mine && all.length) {
       const times = new Map((await q(`SELECT user_in, count(*) AS n FROM mench.links WHERE type = $1 AND user_out = $2 AND user_in = ANY($3) AND post_in IS NULL AND post_out IS NULL GROUP BY 1`, [IMP, mine, all.map(x => x.id)])).map(r => [Number(r.user_in), Number(r.n)]));
-      all.forEach((x, i) => { x.round = Math.floor((times.get(x.id) || 0) / 2); x.at = i; });
+      all.forEach((x, i) => { x.round = x.ai ? Math.floor((times.get(x.id) || 0) / 2) : (times.get(x.id) || 0) >= 2 ? 1 : 0; x.at = i; });
       all.sort((a, b) => a.round - b.round || a.at - b.at);
     }
-    return { users: all.slice(0, mine ? 10 : 40).map(({ id, round, at, ...x }) => x), signed: !!me };
+    return { users: all.slice(0, mine ? 10 : 40).map(({ at: place, ...x }) => lean(x)), signed: !!me };
   },
   // Before a new post is published: a hashtag that says what the post is about, free to take, and the posts already on
   // the ledger that may say the same thing, so the writer can look before adding another. The words come from the whole
@@ -1623,6 +1674,7 @@ async function start() {
     await registry.rename(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a rename was not written: ' + e.message));
     await registry.place(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { for (const [g, u] of made) console.log('[registry] placed @' + u + ' under @' + g); }, e => console.error('[registry] nothing was placed: ' + e.message));
+    await registry.order(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] the versions were not put in order: ' + e.message));
     media.check().catch(e => console.error('[media] the check did not run: ' + e.message));      // can this server write to the bucket? said once in the log
     if (r.sealed) state.verified = { chains: r.chains, bad: 0, at: new Date().toISOString() };
     else {
@@ -1870,7 +1922,7 @@ http.createServer(async (req, res) => {
       if (name === 'saved' && !me) return json(res, 401, { error: 'Sign in first' });
       const out = url === '/ledger.json' ? await api.ledger()
         : name === 'saved' ? await api.saved(me, arg('before'))
-        : name === 'tofollow' ? await api.tofollow(site, me) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await api.feed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
+        : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'ai' && rest[0] === 'usage' ? await ai.spent(me).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await api.feed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
         : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me) : name === 'discover' ? await api.discover(site, rest.join('/'), me)

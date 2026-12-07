@@ -21,9 +21,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { explore: 'Search', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow' };
+  const APP_VIEWS = { explore: 'Search', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', usage: 'AIUsage' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['explore', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['explore', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
@@ -63,6 +63,7 @@
 
   /* ---------- small renderers ---------- */
   const ago = t => { const s = (Date.now() - new Date(t).getTime()) / 1000; if (!(s >= 0)) return ''; return s < 60 ? 'now' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : s < 31536000 ? Math.floor(s / 86400) + 'd' : Math.floor(s / 31536000) + 'y'; };
+  const cash = x => { const d = Number(x || 0); return '$' + (d && d < 1 ? d.toFixed(4).replace(/0{1,2}$/, '') : d.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })); };      // an amount of money: under a dollar, to as many as four places
   const num = x => x >= 1e6 ? (x / 1e6).toFixed(1) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(1) + 'K' : String(x || 0);
   // The picture of a person, a source or a site: an image, an icon, an emoji, or failing those a first letter.
   const avatar = (u, size = '') => {
@@ -145,7 +146,7 @@
       + (bare === true || p.locked ? '' : dd(typeof menu === 'string' ? menu : 'post', { post: p.hashtag, mine: !!ME && ME.id === p.author.id, ...(p.link && p.of ? { user: p.of, own: !!ME && ME.handle === p.of, link: p.link, on: true } : {}) }))
       + (p.via ? '<div class="ctx">' + via(p.via) + '</div>' : '')
       + (p.sealed ? '<div class="val dim">' + icon('lock') + ' Sealed</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the user
-      + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + (p.pinned ? ' · Pinned' : '') + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div>'
+      + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p) + (p.pinned ? ' · Pinned' : '') + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div>'
       + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + mediaOf(p, body.media)
       // what it leads on to, by title: an AI's answer shows the ideas it was divided into, each a post of its own
       + (p.leads && p.leads.length ? '<ol class="leads">' + p.leads.map(x => '<li><a class="tag" href="/' + esc(x.hashtag) + '">' + esc(x.title) + '</a></li>').join('') + '</ol>' : '')
@@ -157,6 +158,8 @@
   const pressBtn = (verb, on, ic, count, label, at) => '<button type="button" class="actb ' + verb + '" data-act="' + verb + '" ' + at + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(ic + (on ? '-on' : '')) + (count === null ? '' : '<b>' + num(count) + '</b>') + '</button>';
   // First in the row, where a post leads somewhere: how many posts follow it, and a press opens the tree it starts.
   // A post that leads nowhere keeps the place empty, so the rest of the row lines up from post to post.
+  // a post not in English says which language it is in, beside its time: the language is a user the post references
+  const langOf = (p, link) => !p.lang ? '' : ' · ' + (link ? '<a class="lg" href="/@' + esc(p.lang.handle) + '" data-glance="@' + esc(p.lang.handle) + '" lang="en">' + esc(p.lang.name) + '</a>' : '<span class="lg" title="Written in ' + esc(p.lang.name) + '">' + esc(p.lang.name) + '</span>');
   // the first item under a post: how many posts its tree takes to walk, the fewest to the most, which opens the tree's map
   const span = (a, b) => a === b ? num(a) : num(a) + '–' + num(b);
   const seqBtn = (tag, next, shape) => {
@@ -463,6 +466,66 @@
     if (all) { e.preventDefault(); document.querySelectorAll('#dlg .tree details').forEach(x => { x.open = all.dataset.treeAll === '1'; }); }
     if (to) { e.preventDefault(); e.stopPropagation(); const d = $('dlg'); if (d) d.close(); go(to.getAttribute('href')); }
   }, true);
+  /* ---------- an app that works on a post or a user asks for it first ----------
+     The ledger says what each app takes (@AppInputs): a user, a post, both, or either. Opening such an app from the shelf
+     opens this window: one search box for each thing it takes, and the app opens once each has been chosen. */
+  let appShelf = new Map(), ain = { turn: 0, got: {} };
+  function appEnter(x) {
+    const p = ain.got.post ? ain.got.post.hashtag : '', u = ain.got.user ? ain.got.user.handle : '';
+    const to = String(x.open).replace('{post}', encodeURIComponent(p)).replace('{user}', encodeURIComponent(u)).replace(/\{(Followers|Followings)\}/, (m, k) => encodeURIComponent(H(k)));
+    const d = $('dlg'); if (d && d.open) d.close();
+    if (to.startsWith('map:')) return treeMap({ name: x.name, cover: x.cover }, p);
+    if (to.startsWith('ask:')) return composer({ reply: p, text: '@' + x.handle + ' ' });
+    go(to);
+  }
+  function appAsk(x) {
+    ain = { turn: 0, got: {} };
+    const either = x.inputs === 'post|user', kinds = either ? ['any'] : [...new Set(x.inputs.split(' '))];
+    const label = k => k === 'any' ? 'A post or a user' : k === 'post' ? 'A post' : 'A user', hint = k => k === 'any' ? 'Type a title, a #hashtag, a name or an @handle' : k === 'post' ? 'Type its title or its #hashtag' : 'Type a name or an @handle';
+    const d = dialog(x.name, coverIcon(x.cover, 'cube'), '<p class="say">' + esc(x.about || '') + '</p>'
+      + kinds.map(k => '<div class="ainf" data-aink="' + k + '">' + fl('ain_' + k, label(k), '<input class="field" id="ain_' + k + '" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + esc(hint(k)) + '" data-ainq="' + k + '">')
+        + '<div class="ainres" role="listbox" aria-label="' + esc(label(k)) + '"></div></div>').join('')
+      + (x.ai ? '<p class="hint">Your question opens as a reply to that post, with @' + esc(x.handle) + ' referenced. <a class="u" href="/@' + esc(x.handle) + '" data-ainprofile>Connect or manage @' + esc(x.handle) + '</a></p>' : '')
+      + dlgEnd('Open ' + x.name), { appin: x.handle });
+    d.querySelector('button[type=submit]').disabled = true;
+  }
+  const ainRow = (kind, x) => kind === 'user' ? '<button type="button" role="option" data-ainpick="user" data-v="' + esc(x.handle) + '" data-n="' + esc(x.name || x.handle) + '">' + avatar(x) + '<span><b>' + esc(x.name || x.handle) + '</b><small>@' + esc(x.handle) + '</small></span></button>'
+    : '<button type="button" role="option" data-ainpick="post" data-v="' + esc(x.hashtag) + '" data-n="' + esc(x.title || '#' + x.hashtag) + '"><span class="av sq">#</span><span><b>' + esc(x.title || '#' + x.hashtag) + '</b><small>#' + esc(x.hashtag) + '</small></span></button>';
+  document.addEventListener('input', async e => {
+    const box = e.target.closest('[data-ainq]'); if (!box) return;
+    const wrap = box.closest('.ainf'), res = wrap.querySelector('.ainres'), k = box.dataset.ainq, text = box.value.trim(), mine = ++ain.turn;
+    delete ain.got[k === 'any' ? (ain.got.post ? 'post' : 'user') : k]; wrap.classList.remove('has'); ainReady();
+    if (text.replace(/^[@#]/, '').length < 2) { res.innerHTML = ''; return; }
+    let r = null; try { r = await get('/api/search?q=' + encodeURIComponent(text)); } catch (err) { /* nothing found */ }
+    if (mine !== ain.turn || !res.isConnected) return;
+    const users = k === 'post' ? [] : ((r && r.users) || []).slice(0, 5), posts = k === 'user' ? [] : ((r && r.posts) || []).slice(0, 5);
+    res.innerHTML = users.map(u => ainRow('user', u)).join('') + posts.map(p => ainRow('post', p)).join('') || '<p class="dim">Nothing by that name.</p>';
+  });
+  function ainReady() {
+    const f = document.querySelector('#dlg form[data-appin]'); if (!f) return;
+    const x = appShelf.get(f.dataset.appin.toLowerCase()), need = x.inputs === 'post|user' ? [] : [...new Set(x.inputs.split(' '))];
+    f.querySelector('button[type=submit]').disabled = x.inputs === 'post|user' ? !(ain.got.post || ain.got.user) : !need.every(k => ain.got[k]);
+  }
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-appin]'), pick = e.target.closest('[data-ainpick]');
+    if (t && t.matches('.app')) { const x = appShelf.get(t.dataset.appin.toLowerCase()); if (x) { e.preventDefault(); e.stopPropagation(); appAsk(x); } return; }
+    if (e.target.closest('[data-ainprofile]')) { const d = $('dlg'); if (d) d.close(); return; }
+    if (!pick) return;
+    e.preventDefault();
+    const wrap = pick.closest('.ainf'), box = wrap.querySelector('[data-ainq]'), kind = pick.dataset.ainpick;
+    if (wrap.dataset.aink === 'any') { delete ain.got.post; delete ain.got.user; }
+    ain.got[kind] = kind === 'post' ? { hashtag: pick.dataset.v } : { handle: pick.dataset.v };
+    box.value = (kind === 'post' ? '#' : '@') + pick.dataset.v; wrap.classList.add('has');
+    wrap.querySelector('.ainres').innerHTML = '<p class="ainok">' + icon('check') + ' ' + esc(pick.dataset.n) + '</p>';
+    ainReady();
+    const next = [...document.querySelectorAll('#dlg .ainf:not(.has) [data-ainq]')][0]; (next || document.querySelector('#dlg button[type=submit]')).focus();
+  }, true);
+  document.addEventListener('submit', e => {
+    const f = e.target; if (!f.matches('#dlg form[data-appin]')) return;
+    e.preventDefault();
+    const x = appShelf.get(f.dataset.appin.toLowerCase()); if (x && !f.querySelector('button[type=submit]').disabled) appEnter(x);
+  });
+
   /* ---------- a user's cover: typed, picked or sent ----------
      The picture of a user is one line: an emoji, icon classes ("far fa-unicorn"), the address of an image, or a reference to
      a user that stands for a photo. The field shows what the line draws as it is typed, and three buttons fill it in: an
@@ -1305,6 +1368,7 @@
       + (x.id ? '<code class="dim" title="How the ledger stores it">' + esc(x.sign + x.id) + '</code>' : '') + '</li>';
     box.innerHTML = '<p class="sum">' + line + '</p>' + (links || r.removes.length ? '<ul class="refl">' + r.refs.map(x => item(x)).join('') + r.removes.map(x => item(x, true)).join('') + '</ul>' : '')
       + r.problems.map(p => '<p class="warn">' + esc(p) + '</p>').join('')
+      + (r.language ? '<p class="hint" data-lang>This reads as ' + esc(r.language.name) + ', so <b>@' + esc(r.language.handle) + '</b> is referenced when it is published. If that is wrong, reference the right language yourself, or @English.</p>' : '')
       + (r.refs.some(x => x.sign === '@' && x.value) ? '<p class="hint">After an @ reference that opens a line, the rest of that line is kept with the link as well as shown in the post.</p>' : '');
   }
   async function guide(btn) {                               // the prefixes this ledger knows, read from its own type tree
@@ -1317,10 +1381,14 @@
         + '<button type="button" class="eye" data-eye aria-label="About @' + esc(handle) + '">' + icon('eye') + '</button></div>';
       const col = (key, title) => '<div><h3>' + title + '</h3>' + s.kinds.find(k => k.key === key).types.filter(t => t.mark).map(t => row(t.mark, 'data-ins', '<code>' + esc(t.mark) + '</code><span>' + esc(t.name) + '</span>', t.handle)).join('') + '</div>';
       // the ledger's own lists of what a reference can turn a post into: a form (@PostType), a question to an AI (@AIApps)
-      const L = LEDGER.lists || {}, listCol = (l, note) => !l || !l.items.length ? '' : '<div><h3>' + coverIcon(l.cover, 'at') + ' ' + esc(l.name) + '</h3><p class="hint">' + esc(l.about || note) + '</p>'
-        + l.items.map(u => row('@' + u.handle, 'data-insline', '<code class="h">@' + esc(u.handle) + '</code>', u.handle)).join('') + '</div>';
+      // an AI app opens onto its versions, newest first: reference the app alone and its newest version answers, or pick versions, as many as you like
+      const vers = u => !u.versions || !u.versions.length ? '' : '<details class="gvers"><summary>' + icon('code-branch') + ' ' + n(u.versions.length) + ' versions</summary>'
+        + u.versions.map((v, i) => row('@' + v.handle, 'data-insline', '<code class="h">@' + esc(v.handle) + '</code><span class="dim">' + esc(v.name) + (i ? '' : ' · newest') + '</span>', v.handle)).join('') + '</details>';
+      const L = LEDGER.lists || {}, listCol = (l, note, more) => !l || !l.items.length ? '' : '<div><h3>' + coverIcon(l.cover, 'at') + ' ' + esc(l.name) + '</h3><p class="hint">' + esc(l.about || note) + '</p>'
+        + (more && l.items.some(u => u.versions) ? '<p class="hint">' + more + '</p>' : '')
+        + l.items.map(u => row('@' + u.handle, 'data-insline', '<code class="h">@' + esc(u.handle) + '</code>', u.handle) + vers(u)).join('') + '</div>';
       box.innerHTML = '<p class="hint">A reference is @ or # followed by a name. One character in front says what kind of link it is. Choose one to insert it.</p><div class="gcols">' + col('mentions', 'To a person or source') + col('ideas', 'To a post')
-        + listCol(L.forms, 'Reference one on a line of its own and the post asks its reader for that.') + listCol(L.ai, 'Reference one on a line of its own and it answers the post.') + '</div>';
+        + listCol(L.forms, 'Reference one on a line of its own and the post asks its reader for that.') + listCol(L.ai, 'Reference one on a line of its own and it answers the post.', 'An app on its own answers with its newest version your key can use. Open its versions to choose others, as many as you like, each on its own line. Every version you reference answers separately, so you can compare them.') + '</div>';
       box.dataset.done = '1';
     }
     box.hidden = !box.hidden; btn.setAttribute('aria-expanded', String(!box.hidden));
@@ -1492,6 +1560,7 @@
       }
     } else if (o.reply) { if (draft.reply !== o.reply) draft = { ...BLANK(), reply: o.reply }; }
     else if (draft.edit || draft.reply) draft = BLANK();
+    if (o.text && !draft.edit && !String(draft.text || '').trim()) draft.text = o.text;      // opened with words to start from (an AI app asked about a post)
     let d = $('wr');
     if (!d) {
       d = document.createElement('dialog'); d.id = 'wr'; d.className = 'dlg wr'; document.body.appendChild(d);
@@ -2033,7 +2102,7 @@
     const top = '<h2>' + avatar(u) + '<span>' + (ai.connected ? '@' + esc(u.handle) + ' is connected' : 'Connect @' + esc(u.handle)) + '</span></h2>';
     const keyField = label => fl('aikey', label, '<input class="field" id="aikey" name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="400" placeholder="' + esc(ai.who) + ' API key">',
       'Create one at ' + esc(ai.where) + '. It is tried with ' + esc(ai.who) + ' once, then sealed on the ledger with your own key: nobody can read it back, you included.');
-    if (!ai.connectable) d.innerHTML = '<form novalidate>' + top + '<p class="say">' + (fresh ? 'You now follow @' + esc(u.handle) + '. ' : '') + (ai.all ? 'It needs no key of its own: reference @' + esc(u.handle) + ' in a post and every AI app you have connected answers it.' : 'It cannot be connected with a key yet. When it can, this is where you will do it.') + '</p><div class="dlgbtns"><button type="button" class="btn" data-close>Done</button></div></form>';
+    if (!ai.connectable) d.innerHTML = '<form novalidate>' + top + '<p class="say">' + (fresh ? 'You now follow @' + esc(u.handle) + '. ' : '') + (ai.every ? 'It needs no key of its own: reference @' + esc(u.handle) + ' in a post and every version of every AI app you have connected answers it, each in a reply of its own.' : ai.all ? 'It needs no key of its own: reference @' + esc(u.handle) + ' in a post and the newest version of every AI app you have connected answers it.' : 'It cannot be connected with a key yet. When it can, this is where you will do it.') + '</p><div class="dlgbtns"><button type="button" class="btn" data-close>Done</button></div></form>';
     else if (!ai.connected) d.innerHTML = '<form novalidate data-aiform="connect" data-app="' + esc(u.handle) + '">' + top
       + '<p class="say">' + (fresh ? 'You now follow @' + esc(u.handle) + '. ' : '') + 'Connect it with your own ' + esc(ai.who) + ' key and it answers the posts where you reference <b>@' + esc(u.handle) + '</b>: in public, as a reply written by the model that answered, at your key\'s cost.</p>'
       + keyField('Your ' + ai.who + ' API key') + '<p class="err" data-msg role="alert"></p>'
@@ -2041,25 +2110,35 @@
     else {
       d.innerHTML = '<form novalidate data-aiform="edit" data-app="' + esc(u.handle) + '">' + top
         + '<p class="aiok big">' + icon('check') + '<span>Your ' + esc(ai.who) + ' key is connected<small>Reference @' + esc(u.handle) + ' in a post and it replies in public.</small></span></p>'
-        + fl('aimodel', 'Model that answers', '<select class="field" id="aimodel" name="model"><option value="' + esc(ai.model) + '">' + esc(ai.model) + '</option></select>', 'The reply is written by the user that stands for this exact model.')
+        + '<p class="aiuse" data-aiuse></p><div class="aivers" data-aivers><p class="dim">Reading the versions your key can use…</p></div>'
         + '<details class="aimore"><summary>Replace the key</summary>' + keyField('A new ' + ai.who + ' API key') + '</details><p class="err" data-msg role="alert"></p>'
-        + '<div class="dlgbtns"><button type="button" class="btn line danger" data-airemove>Remove the connection</button><button class="btn" data-go>Save</button></div></form>';
-      get('/api/ai/models?app=' + encodeURIComponent(u.handle)).then(r => { const sel = $('aimodel'); if (sel && r && r.ok) sel.innerHTML = r.models.map(m => '<option' + (m === r.model ? ' selected' : '') + '>' + esc(m) + '</option>').join(''); else if (sel && r && r.error) d.querySelector('[data-msg]').textContent = r.error; }).catch(() => {});
+        + '<div class="dlgbtns"><button type="button" class="btn line danger" data-airemove>Remove the connection</button><button class="btn" data-go>Save the new key</button></div></form>';
+      get('/api/ai/models?app=' + encodeURIComponent(u.handle)).then(r => {
+        const box = d.querySelector('[data-aivers]'); if (!box) return;
+        if (!r || !r.ok) { box.innerHTML = '<p class="err">' + esc((r && r.error) || 'The versions could not be read') + '</p>'; return; }
+        const vs = r.versions || [];
+        get('/api/ai/usage').then(x => { const a = x && x.ok ? x.apps.find(y => y.handle.toLowerCase() === u.handle.toLowerCase()) : null, at = d.querySelector('[data-aiuse]');
+          if (at) at.innerHTML = a ? icon('gauge-high') + ' <span>' + n(a.answers) + (a.answers === 1 ? ' answer' : ' answers') + ' with your key: ' + n(a.input) + ' tokens in, ' + n(a.output) + ' out'
+            + x.currencies.filter(c => a.cost[c.cost] !== undefined).map(c => ', ' + cash(a.cost[c.cost]) + ' in ' + esc(c.currency.name)).join('') + '. <a class="u" href="' + urlOf('usage') + '">' + esc(W('AIUsage')) + '</a></span>' : ''; }).catch(() => {});
+        box.innerHTML = '<h3>' + n(vs.length) + (vs.length === 1 ? ' version' : ' versions') + '</h3><p class="hint">Reference <b>@' + esc(u.handle) + '</b> alone and the newest version your key can use answers' + (r.latest ? ': <b>@' + esc(r.latest) + '</b>' : '') + '. Reference a version to choose it, or several to compare them.</p>'
+          + '<ul class="aivl">' + vs.map(v => '<li' + (v.can ? '' : ' class="off"') + '><a href="/@' + esc(v.handle) + '" data-glance="@' + esc(v.handle) + '">' + coverIcon(v.cover, 'robot') + '<span><b>' + esc(v.name) + '</b><small>@' + esc(v.handle) + ' · ' + esc(v.model) + '</small></span></a>'
+            + (v.handle === r.latest ? '<em class="on">answers @' + esc(u.handle) + '</em>' : v.can ? '<em>your key can use it</em>' : '<em class="no">not offered to your key</em>') + '</li>').join('') + '</ul>';
+      }).catch(() => {});
     }
     if (!d.open) d.showModal();
     const first = d.querySelector('form[data-aiform=connect] #aikey, [data-close], [data-go]'); if (first) first.focus();
   }
-  const aiDone = (d, handle, model, changed) => { d.innerHTML = '<form novalidate><h2>' + icon('check') + '<span>@' + esc(handle) + ' is connected</span></h2><p class="say" data-aidone>' + (changed || 'Your key was accepted and sealed.') + ' It answers with <b>' + esc(model) + '</b>.</p><p class="say">Write a post, reference <b>@' + esc(handle) + '</b> in it, and its reply appears under your post.</p><div class="dlgbtns"><button type="button" class="btn" data-close>Done</button></div></form>'; d.querySelector('[data-close]').focus(); };
+  const aiDone = (d, handle, model, changed) => { d.innerHTML = '<form novalidate><h2>' + icon('check') + '<span>@' + esc(handle) + ' is connected</span></h2><p class="say" data-aidone>' + (changed || 'Your key was accepted and sealed.') + ' Referenced alone, it answers with its newest version your key can use: <b>' + esc(model) + '</b>.</p><p class="say">Write a post, reference <b>@' + esc(handle) + '</b> in it, and its reply appears under your post.</p><div class="dlgbtns"><button type="button" class="btn" data-close>Done</button></div></form>'; d.querySelector('[data-close]').focus(); };
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches('[data-aiform]')) return;
     e.preventDefault();
     const d = $('aid'), msg = f.querySelector('[data-msg]'), go = f.querySelector('[data-go]'), app = f.dataset.app, key = f.key ? f.key.value.trim() : '';
     if (go.disabled) return;
     msg.textContent = '';
-    if (f.dataset.aiform === 'connect' && !key) { msg.textContent = 'Paste your key first'; return; }
+    if (!key) { msg.textContent = f.dataset.aiform === 'connect' ? 'Paste your key first' : 'Paste a new key to replace the one you have'; return; }
     go.disabled = true; const was = go.textContent; go.textContent = key ? 'Checking the key…' : 'Saving…';
     try {
-      const r = key ? await post('/api/ai/connect', { app, key, model: f.model ? f.model.value : '' }) : await post('/api/ai/model', { app, model: f.model.value });
+      const r = await post('/api/ai/connect', { app, key });
       if (f.key) f.key.value = '';                           // the key is not kept on the page a moment longer than it takes to send
       if (!r.ok) { msg.textContent = r.error || 'That did not work. Try again'; go.disabled = false; go.textContent = was; return; }
       aiDone(d, app, r.model, key ? '' : 'Saved.');
@@ -2095,10 +2174,34 @@
   function sugDraw() {
     let box = $('sugg'); if (!box) { const rail = document.querySelector('.rail'); if (!rail) return; box = document.createElement('section'); box.id = 'sugg'; box.className = 'sugg'; rail.appendChild(box); }
     box.setAttribute('aria-label', W('WhoToFollow')); box.innerHTML = sugHtml(); box.hidden = !box.innerHTML;
-    const page = $('suggpage'); if (page) page.innerHTML = sugHtml() || '<p class="dim" style="padding:16px">You follow everyone suggested here.</p>';
-    if ((!box.hidden && box.offsetParent !== null) || page) sugTell();      // only what is on screen: on a narrow screen the menu, and the list in it, are hidden
+    if (!box.hidden && box.offsetParent !== null) sugTell();      // only what is on screen: on a narrow screen the menu, and the list in it, are hidden
   }
   async function sugLoad() { if (sug.busy) return; sug.busy = true; try { const r = await get('/api/tofollow'); sug.all = r.users; sug.shown = 5; sug.done = new Set(); } catch (e) { /* the menu simply has no such list */ } sug.busy = false; sugDraw(); }
+  /* The page of the app: the same people by rating, best first. Fifty to begin with; fifty more each time the reader nears
+     the end, to 250. A follow keeps its row, now followed, so the list does not jump under the reader. */
+  const sugp = { list: [], more: false, busy: false, done: new Set(), turn: 0 };
+  const sugPageRow = x => { const on = sugp.done.has(x.handle); return '<li><a href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '">' + avatar(x) + '<span><b>' + esc(x.name) + '</b><small>@' + esc(x.handle) + (x.followers ? ' · ' + n(x.followers) + ' ' + esc(W('Followers')) : '') + '</small>'
+    + (x.about ? '<em>' + esc(x.about) + '</em>' : '') + '</span></a>'
+    + '<button type="button" class="btn small' + (on ? ' line' : '') + '" data-sfollow="' + esc(x.handle) + '" data-spage' + (x.ai ? ' data-ai' : '') + (on ? ' disabled' : '') + ' aria-label="' + esc(W('Follow')) + ' @' + esc(x.handle) + '">' + (on ? icon('check') : esc(W('Follow'))) + '</button></li>'; };
+  function sugPageDraw() {
+    const page = $('suggpage'); if (!page) return;
+    page.innerHTML = sugp.list.length ? '<ul>' + sugp.list.map(sugPageRow).join('') + '</ul>' + (sugp.more ? '<p class="dim sugmore" id="sugmore">Loading more…</p>' : '<p class="dim sugmore">' + (sugp.list.length >= 250 ? 'That is the first 250. Follow a few and the list moves on.' : 'That is everyone to suggest for now.') + '</p>')
+      : sugp.busy ? '<p class="dim" style="padding:16px">Reading who to follow…</p>' : '<p class="dim" style="padding:16px">You follow everyone suggested here.</p>';
+    const end = $('sugmore'); if (end && sugSeen) sugSeen.observe(end);
+  }
+  async function sugPageMore(fresh) {
+    if (sugp.busy || (!fresh && !sugp.more)) return;
+    const mine = fresh ? ++sugp.turn : sugp.turn;
+    if (fresh) { sugp.list = []; sugp.done = new Set(); sugp.more = false; }
+    sugp.busy = true; sugPageDraw();
+    // those followed since the list was read have left the server's list: the next batch starts that many earlier
+    let r = null; try { r = await get('/api/tofollow?at=' + (sugp.list.length - sugp.done.size)); } catch (e) { /* said below */ }
+    sugp.busy = false;
+    if (mine !== sugp.turn) return;
+    if (r && r.users) { const have = new Set(sugp.list.map(x => x.handle)); sugp.list.push(...r.users.filter(x => !have.has(x.handle))); sugp.more = !!r.more && sugp.list.length < 250; }
+    sugPageDraw();
+  }
+  const sugSeen = 'IntersectionObserver' in window ? new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) sugPageMore(false); }, { rootMargin: '600px' }) : null;
   function sugRefresh() { if (sug.all && !sug.done.size) sugLoad(); }      // followed or unfollowed elsewhere: the list is read again, unless it is mid-way through growing
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-sfollow]'); if (!b) return;
@@ -2108,7 +2211,8 @@
     b.disabled = true;
     const handle = b.dataset.sfollow, r = await post('/api/act', { verb: 'follow', user: handle, on: true }).catch(() => null);
     if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || 'That did not work. Try again'); }
-    sug.done.add(handle); sug.shown = Math.min(10, sug.all.length, sug.shown + 1); sugDraw();
+    if (b.hasAttribute('data-spage')) { sugp.done.add(handle); sugPageDraw(); sugLoad(); }
+    else { sug.done.add(handle); sug.shown = Math.min(10, sug.all.length, sug.shown + 1); sugDraw(); }
     if (b.hasAttribute('data-ai')) aiOpen(handle, true);
     else if (route()[0] === 'user') render();
   }, true);
@@ -2172,7 +2276,7 @@
       views.backHref = p.previous ? '/' + p.previous : '/';
       return head('#' + p.hashtag, true, tools ? '<span class="btns">' + tools + '</span>' : '')
         + (p.previous ? '<div class="prog">' + icon('link') + '<span>Follows <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
-        + '<div class="now"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div></div>'
+        + '<div class="now"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p, true) + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div></div>'
         + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + mediaOf(p, body.media)
         + (choice ? '<div class="opts">' + p.nexts.map(x => '<a class="opt" href="/' + esc(x.hashtag) + '" data-focus="' + esc(p.hashtag) + '" data-pick-first="' + esc(x.hashtag) + '">' + esc(x.title || x.hashtag) + '</a>').join('') + '</div>' : '')
         + '<div class="go">' + (views.focusTag ? '<button type="button" class="btn" data-focus="' + esc(p.hashtag) + '">' + esc(p.start || !p.previous ? W('start') : W('NextStep')) + '</button>' : '')
@@ -2198,7 +2302,7 @@
         : '<button type="button" class="btn small' + (rel.follow ? ' line' : '') + '" data-act="follow" data-user="' + esc(u.handle) + '"' + (u.ai ? ' data-ai' : '') + ' aria-pressed="' + rel.follow + '">' + (rel.follow ? icon('check') : '') + esc(W('Follow')) + '</button>';
       // an AI app: beside the follow, whether this member's own key is connected to it, and the way to connect, change or remove it
       const ai = u.ai, aiLine = !ai ? '' : '<div class="ailine">' + (!ME ? '<span class="dim">' + icon('lock') + ' <a class="at" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>, follow @' + esc(u.handle) + ' and connect your own ' + esc(ai.who || 'API') + ' key: it then answers the posts where you reference it.</span>'
-        : ai.connected ? '<span class="aiok">' + icon('check') + '<span>Connected with your key<small>' + esc(ai.model) + '</small></span></span><button type="button" class="btn line small" data-aiopen="' + esc(u.handle) + '">Edit</button>'
+        : ai.connected ? '<span class="aiok">' + icon('check') + '<span>Connected with your key<small>' + esc(ai.version ? ai.version.name + ' answers' : ai.model) + '</small></span></span><button type="button" class="btn line small" data-aiopen="' + esc(u.handle) + '">Edit</button>'
         : !ai.connectable ? '<span class="dim">' + (ai.all ? 'Reference @' + esc(u.handle) + ' in a post and every AI app you have connected answers it.' : '@' + esc(u.handle) + ' cannot be connected yet.') + '</span>'
         : ai.following ? '<span class="dim">Following. Connect your own ' + esc(ai.who) + ' key and @' + esc(u.handle) + ' answers the posts where you reference it.</span><button type="button" class="btn small" data-aiopen="' + esc(u.handle) + '">Connect</button>'
         : '<span class="dim">Follow @' + esc(u.handle) + ' to connect it with your own ' + esc(ai.who) + ' key.</span>')
@@ -2228,17 +2332,47 @@
         + '<div class="nsk" role="group" aria-label="Look among">' + k('all', 'All', icon('search')) + k('users', W('users'), pic('users', 'at')) + k('posts', W('posts'), pic('posts', 'hashtag')) + '</div></form>'
         + '<div class="nscols" id="nsres" aria-live="polite">' + namesHtml(await get('/api/names?q=' + encodeURIComponent(text) + '&kind=' + kind)) + '</div></div>';
     },
-    async suggest() { document.title = W('WhoToFollow') + ' | ' + SITE.name; ready = () => { if (sug.all) sugDraw(); else sugLoad(); }; return appHead('WhoToFollow') + '<p class="note dim">' + esc((word('WhoToFollow') || {}).about || '') + '</p><section class="sugg page" id="suggpage"></section>'; },
+    async suggest() { document.title = W('WhoToFollow') + ' | ' + SITE.name; ready = () => { if (sug.all) sugDraw(); else sugLoad(); sugPageMore(true); }; return appHead('WhoToFollow') + '<p class="note dim">' + esc((word('WhoToFollow') || {}).about || '') + '</p><section class="sugg page" id="suggpage"></section>'; },
+    // AI Usage: what the member's own keys spent on AI answers, read back from the ledger (@InputTokens, @OutputTokens,
+    // @AICost): the totals, then each app opening onto its versions, then each month.
+    async usage() {
+      document.title = W('AIUsage') + ' | ' + SITE.name;
+      if (!ME) return appHead('AIUsage') + empty('Sign in to see your AI usage', 'Every answer an AI writes with your key is counted here: the tokens it took and what it cost.');
+      const r = await get('/api/ai/usage');
+      if (!r || !r.ok) return appHead('AIUsage') + empty('Your usage could not be read', (r && r.error) || 'Try again in a moment.');
+      // a cost is kept in the currency it was priced in: one line for each currency, never added together
+      const t = r.total, money = x => (r.currencies.length ? r.currencies : [{ cost: '', currency: { name: '', cover: '' } }]).filter(c => !c.cost || x.cost[c.cost] !== undefined || r.currencies.length === 1)
+        .map(c => '<span class="um" title="' + esc(c.currency.name) + '">' + (c.currency.cover && r.currencies.length > 1 ? esc(c.currency.cover) + ' ' : '') + cash(x.cost[c.cost] || 0) + '</span>').join('')
+        + (x.answers > x.priced ? '<small title="Answers by versions the ledger has no price for">+' + n(x.answers - x.priced) + ' unpriced</small>' : '');
+      const cells = x => '<td>' + n(x.answers) + '</td><td>' + n(x.input) + '</td><td>' + n(x.output) + '</td><td>' + money(x) + '</td>';
+      const costName = r.currencies.length === 1 ? r.currencies[0].name : 'Cost';
+      const head = first => '<thead><tr><th scope="col">' + first + '</th><th scope="col">Answers</th><th scope="col">' + esc(W('InputTokens')) + '</th><th scope="col">' + esc(W('OutputTokens')) + '</th><th scope="col">' + esc(costName) + '</th></tr></thead>';
+      const tile = (label, value) => '<div class="ut"><b>' + value + '</b><span>' + esc(label) + '</span></div>';
+      return appHead('AIUsage') + '<p class="note dim">' + esc((word('AIUsage') || {}).about || '') + '</p>'
+        + (!t.answers ? empty('No AI answers yet', 'Connect an AI app with your own key, reference it in a post, and what its answer took is counted here.')
+        : '<div class="utiles">' + tile('Answers', n(t.answers)) + tile(W('InputTokens'), num(t.input)) + tile(W('OutputTokens'), num(t.output))
+            + (r.currencies.length ? r.currencies.map(c => tile(c.name, cash(t.cost[c.cost] || 0))).join('') : tile('Cost', cash(0))) + '</div>'
+          + '<h2 class="sec"><span>By app and version</span></h2><div class="utw"><table class="utab">' + head('App') + '<tbody>'
+          + r.apps.map(a => '<tr class="uapp"><th scope="row">' + (a.handle ? '<a href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + coverIcon(a.cover, 'robot') + ' ' + esc(a.name) + '</a>' : esc(a.name)) + '</th>' + cells(a) + '</tr>'
+            + a.versions.map(v => '<tr class="uver"><th scope="row">' + (v.handle ? '<a href="/@' + esc(v.handle) + '" data-glance="@' + esc(v.handle) + '">' + esc(v.name) + '</a>' : esc(v.name || '?')) + '</th>' + cells(v) + '</tr>').join('')).join('')
+          + '</tbody></table></div>'
+          + '<h2 class="sec"><span>By month</span></h2><div class="utw"><table class="utab">' + head('Month') + '<tbody>' + r.months.map(m => '<tr><th scope="row">' + esc(new Date(m.month + '-15').toLocaleDateString(undefined, { year: 'numeric', month: 'long' })) + '</th>' + cells(m) + '</tr>').join('') + '</tbody></table></div>'
+          + '<p class="hint pad">Every answer says on its own post what it took: it references <a class="u" href="/@InputTokens">@InputTokens</a> and <a class="u" href="/@OutputTokens">@OutputTokens</a> with the counts its provider reported, and a cost user in the currency its version is priced in. The cost is at list price on the day of the answer, from <a class="u" href="/@InputPrice">@InputPrice</a> and <a class="u" href="/@OutputPrice">@OutputPrice</a>. Your provider\'s bill is the final word: caching, batch prices and taxes can change it.</p>');
+    },
     async ledger(id) { return /^\d{1,18}$/.test(id || '') ? chainPage(id) : ledgerPage(); },
+    // The apps, as a shelf of them: an icon and a name each, six to a row where there is room. What an app is called by
+    // (@handle) and what it does show when the pointer rests on it, as for any user. A press opens it; an app that
+    // works on a post or a user asks for that first.
     async apps() {
       const r = await get('/api/apps');
       const GROUP = [['live', 'Live', 'Working here now.'], ['ready', 'Ready to build', 'They read what the ledger already holds.'], ['waiting', 'Waiting', 'Each one names the piece it waits for.'], ['retire', 'To retire', 'Replaced by how this platform works.']];
-      const row = x => { const inner = avatar({ cover: x.cover, name: x.name }) + '<div><div class="who"><b>' + esc(x.name) + '</b><span>@' + esc(x.handle) + '</span></div>' + (x.note || x.about ? '<div class="dim">' + esc(x.note || x.about) + '</div>' : '')
-          + '<div class="ctx">' + [x.power ? 'Needs ' + x.power : '', x.scheduled ? 'Runs on a schedule' : '', x.featured ? 'Featured' : '', x.hidden ? 'Hidden' : ''].filter(Boolean).map(t => '<span class="via">' + esc(t) + '</span>').join('') + '</div></div>';
-        return x.href ? '<a class="rel" href="' + esc(x.href) + '">' + inner + '</a>' : '<div class="rel">' + inner + '</div>'; };
+      appShelf = new Map(r.apps.map(x => [x.handle.toLowerCase(), x]));
+      const tile = x => { const can = !!(x.href || x.open), tag = can ? 'a' : 'div', flags = [x.power ? 'Needs ' + x.power : '', x.scheduled ? 'Runs on a schedule' : '', x.hidden ? 'Hidden' : ''].filter(Boolean).join(' · ');
+        return '<' + tag + ' class="app' + (can ? '' : ' off') + '"' + (can ? ' href="' + esc(x.href || '/@' + x.handle) + '"' : ' tabindex="0"') + ' data-glance="@' + esc(x.handle) + '"' + (x.open && x.inputs ? ' data-appin="' + esc(x.handle) + '"' : '')
+          + (r.admin && (x.note || flags) ? ' title="' + esc([x.note, flags].filter(Boolean).join(' · ')) + '"' : '') + '><span class="appic">' + (coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name })) + '</span><b>' + esc(x.name) + '</b>' + '</' + tag + '>'; };
       document.title = W('apps') + ' | ' + SITE.name;
       return appHead('apps') + (r.admin ? '<div class="sample">' + icon('lock') + ' Members see the live apps only. You see all ' + r.apps.length + ' that the old platform registered, and where each one stands.</div>' : '')
-        + GROUP.map(([k, title, line]) => { const list = r.apps.filter(x => x.status === k); return !list.length ? '' : (r.admin ? '<h2 class="sec"><span>' + title + '</span><b>' + list.length + '</b></h2><p class="hint pad">' + line + '</p>' : '') + list.map(row).join(''); }).join('')
+        + GROUP.map(([k, title, line]) => { const list = r.apps.filter(x => x.status === k); return !list.length ? '' : (r.admin ? '<h2 class="sec"><span>' + title + '</span><b>' + list.length + '</b></h2><p class="hint pad">' + line + '</p>' : '') + '<div class="shelf">' + list.map(tile).join('') + '</div>'; }).join('')
         + (r.apps.length ? '' : empty('No apps yet', 'Apps will be listed here as they open.'));
     },
     async doc(tag) {

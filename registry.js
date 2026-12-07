@@ -36,8 +36,66 @@ const WANT = [
   // following one is how a member connects it with their own key; after those, the members most followed.
   { handle: 'WhoToFollow', name: 'Who to Follow', cover: 'far fa-user-plus fa-sharp',
     bio: 'Who to follow next. The AI apps come first: follow one and connect it with your own key, and it answers the posts where you reference it.',
-    under: ['apps', 'HandleLocked', 'InputsNothing'] }
+    under: ['apps', 'HandleLocked', 'InputsNothing'] },
+  // @AllAIAgents asks the latest version of every AI app a member has connected; this one asks every version of each
+  { handle: 'AllModels', name: 'All Models', cover: 'far fa-layer-group fa-sharp',
+    bio: 'Reference it in a post and every version of every AI app you have connected answers, each as a reply of its own, so you can compare them. @AllAIAgents asks only the latest version of each.',
+    under: [['AIApps', 9], 'HandleLocked'] }
 ];
+// The versions of each AI app, newest first, as each provider names them (model id) and as Mench names them (handle).
+// The list's order is the ledger's: the number on each link. Reorder, add or remove versions there; this only writes
+// what the ledger has never held. [the app's handle, the list's handle, [handle, name, model id], ...]
+// Each version: [handle, name, model id, US dollars per million input tokens, per million output tokens], at the providers'
+// standard list prices read in December 2026 (no price where the provider listed none). A price is the value of the link
+// that lists the version under @InputPrice or @OutputPrice: change one there, and every answer after it is costed at the new price.
+const VERSIONS = [
+  ['ChatGPT', 'ChatGPTVersions', 'OpenAI', [
+    ['GPT62Astra', 'GPT-6.2 Astra', 'gpt-6.2-astra', '8', '40'], ['GPT62Sol', 'GPT-6.2 Sol', 'gpt-6.2-sol', '2', '10'], ['GPT61Terra', 'GPT-6.1 Terra', 'gpt-6.1-terra', '0.5', '2.5'],
+    ['GPT61Sol', 'GPT-6.1 Sol', 'gpt-6.1-sol', '2', '10'], ['GPT6Astra', 'GPT-6 Astra', 'gpt-6-astra', '10', '50'], ['GPT6Sol', 'GPT-6 Sol', 'gpt-6-sol'], ['GPT6Luna', 'GPT-6 Luna', 'gpt-6-luna', '0.05', '0.25'],
+    ['GPT56Sol', 'GPT-5.6 Sol', 'gpt-5.6-sol'], ['GPT55', 'GPT-5.5', 'gpt-5.5'], ['GPT54', 'GPT-5.4', 'gpt-5.4']]],
+  ['Claude', 'ClaudeVersions', 'Anthropic', [
+    ['ClaudeFable52', 'Claude Fable 5.2', 'claude-fable-5-2', '8', '40'], ['ClaudeOpus55', 'Claude Opus 5.5', 'claude-opus-5-5', '4', '20'], ['ClaudeSonnet55', 'Claude Sonnet 5.5', 'claude-sonnet-5-5', '2', '10'],
+    ['ClaudeHaiku55', 'Claude Haiku 5.5', 'claude-haiku-5-5', '0.1', '0.5'], ['ClaudeFable51', 'Claude Fable 5.1', 'claude-fable-5-1', '10', '50'], ['ClaudeOpus5', 'Claude Opus 5', 'claude-opus-5', '5', '25'],
+    ['ClaudeSonnet5', 'Claude Sonnet 5', 'claude-sonnet-5', '2', '10']]],
+  ['Grok', 'GrokVersions', 'xAI', [['Grok47', 'Grok 4.7', 'grok-4.7', '2', '6'], ['Grok46', 'Grok 4.6', 'grok-4.6'], ['Grok45', 'Grok 4.5', 'grok-4.5']]],
+  ['GeminiAI', 'GeminiAIVersions', 'Google', [
+    ['Gemini4Carbon', 'Gemini 4 Carbon', 'gemini-4-carbon', '4', '20'], ['Gemini4Hydrogen', 'Gemini 4 Hydrogen', 'gemini-4-hydrogen', '1.5', '7.5'], ['Gemini4Argon', 'Gemini 4 Argon', 'gemini-4-argon', '4', '20'],
+    ['Gemini38Flash', 'Gemini 3.8 Flash', 'gemini-3.8-flash', '0.75', '3.75'], ['Gemini36Flash', 'Gemini 3.6 Flash', 'gemini-3.6-flash', '0.75', '3.75'],
+    ['Gemini35FlashLite', 'Gemini 3.5 Flash-Lite', 'gemini-3.5-flash-lite', '0.3', '2.5'], ['Gemini31Pro', 'Gemini 3.1 Pro', 'gemini-3.1-pro-preview', '2', '12'], ['Gemini31FlashLite', 'Gemini 3.1 Flash-Lite', 'gemini-3.1-flash-lite', '0.25', '1.5']]]
+];
+// What an AI answer took, kept on the ledger by the answer itself: its lead post references the user that stands for
+// each measure, with the number after it ("@InputTokens 1300"). A cost is logged in the currency it was priced in: one
+// cost user for each currency, listed under that currency (@PaymentCurrency holds them), so dollars of two countries
+// never add up. The two price lists are in US dollars, as every provider prices today, and say so by where they are listed.
+const USAGE = [
+  { handle: 'AIUsage', name: 'AI Usage', cover: 'far fa-gauge-high fa-sharp',
+    bio: 'The tokens your AI answers took and what they cost at list price: by app, by version and by month.', under: ['apps', 'HandleLocked', 'InputsNothing', 'RequireMemberApps'] },
+  { handle: 'InputTokens', name: 'Input Tokens', cover: 'far fa-arrow-right-to-bracket',
+    bio: 'The tokens an AI was sent to write an answer. The answer references this user, with the count after it.', under: ['AIUsage', 'HandleLocked'] },
+  { handle: 'OutputTokens', name: 'Output Tokens', cover: 'far fa-arrow-right-from-bracket',
+    bio: 'The tokens an AI wrote for an answer, its reasoning included. The answer references this user, with the count after it.', under: ['AIUsage', 'HandleLocked'] },
+  { handle: 'AICostUSD', name: 'AI Cost in US Dollars', cover: 'far fa-coins',
+    bio: 'What an answer cost in US dollars, at the list price of the version that wrote it. The answer references this user, with the amount after it.', under: ['AIUsage', 'USDollars', 'HandleLocked'] },
+  { handle: 'AICostCAD', name: 'AI Cost in Canadian Dollars', cover: 'far fa-coins',
+    bio: 'What an answer cost in Canadian dollars, where its version is priced in them. The answer references this user, with the amount after it.', under: ['AIUsage', 'CanadianDollars', 'HandleLocked'] },
+  { handle: 'InputPrice', name: 'Input Price', cover: 'far fa-tag',
+    bio: 'The price of each AI version in US dollars per million input tokens: the value of the link that lists the version here.', under: ['USDollars', 'HandleLocked'] },
+  { handle: 'OutputPrice', name: 'Output Price', cover: 'far fa-tag',
+    bio: 'The price of each AI version in US dollars per million output tokens: the value of the link that lists the version here.', under: ['USDollars', 'HandleLocked'] }
+];
+function versionLists() {
+  const out = [];
+  for (const [app, list, maker, models] of VERSIONS) {
+    out.push({ handle: list, name: app + ' Versions', cover: 'far fa-code-branch', bio: 'Every version of @' + app + ', newest first. Reference @' + app + ' and the first one your key can use answers; reference a version and that one answers.', under: [app, 'HandleLocked'] });
+    models.forEach(([handle, name, model, pin, pout], i) => out.push({ handle, name, cover: 'far fa-robot', bio: name + ', made by ' + maker + ' (' + model + '). Reference @' + handle + ' in a post and this version answers it, with your own key for @' + app + '.',
+      under: [[list, i + 1, model], 'HandleLocked', ...(pin ? [['InputPrice', null, pin]] : []), ...(pout ? [['OutputPrice', null, pout]] : [])] }));
+  }
+  return out;
+}
+// Each AI app holds a list of its versions, and each version is a user of its own: reference the app and its latest
+// version answers (the first on its list that your key can use); reference a version and that one answers.
+WANT.push(...USAGE, ...versionLists());
+
 // A name this registry gave and was later asked to change. It is changed only while the user still carries exactly the
 // name written here: once anyone has renamed it on the ledger, the ledger's name stands. [handle, the name given, the new name]
 const RENAME = [['WhoToFollow', 'Suggested Users to Follow', 'Who to Follow']];
@@ -70,10 +128,11 @@ async function seed(pool, { domain, creator, want = WANT, log = () => {} }) {
       const value = '@' + w.handle + '\n' + line(w.cover) + '\n' + line(w.name) + (w.bio ? '\n' + String(w.bio).trim() : '');
       const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [domain, creator, USER, value]);
       const under = [];
-      for (const g of w.under || []) {
+      for (const u of w.under || []) {
+        const [g, num, val] = Array.isArray(u) ? u : [u];                               // a list, or [a list, its place in it, the link's value]
         const [group] = await run(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [g]);
         if (!group) { log('@' + w.handle + ' was not placed under @' + g + ': no such user'); continue; }
-        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [domain, creator, INCLUDE, group.id, id]);
+        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7)`, [domain, creator, INCLUDE, group.id, id, num ?? null, val ?? null]);
         under.push(group.handle);
       }
       const holds = [];
@@ -136,4 +195,43 @@ async function rename(pool, { domain, creator, names = RENAME, log = () => {} })
   return made;
 }
 
-module.exports = { WANT, PLACE, RENAME, seed, place, rename };
+// A version a member's post wrote before this list was kept here (ai.js writes one the first time a model answers): it is
+// already under the list, by its model id as its name, with no place. Give it its place and its model id on the link, once:
+// only a link that still has neither is written again, so a place set on the ledger stands.
+async function order(pool, { domain, creator, lists = VERSIONS, log = () => {} }) {
+  const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
+  const lock = async work => {
+    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); await work(run); await client.query('COMMIT'); }
+    catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  };
+  for (const [, list, , models] of lists) {
+    for (const [i, [handle, , model, pin, pout]] of models.entries()) {
+      const find = run => run(`SELECT l.id, l.user_in, l.user_out FROM mench.links l JOIN mench.users g ON g.id = l.user_in JOIN mench.users u ON u.id = l.user_out
+        WHERE lower(g.handle) = lower($1) AND (lower(u.handle) = lower($2) OR lower(u.name) = lower($3)) AND l.type = $4 AND l.post_in IS NULL AND l.post_out IS NULL AND l.num IS NULL AND coalesce(l.value, '') = ''`, [list, handle, model, INCLUDE]);
+      if ((await find(q)).length) await lock(async run => {
+        for (const l of await find(run)) {
+          await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [domain, creator, INCLUDE, l.user_in, l.user_out, i + 1, model, l.id]);
+          made.push([list, model]); log(model + ' is number ' + (i + 1) + ' under @' + list);
+        }
+      });
+      // a price the ledger has never held for this version (one set and later unlinked stays unlinked)
+      for (const [priced, price] of [['InputPrice', pin], ['OutputPrice', pout]]) {
+        if (!price) continue;
+        const want = run => run(`SELECT g.id AS g, u.id AS u FROM mench.users g, mench.users u JOIN mench.links lv ON lv.user_out = u.id AND lv.type = $4 AND lv.post_in IS NULL AND lv.post_out IS NULL
+          JOIN mench.users v ON v.id = lv.user_in AND lower(v.handle) = lower($3)
+          WHERE lower(g.handle) = lower($1) AND (lower(u.handle) = lower($2) OR lower(u.name) = lower($5))
+            AND NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.type = $4 AND c.user_in = g.id AND c.user_out = u.id AND c.post_in IS NULL AND c.post_out IS NULL) LIMIT 1`, [priced, handle, list, INCLUDE, model]);
+        if (!(await want(q)).length) continue;
+        await lock(async run => {
+          const [w] = await want(run); if (!w) return;
+          await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [domain, creator, INCLUDE, w.g, w.u, price]);
+          made.push([priced, model]); log(model + ' is priced at $' + price + ' a million tokens under @' + priced);
+        });
+      }
+    }
+  }
+  return made;
+}
+
+module.exports = { WANT, PLACE, RENAME, VERSIONS, seed, place, rename, order };

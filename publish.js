@@ -4,6 +4,7 @@
 // "+#" is a public reply, and so on) is not written here: it is read from the ledger's own type tree.
 'use strict';
 const Mench = require('./engine/mench.js');
+const lang = require('./lang.js');
 
 const KIND = { follows: 32292, views: 31777, mentions: 13550, ideas: 4486 };   // the four kinds of link: each is a user that lists its types
 const GROUPS = 3470452, INCLUDE = 4230, POST = 12273, VOID = 44395, LINKS = 31770;           // LINKS: @links, the user that lists the four kinds in their order
@@ -33,7 +34,7 @@ const TITLE = col => `btrim(substring(left(${col}, 4000) from '(?n)^(?![ \\t]*[-
 /* ---------- the type tree: kinds, their types, and the prefix each type is written with ---------- */
 // The tree is read from the ledger and kept until the server sees the ledger change (forget), or five minutes at the most.
 let tree = null;
-const forget = () => { tree = null; };
+const forget = () => { tree = null; tongues = null; };
 async function types(q) {
   if (tree && Date.now() - tree.at < 300000) return tree;
   // Everything a kind or a type is called comes from its user on the ledger: name, cover, the first line of its bio.
@@ -136,6 +137,31 @@ async function freeTag(q, base) {                           // the hashtag itsel
 }
 const clean = text => String(text ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/^\n+|\n+$/g, '');
 
+/* ---------- the language a post is written in ---------- */
+// The ledger lists the languages under @Languages, each a user, with its two-letter code as the value of the link that
+// lists it. English is the default and is never written on a post. A post in any other language references that
+// language: where its author did not, the reference is added as its last line before the post is written, so the
+// ledger holds it like any other reference. An author who references a language (English included) has said which it
+// is, and nothing is added.
+const LANGUAGES = 3287, DEFAULT_LANGUAGE = 'en', CODE = { he: 'iw', id: 'in', yi: 'ji', jv: 'jw' };      // the ledger's list keeps the older codes for these four
+let tongues = null;
+async function languages(q) {
+  if (tongues && Date.now() - tongues.at < 300000) return tongues;
+  const rows = await q(`SELECT u.id, u.handle, u.name, lower(coalesce(l.value, '')) AS code FROM mench.links l JOIN mench.users u ON u.id = l.user_out
+    WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL`, [LANGUAGES, INCLUDE]);
+  tongues = { at: Date.now(), ids: new Set(rows.map(r => Number(r.id))), byId: new Map(rows.map(r => [Number(r.id), { id: Number(r.id), handle: r.handle, name: r.name || r.handle, code: r.code }])),
+    byCode: new Map(rows.filter(r => r.code).map(r => [r.code, { id: Number(r.id), handle: r.handle, name: r.name || r.handle, code: r.code }])) };
+  return tongues;
+}
+// The text as it will be written: with its language referenced, when it is not English and names none. `code` may be
+// given by whoever wrote the text (an AI says which language it answered in); otherwise the text is read (lang.js).
+async function spoken(q, text, parsed, code) {
+  const L = await languages(q);
+  if (!L.ids.size || parsed.refs.some(r => r.sign === '@' && !r.creates && r.node && L.ids.has(r.node.id))) return { text, added: null };
+  const found = String(code || lang.detect(text) || '').toLowerCase(), to = found && found !== DEFAULT_LANGUAGE ? L.byCode.get(CODE[found] || found) : null;
+  return to && text.length + to.handle.length + 2 <= 20000 ? { text: text + '\n@' + to.handle, added: to } : { text, added: null };
+}
+
 /* ---------- a post's reference links: the ones it has, and the one a reference asks for ---------- */
 const num = x => x === null || x === undefined ? null : Number(x);
 async function linksOf(run, post, t) {
@@ -150,7 +176,10 @@ const keyOf = l => l.type + ':' + (l.user_in ?? '') + ':' + (l.post_out ?? '') +
 async function preview(q, text, me, edit) {
   text = clean(text);
   if (!text.trim()) return { title: '', hashtag: '', refs: [], problems: [], removes: [], editing: false };
-  const t = await types(q), parsed = await parse(q, text.slice(0, 20000));
+  const t = await types(q);
+  let parsed = await parse(q, text.slice(0, 20000));
+  const said = await spoken(q, text.slice(0, 20000), parsed);                           // a post not in English that names no language is given its language
+  if (said.added) parsed = await parse(q, said.text);
   let current = null;
   if (edit && me) { [current] = await q(`SELECT id, hashtag, creator FROM mench.posts WHERE id = $1`, [edit]); if (!current || (Number(current.creator) !== me.id && !me.admin)) current = null; }
   const before = current ? await linksOf(q, Number(current.id), t) : [], kept = new Set();
@@ -168,15 +197,19 @@ async function preview(q, text, me, edit) {
     gone.some(l => l.post_out) ? q(`SELECT id, hashtag FROM mench.posts WHERE id = ANY($1)`, [gone.filter(l => l.post_out).map(l => l.post_out)]) : []]);
   const removes = gone.map(l => { const ty = t.byId.get(l.type), row = l.user_in ? gu.find(x => Number(x.id) === l.user_in) : gp.find(x => Number(x.id) === l.post_out);
     return { sign: ty.sign, prefix: ty.prefix, type: ty.name, name: row ? row.handle || row.hashtag : String(l.user_in ?? l.post_out), value: l.value || '' }; });
-  return { title: parsed.title, hashtag: current ? current.hashtag : parsed.title ? await freeTag(q, baseTag(parsed.title)) : '', problems: parsed.problems, refs, removes, editing: !!current };
+  return { title: parsed.title, hashtag: current ? current.hashtag : parsed.title ? await freeTag(q, baseTag(parsed.title)) : '', problems: parsed.problems, refs, removes, editing: !!current,
+    language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined };
 }
 
 /* ---------- publishing: one post chain, one link chain for every reference ---------- */
-async function publish(pool, q, { site, me, text, hashtag, edit }) {
+async function publish(pool, q, { site, me, text, hashtag, edit, language }) {
   text = clean(text);
   if (!text.trim()) throw new Say('Write something first');
   if (text.length > 20000) throw new Say('That is too long: 20,000 characters at most');
-  const t = await types(q), parsed = await parse(q, text);
+  const t = await types(q);
+  let parsed = await parse(q, text);
+  const said = await spoken(q, text, parsed, language);                                 // its language, referenced before it is written, when it is not English and names none
+  if (said.added) { text = said.text; parsed = await parse(q, text); }
   if (parsed.refs.length > 500) throw new Say('That has too many references: 500 at most');
   let tag = String(hashtag || '').trim().replace(/^#/, '');
   if (tag && (!/^[A-Za-z0-9]{1,55}$/.test(tag) || !/[A-Za-z]/.test(tag))) throw new Say('A hashtag is letters and digits only, with at least one letter, 55 at most');
@@ -222,7 +255,7 @@ async function publish(pool, q, { site, me, text, hashtag, edit }) {
     }
     for (const l of before) if (!kept.has(l.id)) { await add({ type: VOID, voids: l.id }); written++; }
     await client.query('COMMIT');
-    return { id: post, hashtag: tag, chains: written, created: [...made.values()].map(m => m.hashtag) };
+    return { id: post, hashtag: tag, chains: written, created: [...made.values()].map(m => m.hashtag), language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined };
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
     if (e.code === '23505') throw new Say('#' + tag + ' is taken. Choose another hashtag');
@@ -250,4 +283,4 @@ async function suggest(q, sign, text, me, openSql, limits) {
   return rows.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
 }
 
-module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_INDEXED, intentTag, freeTag, clean, lookup, named, types, forget, parse, preview, publish, suggest };
+module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_INDEXED, LANGUAGES, intentTag, freeTag, clean, lookup, named, types, forget, parse, preview, publish, suggest, languages };

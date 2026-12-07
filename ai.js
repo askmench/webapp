@@ -21,7 +21,8 @@
 // for nothing else, is never sent to a browser, and is never logged.
 'use strict';
 
-const AI_APPS = 3467924, ALL = 3467947, FOLLOW = 3453406, MENTION_KIND = 'mentions', INCLUDE = 4230, USER = 12274, VOID = 44395, N = Number;
+const ASKED = 'asked, with their own key';                  // what the line that names the asker says, on every post of an answer
+const AI_APPS = 3467924, ALL = 3467947, EVERY = 'allmodels', FOLLOW = 3453406, MENTION_KIND = 'mentions', INCLUDE = 4230, USER = 12274, VOID = 44395, N = Number;
 // the kinds of link an AI may write in its answer, by their ids on the ledger: Mention, Repost (leads to), Public Reply,
 // Community Notes. Restrictions, automations and reports are for members to write, not for an answer.
 const AI_LINKS = [31835, 4228, 31834, 42337];
@@ -38,6 +39,12 @@ async function call(url, { method = 'GET', headers = {}, body, ms = 15000 } = {}
     return { status: res.status, data };
   } catch (e) { return { status: 0, data: null }; } finally { clearTimeout(timer); }
 }
+// Whether a key's list of models offers one: by its name, or as a dated or numbered release of it ("claude-opus-5-5-20261001",
+// "gemini-4-carbon-001", "-latest"), which the service takes by the plain name too. A longer name is another model:
+// "claude-opus-5" is not offered by "claude-opus-5-5".
+const has = (offered, model) => offered.some(id => id === model || (id.startsWith(model + '-') && /^(\d{8}|\d{4}-\d{2}-\d{2}|\d{3}|latest)$/.test(id.slice(model.length + 1))));
+// the tokens an answer took, as the service counted them: null when it did not say
+const used = (input, output) => { const i = Math.round(N(input)), o = Math.round(N(output)); return i >= 0 && o >= 0 && Number.isFinite(i + o) && (i || o) ? { input: i, output: o } : null; };
 // what went wrong, in words a member can act on; nothing the service said is repeated, since it may quote the key
 const why = (status, who) => status === 401 || status === 403 ? who + ' did not accept that key. Check that it is copied whole and still active'
   : status === 429 ? who + ' says this key is over its limit or has no credit'
@@ -67,7 +74,8 @@ const openaiLike = (who, env, url, keep, order, tokens) => ({
     let r = await call(base(env, url) + '/chat/completions', { method: 'POST', ms: 180000, headers: { authorization: 'Bearer ' + key }, body });
     if (r.status === 400) { delete body.response_format; r = await call(base(env, url) + '/chat/completions', { method: 'POST', ms: 180000, headers: { authorization: 'Bearer ' + key }, body }); }      // a model without a JSON mode: asked again, in words alone
     const text = r.status === 200 && r.data && r.data.choices && r.data.choices[0] && r.data.choices[0].message ? String(r.data.choices[0].message.content || '') : '';
-    return text.trim() ? { text } : { error: why(r.status === 200 ? 500 : r.status, who) };
+    const u = (r.data && r.data.usage) || {};               // prompt_tokens and completion_tokens (the reasoning is counted in the second)
+    return text.trim() ? { text, used: used(u.prompt_tokens ?? u.input_tokens, u.completion_tokens ?? u.output_tokens) } : { error: why(r.status === 200 ? 500 : r.status, who) };
   }
 });
 
@@ -87,7 +95,8 @@ const SERVICES = {
       const content = parts.map(p => p.text !== undefined ? { type: 'text', text: p.text } : { type: 'image', source: p.b64 ? { type: 'base64', media_type: p.type, data: p.b64 } : { type: 'url', url: p.url } });
       const r = await call(base('AI_BASE_CLAUDE', 'https://api.anthropic.com/v1') + '/messages', { method: 'POST', ms: 180000, headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' }, body: { model, max_tokens: 6000, system, messages: [{ role: 'user', content }] } });
       const text = r.status === 200 && r.data && Array.isArray(r.data.content) ? r.data.content.filter(c => c.type === 'text').map(c => c.text).join('') : '';
-      return text.trim() ? { text } : { error: why(r.status === 200 ? 500 : r.status, 'Anthropic') };
+      const u = (r.data && r.data.usage) || {};             // input_tokens leaves out what was written to or read from the cache: all three are input
+      return text.trim() ? { text, used: used(N(u.input_tokens || 0) + N(u.cache_creation_input_tokens || 0) + N(u.cache_read_input_tokens || 0), u.output_tokens) } : { error: why(r.status === 200 ? 500 : r.status, 'Anthropic') };
     }
   },
   42858: { ...openaiLike('OpenAI', 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', id => /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|image|tts|transcribe|embedding|moderation|search|instruct|codex)/.test(id), [/^gpt-5(?!.*(mini|nano))/, /^gpt-4o$/, /^gpt-/], 'max_completion_tokens'),
@@ -125,7 +134,8 @@ const SERVICES = {
         body: { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: content }], generationConfig: { maxOutputTokens: 8000, responseMimeType: 'application/json' } } });
       const got = r.status === 200 && r.data && r.data.candidates && r.data.candidates[0] && r.data.candidates[0].content ? r.data.candidates[0].content.parts || [] : [];
       const text = got.filter(p => !p.thought).map(p => p.text || '').join('');
-      return text.trim() ? { text } : { error: why(r.status === 200 ? 500 : r.status === 400 ? 401 : r.status, 'Google') };
+      const u = (r.data && r.data.usageMetadata) || {};     // the thinking is billed as output
+      return text.trim() ? { text, used: used(u.promptTokenCount, N(u.candidatesTokenCount || 0) + N(u.thoughtsTokenCount || 0)) } : { error: why(r.status === 200 ? 500 : r.status === 400 ? 401 : r.status, 'Google') };
     }
   }
 };
@@ -140,7 +150,8 @@ function planOf(raw) {
   if (a >= 0 && b > a) { try { j = JSON.parse(bare.slice(a, b + 1)); } catch (e) { j = null; } }
   if (j && typeof j === 'object' && (j.title || j.summary)) {
     const ideas = (Array.isArray(j.ideas) ? j.ideas : []).map(x => ({ title: line(x && x.title, 140), text: body(x && x.text, 2500) })).filter(x => x.title || x.text).slice(0, MOST_IDEAS);
-    return { title: line(j.title, 140) || line(j.summary, 140), summary: body(j.summary, 1500), ideas, shaped: true };
+    const code = /^[a-z]{2}$/.test(String(j.language || '').trim().toLowerCase()) ? String(j.language).trim().toLowerCase() : '';      // the language the AI says it wrote in
+    return { title: line(j.title, 140) || line(j.summary, 140), summary: body(j.summary, 1500), ideas, shaped: true, language: code };
   }
   const [first, ...rest] = words.split('\n');
   return { title: line(first, 140), summary: body(rest.join('\n'), 6000), ideas: [], shaped: false };
@@ -158,7 +169,34 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
   // The AI apps as the ledger lists them, in its order, with whether this code can speak to each.
   async function apps() {
     return (await q(`SELECT u.id, u.handle, u.name, u.cover, u.bio FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.type = $2 AND l.user_in = $1 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [AI_APPS, INCLUDE]))
-      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', all: N(u.id) === ALL, service: SERVICES[N(u.id)] || null }));
+      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', all: N(u.id) === ALL || undefined, every: u.handle.toLowerCase() === EVERY || undefined, service: SERVICES[N(u.id)] || null }));
+  }
+  // The versions of an app, as the ledger lists them: the users under its list of versions (the user under the app whose
+  // handle ends in "Versions"), in the list's order, newest first. Each answers as one model: the model id is the value of
+  // the link that lists it, or, for a version written as a model first answered, its name.
+  async function versions(app) {
+    return (await q(`SELECT u.id, u.handle, u.name, u.cover, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out
+      JOIN mench.links lu ON lu.user_in = v.id AND lu.type = $2 AND lu.post_in IS NULL AND lu.post_out IS NULL JOIN mench.users u ON u.id = lu.user_out
+      WHERE lv.user_in = $1 AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND v.handle ILIKE '%Versions' ORDER BY lv.id, lu.num NULLS LAST, lu.id DESC`, [app.id, INCLUDE]))
+      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', model: String(u.model || '') })).filter(v => v.model);
+  }
+  // The models a member's key can use with an app, asked of the service at most every ten minutes. Null when it did not say.
+  const offers = new Map();
+  async function offered(me, app, key) {
+    const k = me.id + ':' + app.id, had = offers.get(k);
+    if (had && Date.now() - had.at < 600000 && had.key === key) return had.models;
+    let got = null; try { got = await app.service.models(key); } catch (e) { /* said as unknown */ }
+    const models = got && !got.error ? got.models : null;
+    if (offers.size > 5000) offers.clear();
+    offers.set(k, { at: Date.now(), key, models });
+    return models;
+  }
+  // The latest version for this key: the first on the app's list the key can use. Without a list, or when the service
+  // would not say what the key can use, the first on the list, then the model chosen when the key was connected.
+  async function latest(me, app, h) {
+    const vs = await versions(app), can = await offered(me, app, h.key);
+    const v = can ? vs.find(x => has(can, x.model)) : vs[0];
+    return v ? v.model : h.model;
   }
   const follows = (run, me, appId) => run(`SELECT id, value FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [FOLLOW, appId, me.id]);
   // The member's key and model for an app, opened. Null when they are not connected (or the value does not open here).
@@ -170,11 +208,15 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
   }
   // What a member sees of an app: do they follow it, is it connected, with which model, and how the last answer went. Never the key.
   async function state(me, app) {
-    const out = { ai: true, connectable: !!app.service, all: app.all || undefined, who: app.service ? app.service.who : '', where: app.service ? app.service.where : '', following: false, connected: false, model: '' };
+    const out = { ai: true, connectable: !!app.service, all: app.all || undefined, every: app.every || undefined, who: app.service ? app.service.who : '', where: app.service ? app.service.where : '', following: false, connected: false, model: '' };
     if (!me) return out;
     const rows = await follows(q, me, app.id);
     out.following = rows.length > 0;
-    if (app.service) { const h = await held(q, me, app.id); if (h) { out.connected = true; out.model = h.model; } }
+    if (app.service) { const h = await held(q, me, app.id); if (h) {
+      out.connected = true;
+      const had = offers.get(me.id + ':' + app.id), can = had && had.key === h.key ? had.models : null, vs = await versions(app), v = can ? vs.find(x => has(can, x.model)) : vs[0];
+      out.model = v ? v.model : h.model; out.version = v ? { handle: v.handle, name: v.name } : undefined;
+    } }
     const l = last.get(me.id + ':' + app.id); if (l) out.last = l;
     return out;
   }
@@ -206,7 +248,9 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     const got = await app.service.models(key);
     if (got.error) throw new Say(got.error);
     if (!got.models.length) throw new Say(app.service.who + ' accepted the key but offers it no model that answers in text');
-    const model = got.models.includes(String(body.model || '')) ? String(body.model) : got.first;
+    offers.set(me.id + ':' + app.id, { at: Date.now(), key, models: got.models });
+    const top = (await versions(app)).find(v => has(got.models, v.model));                 // what the app alone answers with: its latest version this key can use
+    const model = got.models.includes(String(body.model || '')) ? String(body.model) : top ? top.model : got.first;
     await relink(site, me, app.id, await sealed(me, app.id, key, model));
     last.delete(me.id + ':' + app.id);
     log('[ai] member ' + me.id + ' connected @' + app.handle + ' (' + model + ')');
@@ -219,7 +263,9 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     if (!h) throw new Say('@' + app.handle + ' is not connected');
     const got = await app.service.models(h.key);
     if (got.error) throw new Say(got.error);
-    return { ok: true, app: app.handle, model: h.model, models: got.models.slice(0, 60) };
+    offers.set(me.id + ':' + app.id, { at: Date.now(), key: h.key, models: got.models });
+    const vs = (await versions(app)).map(v => ({ handle: v.handle, name: v.name, cover: v.cover, model: v.model, can: has(got.models, v.model) })), top = vs.find(v => v.can);
+    return { ok: true, app: app.handle, model: top ? top.model : h.model, latest: top ? top.handle : undefined, versions: vs, models: got.models.slice(0, 60) };
   }
   async function setModel(site, me, body) {
     if (!me) throw new Refuse('Sign in first');
@@ -251,7 +297,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       handle = ((named ? '' : app.handle) + tidy).slice(0, 55);      // "claude-opus-4" is @ClaudeOpus4; a model whose name does not say whose it is gets the app's handle in front
     return write(async run => {
       const [known] = await run(`SELECT u.id, u.handle FROM mench.users u JOIN mench.links l ON l.user_out = u.id AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL
-        JOIN mench.users v ON v.id = l.user_in WHERE lower(v.handle) = lower($1) AND lower(u.name) = lower($2) ORDER BY u.id LIMIT 1`, [app.handle + 'Versions', model, INCLUDE]);
+        JOIN mench.users v ON v.id = l.user_in WHERE lower(v.handle) = lower($1) AND lower(coalesce(nullif(l.value, ''), u.name)) = lower($2) ORDER BY u.id LIMIT 1`, [app.handle + 'Versions', model, INCLUDE]);
       if (known) return { id: N(known.id), handle: known.handle };
       const [have] = await run(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [handle]);
       if (have) return { id: N(have.id), handle: have.handle };
@@ -342,19 +388,29 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     if (!p || N(p.creator) !== me.id) return [];
     // which models: an app referenced by its own user answers with the model the member chose; a model referenced by the
     // user that stands for it answers as that model; @AllAIAgents asks every app the member has connected
-    const versions = await q(`SELECT u.id, u.name, lv.user_in AS app FROM mench.links lu JOIN mench.users u ON u.id = lu.user_out JOIN mench.users v ON v.id = lu.user_in
+    const named = await q(`SELECT u.id, coalesce(nullif(lu.value, ''), u.name) AS name, lv.user_in AS app FROM mench.links lu JOIN mench.users u ON u.id = lu.user_out JOIN mench.users v ON v.id = lu.user_in
       JOIN mench.links lv ON lv.user_out = v.id AND lv.type = $3 AND lv.post_in IS NULL AND lv.post_out IS NULL
       WHERE lu.type = $3 AND lu.user_out = ANY($1) AND lv.user_in = ANY($2) AND v.handle ILIKE '%Versions' AND lu.post_in IS NULL AND lu.post_out IS NULL`, [refs, all.map(a => a.id), INCLUDE]);
-    const want = new Map();                                  // app id → the models asked of it
-    const add = (appId, model) => { if (!want.has(appId)) want.set(appId, new Set()); if (model) want.get(appId).add(model); };
-    for (const a of all) if (a.service && (refs.includes(a.id) || refs.includes(ALL))) add(a.id, '');
-    for (const v of versions) add(N(v.app), String(v.name));
+    const want = new Map();                                  // app id → the models asked of it: LATEST, EACH, or a model id
+    const LATEST = '\u0000latest', EACH = '\u0000each';
+    const add = (appId, model) => { if (!want.has(appId)) want.set(appId, new Set()); want.get(appId).add(model); };
+    const each = all.some(a => a.every && refs.includes(a.id));
+    for (const a of all) if (a.service) {
+      if (refs.includes(a.id) || refs.includes(ALL)) add(a.id, LATEST);
+      if (each) add(a.id, EACH);
+    }
+    for (const v of named) add(N(v.app), String(v.name));
     const ready = [];
-    for (const [appId, models] of want) {
+    for (const [appId, asks] of want) {
       const app = all.find(a => a.id === appId), h = app && app.service ? await held(q, me, appId) : null;
       if (!h) continue;
-      const list = [...models];
-      if (!list.length || (refs.includes(appId) || refs.includes(ALL))) if (!list.includes(h.model)) list.push(h.model);
+      const can = await offered(me, app, h.key), list = new Set();
+      for (const m of asks) {
+        if (m === LATEST) list.add(await latest(me, app, h));
+        else if (m === EACH) { const vs = (await versions(app)).map(v => v.model).filter(x => !can || has(can, x)); (vs.length ? vs : [await latest(me, app, h)]).forEach(x => list.add(x)); }
+        else if (can && !has(can, m)) last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: 'Your ' + app.service.who + ' key cannot use ' + m + ', so it was not asked' });
+        else list.add(m);
+      }
       for (const model of list) ready.push({ app, h: { key: h.key, model } });
     }
     if (!ready.length) return [];
@@ -368,10 +424,87 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       return [];
     }
     for (const r of ready) {
-      if (!within(asked, me.id, 30)) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: 'That is a lot of questions in one hour. Try again a little later' }); continue; }
+      if (!within(asked, me.id, 60)) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: 'That is a lot of questions in one hour. Try again a little later' }); continue; }
       answer(site, me, p, r.app, r.h, { m, keep }).catch(e => { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: 'The answer could not be written' }); log('[ai] answering #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
     }
     return [...new Set(ready.map(r => r.app.handle))];
+  }
+
+  // What an answer took, kept on the ledger by the answer itself: its lead post references the user that stands for each
+  // measure, with the number after it, as any post may ("@InputTokens 1300"). The cost is worked out at the list price of
+  // the version that wrote it, where the ledger prices that version (@InputPrice, @OutputPrice: dollars a million tokens,
+  // as the value of the link that lists the version), and logged to the cost user of the currency those prices are in:
+  // the user listed both under @AIUsage and under that currency. All of these are users and links on the ledger (registry.js).
+  const FIELD = { input: 'inputtokens', output: 'outputtokens', app: 'aiusage', inPrice: 'inputprice', outPrice: 'outputprice' }, CURRENCIES = 26661;      // @PaymentCurrency lists the currencies
+  async function fields() {
+    const rows = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = ANY($1)`, [Object.values(FIELD)]), of = h => rows.find(x => x.handle.toLowerCase() === h) || null;
+    const f = { input: of(FIELD.input), output: of(FIELD.output), app: of(FIELD.app), inPrice: of(FIELD.inPrice), outPrice: of(FIELD.outPrice), costs: [] };
+    // every cost user, with its currency: a user under @AIUsage that a currency lists as well
+    if (f.app) f.costs = (await q(`SELECT u.id, u.handle, u.name, c.id AS cid, c.handle AS chandle, c.name AS cname, coalesce(c.cover, '') AS ccover FROM mench.links a JOIN mench.users u ON u.id = a.user_out
+        JOIN mench.links b ON b.user_out = u.id AND b.type = $2 AND b.post_in IS NULL AND b.post_out IS NULL JOIN mench.users c ON c.id = b.user_in
+        JOIN mench.links pc ON pc.user_out = c.id AND pc.user_in = $3 AND pc.type = $2 AND pc.post_in IS NULL AND pc.post_out IS NULL
+        WHERE a.user_in = $1 AND a.type = $2 AND a.post_in IS NULL AND a.post_out IS NULL ORDER BY a.num NULLS LAST, a.id`, [f.app.id, INCLUDE, CURRENCIES]))
+      .map(r => ({ id: N(r.id), handle: r.handle, name: r.name, currency: { id: N(r.cid), handle: r.chandle, name: r.cname, cover: r.ccover } }));
+    return f;
+  }
+  // the price of a version, per million tokens, and the currency the price lists are in (the currency that lists them)
+  async function priceOf(f, versionId) {
+    if (!f.inPrice || !f.outPrice) return null;
+    const rows = await q(`SELECT user_in, value FROM mench.links WHERE user_in = ANY($1) AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC`, [[f.inPrice.id, f.outPrice.id], versionId, INCLUDE]);
+    const at = id => { const r = rows.find(x => N(x.user_in) === N(id)), v = r ? Number(String(r.value || '').replace(/[$,\s]/g, '')) : NaN; return Number.isFinite(v) && v >= 0 ? v : null; };
+    const input = at(f.inPrice.id), output = at(f.outPrice.id);
+    if (input === null || output === null) return null;
+    const cur = await q(`SELECT l.user_out AS list, l.user_in AS currency FROM mench.links l JOIN mench.links pc ON pc.user_out = l.user_in AND pc.user_in = $2 AND pc.type = $3 AND pc.post_in IS NULL AND pc.post_out IS NULL
+      WHERE l.user_out = ANY($1) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL`, [[f.inPrice.id, f.outPrice.id], CURRENCIES, INCLUDE]);
+    const cin = cur.filter(c => N(c.list) === N(f.inPrice.id)).map(c => N(c.currency)), both = cur.filter(c => N(c.list) === N(f.outPrice.id) && cin.includes(N(c.currency)));
+    return both.length === 1 ? { input, output, currency: N(both[0].currency) } : null;      // priced in one known currency, or not costed at all
+  }
+  const amount = x => { const s = (Math.round(x * 1e6) / 1e6).toFixed(6).replace(/0+$/, '').replace(/\.$/, ''); return s || '0'; };
+  // the lines an answer ends with: what it took and, where its version is priced, what that cost and in which currency
+  async function tally(by, used) {
+    const f = await fields(), out = [];
+    if (!f.input || !f.output) return out;
+    out.push('@' + f.input.handle + ' ' + used.input, '@' + f.output.handle + ' ' + used.output);
+    const p = await priceOf(f, by.id), to = p ? f.costs.find(c => c.currency.id === p.currency) : null;
+    if (to) out.push('@' + to.handle + ' ' + amount((used.input * p.input + used.output * p.output) / 1e6));
+    return out;
+  }
+  // A member's own usage: every answer their keys paid for, by app, by version and by month, read back from the ledger:
+  // the answers that name them as the one who asked, and what each references under @InputTokens, @OutputTokens and a cost user.
+  async function spent(me) {
+    if (!me) throw new Refuse('Sign in first');
+    const f = await fields(), all = await apps(), zero = () => ({ answers: 0, input: 0, output: 0, priced: 0, cost: {} });
+    if (!f.input || !f.output) return { ok: true, apps: [], months: [], total: zero(), currencies: [] };
+    const rows = await q(`WITH versions AS (SELECT lu.user_out AS id, lv.user_in AS app FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out AND v.handle ILIKE '%Versions'
+          JOIN mench.links lu ON lu.user_in = v.id AND lu.type = $4 AND lu.post_in IS NULL AND lu.post_out IS NULL
+          WHERE lv.user_in = ANY($5) AND lv.type = $4 AND lv.post_in IS NULL AND lv.post_out IS NULL)
+      SELECT a.creator AS version, (SELECT app FROM versions WHERE id = a.creator LIMIT 1) AS app, to_char(date_trunc('month', c.time), 'YYYY-MM') AS month, l.user_in AS field, count(*)::int AS n,
+        sum(CASE WHEN l.value ~ '^[0-9]+(\.[0-9]+)?$' THEN l.value::numeric ELSE 0 END)::float8 AS total
+      FROM mench.links k JOIN mench.posts a ON a.id = k.post_in JOIN mench.chains c ON c.id = a.id
+        JOIN mench.links l ON l.post_in = a.id AND l.user_in = ANY($3) AND l.user_out IS NULL AND l.post_out IS NULL
+      WHERE k.user_in = $1 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = $2 AND a.creator IN (SELECT id FROM versions)
+      GROUP BY 1, 2, 3, 4 ORDER BY 3 DESC`, [me.id, ASKED, [f.input.id, f.output.id, ...f.costs.map(c => c.id)], INCLUDE, all.map(a => a.id)]);
+    const ids = [...new Set(rows.map(r => N(r.version)))];
+    const who = ids.length ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)`, [ids]) : [];
+    const plus = (t, r) => {
+      const field = N(r.field), c = f.costs.find(x => x.id === field);
+      if (field === N(f.input.id)) { t.answers += r.n; t.input += r.total; } else if (field === N(f.output.id)) t.output += r.total;
+      else if (c) { t.priced += r.n; t.cost[c.handle] = Math.round(((t.cost[c.handle] || 0) + r.total) * 1e6) / 1e6; }
+    };
+    const byApp = new Map(), months = new Map(), total = zero();
+    for (const r of rows) {
+      const v = who.find(x => N(x.id) === N(r.version)) || { id: r.version, handle: '', name: '' }, app = all.find(a => a.id === N(r.app)) || { id: 0, handle: '', name: 'Other', cover: '' };
+      if (!byApp.has(app.id)) byApp.set(app.id, { handle: app.handle, name: app.name, cover: app.cover, ...zero(), versions: new Map() });
+      const A = byApp.get(app.id); plus(A, r);
+      if (!A.versions.has(N(v.id))) A.versions.set(N(v.id), { handle: v.handle, name: v.name || v.handle, cover: v.cover || '', ...zero() });
+      plus(A.versions.get(N(v.id)), r);
+      if (!months.has(r.month)) months.set(r.month, zero()); plus(months.get(r.month), r);
+      plus(total, r);
+    }
+    const weight = x => Object.values(x.cost).reduce((s, n) => s + n, 0);
+    return { ok: true, total, currencies: f.costs.filter(c => total.cost[c.handle] !== undefined).map(c => ({ cost: c.handle, name: c.name, currency: c.currency })),
+      apps: [...byApp.values()].map(a => ({ ...a, versions: [...a.versions.values()].sort((x, y) => weight(y) - weight(x) || y.input - x.input) })).sort((x, y) => weight(y) - weight(x) || y.input - x.input),
+      months: [...months.entries()].map(([month, m]) => ({ month, ...m })) };
   }
 
   // The protocol, as the AI is told it: live from the ledger's own names for each kind of link.
@@ -392,7 +525,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       + '   Write at most ' + MOST_REFS + ' references in one idea. Any other @ or # is shown as plain text, and a handle or hashtag that is not listed links to nothing: never invent one.\n'
       + '5. Plain text only: no markdown, no headings, no bold, no code fences, no list symbols at the start of lines. Line breaks are fine. Write in the language of the post. Each idea\'s text is at most 120 words.\n'
       + '6. Reply with one JSON object and nothing else, in this shape:\n'
-      + '{"title": "the answer in one line", "summary": "the answer in a few sentences", "ideas": [{"title": "one idea in one line", "text": "that idea, explained"}]}';
+      + '{"language": "the two-letter ISO 639-1 code of the language you wrote in, such as en or fr", "title": "the answer in one line", "summary": "the answer in a few sentences", "ideas": [{"title": "one idea in one line", "text": "that idea, explained"}]}';
   }
 
   async function answer(site, me, p, app, h, { m, keep }) {
@@ -422,18 +555,25 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     if (!plan.title && !plan.summary) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: app.service.who + ' sent back an empty answer' }); return; }
 
     // what the answer may point to: the users and posts it was shown, and those that are open to everyone
-    const ok = { marks: new Set(AI_LINKS.map(id => m.mark(id)).filter(Boolean)), settings: await settings(), posts: threadIds };
+    // (the users an answer is measured by are the platform's to reference, not the AI's: in its own words they stay words)
+    const f = await fields(), mine = [f.input, f.output, f.inPrice, f.outPrice, ...f.costs].filter(Boolean).map(x => N(x.id));
+    const ok = { marks: new Set(AI_LINKS.map(id => m.mark(id)).filter(Boolean)), settings: new Set([...await settings(), ...mine]), posts: threadIds };
     const by = await modelUser(site, app, h.model);
     // Every post of the answer names the member who asked, so each can be traced on its own wherever it is met. On a
     // limited answer that line is an Admin User link, which is also what lets the member read it; and every post keeps
     // the limits of the post that asked.
-    const ask = (limited ? m.mark(GRANT) : m.mark(AI_LINKS[0])) + me.handle + ' asked, with their own key', rest = keep.join('\n');
-    const writeOne = async (title, text, tail) => {
+    const ask = (limited ? m.mark(GRANT) : m.mark(AI_LINKS[0])) + me.handle + ' ' + ASKED, rest = keep.join('\n');
+    const writeOne = async (title, text, tail, more) => {
       const budget = { left: MOST_REFS };
       const head = (await protocol(title, ok, { left: 0 })).replace(/\n/g, ' '), body = await protocol(text, ok, budget);
-      const full = [head, body, tail, ask, rest].filter(x => x && x.trim()).join('\n');
-      const tag = await pub.freeTag(q, pub.intentTag(head + '\n' + body, head).base);
-      return pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text: full, hashtag: tag });
+      const full = [head, body, tail, ask, rest, more].filter(x => x && x.trim()).join('\n');
+      // Two versions asked the same thing often title an idea alike, and both look for a free hashtag at the same moment:
+      // the one that finds it taken by the time it writes looks again.
+      const base = pub.intentTag(head + '\n' + body, head).base;
+      for (let turn = 0; ; turn++) {
+        try { return await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text: full, hashtag: await pub.freeTag(q, base), language: plan.language || undefined }); }      // its language is referenced when it is not English
+        catch (e) { if (!(e instanceof Say) || !/ is taken\b/.test(e.message) || turn >= 5) throw e; }
+      }
     };
     // one idea or none: the answer is one post. More: each idea is a post of its own, and the lead leads on to them, in order.
     const many = plan.ideas.length > 1, made = [];
@@ -441,11 +581,13 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     const only = !many && plan.ideas[0] ? plan.ideas[0] : null;
     const leadText = [plan.summary, only && only.text !== plan.summary ? (only.title && only.title !== plan.title ? only.title + '\n' : '') + only.text : ''].filter(Boolean).join('\n\n');
     const tail = [m.mark(REPLY) + p.hashtag, ...made.map(x => m.mark(NEXT) + x.hashtag)].join('\n');
-    const done = await writeOne(plan.title || plan.summary.split('\n')[0], leadText, tail);
-    last.set(me.id + ':' + app.id, { ok: true, at: Date.now(), post: done.hashtag, ideas: made.length, shaped: plan.shaped });
+    // the lead ends with what the whole answer took: the tokens the service counted, and their cost where the version is priced
+    const took = got.used ? await tally(by, got.used).catch(e => { log('[ai] the tokens of an answer to #' + p.hashtag + ' could not be worked out: ' + e.message); return []; }) : [];
+    const done = await writeOne(plan.title || plan.summary.split('\n')[0], leadText, tail, took.join('\n'));
+    last.set(me.id + ':' + app.id, { ok: true, at: Date.now(), post: done.hashtag, ideas: made.length, shaped: plan.shaped, used: got.used || undefined });
     log('[ai] @' + by.handle + ' answered #' + p.hashtag + ' as #' + done.hashtag + ' with ' + made.length + ' idea posts' + (limited ? ', keeping its ' + keep.length + ' limits' : '') + (shown.parts.length ? ', having seen ' + shown.parts.length + ' pictures or videos' : '') + ', asked by member ' + me.id);
     return done;
   }
 
-  return { AI_APPS, GRANT, Refuse, apps, state, stateOf, connect, models, setModel, disconnect, wake, planOf, SERVICES };
+  return { AI_APPS, GRANT, Refuse, apps, versions, spent, state, stateOf, connect, models, setModel, disconnect, wake, planOf, SERVICES };
 };

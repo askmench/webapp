@@ -1051,3 +1051,77 @@ body.lit .rail .sugg { display: none; }
 .leads { margin: 8px 0 2px; padding: 0 0 0 22px; display: grid; gap: 3px; font-size: 15px; }
 .leads li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
 .leads a.tag { font-weight: 600; }
+
+/* an AI app's versions: in the reference guide, and in its window */
+.gvers { margin: 0 0 6px 18px; }
+.gvers > summary { cursor: pointer; font-size: 13px; color: var(--muted, #666); padding: 3px 0; list-style: none; display: inline-flex; align-items: center; gap: 6px; }
+.gvers > summary::-webkit-details-marker { display: none; }
+.gvers > summary::before { content: '▸'; font-size: 11px; transition: transform .15s; }
+.gvers[open] > summary::before { transform: rotate(90deg); }
+.gvers .gref code.h + span { margin-left: 8px; font-size: 12.5px; }
+.aivers h3 { font-size: 15px; margin: 14px 0 4px; }
+.aivl { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; max-height: 300px; overflow: auto; }
+.aivl li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px; border-radius: 10px; }
+.aivl li:hover { background: color-mix(in srgb, currentColor 5%, transparent); }
+.aivl li.off { opacity: .55; }
+.aivl a { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; }
+.aivl a > i, .aivl a > img { width: 22px; text-align: center; }
+.aivl a span { display: flex; flex-direction: column; min-width: 0; }
+.aivl small { color: var(--muted, #666); font-size: 12px; overflow-wrap: anywhere; }
+.aivl em { font-style: normal; font-size: 12px; white-space: nowrap; color: var(--muted, #666); }
+.aivl em.on { font-weight: 600; color: inherit; background: color-mix(in srgb, var(--yellow) 35%, transparent); padding: 1px 8px; border-radius: 999px; }
+
+/* AI Usage */
+.utiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 6px 16px 18px; }
+.ut { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.ut b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.ut span { color: var(--muted); font-size: 13px; }
+.utw { overflow-x: auto; padding: 0 6px; }
+.utab { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
+.utab th, .utab td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.utab th[scope=row], .utab thead th:first-child { text-align: left; }
+.utab thead th { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.utab .uapp th a { font-weight: 600; color: inherit; }
+.utab .uver th { padding-left: 34px; font-weight: 400; }
+.utab .uver th a { color: inherit; }
+.utab .uver td { color: var(--muted); }
+.utab small { display: block; color: var(--muted); font-size: 11.5px; }
+.aiuse { font-size: 13.5px; color: var(--muted); display: flex; gap: 8px; align-items: baseline; }
+.aiuse:empty { display: none; }
+@media (max-width: 640px) { .utiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.utab .um { display: block; }
+.lg { color: inherit; }
+a.lg:hover { text-decoration: underline; }
+
+/* the apps, as a shelf: an icon and a name each, six to a row where there is room */
+.shelf { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 6px; padding: 14px 12px 22px; }
+.app { position: relative; display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 14px 6px 12px; border-radius: 18px; color: inherit; text-decoration: none; text-align: center; min-width: 0; transition: background .15s, transform .15s; }
+.app:hover, .app:focus-visible { background: var(--soft); }
+a.app:hover .appic { transform: translateY(-2px) scale(1.04); }
+.appic { width: 68px; height: 68px; border-radius: 20px; display: grid; place-items: center; font-size: 30px; line-height: 1; background: linear-gradient(160deg, var(--soft), var(--hover)); border: 1px solid var(--line); transition: transform .18s; overflow: hidden; }
+.appic img { width: 100%; height: 100%; object-fit: cover; }
+.app b { font-size: 13px; font-weight: 600; line-height: 1.25; max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.app.off { opacity: .5; cursor: default; }
+.appic .av { width: 100%; height: 100%; border-radius: 0; background: none; color: inherit; font-size: 28px; font-weight: 700; }
+.appic svg.ic { width: 30px; height: 30px; }
+@media (max-width: 900px) { .shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 10px 6px 18px; } .appic { width: 60px; height: 60px; font-size: 26px; border-radius: 18px; } }
+@media (prefers-reduced-motion: reduce) { .app, .appic { transition: none; } a.app:hover .appic { transform: none; } }
+/* what an app asks for before it opens */
+.ainf { margin: 10px 0 4px; }
+.ainres { display: grid; gap: 2px; margin-top: 6px; max-height: 232px; overflow: auto; }
+.ainres button { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; border-radius: 10px; cursor: pointer; min-width: 0; }
+.ainres button:hover, .ainres button:focus-visible { background: var(--soft); }
+.ainres button span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.ainres button b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ainres small { color: var(--muted); font-size: 12.5px; }
+.ainres .av { flex: none; }
+.ainok { display: flex; align-items: center; gap: 8px; font-weight: 600; margin: 2px 0; }
+
+/* the Who to Follow page: each person with a line about them, the list growing as it is read */
+.sugg.page { max-width: 640px; overflow: visible; }
+.sugg.page li { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.sugg.page li a { align-items: flex-start; padding: 8px 6px; }
+.sugg.page em { font-style: normal; font-size: 13.5px; color: var(--ink); opacity: .82; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; white-space: normal; }
+.sugg.page .btn.small { min-height: 32px; padding: 0 16px; font-size: 13.5px; align-self: center; }
+.sugmore { padding: 18px 6px; text-align: center; }
