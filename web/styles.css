@@ -1233,3 +1233,9 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 .rtab td a + a, .rtab th a + a { margin-left: 4px; }
 .rtab td, .rtab th { white-space: normal; text-align: left; }
 .rtab td:nth-child(2):last-child { text-align: right; }
+/* About: the users that run Mench, each with what it holds */
+.about .refl.keys li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: start; }
+.about .refl.keys .ico { text-align: center; padding-top: 2px; }
+.about .refl.keys code { font-size: 12.5px; }
+.about ol.steps { padding-left: 22px; display: grid; gap: 10px; max-width: 760px; }
+.about ol.steps li { line-height: 1.5; }

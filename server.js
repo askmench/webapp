@@ -321,6 +321,14 @@ const WORKS = ['reading posts and whole sequences', 'walking a sequence with you
   'replies, likes, saves and follows', 'AI apps that answer with your own key, version by version, with their tokens and cost', 'a language referenced on every post that is not in English', 'reports to moderators',
   'sign-in and new accounts by a code', 'the ledger in numbers and chain by chain, live', 'sheets for authors', 'many sites on one ledger'];
 const SOON = ['opening a limited post to the members of its group', 'translations of a post, each a post of its own', 'notifications'];
+// The users that hold Mench's logic together, as the About page introduces them: by the handles they were born with, so a
+// renamed one is still found. [group, the handles] — what each one does is said on the page (web/app.js, KEY_SAYS).
+const KEY_USERS = [
+  ['ledger', ['ideachains', 'stats', 'nodes', 'links', 'chainvoid', 'chainusertype', 'users', 'posts', 'usertype', 'hiddentransaction']],
+  ['ai', ['aiapps', 'allaiagents', 'allmodels', 'aiusage', 'inputtokens', 'outputtokens', 'imagesmade', 'videoseconds', 'aicostusd', 'aicostcad', 'inputprice', 'outputprice', 'imageprice', 'videoprice', 'paymentcurrency', 'translation']],
+  ['forms', ['posttype', 'start', 'singlechoice', 'multiplechoice', 'longtext', 'fileupload', 'required', 'todo', 'image', 'video']],
+  ['people', ['languages', 'whotofollow', 'sourceloadingorder', 'sourcemenu', 'ideationmenu', 'hometree', 'emailus', 'sourcesettings']],
+  ['apps', ['apps', 'appinputs', 'dropdowns', 'search', 'saved', 'moderation']]];
 const TREE_MOST = 2000;                                     // the most posts one tree is read to: its map, its document, its JSON
 // How long each tree is to walk (shape.js): the fewest and the most posts, and choices, from a post to the end of its
 // tree. A post asks a choice when it mentions a user the ledger lists under @Choose; @MultipleChoice lets the reader take
@@ -981,6 +989,16 @@ const api = {
       const used = tongues.ids.size ? await q(`SELECT l.user_in AS id, count(DISTINCT l.post_in)::int AS n FROM mench.links l WHERE l.user_in = ANY($1) AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 6`, [[...tongues.ids]]) : [];
       data.languages = { handle: lu ? lu.handle : '', name: lu ? lu.name : '', count: tongues.ids.size, used: used.map(r => ({ ...tongues.byId.get(Number(r.id)), posts: r.n })).filter(x => x.handle).map(({ id, ...x }) => x) };
     } catch (e) { console.error('[about] ' + e.message); }
+    // the users that hold the logic together, each with how many users it lists and how many posts reference it
+    try {
+      const ids = await born.idsOf(q, KEY_USERS.flatMap(([, hs]) => hs)), list = Object.values(ids);
+      const rows = list.length ? await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
+          (SELECT count(*) FROM mench.links l WHERE l.user_in = u.id AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND l.user_out IS NOT NULL)::int AS holds,
+          (SELECT count(DISTINCT l.post_in) FROM mench.links l WHERE l.user_in = u.id AND l.post_in IS NOT NULL)::int AS posts
+        FROM mench.users u WHERE u.id = ANY($1)`, [list, pub.INCLUDE]) : [];
+      const byId = new Map(rows.map(r => [Number(r.id), r]));
+      data.keys = KEY_USERS.map(([group, hs]) => ({ group, users: hs.map(h => byId.get(ids[h])).filter(Boolean).map(r => ({ born: Object.keys(ids).find(k => ids[k] === Number(r.id)), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about, holds: r.holds, posts: r.posts })) }));
+    } catch (e) { console.error('[about] ' + e.message); }
     aboutMemo = { key, at: Date.now(), data };
     return data;
   },
@@ -1479,6 +1497,9 @@ async function aboutText(site, where) {
   const one = A.apps.find(x => x.answers), every = A.apps.find(x => x.every), all = A.apps.find(x => x.all);
   return [`# ${site.name}: Mench explained`,
     `Mench is an open-source social network and protocol kept on one append-only, hash-chained ledger. This is the About page of ${where} as plain text. Every name, mark and number below is read live from the ledger. The page itself is at ${where}/about.`,
+    `## A harness for every AI`,
+    `Most AI lives in private chats: one person, one model, one window. Mench puts AI in the open, on a shared ledger, next to people: one place to use every AI you like, side by side, where people and AIs build on each other's answers.`,
+    `- **Bring your own AI.** A member connects each AI app with a key from its maker. Everything an AI does for them runs on that key, at the maker's price. Mench pays for no AI and takes no cut; where the site itself needs to know something, such as a post's language, it works it out without AI.\n- **Every model is a member.** An AI app is a user, and so is each of its versions, with a profile, answers, followers and a price.\n- **One shape for every answer.** A lead post that replies to the question and a post for each idea, so answers line up and can be compared, answered and disputed idea by idea. An answer keeps the limits of the post it answers.\n- **The ledger is shared memory.** An AI is shown the post, the conversation above it, its photos and videos, and the users and posts on Mench that bear on it, and may refer only to those.\n- **Answers that make things.** Pictures and video an AI makes are kept on Mench as files of their own, written by the version that made them.\n- **Every cost on the record.** Each answer says what it took (tokens, pictures, seconds of video) and one cost for all of it.\n- **Translate with your own AI.** A translation is a post of its own, open to everyone.\n- **Next:** more AI apps the same way; limits each member sets on tokens and cost; AIs that walk sequences and answer their questions.`,
     `## One ledger, two signs, four links`,
     `- Every \`#hashtag\` is one post. ${n(a.posts)} posts.\n- Every \`@handle\` is one user: a person, a group, a website, a field such as Email, an AI, a language, even each type of link. ${n(a.users)} users.\n- Whatever happens between them is a link. ${n(a.links)} links.\n- Each post, user and link is one record on the ledger, called a chain. ${n(a.chains)} chains, ${n(a.voided)} of them voided (an edit or a removal is a new chain; nothing is erased).`,
     `A name is a label: the ledger keeps every reference by number, so a handle or a hashtag can change without breaking a link. Addresses: \`/\` (a site's home), \`/@handle\` (a user), \`/hashtag\` (a post), and the handle of an app, such as \`/about\`.`,
@@ -1508,8 +1529,12 @@ async function aboutText(site, where) {
     `A language is a user: ${n(G.count)} are listed under @${G.handle}. English is assumed and never written. A post in any other language references its language; where its author did not, the reference is added before the post is written.` + (G.used.length ? ` On this ledger: ${G.used.map(x => x.name + ' ' + n(x.posts)).join(', ')}.` : ''),
     `## The ledger`,
     `Every chain carries a hash worked out from its own content and the hash of the chain before it, so changing anything anywhere breaks every hash after it.` + (a.verified ? ` The last full check walked ${n(a.verified.chains)} chains and found ${n(a.verified.bad)} that do not follow.` : '') + ` Three tables hold posts, users and links as they stand now; they are a convenience and rebuild from the ledger. The newest chain and its hash: ${where}/ledger.json. The numbers by kind and type: ${where}/stats.`,
+    ...(a.keys || []).length ? [`## The users that run it`, `Mench's logic is not hidden in its code: the lists it reads, the measures it keeps and the menus it draws are users on the ledger. The ones that matter most, with how many users each lists and how many posts reference it:`,
+      ...a.keys.map(g => `**${g.group}**\n\n| User | Name | Lists | In posts | Description |\n|---|---|---|---|---|\n` + g.users.map(u => `| @${u.handle} | ${cell(u.name)} | ${n(u.holds)} | ${n(u.posts)} | ${cell(u.about)} |`).join('\n'))] : [],
     `## Many sites, one ledger`,
     `A website is a user too. Point a domain at Mench and that user's name, picture and pinned posts become its home page. ${n(a.sites)} sites are named on this ledger, and a post or a handle made on one is the same on every other.`,
+    `## For machines`,
+    `/llms.txt is a short guide for language models. /about.md is this page. /json/hashtag is a post and everything it leads to, as data. Every page is drawn from a JSON answer of the server's own. A post is plain text with \`@handle\`, \`#hashtag\` and one mark in front of a sign for the type of link: an AI that can write text can write Mench.`,
     `## No owner`,
     `Mench has no central owner and no profit motive: no advertising, nothing tuned to hold attention, nothing sold about its members. The code is public under the AGPL-3.0 licence at https://github.com/askmench/webapp. A copy that keeps the ledger's format can read any other copy's ledger.`,
     `## Where things stand`,
