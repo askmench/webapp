@@ -1395,7 +1395,8 @@
   }
 
   /* ---------- search: results while typing, under the search box and on Explore ---------- */
-  const wordsOf = text => (String(text).toLowerCase().replace(/^[@#]\s*/, '').match(/[\p{L}\p{N}]+/gu) || []).slice(0, 8);
+  // the words of a search that a result is marked for: what is in quotes and what stands alone, not what was excluded or what narrows it
+  const wordsOf = text => (String(text).toLowerCase().replace(/^[@#]\s*/, '').replace(/(^|\s)-"[^"]*"/g, ' ').replace(/(^|\s)-\S+/g, ' ').replace(/(^|\s)[:;.,][@#][a-z0-9]+/g, ' ').match(/[\p{L}\p{N}]+/gu) || []).slice(0, 10);
   function mark(text, words) {                              // the typed words, marked where a word of the text starts with one
     text = String(text || '');
     if (!words.length) return esc(text);
@@ -1405,15 +1406,50 @@
     return out + esc(text.slice(at));
   }
   let xs = 0, xt = 0;
+  /* The guide to searching: what the box understands, each line an example to press. It shows while the box is empty,
+     and from the ? beside the box at any time. The marks that narrow a search are the ledger's own restrictors, under
+     the names the ledger gives them; the examples use this site and a sequence on it. */
+  const guideNames = {}; let guideRead = null;
+  async function searchGuide() {
+    guideRead = guideRead || (async () => {                  // read once, however many times the guide is drawn while it loads
+      try { const st = await get('/api/stats'); for (const k of st.kinds) for (const t of k.types) if (t.mark) guideNames[t.mark] = t.name; } catch (e) { /* the marks are shown without their names */ }
+      try { const a = await get('/api/about'); guideNames.post = a.example ? a.example.hashtag : ''; } catch (e) { guideNames.post = ''; }
+    })();
+    await guideRead;
+    const site = SITE.handle || 'MENCH', other = ((LEDGER.lists || {}).ai || {}).handle || site, post = guideNames.post, nm = mk => guideNames[mk] ? ' <span class="dim">' + esc(guideNames[mk]) + '</span>' : '';
+    const row = (q, says) => '<li><button type="button" class="sgq" data-try="' + esc(q) + '"><code>' + esc(q) + '</code></button><span>' + says + '</span></li>';
+    return '<section class="sguide" aria-label="How to search"><h2>' + icon('search') + '<span>How to search</span></h2>'
+      + '<p class="say">Type what you are looking for. People and sources come first, then posts. Press an example to try it.</p>'
+      + '<h3>Words</h3><ul>'
+      + row('social network', 'Every word must be there, in any order.')
+      + row('"social network"', 'In quotes: these exact words, side by side.')
+      + row('social -network', 'A minus leaves out whatever holds that word. It works on quotes too: <code>-"two words"</code>.')
+      + '</ul><h3>One kind only</h3><ul>'
+      + row('@' + site.toLowerCase(), 'Starts with @: people and sources only.')
+      + row('#' + (post || 'ledger').toLowerCase(), 'Starts with #: posts only.')
+      + '</ul><h3>Inside a part of ' + esc(SITE.name) + '</h3><p class="say">A post is limited to some readers with a mark in front of a name. The same marks narrow a search to what belongs to that name.</p><ul>'
+      + row(':@' + site, 'Only what belongs to this user: the people under it, and the posts that reference it or that they wrote. Name several and all must hold.' + nm(':@'))
+      + row(';@' + site + ' ;@' + other, 'What belongs to any of them.' + nm(';@'))
+      + row('ledger ,@' + site, 'Leave out what belongs to it.' + nm(',@'))
+      + row('.@' + site + ' .@' + other, 'Leave out only what belongs to all of them.' + nm('.@'))
+      + (post ? row(':#' + post, 'Only the posts joined to this post: the ones it leads to, and the ones that reply to it or reference it.' + nm(':#'))
+        + row('how ;#' + post, 'With <code>;#</code>, <code>,#</code> and <code>.#</code> a post narrows a search as a user does: any, none, not all.' + nm(';#')) : '')
+      + '</ul><p class="dim">Everything combines: <code>"exact words" -without :@' + esc(site) + '</code>. A search never shows a post you may not open.</p></section>';
+  }
   async function exploreHtml(text) {
     const t = String(text || '').trim();
-    if (t.replace(/^[@#]/, '').length < 2 && !/^[@#]?\d$/.test(t)) return empty('Search ' + SITE.name, 'Find a person or a source by name or handle, and a post by its hashtag, its title or its words. Start with @ or # to look at one kind only.');
-    const r = await get('/api/search?full=1&q=' + encodeURIComponent(t)), words = wordsOf(t);
-    return (r.fuzzy ? '<div class="sample">Nothing by that exact name. These are close.</div>' : '')
+    if (t.replace(/^[@#]/, '').length < 2 && !/^[@#]?\d$/.test(t)) return searchGuide();
+    const r = await get('/api/search?full=1&q=' + encodeURIComponent(t)), words = wordsOf(t), tm = r.terms || { phrases: [], minus: [], marks: [] };
+    // how the search was read, when it was more than words
+    const chips = [...tm.phrases.map(x => '<span class="via">exactly “' + esc(x) + '”</span>'), ...tm.minus.map(x => '<span class="via">without ' + esc(x) + '</span>'),
+      ...tm.marks.map(x => '<span class="via' + (x.found && x.type ? '' : ' bad') + '"><code>' + esc(x.mark) + '</code>' + esc(x.name) + (x.type ? ' · ' + esc(x.type) : '') + (x.found ? '' : ' · not found') + '</span>')].join('');
+    const lost = tm.marks.find(x => !x.found || !x.type);
+    return (chips ? '<div class="sread" aria-label="How this search was read">' + chips + '</div>' : '')
+      + (r.fuzzy ? '<div class="sample">Nothing by that exact name. These are close.</div>' : '')
       + r.users.map(u => beside('<a class="post" href="/@' + esc(u.handle) + '">' + avatar(u) + '<div><div class="who"><b>' + mark(u.name || u.handle, words) + '</b><span>@' + mark(u.handle, words) + (u.posts && !u.counts ? ' · ' + n(u.posts) + (u.posts === 1 ? ' post' : ' posts') : '') + '</span></div>'
         + (u.bio ? '<div class="dim clamp">' + mark(u.bio, words) + '</div>' : '') + userStats(u) + '</div></a>', dd('user', { user: u.handle, own: !!ME && ME.handle === u.handle }))).join('')
       + r.posts.map(p => card(p, false, 'post')).join('')
-      + (!r.users.length && !r.posts.length ? empty('No results', 'Nothing matches “' + t + '”. Try fewer or different words.') : '');
+      + (!r.users.length && !r.posts.length ? empty('No results', lost ? (lost.found ? esc(lost.mark) + ' is not a mark that narrows a search.' : esc(lost.mark + lost.name) + ' names nothing on the ledger, so there is nothing inside it.') : 'Nothing matches “' + t + '”. Try fewer or different words.') : '');
   }
 
   /* ---------- photos and videos in a post ----------
@@ -2317,8 +2353,9 @@
       const text = new URLSearchParams(location.search).get('q') || '';
       ready = () => { const box = $('xq'); if (box && window.matchMedia('(pointer: fine)').matches) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } };
       document.title = W('Search') + ' | ' + SITE.name;
-      return appHead('Search') + '<form class="note" data-search role="search"><input class="field" id="xq" name="q" type="search" value="' + esc(text) + '" placeholder="' + esc(W('Search')) + '" aria-label="' + esc(W('Search')) + '" autocomplete="off"></form>'
-        + '<div id="xres" aria-live="polite">' + await exploreHtml(text) + '</div>';
+      return appHead('Search') + '<form class="note" data-search role="search"><input class="field" id="xq" name="q" type="search" value="' + esc(text) + '" placeholder="' + esc(W('Search')) + '" aria-label="' + esc(W('Search')) + '" autocomplete="off" autocapitalize="off" spellcheck="false">'
+        + '<button type="button" class="sgbtn" data-sguide aria-expanded="false" aria-controls="xguide" aria-label="How to search" title="How to search">?</button></form>'
+        + '<div id="xguide" hidden></div><div id="xres" aria-live="polite">' + await exploreHtml(text) + '</div>';
     },
     // Name Search: Mench as a name server. One box, three ways to ask (all, users, posts), and the screen in two halves
     // that never change places: users on the left, posts on the right. Whatever is typed lands on one side, the other, or both.
@@ -2685,6 +2722,12 @@
         msg.className = 'ok'; msg.textContent = 'A six-digit code is on its way. It expires in 10 minutes.';
       }
     } catch (err) { msg.textContent = 'That did not go through. Try again in a moment.'; }
+  });
+  document.addEventListener('click', async e => {
+    const tryIt = e.target.closest('[data-try]'), help = e.target.closest('[data-sguide]');
+    if (tryIt) { const box = $('xq'); if (!box) return; e.preventDefault(); box.value = tryIt.dataset.try; const g = $('xguide'); if (g) { g.hidden = true; const b = document.querySelector('[data-sguide]'); if (b) b.setAttribute('aria-expanded', 'false'); }
+      box.dispatchEvent(new Event('input', { bubbles: true })); box.focus(); return; }
+    if (help) { const g = $('xguide'); if (!g) return; e.preventDefault(); if (g.hidden && !g.innerHTML) g.innerHTML = await searchGuide(); g.hidden = !g.hidden; help.setAttribute('aria-expanded', String(!g.hidden)); }
   });
   document.addEventListener('submit', e => {
     if (!e.target.matches('[data-search]')) return;

@@ -1194,35 +1194,95 @@ const api = {
   // titles, the words in the text. Every word typed may be the start of a longer one. "@" in front looks at people only, "#" at
   // posts only, and a number finds the user or the post with that id. When almost nothing is found, names spelled nearly the
   // same are offered (pg_trgm, where the database has it). Posts: candidates are chosen first and checked for access after.
+  // Search. Words find what holds them all. Beyond words, a search is narrowed the way a post is limited:
+  //   "two words"   the words exactly as written, side by side
+  //   -word         nothing that holds this word (or -"these words")
+  //   @… or #…      at the very start: people only, or posts only
+  //   :@name ;@name ,@name .@name    only what belongs to all of these users, to any of them, to none of them, not to all of them
+  //   :#name ;#name ,#name .#name    the same, by posts
+  // The four marks are the ledger's own restrictors (Includes All, Includes Any, Excludes Any, Excludes All, and the
+  // Viewed ones for posts), under the names the ledger gives them. What belongs to a user: the people under it, and the
+  // posts that reference it or were written by it or by the people under it. What belongs to a post: the posts joined to
+  // it (it leads to them, or they reply to it or reference it), and, for its author and administrators, the people who viewed it.
   async search(site, text, me, full) {
-    const raw = String(text || '').trim().slice(0, 80), only = raw[0] === '@' ? 'users' : raw[0] === '#' ? 'posts' : '';
-    const s = raw.replace(/^[@#]\s*/, '').toLowerCase().trim(), words = (s.match(/[\p{L}\p{N}]+/gu) || []).slice(0, 8);
-    const out = { q: raw, users: [], posts: [], fuzzy: false };
-    if (!words.length || (s.length < 2 && !/^\d+$/.test(s))) return out;
+    const raw = String(text || '').trim().slice(0, 240), only = raw[0] === '@' ? 'users' : raw[0] === '#' ? 'posts' : '';
     const admin = !!me && ADMINS.has(me.id), mine = me ? me.id : 0, nU = full ? 20 : 6, nP = full ? 30 : 6;
+    // what was typed, taken apart
+    const rest = [], marks = [], phrases = [], minus = [];
+    let left = raw.replace(/^[@#]\s*/, '');
+    left = left.replace(/(^|\s)-"([^"]{1,80})"/g, (m, sp, x) => { minus.push(x.trim().toLowerCase()); return sp; });
+    left = left.replace(/"([^"]{1,80})"/g, (m, x) => { if (x.trim()) phrases.push(x.trim().toLowerCase()); return ' '; });
+    for (const tok of left.split(/\s+/).filter(Boolean)) {
+      const m = /^([:;.,])([@#])([A-Za-z0-9]{1,55})$/.exec(tok), no = /^-([\p{L}\p{N}][\p{L}\p{N}'-]{0,60})$/u.exec(tok);
+      if (m) marks.push({ mark: m[1], sign: m[2], name: m[3] }); else if (no) minus.push(no[1].toLowerCase()); else rest.push(tok);
+    }
+    const s = rest.join(' ').toLowerCase().trim(), words = ((s + ' ' + phrases.join(' ')).match(/[\p{L}\p{N}]+/gu) || []).slice(0, 10);
+    const out = { q: raw, users: [], posts: [], fuzzy: false };
+    // the users and posts the restrictors name, and what each restrictor is called on the ledger
+    const tt = await pub.types(q), named = [];
+    if (marks.length) {
+      const us = await q(`SELECT id, handle, name FROM mench.users WHERE lower(handle) = ANY($1)`, [marks.filter(x => x.sign === '@').map(x => x.name.toLowerCase())]);
+      const ps = await q(`SELECT id, hashtag, creator FROM mench.posts WHERE lower(hashtag) = ANY($1)`, [marks.filter(x => x.sign === '#').map(x => x.name.toLowerCase())]);
+      for (const x of marks) {
+        const hit = x.sign === '@' ? us.find(u => u.handle.toLowerCase() === x.name.toLowerCase()) : ps.find(p0 => p0.hashtag.toLowerCase() === x.name.toLowerCase());
+        const type = (x.sign === '@' ? tt.ref['@'] : tt.ref['#']).get(x.mark);
+        named.push({ ...x, id: hit ? Number(hit.id) : 0, as: hit ? hit.handle || hit.hashtag : x.name, type: type && LIMITS.includes(type.id) ? type.name : '', owner: hit && hit.creator ? Number(hit.creator) : 0 });
+      }
+    }
+    out.terms = { words: rest, phrases, minus, marks: named.map(x => ({ mark: x.mark + x.sign, name: x.as, type: x.type, found: !!x.id })) };
+    if (named.some(x => !x.id || !x.type)) return out;        // a restrictor that names nothing narrows to nothing
+    if (!words.length && !named.length) return out;
+    if (!named.length && !phrases.length && (s.length < 2 && !/^\d+$/.test(s))) return out;
+    // The narrowing, written once for a user row (u) and once for a post row (p), and added to every query below.
+    // Ids are numbers read from the ledger just above; words the reader typed go in as parameters.
+    const follow = (await followTypes(admin)).join(',') || '0', seen = [T.seen, T.start, T.cont].join(',');
+    // each is a list read once (the people under a user, the posts that reference it, the posts joined to a post), not a look-up for every row
+    const under = x => `(SELECT m.user_out FROM mench.links m WHERE m.user_in = ${x} AND m.type = ANY(ARRAY[${follow}]::bigint[]) AND m.post_in IS NULL AND m.post_out IS NULL)`;
+    const belongs = { u: x => x.sign === '@' ? `(u.id = ${x.id} OR u.id IN ${under(x.id)})`
+        : (admin || (mine && x.owner === mine) ? `u.id IN (SELECT v.user_in FROM mench.links v WHERE v.post_in = ${x.id} AND v.user_in IS NOT NULL AND v.type = ANY(ARRAY[${seen}]::bigint[]))` : 'false'),      // who viewed a post is its author's to know
+      p: x => x.sign === '@' ? `(p.creator = ${x.id} OR p.creator IN ${under(x.id)} OR p.id IN (SELECT r.post_in FROM mench.links r WHERE r.user_in = ${x.id} AND r.post_in IS NOT NULL AND r.user_out IS NULL AND r.post_out IS NULL))`
+        : `(p.id = ${x.id} OR p.id IN (SELECT j.post_out FROM mench.links j WHERE j.post_in = ${x.id} AND j.post_out IS NOT NULL AND j.user_in IS NULL AND j.user_out IS NULL)
+            OR p.id IN (SELECT j.post_in FROM mench.links j WHERE j.post_out = ${x.id} AND j.post_in IS NOT NULL AND j.user_in IS NULL AND j.user_out IS NULL))` };
+    const hay = { u: `lower(u.handle || ' ' || coalesce(u.name, '') || ' ' || coalesce(u.bio, ''))`, p: `lower(p.hashtag || ' ' || coalesce(p.body, ''))` };
+    const likeAny = x => '%' + x.replace(/[\\%_]/g, '\\$&') + '%';
+    const narrow = (k, at) => {                               // k: 'u' or 'p'; at: the number of the next free parameter
+      const parts = [], args = [], set = m => named.filter(x => x.mark === m).map(belongs[k]);
+      if (set(':').length) parts.push(set(':').join(' AND '));                            // all of these
+      if (set(';').length) parts.push('(' + set(';').join(' OR ') + ')');                 // any of these
+      if (set(',').length) parts.push('NOT (' + set(',').join(' OR ') + ')');             // none of these
+      if (set('.').length) parts.push('NOT (' + set('.').join(' AND ') + ')');            // not all of these
+      for (const ph of phrases) { parts.push(`${hay[k]} LIKE $${at + args.length}`); args.push(likeAny(ph)); }
+      for (const no of minus) { parts.push(`${hay[k]} NOT LIKE $${at + args.length}`); args.push(likeAny(no)); }
+      return { sql: parts.length ? ' AND ' + parts.map(x => '(' + x + ')').join(' AND ') : '', args };
+    };
     const like = x => x.replace(/[\\%_]/g, '\\$&') + '%', compact = words.join(''), pre = like(s), cpre = like(compact);
     const tq = words.map(w => w + ':*').join(' & '), id = /^\d{1,15}$/.test(s) ? s : null, long = compact.length >= 3;
     const U = `u.id, u.handle, u.name, u.cover, left(coalesce(u.bio, ''), 160) AS bio, (SELECT count(*) FROM mench.posts c WHERE c.creator = u.id) AS posts`;
     const VIEWS = `coalesce((p.stats->>'${T.start}')::bigint, 0) + coalesce((p.stats->>'${T.cont}')::bigint, 0) + coalesce((p.stats->>'${T.seen}')::bigint, 0)`;
-    const posts = (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60) => q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, lower(${TITLE('p.body')}) AS low
-      FROM (SELECT p.id, ${tier} AS tier FROM mench.posts p WHERE ${where} ORDER BY ${order} LIMIT ${limit}) x JOIN mench.posts p ON p.id = x.id
-      WHERE (${OPEN.replace('$L', '$1')} OR p.creator = $2 OR $3 OR ${GRANTED('p', '$2')})`, [LIMITS, mine, admin, ...args]);
-    if (!searching.ready) {                                  // the indexes are not there (yet): plain matching on names
+    const users = (where, tier, order, limit, args) => { const n = narrow('u', args.length + 1); return q(`SELECT ${U}, ${tier} AS tier FROM mench.users u WHERE (${where})${n.sql} ORDER BY ${order} LIMIT ${limit}`, [...args, ...n.args]); };
+    const posts = (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60) => { const n = narrow('p', 4 + args.length);
+      return q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, lower(${TITLE('p.body')}) AS low
+      FROM (SELECT p.id, ${tier} AS tier FROM mench.posts p WHERE (${where})${n.sql} ORDER BY ${order} LIMIT ${limit}) x JOIN mench.posts p ON p.id = x.id
+      WHERE (${OPEN.replace('$L', '$1')} OR p.creator = $2 OR $3 OR ${GRANTED('p', '$2')})`, [LIMITS, mine, admin, ...args, ...n.args]); };
+    if (!words.length) {                                      // restrictors alone: everything that belongs, the busiest first
+      if (only !== 'posts') out.users = await users('true', '50', 'posts DESC, u.id', nU + 6, []);
+      if (only !== 'users') out.posts = await posts('true', '50', [], `${VIEWS} DESC, p.id DESC`);
+    } else if (!searching.ready) {                            // the indexes are not there (yet): plain matching on names
       const any = '%' + pre;
-      if (only !== 'posts') out.users = await q(`SELECT ${U}, 60 AS tier FROM mench.users u WHERE lower(u.handle) LIKE $1 OR lower(u.name) LIKE $1 ORDER BY posts DESC, u.id LIMIT ${nU}`, [any]);
+      if (only !== 'posts') out.users = await users(`lower(u.handle) LIKE $1 OR lower(u.name) LIKE $1`, '60', 'posts DESC, u.id', nU, [any]);
       if (only !== 'users') out.posts = await posts(`lower(p.hashtag) LIKE $4 OR lower(${TITLE('p.body')}) LIKE $4`, '60', [any]);
     } else {
       const [ua, ub, uc, pa, pb, pc] = await Promise.all([
-        only === 'posts' ? [] : q(`SELECT ${U}, CASE WHEN u.id = $5 THEN 110 WHEN lower(u.handle) IN ($1, $2) THEN 100 WHEN lower(u.name) = $1 THEN 95 WHEN lower(u.handle) LIKE $4 THEN 80 ELSE 75 END AS tier
-          FROM mench.users u WHERE lower(u.handle) LIKE $4 OR lower(u.handle) LIKE $3 OR lower(u.name) LIKE $3 OR u.id = $5 ORDER BY tier DESC, posts DESC, length(u.handle), u.id LIMIT 12`, [s, compact, pre, cpre, id]),
-        only === 'posts' ? [] : q(`SELECT ${U}, 60 AS tier FROM mench.users u WHERE ${DOC(U_NAME('u.'))} @@ to_tsquery('simple', $1) ORDER BY posts DESC, length(u.handle), u.id LIMIT ${nU + 6}`, [tq]),
-        only === 'posts' || !long ? [] : q(`SELECT ${U}, 30 AS tier FROM mench.users u WHERE ${DOC(U_BIO('u.'))} @@ to_tsquery('simple', $1) ORDER BY posts DESC, u.id LIMIT 12`, [tq]),
-        only === 'users' ? [] : posts(`lower(p.hashtag) LIKE $5 OR p.id = $6`, `CASE WHEN p.id = $6 THEN 110 WHEN lower(p.hashtag) = $4 THEN 100 ELSE 80 END`, [compact, cpre, id], undefined, 40),
+        only === 'posts' || !s ? [] : users(`lower(u.handle) LIKE $4 OR lower(u.handle) LIKE $3 OR lower(u.name) LIKE $3 OR u.id = $5`,
+          `CASE WHEN u.id = $5 THEN 110 WHEN lower(u.handle) IN ($1, $2) THEN 100 WHEN lower(u.name) = $1 THEN 95 WHEN lower(u.handle) LIKE $4 THEN 80 ELSE 75 END`, 'tier DESC, posts DESC, length(u.handle), u.id', 12, [s, compact, pre, cpre, id]),
+        only === 'posts' ? [] : users(`${DOC(U_NAME('u.'))} @@ to_tsquery('simple', $1)`, '60', 'posts DESC, length(u.handle), u.id', nU + 6, [tq]),
+        only === 'posts' || !long ? [] : users(`${DOC(U_BIO('u.'))} @@ to_tsquery('simple', $1)`, '30', 'posts DESC, u.id', 12, [tq]),
+        only === 'users' || !s ? [] : posts(`lower(p.hashtag) LIKE $5 OR p.id = $6`, `CASE WHEN p.id = $6 THEN 110 WHEN lower(p.hashtag) = $4 THEN 100 ELSE 80 END`, [compact, cpre, id], undefined, 40),
         only === 'users' ? [] : posts(`${DOC(P_NAME('p.'))} @@ to_tsquery('simple', $4)`, '60', [tq]),
         only === 'users' || !long ? [] : posts(`${DOC(P_TEXT('p.'))} @@ to_tsquery('simple', $4)`, '30', [tq])]);
-      for (const r of pb) if (r.low === s) r.tier = 95; else if (String(r.low || '').startsWith(s)) r.tier = 75;      // a title that is, or opens with, what was typed
+      for (const r of pb) if (r.low === s) r.tier = 95; else if (s && String(r.low || '').startsWith(s)) r.tier = 75;      // a title that is, or opens with, what was typed
       out.users = [...ua, ...ub, ...uc]; out.posts = [...pa, ...pb, ...pc];
-      if (searching.fuzzy && out.users.length + out.posts.length < 3 && compact.length >= 4) {      // almost nothing: names spelled nearly the same
+      if (searching.fuzzy && !named.length && !phrases.length && !minus.length && out.users.length + out.posts.length < 3 && compact.length >= 4) {      // almost nothing: names spelled nearly the same
         const G = searching.trgm, NEAR = `OPERATOR(${G}.%)`;
         const [fu, fp] = await Promise.all([
           only === 'posts' ? [] : q(`SELECT ${U}, 20 AS tier FROM mench.users u WHERE lower(u.handle) ${NEAR} $1 OR lower(coalesce(u.name, '')) ${NEAR} $2
@@ -1239,10 +1299,11 @@ const api = {
     out.users = best(out.users, r => Number(r.posts)).slice(0, nU).map(u => ({ id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: String(u.bio || '').split('\n')[0], posts: Number(u.posts) }));
     if (full) { const cs = await countsOf(out.users.map(u => u.id), admin); out.users = out.users.map(u => ({ ...u, counts: cs.get(u.id) })); }      // on the search page a user shows its counts, as a post does
     const cards = await present(best(out.posts, views).slice(0, nP));
-    const snip = body => { const low = body.toLowerCase(); let at = -1; for (const w of words) { const i = low.search(new RegExp('(^|[^\\p{L}\\p{N}])' + w, 'u')); if (i >= 0 && (at < 0 || i < at)) at = i; }
+    const lit = [...new Set([...(s.match(/[\p{L}\p{N}]+/gu) || []), ...phrases.flatMap(x => x.match(/[\p{L}\p{N}]+/gu) || [])])];
+    const snip = body => { const low = body.toLowerCase(); let at = -1; for (const w of lit) { const i = low.search(new RegExp('(^|[^\\p{L}\\p{N}])' + w, 'u')); if (i >= 0 && (at < 0 || i < at)) at = i; }
       return at < 0 ? '' : (at > 40 ? '…' : '') + body.slice(Math.max(0, at - 40), at + 90).replace(/\s+/g, ' ').trim() + (at + 90 < body.length ? '…' : ''); };
     out.posts = full ? cards : cards.map(c => ({ id: c.id, hashtag: c.hashtag, title: c.title, limited: c.limited, author: { handle: c.author.handle, name: c.author.name },
-      snippet: words.every(w => (c.title + ' ' + c.hashtag).toLowerCase().includes(w)) ? '' : snip(c.text) }));
+      snippet: lit.every(w => (c.title + ' ' + c.hashtag).toLowerCase().includes(w)) ? '' : snip(c.text) }));
     return out;
   }
 };
