@@ -305,8 +305,10 @@ let statsMemo = { key: '', at: 0, data: null, busy: null }, aboutMemo = { key: '
 let countsMemo = { key: '', data: null };                    // the totals on the ledger page, counted again only when the pulse has moved
 // Where this version stands, as the About page says it: what works, and what the earlier platform did that is still to be
 // connected here. Kept in this one place; move a line from the second list to the first when its piece ships.
-const WORKS = ['reading posts and whole sequences', 'search', 'writing and editing posts', 'photos and videos in posts', 'replies, likes, saves and follows', 'reports to moderators', 'sign-in and new accounts by a code', 'the ledger in numbers and chain by chain, live', 'sheets for authors', 'many sites on one ledger'];
-const SOON = ['recording your steps and answers', 'opening a limited post to the members of its group', 'notifications', 'AI models that answer when mentioned'];
+const WORKS = ['reading posts and whole sequences', 'walking a sequence with your steps and answers kept', 'search by words, exact words and the ledger\'s restrictors', 'writing and editing posts', 'photos and videos in posts',
+  'replies, likes, saves and follows', 'AI apps that answer with your own key, version by version, with their tokens and cost', 'a language referenced on every post that is not in English', 'reports to moderators',
+  'sign-in and new accounts by a code', 'the ledger in numbers and chain by chain, live', 'sheets for authors', 'many sites on one ledger'];
+const SOON = ['opening a limited post to the members of its group', 'translations of a post, each a post of its own', 'notifications'];
 const TREE_MOST = 2000;                                     // the most posts one tree is read to: its map, its document, its JSON
 // How long each tree is to walk (shape.js): the fewest and the most posts, and choices, from a post to the end of its
 // tree. A post asks a choice when it mentions a user the ledger lists under @Choose; @MultipleChoice lets the reader take
@@ -900,6 +902,18 @@ const api = {
       tail: tail.reverse().map(r => ({ id: String(r.id), hash: r.hash })),
       kinds: s.kinds.map(k => ({ key: k.key, handle: k.handle, name: k.name, about: k.about, count: k.count, types: k.types.map(t => ({ handle: t.handle, name: t.name, mark: t.mark, about: t.about, count: t.count })) })),
       sites: (await loadSites()).length, apps: apps.length, sealed: state.contacts ? Number(state.contacts.sealed) : null, verified: state.verified, example, works: WORKS, soon: SOON };
+    // what the newer parts of the page are about, each as the ledger holds it today
+    try {
+      const bots = await ai.apps(), [home] = await q(`SELECT handle, name FROM mench.users WHERE id = $1`, [ai.AI_APPS]);
+      data.ai = { handle: home ? home.handle : '', name: home ? home.name : '', took: await ai.totals(), apps: [] };
+      for (const a of bots) { const vs = a.service ? await ai.versions(a) : []; data.ai.apps.push({ handle: a.handle, name: a.name, answers: !!a.service, all: !!a.all, every: !!a.every, versions: vs.length, newest: vs[0] ? { handle: vs[0].handle, name: vs[0].name } : null, second: vs[1] ? { handle: vs[1].handle, name: vs[1].name } : null }); }
+      const every = s.kinds.flatMap(k => k.types.map(t => ({ ...t, kind: k.key })));
+      data.limits = every.filter(t => LIMITS.includes(t.id)).map(t => ({ handle: t.handle, name: t.name, mark: t.mark, about: t.about, count: t.count, on: t.kind === 'ideas' ? 'post' : 'user' }));
+      const g = every.find(t => t.id === GRANT); data.grant = g ? { handle: g.handle, name: g.name, mark: g.mark, count: g.count } : null;
+      const tongues = await pub.languages(q), [lu] = await q(`SELECT handle, name FROM mench.users WHERE id = $1`, [pub.LANGUAGES]);
+      const used = tongues.ids.size ? await q(`SELECT l.user_in AS id, count(DISTINCT l.post_in)::int AS n FROM mench.links l WHERE l.user_in = ANY($1) AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 6`, [[...tongues.ids]]) : [];
+      data.languages = { handle: lu ? lu.handle : '', name: lu ? lu.name : '', count: tongues.ids.size, used: used.map(r => ({ ...tongues.byId.get(Number(r.id)), posts: r.n })).filter(x => x.handle).map(({ id, ...x }) => x) };
+    } catch (e) { console.error('[about] ' + e.message); }
     aboutMemo = { key, at: Date.now(), data };
     return data;
   },
@@ -1307,6 +1321,66 @@ const api = {
     return out;
   }
 };
+
+/* ---------- the About page as plain text ---------- */
+// What the About page says, written out in Markdown from the same live answer (api.about), so that a reader who does not
+// run the page gets all of it: an AI asked about Mench, a crawler, a person in a terminal. Every name, mark and number
+// in it is read from the ledger as it is asked for; nothing is kept in a file.
+async function aboutText(site, where) {
+  const a = await api.about(site), n = x => Number(x || 0).toLocaleString('en-US');
+  const kind = key => a.kinds.find(k => k.key === key) || { name: key, about: '', count: 0, types: [] };
+  const cell = x => String(x || '').replace(/\|/g, '\\|').replace(/\s+/g, ' ');           // a bar inside a cell would end the cell
+  const types = key => kind(key).types.filter(t => t.mark || t.count).map(t => `| ${t.mark ? '`' + cell(t.mark) + '`' : ''} | ${cell(t.name)} | @${t.handle} | ${n(t.count)} | ${cell(t.about)} |`).join('\n');
+  const table = key => `**${kind(key).name}** (${n(kind(key).count)} links): ${kind(key).about || ''}\n\n| Mark | Name | User | Links | Meaning |\n|---|---|---|---|---|\n${types(key)}`;
+  const A = a.ai || { handle: '', apps: [], took: null }, T = A.took, L = a.limits || [], G = a.languages || { handle: '', count: 0, used: [] };
+  const means = { ':@': 'only people under every user named this way', ';@': 'only people under at least one of them', ',@': 'nobody under any of them', '.@': 'nobody who is under all of them',
+    ':#': 'only people who have viewed every post named this way', ';#': 'only people who have viewed at least one of them', ',#': 'nobody who has viewed any of them', '.#': 'nobody who has viewed all of them' };
+  const one = A.apps.find(x => x.answers), every = A.apps.find(x => x.every), all = A.apps.find(x => x.all);
+  return [`# ${site.name}: Mench explained`,
+    `Mench is an open-source social network and protocol kept on one append-only, hash-chained ledger. This is the About page of ${where} as plain text. Every name, mark and number below is read live from the ledger. The page itself is at ${where}/about.`,
+    `## One ledger, two signs, four links`,
+    `- Every \`#hashtag\` is one post. ${n(a.posts)} posts.\n- Every \`@handle\` is one user: a person, a group, a website, a field such as Email, an AI, a language, even each type of link. ${n(a.users)} users.\n- Whatever happens between them is a link. ${n(a.links)} links.\n- Each post, user and link is one record on the ledger, called a chain. ${n(a.chains)} chains, ${n(a.voided)} of them voided (an edit or a removal is a new chain; nothing is erased).`,
+    `A name is a label: the ledger keeps every reference by number, so a handle or a hashtag can change without breaking a link. Addresses: \`/\` (a site's home), \`/@handle\` (a user), \`/hashtag\` (a post), and the handle of an app, such as \`/about\`.`,
+    `## The four kinds of link`,
+    `A link joins two things, so there are four directions. A type of link is itself a user on the ledger, so new types need no new code.`,
+    table('ideas'), table('mentions'), table('views'), table('follows'),
+    `## Writing a post`,
+    `A post is plain text. Its first line is its title; its hashtag is made from what it is about. A name after \`@\` or \`#\` becomes a link, and one character in front of the sign says which type of link (the Mark column above). After an \`@\` reference that opens a line, the rest of the line is kept with the link as its value.`,
+    '```\nHow to brew filter coffee\nSix steps, about four minutes.\n@CoffeeClub\n#GrindTheBeans\n:@Members\n```',
+    `That writes one post and three links: a mention of @CoffeeClub, #GrindTheBeans as the next step, and a limit to the people under @Members.`,
+    `## Sequences`,
+    `A post that references another post leads on to it. Posts joined this way are a sequence, and a sequence can branch: a post that mentions @SingleChoice asks the reader to take one of the posts it leads to, @MultipleChoice any of them. A reader walks a sequence one post at a time; their steps and answers are links they write. The whole of a sequence reads as one page at \`/doc/hashtag\` and as data at \`/json/hashtag\`.` + (a.example ? ` Try one: ${where}/${a.example.hashtag} (${a.example.title}, ${n(a.example.posts)} posts).` : ''),
+    `## Asking AI, many at once`,
+    `An AI is a user. Reference one in a post and it answers in public, as a reply written by the exact version that answered. Each answer is a lead post that replies to the question and leads on to one post per idea, so answers from different AIs line up and can be compared idea by idea.`,
+    A.apps.length ? `The AI apps are the users under @${A.handle}:\n\n` + A.apps.map(x => `- @${x.handle} (${x.name})` + (x.all ? ': asks the newest version of every AI app the member has connected' : x.every ? ': asks every version of every AI app the member has connected' : x.answers ? `: ${n(x.versions)} versions` + (x.newest ? `, newest @${x.newest.handle} (${x.newest.name})` : '') : ': not connected yet')).join('\n') : '',
+    one ? `Reference \`@${one.handle}\` and its newest version that the member's key can use answers. Reference a version (\`@${(one.newest || {}).handle || one.handle}\`) and that version answers; reference several to compare them.` + (all ? ` \`@${all.handle}\` asks the newest of each connected app.` : '') + (every ? ` \`@${every.handle}\` asks every version of each.` : '') : '',
+    `A member connects an AI app with their own key from its maker. The key is sealed on the ledger under the member's own key and cannot be read back. The member pays the maker for the answers.`,
+    T ? `Every answer says on its own post what it took: it references @${T.input.handle} and @${T.output.handle} with the counts its maker reported, and a cost user in the currency its version is priced in (${T.costs.map(c => '@' + c.handle + ', ' + c.currency).join('; ')}). Prices are links on the ledger (${T.prices.map(h => '@' + h).join(', ')}).` + (T.answers ? ` So far: ${n(T.answers)} answers, ${n(T.input.total)} tokens in, ${n(T.output.total)} out.` : '') : '',
+    `## Who reads what`,
+    `A post is open to everyone unless it is limited. A limit is a mark in front of a name, written on the post and kept in the open: anyone can see that a post is limited and by what, without seeing what it says.`,
+    L.length ? `| Mark | Name | User | Posts limited this way | Who may read |\n|---|---|---|---|---|\n` + L.map(x => `| \`${cell(x.mark)}\` | ${cell(x.name)} | @${x.handle} | ${n(x.count)} | ${means[x.mark] || ''} |`).join('\n') : '',
+    (a.grant ? `\`${a.grant.mark}\` ${a.grant.name} (@${a.grant.handle}) names one member who may open a limited post whatever its limits. ` : '') + `Today a limited post opens to its author, to the members it names that way, and to the site's administrators; opening it to the members of its groups is the next piece.`,
+    `Contact details (an email, a phone number) are encrypted before they are written, under the member's own key` + (a.sealed ? `: ${n(a.sealed)} are sealed on this ledger` : '') + `. Who viewed a post is shown to its author; what a member viewed is shown to that member. Sign-in is a six-digit code, with no passwords.`,
+    `## Search`,
+    `Words find what holds them all. \`"exact words"\` finds them side by side. \`-word\` leaves out whatever holds it. \`@name\` or \`#name\` at the start looks at users only or posts only. The restrictors narrow a search as they limit a post: \`:@name\` (all), \`;@name\` (any), \`,@name\` (none), \`.@name\` (not all) keep only what belongs to those users (the people under them, and the posts that reference them or that they wrote); with \`#\` they keep the posts joined to a post. Search: ${where}/search`,
+    `## Languages`,
+    `A language is a user: ${n(G.count)} are listed under @${G.handle}. English is assumed and never written. A post in any other language references its language; where its author did not, the reference is added before the post is written.` + (G.used.length ? ` On this ledger: ${G.used.map(x => x.name + ' ' + n(x.posts)).join(', ')}.` : ''),
+    `## The ledger`,
+    `Every chain carries a hash worked out from its own content and the hash of the chain before it, so changing anything anywhere breaks every hash after it.` + (a.verified ? ` The last full check walked ${n(a.verified.chains)} chains and found ${n(a.verified.bad)} that do not follow.` : '') + ` Three tables hold posts, users and links as they stand now; they are a convenience and rebuild from the ledger. The newest chain and its hash: ${where}/ledger.json. The numbers by kind and type: ${where}/stats.`,
+    `## Many sites, one ledger`,
+    `A website is a user too. Point a domain at Mench and that user's name, picture and pinned posts become its home page. ${n(a.sites)} sites are named on this ledger, and a post or a handle made on one is the same on every other.`,
+    `## No owner`,
+    `Mench has no central owner and no profit motive: no advertising, nothing tuned to hold attention, nothing sold about its members. The code is public under the AGPL-3.0 licence at https://github.com/askmench/webapp. A copy that keeps the ledger's format can read any other copy's ledger.`,
+    `## Where things stand`,
+    `Working now: ${a.works.join('; ')}.\n\nComing next: ${a.soon.join('; ')}.`
+  ].filter(Boolean).join('\n\n') + '\n';
+}
+// A short index for an AI that asks what this site is and where to read more (the llms.txt convention).
+async function aboutIndex(site, where) {
+  return `# ${site.name}\n\n> ${site.name} runs on Mench, an open-source social network and protocol on one append-only, hash-chained ledger: every #hashtag is one post, every @handle is one user, and everything between them is a link.\n\n`
+    + `## Read\n\n- [Mench explained](${where}/about.md): the whole protocol, with live names and numbers from the ledger\n- [The ledger now](${where}/ledger.json): its newest chain and hash\n- A post and all it leads to as data: ${where}/json/HASHTAG\n- The same as one page: ${where}/doc/HASHTAG\n\n`
+    + `## Source\n\n- [Code, AGPL-3.0](https://github.com/askmench/webapp)\n`;
+}
 
 /* ---------- search: what is indexed, and making sure the indexes are there ---------- */
 // The words inside a name ("AtlasCamp2025" is "atlas camp 2025"), the name itself, and the title or the text beside them.
@@ -1795,6 +1869,12 @@ http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-powered-by': PLATFORM });
       return res.end('# ' + String(site.name).replace(/\s+/g, ' ') + ' runs on Mench (https://mench.com), an open-source ledger for posts and the links between them.\n'
         + '# Source code: https://github.com/askmench/webapp\n\nUser-agent: *\nAllow: /\n');
+    }
+    if (url === '/about.md' || url === '/llms.txt') {                              // the About page as plain text, for a reader that does not run pages: an AI, a crawler, a terminal
+      const host = String(req.headers.host || '').toLowerCase().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || 'mench.com', where = (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host;
+      const text = url === '/llms.txt' ? await aboutIndex(site, where) : await aboutText(site, where);
+      res.writeHead(200, { 'content-type': (url === '/llms.txt' ? 'text/plain' : 'text/markdown') + '; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-powered-by': PLATFORM });
+      return res.end(text);
     }
     if (url === await pathOf('logout')) {
       // Leaving: the session is removed here, on the server (the page cannot reach that cookie), and the reader is sent to the

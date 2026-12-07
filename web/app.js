@@ -822,23 +822,42 @@
     for (const k of s.kinds) { v['k_' + k.key] = k.count; groupsOf(k).forEach(([, list], i) => { v['g_' + k.key + '_' + i] = list.reduce((sum, t) => sum + t.count, 0); }); for (const t of k.types) v['t_' + t.id] = t.count; }
     return v;
   }
+  // The page is a tree, as the ledger is: the chains, their three parts, what each part holds, the groups inside those,
+  // and under each group its types. Every level opens and closes, and stands further in than the one above it, with a
+  // line down its side to show what it belongs to. A share is how much of the level above a row makes up. For an
+  // administrator each type also leads to its chains themselves, on the ledger page.
+  const shareOf = (a, of) => !of ? '' : a && a / of < 0.01 ? '<1%' : Math.round(100 * (a || 0) / of) + '%';
   function statsHtml(s) {
     const v = statValues(s), b = key => v[key] === undefined ? '' : '<b data-n="' + key + '">' + n(v[key]) + '</b>';
+    const pc = (key, of) => v[key] === undefined || !v[of] ? '' : '<i class="pc" data-pc="' + key + '|' + of + '" title="Of ' + esc(of === 'chains' ? W('ideachains') : 'the level above') + '">' + shareOf(v[key], v[of]) + '</i>';
     const named = u => '<a href="/@' + esc(u.handle) + '"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '>' + esc(u.name) + '</a>';
-    const row = (ic, u, key) => '<a class="st' + (v[key] ? '' : ' zero') + '" href="/@' + esc(u.handle) + '"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '><span class="ico">' + ic + '</span><span class="nm">' + esc(u.name) + '</span>' + b(key) + '</a>';
+    const row = (ic, u, key, type) => '<div class="leaf"><a class="st' + (v[key] ? '' : ' zero') + '" href="/@' + esc(u.handle) + '"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '><span class="ico">' + ic + '</span><span class="nm">' + esc(u.name) + '</span>' + b(key) + '</a>'
+      + (type && ME && ME.admin ? '<a class="stgo" href="' + urlOf('ledger') + '?type=' + type + '" title="Its chains, on ' + esc(W('history')) + '" aria-label="The chains of ' + esc(u.name) + '">' + icon('chevron-right') + '</a>' : '') + '</div>';
+    const group = (title, key, of, rows) => '<details class="grp" open><summary><h3><span>' + title + '</span>' + (key ? pc(key, of) + b(key) : '') + '</h3></summary><div class="kids">' + rows + '</div></details>';
     const kindOf = id => s.kinds.find(k => k.id === id);
     const part = sec => {
-      const top = '<h2 class="sec"><span><span class="ico">' + coverIcon(sec.cover) + '</span>' + named(sec) + '</span>' + b('s_' + sec.id) + '</h2>' + (sec.about ? '<p class="hint pad">' + esc(sec.about) + '</p>' : '');
-      if (sec.is === 'nodes') return top + sec.items.map(it => '<details class="kind"><summary><span class="ico">' + coverIcon(it.cover) + '</span><span class="nm">' + named(it) + '</span>' + b('i_' + it.id) + '</summary>'
-        + (it.about ? '<p class="hint pad">' + esc(it.about) + '</p>' : '')
-        + (it.list ? '<h3><span>' + named(it.list) + '</span></h3>' : '') + it.rows.map(r => row(coverIcon(r.cover), r, 'r_' + it.id + '_' + r.id)).join('') + '</details>').join('');
-      if (sec.is === 'links') return top + sec.kinds.map(kindOf).map(k => '<details class="kind" open><summary><span class="ico">' + coverIcon(k.cover) + '</span><span class="nm">' + named(k) + '</span>' + b('k_' + k.key) + '</summary>'
-        + (k.about ? '<p class="hint pad">' + esc(k.about) + '</p>' : '')
-        + groupsOf(k).map(([g, list], i) => (g ? '<h3><span>' + esc(g) + '</span>' + b('g_' + k.key + '_' + i) + '</h3>' : '') + list.map(t => row(typeIcon(t), t, 't_' + t.id)).join('')).join('') + '</details>').join('');
-      return top;
+      const top = '<h2 class="sec"><span><span class="ico">' + coverIcon(sec.cover) + '</span>' + named(sec) + '</span>' + pc('s_' + sec.id, 'chains') + b('s_' + sec.id) + '</h2>', hint = sec.about ? '<p class="hint pad">' + esc(sec.about) + '</p>' : '';
+      const kids = sec.is === 'nodes' ? sec.items.map(it => '<details class="kind" id="st-i' + it.id + '"><summary><span class="ico">' + coverIcon(it.cover) + '</span><span class="nm">' + named(it) + '</span>' + pc('i_' + it.id, 's_' + sec.id) + b('i_' + it.id) + '</summary>'
+          + (it.about ? '<p class="hint pad">' + esc(it.about) + '</p>' : '')
+          + '<div class="kids">' + (it.list ? group(named(it.list), '', '', it.rows.map(r => row(coverIcon(r.cover), r, 'r_' + it.id + '_' + r.id)).join('')) : it.rows.map(r => row(coverIcon(r.cover), r, 'r_' + it.id + '_' + r.id)).join('')) + '</div></details>').join('')
+        : sec.is === 'links' ? sec.kinds.map(kindOf).map(k => '<details class="kind" open id="st-k' + k.id + '"><summary><span class="ico">' + coverIcon(k.cover) + '</span><span class="nm">' + named(k) + '</span>' + pc('k_' + k.key, 's_' + sec.id) + b('k_' + k.key) + '</summary>'
+          + (k.about ? '<p class="hint pad">' + esc(k.about) + '</p>' : '')
+          + '<div class="kids">' + groupsOf(k).map(([g, list], i) => { const rows = list.map(t => row(typeIcon(t), t, 't_' + t.id, t.id)).join(''); return g ? group(esc(g), 'g_' + k.key + '_' + i, 'k_' + k.key, rows) : rows; }).join('') + '</div></details>').join('') : '';
+      return kids ? '<details class="part" open id="st-s' + sec.id + '"><summary>' + top + '</summary>' + hint + '<div class="kids">' + kids + '</div></details>' : '<div class="part" id="st-s' + sec.id + '">' + top + hint + '</div>';
     };
-    return '<div class="stats"><div class="total">' + b('chains') + (s.total ? '<span><span class="pulse"></span>' + named(s.total) + '</span>' : '') + '</div>' + s.sections.map(part).join('') + '</div>';
+    // the way down, in one line: each part and what it holds, to jump to
+    const jump = (id, u) => '<a href="#' + id + '" data-stjump="' + id + '">' + esc(u.name) + '</a>';
+    const map = s.sections.map(sec => '<span>' + jump('st-s' + sec.id, sec) + (sec.is === 'nodes' ? sec.items.map(it => jump('st-i' + it.id, it)).join('') : sec.is === 'links' ? sec.kinds.map(kindOf).map(k => jump('st-k' + k.id, k)).join('') : '') + '</span>').join('');
+    return '<div class="stats"><div class="total">' + b('chains') + (s.total ? '<span><span class="pulse"></span>' + named(s.total) + '</span>' : '') + '</div>'
+      + '<nav class="stmap" aria-label="The parts of the ledger">' + map + '<span class="stall"><button type="button" class="btn line small" data-stall="1">Open all</button><button type="button" class="btn line small" data-stall="0">Close all</button></span></nav>'
+      + s.sections.map(part).join('') + '</div>';
   }
+  document.addEventListener('click', e => {
+    const all = e.target.closest('[data-stall]'), to = e.target.closest('[data-stjump]');
+    if (all) { e.preventDefault(); document.querySelectorAll('.stats details').forEach(d => { d.open = all.dataset.stall === '1' || d.matches('.part'); }); }
+    if (to) { e.preventDefault(); const el = $(to.dataset.stjump); if (!el) return; for (let d = el; d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+      el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); el.classList.remove('lit'); void el.offsetWidth; el.classList.add('lit'); }
+  });
   let live = 0;                                             // the timer that keeps /stats current; stopped on every navigation
   const statShape = s => JSON.stringify([s.app, s.total, s.every, (s.sections || []).map(x => [x.id, x.name, x.cover, x.about, x.is, x.kinds, (x.items || []).map(i => [i.id, i.name, i.cover, i.about, i.list, i.rows.map(r => [r.id, r.name, r.cover, r.about])])]),
     s.kinds.map(k => [k.name, k.cover, k.about, k.types.map(x => [x.id, x.name, x.mark, x.group, x.icon, x.about])])]);
@@ -861,12 +880,14 @@
       el.textContent = text; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
       const r = el.closest('.st'); if (r) r.classList.toggle('zero', !v[el.dataset.n]);
     }
+    for (const el of document.querySelectorAll('.stats [data-pc]')) { const [k, of] = el.dataset.pc.split('|'), text = shareOf(v[k], v[of]); if (text && el.textContent !== text) el.textContent = text; }
   }
 
   /* ---------- Mench on one page (/about) ----------
      The words are written here. Every number, the name of each kind and type, the newest chains and the sequence offered
      as an example are read from the ledger, and the numbers keep themselves current like the ones on /stats. */
-  const PARTS = [['overview', 'Overview'], ['signs', 'Posts and users'], ['links', 'Links'], ['sequences', 'Sequences'], ['writing', 'Writing'], ['privacy', 'Privacy'], ['ledger', 'Ledger'], ['sites', 'Sites'], ['apps', 'Apps'], ['source', 'Open source'], ['status', 'Status']];
+  const PARTS = [['overview', 'Overview'], ['uses', 'Uses'], ['signs', 'Posts and users'], ['links', 'Links'], ['sequences', 'Sequences'], ['writing', 'Writing'], ['ai', 'AI'], ['privacy', 'Who reads what'], ['search', 'Search'], ['languages', 'Languages'],
+    ['ledger', 'Ledger'], ['sites', 'Sites'], ['apps', 'Apps'], ['source', 'No owner'], ['status', 'Status']];
   const KIND_SHOWS = { views: ['start', 'continue', 'reply'] };   // the types named first as examples of a kind (by handle); the rest follow by how often they are used
   const DIR = { follows: '@ \u2192 @', views: '@ \u2192 #', mentions: '# \u2192 @', ideas: '# \u2192 #' };
   const KIND_FROM = { ideas: 'from a post to a post', mentions: 'from a post to a user', views: 'from a user to a post', follows: 'from a user to a user' };
@@ -900,6 +921,13 @@
     const marks = kind('mentions').types.filter(t => t.mark).length + kind('ideas').types.filter(t => t.mark).length;
     const wrote = (mark, name, type, says) => '<li><code class="mk">' + esc(mark) + '</code><div><b>' + esc(name) + '</b> <span class="dim">' + esc(type) + '</span><br><span class="dim">' + says + '</span></div></li>';
     const pt = (term, says) => '<div><dt>' + term + '</dt><dd>' + says + '</dd></div>';
+    const to = (id, text) => '<a class="u" href="#' + id + '" data-jump="' + id + '">' + text + '</a>';      // a part of this page that explains what is being said
+    const at = u => '<a class="u" href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + esc(u.name || u.handle) + '</a>';      // a user on the ledger, by its name
+    const A = a.ai || { handle: '', apps: [], took: null }, bots = A.apps.filter(x => x.answers), one = bots[0], two = bots.find(x => x !== one && x.newest) || one, allA = A.apps.find(x => x.all), allM = A.apps.find(x => x.every), T = A.took;
+    const LIM = a.limits || [], G = a.languages || { handle: '', count: 0, used: [] };
+    const MEANS = { ':@': 'Only people under every user named this way.', ';@': 'Only people under at least one of them.', ',@': 'Nobody under any of them.', '.@': 'Nobody who is under all of them.',
+      ':#': 'Only people who have viewed every post named this way.', ';#': 'Only people who have viewed at least one of them.', ',#': 'Nobody who has viewed any of them.', '.#': 'Nobody who has viewed all of them.' };
+    const lims = on => LIM.filter(x => x.on === on).map(x => '<li><code class="mk">' + esc(x.mark) + '</code><div>' + at(x) + ' <span class="dim">' + n(x.count) + '</span><br><span class="dim">' + (MEANS[x.mark] || esc(x.about || '')) + '</span></div></li>').join('');
     const sec = (id, title, body) => '<section id="' + id + '"><h2>' + title + '</h2>' + body + '</section>';
     const start = ME ? '<button type="button" class="btn" data-compose>' + esc(W('NewIdea')) + '</button><a class="btn line" href="' + urlOf('explore') + '">' + esc(W('Search')) + '</a>' : '<a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a><a class="btn line" href="' + urlOf('explore') + '">' + esc(W('Search')) + '</a>';
     return '<div class="head"><h1><span class="apn">' + pic('about') + esc(W('about')) + '</span></h1><nav class="chips jump" aria-label="On this page">' + PARTS.map(([id, label], i) => '<a href="#' + id + '" data-jump="' + id + '"' + (i ? '' : ' aria-current="true"') + '>' + esc(id === 'signs' ? W('posts') + ' and ' + W('users') : id === 'apps' ? W('apps') : label) + '</a>').join('') + '</nav></div>'
@@ -915,6 +943,14 @@
         + pt('A say in who reads', 'A post is open to everyone unless you open it only to the people under a group you name.')
         + pt('Work that stays yours', 'Your posts sit on an open ledger in a format anyone can read, and Mench can run under your own domain, name and logo.')
         + '</dl></section>'
+      + sec('uses', 'What people make with it',
+        '<p>The same few parts make very different things. Each line leads to the part of this page that explains it.</p><dl class="pts">'
+        + pt(to('ai', 'One question, many AIs'), 'Reference several AI apps, or several versions of one, in a single post. Each answers in public as a reply of its own, laid out the same way, so they can be read side by side.')
+        + pt(to('sequences', 'A course, a guide, a sign-up'), 'Posts joined into a path that readers walk one step at a time, with choices and questions on the way, and a sheet of the answers for its author.')
+        + pt(to('privacy', 'A room of your own'), 'Limit a post to the people under a group, or to those who have already read another post. The limit is written on the post, in the open, with the same marks everywhere.')
+        + pt(to('search', 'A library'), 'Every idea has one name and one address. Find it by words, by exact words, and inside any part of the network.')
+        + pt(to('sites', 'A site of your own'), 'Point a domain at Mench: your name, your picture and your pinned posts, on the same ledger as everyone else.')
+        + pt(to('source', 'Something nobody owns'), 'The code is open, the ledger is open, and nothing here is built to hold your attention or to sell it.') + '</dl>')
       + sec('signs', 'Two signs',
         '<p>Everything on Mench is one of two things, and each has a sign you already know. The ledger calls them ' + called('posts') + ' and ' + called('users') + '.</p>'
         + '<div class="signs"><div><span class="av sq">#</span><h3><a href="/@posts">' + esc(W('posts')) + '</a></h3><p class="own">' + said('posts') + '</p><p>A post: text with a name. Its first line is its title, and its hashtag is made from that line: “How to brew filter coffee” becomes ' + c('#HowToBrewFilterCoffee') + '. A hashtag names exactly one post.</p><a class="n" href="' + urlOf('stats') + '">' + b('posts') + ' ' + esc(W('posts')) + '</a></div>'
@@ -944,11 +980,41 @@
         + wrote(':@', '@Members', typeName(':@', 'Includes All'), 'Only people under @Members may open it.') + '</ul></div>'
         + '<p>Before anything is published, the page lists exactly what will be written: one post, and one link for each reference.</p>'
         + '<details class="allrefs"><summary>All ' + n(marks) + ' references</summary><div class="gcols"><div><h3>To a person or source</h3><ul>' + refs('mentions') + '</ul></div><div><h3>To a post</h3><ul>' + refs('ideas') + '</ul></div></div></details>')
-      + sec('privacy', 'Who sees what',
-        '<dl class="pts">' + pt('Posts are open', 'Anyone can read a post unless its author limits it to the people under a group.')
+      + sec('ai', 'Asking AI, many at once',
+        '<p>An AI on Mench is a user like any other. Reference one in a post and it answers in public, as a reply written by the exact version that answered. Reference more than one and each answers on its own, in the same shape, so the answers line up.</p>'
+        + (one ? '<div class="spec"><pre class="typed" aria-label="A post that asks several AIs">Which database suits an append-only ledger?\n<b class="at">@' + esc(one.handle) + '</b>' + (two.newest ? '\n<b class="at">@' + esc(two.newest.handle) + '</b>' : '') + (allM ? '\n<b class="at">@' + esc(allM.handle) + '</b>' : '') + '</pre>'
+          + '<ul class="refl" aria-label="Who answers that post">' + wrote('@', '@' + one.handle, 'an AI app', 'Its newest version that your key can use answers.')
+          + (two.newest ? wrote('@', '@' + two.newest.handle, 'one version', esc(two.newest.name) + ' answers, whatever is newest. Name several versions and each answers, to compare them.') : '')
+          + (allA ? wrote('@', '@' + allA.handle, allA.name, 'The newest version of every AI app you have connected.') : '')
+          + (allM ? wrote('@', '@' + allM.handle, allM.name, 'Every version of every AI app you have connected.') : '') + '</ul></div>' : '')
+        + '<dl class="pts">'
+        + pt('In the same protocol', 'Each answer is a lead post that replies to yours and leads on to one post per idea. An idea can be answered, referenced or disputed on its own, and two AIs can be compared idea by idea. See ' + to('sequences', 'sequences') + ' and ' + to('links', 'links') + '.')
+        + pt('With your own key', 'You connect an AI app with a key from its maker. The key is sealed on the ledger under your own key: nobody can read it back, you included. You pay its maker for the answers, at the maker\'s price.')
+        + (T ? pt('What it took, on the answer', 'Every answer references ' + c('@' + T.input.handle) + ' and ' + c('@' + T.output.handle) + ' with the counts its maker reported, and a cost user in the currency its version is priced in' + (T.costs.length ? ' (' + T.costs.map(x => c('@' + x.handle)).join(', ') + ')' : '') + '. '
+          + (T.answers ? n(T.answers) + (T.answers === 1 ? ' answer' : ' answers') + ' on this ledger took ' + n(T.input.total) + ' tokens in and ' + n(T.output.total) + ' out. ' : '') + '<a class="u" href="' + urlOf('usage') + '">' + esc(W('AIUsage')) + '</a> adds yours up, by app, version and month.') : '')
+        + pt('What it sees', 'The post, its photos and videos, and the users and posts around it. An answer to a limited post keeps the same limits: see ' + to('privacy', 'who reads what') + '.') + '</dl>'
+        + (bots.length ? '<p class="dim">' + bots.map(x => at(x) + ' ' + n(x.versions) + (x.versions === 1 ? ' version' : ' versions')).join(' · ') + '. The list is ' + c('@' + A.handle) + ' on the ledger, and so is every version.</p>' : ''))
+      + sec('privacy', 'Who reads what',
+        '<dl class="pts">' + pt('Posts are open', 'Anyone can read a post unless its author limits it.')
         + pt('Contact details are sealed', 'An email or a phone number is encrypted before it is written, under its member\'s own key.' + (a.sealed ? ' ' + b('sealed') + ' are sealed on this ledger, and a copy of it says nothing about how to reach anyone.' : ''))
         + pt('Your activity is yours', 'The list of who viewed a post is shown to its author. The list of what you viewed is shown to you. Administrators of the site can see both.')
-        + pt('No passwords', 'You sign in with a six-digit code sent by email or text.') + '</dl>')
+        + pt('No passwords', 'You sign in with a six-digit code sent by email or text.') + '</dl>'
+        + (LIM.length ? '<h3>Limits, written on the post</h3><p>A post says who may read it with a mark in front of a name: the ledger\'s restrictors. They are part of the post and stay in the open, so anyone can see that a post is limited, and by what, without seeing what it says.</p>'
+          + '<div class="gcols"><div><h3>By users</h3><ul class="refl lims">' + lims('user') + '</ul></div><div><h3>By posts</h3><ul class="refl lims">' + lims('post') + '</ul></div></div>'
+          + (a.grant ? '<p><code class="mk">' + esc(a.grant.mark) + '</code> ' + at(a.grant) + ' names one member who may open a limited post whatever its limits. It is how a member reads the AI answers to their own limited post.</p>' : '')
+          + '<p class="dim">Today a limited post opens to its author, to the members it names with ' + esc(a.grant ? a.grant.name : 'a grant') + ', and to the site\'s administrators. Opening it to the members of its groups comes next: see ' + to('status', 'where things stand') + '. The same marks already narrow a ' + to('search', 'search') + '.</p>' : ''))
+      + sec('search', 'Search',
+        '<p>One box finds people, sources and posts. Beyond words, it reads the marks a post is limited with.</p><dl class="pts">'
+        + pt(c('"exact words"'), 'Quotes find the words exactly as written, side by side.')
+        + pt(c('-word'), 'A minus leaves out whatever holds that word.')
+        + pt(c('@name') + ' or ' + c('#name'), 'At the start: people and sources only, or posts only.')
+        + pt(c(':@name') + ' ' + c(';@name') + ' ' + c(',@name') + ' ' + c('.@name'), 'Only what belongs to all of these users, to any of them, to none of them, not to all of them: the people under them, and the posts that reference them or that they wrote. With ' + c('#') + ' the same four marks narrow to the posts joined to a post.') + '</dl>'
+        + '<p class="row"><a class="btn line" href="' + urlOf('explore') + '">' + esc(W('Search')) + '</a><a class="btn line" href="' + urlOf('names') + '">' + esc(W('NameSearch')) + '</a></p>')
+      + sec('languages', 'Languages',
+        '<p>A language is a user too: the ledger lists ' + n(G.count) + ' of them under ' + c('@' + G.handle) + '. English is assumed and is never written. A post in any other language references its language. Where its author did not, the reference is added before the post is written, so the ledger always says which language a post is in.</p>'
+        + '<dl class="pts">' + pt('Said beside the time', 'A post that is not in English shows its language next to when it was written, and the language\'s own page lists every post in it.')
+        + pt('Yours to correct', 'Reference a language yourself, English included, and nothing is added or changed.') + '</dl>'
+        + (G.used.length ? '<p class="dim">On this ledger now: ' + G.used.map(x => at(x) + ' ' + n(x.posts)).join(' · ') + '.</p>' : ''))
       + sec('ledger', 'One ledger',
         '<p>Every post, every link and every view is one record, called a chain. A chain carries a hash worked out from its own content and from the hash of the chain before it. Change anything, anywhere, and every hash after it stops matching.</p>'
         + chainFig(a)
@@ -967,9 +1033,12 @@
         + pt(esc(W('JSON')), 'The same as data, at ' + c(urlOf('json') + '/hashtag') + '.')
         + pt(esc(W('sheet')), 'For a post\'s author: its members and their answers as a table, at ' + c(urlOf('sheet') + '/hashtag') + '.') + '</dl>'
         + '<p><a class="u" href="' + urlOf('apps') + '">' + esc(W('apps')) + ': the ' + b('apps') + ' that are live.</a></p>')
-      + sec('source', 'Open source',
-        '<p>The code that sent you this page is public, under the AGPL-3.0 licence. Read it, run your own copy, or fork it and make it yours. A copy that keeps the ledger\'s format can read any other copy\'s ledger.</p>'
-        + '<p class="row"><a class="btn line" href="https://github.com/askmench/webapp" target="_blank" rel="noopener">Source code on GitHub</a></p>')
+      + sec('source', 'No owner',
+        '<p>Mench has no central owner and no profit motive. Nothing here is tuned to keep you scrolling, nothing is advertised to you, and nothing about you is sold. The code that sent you this page is public under the AGPL-3.0 licence, and the ledger is open to read and to check.</p>'
+        + '<dl class="pts">' + pt('Run your own', 'Read the code, run a copy, or fork it and make it yours. A copy that keeps the ledger\'s format can read any other copy\'s ledger.')
+        + pt('Check it yourself', 'Every chain carries the hash of the one before it, so anyone can walk the ' + to('ledger', 'ledger') + ' and see that nothing was changed.')
+        + pt('Pay only for what you use', 'An ' + to('ai', 'AI') + ' answers with your own key, at its maker\'s price. Mench adds nothing to it and keeps no key it can read.') + '</dl>'
+        + '<p class="row"><a class="btn line" href="https://github.com/askmench/webapp" target="_blank" rel="noopener">Source code on GitHub</a><a class="btn line" href="/about.md" target="_blank" rel="noopener">This page as plain text</a></p>')
       + sec('status', 'Where things stand',
         '<p>Mench has run since 2017. In December 2026 it moved to new code on the same ledger, and the pieces are being connected one at a time.</p>'
         + '<dl class="pts">' + pt('Working now', esc(a.works.join(', ')) + '.') + pt('Coming back next', esc(a.soon.join(', ')) + '.') + '</dl>'
@@ -977,7 +1046,7 @@
       + '</article>';
   }
   let aboutShape = '', aboutForest = null, spy = null;
-  const shapeOfAbout = a => JSON.stringify([a.kinds.map(k => [k.name, k.about, k.types.map(t => [t.name, t.mark])]), a.example, a.works, a.soon, !!a.sealed]);
+  const shapeOfAbout = a => JSON.stringify([a.kinds.map(k => [k.name, k.about, k.types.map(t => [t.name, t.mark])]), a.example, a.works, a.soon, !!a.sealed, (a.ai || {}).apps, (a.limits || []).map(x => [x.name, x.mark]), (a.languages || {}).count]);
   async function aboutTick() {
     if (document.hidden || route()[0] !== 'about') return;
     const a = await ask('/api/about');
@@ -990,7 +1059,7 @@
   // The row of parts under the title: a press goes to that part, and the part being read is the one marked.
   function watchParts() {
     if (spy) { spy(); spy = null; }
-    const chips = [...document.querySelectorAll('[data-jump]')], parts = [...document.querySelectorAll('.about section[id]')];
+    const chips = [...document.querySelectorAll('.jump [data-jump]')], parts = [...document.querySelectorAll('.about section[id]')];
     if (!chips.length || !parts.length) return;
     let due = false, on = '';
     const look = () => {

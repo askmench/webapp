@@ -469,6 +469,17 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     if (to) out.push('@' + to.handle + ' ' + amount((used.input * p.input + used.output * p.output) / 1e6));
     return out;
   }
+  // What every AI answer on the ledger has taken, added up: public numbers, since each answer says them on its own post.
+  async function totals() {
+    const f = await fields();
+    if (!f.input || !f.output) return null;
+    const ids = [f.input.id, f.output.id, ...f.costs.map(c => c.id)];
+    const rows = await q(`SELECT l.user_in AS field, count(*)::int AS n, sum(CASE WHEN l.value ~ '^[0-9]+(\\.[0-9]+)?$' THEN l.value::numeric ELSE 0 END)::float8 AS total
+      FROM mench.links l WHERE l.user_in = ANY($1) AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL GROUP BY 1`, [ids]);
+    const of = id => rows.find(r => N(r.field) === N(id)) || { n: 0, total: 0 };
+    return { answers: of(f.input.id).n, input: { handle: f.input.handle, total: of(f.input.id).total }, output: { handle: f.output.handle, total: of(f.output.id).total }, usage: f.app ? f.app.handle : '',
+      prices: [f.inPrice, f.outPrice].filter(Boolean).map(x => x.handle), costs: f.costs.map(c => ({ handle: c.handle, name: c.name, currency: c.currency.name, total: Math.round(of(c.id).total * 1e6) / 1e6 })) };
+  }
   // A member's own usage: every answer their keys paid for, by app, by version and by month, read back from the ledger:
   // the answers that name them as the one who asked, and what each references under @InputTokens, @OutputTokens and a cost user.
   async function spent(me) {
@@ -589,5 +600,5 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     return done;
   }
 
-  return { AI_APPS, GRANT, Refuse, apps, versions, spent, state, stateOf, connect, models, setModel, disconnect, wake, planOf, SERVICES };
+  return { AI_APPS, GRANT, Refuse, apps, versions, spent, totals, state, stateOf, connect, models, setModel, disconnect, wake, planOf, SERVICES };
 };
