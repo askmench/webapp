@@ -707,7 +707,23 @@ const api = {
       }
       if (!paging) list.types = (await q(`SELECT l.type, count(*) AS n FROM ${k.from} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, e.args)).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
     }
-    return { ...card, menu: tabs, list, every, mine: Number(p.creator) === mine, limited: !p.open, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
+    // The conversation above it, as X shows it: the post it replies to, the one that replies to, and so on up to where the
+    // conversation began, oldest first. A reply is a link from the reply to the post it answers, of the three types that
+    // answer a post: Public Reply (+#), Community Notes (!#) and Private Reply (-#). The ledger's Replies list (@Quoted)
+    // is wider (it holds Repost and the restrictors), so it is not the one followed here. A post above this reader may
+    // not open is shown as closed, by its hashtag alone.
+    const thread = [], replyTypes = [social.TYPE.reply, social.TYPE.notes, social.TYPE.privateReply], metUp = new Set([String(p.id)]);
+    let up = p.id, more = false;
+    for (let i = 0; i < 40 && replyTypes.length; i++) {
+      const [r] = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.posts p ON p.id = l.post_out
+        WHERE l.post_in = $1 AND l.type = ANY($2) AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.id LIMIT 1`, [up, replyTypes, LIMITS]);
+      if (!r || metUp.has(String(r.id))) break;
+      if (thread.length >= 12) { more = true; break; }
+      metUp.add(String(r.id)); thread.unshift(r); up = r.id;
+    }
+    const shownUp = await present(thread.filter(r => r.open || r.granted || Number(r.creator) === mine || admin)), byId = new Map(shownUp.map(c => [c.id, c]));
+    const above = thread.map(r => byId.get(Number(r.id)) || { id: Number(r.id), hashtag: r.hashtag, locked: true });
+    return { ...card, above, aboveMore: more || undefined, menu: tabs, list, every, mine: Number(p.creator) === mine, limited: !p.open, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
       input: marks.includes(T.single) ? 'single' : marks.includes(T.multi) ? 'multi' : marks.includes(T.text) ? 'text' : null,
       start: marks.includes(T.startUser), tree: Number(size.n) };
   },
@@ -1807,6 +1823,7 @@ async function start() {
       .then(made => { for (const m of made) console.log('[registry] wrote @' + m.handle + ' as user ' + m.id + (m.under.length ? ', under ' + m.under.map(g => '@' + g).join(', ') : '') + (m.holds && m.holds.length ? ', holding ' + m.holds.map(g => '@' + g).join(', ') : '')); if (made.length) beat.at = 0; },
         e => console.error('[registry] nothing was written: ' + e.message));
     await registry.rename(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a rename was not written: ' + e.message));
+    await registry.arrange(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not put in order: ' + e.message));
     await registry.place(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { for (const [g, u] of made) console.log('[registry] placed @' + u + ' under @' + g); }, e => console.error('[registry] nothing was placed: ' + e.message));
     await registry.order(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] the versions were not put in order: ' + e.message));

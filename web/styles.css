@@ -1192,3 +1192,20 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 .about .lims { margin: 0; }
 .about .lims li { align-items: baseline; }
 .about section h3 { margin-top: 22px; }
+
+/* the conversation above a reply, as on X: each post above, its picture joined to the next by a line down the side */
+.thread { border-bottom: 0; }
+.upc { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding: 12px 16px 0; cursor: pointer; }
+.upc:hover { background: var(--soft); }
+.upc .uav { position: relative; display: flex; flex-direction: column; align-items: center; }
+.upc .uav::after { content: ""; position: absolute; top: 46px; bottom: -12px; left: 50%; width: 2px; margin-left: -1px; background: var(--line); }
+.upc > div { padding-bottom: 12px; min-width: 0; }
+.upc .text { margin-top: 2px; }
+.upc .text .t { font-weight: 600; }
+.upc .acts { margin-top: 6px; }
+.upc.locked { cursor: default; align-items: center; }
+.upc.locked .uav { height: 40px; justify-content: center; color: var(--muted); }
+.upc.locked .uav::after { top: 34px; }
+.upmore { display: flex; align-items: center; gap: 10px; padding: 10px 16px 6px 26px; color: var(--blue); font-size: 14px; }
+.now.replied { position: relative; }
+.now.replied::before { content: ""; position: absolute; top: 0; height: 14px; left: 35px; width: 2px; background: var(--line); }

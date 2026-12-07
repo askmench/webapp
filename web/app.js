@@ -2379,9 +2379,26 @@
         + noteOf(cur, p.mine ? '' : '@' + p.author.handle) + (cur ? chipsOf(l.types, l.only, cur.count, base + '?links=' + encodeURIComponent(l.tab), l.shape === 'views') : '') + linkRows(l) + more;
       const tools = (p.every ? '<a class="btn line small" href="' + urlOf('sheet') + '/' + encodeURIComponent(p.hashtag) + '">' + esc(W('sheet')) + '</a>' : '') + dd('post', { post: p.hashtag, mine: p.mine });
       views.backHref = p.previous ? '/' + p.previous : '/';
+      // the conversation above it, oldest first, joined by a line down the side as on X; the page opens on the post itself
+      const up = p.above || [], upRow = x => x.locked
+        ? '<div class="upc locked"><span class="uav">' + icon('lock') + '</span><div class="dim">#' + esc(x.hashtag) + ' is open to some members only.</div></div>'
+        : '<article class="upc" data-go="/' + esc(x.hashtag) + '"><a class="uav" href="/@' + esc(x.author.handle) + '" aria-label="' + esc(x.author.name || x.author.handle) + '">' + avatar(x.author) + '</a><div>'
+          + '<div class="who"><b>' + esc(x.author.name || x.author.handle) + '</b><span>@' + esc(x.author.handle) + ' · ' + ago(x.time) + langOf(x) + (x.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div>'
+          + (() => { const b = rich(x.text.length > 600 ? x.text.slice(0, 600) + '…' : x.text, x.known); return '<div class="text"><p class="t">' + esc(x.title || '#' + x.hashtag) + '</p>' + b.html + '</div>' + mediaOf(x, b.media); })()
+          + actsOf(x) + '</div></article>';
+      // room enough under a short reply for it to reach the top of the window, as X leaves it
+      // (placed again while pictures above it load and push it down, unless the reader has scrolled since)
+      if (up.length) ready = (was => () => { if (was) was(); if (location.hash) return;
+        let mine = -1;
+        const place = () => { const now = document.querySelector('#main .now'), room = $('uproom'); if (!now || (mine >= 0 && Math.abs(window.scrollY - mine) > 2)) return;
+          const top = document.querySelector('.head'), at = Math.round(now.getBoundingClientRect().top + window.scrollY - (top ? top.offsetHeight : 0));
+          if (room) room.style.height = Math.max(0, at + window.innerHeight - (document.documentElement.scrollHeight - room.offsetHeight)) + 'px';
+          window.scrollTo(0, at); mine = window.scrollY; };
+        place(); for (const t of [120, 400, 1000, 2000]) setTimeout(place, t); })(ready);
       return head('#' + p.hashtag, true, tools ? '<span class="btns">' + tools + '</span>' : '')
+        + (up.length ? '<div class="thread" aria-label="The conversation above this post">' + (p.aboveMore ? '<a class="upmore" href="/' + esc((up[0] || {}).hashtag || '') + '">' + icon('ellipsis') + ' More of the conversation above</a>' : '') + up.map(upRow).join('') + '</div>' : '')
         + (p.previous ? '<div class="prog">' + icon('link') + '<span>Follows <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
-        + '<div class="now"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p, true) + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div></div>'
+        + '<div class="now' + (up.length ? ' replied' : '') + '"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p, true) + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div></div>'
         + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + mediaOf(p, body.media)
         + (choice ? '<div class="opts">' + p.nexts.map(x => '<a class="opt" href="/' + esc(x.hashtag) + '" data-focus="' + esc(p.hashtag) + '" data-pick-first="' + esc(x.hashtag) + '">' + esc(x.title || x.hashtag) + '</a>').join('') + '</div>' : '')
         + '<div class="go">' + (views.focusTag ? '<button type="button" class="btn" data-focus="' + esc(p.hashtag) + '">' + esc(p.start || !p.previous ? W('start') : W('NextStep')) + '</button>' : '')
@@ -2389,7 +2406,7 @@
         + actsOf(p, true) + '</div>' + replyBox(p)
         + (!choice && p.nexts.length > 1 ? '<div class="card" style="margin:14px 16px"><h2>Also leads to</h2>' + p.nexts.slice(1).map(x => '<a class="li" href="/' + esc(x.hashtag) + '"><div><b>' + esc(x.title || x.hashtag) + '</b><br><span class="dim">#' + esc(x.hashtag) + '</span></div>' + icon('chevron-right') + '</a>').join('') + '</div>' : '')
         + (!p.nexts.length && !p.closedNexts ? '<div class="done"><b>' + esc(W('Youre100Done')) + '</b></div>' : '')
-        + refs;
+        + refs + (up.length ? '<div id="uproom" aria-hidden="true"></div>' : '');
     },
     async user(handle) {
       const sp = new URLSearchParams(location.search), type = sp.get('type') || '';
