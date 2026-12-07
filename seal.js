@@ -62,7 +62,7 @@ async function openKeyring(q, secret) {
     if (!host) throw new Error('MENCH_SECRET is not set, and the site key is locked with it');
     try { site = unwrap(host, row.key, 'site'); } catch (e) { throw new Error('MENCH_SECRET is not the one the site key was locked with'); }
   }
-  return { index: derive(site, 'index'), wrap: derive(site, 'wrap'), session: derive(site, 'session'), locked: !!host };
+  return { index: derive(site, 'index'), wrap: derive(site, 'wrap'), session: derive(site, 'session'), files: derive(site, 'files'), locked: !!host };
 }
 
 const newMemberKey = (keys, id) => { const key = crypto.randomBytes(32); return { key, stored: wrap(keys.wrap, key, 'member:' + id) }; };
@@ -122,4 +122,9 @@ async function readOf(q, keys, field, member) {
   return out;
 }
 
-module.exports = { SEALED_SQL, email, phone, openKeyring, memberKey, newMemberKey, readMemberKey, blind, seal, open, isSealed, findBy, readOf };
+// A file sent sealed (a photo or a video in a message): named by a keyed fingerprint of its hash, so the name says nothing about
+// the file, and sealed under a key made from the site's key and that name, so whoever holds the name and not the keyring
+// cannot open it. AES-256-CTR, so any part of a video opens on its own when a player asks for it.
+const fileName = (keys, sha) => crypto.createHmac('sha256', keys.index).update('file:' + sha).digest('hex');
+const fileKey = (keys, name) => derive(Buffer.concat([keys.files, Buffer.from(String(name))]), 'file');
+module.exports = { fileName, fileKey, SEALED_SQL, email, phone, openKeyring, memberKey, newMemberKey, readMemberKey, blind, seal, open, isSealed, findBy, readOf };

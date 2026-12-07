@@ -288,7 +288,7 @@ function planOf(raw) {
 }
 const clock = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
 
-module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, context, settings, keepFile, log = () => {} }) => {
+module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, context, settings, keepFile, openBody = async row => row.body, log = () => {} }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   const last = new Map();                                    // member:app → how the latest answer went, for the member's own eyes (kept in memory only)
@@ -527,6 +527,8 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     if (!refs.length) return [];
     const [p] = await q(`SELECT p.id, p.hashtag, p.body, p.creator FROM mench.posts p WHERE p.id = $1`, [post.id]);
     if (!p || N(p.creator) !== me.id) return [];
+    p.body = await openBody(p, me);                                                  // a sealed post (a message, a limited post) is opened for its own author
+    if (p.body === null) return [];
     // which models: an app referenced by its own user answers with the model the member chose; a model referenced by the
     // user that stands for it answers as that model; @AllAIAgents asks every app the member has connected
     const named = await q(`SELECT u.id, coalesce(nullif(lu.value, ''), u.name) AS name, lv.user_in AS app FROM mench.links lu JOIN mench.users u ON u.id = lu.user_out JOIN mench.users v ON v.id = lu.user_in
@@ -717,8 +719,10 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     let at = p.id;
     for (let i = 0; i < 4; i++) {
       const [up] = await q(`SELECT b.id, b.hashtag, b.body, u.handle FROM mench.links l JOIN mench.posts b ON b.id = l.post_out JOIN mench.users u ON u.id = b.creator WHERE l.post_in = $1 AND l.type = $3 AND l.user_in IS NULL AND l.user_out IS NULL
-        AND ((${OPEN.replace('$L', '$2').replace(/p\.id/g, 'b.id')}) OR b.creator = $4) ORDER BY l.id LIMIT 1`, [at, LIMITS, REPLY, me.id]);
+        AND ((${OPEN.replace('$L', '$2').replace(/p\.id/g, 'b.id')}) OR b.creator = $4 OR EXISTS (SELECT 1 FROM mench.links gr WHERE gr.post_in = b.id AND gr.type IN (${GRANT}, 27984) AND gr.user_in = $4 AND gr.user_out IS NULL AND gr.post_out IS NULL)) ORDER BY l.id LIMIT 1`, [at, LIMITS, REPLY, me.id]);
       if (!up) break;
+      const [row] = await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [up.id]); up.body = await openBody(row, me);
+      if (up.body === null) break;
       const nm = await pub.lookup(q, [up.body], []);
       thread.unshift('#' + up.hashtag + ' by @' + up.handle + ':\n' + pub.named(String(up.body || ''), nm).trim().slice(0, 3000)); at = up.id; threadIds.add(N(up.id));
     }
@@ -786,7 +790,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       // what it cost is counted once it is made, kept or not: the member's key paid for it
       const use = x.kind === 'video' ? { seconds: Math.round(N(r.seconds) * 10) / 10 } : r.used ? { ...r.used, images: 1 } : { images: 1 };
       spentOn.push({ kind: x.kind, use, price: r.model === x.model ? x.price : null });
-      try { return { ...x, file: await keepFile(site, by, r.bytes) }; } catch (e) { return { ...x, error: 'The ' + (x.kind === 'video' ? 'video' : 'picture') + ' was made but could not be kept' }; }
+      try { return { ...x, file: await keepFile(site, by, r.bytes, limited) }; } catch (e) { return { ...x, error: 'The ' + (x.kind === 'video' ? 'video' : 'picture') + ' was made but could not be kept' }; }
     }));
     for (const x of results) {
       if (!x.file) { missed.push(x.error); log('[ai] a ' + x.kind + ' for an answer to #' + p.hashtag + ' was not made: ' + x.error); continue; }

@@ -15,6 +15,7 @@ const MB = 1024 * 1024;
 const LIMIT = { photo: 25 * MB, video: 300 * MB };
 const KINDS = { jpg: ['photo', 'image/jpeg'], png: ['photo', 'image/png'], gif: ['photo', 'image/gif'], webp: ['photo', 'image/webp'], mp4: ['video', 'video/mp4'], mov: ['video', 'video/quicktime'], webm: ['video', 'video/webm'] };
 const NAME = /^[0-9a-f]{64}\.(jpg|png|gif|webp|mp4|mov|webm)$/;
+const SEALED_NAME = /^s([0-9a-f]{64})\.(jpg|png|gif|webp|mp4|mov|webm)$/;          // a sealed file: "s", a keyed fingerprint of its hash, its kind
 
 class Refuse extends Error { constructor(say, status = 400) { super(say); this.say = say; this.status = status; } }
 
@@ -184,17 +185,41 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
     return store(await receive(req), base);
   }
   // A file the server holds already, as bytes: a picture an AI made. Kept the same way as one a member sends.
-  async function takeBytes(bytes, base) {
+  async function takeBytes(bytes, base, sealing) {
     if (!on) throw new Refuse('Uploads are not set up on this server', 503);
     const ext = sniff(bytes.subarray(0, 16));
     if (!ext || ext === 'heic') throw new Refuse('That is not a photo or a video this site takes');
     if (bytes.length > LIMIT[KINDS[ext][0]]) throw new Refuse('That file is too large', 413);
     const tmp = path.join(os.tmpdir(), 'mench-up-' + crypto.randomBytes(12).toString('hex'));
     await fs.promises.writeFile(tmp, bytes, { mode: 0o600 });
-    return store({ tmp, ext, size: bytes.length }, base);
+    return store({ tmp, ext, size: bytes.length }, base, sealing);
   }
-  async function store(got, base) {
+  // A file sent sealed (a photo or a video in a message): cleaned the same way, then sealed before it is kept, and named by a
+  // fingerprint that says nothing about it (seal.js, fileName and fileKey). Only the server opens it, for a member who may
+  // read a post that shows it.
+  async function takeSealed(req, base, sealing) {
+    if (!on) throw new Refuse('Uploads are not set up on this server', 503);
+    return store(await receive(req), base, sealing);
+  }
+  const ivAt = block => { const iv = Buffer.alloc(16); iv.writeBigUInt64BE(BigInt(block), 8); return iv; };      // AES-CTR's counter at a 16-byte block
+  async function store(got, base, sealing) {
     let { tmp, ext, size } = got;
+    if (sealing) {
+      let sealedTmp = '';
+      try {
+        const [kind, type] = KINDS[ext];
+        if (kind === 'photo') { const raw = await fs.promises.readFile(tmp), clean = CLEAN[ext] ? CLEAN[ext](raw) : raw; if (clean !== raw) await fs.promises.writeFile(tmp, clean); size = clean.length; }
+        const sha = await hashOf(tmp), blind = sealing.name(sha), name = 's' + blind + '.' + ext;
+        sealedTmp = tmp + '.sealed';
+        await new Promise((resolve, reject) => fs.createReadStream(tmp).pipe(crypto.createCipheriv('aes-256-ctr', sealing.key(blind), ivAt(0))).pipe(fs.createWriteStream(sealedTmp, { mode: 0o600 })).on('finish', resolve).on('error', reject));
+        await keep(sealedTmp, name, 'application/octet-stream', size);
+        return { ok: true, url: base + '/' + name, kind, type, bytes: size, name, sha: blind, sealed: true, wide: 0, high: 0 };
+      } catch (e) {
+        if (e instanceof Refuse) throw e;
+        log('[media] a sealed file was not kept: ' + (e.name || 'Error'));
+        throw new Refuse('The file could not be kept. Try again', 502);
+      } finally { fs.unlink(tmp, () => {}); if (sealedTmp) fs.unlink(sealedTmp, () => {}); }
+    }
     try {
       const [kind, type] = KINDS[ext];
       let wide = 0, high = 0;
@@ -208,6 +233,35 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
       log('[media] not kept: ' + (e.name || 'Error') + (e.$metadata ? ' (' + e.$metadata.httpStatusCode + ')' : ''));
       throw new Refuse(/AccessDenied|Forbidden/.test(e.name) ? 'The file store refused the upload. The server\'s AWS key is not allowed to write to the bucket' : 'The file could not be kept. Try again', 502);
     } finally { fs.unlink(tmp, () => {}); }
+  }
+
+  // GET /media/s<name>: a sealed file, opened for a reader the server has already let through. A part of it may be asked for
+  // (a player reads a video in pieces): it is read from the store as it is kept and opened from that point on.
+  // { size, type, start, end, stream } or null.
+  async function openSealedFile(name, range, key) {
+    const m = SEALED_NAME.exec(name || '');
+    if (!on || !m) return null;
+    const type = KINDS[m[2]][1];
+    let size;
+    if (dir) { const st = await fs.promises.stat(path.join(dir, name)).catch(() => null); if (!st) return null; size = st.size; }
+    else {
+      const { HeadObjectCommand } = require('@aws-sdk/client-s3');
+      try { size = Number((await client().send(new HeadObjectCommand({ Bucket: bucket, Key: prefix + name }))).ContentLength); } catch (e) { return null; }
+    }
+    let start = 0, end = size - 1;
+    const r = /^bytes=(\d*)-(\d*)$/.exec(range || '');
+    if (r && (r[1] || r[2])) { if (r[1]) { start = Number(r[1]); if (r[2]) end = Math.min(Number(r[2]), size - 1); } else { start = Math.max(0, size - Number(r[2])); } }
+    if (start > end || start >= size) return { size, type, bad: true };
+    const from = start - (start % 16), skip = start - from;      // the store is read from the start of the 16-byte block the part begins in
+    let raw;
+    if (dir) raw = fs.createReadStream(path.join(dir, name), { start: from, end });
+    else { const { GetObjectCommand } = require('@aws-sdk/client-s3'); raw = (await client().send(new GetObjectCommand({ Bucket: bucket, Key: prefix + name, Range: 'bytes=' + from + '-' + end }))).Body; }
+    const decipher = crypto.createDecipheriv('aes-256-ctr', key(m[1]), ivAt(from / 16));
+    let dropped = 0;
+    const { Transform } = require('stream');
+    const cut = new Transform({ transform(chunk, enc, done) { if (dropped < skip) { const n = Math.min(skip - dropped, chunk.length); dropped += n; chunk = chunk.subarray(n); } done(null, chunk); } });
+    raw.on('error', e => cut.destroy(e));
+    return { size, type, start, end, stream: raw.pipe(decipher).pipe(cut), ranged: !!r };
   }
 
   // GET /media/<name>: where a file kept in a closed bucket (or, in development, a local folder) is read from.
@@ -299,5 +353,5 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
     finally { fs.unlink(tmp, () => {}); }
   }
 
-  return { on, take, takeBytes, where, check, read, shrink, frames, hasFfmpeg, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
+  return { on, take, takeBytes, takeSealed, openSealedFile, SEALED_NAME, where, check, read, shrink, frames, hasFfmpeg, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
 };

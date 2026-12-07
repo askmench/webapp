@@ -55,8 +55,16 @@ const OPEN = `NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = p.id AND
 // Who may open a post behind a limit: its author, an administrator, and a member the post itself names with an
 // "Admin User" link (_@, a user permission on the ledger). An AI's answer to a limited post keeps its limits and names
 // the member who asked this way, so they can read it. `who` is a member's id, or a query parameter such as '$4'.
-const GRANT = 3453361;
-const GRANTED = (alias, who) => `EXISTS (SELECT 1 FROM mench.links gr WHERE gr.post_in = ${alias}.id AND gr.type = ${GRANT} AND gr.user_in = ${typeof who === 'string' && who[0] === '$' ? who : Number(who) || 0} AND gr.user_out IS NULL AND gr.post_out IS NULL)`;
+const GRANT = 3453361, NAMED = 27984;                         // NAMED: Includes Any (;@). A member a post names this way, by their own user, may read it:
+// that is what a direct or group message is (see the messages part of the api). The members a group holds are not checked yet.
+// Who a limited post opens to, besides its author: a member it names with ;@ or _@, a member placed under a user it names
+// with ;@ (Includes Any), and a member placed under every user it names with :@ (Includes All). "Placed under" is an Include
+// link from the group to the member, which only the group's own side writes (an administrator), never a member's press.
+const ALL_OF = 43513, UNDER = 4230;
+const GRANTED = (alias, who) => { const w = typeof who === 'string' && who[0] === '$' ? who : Number(who) || 0, under = g => `EXISTS (SELECT 1 FROM mench.links gm WHERE gm.type = ${UNDER} AND gm.user_in = ${g} AND gm.user_out = ${w} AND gm.post_in IS NULL AND gm.post_out IS NULL)`;
+  return `EXISTS (SELECT 1 FROM mench.links gr WHERE gr.post_in = ${alias}.id AND gr.user_out IS NULL AND gr.post_out IS NULL AND (
+    (gr.type IN (${GRANT}, ${NAMED}) AND gr.user_in = ${w}) OR (gr.type = ${NAMED} AND ${under('gr.user_in')})
+    OR (gr.type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.links ga WHERE ga.post_in = ${alias}.id AND ga.type = ${ALL_OF} AND ga.user_out IS NULL AND ga.post_out IS NULL AND ga.user_in <> ${w} AND NOT ${under('ga.user_in')}))))`; };
 
 /* ---------- the pulse: how the server and every open page know the ledger has changed ---------- */
 // Nothing the site shows is written into the code or kept for long: every answer is read from the database when it is
@@ -104,7 +112,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { HiddenTransaction: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { HiddenTransaction: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, PageNotFound: 14563, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -245,16 +253,25 @@ function readable(body, names, known) {
 }
 async function present(rows) {
   typeTree = await pub.types(q); await quietIds();
-  const names = await lookup(rows.map(r => r.body), rows.map(r => r.creator));
+  // a sealed post's words, opened for this reader where they may read them; a post they may not open shows its hashtag alone
+  const bodies = await bodiesFor(rows), opened = new Set(rows.filter(r => sealedBody(r.body) && bodies.get(String(r.id)) !== null).map(r => String(r.id)));
+  const textOf = r => bodies.get(String(r.id)) ?? '', authorOf = new Map(rows.map(r => [String(r.id), r.creator]));
+  const valueOf = async (postId, v) => !v ? '' : !seal.isSealed(v) ? v : opened.has(String(postId)) ? (await openSealed(authorOf.get(String(postId)), 'link', v)) || '' : '';
+  const names = await lookup(rows.map(textOf), rows.map(r => r.creator));
   // the photos and videos a post shows: the users it references that stand for a file, in the order it names them
   const shows = new Map(), fileIds = new Set();
   if (rows.length) for (const f of await q(`SELECT l.post_in, u.id AS uid, u.handle, u.cover, l.value, (SELECT k.user_in FROM mench.links k WHERE k.user_in = ANY($2) AND k.user_out = u.id AND k.type = $3 AND k.post_in IS NULL AND k.post_out IS NULL ORDER BY k.id LIMIT 1) AS kind
     FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = ANY($1) AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = $4 AND u.cover ~ '^https://' ORDER BY l.id`, [rows.map(r => r.id), Object.values(FILE_KIND), pub.INCLUDE, T.mention]))
-    if (f.kind && fileIds.add(Number(f.uid))) shows.set(String(f.post_in), [...(shows.get(String(f.post_in)) || []), { handle: f.handle, url: f.cover, kind: Number(f.kind) === FILE_KIND.video ? 'video' : 'photo', says: f.value && !seal.isSealed(f.value) ? f.value : '' }]);
+    if (f.kind && (!sealedBody((rows.find(r => String(r.id) === String(f.post_in)) || {}).body) || opened.has(String(f.post_in))) && fileIds.add(Number(f.uid)))
+      shows.set(String(f.post_in), [...(shows.get(String(f.post_in)) || []), { handle: f.handle, url: fileUrl(f.cover), kind: Number(f.kind) === FILE_KIND.video ? 'video' : 'photo', says: await valueOf(f.post_in, f.value) }]);
+  // the posts that are a starting point: they reference @start, and only they offer to be walked from the top
+  const starts = new Set(rows.length ? (await q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1) AND type = $2 AND user_in = $3 AND user_out IS NULL AND post_out IS NULL`, [rows.map(r => r.id), T.mention, T.startUser])).map(r => String(r.post_in)) : []);
+  const saids = new Map(); for (const r of rows) if (r.said) saids.set(String(r.id) + ':' + r.link, await valueOf(r.id, r.said));
   const shaped = await shapes(rows.filter(r => Number(r.follows || 0) > 0).map(r => r.id));
   const tongues = await pub.languages(q), langOf = body => { for (const m of String(body || '').matchAll(/(^|[\s(\[{"'])@(\d+)(?![A-Za-z0-9])/g)) { const l = tongues.byId.get(Number(m[2])); if (l) return { handle: l.handle, name: l.name, code: l.code }; } return undefined; };
   return rows.map(r => {
-    const known = new Set(), { title, text } = readable(r.body, names, known), a = names.un.get(Number(r.creator)) || {};
+    const known = new Set(), { title, text } = readable(textOf(r), names, known), a = names.un.get(Number(r.creator)) || {};
+    const secret = sealedBody(r.body), said = r.said ? saids.get(String(r.id) + ':' + r.link) : undefined;
     const s = r.stats || {}, n = k => Number(s[k] || 0);
     return { id: Number(r.id), hashtag: r.hashtag, title, text,
       known: [...known],                                       // the references in the text that exist, so the page links those and nothing else
@@ -263,7 +280,8 @@ async function present(rows) {
       counts: { views: n(T.start) + n(T.cont) + n(T.seen), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply) }, shape: shaped.has(String(r.id)) ? shapeOut(shaped.get(String(r.id))) : undefined, lang: langOf(r.body), pinned: !!r.pinned, limited: r.open === false, granted: r.granted === true || undefined,
       via: r.via ? viaOf(r.via) : undefined,
       link: r.said !== undefined && r.link ? String(r.link) : undefined,                                    // the link this card is listed by, where it can carry a value
-      said: r.said && !seal.isSealed(r.said) ? String(r.said) : undefined, sealed: r.said && seal.isSealed(r.said) ? true : undefined };
+      said: said ? String(said) : undefined, sealed: r.said && seal.isSealed(r.said) && !said ? true : undefined,
+      secret: secret || undefined, closed: secret && !opened.has(String(r.id)) ? true : undefined, starts: starts.has(String(r.id)) || undefined };
   });
 }
 const shapeOut = x => x && { min: x.min, max: x.max, dmin: x.dmin, dmax: x.dmax, more: x.more };
@@ -291,7 +309,7 @@ const APP_STATE = { aiusage: ['live', 'self', 'The tokens and cost of your AI an
   interactionmetadataview: ['live', '', 'One chain, shown whole, at the History app\'s address followed by its number (administrators)'], ideaduplicates: ['live', 'self', 'Posts with the same title'], ideaorphaned: ['live', 'self', 'Posts linked to no other post'], sourceduplicates: ['live', 'self', 'Users with the same name'], sourceorphaned: ['live', 'self', 'Users with no link and no post'], iconsearch: ['live', 'self', 'The icons users wear as covers, to search'],
   slide: ['waiting', '', WAIT.steps], timelimit: ['waiting', '', WAIT.steps], resetdiscoveries: ['waiting', '', WAIT.steps], syncaddfollower: ['waiting', '', WAIT.steps], snoozingsubscriber: ['waiting', '', WAIT.steps],
   matchpattern: ['waiting', '', WAIT.steps], cleanuppattern: ['waiting', '', WAIT.steps], guestlogin: ['waiting', '', WAIT.steps], nextnext: ['live', '', 'Going on to the next post of a walk, written to the ledger as Start, Next, Skip and Choose'],
-  messenger: ['waiting', '', WAIT.send], eventreminder: ['waiting', '', WAIT.send], reports: ['waiting', '', WAIT.send], notificationlevel: ['waiting', '', WAIT.send], receivedsms: ['waiting', '', WAIT.send], messages: ['waiting', '', WAIT.send],
+  messenger: ['waiting', '', WAIT.send], eventreminder: ['waiting', '', WAIT.send], reports: ['waiting', '', WAIT.send], notificationlevel: ['waiting', '', WAIT.send], receivedsms: ['waiting', '', WAIT.send], messages: ['live', 'self', 'Direct and group messages: each a sealed post limited with ;@ to the members of its chat'],
   paypalinvoice: ['waiting', '', WAIT.pay], paypalwebhook: ['waiting', '', WAIT.pay],
   contacts: ['waiting', '', WAIT.power], emailimporter: ['waiting', '', WAIT.power], loginas: ['waiting', '', WAIT.power], sourcesearchreplace: ['waiting', '', WAIT.power], sourcerandomavatars: ['waiting', '', WAIT.power],
   chatgpt: ['waiting', '', WAIT.ai], claude: ['waiting', '', WAIT.ai], geminiai: ['waiting', '', WAIT.ai], grok: ['waiting', '', WAIT.ai], sora: ['waiting', '', WAIT.ai], allaiagents: ['waiting', '', WAIT.ai], prompt: ['waiting', '', WAIT.ai],
@@ -317,7 +335,7 @@ let statsMemo = { key: '', at: 0, data: null, busy: null }, aboutMemo = { key: '
 let countsMemo = { key: '', data: null };                    // the totals on the ledger page, counted again only when the pulse has moved
 // Where this version stands, as the About page says it: what works, and what the earlier platform did that is still to be
 // connected here. Kept in this one place; move a line from the second list to the first when its piece ships.
-const WORKS = ['reading posts and whole sequences', 'walking a sequence with your steps and answers kept', 'search by words, exact words and the ledger\'s restrictors', 'writing and editing posts', 'photos and videos in posts',
+const WORKS = ['direct and group messages, sealed', 'reading posts and whole sequences', 'walking a sequence with your steps and answers kept', 'search by words, exact words and the ledger\'s restrictors', 'writing and editing posts', 'photos and videos in posts',
   'replies, likes, saves and follows', 'AI apps that answer with your own key, version by version, with their tokens and cost', 'a language referenced on every post that is not in English', 'reports to moderators',
   'sign-in and new accounts by a code', 'the ledger in numbers and chain by chain, live', 'sheets for authors', 'many sites on one ledger'];
 const SOON = ['opening a limited post to the members of its group', 'translations of a post, each a post of its own', 'notifications'];
@@ -638,7 +656,7 @@ const api = {
           WHERE l.type = $1 AND l.post_out = ANY($2) AND l.creator = ANY($3) AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.id`, [T.next, postCols, members])) {
         if (!admin && !ownPost(N(r.post_out))) continue;
         const row = cells.get(N(r.creator)), key = 'p' + r.post_out, cell = row[key] && row[key] !== 1 ? row[key] : {};
-        cell.r = String(r.body || '').trim(); texts.push(cell.r); row[key] = cell;
+        cell.r = sealedBody(r.body) ? '' : String(r.body || '').trim(); texts.push(cell.r); row[key] = cell;
       }
     }
     if (!admin) {                                          // a post by someone else with nothing in it for this author is not a column of theirs
@@ -678,11 +696,12 @@ const api = {
     const [p] = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag, LIMITS]);
     if (!p) return null;
     if (!p.open && !p.granted && Number(p.creator) !== mine && !admin) return { locked: true, hashtag: p.hashtag };
-    const [card] = await present([p]);
-    const nexts = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = $1 AND l.type = $2 ORDER BY l.num NULLS LAST, l.id`, [p.id, T.next, LIMITS]);
-    const prev = await q(`SELECT p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5 OR ${GRANTED('p', '$4')}) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine, admin]);
+    const quick = tab === COUNTS_ONLY;                                              // a glance: only the entries of its menu and their counts
+    const [card] = quick ? [null] : await present([p]);
+    const nexts = quick ? [] : await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = $1 AND l.type = $2 ORDER BY l.num NULLS LAST, l.id`, [p.id, T.next, LIMITS]);
+    const prev = quick ? [] : await q(`SELECT p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5 OR ${GRANTED('p', '$4')}) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine, admin]);
     const marks = (await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND type = $2 AND user_in = ANY($3)`, [p.id, T.mention, [T.single, T.multi, T.text, T.required, T.startUser]])).map(x => Number(x.user_in));
-    const [size] = await q(`SELECT count(DISTINCT id) AS n FROM mench.tree($1, ARRAY[$2]::bigint[])`, [p.id, T.next]);
+    const [size] = quick ? [{ n: 0 }] : await q(`SELECT count(DISTINCT id) AS n FROM mench.tree($1, ARRAY[$2]::bigint[])`, [p.id, T.next]);
     const open = nexts.filter(n => n.open || n.granted || Number(n.creator) === mine || admin), shown = await present(open);
     // The post's own menu, as the ledger lays it out (@IdeationMenu): its entries, in its order, under their own names.
     //   @Quoted "Replies"      the posts that link to this one (its author and administrators: the ledger asks a superpower for it)
@@ -715,6 +734,7 @@ const api = {
     }
     const tabs = menu.filter(e => counts[e.id] > 0).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id],
       closed: every && e.types.length > 0 && e.hidden.length === e.types.length, partly: every && e.hidden.length > 0 && e.hidden.length < e.types.length }));
+    if (quick) return { tabs };
     // an entry is asked for by the handle it has on the ledger today; the names older addresses used still lead to the entry they became
     const OLD = { refs: LEDGER.references, by: LEDGER.replies, activity: K.views }, asked = String(tab || '').toLowerCase(), isAsked = t => t.key.toLowerCase() === asked || t.id === OLD[asked];
     const paging = /^(o?\d{1,18})$/.test(before || '');
@@ -779,7 +799,9 @@ const api = {
     if (!me) return null;
     const [p] = await q(`SELECT id, hashtag, body, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]);
     if (!p || (Number(p.creator) !== me.id && !me.admin)) return null;
-    return { id: Number(p.id), hashtag: p.hashtag, text: named(p.body, await lookup([p.body])).replace(/^\n+/, '') };
+    const text = await bodyFor(p, me);
+    if (text === null) return null;                                                // sealed, and not this reader's to open: an administrator does not edit a sealed post
+    return { id: Number(p.id), hashtag: p.hashtag, text: named(text, await lookup([text])).replace(/^\n+/, '') };
   },
   // The posts a member saved, newest save first.
   async saved(me, before) {
@@ -899,6 +921,7 @@ const api = {
     const evenEmpty = admin ? (await under(LEDGER.evenEmpty)).map(x => x.id) : [];
     const tabs = menu.filter(e => counts[e.id] > 0 || evenEmpty.includes(e.id)).map(e => ({ key: e.handle, id: e.id, name: e.name, cover: e.cover, about: e.about, count: counts[e.id],
       closed: every && e.types.length > 0 && e.hidden.length === e.types.length, partly: every && e.hidden.length > 0 && e.hidden.length < e.types.length }));      // closed: all of it is hidden from others; partly: others see all but the hidden types
+    if (tab === COUNTS_ONLY) return { tabs };                                       // a glance: the entries and how many each holds, nothing more
     // old addresses still lead somewhere: ?tab=following, ?tab=activity and the rest name the entry they became
     const OLD = { first: LEDGER.posts, all: LEDGER.posts, mentions: K.mentions, activity: K.views, following: LEDGER.followings, followers: LEDGER.followers };
     const asked = String(tab || '').toLowerCase(), isAsked = t => t.key.toLowerCase() === asked || t.id === OLD[asked];
@@ -1109,7 +1132,11 @@ const api = {
   async naming(site, body, me) {
     const text = pub.clean(String(body.text || '')).slice(0, 20000);
     if (!text.trim()) return { hashtag: '', words: [], similar: [] };
-    const parsed = await pub.parse(q, text), { words, base } = pub.intentTag(text, parsed.title);
+    const parsed = await pub.parse(q, text);
+    // a post with a limit on it is sealed: its hashtag is made at random when it is written, so its name says nothing about
+    // it, and nothing is looked up from its words
+    if (pub.isLimited(parsed)) return { hashtag: '', sealed: true, words: [], similar: [] };
+    const { words, base } = pub.intentTag(text, parsed.title);
     const hashtag = await pub.freeTag(q, base), found = new Map();
     const take = rows => { for (const p of rows) if (!found.has(p.hashtag) && found.size < 6) found.set(p.hashtag, { hashtag: p.hashtag, title: p.title || '#' + p.hashtag, by: p.author.handle }); };
     // all the words first, then fewer, so the closest posts come before the loosely related ones
@@ -1150,7 +1177,8 @@ const api = {
       const [u] = await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE lower(handle) = lower($1)`, [String(args.user).replace(/^@/, '')]);
       if (!u) return null;
       const bio = String(u.bio || '').trim();
-      return { user: u.handle, name: u.name || u.handle, cover: u.cover || '', bio: bio.length > 280 ? bio.slice(0, 279).trimEnd() + '…' : bio,
+      const groups = ((await api.user(site, u.handle, me, COUNTS_ONLY)) || { tabs: [] }).tabs.filter(t => t.count > 0).map(t => ({ key: t.key, name: t.name, cover: t.cover, count: t.count }));
+      return { user: u.handle, name: u.name || u.handle, cover: u.cover || '', bio: bio.length > 280 ? bio.slice(0, 279).trimEnd() + '…' : bio, groups,
         counts: { ...((await countsOf([u.id], admin)).get(Number(u.id)) || { followers: 0, following: 0, posts: 0 }), mentions: Number((await q(`SELECT count(*) AS n ${api.mentionsOf(admin, mine)}`, [u.id, LIMITS]))[0].n) } };
     }
     if (!args.post) return null;
@@ -1158,7 +1186,8 @@ const api = {
     if (!r) return null;
     if (!r.open && !r.granted && Number(r.creator) !== mine && !admin) return { post: r.hashtag, closed: true };
     const [c] = await present([r]), text = String(c.text || '');
-    return { post: c.hashtag, id: c.id, title: c.title || '#' + c.hashtag, text: text.length > 280 ? text.slice(0, 279).trimEnd() + '…' : text, known: c.known, author: c.author, time: c.time, counts: c.counts, shape: c.shape, files: (c.files || []).slice(0, 1), own: Number(r.creator) === mine || admin };
+    const groups = ((await api.post(site, r.hashtag, me, COUNTS_ONLY)) || { tabs: [] }).tabs.filter(t => t.count > 0).map(t => ({ key: t.key, name: t.name, cover: t.cover, count: t.count }));
+    return { post: c.hashtag, id: c.id, groups, starts: c.starts, secret: c.secret, sealedShut: c.closed, title: c.title || '#' + c.hashtag, text: text.length > 280 ? text.slice(0, 279).trimEnd() + '…' : text, known: c.known, author: c.author, time: c.time, counts: c.counts, shape: c.shape, files: (c.files || []).slice(0, 1), own: Number(r.creator) === mine || admin };
   },
   async peek(site, args, me) {
     const mine = me ? me.id : 0, admin = !!me && ADMINS.has(me.id), what = String(args.what || ''), TOP = 8;
@@ -1276,6 +1305,69 @@ const api = {
     report.memo.set(key + ':' + (post || '') + ':' + (words || ''), { key: beat.v, data });
     if (report.memo.size > 300) report.memo.clear();
     return data;
+  },
+  // Direct and group messages. A message is a post limited with ;@ (Includes Any) to the members of its chat, its author
+  // among them, and to nobody else: no other limit on it. A chat is every such post that names the same members, in the
+  // order they were written. The ;@ lines are the post's own, written on the ledger like any reference; the page does not
+  // show them inside a message. Like every post with a limit, a message is sealed: only its author and the members it
+  // names read its words, and its hashtag is made at random. An AI that a member of the chat asked keeps the chat's limits,
+  // so its answer is in the chat too.
+  async messageSql(me) {
+    const versions = await aiVersionIds();
+    return { sql: `WITH mine AS (SELECT DISTINCT post_in AS id FROM mench.links WHERE type = ${NAMED} AND user_in = $1 AND post_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL),
+      sets AS (SELECT m.id, array_agg(DISTINCT x.user_in ORDER BY x.user_in) AS who FROM mine m JOIN mench.links x ON x.post_in = m.id AND x.type = ${NAMED} AND x.user_in IS NOT NULL AND x.user_out IS NULL AND x.post_out IS NULL GROUP BY m.id),
+      msgs AS (SELECT s.id, s.who FROM sets s JOIN mench.posts p ON p.id = s.id WHERE cardinality(s.who) >= 2 AND (p.creator = ANY(s.who) OR p.creator = ANY($2::bigint[]))
+        AND NOT EXISTS (SELECT 1 FROM mench.links o WHERE o.post_in = s.id AND o.type = ANY($3::bigint[])))`, args: [me.id, versions, LIMITS.filter(t => t !== NAMED)] };
+  },
+  async messageUsers(ids) {
+    return new Map((ids.length ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)`, [ids]) : []).map(u => [Number(u.id), { id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '' }]));
+  },
+  // the member's chats, the latest first, each with its members and its latest message as it reads
+  async conversations(site, me) {
+    if (!me) return null;
+    const m = await api.messageSql(me);
+    const chats = await q(`${m.sql} SELECT who, max(id) AS last, count(*)::int AS n FROM msgs GROUP BY who ORDER BY max(id) DESC LIMIT 200`, m.args);
+    const people = await api.messageUsers([...new Set(chats.flatMap(c => c.who.map(Number)))]);
+    const lasts = chats.length ? await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($1)`, [chats.map(c => c.last)]) : [];
+    const cards = new Map((await present(lasts)).map(c => [String(c.id), c]));
+    return { chats: chats.map(c => { const who = c.who.map(Number), last = cards.get(String(c.last)), others = who.filter(id => id !== me.id).map(id => people.get(id)).filter(Boolean);
+      return { key: others.map(x => x.handle).sort((a, b) => a.localeCompare(b)).join('+'), with: others, count: c.n,
+        last: last ? { hashtag: last.hashtag, by: last.author.handle, time: last.time, text: messageText(last), files: (last.files || []).length } : null }; }) };
+  },
+  // one chat: its members (the reader and the handles given), and its messages, oldest first, 40 at a time going back
+  async conversation(site, me, key, before) {
+    if (!me) return null;
+    const handles = [...new Set(String(key || '').split('+').map(h => h.replace(/^@/, '').trim().toLowerCase()).filter(Boolean))].slice(0, 49);
+    const found = handles.length ? await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = ANY($1)`, [handles]) : [];
+    if (!handles.length || found.length !== handles.length) return { missing: handles.filter(h => !found.some(f => f.handle.toLowerCase() === h)) };
+    const who = [...new Set([me.id, ...found.map(f => Number(f.id))])].sort((a, b) => a - b);
+    const m = await api.messageSql(me), PER = 40, at = /^\d{1,18}$/.test(before || '') ? before : null;
+    const rows = await q(`${m.sql} SELECT ${CARD} FROM mench.posts p WHERE p.id IN (SELECT id FROM msgs WHERE who = $4::bigint[])${at ? ' AND p.id < $5' : ''} ORDER BY p.id DESC LIMIT ${PER + 1}`, [...m.args, who, ...(at ? [at] : [])]);
+    const page = rows.slice(0, PER), cards = (await present(page)).reverse(), people = await api.messageUsers(who);
+    return { key: who.filter(id => id !== me.id).map(id => people.get(id).handle).sort((a, b) => a.localeCompare(b)).join('+'), members: who.map(id => people.get(id)), me: me.id,
+      messages: cards.map(c => ({ id: c.id, hashtag: c.hashtag, time: c.time, by: c.author, title: c.title, text: c.text, known: c.known, files: c.files, closed: c.closed, mine: c.author.id === me.id })),
+      older: rows.length > PER ? String(page[page.length - 1].id) : null };
+  },
+  // a message: the words and files as typed, then a ;@ line for every member of the chat, the sender first. Published as
+  // any post is (publish seals it, since it carries a limit), with no language added: a chat says nothing it need not say.
+  async sendMessage(site, me, body) {
+    const to = [...new Set((Array.isArray(body.to) ? body.to : String(body.to || '').split('+')).map(h => String(h).replace(/^@/, '').trim()).filter(Boolean).map(h => h.toLowerCase()))];
+    if (!to.length) throw new pub.Say('Choose who the message is for');
+    if (to.length > 49) throw new pub.Say('A chat holds 50 members at most');
+    const found = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = ANY($1)`, [to]);
+    const missing = to.filter(h => !found.some(f => f.handle.toLowerCase() === h));
+    if (missing.length) throw new pub.Say('@' + missing[0] + ' is not on Mench');
+    const away = await social.hidden(me);
+    const shut = found.find(f => away.has(Number(f.id)));
+    if (shut) throw new pub.Say('You cannot message @' + shut.handle + ': one of you has muted or blocked the other');
+    const files = (Array.isArray(body.files) ? body.files : []).map(h => String(h).replace(/^@/, '')).filter(h => /^[A-Za-z0-9]{1,60}$/.test(h)).slice(0, 10);
+    const words = pub.clean(String(body.text || '')).replace(/\s+$/, '');
+    if (!words.trim() && !files.length) throw new pub.Say('Write something, or add a photo or a video');
+    if (words.length > 8000) throw new pub.Say('That is too long for one message: 8,000 characters at most');
+    const members = [me.handle, ...found.filter(f => Number(f.id) !== me.id).map(f => f.handle)];
+    const text = [words.trim() ? words : '', ...files.map(h => '@' + h), ...members.map(h => ';@' + h)].filter(Boolean).join('\n');
+    await social.guard(me, text);
+    return pub.publish(pool, q, { site, me, text, language: 'en' });
   },
   async tree(site, tag, me) {
     const mine = me ? me.id : 0, admin = !!me && ADMINS.has(me.id);
@@ -1522,6 +1614,7 @@ async function aboutText(site, where) {
     `A post is open to everyone unless it is limited. A limit is a mark in front of a name, written on the post and kept in the open: anyone can see that a post is limited and by what, without seeing what it says.`,
     L.length ? `| Mark | Name | User | Posts limited this way | Who may read |\n|---|---|---|---|---|\n` + L.map(x => `| \`${cell(x.mark)}\` | ${cell(x.name)} | @${x.handle} | ${n(x.count)} | ${means[x.mark] || ''} |`).join('\n') : '',
     (a.grant ? `\`${a.grant.mark}\` ${a.grant.name} (@${a.grant.handle}) names one member who may open a limited post whatever its limits. ` : '') + `Today a limited post opens to its author, to the members it names that way, and to the site's administrators; opening it to the members of its groups is the next piece.`,
+    `A post with a limit on it is sealed: its words, and the words on its links, are written encrypted under its author's own key, and only its author and the people its limits name (by ;@, _@, or a group they are under) can read them, administrators included. Its hashtag is made at random. Direct and group messages (/messages) are such posts: limited with ;@ to the members of the chat, and their photos and videos are sealed too.`,
     `Contact details (an email, a phone number) are encrypted before they are written, under the member's own key` + (a.sealed ? `: ${n(a.sealed)} are sealed on this ledger` : '') + `. Who viewed a post is shown to its author; what a member viewed is shown to that member. Sign-in is a six-digit code, with no passwords.`,
     `## Search`,
     `Words find what holds them all. \`"exact words"\` finds them side by side. \`-word\` leaves out whatever holds it. \`@name\` or \`#name\` at the start looks at users only or posts only. The restrictors narrow a search as they limit a post: \`:@name\` (all), \`;@name\` (any), \`,@name\` (none), \`.@name\` (not all) keep only what belongs to those users (the people under them, and the posts that reference them or that they wrote); with \`#\` they keep the posts joined to a post. Search: ${where}/search`,
@@ -1655,6 +1748,50 @@ const { sealContacts, contactCounts } = require('./db/seal_contacts');
 const EMAIL = 3288, PHONE = 4783;                       // the fields a member's email and phone are stored under
 let keyring = null;
 async function keys() { return keyring || (keyring = await seal.openKeyring(q, process.env.MENCH_SECRET)); }
+
+/* ---------- sealed posts: a post with a limit on it, and every direct or group message ---------- */
+// A post that carries any of the limits is written sealed (publish.js): its words are one sealed value on the ledger,
+// under its author's own key, the way an email or a phone number is. They are opened on the server, for one reader at a
+// time, and only for its author and the members it names, with ;@ (Includes Any) or _@ (Admin User), by their own user.
+// Administrators see that it is there, and who it names, but not what it says. Who is reading is known for the whole of
+// a request (reader below), so every list that shows posts opens the ones this reader may read and no others.
+const { AsyncLocalStorage } = require('async_hooks');
+const reader = new AsyncLocalStorage(), readerNow = () => (reader.getStore() || {}).me || null;
+const ASKED_PLAIN = new Set(['asked, with their own key']);    // the words an AI answer names its asker with: fixed, and read by the code, so never sealed
+const keyCache = new Map();
+async function authorKey(id, create) {
+  const k = String(id), had = keyCache.get(k);
+  if (had) return had;
+  const key = await seal.memberKey(q, await keys(), Number(id), create);
+  if (key) { if (keyCache.size > 2000) keyCache.clear(); keyCache.set(k, key); }
+  return key;
+}
+const sealedBody = v => typeof v === 'string' && v.startsWith('enc:1:') && seal.isSealed(v);
+// Which of these posts this member may open, by the post's own links: the ones they wrote, and the ones that name them.
+async function mayOpen(rows, me) {
+  const out = new Set();
+  if (!me || !rows.length) return out;
+  for (const r of rows) if (Number(r.creator) === me.id) out.add(String(r.id));
+  const ids = rows.filter(r => !out.has(String(r.id))).map(r => r.id);
+  if (ids.length) for (const r of await q(`SELECT p.id FROM mench.posts p WHERE p.id = ANY($1) AND ${GRANTED('p', '$2')}`, [ids, me.id])) out.add(String(r.id));
+  return out;
+}
+async function openSealed(authorId, field, value) {
+  try { const key = await authorKey(authorId, false); return key ? seal.open(key, field, Number(authorId), value) : null; } catch (e) { return null; }
+}
+// The words of posts, opened for this reader where they may read them: row id → text (a post that is not sealed is as it is;
+// one this reader may not open answers null).
+async function bodiesFor(rows, me = readerNow()) {
+  const out = new Map(), sealedRows = rows.filter(r => sealedBody(r.body)), may = await mayOpen(sealedRows, me);
+  for (const r of rows) out.set(String(r.id), sealedBody(r.body) ? (may.has(String(r.id)) ? await openSealed(r.creator, 'post', r.body) : null) : r.body);
+  return out;
+}
+// one post's words for the server's own use on a reader's behalf (an AI asked by them, the editor of its author)
+const bodyFor = async (row, me) => (await bodiesFor([row], me)).get(String(row.id));
+pub.sealWith({ limits: LIMITS, plain: ASKED_PLAIN, isSealed: v => sealedBody(v),
+  body: async (author, text) => seal.seal(await authorKey(author, true), 'post', Number(author), text),
+  value: async (author, text) => seal.seal(await authorKey(author, true), 'link', Number(author), text),
+  openValue: async (author, value) => { const v = await openSealed(author, 'link', value); if (v === null) throw new Error('not opened'); return v; } });
 
 // Who signs in with this email or phone number, and where a member can be reached. Values are opened only for these two purposes.
 async function findMember(contact) {
@@ -1839,19 +1976,19 @@ async function signup(site, body, ip) {
 // Managing users, posts and links by hand (manage.js). The users this code finds by id are kept from being removed there.
 const HELD = new Set([...Object.values(LEDGER), ...Object.values(WORDS), ...CHAIN_FIELD.keys(), ...Object.values(pub.KIND), ...Object.values(T), ...LIMITS, HOME.id, GUEST, ACTIVE, ANIMALS, EMAIL, PHONE, APPS_HOME, pub.POST, pub.VOID, pub.INCLUDE].filter(Boolean));
 const manage = require('./manage')({ pool, q, pub, seal, under, legend, freeHandle, holds: id => HELD.has(id),
-  sourceOf: async id => { const [p] = await q(`SELECT body FROM mench.posts WHERE id = $1`, [id]); return p ? named(p.body, await lookup([p.body])).replace(/^\n+/, '') : ''; } });
+  sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED });      // like, save, follow, subscribe, mute, block, report
 const ai = require('./ai')({ pool, q, pub, seal, keys, LIMITS, OPEN, log: m => console.log(m),
   media: { read: (...a) => media.read(...a), shrink: (...a) => media.shrink(...a), frames: (...a) => media.frames(...a) },      // made further down: asked for when an answer is written
   // a picture an AI made: kept like a member's, and written as a file user by the AI version that made it
-  keepFile: async (site, by, bytes) => { const kept = await media.takeBytes(bytes, 'https://' + site.host + await pathOf('Media')), as = await fileUser(site, { id: by.id }, kept); beat.at = 0; return { ...as, url: kept.url, kind: kept.kind }; },
+  keepFile: async (site, by, bytes, sealed) => { if (sealed) await keys(); const kept = await media.takeBytes(bytes, 'https://' + site.host + await pathOf('Media'), sealed ? { name: sha => seal.fileName(keyring, sha), key: name => seal.fileKey(keyring, name) } : null), as = await fileUser(site, { id: by.id }, kept); beat.at = 0; return { ...as, url: kept.url, kind: kept.kind }; },
   filesOf: async postId => {                                  // the photos and videos a post shows, in the order it references them
     const ids = [...new Set((await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL ORDER BY id`, [postId])).map(r => Number(r.user_in)))];
     const files = await filesAmong(ids);
     return ids.filter(id => files.has(id)).map(id => files.get(id));
   },
   context: (site, me, text, postId) => aiContext(site, me, text, postId),
-  settings: () => quietIds() });      // a member's own connection to an AI app, and its answers
+  settings: () => quietIds(), openBody: (row, me) => bodyFor(row, me) });      // a member's own connection to an AI app, and its answers
 for (const id of [...Object.values(social.TYPE), 12700]) HELD.add(id);     // the types those presses write are users the site reads by id, so they stay
 const looked = new Map();                                  // searches and suggestions: 240 a minute from one address
 function mayLook(ip, now = Date.now()) {
@@ -1861,6 +1998,15 @@ function mayLook(ip, now = Date.now()) {
   return ++l.n <= 240;
 }
 const posted = new Map();
+// Messages have a limit of their own: a conversation goes faster than posting. 300 an hour for one member.
+const messaged = new Map();
+function mayMessage(id, now = Date.now()) {
+  const log = (messaged.get(id) || []).filter(t => now - t < 3600000);
+  if (log.length >= 300) return false;
+  if (messaged.size > 5000) messaged.clear();
+  messaged.set(id, [...log, now]);
+  return true;
+}
 function mayPost(id, now = Date.now()) {
   const log = (posted.get(id) || []).filter(t => now - t < 3600000);
   if (log.length >= 30) return false;
@@ -1894,7 +2040,8 @@ async function fileUser(site, me, kept) {
     if (!group) throw new Error('the ledger has no user ' + FILE_KIND[kept.kind]);
     let handle = '', len = 12;
     do { handle = group.handle + kept.sha.slice(0, len); len += 4; } while (len <= 64 && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [handle])).length);
-    const about = kept.type + (kept.wide ? ', ' + kept.wide + ' \u00d7 ' + kept.high : '') + ', ' + sizeSaid(kept.bytes) + '\nSHA-256 ' + kept.sha;
+    const about = kept.sealed ? kept.type + ', sealed: it opens only for those who may read a post that shows it'
+      : kept.type + (kept.wide ? ', ' + kept.wide + ' \u00d7 ' + kept.high : '') + ', ' + sizeSaid(kept.bytes) + '\nSHA-256 ' + kept.sha;
     const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, 12274, '@' + handle + '\n' + kept.url + '\n' + group.name + ' ' + kept.sha.slice(0, 8) + '\n' + about]);
     await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, pub.INCLUDE, FILE_KIND[kept.kind], id]);
     await client.query('COMMIT');
@@ -1902,6 +2049,7 @@ async function fileUser(site, me, kept) {
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
 }
 // The files among these users: id → { handle, url, kind }.
+const COUNTS_ONLY = '\u0000counts';                         // api.user and api.post asked for their menu's counts alone (a glance)
 const report = { memo: new Map() };                           // the pages of api.report, until the pulse moves
 let tofollowMemo = { at: 0, rows: null };                      // the members most followed, the same for every reader, read again every five minutes
 const aiContext = (...a) => api.aiAround(...a);
@@ -1916,12 +2064,27 @@ async function leadsOf(cards, mine, admin) {
   for (const r of rows) { const k = String(r.at); if (!by.has(k)) by.set(k, []); if (by.get(k).length < 8) by.get(k).push({ hashtag: r.hashtag, title: named(r.title || '', names) || '#' + r.hashtag }); }
   return cards.map(c => by.has(String(c.id)) ? { ...c, leads: by.get(String(c.id)) } : c);
 }
+// A message's words as its chat shows them: the lines that only say who it is for (;@member) are left out.
+const messageText = c => String(c.text || '') === '' && !c.title ? '' : [c.title, c.text].filter(x => x !== undefined && x !== null && x !== '').join('\n').split('\n').filter(l => !/^\s*;@[A-Za-z0-9_]+\s*$/.test(l)).join('\n').trim();
+// The users that stand for AI versions, whose answers in a chat belong to it: read again when the ledger moves.
+let aiVersionMemo = { key: '', ids: [] };
+async function aiVersionIds() {
+  if (aiVersionMemo.key === beat.v) return aiVersionMemo.ids;
+  const ids = [];
+  for (const a of await ai.apps()) if (a.service) for (const v of await ai.versions(a)) ids.push(v.id);
+  aiVersionMemo = { key: beat.v, ids };
+  return ids;
+}
+// A file's address as a page reads it: a sealed one is read from the site the reader is on (its address on the ledger names
+// the site it was sent from), so a member's own sign-in comes with the request.
+const SEALED_FILE = /^https:\/\/[^/]+(\/[A-Za-z0-9_-]+\/s[0-9a-f]{64}\.(jpg|png|gif|webp|mp4|mov|webm))$/;
+const fileUrl = url => { const m = SEALED_FILE.exec(String(url || '')); return m ? m[1] : url; };
 async function filesAmong(ids) {
   const out = new Map();
   if (!ids.length) return out;
   for (const r of await q(`SELECT u.id, u.handle, u.cover, (SELECT k.user_in FROM mench.links k WHERE k.user_in = ANY($2) AND k.user_out = u.id AND k.type = $3 AND k.post_in IS NULL AND k.post_out IS NULL ORDER BY k.id LIMIT 1) AS kind
     FROM mench.users u WHERE u.id = ANY($1) AND u.cover ~ '^https://'`, [ids, Object.values(FILE_KIND), pub.INCLUDE]))
-    if (r.kind) out.set(Number(r.id), { handle: r.handle, url: r.cover, kind: Number(r.kind) === FILE_KIND.video ? 'video' : 'photo' });
+    if (r.kind) out.set(Number(r.id), { handle: r.handle, url: fileUrl(r.cover), kind: Number(r.kind) === FILE_KIND.video ? 'video' : 'photo', sealed: SEALED_FILE.test(r.cover) || undefined });
   return out;
 }
 const edited = new Map();                                  // a member's own changes by hand (their profile, their posts removed): 30 an hour, as for posts
@@ -2058,6 +2221,26 @@ http.createServer(async (req, res) => {
     }
     // A photo or a video kept in a bucket that does not hand its files out: the reader is passed on to it for an hour.
     const mediaAt = await pathOf('Media') + '/';
+    if (url.startsWith(mediaAt) && media.SEALED_NAME.test(url.slice(mediaAt.length)) && (req.method === 'GET' || req.method === 'HEAD')) {
+      // a sealed file: opened only for a member who sent it, or who may read a post that shows it
+      const name = url.slice(mediaAt.length), me = pool && /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null;
+      const no = (code, say) => { res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end(say); };
+      if (!me) return no(401, 'Sign in to see this');
+      const [f] = await q(`SELECT u.id, u.creator FROM mench.users u WHERE u.cover LIKE '%/' || $1 AND ${IS_FILE} LIMIT 1`, [name]);
+      const may = f && (Number(f.creator) === me.id || (await q(`SELECT 1 FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL
+        AND (p.creator = $2 OR ${GRANTED('p', '$2')} OR ${OPEN.replace('$L', '$3')}) LIMIT 1`, [f.id, me.id, LIMITS])).length > 0);
+      if (!may) return no(404, 'Not found');
+      await keys();
+      const got = await media.openSealedFile(name, req.headers.range, b => seal.fileKey(keyring, b)).catch(() => null);
+      if (!got) return no(404, 'Not found');
+      if (got.bad) { res.writeHead(416, { 'content-range': 'bytes */' + got.size }); return res.end(); }
+      const head = { 'content-type': got.type, 'content-length': got.end - got.start + 1, 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff' };
+      if (got.ranged) head['content-range'] = 'bytes ' + got.start + '-' + got.end + '/' + got.size;
+      res.writeHead(got.ranged ? 206 : 200, head);
+      if (req.method === 'HEAD') { got.stream.destroy(); return res.end(); }
+      got.stream.on('error', () => res.destroy());
+      return got.stream.pipe(res);
+    }
     if (url.startsWith(mediaAt) && (req.method === 'GET' || req.method === 'HEAD')) {
       const at = await media.where(url.slice(mediaAt.length)).catch(() => null);
       if (!at) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end('Not found'); }
@@ -2098,6 +2281,7 @@ http.createServer(async (req, res) => {
       if (url === '/api/test-message') { const t = await testMessage(u.searchParams.get('channel')); return t === undefined ? json(res, 404, { error: 'No such address' }) : json(res, 200, t); }
       if (!pool) return json(res, 503, { error: 'The database is not connected yet' });
       const me = /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null;
+      reader.enterWith({ me });                                                       // who is reading, for every sealed post this request opens
       if (req.method === 'POST' && url === '/api/media') {                             // a photo or a video: the file itself is the body of the request
         const refuse = (code, error) => { req.resume(); return json(res, code, { ok: false, error }); };
         if (req.headers['x-mench'] !== 'upload' || req.headers['sec-fetch-site'] === 'cross-site') return refuse(400, 'Send the file from this site');
@@ -2105,10 +2289,13 @@ http.createServer(async (req, res) => {
         if (!media.on) return refuse(503, 'Uploads are not set up on this server');
         if (!mayUpload(me.id)) return refuse(429, 'That is a lot of files. Wait a while and try again');
         try {
-          const kept = await media.take(req, 'https://' + site.host + await pathOf('Media')), as = await fileUser(site, me, kept);
+          // ?sealed=1: a file sent in a message, kept sealed (see media.takeSealed)
+          const at = 'https://' + site.host + await pathOf('Media'), sealing = u.searchParams.get('sealed') === '1' ? { name: sha => seal.fileName(keyring, sha), key: name => seal.fileKey(keyring, name) } : null;
+          if (sealing) await keys();
+          const kept = sealing ? await media.takeSealed(req, at, sealing) : await media.take(req, at), as = await fileUser(site, me, kept);
           if (as.created) beat.at = 0;
           console.log('[media] member ' + me.id + ' sent a ' + kept.kind + ' of ' + kept.bytes + ' bytes: ' + kept.name + (as.created ? ', written as user ' + as.id : ', which is user ' + as.id + ' already'));
-          return json(res, 200, { ok: true, handle: as.handle, created: as.created, url: kept.url, kind: kept.kind, bytes: kept.bytes });
+          return json(res, 200, { ok: true, handle: as.handle, created: as.created, url: fileUrl(kept.url), kind: kept.kind, bytes: kept.bytes, sealed: kept.sealed || undefined });
         } catch (e) { if (e instanceof media.Refuse) return json(res, e.status, { ok: false, error: e.say }); throw e; }
       }
       if (req.method === 'POST') {
@@ -2130,6 +2317,20 @@ http.createServer(async (req, res) => {
             beat.at = 0;                                                             // the server's own write: read the pulse again for the very next answer
             console.log('[post] member ' + me.id + ' ' + (edit ? 'changed' : 'published') + ' #' + done.hashtag + ' in ' + done.chains + ' chains');
             if (!edit) { try { done.asks = await ai.wake(site, me, done); } catch (e) { console.error('[ai] ' + quiet(e)); } }      // an AI app the author is connected to, referenced in the post, answers it; the reader does not wait
+            return json(res, 200, { ok: true, ...done });
+          } catch (e) {
+            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
+            throw e;
+          }
+        }
+        if (url === '/api/messages') {                                               // a direct or group message: a sealed post limited to the members of its chat
+          if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
+          if (!mayMessage(me.id)) return json(res, 429, { ok: false, error: 'That is a lot of messages in one hour. Try again a little later' });
+          try {
+            const done = await api.sendMessage(site, me, body);
+            beat.at = 0;
+            console.log('[message] member ' + me.id + ' sent #' + done.hashtag + ' in ' + done.chains + ' chains' + (done.sealed ? ', sealed' : ''));
+            try { done.asks = await ai.wake(site, me, done); } catch (e) { console.error('[ai] ' + quiet(e)); }      // an AI a member of the chat is connected to, referenced in it, answers in the chat
             return json(res, 200, { ok: true, ...done });
           } catch (e) {
             if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
@@ -2240,13 +2441,14 @@ http.createServer(async (req, res) => {
         }
       }
       if (name === 'mine') return json(res, 200, await social.mine(me, String(arg('ids') || '').split(',')));
-      if (name === 'reports') { try { return json(res, 200, await social.reports(me, lookup, named, TITLE)); } catch (e) { if (e instanceof social.Refuse) return json(res, 403, { error: e.message }); throw e; } }
+      if (name === 'reports') { try { return json(res, 200, await social.reports(me, lookup, named, TITLE, bodiesFor)); } catch (e) { if (e instanceof social.Refuse) return json(res, 403, { error: e.message }); throw e; } }
       if (name === 'saved' && !me) return json(res, 401, { error: 'Sign in first' });
       const out = url === '/ledger.json' ? await api.ledger()
         : name === 'saved' ? await api.saved(me, arg('before'))
         : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'ai' && rest[0] === 'usage' ? await ai.spent(me).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await api.feed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
+        : name === 'messages' ? (me ? (rest[0] ? await api.conversation(site, me, rest[0], arg('before')) : await api.conversations(site, me)) : { signin: true })
         : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'report' ? await api.report(site, rest[0], { post: arg('post'), q: arg('q') }, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me) : name === 'discover' ? await api.discover(site, rest.join('/'), me)
         : name === 'chains' ? await api.chains(site, me, arg)
         : name === 'sheet' ? await api.sheet(site, rest.join('/'), me)

@@ -21,9 +21,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { explore: 'Search', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage' };
+  const APP_VIEWS = { explore: 'Search', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['explore', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['explore', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
@@ -151,16 +151,116 @@
   });
   // minimal (Focus, one post at a time): only what the reader reads. A line that only wires the post (a reference with a
   // mark in front of it, such as +@Name, or a reference standing alone) is left out; its photos and videos still show.
+  /* ---------- messages ---------- */
+  const chatDraft = new Map(), chatState = { key: '', bottom: true, files: [] };
+  const people = list => list.map(u => esc(u.name || u.handle)).join(', ');
+  const chatHref = key => urlOf('messages') + '/' + key.split('+').map(encodeURIComponent).join('+');
+  async function chatList() {
+    const r = await get('/api/messages');
+    const head = appHead('Messages', '<button type="button" class="btn small" data-chatnew>New message</button>');
+    const intro = '<p class="note dim">' + icon('lock') + ' A message is a post limited with <code>;@</code> to the people in its chat, and sealed on the ledger: only they can read it.</p>';
+    const start = '<form class="chatnew" data-chatto hidden><label for="chatto">To</label><input id="chatto" name="to" list="chattolist" autocomplete="off" placeholder="@handle, @another for a group" aria-describedby="chattosay"><datalist id="chattolist"></datalist>'
+      + '<button class="btn small">Open the chat</button><p class="dim" id="chattosay" aria-live="polite"></p></form>';
+    if (!r || !r.chats) return head + intro + start + empty('Your messages could not be read', 'Try again in a moment.');
+    return head + intro + start + (r.chats.length ? '<ul class="chats">' + r.chats.map(c => {
+      const who = c.with.length ? c.with : [{ handle: ME.handle, name: ME.name }], last = c.last;
+      return '<li><a href="' + esc(chatHref(c.key)) + '"><span class="chatav' + (who.length > 1 ? ' many' : '') + '">' + who.slice(0, 2).map(u => avatar(u)).join('') + '</span><span class="chatmid"><b>' + people(who) + '</b><small>'
+        + (last ? (last.by === ME.handle ? 'You: ' : who.length > 1 ? '@' + esc(last.by) + ': ' : '') + esc((last.text || (last.files ? 'A photo or a video' : '')).replace(/\s+/g, ' ').slice(0, 90)) : '') + '</small></span><span class="dim chatwhen">' + (last ? ago(last.time) : '') + '</span></a></li>'; }).join('') + '</ul>'
+      : empty('No messages yet', 'Press New message, name one person or several, and write. Only the people you name will read it.'));
+  }
+  async function chatPage(key) {
+    const before = new URLSearchParams(location.search).get('before') || '';
+    const r = await get('/api/messages/' + key.split('+').map(encodeURIComponent).join('+') + (/^\d{1,18}$/.test(before) ? '?before=' + before : ''));
+    const back = '<a class="btn line small" href="' + urlOf('messages') + '" aria-label="All your chats">' + icon('arrow-left') + ' All chats</a>';
+    if (!r || r.missing) return appHead('Messages', back) + empty('That chat cannot be opened', r && r.missing ? '@' + r.missing.join(', @') + ' is not on Mench.' : 'Try again in a moment.');
+    const others = r.members.filter(u => u.id !== ME.id), group = others.length > 1;
+    document.title = (others.length ? others.map(u => u.name || u.handle).join(', ') : ME.name) + ' | ' + W('Messages');
+    if (chatState.key !== r.key) { chatState.key = r.key; chatState.bottom = true; chatState.files = []; }
+    if (r.key !== key && location.pathname !== chatHref(r.key)) history.replaceState(null, '', chatHref(r.key) + location.search);
+    ready = () => { const box = $('chatbox'); if (box) { box.value = chatDraft.get(r.key) || ''; chatGrow(box); } drawChatFiles(); if (chatState.bottom) window.scrollTo(0, document.documentElement.scrollHeight); };
+    const msg = m => {
+      const body = rich((m.title ? m.title + '\n' : '') + String(m.text || ''), m.known, m.files, 'chat');
+      return '<li class="msg' + (m.mine ? ' own' : '') + '" data-mid="' + esc(m.hashtag) + '">' + (group && !m.mine ? '<a class="msgav" href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + avatar(m.by) + '</a>' : '')
+        + '<div class="bubble">' + (group && !m.mine ? '<b class="msgby">' + esc(m.by.name || m.by.handle) + '</b>' : '')
+        + (m.closed ? '<p class="dim">' + icon('lock') + ' Sealed</p>' : body.html + mediaOf({ files: body.media }, body.media))
+        + '<a class="msgwhen" href="/' + esc(m.hashtag) + '" title="' + esc(new Date(m.time).toLocaleString()) + '">' + ago(m.time) + '</a></div></li>';
+    };
+    return appHead('Messages', back)
+      + '<div class="chathead">' + others.slice(0, 4).map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u) + '</a>').join('') + '<div><b>' + (others.length ? people(others) : 'Notes to yourself') + '</b><small class="dim">'
+        + icon('lock') + ' Sealed: only ' + (others.length ? 'you and ' + (group ? 'these ' + others.length + ' people' : '@' + esc(others[0].handle)) : 'you') + ' can read this chat</small></div></div>'
+      + (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(r.key)) + '?before=' + esc(r.older) + '">Earlier messages</a></p>' : '')
+      + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(r.key)) + '">The latest messages</a></p>' : '')
+      + (r.messages.length ? '<ol class="msgs">' + r.messages.map(msg).join('') + '</ol>' : '<p class="dim chatfirst">Nothing here yet. Write the first message.</p>')
+      + '<form class="chatsend" data-chatsend="' + esc(r.key) + '"><div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="A photo or a video" aria-label="Add a photo or a video">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>'
+      + '<textarea id="chatbox" rows="1" placeholder="A message" aria-label="A message to ' + esc(others.length ? people(others) : 'yourself') + '"></textarea><button class="btn small">Send</button></div><p class="dim" data-msg aria-live="polite"></p></form>';
+  }
+  const chatGrow = box => { box.style.height = 'auto'; box.style.height = Math.min(220, box.scrollHeight + 2) + 'px'; };
+  function drawChatFiles() {
+    const at = $('chatfiles'); if (!at) return;
+    at.innerHTML = chatState.files.map((f, i) => '<span class="chatf">' + (f.kind === 'video' ? icon('film') : '<img src="' + esc(f.url) + '" alt="">') + (f.busy ? '<i>' + Math.round(f.busy * 100) + '%</i>' : '') + '<button type="button" data-chatunf="' + i + '" aria-label="Take it out">' + icon('times') + '</button></span>').join('');
+  }
+  window.addEventListener('scroll', () => { if (route()[0] === 'messages') chatState.bottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 80; }, { passive: true });
+  document.addEventListener('input', e => { if (e.target.id === 'chatbox') { chatDraft.set(chatState.key, e.target.value); chatGrow(e.target); } });
+  document.addEventListener('keydown', e => { if (e.target.id === 'chatbox' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); } });
+  document.addEventListener('click', e => {
+    const nw = e.target.closest('[data-chatnew]'); if (nw) { const f = document.querySelector('[data-chatto]'); if (f) { f.hidden = !f.hidden; if (!f.hidden) $('chatto').focus(); } return; }
+    const un = e.target.closest('[data-chatunf]'); if (un) { chatState.files.splice(Number(un.dataset.chatunf), 1); drawChatFiles(); return; }
+  });
+  let chatToTimer = 0;
+  document.addEventListener('input', e => {
+    if (e.target.id !== 'chatto') return;
+    clearTimeout(chatToTimer);
+    const last = e.target.value.split(/[\s,]+/).pop().replace(/^@/, '');
+    if (!last) return;
+    chatToTimer = setTimeout(async () => { const got = await ask('/api/suggest?sign=%40&q=' + encodeURIComponent(last)), list = $('chattolist'), before = e.target.value.replace(/[^\s,]*$/, '');
+      if (got && list) list.innerHTML = got.map(x => '<option value="' + esc(before + '@' + x.name) + '">' + esc(x.title || '') + '</option>').join(''); }, 150);
+  });
+  document.addEventListener('submit', e => {
+    const f = e.target; if (!f.matches('[data-chatto]')) return;
+    e.preventDefault();
+    const handles = [...new Set(f.to.value.split(/[\s,+]+/).map(h => h.replace(/^@/, '').trim()).filter(h => /^[A-Za-z0-9_]{1,80}$/.test(h)))];
+    if (!handles.length) { $('chattosay').textContent = 'Name one person, or several for a group: @handle, @another'; return; }
+    go(chatHref(handles.sort((a, b) => a.localeCompare(b)).join('+')));
+  });
+  document.addEventListener('change', async e => {
+    if (e.target.id !== 'chatfile') return;
+    const files = [...e.target.files]; e.target.value = '';
+    for (const file of files) {
+      const kind = /^video\//.test(file.type) ? 'video' : 'photo', item = { kind, url: kind === 'photo' ? URL.createObjectURL(file) : '', busy: 0.01 };
+      chatState.files.push(item); drawChatFiles();
+      const r = await sendFile(await smaller(file), part => { item.busy = Math.max(0.01, part); drawChatFiles(); }, true);
+      item.busy = 0;
+      if (!r.ok) { chatState.files.splice(chatState.files.indexOf(item), 1); toast(r.error || 'That file could not be sent'); }
+      else { item.handle = r.handle; item.url = item.url || r.url; }
+      drawChatFiles();
+    }
+  });
+  document.addEventListener('submit', async e => {
+    const f = e.target; if (!f.matches('[data-chatsend]')) return;
+    e.preventDefault();
+    const box = $('chatbox'), btn = f.querySelector('button.btn:not(.chatadd)'), say = f.querySelector('[data-msg]');
+    if (btn.disabled) return;
+    if (chatState.files.some(x => x.busy)) { say.textContent = 'Wait for the files to finish sending'; return; }
+    const text = box.value, files = chatState.files.filter(x => x.handle).map(x => x.handle);
+    if (!text.trim() && !files.length) return;
+    btn.disabled = true; say.textContent = '';
+    try {
+      const r = await post('/api/messages', { to: f.dataset.chatsend.split('+').filter(Boolean).length ? f.dataset.chatsend.split('+') : [ME.handle], text, files });
+      if (!r.ok) { say.textContent = r.error || 'That did not go through'; return; }
+      box.value = ''; chatDraft.delete(chatState.key); chatState.files = []; chatState.bottom = true;
+      render();
+    } catch (err) { say.textContent = 'That did not reach the server. Try again'; } finally { btn.disabled = false; }
+  });
   function rich(text, known, files, minimal) {              // known: the references the ledger resolved; without it every name is linked. files: the post's photos and videos
     const real = known ? new Set(known) : null, byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [];
     let group = [];
     const flush = () => { if (group.length) { out.push(mediaBlock(group)); group = []; } };
     for (const line of String(text || '').split('\n')) {
       const t = line.trim(), m = /^@([A-Za-z0-9]{1,80})(?:\s|$)/.exec(t), f = m && byHandle.get(m[1].toLowerCase());
-      if (f && f.handle && !placed.has(f.handle)) { placed.add(f.handle); group.push(f); continue; }
+      if (f && f.handle && !placed.has(f.handle)) { placed.add(f.handle); group.push(minimal === 'chat' ? { ...f, handle: '' } : f); continue; }      // in a chat a photo is shown without the user that stands for it
       if (MEDIA.test(t)) { group.push({ url: t, kind: isVideo(t) ? 'video' : 'photo', handle: '', says: '' }); continue; }
       if (!t && group.length) continue;                      // a blank line between two of them keeps them together
-      if (minimal && /^([+\-!?:;.,|=_~^*][@#][A-Za-z0-9]|[@#][A-Za-z0-9._]+$)/.test(t)) continue;
+      if (minimal === 'chat' ? /^;@[A-Za-z0-9_]+$/.test(t) : minimal && /^([+\-!?:;.,|=_~^*][@#][A-Za-z0-9]|[@#][A-Za-z0-9._]+$)/.test(t)) continue;      // a chat leaves out only the lines that say who it is for
       flush();
       out.push('<p>' + esc(line).replace(/(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9][A-Za-z0-9._]{0,80})/g, (all, lead, prefix, sign, typed) => {
         const name = typed.replace(/[._]+$/, ''), tail = typed.slice(name.length);     // a full stop after a name belongs to the sentence
@@ -179,7 +279,7 @@
       + (p.via ? '<div class="ctx">' + via(p.via) + '</div>' : '')
       + (p.sealed ? '<div class="val dim">' + icon('lock') + ' Sealed</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the user
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p) + (p.pinned ? ' · Pinned' : '') + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div>'
-      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + mediaOf(p, body.media)
+      + '<div class="text"><p class="t">' + (p.locked || p.secret ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + (p.closed ? '<p class="dim">Sealed: only its author and the people it names can read it.</p>' : body.html) + '</div>' + mediaOf(p, body.media)
       // what it leads on to, by title: an AI's answer shows the ideas it was divided into, each a post of its own
       + (p.leads && p.leads.length ? '<ol class="leads">' + p.leads.map(x => '<li><a class="tag" href="/' + esc(x.hashtag) + '">' + esc(x.title) + '</a></li>').join('') + '</ol>' : '')
       + (bare === true || p.locked ? '' : actsOf(p))
@@ -231,7 +331,7 @@
     const s = shape || { min: next + 1, max: next + 1, dmin: 0, dmax: 0 }, steps = s.min === s.max ? n(s.min) : n(s.min) + ' to ' + n(s.max), picks = s.dmax ? ', ' + (s.dmin === s.dmax ? n(s.dmin) : n(s.dmin) + ' to ' + n(s.dmax)) + (s.dmax === 1 ? ' choice' : ' choices') : '';
     return '<button type="button" class="actb seq" data-seq="' + esc(tag) + '" aria-label="' + steps + (s.max === 1 ? ' idea' : ' ideas') + ' to discover' + picks + (s.more ? ', and more' : '') + '. See the tree" title="' + esc(W('TreeMap')) + ': ' + steps + ' ideas' + picks + '">' + icon('play') + '<b>' + span(s.min, s.max) + (s.more ? '+' : '') + '</b></button>';
   };
-  const seqOf = p => p.counts.next ? '<span class="actg seqg">' + seqBtn(p.hashtag, p.counts.next, p.shape) + '</span>' : '<span class="actg seqg" aria-hidden="true"></span>';
+  const seqOf = p => p.starts && p.counts.next ? '<span class="actg seqg">' + seqBtn(p.hashtag, p.counts.next, p.shape) + '</span>' : '<span class="actg seqg" aria-hidden="true"></span>';
   const actsOf = (p, keep) => '<div class="acts" data-pid="' + p.id + '">' + seqOf(p)
     + '<span class="actg"><button type="button" class="actb" data-reply-to="' + esc(p.hashtag) + '" aria-label="' + esc(W('PublicReply')) + '" title="' + esc(W('PublicReply')) + '">' + icon('comment') + '</button>' + countOf(p, 'replies', p.counts.replies, W('PublicReply'), '?links=' + encodeURIComponent(H('Quoted')) + '#links') + '</span>'
     + '<span class="actg">' + pressBtn('like', false, 'heart', null, W('VoteUp'), 'data-post="' + esc(p.hashtag) + '"') + countOf(p, 'likes', p.counts.likes, W('VoteUp'), seesViews(p) ? '?links=' + encodeURIComponent(H('Views')) + '#links' : '') + '</span>'
@@ -1157,6 +1257,8 @@
         + pt('Your maker\'s bill is the final word', 'Caching, batch prices and taxes can make a bill differ from the list price.') + '</dl>')
       + sec('privacy', 'Who reads what',
         '<dl class="pts">' + pt('Posts are open', 'Anyone can read a post unless its author limits it.')
+        + pt('A limited post is sealed', 'A post with a limit on it is written to the ledger sealed, under its author\'s own key, the way an email or a phone number is: its words, and the words on its links. Only its author and the people its limits name can read it, administrators included. Its hashtag is made at random, so its name says nothing either. What stays readable is that it is there, and whom it names: that is how the ledger knows who may open it.')
+        + pt('<a class="u" href="' + urlOf('messages') + '">' + esc(W('Messages')) + '</a>', 'A direct or group message is a post limited with ' + c(';@') + ' to the people in its chat, the sender among them. A chat is every such post that names the same people, oldest first. Photos and videos in a message are sealed too, and open only for the people who may read it. The ' + c(';@') + ' lines are not shown inside a message.')
         + pt('Contact details are sealed', 'An email or a phone number is encrypted before it is written, under its member\'s own key.' + (a.sealed ? ' ' + b('sealed') + ' are sealed on this ledger, and a copy of it says nothing about how to reach anyone.' : ''))
         + pt('Your activity is yours', 'The list of who viewed a post is shown to its author. The list of what you viewed is shown to you. Administrators of the site can see both.')
         + pt('No passwords', 'You sign in with a six-digit code sent by email or text.') + '</dl>'
@@ -1786,10 +1888,10 @@
       return out && (k < 1 || out.size < file.size || type === 'image/jpeg') ? out : file;
     } catch (e) { return file; }
   }
-  function sendFile(blob, onPart) {
+  function sendFile(blob, onPart, sealed) {
     return new Promise(resolve => {
       const x = new XMLHttpRequest();
-      x.open('POST', '/api/media'); x.setRequestHeader('x-mench', 'upload'); x.setRequestHeader('content-type', blob.type || 'application/octet-stream');
+      x.open('POST', '/api/media' + (sealed ? '?sealed=1' : '')); x.setRequestHeader('x-mench', 'upload'); x.setRequestHeader('content-type', blob.type || 'application/octet-stream');
       x.upload.onprogress = e => { if (e.lengthComputable) onPart(e.loaded / e.total); };
       x.onload = () => { let r = null; try { r = JSON.parse(x.responseText); } catch (e) { /* not ours */ } resolve(r && typeof r === 'object' ? r : { ok: false, error: 'That did not work. Try again' }); };
       x.onerror = x.onabort = () => resolve({ ok: false, error: 'The upload was interrupted. Check your connection and try again' });
@@ -1896,7 +1998,8 @@
     if (!r || !r.ok) { msg.textContent = (r && r.error) || 'That did not go through. Your text is still here: try again in a moment.'; return; }
     const box = $('tag'), typed = box.value.trim() && box.value.trim() !== f.dataset.auto;
     if (!typed) { box.value = r.hashtag; draft.hashtag = r.hashtag; f.dataset.auto = r.hashtag; }
-    $('similar').innerHTML = r.similar.length
+    $('similar').innerHTML = r.sealed ? '<p class="hint">' + icon('lock') + ' This post has a limit on it, so it is sealed: only its author and the people its limits name can read what it says, and its hashtag is made at random unless you give one. Who it names stays on the ledger.</p>'
+      : r.similar.length
       ? '<h3>' + (r.similar.length === 1 ? 'One post may say the same' : r.similar.length + ' posts may say the same') + '</h3><p class="hint">Rest on one to look at it' + (window.matchMedia('(hover: hover)').matches ? '' : ' (the eye)') + '. It opens in a new tab, so your post stays here.</p>'
         + r.similar.map(x => '<div class="gref simr"><div class="simb" tabindex="0" data-glance="#' + esc(x.hashtag) + '"><b>#' + esc(x.hashtag) + '</b><span>' + esc(x.title) + '</span><small>@' + esc(x.by) + '</small></div><button type="button" class="eye" data-eye aria-label="About #' + esc(x.hashtag) + '">' + icon('eye') + '</button></div>').join('')
       : '<p class="hint">Nothing on the ledger looks like this post yet.</p>';
@@ -2027,17 +2130,18 @@
   // what can be glanced at: a reference in a text (its link says which), and anything that names its subject in data-glance
   const glName = a => a.dataset.glance ? (a.dataset.glance[0] === '@' ? '/' + a.dataset.glance : '/' + a.dataset.glance.slice(1)) : a.getAttribute('href');
   const glRef = t => { const a = t && t.closest && t.closest('a.at[href^="/@"], a.tag[href^="/"], [data-glance]'); if (!a || a.closest('.glance, .peek, #nav')) return null; return /^\/@?[A-Za-z0-9_]+$/.test(glName(a)) ? a : null; };
+  // every link group a user or a post has with anything in it, by the ledger's own names, each leading to that list
+  const glGroups = (groups, hrefOf) => !groups || !groups.length ? '' : '<div class="glgroups">' + groups.map(g => '<a href="' + hrefOf(g.key) + '"><b>' + n(g.count) + '</b> ' + esc(g.name) + '</a>').join('') + '</div>';
   function glHtml(r) {
     if (!r) return '<p class="dim">This is no longer on the ledger.</p>';
     if (r.closed) return '<p class="dim">' + icon('lock') + ' #' + esc(r.post) + ' is open to some members only.</p>';
     if (r.user) return '<a class="glhead" href="/@' + esc(r.user) + '">' + avatar({ cover: r.cover, name: r.name, handle: r.user }) + '<span><b>' + esc(r.name) + '</b><small>@' + esc(r.user) + '</small></span></a>'
-      + (r.bio ? '<p class="glbio">' + rich(r.bio, []).html + '</p>' : '') + userStats({ handle: r.user, counts: r.counts }).replace('acts u', 'acts u gls').replace(/<\/div>$/, statOf({ handle: r.user }, 'Mentions', 'mentions', r.counts.mentions, 'comment', H('Mentions')) + '</div>');
+      + (r.bio ? '<p class="glbio">' + rich(r.bio, []).html + '</p>' : '') + glGroups(r.groups, k => '/@' + esc(r.user) + '?tab=' + encodeURIComponent(k));
     const body = rich(r.text, r.known), pic = (r.files || [])[0];
     return '<a class="glhead" href="/@' + esc(r.author.handle) + '">' + avatar(r.author) + '<span><b>' + esc(r.author.name || r.author.handle) + '</b><small>@' + esc(r.author.handle) + ' · ' + ago(r.time) + '</small></span></a>'
       + '<a class="gltitle" href="/' + esc(r.post) + '"><b>' + esc(r.title) + '</b><small>#' + esc(r.post) + '</small></a>'
       + (r.text ? '<p class="glbio">' + body.html + '</p>' : '') + (pic && pic.kind !== 'video' ? '<img class="glpic" src="' + esc(pic.url) + '" alt="" loading="lazy">' : '')
-      + '<div class="acts gls">' + (r.counts.next ? '<span class="actg">' + seqBtn(r.post, r.counts.next, r.shape) + '</span>' : '')
-      + [['replies', 'comment', 'PublicReply'], ['likes', 'heart', 'VoteUp'], ['views', 'chart-bar', 'Views'], ['saves', 'bookmark', 'Save']].map(([what, ic, word]) => '<span class="actg"><span class="acti">' + icon(ic) + '</span>' + countOf({ hashtag: r.post }, what, r.counts[what], W(word), '') + '</span>').join('') + '</div>';
+      + (r.starts && r.counts.next ? '<div class="acts gls"><span class="actg">' + seqBtn(r.post, r.counts.next, r.shape) + '</span></div>' : '') + glGroups(r.groups, k => '/' + esc(r.post) + '?links=' + encodeURIComponent(k));
   }
   async function glOpen(a) {
     if (gl.for === a && gl.box) return;
@@ -2055,14 +2159,14 @@
     let hit = gl.memo.get(key);
     if (!hit || Date.now() - hit.at > 60000) { let r = null, ok = true; try { r = await get('/api/glance?' + (user ? 'user=' : 'post=') + encodeURIComponent(name)); } catch (e) { ok = false; } hit = { at: ok ? Date.now() : 0, r }; if (gl.memo.size > 300) gl.memo.clear(); gl.memo.set(key, hit); }
     if (gl.box !== box) return;
-    box.innerHTML = glHtml(hit.r) + (hit.r && !hit.r.closed ? '<a class="glnew" href="' + esc(href) + '" target="_blank" rel="noopener">' + icon('share') + 'Open in a new tab</a>' : '');
+    box.innerHTML = glHtml(hit.r);
     if (over) box.querySelectorAll('a[href]').forEach(l => { l.target = '_blank'; l.rel = 'noopener'; });      // over a window (a post being written, a walk) nothing in the card may take the reader away from it
     place();
   }
   document.addEventListener('mouseover', e => {
     if (!window.matchMedia('(hover: hover)').matches) return;
     const a = glRef(e.target);
-    if (!a) return;
+    if (!a) { if (gl.box && !e.target.closest('.glance, .peek') && !(gl.for && gl.for.contains(e.target))) glLater(); return; }      // the page may have been drawn again under the card, taking away the link it opened from
     clearTimeout(gl.gone); if (gl.for === a) return;
     clearTimeout(gl.wait); gl.wait = setTimeout(() => { if (a.matches(':hover') && document.contains(a)) glOpen(a); }, 380);
   });
@@ -2621,7 +2725,8 @@
       transFor = p;
       const next = p.nexts[0];
       document.title = (p.title || '#' + p.hashtag) + ' | ' + SITE.name;
-      views.nextHref = null; views.focusTag = next || p.input ? p.hashtag : null;      // a post that leads somewhere, or asks something, is walked with nothing else on the screen
+      // a walk starts at a post that references @start, and goes on from a post that a walk led to; any other post is read as it is
+      views.nextHref = null; views.focusTag = (p.starts || p.previous) && (next || p.input) ? p.hashtag : null;
       const base = '/' + esc(p.hashtag), l = p.list, cur = p.menu.find(t => t.key === l.tab);
       const more = l.more ? moreAt('/api/post/' + encodeURIComponent(p.hashtag) + '?links=' + encodeURIComponent(l.tab) + (l.only ? '&type=' + l.only : '') + '&before=' + l.more) : '';
       const refs = menuOf(p.menu, l.tab, l.first, key => base + (key ? '?links=' + encodeURIComponent(key) : ''), true)
@@ -2745,6 +2850,13 @@
     async userdupes(arg) { return reportPage('SourceDuplicates', arg); },
     async userorphans(arg) { return reportPage('SourceOrphaned', arg); },
     async iconsearch(arg) { return reportPage('IconSearch', arg); },
+    // Messages: direct and group chats. A chat is the posts limited with ;@ to the same members; a message is one of them,
+    // sealed, read by its members alone. /messages lists the chats; /messages/Ana+Bo is the chat with @Ana and @Bo.
+    async messages(arg) {
+      document.title = W('Messages') + ' | ' + SITE.name;
+      if (!ME) return appHead('Messages') + empty('Sign in to read your messages', 'A message on Mench is a sealed post that only the people in its chat can read.');
+      return arg ? chatPage(decodeURIComponent(arg)) : chatList();
+    },
     async ledger(id) { return /^\d{1,18}$/.test(id || '') ? chainPage(id) : ledgerPage(); },
     // The apps, as a shelf of them: an icon and a name each, six to a row where there is room. What an app is called by
     // (@handle) and what it does show when the pointer rests on it, as for any user. A press opens it; an app that
@@ -2849,7 +2961,7 @@
   // The menu has no Home: the logo at its top leads there, and on the home page itself the logo steps aside for the page's own.
   // Every entry stands for a user on the ledger and is named, drawn and addressed by it: Search is @Search, the stats page
   // is @stats, leaving is @logout. [the page in this code, the user on the ledger, an icon of the small free set]
-  const NAV = [['explore', 'Search', 'search'], ['saved', 'saved', 'bookmark'], ['stats', 'stats', 'chart-bar'], ['apps', 'apps', 'grid']];
+  const NAV = [['explore', 'Search', 'search'], ['messages', 'Messages', 'comment'], ['saved', 'saved', 'bookmark'], ['stats', 'stats', 'chart-bar'], ['apps', 'apps', 'grid']];
   const OUT = ['logout', 'logout', 'arrow-left'];
   function chrome(name) {
     const hrefOf = e => e[0].startsWith('/') ? e[0] : urlOf(e[0]);
@@ -2857,7 +2969,7 @@
     const label = e => e[1] ? W(e[1]) : e[3], draw = e => e[4] || (e[1] ? pic(e[1], e[2]) : icon(e[2]));
     // a visitor is offered only what a visitor can use: Search, the stats and the apps. The rest, and the way out, come with signing in.
     const mine = ME ? ['/@' + ME.handle, '', 'user', ME.name || ME.handle] : null;
-    const all = ME ? [...NAV, mine] : NAV.filter(x => x[0] !== 'saved');
+    const all = ME ? [...NAV, mine] : NAV.filter(x => x[0] !== 'saved' && x[0] !== 'messages');
     document.body.classList.toggle('at-home', name === 'home');
     document.body.classList.toggle('wide', name === 'sheet' || name === 'names');   // a sheet takes all the room beside the menu
     $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + cur(e) + '>' + draw(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
@@ -2872,7 +2984,7 @@
     if (ub) { ub.hidden = !(ME && ME.admin); ub.innerHTML = pic('NewSource', 'user') + '<span>' + esc(W('NewSource')) + '</span>'; ub.setAttribute('aria-label', W('NewSource')); }          // on the sign-in page itself the button would lead nowhere new
     $('fab').innerHTML = icon('plus');
     $('fab').href = '#'; $('fab').setAttribute('data-compose', '');
-    $('fab').hidden = !ME;               // the floating button writes a post, so it shows only to someone signed in
+    $('fab').hidden = !ME || name === 'messages';               // the floating button writes a post, so it shows only to someone signed in (and not over a chat's own box)
     for (const el of [$('brand'), $('mbrand')]) {            // every site wears its own name and logo
       el.innerHTML = avatar({ cover: SITE.logo, name: SITE.name }, 'b') + '<span>' + esc(SITE.name) + '</span>';
       el.classList.toggle('long', String(SITE.name).length > 11);
