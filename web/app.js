@@ -89,7 +89,7 @@
       + (extra ? '<span class="mmore">+' + extra + '</span>' : '') + '</button>';
     const data = ' data-media="' + esc(JSON.stringify(items)) + '"';
     if (items.length === 1) { const f = items[0];
-      return '<figure class="media one"' + data + '>' + (f.kind === 'video' ? '<video src="' + esc(f.url) + '" controls playsinline preload="metadata"></video>' : cell(f, 0))
+      return '<figure class="media one"' + data + '>' + (f.kind === 'video' ? '<video src="' + esc(f.url) + '" controls muted playsinline preload="metadata"></video>' : cell(f, 0))
         + (f.says || f.handle ? '<figcaption>' + (f.handle ? '<a class="at" href="/@' + esc(f.handle) + '">@' + esc(f.handle) + '</a>' + (f.says ? ' ' : '') : '') + esc(f.says) + '</figcaption>' : '') + '</figure>'; }
     const shown = items.slice(0, 4);
     return '<div class="media mgrid n' + shown.length + '"' + data + '>' + shown.map((f, i) => cell(f, i, i === 3 && items.length > 4 ? items.length - 4 : 0)).join('') + '</div>';
@@ -2752,7 +2752,7 @@
       return head('#' + p.hashtag, true, tools ? '<span class="btns">' + tools + '</span>' : '')
         + (up.length ? '<div class="thread" aria-label="The conversation above this post">' + (p.aboveMore ? '<a class="upmore" href="/' + esc((up[0] || {}).hashtag || '') + '">' + icon('ellipsis') + ' More of the conversation above</a>' : '') + up.map(upRow).join('') + '</div>' : '')
         + (p.previous ? '<div class="prog">' + icon('link') + '<span>Follows <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
-        + '<div class="now' + (up.length ? ' replied' : '') + '"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p, true) + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div></div>'
+        + '<div class="now' + (up.length ? ' replied' : '') + '" data-view="' + esc(p.hashtag) + '"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p, true) + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div></div>'
         + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + mediaOf(p, body.media) + transBar(p)
         + (choice ? '<div class="opts">' + p.nexts.map(x => '<a class="opt" href="/' + esc(x.hashtag) + '" data-focus="' + esc(p.hashtag) + '" data-pick-first="' + esc(x.hashtag) + '">' + esc(x.title || x.hashtag) + '</a>').join('') + '</div>' : '')
         + '<div class="go">' + (views.focusTag ? '<button type="button" class="btn" data-focus="' + esc(p.hashtag) + '">' + esc(p.start || !p.previous ? W('start') : W('NextStep')) + '</button>' : '')
@@ -3005,12 +3005,42 @@
     }
     if (v && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) { if (on) v.play().catch(() => {}); else v.pause(); }
   }
+  /* ---------- in view: a post counts as seen, and its videos play ----------
+     A post is seen when at least half of it (or half the screen, for a tall one) is on screen. At that moment, together,
+     its videos start, muted, and a member's View Post is written to the ledger (the server keeps it to one per half hour
+     per post). Leaving the screen pauses them; a video the reader paused stays paused. Asked for less motion, the videos
+     wait for a press, and the view is still written. Messages play their videos the same way but write no view. */
+  const inView = (() => {
+    const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches, told = new Map();
+    const keyOf = el => el.dataset.view || (el.matches('article.post[data-go]') ? el.dataset.go.slice(1) : '');
+    const vids = el => [...el.querySelectorAll('video')].filter(v => !v.closest('article.post') || v.closest('article.post') === el || !el.matches('article.post'))
+      .filter(v => !v.closest('.glance, .peek, dialog'));
+    const io = new IntersectionObserver(es => es.forEach(e => {
+      const el = e.target, seen = e.isIntersecting && (e.intersectionRatio >= 0.5 || e.intersectionRect.height >= window.innerHeight * 0.5);
+      if (!seen) { vids(el).forEach(v => { if (!v.paused) { v.dataset.auto = '1'; v.pause(); } }); return; }
+      const key = keyOf(el);
+      if (ME && key && /^[A-Za-z0-9]{1,55}$/.test(key)) {
+        const k = key.toLowerCase(), t = told.get(k) || 0;
+        if (Date.now() - t > 1800000) { told.set(k, Date.now()); post('/api/seen', { post: key }).catch(() => told.delete(k)); }
+      }
+      if (calm()) return;
+      vids(el).forEach(v => { if (v.dataset.held) return; v.muted = true; const go = v.play(); if (go && go.catch) go.catch(() => {}); });
+    }), { threshold: [0, 0.5, 0.75, 1] });
+    // a pause the reader makes is theirs: the video waits for them after that
+    document.addEventListener('pause', e => { const v = e.target; if (v.tagName === 'VIDEO') { if (v.dataset.auto) delete v.dataset.auto; else if (!v.ended && document.contains(v)) v.dataset.held = '1'; } }, true);
+    document.addEventListener('play', e => { const v = e.target; if (v.tagName === 'VIDEO') delete v.dataset.held; }, true);
+    const SEL = 'article.post[data-go], .now[data-view], li.msg[data-mid]';
+    const watch = root => { if (root.matches && root.matches(SEL)) io.observe(root); if (root.querySelectorAll) root.querySelectorAll(SEL).forEach(x => io.observe(x)); };
+    new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) watch(n); }))).observe(document.body, { childList: true, subtree: true });
+    watch(document.body);
+    return { watch };
+  })();
   let turn = 0, read = '', grown = false;                   // read: what the server answered for the page on screen; grown: its list was lengthened with "Show more"
   async function render() {
     const [name, arg] = route(), mine = ++turn, said = heard = [];
     closeDd();
     // a member's visit to a profile or a post is written to the ledger, once per arrival: drawing the same page again is not another visit
-    if (ME && (name === 'post' || name === 'user') && arg) { const at = name + ':' + String(arg).toLowerCase(); if (at !== render.at) { render.at = at; post('/api/seen', name === 'user' ? { user: String(arg).split('?')[0] } : { post: String(arg).split('?')[0] }).catch(() => {}); } } else render.at = '';
+    if (ME && name === 'user' && arg) { const at = name + ':' + String(arg).toLowerCase(); if (at !== render.at) { render.at = at; post('/api/seen', name === 'user' ? { user: String(arg).split('?')[0] } : { post: String(arg).split('?')[0] }).catch(() => {}); } } else render.at = '';
     ask('/api/pulse').then(p => { if (p && mine === turn) pulseSeen = p.v; });       // read as the page starts to load, so a change made meanwhile is not missed
     clearInterval(live); live = 0; ready = null;
     for (const g of [grove, aboutGrove]) if (g.stop) g.stop(); // a tree stops listening when its page is left or drawn again

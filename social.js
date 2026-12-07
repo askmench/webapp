@@ -60,7 +60,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false' }) => {
   async function seen(site, me, body) {
     if (!me) throw new Refuse('Sign in first');
     const now = Date.now(), log = (looked.get(me.id) || []).filter(t => now - t < 3600000);
-    if (log.length >= 600) return { ok: true, chains: 0 };
+    if (log.length >= 2000) return { ok: true, chains: 0 };          // posts are seen as they scroll by, so a reader of a long list asks often
     if (looked.size > 5000) looked.clear();
     looked.set(me.id, [...log, now]);
     return write(async run => {
