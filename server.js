@@ -110,7 +110,7 @@ const WORDS = { HiddenTransaction: 0, saved: 0, moderation: 0, pass: 0, NameSear
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
   usercover: 6198, chainvalue: 4372, chainkey: 4370, chainusertype: 4593, chainuserinput: 4366, chainuseroutput: 4429, ApplyChanges: 14039, CancelEditing: 40639, SourceAdd: 14421, Updated: 14424,
   LinkSource: 26013, Unlink: 10673, DeleteIdea: 42648, SourceDeleted: 42649,
-  FilterBy: 32599, SortBy: 32598,
+  FilterBy: 32599, SortBy: 32598, ExcludesAny: 43514,
   VoteUp: 42292, Follow: 3453406, Subscribe: 32486, Mute: 42580, Block: 3484679, ReportUser: 3464720, ReportPost: 3464734, PublicReply: 31834 };
 // The fields of a chain. The ledger lists them under @ideachains, each a user with its own name and icon; this says which
 // column of a chain each of those users stands for. The ledger page shows the fields the ledger lists, in the ledger's order.
@@ -376,6 +376,8 @@ const api = {
   //   type= site= by= up= down= left= right=   the chain's type, its domain, its creator, the user up or down, the post left or right
   //   user= post=                              this user up or down, this post left or right: everything that names one of them
   //   kind=                                    user, post, link, or one of the four kinds of link (follows, views, mentions, ideas)
+  //   not=                                     types to leave out, by id or handle, with commas between; a user the ledger lists types
+  //                                            under (@HiddenTransaction) stands for all of them, read from the ledger when asked
   //   from= to=  state=live|voided  q=  id=    its time, whether a later chain voided it, words in its value, one chain alone
   //   order=new|old|late|early|long            by id or by time, either way, or the longest values first
   // A batch is as long as the ledger says a page is (@ItemsPerPage). `more` is where the next one starts and `before` asks
@@ -396,6 +398,20 @@ const api = {
     if (Object.hasOwn(SHAPE, kind)) { where.push(SHAPE[kind]); on.kind = kind; }
     else if (kinds.has(kind)) { where.push(`${SLOTS} >= 2 AND c.type = ANY(${put(kinds.get(kind).types.map(t => t.id))})`); on.kind = kind; }
     if (one.test(asked('type'))) { where.push(`c.type = ${put(asked('type'))}`); on.type = N(asked('type')); }
+    // types left out. Each name is a type of chain, or a user the ledger lists types under, which then stands for every one of them
+    const outs = [...new Set(asked('not').split(',').map(s => s.trim().replace(/^@/, '').slice(0, 120)).filter(Boolean))].slice(0, 12);
+    if (outs.length) {
+      const gone = new Set(), plain = new Set([LEDGER.users, LEDGER.posts, LEDGER.voided]);
+      on.not = [];
+      for (const ref of outs) {
+        const [u] = one.test(ref) ? await q(`SELECT id, handle, name FROM mench.users WHERE id = $1`, [ref]) : await q(`SELECT id, handle, name FROM mench.users WHERE lower(handle) = lower($1)`, [ref]);
+        if (!u && !one.test(ref)) { missing.push('@' + ref); continue; }
+        const id = u ? N(u.id) : N(ref), held = u && !typeTree.byId.has(id) && !plain.has(id) ? (await under(id)).map(x => x.id) : [];
+        for (const t of [id, ...held]) gone.add(String(t));
+        on.not.push({ ref, id, name: u ? u.name || u.handle : ref, types: held.length || undefined });
+      }
+      if (gone.size) where.push(`c.type <> ALL(${put([...gone])}::bigint[])`);
+    }
     // a user is named by handle and a post by hashtag; a number names one that was removed since, or the site 0 of the oldest chains
     const find = async (v, sign) => {
       const s = v.replace(sign === '@' ? /^@/ : /^#/, '').slice(0, 120);
@@ -446,6 +462,9 @@ const api = {
       res.nodes = [...[word('user', LEDGER.users, 'users'), word('post', LEDGER.posts, 'posts')].sort((a, b) => place(a.id) - place(b.id)), word('void', LEDGER.voided, 'chainvoid')];
       res.kinds = typeTree.kinds.map(k => ({ key: k.key, name: k.name, cover: k.cover, about: k.about, types: k.types.map(t => ({ id: t.id, name: t.name, mark: t.prefix === null ? '' : t.prefix + t.sign })) }));
       res.sites = (await loadSites()).map(s => ({ handle: s.handle, name: s.name || s.handle })).sort((a, b) => a.name.localeCompare(b.name));
+      // and the lists of types the ledger keeps, each of which can be left out as one: today the types it hides (@HiddenTransaction)
+      const hid = words.hiddentransaction, held = hid ? (await under(hid.id)).map(x => x.id) : [];
+      res.lists = held.length ? [{ id: hid.id, name: hid.name, cover: hid.cover, about: hid.about, types: held }] : [];
       return res;
     };
     if (asked('count')) return { total: missing.length ? 0 : where.length ? N((await lq(`SELECT count(*) AS n FROM mench.chains c WHERE ${where.join(' AND ')}`, args))[0].n) : (await api.ledger()).chains };

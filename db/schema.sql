@@ -53,7 +53,7 @@ CREATE SEQUENCE mench.chains_id_seq OWNED BY mench.chains.id;
 CREATE INDEX chains_voids ON mench.chains (voids) WHERE voids IS NOT NULL;                                    -- what replaced or cancelled a chain
 CREATE INDEX chains_user  ON mench.chains (user_in, id) WHERE user_out IS NULL AND post_in IS NULL;           -- every version of a user
 CREATE INDEX chains_post  ON mench.chains (post_in, id) WHERE user_in IS NULL AND post_out IS NULL;           -- every version of a post
--- One page does read the ledger itself: /ledger lists every chain for administrators, newest first, narrowed as they ask.
+-- One page does read the ledger itself: /history lists every chain for administrators, newest first, narrowed as they ask.
 -- A list narrowed by type, creator, domain or time is read from an index that ends with the chain id, already in order,
 -- however rare or old its chains are. The four places where a chain names a user or a post have a plain index each:
 -- those chains are gathered first and put in order after. The last one serves the order "longest values first".

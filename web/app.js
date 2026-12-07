@@ -1093,18 +1093,27 @@
   /* ---------- the ledger: its numbers for everyone, and for administrators every chain (the History app) ----------
      The app @history shows what the ledger holds and its latest hash. An administrator also gets the ledger itself there, chain by
      chain, newest first. The list goes on by itself as the reader scrolls. It is narrowed and ordered from the bar above
-     it, and what was asked for is in the address (?kind= type= site= by= up= down= left= right= user= post= from= to=
+     it, and what was asked for is in the address (?kind= type= not= site= by= up= down= left= right= user= post= from= to=
      state= q= order=), so a narrowed list can be bookmarked and sent. A chain opens in place to show every field it has,
      and its hash is checked there, in the browser. Its address followed by a number is one chain on its own. Every five seconds an open page
      asks for what was written since, and shows it.
      The app (@history), the fields of a chain (the users under @ideachains), the kinds, and the words Sort By and Filter By
-     are users on the ledger: each is shown under its own name and icon, in the ledger's order. */
-  const LG_KEYS = ['kind', 'type', 'site', 'by', 'up', 'down', 'left', 'right', 'user', 'post', 'from', 'to', 'state', 'q', 'order', 'at'];
+     are users on the ledger: each is shown under its own name and icon, in the ledger's order. So are the words for leaving
+     types out (@ExcludesAny) and the list of types that can be left out in one press (@HiddenTransaction). */
+  const LG_KEYS = ['kind', 'type', 'not', 'site', 'by', 'up', 'down', 'left', 'right', 'user', 'post', 'from', 'to', 'state', 'q', 'order', 'at'];
   const LG_AT = ['by', 'up', 'down', 'user'], LG_TAG = ['left', 'right', 'post'];     // the filters that name a user, and the ones that name a post
   const LG_ORDERS = [['new', 'id', 'newest first'], ['old', 'id', 'oldest first'], ['late', 'time', 'latest first'], ['early', 'time', 'earliest first'], ['long', 'value', 'longest first']];
-  const lg = { open: false, rows: new Map(), users: {}, posts: {}, types: {}, fields: [], nodes: [], kinds: [], sites: [], tip: 0, pulse: '', order: 'new', again: '', seq: 0 };
+  const lg = { open: false, rows: new Map(), users: {}, posts: {}, types: {}, fields: [], nodes: [], kinds: [], sites: [], lists: [], out: [], tip: 0, pulse: '', order: 'new', again: '', seq: 0 };
   const lgParams = () => { const sp = new URLSearchParams(location.search), p = {}; for (const k of LG_KEYS) { const v = (sp.get(k) || '').trim(); if (v) p[k] = v; } return p; };
   const lgHref = p => { const s = new URLSearchParams(p).toString(); return urlOf('ledger') + (s ? '?' + s : ''); };
+  // The types left out (?not=, with commas between), and the same address with one more left out or one let back in.
+  const lgNot = p => String(p.not || '').split(',').map(s => s.trim().replace(/^@/, '')).filter(Boolean);
+  const lgWithout = (p, ref, back) => {
+    const q = { ...p }, rest = lgNot(p).filter(x => x.toLowerCase() !== String(ref).toLowerCase());
+    if (!back) rest.push(String(ref));
+    delete q.at; delete q.not;
+    return rest.length ? { ...q, not: rest.join(',') } : q;
+  };
   // What the server is asked: the same, with each day turned into the instant it starts or ends where the reader is.
   function lgQuery(p, extra) {
     const s = new URLSearchParams(p), day = (v, add) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3] + add).toISOString() : ''; };
@@ -1114,9 +1123,9 @@
   }
   // What came with a batch is kept, so a chain can be drawn again when it is opened.
   function lgKeep(r, start) {
-    if (start) { lg.rows.clear(); lg.users = {}; lg.posts = {}; lg.types = {}; lg.tip = 0; }
+    if (start) { lg.rows.clear(); lg.users = {}; lg.posts = {}; lg.types = {}; lg.tip = 0; lg.out = (r.on || {}).not || []; }
     Object.assign(lg.users, r.users); Object.assign(lg.posts, r.posts); Object.assign(lg.types, r.types);
-    for (const k of ['fields', 'nodes', 'kinds', 'sites']) if (r[k]) lg[k] = r[k];
+    for (const k of ['fields', 'nodes', 'kinds', 'sites', 'lists']) if (r[k]) lg[k] = r[k];
     for (const row of r.rows) lg.rows.set(row.id, row);
     if (r.tip > lg.tip) lg.tip = r.tip;
   }
@@ -1177,8 +1186,9 @@
         : '<pre>' + esc(r.value) + '</pre>' + (r.cut ? '<a class="at" href="' + urlOf('ledger') + '/' + r.id + '">The value goes on. Open the chain on its own to read all of it.</a>' : '') + '<span class="sub">' + n(r.size) + (r.size === 1 ? ' byte' : ' bytes') + '</span>',
       previous: () => '<code class="hash">' + esc(r.previous) + '</code><span class="sub">' + (r.before === null ? 'The first chain follows 64 zeros.' : 'The hash of chain ' + lgChain(r.before) + ', the one before it.') + '</span>',
       hash: () => '<code class="hash">' + esc(r.hash) + '</code><span class="chk" data-chk></span>' };
-    // the same chain, looked for from each of its fields: one press narrows the list to the chains that share it
-    const u = x => (lg.users[x] || [])[0], p = x => lg.posts[x], near = [], add = (label, q) => near.push('<a href="' + esc(lgHref(q)) + '">' + esc(label) + '</a>');
+    // the same chain, looked for from each of its fields: one press narrows the list to the chains that share it (what is left out stays left out)
+    const stay = !alone && lgParams().not ? { not: lgParams().not } : {};
+    const u = x => (lg.users[x] || [])[0], p = x => lg.posts[x], near = [], add = (label, q) => near.push('<a href="' + esc(lgHref({ ...q, ...stay })) + '">' + esc(label) + '</a>');
     if (lgField('type')) add(lgName('type') + ': ' + (t.name || r.type), { type: r.type });
     if (lgField('site') && u(r.site)) add(lgName('site') + ': ' + (lg.users[r.site][1] || u(r.site)), { site: u(r.site) });
     if (lgField('by') && u(r.by)) add(lgName('by') + ': @' + u(r.by), { by: u(r.by) });
@@ -1186,8 +1196,13 @@
     for (const [key, name] of [['pi', 'left'], ['po', 'right']]) if (lgField(key) && r[key] !== null && p(r[key])) add(lgName(key) + ': #' + p(r[key]), { [name]: p(r[key]) });
     for (const x of new Set([r.ui, r.uo].filter(x => x !== null && u(x)))) add(W('users') + ': @' + u(x), { user: u(x) });
     for (const x of new Set([r.pi, r.po].filter(x => x !== null && p(x)))) add(W('posts') + ': #' + p(x), { post: p(x) });
+    // and the other way: one press leaves this chain's type out of the list being read, or every type of a list the ledger keeps it in
+    const base = alone ? {} : lgParams(), off = new Set(alone ? [] : lg.out.map(x => String(x.id))), out = [];
+    if (lgField('type') && !off.has(String(r.type))) out.push('<a href="' + esc(lgHref(lgWithout(base, r.type))) + '">' + esc(lgName('type') + ': ' + (t.name || r.type)) + '</a>');
+    for (const l of lg.lists) if (l.types.includes(r.type) && !off.has(String(l.id))) out.push('<a href="' + esc(lgHref(lgWithout(base, l.id))) + '"' + (l.about ? ' title="' + esc(l.about) + '"' : '') + '>' + coverIcon(l.cover) + ' ' + esc(l.name) + '</a>');
     return '<dl>' + lg.fields.map(f => { const html = show[f.key] ? show[f.key]() : ''; return html === '' ? '' : '<dt' + (f.about ? ' title="' + esc(f.about) + '"' : '') + '>' + coverIcon(f.cover) + ' ' + esc(f.name) + '</dt><dd>' + html + '</dd>'; }).join('') + '</dl>'
-      + (near.length ? '<div class="near"><span>' + pic('FilterBy') + ' ' + esc(W('FilterBy')) + '</span>' + near.join('') + '</div>' : '');
+      + (near.length ? '<div class="near"><span>' + pic('FilterBy') + ' ' + esc(W('FilterBy')) + '</span>' + near.join('') + '</div>' : '')
+      + (out.length ? '<div class="near out"><span>' + esc(W('ExcludesAny')) + '</span>' + out.join('') + '</div>' : '');
   }
   // The same sum the ledger makes, made again in the browser: the hash of the chain before, a new line, and this chain's own
   // fields joined by bars, ending with the fingerprint of its value. When the value is shown whole, its fingerprint is made again too.
@@ -1239,7 +1254,10 @@
       p.left ? ['left', lgName('pi') + ': ' + tag('left')] : null, p.right ? ['right', lgName('po') + ': ' + tag('right')] : null,
       p.user ? ['user', W('users') + ': ' + at('user')] : null, p.post ? ['post', W('posts') + ': ' + tag('post')] : null,
       p.q ? ['q', lgName('value') + ': “' + p.q + '”'] : null, p.from ? ['from', lgName('time') + ' from ' + p.from] : null, p.to ? ['to', lgName('time') + ' to ' + p.to] : null,
-      p.state === 'live' || p.state === 'voided' ? ['state', lgName('voids') + ': ' + (p.state === 'live' ? 'no' : 'yes')] : null, p.at ? ['at', lgName('id') + ' from ' + p.at] : null].filter(Boolean);
+      p.state === 'live' || p.state === 'voided' ? ['state', lgName('voids') + ': ' + (p.state === 'live' ? 'no' : 'yes')] : null, p.at ? ['at', lgName('id') + ' from ' + p.at] : null,
+      // a type left out, each taken back on its own (a whole list left out shows among the chips above instead)
+      ...(o.not || []).filter(x => !lg.lists.some(l => l.id === x.id)).map(x => ['not', lgName('type') + ', ' + W('ExcludesAny') + ': ' + (typeName(x.id) === String(x.id) ? x.name : typeName(x.id)), lgWithout(p, x.ref, true)])].filter(Boolean);
+    const whole = lg.lists.map(l => { const now = (o.not || []).find(x => x.id === l.id); return chip({ name: W('ExcludesAny') + ': ' + l.name, about: l.about }, lgWithout(p, now ? now.ref : l.id, !!now), !!now); }).join('');
     const text = (name, hint, list) => '<input class="field" name="' + name + '" value="' + esc(p[name] || '') + '" placeholder="' + hint + '" autocomplete="off" autocapitalize="off" spellcheck="false"' + (list ? ' list="' + list + '"' : '') + '>';
     const pick = (name, opts) => '<select class="field" name="' + name + '">' + opts + '</select>', opt = (v, label, cur) => '<option value="' + esc(v) + '"' + (String(cur || '') === String(v) ? ' selected' : '') + '>' + esc(label) + '</option>';
     const date = name => '<input class="field" type="date" name="' + name + '" value="' + esc(p[name] || '') + '">';
@@ -1249,20 +1267,22 @@
       id: f => [[f.name, '<input class="field" name="chain" inputmode="numeric" placeholder="its number" autocomplete="off">']],
       voids: f => [[f.name, pick('state', opt('', 'Any', p.state) + opt('live', 'No: it still stands', p.state) + opt('voided', 'Yes: a later chain voided it', p.state))]],
       time: f => [[f.name + ', from', date('from')], [f.name + ', to', date('to')]],
-      type: f => [[f.name, pick('type', opt('', 'Any') + lg.nodes.map(x => opt(x.id, x.name, p.type)).join('') + lg.kinds.map(k => '<optgroup label="' + esc(k.name) + '">' + k.types.map(t => opt(t.id, (t.mark ? t.mark + '  ' : '') + t.name, p.type)).join('') + '</optgroup>').join(''))]],
+      type: f => [[f.name, pick('type', opt('', 'Any') + lg.nodes.map(x => opt(x.id, x.name, p.type)).join('') + lg.kinds.map(k => '<optgroup label="' + esc(k.name) + '">' + k.types.map(t => opt(t.id, (t.mark ? t.mark + '  ' : '') + t.name, p.type)).join('') + '</optgroup>').join(''))],
+        // one more type to leave out each time one is chosen here; what is left out shows below, and comes back one at a time
+        [f.name + ', ' + W('ExcludesAny'), pick('out', opt('', 'None') + lg.lists.map(l => opt(l.id, l.name)).join('') + lg.nodes.map(x => opt(x.id, x.name)).join('') + lg.kinds.map(k => '<optgroup label="' + esc(k.name) + '">' + k.types.map(t => opt(t.id, (t.mark ? t.mark + '  ' : '') + t.name)).join('') + '</optgroup>').join(''))]],
       site: f => [[f.name, pick('site', opt('', 'Any') + lg.sites.map(s => opt(s.handle, s.name, siteNow)).join('') + (siteNow && !siteOf(siteNow) ? opt(siteNow, siteNow, siteNow) : ''))]],
       by: f => [[f.name, text('by', '@handle', 'lgusers')]], ui: f => [[f.name, text('up', '@handle', 'lgusers')]], uo: f => [[f.name, text('down', '@handle', 'lgusers')]],
       pi: f => [[f.name, text('left', '#hashtag', 'lgposts')]], po: f => [[f.name, text('right', '#hashtag', 'lgposts')]],
       value: f => [[f.name, text('q', 'words in it, three letters or more')]] };
     const panel = lg.fields.flatMap(f => control[f.key] ? control[f.key](f).map(([label, html]) => '<label' + (f.about ? ' title="' + esc(f.about) + '"' : '') + '><span>' + coverIcon(f.cover) + ' ' + esc(label) + '</span>' + html + '</label>') : []).join('');
     return '<form class="lgf" data-lgf>'
-      + '<div class="chips">' + chip({ name: 'All' }, drop('kind', 'type'), !p.kind && !p.type) + [...lg.nodes.filter(x => x.key !== 'void'), ...lg.kinds].map(x => chip(x, { ...drop('type'), kind: x.key }, p.kind === x.key)).join('') + '</div>'
+      + '<div class="chips">' + chip({ name: 'All' }, drop('kind', 'type'), !p.kind && !p.type) + [...lg.nodes.filter(x => x.key !== 'void'), ...lg.kinds].map(x => chip(x, { ...drop('type'), kind: x.key }, p.kind === x.key)).join('') + whole + '</div>'
       + '<div class="lgbar"><button type="button" class="btn line small" data-lgopen aria-expanded="' + lg.open + '" aria-controls="lgpanel">' + pic('FilterBy') + esc(W('FilterBy')) + (on.length ? ' <b class="cnt">' + on.length + '</b>' : '') + '</button>'
       + '<label class="ord"><span>' + pic('SortBy') + esc(W('SortBy')) + '</span>' + pick('order', LG_ORDERS.map(([v, key, way]) => opt(v, lgName(key) + ', ' + way, p.order || 'new')).join('')) + '</label></div>'
       + '<div class="lgpanel" id="lgpanel"' + (lg.open ? '' : ' hidden') + '>' + panel
       + '<datalist id="lgusers"></datalist><datalist id="lgposts"></datalist>'
-      + '<div class="row"><button class="btn small">' + esc(W('Search')) + '</button>' + (on.length || p.kind ? '<a class="btn line small" data-keep href="' + urlOf('ledger') + '">Clear all</a>' : '') + '</div></div>'
-      + (on.length ? '<div class="chips on">' + on.map(([k, label]) => '<a data-keep href="' + esc(lgHref(drop(k))) + '" title="Take this filter off" aria-label="' + esc(label) + '. Take this filter off">' + esc(label) + ' <i>×</i></a>').join('') + '</div>' : '')
+      + '<div class="row"><button class="btn small">' + esc(W('Search')) + '</button>' + (on.length || p.kind || p.not ? '<a class="btn line small" data-keep href="' + urlOf('ledger') + '">Clear all</a>' : '') + '</div></div>'
+      + (on.length ? '<div class="chips on">' + on.map(([k, label, without]) => '<a data-keep href="' + esc(lgHref(without || drop(k))) + '" title="Take this filter off" aria-label="' + esc(label) + '. Take this filter off">' + esc(label) + ' <i>×</i></a>').join('') + '</div>' : '')
       + '</form>';
   }
   // How many chains the list holds in all, asked for apart so the list itself is not kept waiting.
@@ -1348,6 +1368,8 @@
     if (chain) return go(urlOf('ledger') + '/' + chain);
     for (const k of LG_KEYS) { const v = String(d.get(k) || '').trim().replace(LG_TAG.includes(k) ? /^#/ : LG_AT.includes(k) ? /^@/ : /^$/, ''); if (v && !(k === 'order' && v === 'new')) p[k] = v; }
     for (const k of ['user', 'post']) if (now[k]) p[k] = now[k];      // these two come with the address (the History of a user, of a post) and stay until taken off
+    const outs = [...new Set([...lgNot(now), String(d.get('out') || '').trim()].filter(Boolean))];      // what is left out stays too, with the one just chosen
+    if (outs.length) p.not = outs.join(','); else delete p.not;
     if (now.kind && !p.type) p.kind = now.kind;             // the kind is chosen with the chips; choosing a type takes its place
     if (lgHref(p) === lgHref(now)) return;
     // once this press or tap has run its course: the field the reader is in, if they are still in one, is where the caret goes back to
