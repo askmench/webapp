@@ -21,9 +21,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { explore: 'Search', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', usage: 'AIUsage' };
+  const APP_VIEWS = { explore: 'Search', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['explore', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['explore', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
@@ -77,23 +77,25 @@
   };
   const MEDIA = /^https:\/\/\S+\.(jpe?g|png|gif|webp|mp4|webm|mov)(\?\S*)?$/i;
   const isVideo = u => /\.(mp4|webm|mov)(\?|$)/i.test(u);
-  // The photos and videos of a post. One is shown whole. Two, three or four stand beside each other, cropped to fit: two
-  // side by side, three as one tall and two stacked, four as two rows. More than four show the first four, the last
-  // of them counting the rest. A press opens the one pressed, large, with the others a step to either side. Each is a
-  // user on the ledger that the post references (older posts hold a file's address on a line instead).
-  function mediaOf(p, urls) {
-    const items = [...(p.files || []).map(f => ({ url: f.url, kind: f.kind, handle: f.handle, says: f.says || '' })), ...(urls || []).map(u => ({ url: u, kind: isVideo(u) ? 'video' : 'photo', handle: '', says: '' }))];
-    if (!items.length) return '';
+  // The photos and videos of a post, where the post references them: each is a user on the ledger (older posts hold a
+  // file's address on a line instead). Referenced one after another, they stand together like this; with words between
+  // them, each stands where it is referenced. One is shown whole. Two, three or four stand beside each other, cropped to
+  // fit: two side by side, three as one tall and two stacked, four as two rows. More than four show the first four, the
+  // last of them counting the rest. A press opens the one pressed, large, with the others of its group a step to either side.
+  function mediaBlock(items) {
+    if (!items || !items.length) return '';
     const cell = (f, i, extra) => '<button type="button" class="mcell' + (f.kind === 'video' ? ' vid' : '') + '" data-zoom="' + i + '" aria-label="Open ' + (f.kind === 'video' ? 'video' : 'photo') + ' ' + (i + 1) + ' of ' + items.length + (f.says ? ': ' + esc(f.says) : '') + '">'
       + (f.kind === 'video' ? '<video src="' + esc(f.url) + '#t=0.1" muted playsinline preload="metadata" tabindex="-1"></video><span class="mplay">' + icon('play') + '</span>' : '<img src="' + esc(f.url) + '" alt="' + esc(f.says) + '" loading="lazy">')
       + (extra ? '<span class="mmore">+' + extra + '</span>' : '') + '</button>';
     const data = ' data-media="' + esc(JSON.stringify(items)) + '"';
     if (items.length === 1) { const f = items[0];
       return '<figure class="media one"' + data + '>' + (f.kind === 'video' ? '<video src="' + esc(f.url) + '" controls playsinline preload="metadata"></video>' : cell(f, 0))
-        + (f.says ? '<figcaption>' + esc(f.says) + '</figcaption>' : '') + (f.kind === 'video' && f.handle ? '<a class="fileat" href="/@' + esc(f.handle) + '">@' + esc(f.handle) + '</a>' : '') + '</figure>'; }
+        + (f.says || f.handle ? '<figcaption>' + (f.handle ? '<a class="at" href="/@' + esc(f.handle) + '">@' + esc(f.handle) + '</a>' + (f.says ? ' ' : '') : '') + esc(f.says) + '</figcaption>' : '') + '</figure>'; }
     const shown = items.slice(0, 4);
     return '<div class="media mgrid n' + shown.length + '"' + data + '>' + shown.map((f, i) => cell(f, i, i === 3 && items.length > 4 ? items.length - 4 : 0)).join('') + '</div>';
   }
+  // the ones a post's text did not place (cut short on a card, or never referenced in its words): together, under it
+  const mediaOf = (p, rest) => mediaBlock(rest || p.files || []);
   // one of them, large: the others a press or an arrow key away, with what its post says about it and the user it is
   const zoom = { items: [], at: 0, box: null };
   function zoomShow() {
@@ -127,22 +129,51 @@
     e.preventDefault(); e.stopPropagation();
     zoomOpen(JSON.parse(host.dataset.media), Number(b.dataset.zoom));
   }, true);
-  function rich(text, known) {                              // known: the references the ledger resolved; without it every name is linked
-    const media = [], real = known ? new Set(known) : null;
-    const html = String(text || '').split('\n').map(line => {
-      const t = line.trim();
-      if (MEDIA.test(t)) { media.push(t); return ''; }
-      return '<p>' + esc(line).replace(/(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9][A-Za-z0-9._]{0,80})/g, (all, lead, prefix, sign, typed) => {
+  // A post's text, with every reference shown exactly as it is written: its mark, its @ or #, and its name, as one link
+  // (a pointer resting on it shows that user or post). A line that references a photo or video is that photo or video,
+  // in its place, with its caption; lines of them one after another (blank lines aside) stand together as one group.
+  async function reportPage(app, arg) {
+    const sp = new URLSearchParams(location.search), post = arg || sp.get('post') || '', words = sp.get('q') || '';
+    document.title = W(app) + ' | ' + SITE.name;
+    const r = await get('/api/report/' + app.toLowerCase() + '?post=' + encodeURIComponent(post) + '&q=' + encodeURIComponent(words));
+    if (!r) return appHead(app) + empty('This app could not be read', 'Try again in a moment.');
+    const cell = c => Array.isArray(c) ? c.map(cell).join(' ') : c && typeof c === 'object' ? (c.icon !== undefined ? '<span class="ico">' + coverIcon(c.icon, 'circle') + '</span>' : '<a class="' + (String(c.t)[0] === '@' ? 'at' : 'tag') + '" href="' + esc(c.h) + '">' + esc(c.t) + '</a>') : esc(typeof c === 'number' ? n(c) : c);
+    const form = r.input ? '<form class="rpin" data-report="' + esc(app.toLowerCase()) + '" data-field="' + esc(r.input.name) + '"><input name="v" value="' + esc(r.input.value) + '" placeholder="' + esc(r.input.placeholder) + '" aria-label="' + esc(r.input.placeholder) + '" autocomplete="off"><button class="btn small">' + (r.input.name === 'q' ? 'Search' : 'Open') + '</button></form>' : '';
+    return appHead(app) + ((word(app) || {}).about ? '<p class="note dim">' + esc(word(app).about) + '</p>' : '') + form + (r.note ? '<p class="hint pad">' + esc(r.note) + '</p>' : '')
+      + (r.rows.length ? '<div class="utw"><table class="utab rtab">' + (r.cols.some(Boolean) ? '<thead><tr>' + r.cols.map(c => '<th scope="col">' + esc(c) + '</th>').join('') + '</tr></thead>' : '') + '<tbody>'
+        + r.rows.map(row => '<tr>' + row.map((c, i) => i === 0 ? '<th scope="row">' + cell(c) + '</th>' : '<td>' + cell(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' : (r.cols.length ? empty('Nothing here', 'The ledger holds nothing of this kind right now.') : ''));
+  }
+  document.addEventListener('submit', e => {
+    const f = e.target; if (!f.matches('[data-report]')) return;
+    e.preventDefault();
+    const v = f.v.value.trim().replace(/^#/, '');
+    go(f.dataset.field === 'post' ? '/' + f.dataset.report + (v ? '/' + encodeURIComponent(v) : '') : '/' + f.dataset.report + (v ? '?q=' + encodeURIComponent(v) : ''));
+  });
+  // minimal (Focus, one post at a time): only what the reader reads. A line that only wires the post (a reference with a
+  // mark in front of it, such as +@Name, or a reference standing alone) is left out; its photos and videos still show.
+  function rich(text, known, files, minimal) {              // known: the references the ledger resolved; without it every name is linked. files: the post's photos and videos
+    const real = known ? new Set(known) : null, byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [];
+    let group = [];
+    const flush = () => { if (group.length) { out.push(mediaBlock(group)); group = []; } };
+    for (const line of String(text || '').split('\n')) {
+      const t = line.trim(), m = /^@([A-Za-z0-9]{1,80})(?:\s|$)/.exec(t), f = m && byHandle.get(m[1].toLowerCase());
+      if (f && f.handle && !placed.has(f.handle)) { placed.add(f.handle); group.push(f); continue; }
+      if (MEDIA.test(t)) { group.push({ url: t, kind: isVideo(t) ? 'video' : 'photo', handle: '', says: '' }); continue; }
+      if (!t && group.length) continue;                      // a blank line between two of them keeps them together
+      if (minimal && /^([+\-!?:;.,|=_~^*][@#][A-Za-z0-9]|[@#][A-Za-z0-9._]+$)/.test(t)) continue;
+      flush();
+      out.push('<p>' + esc(line).replace(/(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9][A-Za-z0-9._]{0,80})/g, (all, lead, prefix, sign, typed) => {
         const name = typed.replace(/[._]+$/, ''), tail = typed.slice(name.length);     // a full stop after a name belongs to the sentence
         if (real && !real.has(sign + name)) return all;
-        return lead + prefix + '<a class="' + (sign === '#' ? 'tag' : 'at') + '" href="/' + (sign === '@' ? '@' : '') + name + '">' + (sign === '@' ? '@' : '') + name + '</a>' + tail;
-      }).replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (all, lead, url) => lead + '<a href="' + url + '" rel="noopener nofollow" target="_blank">' + url.replace(/^https?:\/\//, '').slice(0, 48) + '</a>') + '</p>';
-    }).join('');
-    return { html, media };                                  // media: the addresses of files that older posts hold on lines of their own
+        return lead + '<a class="' + (sign === '#' ? 'tag' : 'at') + ' ref" href="/' + (sign === '@' ? '@' : '') + name + '">' + prefix + sign + name + '</a>' + tail;
+      }).replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (all, lead, url) => lead + '<a href="' + url + '" rel="noopener nofollow" target="_blank">' + url.replace(/^https?:\/\//, '').slice(0, 48) + '</a>') + '</p>');
+    }
+    flush();
+    return { html: out.join(''), media: (files || []).filter(f => !placed.has(f.handle)) };      // media: the photos and videos it did not place
   }
   const via = v => v && v.name ? '<span class="via">' + (v.mark ? '<code>' + esc(v.mark) + '</code>' : '') + esc(v.name) + '</span>' : '';
   function card(p, bare, menu) {                          // bare: without the row of counts under it, as on a home page; menu: which of the ledger's dropdowns it carries
-    const body = rich(p.text.length > 420 ? p.text.slice(0, 420) + '…' : p.text, p.known);
+    const body = rich(p.text.length > 420 ? p.text.slice(0, 420) + '…' : p.text, p.known, p.files);
     return '<article class="post" data-go="/' + esc(p.hashtag) + '">' + '<a href="/@' + esc(p.author.handle) + '" aria-label="' + esc(p.author.name) + '">' + avatar(p.author) + '</a><div>'
       + (bare === true || p.locked ? '' : dd(typeof menu === 'string' ? menu : 'post', { post: p.hashtag, mine: !!ME && ME.id === p.author.id, ...(p.link && p.of ? { user: p.of, own: !!ME && ME.handle === p.of, link: p.link, on: true } : {}) }))
       + (p.via ? '<div class="ctx">' + via(p.via) + '</div>' : '')
@@ -160,6 +191,38 @@
   // First in the row, where a post leads somewhere: how many posts follow it, and a press opens the tree it starts.
   // A post that leads nowhere keeps the place empty, so the rest of the row lines up from post to post.
   // a post not in English says which language it is in, beside its time: the language is a user the post references
+  // A post's translations, each by the AI that made it, and the way to ask for one: only for a member with an AI app of
+  // their own connected, since the translation is made with their key.
+  let transFor = null;
+  const transBar = p => (!p.translations || !p.translations.length) && !(p.translators || []).length ? '' : '<div class="trn">' + icon('language')
+    + (p.translations.length ? '<span>' + (p.translations.length === 1 ? 'Translation' : 'Translations') + ': ' + p.translations.map(t => '<a href="/' + esc(t.hashtag) + '" lang="' + esc(t.lang.code || '') + '" title="By @' + esc(t.by.handle) + '">' + esc(t.lang.name) + '</a>').join(', ') + '</span>' : '')
+    + ((p.translators || []).length ? '<button type="button" class="btn line small" data-translate="' + esc(p.hashtag) + '">Translate</button>' : '') + '</div>';
+  function translateAsk(p) {
+    const d = document.createElement('dialog'); d.className = 'sheet trnd'; d.setAttribute('aria-label', 'Translate #' + p.hashtag);
+    const have = new Set((p.translations || []).map(t => t.lang.handle)), own = p.lang ? p.lang.handle : 'English', nav = String(navigator.language || 'en').slice(0, 2).toLowerCase();
+    const first = (p.tongues.find(x => x.code === nav && x.handle !== own) || p.tongues.find(x => x.handle === (own === 'English' ? 'French' : 'English')) || p.tongues[0]).handle;
+    d.innerHTML = '<form novalidate><p class="q">Translate #' + esc(p.hashtag) + '</p>'
+      + '<label class="trf"><span>Into</span><select name="to">' + p.tongues.filter(x => x.handle !== own).map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === first ? ' selected' : '') + '>' + esc(x.name) + (have.has(x.handle) ? ' (already translated)' : '') + '</option>').join('') + '</select></label>'
+      + (p.translators.length > 1 ? '<label class="trf"><span>With</span><select name="app">' + p.translators.map(a => '<option value="' + esc(a.handle) + '">' + esc(a.name) + '</option>').join('') + '</select></label>' : '<input type="hidden" name="app" value="' + esc(p.translators[0].handle) + '">')
+      + '<p class="dim">Made with your own ' + (p.translators.length > 1 ? 'key for the app you choose' : esc(p.translators[0].name) + ' key') + ', and published as a reply that everyone can read. A language it is already in opens that translation, at no cost.</p>'
+      + '<p class="dim" data-msg aria-live="polite"></p><div class="row"><button type="button" class="btn line" data-no>Cancel</button><button class="btn">Translate</button></div></form>';
+    const end = () => { d.close(); d.remove(); };
+    d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-no]')) end(); });
+    d.addEventListener('cancel', e => { e.preventDefault(); end(); });
+    d.querySelector('form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = e.target, btn = f.querySelector('button:not([data-no])'), msg = f.querySelector('[data-msg]');
+      if (btn.disabled) return;
+      btn.disabled = true; msg.textContent = 'Translating…';
+      try {
+        const r = await post('/api/ai/translate', { post: p.hashtag, to: f.to.value, app: f.app.value });
+        if (!r.ok) { msg.textContent = r.error || 'That did not go through'; btn.disabled = false; return; }
+        end(); go('/' + r.hashtag);
+      } catch (err) { msg.textContent = 'That did not reach the server. Try again'; btn.disabled = false; }
+    });
+    document.body.appendChild(d); d.showModal(); d.querySelector('select').focus();
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-translate]'); if (b && transFor && transFor.hashtag === b.dataset.translate) translateAsk(transFor); });
   const langOf = (p, link) => !p.lang ? '' : ' · ' + (link ? '<a class="lg" href="/@' + esc(p.lang.handle) + '" data-glance="@' + esc(p.lang.handle) + '" lang="en">' + esc(p.lang.name) + '</a>' : '<span class="lg" title="Written in ' + esc(p.lang.name) + '">' + esc(p.lang.name) + '</span>');
   // the first item under a post: how many posts its tree takes to walk, the fewest to the most, which opens the tree's map
   const span = (a, b) => a === b ? num(a) : num(a) + '–' + num(b);
@@ -819,7 +882,7 @@
   const groupsOf = k => { const g = new Map(); for (const t of k.types) { const key = t.group || ''; if (!g.has(key)) g.set(key, []); g.get(key).push(t); } return [...g]; };
   function statValues(s) {
     const v = { chains: s.chains };
-    for (const sec of s.sections || []) { v['s_' + sec.id] = sec.count; for (const it of sec.items || []) { v['i_' + it.id] = it.count; for (const r of it.rows || []) v['r_' + it.id + '_' + r.id] = r.count; } }
+    for (const sec of s.sections || []) { v['s_' + sec.id] = sec.count; if (sec.other) v['o_' + sec.id] = sec.other; for (const it of sec.items || []) { v['i_' + it.id] = it.count; for (const r of it.rows || []) v['r_' + it.id + '_' + r.id] = r.count; } }
     for (const k of s.kinds) { v['k_' + k.key] = k.count; groupsOf(k).forEach(([, list], i) => { v['g_' + k.key + '_' + i] = list.reduce((sum, t) => sum + t.count, 0); }); for (const t of k.types) v['t_' + t.id] = t.count; }
     return v;
   }
@@ -827,30 +890,30 @@
   // and under each group its types. Every level opens and closes, and stands further in than the one above it, with a
   // line down its side to show what it belongs to. A share is how much of the level above a row makes up. For an
   // administrator each type also leads to its chains themselves, on the ledger page.
-  const shareOf = (a, of) => !of ? '' : a && a / of < 0.01 ? '<1%' : Math.round(100 * (a || 0) / of) + '%';
+  // a share of every chain on the ledger, voids included, to one decimal: the parts of the page add up to 100%
+  const shareOf = (a, of) => !of ? '' : a && a / of < 0.0005 ? '<0.1%' : (100 * (a || 0) / of).toFixed(1) + '%';
   function statsHtml(s) {
     const v = statValues(s), b = key => v[key] === undefined ? '' : '<b data-n="' + key + '">' + n(v[key]) + '</b>';
-    const pc = (key, of) => v[key] === undefined || !v[of] ? '' : '<i class="pc" data-pc="' + key + '|' + of + '" title="Of ' + esc(of === 'chains' ? W('ideachains') : 'the level above') + '">' + shareOf(v[key], v[of]) + '</i>';
-    const named = u => '<a href="/@' + esc(u.handle) + '"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '>' + esc(u.name) + '</a>';
+    const pc = key => v[key] === undefined || !v.chains ? '' : '<i class="pc" data-pc="' + key + '|chains" title="Of all ' + n(v.chains) + ' ' + esc(W('ideachains')) + ', voids included">' + shareOf(v[key], v.chains) + '</i>';
+    // a name in the tree opens and closes what it holds (its own page is a press on the number's row below, or in search)
+    const named = u => '<span class="nmn"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '>' + esc(u.name) + '</span>';
     const row = (ic, u, key, type) => '<div class="leaf"><a class="st' + (v[key] ? '' : ' zero') + '" href="/@' + esc(u.handle) + '"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '><span class="ico">' + ic + '</span><span class="nm">' + esc(u.name) + '</span>' + b(key) + '</a>'
       + (type && ME && ME.admin ? '<a class="stgo" href="' + urlOf('ledger') + '?type=' + type + '" title="Its chains, on ' + esc(W('history')) + '" aria-label="The chains of ' + esc(u.name) + '">' + icon('chevron-right') + '</a>' : '') + '</div>';
-    const group = (title, key, of, rows) => '<details class="grp" open><summary><h3><span>' + title + '</span>' + (key ? pc(key, of) + b(key) : '') + '</h3></summary><div class="kids">' + rows + '</div></details>';
+    const group = (title, key, of, rows) => '<details class="grp"><summary><h3><span>' + title + '</span>' + (key ? pc(key, of) + b(key) : '') + '</h3></summary><div class="kids">' + rows + '</div></details>';
     const kindOf = id => s.kinds.find(k => k.id === id);
     const part = sec => {
       const top = '<h2 class="sec"><span><span class="ico">' + coverIcon(sec.cover) + '</span>' + named(sec) + '</span>' + pc('s_' + sec.id, 'chains') + b('s_' + sec.id) + '</h2>', hint = sec.about ? '<p class="hint pad">' + esc(sec.about) + '</p>' : '';
-      const kids = sec.is === 'nodes' ? sec.items.map(it => '<details class="kind" id="st-i' + it.id + '"><summary><span class="ico">' + coverIcon(it.cover) + '</span><span class="nm">' + named(it) + '</span>' + pc('i_' + it.id, 's_' + sec.id) + b('i_' + it.id) + '</summary>'
+      const kids = sec.is === 'nodes' ? sec.items.map(it => '<details class="kind" data-h="' + esc(it.handle) + '" id="st-i' + it.id + '"><summary><span class="ico">' + coverIcon(it.cover) + '</span><span class="nm">' + named(it) + '</span>' + pc('i_' + it.id, 's_' + sec.id) + b('i_' + it.id) + '</summary>'
           + (it.about ? '<p class="hint pad">' + esc(it.about) + '</p>' : '')
           + '<div class="kids">' + (it.list ? group(named(it.list), '', '', it.rows.map(r => row(coverIcon(r.cover), r, 'r_' + it.id + '_' + r.id)).join('')) : it.rows.map(r => row(coverIcon(r.cover), r, 'r_' + it.id + '_' + r.id)).join('')) + '</div></details>').join('')
-        : sec.is === 'links' ? sec.kinds.map(kindOf).map(k => '<details class="kind" open id="st-k' + k.id + '"><summary><span class="ico">' + coverIcon(k.cover) + '</span><span class="nm">' + named(k) + '</span>' + pc('k_' + k.key, 's_' + sec.id) + b('k_' + k.key) + '</summary>'
+        : sec.is === 'links' ? sec.kinds.map(kindOf).map(k => '<details class="kind" data-h="' + esc(k.handle) + '" id="st-k' + k.id + '"><summary><span class="ico">' + coverIcon(k.cover) + '</span><span class="nm">' + named(k) + '</span>' + pc('k_' + k.key, 's_' + sec.id) + b('k_' + k.key) + '</summary>'
           + (k.about ? '<p class="hint pad">' + esc(k.about) + '</p>' : '')
           + '<div class="kids">' + groupsOf(k).map(([g, list], i) => { const rows = list.map(t => row(typeIcon(t), t, 't_' + t.id, t.id)).join(''); return g ? group(esc(g), 'g_' + k.key + '_' + i, 'k_' + k.key, rows) : rows; }).join('') + '</div></details>').join('') : '';
-      return kids ? '<details class="part" open id="st-s' + sec.id + '"><summary>' + top + '</summary>' + hint + '<div class="kids">' + kids + '</div></details>' : '<div class="part" id="st-s' + sec.id + '">' + top + hint + '</div>';
+      const other = sec.other ? '<div class="leaf"><span class="st"><span class="ico">' + icon('ellipsis') + '</span><span class="nm">Other link types</span>' + b('o_' + sec.id) + '</span></div>' : '';
+      return kids ? '<details class="part" data-h="' + esc(sec.handle) + '"' + (sec.is === 'nodes' || sec.is === 'links' ? ' open' : '') + ' id="st-s' + sec.id + '"><summary>' + top + '</summary>' + hint + '<div class="kids">' + kids + other + '</div></details>' : '<div class="part" id="st-s' + sec.id + '">' + top + hint + '</div>';
     };
-    // the way down, in one line: each part and what it holds, to jump to
-    const jump = (id, u) => '<a href="#' + id + '" data-stjump="' + id + '">' + esc(u.name) + '</a>';
-    const map = s.sections.map(sec => '<span>' + jump('st-s' + sec.id, sec) + (sec.is === 'nodes' ? sec.items.map(it => jump('st-i' + it.id, it)).join('') : sec.is === 'links' ? sec.kinds.map(kindOf).map(k => jump('st-k' + k.id, k)).join('') : '') + '</span>').join('');
-    return '<div class="stats"><div class="total">' + b('chains') + (s.total ? '<span><span class="pulse"></span>' + named(s.total) + '</span>' : '') + '</div>'
-      + '<nav class="stmap" aria-label="The parts of the ledger">' + map + '<span class="stall"><button type="button" class="btn line small" data-stall="1">Open all</button><button type="button" class="btn line small" data-stall="0">Close all</button></span></nav>'
+    return '<div class="stats"><div class="total">' + b('chains') + (s.total ? '<span><span class="pulse"></span><a href="/@' + esc(s.total.handle) + '"' + (s.total.about ? ' title="' + esc(s.total.about) + '"' : '') + '>' + esc(s.total.name) + '</a></span>' : '') + '</div>'
+      + '<nav class="stmap" aria-label="Open or close the tree"><span class="stall"><button type="button" class="btn line small" data-stall="1">Open all</button><button type="button" class="btn line small" data-stall="0">Close all</button></span></nav>'
       + s.sections.map(part).join('') + '</div>';
   }
   document.addEventListener('click', e => {
@@ -2044,7 +2107,7 @@
   // full when it was picked: landing on it would be the same thing twice, so the walk passes through it without stopping.
   const fxEcho = tag => { const p = fxPost(tag); return !!p && !p.text.trim() && !(p.files || []).length && !p.input && !p.pay && !p.next.length && fx.path.some(x => fxChoice(fxPost(x.tag)) && fxAns(x.tag).picks.includes(tag)); };
   function fxSlide(p) {
-    const body = rich(p.text, p.known), a = fxAns(p.hashtag), signed = fx.data.signed, must = p.required ? ' <span class="fxmust">' + esc(W('Required')) + '</span>' : '';
+    const body = rich(p.text, p.known, p.files, true), a = fxAns(p.hashtag), signed = fx.data.signed, must = p.required ? ' <span class="fxmust">' + esc(W('Required')) + '</span>' : '';
     const login = '<p class="fxnote">' + icon('lock') + '<span><a href="' + urlOf('login') + '">' + esc(W('login')) + '</a> to answer this step.' + (p.required ? '' : ' You can pass it.') + '</span></p>';
     let ask = '';
     if (p.pay) ask = '<p class="fxnote">' + icon('lock') + '<span>This step takes a payment, and payments are not connected yet.</span></p>';
@@ -2304,7 +2367,7 @@
     box.setAttribute('aria-label', W('WhoToFollow')); box.innerHTML = sugHtml(); box.hidden = !box.innerHTML;
     if (!box.hidden && box.offsetParent !== null) sugTell();      // only what is on screen: on a narrow screen the menu, and the list in it, are hidden
   }
-  async function sugLoad() { if (sug.busy) return; sug.busy = true; try { const r = await get('/api/tofollow'); sug.all = r.users; sug.shown = 5; sug.done = new Set(); } catch (e) { /* the menu simply has no such list */ } sug.busy = false; sugDraw(); }
+  async function sugLoad() { if (sug.busy) return; sug.busy = true; try { const r = await get('/api/tofollow'); sug.all = r.users; sug.shown = 6; sug.done = new Set(); } catch (e) { /* the menu simply has no such list */ } sug.busy = false; sugDraw(); }
   /* The page of the app: the same people by rating, best first. Fifty to begin with; fifty more each time the reader nears
      the end, to 250. A follow keeps its row, now followed, so the list does not jump under the reader. */
   const sugp = { list: [], more: false, busy: false, done: new Set(), turn: 0 };
@@ -2340,7 +2403,7 @@
     const handle = b.dataset.sfollow, r = await post('/api/act', { verb: 'follow', user: handle, on: true }).catch(() => null);
     if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || 'That did not work. Try again'); }
     if (b.hasAttribute('data-spage')) { sugp.done.add(handle); sugPageDraw(); sugLoad(); }
-    else { sug.done.add(handle); sug.shown = Math.min(10, sug.all.length, sug.shown + 1); sugDraw(); }
+    else { sug.done.add(handle); sug.shown = Math.min(12, sug.all.length, sug.shown + 1); sugDraw(); }
     if (b.hasAttribute('data-ai')) aiOpen(handle, true);
     else if (route()[0] === 'user') render();
   }, true);
@@ -2392,7 +2455,8 @@
       if (!p) return head('#' + tag, true) + empty('#' + tag + ' does not exist', 'The hashtag may have been renamed or removed.');
       if (p.hashtag && p.hashtag !== tag && p.hashtag.toLowerCase() === tag.toLowerCase()) history.replaceState(null, '', '/' + p.hashtag + location.search + location.hash);      // the address is spelled as the ledger spells the hashtag
       if (p.locked) return head('#' + p.hashtag, true) + '<div class="empty">' + icon('lock') + '<b>#' + esc(p.hashtag) + ' is limited</b>' + (ME ? 'Its author opened it only to certain people.' : 'Sign in to see whether it is open to you.<br><br><a class="btn" href="' + urlOf('login') + '">Sign in</a>') + '</div>';
-      const body = rich(p.text, p.known), choice = p.input === 'single' || p.input === 'multi';
+      const body = rich(p.text, p.known, p.files), choice = p.input === 'single' || p.input === 'multi';
+      transFor = p;
       const next = p.nexts[0];
       document.title = (p.title || '#' + p.hashtag) + ' | ' + SITE.name;
       views.nextHref = null; views.focusTag = next || p.input ? p.hashtag : null;      // a post that leads somewhere, or asks something, is walked with nothing else on the screen
@@ -2407,7 +2471,7 @@
         ? '<div class="upc locked"><span class="uav">' + icon('lock') + '</span><div class="dim">#' + esc(x.hashtag) + ' is open to some members only.</div></div>'
         : '<article class="upc" data-go="/' + esc(x.hashtag) + '"><a class="uav" href="/@' + esc(x.author.handle) + '" aria-label="' + esc(x.author.name || x.author.handle) + '">' + avatar(x.author) + '</a><div>'
           + '<div class="who"><b>' + esc(x.author.name || x.author.handle) + '</b><span>@' + esc(x.author.handle) + ' · ' + ago(x.time) + langOf(x) + (x.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div>'
-          + (() => { const b = rich(x.text.length > 600 ? x.text.slice(0, 600) + '…' : x.text, x.known); return '<div class="text"><p class="t">' + esc(x.title || '#' + x.hashtag) + '</p>' + b.html + '</div>' + mediaOf(x, b.media); })()
+          + (() => { const b = rich(x.text.length > 600 ? x.text.slice(0, 600) + '…' : x.text, x.known, x.files); return '<div class="text"><p class="t">' + esc(x.title || '#' + x.hashtag) + '</p>' + b.html + '</div>' + mediaOf(x, b.media); })()
           + actsOf(x) + '</div></article>';
       // room enough under a short reply for it to reach the top of the window, as X leaves it
       // (placed again while pictures above it load and push it down, unless the reader has scrolled since)
@@ -2422,7 +2486,7 @@
         + (up.length ? '<div class="thread" aria-label="The conversation above this post">' + (p.aboveMore ? '<a class="upmore" href="/' + esc((up[0] || {}).hashtag || '') + '">' + icon('ellipsis') + ' More of the conversation above</a>' : '') + up.map(upRow).join('') + '</div>' : '')
         + (p.previous ? '<div class="prog">' + icon('link') + '<span>Follows <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
         + '<div class="now' + (up.length ? ' replied' : '') + '"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p, true) + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div></div>'
-        + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + mediaOf(p, body.media)
+        + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + mediaOf(p, body.media) + transBar(p)
         + (choice ? '<div class="opts">' + p.nexts.map(x => '<a class="opt" href="/' + esc(x.hashtag) + '" data-focus="' + esc(p.hashtag) + '" data-pick-first="' + esc(x.hashtag) + '">' + esc(x.title || x.hashtag) + '</a>').join('') + '</div>' : '')
         + '<div class="go">' + (views.focusTag ? '<button type="button" class="btn" data-focus="' + esc(p.hashtag) + '">' + esc(p.start || !p.previous ? W('start') : W('NextStep')) + '</button>' : '')
         + '<span class="hint">' + (p.tree > 1 ? 'A sequence of ' + p.tree + ' posts by @' + esc(p.author.handle) + '. <a class="at" href="' + urlOf('doc') + '/' + esc(p.hashtag) + '">Read it as one document.</a>' : '') + (views.focusTag ? ' Swipe up or press ↓ to go through it one post at a time.' : '') + (p.closedNexts ? ' ' + p.closedNexts + ' further ' + (p.closedNexts === 1 ? 'step is' : 'steps are') + ' limited.' : '') + '</span></div>'
@@ -2508,6 +2572,17 @@
           + '<h2 class="sec"><span>By month</span></h2><div class="utw"><table class="utab">' + head('Month') + '<tbody>' + r.months.map(m => '<tr><th scope="row">' + esc(new Date(m.month + '-15').toLocaleDateString(undefined, { year: 'numeric', month: 'long' })) + '</th>' + cells(m) + '</tr>').join('') + '</tbody></table></div>'
           + '<p class="hint pad">Every answer says on its own post what it took: it references <a class="u" href="/@InputTokens">@InputTokens</a> and <a class="u" href="/@OutputTokens">@OutputTokens</a> with the counts its provider reported, <a class="u" href="/@ImagesMade">@ImagesMade</a> and <a class="u" href="/@VideoSeconds">@VideoSeconds</a> for the pictures and video it made, and a cost user in the currency its models are priced in: one total for the words, pictures and video together. The cost is at list price on the day of the answer, from <a class="u" href="/@InputPrice">@InputPrice</a>, <a class="u" href="/@OutputPrice">@OutputPrice</a>, <a class="u" href="/@ImagePrice">@ImagePrice</a> and <a class="u" href="/@VideoPrice">@VideoPrice</a>. Your provider\'s bill is the final word: caching, batch prices and taxes can change it.</p>');
     },
+    // The apps that read what the ledger already holds (built 7 December): one table each, read live, with the app's own
+    // name and description. A post or a search goes in the address: /flattentree/Hashtag, /iconsearch?q=robot.
+    async flattentree(arg) { return reportPage('FlattenTree', arg); },
+    async treelister(arg) { return reportPage('TreeLister', arg); },
+    async treeinfo(arg) { return reportPage('DiscoveryTreeInfo', arg); },
+    async monthlytokens(arg) { return reportPage('MonthlyTokens', arg); },
+    async postdupes(arg) { return reportPage('IdeaDuplicates', arg); },
+    async postorphans(arg) { return reportPage('IdeaOrphaned', arg); },
+    async userdupes(arg) { return reportPage('SourceDuplicates', arg); },
+    async userorphans(arg) { return reportPage('SourceOrphaned', arg); },
+    async iconsearch(arg) { return reportPage('IconSearch', arg); },
     async ledger(id) { return /^\d{1,18}$/.test(id || '') ? chainPage(id) : ledgerPage(); },
     // The apps, as a shelf of them: an icon and a name each, six to a row where there is room. What an app is called by
     // (@handle) and what it does show when the pointer rests on it, as for any user. A press opens it; an app that
@@ -2531,7 +2606,7 @@
       document.title = ((t.posts[0] || {}).title || '#' + t.root) + ' | ' + SITE.name;
       return head(W('doc'), true, '<a class="btn line small" href="/' + esc(t.root) + '">#' + esc(t.root) + '</a>') + '<div class="doc">' + t.posts.map(p => {
         if (p.closed) return '<p class="hint">' + icon('lock') + ' #' + esc(p.hashtag) + ' is limited.</p>';
-        const body = rich(p.text, p.known), h = 'h' + Math.min(p.depth + 2, 5);
+        const body = rich(p.text, p.known, p.files), h = 'h' + Math.min(p.depth + 2, 5);
         return '<section class="d' + Math.min(p.depth, 3) + '"><' + h + '><a href="/' + esc(p.hashtag) + '">' + esc(p.title || '#' + p.hashtag) + '</a></' + h + '><div class="text">' + body.html + '</div>' + mediaOf(p, body.media) + '</section>';
       }).join('') + '<p class="hint">' + n(t.count) + (t.count === 1 ? ' post' : ' posts') + (t.more ? ', and the sequence goes on beyond what is shown here' : '') + '.</p></div>';
     },

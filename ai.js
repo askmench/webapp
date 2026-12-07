@@ -188,6 +188,9 @@ const SERVICES = {
     where: 'platform.openai.com, under API keys', starts: 'sk-' },      // @ChatGPT
   3423948: { ...openaiLike('xAI', 'AI_BASE_GROK', 'https://api.x.ai/v1', id => /^grok/.test(id) && !/(image|imagine|vision)/.test(id), [/^grok-(?!.*(mini|fast))/, /^grok/], 'max_tokens', [/^grok-imagine-image(?!.*video)/, /^grok-.*image/], [/^grok-imagine-video(?!.*lite)/, /^grok-imagine-video/, /^grok-.*video/]),
     where: 'console.x.ai, under API keys', starts: 'xai-', formats: ['image/jpeg', 'image/png'] },      // @Grok: JPEG and PNG only
+  // @Muse: Meta's Muse models, through the Meta Model API, which speaks OpenAI's Chat Completions. Pictures by Muse Image.
+  muse: { ...openaiLike('Meta', 'AI_BASE_MUSE', 'https://api.meta.ai/v1', id => /^muse-(spark|wonder|ember)/.test(id) && !/(contributor|image|voice|transcribe)/.test(id), [/^muse-wonder/, /^muse-spark/, /^muse/], 'max_completion_tokens', [/^muse-image/]),
+    where: 'dev.meta.ai, under API keys', starts: '' },
   3455007: {                                                 // @GeminiAI: the one that watches video
     who: 'Google', where: 'aistudio.google.com, under Get API key', starts: 'AIza', video: true, inline: 15 * MB, total: 15 * MB, url: false, formats: null,
     async models(key) {
@@ -296,7 +299,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
   // The AI apps as the ledger lists them, in its order, with whether this code can speak to each.
   async function apps() {
     return (await q(`SELECT u.id, u.handle, ${BORN('u')} AS born, u.name, u.cover, u.bio FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.type = $2 AND l.user_in = $1 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [AI_APPS, INCLUDE]))
-      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, born: u.born, service: SERVICES[N(u.id)] || null }));
+      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, born: u.born, service: SERVICES[N(u.id)] || SERVICES[u.born] || null }));
   }
   // The versions of an app, as the ledger lists them: the users under its list of versions (the user under the app whose
   // handle ends in "Versions"), in the list's order, newest first. Each answers as one model: the model id is the value of
@@ -807,5 +810,78 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     return done;
   }
 
-  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, state, stateOf, connect, models, setModel, disconnect, wake, planOf, SERVICES };
+  // Translation: a member who has connected an AI app has a post put into another language by it, with their own key.
+  // Mench pays for no AI: a member with no app connected is not offered it. The translation is published like an answer,
+  // by the version that made it, so everyone can read it and nobody pays for the same one twice: it replies to the post,
+  // references @Translation, names the member who asked, references its language (English is assumed, as on any post),
+  // and ends with the tokens it took and their cost.
+  const TRANSLATION = 'translation';
+  async function mine(me) {
+    if (!me) return [];
+    const out = [];
+    for (const a of await apps()) if (a.service && await held(q, me, a.id)) out.push(a);
+    return out;
+  }
+  async function translationsOf(postId) {
+    const L = await pub.languages(q);
+    const rows = await q(`SELECT t.id, t.hashtag, t.creator, cu.handle AS by, cu.name AS byname,
+        (SELECT array_agg(l.user_in) FROM mench.links l WHERE l.post_in = t.id AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL) AS refs
+      FROM mench.links r JOIN mench.posts t ON t.id = r.post_in JOIN mench.users cu ON cu.id = t.creator
+      WHERE r.post_out = $1 AND r.type = $2 AND r.user_in IS NULL AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = t.id AND k.user_in = $3 AND k.user_out IS NULL AND k.post_out IS NULL)
+      ORDER BY t.id`, [postId, REPLY, (await idsOf(q, [TRANSLATION]))[TRANSLATION] || 0]);
+    return rows.map(r => { const lang = (r.refs || []).map(N).map(id => L.byId.get(id)).find(Boolean); return { hashtag: r.hashtag, by: { handle: r.by, name: r.byname || r.by }, lang: lang ? { handle: lang.handle, name: lang.name, code: lang.code } : { handle: 'English', name: 'English', code: 'en' } }; });
+  }
+  async function translate(site, me, body) {
+    if (!me) throw new Refuse('Sign in first');
+    const L = await pub.languages(q), want = String(body.to || '').replace(/^@/, '').toLowerCase();
+    const to = [...L.byId.values()].find(x => x.handle.toLowerCase() === want || x.code === want);
+    if (!to) throw new Say('Choose a language to translate into');
+    const [p] = await q(`SELECT p.id, p.hashtag, p.body, p.creator, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(body.post || '').replace(/^#/, ''), LIMITS]);
+    if (!p || (!p.open && N(p.creator) !== me.id)) throw new Say('That post does not exist');
+    if (!p.open) throw new Say('A limited post is not translated: its translation would be open to everyone');
+    const had = (await translationsOf(p.id)).find(t => t.lang.handle.toLowerCase() === to.handle.toLowerCase());
+    if (had) return { ok: true, hashtag: had.hashtag, existing: true };
+    const own = (await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL`, [p.id])).map(r => N(r.user_in)).filter(id => L.ids.has(id));
+    if ((own.length ? own.includes(to.id) : to.code === 'en')) throw new Say('#' + p.hashtag + ' is already in ' + to.name);
+    const connected = await mine(me);
+    if (!connected.length) throw new Say('Connect an AI app with your own key first: translations are made with it');
+    const app = connected.find(a => a.handle.toLowerCase() === String(body.app || '').replace(/^@/, '').toLowerCase()) || connected[0];
+    const h = await held(q, me, app.id);
+    if (!h) throw new Say('Connect @' + app.handle + ' with your own key first');
+    if (!within(asked, me.id, 60)) throw new Say('That is a lot of questions in one hour. Try again a little later');
+    const model = await latest(me, app, h), m = await marks();
+    const names = await pub.lookup(q, [p.body], []), langLines = new Set([...L.byId.values()].map(x => '@' + x.handle.toLowerCase()));
+    const source = pub.named(String(p.body || ''), names).split('\n').filter(line => !langLines.has(line.trim().toLowerCase())).join('\n').trim().slice(0, 12000);
+    const system = 'You are ' + app.name + ', model ' + model + ', translating a post on Mench into ' + to.name + ' for @' + me.handle + ', who pays for it with their own API key. It is published on Mench as a translation, by your model.\n'
+      + 'The post is a title line followed by its text. Translate both faithfully: the same meaning, tone and line breaks, nothing added, nothing left out, no notes. '
+      + 'Keep every @handle and #hashtag exactly as written, with the one character in front of it, and do not translate them. Plain text only, no markdown.\n'
+      + 'Reply with one JSON object and nothing else: {"title": "the title line, translated", "text": "the rest of the post, translated"}';
+    let got = null; try { got = await app.service.ask(h.key, model, system, [{ text: 'Translate this post, #' + p.hashtag + ', into ' + to.name + ':\n\n' + source }]); } catch (e) { got = { error: app.service.who + ' could not be reached. Try again in a moment' }; }
+    if (got.error) throw new Say(got.error);
+    const plan = planOf(got.text);
+    if (!plan.title) throw new Say(app.service.who + ' sent back an empty translation');
+    let text = '';
+    try { const j = JSON.parse(String(got.text).slice(String(got.text).indexOf('{'), String(got.text).lastIndexOf('}') + 1)); text = String(j.text || '').replace(/\r/g, '').trim().slice(0, 15000); } catch (e) { text = plan.summary; }
+    // what it may point to: what the post itself points to (its references are its own, carried into the translation)
+    const f = await fields(), quiet = [f.input, f.output, f.inPrice, f.outPrice, f.image, f.video, f.imgPrice, f.vidPrice, ...f.costs].filter(Boolean).map(x => N(x.id));
+    const theirs = (await q(`SELECT post_out FROM mench.links WHERE post_in = $1 AND post_out IS NOT NULL`, [p.id])).map(r => N(r.post_out));
+    const marksOf = new Set(await q(`SELECT DISTINCT type FROM mench.links WHERE post_in = $1 AND user_out IS NULL`, [p.id]).then(rs => rs.map(r => m.mark(N(r.type))).filter(Boolean)));
+    for (const id of AI_LINKS) if (m.mark(id)) marksOf.add(m.mark(id));
+    const ok = { marks: marksOf, settings: new Set([...await settings(), ...quiet, ...L.ids]), posts: new Set(theirs) };
+    const head = (await protocol(plan.title, ok, { left: 0 })).replace(/\n/g, ' '), said = await protocol(text, ok, { left: 40 });
+    const by = await modelUser(site, app, model), price = await priceOf(f, by.id);
+    const took = got.used ? tally(f, { used: got.used, price }, []) : [];
+    const tid = (await idsOf(q, [TRANSLATION]))[TRANSLATION], [t] = tid ? await q(`SELECT handle FROM mench.users WHERE id = $1`, [tid]) : [];
+    const full = [head, said, m.mark(REPLY) + p.hashtag, t ? m.mark(AI_LINKS[0]) + t.handle : '', m.mark(AI_LINKS[0]) + me.handle + ' ' + ASKED, ...took].filter(x => x && x.trim()).join('\n');
+    const tagBase = pub.intentTag(head + '\n' + said, head).base;
+    let done = null;
+    for (let turn = 0; !done; turn++) {
+      try { done = await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text: full, hashtag: await pub.freeTag(q, tagBase), language: to.code }); }      // the language it was asked for, not read from the words
+      catch (e) { if (!(e instanceof Say) || !/ is taken\b/.test(e.message) || turn >= 5) throw e; }
+    }
+    log('[ai] @' + by.handle + ' translated #' + p.hashtag + ' into ' + to.name + ' as #' + done.hashtag + ', asked by member ' + me.id);
+    return { ok: true, hashtag: done.hashtag, by: by.handle, existing: false };
+  }
+
+  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, wake, planOf, SERVICES };
 };

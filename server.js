@@ -104,7 +104,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { HiddenTransaction: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { HiddenTransaction: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, PageNotFound: 14563, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -237,12 +237,10 @@ async function quietIds() {
   hush = { at: Date.now(), ids };
   return ids;
 }
-function readable(body, names, known, files) {
-  const left = l => { const m = /^\s*([+\-!?:;.,|=_~^*]?)([@#])(\d+)(?![A-Za-z0-9])(.*)$/.exec(l); if (!m || !typeTree.ref[m[2]].has(m[1])) return false; const id = Number(m[3]), bare = !m[4].trim();
-    return m[2] === '#' ? bare && names.pn.has(id) : names.un.has(id) && ((!!files && files.has(id)) || (bare && hush.ids.has(id))); };      // a file's line is left out with its caption: the caption is shown under the picture
-  let fence = false;
-  const lines = String(body || '').split('\n').filter(l => { if (/^\s*(```|~~~)/.test(l)) { fence = !fence; return true; } return fence || !left(l); });
-  const shown = lines.map(l => named(l, names, known)), first = shown.findIndex(l => l.trim());
+// A post as it reads: every line as it is written, each reference by its name, nothing left out, so the Mench protocol is
+// seen as it is used. A line that references a photo or video is where the page shows it.
+function readable(body, names, known) {
+  const shown = String(body || '').split('\n').map(l => named(l, names, known)), first = shown.findIndex(l => l.trim());
   return { title: first < 0 ? '' : shown[first].trim(), text: first < 0 ? '' : shown.slice(first + 1).join('\n').trim() };
 }
 async function present(rows) {
@@ -256,7 +254,7 @@ async function present(rows) {
   const shaped = await shapes(rows.filter(r => Number(r.follows || 0) > 0).map(r => r.id));
   const tongues = await pub.languages(q), langOf = body => { for (const m of String(body || '').matchAll(/(^|[\s(\[{"'])@(\d+)(?![A-Za-z0-9])/g)) { const l = tongues.byId.get(Number(m[2])); if (l) return { handle: l.handle, name: l.name, code: l.code }; } return undefined; };
   return rows.map(r => {
-    const known = new Set(), { title, text } = readable(r.body, names, known, fileIds), a = names.un.get(Number(r.creator)) || {};
+    const known = new Set(), { title, text } = readable(r.body, names, known), a = names.un.get(Number(r.creator)) || {};
     const s = r.stats || {}, n = k => Number(s[k] || 0);
     return { id: Number(r.id), hashtag: r.hashtag, title, text,
       known: [...known],                                       // the references in the text that exist, so the page links those and nothing else
@@ -289,8 +287,8 @@ const APP_STATE = { aiusage: ['live', 'self', 'The tokens and cost of your AI an
   json: ['live', '', 'A post\'s whole sequence as JSON, at its address followed by a hashtag'], doc: ['live', '', 'A post\'s whole sequence as one document, at its address followed by a hashtag'], playing: ['live', '', 'The lists on every profile'], checkmy: ['live', '', 'Your own links, under Following on your profile'],
   up: ['live', '', 'Following, on a profile'], community: ['live', '', 'Followers, on a profile'], communities: ['live', '', 'Followers, on a profile'], step: ['live', '', 'A post\'s page, and the walk through its tree with one post on the screen'],
   pagenotfound: ['live', ''], websiteheader: ['live', '', 'The page frame'], websitefooter: ['live', '', 'The page frame'], websitecss: ['live', '', 'The page frame'], websitejs: ['live', '', 'The page frame'],
-  flattentree: ['ready'], tree: ['live', '', 'The walk through a tree: Start on a post that leads somewhere'], treemap: ['live', '', 'In the menu of a post, for its author and administrators'], treelister: ['ready'], discoverytreeinfo: ['ready'], list: ['live', '', 'The same sheet, at its address followed by a hashtag'], sheet: ['live', '', 'A post\'s members and what each answered, at its address followed by a hashtag (its author and administrators)'], monthlytokens: ['ready'],
-  interactionmetadataview: ['live', '', 'One chain, shown whole, at the History app\'s address followed by its number (administrators)'], ideaduplicates: ['ready'], ideaorphaned: ['ready'], sourceduplicates: ['ready'], sourceorphaned: ['ready'], iconsearch: ['ready'],
+  flattentree: ['live', 'self', 'Every post a tree leads to, as one flat list'], tree: ['live', '', 'The walk through a tree: Start on a post that leads somewhere'], treemap: ['live', '', 'In the menu of a post, for its author and administrators'], treelister: ['live', 'self', 'The posts that start a tree'], discoverytreeinfo: ['live', 'self', 'What the ledger holds about a tree'], list: ['live', '', 'The same sheet, at its address followed by a hashtag'], sheet: ['live', '', 'A post\'s members and what each answered, at its address followed by a hashtag (its author and administrators)'], monthlytokens: ['live', 'self', 'The tokens and cost of every AI answer, month by month'],
+  interactionmetadataview: ['live', '', 'One chain, shown whole, at the History app\'s address followed by its number (administrators)'], ideaduplicates: ['live', 'self', 'Posts with the same title'], ideaorphaned: ['live', 'self', 'Posts linked to no other post'], sourceduplicates: ['live', 'self', 'Users with the same name'], sourceorphaned: ['live', 'self', 'Users with no link and no post'], iconsearch: ['live', 'self', 'The icons users wear as covers, to search'],
   slide: ['waiting', '', WAIT.steps], timelimit: ['waiting', '', WAIT.steps], resetdiscoveries: ['waiting', '', WAIT.steps], syncaddfollower: ['waiting', '', WAIT.steps], snoozingsubscriber: ['waiting', '', WAIT.steps],
   matchpattern: ['waiting', '', WAIT.steps], cleanuppattern: ['waiting', '', WAIT.steps], guestlogin: ['waiting', '', WAIT.steps], nextnext: ['live', '', 'Going on to the next post of a walk, written to the ledger as Start, Next, Skip and Choose'],
   messenger: ['waiting', '', WAIT.send], eventreminder: ['waiting', '', WAIT.send], reports: ['waiting', '', WAIT.send], notificationlevel: ['waiting', '', WAIT.send], receivedsms: ['waiting', '', WAIT.send], messages: ['waiting', '', WAIT.send],
@@ -298,9 +296,8 @@ const APP_STATE = { aiusage: ['live', 'self', 'The tokens and cost of your AI an
   contacts: ['waiting', '', WAIT.power], emailimporter: ['waiting', '', WAIT.power], loginas: ['waiting', '', WAIT.power], sourcesearchreplace: ['waiting', '', WAIT.power], sourcerandomavatars: ['waiting', '', WAIT.power],
   chatgpt: ['waiting', '', WAIT.ai], claude: ['waiting', '', WAIT.ai], geminiai: ['waiting', '', WAIT.ai], grok: ['waiting', '', WAIT.ai], sora: ['waiting', '', WAIT.ai], allaiagents: ['waiting', '', WAIT.ai], prompt: ['waiting', '', WAIT.ai],
   calendar: ['waiting', '', WAIT.new], presentation: ['waiting', '', WAIT.new],
-  memory: ['retire', '', 'The server reads the type tree itself'], cacheappseconds: ['retire', '', 'Nothing is cached that way any more'], cronjobs: ['retire', '', 'Schedules will live with the server'],
-  syncposts: ['retire', '', 'mench.rebuild() does this'], syncusers: ['retire', '', 'mench.rebuild() does this'], syncsearchindex: ['retire', '', 'Search runs inside the database now'], weights: ['retire', '', 'mench.recount() does this'],
-  phpinfo: ['retire'], servertime: ['retire'], multiapply: ['retire', '', 'Marked for retirement in the old code'], syncgephi: ['retire'], cleanupdeletedideas: ['retire', '', 'An empty file'], graphcleanup: ['retire'] };
+  // the old apps marked to retire were taken off @apps on 7 December (registry.js, UNLIST), so none is listed here
+};
 
 // What a row about a user shows under the name, as a post shows its counts: how many follow it, how many it follows, and
 // how many posts it wrote. Everyone is told the Follow type; an administrator, who sees the whole of those two lists on a
@@ -762,7 +759,10 @@ const api = {
     }
     const shownUp = await present(thread.filter(r => r.open || r.granted || Number(r.creator) === mine || admin)), byId = new Map(shownUp.map(c => [c.id, c]));
     const above = thread.map(r => byId.get(Number(r.id)) || { id: Number(r.id), hashtag: r.hashtag, locked: true });
-    return { ...card, above, aboveMore: more || undefined, menu: tabs, list, every, mine: Number(p.creator) === mine, limited: !p.open, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
+    // its translations, and whether this reader can ask for one: only with an AI app of their own connected
+    const translations = await ai.translationsOf(p.id).catch(() => []), translators = p.open && me ? (await ai.mine(me).catch(() => [])).map(a => ({ handle: a.handle, name: a.name })) : [];
+    const tongues = translators.length ? [...(await pub.languages(q)).byId.values()].map(x => ({ handle: x.handle, name: x.name, code: x.code })).sort((a, b) => a.name.localeCompare(b.name)) : undefined;
+    return { ...card, above, aboveMore: more || undefined, translations, translators, tongues, menu: tabs, list, every, mine: Number(p.creator) === mine, limited: !p.open, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
       input: marks.includes(T.single) ? 'single' : marks.includes(T.multi) ? 'multi' : marks.includes(T.text) ? 'text' : null,
       start: marks.includes(T.startUser), tree: Number(size.n) };
   },
@@ -792,7 +792,11 @@ const api = {
       typeTree = await pub.types(q);
       const [n] = await q(`SELECT (SELECT count(*) FROM mench.chains) AS chains, (SELECT count(*) FROM mench.chains WHERE voids IS NOT NULL) AS voided,
         (SELECT count(*) FROM mench.users) AS users, (SELECT count(*) FROM mench.posts) AS posts, (SELECT count(*) FROM mench.links) AS links`);
-      const by = new Map((await q(`SELECT type, count(*) AS n FROM mench.links GROUP BY type`)).map(r => [Number(r.type), Number(r.n)]));
+      // Everything is counted in chains, the ledger's own unit, so the parts add up to the total: the chains that write a user
+      // or a post (each version of it), the chains that write a link (live or voided since), and the chains that void.
+      const by = new Map((await q(`SELECT type, count(*) AS n FROM mench.chains GROUP BY type`)).map(r => [Number(r.type), Number(r.n)]));
+      const userChains = by.get(LEDGER.users) || 0, postChains = by.get(LEDGER.posts) || 0, voidChains = by.get(pub.VOID) || 0;
+      for (const id of [LEDGER.users, LEDGER.posts, pub.VOID]) by.delete(id);      // those three are counted as their own parts, never as a link type
       const kinds = typeTree.kinds.map(k => ({ key: k.key, id: k.id, handle: k.handle, name: k.name, cover: k.cover, about: k.about, count: k.types.reduce((sum, t) => sum + (by.get(t.id) || 0), 0),
         types: k.types.map(t => ({ id: t.id, handle: t.handle, name: t.name, group: t.group, mark: t.prefix === null ? '' : t.prefix + t.sign, icon: t.icon, about: t.about, count: by.get(t.id) || 0 })) }));
       const heads = new Map((await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE id = ANY($1)`, [[LEDGER.stats, LEDGER.chains, LEDGER.forms, LEDGER.groups]])).map(u => [Number(u.id), asWord(u)]));
@@ -814,14 +818,17 @@ const api = {
         if (part.id === LEDGER.nodes) {
           sec.is = 'nodes';
           sec.items = (await under(part.id)).filter(x => x.id === LEDGER.users || x.id === LEDGER.posts).map(x => x.id === LEDGER.users
-            ? { id: x.id, handle: x.handle, name: x.name, cover: x.cover, about: x.about, is: 'users', count: Number(n.users), list: heads.get(LEDGER.groups) || null, rows: groupRows }
-            : { id: x.id, handle: x.handle, name: x.name, cover: x.cover, about: x.about, is: 'posts', count: Number(n.posts), list: heads.get(LEDGER.forms) || null, rows: forms.map(f => ({ ...f, value: undefined, count: formCount.get(f.id) || 0 })) });
+            ? { id: x.id, handle: x.handle, name: x.name, cover: x.cover, about: x.about, is: 'users', count: userChains, live: Number(n.users), list: heads.get(LEDGER.groups) || null, rows: groupRows }
+            : { id: x.id, handle: x.handle, name: x.name, cover: x.cover, about: x.about, is: 'posts', count: postChains, live: Number(n.posts), list: heads.get(LEDGER.forms) || null, rows: forms.map(f => ({ ...f, value: undefined, count: formCount.get(f.id) || 0 })) });
           sec.count = sec.items.reduce((sum, x) => sum + x.count, 0);
         } else if (part.id === LEDGER.links) {
           sec.is = 'links';
           sec.kinds = (await under(part.id)).map(x => x.id).filter(id => kinds.some(k => k.id === id));
-          sec.count = Number(n.links);
-        } else if (part.id === LEDGER.voided) { sec.is = 'voided'; sec.count = Number(n.voided); }
+          sec.count = Number(n.chains) - userChains - postChains - voidChains;      // every other chain writes a link
+          sec.live = Number(n.links);
+          const named = kinds.filter(k => sec.kinds.includes(k.id)).reduce((sum, k) => sum + k.count, 0);
+          if (sec.count > named) sec.other = sec.count - named;      // link chains of a type no kind lists (an old type, or one taken off its kind)
+        } else if (part.id === LEDGER.voided) { sec.is = 'voided'; sec.count = voidChains; }
         else sec.is = '';                                        // a part this code does not know how to count is still named
         sections.push(sec);
       }
@@ -1064,15 +1071,19 @@ const api = {
     // the list in the menu: by lot, the better rated the more likely (Efraimidis and Spirakis: the largest of u^(1/w))
     for (const x of people) x.lot = Math.pow(Math.random(), 1 / (0.08 + x.rate * x.rate));
     people.sort((a, b) => b.lot - a.lot);
-    const all = [...bots, ...people.slice(0, 60)];
+    // The AI apps are pinned at the top, three of them in the ledger's order, until the member follows one: following an
+    // AI app is how it is connected with their key, and once they have, the list is for people. (An AI app can always be
+    // found by search, and following it asks for its key.)
+    const pinned = ![...followed].some(id => botIds.has(id)), top = pinned ? bots.slice(0, 3) : [];
+    const rest = people.slice(0, 60);
     // A member who was shown someone twice and did not follow is not interested: those give way to the ones not shown
     // yet. When everyone has had two showings the round starts again, so the list keeps moving until a follow.
-    if (mine && all.length) {
-      const times = new Map((await q(`SELECT user_in, count(*) AS n FROM mench.links WHERE type = $1 AND user_out = $2 AND user_in = ANY($3) AND post_in IS NULL AND post_out IS NULL GROUP BY 1`, [IMP, mine, all.map(x => x.id)])).map(r => [Number(r.user_in), Number(r.n)]));
-      all.forEach((x, i) => { x.round = x.ai ? Math.floor((times.get(x.id) || 0) / 2) : (times.get(x.id) || 0) >= 2 ? 1 : 0; x.at = i; });
-      all.sort((a, b) => a.round - b.round || a.at - b.at);
+    if (mine && rest.length) {
+      const times = new Map((await q(`SELECT user_in, count(*) AS n FROM mench.links WHERE type = $1 AND user_out = $2 AND user_in = ANY($3) AND post_in IS NULL AND post_out IS NULL GROUP BY 1`, [IMP, mine, rest.map(x => x.id)])).map(r => [Number(r.user_in), Number(r.n)]));
+      rest.forEach((x, i) => { x.round = (times.get(x.id) || 0) >= 2 ? 1 : 0; x.at = i; });
+      rest.sort((a, b) => a.round - b.round || a.at - b.at);
     }
-    return { users: all.slice(0, mine ? 10 : 40).map(({ at: place, ...x }) => lean(x)), signed: !!me };
+    return { users: [...top, ...rest].slice(0, mine ? 12 : 40).map(({ at: place, ...x }) => lean(x)), pinned: top.length, signed: !!me };
   },
   // Before a new post is published: a hashtag that says what the post is about, free to take, and the posts already on
   // the ledger that may say the same thing, so the writer can look before adding another. The words come from the whole
@@ -1180,6 +1191,74 @@ const api = {
   mentionsOf: (admin, mine) => `FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.type = ${T.mention} AND l.user_out IS NULL AND l.post_out IS NULL AND ${admin ? 'TRUE' : `(${OPEN.replace('$L', '$2')} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`} AND $2::bigint[] IS NOT NULL`,
   // A post and everything it leads to, each post once, in reading order: the old "json" and "doc" apps.
   // A post the reader may not open is named but not shown, and nothing beyond it is followed.
+  // The apps of the old platform that read what the ledger already holds, built on 7 December as one kind of page: a
+  // table read live from the ledger, with the app's own name and description. Posts behind a limit are never listed.
+  // { app, cols, rows: [[cell, ...]], note, input } where a cell is words, or { t, h } (words that lead to an address).
+  async report(site, kind, { post, q: words } = {}, me) {
+    const key = String(kind || '').toLowerCase(), at = h => ({ t: '@' + h, h: '/@' + h }), tag = (h, t) => ({ t: t || '#' + h, h: '/' + h });
+    const OPENP = OPEN.replace('$L', '$1'), ICON = /^(fa[srlbd]?|far|fas|fal|fat|fad|fab|fa-solid|fa-regular|fa-light|fa-thin|fa-duotone|fa-brands)( |$)/;
+    const memo = report.memo.get(key + ':' + (post || '') + ':' + (words || ''));
+    if (memo && memo.key === beat.v) return memo.data;
+    let data = null;
+    if (key === 'monthlytokens') {                          // what every AI answer took, month by month, from the answers themselves
+      const ids = await born.idsOf(q, ['inputtokens', 'outputtokens', 'imagesmade', 'videoseconds', 'aicostusd', 'aicostcad']), f = Object.entries(ids).map(([handle, id]) => ({ id, handle })), id = h => ids[h];      // found by the handles they were born with
+      const rows = f.length ? await q(`SELECT to_char(date_trunc('month', c.time), 'YYYY-MM') AS month, l.user_in AS field, count(*)::int AS n, sum(CASE WHEN l.value ~ '^[0-9]+(\.[0-9]+)?$' THEN l.value::numeric ELSE 0 END)::float8 AS total
+          FROM mench.links l JOIN mench.chains c ON c.id = l.post_in WHERE l.user_in = ANY($1) AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL GROUP BY 1, 2 ORDER BY 1 DESC`, [f.map(x => x.id)]) : [];
+      const months = [...new Set(rows.map(r => r.month))], of = (m, h) => { const r = rows.find(x => x.month === m && Number(x.field) === Number(id(h))); return r ? r : { n: 0, total: 0 }; };
+      const money = x => x ? '$' + (Math.round(x * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2 }) : '';
+      data = { cols: ['Month', 'Answers', 'Input tokens', 'Output tokens', 'Pictures', 'Video seconds', 'Cost (USD)', 'Cost (CAD)'],
+        rows: months.map(m => [new Date(m + '-15').toLocaleDateString('en-US', { year: 'numeric', month: 'long' }), of(m, 'inputtokens').n, Math.round(of(m, 'inputtokens').total), Math.round(of(m, 'outputtokens').total), Math.round(of(m, 'imagesmade').total) || '', of(m, 'videoseconds').total || '', money(of(m, 'aicostusd').total), money(of(m, 'aicostcad').total)]),
+        note: 'Every AI answer on the ledger, by the month it was written: what each says it took on its own post. Your own, by app and version, are on AI Usage.' };
+    } else if (key === 'ideaduplicates') {                   // posts that say the same thing in their title
+      const rows = await q(`WITH t AS (SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title FROM mench.posts p WHERE ${OPENP})
+        SELECT lower(title) AS k, min(title) AS title, count(*)::int AS n, array_agg(hashtag ORDER BY id) AS tags FROM t WHERE length(coalesce(title, '')) >= 6 GROUP BY 1 HAVING count(*) > 1 ORDER BY 3 DESC, 2 LIMIT 300`, [LIMITS]);
+      data = { cols: ['Title', 'Posts', 'Hashtags'], rows: rows.map(r => [r.title, r.n, r.tags.slice(0, 12).map(h => tag(h))]), note: 'Posts open to everyone whose titles are the same, letter for letter (case aside): the 300 most repeated.' };
+    } else if (key === 'ideaorphaned') {                     // posts nothing leads to and that lead nowhere
+      const rows = await q(`SELECT p.id, p.hashtag, ${TITLE('p.body')} AS title, u.handle, c.time FROM mench.posts p JOIN mench.users u ON u.id = p.creator JOIN mench.chains c ON c.id = p.id
+        WHERE ${OPENP} AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.post_out = p.id) AND NOT EXISTS (SELECT 1 FROM mench.links b WHERE b.post_in = p.id AND b.post_out IS NOT NULL) ORDER BY p.id DESC LIMIT 300`, [LIMITS]);
+      const [{ n }] = await q(`SELECT count(*)::int AS n FROM mench.posts p WHERE ${OPENP} AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.post_out = p.id) AND NOT EXISTS (SELECT 1 FROM mench.links b WHERE b.post_in = p.id AND b.post_out IS NOT NULL)`, [LIMITS]);
+      data = { cols: ['Post', 'Author', 'Written'], rows: rows.map(r => [tag(r.hashtag, r.title || '#' + r.hashtag), at(r.handle), new Date(r.time).toISOString().slice(0, 10)]), note: n.toLocaleString('en-US') + ' posts open to everyone are linked to no other post either way: no post leads to, replies to or references them, and they lead to none. The newest 300.' };
+    } else if (key === 'sourceduplicates') {                 // users with the same name
+      const rows = await q(`SELECT lower(name) AS k, min(name) AS name, count(*)::int AS n, array_agg(handle ORDER BY id) AS handles FROM mench.users
+        WHERE length(coalesce(name, '')) >= 3 AND handle !~ '^(Image|Video)[0-9a-f]{12}$' GROUP BY 1 HAVING count(*) > 1 ORDER BY 3 DESC, 2 LIMIT 300`);
+      data = { cols: ['Name', 'Users', 'Handles'], rows: rows.map(r => [r.name, r.n, r.handles.slice(0, 12).map(h => at(h))]), note: 'Users that share a name, letter for letter (case aside): the 300 most repeated. Photos and videos are left out.' };
+    } else if (key === 'sourceorphaned') {                   // users with no link and no post
+      const where = `NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.user_in = u.id OR a.user_out = u.id) AND NOT EXISTS (SELECT 1 FROM mench.posts p WHERE p.creator = u.id)`;
+      const rows = await q(`SELECT u.handle, u.name, c.time FROM mench.users u JOIN mench.chains c ON c.id = u.id WHERE ${where} ORDER BY u.id DESC LIMIT 300`);
+      const [{ n }] = await q(`SELECT count(*)::int AS n FROM mench.users u WHERE ${where}`);
+      data = { cols: ['User', 'Name', 'Written'], rows: rows.map(r => [at(r.handle), r.name || '', new Date(r.time).toISOString().slice(0, 10)]), note: n.toLocaleString('en-US') + ' users are in no list, hold no one, are referenced by nothing and wrote nothing. The newest 300.' };
+    } else if (key === 'iconsearch') {                       // the icons users wear as covers
+      const w = String(words || '').toLowerCase().replace(/[^a-z0-9 -]/g, '').trim().slice(0, 40);
+      const rows = await q(`SELECT cover, count(*)::int AS n, (array_agg(handle ORDER BY id))[1:6] AS handles FROM mench.users WHERE cover ~ '(^| )fa-[a-z0-9-]+' ${w ? `AND cover ILIKE '%' || $1 || '%'` : ''} GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 200`, w ? [w] : []);
+      data = { cols: ['Icon', 'Cover', 'Users', 'Wearing it'], rows: rows.map(r => [{ icon: r.cover }, r.cover, r.n, r.handles.map(h => at(h))]), input: { name: 'q', value: w, placeholder: 'An icon\'s name, such as robot or heart' },
+        note: w ? 'Covers with "' + w + '" in them, most worn first.' : 'The icons users wear as their covers, most worn first. Type part of a name to look for one.' };
+    } else if (key === 'treelister') {                       // the posts that start a tree
+      const rows = await q(`SELECT p.id, p.hashtag, ${TITLE('p.body')} AS title, u.handle, (SELECT count(*) FROM mench.links f WHERE f.post_in = p.id AND f.type = $2 AND f.post_out IS NOT NULL)::int AS leads
+        FROM mench.posts p JOIN mench.users u ON u.id = p.creator WHERE ${OPENP} AND EXISTS (SELECT 1 FROM mench.links f WHERE f.post_in = p.id AND f.type = $2 AND f.post_out IS NOT NULL)
+          AND NOT EXISTS (SELECT 1 FROM mench.links g WHERE g.post_out = p.id AND g.type = $2) ORDER BY 5 DESC, p.id DESC LIMIT 300`, [LIMITS, T.next]);
+      data = { cols: ['Tree', 'Author', 'Leads to', ''], rows: rows.map(r => [tag(r.hashtag, r.title || '#' + r.hashtag), at(r.handle), r.leads, { t: 'Flatten', h: '/' + 'flattentree/' + r.hashtag }]), note: 'Posts open to everyone that start a tree: they lead on to others, and nothing leads to them. The 300 that lead to the most.' };
+    } else if (key === 'flattentree' || key === 'discoverytreeinfo') {
+      const input = { name: 'post', value: post || '', placeholder: 'A hashtag, such as ' + 'Reimagine' };
+      const t = post ? await api.tree(site, String(post).replace(/^#/, ''), me) : null;
+      if (!t) data = { cols: [], rows: [], input, note: post ? '#' + String(post).replace(/^#/, '') + ' does not exist.' : 'Give a post: everything it leads to is read from the ledger.' };
+      else if (t.posts[0] && t.posts[0].closed) data = { cols: [], rows: [], input, note: '#' + t.root + ' is limited.' };
+      else if (key === 'flattentree') data = { cols: ['#', 'Post', 'Depth', 'Author', 'Comes from'], input, rows: t.posts.map((x, i) => [i + 1, x.closed ? '(limited)' : tag(x.hashtag, x.title || '#' + x.hashtag), x.depth, x.author ? at(x.author.handle) : '', x.parent ? tag(x.parent) : '']),
+        note: 'Every post #' + t.root + ' leads to, each once, in reading order, as one flat list.' + (t.more ? ' The tree goes on past ' + t.most + ' posts.' : '') };
+      else {
+        const open = t.posts.filter(x => !x.closed), ids = open.map(x => x.id), authors = new Set(open.map(x => x.author && x.author.handle).filter(Boolean));
+        const [w] = await q(`SELECT count(*) FILTER (WHERE type = $2)::int AS starts, count(*) FILTER (WHERE type = ANY($3))::int AS steps, count(DISTINCT user_in) FILTER (WHERE type = $2)::int AS walkers, count(*) FILTER (WHERE type = $4)::int AS replies
+          FROM mench.links WHERE post_out = ANY($1) OR (post_in = ANY($1) AND type = $2)`, [ids, T.start, [T.next, T.cont, T.choose], T.reply]);
+        const deepest = Math.max(0, ...t.posts.map(x => x.depth));
+        data = { cols: ['', ''], input, rows: [['Posts', t.count + (t.more ? '+' : '')], ['Open to everyone', open.length], ['Limited', t.count - open.length], ['Levels', deepest + 1], ['Authors', authors.size],
+          ['Shortest and longest walk', t.steps[0] === t.steps[1] ? t.steps[0] + ' posts' : t.steps[0] + ' to ' + t.steps[1] + ' posts'], ['Choices on the way', t.choices[0] === t.choices[1] ? String(t.choices[0]) : t.choices[0] + ' to ' + t.choices[1]],
+          ['Walks started', w.starts], ['Steps taken in it', w.steps], ['Public replies to its posts', w.replies], ['Read as one document', { t: '/doc/' + t.root, h: '/doc/' + t.root }], ['As one flat list', { t: '/flattentree/' + t.root, h: '/flattentree/' + t.root }]],
+          note: 'What the ledger holds about #' + t.root + ' and every post it leads to.' };
+      }
+    } else return null;
+    report.memo.set(key + ':' + (post || '') + ':' + (words || ''), { key: beat.v, data });
+    if (report.memo.size > 300) report.memo.clear();
+    return data;
+  },
   async tree(site, tag, me) {
     const mine = me ? me.id : 0, admin = !!me && ADMINS.has(me.id);
     const [root] = await q(`SELECT p.id, p.hashtag FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag]);
@@ -1798,6 +1877,7 @@ async function fileUser(site, me, kept) {
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
 }
 // The files among these users: id → { handle, url, kind }.
+const report = { memo: new Map() };                           // the pages of api.report, until the pulse moves
 let tofollowMemo = { at: 0, rows: null };                      // the members most followed, the same for every reader, read again every five minutes
 const aiContext = (...a) => api.aiAround(...a);
 // What each of these posts leads on to, by title: an answer that was divided into its ideas shows them under it, so two
@@ -1875,6 +1955,7 @@ async function start() {
     await registry.arrange(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not put in order: ' + e.message));
     await registry.place(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { for (const [g, u] of made) console.log('[registry] placed @' + u + ' under @' + g); }, e => console.error('[registry] nothing was placed: ' + e.message));
+    await registry.unlist(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not cleared: ' + e.message));
     await registry.order(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] the versions were not put in order: ' + e.message));
     media.check().catch(e => console.error('[media] the check did not run: ' + e.message));      // can this server write to the bucket? said once in the log
     if (r.sealed) state.verified = { chains: r.chains, bad: 0, at: new Date().toISOString() };
@@ -2030,6 +2111,15 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
+        if (url === '/api/ai/translate') {                                            // a post put into another language by the member's own AI
+          if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
+          try { const done = await ai.translate(site, me, body); beat.at = 0; return json(res, 200, done); }
+          catch (e) {
+            if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message });
+            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
+            console.error('[ai] ' + quiet(e)); return json(res, 500, { ok: false, error: 'That did not work. Try again in a moment' });
+          }
+        }
         if (url === '/api/ai/connect' || url === '/api/ai/model' || url === '/api/ai/disconnect') {      // a member's own key for an AI app: tried, sealed, changed, removed
           if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
           try {
@@ -2132,7 +2222,7 @@ http.createServer(async (req, res) => {
         : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'ai' && rest[0] === 'usage' ? await ai.spent(me).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await api.feed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
-        : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me) : name === 'discover' ? await api.discover(site, rest.join('/'), me)
+        : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'report' ? await api.report(site, rest[0], { post: arg('post'), q: arg('q') }, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me) : name === 'discover' ? await api.discover(site, rest.join('/'), me)
         : name === 'chains' ? await api.chains(site, me, arg)
         : name === 'sheet' ? await api.sheet(site, rest.join('/'), me)
         : name === 'suggest' ? await pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS)

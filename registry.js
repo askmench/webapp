@@ -64,6 +64,9 @@ const WANT = [
 // standard list prices read in December 2026 (no price where the provider listed none). A price is the value of the link
 // that lists the version under @InputPrice or @OutputPrice: change one there, and every answer after it is costed at the new price.
 const VERSIONS = [
+  ['Muse', 'MuseVersions', 'Meta', [
+    ['MuseWonder10', 'Muse Wonder 1.0', 'muse-wonder-1.0', '4', '20'], ['MuseSpark13', 'Muse Spark 1.3', 'muse-spark-1.3', '1.25', '4.25'],
+    ['MuseSpark12', 'Muse Spark 1.2', 'muse-spark-1.2', '1.25', '4.25'], ['MuseSpark11', 'Muse Spark 1.1', 'muse-spark-1.1', '1.25', '4.25']]],
   ['ChatGPT', 'ChatGPTVersions', 'OpenAI', [
     ['GPT62Astra', 'GPT-6.2 Astra', 'gpt-6.2-astra', '8', '40'], ['GPT62Sol', 'GPT-6.2 Sol', 'gpt-6.2-sol', '2', '10'], ['GPT61Terra', 'GPT-6.1 Terra', 'gpt-6.1-terra', '0.5', '2.5'],
     ['GPT61Sol', 'GPT-6.1 Sol', 'gpt-6.1-sol', '2', '10'], ['GPT6Astra', 'GPT-6 Astra', 'gpt-6-astra', '10', '50'], ['GPT6Sol', 'GPT-6 Sol', 'gpt-6-sol'], ['GPT6Luna', 'GPT-6 Luna', 'gpt-6-luna', '0.05', '0.25'],
@@ -101,6 +104,11 @@ const USAGE = [
     bio: 'The price of each picture model in US dollars per picture: the value of the link that lists the model here.', under: ['USDollars'] },
   { handle: 'VideoPrice', name: 'Video Price', cover: 'far fa-tag',
     bio: 'The price of each video model in US dollars per second of video: the value of the link that lists the model here.', under: ['USDollars'] },
+  // Asked for by Shervin on 7 December: written as him, like every change he asks for
+  { handle: 'todo', name: 'To Do', cover: 'far fa-square-check', by: 'Shervin',
+    bio: 'A post that references @todo is a task that must be completed.', under: [['PostType', 16]] },
+  { handle: 'Translation', name: 'Translation', cover: 'far fa-language',
+    bio: 'A post put into another language by an AI, with the key of the member who asked for it. It replies to the post it translates and references this user; its own language is referenced as on any post.' },
   { handle: 'InputPrice', name: 'Input Price', cover: 'far fa-tag',
     bio: 'The price of each AI version in US dollars per million input tokens: the value of the link that lists the version here.', under: ['USDollars'] },
   { handle: 'OutputPrice', name: 'Output Price', cover: 'far fa-tag',
@@ -115,6 +123,7 @@ const MEDIA = [
   ['Grok', 'GrokImageModels', 'image', 'xAI', [['GrokImagineImage2', 'Grok Imagine Image 2.0', 'grok-imagine-image-2.0', { each: '0.04' }], ['GrokImagineImage', 'Grok Imagine Image', 'grok-imagine-image', { each: '0.02' }]]],
   ['Grok', 'GrokVideoModels', 'video', 'xAI', [['GrokImagineVideo15', 'Grok Imagine Video 1.5', 'grok-imagine-video-1.5', { each: '0.14' }], ['GrokImagineVideo15Lite', 'Grok Imagine Video 1.5 Lite', 'grok-imagine-video-1.5-lite', { each: '0.03' }]]],
   ['GeminiAI', 'GeminiAIImageModels', 'image', 'Google', [['NanoBanana2', 'Nano Banana 2', 'gemini-3.1-flash-image', { each: '0.067' }], ['NanoBananaPro', 'Nano Banana Pro', 'gemini-3-pro-image', { each: '0.134' }], ['NanoBanana2Lite', 'Nano Banana 2 Lite', 'gemini-3.1-flash-lite-image', { each: '0.0336' }]]],
+  ['Muse', 'MuseImageModels', 'image', 'Meta', [['MuseImage10', 'Muse Image 1.0', 'muse-image-1.0', { each: '0.01' }]]],
   ['GeminiAI', 'GeminiAIVideoModels', 'video', 'Google', [['GeminiOmni12Flash', 'Gemini Omni 1.2 Flash', 'gemini-omni-1.2-flash', { each: '0.07' }]]]
 ];
 function mediaLists() {
@@ -137,7 +146,11 @@ function versionLists() {
 }
 // Each AI app holds a list of its versions, and each version is a user of its own: reference the app and its latest
 // version answers (the first on its list that your key can use); reference a version and that one answers.
-WANT.push(...USAGE, ...versionLists(), ...mediaLists());
+// Meta's Muse, asked for by Shervin on 7 December: the app, its versions and its picture model are written as him, like
+// every change he asks for (and @todo above).
+const MUSE = { handle: 'Muse', name: 'Muse', cover: 'far fa-sparkles', bio: 'Meta\'s Muse models (Muse Spark, Muse Wonder), on Mench. Follow @Muse, connect it with your own key from the Meta Model API, and reference it in a post: it answers in public.', under: [['AIApps', 6]] };
+WANT.push(MUSE, ...USAGE, ...versionLists(), ...mediaLists());
+for (const w of WANT) if (/^Muse/.test(w.handle)) w.by = 'Shervin';
 
 // A name this registry gave and was later asked to change. It is changed only while the user still carries exactly the
 // name written here: once anyone has renamed it on the ledger, the ledger's name stands. [handle, the name given, the new name]
@@ -341,4 +354,27 @@ async function retire(pool, { domain, creator, gone = RETIRE, log = () => {} }) 
   return made;
 }
 
-module.exports = { RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, seed, place, rename, order, arrange };
+// Users taken off a list: the link that lists each is voided, written as the one who asked for it. Only a link that is
+// there is voided, so this is done once. Retired by Shervin on 7 December: the old platform's apps that this server
+// does in its own way (it reads the ledger itself, and memoizes only until the ledger moves). Lists, users and the one
+// who asked are found by the handles they were born with.
+const UNLIST = [['apps', ['memory', 'CacheAppSeconds', 'CronJobs', 'SyncPosts', 'SyncUsers', 'SyncSearchIndex', 'Weights', 'phpinfo', 'ServerTime', 'MultiApply', 'SyncGephi', 'CleanupDeletedIdeas', 'GraphCleanup'], 'Shervin']];
+async function unlist(pool, { domain, creator, lists = UNLIST, log = () => {} }) {
+  const made = [];
+  for (const [list, handles, by] of lists) {
+    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(64167)');
+      const [who] = by ? await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [by]) : [];
+      const rows = await run(`SELECT l.id, u.handle FROM mench.links l JOIN mench.users g ON g.id = l.user_in JOIN mench.users u ON u.id = l.user_out
+        WHERE ${BORN('g')} = lower($1) AND ${BORN('u')} = ANY($2) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id`, [list, handles.map(h => h.toLowerCase()), INCLUDE]);
+      for (const r of rows) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [domain, who ? Number(who.id) : creator, VOID, r.id]);
+      await client.query('COMMIT');
+      if (rows.length) { made.push(...rows.map(r => r.handle)); log(rows.map(r => '@' + r.handle).join(', ') + ' taken off @' + list + (who ? ', as @' + by : '')); }
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+  return made;
+}
+
+module.exports = { RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, seed, place, rename, order, arrange, unlist };

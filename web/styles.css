@@ -58,8 +58,10 @@ i.far, i.fas { width: 1.25em; text-align: center; }
 .text p { margin: 0 0 2px; }
 .text .t { font-weight: 500; }
 .text a.tag, .text a.at { font-weight: 500; }
-.text a.tag::before { content: ""; display: inline-block; width: .55em; height: .55em; background: var(--yellow); margin-right: .22em; }
-.text a.at { color: var(--blue); }
+.text a.at, .text a.tag { color: var(--blue); }      /* a reference reads exactly as it is written, mark and sign included */
+.text a.ref:hover { text-decoration: underline; }
+.text .media { margin: 10px 0; }
+.media.one figcaption a.at { color: var(--blue); margin-right: .3em; }
 .text a:hover { text-decoration: underline; }
 .text code { font: 400 .9em var(--mono); background: var(--soft); padding: 1px 5px; border-radius: 5px; }
 .media { margin-top: 10px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--soft); }
@@ -1213,3 +1215,21 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 .now.replied { position: relative; }
 .now.replied::before { content: ""; position: absolute; top: 0; height: 14px; left: 35px; width: 2px; background: var(--line); }
 
+
+/* a post's translations, and the way to ask for one */
+.trn { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 10px 16px 0; color: var(--muted); font-size: .92em; }
+.trn a { color: var(--blue); }
+.trnd .trf { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
+.trnd .trf span { font-weight: 600; color: var(--ink); }
+.trnd select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+/* the stats tree: only the buttons that open and close it sit under the total */
+.stmap { position: static; justify-content: flex-end; }
+.nmn { cursor: pointer; }
+
+/* the apps that are one table read from the ledger */
+.rpin { display: flex; gap: 8px; padding: 4px 16px 10px; max-width: 560px; }
+.rpin input { flex: 1; min-width: 0; font: inherit; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink); }
+.rtab th[scope=row] { font-weight: 500; max-width: 420px; }
+.rtab td a + a, .rtab th a + a { margin-left: 4px; }
+.rtab td, .rtab th { white-space: normal; text-align: left; }
+.rtab td:nth-child(2):last-child { text-align: right; }
