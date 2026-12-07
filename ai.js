@@ -27,7 +27,7 @@ const AI_APPS = 3467924, ALL = 3467947, EVERY = 'allmodels', FOLLOW = 3453406, M
 // Community Notes. Restrictions, automations and reports are for members to write, not for an answer.
 const AI_LINKS = [31835, 4228, 31834, 42337];
 const GRANT = 3453361, REPLY = 31834, NEXT = 4228;        // "Admin User": names who may open a limited post; the public reply; leads to
-const MOST_IDEAS = 7, MOST_REFS = 8, MB = 1024 * 1024;
+const MOST_IDEAS = 7, MOST_REFS = 8, MOST_PICTURES = 2, MB = 1024 * 1024;
 const base = (env, or) => String(process.env[env] || or).replace(/\/+$/, '');       // the address of each service; a test points these at a stand-in
 const pick = (ids, order) => { for (const re of order) { const hit = ids.find(id => re.test(id)); if (hit) return hit; } return ids[0] || ''; };
 
@@ -59,9 +59,37 @@ const why = (status, who) => status === 401 || status === 403 ? who + ' did not 
 //   { video, type, b64 }         a video, its bytes (only a service that watches video is given one)
 //   { video, type, uri }         a video already uploaded to the service
 const b64url = p => 'data:' + p.type + ';base64,' + p.b64;
+// Pictures an AI makes for its answer. A service that draws offers its own picture models in its list of models; the
+// best of those the key can use is found once in ten minutes (by a fingerprint of the key, never the key itself) and
+// asked with the words the answer gave for the picture. What comes back is bytes: the server keeps them as a file of
+// its own, written on the ledger by the version that answered. { bytes } or { error }.
+const drawMemo = new Map(), ring = key => require('crypto').createHash('sha256').update(String(key)).digest('hex').slice(0, 24);
+async function drawModel(who, key, list, order) {
+  const k = who + ':' + ring(key), had = drawMemo.get(k);
+  if (had && Date.now() - had.at < 600000) return had.model;
+  const ids = await list(), model = ids ? (order.map(re => ids.find(id => re.test(id))).find(Boolean) || '') : '';
+  if (drawMemo.size > 2000) drawMemo.clear();
+  if (ids) drawMemo.set(k, { at: Date.now(), model });
+  return model;
+}
+const bytesOf = async got => {                               // a picture handed back as base64, or (from an older model) by an address of the service's own
+  if (got && got.b64) return Buffer.from(got.b64, 'base64');
+  if (got && /^https:\/\//.test(got.url || '')) { try { const r = await fetch(got.url, { signal: AbortSignal.timeout(60000) }); if (r.ok && Number(r.headers.get('content-length') || 0) <= 25 * MB) { const b = Buffer.from(await r.arrayBuffer()); return b.length <= 25 * MB ? b : null; } } catch (e) { /* not fetched */ } }
+  return null;
+};
 
-const openaiLike = (who, env, url, keep, order, tokens) => ({
-  who, video: false, inline: 15 * MB, total: 24 * MB, url: true, formats: null,
+const openaiLike = (who, env, url, keep, order, tokens, draws) => ({
+  who, video: false, inline: 15 * MB, total: 24 * MB, url: true, formats: null, draws: !!draws,
+  async draw(key, prompt) {
+    if (!draws) return { error: who + ' does not make pictures here' };
+    const list = async () => { const r = await call(base(env, url) + '/models', { headers: { authorization: 'Bearer ' + key } }); return r.status === 200 && r.data && Array.isArray(r.data.data) ? r.data.data.sort((a, b) => N(b.created || 0) - N(a.created || 0)).map(m => String(m.id)) : null; };
+    const model = await drawModel(who, key, list, draws);
+    if (!model) return { error: 'Your ' + who + ' key offers no model that makes pictures' };
+    const body = { model, prompt: String(prompt).slice(0, 3000), n: 1, ...(/^dall-e|^grok/.test(model) ? { response_format: 'b64_json' } : {}) };
+    const r = await call(base(env, url) + '/images/generations', { method: 'POST', ms: 240000, headers: { authorization: 'Bearer ' + key }, body });
+    const one = r.status === 200 && r.data && Array.isArray(r.data.data) ? r.data.data[0] : null, bytes = await bytesOf(one && { b64: one.b64_json, url: one.url });
+    return bytes ? { bytes, model } : { error: why(r.status === 200 ? 500 : r.status, who) };
+  },
   async models(key) {
     const r = await call(base(env, url) + '/models', { headers: { authorization: 'Bearer ' + key } });
     if (r.status !== 200 || !r.data || !Array.isArray(r.data.data)) return { error: why(r.status || 500, who) };
@@ -99,9 +127,9 @@ const SERVICES = {
       return text.trim() ? { text, used: used(N(u.input_tokens || 0) + N(u.cache_creation_input_tokens || 0) + N(u.cache_read_input_tokens || 0), u.output_tokens) } : { error: why(r.status === 200 ? 500 : r.status, 'Anthropic') };
     }
   },
-  42858: { ...openaiLike('OpenAI', 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', id => /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|image|tts|transcribe|embedding|moderation|search|instruct|codex)/.test(id), [/^gpt-5(?!.*(mini|nano))/, /^gpt-4o$/, /^gpt-/], 'max_completion_tokens'),
+  42858: { ...openaiLike('OpenAI', 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', id => /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|image|tts|transcribe|embedding|moderation|search|instruct|codex)/.test(id), [/^gpt-5(?!.*(mini|nano))/, /^gpt-4o$/, /^gpt-/], 'max_completion_tokens', [/^gpt-image.*flare/, /^gpt-image-(?!.*mini)/, /^gpt-image/, /^dall-e-3/]),
     where: 'platform.openai.com, under API keys', starts: 'sk-' },      // @ChatGPT
-  3423948: { ...openaiLike('xAI', 'AI_BASE_GROK', 'https://api.x.ai/v1', id => /^grok/.test(id) && !/(image|imagine|vision)/.test(id), [/^grok-(?!.*(mini|fast))/, /^grok/], 'max_tokens'),
+  3423948: { ...openaiLike('xAI', 'AI_BASE_GROK', 'https://api.x.ai/v1', id => /^grok/.test(id) && !/(image|imagine|vision)/.test(id), [/^grok-(?!.*(mini|fast))/, /^grok/], 'max_tokens', [/^grok-imagine-image(?!.*video)/, /^grok-.*image/]),
     where: 'console.x.ai, under API keys', starts: 'xai-', formats: ['image/jpeg', 'image/png'] },      // @Grok: JPEG and PNG only
   3455007: {                                                 // @GeminiAI: the one that watches video
     who: 'Google', where: 'aistudio.google.com, under Get API key', starts: 'AIza', video: true, inline: 15 * MB, total: 15 * MB, url: false, formats: null,
@@ -110,6 +138,18 @@ const SERVICES = {
       if (r.status !== 200 || !r.data || !Array.isArray(r.data.models)) return { error: why(r.status === 400 ? 401 : r.status || 500, 'Google') };
       const ids = r.data.models.filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).replace(/^models\//, '')).filter(id => /^gemini/.test(id) && !/(embedding|tts|image|live|audio)/.test(id));
       return { models: ids, first: pick(ids, [/pro(?!.*(preview|exp))/, /flash(?!.*(lite|preview|exp))/, /^gemini/]) };
+    },
+    draws: true,
+    async draw(key, prompt) {
+      const root = base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta');
+      const list = async () => { const r = await call(root + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } }); return r.status === 200 && r.data && Array.isArray(r.data.models) ? r.data.models.filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).replace(/^models\//, '')) : null; };
+      const model = await drawModel('Google', key, list, [/flash-image(?!.*lite)/, /-image(?!.*lite)/, /image/]);
+      if (!model) return { error: 'Your Google key offers no model that makes pictures' };
+      const r = await call(root + '/models/' + encodeURIComponent(model) + ':generateContent', { method: 'POST', ms: 240000, headers: { 'x-goog-api-key': key },
+        body: { contents: [{ role: 'user', parts: [{ text: String(prompt).slice(0, 3000) }] }], generationConfig: { responseModalities: ['IMAGE'] } } });
+      const parts = r.status === 200 && r.data && r.data.candidates && r.data.candidates[0] && r.data.candidates[0].content ? r.data.candidates[0].content.parts || [] : [];
+      const pic = parts.find(p => !p.thought && (p.inlineData || p.inline_data)), d = pic && (pic.inlineData || pic.inline_data), bytes = d && d.data ? Buffer.from(d.data, 'base64') : null;
+      return bytes ? { bytes, model } : { error: why(r.status === 200 ? 500 : r.status === 400 ? 401 : r.status, 'Google') };
     },
     // a video too large to send in the question is uploaded to Google's own file store first, then named in the question
     async upload(key, bytes, type, name) {
@@ -151,14 +191,16 @@ function planOf(raw) {
   if (j && typeof j === 'object' && (j.title || j.summary)) {
     const ideas = (Array.isArray(j.ideas) ? j.ideas : []).map(x => ({ title: line(x && x.title, 140), text: body(x && x.text, 2500) })).filter(x => x.title || x.text).slice(0, MOST_IDEAS);
     const code = /^[a-z]{2}$/.test(String(j.language || '').trim().toLowerCase()) ? String(j.language).trim().toLowerCase() : '';      // the language the AI says it wrote in
-    return { title: line(j.title, 140) || line(j.summary, 140), summary: body(j.summary, 1500), ideas, shaped: true, language: code };
+    // the pictures it asks to be made: words to make each from, a caption, and which idea it belongs to (none: the lead)
+    const pictures = (Array.isArray(j.pictures) ? j.pictures : []).map(x => ({ prompt: body(x && x.prompt, 2000), caption: line(x && x.caption, 200), idea: Number.isInteger(x && x.idea) ? x.idea : -1 })).filter(x => x.prompt).slice(0, MOST_PICTURES);
+    return { title: line(j.title, 140) || line(j.summary, 140), summary: body(j.summary, 1500), ideas, shaped: true, language: code, pictures };
   }
   const [first, ...rest] = words.split('\n');
-  return { title: line(first, 140), summary: body(rest.join('\n'), 6000), ideas: [], shaped: false };
+  return { title: line(first, 140), summary: body(rest.join('\n'), 6000), ideas: [], shaped: false, pictures: [] };
 }
 const clock = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
 
-module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, context, settings, log = () => {} }) => {
+module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, context, settings, keepFile, log = () => {} }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   const last = new Map();                                    // member:app → how the latest answer went, for the member's own eyes (kept in memory only)
@@ -535,8 +577,10 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       + link(NEXT, 'That post comes next after your idea, as where a reader goes on to.') + '\n'
       + '   Write at most ' + MOST_REFS + ' references in one idea. Any other @ or # is shown as plain text, and a handle or hashtag that is not listed links to nothing: never invent one.\n'
       + '5. Plain text only: no markdown, no headings, no bold, no code fences, no list symbols at the start of lines. Line breaks are fine. Write in the language of the post. Each idea\'s text is at most 120 words.\n'
-      + '6. Reply with one JSON object and nothing else, in this shape:\n'
-      + '{"language": "the two-letter ISO 639-1 code of the language you wrote in, such as en or fr", "title": "the answer in one line", "summary": "the answer in a few sentences", "ideas": [{"title": "one idea in one line", "text": "that idea, explained"}]}';
+      + (app.service.draws ? '6. Pictures: when the post asks for a picture, or one would show something words cannot, ask for up to ' + MOST_PICTURES + ' in "pictures". Each is made with your maker\'s picture model from the words you give, kept on Mench, and shown to everyone who can read your answer. Give each a full description to make it from, a short caption, and the number of the idea it belongs to (counting from 0), or leave "idea" out for the answer as a whole. Ask for none when words are enough.\n' : '')
+      + (app.service.draws ? '7' : '6') + '. Reply with one JSON object and nothing else, in this shape:\n'
+      + '{"language": "the two-letter ISO 639-1 code of the language you wrote in, such as en or fr", "title": "the answer in one line", "summary": "the answer in a few sentences", "ideas": [{"title": "one idea in one line", "text": "that idea, explained"}]'
+      + (app.service.draws ? ', "pictures": [{"prompt": "everything the picture shows, in detail", "caption": "a few words under it", "idea": 0}]' : '') + '}';
   }
 
   async function answer(site, me, p, app, h, { m, keep }) {
@@ -586,16 +630,34 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
         catch (e) { if (!(e instanceof Say) || !/ is taken\b/.test(e.message) || turn >= 5) throw e; }
       }
     };
+    // The pictures it asked for: made with the member's own key by the service's picture model, kept like a member's
+    // file, and written on the ledger as a user of its own by this version. Each is referenced on a line of its own in the
+    // post it belongs to, its caption the rest of the line, so it shows to everyone who can read that post.
+    const many = plan.ideas.length > 1, pics = new Map(), drawn = [];      // pics: idea index (-1 the lead) → the lines that reference its pictures
+    if (plan.pictures.length && app.service.draws && keepFile) {
+      const results = await Promise.all(plan.pictures.map(async x => {
+        let r = null; try { r = await app.service.draw(h.key, x.prompt); } catch (e) { r = { error: 'The picture could not be made' }; }
+        if (!r || !r.bytes) return { ...x, error: (r && r.error) || 'The picture could not be made' };
+        try { return { ...x, file: await keepFile(site, by, r.bytes), model: r.model }; } catch (e) { return { ...x, error: 'The picture was made but could not be kept' }; }
+      }));
+      for (const x of results) {
+        if (!x.file) { log('[ai] a picture for an answer to #' + p.hashtag + ' was not made: ' + x.error); continue; }
+        const at = many && x.idea >= 0 && x.idea < plan.ideas.length ? x.idea : -1;
+        pics.set(at, [...(pics.get(at) || []), '@' + x.file.handle + (x.caption ? ' ' + x.caption : '')]); drawn.push(x);
+      }
+    }
+    const picsOf = at => (pics.get(at) || []).join('\n');
     // one idea or none: the answer is one post. More: each idea is a post of its own, and the lead leads on to them, in order.
-    const many = plan.ideas.length > 1, made = [];
-    if (many) for (const idea of plan.ideas) made.push(await writeOne(idea.title || idea.text.split('\n')[0], idea.title ? idea.text : idea.text.split('\n').slice(1).join('\n'), ''));
+    const made = [];
+    if (many) for (const [i, idea] of plan.ideas.entries()) made.push(await writeOne(idea.title || idea.text.split('\n')[0], idea.title ? idea.text : idea.text.split('\n').slice(1).join('\n'), '', picsOf(i)));
     const only = !many && plan.ideas[0] ? plan.ideas[0] : null;
     const leadText = [plan.summary, only && only.text !== plan.summary ? (only.title && only.title !== plan.title ? only.title + '\n' : '') + only.text : ''].filter(Boolean).join('\n\n');
     const tail = [m.mark(REPLY) + p.hashtag, ...made.map(x => m.mark(NEXT) + x.hashtag)].join('\n');
     // the lead ends with what the whole answer took: the tokens the service counted, and their cost where the version is priced
     const took = got.used ? await tally(by, got.used).catch(e => { log('[ai] the tokens of an answer to #' + p.hashtag + ' could not be worked out: ' + e.message); return []; }) : [];
-    const done = await writeOne(plan.title || plan.summary.split('\n')[0], leadText, tail, took.join('\n'));
-    last.set(me.id + ':' + app.id, { ok: true, at: Date.now(), post: done.hashtag, ideas: made.length, shaped: plan.shaped, used: got.used || undefined });
+    const done = await writeOne(plan.title || plan.summary.split('\n')[0], leadText, tail, [picsOf(-1), ...took].filter(Boolean).join('\n'));
+    last.set(me.id + ':' + app.id, { ok: true, at: Date.now(), post: done.hashtag, ideas: made.length, shaped: plan.shaped, used: got.used || undefined, pictures: drawn.length || undefined,
+      missed: plan.pictures.length > drawn.length ? (app.service.draws ? 'Not every picture it asked for could be made' : app.service.who + ' does not make pictures') : undefined });
     log('[ai] @' + by.handle + ' answered #' + p.hashtag + ' as #' + done.hashtag + ' with ' + made.length + ' idea posts' + (limited ? ', keeping its ' + keep.length + ' limits' : '') + (shown.parts.length ? ', having seen ' + shown.parts.length + ' pictures or videos' : '') + ', asked by member ' + me.id);
     return done;
   }

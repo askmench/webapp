@@ -1693,6 +1693,8 @@ const manage = require('./manage')({ pool, q, pub, seal, under, legend, freeHand
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED });      // like, save, follow, subscribe, mute, block, report
 const ai = require('./ai')({ pool, q, pub, seal, keys, LIMITS, OPEN, log: m => console.log(m),
   media: { read: (...a) => media.read(...a), shrink: (...a) => media.shrink(...a), frames: (...a) => media.frames(...a) },      // made further down: asked for when an answer is written
+  // a picture an AI made: kept like a member's, and written as a file user by the AI version that made it
+  keepFile: async (site, by, bytes) => { const kept = await media.takeBytes(bytes, 'https://' + site.host + await pathOf('Media')), as = await fileUser(site, { id: by.id }, kept); beat.at = 0; return { ...as, url: kept.url, kind: kept.kind }; },
   filesOf: async postId => {                                  // the photos and videos a post shows, in the order it references them
     const ids = [...new Set((await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL ORDER BY id`, [postId])).map(r => Number(r.user_in)))];
     const files = await filesAmong(ids);

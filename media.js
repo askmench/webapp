@@ -181,7 +181,19 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
   // POST /api/media: one file as the body of the request. Answers its address.
   async function take(req, base) {                           // base: where this site reads its files from when the bucket is closed, e.g. https://mench.com/media
     if (!on) throw new Refuse('Uploads are not set up on this server', 503);
-    const got = await receive(req);
+    return store(await receive(req), base);
+  }
+  // A file the server holds already, as bytes: a picture an AI made. Kept the same way as one a member sends.
+  async function takeBytes(bytes, base) {
+    if (!on) throw new Refuse('Uploads are not set up on this server', 503);
+    const ext = sniff(bytes.subarray(0, 16));
+    if (!ext || ext === 'heic') throw new Refuse('That is not a photo or a video this site takes');
+    if (bytes.length > LIMIT[KINDS[ext][0]]) throw new Refuse('That file is too large', 413);
+    const tmp = path.join(os.tmpdir(), 'mench-up-' + crypto.randomBytes(12).toString('hex'));
+    await fs.promises.writeFile(tmp, bytes, { mode: 0o600 });
+    return store({ tmp, ext, size: bytes.length }, base);
+  }
+  async function store(got, base) {
     let { tmp, ext, size } = got;
     try {
       const [kind, type] = KINDS[ext];
@@ -287,5 +299,5 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
     finally { fs.unlink(tmp, () => {}); }
   }
 
-  return { on, take, where, check, read, shrink, frames, hasFfmpeg, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
+  return { on, take, takeBytes, where, check, read, shrink, frames, hasFfmpeg, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
 };
