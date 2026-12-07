@@ -63,6 +63,7 @@
 
   /* ---------- small renderers ---------- */
   const ago = t => { const s = (Date.now() - new Date(t).getTime()) / 1000; if (!(s >= 0)) return ''; return s < 60 ? 'now' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : s < 31536000 ? Math.floor(s / 86400) + 'd' : Math.floor(s / 31536000) + 'y'; };
+  const secs = x => { const d = Math.round(Number(x || 0) * 10) / 10; return d < 60 ? d + ' s' : Math.floor(d / 60) + ' min ' + Math.round(d % 60) + ' s'; };      // seconds of video
   const cash = x => { const d = Number(x || 0); return '$' + (d && d < 1 ? d.toFixed(4).replace(/0{1,2}$/, '') : d.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })); };      // an amount of money: under a dollar, to as many as four places
   const num = x => x >= 1e6 ? (x / 1e6).toFixed(1) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(1) + 'K' : String(x || 0);
   // The picture of a person, a source or a site: an image, an icon, an emoji, or failing those a first letter.
@@ -2467,20 +2468,23 @@
       const t = r.total, money = x => (r.currencies.length ? r.currencies : [{ cost: '', currency: { name: '', cover: '' } }]).filter(c => !c.cost || x.cost[c.cost] !== undefined || r.currencies.length === 1)
         .map(c => '<span class="um" title="' + esc(c.currency.name) + '">' + (c.currency.cover && r.currencies.length > 1 ? esc(c.currency.cover) + ' ' : '') + cash(x.cost[c.cost] || 0) + '</span>').join('')
         + (x.answers > x.priced ? '<small title="Answers by versions the ledger has no price for">+' + n(x.answers - x.priced) + ' unpriced</small>' : '');
-      const cells = x => '<td>' + n(x.answers) + '</td><td>' + n(x.input) + '</td><td>' + n(x.output) + '</td><td>' + money(x) + '</td>';
+      const media = t.images > 0 || t.seconds > 0;      // the columns for pictures and video show once an answer has made one
+      const cells = x => '<td>' + n(x.answers) + '</td><td>' + n(x.input) + '</td><td>' + n(x.output) + '</td>' + (media ? '<td>' + n(x.images || 0) + '</td><td>' + secs(x.seconds || 0) + '</td>' : '') + '<td>' + money(x) + '</td>';
       const costName = r.currencies.length === 1 ? r.currencies[0].name : 'Cost';
-      const head = first => '<thead><tr><th scope="col">' + first + '</th><th scope="col">Answers</th><th scope="col">' + esc(W('InputTokens')) + '</th><th scope="col">' + esc(W('OutputTokens')) + '</th><th scope="col">' + esc(costName) + '</th></tr></thead>';
+      const head = first => '<thead><tr><th scope="col">' + first + '</th><th scope="col">Answers</th><th scope="col">' + esc(W('InputTokens')) + '</th><th scope="col">' + esc(W('OutputTokens')) + '</th>'
+        + (media ? '<th scope="col">' + esc(W('ImagesMade')) + '</th><th scope="col">' + esc(W('VideoSeconds')) + '</th>' : '') + '<th scope="col">' + esc(costName) + '</th></tr></thead>';
       const tile = (label, value) => '<div class="ut"><b>' + value + '</b><span>' + esc(label) + '</span></div>';
       return appHead('AIUsage') + '<p class="note dim">' + esc((word('AIUsage') || {}).about || '') + '</p>'
         + (!t.answers ? empty('No AI answers yet', 'Connect an AI app with your own key, reference it in a post, and what its answer took is counted here.')
         : '<div class="utiles">' + tile('Answers', n(t.answers)) + tile(W('InputTokens'), num(t.input)) + tile(W('OutputTokens'), num(t.output))
+            + (t.images ? tile(W('ImagesMade'), n(t.images)) : '') + (t.seconds ? tile(W('VideoSeconds'), secs(t.seconds)) : '')
             + (r.currencies.length ? r.currencies.map(c => tile(c.name, cash(t.cost[c.cost] || 0))).join('') : tile('Cost', cash(0))) + '</div>'
           + '<h2 class="sec"><span>By app and version</span></h2><div class="utw"><table class="utab">' + head('App') + '<tbody>'
           + r.apps.map(a => '<tr class="uapp"><th scope="row">' + (a.handle ? '<a href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + coverIcon(a.cover, 'robot') + ' ' + esc(a.name) + '</a>' : esc(a.name)) + '</th>' + cells(a) + '</tr>'
             + a.versions.map(v => '<tr class="uver"><th scope="row">' + (v.handle ? '<a href="/@' + esc(v.handle) + '" data-glance="@' + esc(v.handle) + '">' + esc(v.name) + '</a>' : esc(v.name || '?')) + '</th>' + cells(v) + '</tr>').join('')).join('')
           + '</tbody></table></div>'
           + '<h2 class="sec"><span>By month</span></h2><div class="utw"><table class="utab">' + head('Month') + '<tbody>' + r.months.map(m => '<tr><th scope="row">' + esc(new Date(m.month + '-15').toLocaleDateString(undefined, { year: 'numeric', month: 'long' })) + '</th>' + cells(m) + '</tr>').join('') + '</tbody></table></div>'
-          + '<p class="hint pad">Every answer says on its own post what it took: it references <a class="u" href="/@InputTokens">@InputTokens</a> and <a class="u" href="/@OutputTokens">@OutputTokens</a> with the counts its provider reported, and a cost user in the currency its version is priced in. The cost is at list price on the day of the answer, from <a class="u" href="/@InputPrice">@InputPrice</a> and <a class="u" href="/@OutputPrice">@OutputPrice</a>. Your provider\'s bill is the final word: caching, batch prices and taxes can change it.</p>');
+          + '<p class="hint pad">Every answer says on its own post what it took: it references <a class="u" href="/@InputTokens">@InputTokens</a> and <a class="u" href="/@OutputTokens">@OutputTokens</a> with the counts its provider reported, <a class="u" href="/@ImagesMade">@ImagesMade</a> and <a class="u" href="/@VideoSeconds">@VideoSeconds</a> for the pictures and video it made, and a cost user in the currency its models are priced in: one total for the words, pictures and video together. The cost is at list price on the day of the answer, from <a class="u" href="/@InputPrice">@InputPrice</a>, <a class="u" href="/@OutputPrice">@OutputPrice</a>, <a class="u" href="/@ImagePrice">@ImagePrice</a> and <a class="u" href="/@VideoPrice">@VideoPrice</a>. Your provider\'s bill is the final word: caching, batch prices and taxes can change it.</p>');
     },
     async ledger(id) { return /^\d{1,18}$/.test(id || '') ? chainPage(id) : ledgerPage(); },
     // The apps, as a shelf of them: an icon and a name each, six to a row where there is room. What an app is called by

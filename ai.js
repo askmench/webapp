@@ -27,7 +27,8 @@ const AI_APPS = 3467924, ALL = 3467947, EVERY = 'allmodels', FOLLOW = 3453406, M
 // Community Notes. Restrictions, automations and reports are for members to write, not for an answer.
 const AI_LINKS = [31835, 4228, 31834, 42337];
 const GRANT = 3453361, REPLY = 31834, NEXT = 4228;        // "Admin User": names who may open a limited post; the public reply; leads to
-const MOST_IDEAS = 7, MOST_REFS = 8, MOST_PICTURES = 2, MB = 1024 * 1024;
+const MOST_IDEAS = 7, MOST_REFS = 8, MOST_PICTURES = 2, MOST_VIDEOS = 1, MB = 1024 * 1024;
+const SECONDS = { least: 2, most: 15, usual: 6 };          // the length of a video an AI asks for, in seconds
 const base = (env, or) => String(process.env[env] || or).replace(/\/+$/, '');       // the address of each service; a test points these at a stand-in
 const pick = (ids, order) => { for (const re of order) { const hit = ids.find(id => re.test(id)); if (hit) return hit; } return ids[0] || ''; };
 
@@ -64,10 +65,13 @@ const b64url = p => 'data:' + p.type + ';base64,' + p.b64;
 // asked with the words the answer gave for the picture. What comes back is bytes: the server keeps them as a file of
 // its own, written on the ledger by the version that answered. { bytes } or { error }.
 const drawMemo = new Map(), ring = key => require('crypto').createHash('sha256').update(String(key)).digest('hex').slice(0, 24);
-async function drawModel(who, key, list, order) {
-  const k = who + ':' + ring(key), had = drawMemo.get(k);
+// The model is the first on the app's list on the ledger (@GrokImageModels, @GeminiAIVideoModels...) that the key can
+// use; when the key offers none of those, the best its own list has; when even that finds none, the first on the
+// ledger's list, for the service to accept or refuse.
+async function drawModel(who, key, list, order, ledger = []) {
+  const k = who + ':' + ring(key) + ':' + ledger.join(','), had = drawMemo.get(k);
   if (had && Date.now() - had.at < 600000) return had.model;
-  const ids = await list(), model = ids ? (order.map(re => ids.find(id => re.test(id))).find(Boolean) || '') : '';
+  const ids = await list(), model = ids ? (ledger.find(m => has(ids, m)) || order.map(re => ids.find(id => re.test(id))).find(Boolean) || ledger[0] || '') : '';
   if (drawMemo.size > 2000) drawMemo.clear();
   if (ids) drawMemo.set(k, { at: Date.now(), model });
   return model;
@@ -78,17 +82,69 @@ const bytesOf = async got => {                               // a picture handed
   return null;
 };
 
-const openaiLike = (who, env, url, keep, order, tokens, draws) => ({
-  who, video: false, inline: 15 * MB, total: 24 * MB, url: true, formats: null, draws: !!draws,
-  async draw(key, prompt) {
-    if (!draws) return { error: who + ' does not make pictures here' };
+// A video, fetched from where the service left it (its addresses do not last): up to 300 MB.
+async function fetchBig(url, headers = {}) {
+  try {
+    const r = await fetch(url, { headers, signal: AbortSignal.timeout(300000) });
+    if (!r.ok || Number(r.headers.get('content-length') || 0) > 300 * MB) return null;
+    const b = Buffer.from(await r.arrayBuffer()); return b.length && b.length <= 300 * MB ? b : null;
+  } catch (e) { return null; }
+}
+// How long a video runs, read from the file itself with ffprobe, where the server has it. Null when it cannot tell.
+function secondsOf(bytes) {
+  return new Promise(done => {
+    let out = '', over = false;
+    try {
+      const p = require('child_process').spawn('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', '-i', 'pipe:0']);
+      const stop = setTimeout(() => { over = true; try { p.kill(); } catch (e) { /* gone */ } }, 20000);
+      p.stdout.on('data', d => { out += d; }); p.on('error', () => { clearTimeout(stop); done(null); }); p.stdin.on('error', () => {});
+      p.on('close', () => { clearTimeout(stop); const s = Number(out.trim()); done(!over && Number.isFinite(s) && s > 0 ? s : null); });
+      p.stdin.end(bytes);
+    } catch (e) { done(null); }
+  });
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const clip = s => Math.min(SECONDS.most, Math.max(SECONDS.least, Math.round(N(s) || SECONDS.usual)));
+
+const openaiLike = (who, env, url, keep, order, tokens, draws, films) => ({
+  who, video: false, inline: 15 * MB, total: 24 * MB, url: true, formats: null, draws: !!draws, films: !!films,
+  // the model a key makes pictures or video with: the ledger's list first (see drawModel)
+  async pickMedia(key, kind, ledger) {
+    const order = kind === 'video' ? films : draws;
+    if (!order) return '';
     const list = async () => { const r = await call(base(env, url) + '/models', { headers: { authorization: 'Bearer ' + key } }); return r.status === 200 && r.data && Array.isArray(r.data.data) ? r.data.data.sort((a, b) => N(b.created || 0) - N(a.created || 0)).map(m => String(m.id)) : null; };
-    const model = await drawModel(who, key, list, draws);
+    return drawModel(who + ':' + kind, key, list, order, ledger);
+  },
+  // one picture: { bytes, model, used } (used: the tokens, from a model priced by the token) or { error }
+  async draw(key, prompt, model) {
+    if (!draws) return { error: who + ' does not make pictures here' };
     if (!model) return { error: 'Your ' + who + ' key offers no model that makes pictures' };
     const body = { model, prompt: String(prompt).slice(0, 3000), n: 1, ...(/^dall-e|^grok/.test(model) ? { response_format: 'b64_json' } : {}) };
     const r = await call(base(env, url) + '/images/generations', { method: 'POST', ms: 240000, headers: { authorization: 'Bearer ' + key }, body });
     const one = r.status === 200 && r.data && Array.isArray(r.data.data) ? r.data.data[0] : null, bytes = await bytesOf(one && { b64: one.b64_json, url: one.url });
-    return bytes ? { bytes, model } : { error: why(r.status === 200 ? 500 : r.status, who) };
+    const u = (r.data && r.data.usage) || {};
+    return bytes ? { bytes, model, used: used(u.input_tokens, u.output_tokens) || undefined } : { error: why(r.status === 200 ? 500 : r.status, who) };
+  },
+  // one video (xAI): asked for, then waited on, up to ten minutes. { bytes, model, seconds } or { error }
+  async film(key, prompt, model, seconds) {
+    if (!films) return { error: who + ' does not make video here' };
+    if (!model) return { error: 'Your ' + who + ' key offers no model that makes video' };
+    const auth = { authorization: 'Bearer ' + key }, want = clip(seconds);
+    const r = await call(base(env, url) + '/videos/generations', { method: 'POST', ms: 60000, headers: auth, body: { model, prompt: String(prompt).slice(0, 3000), duration: want, aspect_ratio: '16:9', resolution: '720p' } });
+    const id = r.status === 200 && r.data ? String(r.data.request_id || r.data.id || '') : '';
+    if (!/^[\w-]{1,200}$/.test(id)) return { error: why(r.status === 200 ? 500 : r.status, who) };
+    for (let i = 0; i < 120; i++) {
+      await wait(i < 3 ? 2000 : 5000);
+      const g = await call(base(env, url) + '/videos/' + encodeURIComponent(id), { headers: auth, ms: 30000 });
+      const st = g.status === 200 && g.data ? String(g.data.status || '') : g.status === 202 ? 'pending' : 'failed';
+      if (st === 'done' || (g.data && g.data.video && g.data.video.url)) {
+        const v = (g.data && g.data.video) || {}, at = String(v.url || ''), bytes = /^https:\/\//.test(at) || at.startsWith(base(env, url) + '/') ? await fetchBig(at) : null;      // its own address, or (in a test) the stand-in's
+        if (!bytes) return { error: 'The video was made but could not be fetched from ' + who };
+        return { bytes, model, seconds: N(v.duration) > 0 ? N(v.duration) : (await secondsOf(bytes)) || want };
+      }
+      if (st === 'failed' || st === 'expired' || g.status === 401 || g.status === 403 || g.status === 404) return { error: who + ' could not make the video' };
+    }
+    return { error: who + ' took too long to make the video' };
   },
   async models(key) {
     const r = await call(base(env, url) + '/models', { headers: { authorization: 'Bearer ' + key } });
@@ -129,7 +185,7 @@ const SERVICES = {
   },
   42858: { ...openaiLike('OpenAI', 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', id => /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|image|tts|transcribe|embedding|moderation|search|instruct|codex)/.test(id), [/^gpt-5(?!.*(mini|nano))/, /^gpt-4o$/, /^gpt-/], 'max_completion_tokens', [/^gpt-image.*flare/, /^gpt-image-(?!.*mini)/, /^gpt-image/, /^dall-e-3/]),
     where: 'platform.openai.com, under API keys', starts: 'sk-' },      // @ChatGPT
-  3423948: { ...openaiLike('xAI', 'AI_BASE_GROK', 'https://api.x.ai/v1', id => /^grok/.test(id) && !/(image|imagine|vision)/.test(id), [/^grok-(?!.*(mini|fast))/, /^grok/], 'max_tokens', [/^grok-imagine-image(?!.*video)/, /^grok-.*image/]),
+  3423948: { ...openaiLike('xAI', 'AI_BASE_GROK', 'https://api.x.ai/v1', id => /^grok/.test(id) && !/(image|imagine|vision)/.test(id), [/^grok-(?!.*(mini|fast))/, /^grok/], 'max_tokens', [/^grok-imagine-image(?!.*video)/, /^grok-.*image/], [/^grok-imagine-video(?!.*lite)/, /^grok-imagine-video/, /^grok-.*video/]),
     where: 'console.x.ai, under API keys', starts: 'xai-', formats: ['image/jpeg', 'image/png'] },      // @Grok: JPEG and PNG only
   3455007: {                                                 // @GeminiAI: the one that watches video
     who: 'Google', where: 'aistudio.google.com, under Get API key', starts: 'AIza', video: true, inline: 15 * MB, total: 15 * MB, url: false, formats: null,
@@ -139,17 +195,44 @@ const SERVICES = {
       const ids = r.data.models.filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).replace(/^models\//, '')).filter(id => /^gemini/.test(id) && !/(embedding|tts|image|live|audio)/.test(id));
       return { models: ids, first: pick(ids, [/pro(?!.*(preview|exp))/, /flash(?!.*(lite|preview|exp))/, /^gemini/]) };
     },
-    draws: true,
-    async draw(key, prompt) {
+    draws: true, films: true,
+    async pickMedia(key, kind, ledger) {
       const root = base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta');
-      const list = async () => { const r = await call(root + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } }); return r.status === 200 && r.data && Array.isArray(r.data.models) ? r.data.models.filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).replace(/^models\//, '')) : null; };
-      const model = await drawModel('Google', key, list, [/flash-image(?!.*lite)/, /-image(?!.*lite)/, /image/]);
+      const list = async () => { const r = await call(root + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } }); return r.status === 200 && r.data && Array.isArray(r.data.models) ? r.data.models.map(m => String(m.name).replace(/^models\//, '')) : null; };
+      return drawModel('Google:' + kind, key, list, kind === 'video' ? [/omni(?!.*lite)/, /omni/, /veo/] : [/flash-image(?!.*lite)/, /-image(?!.*lite)/, /image/], ledger);
+    },
+    async draw(key, prompt, model) {
+      const root = base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta');
       if (!model) return { error: 'Your Google key offers no model that makes pictures' };
       const r = await call(root + '/models/' + encodeURIComponent(model) + ':generateContent', { method: 'POST', ms: 240000, headers: { 'x-goog-api-key': key },
         body: { contents: [{ role: 'user', parts: [{ text: String(prompt).slice(0, 3000) }] }], generationConfig: { responseModalities: ['IMAGE'] } } });
       const parts = r.status === 200 && r.data && r.data.candidates && r.data.candidates[0] && r.data.candidates[0].content ? r.data.candidates[0].content.parts || [] : [];
       const pic = parts.find(p => !p.thought && (p.inlineData || p.inline_data)), d = pic && (pic.inlineData || pic.inline_data), bytes = d && d.data ? Buffer.from(d.data, 'base64') : null;
       return bytes ? { bytes, model } : { error: why(r.status === 200 ? 500 : r.status === 400 ? 401 : r.status, 'Google') };
+    },
+    // one video, from Gemini Omni through the Interactions API: answered in one call, the video in the model's output,
+    // as its bytes or as a file in Google's store that is fetched once it is ready. { bytes, model, seconds } or { error }
+    async film(key, prompt, model, seconds) {
+      const root = base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta'), auth = { 'x-goog-api-key': key }, want = clip(seconds);
+      if (!model) return { error: 'Your Google key offers no model that makes video' };
+      const r = await call(root + '/interactions', { method: 'POST', ms: 600000, headers: auth,
+        body: { model, input: String(prompt).slice(0, 3000) + '\n\nLength: about ' + want + ' seconds.', response_format: { type: 'video', aspect_ratio: '16:9', resolution: '720p' } } });
+      const steps = r.status === 200 && r.data ? (Array.isArray(r.data.steps) ? r.data.steps : Array.isArray(r.data.outputs) ? [{ type: 'model_output', content: r.data.outputs }] : []) : [];
+      const out = steps.filter(x => x && x.type === 'model_output').flatMap(x => Array.isArray(x.content) ? x.content : [x.content]).find(c => c && c.type === 'video');
+      if (!out) return { error: why(r.status === 200 ? 500 : r.status === 400 ? 401 : r.status, 'Google') };
+      let bytes = out.data ? Buffer.from(out.data, 'base64') : null;
+      const file = !bytes && /\/files\/([\w-]{1,200})/.exec(String(out.uri || ''));
+      if (file) {
+        for (let i = 0; i < 60; i++) {
+          const g = await call(root + '/files/' + file[1], { headers: auth });
+          if (g.status !== 200 || !g.data || g.data.state === 'FAILED') break;
+          if (!g.data.state || g.data.state === 'ACTIVE') { bytes = await fetchBig(root + '/files/' + file[1] + ':download?alt=media', auth); break; }
+          await wait(3000);
+        }
+      }
+      if (!bytes) return { error: 'The video was made but could not be fetched from Google' };
+      const said = N(out.duration_seconds || out.duration || (out.video_metadata && out.video_metadata.duration_seconds));
+      return { bytes, model, seconds: said > 0 ? said : (await secondsOf(bytes)) || want };
     },
     // a video too large to send in the question is uploaded to Google's own file store first, then named in the question
     async upload(key, bytes, type, name) {
@@ -193,10 +276,11 @@ function planOf(raw) {
     const code = /^[a-z]{2}$/.test(String(j.language || '').trim().toLowerCase()) ? String(j.language).trim().toLowerCase() : '';      // the language the AI says it wrote in
     // the pictures it asks to be made: words to make each from, a caption, and which idea it belongs to (none: the lead)
     const pictures = (Array.isArray(j.pictures) ? j.pictures : []).map(x => ({ prompt: body(x && x.prompt, 2000), caption: line(x && x.caption, 200), idea: Number.isInteger(x && x.idea) ? x.idea : -1 })).filter(x => x.prompt).slice(0, MOST_PICTURES);
-    return { title: line(j.title, 140) || line(j.summary, 140), summary: body(j.summary, 1500), ideas, shaped: true, language: code, pictures };
+    const videos = (Array.isArray(j.videos) ? j.videos : []).map(x => ({ prompt: body(x && x.prompt, 2000), caption: line(x && x.caption, 200), idea: Number.isInteger(x && x.idea) ? x.idea : -1, seconds: clip(x && x.seconds) })).filter(x => x.prompt).slice(0, MOST_VIDEOS);
+    return { title: line(j.title, 140) || line(j.summary, 140), summary: body(j.summary, 1500), ideas, shaped: true, language: code, pictures, videos };
   }
   const [first, ...rest] = words.split('\n');
-  return { title: line(first, 140), summary: body(rest.join('\n'), 6000), ideas: [], shaped: false, pictures: [] };
+  return { title: line(first, 140), summary: body(rest.join('\n'), 6000), ideas: [], shaped: false, pictures: [], videos: [] };
 }
 const clock = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
 
@@ -221,6 +305,14 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       JOIN mench.links lu ON lu.user_in = v.id AND lu.type = $2 AND lu.post_in IS NULL AND lu.post_out IS NULL JOIN mench.users u ON u.id = lu.user_out
       WHERE lv.user_in = $1 AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND v.handle ILIKE '%Versions' ORDER BY lv.id, lu.num NULLS LAST, lu.id DESC`, [app.id, INCLUDE]))
       .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', model: String(u.model || '') })).filter(v => v.model);
+  }
+  // The models an app makes pictures or video with, as the ledger lists them: the users under its list of image or video
+  // models (@GrokImageModels, @GeminiAIVideoModels...), best first, each with its model id as the value of the link that lists it.
+  async function mediaOf(app, kind) {
+    return (await q(`SELECT u.id, u.handle, u.name, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out
+      JOIN mench.links lu ON lu.user_in = v.id AND lu.type = $2 AND lu.post_in IS NULL AND lu.post_out IS NULL JOIN mench.users u ON u.id = lu.user_out
+      WHERE lv.user_in = $1 AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND v.handle ILIKE $3 ORDER BY lv.id, lu.num NULLS LAST, lu.id`, [app.id, INCLUDE, kind === 'video' ? '%VideoModels' : '%ImageModels']))
+      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, model: String(u.model || '') })).filter(v => v.model);
   }
   // The models a member's key can use with an app, asked of the service at most every ten minutes. Null when it did not say.
   const offers = new Map();
@@ -477,10 +569,12 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
   // the version that wrote it, where the ledger prices that version (@InputPrice, @OutputPrice: dollars a million tokens,
   // as the value of the link that lists the version), and logged to the cost user of the currency those prices are in:
   // the user listed both under @AIUsage and under that currency. All of these are users and links on the ledger (registry.js).
-  const FIELD = { input: 'inputtokens', output: 'outputtokens', app: 'aiusage', inPrice: 'inputprice', outPrice: 'outputprice' }, CURRENCIES = 26661;      // @PaymentCurrency lists the currencies
+  // Pictures and video are measured the same way (@ImagesMade, @VideoSeconds) and priced from @ImagePrice (a picture) and
+  // @VideoPrice (a second), or by the token for a picture model priced that way; their cost is added to the answer's.
+  const FIELD = { input: 'inputtokens', output: 'outputtokens', app: 'aiusage', inPrice: 'inputprice', outPrice: 'outputprice', image: 'imagesmade', video: 'videoseconds', imgPrice: 'imageprice', vidPrice: 'videoprice' }, CURRENCIES = 26661;      // @PaymentCurrency lists the currencies
   async function fields() {
     const rows = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = ANY($1)`, [Object.values(FIELD)]), of = h => rows.find(x => x.handle.toLowerCase() === h) || null;
-    const f = { input: of(FIELD.input), output: of(FIELD.output), app: of(FIELD.app), inPrice: of(FIELD.inPrice), outPrice: of(FIELD.outPrice), costs: [] };
+    const f = { costs: [] }; for (const k of Object.keys(FIELD)) f[k] = of(FIELD[k]);
     // every cost user, with its currency: a user under @AIUsage that a currency lists as well
     if (f.app) f.costs = (await q(`SELECT u.id, u.handle, u.name, c.id AS cid, c.handle AS chandle, c.name AS cname, coalesce(c.cover, '') AS ccover FROM mench.links a JOIN mench.users u ON u.id = a.user_out
         JOIN mench.links b ON b.user_out = u.id AND b.type = $2 AND b.post_in IS NULL AND b.post_out IS NULL JOIN mench.users c ON c.id = b.user_in
@@ -489,44 +583,64 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       .map(r => ({ id: N(r.id), handle: r.handle, name: r.name, currency: { id: N(r.cid), handle: r.chandle, name: r.cname, cover: r.ccover } }));
     return f;
   }
-  // the price of a version, per million tokens, and the currency the price lists are in (the currency that lists them)
-  async function priceOf(f, versionId) {
-    if (!f.inPrice || !f.outPrice) return null;
-    const rows = await q(`SELECT user_in, value FROM mench.links WHERE user_in = ANY($1) AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC`, [[f.inPrice.id, f.outPrice.id], versionId, INCLUDE]);
+  // What a version or a media model costs, from the price lists that list it: { input, output } dollars a million tokens,
+  // { each } a picture, { second } a second of video, and the one currency all of those lists are under. Null when unpriced.
+  async function priceOf(f, userId) {
+    const lists = [['input', f.inPrice], ['output', f.outPrice], ['each', f.imgPrice], ['second', f.vidPrice]].filter(x => x[1]);
+    if (!lists.length || !userId) return null;
+    const rows = await q(`SELECT user_in, value FROM mench.links WHERE user_in = ANY($1) AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC`, [lists.map(x => x[1].id), userId, INCLUDE]);
     const at = id => { const r = rows.find(x => N(x.user_in) === N(id)), v = r ? Number(String(r.value || '').replace(/[$,\s]/g, '')) : NaN; return Number.isFinite(v) && v >= 0 ? v : null; };
-    const input = at(f.inPrice.id), output = at(f.outPrice.id);
-    if (input === null || output === null) return null;
+    const p = {}, from = [];
+    for (const [k, u] of lists) { const v = at(u.id); if (v !== null) { p[k] = v; from.push(N(u.id)); } }
+    if ((p.input === undefined) !== (p.output === undefined)) { from.splice(0, from.length, ...from.filter(id => id !== N((f.inPrice || {}).id) && id !== N((f.outPrice || {}).id))); delete p.input; delete p.output; }      // tokens are priced both ways or not at all
+    if (!from.length) return null;
     const cur = await q(`SELECT l.user_out AS list, l.user_in AS currency FROM mench.links l JOIN mench.links pc ON pc.user_out = l.user_in AND pc.user_in = $2 AND pc.type = $3 AND pc.post_in IS NULL AND pc.post_out IS NULL
-      WHERE l.user_out = ANY($1) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL`, [[f.inPrice.id, f.outPrice.id], CURRENCIES, INCLUDE]);
-    const cin = cur.filter(c => N(c.list) === N(f.inPrice.id)).map(c => N(c.currency)), both = cur.filter(c => N(c.list) === N(f.outPrice.id) && cin.includes(N(c.currency)));
-    return both.length === 1 ? { input, output, currency: N(both[0].currency) } : null;      // priced in one known currency, or not costed at all
+      WHERE l.user_out = ANY($1) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL`, [from, CURRENCIES, INCLUDE]);
+    const sets = from.map(id => cur.filter(c => N(c.list) === id).map(c => N(c.currency))), both = sets[0].filter(c => sets.every(x => x.includes(c)));
+    return both.length === 1 ? { ...p, currency: both[0] } : null;      // priced in one known currency, or not costed at all
+  }
+  // what one part of an answer cost: its tokens, or its pictures, or its seconds of video. Null when its price is not known.
+  function costOf(p, u) {
+    if (!p || !u) return null;
+    const tokens = u.input !== undefined || u.output !== undefined;
+    let c = 0;
+    if (tokens) { if (p.input === undefined) return null; c += (N(u.input || 0) * p.input + N(u.output || 0) * p.output) / 1e6; }
+    if (u.images && !tokens) { if (p.each === undefined) return null; c += u.images * p.each; }
+    if (u.seconds) { if (p.second === undefined) return null; c += u.seconds * p.second; }
+    return c;
   }
   const amount = x => { const s = (Math.round(x * 1e6) / 1e6).toFixed(6).replace(/0+$/, '').replace(/\.$/, ''); return s || '0'; };
-  // the lines an answer ends with: what it took and, where its version is priced, what that cost and in which currency
-  async function tally(by, used) {
-    const f = await fields(), out = [];
-    if (!f.input || !f.output) return out;
-    out.push('@' + f.input.handle + ' ' + used.input, '@' + f.output.handle + ' ' + used.output);
-    const p = await priceOf(f, by.id), to = p ? f.costs.find(c => c.currency.id === p.currency) : null;
-    if (to) out.push('@' + to.handle + ' ' + amount((used.input * p.input + used.output * p.output) / 1e6));
+  // the lines an answer ends with: what it took (tokens, pictures, seconds of video) and, for each currency its parts are
+  // priced in, what that cost: one total per answer, text and media together
+  function tally(f, text, media) {
+    const out = [], images = media.filter(x => x.kind === 'image').length, seconds = Math.round(media.filter(x => x.kind === 'video').reduce((t, x) => t + x.use.seconds, 0) * 10) / 10;
+    if (text.used && f.input && f.output) out.push('@' + f.input.handle + ' ' + text.used.input, '@' + f.output.handle + ' ' + text.used.output);
+    if (images && f.image) out.push('@' + f.image.handle + ' ' + images);
+    if (seconds && f.video) out.push('@' + f.video.handle + ' ' + seconds);
+    const sums = new Map(), add = (p, use) => { const c = costOf(p, use); if (c !== null) sums.set(p.currency, (sums.get(p.currency) || 0) + c); };
+    if (text.used) add(text.price, text.used);
+    for (const x of media) add(x.price, x.use);
+    for (const [currency, c] of sums) { const to = f.costs.find(x => x.currency.id === currency); if (to) out.push('@' + to.handle + ' ' + amount(c)); }
     return out;
   }
+
   // What every AI answer on the ledger has taken, added up: public numbers, since each answer says them on its own post.
   async function totals() {
     const f = await fields();
     if (!f.input || !f.output) return null;
-    const ids = [f.input.id, f.output.id, ...f.costs.map(c => c.id)];
+    const ids = [f.input.id, f.output.id, ...[f.image, f.video].filter(Boolean).map(x => x.id), ...f.costs.map(c => c.id)];
     const rows = await q(`SELECT l.user_in AS field, count(*)::int AS n, sum(CASE WHEN l.value ~ '^[0-9]+(\\.[0-9]+)?$' THEN l.value::numeric ELSE 0 END)::float8 AS total
       FROM mench.links l WHERE l.user_in = ANY($1) AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL GROUP BY 1`, [ids]);
     const of = id => rows.find(r => N(r.field) === N(id)) || { n: 0, total: 0 };
     return { answers: of(f.input.id).n, input: { handle: f.input.handle, total: of(f.input.id).total }, output: { handle: f.output.handle, total: of(f.output.id).total }, usage: f.app ? f.app.handle : '',
-      prices: [f.inPrice, f.outPrice].filter(Boolean).map(x => x.handle), costs: f.costs.map(c => ({ handle: c.handle, name: c.name, currency: c.currency.name, total: Math.round(of(c.id).total * 1e6) / 1e6 })) };
+      images: f.image ? { handle: f.image.handle, total: of(f.image.id).total } : null, video: f.video ? { handle: f.video.handle, total: of(f.video.id).total } : null,
+      prices: [f.inPrice, f.outPrice, f.imgPrice, f.vidPrice].filter(Boolean).map(x => x.handle), costs: f.costs.map(c => ({ handle: c.handle, name: c.name, currency: c.currency.name, total: Math.round(of(c.id).total * 1e6) / 1e6 })) };
   }
   // A member's own usage: every answer their keys paid for, by app, by version and by month, read back from the ledger:
   // the answers that name them as the one who asked, and what each references under @InputTokens, @OutputTokens and a cost user.
   async function spent(me) {
     if (!me) throw new Refuse('Sign in first');
-    const f = await fields(), all = await apps(), zero = () => ({ answers: 0, input: 0, output: 0, priced: 0, cost: {} });
+    const f = await fields(), all = await apps(), zero = () => ({ answers: 0, input: 0, output: 0, images: 0, seconds: 0, priced: 0, cost: {} });
     if (!f.input || !f.output) return { ok: true, apps: [], months: [], total: zero(), currencies: [] };
     const rows = await q(`WITH versions AS (SELECT lu.user_out AS id, lv.user_in AS app FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out AND v.handle ILIKE '%Versions'
           JOIN mench.links lu ON lu.user_in = v.id AND lu.type = $4 AND lu.post_in IS NULL AND lu.post_out IS NULL
@@ -536,12 +650,13 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       FROM mench.links k JOIN mench.posts a ON a.id = k.post_in JOIN mench.chains c ON c.id = a.id
         JOIN mench.links l ON l.post_in = a.id AND l.user_in = ANY($3) AND l.user_out IS NULL AND l.post_out IS NULL
       WHERE k.user_in = $1 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = $2 AND a.creator IN (SELECT id FROM versions)
-      GROUP BY 1, 2, 3, 4 ORDER BY 3 DESC`, [me.id, ASKED, [f.input.id, f.output.id, ...f.costs.map(c => c.id)], INCLUDE, all.map(a => a.id)]);
+      GROUP BY 1, 2, 3, 4 ORDER BY 3 DESC`, [me.id, ASKED, [f.input.id, f.output.id, ...[f.image, f.video].filter(Boolean).map(x => x.id), ...f.costs.map(c => c.id)], INCLUDE, all.map(a => a.id)]);
     const ids = [...new Set(rows.map(r => N(r.version)))];
     const who = ids.length ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)`, [ids]) : [];
     const plus = (t, r) => {
       const field = N(r.field), c = f.costs.find(x => x.id === field);
       if (field === N(f.input.id)) { t.answers += r.n; t.input += r.total; } else if (field === N(f.output.id)) t.output += r.total;
+      else if (f.image && field === N(f.image.id)) t.images += r.total; else if (f.video && field === N(f.video.id)) t.seconds = Math.round((t.seconds + r.total) * 10) / 10;
       else if (c) { t.priced += r.n; t.cost[c.handle] = Math.round(((t.cost[c.handle] || 0) + r.total) * 1e6) / 1e6; }
     };
     const byApp = new Map(), months = new Map(), total = zero();
@@ -578,9 +693,11 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       + '   Write at most ' + MOST_REFS + ' references in one idea. Any other @ or # is shown as plain text, and a handle or hashtag that is not listed links to nothing: never invent one.\n'
       + '5. Plain text only: no markdown, no headings, no bold, no code fences, no list symbols at the start of lines. Line breaks are fine. Write in the language of the post. Each idea\'s text is at most 120 words.\n'
       + (app.service.draws ? '6. Pictures: when the post asks for a picture, or one would show something words cannot, ask for up to ' + MOST_PICTURES + ' in "pictures". Each is made with your maker\'s picture model from the words you give, kept on Mench, and shown to everyone who can read your answer. Give each a full description to make it from, a short caption, and the number of the idea it belongs to (counting from 0), or leave "idea" out for the answer as a whole. Ask for none when words are enough.\n' : '')
-      + (app.service.draws ? '7' : '6') + '. Reply with one JSON object and nothing else, in this shape:\n'
+      + (app.service.films ? (app.service.draws ? '7' : '6') + '. Video: only when the post asks for a video, or for something that moves and a picture cannot show, ask for ' + MOST_VIDEOS + ' in "videos", ' + SECONDS.least + ' to ' + SECONDS.most + ' seconds long. It is made with your maker\'s video model, costs the member far more than a picture, and is kept and shown like a picture. Give a full description of what happens in it, shot by shot, a short caption, its length in seconds, and the idea it belongs to. Ask for none otherwise.\n' : '')
+      + (6 + !!app.service.draws + !!app.service.films) + '. Reply with one JSON object and nothing else, in this shape:\n'
       + '{"language": "the two-letter ISO 639-1 code of the language you wrote in, such as en or fr", "title": "the answer in one line", "summary": "the answer in a few sentences", "ideas": [{"title": "one idea in one line", "text": "that idea, explained"}]'
-      + (app.service.draws ? ', "pictures": [{"prompt": "everything the picture shows, in detail", "caption": "a few words under it", "idea": 0}]' : '') + '}';
+      + (app.service.draws ? ', "pictures": [{"prompt": "everything the picture shows, in detail", "caption": "a few words under it", "idea": 0}]' : '')
+      + (app.service.films ? ', "videos": [{"prompt": "everything that happens in the video, in detail", "caption": "a few words under it", "seconds": ' + SECONDS.usual + ', "idea": 0}]' : '') + '}';
   }
 
   async function answer(site, me, p, app, h, { m, keep }) {
@@ -611,7 +728,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
 
     // what the answer may point to: the users and posts it was shown, and those that are open to everyone
     // (the users an answer is measured by are the platform's to reference, not the AI's: in its own words they stay words)
-    const f = await fields(), mine = [f.input, f.output, f.inPrice, f.outPrice, ...f.costs].filter(Boolean).map(x => N(x.id));
+    const f = await fields(), mine = [f.input, f.output, f.inPrice, f.outPrice, f.image, f.video, f.imgPrice, f.vidPrice, ...f.costs].filter(Boolean).map(x => N(x.id));
     const ok = { marks: new Set(AI_LINKS.map(id => m.mark(id)).filter(Boolean)), settings: new Set([...await settings(), ...mine]), posts: threadIds };
     const by = await modelUser(site, app, h.model);
     // Every post of the answer names the member who asked, so each can be traced on its own wherever it is met. On a
@@ -630,21 +747,42 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
         catch (e) { if (!(e instanceof Say) || !/ is taken\b/.test(e.message) || turn >= 5) throw e; }
       }
     };
-    // The pictures it asked for: made with the member's own key by the service's picture model, kept like a member's
-    // file, and written on the ledger as a user of its own by this version. Each is referenced on a line of its own in the
-    // post it belongs to, its caption the rest of the line, so it shows to everyone who can read that post.
-    const many = plan.ideas.length > 1, pics = new Map(), drawn = [];      // pics: idea index (-1 the lead) → the lines that reference its pictures
-    if (plan.pictures.length && app.service.draws && keepFile) {
-      const results = await Promise.all(plan.pictures.map(async x => {
-        let r = null; try { r = await app.service.draw(h.key, x.prompt); } catch (e) { r = { error: 'The picture could not be made' }; }
-        if (!r || !r.bytes) return { ...x, error: (r && r.error) || 'The picture could not be made' };
-        try { return { ...x, file: await keepFile(site, by, r.bytes), model: r.model }; } catch (e) { return { ...x, error: 'The picture was made but could not be kept' }; }
-      }));
-      for (const x of results) {
-        if (!x.file) { log('[ai] a picture for an answer to #' + p.hashtag + ' was not made: ' + x.error); continue; }
-        const at = many && x.idea >= 0 && x.idea < plan.ideas.length ? x.idea : -1;
-        pics.set(at, [...(pics.get(at) || []), '@' + x.file.handle + (x.caption ? ' ' + x.caption : '')]); drawn.push(x);
+    // The pictures and video it asked for: made with the member's own key by the service's own models (the first on the
+    // app's list of image or video models on the ledger that the key can use), kept like a member's file, and written on
+    // the ledger as a user of its own by this version. Each is referenced on a line of its own in the post it belongs to,
+    // its caption the rest of the line, so it shows to everyone who can read that post. What each is taken to cost is
+    // added to the answer's: the model that made it is priced on the ledger (@ImagePrice a picture, @VideoPrice a
+    // second, or by the token for a picture model priced that way, from the tokens the service reported).
+    const textPrice = await priceOf(f, by.id);
+    const many = plan.ideas.length > 1, pics = new Map(), drawn = [], spentOn = [], missed = [];      // pics: idea index (-1 the lead) → the lines that reference its pictures and video
+    const wanted = [...plan.pictures.map(x => ({ ...x, kind: 'image' })), ...(plan.videos || []).map(x => ({ ...x, kind: 'video' }))], chosen = {};
+    const go = [];
+    for (const x of wanted) {
+      const can = x.kind === 'video' ? app.service.films : app.service.draws, what = x.kind === 'video' ? 'video' : 'pictures';
+      if (!can || !keepFile) { missed.push(app.service.who + ' does not make ' + what + ' here'); continue; }
+      if (!chosen[x.kind]) {
+        const list = await mediaOf(app, x.kind);
+        let model = ''; try { model = await app.service.pickMedia(h.key, x.kind, list.map(v => v.model)); } catch (e) { model = ''; }
+        const user = list.find(v => v.model === model) || null;
+        chosen[x.kind] = { model, user, price: user ? await priceOf(f, user.id) : null };
       }
+      const c = chosen[x.kind];
+      if (!c.model) { missed.push('Your ' + app.service.who + ' key offers no model that makes ' + what); continue; }
+      go.push({ ...x, ...c });
+    }
+    const results = await Promise.all(go.map(async x => {
+      let r = null;
+      try { r = x.kind === 'video' ? await app.service.film(h.key, x.prompt, x.model, x.seconds) : await app.service.draw(h.key, x.prompt, x.model); } catch (e) { r = null; }
+      if (!r || !r.bytes) return { ...x, error: (r && r.error) || 'The ' + (x.kind === 'video' ? 'video' : 'picture') + ' could not be made' };
+      // what it cost is counted once it is made, kept or not: the member's key paid for it
+      const use = x.kind === 'video' ? { seconds: Math.round(N(r.seconds) * 10) / 10 } : r.used ? { ...r.used, images: 1 } : { images: 1 };
+      spentOn.push({ kind: x.kind, use, price: r.model === x.model ? x.price : null });
+      try { return { ...x, file: await keepFile(site, by, r.bytes) }; } catch (e) { return { ...x, error: 'The ' + (x.kind === 'video' ? 'video' : 'picture') + ' was made but could not be kept' }; }
+    }));
+    for (const x of results) {
+      if (!x.file) { missed.push(x.error); log('[ai] a ' + x.kind + ' for an answer to #' + p.hashtag + ' was not made: ' + x.error); continue; }
+      const at = many && x.idea >= 0 && x.idea < plan.ideas.length ? x.idea : -1;
+      pics.set(at, [...(pics.get(at) || []), '@' + x.file.handle + (x.caption ? ' ' + x.caption : '')]); drawn.push(x);
     }
     const picsOf = at => (pics.get(at) || []).join('\n');
     // one idea or none: the answer is one post. More: each idea is a post of its own, and the lead leads on to them, in order.
@@ -654,13 +792,14 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     const leadText = [plan.summary, only && only.text !== plan.summary ? (only.title && only.title !== plan.title ? only.title + '\n' : '') + only.text : ''].filter(Boolean).join('\n\n');
     const tail = [m.mark(REPLY) + p.hashtag, ...made.map(x => m.mark(NEXT) + x.hashtag)].join('\n');
     // the lead ends with what the whole answer took: the tokens the service counted, and their cost where the version is priced
-    const took = got.used ? await tally(by, got.used).catch(e => { log('[ai] the tokens of an answer to #' + p.hashtag + ' could not be worked out: ' + e.message); return []; }) : [];
+    let took = [];
+    try { took = tally(f, { used: got.used, price: textPrice }, spentOn); } catch (e) { log('[ai] what an answer to #' + p.hashtag + ' took could not be worked out: ' + e.message); }
     const done = await writeOne(plan.title || plan.summary.split('\n')[0], leadText, tail, [picsOf(-1), ...took].filter(Boolean).join('\n'));
-    last.set(me.id + ':' + app.id, { ok: true, at: Date.now(), post: done.hashtag, ideas: made.length, shaped: plan.shaped, used: got.used || undefined, pictures: drawn.length || undefined,
-      missed: plan.pictures.length > drawn.length ? (app.service.draws ? 'Not every picture it asked for could be made' : app.service.who + ' does not make pictures') : undefined });
+    last.set(me.id + ':' + app.id, { ok: true, at: Date.now(), post: done.hashtag, ideas: made.length, shaped: plan.shaped, used: got.used || undefined,
+      pictures: drawn.filter(x => x.kind === 'image').length || undefined, videos: drawn.filter(x => x.kind === 'video').length || undefined, missed: [...new Set(missed)].join('. ') || undefined });
     log('[ai] @' + by.handle + ' answered #' + p.hashtag + ' as #' + done.hashtag + ' with ' + made.length + ' idea posts' + (limited ? ', keeping its ' + keep.length + ' limits' : '') + (shown.parts.length ? ', having seen ' + shown.parts.length + ' pictures or videos' : '') + ', asked by member ' + me.id);
     return done;
   }
 
-  return { AI_APPS, GRANT, Refuse, apps, versions, spent, totals, state, stateOf, connect, models, setModel, disconnect, wake, planOf, SERVICES };
+  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, state, stateOf, connect, models, setModel, disconnect, wake, planOf, SERVICES };
 };

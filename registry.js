@@ -89,11 +89,39 @@ const USAGE = [
     bio: 'What an answer cost in US dollars, at the list price of the version that wrote it. The answer references this user, with the amount after it.', under: ['AIUsage', 'USDollars', 'HandleLocked'] },
   { handle: 'AICostCAD', name: 'AI Cost in Canadian Dollars', cover: 'far fa-coins',
     bio: 'What an answer cost in Canadian dollars, where its version is priced in them. The answer references this user, with the amount after it.', under: ['AIUsage', 'CanadianDollars', 'HandleLocked'] },
+  { handle: 'ImagesMade', name: 'Images Made', cover: 'far fa-image',
+    bio: 'The pictures an AI made for an answer. The answer references this user, with the count after it.', under: ['AIUsage', 'HandleLocked'] },
+  { handle: 'VideoSeconds', name: 'Video Seconds', cover: 'far fa-film',
+    bio: 'The seconds of video an AI made for an answer. The answer references this user, with the count after it.', under: ['AIUsage', 'HandleLocked'] },
+  { handle: 'ImagePrice', name: 'Image Price', cover: 'far fa-tag',
+    bio: 'The price of each picture model in US dollars per picture: the value of the link that lists the model here.', under: ['USDollars', 'HandleLocked'] },
+  { handle: 'VideoPrice', name: 'Video Price', cover: 'far fa-tag',
+    bio: 'The price of each video model in US dollars per second of video: the value of the link that lists the model here.', under: ['USDollars', 'HandleLocked'] },
   { handle: 'InputPrice', name: 'Input Price', cover: 'far fa-tag',
     bio: 'The price of each AI version in US dollars per million input tokens: the value of the link that lists the version here.', under: ['USDollars', 'HandleLocked'] },
   { handle: 'OutputPrice', name: 'Output Price', cover: 'far fa-tag',
     bio: 'The price of each AI version in US dollars per million output tokens: the value of the link that lists the version here.', under: ['USDollars', 'HandleLocked'] }
 ];
+// The models each AI app makes pictures and video with, best first, the way its versions are listed: a list under the
+// app, the model id on the link that lists each, and its price on the ledger. Prices read in December 2026 for the
+// settings Mench asks for (pictures at 1K, low quality where there is a choice; video at 720p). An image model priced by
+// the token is listed under @InputPrice and @OutputPrice instead. [app, list, kind, maker, [handle, name, model id, price]]
+const MEDIA = [
+  ['ChatGPT', 'ChatGPTImageModels', 'image', 'OpenAI', [['GPTImage25Flare', 'GPT Image 2.5 Flare', 'gpt-image-2.5-flare', { input: '2.5', output: '15' }], ['GPTImage25Sunburst', 'GPT Image 2.5 Sunburst', 'gpt-image-2.5-sunburst', { input: '2.5', output: '15' }]]],
+  ['Grok', 'GrokImageModels', 'image', 'xAI', [['GrokImagineImage2', 'Grok Imagine Image 2.0', 'grok-imagine-image-2.0', { each: '0.04' }], ['GrokImagineImage', 'Grok Imagine Image', 'grok-imagine-image', { each: '0.02' }]]],
+  ['Grok', 'GrokVideoModels', 'video', 'xAI', [['GrokImagineVideo15', 'Grok Imagine Video 1.5', 'grok-imagine-video-1.5', { each: '0.14' }], ['GrokImagineVideo15Lite', 'Grok Imagine Video 1.5 Lite', 'grok-imagine-video-1.5-lite', { each: '0.03' }]]],
+  ['GeminiAI', 'GeminiAIImageModels', 'image', 'Google', [['NanoBanana2', 'Nano Banana 2', 'gemini-3.1-flash-image', { each: '0.067' }], ['NanoBananaPro', 'Nano Banana Pro', 'gemini-3-pro-image', { each: '0.134' }], ['NanoBanana2Lite', 'Nano Banana 2 Lite', 'gemini-3.1-flash-lite-image', { each: '0.0336' }]]],
+  ['GeminiAI', 'GeminiAIVideoModels', 'video', 'Google', [['GeminiOmni12Flash', 'Gemini Omni 1.2 Flash', 'gemini-omni-1.2-flash', { each: '0.07' }]]]
+];
+function mediaLists() {
+  const out = [];
+  for (const [app, list, kind, maker, models] of MEDIA) {
+    out.push({ handle: list, name: app + (kind === 'image' ? ' Image Models' : ' Video Models'), cover: kind === 'image' ? 'far fa-image' : 'far fa-film', bio: 'The models @' + app + ' makes ' + (kind === 'image' ? 'pictures' : 'video') + ' with for its answers, best first. The first one your key can use is the one asked.', under: [app, 'HandleLocked'] });
+    models.forEach(([handle, name, model, price], i) => out.push({ handle, name, cover: kind === 'image' ? 'far fa-image' : 'far fa-film', bio: name + ', made by ' + maker + ' (' + model + '). It makes the ' + (kind === 'image' ? 'pictures' : 'video') + ' in the answers of @' + app + ', with your own key.',
+      under: [[list, i + 1, model], 'HandleLocked', ...(price.each ? [[kind === 'image' ? 'ImagePrice' : 'VideoPrice', null, price.each]] : [['InputPrice', null, price.input], ['OutputPrice', null, price.output]])] }));
+  }
+  return out;
+}
 function versionLists() {
   const out = [];
   for (const [app, list, maker, models] of VERSIONS) {
@@ -105,7 +133,7 @@ function versionLists() {
 }
 // Each AI app holds a list of its versions, and each version is a user of its own: reference the app and its latest
 // version answers (the first on its list that your key can use); reference a version and that one answers.
-WANT.push(...USAGE, ...versionLists());
+WANT.push(...USAGE, ...versionLists(), ...mediaLists());
 
 // A name this registry gave and was later asked to change. It is changed only while the user still carries exactly the
 // name written here: once anyone has renamed it on the ledger, the ledger's name stands. [handle, the name given, the new name]
@@ -279,4 +307,4 @@ async function arrange(pool, { domain, creator, lists = ARRANGE, log = () => {} 
   return made;
 }
 
-module.exports = { WANT, PLACE, RENAME, VERSIONS, ARRANGE, seed, place, rename, order, arrange };
+module.exports = { WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, seed, place, rename, order, arrange };
