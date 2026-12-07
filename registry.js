@@ -40,7 +40,18 @@ const WANT = [
   // @AllAIAgents asks the latest version of every AI app a member has connected; this one asks every version of each
   { handle: 'AllModels', name: 'All Models', cover: 'far fa-layer-group fa-sharp',
     bio: 'Reference it in a post and every version of every AI app you have connected answers, each as a reply of its own, so you can compare them. @AllAIAgents asks only the latest version of each.',
-    under: [['AIApps', 9], 'HandleLocked'] }
+    under: [['AIApps', 9], 'HandleLocked'] },
+  // Every link on the ledger is public, unless its type is placed under this user. A hidden link is read only by the member
+  // who wrote it, the user or post on its other end, and administrators. To hide a type, place it here; to make one public,
+  // unlink it. Nothing in the code says which types are hidden: this list does. Chosen by Shervin on 7 December 2026, and
+  // written by the model that proposed it. Types are held by id, since two of them share handles with other users' names.
+  { handle: 'HiddenTransaction', name: 'Hidden Transaction', cover: 'far fa-eye-slash fa-sharp', by: 'ClaudeOpus55',
+    bio: 'The link types that stay private. Every link on Mench is public unless its type is listed here: then only the member who made it, the user or post it points to, and administrators see it. Written by @ClaudeOpus55 at the request of @Shervin.',
+    under: ['PlatformDefault', 'HandleLocked'],
+    holds: [44176, 3459270, 32486, 42580, 3484679,                  // View User, List User, Subscribe, Mute, Block
+      1309378, 3112531, 29399, 27676, 31840, 12896,                 // View Post, List Post, Email, SMS, Vote Down, Save
+      4235, 4559, 7712, 31022, 44245, 26595,                        // Start, Next, Choose, Skip (a walk and its answers), Invoice, Pay
+      3484644, 3464720, 3464734, 1734047] }                         // Block User, Report User, Report Post, Private Reply
 ];
 // The versions of each AI app, newest first, as each provider names them (model id) and as Mench names them (handle).
 // The list's order is the ledger's: the number on each link. Reorder, add or remove versions there; this only writes
@@ -131,20 +142,24 @@ async function seed(pool, { domain, creator, want = WANT, log = () => {} }) {
     for (const w of want) {
       if (have.has(w.handle.toLowerCase())) continue;
       const value = '@' + w.handle + '\n' + line(w.cover) + '\n' + line(w.name) + (w.bio ? '\n' + String(w.bio).trim() : '');
-      const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [domain, creator, USER, value]);
+      // a user written at the request of a model is written as that model (the rule of 4 December): the creator is its user
+      const [by] = w.by ? await run(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [w.by]) : [];
+      const author = by ? Number(by.id) : creator;
+      if (w.by && !by) log('@' + w.handle + ' is written by the site: @' + w.by + ' was not found');
+      const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [domain, author, USER, value]);
       const under = [];
       for (const u of w.under || []) {
         const [g, num, val] = Array.isArray(u) ? u : [u];                               // a list, or [a list, its place in it, the link's value]
         const [group] = await run(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [g]);
         if (!group) { log('@' + w.handle + ' was not placed under @' + g + ': no such user'); continue; }
-        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7)`, [domain, creator, INCLUDE, group.id, id, num ?? null, val ?? null]);
+        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7)`, [domain, author, INCLUDE, group.id, id, num ?? null, val ?? null]);
         under.push(group.handle);
       }
       const holds = [];
-      for (const h of w.holds || []) {                                                   // users that exist already and start under the new one
-        const [held] = await run(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [h]);
-        if (!held) { log('@' + h + ' was not placed under @' + w.handle + ': no such user'); continue; }
-        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [domain, creator, INCLUDE, id, held.id]);
+      for (const h of w.holds || []) {                                                   // users that exist already and start under the new one: by handle, or by id
+        const [held] = typeof h === 'number' ? await run(`SELECT id, handle FROM mench.users WHERE id = $1`, [h]) : await run(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [h]);
+        if (!held) { log((typeof h === 'number' ? 'user ' + h : '@' + h) + ' was not placed under @' + w.handle + ': no such user'); continue; }
+        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6)`, [domain, author, INCLUDE, id, held.id, holds.length + 1]);
         holds.push(held.handle);
       }
       have.add(w.handle.toLowerCase());

@@ -278,7 +278,7 @@
     : u.shape === 'ideas' ? u.rows.map(r => actRow(r, 'postLink', { link: r.id })).join('') : u.shape === 'views' ? u.rows.map(r => actRow(r, 'postView', { link: r.id, view: true })).join('')
     : u.shape === 'users' ? u.rows.map(r => relRow(r, 'user', {})).join('') : u.rows.map(r => relRow(r, 'userLink', { link: r.id, between: true })).join('');
   // Under the menu: what the ledger says the chosen entry is, and, for an entry that is not everyone's to see, who sees it.
-  const noteOf = (entry, whose) => entry && entry.partly ? '<div class="sample">' + esc(entry.about ? entry.about + ' ' : '') + 'Everyone sees who follows whom here (' + esc(W('Follow')) + '). ' + icon('lock') + (whose ? ' The rest only ' + esc(whose) + ' and administrators see.' : ' The rest only you and administrators see.') + '</div>'
+  const noteOf = (entry, whose) => entry && entry.partly ? '<div class="sample">' + esc(entry.about ? entry.about + ' ' : '') + 'Everyone sees this list except the types under ' + '<a class="at" href="/@HiddenTransaction">' + esc(W('HiddenTransaction')) + '</a>. ' + icon('lock') + (whose ? ' Those only ' + esc(whose) + ' and administrators see.' : ' Those only you and administrators see.') + '</div>'
     : !entry || (!entry.about && !entry.closed) ? '' : '<div class="sample">' + esc(entry.about || '') + (entry.closed ? (entry.about ? ' ' : '') + icon('lock') + (whose ? ' Only ' + esc(whose) + ' and administrators see this list.' : ' Only you and administrators see this list.') : '') + '</div>';
   // The entries of a menu the ledger lays out (a user's, a post's): each under its own name and icon, with how many it holds.
   // The menu of a user or a post stays where the reader left it: pressing an entry redraws the page, and the strip of
