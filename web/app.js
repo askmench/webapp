@@ -405,8 +405,8 @@
         if (!ed) return toast('@' + c.user + ' no longer exists');
         const u = ed.user, l = ed.link, types = l && l.types ? (l.types.some(t => t.id === l.type) ? l.types : [{ id: l.type, name: 'Type ' + l.type, mark: '' }, ...l.types]) : [];
         return dialog(entry.name, coverIcon(entry.cover, LACKS.editUser),
-          fl('eh', W('userhandle'), '<input class="field" id="eh" name="handle" data-handle data-was="' + esc(u.handle) + '" value="' + esc(u.handle) + '" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"' + (u.handleLocked ? ' readonly' : '') + '><span class="hsay" role="status" aria-live="polite"></span>',
-            u.handleLocked ? 'Listed under @HandleLocked: an address depends on this handle, so it stays.' : 'Letters and digits. Posts keep pointing here when it changes.')
+          fl('eh', W('userhandle'), '<input class="field" id="eh" name="handle" data-handle data-was="' + esc(u.handle) + '" value="' + esc(u.handle) + '" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="hsay" role="status" aria-live="polite"></span>',
+            'Letters and digits. Posts keep pointing here when it changes.')
           + fl('en', W('username'), '<input class="field" id="en" name="name" value="' + esc(u.name) + '" maxlength="' + (LEDGER.nameMax || 233) + '" autocomplete="off">')
           + coverField('ec', u, u.pictures)
           + fl('eb', W('UserBio'), '<textarea class="field" id="eb" name="bio" rows="4" maxlength="5000">' + esc(u.bio) + '</textarea>')

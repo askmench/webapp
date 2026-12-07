@@ -20,6 +20,7 @@
 // names the member who asked with an "Admin User" link, so they can read what was answered for them. The key is used
 // for nothing else, is never sent to a browser, and is never logged.
 'use strict';
+const { BORN, idsOf } = require('./born');                      // users this file knows by name are found by the handles they were born with
 
 const ASKED = 'asked, with their own key';                  // what the line that names the asker says, on every post of an answer
 const AI_APPS = 3467924, ALL = 3467947, EVERY = 'allmodels', FOLLOW = 3453406, MENTION_KIND = 'mentions', INCLUDE = 4230, USER = 12274, VOID = 44395, N = Number;
@@ -294,8 +295,8 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
 
   // The AI apps as the ledger lists them, in its order, with whether this code can speak to each.
   async function apps() {
-    return (await q(`SELECT u.id, u.handle, u.name, u.cover, u.bio FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.type = $2 AND l.user_in = $1 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [AI_APPS, INCLUDE]))
-      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', all: N(u.id) === ALL || undefined, every: u.handle.toLowerCase() === EVERY || undefined, service: SERVICES[N(u.id)] || null }));
+    return (await q(`SELECT u.id, u.handle, ${BORN('u')} AS born, u.name, u.cover, u.bio FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.type = $2 AND l.user_in = $1 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [AI_APPS, INCLUDE]))
+      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, born: u.born, service: SERVICES[N(u.id)] || null }));
   }
   // The versions of an app, as the ledger lists them: the users under its list of versions (the user under the app whose
   // handle ends in "Versions"), in the list's order, newest first. Each answers as one model: the model id is the value of
@@ -303,7 +304,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
   async function versions(app) {
     return (await q(`SELECT u.id, u.handle, u.name, u.cover, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out
       JOIN mench.links lu ON lu.user_in = v.id AND lu.type = $2 AND lu.post_in IS NULL AND lu.post_out IS NULL JOIN mench.users u ON u.id = lu.user_out
-      WHERE lv.user_in = $1 AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND v.handle ILIKE '%Versions' ORDER BY lv.id, lu.num NULLS LAST, lu.id DESC`, [app.id, INCLUDE]))
+      WHERE lv.user_in = $1 AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lv.id, lu.num NULLS LAST, lu.id DESC`, [app.id, INCLUDE]))
       .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', model: String(u.model || '') })).filter(v => v.model);
   }
   // The models an app makes pictures or video with, as the ledger lists them: the users under its list of image or video
@@ -311,7 +312,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
   async function mediaOf(app, kind) {
     return (await q(`SELECT u.id, u.handle, u.name, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out
       JOIN mench.links lu ON lu.user_in = v.id AND lu.type = $2 AND lu.post_in IS NULL AND lu.post_out IS NULL JOIN mench.users u ON u.id = lu.user_out
-      WHERE lv.user_in = $1 AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND v.handle ILIKE $3 ORDER BY lv.id, lu.num NULLS LAST, lu.id`, [app.id, INCLUDE, kind === 'video' ? '%VideoModels' : '%ImageModels']))
+      WHERE lv.user_in = $1 AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND ${BORN('v')} LIKE $3 ORDER BY lv.id, lu.num NULLS LAST, lu.id`, [app.id, INCLUDE, kind === 'video' ? '%videomodels' : '%imagemodels']))
       .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, model: String(u.model || '') })).filter(v => v.model);
   }
   // The models a member's key can use with an app, asked of the service at most every ten minutes. Null when it did not say.
@@ -429,14 +430,17 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
   async function modelUser(site, app, model) {
     const tidy = model.split(/[^A-Za-z0-9]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(''), named = [app.handle, app.name.replace(/[^A-Za-z0-9]/g, '')].some(n => n && tidy.toLowerCase().startsWith(n.toLowerCase())),
       handle = ((named ? '' : app.handle) + tidy).slice(0, 55);      // "claude-opus-4" is @ClaudeOpus4; a model whose name does not say whose it is gets the app's handle in front
+    // the app's list of versions: the user under the app that was born with a handle ending in "Versions", whatever it is called now
+    const listHandle = app.handle + 'Versions';
+    const [found] = await q(`SELECT v.id FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out WHERE lv.user_in = $1 AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lv.id LIMIT 1`, [app.id, INCLUDE]);
+    const listId = found ? N(found.id) : 0;
     return write(async run => {
       const [known] = await run(`SELECT u.id, u.handle FROM mench.users u JOIN mench.links l ON l.user_out = u.id AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL
-        JOIN mench.users v ON v.id = l.user_in WHERE lower(v.handle) = lower($1) AND lower(coalesce(nullif(l.value, ''), u.name)) = lower($2) ORDER BY u.id LIMIT 1`, [app.handle + 'Versions', model, INCLUDE]);
+        JOIN mench.users v ON v.id = l.user_in WHERE l.user_in = $1 AND lower(coalesce(nullif(l.value, ''), u.name)) = lower($2) ORDER BY u.id LIMIT 1`, [listId, model, INCLUDE]);
       if (known) return { id: N(known.id), handle: known.handle };
       const [have] = await run(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [handle]);
       if (have) return { id: N(have.id), handle: have.handle };
-      const listHandle = app.handle + 'Versions';
-      let [list] = await run(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [listHandle]);
+      let [list] = listId ? [{ id: listId }] : [];
       if (!list) {
         const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, app.id, USER, '@' + listHandle + '\nfar fa-at\n' + app.name + ' Versions\nEach model of ' + app.name + ' that has answered on Mench, as a user of its own.']);
         await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, app.id, INCLUDE, app.id, id]);
@@ -524,7 +528,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     // user that stands for it answers as that model; @AllAIAgents asks every app the member has connected
     const named = await q(`SELECT u.id, coalesce(nullif(lu.value, ''), u.name) AS name, lv.user_in AS app FROM mench.links lu JOIN mench.users u ON u.id = lu.user_out JOIN mench.users v ON v.id = lu.user_in
       JOIN mench.links lv ON lv.user_out = v.id AND lv.type = $3 AND lv.post_in IS NULL AND lv.post_out IS NULL
-      WHERE lu.type = $3 AND lu.user_out = ANY($1) AND lv.user_in = ANY($2) AND v.handle ILIKE '%Versions' AND lu.post_in IS NULL AND lu.post_out IS NULL`, [refs, all.map(a => a.id), INCLUDE]);
+      WHERE lu.type = $3 AND lu.user_out = ANY($1) AND lv.user_in = ANY($2) AND ${BORN('v')} LIKE '%versions' AND lu.post_in IS NULL AND lu.post_out IS NULL`, [refs, all.map(a => a.id), INCLUDE]);
     const want = new Map();                                  // app id → the models asked of it: LATEST, EACH, or a model id
     const LATEST = '\u0000latest', EACH = '\u0000each';
     const add = (appId, model) => { if (!want.has(appId)) want.set(appId, new Set()); want.get(appId).add(model); };
@@ -573,7 +577,9 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
   // @VideoPrice (a second), or by the token for a picture model priced that way; their cost is added to the answer's.
   const FIELD = { input: 'inputtokens', output: 'outputtokens', app: 'aiusage', inPrice: 'inputprice', outPrice: 'outputprice', image: 'imagesmade', video: 'videoseconds', imgPrice: 'imageprice', vidPrice: 'videoprice' }, CURRENCIES = 26661;      // @PaymentCurrency lists the currencies
   async function fields() {
-    const rows = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = ANY($1)`, [Object.values(FIELD)]), of = h => rows.find(x => x.handle.toLowerCase() === h) || null;
+    // found by the handles they were born with, so each can be renamed on the ledger
+    const ids = await idsOf(q, Object.values(FIELD)), rows = await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1)`, [Object.values(ids)]);
+    const of = h => rows.find(x => N(x.id) === ids[h]) || null;
     const f = { costs: [] }; for (const k of Object.keys(FIELD)) f[k] = of(FIELD[k]);
     // every cost user, with its currency: a user under @AIUsage that a currency lists as well
     if (f.app) f.costs = (await q(`SELECT u.id, u.handle, u.name, c.id AS cid, c.handle AS chandle, c.name AS cname, coalesce(c.cover, '') AS ccover FROM mench.links a JOIN mench.users u ON u.id = a.user_out
@@ -642,7 +648,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     if (!me) throw new Refuse('Sign in first');
     const f = await fields(), all = await apps(), zero = () => ({ answers: 0, input: 0, output: 0, images: 0, seconds: 0, priced: 0, cost: {} });
     if (!f.input || !f.output) return { ok: true, apps: [], months: [], total: zero(), currencies: [] };
-    const rows = await q(`WITH versions AS (SELECT lu.user_out AS id, lv.user_in AS app FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out AND v.handle ILIKE '%Versions'
+    const rows = await q(`WITH versions AS (SELECT lu.user_out AS id, lv.user_in AS app FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out AND ${BORN('v')} LIKE '%versions'
           JOIN mench.links lu ON lu.user_in = v.id AND lu.type = $4 AND lu.post_in IS NULL AND lu.post_out IS NULL
           WHERE lv.user_in = ANY($5) AND lv.type = $4 AND lv.post_in IS NULL AND lv.post_out IS NULL)
       SELECT a.creator AS version, (SELECT app FROM versions WHERE id = a.creator LIMIT 1) AS app, to_char(date_trunc('month', c.time), 'YYYY-MM') AS month, l.user_in AS field, count(*)::int AS n,

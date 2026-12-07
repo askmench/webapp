@@ -3,51 +3,55 @@
 // source of truth: rename one, change it or remove it there, and nothing here puts it back.
 'use strict';
 
-const USER = 12274, INCLUDE = 4230;                           // the type of a user chain, and of the link that places one user under another
+const USER = 12274, INCLUDE = 4230;
+const { BORN } = require('./born');
+// A user this file names (a list, a type, a model) is the one born with that handle, whatever it is called today; failing
+// that, the one that holds the handle now. Every handle on Mench can change, so a renamed user is still found.
+const NAMED = `(${BORN('u')} = lower($1) OR lower(u.handle) = lower($1)) ORDER BY (${BORN('u')} = lower($1)) DESC, u.id LIMIT 1`;                           // the type of a user chain, and of the link that places one user under another
 
 const WANT = [
-  // an app is a user under @apps; its handle is its address, so it is locked, and it reads the whole ledger rather than one post or user
+  // an app is a user under @apps; its handle is its address (rename it and the address follows), and it reads the whole ledger rather than one post or user
   { handle: 'about', name: 'About', cover: 'far fa-circle-info fa-sharp',
     bio: 'Mench explained on one page: posts, users, the four kinds of link, sequences, the ledger, and what you can make with them.',
-    under: ['apps', 'HandleLocked', 'InputsNothing'] },
+    under: ['apps', 'InputsNothing'] },
   // a home page is chosen on the ledger: a site listed under an entry of @HomePageTheme wears it. This one opens the site on
   // its own posts as a tree to walk. Its second line is what the page says under the site's name. Mench's own site starts
   // under it; list another site there to give it the same home, or unlink one to give it back the plain one.
   { handle: 'HomeTree', name: 'Home Tree', cover: 'far fa-sitemap',
     bio: 'Every post is a node. Pick one and follow where it leads.',
-    under: ['HomePageTheme', 'HandleLocked'], holds: ['MENCH'] },
+    under: ['HomePageTheme'], holds: ['MENCH'] },
   // the button on that home page that opens the About page: the button says this user's name
-  { handle: 'LearnMore', name: 'Learn More', cover: 'far fa-arrow-right', bio: 'Opens the About page.', under: ['HandleLocked'] },
+  { handle: 'LearnMore', name: 'Learn More', cover: 'far fa-arrow-right', bio: 'Opens the About page.', under: [] },
   // Every page of the site that is not a user (/@handle) or a post (/hashtag) is an app: a user under @apps, at the
   // address its handle spells. These three had pages before they had users; now the ledger holds them like the rest.
   { handle: 'saved', name: 'Saved', cover: 'far fa-bookmark', bio: 'The posts you saved, newest first.',
-    under: ['apps', 'HandleLocked', 'InputsNothing', 'RequireMemberApps'] },
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   { handle: 'moderation', name: 'Moderation', cover: 'far fa-flag', bio: 'What members reported: each report is a post, limited to the moderators.',
-    under: ['apps', 'HandleLocked', 'InputsNothing', 'SuperpowerOfModeration'] },
+    under: ['apps', 'InputsNothing', 'SuperpowerOfModeration'] },
   { handle: 'pass', name: 'Pass', cover: 'far fa-key',
     bio: 'Signs a member in to an app that runs beside Mench: the address a member is sent through, and the key such an app checks the pass with.',
-    under: ['apps', 'HandleLocked', 'InputsNothing', 'HiddenApp'] },
+    under: ['apps', 'InputsNothing', 'HiddenApp'] },
   // Mench is a name server: a handle names one user and a hashtag one post, everywhere. This app answers at once whether a
   // name is taken. It is placed as @stats is: an app, featured, in the menus of a member and of a guest, on Mench's own site.
   { handle: 'NameSearch', name: 'Name Search', cover: 'far fa-magnifying-glass-plus fa-sharp',
     bio: 'Find out at once whether a name is free. Every user has one handle and every post one hashtag; type a name to see who holds it.',
-    under: ['apps', 'FeaturedApps', 'HandleLocked', 'InputsNothing', 'MemberMenu', 'GuestMenu', 'MENCH'] },
+    under: ['apps', 'FeaturedApps', 'InputsNothing', 'MemberMenu', 'GuestMenu', 'MENCH'] },
   // Who to follow: a short list at the foot of the menu, and a page of its own. It starts with the AI apps (@AIApps), since
   // following one is how a member connects it with their own key; after those, the members most followed.
   { handle: 'WhoToFollow', name: 'Who to Follow', cover: 'far fa-user-plus fa-sharp',
     bio: 'Who to follow next. The AI apps come first: follow one and connect it with your own key, and it answers the posts where you reference it.',
-    under: ['apps', 'HandleLocked', 'InputsNothing'] },
+    under: ['apps', 'InputsNothing'] },
   // @AllAIAgents asks the latest version of every AI app a member has connected; this one asks every version of each
   { handle: 'AllModels', name: 'All Models', cover: 'far fa-layer-group fa-sharp',
     bio: 'Reference it in a post and every version of every AI app you have connected answers, each as a reply of its own, so you can compare them. @AllAIAgents asks only the latest version of each.',
-    under: [['AIApps', 9], 'HandleLocked'] },
+    under: [['AIApps', 9]] },
   // Every link on the ledger is public, unless its type is placed under this user. A hidden link is read only by the member
   // who wrote it, the user or post on its other end, and administrators. To hide a type, place it here; to make one public,
   // unlink it. Nothing in the code says which types are hidden: this list does. Chosen by Shervin on 7 December 2026, and
   // written by the model that proposed it. Types are held by id, since two of them share handles with other users' names.
   { handle: 'HiddenTransaction', name: 'Hidden Transaction', cover: 'far fa-eye-slash fa-sharp', by: 'ClaudeOpus55',
     bio: 'The link types that stay private. Every link on Mench is public unless its type is listed here: then only the member who made it, the user or post it points to, and administrators see it. Written by @ClaudeOpus55 at the request of @Shervin.',
-    under: ['PlatformDefault', 'HandleLocked'],
+    under: ['PlatformDefault'],
     holds: [44176, 3459270, 32486, 42580, 3484679,                  // View User, List User, Subscribe, Mute, Block
       1309378, 3112531, 29399, 27676, 31840, 12896,                 // View Post, List Post, Email, SMS, Vote Down, Save
       4235, 4559, 7712, 31022, 44245, 26595,                        // Start, Next, Choose, Skip (a walk and its answers), Invoice, Pay
@@ -80,27 +84,27 @@ const VERSIONS = [
 // never add up. The two price lists are in US dollars, as every provider prices today, and say so by where they are listed.
 const USAGE = [
   { handle: 'AIUsage', name: 'AI Usage', cover: 'far fa-gauge-high fa-sharp',
-    bio: 'The tokens your AI answers took and what they cost at list price: by app, by version and by month.', under: ['apps', 'HandleLocked', 'InputsNothing', 'RequireMemberApps'] },
+    bio: 'The tokens your AI answers took and what they cost at list price: by app, by version and by month.', under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   { handle: 'InputTokens', name: 'Input Tokens', cover: 'far fa-arrow-right-to-bracket',
-    bio: 'The tokens an AI was sent to write an answer. The answer references this user, with the count after it.', under: ['AIUsage', 'HandleLocked'] },
+    bio: 'The tokens an AI was sent to write an answer. The answer references this user, with the count after it.', under: ['AIUsage'] },
   { handle: 'OutputTokens', name: 'Output Tokens', cover: 'far fa-arrow-right-from-bracket',
-    bio: 'The tokens an AI wrote for an answer, its reasoning included. The answer references this user, with the count after it.', under: ['AIUsage', 'HandleLocked'] },
+    bio: 'The tokens an AI wrote for an answer, its reasoning included. The answer references this user, with the count after it.', under: ['AIUsage'] },
   { handle: 'AICostUSD', name: 'AI Cost in US Dollars', cover: 'far fa-coins',
-    bio: 'What an answer cost in US dollars, at the list price of the version that wrote it. The answer references this user, with the amount after it.', under: ['AIUsage', 'USDollars', 'HandleLocked'] },
+    bio: 'What an answer cost in US dollars, at the list price of the version that wrote it. The answer references this user, with the amount after it.', under: ['AIUsage', 'USDollars'] },
   { handle: 'AICostCAD', name: 'AI Cost in Canadian Dollars', cover: 'far fa-coins',
-    bio: 'What an answer cost in Canadian dollars, where its version is priced in them. The answer references this user, with the amount after it.', under: ['AIUsage', 'CanadianDollars', 'HandleLocked'] },
+    bio: 'What an answer cost in Canadian dollars, where its version is priced in them. The answer references this user, with the amount after it.', under: ['AIUsage', 'CanadianDollars'] },
   { handle: 'ImagesMade', name: 'Images Made', cover: 'far fa-image',
-    bio: 'The pictures an AI made for an answer. The answer references this user, with the count after it.', under: ['AIUsage', 'HandleLocked'] },
+    bio: 'The pictures an AI made for an answer. The answer references this user, with the count after it.', under: ['AIUsage'] },
   { handle: 'VideoSeconds', name: 'Video Seconds', cover: 'far fa-film',
-    bio: 'The seconds of video an AI made for an answer. The answer references this user, with the count after it.', under: ['AIUsage', 'HandleLocked'] },
+    bio: 'The seconds of video an AI made for an answer. The answer references this user, with the count after it.', under: ['AIUsage'] },
   { handle: 'ImagePrice', name: 'Image Price', cover: 'far fa-tag',
-    bio: 'The price of each picture model in US dollars per picture: the value of the link that lists the model here.', under: ['USDollars', 'HandleLocked'] },
+    bio: 'The price of each picture model in US dollars per picture: the value of the link that lists the model here.', under: ['USDollars'] },
   { handle: 'VideoPrice', name: 'Video Price', cover: 'far fa-tag',
-    bio: 'The price of each video model in US dollars per second of video: the value of the link that lists the model here.', under: ['USDollars', 'HandleLocked'] },
+    bio: 'The price of each video model in US dollars per second of video: the value of the link that lists the model here.', under: ['USDollars'] },
   { handle: 'InputPrice', name: 'Input Price', cover: 'far fa-tag',
-    bio: 'The price of each AI version in US dollars per million input tokens: the value of the link that lists the version here.', under: ['USDollars', 'HandleLocked'] },
+    bio: 'The price of each AI version in US dollars per million input tokens: the value of the link that lists the version here.', under: ['USDollars'] },
   { handle: 'OutputPrice', name: 'Output Price', cover: 'far fa-tag',
-    bio: 'The price of each AI version in US dollars per million output tokens: the value of the link that lists the version here.', under: ['USDollars', 'HandleLocked'] }
+    bio: 'The price of each AI version in US dollars per million output tokens: the value of the link that lists the version here.', under: ['USDollars'] }
 ];
 // The models each AI app makes pictures and video with, best first, the way its versions are listed: a list under the
 // app, the model id on the link that lists each, and its price on the ledger. Prices read in December 2026 for the
@@ -116,18 +120,18 @@ const MEDIA = [
 function mediaLists() {
   const out = [];
   for (const [app, list, kind, maker, models] of MEDIA) {
-    out.push({ handle: list, name: app + (kind === 'image' ? ' Image Models' : ' Video Models'), cover: kind === 'image' ? 'far fa-image' : 'far fa-film', bio: 'The models @' + app + ' makes ' + (kind === 'image' ? 'pictures' : 'video') + ' with for its answers, best first. The first one your key can use is the one asked.', under: [app, 'HandleLocked'] });
+    out.push({ handle: list, name: app + (kind === 'image' ? ' Image Models' : ' Video Models'), cover: kind === 'image' ? 'far fa-image' : 'far fa-film', bio: 'The models @' + app + ' makes ' + (kind === 'image' ? 'pictures' : 'video') + ' with for its answers, best first. The first one your key can use is the one asked.', under: [app] });
     models.forEach(([handle, name, model, price], i) => out.push({ handle, name, cover: kind === 'image' ? 'far fa-image' : 'far fa-film', bio: name + ', made by ' + maker + ' (' + model + '). It makes the ' + (kind === 'image' ? 'pictures' : 'video') + ' in the answers of @' + app + ', with your own key.',
-      under: [[list, i + 1, model], 'HandleLocked', ...(price.each ? [[kind === 'image' ? 'ImagePrice' : 'VideoPrice', null, price.each]] : [['InputPrice', null, price.input], ['OutputPrice', null, price.output]])] }));
+      under: [[list, i + 1, model], ...(price.each ? [[kind === 'image' ? 'ImagePrice' : 'VideoPrice', null, price.each]] : [['InputPrice', null, price.input], ['OutputPrice', null, price.output]])] }));
   }
   return out;
 }
 function versionLists() {
   const out = [];
   for (const [app, list, maker, models] of VERSIONS) {
-    out.push({ handle: list, name: app + ' Versions', cover: 'far fa-code-branch', bio: 'Every version of @' + app + ', newest first. Reference @' + app + ' and the first one your key can use answers; reference a version and that one answers.', under: [app, 'HandleLocked'] });
+    out.push({ handle: list, name: app + ' Versions', cover: 'far fa-code-branch', bio: 'Every version of @' + app + ', newest first. Reference @' + app + ' and the first one your key can use answers; reference a version and that one answers.', under: [app] });
     models.forEach(([handle, name, model, pin, pout], i) => out.push({ handle, name, cover: 'far fa-robot', bio: name + ', made by ' + maker + ' (' + model + '). Reference @' + handle + ' in a post and this version answers it, with your own key for @' + app + '.',
-      under: [[list, i + 1, model], 'HandleLocked', ...(pin ? [['InputPrice', null, pin]] : []), ...(pout ? [['OutputPrice', null, pout]] : [])] }));
+      under: [[list, i + 1, model], ...(pin ? [['InputPrice', null, pin]] : []), ...(pout ? [['OutputPrice', null, pout]] : [])] }));
   }
   return out;
 }
@@ -145,7 +149,7 @@ const RENAME = [['WhoToFollow', 'Suggested Users to Follow', 'Who to Follow']];
 const ARRANGE = [['SourceLoadingOrder', ['Followers', 'Followings'], ['posts', 'Ideas', 'Mentions', 'Followings', 'Followers']]];
 // Users the ledger held already that the site serves a page or an address for: each is listed under @apps, once, so the
 // page it stands for is an app like the others. [the list, the user to place under it]
-const PLACE = [['apps', 'Search'], ['HandleLocked', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media'], ['HandleLocked', 'Media']];
+const PLACE = [['apps', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media']];
 
 // The first line of every version of every user that was ever written: "@handle". A handle found here has been held by
 // someone, whatever became of it since, so it is not made again.
@@ -171,21 +175,21 @@ async function seed(pool, { domain, creator, want = WANT, log = () => {} }) {
       if (have.has(w.handle.toLowerCase())) continue;
       const value = '@' + w.handle + '\n' + line(w.cover) + '\n' + line(w.name) + (w.bio ? '\n' + String(w.bio).trim() : '');
       // a user written at the request of a model is written as that model (the rule of 4 December): the creator is its user
-      const [by] = w.by ? await run(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [w.by]) : [];
+      const [by] = w.by ? await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [w.by]) : [];
       const author = by ? Number(by.id) : creator;
       if (w.by && !by) log('@' + w.handle + ' is written by the site: @' + w.by + ' was not found');
       const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [domain, author, USER, value]);
       const under = [];
       for (const u of w.under || []) {
         const [g, num, val] = Array.isArray(u) ? u : [u];                               // a list, or [a list, its place in it, the link's value]
-        const [group] = await run(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [g]);
+        const [group] = await run(`SELECT id, handle FROM mench.users u WHERE ${NAMED}`, [g]);
         if (!group) { log('@' + w.handle + ' was not placed under @' + g + ': no such user'); continue; }
         await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7)`, [domain, author, INCLUDE, group.id, id, num ?? null, val ?? null]);
         under.push(group.handle);
       }
       const holds = [];
       for (const h of w.holds || []) {                                                   // users that exist already and start under the new one: by handle, or by id
-        const [held] = typeof h === 'number' ? await run(`SELECT id, handle FROM mench.users WHERE id = $1`, [h]) : await run(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [h]);
+        const [held] = typeof h === 'number' ? await run(`SELECT id, handle FROM mench.users WHERE id = $1`, [h]) : await run(`SELECT id, handle FROM mench.users u WHERE ${NAMED}`, [h]);
         if (!held) { log((typeof h === 'number' ? 'user ' + h : '@' + h) + ' was not placed under @' + w.handle + ': no such user'); continue; }
         await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6)`, [domain, author, INCLUDE, id, held.id, holds.length + 1]);
         holds.push(held.handle);
@@ -207,7 +211,7 @@ async function place(pool, { domain, creator, pairs = PLACE, log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows;
   const EVER = `SELECT 1 FROM mench.chains c WHERE c.type = $3 AND c.user_in = $1 AND c.user_out = $2 AND c.post_in IS NULL AND c.post_out IS NULL LIMIT 1`;
   const find = async (run, pair) => {
-    const [g] = await run(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [pair[0]]), [u] = await run(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [pair[1]]);
+    const [g] = await run(`SELECT id, handle FROM mench.users u WHERE ${NAMED}`, [pair[0]]), [u] = await run(`SELECT id, handle FROM mench.users u WHERE ${NAMED}`, [pair[1]]);
     if (!g || !u) { log('@' + pair[1] + ' was not placed under @' + pair[0] + ': ' + (!g ? 'no such list' : 'no such user')); return null; }
     return (await run(EVER, [g.id, u.id, INCLUDE])).length ? null : { g, u };
   };
@@ -256,7 +260,7 @@ async function order(pool, { domain, creator, lists = VERSIONS, log = () => {} }
   for (const [, list, , models] of lists) {
     for (const [i, [handle, , model, pin, pout]] of models.entries()) {
       const find = run => run(`SELECT l.id, l.user_in, l.user_out FROM mench.links l JOIN mench.users g ON g.id = l.user_in JOIN mench.users u ON u.id = l.user_out
-        WHERE lower(g.handle) = lower($1) AND (lower(u.handle) = lower($2) OR lower(u.name) = lower($3)) AND l.type = $4 AND l.post_in IS NULL AND l.post_out IS NULL AND l.num IS NULL AND coalesce(l.value, '') = ''`, [list, handle, model, INCLUDE]);
+        WHERE (${BORN('g')} = lower($1) OR lower(g.handle) = lower($1)) AND (lower(u.handle) = lower($2) OR lower(u.name) = lower($3)) AND l.type = $4 AND l.post_in IS NULL AND l.post_out IS NULL AND l.num IS NULL AND coalesce(l.value, '') = ''`, [list, handle, model, INCLUDE]);
       if ((await find(q)).length) await lock(async run => {
         for (const l of await find(run)) {
           await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [domain, creator, INCLUDE, l.user_in, l.user_out, i + 1, model, l.id]);
@@ -267,8 +271,8 @@ async function order(pool, { domain, creator, lists = VERSIONS, log = () => {} }
       for (const [priced, price] of [['InputPrice', pin], ['OutputPrice', pout]]) {
         if (!price) continue;
         const want = run => run(`SELECT g.id AS g, u.id AS u FROM mench.users g, mench.users u JOIN mench.links lv ON lv.user_out = u.id AND lv.type = $4 AND lv.post_in IS NULL AND lv.post_out IS NULL
-          JOIN mench.users v ON v.id = lv.user_in AND lower(v.handle) = lower($3)
-          WHERE lower(g.handle) = lower($1) AND (lower(u.handle) = lower($2) OR lower(u.name) = lower($5))
+          JOIN mench.users v ON v.id = lv.user_in AND (${BORN('v')} = lower($3) OR lower(v.handle) = lower($3))
+          WHERE (${BORN('g')} = lower($1) OR lower(g.handle) = lower($1)) AND (lower(u.handle) = lower($2) OR lower(u.name) = lower($5))
             AND NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.type = $4 AND c.user_in = g.id AND c.user_out = u.id AND c.post_in IS NULL AND c.post_out IS NULL) LIMIT 1`, [priced, handle, list, INCLUDE, model]);
         if (!(await want(q)).length) continue;
         await lock(async run => {
@@ -289,14 +293,14 @@ async function arrange(pool, { domain, creator, lists = ARRANGE, log = () => {} 
     try {
       await client.query('BEGIN');
       await client.query('SELECT pg_advisory_xact_lock(64167)');
-      const [g] = await run(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [list]);
+      const [g] = await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [list]);
       const rows = g ? await run(`SELECT l.id, l.num, u.id AS uid, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_out
         WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id DESC`, [g.id, INCLUDE]) : [];
       if (!g || rows.map(r => r.handle.toLowerCase()).join() !== was.map(h => h.toLowerCase()).join()) { await client.query('ROLLBACK'); continue; }
       for (const [i, h] of now.entries()) {
         const have = rows.find(r => r.handle.toLowerCase() === h.toLowerCase());
         if (have && Number(have.num) === i + 1) continue;
-        const [u] = have ? [{ id: have.uid }] : await run(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [h]);
+        const [u] = have ? [{ id: have.uid }] : await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [h]);
         if (!u) { log('@' + h + ' was not placed under @' + list + ': no such user'); continue; }
         await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_voids => $7)`, [domain, creator, INCLUDE, g.id, u.id, i + 1, have ? have.id : null]);
       }
@@ -307,4 +311,34 @@ async function arrange(pool, { domain, creator, lists = ARRANGE, log = () => {} 
   return made;
 }
 
-module.exports = { WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, seed, place, rename, order, arrange };
+// Users the platform no longer has a use for, removed from the ledger once, as a removal always is: every link above and
+// under the user is voided, then the user itself. Each is written as the model that removed it, at the request named.
+// [the handle it was born with, the model's handle]
+const RETIRE = [
+  // Shervin, 7 December 2026: every handle on Mench can be changed, so nothing is listed as locked any more
+  ['HandleLocked', 'ClaudeOpus55']
+];
+const VOID = 44395;
+async function retire(pool, { domain, creator, gone = RETIRE, log = () => {} }) {
+  const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
+  for (const [handle, model] of gone) {
+    const find = run => run(`SELECT u.id, u.version, u.handle FROM mench.users u WHERE ${BORN('u')} = lower($1) ORDER BY u.id LIMIT 1`, [handle]);
+    if (!(await find(q)).length) continue;                                               // the usual start: it is gone already
+    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(64167)');
+      const [u] = await find(run);
+      if (u) {
+        const [by] = await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [model]), author = by ? Number(by.id) : creator;
+        const links = (await run(`SELECT id FROM mench.links WHERE user_in = $1 OR user_out = $1 ORDER BY id`, [u.id])).map(x => x.id);
+        for (const id of [...links, u.version]) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [domain, author, VOID, id]);
+        made.push([u.handle, links.length]); log('removed @' + u.handle + ' (user ' + u.id + ') and its ' + links.length + ' links, as @' + model);
+      }
+      await client.query('COMMIT');
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+  return made;
+}
+
+module.exports = { RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, seed, place, rename, order, arrange };

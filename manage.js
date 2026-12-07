@@ -28,11 +28,10 @@ const BULK = {
 // and the entries of the dropdowns that also work on many: removing, and unlinking
 const BULK_ALSO = { users: [[42649, 'removeUser']], posts: [[42648, 'removePost']], links: [[10673, 'unlink']] };
 const MANY = 200;                                            // the most one bulk action takes
-const LOCKED = 42125;                                        // @HandleLocked: an address or the code depends on the handle of a user listed here
 const DOMAINS = 14870;                                       // @chainuserdomain: a user listed here with a host name is a site
 const CONTACT = [3288, 4783];                                // @EmailAddress, @Phone: a member's sealed contact, written when they sign in or sign up
 const SECRET = [30860, 30859, 44355, 44354];                 // fields that once held service secrets. Those live in the server's settings; nothing is written here
-const OWN = new Set([DROPDOWNS, LOCKED, DOMAINS, ...CONTACT, ...SECRET, ...Object.keys(WHERE).map(Number), ...Object.keys(DOES).map(Number), ...Object.keys(BULK).map(Number), ...Object.values(BULK_LISTS)]);   // the users this file finds by id
+const OWN = new Set([DROPDOWNS, DOMAINS, ...CONTACT, ...SECRET, ...Object.keys(WHERE).map(Number), ...Object.keys(DOES).map(Number), ...Object.keys(BULK).map(Number), ...Object.values(BULK_LISTS)]);   // the users this file finds by id
 const MOST = 3000;                                           // the most links one removal may void
 const TYPED = 25;                                            // a removal that voids more links than this asks for the name to be typed
 
@@ -68,7 +67,6 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
     if (!s) return null;
     return (await run(/^\d{1,18}$/.test(s) ? `SELECT id, version, handle, name, cover, bio, creator FROM mench.users WHERE id = $1` : `SELECT id, version, handle, name, cover, bio, creator FROM mench.users WHERE lower(handle) = lower($1)`, [s]))[0] || null;
   };
-  const isUnder = async (run, group, id) => (await run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [group, id, INCLUDE])).length > 0;
   const followTypes = async () => (await pub.types(q)).kinds.find(k => k.key === 'follows').types.map(t => ({ id: t.id, name: t.name, mark: t.prefix === null ? '' : t.prefix + t.sign, group: t.group }));
   const viewTypes = async () => (await pub.types(q)).kinds.find(k => k.key === 'views').types.map(t => t.id);
 
@@ -120,7 +118,7 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
     if (!u) return null;
     const own = me.id === N(u.id);
     if (!me.admin && !own) throw new Refuse('Only an administrator can change another user');
-    const out = { user: { id: N(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', own, handleLocked: await isUnder(q, LOCKED, u.id), pictures: !!me.admin }, link: null };
+    const out = { user: { id: N(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', own, pictures: !!me.admin }, link: null };
     if (me.admin && /^\d{1,18}$/.test(String(linkId || ''))) {
       const [l] = await q(`SELECT l.id, l.type, l.user_in, l.user_out, l.num, l.value, i.handle AS above, i.name AS above_name, o.handle AS below, o.name AS below_name
         FROM mench.links l JOIN mench.users i ON i.id = l.user_in JOIN mench.users o ON o.id = l.user_out WHERE l.id = $1 AND l.post_in IS NULL AND l.post_out IS NULL`, [linkId]);
@@ -211,7 +209,6 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
       const was = { handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '' };
       if (!(await coverOk(typed.cover, me, was.cover))) throw new Say(me.admin ? 'A picture is an emoji, an icon such as "far fa-user", a photo you send, or the https address of an image' : 'A picture is an emoji or an icon such as "far fa-user"');
       if (typed.handle !== was.handle) {
-        if (await isUnder(run, LOCKED, u.id)) throw new Say('@' + was.handle + ' is listed under @HandleLocked: an address depends on its handle, so it stays as it is');
         if (typed.handle.toLowerCase() !== was.handle.toLowerCase() && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1) AND id <> $2`, [typed.handle, u.id])).length) throw new Say('@' + typed.handle + ' is taken. Choose another handle');
       }
       let chains = 0;

@@ -322,7 +322,7 @@ Nothing is edited in place. A change is a new version that voids the one before,
 - **Who.** An administrator (`ADMINS`) may do all of it. A member edits their own name, handle, picture and words. An author edits and removes their own post. The server decides again on every request.
 - **Removing a user.** An administrator, or whoever made that user themselves (a photo they sent, say). The one who made it may remove it only while it is not a member and nobody else has linked to it: once another person's post shows that photo, only an administrator can take it away. Nobody else is offered the removal or told what it would take.
 - **Asked first.** Every removal, of a user or a post, opens a window that says what goes with it, and the server refuses a removal that does not say it was confirmed.
-- **Kept safe.** A user listed under `@HandleLocked` keeps its handle. A site, a user that types chains, a user the code finds by its id, and a user who still has posts are not removed. A removal that voids more than 25 links asks for the name to be typed, and one removal voids 3,000 links at most. A member's sealed contact is shown as sealed and is never changed here.
+- **Kept safe.** Every handle can be changed: the code finds the users it needs by id, or by the handle each was born with, never by the handle it has today. A site, a user that types chains, a user the code finds by its id, and a user who still has posts are not removed. A removal that voids more than 25 links asks for the name to be typed, and one removal voids 3,000 links at most. A member's sealed contact is shown as sealed and is never changed here.
 - **Pictures.** An emoji or icon classes for everyone; the https address of an image for administrators.
 
 ### The value on a link

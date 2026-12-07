@@ -35,6 +35,7 @@ const lq = async (sql, args = []) => {
 };
 const pub = require('./publish');
 const registry = require('./registry');
+const born = require('./born');                              // a user the code knows by name is found by the handle it was born with: every handle can change
 const pass = require('./pass');
 const PASS_HOSTS = pass.hostsIn(process.env.PASS_HOSTS);    // hosts a pass may be made out to, besides "app." in front of a site's own domain
 let passKey = null;
@@ -131,8 +132,8 @@ let hiddenMemo = { key: '', set: null };
 async function hiddenTypes() {
   const key = await pulse();
   if (hiddenMemo.set && hiddenMemo.key === key) return hiddenMemo.set;
-  const [h] = await q(`SELECT id FROM mench.users WHERE lower(handle) = 'hiddentransaction' ORDER BY id LIMIT 1`);
-  const set = new Set(h ? (await under(Number(h.id))).map(x => x.id) : HIDDEN_START);
+  const h = await born.idOf(q, 'HiddenTransaction');                                   // by the handle it was born with: it may be renamed
+  const set = new Set(h ? (await under(h)).map(x => x.id) : HIDDEN_START);
   hiddenMemo = { key, set };
   return set;
 }
@@ -163,9 +164,10 @@ async function legend() {
   const key = await pulse();
   if (legendMemo.data && legendMemo.key === key) return legendMemo.data;
   const words = {};
-  const keys = Object.keys(WORDS), found = await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE id = ANY($1) OR lower(handle) = ANY($2)`,
-    [keys.map(k => WORDS[k]).filter(Boolean), keys.filter(k => !WORDS[k]).map(k => k.toLowerCase())]);
-  for (const k of keys) { const r = found.find(x => WORDS[k] ? Number(x.id) === WORDS[k] : x.handle.toLowerCase() === k.toLowerCase()); if (r) words[k.toLowerCase()] = asWord(r); }
+  // a word with no id is a user this code wrote (registry.js), found by the handle it was born with, so renaming it moves nothing
+  const keys = Object.keys(WORDS), bornIds = await born.idsOf(q, keys.filter(k => !WORDS[k])), idOfWord = k => WORDS[k] || bornIds[k.toLowerCase()] || 0;
+  const found = await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE id = ANY($1)`, [keys.map(idOfWord).filter(Boolean)]);
+  for (const k of keys) { const r = found.find(x => Number(x.id) === idOfWord(k)); if (r) words[k.toLowerCase()] = asWord(r); }
   const set = await under(LEDGER.defaults), num = (id, low, high, or) => { const v = Number((set.find(x => x.id === id) || {}).value); return v >= low && v <= high ? v : or; };
   const data = { words, statsEvery: num(LEDGER.stats, 2000, 600000, 8000), perPage: num(LEDGER.perPage, 5, 200, 34),
     codeSeconds: num(LEDGER.codeSeconds, 60, 3600, 600), nameMax: num(LEDGER.nameMax, 20, 400, 233), nameMin: num(LEDGER.nameMin, 1, 20, 2),
@@ -186,8 +188,8 @@ async function loadSites() {
   const rows = await q(`SELECT d.user_out AS id, u.handle, u.name, u.cover, u.bio AS tagline, lower(d.value) AS hosts,
       (SELECT b.value FROM mench.links b WHERE b.user_in = $2 AND b.user_out = d.user_out AND b.value ~ '^https://' ORDER BY b.id DESC LIMIT 1) AS background,
       EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = $3 AND k.user_out = d.user_out AND k.post_in IS NULL AND k.post_out IS NULL) AS dark,
-      EXISTS (SELECT 1 FROM mench.links k JOIN mench.users h ON h.id = k.user_in WHERE lower(h.handle) = 'hometree' AND k.user_out = d.user_out AND k.type = $4 AND k.post_in IS NULL AND k.post_out IS NULL) AS tree
-    FROM mench.links d JOIN mench.users u ON u.id = d.user_out WHERE d.user_in = $1 AND d.value ~ '[.]'`, [T.domains, T.background, T.blackFont, pub.INCLUDE]);
+      EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = $5 AND k.user_out = d.user_out AND k.type = $4 AND k.post_in IS NULL AND k.post_out IS NULL) AS tree
+    FROM mench.links d JOIN mench.users u ON u.id = d.user_out WHERE d.user_in = $1 AND d.value ~ '[.]'`, [T.domains, T.background, T.blackFont, pub.INCLUDE, (await born.idOf(q, 'HomeTree')) || 0]);
   sites = { at: Date.now(), list: rows };
   return rows;
 }
@@ -960,21 +962,23 @@ const api = {
   // Members see the ones that are live. The members in ADMINS see all of them: it is the list of what is left to bring over.
   async apps(site, me) {
     const admin = !!me && ADMINS.has(me.id);
-    const rows = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
-        ARRAY(SELECT g.handle::text FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.post_in IS NULL AND x.post_out IS NULL) AS groups,
+    // an app and the lists it is under are known by the handles they were born with, so a renamed app keeps its page and its place
+    const rows = await q(`SELECT u.id, u.handle, ${born.BORN('u')} AS born, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
+        ARRAY(SELECT ${born.BORN('g')} FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.post_in IS NULL AND x.post_out IS NULL) AS groups,
+        ARRAY(SELECT g.name FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.post_in IS NULL AND x.post_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%' ORDER BY x.id LIMIT 1) AS powers,
         ARRAY(SELECT x.user_in FROM mench.links x WHERE x.user_out = u.id AND x.type = ${pub.INCLUDE} AND x.post_in IS NULL AND x.post_out IS NULL) AS ids
       FROM mench.links l JOIN mench.users u ON u.id = l.user_out
       WHERE l.user_in = $1 AND l.post_in IS NULL AND l.post_out IS NULL AND u.id <> $1
         AND NOT EXISTS (SELECT 1 FROM mench.links c WHERE c.user_out = u.id AND c.user_in = ANY($2))         -- a person listed under @apps is not an app
       ORDER BY lower(u.name)`, [APPS_HOME, [EMAIL, PHONE]]);
     const talks = new Map((await ai.apps()).map(a => [a.id, a]));                       // the AI apps: live where this code can speak to them, or need no key of their own
-    const apps = rows.map(r => { const bot = talks.get(Number(r.id)), st = bot && (bot.service || bot.all || bot.every) ? ['live', '', 'Follow it and connect your own key: it answers the posts where you reference it'] : APP_STATE[r.handle.toLowerCase()] || ['waiting', '', WAIT.new], power = (r.groups.find(g => /^SuperpowerOf/.test(g)) || '').replace('SuperpowerOf', '');
-      const to = st[1] === 'self' ? r.handle : String(st[1] || '').startsWith('@') ? (rows.find(x => x.handle.toLowerCase() === st[1].slice(1)) || {}).handle : '';      // a page's address is the handle of its app, as the ledger spells it today
+    const apps = rows.map(r => { const bot = talks.get(Number(r.id)), st = bot && (bot.service || bot.all || bot.every) ? ['live', '', 'Follow it and connect your own key: it answers the posts where you reference it'] : APP_STATE[r.born] || ['waiting', '', WAIT.new], power = (r.powers || [])[0] || '';      // the superpower it needs, by the name the ledger gives it today
+      const to = st[1] === 'self' ? r.handle : String(st[1] || '').startsWith('@') ? (rows.find(x => x.born === st[1].slice(1).toLowerCase()) || {}).handle : '';      // a page's address is the handle of its app, as the ledger spells it today
       return { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, status: st[0], href: st[1] === '/' ? '/' : to ? '/' + to.toLowerCase() : bot && st[0] === 'live' ? '/@' + r.handle : '', note: st[2] || '', power, ai: !!bot || undefined,
-        hidden: r.groups.some(g => /^HiddenApps?$/.test(g)), featured: r.groups.includes('FeaturedApps'), scheduled: r.groups.includes('CronJobs'),
+        hidden: r.groups.some(g => /^hiddenapps?$/.test(g)), featured: r.groups.includes('featuredapps'), scheduled: r.groups.includes('cronjobs'),
         inputs: INPUTS[(r.ids || []).map(Number).find(id => INPUTS[id] !== undefined)] || '',
         // where the app opens once it has what it asks for: an address with {post} or {user} in it, or what the page does with them
-        open: st[0] !== 'live' ? '' : bot ? 'ask:{post}' : APP_OPEN[r.handle.toLowerCase()] || '' }; })
+        open: st[0] !== 'live' ? '' : bot ? 'ask:{post}' : APP_OPEN[r.born] || '' }; })
       .map(a => ({ ...a, inputs: a.open ? ['post', 'user'].filter(k => a.open.includes('{' + k + '}')).join(' ') : a.href ? '' : a.inputs }));      // what it is asked before it opens; an app that opens at its own address asks for nothing
     return { admin, apps: admin ? apps : apps.filter(a => a.status === 'live' && (a.href || a.open) && !a.hidden && !a.power) };
   },
@@ -1847,6 +1851,7 @@ async function start() {
     await registry.seed(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { for (const m of made) console.log('[registry] wrote @' + m.handle + ' as user ' + m.id + (m.under.length ? ', under ' + m.under.map(g => '@' + g).join(', ') : '') + (m.holds && m.holds.length ? ', holding ' + m.holds.map(g => '@' + g).join(', ') : '')); if (made.length) beat.at = 0; },
         e => console.error('[registry] nothing was written: ' + e.message));
+    await registry.retire(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a removal was not written: ' + e.message));
     await registry.rename(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a rename was not written: ' + e.message));
     await registry.arrange(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not put in order: ' + e.message));
     await registry.place(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
