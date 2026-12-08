@@ -487,7 +487,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
   // The older form is still read: title, details, due, people (handles), steps (a hashtag), with the same result.
   async function create(site, me, body) {
     if (!me) throw new Refuse('Sign in first');
-    if (!allowed('made', me.id, 200)) throw new Say('That is a lot of tasks and comments in one hour. Try again a little later');
+    if (!(body.importing && me.admin) && !allowed('made', me.id, 200)) throw new Say('That is a lot of tasks and comments in one hour. Try again a little later');
     const k = await ready();
     const priv = !!body.private, mark = priv ? ';@' : '@';
     const fields = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[k.todo, k.due, k.start].filter(Boolean)])).map(u => [N(u.id), u.handle]));      // the handles they go by today
@@ -561,7 +561,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
     // and the task it is a step of now leads to it
     if (parent && !new RegExp('(^|[^A-Za-z0-9])#' + done.hashtag + '(?![A-Za-z0-9])', 'i').test(parent.text))
       chains += (await pub.publish(pool, q, { site, me, text: String(parent.text).replace(/\s+$/, '') + '\n#' + done.hashtag, edit: N(parent.id) })).chains;
-    try { await wake(site, me, done); } catch (e) { /* an AI that could not answer says so in its own log */ }
+    if (!body.importing) try { await wake(site, me, done); } catch (e) { /* an AI that could not answer says so in its own log */ }
     return { ok: true, hashtag: done.hashtag, chains, created: done.created && done.created.length ? done.created : undefined, under: parent ? parent.hashtag : undefined };
   }
 
@@ -588,7 +588,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
   // A new workspace: a user written by this member, placed under @workspace, with its maker placed under it as its first member
   async function newWorkspace(site, me, body) {
     if (!me) throw new Refuse('Sign in first');
-    if (!allowed('made', me.id, 200)) throw new Say('That is a lot in one hour. Try again a little later');
+    if (!(me.admin && body.bio && /^Monday board \d+$/.test(body.bio)) && !allowed('made', me.id, 200)) throw new Say('That is a lot in one hour. Try again a little later');
     const k = await ready();
     const name = oneLine(body.name, 80);
     if (name.length < 2) throw new Say('Name the workspace');

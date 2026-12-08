@@ -2458,6 +2458,62 @@ async function importMembers() {
     await client.query('COMMIT'); beat.at = 0;
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); console.error('[import] nothing was written: ' + e.message); } finally { client.release(); }
 }
+// Workspaces and their tasks brought in from another service (Shervin, 8 December: his Monday boards). Like the members
+// above, the list is a setting of the server, IMPORT_MONDAY, never a file of this repository: a JSON object
+// { people: { key: { handle } or { email } }, boards: [{ id, name, members: [keys], tasks: [{ name, people: [keys], due, start, sub: [names] }] }] }.
+// A board becomes a workspace made by @Shervin: its name as it is, its first emoji as its picture, a handle made from its
+// words, and "Monday board <id>" in its description, which is how a second run finds it again. Its members are placed
+// under it. Its tasks are written private to it, in the order given; a run that stopped half-way goes on after the tasks
+// the workspace already holds. The log names workspaces and counts, never a task's words.
+async function importMonday() {
+  let data = null; try { data = JSON.parse(process.env.IMPORT_MONDAY || 'null'); } catch (e) { return console.error('[monday] IMPORT_MONDAY is not valid JSON'); }
+  if (!data || !Array.isArray(data.boards) || !data.boards.length) return;
+  const [sh] = await q(`SELECT id, handle FROM mench.users WHERE id = 1`);
+  if (!sh) return console.error('[monday] user 1 was not found');
+  const me = { id: 1, handle: sh.handle, admin: true }, k = await keys(), who = new Map();
+  for (const [key, p] of Object.entries(data.people || {})) {
+    let u = null;
+    if (p.handle) [u] = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [String(p.handle).replace(/^@/, '')]);
+    if (!u && p.email) { const f = await seal.findBy(q, k, EMAIL, seal.email(p.email)); const id = f ? Number(f.id ?? f) : 0; if (id) [u] = await q(`SELECT id, handle FROM mench.users WHERE id = $1`, [id]); }
+    if (u) who.set(key, { id: Number(u.id), handle: u.handle }); else console.log('[monday] person ' + key + ' has no user on Mench: left out');
+  }
+  const [wsHome] = await q(`SELECT id FROM mench.users u WHERE ${born.BORN('u')} = 'workspace' ORDER BY id LIMIT 1`);
+  if (!wsHome) return console.error('[monday] @workspace was not found');
+  const first = s => { const g = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(String(s))][0]; return g && /[^\x00-\x7F]/.test(g.segment) ? g.segment : (/^#\uFE0F?/.exec(String(s)) || [''])[0]; };
+  const camel = s => String(s).normalize('NFKD').replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).map(w => /^[A-Z0-9]+$/.test(w) && w.length > 3 ? w[0] + w.slice(1).toLowerCase() : w[0].toUpperCase() + w.slice(1)).join('').slice(0, 40);
+  const safe = s => String(s || '').replace(/[\r\n]+/g, ' ').replace(/@(?=[A-Za-z0-9])/g, '＠').replace(/#(?=[A-Za-z0-9])/g, '＃').trim();
+  let spaces = 0, written = 0;
+  for (const b of data.boards) {
+    try {
+      const mark = 'Monday board ' + String(b.id).replace(/\D/g, '');
+      let [w] = await q(`SELECT u.id, u.handle FROM mench.users u JOIN mench.links l ON l.user_out = u.id AND l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL WHERE u.creator = 1 AND u.bio LIKE $3 ORDER BY u.id LIMIT 1`, [wsHome.id, pub.INCLUDE, '%' + mark + '%']);
+      if (!w) {
+        const cover = first(b.name), base = camel(b.name);
+        let made = null;
+        for (const h of [base, base + 'Tasks', '']) { if (h === base && !/[A-Za-z]/.test(base)) continue; try { made = await tasks.newWorkspace(HOME, me, { name: b.name, cover, handle: h, bio: mark }); break; } catch (e) { if (!(e instanceof pub.Say) || h === '') throw e; } }
+        [w] = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [made.handle]);
+        spaces++; console.log('[monday] workspace @' + w.handle + ' (user ' + w.id + ') written for board ' + b.id);
+      }
+      let placed = 0;
+      for (const key of b.members || []) { const u = who.get(key); if (!u || u.id === 1) continue;
+        if ((await q(`SELECT 1 FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [pub.INCLUDE, w.id, u.id])).length) continue;
+        await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [HOME.id, 1, pub.INCLUDE, w.id, u.id]); placed++; }
+      const [{ n: have }] = await q(`SELECT count(DISTINCT post_in) AS n FROM mench.links WHERE user_in = $1 AND post_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL`, [w.id]);
+      let made = 0, failed = 0;
+      for (const t of (b.tasks || []).slice(Number(have))) {
+        const lines = [safe(t.name).slice(0, 200) || 'Task', ...(t.sub || []).map(s => '- ' + safe(s).slice(0, 300)), ''];
+        for (const key of t.people || []) { const u = who.get(key); if (u && u.id !== 1) lines.push('@' + u.handle); }
+        if (t.due) lines.push('@DueDate ' + t.due);
+        if (t.start) lines.push('@StartAfter ' + t.start);
+        try { await tasks.create(HOME, me, { text: lines.join('\n'), private: true, workspace: w.handle, importing: true }); made++; }
+        catch (e) { failed++; console.error('[monday] a task of @' + w.handle + ' was not written: ' + (e instanceof pub.Say ? e.message : quiet(e))); if (!(e instanceof pub.Say)) break; }
+      }
+      written += made; beat.at = 0;
+      console.log('[monday] @' + w.handle + ': ' + placed + ' members placed, ' + made + ' tasks written' + (Number(have) ? ', ' + have + ' were there already' : '') + (failed ? ', ' + failed + ' failed' : ''));
+    } catch (e) { console.error('[monday] board ' + b.id + ' stopped: ' + quiet(e)); }
+  }
+  console.log('[monday] done: ' + spaces + ' workspaces and ' + written + ' tasks written');
+}
 async function start() {
   if (!pool) return;
   try {
@@ -2494,6 +2550,7 @@ async function start() {
     await registry.unlist(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not cleared: ' + e.message));
     await registry.order(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] the versions were not put in order: ' + e.message));
     if (process.env.IMPORT_MEMBERS) await importMembers().catch(e => console.error('[import] ' + e.message));
+    if (process.env.IMPORT_MONDAY) importMonday().catch(e => console.error('[monday] ' + quiet(e)));      // not awaited: the site opens while a long import goes on
     profiles.survey().then(lines => lines.forEach(l => console.log('[profiles] ' + l.slice(0, 1800)))).catch(e => console.error('[profiles] the ledger\'s profiles were not read: ' + e.message));      // what the ledger holds of dynamic profiles, said once
     media.check().catch(e => console.error('[media] the check did not run: ' + e.message));      // can this server write to the bucket? said once in the log
     if (r.sealed) state.verified = { chains: r.chains, bad: 0, at: new Date().toISOString() };
