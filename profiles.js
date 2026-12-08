@@ -1,0 +1,219 @@
+// Dynamic profiles: what a user is asked about itself, beyond its handle, name, picture and description.
+//
+// The ledger says all of it, as it did on the earlier platform (Shervin, 8 December: bring it back). Nothing here names a
+// profile or a field: the lists below are read each time, so adding a field to a profile on the ledger adds it to the
+// editor, and a new dynamic user gives its members a profile with no change to this code.
+//
+//   @DynamicInputs           the user that holds the lists below
+//   @DynamicUsers            the users whose members take on a profile: a site (@AtlasCamp), every member (@ActiveUsers),
+//                            a kind of organisation. "Member of" is being placed under it (Include or Pin)
+//   @DynamicProfiles         the profiles ("Profiles"). A profile lists the dynamic users it is for, and its fields
+//   @FormSettings            every field there is (born @DynamicInputField). A profile's fields are the users under it
+//                            that are also listed here, in the profile's order
+//   @AllDataTypes, @DataTypes  a field is placed under one data type: text, a number, a date, a link, or a choice
+//   @ChoiceTypes             the two choices, of one (@SingleChoiceSources) or of several (@MultiChoice): the field offers
+//                            the users placed under it, and an answer is the user being placed under the option
+//   any other answer         is the value of the link that places the user under the field
+//   @DynamicInputsSetting    what a field can be marked with: @Required, and how many fields one window holds
+//                            (@MaximumDynamicFields, a value under @PlatformDefault)
+//   @Uneditable              a field that is shown and not changed here
+//   @HTMLInputTypes          how each data type is typed in: the value of the link that lists the type there
+//   @UniversalDynamicInputs  fields every user has
+//
+// Who reads and writes a profile: the user itself and administrators, as with the rest of the editor. A value is kept as
+// the earlier platform kept it, on the link, where the site shows it to the member and to administrators only. A choice
+// is a link like any other, so it is read as the ledger's links are read.
+'use strict';
+const N = Number;
+const INCLUDE = 4230, PIN = 41011, VOID = 44395;
+const DYNAMIC_USERS = 42178, PROFILES = 42145, FIELDS = 42179, DATA_TYPES = 4592, ALL_TYPES = 3455311, CHOICE_TYPES = 42188, SINGLE = 33331, MULTI = 33332;
+const UNIVERSAL = 42776, REQUIRED = 28239, UNEDITABLE = 32145, HTML_TYPES = 42291, MAX_FIELDS = 42206, DEFAULTS = 6404, SUPERPOWERS = 10957;
+// the data types this code checks a value against, by their ids on the ledger
+const TYPE = { text: 4255, url: 4256, decimal: 4319, time: 4318, date: 43939, phone: 42181, email: 32097, percent: 42947, flag: 43940 };
+const KNOWN = new Set(Object.values(TYPE));
+const PLACED = [INCLUDE, PIN];                                 // the two links that place one user under another
+const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
+const SECRETISH = /(secret|token|password|passcode|api ?key|\bauth\b|credential|private ?key|\bsid\b)/i;      // a field that reads like a credential is shown locked and its value is never sent, whoever asks
+const MOST = 400;                                              // the most options one choice offers, and the most fields one profile shows
+
+module.exports = ({ q, pub, seal, under, contact = [], kept = [], reveal = async () => [] }) => {
+  const { Say } = pub;
+  class Ask extends Error { constructor(list) { super('ask'); this.list = list; } }      // a save that takes something back: asked once more before it is written
+  const first = s => String(s || '').split('\n')[0].trim();
+
+  // The profile of one user: its profiles in the ledger's order, each with its fields, what each offers and what it holds.
+  // `site` is the site being visited: the profiles pinned to that site come first, and open.
+  async function of(run, me, u, site) {
+    const id = N(u.id), out = { profiles: [], count: 0 };
+    const dyn = await run(`SELECT DISTINCT ON (d.user_out) d.user_out AS id, x.handle, x.name FROM mench.links m
+        JOIN mench.links d ON d.user_in = $2 AND d.user_out = m.user_in AND d.type = ANY($3) AND ${LIVE('d')} JOIN mench.users x ON x.id = d.user_out
+      WHERE m.user_out = $1 AND m.type = ANY($3) AND ${LIVE('m')}`, [id, DYNAMIC_USERS, PLACED]);
+    const universal = (await run(`SELECT l.user_out AS id FROM mench.links l WHERE l.user_in = $1 AND l.type = ANY($2) AND ${LIVE('l')}`, [UNIVERSAL, PLACED])).map(r => N(r.id));
+    if (!dyn.length && !universal.length) return out;
+    const dynOf = new Map(dyn.map(d => [N(d.id), d]));
+    // the profiles those dynamic users are listed under, in the order @DynamicProfiles keeps
+    const links = dyn.length ? await run(`SELECT p.user_in AS id, p.user_out AS via, p.type, x.handle, x.name, coalesce(x.cover, '') AS cover, x.bio, o.num, o.id AS place FROM mench.links p
+        JOIN mench.links o ON o.user_in = $2 AND o.user_out = p.user_in AND o.type = ANY($3) AND ${LIVE('o')} JOIN mench.users x ON x.id = p.user_in
+      WHERE p.user_out = ANY($1::bigint[]) AND p.type = ANY($3) AND ${LIVE('p')} ORDER BY o.num NULLS LAST, o.id DESC, p.id`, [[...dynOf.keys()], PROFILES, PLACED]) : [];
+    const profiles = new Map();
+    for (const r of links) {
+      const p = profiles.get(N(r.id)) || { id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: first(r.bio), via: [], here: false, fields: [] };
+      const d = dynOf.get(N(r.via));
+      if (!p.via.some(v => v.handle === d.handle)) p.via.push({ handle: d.handle, name: d.name || d.handle });
+      if (site && N(r.via) === N(site.id) && N(r.type) === PIN) p.here = true;            // pinned to the site being visited
+      profiles.set(p.id, p);
+    }
+    if (universal.length) profiles.set(UNIVERSAL, { id: UNIVERSAL, handle: '', name: '', cover: '', about: '', via: [], here: false, universal: true, fields: [] });
+    const pids = [...profiles.keys()].filter(p => p !== UNIVERSAL);
+    // their fields: the users under each profile that @FormSettings lists, in the profile's order (a field is shown once, where it first comes)
+    const rows = pids.length ? await run(`SELECT f.user_in AS profile, f.user_out AS id, x.handle, x.name, coalesce(x.cover, '') AS cover, x.bio FROM mench.links f JOIN mench.users x ON x.id = f.user_out
+      WHERE f.user_in = ANY($1::bigint[]) AND f.type = ANY($3) AND ${LIVE('f')}
+        AND EXISTS (SELECT 1 FROM mench.links s WHERE s.user_in = $2 AND s.user_out = f.user_out AND s.type = ANY($3) AND ${LIVE('s')})
+      ORDER BY f.num NULLS LAST, f.id DESC`, [pids, FIELDS, PLACED]) : [];
+    const uni = universal.length ? await run(`SELECT $2::bigint AS profile, x.id, x.handle, x.name, coalesce(x.cover, '') AS cover, x.bio FROM mench.users x WHERE x.id = ANY($1::bigint[])`, [universal, UNIVERSAL]) : [];
+    const seen = new Set([...dynOf.keys(), ...pids]), fields = [];
+    for (const p of [...pids, UNIVERSAL]) for (const r of [...rows, ...uni].filter(x => N(x.profile) === p)) {
+      if (seen.has(N(r.id))) continue;
+      seen.add(N(r.id));
+      fields.push({ profile: p, id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: first(r.bio) });
+    }
+    if (!fields.length) return out;
+    const fids = fields.map(f => f.id);
+    // each field's data type: the one user it is placed under that is a data type. The value of that link is what the empty box says
+    const kinds = new Set((await run(`SELECT l.user_out AS id FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.type = ANY($2) AND ${LIVE('l')}`, [[DATA_TYPES, ALL_TYPES, CHOICE_TYPES], PLACED])).map(r => N(r.id)));
+    kinds.delete(DATA_TYPES); kinds.delete(CHOICE_TYPES);
+    const typed = await run(`SELECT t.user_out AS field, t.user_in AS type, t.value, x.handle, x.name FROM mench.links t JOIN mench.users x ON x.id = t.user_in
+      WHERE t.user_out = ANY($1::bigint[]) AND t.user_in = ANY($2::bigint[]) AND t.type = ANY($3) AND ${LIVE('t')} ORDER BY t.id`, [fids, [...kinds], PLACED]);
+    const marks = await run(`SELECT l.user_in AS mark, l.user_out AS field FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.user_out = ANY($2::bigint[]) AND l.type = ANY($3) AND ${LIVE('l')}`, [[REQUIRED, UNEDITABLE], fids, PLACED]);
+    const marked = m => new Set(marks.filter(r => N(r.mark) === m).map(r => N(r.field)));
+    const required = marked(REQUIRED), locked = marked(UNEDITABLE);
+    const html = new Map((await under(HTML_TYPES)).map(x => [x.id, String(x.value || '').trim().toLowerCase()]));
+    const most = Math.max(10, Math.min(MOST, N(((await under(DEFAULTS)).find(x => x.id === MAX_FIELDS) || {}).value) || MOST));
+    const kept$ = new Set([...contact, ...kept].map(N));
+    const ready = [];
+    for (const f of fields) {
+      const ts = typed.filter(t => N(t.field) === f.id), t = ts.find(x => [SINGLE, MULTI].includes(N(x.type))) || ts[0];
+      if (!t) continue;                                        // not placed under a data type: the ledger has not said how it is answered
+      if (ready.length >= most) break;
+      const type = N(t.type), choice = type === SINGLE || type === MULTI;
+      if (!choice && !KNOWN.has(type)) continue;                 // a data type this code does not know how to ask for yet (survey() names them at the start)
+      const input = /^(text|number|url|email|tel|date|time|datetime-local|month|color)$/.test(html.get(type) || '') ? html.get(type)
+        : type === TYPE.decimal || type === TYPE.percent ? 'number' : type === TYPE.url ? 'url' : type === TYPE.email ? 'email' : type === TYPE.phone ? 'tel' : type === TYPE.date ? 'date' : 'text';
+      ready.push({ ...f, type: { id: type, handle: t.handle, name: t.name || t.handle }, kind: choice ? 'choice' : type === TYPE.flag ? 'flag' : 'value', multi: type === MULTI, input,
+        hint: seal.isSealed(t.value) ? '' : first(t.value), required: required.has(f.id), locked: (locked.has(f.id) && !me.admin) || kept$.has(f.id) || SECRETISH.test(f.name + ' ' + f.handle), kept: kept$.has(f.id) || SECRETISH.test(f.name + ' ' + f.handle), options: [], values: [], on: false });
+    }
+    // what a choice offers: the users under the field, in its order. An option placed under a superpower is offered to administrators only
+    const choices = ready.filter(f => f.kind === 'choice').map(f => f.id);
+    if (choices.length) {
+      const opts = await run(`SELECT o.user_in AS field, x.id, x.handle, x.name, coalesce(x.cover, '') AS cover, x.bio,
+          EXISTS (SELECT 1 FROM mench.links s JOIN mench.links g ON g.user_in = $3 AND g.user_out = s.user_in AND ${LIVE('g')} WHERE s.user_out = x.id AND s.type = ANY($2) AND ${LIVE('s')}) AS power,
+          ARRAY(SELECT a.id FROM mench.links a WHERE a.user_in = x.id AND a.user_out = $4 AND a.type = ANY($2) AND ${LIVE('a')}) AS links
+        FROM (SELECT o.*, row_number() OVER (PARTITION BY o.user_in ORDER BY o.num NULLS LAST, o.id DESC) AS place FROM mench.links o WHERE o.user_in = ANY($1::bigint[]) AND o.type = ANY($2) AND ${LIVE('o')}) o
+        JOIN mench.users x ON x.id = o.user_out WHERE o.place <= ${MOST} ORDER BY o.user_in, o.place`, [choices, PLACED, SUPERPOWERS, id]);
+      for (const f of ready) if (f.kind === 'choice') { const had = new Set();
+        f.options = opts.filter(o => N(o.field) === f.id && (!o.power || me.admin) && !had.has(N(o.id)) && had.add(N(o.id)))
+          .map(o => ({ id: N(o.id), handle: o.handle, name: o.name || o.handle, cover: o.cover, about: first(o.bio), on: o.links.length > 0, links: o.links.map(String) })); }
+    }
+    // what the others hold: the value on each link that places this user under the field
+    const held = await run(`SELECT l.id, l.user_in AS field, l.value FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = ANY($3) AND ${LIVE('l')} ORDER BY l.id`,
+      [id, ready.filter(f => f.kind !== 'choice').map(f => f.id), PLACED]);
+    for (const f of ready) if (f.kind !== 'choice') {
+      const mine = held.filter(h => N(h.field) === f.id);
+      f.on = mine.length > 0;
+      f.values = mine.filter(h => f.kind === 'value' && String(h.value || '') !== '').map(h => seal.isSealed(h.value) || f.kept ? { link: String(h.id), value: '', sealed: true } : { link: String(h.id), value: String(h.value) });      // a sealed value, and a field that held a service secret, are never sent
+      f.links = mine.map(h => String(h.id));
+      // a member's sealed email and phone are opened for the member alone, to read: they are changed by signing in, not here
+      if (contact.map(N).includes(f.id)) f.values = me.id === id ? (await reveal(id, f.id)).map(v => ({ link: '', value: v, sealed: true })) : f.values.slice(0, 1);
+    }
+    for (const f of ready) profiles.get(f.profile).fields.push(f);
+    const list = [...profiles.values()].filter(p => p.fields.length);
+    out.profiles = [...list.filter(p => p.here), ...list.filter(p => !p.here)];
+    out.count = ready.length;
+    return out;
+  }
+  // what the page is sent: the profile without the ids of its links to options (those are the server's to find again)
+  const shown = p => ({ count: p.count, profiles: p.profiles.map(x => ({ id: x.id, handle: x.handle, name: x.name, cover: x.cover, about: x.about, via: x.via, here: x.here || undefined, universal: x.universal,
+    fields: x.fields.map(f => ({ id: f.id, handle: f.handle, name: f.name, cover: f.cover, about: f.about, type: f.type, kind: f.kind, multi: f.multi || undefined, input: f.input, hint: f.hint, required: f.required || undefined,
+      locked: f.locked || undefined, on: f.on || undefined, values: f.values, options: f.options.map(o => ({ id: o.id, handle: o.handle, name: o.name, cover: o.cover, about: o.about, on: o.on || undefined })) })) })) });
+
+  // Whether a value fits its data type: said in words when it does not.
+  function fits(type, value, name) {
+    const digits = value.replace(/\D/g, '');
+    if (type === TYPE.url) { let ok = false; try { ok = /^https?:$/.test(new URL(value).protocol); } catch (e) { /* not an address */ } if (!ok) return name + ' is a web address, starting with https://'; }
+    else if (type === TYPE.decimal && !/^-?(\d+\.?\d*|\.\d+)$/.test(value)) return name + ' is a number';
+    else if (type === TYPE.percent && !(/^(\d+\.?\d*|\.\d+)$/.test(value) && N(value) >= 0 && N(value) <= 1)) return name + ' is a number from 0 to 1';
+    else if (type === TYPE.phone && (digits.length < 10 || digits.length > 14)) return name + ' is a phone number of 10 to 14 digits, with its country code';
+    else if ((type === TYPE.time || type === TYPE.date) && Number.isNaN(Date.parse(value))) return name + ' is a date';
+    else if (type === TYPE.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return name + ' is an email address';
+    return '';
+  }
+
+  // Save what the editor holds of a profile, inside the transaction that saves the user. Only what changed is written,
+  // by whoever pressed save: a new value voids the one before it, an option chosen places the user under it, and one
+  // given up voids that link. Anything taken back is asked once more first (`sure`), and nothing is written until then.
+  // body: { fields: { <field id>: { values: [{ link, value }], options: [ids], on } }, sure }
+  async function save(run, site, me, u, body) {
+    if (!body || typeof body !== 'object' || !body.fields || typeof body.fields !== 'object') return 0;
+    const id = N(u.id), now = await of(run, me, u, site), fields = new Map(now.profiles.flatMap(p => p.fields).map(f => [f.id, f]));
+    const add = [], gone = [], lost = [];                      // links to write, links to void, and what the member is told is being taken back
+    for (const [key, got] of Object.entries(body.fields).slice(0, MOST)) {
+      const f = fields.get(N(key));
+      if (!f || f.locked || !got || typeof got !== 'object') continue;
+      if (f.kind === 'choice') {
+        const want = new Set((Array.isArray(got.options) ? got.options : []).map(N).filter(o => f.options.some(x => x.id === o)));
+        if (!f.multi && want.size > 1) throw new Say(f.name + ' takes one answer');
+        const has = f.options.filter(o => o.on);
+        if (!want.size && has.length && f.required) throw new Say(f.name + ' needs an answer');
+        for (const o of f.options) {
+          if (want.has(o.id) && !o.on) add.push({ user_in: o.id, value: null });
+          if (!want.has(o.id) && o.on) { gone.push(...o.links); if (f.multi || !want.size) lost.push(f.name + ': ' + o.name); }      // one answer replaced by another is a change, not something taken back
+        }
+      } else if (f.kind === 'flag') {
+        if (got.on && !f.on) add.push({ user_in: f.id, value: null });
+        if (!got.on && f.on) { gone.push(...f.links); lost.push(f.name); }
+      } else {
+        const typed = (Array.isArray(got.values) ? got.values : []).slice(0, 20).map(v => ({ link: /^\d{1,18}$/.test(String(v && v.link || '')) ? String(v.link) : '', value: String(v && v.value || '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').trim().slice(0, 4000) }));
+        const left = new Set(f.values.map(v => v.value));
+        for (const v of typed) {
+          const was = v.link ? f.values.find(x => x.link === v.link) : null;
+          if (v.link && !was) continue;                        // not a link of this field and this user
+          if (was && was.sealed) continue;
+          if (v.value) { const no = fits(f.type.id, v.value, f.name); if (no) throw new Say(no); }
+          if (was && v.value === was.value) continue;
+          if (was && !v.value) { gone.push(was.link); lost.push(f.name + ': ' + was.value.slice(0, 60)); left.delete(was.value); }
+          else if (was) { add.push({ user_in: f.id, value: v.value, voids: was.link }); left.delete(was.value); left.add(v.value); }
+          else if (v.value && !left.has(v.value)) { add.push({ user_in: f.id, value: v.value }); left.add(v.value); }
+        }
+        if (f.required && !left.size && (f.values.length || typed.length)) throw new Say(f.name + ' needs an answer');
+      }
+    }
+    if (add.length + gone.length > 300) throw new Say('That is a lot to change at once. Save it in parts');
+    if (lost.length && body.sure !== true) throw new Ask(lost.slice(0, 40));
+    for (const a of add) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6, p_voids => $7)`, [site.id, me.id, INCLUDE, a.user_in, id, a.value, a.voids || null]);
+    if (gone.length) await run(`SELECT count(mench.append($1, $2, $3, p_voids => x.id)) FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x`, [site.id, me.id, VOID, [...new Set(gone)]]);
+    return add.length + new Set(gone).size;
+  }
+
+  // What the ledger holds of all this, said once when the server starts: each profile, the dynamic users it is for, its
+  // fields with their data types, and the fields that are not shown because the ledger gives them no data type this code asks for.
+  async function survey() {
+    const kinds = (await q(`SELECT l.user_out AS id FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.type = ANY($2) AND ${LIVE('l')}`, [[DATA_TYPES, ALL_TYPES, CHOICE_TYPES], PLACED])).map(r => N(r.id)).filter(t => t !== DATA_TYPES && t !== CHOICE_TYPES);
+    const rows = await q(`SELECT pu.handle AS profile, cu.handle, c.user_out AS id,
+        EXISTS (SELECT 1 FROM mench.links d WHERE d.user_in = $2 AND d.user_out = c.user_out AND d.type = ANY($4) AND ${LIVE('d')}) AS dynamic,
+        EXISTS (SELECT 1 FROM mench.links s WHERE s.user_in = $3 AND s.user_out = c.user_out AND s.type = ANY($4) AND ${LIVE('s')}) AS field,
+        (SELECT string_agg(tu.handle || ':' || t.user_in, '+' ORDER BY t.id) FROM mench.links t JOIN mench.users tu ON tu.id = t.user_in WHERE t.user_out = c.user_out AND t.user_in = ANY($5::bigint[]) AND t.type = ANY($4) AND ${LIVE('t')}) AS types
+      FROM mench.links p JOIN mench.users pu ON pu.id = p.user_out JOIN mench.links c ON c.user_in = p.user_out AND c.type = ANY($4) AND ${LIVE('c')} JOIN mench.users cu ON cu.id = c.user_out
+      WHERE p.user_in = $1 AND p.type = ANY($4) AND ${LIVE('p')} ORDER BY p.num NULLS LAST, p.id DESC, c.num NULLS LAST, c.id DESC`, [PROFILES, DYNAMIC_USERS, FIELDS, PLACED, kinds]);
+    const by = new Map();
+    for (const r of rows) { const e = by.get(r.profile) || { users: [], fields: [], out: [] }; by.set(r.profile, e);
+      if (r.dynamic) { e.users.push('@' + r.handle); continue; }
+      if (!r.field) continue;
+      const types = String(r.types || '').split('+').filter(Boolean).map(t => ({ handle: t.split(':')[0], id: N(t.split(':')[1]) })), t = types.find(x => x.id === SINGLE || x.id === MULTI) || types[0];
+      if (t && (t.id === SINGLE || t.id === MULTI || KNOWN.has(t.id))) e.fields.push('@' + r.handle + ' (' + t.handle + ')'); else e.out.push('@' + r.handle + (t ? ' (' + t.handle + ')' : ' (no data type)')); }
+    return [...by].map(([name, e]) => '@' + name + ' for ' + (e.users.join(' ') || 'nobody') + ': ' + (e.fields.join(', ') || 'no fields') + (e.out.length ? '. Not shown: ' + e.out.join(', ') : ''));
+  }
+
+  return { of, shown, save, survey, fits, Ask, TYPE, DYNAMIC_USERS, PROFILES };
+};
+// the users of the ledger this file reads by id: the server keeps them from being removed by hand
+module.exports.IDS = [DYNAMIC_USERS, PROFILES, FIELDS, DATA_TYPES, ALL_TYPES, CHOICE_TYPES, SINGLE, MULTI, UNIVERSAL, REQUIRED, UNEDITABLE, HTML_TYPES, MAX_FIELDS, PIN, ...Object.values(TYPE)];

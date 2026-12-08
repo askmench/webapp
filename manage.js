@@ -40,7 +40,7 @@ const isEmoji = c => c.length <= 16 && !/[\w<>&"'\s]/.test(c);
 const line = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const N = Number;
 
-module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false }) => {
+module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null }) => {
   const { Say } = pub;
   class Refuse extends Say {}                                // not theirs to do: answered as 403 rather than 400
   const admin = me => { if (!me || !me.admin) throw new Refuse('Only an administrator can do that'); };
@@ -112,13 +112,15 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
 
   // What the editor opens with: the user, the link it was opened on (between two users, for an administrator), and
   // the types that link may have.
-  async function userEditor(me, ref, linkId) {
+  async function userEditor(me, ref, linkId, site) {
     if (!me) throw new Refuse('Sign in first');
     const u = await findUser(q, ref);
     if (!u) return null;
     const own = me.id === N(u.id) || (!me.admin && await owns(me, u));
     if (!me.admin && !own) throw new Refuse('Only an administrator can change another user');
     const out = { user: { id: N(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', own, pictures: !!me.admin }, link: null };
+    // its dynamic profile: the fields the ledger asks of the members of the users it is placed under (profiles.js)
+    if (profiles) out.profile = profiles.shown(await profiles.of(q, me, u, site));
     if (me.admin && /^\d{1,18}$/.test(String(linkId || ''))) {
       const [l] = await q(`SELECT l.id, l.type, l.user_in, l.user_out, l.num, l.value, i.handle AS above, i.name AS above_name, o.handle AS below, o.name AS below_name
         FROM mench.links l JOIN mench.users i ON i.id = l.user_in JOIN mench.users o ON o.id = l.user_out WHERE l.id = $1 AND l.post_in IS NULL AND l.post_out IS NULL`, [linkId]);
@@ -217,8 +219,10 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
         chains++;
       }
       if (body.link && body.link.id && !onPost) { admin(me); chains += await changeLink(run, site, me, body.link, N(u.id)); }
+      if (profiles && body.profile) chains += await profiles.save(run, site, me, u, body.profile);      // its dynamic profile, written with the rest or not at all
       return { ok: true, id: N(u.id), handle: typed.handle, chains };
-    }).catch(e => { if (e.code === '23505') throw new Say('@' + typed.handle + ' is taken. Choose another handle'); throw e; });
+    }).catch(e => { if (e.code === '23505') throw new Say('@' + typed.handle + ' is taken. Choose another handle'); if (profiles && e instanceof profiles.Ask) return { ok: false, ask: e.list }; throw e; });
+    if (!saved.ok) return saved;                                    // answers were given up: nothing is written until the member says so
     if (onPost) saved.chains += await changePostLink(site, me, body.link, saved.id);      // after the user is saved, so the post is written with the handle it now has
     return saved;
   }

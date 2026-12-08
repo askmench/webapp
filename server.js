@@ -1280,8 +1280,8 @@ const api = {
     const FOLLOWERS = `(SELECT coalesce(sum((u.stats->>t::text)::bigint), 0) FROM unnest($3::bigint[]) t)`, kinds = await followTypes(false);
     if (!tofollowMemo.rows || Date.now() - tofollowMemo.at > 300000) tofollowMemo = { at: Date.now(), rows: await q(`SELECT u.id, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
         ${FOLLOWERS} AS followers, (SELECT count(*) FROM mench.posts p WHERE p.creator = u.id) AS posts FROM mench.users u
-      WHERE EXISTS (SELECT 1 FROM mench.links a WHERE a.type = $1 AND a.user_in = $2 AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL)
-      ORDER BY 6 DESC, 7 DESC, u.id LIMIT ${POOL}`, [pub.INCLUDE, ACTIVE, kinds]) };
+      WHERE EXISTS (SELECT 1 FROM mench.links a WHERE a.type = $1 AND a.user_in = ANY($2::bigint[]) AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL)
+      ORDER BY 6 DESC, 7 DESC, u.id LIMIT ${POOL}`, [pub.INCLUDE, await members(), kinds]) };
     const pool = tofollowMemo.rows, near = new Map();
     if (mine) {
       // who the people I follow follow, and whose posts I have acted on: each counts toward someone's rating for me
@@ -1295,7 +1295,7 @@ const api = {
     // people someone is close to who are not among the best known are read in as well, so closeness can bring them up
     const known = new Set(pool.map(r => Number(r.id))), extra = [...near.keys()].filter(id => !known.has(id)).slice(0, 300);
     const more = extra.length ? await q(`SELECT u.id, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about, ${FOLLOWERS.replace('$3', '$4')} AS followers, 0 AS posts FROM mench.users u
-      WHERE u.id = ANY($1) AND EXISTS (SELECT 1 FROM mench.links a WHERE a.type = $2 AND a.user_in = $3 AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL)`, [extra, pub.INCLUDE, ACTIVE, kinds]) : [];
+      WHERE u.id = ANY($1) AND EXISTS (SELECT 1 FROM mench.links a WHERE a.type = $2 AND a.user_in = ANY($3::bigint[]) AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL)`, [extra, pub.INCLUDE, await members(), kinds]) : [];
     const bots = (await ai.apps()).filter(a => !followed.has(a.id)).map(a => ({ id: a.id, handle: a.handle, name: a.name, cover: a.cover, about: String(a.about || '').split('\n')[0], ai: true, connectable: !!a.service }));
     const botIds = new Set((await ai.apps()).map(a => a.id));
     const people = [...pool, ...more].filter(r => Number(r.id) !== mine && !followed.has(Number(r.id)) && !botIds.has(Number(r.id)))
@@ -1980,6 +1980,7 @@ async function sendText(to, body) {
 async function emailMessage(site, by, to, words, files) {
   const address = await contactOf(Number(to.id), EMAIL);
   if (!address) return;
+  if (await quietNow(Number(to.id)).catch(() => false)) return console.log('[message] member ' + to.id + ' has notifications off: no email');      // snoozed or unsubscribed, in their own profile
   const n = mail.notice({ site: site.name, by, words, files, origin: 'https://' + site.host, messages: await pathOf('Messages') });
   if (DEV) return console.log('[dev] message email for member ' + to.id + ': ' + n.subject);
   await sendEmail(address, n.subject, n.text, site);
@@ -2174,7 +2175,7 @@ async function loginVerify(body) {
   if (++c.tries > 5) { codes.delete(key); return wrong; }
   if (sha(String(body.code || '').replace(/\D/g, '')) !== c.hash) return wrong;
   codes.delete(key);
-  if (c.user) return { ok: true, cookie: await sessionCookie(c.user) };
+  if (c.user) { await backAgain(Number(c.user)).catch(() => {}); return { ok: true, cookie: await sessionCookie(c.user) }; }
   // someone new has shown the address is theirs: they are handed a pass, good for half an hour, to finish the account with
   const until = Date.now() + 1800000, pass = c.field + '.' + Buffer.from(key).toString('base64url') + '.' + until;
   return { ok: true, fresh: true, ticket: pass + '.' + await sign('signup:' + pass), suggest: c.field === EMAIL ? key.split('@')[0].replace(/[._-]+/g, ' ').replace(/\d+$/, '').trim().slice(0, 60) : '' };
@@ -2186,6 +2187,32 @@ async function loginVerify(body) {
 // @Phone; their place under @ActiveUsers; and their place under the site they joined on. The user is created by @Guest,
 // as before, and the links are the member's own.
 const GUEST = 14068, ACTIVE = 4430, ANIMALS = 12279, USER_CHAIN = 12274;
+// A member's notifications are in one of the states the ledger lists under @NotificationLevel: @ActiveUsers, where every
+// member starts, or one they chose in their profile (email only, snoozed for some months, unsubscribed until they sign in
+// again). So a member is a user placed under any of them, not only under @ActiveUsers.
+const NOTIFY = 28904, SNOOZE = { 28906: 1, 28907: 3, 28908: 6 }, UNTIL_BACK = 26583;      // the months each snooze lasts; "Unsubscribe (until I log back in)"
+const members = async () => [ACTIVE, ...(pool ? await under(NOTIFY).catch(() => []) : []).map(x => x.id).filter(id => id !== ACTIVE)];
+// Whether a member has asked not to be written to just now: snoozed, and the months are not over, or unsubscribed.
+async function quietNow(id) {
+  const rows = await q(`SELECT l.user_in AS level, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time FROM mench.links l
+    WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL`, [id, [...Object.keys(SNOOZE).map(Number), UNTIL_BACK], pub.INCLUDE]);
+  return rows.some(r => Number(r.level) === UNTIL_BACK || Date.now() - new Date(r.time).getTime() < SNOOZE[Number(r.level)] * 30.44 * 86400000);
+}
+// Signing in again ends "Unsubscribe (until I log back in)": the member is placed back under @ActiveUsers, by themselves.
+async function backAgain(id) {
+  const rows = await q(`SELECT id FROM mench.links WHERE user_out = $1 AND user_in = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [id, UNTIL_BACK, pub.INCLUDE]);
+  if (!rows.length) return;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(64167)');
+    for (const r of rows) await client.query(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [HOME.id, id, LEDGER.voided, r.id]);
+    if (!(await client.query(`SELECT 1 FROM mench.links WHERE user_out = $1 AND user_in = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [id, ACTIVE, pub.INCLUDE])).rows.length)
+      await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [HOME.id, id, pub.INCLUDE, ACTIVE, id]);
+    await client.query('COMMIT'); beat.at = 0;
+    console.log('[sign-in] member ' + id + ' is back: notifications on again');
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); console.error('[sign-in] ' + e.message); } finally { client.release(); }
+}
 const joined = new Map();
 function mayJoin(ip, now) {                                // 5 new accounts an hour from one address, 120 in all
   const recent = key => (joined.get(key) || []).filter(t => now - t < 3600000), mine = recent(ip), all = recent('everyone');
@@ -2244,8 +2271,10 @@ async function signup(site, body, ip) {
   } finally { client.release(); }
 }
 // Managing users, posts and links by hand (manage.js). The users this code finds by id are kept from being removed there.
-const HELD = new Set([...Object.values(LEDGER), ...Object.values(WORDS), ...CHAIN_FIELD.keys(), ...Object.values(pub.KIND), ...Object.values(T), ...LIMITS, HOME.id, GUEST, ACTIVE, ANIMALS, EMAIL, PHONE, APPS_HOME, pub.POST, pub.VOID, pub.INCLUDE].filter(Boolean));
-const manage = require('./manage')({ pool, q, pub, seal, under, legend, freeHandle, holds: id => HELD.has(id), owns: (me, u) => tasks.ownsWorkspace(me, u),
+const HELD = new Set([...Object.values(LEDGER), ...Object.values(WORDS), ...CHAIN_FIELD.keys(), ...Object.values(pub.KIND), ...Object.values(T), ...LIMITS, HOME.id, GUEST, ACTIVE, ANIMALS, EMAIL, PHONE, NOTIFY, UNTIL_BACK, ...Object.keys(SNOOZE).map(Number), ...require('./profiles').IDS, APPS_HOME, pub.POST, pub.VOID, pub.INCLUDE].filter(Boolean));
+const profiles = require('./profiles')({ q, pub, seal, under, contact: [EMAIL, PHONE], kept: [30860, 30859, 44355, 44354],
+  reveal: async (id, field) => [...new Set((await seal.readOf(q, await keys(), field, id)).map(field === EMAIL ? seal.email : seal.phone).filter(Boolean))] });      // dynamic profiles: the fields the ledger asks of a user (a member's sealed contact and the old service secrets are shown, never changed)
+const manage = require('./manage')({ pool, q, pub, seal, under, legend, freeHandle, holds: id => HELD.has(id), owns: (me, u) => tasks.ownsWorkspace(me, u), profiles,
   sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, noise });      // like, save, follow, subscribe, mute, block, report
 const ai = require('./ai')({ pool, q, pub, seal, keys, LIMITS, OPEN, log: m => console.log(m),
@@ -2302,7 +2331,7 @@ const discover = require('./discover')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS
 const calendar = require('./calendar')({ q, LIMITS, OPEN, GRANTED, CARD, present, openSealed, seal, born });      // every date that bears on a member
 const notify = require('./notify')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, noise, messageSql: (...a) => api.messageSql(...a), messageUsers: (...a) => api.messageUsers(...a) });      // what others did that concerns a member
 const tasks = require('./tasks')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), openSealed, seal, freeHandle,
-  idsOf: born.idsOf, social, wake: (...a) => ai.wake(...a), ACTIVE });
+  idsOf: born.idsOf, social, wake: (...a) => ai.wake(...a), ACTIVE, NOTIFY, members });
 const sizeSaid = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 async function fileUser(site, me, kept) {
   const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
@@ -2465,6 +2494,7 @@ async function start() {
     await registry.unlist(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not cleared: ' + e.message));
     await registry.order(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] the versions were not put in order: ' + e.message));
     if (process.env.IMPORT_MEMBERS) await importMembers().catch(e => console.error('[import] ' + e.message));
+    profiles.survey().then(lines => lines.forEach(l => console.log('[profiles] ' + l.slice(0, 1800)))).catch(e => console.error('[profiles] the ledger\'s profiles were not read: ' + e.message));      // what the ledger holds of dynamic profiles, said once
     media.check().catch(e => console.error('[media] the check did not run: ' + e.message));      // can this server write to the bucket? said once in the log
     if (r.sealed) state.verified = { chains: r.chains, bad: 0, at: new Date().toISOString() };
     else {
@@ -2772,7 +2802,7 @@ http.createServer(async (req, res) => {
       if (name === 'manage') {                                                        // what an editor opens with, and what a removal would take with it
         if (!me) return json(res, 401, { error: 'Sign in first' });
         try {
-          const got = rest[0] === 'user' && rest[1] ? await manage.userEditor(me, rest[1], arg('link'))
+          const got = rest[0] === 'user' && rest[1] ? await manage.userEditor(me, rest[1], arg('link'), site)
             : rest[0] === 'removal' && (arg('user') || arg('post')) ? await manage.removalOf(me, arg('user') ? 'user' : 'post', arg('user') || arg('post')) : undefined;
           return got === undefined ? json(res, 404, { error: 'No such address' }) : got === null ? json(res, 404, { error: 'Not found' }) : json(res, 200, got);
         } catch (e) {

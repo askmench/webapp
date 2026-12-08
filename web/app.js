@@ -1401,7 +1401,7 @@
         const ed = await get('/api/manage/user/' + encodeURIComponent(c.user) + (c.link && (c.between || c.on) ? '?link=' + encodeURIComponent(c.link) : ''));
         if (!ed) return toast('@' + c.user + ' no longer exists');
         const u = ed.user, l = ed.link, types = l && l.types ? (l.types.some(t => t.id === l.type) ? l.types : [{ id: l.type, name: 'Type ' + l.type, mark: '' }, ...l.types]) : [];
-        return dialog(entry.name, coverIcon(entry.cover, LACKS.editUser),
+        const win = dialog(entry.name, coverIcon(entry.cover, LACKS.editUser),
           fl('eh', W('userhandle'), '<input class="field" id="eh" name="handle" data-handle data-was="' + esc(u.handle) + '" value="' + esc(u.handle) + '" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="hsay" role="status" aria-live="polite"></span>',
             'Letters and digits. Posts keep pointing here when it changes.')
           + fl('en', W('username'), '<input class="field" id="en" name="name" value="' + esc(u.name) + '" maxlength="' + (LEDGER.nameMax || 233) + '" autocomplete="off">')
@@ -1415,8 +1415,11 @@
             + fl('lv', W('chainvalue'), l.kept ? '<input class="field" id="lv" value="' + (l.sealed ? 'Sealed' : '') + '" disabled>' : '<textarea class="field" id="lv" name="lvalue" rows="2" maxlength="4000">' + esc(l.value) + '</textarea>',
               l.sealed ? 'A sealed value is opened only for its member.' : l.kept ? 'Kept in the server\'s settings, not on the ledger.' : '')
             + fl('ln', W('chainkey'), '<input class="field" id="ln" name="lnum" inputmode="numeric" value="' + esc(l.num) + '"' + (l.fixed ? ' disabled' : '') + '>', l.fixed ? '' : 'A whole number. A list is kept in its order.') + '</fieldset>')
+          + dpHtml(ed.profile)
           + dlgEnd(W('ApplyChanges'), false, pic('ApplyChanges', 'check')),
           { save: 'user', id: u.id, link: l ? l.id : '', was: u.handle });
+        win.querySelectorAll('.dp[open] .dpta, .dps > .dpf .dpta').forEach(dpGrow);      // the boxes of words already open take the height of what they hold
+        return win;
       }
       if (does === 'unlink') return dialog(entry.name, coverIcon(entry.cover, LACKS.unlink),
         '<p class="say">This voids the link' + (c.user ? ' with <b>@' + esc(c.user) + '</b>' : c.post ? ' with <b>#' + esc(c.post) + '</b>' : '') + '. What it joined stays, and the ledger keeps the record.</p>' + dlgEnd(entry.name, true),
@@ -1683,8 +1686,14 @@
       const body = kind === 'user' ? { handle: d.get('handle'), name: d.get('name'), cover: d.get('cover'), bio: d.get('bio'),
           ...(form.dataset.link ? { link: { id: form.dataset.link, type: d.get('ltype'), value: d.get('lvalue'), num: d.get('lnum') } } : {}) }
         : { confirm: d.get('confirm') || (kind === 'removeUser' || kind === 'removePost' ? 'asked' : '') };      // the window that asked is the confirmation; a large removal also has the name typed
-      const r = await post(kind === 'user' ? '/api/manage/user/' + form.dataset.id : kind === 'unlink' ? '/api/manage/link/' + form.dataset.id + '/remove'
+      const changed = kind === 'user' ? dpRead(form) : null;
+      if (changed) body.profile = changed;
+      let r = await post(kind === 'user' ? '/api/manage/user/' + form.dataset.id : kind === 'unlink' ? '/api/manage/link/' + form.dataset.id + '/remove'
         : '/api/manage/' + (kind === 'removeUser' ? 'user/' : 'post/') + form.dataset.id + '/remove', body);
+      if (!r.ok && r.ask && changed) {                           // answers were given up: named, and asked once more before they are taken off the ledger
+        if (!(await sure(r.ask.join(' · '), W('Unlink')))) { btn.disabled = false; return; }
+        r = await post('/api/manage/user/' + form.dataset.id, { ...body, profile: { ...changed, sure: true } });
+      }
       if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || 'That did not work. Try again'); }
       $('dlg').close();
       const [name, arg] = route();
@@ -1700,6 +1709,55 @@
       render();
     } catch (err) { btn.disabled = false; sayIn(form, 'That did not reach the server. Try again'); }
   });
+
+  /* ---------- a user's dynamic profile, in the editor ----------
+     What the ledger asks of a user beyond its handle, name, picture and description (profiles.js on the server). The
+     users it is placed under that the ledger lists as dynamic users (@AtlasCamp, @ActiveUsers...) give it their profiles;
+     each profile is a part that opens, under its own name and picture, holding its fields under theirs. A field is
+     answered as its data type says: typed in, or chosen among the users the ledger places under it. Every name and
+     picture here is a user's own, read from the ledger. Only the fields someone changed are sent when the editor is saved. */
+  const dpDate = (f, v) => f.input === 'date' ? (!v || /^\d{4}-\d{2}-\d{2}$/.test(v) ? 'date' : 'text') : f.input === 'datetime-local' ? (!v || /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) ? 'datetime-local' : 'text')
+    : f.input === 'time' ? (!v || /^\d{2}:\d{2}/.test(v) ? 'time' : 'text') : f.input === 'month' ? (!v || /^\d{4}-\d{2}$/.test(v) ? 'month' : 'text') : f.input;      // a value kept in another shape is shown as it is, not as an empty date
+  const dpBox = (f, v) => { const at = ' data-dpv data-link="' + esc(v.link || '') + '" data-was="' + esc(v.value) + '" placeholder="' + esc(f.hint || f.type.name) + '" aria-label="' + esc(f.name) + '" maxlength="4000" autocomplete="off"' + (f.locked || v.sealed ? ' disabled' : '');
+    return f.input === 'text' ? '<textarea class="field dpta" rows="1"' + at + '>' + esc(v.value) + '</textarea>'      // words: one line that grows as more is written
+      : '<input class="field" type="' + dpDate(f, v.value) + '"' + at + ' value="' + esc(v.value) + '"' + (f.input === 'number' ? ' step="any" inputmode="decimal"' : '') + '>'; };
+  const dpField = f => {
+    const mark = (f.required ? '<span class="dpm" title="' + esc(W('Required')) + '" aria-label="' + esc(W('Required')) + '">' + pic('Required', 'check') + '</span>' : '') + (f.locked ? '<span class="dpm">' + icon('lock') + '</span>' : '');
+    const head = '<div class="dph"><span class="dpn" data-glance="@' + esc(f.handle) + '">' + coverIcon(f.cover) + '<b>' + esc(f.name) + '</b></span>' + mark + '</div>' + (f.about ? '<small>' + esc(f.about) + '</small>' : '');
+    const body = f.kind === 'choice' ? '<div class="dpo' + (f.options.length > 12 ? ' many' : '') + '" role="' + (f.multi ? 'group' : 'radiogroup') + '" aria-label="' + esc(f.name) + '">'
+        + f.options.map(o => '<label' + (o.about ? ' title="' + esc(o.about) + '"' : '') + '><input type="' + (f.multi ? 'checkbox' : 'radio') + '" name="dp' + f.id + '" value="' + o.id + '"' + (o.on ? ' checked data-was' : '') + (f.locked ? ' disabled' : '') + '><span>' + coverIcon(o.cover) + esc(o.name) + '</span></label>').join('') + '</div>'
+      : f.kind === 'flag' ? '<label class="dpo one"><input type="checkbox" data-dpflag' + (f.on ? ' checked data-was' : '') + (f.locked ? ' disabled' : '') + '><span>' + coverIcon(f.cover) + esc(f.name) + '</span></label>'
+      : (f.values.length ? f.values : [{ link: '', value: '' }]).map(v => dpBox(f, v)).join('');
+    return '<div class="dpf" data-dpf="' + f.id + '" data-kind="' + f.kind + '"' + (f.multi ? ' data-multi' : '') + (f.required ? ' data-required' : '') + '>' + (f.kind === 'flag' ? '' : head) + body + '</div>';
+  };
+  const dpDone = f => f.kind === 'choice' ? f.options.some(o => o.on) : !!f.on;
+  const dpHtml = p => !p || !p.profiles.length ? '' : '<div class="dps">' + p.profiles.map(x => x.universal ? x.fields.map(dpField).join('')
+    : '<details class="dp"' + (x.here ? ' open' : '') + '><summary><span class="dpt" data-glance="@' + esc(x.handle) + '">' + coverIcon(x.cover) + '<b>' + esc(x.name) + '</b></span>'
+      + '<span class="dpv">' + x.via.map(v => '<span title="' + esc(v.name) + '">@' + esc(v.handle) + '</span>').join('') + '</span><i>' + x.fields.filter(dpDone).length + '/' + x.fields.length + '</i></summary>'
+      + (x.about ? '<p class="dim">' + esc(x.about) + '</p>' : '') + x.fields.map(dpField).join('') + '</details>').join('') + '</div>';
+  // what was changed in the profile's fields, as the server takes it: nothing when nothing was
+  function dpRead(form) {
+    const fields = {};
+    for (const el of form.querySelectorAll('[data-dpf]')) {
+      const kind = el.dataset.kind;
+      if (kind === 'choice') { const all = [...el.querySelectorAll('input')]; if (all.some(i => !i.disabled && i.checked !== i.hasAttribute('data-was'))) fields[el.dataset.dpf] = { options: all.filter(i => i.checked).map(i => i.value) }; }
+      else if (kind === 'flag') { const i = el.querySelector('[data-dpflag]'); if (i && !i.disabled && i.checked !== i.hasAttribute('data-was')) fields[el.dataset.dpf] = { on: i.checked }; }
+      else { const boxes = [...el.querySelectorAll('[data-dpv]')].filter(i => !i.disabled); if (boxes.some(i => i.value.trim() !== i.dataset.was)) fields[el.dataset.dpf] = { values: boxes.map(i => ({ link: i.dataset.link, value: i.value })) }; }
+    }
+    return Object.keys(fields).length ? { fields } : null;
+  }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-editme]'); if (b) { e.preventDefault(); act('editUser', { k: 'user', user: b.dataset.editme, own: true }); } });      // a member's own profile: one press opens its editor
+  // a choice of one that is not required can be given up: pressing the chosen one again lets it go
+  document.addEventListener('click', e => {
+    const r = e.target.closest && e.target.closest('.dpf:not([data-required]) .dpo input[type=radio]');
+    if (!r) return;
+    if (r.dataset.held === '1') { r.checked = false; r.dataset.held = ''; } else { r.closest('.dpo').querySelectorAll('input').forEach(x => { x.dataset.held = ''; }); r.dataset.held = '1'; }
+  });
+  document.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('dp') && d.open) d.querySelectorAll('.dpo input[type=radio][checked]').forEach(x => { if (x.checked) x.dataset.held = '1'; }); }, true);
+  // a box of words is as tall as what it holds
+  const dpGrow = t => { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 260) + 'px'; };
+  document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('dpta')) dpGrow(e.target); });
+  document.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('dp') && d.open) d.querySelectorAll('.dpta').forEach(dpGrow); }, true);
 
   /* ---------- many at once: select rows, then do one thing to all of them ----------
      An administrator can turn a list into a list to pick from. Each row or card that carries a dropdown can be picked; a bar
@@ -3734,7 +3792,8 @@
         : ai.following ? '<span class="dim">Following. Connect your own ' + esc(ai.who) + ' key and @' + esc(u.handle) + ' answers the posts where you reference it.</span><button type="button" class="btn small" data-aiopen="' + esc(u.handle) + '">Connect</button>'
         : '<span class="dim">Follow @' + esc(u.handle) + ' to connect it with your own ' + esc(ai.who) + ' key.</span>')
         + (ai.last && !ai.last.ok ? '<p class="warn">The last answer did not arrive: ' + esc(ai.last.error) + '.</p>' : '') + '</div>';
-      return head(u.name || u.handle, true) + '<div class="prof"><div class="top">' + avatar(u, 'l') + '<span class="btns">' + dd('user', { user: u.handle, own: u.own, made: !!u.made, rel: rel ? { subscribe: rel.subscribe, mute: rel.mute, block: rel.block } : null }) + follow + (u.own ? leave() : '') + '</span></div>'
+      return head(u.name || u.handle, true) + '<div class="prof"><div class="top">' + avatar(u, 'l') + '<span class="btns">' + dd('user', { user: u.handle, own: u.own, made: !!u.made, rel: rel ? { subscribe: rel.subscribe, mute: rel.mute, block: rel.block } : null })
+        + (u.own ? '<button type="button" class="btn small line" data-editme="' + esc(u.handle) + '">' + pic('EditProfile', 'feather') + '<span>' + esc(W('EditProfile')) + '</span></button>' : '') + follow + (u.own ? leave() : '') + '</span></div>'
         + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + (u.file ? '<div class="media filebig">' + (u.file.kind === 'video' ? '<video src="' + esc(u.file.url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u.file.url) + '" alt="">') + '</div>' : '') + aiLine + '</div>'
         + menuOf(u.tabs, u.tab, u.first, key => at + (key ? '?tab=' + encodeURIComponent(key) : ''))
         + noteOf(cur, u.own ? '' : '@' + u.handle) + chips + adder(u)

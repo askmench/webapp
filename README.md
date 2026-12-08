@@ -21,6 +21,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `pass.js` | A pass: how an app that runs beside Mench (a site's own dashboard) signs a member in through Mench, with no password of its own. |
 | `mail.js` | Who an email is from: the address each site keeps for itself on the ledger, and the default when Amazon SES has not verified it. |
 | `registry.js` | The few users the platform writes for itself, once, when the ledger has never held them. |
+| `profiles.js` | Dynamic profiles: the fields the ledger asks of a user beyond its handle, name, picture and description, read from the ledger's own lists (`@DynamicUsers`, `@DynamicProfiles`, `@FormSettings`, the data types), and how an answer is written. |
 | `tasks.js` | The task manager: a task is a post that references `@todo`. Its lists, its steps as a tree of tasks, its states, the time spent on it, its workspaces, and the changes one press makes to its fields. |
 | `publish.js` | Writing a post on the real ledger: reads what a member typed, turns every name into an id, and appends one post chain and one link chain per reference. What each prefix means is read from the ledger's own type tree. |
 | `server.js` | The web server, with no framework: one process answers for many domains, serves the app, signs members in, publishes posts and reads the ledger's caches. |
@@ -245,6 +246,24 @@ A user's picture is one line on the ledger: an emoji, icon classes (`far fa-unic
 
 A handle is checked against every handle on the ledger while it is typed, in the new-user window and in the editor.
 
+## Dynamic profiles
+
+A user is asked more than its handle, name, picture and description when the ledger says so. Nothing in the code names a profile or a field: `profiles.js` reads the ledger's lists each time the editor opens.
+
+- **`@DynamicUsers`** lists the users whose members take on a profile: a site (`@AtlasCamp`), every member (`@ActiveUsers`), a kind of organisation. A member of one is a user placed under it (Include or Pin).
+- **`@DynamicProfiles`** ("Profiles") lists the profiles. A profile lists the dynamic users it is for and, after them, its fields.
+- **`@FormSettings`** lists every field. A profile's fields are the users under it that are also listed there, in the profile's order; a field is shown once, in the first profile that holds it.
+- **A field's data type** is the one it is placed under among `@AllDataTypes` and `@DataTypes`: text, a number, a date, a link, an email, a phone, a switch, or a choice. The value of that link is what the empty box says; `@HTMLInputTypes` says how each type is typed in.
+- **A choice** (of one, `@SingleChoiceSources`, or of several, `@MultiChoice`) offers the users placed under the field, in its order. An answer is the user being placed under the option. An option placed under a superpower is offered to administrators only.
+- **Any other answer** is the value of the link that places the user under the field. A changed value is a new link that voids the one before.
+- **`@Required`** and **`@Uneditable`** mark a field; `@MaximumDynamicFields` (a value under `@PlatformDefault`) is the most one editor holds. A member's sealed email and phone are shown to the member, locked: they are changed by signing in.
+
+The User Editor shows them under the standard fields, each profile a part that opens, under its own name and picture. On a site, the profiles pinned to that site come first and are open: on atlascamp.org a member is asked the Burner and Atlas profiles before the rest. Only the fields someone changed are sent. Giving an answer up (emptying a box, unchecking an option) is named and asked once more before it is voided. A member's own profile has an Edit Profile button, named by `@EditProfile`.
+
+`@NotificationLevel` is one of those fields, and the server honours it: a member is a user placed under any of its options, not only `@ActiveUsers`; a member who snoozed (1, 3 or 6 months) or unsubscribed is not emailed a direct message; signing in again ends "Unsubscribe (until I log back in)".
+
+When the server starts it says in its log what the ledger holds: each profile, who it is for, its fields and their data types, and any field it does not show because the ledger gives it no data type the code asks for yet.
+
 ## Asking first
 
 Taking something back is asked first. Unfollowing and unsubscribing open a sheet at the foot of the window with the button that does it; removing a user, a post or a link opens a window that says what will happen. The server refuses a removal that does not say it was confirmed.
@@ -300,6 +319,8 @@ An app takes precedence over a post with the same name, as it did on the old pla
 ## What things are called
 
 The ledger is the source of truth for names as well as for content. A part of the site that stands for a user on the ledger shows that user's own name, cover and description, read live: the search page is `@Search`, the stats page is `@stats` ("Interactions"), the button that signs in is `@login`, the way out is `@logout`, "See More" under a list is `@SeeMore`. Rename one on the ledger and every open page follows within seconds, with no deploy. The code holds the ids it has to find (`LEDGER` and `WORDS` in `server.js`), never what they are called. Because a word is kept by its id, a handle changed on the ledger is followed like a changed name, and the addresses a page builds use the handle of the day.
+
+Every icon the page draws is a user's cover too. An app, a field or a person shows its own; an icon of the interface (a lock, a check, a cross) is the cover of the user born `@Icon` and the icon's name (`@IconLock`, `@IconCheck`), listed under `@Interface`, which is placed under `@Legend`. Change a cover there and the icon changes on every page. `npm test` fails when the page asks for an icon that has no such user in `registry.js`.
 
 The same holds for structure. `/stats` is `@stats` as the ledger lays it out: the parts it lists (Chain Nodes, Chain Links, Chain Voided), what each part lists, in the ledger's order (the number on the listing link, and among equal numbers the newest link first), with the forms under posts and the groups under users. How often the page refreshes is the value the ledger keeps for `@stats` under `@PlatformDefault`.
 

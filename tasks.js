@@ -24,7 +24,7 @@
 // people its limits name (;@me makes it private to its author alone). Its comments carry the same limits.
 'use strict';
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, openSealed, seal, freeHandle, idsOf, social, wake, ACTIVE, source }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, openSealed, seal, freeHandle, idsOf, social, wake, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], source }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   const N = Number;
@@ -48,7 +48,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
   // whether a text names a user anywhere, on a line of its own or among its words
   const namedIn = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[;:_]?@' + h.replace(/[.]/g, '[.]') + '(?![A-Za-z0-9_])', 'im').test(text);
   const handlesIn = text => new Set([...String(text).matchAll(/(?:^|[^A-Za-z0-9_.])[;:_]?@([A-Za-z0-9_.]+)/gm)].map(m => m[1].replace(/[._]+$/, '').toLowerCase()));
-  const MEMBER = `EXISTS (SELECT 1 FROM mench.links a WHERE a.type = ${INCLUDE} AND a.user_in = ${N(ACTIVE)} AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL)`;
+  // a member: a user placed under @ActiveUsers or under another of the states of @NotificationLevel (a member who snoozed their notifications is still one)
+  const MEMBER = `EXISTS (SELECT 1 FROM mench.links a WHERE a.type = ${INCLUDE} AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL
+    AND (a.user_in = ${N(ACTIVE)} OR a.user_in IN (SELECT n.user_out FROM mench.links n WHERE n.user_in = ${N(NOTIFY)} AND n.type = ${INCLUDE} AND n.post_in IS NULL AND n.post_out IS NULL)))`;
   const wordsOf = h => String(h).replace(/([a-z0-9])([A-Z])/g, '$1 $2');      // a hashtag read as words: DesignHomepage → Design Homepage
 
   // the users this app reads, found by the handles they were born with (registry.js writes them), so renaming one moves nothing
@@ -210,7 +212,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
     const spent = await stretchesOf(q, k, ids);
     const userIds = [...new Set([...refs.map(r => N(r.user_in)), ...rows.map(r => N(r.creator)), ...spent.map(x => N(x.creator))])];
     const users = new Map((await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [userIds])).map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }]));
-    const people = new Set((await q(`SELECT user_out FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [INCLUDE, ACTIVE, userIds])).map(r => N(r.user_out)));
+    const people = new Set((await q(`SELECT user_out FROM mench.links WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [INCLUDE, await members(), userIds])).map(r => N(r.user_out)));
     const steps = await stepsOf(q, ids, me, k);
     const states = await statesOf(q, [...new Set([...ids.map(String), ...[...steps.values()].flatMap(o => [...o.tasks])])], k);
     // archived: a live @ArchivedTasks link on the task, from whoever put it away (see archive below)
@@ -634,7 +636,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
       if (!w) throw new Say('@' + handleOf(body.workspace) + ' is not a workspace');
       if (N(w.creator) !== me.id && !me.admin) throw new Refuse('Only the maker of @' + w.handle + ' adds and removes its members');
       const [u] = await run(`SELECT u.id, u.handle FROM mench.users u WHERE lower(u.handle) = lower($1)
-        AND EXISTS (SELECT 1 FROM mench.links a WHERE a.type = $2 AND a.user_in = $3 AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL)`, [handleOf(body.handle), INCLUDE, ACTIVE]);
+        AND EXISTS (SELECT 1 FROM mench.links a WHERE a.type = $2 AND a.user_in = ANY($3::bigint[]) AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL)`, [handleOf(body.handle), INCLUDE, await members()]);
       if (!u) throw new Say('@' + handleOf(body.handle) + ' is not a member of Mench');
       const had = await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL`, [INCLUDE, w.id, u.id]);
       let chains = 0;
