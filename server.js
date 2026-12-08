@@ -112,7 +112,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { FeaturedApps: 30841, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { FeaturedApps: 30841, Notifications: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -145,6 +145,11 @@ async function hiddenTypes() {
   hiddenMemo = { key, set };
   return set;
 }
+// A hidden link is written with a random value of its own, kept off every page (Shervin, 7 December). A chain's hash is
+// made from its fields and the hash before it, and the newest hashes are public: without this, someone who reads them
+// could test a guess such as "this member just viewed that post" and the hash would say yes or no.
+const NOISE = /^\u2063[0-9a-f]{32}$/;
+const noise = async type => (await hiddenTypes()).has(Number(type)) ? '\u2063' + crypto.randomBytes(16).toString('hex') : null;
 let legendMemo = { key: '', data: null };
 const forestMemo = new Map();                                // the tree a home page opens on, until the pulse moves
 // A list of the ledger with what the composer needs to offer each entry: its handle to reference, its name, cover and first line.
@@ -159,6 +164,9 @@ async function aiList() {
 // data type it is placed under (a user under @DataTypes): a number, a date, a time, words. A setting under none is a switch,
 // on when it is referenced. The composer's guide shows a form's settings once that form is chosen.
 const FORM_SETTINGS = 42179, DATA_TYPES = 4592;
+// How many posts a post leads to, itself included: each post is visited once, however many paths lead to it, so posts
+// that lead back together cost no more than any others (following every path instead grows twice over at each such fork).
+const REACH = `WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.post_out FROM t JOIN mench.links l ON l.post_in = t.id AND l.type = ANY (ARRAY[$2]::bigint[]) AND l.post_out IS NOT NULL) SELECT count(*) AS n FROM t`;
 const settingsMemo = { key: '', data: null };
 // The apps a visitor is sent to sign in for: the ones the ledger lists under @RequireMemberApps that have a page of their own
 // here, by the address each has today, with the address of the sign-in page. Read again only when the ledger moves.
@@ -358,7 +366,7 @@ const APP_STATE = { feed: ['live', 'self', 'Posts from across Mench: For You, ra
   ideaduplicates: ['live', 'self', 'Posts with the same title'], ideaorphaned: ['live', 'self', 'Posts linked to no other post'], sourceduplicates: ['live', 'self', 'Users with the same name'], sourceorphaned: ['live', 'self', 'Users with no link and no post'], iconsearch: ['live', 'self', 'The icons users wear as covers, to search'],
   slide: ['waiting', '', WAIT.steps], timelimit: ['waiting', '', WAIT.steps], resetdiscoveries: ['waiting', '', WAIT.steps], syncaddfollower: ['waiting', '', WAIT.steps], snoozingsubscriber: ['waiting', '', WAIT.steps],
   matchpattern: ['waiting', '', WAIT.steps], cleanuppattern: ['waiting', '', WAIT.steps], guestlogin: ['waiting', '', WAIT.steps],
-  messenger: ['waiting', '', WAIT.send], eventreminder: ['waiting', '', WAIT.send], reports: ['waiting', '', WAIT.send], notificationlevel: ['waiting', '', WAIT.send], receivedsms: ['waiting', '', WAIT.send], messages: ['live', 'self', 'Direct and group messages: each a sealed post limited with ;@ to the members of its chat'], tasks: ['live', 'self', 'Your tasks by when they are due, with their workspaces, people, steps, comments and history'],
+  messenger: ['waiting', '', WAIT.send], eventreminder: ['waiting', '', WAIT.send], reports: ['waiting', '', WAIT.send], notificationlevel: ['waiting', '', WAIT.send], receivedsms: ['waiting', '', WAIT.send], messages: ['live', 'self', 'Direct and group messages: each a sealed post limited with ;@ to the members of its chat'], tasks: ['live', 'self', 'Your tasks by when they are due, with their workspaces, people, steps, comments and history'], notifications: ['live', 'self', 'What others did that concerns you: tasks, messages, mentions, replies and follows'],
   paypalinvoice: ['waiting', '', WAIT.pay], paypalwebhook: ['waiting', '', WAIT.pay],
   contacts: ['waiting', '', WAIT.power], emailimporter: ['waiting', '', WAIT.power], loginas: ['waiting', '', WAIT.power], sourcesearchreplace: ['waiting', '', WAIT.power], sourcerandomavatars: ['waiting', '', WAIT.power],
   chatgpt: ['waiting', '', WAIT.ai], claude: ['waiting', '', WAIT.ai], geminiai: ['waiting', '', WAIT.ai], grok: ['waiting', '', WAIT.ai], sora: ['waiting', '', WAIT.ai], allaiagents: ['waiting', '', WAIT.ai], prompt: ['waiting', '', WAIT.ai],
@@ -750,7 +758,7 @@ const api = {
     const nexts = quick ? [] : await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = $1 AND l.type = $2 ORDER BY l.num NULLS LAST, l.id`, [p.id, T.next, LIMITS]);
     const prev = quick ? [] : await q(`SELECT p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5 OR ${GRANTED('p', '$4')}) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine, admin]);
     const marks = (await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND type = $2 AND user_in = ANY($3)`, [p.id, T.mention, [T.single, T.multi, T.text, T.required, T.startUser]])).map(x => Number(x.user_in));
-    const [size] = quick ? [{ n: 0 }] : await q(`SELECT count(DISTINCT id) AS n FROM mench.tree($1, ARRAY[$2]::bigint[])`, [p.id, T.next]);
+    const [size] = quick ? [{ n: 0 }] : await q(REACH, [p.id, T.next]);
     const open = nexts.filter(n => n.open || n.granted || Number(n.creator) === mine || admin), shown = await present(open);
     // The post's own menu, as the ledger lays it out (@IdeationMenu): its entries, in its order, under their own names.
     //   @Quoted "Replies"      the posts that link to this one (its author and administrators: the ledger asks a superpower for it)
@@ -805,7 +813,7 @@ const api = {
       const ORDER = k.byNum ? `ORDER BY l.num NULLS LAST, l.id LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY l.id DESC LIMIT ${PER + 1}`;
       const page = rows => { list.more = rows.length > PER ? (k.byNum ? 'o' + (skip + PER) : String(rows[PER - 1].link ?? rows[PER - 1].id)) : null; return rows.slice(0, PER); };
       // a value on a link is the member's own (what they answered, a name they gave): read by its author and administrators only
-      const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, typeOf = r => viaOf(r.type) || { name: '' }, plain = v => seal.isSealed(v) || (!every && k.shape === 'views') ? '' : String(v || '').slice(0, 400);
+      const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, typeOf = r => viaOf(r.type) || { name: '' }, plain = v => seal.isSealed(v) || NOISE.test(v || '') || (!every && k.shape === 'views') ? '' : String(v || '').slice(0, 400);
       if (k.shape === 'replies') {                           // the posts that answer this one, as the posts they are, newest first
         list.posts = await leadsOf((await present(page(await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, l.id AS link, l.type AS via FROM ${k.from}${cut} ${ORDER}`, e.args)))).map(c => ({ ...c, pinned: false })), mine, admin);
       } else if (k.shape === 'references') {
@@ -1116,7 +1124,7 @@ const api = {
     const cut = (pick ? ` AND l.type = ${pick}` : '') + (!k.byNum && /^\d+$/.test(before || '') ? ` AND ${k.at} < ${before}` : '');
     const ORDER = k.byNum ? `ORDER BY l.num NULLS LAST, l.id DESC LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY ${k.at} DESC LIMIT ${PER + 1}`;
     const page = (rows, id) => { out.more = rows.length > PER ? (k.byNum ? 'o' + (skip + PER) : String(rows[PER - 1][id])) : null; return rows.slice(0, PER); };
-    const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, shown = v => seal.isSealed(v) ? '' : String(v || '').slice(0, 400);
+    const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, shown = v => seal.isSealed(v) || NOISE.test(v || '') ? '' : String(v || '').slice(0, 400);
     const typeOf = r => viaOf(r.type) || { name: '' };
     if (k.shape === 'posts') {
       out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open FROM ${k.from}${cut} ${ORDER}`, e.args), 'id'));
@@ -1163,7 +1171,7 @@ const api = {
     let example = null;
     try {
       const lead = (await api.feed(site)).posts.find(p => p.counts.next > 0 && !p.limited);
-      if (lead) example = { hashtag: lead.hashtag, title: lead.title, posts: Number((await q(`SELECT count(DISTINCT id) AS n FROM mench.tree($1, ARRAY[$2]::bigint[])`, [lead.id, T.next]))[0].n) };
+      if (lead) example = { hashtag: lead.hashtag, title: lead.title, posts: Number((await q(REACH, [lead.id, T.next]))[0].n) };
     } catch (e) { console.error('[about] ' + e.message); }
     const data = { chains: s.chains, users: s.users, posts: s.posts, links: s.links, voided: s.voided, last: s.last,
       tail: tail.reverse().map(r => ({ id: String(r.id), hash: r.hash })),
@@ -1515,7 +1523,11 @@ const api = {
     const rows = await q(`${m.sql} SELECT ${CARD} FROM mench.posts p WHERE p.id IN (SELECT id FROM msgs WHERE who = $4::bigint[])${at ? ' AND p.id < $5' : ''} ORDER BY p.id DESC LIMIT ${PER + 1}`, [...m.args, who, ...(at ? [at] : [])]);
     const page = rows.slice(0, PER), cards = (await present(page)).reverse(), people = await api.messageUsers(who);
     const todo = await born.idOf(q, 'todo'), tasky = new Set(todo && page.length ? (await q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1) AND user_in = $2 AND user_out IS NULL AND post_out IS NULL`, [page.map(r => r.id), todo])).map(r => String(r.post_in)) : []);      // a task sent to the chat: opened in the task app
-    return { key: who.filter(id => id !== me.id).map(id => people.get(id).handle).sort((a, b) => a.localeCompare(b)).join('+'), members: who.map(id => people.get(id)), me: me.id,
+    // read receipts: who else in the chat has seen the newest message, when it is the reader's own (each View Post of it)
+    const last = !at && cards.length ? cards[cards.length - 1] : null;
+    const seen = last && last.author.id === me.id ? (await q(`SELECT DISTINCT l.user_in FROM mench.links l WHERE l.type = $1 AND l.post_in = $2 AND l.user_in = ANY($3) AND l.user_out IS NULL AND l.post_out IS NULL`, [social.TYPE.seenPost, last.id, who.filter(id => id !== me.id)]))
+      .map(r => people.get(Number(r.user_in))).filter(Boolean).map(u => u.handle).sort((a, b) => a.localeCompare(b)) : [];
+    return { key: who.filter(id => id !== me.id).map(id => people.get(id).handle).sort((a, b) => a.localeCompare(b)).join('+'), members: who.map(id => people.get(id)), me: me.id, seen,
       messages: cards.map(c => ({ id: c.id, hashtag: c.hashtag, time: c.time, by: c.author, title: c.title, text: c.text, known: c.known, files: c.files, closed: c.closed, mine: c.author.id === me.id, task: tasky.has(String(c.id)) || undefined })),
       older: rows.length > PER ? String(page[page.length - 1].id) : null };
   },
@@ -2001,9 +2013,19 @@ async function contactOf(id, field) {
 const DEV = process.env.MENCH_DEV === '1' && !process.env.RENDER;      // on a developer's machine the code is printed instead of sent
 const sha = text => crypto.createHash('sha256').update(text).digest('hex');
 const sign = async text => crypto.createHmac('sha256', (await keys()).session).update(text).digest('base64url');
+// How long a sign-in lasts is the ledger's: the value on the link to @LoginCookieExpiryDays (377 days). Browsers keep a
+// cookie for 400 days at the most, and without a number on the ledger it is 30.
+async function cookieDays() {
+  try {
+    const id = await born.idOf(q, 'LoginCookieExpiryDays');
+    const [r] = id ? await q(`SELECT value FROM mench.links WHERE user_out = $1 AND user_in IS NOT NULL AND post_in IS NULL AND post_out IS NULL AND value ~ '^[0-9]{1,4}$' ORDER BY id DESC LIMIT 1`, [id]) : [];
+    const n = r ? Number(r.value) : 0;
+    return n >= 1 ? Math.min(n, 400) : 30;
+  } catch (e) { return 30; }
+}
 async function sessionCookie(userId) {
-  const body = userId + '.' + (Date.now() + 30 * 86400000);
-  return 'mench_session=' + body + '.' + await sign(body) + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000';
+  const days = await cookieDays(), body = userId + '.' + (Date.now() + days * 86400000);
+  return 'mench_session=' + body + '.' + await sign(body) + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + days * 86400;
 }
 async function whoIs(req) {
   const m = /(?:^|;\s*)mench_session=(\d+)\.(\d+)\.([A-Za-z0-9_-]+)/.exec(req.headers.cookie || '');
@@ -2164,7 +2186,7 @@ async function signup(site, body, ip) {
 const HELD = new Set([...Object.values(LEDGER), ...Object.values(WORDS), ...CHAIN_FIELD.keys(), ...Object.values(pub.KIND), ...Object.values(T), ...LIMITS, HOME.id, GUEST, ACTIVE, ANIMALS, EMAIL, PHONE, APPS_HOME, pub.POST, pub.VOID, pub.INCLUDE].filter(Boolean));
 const manage = require('./manage')({ pool, q, pub, seal, under, legend, freeHandle, holds: id => HELD.has(id), owns: (me, u) => tasks.ownsWorkspace(me, u),
   sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
-const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED });      // like, save, follow, subscribe, mute, block, report
+const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, noise });      // like, save, follow, subscribe, mute, block, report
 const ai = require('./ai')({ pool, q, pub, seal, keys, LIMITS, OPEN, log: m => console.log(m),
   media: { read: (...a) => media.read(...a), shrink: (...a) => media.shrink(...a), frames: (...a) => media.frames(...a) },      // made further down: asked for when an answer is written
   // a picture an AI made: kept like a member's, and written as a file user by the AI version that made it
@@ -2214,8 +2236,9 @@ function mayUpload(id, now = Date.now()) {
 // the file's name is its hash, so its address is the same, and the user with that cover is found instead of written.
 const FILE_KIND = { photo: 4260, video: 4258 };                // @Image and @Video
 const IS_FILE = `EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.user_out = u.id AND k.type = ${pub.INCLUDE} AND k.post_in IS NULL AND k.post_out IS NULL)`;
-const discover = require('./discover')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE: () => IS_FILE });      // walking a tree: start, next, skip, choose
+const discover = require('./discover')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE: () => IS_FILE, noise });      // walking a tree: start, next, skip, choose
 // the task manager: tasks are posts that reference @todo, their states links of the four types under @TaskStatus (tasks.js)
+const notify = require('./notify')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, noise, messageSql: (...a) => api.messageSql(...a), messageUsers: (...a) => api.messageUsers(...a) });      // what others did that concerns a member
 const tasks = require('./tasks')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), openSealed, seal, freeHandle,
   idsOf: born.idsOf, social, wake: (...a) => ai.wake(...a), ACTIVE });
 const sizeSaid = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
@@ -2572,6 +2595,10 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
+        if (url === '/api/notifications/opened') {                                  // the member opened @Notifications: what it lists is no longer new
+          if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
+          beat.at = 0; return json(res, 200, await notify.opened(site, me));
+        }
         if (url === '/api/tasks' || url.startsWith('/api/tasks/')) {                 // the task manager: a new task, a state set, a comment, a workspace, a member of one
           if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
           const verb = url.slice('/api/tasks'.length).replace(/^\//, '');
@@ -2658,6 +2685,7 @@ http.createServer(async (req, res) => {
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
         : name === 'messages' ? (me ? (rest[0] ? await api.conversation(site, me, rest[0], arg('before')) : await api.conversations(site, me)) : { signin: true })
         : name === 'tasks' ? (rest[0] ? await tasks.one(site, me, decodeURIComponent(rest[0])) : await tasks.list(site, me))
+        : name === 'notifications' ? (me ? (rest[0] === 'count' ? await notify.count(me) : await notify.list(site, me)) : { signin: true })
         : name === 'formsettings' ? await formSettings()
         : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'report' ? await api.report(site, rest[0], { post: arg('post'), q: arg('q') }, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me) : name === 'discover' ? await api.discover(site, rest.join('/'), me)
         : name === 'chains' ? await api.chains(site, me, arg)

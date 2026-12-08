@@ -42,7 +42,8 @@ const clean = (input, raw) => {
   return { v };
 };
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false' }) => {
+const QUIET = /^\u2063[0-9a-f]{32}$/;      // the random value a hidden link carries (see noise in server.js): not an answer
+module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false', noise = async () => null }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   const IS_OPEN = OPEN.replace('$L', '$2');
@@ -69,7 +70,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       if (t === TYPE.choose) { (d.picks = d.picks || []).includes(String(r.post_out)) || d.picks.push(String(r.post_out)); continue; }
       d.skipped = t === TYPE.skip;
       const v = String(r.value || '');
-      if (v && !sealed(v)) d.value = v; else delete d.value;
+      if (v && !sealed(v) && !QUIET.test(v)) d.value = v; else delete d.value;
       if (r.file) d.file = r.file; else delete d.file;
     }
     if (out.started && !out.done[String(root)]) out.done[String(root)] = {};
@@ -94,13 +95,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       if (!root || !post) throw new Say('That post no longer exists');
       for (const p of [root, post]) if (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin) throw new Refuse('That post is not open to you');
       const isRoot = String(root.id) === String(post.id);
-      if (!isRoot && !(await run(`SELECT 1 FROM mench.tree($1, ARRAY[$2]::bigint[]) t WHERE t.id = $3 LIMIT 1`, [root.id, TYPE.next, post.id])).length) throw new Say('That post is not part of this tree');
+      if (!isRoot && !(await run(`WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.post_out FROM t JOIN mench.links l ON l.post_in = t.id AND l.type = $2 AND l.post_out IS NOT NULL) SELECT 1 FROM t WHERE t.id = $3 LIMIT 1`, [root.id, TYPE.next, post.id])).length) throw new Say('That post is not part of this tree');
       const m = (await marksOf(run, [String(post.id)])).get(String(post.id)) || { input: null, required: false, pay: false };
       if (m.pay) throw new Say('This step takes a payment, and payments are not connected yet');
       const kids = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $3 AND l.post_in = $1 AND l.user_in IS NULL AND l.user_out IS NULL`, [post.id, LIMITS, TYPE.next]);
       const open = kids.filter(k => k.open || k.granted || N(k.creator) === me.id || me.admin);
       let chains = 0;
-      const add = async (type, c) => { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_post_in => $6, p_post_out => $7, p_value => $8)`, [site.id, me.id, type, me.id, c.user_out ?? null, c.post_in, c.post_out, c.value || null]); chains++; };
+      const add = async (type, c) => { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_post_in => $6, p_post_out => $7, p_value => $8)`, [site.id, me.id, type, me.id, c.user_out ?? null, c.post_in, c.post_out, c.value || await noise(type)]); chains++; };
       const gone = async ids => { for (const id of ids) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, id]); chains++; } };
 
       // what was answered
@@ -130,7 +131,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       // marked by Start already, and gets a link of its own only when it asked something.
       const had = await run(`SELECT id, type, value, user_out FROM mench.links WHERE type = ANY($1) AND user_in = $2 AND post_in = $3 AND post_out = $4 ORDER BY id`, [[TYPE.went, TYPE.skip], me.id, post.id, root.id]);
       const type = skipped ? TYPE.skip : TYPE.went, need = !isRoot || !!value || !!file || skipped;
-      const same = had.find(h => N(h.type) === type && String(h.value || '') === value && String(h.user_out || '') === String(file ? file.id : ''));
+      const same = had.find(h => N(h.type) === type && String(QUIET.test(h.value || '') ? '' : h.value || '') === value && String(h.user_out || '') === String(file ? file.id : ''));
       await gone(had.filter(h => h !== same || !need).map(h => h.id));
       if (need && !same) await add(type, { post_in: post.id, post_out: root.id, value, user_out: file ? file.id : null });
       // the picks: the ones no longer picked are voided, the new ones written

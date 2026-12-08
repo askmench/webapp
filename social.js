@@ -22,7 +22,7 @@ const PUBLIC_REPLIES = [TYPE.reply, TYPE.notes];              // the replies eve
 const MODERATORS = 12700, VOID = 44395;                       // @SuperpowerOfModeration: reports are limited to the users under it
 const N = Number;
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false' }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise = async () => null }) => {
   const { Say } = pub;
   class Refuse extends Say {}                                // not theirs to do: answered as 403
   async function write(work) {                               // one change: every check and every chain in one transaction, under the ledger's writer lock
@@ -47,8 +47,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false' }) => {
   const reported = new Map();                                // ten reports an hour
   const hiddenMemo = new Map();
 
-  const add = (run, site, me, type, c) => run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_post_in => $6, p_post_out => $7) AS id`,
-    [site.id, me.id, type, c.user_in ?? null, c.user_out ?? null, c.post_in ?? null, c.post_out ?? null]);
+  // a hidden type carries a random value, so its hash cannot be matched against a guess (see noise in server.js)
+  const add = async (run, site, me, type, c) => run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_post_in => $6, p_post_out => $7, p_value => $8) AS id`,
+    [site.id, me.id, type, c.user_in ?? null, c.user_out ?? null, c.post_in ?? null, c.post_out ?? null, await noise(type)]);
   const voidAll = async (run, site, me, ids) => { for (const id of ids) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, id]); return ids.length; };
   const IS_OPEN = OPEN.replace('$L', '$2');
 
@@ -81,8 +82,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false' }) => {
   }
 
   // Users were listed to a member as suggestions of who to follow: one "List User" link each, as the ledger shapes them
-  // (the member placed under the user listed, written by the member). Listed again within five minutes is the same showing.
-  // The suggestions read these back: a user shown twice and not followed gives way to another.
+  // (the member placed under the user listed, written by the member). Listed again within a day is the same showing
+  // (Shervin, 7 December: once a day, not every few minutes), so the ledger holds one a day for each person suggested.
+  // The suggestions read these back: a user shown on two days and not followed gives way to another.
   async function listed(site, me, body) {
     if (!me) throw new Refuse('Sign in first');
     const handles = [...new Set((Array.isArray(body.users) ? body.users : []).slice(0, 12).map(h => String(h).replace(/^@/, '').toLowerCase()).filter(h => /^[a-z0-9]{1,55}$/.test(h)))];
@@ -93,7 +95,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false' }) => {
       let chains = 0;
       for (const u of await run(`SELECT id FROM mench.users WHERE lower(handle) = ANY($1) AND id <> $2`, [handles, me.id])) {
         if ((await run(`SELECT 1 FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.user_out = $3 AND l.post_in IS NULL AND l.post_out IS NULL
-          AND EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = l.id AND c.time > now() - interval '5 minutes') LIMIT 1`, [TYPE.listedUser, u.id, me.id])).length) continue;
+          AND EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = l.id AND c.time > now() - interval '1 day') LIMIT 1`, [TYPE.listedUser, u.id, me.id])).length) continue;
         await add(run, site, me, TYPE.listedUser, { user_in: u.id, user_out: me.id }); chains++;
       }
       return { ok: true, chains };

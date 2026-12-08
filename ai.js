@@ -524,6 +524,10 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
   async function wake(site, me, post) {
     const t = await pub.types(q), kinds = t.kinds.find(k => k.key === MENTION_KIND).types.map(x => x.id), all = await apps();
     const refs = (await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND type = ANY($2) AND user_out IS NULL`, [post.id, kinds])).map(r => N(r.user_in));
+    // A reply to a post an AI wrote is asked of that AI as if it were referenced (Shervin, 7 December): the version that
+    // wrote it, or the app. As with any reference, only when the member who replies has that AI connected with their own key.
+    for (const r of await q(`SELECT DISTINCT o.creator FROM mench.links l JOIN mench.posts o ON o.id = l.post_out WHERE l.post_in = $1 AND l.type = ANY($2) AND l.user_in IS NULL AND l.user_out IS NULL`, [post.id, [31834, 42337, 1734047]]))
+      if (!refs.includes(N(r.creator))) refs.push(N(r.creator));
     if (!refs.length) return [];
     const [p] = await q(`SELECT p.id, p.hashtag, p.body, p.creator FROM mench.posts p WHERE p.id = $1`, [post.id]);
     if (!p || N(p.creator) !== me.id) return [];

@@ -21,9 +21,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage' };
+  const APP_VIEWS = { notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
@@ -193,6 +193,7 @@
       + (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(r.key)) + '?before=' + esc(r.older) + '">Earlier messages</a></p>' : '')
       + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(r.key)) + '">The latest messages</a></p>' : '')
       + (r.messages.length ? '<ol class="msgs">' + r.messages.map(msg).join('') + '</ol>' : '<p class="dim chatfirst">Nothing here yet. Write the first message.</p>')
+      + (r.seen && r.seen.length ? '<p class="msgseen">' + icon('check') + (group ? 'Seen by ' + r.seen.map(h => '@' + esc(h)).join(', ') : 'Seen') + '</p>' : '')
       + '<form class="chatsend" data-chatsend="' + esc(r.key) + '"><div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="A photo or a video" aria-label="Add a photo or a video">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>'
       + '<textarea id="chatbox" rows="1" placeholder="A message" aria-label="A message to ' + esc(others.length ? people(others) : 'yourself') + '"></textarea><button class="btn small">Send</button></div><p class="dim" data-msg aria-live="polite"></p></form>';
   }
@@ -3740,6 +3741,39 @@
     return appHead('feed') + bar + body;
   };
   views.tasks = tasksView;
+  /* ---------- Notifications (@Notifications) ----------
+     What others did that concerns the member, as the ledger holds it: tasks that name them, messages, mentions, replies to
+     their posts, new followers. Opening the page marks them seen (a View User of @Notifications); the bell counts the rest. */
+  let bellAt = 0;
+  async function bell(force) {
+    if (!ME) return;
+    if (!force && Date.now() - bellAt < 4000) return;
+    bellAt = Date.now();
+    const r = await ask('/api/notifications/count').catch(() => null), n = r && r.unread ? r.unread : 0;
+    document.querySelectorAll('[data-nbadge]').forEach(b => { b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n); });
+    document.querySelectorAll('a[href="' + urlOf('notifications') + '"]').forEach(a => a.setAttribute('aria-label', W('Notifications') + (n ? ', ' + n + ' new' : '')));
+  }
+  views.notifications = async () => {
+    if (!ME) return signInFirst();
+    document.title = W('Notifications') + ' | ' + SITE.name;
+    const r = await get('/api/notifications');
+    if (!r || !r.items) return appHead('Notifications') + empty('Notifications could not be read', 'Try again in a moment.');
+    ready = () => { if (r.unread) post('/api/notifications/opened', {}).then(() => bell(true)).catch(() => {}); };
+    const who = u => u ? '<b>' + esc(u.name || u.handle) + '</b>' : 'Someone';
+    const titled = c => c ? (c.closed ? '#' + esc(c.hashtag) : esc(c.title || '#' + c.hashtag)) : '';
+    const line = x => {
+      const [ic, says, href] = x.kind === 'task' ? ['list-check', who(x.by) + ' gave you a task', urlOf('tasks') + '?task=' + encodeURIComponent(x.post.hashtag)]
+        : x.kind === 'message' ? ['comment', who(x.by) + ' sent you a message' + (x.more ? ' <span class="dim">and ' + x.more + ' more</span>' : ''), x.chat ? chatHref(x.chat) : '/' + x.post.hashtag]
+        : x.kind === 'reply' ? ['share', who(x.by) + ' replied to ' + (x.yours ? '<i>' + titled(x.yours) + '</i>' : 'your post'), '/' + x.post.hashtag]
+        : x.kind === 'follow' ? ['user', who(x.by) + ' followed you', '/@' + x.by.handle]
+        : ['at', who(x.by) + ' mentioned you', '/' + x.post.hashtag];
+      const quote = x.post && x.kind !== 'follow' ? '<span class="ntext">' + titled(x.post) + '</span>' : '';
+      return '<li' + (x.fresh ? ' class="fresh"' : '') + '><a href="' + esc(href) + '"><span class="nic">' + icon(ic) + '</span>' + (x.by ? avatar(x.by) : '')
+        + '<span class="nmid"><span>' + says + '</span>' + quote + '</span><span class="dim nwhen">' + (x.at ? ago(x.at) : '') + '</span></a></li>';
+    };
+    return appHead('Notifications') + (r.items.length ? '<ul class="notes">' + r.items.map(line).join('') + '</ul>'
+      : empty('Nothing yet', 'When someone gives you a task, messages you, mentions you, replies to your posts or follows you, it shows here.'));
+  };
   views.saved = async () => {
     if (!ME) return signInFirst();
     document.title = W('saved') + ' | ' + SITE.name;
@@ -3766,20 +3800,21 @@
   // The menu has no Home: the logo at its top leads there, and on the home page itself the logo steps aside for the page's own.
   // Every entry stands for a user on the ledger and is named, drawn and addressed by it: Search is @Search, the stats page
   // is @stats, leaving is @logout. [the page in this code, the user on the ledger, an icon of the small free set]
-  const NAV = [['explore', 'Search', 'search'], ['feed', 'feed', 'home'], ['messages', 'Messages', 'comment'], ['saved', 'saved', 'bookmark'], ['tasks', 'tasks', 'check'], ['apps', 'apps', 'grid']];      // the stats are an app among the others (Shervin, 7 December)
+  const NAV = [['explore', 'Search', 'search'], ['feed', 'feed', 'home'], ['notifications', 'Notifications', 'bell'], ['messages', 'Messages', 'comment'], ['saved', 'saved', 'bookmark'], ['tasks', 'tasks', 'check'], ['apps', 'apps', 'grid']];      // the stats are an app among the others (Shervin, 7 December)
   const OUT = ['logout', 'logout', 'arrow-left'];
   function chrome(name) {
     const hrefOf = e => e[0].startsWith('/') ? e[0] : urlOf(e[0]);
     const cur = e => e[0] === name ? ' aria-current="page"' : '';
-    const label = e => e[1] ? W(e[1]) : e[3], draw = e => e[4] || (e[1] ? pic(e[1], e[2]) : icon(e[2]));
+    const label = e => e[1] ? W(e[1]) : e[3], draw = e => (e[4] || (e[1] ? pic(e[1], e[2]) : icon(e[2]))) + (e[0] === 'notifications' ? '<i class="nbadge" data-nbadge hidden></i>' : '');
     // a visitor is offered only what a visitor can use: Search, the stats and the apps. The rest, and the way out, come with signing in.
     const mine = ME ? ['/@' + ME.handle, '', 'user', ME.name || ME.handle] : null;
-    const all = ME ? [...NAV, mine] : NAV.filter(x => x[0] !== 'saved' && x[0] !== 'messages' && x[0] !== 'tasks');
+    const all = ME ? [...NAV, mine] : NAV.filter(x => x[0] !== 'saved' && x[0] !== 'messages' && x[0] !== 'tasks' && x[0] !== 'notifications');
     document.body.classList.toggle('at-home', name === 'home');
     document.body.classList.toggle('wide', name === 'sheet' || name === 'names' || name === 'tasks');   // a sheet, and the task list, take all the room beside the menu
     $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + cur(e) + '>' + draw(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
-    $('tabbar').innerHTML = (ME ? [...NAV, mine] : [...all, ['login', 'login', 'user']]).map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + '>' + draw(e) + '</a>').join('');
+    $('tabbar').innerHTML = (ME ? [...NAV.filter(x => x[0] !== 'saved'), mine] : [...all, ['login', 'login', 'user']]).map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + '>' + draw(e) + '</a>').join('');
     if (!sug.all) sugLoad(); else sugDraw();
+    bell();
     $('postbtn').innerHTML = ME ? pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span>' : pic('login', 'user') + '<span>' + esc(W('login')) + '</span>';      // the one big button: write when signed in, sign in when not
     $('postbtn').href = ME ? '#' : urlOf('login'); $('postbtn').toggleAttribute('data-compose', !!ME);      // signed in, it opens the composer over the page; it has no page of its own
     $('postbtn').setAttribute('aria-label', ME ? W('NewIdea') : W('login'));
@@ -3814,10 +3849,11 @@
      A post is seen when at least half of it (or half the screen, for a tall one) is on screen. At that moment, together,
      its videos start, muted, and a member's View Post is written to the ledger (the server keeps it to one per half hour
      per post). Leaving the screen pauses them; a video the reader paused stays paused. Asked for less motion, the videos
-     wait for a press, and the view is still written. Messages play their videos the same way but write no view. */
+     wait for a press, and the view is still written. A message from someone else counts the same way, while the page is in
+     front: that view is the read receipt its sender sees (Shervin, 7 December). The reader's own messages write none. */
   const inView = (() => {
     const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches, told = new Map();
-    const keyOf = el => el.dataset.view || (el.matches('article.post[data-go]') ? el.dataset.go.slice(1) : '');
+    const keyOf = el => el.dataset.view || (el.matches('article.post[data-go]') ? el.dataset.go.slice(1) : el.matches('li.msg:not(.own)') && !document.hidden ? el.dataset.mid : '');
     const vids = el => [...el.querySelectorAll('video')].filter(v => !v.closest('article.post') || v.closest('article.post') === el || !el.matches('article.post'))
       .filter(v => !v.closest('.glance, .peek, dialog'));
     const io = new IntersectionObserver(es => es.forEach(e => {
@@ -3895,7 +3931,7 @@
       const p = await ask('/api/pulse');
       if (!p) return;
       if (!pulseSeen) { pulseSeen = p.v; return; }
-      if (p.v !== pulseSeen) { pulseSeen = p.v; stale = true; }
+      if (p.v !== pulseSeen) { pulseSeen = p.v; stale = true; bell(); }
       if (!stale || pressed || window.getSelection().toString() || (fx.box && fx.box.open)) return;     // nothing new, or someone is busy, or the page is out of sight under a walk: the next beat tries again
       const [name, arg] = route(), mine = turn;
       const [site, me, legend] = await Promise.all([ask('/site.json'), ask('/api/me'), ask('/api/legend')]);

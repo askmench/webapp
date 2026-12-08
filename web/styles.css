@@ -1601,3 +1601,23 @@ dialog.wr.tdlg { width: min(760px, calc(100vw - 16px)); }
 .stats .leaf .st:not(:only-child) { padding-right: 0; }
 .stats .leaf .stgo { box-sizing: border-box; width: var(--stend); padding: 6px 16px 6px 0; text-align: right; }
 @media (max-width: 560px) { .stats { --stn: 5.4em; --stp: 4em; } .stats.stadm { --stend: 40px; } .stats .leaf .stgo { padding-right: 12px; } }
+/* read receipts: under the reader's own newest message, once the others in the chat have seen it */
+.msgseen { display: flex; justify-content: flex-end; align-items: center; gap: 5px; margin: 0; padding: 0 16px 8px; font-size: 12.5px; color: var(--muted); }
+.msgseen .ic { width: 12px; height: 12px; }
+
+/* ---------- notifications: the app @Notifications, and the count on its bell ---------- */
+#nav a, #tabbar a { position: relative; }
+.nbadge { position: absolute; top: 4px; left: 26px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--red, #e0245e); color: #fff; font: 700 11px/18px system-ui, sans-serif; font-style: normal; text-align: center; box-sizing: border-box; }
+.nbadge[hidden] { display: none; }
+#tabbar .nbadge { top: 2px; left: 50%; margin-left: 4px; }
+.notes { list-style: none; margin: 0; padding: 0; }
+.notes li { border-bottom: 1px solid var(--line); }
+.notes li.fresh { background: color-mix(in srgb, var(--blue) 7%, transparent); }
+.notes a { display: grid; grid-template-columns: 28px 36px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 12px 16px; }
+.notes a:hover { background: var(--soft); }
+.notes .nic { color: var(--muted); padding-top: 8px; text-align: center; }
+.notes li.fresh .nic { color: var(--blue); }
+.notes .av { width: 36px; height: 36px; }
+.notes .nmid { display: grid; gap: 2px; min-width: 0; padding-top: 2px; }
+.notes .ntext { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notes .nwhen { padding-top: 2px; font-size: 13px; }
