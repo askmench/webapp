@@ -1735,10 +1735,10 @@
     const mark = (f.required ? '<span class="dpm" title="' + esc(W('Required')) + '" aria-label="' + esc(W('Required')) + '">' + pic('Required', 'check') + '</span>' : '') + (f.locked ? '<span class="dpm">' + icon('lock') + '</span>' : '');
     const head = '<div class="dph"><span class="dpn" data-glance="@' + esc(f.handle) + '">' + coverIcon(f.cover) + '<b>' + esc(f.name) + '</b></span>' + mark + '</div>' + (f.about ? '<small>' + esc(f.about) + '</small>' : '');
     const body = f.kind === 'choice' ? '<div class="dpo' + (f.options.length > 12 ? ' many' : '') + '" role="' + (f.multi ? 'group' : 'radiogroup') + '" aria-label="' + esc(f.name) + '">'
-        + f.options.map(o => '<label' + (o.about ? ' title="' + esc(o.about) + '"' : '') + '><input type="' + (f.multi ? 'checkbox' : 'radio') + '" name="dp' + f.id + '" value="' + o.id + '"' + (o.on ? ' checked data-was' : '') + (f.locked ? ' disabled' : '') + '><span>' + coverIcon(o.cover) + esc(o.name) + '</span></label>').join('') + '</div>'
+        + f.options.map(o => '<label' + (o.about ? ' title="' + esc(o.about) + '"' : '') + '><input type="' + (f.multi ? 'checkbox' : 'radio') + '" name="dp' + f.id + '" value="' + o.id + '"' + (LOOKS[String(o.handle || '').toLowerCase()] !== undefined ? ' data-look="' + LOOKS[String(o.handle).toLowerCase()] + '"' : '') + (o.on ? ' checked data-was' : '') + (f.locked ? ' disabled' : '') + '><span>' + coverIcon(o.cover) + esc(o.name) + '</span></label>').join('') + '</div>'
       : f.kind === 'flag' ? '<label class="dpo one"><input type="checkbox" data-dpflag' + (f.on ? ' checked data-was' : '') + (f.locked ? ' disabled' : '') + '><span>' + coverIcon(f.cover) + esc(f.name) + '</span></label>'
       : (f.values.length ? f.values : [{ link: '', value: '' }]).map(v => dpBox(f, v)).join('');
-    return '<div class="dpf" data-dpf="' + f.id + '" data-kind="' + f.kind + '"' + (f.multi ? ' data-multi' : '') + (f.required ? ' data-required' : '') + '>' + (f.kind === 'flag' ? '' : head) + body + '</div>';
+    return '<div class="dpf" data-dpf="' + f.id + '" data-dph="' + esc(f.handle) + '" data-kind="' + f.kind + '"' + (f.multi ? ' data-multi' : '') + (f.required ? ' data-required' : '') + '>' + (f.kind === 'flag' ? '' : head) + body + '</div>';
   };
   const dpDone = f => f.kind === 'choice' ? f.options.some(o => o.on) : !!f.on;
   const dpHtml = p => !p || !p.profiles.length ? '' : '<div class="dps">' + p.profiles.map(x => x.universal ? x.fields.map(dpField).join('')
@@ -4149,22 +4149,30 @@
   const stored = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const foldKey = name => 'mench.fold.' + (OWN_MENU.has(name) ? 'apps' : 'pages');
   const folded = name => { const v = stored(foldKey(name)); return v === null ? OWN_MENU.has(name) : v === '1'; };
-  const THEMES = [['', 'desktop', 'Device'], ['light', 'sun', 'Light'], ['dark', 'moon', 'Dark']];
-  const themeOf = () => THEMES.find(t => t[0] === (stored('mench.theme') || '')) || THEMES[0];
+  /* Appearance is a field of every member's profile (Shervin, 8 December): Device (the default), Light or Dark. The page
+     wears the member's choice; choosing in the User Editor shows it at once, and Save keeps it. A visitor's page is as
+     their device is set. The choice is also kept in this browser, so the next visit opens in it before anything loads. */
+  const LOOKS = { appearancedevice: '', appearancelight: 'light', appearancedark: 'dark' };
+  let lookTry = null;                                                      // a look being tried in the editor, not saved yet
+  function lookSet(t) {
+    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+  }
+  function lookOwn() {
+    if (lookTry !== null) return;
+    const t = ME ? (ME.appearance || '') : '';
+    lookSet(t); store('mench.theme', t || null);
+  }
+  document.addEventListener('change', e => { const r = e.target; if (!r.matches || !r.matches('[data-dph="Appearance"] input[data-look]') || !r.checked) return; lookTry = r.dataset.look; lookSet(lookTry); });
+  document.addEventListener('close', e => { if (lookTry === null || !e.target.matches || !e.target.matches('dialog')) return; lookTry = null; setTimeout(async () => { const r = await get('/api/me').catch(() => null); if (r) ME = r.user; lookOwn(); }, 300); }, true);
   function tools() {
     let box = document.querySelector('.railtools');
     if (!box) { box = document.createElement('div'); box.className = 'railtools'; ($('userbtn') || $('postbtn')).after(box); }
-    const f = document.body.classList.contains('folded'), t = themeOf(), next = THEMES[(THEMES.indexOf(t) + 1) % THEMES.length];
-    const say = 'Appearance: ' + t[2] + (t[0] ? '' : ' (as this device is set)') + '. Press for ' + next[2];
-    box.innerHTML = '<button type="button" data-themes title="' + esc(say) + '" aria-label="' + esc(say) + '">' + icon(t[1]) + '<span>' + esc(t[2]) + '</span></button>'
-      + '<button type="button" data-fold aria-expanded="' + !f + '" aria-label="' + (f ? 'Open the menu' : 'Fold the menu to its icons') + '" title="' + (f ? 'Open the menu' : 'Fold the menu to its icons') + '">' + icon(f ? 'chevron-right' : 'chevron-left') + '<span>Fold the menu</span></button>';
-    const head = document.querySelector('.mhead');
-    if (head) { let m = head.querySelector('.mtheme'); if (!m) { m = document.createElement('button'); m.type = 'button'; m.className = 'mtheme'; m.setAttribute('data-themes', ''); head.appendChild(m); } m.innerHTML = icon(t[1]); m.setAttribute('aria-label', say); m.title = say; }
+    const f = document.body.classList.contains('folded');
+    box.innerHTML = '<button type="button" data-fold aria-expanded="' + !f + '" aria-label="' + (f ? 'Open the menu' : 'Fold the menu to its icons') + '" title="' + (f ? 'Open the menu' : 'Fold the menu to its icons') + '">' + icon(f ? 'chevron-right' : 'chevron-left') + '<span>Fold the menu</span></button>';
+    const old = document.querySelector('.mhead .mtheme'); if (old) old.remove();      // Appearance is in the member's profile now
   }
   document.addEventListener('click', e => {
     if (e.target.closest('[data-fold]')) { const f = !document.body.classList.contains('folded'); store(foldKey(chromeAt), f ? '1' : '0'); document.body.classList.toggle('folded', f); tools(); if (!f) sugDraw(); return; }
-    if (e.target.closest('[data-themes]')) { const t = themeOf(), next = THEMES[(THEMES.indexOf(t) + 1) % THEMES.length]; store('mench.theme', next[0] || null);
-      if (next[0]) document.documentElement.dataset.theme = next[0]; else delete document.documentElement.dataset.theme; tools(); }
   });
   function chrome(name) {
     const hrefOf = e => e[0].startsWith('/') ? e[0] : urlOf(e[0]);
@@ -4179,12 +4187,15 @@
     const menu = [...NAV.filter(e => !hide.has(bornOf(e))), ...added];
     const all = ME ? [...menu, mine] : menu.filter(x => x[0] !== 'saved' && x[0] !== 'messages' && x[0] !== 'tasks' && x[0] !== 'notifications');
     document.body.classList.toggle('at-home', name === 'home');
-    document.body.classList.toggle('wide', name === 'sheet' || name === 'names' || name === 'tasks' || name === 'calendar' || name === 'messages');   // a sheet, and the task list, take all the room beside the menu
+    // Every page keeps the site's one width, so nothing moves left or right from page to page (Shervin, 8 December). Only a
+    // sheet takes the whole screen, over everything, with its back arrow to return; Focus is a window over the page.
+    document.body.classList.remove('wide');
+    document.body.classList.toggle('full', name === 'sheet');
     $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + cur(e) + '>' + draw(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
     $('tabbar').innerHTML = (ME ? [...menu.filter(x => x[0] !== 'saved').slice(0, 6), mine] : [...all, ['login', 'login', 'user']]).map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + '>' + draw(e) + '</a>').join('');
     if (!sug.all) sugLoad(); else sugDraw();
     bell();
-    chromeAt = name; document.body.classList.toggle('folded', folded(name)); tools();
+    chromeAt = name; document.body.classList.toggle('folded', folded(name)); tools(); lookOwn();
     $('postbtn').innerHTML = ME ? pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span>' : pic('login', 'user') + '<span>' + esc(W('login')) + '</span>';      // the one big button: write when signed in, sign in when not
     $('postbtn').href = ME ? '#' : urlOf('login'); $('postbtn').toggleAttribute('data-compose', !!ME);      // signed in, it opens the composer over the page; it has no page of its own
     $('postbtn').setAttribute('aria-label', ME ? W('NewIdea') : W('login'));

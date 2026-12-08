@@ -233,6 +233,12 @@ async function orderSave(site, me, body) {
   console.log('[order] @' + u.handle + ': ' + (body.reset ? 'order reset' : 'put in order') + ' by @' + me.handle + ', ' + want.length + ' links written again');
   return { ok: true, chains: want.length };
 }
+// The member's Appearance (a field of their profile): 'light', 'dark', or '' for as the device is set
+async function appearanceOf(uid) {
+  const [r] = await q(`SELECT ${born.BORN('o')} AS b FROM mench.links l JOIN mench.users o ON o.id = l.user_in WHERE l.user_out = $1 AND l.type = ANY($2::bigint[]) AND l.post_in IS NULL AND l.post_out IS NULL
+    AND ${born.BORN('o')} IN ('appearancelight', 'appearancedark', 'appearancedevice') ORDER BY l.id DESC LIMIT 1`, [uid, [pub.INCLUDE, 41011]]);
+  return r ? (r.b === 'appearancelight' ? 'light' : r.b === 'appearancedark' ? 'dark' : '') : '';
+}
 const gateMemo = { key: '', data: null };
 async function gates() {
   const key = await pulse();
@@ -2948,7 +2954,7 @@ http.createServer(async (req, res) => {
           return json(res, 200, { ok: r.ok, error: r.error, fresh: r.fresh, ticket: r.ticket, suggest: r.suggest, handle: r.handle });
         } catch (e) { console.error('[sign-in] ' + quiet(e)); return json(res, 503, { ok: false, error: 'Sign-in is not available right now. Try again in a few minutes' }); }
       }
-      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, menu: await menuOf(me.id).catch(() => ({ hide: [], add: [] })) } : me });
+      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, menu: await menuOf(me.id).catch(() => ({ hide: [], add: [] })), appearance: await appearanceOf(me.id).catch(() => '') } : me });
       if (url === '/api/legend') return json(res, 200, await legend());
       if ((url === '/api/search' || url === '/api/suggest') && !mayLook(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim())) return json(res, 429, { error: 'Too many searches. Try again in a minute' });
       const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);

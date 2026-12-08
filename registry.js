@@ -153,6 +153,12 @@ const USAGE = [
   { handle: 'tasks', name: 'Tasks', cover: 'far fa-list-check', by: 'Shervin',
     bio: 'Your tasks: every post that references @todo and you, or a workspace of yours, by when it is due. Open one for its steps, its comments and its history.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  // Appearance, a field every user has (Shervin, 8 December): light, dark, or as the device is set. A choice of one; the
+  // answer is the member placed under the option, and none at all is Device.
+  { handle: 'Appearance', name: 'Appearance', cover: 'far fa-circle-half-stroke', by: 'Shervin', bio: 'How the site looks to you: as your device is set, light, or dark.', under: ['UniversalDynamicInputs', 'DynamicInputField', 'SingleChoiceSources'] },
+  { handle: 'AppearanceDevice', name: 'Device', cover: 'far fa-desktop', by: 'Shervin', bio: 'Light or dark, as the device is set. Where nothing is chosen, this is it.', under: [['Appearance', 1]] },
+  { handle: 'AppearanceLight', name: 'Light', cover: 'far fa-sun', by: 'Shervin', bio: 'Always light.', under: [['Appearance', 2]] },
+  { handle: 'AppearanceDark', name: 'Dark', cover: 'far fa-moon', by: 'Shervin', bio: 'Always dark.', under: [['Appearance', 3]] },
   { handle: 'PendingTasks', name: 'TODO', cover: 'far fa-list-check', by: 'Shervin', bio: 'The tasks still to do: Pending and Working.', under: [['tasks', 1]] },
   { handle: 'CompletedTasks', name: 'DONE', cover: 'far fa-circle-check', by: 'Shervin', bio: 'The tasks that are done with, the latest first: Finished, and Cancelled.', under: [['tasks', 2]] },
   { handle: 'ArchivedTasks', name: 'Archived', cover: 'far fa-box-archive', by: 'Shervin', bio: 'Tasks put away: no longer in TODO or DONE. A link of this type, from the member who put the task away, at the task; taken back, it is voided.', under: [['tasks', 3], ['Views', 25]] },
@@ -281,7 +287,7 @@ const ARRANGE = [['SourceLoadingOrder', ['Followers', 'Followings'], ['posts', '
 // Users the ledger held already that the site serves a page or an address for: each is listed under @apps, once, so the
 // page it stands for is an app like the others. [the list, the user to place under it]
 // A third name is who asked for it: the link is then written as that user (Shervin, 7 December: Tasks among the featured apps).
-const PLACE = [['RequireMemberApps', 'calendar', 'Shervin'], ['InputsNothing', 'calendar', 'Shervin'], ['apps', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media'], ['FeaturedApps', 'tasks', 'Shervin'], ['RequireMemberApps', 'Messages', 'Shervin']];
+const PLACE = [['DynamicInputField', 'Appearance', 'Shervin'], ['RequireMemberApps', 'calendar', 'Shervin'], ['InputsNothing', 'calendar', 'Shervin'], ['apps', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media'], ['FeaturedApps', 'tasks', 'Shervin'], ['RequireMemberApps', 'Messages', 'Shervin']];
 
 // The first line of every version of every user that was ever written: "@handle". A handle found here has been held by
 // someone, whatever became of it since, so it is not made again.
