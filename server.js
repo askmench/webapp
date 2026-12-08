@@ -112,7 +112,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { HiddenTransaction: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, PageNotFound: 14563, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -285,6 +285,8 @@ async function present(rows) {
   });
 }
 const shapeOut = x => x && { min: x.min, max: x.max, dmin: x.dmin, dmax: x.dmax, more: x.more };
+let feedPool = { at: 0, rows: null };                         // the posts the feed may show, with their worth: see api.timeline
+const feedOrders = new Map();                                // one reading of For You: its order, kept so the batches that follow agree with the first
 let typeTree = null;                                         // the last type tree read, for labelling a link without another round trip
 const viaOf = id => { const t = typeTree && typeTree.byId.get(Number(id)); return t ? { name: t.name, mark: t.prefix === null ? '' : t.prefix + t.sign } : undefined; };
 const CARD = `p.id, p.hashtag, p.body, p.creator, p.stats, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time,
@@ -300,7 +302,7 @@ const INPUTS = { 42922: '', 42905: 'user', 42911: 'post', 44329: 'post post', 44
 const APP_OPEN = { doc: '/doc/{post}', json: '/json/{post}', list: '/list/{post}', sheet: '/sheet/{post}', tree: '/{post}', treemap: 'map:{post}', up: '/@{user}?tab={Followings}', community: '/@{user}?tab={Followers}' };
 const APPS_HOME = 6287, WAIT = { steps: 'Waits for recording a reader\'s steps and answers', send: 'Waits for scheduled sending by email and text', pay: 'Waits for PayPal',
   power: 'Waits for superpowers, since it opens or changes private values', ai: 'Waits for a key from the AI provider', new: 'Registered on the old ledger without a page of its own' };
-const APP_STATE = { aiusage: ['live', 'self', 'The tokens and cost of your AI answers, by app, version and month'], whotofollow: ['live', 'self', 'Who to follow, starting with the AI apps: at the foot of the menu, and on a page of its own'], namesearch: ['live', 'self', 'Whether a name is taken, as a handle and as a hashtag, while you type'], home: ['live', '/'], login: ['live', 'self'], logout: ['live', '', 'Sign out, on your profile'], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', 'Mench explained on one page'], ideation: ['live', '', 'Writing and editing posts, in a window over any page'], search: ['live', 'self', 'People and posts, while you type'], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', 'Signs a member in to an app beside Mench'], media: ['live', '', 'Where a photo or a video is read from when the file store keeps its files closed'],
+const APP_STATE = { feed: ['live', 'self', 'Posts from across Mench: For You, ranked for each reader, and Following'], aiusage: ['live', 'self', 'The tokens and cost of your AI answers, by app, version and month'], whotofollow: ['live', 'self', 'Who to follow, starting with the AI apps: at the foot of the menu, and on a page of its own'], namesearch: ['live', 'self', 'Whether a name is taken, as a handle and as a hashtag, while you type'], home: ['live', '/'], login: ['live', 'self'], logout: ['live', '', 'Sign out, on your profile'], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', 'Mench explained on one page'], ideation: ['live', '', 'Writing and editing posts, in a window over any page'], search: ['live', 'self', 'People and posts, while you type'], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', 'Signs a member in to an app beside Mench'], media: ['live', '', 'Where a photo or a video is read from when the file store keeps its files closed'],
   history: ['live', 'self', 'Every chain, newest first, with filters and orders (administrators)'], ideachains: ['live', '@history'], chainusertype: ['live', '@stats', 'Every type with its count'], chainhash: ['live', '@history', 'Every hash is re-checked at each start'],
   json: ['live', '', 'A post\'s whole sequence as JSON, at its address followed by a hashtag'], doc: ['live', '', 'A post\'s whole sequence as one document, at its address followed by a hashtag'], playing: ['live', '', 'The lists on every profile'], checkmy: ['live', '', 'Your own links, under Following on your profile'],
   up: ['live', '', 'Following, on a profile'], community: ['live', '', 'Followers, on a profile'], communities: ['live', '', 'Followers, on a profile'], step: ['live', '', 'A post\'s page, and the walk through its tree with one post on the screen'],
@@ -810,6 +812,123 @@ const api = {
     const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, l.id AS link FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
       WHERE l.type = $3 AND l.user_in = $1 AND l.user_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1')})${cut} ORDER BY l.id DESC LIMIT ${PER + 1}`, [me.id, LIMITS, T.save, ADMINS.has(me.id)]);
     return { shape: 'posts', posts: await present(rows.slice(0, PER)), rows: [], more: rows.length > PER ? String(rows[PER - 1].link) : null };
+  },
+  // The feed (@feed): posts from across the ledger, one after another, in the two lists the ledger places under it.
+  //
+  // For You is ranked for the reader from what the ledger itself holds; no outside service and no AI is asked.
+  //   What may be shown: an open post that stands on its own, so not an answer to another post, and not a step inside
+  //   its author's own sequence (the post that starts the sequence stands for it).
+  //   Its score: how people responded (likes, saves and replies, and how many of those who saw it did so), how new it is
+  //   (it fades over days, never to nothing, so an old post people valued still shows), a little more for a photo, a
+  //   video or a sequence to walk. For a member: more for an author they follow, for an author the people they follow
+  //   follow or whose posts they acted on, and for a post the people they follow liked or saved; far less for a post
+  //   they have already seen, so the feed moves on as it is read; nothing from anyone they muted or blocked, or who
+  //   blocked them, and nothing of their own.
+  //   The order: best first, but an author who was just shown counts for less, so creators mix, and every sixth place
+  //   goes to a post few have seen yet, so anyone's post gets its chance. A little chance is in every score: opening
+  //   the feed again gives another order, while one reading (its seed) keeps its order from batch to batch.
+  // Following is the posts of the users the member follows, newest first, by the same rule of what may be shown.
+  //
+  // A post shown here is a card like any other on the site: when it comes on screen the page writes the member's View
+  // Post (see social.seen), the same chain a post's own page and a walk write, so a post's views add up wherever it was seen.
+  async timeline(site, me, arg) {
+    const { words, perPage: PER } = await legend(), N = Number;
+    const feedUser = words.feed, listed = feedUser ? (await under(feedUser.id)).map(x => x.id) : [];
+    const tabs = [['foryou', words.foryou], ['following', words.following]].filter(t => t[1])
+      .sort((a, b) => (listed.indexOf(a[1].id) + 1 || 99) - (listed.indexOf(b[1].id) + 1 || 99))
+      .map(([key, w]) => ({ key, handle: w.handle, name: w.name, cover: w.cover, about: w.about }));
+    const asked = String(arg('tab') || '').toLowerCase(), tab = (tabs.find(t => t.key === asked || t.handle.toLowerCase() === asked) || tabs[0] || { key: 'foryou' }).key;
+    const REPLIES = [T.reply, social.TYPE.notes, social.TYPE.privateReply];
+    // an open post that is not an answer, and not a step of its author's own sequence ($1 the limits, $2 the answer types)
+    const ALONE = `p.body IS NOT NULL AND ${OPEN.replace('$L', '$1')}
+      AND NOT EXISTS (SELECT 1 FROM mench.links r WHERE r.post_in = p.id AND r.post_out IS NOT NULL AND r.type = ANY($2))
+      AND NOT EXISTS (SELECT 1 FROM mench.links n JOIN mench.posts o ON o.id = n.post_in WHERE n.post_out = p.id AND n.type = ${T.next} AND o.creator = p.creator AND o.id <> p.id)`;
+    const out = extra => ({ shape: 'posts', rows: [], tab, tabs, signed: !!me, ...extra });
+    const hiddenFrom = await social.hidden(me);
+    const follows = me ? (await q(`SELECT user_in FROM mench.links WHERE type = $1 AND user_out = $2 AND post_in IS NULL AND post_out IS NULL`, [social.TYPE.follow, me.id])).map(r => N(r.user_in)).filter(id => !hiddenFrom.has(id)) : [];
+
+    if (tab === 'following') {
+      if (!me) return out({ posts: [], more: null, signin: true });
+      if (!follows.length) return out({ posts: [], more: null, nobody: true });
+      const before = /^\d{1,18}$/.test(arg('before') || '') ? arg('before') : null;
+      const rows = await q(`SELECT ${CARD} FROM mench.posts p WHERE p.creator = ANY($3) AND ${ALONE}${before ? ' AND p.id < $4' : ''} ORDER BY p.id DESC LIMIT ${PER + 1}`,
+        before ? [LIMITS, REPLIES, follows, before] : [LIMITS, REPLIES, follows]);
+      return out({ posts: await present(rows.slice(0, PER)), more: rows.length > PER ? String(rows[PER - 1].id) : null });
+    }
+
+    // every post that may be shown, with what its score is made of. Reading them all takes a moment, so it is done
+    // apart from any reader: the first one waits for it, after that the list is read again in the background when it
+    // is two minutes old, and readers are given the one there is meanwhile.
+    const readPool = async () => ({ at: Date.now(), rows: (await q(`SELECT p.id, p.creator, p.stats, length(p.body) AS len,
+        extract(epoch FROM (SELECT c.time FROM mench.chains c WHERE c.id = p.id)) AS at,
+        EXISTS (SELECT 1 FROM mench.links m JOIN mench.users f ON f.id = m.user_in WHERE m.post_in = p.id AND m.type = ${T.mention} AND m.user_out IS NULL AND m.post_out IS NULL AND f.cover ~ '^https://') AS media,
+        EXISTS (SELECT 1 FROM mench.links m WHERE m.post_in = p.id AND m.type = ${T.mention} AND m.user_in = ${T.startUser} AND m.user_out IS NULL AND m.post_out IS NULL) AS starts
+      FROM mench.posts p WHERE ${ALONE} ORDER BY p.id DESC LIMIT 30000`, [LIMITS, REPLIES])).map(r => {
+        const s = r.stats || {}, n = k => N(s[k] || 0), acts = 3 * n(T.agree) + 4 * n(T.save) + 2 * n(T.reply), views = n(T.seen) + n(T.start) + n(T.cont);
+        // how much, and how often among those who saw it (steadied, so one like on one view does not win)
+        let worth = Math.log1p(acts) + Math.log1p(views) / 5 + 2 * (acts + 1) / (views + 20);
+        if (r.media) worth *= 1.2; if (r.starts) worth *= 1.15; if (N(r.len) < 40 && !r.media) worth *= 0.7;
+        return { id: N(r.id), by: N(r.creator), at: N(r.at), views, worth };
+      }) });
+    if (!feedPool.rows) feedPool = await (feedPool.reading || (feedPool.reading = readPool()));
+    else if (Date.now() - feedPool.at > 120000 && !feedPool.reading) { feedPool.reading = readPool().then(p => { feedPool = p; }).catch(e => { feedPool.reading = null; console.error('[feed] ' + e.message); }); }
+    const seed = /^\d{1,9}$/.test(arg('seed') || '') ? N(arg('seed')) : 1 + Math.floor(Math.random() * 999999998);
+    const key = (me ? me.id : 0) + ':' + seed, at = Math.max(0, Math.min(2000, N(/^\d{1,5}$/.test(arg('before') || '') ? arg('before') : 0)));
+    let order = (feedOrders.get(key) || {}).ids;
+    if (!order || !at) {
+      // chance, the same for one post through one reading: a number from 0 to 1 out of the seed and the post
+      const lot = id => { let h = (seed ^ Math.imul(id | 0, 2654435761)) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+      const followed = new Set(follows), near = new Map(), proof = new Map(), seen = new Set();
+      if (me) {
+        const [a, b, c, d] = await Promise.all([
+          // the authors the people I follow follow
+          follows.length ? q(`SELECT f2.user_in AS id, count(*) AS n FROM mench.links f2 WHERE f2.type = $1 AND f2.user_out = ANY($2) AND f2.post_in IS NULL AND f2.post_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 500`, [social.TYPE.follow, follows.slice(0, 2000)]) : [],
+          // the authors whose posts I liked, saved or walked
+          q(`SELECT p.creator AS id, count(*) AS n FROM (SELECT coalesce(post_in, post_out) AS post FROM mench.links WHERE user_in = $1 AND user_out IS NULL AND type = ANY($2) ORDER BY id DESC LIMIT 2000) l JOIN mench.posts p ON p.id = l.post GROUP BY 1 ORDER BY 2 DESC LIMIT 500`, [me.id, [T.agree, T.save, T.start, T.cont]]),
+          // the posts the people I follow liked or saved
+          follows.length ? q(`SELECT coalesce(post_out, post_in) AS post, count(DISTINCT user_in) AS n FROM mench.links WHERE type = ANY($1) AND user_in = ANY($2) AND user_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 3000`, [[T.agree, T.save], follows.slice(0, 2000)]) : [],
+          // what I have seen, liked or saved already
+          q(`SELECT DISTINCT coalesce(post_in, post_out) AS post FROM (SELECT post_in, post_out FROM mench.links WHERE user_in = $1 AND user_out IS NULL AND type = ANY($2) ORDER BY id DESC LIMIT 6000) l`, [me.id, [T.seen, T.start, T.cont, T.agree, T.save]])]);
+        for (const r of a) near.set(N(r.id), Math.min(N(r.n), 10) * 0.6);
+        for (const r of b) near.set(N(r.id), (near.get(N(r.id)) || 0) + Math.min(N(r.n), 10) * 0.4);
+        for (const r of c) proof.set(N(r.post), N(r.n));
+        for (const r of d) seen.add(N(r.post));
+      }
+      const now = Date.now() / 1000, scored = [], fresh = [];
+      for (const x of feedPool.rows) {
+        if (hiddenFrom.has(x.by) || (me && x.by === me.id)) continue;
+        const age = Math.max(0, now - x.at) / 3600, newness = Math.pow(1 + age / 48, -1.1);
+        let s = (0.4 + x.worth) * (0.15 + 0.85 * newness);
+        if (followed.has(x.by)) s *= 2.2;
+        s *= 1 + Math.min(near.get(x.by) || 0, 10) / 10 * 0.8;
+        s *= 1 + Math.min(proof.get(x.id) || 0, 5) * 0.25;
+        const old = seen.has(x.id);
+        if (old) s *= 0.12;
+        s *= 0.8 + 0.4 * lot(x.id);
+        scored.push({ id: x.id, by: x.by, s });
+        if (!old && x.views < 5) fresh.push({ id: x.id, by: x.by, s: (0.2 + newness) * (0.5 + lot(x.id + 7)) });
+      }
+      scored.sort((p1, p2) => p2.s - p1.s || p2.id - p1.id); fresh.sort((p1, p2) => p2.s - p1.s || p2.id - p1.id);
+      // best first among the best 800, an author just shown counting for less; every sixth place to one few have seen
+      const best = scored.slice(0, 800), used = new Set(), lately = [];
+      order = [];
+      const give = x => { order.push(x.id); used.add(x.id); lately.push(x.by); if (lately.length > 8) lately.shift(); };
+      let f = 0;
+      while (order.length < 400 && best.length) {
+        if (order.length % 6 === 5) { while (f < fresh.length && (used.has(fresh[f].id) || lately.includes(fresh[f].by))) f++; if (f < fresh.length) { give(fresh[f++]); continue; } }
+        let pick = -1, top = -1;
+        for (let i = 0; i < best.length && i < 120; i++) { const x = best[i]; if (used.has(x.id)) continue; const v = x.s * Math.pow(0.55, lately.filter(b => b === x.by).length) * (lately[lately.length - 1] === x.by ? 0.3 : 1); if (v > top) { top = v; pick = i; } }
+        if (pick < 0) break;
+        give(best.splice(pick, 1)[0]);
+        while (best.length && used.has(best[0].id)) best.shift();
+      }
+      if (feedOrders.size > 400) feedOrders.delete(feedOrders.keys().next().value);
+      feedOrders.set(key, { at: Date.now(), ids: order });
+    }
+    const ids = order.slice(at, at + PER);
+    const rows = ids.length ? await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($2) AND ${OPEN.replace('$L', '$1')}`, [LIMITS, ids]) : [];
+    const byId = new Map(rows.map(r => [N(r.id), r]));
+    return out({ posts: await present(ids.map(id => byId.get(id)).filter(Boolean)), more: at + PER < order.length ? String(at + PER) : null, seed });
   },
   // The ledger in numbers, laid out as the ledger lays it out: @stats lists its parts (the nodes, the links, the voided),
   // each part lists what it holds, and every name, cover and description shown is that user's own. Recounted only when
@@ -2147,6 +2266,7 @@ async function start() {
     console.log('[start] sign-in is open');
     await prepareSearch();
     await prepareLedger();
+    api.timeline(HOME, null, () => null).catch(e => console.error('[feed] ' + e.message));      // read the feed's posts once now, so its first reader does not wait for it
     await q(`CREATE INDEX IF NOT EXISTS links_by ON mench.links (creator, id DESC)`).catch(e => console.error('[start] the index on who made a link was not created: ' + e.message));   // "the links this user made", for the user menu
     // the users the platform itself needs (registry.js): written once, by the site's own user, when the ledger has never held them
     await registry.seed(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
@@ -2459,6 +2579,7 @@ http.createServer(async (req, res) => {
       if (name === 'saved' && !me) return json(res, 401, { error: 'Sign in first' });
       const out = url === '/ledger.json' ? await api.ledger()
         : name === 'saved' ? await api.saved(me, arg('before'))
+        : name === 'timeline' ? await api.timeline(site, me, arg)
         : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'ai' && rest[0] === 'usage' ? await ai.spent(me).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await api.feed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))

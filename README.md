@@ -85,6 +85,17 @@ A new post, a reply and a change to a post are written in a window that opens ov
 
 `/stats` shows the totals and every type of link with its count, read from the ledger's own type tree and checked as often as the ledger says (see "What things are called").
 
+## The feed
+
+`/feed` is the app `@feed`, in the menu above Messages. It offers the two lists the ledger places under it, `@ForYou` and `@Following`, under their own names and in the order of the `num` on those links: renumber them and the other opens first.
+
+- **What may be shown.** An open post that stands on its own: not an answer to another post, and not a step inside its author's own sequence (the post that starts the sequence stands for it). Nothing limited or sealed.
+- **For You** is ranked from what the ledger holds, with no outside service and no AI. A post's worth is how people responded (likes, saves, replies, and how many of those who saw it did so), a little more for a photo, a video or a sequence to walk. It fades with age over days but never to nothing. For a member it counts for more when they follow its author, when the people they follow follow the author or liked or saved the post, and when they have acted on the author's posts before; it counts for far less once they have seen it, so the feed moves on as it is read. Nothing shows from anyone they muted or blocked, or who blocked them, and nothing of their own. Creators are mixed (an author just shown counts for less, and never comes twice in a row), and every sixth place goes to a post few have seen. Chance has a small part: opening the feed again gives another order, while one reading keeps its order from batch to batch (`seed=`).
+- **Following** is the posts of the users the member follows, newest first, by the same rule of what may be shown. A visitor is asked to sign in.
+- **Views.** A post in the feed is a card like any other: when at least half of it is on screen, a member's View Post is written (once per half hour per post), the same chain a post's own page and a walk write. A post's Views add up wherever it was seen.
+
+`GET /api/timeline` is what the page reads: `tab=` (a list's handle), `seed=` and `before=` for the batches that follow.
+
 ## The ledger page
 
 `/history` (the app `@history`) shows everyone what the ledger holds: how many chains, users, posts and live links, the latest chain and its hash, and the result of the last check of every hash. On the ledger this is the app `@chainhash`.

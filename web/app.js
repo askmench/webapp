@@ -21,9 +21,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { explore: 'Search', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage' };
+  const APP_VIEWS = { explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['explore', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
@@ -53,7 +53,9 @@
     const c = String(cover || '').trim();
     if (ICON_CLASS.test(c) && kit) return '<i class="' + c + '" aria-hidden="true"></i>';
     const known = ICON_CLASS.test(c) ? (c.match(/fa-[a-z0-9-]+/g) || []).map(x => x.slice(3)).find(x => (window.MENCH_ICONS || {})[x]) : '';
-    return known || or ? icon(known || or) : '';
+    // a cover may also name the kind whose colour it wears ("appender_" and the kind's id, as the ledger has always written it)
+    const tint = ICON_CLASS.test(c) ? (c.match(/(?:^| )(appender_\d+)(?= |$)/) || [])[1] : '';
+    return known || or ? (tint ? '<span class="' + tint + '">' + icon(known || or) + '</span>' : icon(known || or)) : '';
   };
   const pic = (handle, or) => coverIcon((word(handle) || {}).cover, or);     // the icon the ledger gives a part of the interface
   let tries = 0;
@@ -997,7 +999,7 @@
     const pc = key => v[key] === undefined || !v.chains ? '' : '<i class="pc" data-pc="' + key + '|chains" title="Of all ' + n(v.chains) + ' ' + esc(W('ideachains')) + ', voids included">' + shareOf(v[key], v.chains) + '</i>';
     // a name in the tree opens and closes what it holds (its own page is a press on the number's row below, or in search)
     const named = u => '<span class="nmn"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '>' + esc(u.name) + '</span>';
-    const row = (ic, u, key, type) => '<div class="leaf"><a class="st' + (v[key] ? '' : ' zero') + '" href="/@' + esc(u.handle) + '"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '><span class="ico">' + ic + '</span><span class="nm">' + esc(u.name) + '</span>' + b(key) + '</a>'
+    const row = (ic, u, key, type) => '<div class="leaf"><a class="st' + (v[key] ? '' : ' zero') + '" href="/@' + esc(u.handle) + '"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '><span class="ico">' + ic + '</span><span class="nm">' + esc(u.name) + '</span>' + pc(key) + b(key) + '</a>'
       + (type && ME && ME.admin ? '<a class="stgo" href="' + urlOf('ledger') + '?type=' + type + '" title="Its chains, on ' + esc(W('history')) + '" aria-label="The chains of ' + esc(u.name) + '">' + icon('chevron-right') + '</a>' : '') + '</div>';
     const group = (title, key, of, rows) => '<details class="grp"><summary><h3><span>' + title + '</span>' + (key ? pc(key, of) + b(key) : '') + '</h3></summary><div class="kids">' + rows + '</div></details>';
     const kindOf = id => s.kinds.find(k => k.id === id);
@@ -1022,6 +1024,9 @@
     if (to) { e.preventDefault(); const el = $(to.dataset.stjump); if (!el) return; for (let d = el; d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
       el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); el.classList.remove('lit'); void el.offsetWidth; el.classList.add('lit'); }
   });
+  // Opening one of the kinds (users, posts, follows, views, mentions, ideas) opens everything under it, down to the last
+  // type, each level set in from the one above with its own count and share. Closing it closes only that one.
+  document.addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('.stats details.kind') && d.open) d.querySelectorAll('details').forEach(x => { x.open = true; }); }, true);
   let live = 0;                                             // the timer that keeps /stats current; stopped on every navigation
   const statShape = s => JSON.stringify([s.app, s.total, s.every, (s.sections || []).map(x => [x.id, x.name, x.cover, x.about, x.is, x.kinds, (x.items || []).map(i => [i.id, i.name, i.cover, i.about, i.list, i.rows.map(r => [r.id, r.name, r.cover, r.about])])]),
     s.kinds.map(k => [k.name, k.cover, k.about, k.types.map(x => [x.id, x.name, x.mark, x.group, x.icon, x.about])])]);
@@ -2935,6 +2940,23 @@
         + '<p class="err" data-msg role="status"></p><p class="dim small">If a text does not arrive, use your email instead.</p></form>' + powered;
     }
   };
+  /* ---------- the feed (@feed): For You and Following ----------
+     The two lists are users the ledger places under @feed: their names, and which opens first, are read from there.
+     Each post is a card like any other, so when it comes on screen its videos play and a member's View Post is written
+     (see "in view" below): a view in the feed counts with the views of the post's own page and of a walk. */
+  views.feed = async () => {
+    const asked = new URLSearchParams(location.search).get('tab') || '';
+    const f = await get('/api/timeline' + (asked ? '?tab=' + encodeURIComponent(asked) : ''));
+    document.title = W('feed') + ' | ' + SITE.name;
+    const first = (f.tabs[0] || {}).key, hrefOf = t => urlOf('feed') + (t.key === first ? '' : '?tab=' + encodeURIComponent(t.handle.toLowerCase()));
+    const bar = f.tabs.length > 1 ? '<div class="tabs" role="tablist">' + f.tabs.map(t => '<a data-keep role="tab" href="' + esc(hrefOf(t)) + '"' + (t.key === f.tab ? ' aria-current="page"' : '') + (t.about ? ' title="' + esc(t.about) + '"' : '') + '><span>' + esc(t.name) + '</span></a>').join('') + '</div>' : '';
+    const now = f.tabs.find(t => t.key === f.tab) || { name: W('feed') };
+    const next = f.tab === 'following' ? '/api/timeline?tab=following&before=' : '/api/timeline?seed=' + f.seed + '&before=';
+    const body = f.signin ? empty(now.name, 'Sign in to see the posts of the users you follow.') + '<p class="center"><a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a></p>'
+      : f.nobody ? empty(now.name, 'You follow nobody yet. Follow someone and their posts show here.') + '<p class="center"><a class="btn line" href="' + urlOf('suggest') + '">' + esc(W('WhoToFollow')) + '</a></p>'
+      : f.posts.length ? listOf(f) + (f.more ? moreAt(next + f.more) : '') : empty('Nothing here yet', f.tab === 'following' ? 'The users you follow have not posted yet.' : 'No post is open to show yet.');
+    return appHead('feed') + bar + body;
+  };
   views.saved = async () => {
     if (!ME) return signInFirst(W('saved'));
     document.title = W('saved') + ' | ' + SITE.name;
@@ -2961,7 +2983,7 @@
   // The menu has no Home: the logo at its top leads there, and on the home page itself the logo steps aside for the page's own.
   // Every entry stands for a user on the ledger and is named, drawn and addressed by it: Search is @Search, the stats page
   // is @stats, leaving is @logout. [the page in this code, the user on the ledger, an icon of the small free set]
-  const NAV = [['explore', 'Search', 'search'], ['messages', 'Messages', 'comment'], ['saved', 'saved', 'bookmark'], ['stats', 'stats', 'chart-bar'], ['apps', 'apps', 'grid']];
+  const NAV = [['explore', 'Search', 'search'], ['feed', 'feed', 'home'], ['messages', 'Messages', 'comment'], ['saved', 'saved', 'bookmark'], ['stats', 'stats', 'chart-bar'], ['apps', 'apps', 'grid']];
   const OUT = ['logout', 'logout', 'arrow-left'];
   function chrome(name) {
     const hrefOf = e => e[0].startsWith('/') ? e[0] : urlOf(e[0]);

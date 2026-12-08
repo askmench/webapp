@@ -107,6 +107,16 @@ const USAGE = [
   // Asked for by Shervin on 7 December: written as him, like every change he asks for
   { handle: 'todo', name: 'To Do', cover: 'far fa-square-check', by: 'Shervin',
     bio: 'A post that references @todo is a task that must be completed.', under: [['PostType', 16]] },
+  // The feed (asked for by Shervin on 7 December, so written as him): an app like the others, at the address its handle
+  // spells, and the two lists it offers. The page reads their names and their order from here: renumber the two links
+  // under @feed and the other one opens first.
+  { handle: 'feed', name: 'Feed', cover: 'far fa-house fa-sharp', by: 'Shervin',
+    bio: 'Posts from across Mench, one after another: For You, chosen for each reader, and Following, the users they follow.',
+    under: ['apps', 'InputsNothing'] },
+  { handle: 'ForYou', name: 'For You', cover: 'far fa-sparkles', by: 'Shervin',
+    bio: 'Posts from any creator, ranked for the reader: what people responded to, how new it is, how close its author is to them, and a mix of creators.', under: [['feed', 1]] },
+  { handle: 'Following', name: 'Following', cover: 'far fa-user-check', by: 'Shervin',
+    bio: 'The posts of the users the reader follows, newest first.', under: [['feed', 2]] },
   { handle: 'Translation', name: 'Translation', cover: 'far fa-language',
     bio: 'A post put into another language by an AI, with the key of the member who asked for it. It replies to the post it translates and references this user; its own language is referenced as on any post.' },
   { handle: 'InputPrice', name: 'Input Price', cover: 'far fa-tag',
