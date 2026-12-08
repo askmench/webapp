@@ -151,7 +151,46 @@ async function hiddenTypes() {
 const NOISE = /^\u2063[0-9a-f]{32}$/;
 const noise = async type => (await hiddenTypes()).has(Number(type)) ? '\u2063' + crypto.randomBytes(16).toString('hex') : null;
 let legendMemo = { key: '', data: null };
-const forestMemo = new Map();                                // the tree a home page opens on, until the pulse moves
+const forestMemo = new Map();                                // the tree a home page opens on, until what it shows changes
+// What a home page shows changes only when the ledger's content does: a chain of a type that is not hidden (a view, a
+// listing, a walk's step are hidden, and come by the hundred). The newest such chain is the "content pulse": the home
+// pages (their posts and the tree they open on) are kept until it moves, then made again, by a warmer that runs every
+// few seconds for the sites read lately, so a visitor nearly never waits for them (Shervin, 8 December).
+const cpMemo = { at: 0, v: '', busy: null };
+async function contentPulse() {
+  if (!pool) return '';
+  if (Date.now() - cpMemo.at < 1500) return cpMemo.v;
+  if (!cpMemo.busy) cpMemo.busy = (async () => {
+    try { const hide = [...await hiddenTypes()]; const [r] = await q(`SELECT id FROM mench.chains WHERE NOT (type = ANY($1::bigint[])) ORDER BY id DESC LIMIT 1`, [hide.length ? hide : [0]]); cpMemo.v = String(r ? r.id : 0); }
+    catch (e) { /* keep the last reading */ }
+    cpMemo.at = Date.now(); cpMemo.busy = null;
+  })();
+  await cpMemo.busy; return cpMemo.v;
+}
+const homeMemo = new Map();                                   // site id -> { cp, feed, at }; the first batch of a home page's posts
+const homeRead = new Map();                                   // site id -> the site, and when its home was last read
+async function homeFeed(site, before) {
+  if (/^\d{1,18}$/.test(before || '')) return api.feed(site, before);          // the batches after the first are read as asked
+  const cp = await contentPulse(), h = homeMemo.get(site.id);
+  homeRead.set(site.id, { site, at: Date.now() });
+  if (h && h.cp === cp) return h.feed;
+  const feed = await api.feed(site);
+  homeMemo.set(site.id, { cp, feed, at: Date.now() });
+  return feed;
+}
+setInterval(async () => {                                     // the warmer: a home page read in the last hour is made again as soon as its content changes
+  try {
+    if (!pool) return;
+    const cp = await contentPulse();
+    for (const [id, r] of homeRead) {
+      if (Date.now() - r.at > 3600000) { homeRead.delete(id); continue; }
+      const h = homeMemo.get(id);
+      if (h && h.cp === cp) continue;
+      const feed = await api.feed(r.site); homeMemo.set(id, { cp, feed, at: Date.now() });
+      if (r.site.homeKind === 'tree') await api.forest(r.site).catch(() => {});
+    }
+  } catch (e) { /* the next round tries again */ }
+}, 4000).unref();
 // A list of the ledger with what the composer needs to offer each entry: its handle to reference, its name, cover and first line.
 // The AI apps as the composer offers them: each app, and under it its versions, newest first, to reference one by one.
 async function aiList() {
@@ -1243,7 +1282,7 @@ const api = {
     // a sequence to try: the first open post on this site's home that leads somewhere
     let example = null;
     try {
-      const lead = (await api.feed(site)).posts.find(p => p.counts.next > 0 && !p.limited);
+      const lead = (await homeFeed(site)).posts.find(p => p.counts.next > 0 && !p.limited);
       if (lead) example = { hashtag: lead.hashtag, title: lead.title, posts: Number((await q(REACH, [lead.id, T.next]))[0].n) };
     } catch (e) { console.error('[about] ' + e.message); }
     const data = { chains: s.chains, users: s.users, posts: s.posts, links: s.links, voided: s.voided, last: s.last,
@@ -1736,11 +1775,11 @@ const api = {
   // The home page of a site listed under @HomeTree: the posts its home opens on, and what each of those leads to, as a
   // visitor may read them. A post behind a limit is left out, and so is everything after it.
   async forest(site) {
-    const key = site.id + '/' + await pulse();
+    const key = site.id + '/' + await contentPulse();
     if (forestMemo.has(key)) return forestMemo.get(key);
     // the roots are the posts the site pins: that is how a site says what its home opens on. A site that pins none
     // starts from the first posts of its feed that lead somewhere.
-    const open = (await api.feed(site)).posts.filter(p => !p.limited), pins = open.filter(p => p.pinned);
+    const open = (await homeFeed(site)).posts.filter(p => !p.limited), pins = open.filter(p => p.pinned);
     const feed = pins.length ? pins : open.filter(p => p.counts.next > 0), roots = [], posts = {};
     const brief = text => { const t = String(text || '').replace(/\s+/g, ' ').trim(); return t.length > 220 ? t.slice(0, 217).replace(/\s+\S*$/, '') + '\u2026' : t; };
     for (const lead of feed) {
@@ -2672,6 +2711,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const PLATFORM = 'Mench (https://mench.com)';
 // The page names its stylesheet and scripts with the version that is running, so a new deploy shows at the next page load
 // and nobody keeps looking at the files of the one before. Render names the commit; elsewhere the start time stands in.
+const packed = new Map();                                    // static files, compressed once per way of compressing
 const BUILD = String(process.env.RENDER_GIT_COMMIT || Date.now().toString(36)).replace(/[^A-Za-z0-9]/g, '').slice(0, 12);
 // A cover may be a reference to a user that stands for a photo ("@Image0ba0…"). Wherever an answer carries such a cover,
 // it leaves with the picture's address in its place and the reference beside it (coverRef), so every page draws it as it
@@ -2691,8 +2731,26 @@ async function coverUrls(handles) {
     for (const h of ask) coverMemo.set(h, { at: now, url: (rows.find(r => r.h === h) || {}).cover || '' });
   }
 }
+// Sent small (Shervin, 8 December): words go out compressed, brotli where the browser takes it, else gzip, from 1 KB up.
+// An answer of the API carries a tag of what it holds, so a page that asks again for the same gets "not changed" and no body.
+const zlib = require('zlib');
+function squeeze(req, buf, quality) {
+  const take = String((req && req.headers['accept-encoding']) || '');
+  if (buf.length < 1024) return Promise.resolve([buf, '']);
+  if (/\bbr\b/.test(take)) return new Promise(ok => zlib.brotliCompress(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: quality, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: buf.length } }, (e, out) => ok(e ? [buf, ''] : [out, 'br'])));
+  if (/\bgzip\b/.test(take)) return new Promise(ok => zlib.gzip(buf, { level: quality > 6 ? 9 : 6 }, (e, out) => ok(e ? [buf, ''] : [out, 'gzip'])));
+  return Promise.resolve([buf, '']);
+}
 const json = (res, code, body) => {
-  const send = () => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-powered-by': PLATFORM }); res.end(JSON.stringify(body)); };
+  const send = () => {
+    const req = res.req, buf = Buffer.from(JSON.stringify(body)), head = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache', 'x-powered-by': PLATFORM, vary: 'Accept-Encoding, Cookie' };
+    if (code === 200 && req && req.method === 'GET') {
+      const tag = 'W/"' + crypto.createHash('sha1').update(buf).digest('base64url').slice(0, 22) + '"';
+      head.etag = tag;
+      if (req.headers['if-none-match'] === tag) { res.writeHead(304, head); return res.end(); }
+    } else head['cache-control'] = 'no-store';
+    squeeze(req, buf, 4).then(([out, enc]) => { if (enc) head['content-encoding'] = enc; head['content-length'] = out.length; res.writeHead(code, head); res.end(out); });
+  };
   const held = code === 200 ? coversIn(body, []) : [];
   if (!held.length) return send();
   coverUrls([...new Set(held.map(o => o.cover.slice(1).toLowerCase()))]).then(() => { for (const o of held) { const url = (coverMemo.get(o.cover.slice(1).toLowerCase()) || {}).url; o.coverRef = o.cover; o.cover = url || ''; } }).catch(() => {}).then(send);
@@ -2978,7 +3036,7 @@ http.createServer(async (req, res) => {
         : name === 'timeline' ? await api.timeline(site, me, arg)
         : name === 'order' ? await orderRead(me, decodeURIComponent(rest[0] || '')).catch(e => ({ error: e.message }))
         : name === 'handle' ? { handle: String(arg('name') || '').trim() ? await freeHandle(q, String(arg('name')).slice(0, 233)) : '' }      // a handle made from a name, free on the ledger: what a new user or workspace is offered
-        : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'ai' && rest[0] === 'usage' ? await ai.spent(me).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await api.feed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
+        : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'ai' && rest[0] === 'usage' ? await ai.spent(me).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await homeFeed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
         : name === 'messages' ? (me ? (rest[0] && /^ai:/i.test(decodeURIComponent(rest[0])) ? await api.aiThread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before')) : rest[0] ? await api.conversation(site, me, rest[0], arg('before')) : await api.conversations(site, me)) : { signin: true })
@@ -3004,10 +3062,27 @@ http.createServer(async (req, res) => {
     const words = !asset && pool && state.ledger ? await legend().catch(e => { console.error('[legend] ' + e.message); return null; }) : null;
     fs.stat(file, (err, stat) => {
       if (err || stat.isDirectory()) file = path.join(WEB, 'index.html');          // every other path is the app: /hashtag, /@handle, /login
-      fs.readFile(file, (e, data) => {
+      fs.readFile(file, async (e, data) => {
         if (e) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Not found'); }
-        const type = MIME[path.extname(file)] || 'application/octet-stream', html = type.startsWith('text/html');
-        res.writeHead(200, { 'content-type': type, 'cache-control': html ? 'no-cache' : 'public, max-age=300', ...(html ? { 'x-powered-by': PLATFORM } : {}) });
+        const type = MIME[path.extname(file)] || 'application/octet-stream', html = type.startsWith('text/html'), wordy = /^(text\/|application\/(json|javascript)|image\/svg)/.test(type);
+        const head = { 'content-type': type, 'cache-control': html ? 'no-cache' : u.searchParams.get('v') === BUILD ? 'public, max-age=31536000, immutable' : 'public, max-age=300', vary: 'Accept-Encoding', ...(html ? { 'x-powered-by': PLATFORM } : {}) };
+        if (!html && wordy) {                                                         // the same bytes for everyone: compressed once, at the best quality, and kept
+          const enc = /\bbr\b/.test(req.headers['accept-encoding'] || '') ? 'br' : /\bgzip\b/.test(req.headers['accept-encoding'] || '') ? 'gzip' : '', key = file + '|' + enc + '|' + data.length;
+          let out = packed.get(key);
+          if (!out) { out = enc ? (await squeeze({ headers: { 'accept-encoding': enc } }, data, 11))[0] : data; packed.set(key, out); }
+          if (enc && out !== data) head['content-encoding'] = enc;
+          head['content-length'] = out.length; head.etag = '"' + BUILD + '-' + data.length + '"';
+          if (req.headers['if-none-match'] === head.etag) { res.writeHead(304, head); return res.end(); }
+          res.writeHead(200, head); return res.end(out);
+        }
+        if (html) {                                                                   // the page itself: filled for this site, then compressed
+          const fillIn = { name: esc(site.name), tagline: esc(site.tagline || site.name), icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? site.logo : '/apple-touch-icon.png'),
+            site: JSON.stringify(site).replace(/</g, '\\u003c'), words: JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD };
+          const [out, enc] = await squeeze(req, Buffer.from(data.toString('utf8').replace(/\{\{(name|tagline|icon|touch|site|words|v)\}\}/g, (all, key) => fillIn[key])), 5);
+          if (enc) head['content-encoding'] = enc;
+          head['content-length'] = out.length; res.writeHead(200, head); return res.end(out);
+        }
+        res.writeHead(200, head);
         // each value is given through a function, so a "$" in a name or a tagline is never read as a pattern
         const fill = { name: esc(site.name), tagline: esc(site.tagline || site.name), icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? site.logo : '/apple-touch-icon.png'),
           site: JSON.stringify(site).replace(/</g, '\\u003c'), words: JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD };
