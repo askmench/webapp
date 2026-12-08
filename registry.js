@@ -193,7 +193,8 @@ const RENAME = [['WhoToFollow', 'Suggested Users to Follow', 'Who to Follow']];
 const ARRANGE = [['SourceLoadingOrder', ['Followers', 'Followings'], ['posts', 'Ideas', 'Mentions', 'Followings', 'Followers']]];
 // Users the ledger held already that the site serves a page or an address for: each is listed under @apps, once, so the
 // page it stands for is an app like the others. [the list, the user to place under it]
-const PLACE = [['apps', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media']];
+// A third name is who asked for it: the link is then written as that user (Shervin, 7 December: Tasks among the featured apps).
+const PLACE = [['apps', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media'], ['FeaturedApps', 'tasks', 'Shervin']];
 
 // The first line of every version of every user that was ever written: "@handle". A handle found here has been held by
 // someone, whatever became of it since, so it is not made again.
@@ -265,7 +266,9 @@ async function place(pool, { domain, creator, pairs = PLACE, log = () => {} }) {
   try {
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock(64167)');
-    for (const pair of todo) { const f = await find(run, pair); if (!f) continue; await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [domain, creator, INCLUDE, f.g.id, f.u.id]); made.push([f.g.handle, f.u.handle]); }
+    for (const pair of todo) { const f = await find(run, pair); if (!f) continue;
+      const [by] = pair[2] ? await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [pair[2]]) : [];
+      await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [domain, by ? by.id : creator, INCLUDE, f.g.id, f.u.id]); made.push([f.g.handle, f.u.handle]); }
     await client.query('COMMIT');
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   return made;

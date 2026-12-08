@@ -908,7 +908,7 @@ const api = {
     const seed = /^\d{1,9}$/.test(arg('seed') || '') ? N(arg('seed')) : 1 + Math.floor(Math.random() * 999999998);
     const key = (me ? me.id : 0) + ':' + seed, at = Math.max(0, Math.min(2000, N(/^\d{1,5}$/.test(arg('before') || '') ? arg('before') : 0)));
     let order = (feedOrders.get(key) || {}).ids;
-    if (!order || !at) {
+    if (!order || (!at && !arg('keep'))) {      // a reading asked for again (keep=) is given as it was
       // chance, the same for one post through one reading: a number from 0 to 1 out of the seed and the post
       const lot = id => { let h = (seed ^ Math.imul(id | 0, 2654435761)) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
       const followed = new Set(follows), near = new Map(), proof = new Map(), seen = new Set();

@@ -3310,9 +3310,16 @@
      The two lists are users the ledger places under @feed: their names, and which opens first, are read from there.
      Each post is a card like any other, so when it comes on screen its videos play and a member's View Post is written
      (see "in view" below): a view in the feed counts with the views of the post's own page and of a walk. */
+  const feedRead = { tab: '', seed: 0, at: 0 };
+  document.addEventListener('click', e => { const a = e.target.closest('#nav a, #tabbar a'); if (a && a.getAttribute('href') === urlOf('feed')) feedRead.seed = 0; }, true);
   views.feed = async () => {
     const asked = new URLSearchParams(location.search).get('tab') || '';
-    const f = await get('/api/timeline' + (asked ? '?tab=' + encodeURIComponent(asked) : ''));
+    // What a reader was given stays as it is: the page is not drawn again when the ledger moves (it is one of the quiet
+    // pages), and if something else draws it again within the hour it asks for the same reading, so the order holds.
+    // Only more posts are added, at the end. Pressing Feed in the menu, or loading the page, starts a new reading.
+    const keep = feedRead.tab === asked && Date.now() - feedRead.at < 3600000 ? feedRead.seed : 0;
+    const f = await get('/api/timeline?' + (asked ? 'tab=' + encodeURIComponent(asked) + '&' : '') + (keep ? 'seed=' + keep + '&keep=1' : ''));
+    feedRead.tab = asked; feedRead.seed = f.seed || 0; if (!keep) feedRead.at = Date.now();
     document.title = W('feed') + ' | ' + SITE.name;
     const first = (f.tabs[0] || {}).key, hrefOf = t => urlOf('feed') + (t.key === first ? '' : '?tab=' + encodeURIComponent(t.handle.toLowerCase()));
     const bar = f.tabs.length > 1 ? '<div class="tabs" role="tablist">' + f.tabs.map(t => '<a data-keep role="tab" href="' + esc(hrefOf(t)) + '"' + (t.key === f.tab ? ' aria-current="page"' : '') + (t.about ? ' title="' + esc(t.about) + '"' : '') + '><span>' + esc(t.name) + '</span></a>').join('') + '</div>' : '';
@@ -3350,7 +3357,7 @@
   // The menu has no Home: the logo at its top leads there, and on the home page itself the logo steps aside for the page's own.
   // Every entry stands for a user on the ledger and is named, drawn and addressed by it: Search is @Search, the stats page
   // is @stats, leaving is @logout. [the page in this code, the user on the ledger, an icon of the small free set]
-  const NAV = [['explore', 'Search', 'search'], ['feed', 'feed', 'home'], ['messages', 'Messages', 'comment'], ['saved', 'saved', 'bookmark'], ['apps', 'apps', 'grid']];      // the stats are an app among the others (Shervin, 7 December)
+  const NAV = [['explore', 'Search', 'search'], ['feed', 'feed', 'home'], ['messages', 'Messages', 'comment'], ['saved', 'saved', 'bookmark'], ['tasks', 'tasks', 'check'], ['apps', 'apps', 'grid']];      // the stats are an app among the others (Shervin, 7 December)
   const OUT = ['logout', 'logout', 'arrow-left'];
   function chrome(name) {
     const hrefOf = e => e[0].startsWith('/') ? e[0] : urlOf(e[0]);
@@ -3358,7 +3365,7 @@
     const label = e => e[1] ? W(e[1]) : e[3], draw = e => e[4] || (e[1] ? pic(e[1], e[2]) : icon(e[2]));
     // a visitor is offered only what a visitor can use: Search, the stats and the apps. The rest, and the way out, come with signing in.
     const mine = ME ? ['/@' + ME.handle, '', 'user', ME.name || ME.handle] : null;
-    const all = ME ? [...NAV, mine] : NAV.filter(x => x[0] !== 'saved' && x[0] !== 'messages');
+    const all = ME ? [...NAV, mine] : NAV.filter(x => x[0] !== 'saved' && x[0] !== 'messages' && x[0] !== 'tasks');
     document.body.classList.toggle('at-home', name === 'home');
     document.body.classList.toggle('wide', name === 'sheet' || name === 'names' || name === 'tasks');   // a sheet, and the task list, take all the room beside the menu
     $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + cur(e) + '>' + draw(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
@@ -3453,7 +3460,7 @@
      place. Nothing is touched while someone is typing, pressing or selecting, and a list the reader lengthened with
      "Show more" is not pulled from under them: they are offered the latest instead. The site's own name and pictures and
      the signed-in member's name are read again the same way. */
-  const QUIET = new Set(['login', 'explore', 'stats', 'about', 'ledger']);    // pages someone types on, and the three that already keep themselves current
+  const QUIET = new Set(['login', 'explore', 'stats', 'about', 'ledger', 'feed']);    // pages someone types on, and the three that already keep themselves current
   let pulseSeen = '', stale = false, syncing = false, pressed = false, siteSeen = JSON.stringify(window.MENCH_SITE || null);
   document.addEventListener('pointerdown', () => { pressed = true; }, true);
   for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { pressed = false; }, true);
