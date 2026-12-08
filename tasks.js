@@ -85,11 +85,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
   async function workspaces(run, me, k) {
     const rows = await run(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.creator,
         EXISTS (SELECT 1 FROM mench.links f WHERE f.type = $3 AND f.user_in = u.id AND f.user_out = $2 AND f.post_in IS NULL AND f.post_out IS NULL) AS follows,
-        EXISTS (SELECT 1 FROM mench.links m WHERE m.type = $4 AND m.user_in = u.id AND m.user_out = $2 AND m.post_in IS NULL AND m.post_out IS NULL) AS member
+        EXISTS (SELECT 1 FROM mench.links m WHERE m.type = $4 AND m.user_in = u.id AND m.user_out = $2 AND m.post_in IS NULL AND m.post_out IS NULL) AS member, nullif(w.num, 0) AS num
       FROM mench.links w JOIN mench.users u ON u.id = w.user_out
       WHERE w.type = $4 AND w.user_in = $1 AND w.post_in IS NULL AND w.post_out IS NULL`, [k.workspace, me.id, FOLLOW, INCLUDE]);
     return new Map(rows.map(r => [N(r.id), { id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, creator: N(r.creator),
-      mine: N(r.creator) === me.id, follows: !!r.follows, member: !!r.member }]));
+      mine: N(r.creator) === me.id, follows: !!r.follows, member: !!r.member, num: r.num === null ? null : N(r.num) }]));
   }
 
   // The steps of tasks. A task's steps are the posts it leads to and the posts those lead to, level by level, each taken
@@ -271,7 +271,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
     // the workspaces to filter by: the member's own, and every other one their tasks are in
     const shown = new Set(theirs), onTasks = new Set(tasks.filter(t => t.workspace).map(t => t.workspace.handle.toLowerCase()));
     const left = [...spaces.values()].filter(w => shown.has(w.id) || onTasks.has(w.handle.toLowerCase()))
-      .sort((a, b) => (b.mine - a.mine) || a.name.localeCompare(b.name));
+      // in the order @workspace's list is sorted in (the num on the links under it), when it has been; else theirs first, by name
+      .sort((a, b) => (a.num !== null || b.num !== null ? (a.num ?? Infinity) - (b.num ?? Infinity) : 0) || (b.mine - a.mine) || a.name.localeCompare(b.name));
     // who is in each: the members placed under it. They are offered when a task of it is given to someone.
     const members = new Map();
     const made = left.map(w => w.id);
@@ -607,8 +608,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
       if (!/^(https:\/\/\S+|(fa[a-z-]* )?fa-[a-z0-9-]+( fa-[a-z0-9-]+)*|\S{1,16})$/u.test(cover)) cover = 'far fa-folder-open';
       const bio = String(body.bio || '').replace(/\r/g, '').trim().slice(0, 2000);
       const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, USER, '@' + handle + '\n' + cover + '\n' + name + (bio ? '\n' + bio : '')]);
-      await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, INCLUDE, k.workspace, id]);
-      await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, INCLUDE, id, me.id]);
+      await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6)`, [site.id, me.id, INCLUDE, k.workspace, id, await social.nextNum(run, k.workspace)]);      // at the end of @workspace's list, if it has been sorted
+      await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6)`, [site.id, me.id, INCLUDE, id, me.id, 0]);
       await client.query('COMMIT');
       return { ok: true, handle, name, chains: 3 };
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
@@ -643,7 +644,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
       if (body.remove) {
         if (N(u.id) === N(w.creator)) throw new Say('The maker of a workspace stays in it');
         for (const h of had) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, h.id]); chains++; }
-      } else if (!had.length) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, INCLUDE, w.id, u.id]); chains++; }
+      } else if (!had.length) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6)`, [site.id, me.id, INCLUDE, w.id, u.id, await social.nextNum(run, w.id)]); chains++; }
       await client.query('COMMIT');
       return { ok: true, chains, handle: u.handle };
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
@@ -759,7 +760,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
       let chains = made.chains;
       if (nw && folk.length) { const client = await pool.connect();
         try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
-          for (const f of folk) { await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, INCLUDE, nw.id, f.user_out]); chains++; }
+          for (const f of folk) { await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => 0)`, [site.id, me.id, INCLUDE, nw.id, f.user_out]); chains++; }
           await client.query('COMMIT'); } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); } }
       return { ok: true, handle: made.handle, chains };
     }

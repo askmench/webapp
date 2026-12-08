@@ -48,8 +48,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
   const hiddenMemo = new Map();
 
   // a hidden type carries a random value, so its hash cannot be matched against a guess (see noise in server.js)
-  const add = async (run, site, me, type, c) => run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_post_in => $6, p_post_out => $7, p_value => $8) AS id`,
-    [site.id, me.id, type, c.user_in ?? null, c.user_out ?? null, c.post_in ?? null, c.post_out ?? null, await noise(type)]);
+  const add = async (run, site, me, type, c) => run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_post_in => $6, p_post_out => $7, p_value => $8, p_num => $9) AS id`,
+    [site.id, me.id, type, c.user_in ?? null, c.user_out ?? null, c.post_in ?? null, c.post_out ?? null, await noise(type), type === TYPE.follow && c.user_out ? await nextNum(run, c.user_in) : null]);
+  // A list of who follows a user that has been sorted (its links numbered 1, 2, 3 ...) takes a newcomer at its end; one
+  // never sorted (every number 0 or none) takes it as 0, as it always did (Shervin, 8 December). Follow and Include alike.
+  async function nextNum(run, userIn) {
+    const [r] = await run(`SELECT coalesce(max(num), 0) AS n FROM mench.links WHERE user_in = $1 AND type = ANY($2::bigint[]) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [userIn, [TYPE.follow, pub.INCLUDE]]);
+    return Number(r.n) > 0 ? Number(r.n) + 1 : 0;
+  }
   const voidAll = async (run, site, me, ids) => { for (const id of ids) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, id]); return ids.length; };
   const IS_OPEN = OPEN.replace('$L', '$2');
 
@@ -217,5 +223,5 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
     return { reports: rows.map(r => ({ id: String(r.id), time: r.time, hashtag: r.hashtag, title: named(r.title, names), by: { handle: r.by_handle, name: r.by_name || '' }, about: r.about_user ? '@' + r.about_user : r.about_post ? '#' + r.about_post : 'something that was removed' })) };
   }
 
-  return { TYPE, seen, listed, SELF, PUBLIC_REPLIES, Refuse, act, mine, around, hidden, guard, report, reports };
+  return { TYPE, nextNum, seen, listed, SELF, PUBLIC_REPLIES, Refuse, act, mine, around, hidden, guard, report, reports };
 };

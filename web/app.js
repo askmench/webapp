@@ -1309,10 +1309,14 @@
      edits and removes their own post. The server decides again when it is asked.
      History, which the ledger lists in every one of them and keeps for administrators, opens the ledger page on what the
      dropdown is about: every chain that names that user or that post, or the chain of that link, shown whole. */
-  const EXTRA = { post: ['reportPost'], postLink: ['reportPost'], postUser: ['reportPost'], user: ['subscribe', 'mute', 'block', 'reportUser'], userLink: ['reportUser'] };      // not in the ledger's dropdown lists; each is a type of link the ledger has
+  const EXTRA = { post: ['reportPost', 'massEditor'], postLink: ['reportPost'], postUser: ['reportPost'], user: ['subscribe', 'mute', 'block', 'reportUser', 'sortFollowers', 'massEditor'], userLink: ['reportUser'] };      // not in the ledger's dropdown lists; each is a type of link the ledger has
   const EXTRA_WORD = { reportPost: 'ReportPost', reportUser: 'ReportUser', subscribe: 'Subscribe', mute: 'Mute', block: 'Block' };
-  const LACKS = { reportPost: 'eye', reportUser: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times', history: 'redo' };      // the picture to fall back on
+  const SAYS = { sortFollowers: 'Sort followers', massEditor: 'Mass editor' };      // entries of the code's own, with no user on the ledger
+  const LACKS = { sortFollowers: 'list-ul', massEditor: 'check', reportPost: 'eye', reportUser: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times', history: 'redo' };      // the picture to fall back on
   const mayDo = (does, c) => !!ME && (
+    does === 'sortFollowers' ? !!c.user && !!c.sortable                            // the server says so on the profile: 2 to 34 follow it, and this member may
+    : does === 'massEditor' ? !!ME.admin && (!!c.user || !!c.post) && !!c.page        // on the page of a user or a post, whose lists can then be picked from
+    : 
     does === 'editUser' ? !!c.user && (!!ME.admin || !!c.own)
     : does === 'removeUser' ? !!c.user && !c.own && (!!ME.admin || !!c.made)      // an administrator; or whoever made it (a photo they sent), which the server checks again
     : does === 'editPost' || does === 'removePost' || does === 'treeMap' ? !!c.post && (!!ME.admin || !!c.mine)
@@ -1321,7 +1325,7 @@
     : does === 'reportPost' ? !!c.post && !c.mine : does === 'reportUser' ? !!c.user && !c.own
     : does === 'subscribe' || does === 'mute' || does === 'block' ? !!c.user && !c.own && !!c.rel : false);
   const itemsOf = (kind, c) => { const m = (LEDGER.menus || {})[kind]; if (!m) return [];
-    return [...m.items, ...(EXTRA[kind] || []).map(does => ({ does, name: W(EXTRA_WORD[does]), cover: '', on: !!(c.rel && c.rel[does]) }))].filter(i => mayDo(i.does, c)); };
+    return [...m.items, ...(EXTRA[kind] || []).map(does => ({ does, name: SAYS[does] || W(EXTRA_WORD[does]), cover: '', on: SAYS[does] ? undefined : !!(c.rel && c.rel[does]) }))].filter(i => mayDo(i.does, c)); };
   const dd = (kind, c) => {
     const m = (LEDGER.menus || {})[kind];
     if (!m || !itemsOf(kind, c).length) return '';
@@ -1386,6 +1390,8 @@
 
   async function act(does, c) {
     if (does === 'editPost') return composer({ edit: c.post });
+    if (does === 'massEditor') { sel.on = true; sel.kind = ''; sel.items.clear(); selBar(); return toast('Pick rows, then choose what to do with them'); }
+    if (does === 'sortFollowers') return sortFollowers(c.user);
     if (does === 'history') return go(c.link ? urlOf('ledger') + '/' + encodeURIComponent(c.link) : c.post ? urlOf('ledger') + '?post=' + encodeURIComponent(c.post) : urlOf('ledger') + '?user=' + encodeURIComponent(c.user));
     const entry = entryOf(c.k, does);
     try {
@@ -1776,8 +1782,8 @@
     return [...(b[sel.kind] || []), ...(items.length && items.every(x => x.link) ? (b.links || []) : [])]; };
   function selBar() {
     let bar = $('selbar');
-    const can = !!ME && !!ME.admin && !!document.querySelector(PICKABLE) && [...document.querySelectorAll(PICKABLE)].some(pickOf);
-    if (!can && !sel.on) { if (bar) bar.remove(); document.body.classList.remove('selecting'); return; }
+    // the bar shows only once Mass editor is chosen in the ⋯ of a user or a post (Shervin, 8 December)
+    if (!sel.on || !ME || !ME.admin) { if (bar) bar.remove(); document.body.classList.remove('selecting'); return; }
     if (!bar) { bar = document.createElement('div'); bar.id = 'selbar'; bar.className = 'selbar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Select many'); document.body.appendChild(bar); }
     document.body.classList.toggle('selecting', sel.on);
     for (const el of document.querySelectorAll(PICKABLE)) { const p = pickOf(el); el.classList.toggle('picked', sel.on && !!p && sel.items.has(p.key)); }
@@ -3038,6 +3044,49 @@
     if (e.target.closest('[data-compose]')) { e.preventDefault(); e.stopPropagation(); composer(); }
   }, true);
 
+  /* Sort followers (Shervin, 8 December): who follows a user, 34 or fewer, put in order by hand. The newest first, by
+     name or by handle with one press, or row by row (drag, or the arrows); Save numbers them 1, 2, 3 ... on the ledger,
+     and every list of them reads that order. Reset order makes them unsorted again: the newest first. */
+  async function sortFollowers(handle) {
+    const r = await ask('/api/order/' + encodeURIComponent(handle)).catch(() => null);
+    if (!r || r.error) return toast((r && r.error) || 'That did not reach the server. Try again');
+    if (r.too) return toast('More than 34 follow @' + r.user.handle + ': too many to sort by hand');
+    if (r.sealed) return toast('Some of these follows hold private values, so this list is not sorted by hand');
+    let list = r.rows.slice();
+    const d = document.createElement('dialog'); d.className = 'dlg wr sortdlg'; d.setAttribute('aria-label', 'Sort the followers of @' + r.user.handle);
+    const draw = () => {
+      d.querySelector('ol').innerHTML = list.map((x, i) => '<li draggable="true" data-link="' + esc(x.link) + '"><span class="sgrip" aria-hidden="true">' + icon('bars') + '</span><b class="snum">' + (i + 1) + '</b>' + avatar(x) + '<span class="sname"><b>' + esc(x.name) + '</b><small>@' + esc(x.handle) + (x.kind ? ' · ' + esc(x.kind) : '') + '</small></span>'
+        + '<button type="button" class="tdots" data-smove="-1" aria-label="Move ' + esc(x.name) + ' up"' + (i ? '' : ' disabled') + '>' + icon('chevron-up') + '</button><button type="button" class="tdots" data-smove="1" aria-label="Move ' + esc(x.name) + ' down"' + (i < list.length - 1 ? '' : ' disabled') + '>' + icon('chevron-down') + '</button></li>').join('');
+    };
+    d.innerHTML = '<form method="dialog" class="sortform"><div class="dhead"><b>Sort the followers of ' + esc(r.user.name) + '</b><button type="button" class="tdots" data-sclose aria-label="Close">' + icon('times') + '</button></div>'
+      + '<p class="dim">' + (r.sorted ? 'In the order you set. ' : 'Newest first, as they have always been. ') + 'Drag a row, or use its arrows; or put them all in one order:</p>'
+      + '<div class="sby" role="group" aria-label="Put them all in one order"><button type="button" class="btn line small" data-sby="recent">Most recent</button><button type="button" class="btn line small" data-sby="name">Name</button><button type="button" class="btn line small" data-sby="handle">Handle</button></div>'
+      + '<ol class="slist"></ol><p class="err" data-msg role="status"></p>'
+      + '<div class="dfoot">' + (r.sorted ? '<button type="button" class="btn line" data-sreset>Reset order</button>' : '<span></span>') + '<span><button type="button" class="btn line" data-sclose>Cancel</button> <button type="button" class="btn" data-ssave>Save order</button></span></div></form>';
+    document.body.appendChild(d); draw(); d.showModal();
+    let dragged = null;
+    const done = async (body) => { const b = d.querySelector('[data-ssave]'); b.disabled = true;
+      const res = await post('/api/order', { user: r.user.handle, ...body }).catch(() => null);
+      if (!res || !res.ok) { b.disabled = false; d.querySelector('[data-msg]').textContent = (res && res.error) || 'That did not reach the server. Try again'; return; }
+      d.close(); d.remove(); toast(body.reset ? 'Order reset: the newest first' : 'Saved in this order'); render(); };
+    d.addEventListener('click', e => {
+      if (e.target.closest('[data-sclose]')) { d.close(); d.remove(); return; }
+      const by = e.target.closest('[data-sby]');
+      if (by) { const k = by.dataset.sby; list.sort(k === 'recent' ? (a, b) => new Date(b.since) - new Date(a.since) : k === 'name' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => a.handle.localeCompare(b.handle)); return draw(); }
+      const mv = e.target.closest('[data-smove]');
+      if (mv) { const li = mv.closest('li'), i = list.findIndex(x => x.link === li.dataset.link), j = i + Number(mv.dataset.smove); if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; draw();
+        const again = d.querySelector('li[data-link="' + CSS.escape(list[j].link) + '"] [data-smove="' + mv.dataset.smove + '"]'); if (again && !again.disabled) again.focus(); return; }
+      if (e.target.closest('[data-ssave]')) return done({ links: list.map(x => x.link) });
+      if (e.target.closest('[data-sreset]')) return done({ reset: true });
+    });
+    d.addEventListener('dragstart', e => { const li = e.target.closest('li'); if (!li) return; dragged = li.dataset.link; li.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+    d.addEventListener('dragend', () => { dragged = null; d.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging')); });
+    d.addEventListener('dragover', e => { const li = e.target.closest('li'); if (!li || !dragged) return; e.preventDefault();
+      const to = li.dataset.link; if (to === dragged) return; const i = list.findIndex(x => x.link === dragged), j = list.findIndex(x => x.link === to); const [m] = list.splice(i, 1); list.splice(j, 0, m); draw();
+      const now = d.querySelector('li[data-link="' + CSS.escape(dragged) + '"]'); if (now) now.classList.add('dragging'); });
+    d.addEventListener('drop', e => e.preventDefault());
+    d.addEventListener('close', () => d.remove());
+  }
   // A new workspace: a user like any other, in the same window as a new user, written by the member who makes it and
   // placed under @workspace with its maker as its first member.
   function newWorkspace() {
@@ -3744,7 +3793,7 @@
       const more = l.more ? moreAt('/api/post/' + encodeURIComponent(p.hashtag) + '?links=' + encodeURIComponent(l.tab) + (l.only ? '&type=' + l.only : '') + '&before=' + l.more) : '';
       const refs = menuOf(p.menu, l.tab, l.first, key => base + (key ? '?links=' + encodeURIComponent(key) : ''), true)
         + noteOf(cur, p.mine ? '' : '@' + p.author.handle) + (cur ? chipsOf(l.types, l.only, cur.count, base + '?links=' + encodeURIComponent(l.tab), l.shape === 'views') : '') + linkRows(l) + more;
-      const tools = (p.every ? '<a class="btn line small" href="' + urlOf('sheet') + '/' + encodeURIComponent(p.hashtag) + '">' + esc(W('sheet')) + '</a>' : '') + dd('post', { post: p.hashtag, mine: p.mine });
+      const tools = (p.every ? '<a class="btn line small" href="' + urlOf('sheet') + '/' + encodeURIComponent(p.hashtag) + '">' + esc(W('sheet')) + '</a>' : '') + dd('post', { post: p.hashtag, mine: p.mine, page: true });
       views.backHref = p.previous ? '/' + p.previous : '/';
       // the conversation above it, oldest first, joined by a line down the side as on X; the page opens on the post itself
       const up = p.above || [], upRow = x => x.locked
@@ -3796,7 +3845,7 @@
         : ai.following ? '<span class="dim">Following. Connect your own ' + esc(ai.who) + ' key and @' + esc(u.handle) + ' answers the posts where you reference it.</span><button type="button" class="btn small" data-aiopen="' + esc(u.handle) + '">Connect</button>'
         : '<span class="dim">Follow @' + esc(u.handle) + ' to connect it with your own ' + esc(ai.who) + ' key.</span>')
         + (ai.last && !ai.last.ok ? '<p class="warn">The last answer did not arrive: ' + esc(ai.last.error) + '.</p>' : '') + '</div>';
-      return head(u.name || u.handle, true) + '<div class="prof"><div class="top">' + avatar(u, 'l') + '<span class="btns">' + dd('user', { user: u.handle, own: u.own, made: !!u.made, rel: rel ? { subscribe: rel.subscribe, mute: rel.mute, block: rel.block } : null })
+      return head(u.name || u.handle, true) + '<div class="prof"><div class="top">' + avatar(u, 'l') + '<span class="btns">' + dd('user', { user: u.handle, own: u.own, made: !!u.made, page: true, sortable: u.sortable || undefined, rel: rel ? { subscribe: rel.subscribe, mute: rel.mute, block: rel.block } : null })
         + (u.own ? '<button type="button" class="btn small line" data-editme="' + esc(u.handle) + '">' + pic('EditProfile', 'feather') + '<span>' + esc(W('EditProfile')) + '</span></button>' : '') + follow + (u.own ? leave() : '') + '</span></div>'
         + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + (u.file ? '<div class="media filebig">' + (u.file.kind === 'video' ? '<video src="' + esc(u.file.url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u.file.url) + '" alt="">') + '</div>' : '') + aiLine + '</div>'
         + menuOf(u.tabs, u.tab, u.first, key => at + (key ? '?tab=' + encodeURIComponent(key) : ''))
@@ -4090,7 +4139,7 @@
   // The menu has no Home: the logo at its top leads there, and on the home page itself the logo steps aside for the page's own.
   // Every entry stands for a user on the ledger and is named, drawn and addressed by it: Search is @Search, the stats page
   // is @stats, leaving is @logout. [the page in this code, the user on the ledger, an icon of the small free set]
-  const NAV = [['explore', 'Search', 'search'], ['feed', 'feed', 'home'], ['notifications', 'Notifications', 'bell'], ['messages', 'Messages', 'comment'], ['saved', 'saved', 'bookmark'], ['tasks', 'tasks', 'check'], ['apps', 'apps', 'grid']];      // the stats are an app among the others (Shervin, 7 December)
+  const NAV = [['explore', 'Search', 'search'], ['notifications', 'Notifications', 'bell'], ['messages', 'Messages', 'comment'], ['saved', 'saved', 'bookmark'], ['tasks', 'tasks', 'check'], ['apps', 'apps', 'grid']];      // the stats are an app among the others (Shervin, 7 December)      // Feed is in Apps only, for now (Shervin, 8 December); a member who follows it has it in their menu
   const OUT = ['logout', 'logout', 'arrow-left'];
   /* The menu folds to its icons, and a page with a menu of its own (Tasks) opens with it folded; each way is remembered for
      pages of either kind. Light, dark, or as the device is set (the default), kept in this browser. */

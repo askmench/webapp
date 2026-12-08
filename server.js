@@ -187,6 +187,52 @@ async function menuOf(uid) {
   menuMemo.set(uid, { key, data });
   return data;
 }
+// Putting in order who follows a user (Shervin, 8 December). A list of 34 or fewer (one page) can be sorted by hand by the
+// user itself, whoever made it, or an administrator: each link gets the num of its place, 1, 2, 3 ... (a link is changed by
+// writing it again with the new num, voiding the old one, oldest first). Reset writes every num back to 0, the order of a
+// list never sorted, in which the newest come first. A list whose links carry private values (an AI key) is not sorted,
+// since writing them again would put those values under another member's key.
+const ORDER_MOST = 34;
+async function orderOf(me, handle) {
+  if (!me) throw new pub.Say('Sign in first');
+  const [u] = await q(`SELECT id, handle, name, creator FROM mench.users WHERE lower(handle) = lower($1)`, [String(handle || '').replace(/^@/, '')]);
+  if (!u) throw new pub.Say('No user is called @' + handle);
+  if (!(me.admin || me.id === Number(u.id) || Number(u.creator) === me.id)) throw new pub.Say('Only @' + u.handle + ', whoever made it, or an administrator puts its list in order');
+  const types = await followTypes(true);
+  const rows = await q(`SELECT l.id, l.type, l.num, l.user_out, l.value, o.handle, o.name, coalesce(o.cover, '') AS cover,
+      (SELECT c.time FROM mench.chains c WHERE c.id = (SELECT min(f.id) FROM mench.chains f WHERE f.type = l.type AND f.user_in = l.user_in AND f.user_out = l.user_out AND f.post_in IS NULL AND f.post_out IS NULL)) AS since
+    FROM mench.links l JOIN mench.users o ON o.id = l.user_out WHERE l.user_in = $1 AND l.type = ANY($2) AND l.post_in IS NULL AND l.post_out IS NULL
+    ORDER BY nullif(l.num, 0) NULLS LAST, l.id DESC LIMIT ${ORDER_MOST + 1}`, [u.id, types]);
+  return { u, rows };
+}
+async function orderRead(me, handle) {
+  const { u, rows } = await orderOf(me, handle);
+  return { user: { handle: u.handle, name: u.name || u.handle }, too: rows.length > ORDER_MOST, sorted: rows.some(r => Number(r.num) > 0), sealed: rows.some(r => seal.isSealed(r.value)),
+    rows: rows.slice(0, ORDER_MOST).map(r => ({ link: String(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, num: Number(r.num) || 0, since: r.since, kind: (viaOf(Number(r.type)) || {}).name || '' })) };
+}
+async function orderSave(site, me, body) {
+  const { u, rows } = await orderOf(me, body.user);
+  if (rows.length > ORDER_MOST) throw new pub.Say('This list holds more than ' + ORDER_MOST + ', too many to put in order by hand');
+  if (rows.some(r => seal.isSealed(r.value))) throw new pub.Say('This list holds private values, so it is not put in order by hand');
+  const byId = new Map(rows.map(r => [String(r.id), r]));
+  let want;
+  if (body.reset) want = rows.filter(r => Number(r.num) > 0).sort((a, b) => new Date(a.since) - new Date(b.since)).map(r => [r, 0]);      // oldest first, so the newest stay first
+  else {
+    const ids = Array.isArray(body.links) ? body.links.map(String) : [];
+    if (ids.length !== rows.length || new Set(ids).size !== ids.length || ids.some(id => !byId.has(id))) throw new pub.Say('The list changed while it was being sorted. Open it again');
+    want = ids.map((id, i) => [byId.get(id), i + 1]).filter(([r, n]) => Number(r.num) !== n);
+  }
+  if (!want.length) return { ok: true, chains: 0 };
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+    for (const [r, n] of want) await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [site.id, me.id, Number(r.type), u.id, Number(r.user_out), n, r.value, Number(r.id)]);
+    await client.query('COMMIT');
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  beat.at = 0; profileCounts.clear();
+  console.log('[order] @' + u.handle + ': ' + (body.reset ? 'order reset' : 'put in order') + ' by @' + me.handle + ', ' + want.length + ' links written again');
+  return { ok: true, chains: want.length };
+}
 const gateMemo = { key: '', data: null };
 async function gates() {
   const key = await pulse();
@@ -1128,7 +1174,8 @@ const api = {
     if (!paging) out.made = !!mine && Number(u.creator) === mine && !own;                 // the reader wrote this user (a photo they sent): they are offered to remove it
     if (!paging) out.file = (await filesAmong([Number(u.id)])).get(Number(u.id)) || null;      // a user that stands for a photo or a video shows it
     if (!paging) { const mine = await ai.stateOf(me, u.id); if (mine) out.ai = mine; }      // an AI app: whether this member is connected to it. Never the key
-    if (!paging) out.social = await social.around(me, u.id);                         // how many follow and are followed, and what this reader has pressed
+    if (!paging) out.social = await social.around(me, u.id);
+    if (!paging && mine && (admin || own || Number(u.creator) === mine)) { const n = counts[LEDGER.followers] || 0; if (n > 1 && n <= ORDER_MOST) out.sortable = n; }      // who follows it can be put in order by hand                         // how many follow and are followed, and what this reader has pressed
     if (!now) return out;
     const k = KNOWN[now.id], e = menu.find(x => x.id === now.id);
     out.shape = k.shape;
@@ -1140,7 +1187,7 @@ const api = {
     // a page of a list: by id, newest first, going on from the last one shown; a list the ledger keeps in its own order goes on by position
     const skip = k.byNum && /^o\d+$/.test(before || '') ? Number(String(before).slice(1)) : 0;
     const cut = (pick ? ` AND l.type = ${pick}` : '') + (!k.byNum && /^\d+$/.test(before || '') ? ` AND ${k.at} < ${before}` : '');
-    const ORDER = k.byNum ? `ORDER BY l.num NULLS LAST, l.id DESC LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY ${k.at} DESC LIMIT ${PER + 1}`;
+    const ORDER = k.byNum ? `ORDER BY nullif(l.num, 0) NULLS LAST, l.id DESC LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY ${k.at} DESC LIMIT ${PER + 1}`;      // sorted by hand (1, 2, 3 ...), else the newest first
     const page = (rows, id) => { out.more = rows.length > PER ? (k.byNum ? 'o' + (skip + PER) : String(rows[PER - 1][id])) : null; return rows.slice(0, PER); };
     const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, shown = v => seal.isSealed(v) || NOISE.test(v || '') ? '' : String(v || '').slice(0, 400);
     const typeOf = r => viaOf(r.type) || { name: '' };
@@ -1169,7 +1216,9 @@ const api = {
       const rows = await q(`SELECT l.id, l.type, l.value, ${TIME}, o.id AS uid, o.handle, o.name, o.cover, i.handle AS above FROM ${k.from}${cut} ${ORDER}`, e.args);
       out.rows = page(rows, 'id').map(r => ({ id: String(r.id), uid: Number(r.uid), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', other: r.above, sealed: every && seal.isSealed(r.value), value: every ? shown(r.value) : '' }));
     } else {                                                                         // up, down: the users above this one, the users under it
-      const rows = await q(`SELECT l.id, l.type, l.value, l.num, ${TIME}, o.id AS uid, o.handle, o.name, o.cover FROM ${k.from}${cut} ${ORDER}`, e.args);
+      // the time a follow began: a link written again to put it in order keeps the time of the first one
+      const SINCE = `(SELECT c.time FROM mench.chains c WHERE c.id = (SELECT min(f.id) FROM mench.chains f WHERE f.type = l.type AND f.user_in = l.user_in AND f.user_out = l.user_out AND f.post_in IS NULL AND f.post_out IS NULL)) AS time`;
+      const rows = await q(`SELECT l.id, l.type, l.value, l.num, ${SINCE}, o.id AS uid, o.handle, o.name, o.cover FROM ${k.from}${cut} ${ORDER}`, e.args);
       out.rows = page(rows, 'id').map(r => ({ id: String(r.id), uid: Number(r.uid), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', sealed: every && seal.isSealed(r.value), value: every ? shown(r.value) : '' }));
     }
     if (['users', 'up', 'down', 'between'].includes(k.shape)) { const cs = await countsOf(out.rows.map(r => r.uid), admin); out.rows = out.rows.map(r => ({ ...r, counts: cs.get(r.uid) })); }
@@ -2833,6 +2882,9 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
+        if (url === '/api/order') {                                                  // put who follows a user in order, or reset it
+          try { return json(res, 200, await orderSave(site, me, body)); } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
+        }
         if (url === '/api/notifications/opened') {                                  // the member opened @Notifications: what it lists is no longer new
           if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
           beat.at = 0; return json(res, 200, await notify.opened(site, me));
@@ -2918,6 +2970,7 @@ http.createServer(async (req, res) => {
       const out = url === '/ledger.json' ? await api.ledger()
         : name === 'saved' ? await api.saved(me, arg('before'))
         : name === 'timeline' ? await api.timeline(site, me, arg)
+        : name === 'order' ? await orderRead(me, decodeURIComponent(rest[0] || '')).catch(e => ({ error: e.message }))
         : name === 'handle' ? { handle: String(arg('name') || '').trim() ? await freeHandle(q, String(arg('name')).slice(0, 233)) : '' }      // a handle made from a name, free on the ledger: what a new user or workspace is offered
         : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'ai' && rest[0] === 'usage' ? await ai.spent(me).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await api.feed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)

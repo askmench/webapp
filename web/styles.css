@@ -1810,3 +1810,23 @@ body.lit .railtools button { color: inherit; opacity: .9; }
 .tsrow .tdots:hover, .tsrow .tdots[aria-expanded="true"] { background: var(--bg); border-color: var(--muted); }
 @media (hover: none) { .tsrow .tdots { opacity: 0; } .tsrow:focus-within .tdots, .tsrow .tdots[aria-expanded="true"] { opacity: 1; } }
 @media (max-width: 690px) { .tsrow .tdots { position: static; margin: 0; border: 0; box-shadow: none; opacity: 1; } }
+
+/* Sort followers: a window of rows to drag, or move with their arrows */
+.sortdlg { width: min(520px, 96vw); }
+.sortform { display: grid; gap: 10px; padding: 0 !important; }
+.sortform .dhead { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 0; font-size: 17px; }
+.sortform > p, .sortform .sby { margin: 0; padding: 0 16px; }
+.sortform .sby { display: flex; gap: 6px; flex-wrap: wrap; }
+.slist { list-style: none; margin: 0; padding: 0 8px; max-height: min(56vh, 520px); overflow-y: auto; }
+.slist li { display: grid; grid-template-columns: 18px 22px 32px minmax(0, 1fr) 30px 30px; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; cursor: grab; }
+.slist li:hover { background: var(--hover); }
+.slist li.dragging { opacity: .45; background: var(--soft); }
+.slist .sgrip { color: var(--muted); }
+.slist .sgrip .ic { width: 14px; height: 14px; }
+.slist .snum { font: 500 12px var(--mono); color: var(--muted); text-align: right; }
+.slist .av { width: 32px; height: 32px; }
+.slist .sname { display: grid; min-width: 0; }
+.slist .sname b, .slist .sname small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slist .sname small { color: var(--muted); }
+.slist .tdots:disabled { opacity: .25; }
+.sortform .dfoot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 16px 14px; border-top: 1px solid var(--line); }
