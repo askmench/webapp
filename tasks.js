@@ -589,8 +589,17 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
     try {
       await client.query('BEGIN');
       await client.query('SELECT pg_advisory_xact_lock(64167)');
-      const handle = await freeHandle(run, name);
-      const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, USER, '@' + handle + '\nfar fa-folder-open\n' + name]);
+      // its handle and its picture, as on any new user: the handle as typed if it is free (made from the name if left
+      // empty), the picture an emoji, icon classes, the https address of an image, or @ and the handle of a photo on Mench
+      const want = String(body.handle || '').replace(/^@/, '').trim();
+      if (want && (!/^[A-Za-z0-9]{1,55}$/.test(want) || !/[A-Za-z]/.test(want))) throw new Say('A handle is letters and digits, with at least one letter');
+      if (want && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1) LIMIT 1`, [want])).length) throw new Say('@' + want + ' is taken');
+      const handle = want || await freeHandle(run, name);
+      let cover = oneLine(body.cover, 400) || 'far fa-folder-open';
+      if (/^@[A-Za-z0-9]{1,60}$/.test(cover)) { const [f] = await run(`SELECT cover FROM mench.users WHERE lower(handle) = lower($1)`, [cover.slice(1)]); cover = f && /^https:\/\//.test(f.cover || '') ? f.cover : 'far fa-folder-open'; }
+      if (!/^(https:\/\/\S+|(fa[a-z-]* )?fa-[a-z0-9-]+( fa-[a-z0-9-]+)*|\S{1,16})$/u.test(cover)) cover = 'far fa-folder-open';
+      const bio = String(body.bio || '').replace(/\r/g, '').trim().slice(0, 2000);
+      const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, USER, '@' + handle + '\n' + cover + '\n' + name + (bio ? '\n' + bio : '')]);
       await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, INCLUDE, k.workspace, id]);
       await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, INCLUDE, id, me.id]);
       await client.query('COMMIT');

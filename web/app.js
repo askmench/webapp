@@ -357,11 +357,10 @@
     const side = '<nav class="tside" aria-label="' + esc(W('tasks')) + '">'
       + '<a href="' + urlOf('tasks') + '"' + (!ws && !closed ? ' aria-current="page"' : '') + '>' + pic('PendingTasks', 'list-check') + '<span>' + esc(W('PendingTasks')) + '</span><b>' + openIn(r.tasks) + '</b></a>'
       + '<a href="' + esc(listHref('', 'done')) + '"' + (!ws && closed ? ' aria-current="page"' : '') + '>' + pic('CompletedTasks', 'circle-check') + '<span>' + esc(W('CompletedTasks')) + '</span><b>' + doneIn(r.tasks) + '</b></a>'
-      + '<h2>' + esc(name) + '</h2>'
+      + '<div class="twshd"><h2>' + esc(name) + '</h2><button type="button" class="twsplus" data-twsnew title="New ' + esc(name.toLowerCase()) + '" aria-label="New ' + esc(name.toLowerCase()) + '">' + icon('plus') + 'New</button></div>'
       + r.workspaces.map(w => '<a href="' + esc(listHref(w.handle, '')) + '"' + (ws === w.handle.toLowerCase() ? ' aria-current="page"' : '') + '>' + wsIcon(w)
         + '<span>' + esc(w.name) + '</span><b>' + openIn(r.tasks.filter(t => t.workspace && t.workspace.handle === w.handle)) + '</b></a>').join('')
-      + '<button type="button" class="tnewws" data-twsnew aria-expanded="false" aria-controls="twsform">' + icon('plus') + '<span>New ' + esc(name.toLowerCase()) + '</span></button>'
-      + '<form class="twsform" id="twsform" data-twsform hidden><input class="field" name="name" maxlength="80" placeholder="Its name" aria-label="The name of the new ' + esc(name.toLowerCase()) + '" autocomplete="off"><button class="btn small">Make it</button><p class="err" data-msg role="alert"></p></form></nav>';
+      + '</nav>';
     // a workspace is a user: its name and its picture (an emoji or a photo) are changed where any user's are
     const wsHead = cur ? '<div class="twshead">' + wsIcon(cur) + '<a href="/@' + esc(cur.handle) + '" data-glance="@' + esc(cur.handle) + '">' + esc(cur.name) + '</a>'
       + '<span class="twstabs"><a data-keep href="' + esc(listHref(cur.handle, '')) + '"' + (closed ? '' : ' aria-current="page"') + '>' + esc(W('PendingTasks')) + '</a><a data-keep href="' + esc(listHref(cur.handle, 'done')) + '"' + (closed ? ' aria-current="page"' : '') + '>' + esc(W('CompletedTasks')) + '</a></span>'
@@ -444,7 +443,7 @@
     if (!t) return closeOnly(tag, '#' + tag + ' does not exist', 'The hashtag may have been renamed or removed.');
     if (t.locked) return closeOnly(tag, '#' + t.hashtag + ' is private', 'Its author opened it only to certain people.');
     if (t.preparing) return closeOnly(tag, 'Tasks are being prepared', 'Try again in a minute.');
-    const steps = t.steps || [], prog = t.progress, body = rich(t.text, t.known, t.files, 'task'), none = '<span class="dim">None</span>', late = !taskClosed(t) && taskGroup(t) === 'past';
+    const steps = t.steps || [], prog = t.progress, body = rich((t.title ? t.title + '\n' : '') + String(t.text || ''), t.known, t.files), none = '<span class="dim">None</span>', late = !taskClosed(t) && taskGroup(t) === 'past';
     const when = v => v ? '<time datetime="' + esc(v) + '">' + esc(dueLabel(v)) + '</time><small class="dim">' + esc(v) + '</small>' : none;
     // the same fields as its row in the list, each changed with a press, for whoever may change the task
     const meta = [
@@ -498,9 +497,12 @@
       + '<div class="tbody">'
       + (t.isTask ? '' : '<p class="sample">' + icon('lock') + ' #' + esc(t.hashtag) + ' does not reference @' + esc(H('todo')) + ', so it is not a task.</p>')
       + '<dl class="tmeta">' + meta.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + v + '</dd>').join('') + '</dl>'
-      + (body.html.trim() || body.media.length ? '<div class="text tdesc">' + body.html + mediaOf({ files: body.media }, body.media) + '</div>' : '')
-      + '<p class="tlinks"><a class="btn line small" href="/' + esc(t.hashtag) + '">' + icon('hashtag') + ' The post</a>' + (t.may && t.may.edit ? '<button type="button" class="btn line small" data-tedit="' + esc(t.hashtag) + '">' + pic('IdeaEditor', 'feather') + ' Edit</button>' : '') + '</p>'
-      + stepsSec + timeSec
+      // The task description is the post itself, title and all, read as written: every reference, limit and step is a line
+      // of it, and it is changed in the same box as any post, where a new line adds whatever it names (Shervin, 7 December).
+      + '<section class="tsec tdescsec"><h3>Task description' + (t.may && t.may.edit ? '<button type="button" class="btn line small" data-tedit="' + esc(t.hashtag) + '">' + pic('IdeaEditor', 'feather') + ' Edit</button>' : '') + '</h3>'
+      + '<div class="text tdesc">' + body.html + mediaOf({ files: body.media }, body.media) + '</div>'
+      + '<p class="tlinks"><a class="btn line small" href="/' + esc(t.hashtag) + '">' + icon('hashtag') + ' The post</a></p></section>'
+      + timeSec
       + '<section class="tsec"><h3>Comments <span>' + t.comments.length + '</span></h3>' + (t.comments.length ? '<ul class="tcoms">' + t.comments.map(comment).join('') + '</ul>' : '')
         + '<form class="tcomform" data-tcomment="' + esc(t.hashtag) + '"><textarea class="field" name="text" rows="2" maxlength="8000" placeholder="Write a comment" aria-label="A comment on this task"></textarea><button class="btn small">Comment</button>'
         + (t.private ? '<p class="hint">' + icon('lock') + ' Comments keep this task\'s limits: only the people who read the task read them.</p>' : '') + '<p class="err" data-msg role="alert"></p></form></section>'
@@ -861,7 +863,7 @@
     const pv = e.target.closest('[data-tpriv]');
     if (pv) { e.preventDefault(); tk.add.priv = !tk.add.priv; return taskAddSync(true); }
     const nw = e.target.closest('[data-twsnew]');
-    if (nw) { const f = $('twsform'), open = f.hidden; f.hidden = !open; nw.setAttribute('aria-expanded', String(open)); if (open) f.name.focus(); return; }
+    if (nw) return newWorkspace();
     const ed = e.target.closest('[data-tedit]');
     if (ed) { e.preventDefault(); return composer({ edit: ed.dataset.tedit }); }
     const we = e.target.closest('[data-twsedit]');      // a workspace is a user: its name and its picture are changed where any user's are
@@ -1504,6 +1506,11 @@
     if (!kind || !btn || btn.disabled) return;
     btn.disabled = true; sayIn(form, '');
     try {
+      if (kind === 'newworkspace') {
+        const r = await post('/api/tasks/workspace', { name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio') });
+        if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || 'That did not work. Try again'); }
+        $('dlg').close(); toast('New ' + W('workspace').toLowerCase(), '/@' + r.handle, '@' + r.handle); return go(urlOf('tasks') + '?ws=' + encodeURIComponent(r.handle));
+      }
       if (kind === 'newuser') {
         const r = await post('/api/manage/user', { name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio'), under: form.dataset.of ? { of: form.dataset.of, side: form.dataset.side } : null });
         if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || 'That did not work. Try again'); }
@@ -2812,6 +2819,18 @@
     if (e.target.closest('[data-compose]')) { e.preventDefault(); e.stopPropagation(); composer(); }
   }, true);
 
+  // A new workspace: a user like any other, in the same window as a new user, written by the member who makes it and
+  // placed under @workspace with its maker as its first member.
+  function newWorkspace() {
+    if (!ME) return go(loginFor());
+    const ws = W('workspace');
+    dialog('New ' + ws.toLowerCase(), pic('workspace', 'folder-open'),
+      fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" maxlength="80" autocomplete="off" required>')
+      + fl('nu_handle', W('userhandle'), '<input class="field" id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="hsay" role="status" aria-live="polite"></span>', 'Letters and digits. Leave it empty and one is made from the name.')
+      + coverField('nu_cover', { cover: 'far fa-folder-open', name: '' }, true)
+      + fl('nu_bio', W('UserBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="2000"></textarea>')
+      + dlgEnd('Make the ' + ws.toLowerCase()), { save: 'newworkspace' });
+  }
   // A new user, written by an administrator, in a window of its own. Opened from a list of users it is placed there too.
   function newUser(under) {
     if (!ME || !ME.admin) return;

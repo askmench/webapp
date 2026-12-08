@@ -1641,3 +1641,11 @@ body.folded .railtools button { padding: 12px; }
 @media (max-width: 960px) { .railtools [data-fold] { display: none; } .railtools span { display: none; } .railtools button { padding: 12px; } }
 .mtheme { margin-left: auto; padding: 8px; border-radius: 999px; color: var(--muted); }
 .mtheme .ic { width: 20px; height: 20px; }
+/* tasks: the workspaces' heading and its + New, on one line */
+.twshd { display: flex; align-items: center; justify-content: space-between; margin: 16px 10px 4px; }
+.twshd h2 { margin: 0; font-size: 13px; font-weight: 500; color: var(--muted); }
+.twsplus { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .02em; color: var(--muted); }
+.twsplus:hover { background: var(--hover); color: var(--ink); }
+.twsplus .ic { width: 11px; height: 11px; }
+.tdescsec h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tdescsec .tdesc { white-space: normal; }
