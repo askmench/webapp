@@ -3802,19 +3802,50 @@
   // is @stats, leaving is @logout. [the page in this code, the user on the ledger, an icon of the small free set]
   const NAV = [['explore', 'Search', 'search'], ['feed', 'feed', 'home'], ['notifications', 'Notifications', 'bell'], ['messages', 'Messages', 'comment'], ['saved', 'saved', 'bookmark'], ['tasks', 'tasks', 'check'], ['apps', 'apps', 'grid']];      // the stats are an app among the others (Shervin, 7 December)
   const OUT = ['logout', 'logout', 'arrow-left'];
+  /* The menu folds to its icons, and a page with a menu of its own (Tasks) opens with it folded; each way is remembered for
+     pages of either kind. Light, dark, or as the device is set (the default), kept in this browser. */
+  const OWN_MENU = new Set(['tasks']);
+  let chromeAt = '';
+  const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* a browser that keeps nothing: the choice lasts the visit */ } };
+  const stored = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const foldKey = name => 'mench.fold.' + (OWN_MENU.has(name) ? 'apps' : 'pages');
+  const folded = name => { const v = stored(foldKey(name)); return v === null ? OWN_MENU.has(name) : v === '1'; };
+  const THEMES = [['', 'desktop', 'Device'], ['light', 'sun', 'Light'], ['dark', 'moon', 'Dark']];
+  const themeOf = () => THEMES.find(t => t[0] === (stored('mench.theme') || '')) || THEMES[0];
+  function tools() {
+    let box = document.querySelector('.railtools');
+    if (!box) { box = document.createElement('div'); box.className = 'railtools'; ($('userbtn') || $('postbtn')).after(box); }
+    const f = document.body.classList.contains('folded'), t = themeOf(), next = THEMES[(THEMES.indexOf(t) + 1) % THEMES.length];
+    const say = 'Appearance: ' + t[2] + (t[0] ? '' : ' (as this device is set)') + '. Press for ' + next[2];
+    box.innerHTML = '<button type="button" data-themes title="' + esc(say) + '" aria-label="' + esc(say) + '">' + icon(t[1]) + '<span>' + esc(t[2]) + '</span></button>'
+      + '<button type="button" data-fold aria-expanded="' + !f + '" aria-label="' + (f ? 'Open the menu' : 'Fold the menu to its icons') + '" title="' + (f ? 'Open the menu' : 'Fold the menu to its icons') + '">' + icon(f ? 'chevron-right' : 'chevron-left') + '<span>Fold the menu</span></button>';
+    const head = document.querySelector('.mhead');
+    if (head) { let m = head.querySelector('.mtheme'); if (!m) { m = document.createElement('button'); m.type = 'button'; m.className = 'mtheme'; m.setAttribute('data-themes', ''); head.appendChild(m); } m.innerHTML = icon(t[1]); m.setAttribute('aria-label', say); m.title = say; }
+  }
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-fold]')) { const f = !document.body.classList.contains('folded'); store(foldKey(chromeAt), f ? '1' : '0'); document.body.classList.toggle('folded', f); tools(); if (!f) sugDraw(); return; }
+    if (e.target.closest('[data-themes]')) { const t = themeOf(), next = THEMES[(THEMES.indexOf(t) + 1) % THEMES.length]; store('mench.theme', next[0] || null);
+      if (next[0]) document.documentElement.dataset.theme = next[0]; else delete document.documentElement.dataset.theme; tools(); }
+  });
   function chrome(name) {
     const hrefOf = e => e[0].startsWith('/') ? e[0] : urlOf(e[0]);
     const cur = e => e[0] === name ? ' aria-current="page"' : '';
     const label = e => e[1] ? W(e[1]) : e[3], draw = e => (e[4] || (e[1] ? pic(e[1], e[2]) : icon(e[2]))) + (e[0] === 'notifications' ? '<i class="nbadge" data-nbadge hidden></i>' : '');
     // a visitor is offered only what a visitor can use: Search, the stats and the apps. The rest, and the way out, come with signing in.
     const mine = ME ? ['/@' + ME.handle, '', 'user', ME.name || ME.handle] : null;
-    const all = ME ? [...NAV, mine] : NAV.filter(x => x[0] !== 'saved' && x[0] !== 'messages' && x[0] !== 'tasks' && x[0] !== 'notifications');
+    // The menu as the site and the member shape it on the ledger: an app of the menu that either blocks is left out, and
+    // an app the member follows is added (Shervin, 7 December). Without either, the menu is as it always was.
+    const hide = new Set([...((SITE.menu && SITE.menu.hide) || []), ...((ME && ME.menu && ME.menu.hide) || [])]), bornOf = e => String(e[1]).toLowerCase();
+    const added = ((ME && ME.menu && ME.menu.add) || []).filter(a => !hide.has(a.born) && !NAV.some(e => bornOf(e) === a.born)).map(a => [a.href, '', 'grid', a.name, coverIcon(a.cover, 'grid')]);
+    const menu = [...NAV.filter(e => !hide.has(bornOf(e))), ...added];
+    const all = ME ? [...menu, mine] : menu.filter(x => x[0] !== 'saved' && x[0] !== 'messages' && x[0] !== 'tasks' && x[0] !== 'notifications');
     document.body.classList.toggle('at-home', name === 'home');
     document.body.classList.toggle('wide', name === 'sheet' || name === 'names' || name === 'tasks');   // a sheet, and the task list, take all the room beside the menu
     $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + cur(e) + '>' + draw(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
-    $('tabbar').innerHTML = (ME ? [...NAV.filter(x => x[0] !== 'saved'), mine] : [...all, ['login', 'login', 'user']]).map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + '>' + draw(e) + '</a>').join('');
+    $('tabbar').innerHTML = (ME ? [...menu.filter(x => x[0] !== 'saved').slice(0, 6), mine] : [...all, ['login', 'login', 'user']]).map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + '>' + draw(e) + '</a>').join('');
     if (!sug.all) sugLoad(); else sugDraw();
     bell();
+    chromeAt = name; document.body.classList.toggle('folded', folded(name)); tools();
     $('postbtn').innerHTML = ME ? pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span>' : pic('login', 'user') + '<span>' + esc(W('login')) + '</span>';      // the one big button: write when signed in, sign in when not
     $('postbtn').href = ME ? '#' : urlOf('login'); $('postbtn').toggleAttribute('data-compose', !!ME);      // signed in, it opens the composer over the page; it has no page of its own
     $('postbtn').setAttribute('aria-label', ME ? W('NewIdea') : W('login'));

@@ -291,6 +291,28 @@ async function place(pool, { domain, creator, pairs = PLACE, log = () => {} }) {
   return made;
 }
 
+// Links of other types, written once (a link the ledger ever held is not written again, so a removal stands).
+// [the user the link is to, the user it is from, the type's born handle, who asked]. Shervin, 7 December: Superhost
+// Management's site leaves Saved, Feed and Apps out of its menu, by blocking them as its own user.
+const LINK = [['saved', 'SuperhostManagement', 'Block', 'Shervin'], ['feed', 'SuperhostManagement', 'Block', 'Shervin'], ['apps', 'SuperhostManagement', 'Block', 'Shervin']];
+const TYPES = { Block: 3484679, Follow: 3453406 };
+async function link(pool, { domain, creator, links = LINK, log = () => {} }) {
+  const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
+  for (const [to, from, kind, who] of links) {
+    const [a] = await q(`SELECT id, handle FROM mench.users u WHERE ${NAMED}`, [to]), [b] = await q(`SELECT id, handle FROM mench.users u WHERE ${NAMED}`, [from]);
+    if (!a || !b) { log('no ' + kind + ' from @' + from + ' to @' + to + ': ' + (!a ? '@' + to : '@' + from) + ' is not on the ledger'); continue; }
+    if ((await q(`SELECT 1 FROM mench.chains c WHERE c.type = $3 AND c.user_in = $1 AND c.user_out = $2 AND c.post_in IS NULL AND c.post_out IS NULL LIMIT 1`, [a.id, b.id, TYPES[kind]])).length) continue;
+    const [by] = who ? await q(`SELECT id FROM mench.users u WHERE ${NAMED}`, [who]) : [];
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+      await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [domain, by ? by.id : creator, TYPES[kind], a.id, b.id]);
+      await client.query('COMMIT'); made.push([kind, b.handle, a.handle]);
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+  return made;
+}
+
 // Give a user the registry wrote its new name, as a new version of that user (the old one is voided, nothing is edited).
 async function rename(pool, { domain, creator, names = RENAME, log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
@@ -432,4 +454,4 @@ async function unlist(pool, { domain, creator, lists = UNLIST, log = () => {} })
   return made;
 }
 
-module.exports = { RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, seed, place, rename, order, arrange, unlist };
+module.exports = { LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, seed, place, rename, order, arrange, unlist };

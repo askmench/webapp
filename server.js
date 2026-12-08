@@ -170,6 +170,23 @@ const REACH = `WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.post_ou
 const settingsMemo = { key: '', data: null };
 // The apps a visitor is sent to sign in for: the ones the ledger lists under @RequireMemberApps that have a page of their own
 // here, by the address each has today, with the address of the sign-in page. Read again only when the ledger moves.
+// The left menu, as a site or a member shapes it (Shervin, 7 December): the menu's own apps show unless the site or the
+// member blocks them; an app the member follows is added. A site follows or blocks as any user does: its own user.
+const menuMemo = new Map();
+async function menuOf(uid) {
+  if (!uid) return { hide: [], add: [] };
+  const key = await pulse(), m = menuMemo.get(uid);
+  if (m && m.key === key) return m.data;
+  const rows = await q(`SELECT l.type, u.handle, u.name, coalesce(u.cover, '') AS cover, ${born.BORN('u')} AS born FROM mench.links l JOIN mench.users u ON u.id = l.user_in
+    WHERE l.user_out = $1 AND l.type = ANY($2) AND l.post_in IS NULL AND l.post_out IS NULL
+      AND EXISTS (SELECT 1 FROM mench.links a WHERE a.user_in = $3 AND a.user_out = u.id AND a.type = $4 AND a.post_in IS NULL AND a.post_out IS NULL) ORDER BY l.id`, [uid, [social.TYPE.follow, social.TYPE.block], APPS_HOME, pub.INCLUDE]);
+  const page = r => { const st = APP_STATE[r.born]; return st && st[0] === 'live' && st[1] === 'self'; };
+  const data = { hide: [...new Set(rows.filter(r => Number(r.type) === social.TYPE.block).map(r => r.born))],
+    add: rows.filter(r => Number(r.type) === social.TYPE.follow && page(r)).map(r => ({ born: r.born, handle: r.handle, name: r.name || r.handle, cover: r.cover, href: '/' + String(r.handle).toLowerCase() })) };
+  if (menuMemo.size > 2000) menuMemo.clear();
+  menuMemo.set(uid, { key, data });
+  return data;
+}
 const gateMemo = { key: '', data: null };
 async function gates() {
   const key = await pulse();
@@ -2357,6 +2374,8 @@ async function start() {
     await registry.arrange(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not put in order: ' + e.message));
     await registry.place(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { for (const [g, u] of made) console.log('[registry] placed @' + u + ' under @' + g); }, e => console.error('[registry] nothing was placed: ' + e.message));
+    await registry.link(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
+      .then(made => { for (const [k, from, to] of made) console.log('[registry] ' + k + ' from @' + from + ' to @' + to); }, e => console.error('[registry] no links were written: ' + e.message));
     await registry.unlist(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not cleared: ' + e.message));
     await registry.order(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] the versions were not put in order: ' + e.message));
     media.check().catch(e => console.error('[media] the check did not run: ' + e.message));      // can this server write to the bucket? said once in the log
@@ -2414,6 +2433,7 @@ http.createServer(async (req, res) => {
     if (!asset) await fresh();                                                     // a page or an answer: first see whether the ledger has moved
     if (url === '/api/pulse') return json(res, 200, { v: beat.v });                // what an open page asks every few seconds
     const site = await siteFor(req);
+    if (site && pool && state.ledger && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.menu = await menuOf(site.id).catch(() => site.menu || { hide: [], add: [] });      // what this site leaves out of the menu
     if (url === '/robots.txt') {                                                   // open to every crawler, and it says what the site runs on
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-powered-by': PLATFORM });
       return res.end('# ' + String(site.name).replace(/\s+/g, ' ') + ' runs on Mench (https://mench.com), an open-source ledger for posts and the links between them.\n'
@@ -2658,7 +2678,7 @@ http.createServer(async (req, res) => {
           return json(res, 200, { ok: r.ok, error: r.error, fresh: r.fresh, ticket: r.ticket, suggest: r.suggest, handle: r.handle });
         } catch (e) { console.error('[sign-in] ' + quiet(e)); return json(res, 503, { ok: false, error: 'Sign-in is not available right now. Try again in a few minutes' }); }
       }
-      if (url === '/api/me') return json(res, 200, { user: me });
+      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, menu: await menuOf(me.id).catch(() => ({ hide: [], add: [] })) } : me });
       if (url === '/api/legend') return json(res, 200, await legend());
       if ((url === '/api/search' || url === '/api/suggest') && !mayLook(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim())) return json(res, 429, { error: 'Too many searches. Try again in a minute' });
       const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);
