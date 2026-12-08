@@ -1796,3 +1796,9 @@ body.lit .railtools button { color: inherit; opacity: .9; }
 .dpo input:disabled + span { opacity: .55; cursor: default; }
 .dpf .field[disabled] { background: var(--soft); color: var(--muted); }
 .dpta { resize: none; min-height: 44px; line-height: 1.45; overflow: auto; display: block; width: 100%; }
+/* a workspace's row in the tasks menu stays inside its column: the link takes what the ⋯ leaves, the name ends in … */
+.tside { min-width: 0; }
+.tsrow { min-width: 0; width: 100%; }
+.tsrow > a { width: auto; flex: 1 1 auto; min-width: 0; }
+.tsrow > a > b { flex: none; }
+@media (max-width: 690px) { .tsrow { width: auto; flex: none; } }

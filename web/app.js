@@ -293,21 +293,25 @@
      opens in a window: its words, its steps (the posts it leads to) to check off, its comments and its history. Its state
      and every check are links on the ledger, written by whoever set them (tasks.js). */
   const T_STATES = ['Pending', 'Working', 'Finished', 'Cancelled'];
-  const T_GROUPS = [['today', 'Today'], ['week', 'This week'], ['later', 'Later'], ['past', 'Past due'], ['none', 'No due date']];
+  // TODO's groups, in this order (Shervin, 8 December): what is overdue, today, tomorrow, the rest of this week to Sunday,
+  // next week (Monday to Sunday), anything later, and what has no due date
+  const T_GROUPS = [['past', 'Overdue'], ['today', 'Today'], ['tomorrow', 'Tomorrow'], ['week', 'This week'], ['next', 'Next week'], ['later', 'Later on'], ['none', 'Not assigned']];
   // first: whether each task was closed when the page first read it. A task closed since then stays in the list of what
   // is to do, checked and struck through, so a press takes the check back; one taken back stays among the done ones the
   // same way. Loading the page again is what lets them go.
   const tk = { view: '', ws: '', data: null, cur: null, open: '', draft: new Map(), menu: null, pop: null, focusAdd: false, noOpen: false, first: new Map(), add: { text: '', priv: false, row: '' } };
   const dayOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const taskClosed = t => t.state === 'Finished' || t.state === 'Cancelled';
-  // which group a task is in, by the reader's own calendar: a week runs Monday to Sunday
+  // which group a task is in, by the reader's own calendar: a week runs Monday to Sunday; tomorrow is its own group even
+  // when it is the Monday of next week
   function taskGroup(t) {
     if (!t.due) return 'none';
     const d = t.due.slice(0, 10), now = new Date(), today = dayOf(now);
     if (d < today) return 'past';
     if (d === today) return 'today';
-    const sunday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (7 - (now.getDay() || 7)));
-    return d <= dayOf(sunday) ? 'week' : 'later';
+    if (d === dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))) return 'tomorrow';
+    const sunday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (7 - (now.getDay() || 7))), nextSunday = new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + 7);
+    return d <= dayOf(sunday) ? 'week' : d <= dayOf(nextSunday) ? 'next' : 'later';
   }
   function dueLabel(due) {
     if (!due) return '';

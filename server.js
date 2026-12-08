@@ -2465,6 +2465,30 @@ async function importMembers() {
 // words, and "Monday board <id>" in its description, which is how a second run finds it again. Its members are placed
 // under it. Its tasks are written private to it, in the order given; a run that stopped half-way goes on after the tasks
 // the workspace already holds. The log names workspaces and counts, never a task's words.
+// The workspaces imported before that (Shervin, 8 December): a name that begins with the emoji that is already its
+// picture is written again without it, as @Shervin (user 1). Only the imported ones, which say "Monday board" in their
+// description; a name already without it is left alone, so this writes nothing a second time.
+async function trimImportedNames() {
+  const [wsHome] = await q(`SELECT id FROM mench.users u WHERE ${born.BORN('u')} = 'workspace' ORDER BY id LIMIT 1`);
+  if (!wsHome) return;
+  const rows = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio, u.version FROM mench.users u
+    JOIN mench.links l ON l.user_out = u.id AND l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL WHERE u.creator = 1 AND u.bio LIKE 'Monday board %'`, [wsHome.id, pub.INCLUDE]);
+  const plain = x => String(x).replace(/[\uFE0F\u200D]/g, '');
+  let n = 0;
+  for (const u of rows) {
+    const g = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(String(u.name || ''))][0];
+    if (!g || !u.cover || plain(g.segment) !== plain(u.cover)) continue;
+    const name = String(u.name).slice(g.segment.length).replace(/^[\s\uFE0F\u200D]+/, '').trim();
+    if (!name) continue;
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+      await client.query(`SELECT mench.append($1, 1, 12274, p_user_in => $2, p_voids => $3, p_value => $4)`, [HOME.id, u.id, u.version, '@' + u.handle + '\n' + u.cover + '\n' + name + (u.bio ? '\n' + u.bio : '')]);
+      await client.query('COMMIT'); n++;
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); console.error('[monday] @' + u.handle + ' kept its name: ' + quiet(e)); } finally { client.release(); }
+  }
+  if (n) { beat.at = 0; console.log('[monday] ' + n + ' imported workspaces renamed without the emoji of their picture, as @Shervin'); }
+}
 async function importMonday() {
   let data = null; try { data = JSON.parse(process.env.IMPORT_MONDAY || 'null'); } catch (e) { return console.error('[monday] IMPORT_MONDAY is not valid JSON'); }
   if (!data || !Array.isArray(data.boards)) return;
@@ -2507,9 +2531,9 @@ async function importMonday() {
       const mark = 'Monday board ' + String(b.id).replace(/\D/g, '');
       let [w] = await q(`SELECT u.id, u.handle FROM mench.users u JOIN mench.links l ON l.user_out = u.id AND l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL WHERE u.creator = 1 AND u.bio LIKE $3 ORDER BY u.id LIMIT 1`, [wsHome.id, pub.INCLUDE, '%' + mark + '%']);
       if (!w) {
-        const cover = first(b.name), base = camel(b.name);
+        const cover = first(b.name), base = camel(b.name), bare = cover ? String(b.name).slice(cover.length).replace(/^[\s\uFE0F\u200D]+/, '').trim() || String(b.name) : String(b.name);      // the emoji is its picture, so the name does not say it again
         let made = null;
-        for (const h of [base, base + 'Tasks', '']) { if (h === base && !/[A-Za-z]/.test(base)) continue; try { made = await tasks.newWorkspace(HOME, me, { name: b.name, cover, handle: h, bio: mark }); break; } catch (e) { if (!(e instanceof pub.Say) || h === '') throw e; } }
+        for (const h of [base, base + 'Tasks', '']) { if (h === base && !/[A-Za-z]/.test(base)) continue; try { made = await tasks.newWorkspace(HOME, me, { name: bare, cover, handle: h, bio: mark }); break; } catch (e) { if (!(e instanceof pub.Say) || h === '') throw e; } }
         [w] = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [made.handle]);
         spaces++; console.log('[monday] workspace @' + w.handle + ' (user ' + w.id + ') written for board ' + b.id);
       }
@@ -2569,6 +2593,7 @@ async function start() {
     await registry.unlist(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not cleared: ' + e.message));
     await registry.order(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] the versions were not put in order: ' + e.message));
     if (process.env.IMPORT_MEMBERS) await importMembers().catch(e => console.error('[import] ' + e.message));
+    trimImportedNames().catch(e => console.error('[monday] ' + quiet(e)));
     if (process.env.IMPORT_MONDAY) importMonday().catch(e => console.error('[monday] ' + quiet(e)));      // not awaited: the site opens while a long import goes on
     profiles.survey().then(lines => lines.forEach(l => console.log('[profiles] ' + l.slice(0, 1800)))).catch(e => console.error('[profiles] the ledger\'s profiles were not read: ' + e.message));      // what the ledger holds of dynamic profiles, said once
     media.check().catch(e => console.error('[media] the check did not run: ' + e.message));      // can this server write to the bucket? said once in the log
