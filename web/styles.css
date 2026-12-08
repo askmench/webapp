@@ -1761,3 +1761,7 @@ body.bare .main { border: 0; padding-bottom: 0; min-height: 100vh; }
 .lonely .powered { margin-top: 28px; }
 .signin.solo .btn.big { width: 100%; padding: 0 18px; }
 body.lit .railtools button { color: inherit; opacity: .9; }
+
+/* a cover that is a picture or an emoji, where an icon would stand */
+.cvi { width: 1.15em; height: 1.15em; border-radius: 4px; object-fit: cover; vertical-align: -0.2em; }
+.cve { font-style: normal; }

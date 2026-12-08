@@ -201,6 +201,72 @@ const MUSE = { handle: 'Muse', name: 'Muse', cover: 'far fa-sparkles', bio: 'Met
 WANT.push(MUSE, ...USAGE, ...versionLists(), ...mediaLists());
 for (const w of WANT) if (/^Muse/.test(w.handle)) w.by = 'Shervin';
 
+// Every icon the page draws is the cover of a user on the ledger (Shervin, 8 December: nothing on screen is made from
+// thin air). The page names an icon by the handle of its user, "Icon" and the icon's name; the picture drawn is that
+// user's cover, read live, so changing the cover on the ledger changes the icon everywhere. They are listed under
+// @Interface, which is placed under @Legend. [the icon's name, what the user is called]
+const ICONS = [
+  ['home', 'Home'],
+  ['search', 'Search'],
+  ['bell', 'Alert'],
+  ['bookmark', 'Bookmark'],
+  ['link', 'Link'],
+  ['user', 'Person'],
+  ['ellipsis-h', 'More'],
+  ['ellipsis', 'Others'],
+  ['plus', 'Add'],
+  ['feather', 'Write'],
+  ['comment', 'Comment'],
+  ['retweet', 'Repost'],
+  ['heart', 'Like'],
+  ['chart-bar', 'Views'],
+  ['share', 'Share'],
+  ['image', 'Picture'],
+  ['film', 'Film'],
+  ['list-ul', 'List'],
+  ['hashtag', 'Post'],
+  ['at', 'User'],
+  ['arrow-left', 'Go back'],
+  ['times', 'Close'],
+  ['check', 'Done'],
+  ['lock', 'Sealed'],
+  ['play', 'Play'],
+  ['chevron-right', 'Next'],
+  ['redo', 'Again'],
+  ['eye', 'Seen'],
+  ['arrow-right', 'Go on'],
+  ['chevron-down', 'Open'],
+  ['chevron-left', 'Previous'],
+  ['grid', 'Grid'],
+  ['eye-slash', 'Private'],
+  ['square', 'Unchecked'],
+  ['square-check', 'Checked'],
+  ['calendar', 'Calendar'],
+  ['calendar-day', 'Day'],
+  ['folder', 'Folder'],
+  ['folder-open', 'Open folder'],
+  ['circle', 'Circle'],
+  ['circle-check', 'Circle checked'],
+  ['circle-xmark', 'Circle crossed'],
+  ['circle-half-stroke', 'Half circle'],
+  ['clock-rotate-left', 'History'],
+  ['list-check', 'Checklist'],
+  ['clock', 'Clock'],
+  ['sun', 'Light'],
+  ['moon', 'Dark'],
+  ['desktop', 'Device'],
+  ['box-archive', 'Archive'],
+  ['robot', 'Robot'],
+  ['language', 'Language'],
+  ['gauge-high', 'Gauge'],
+  ['cube', 'Cube'],
+  ['code-branch', 'Branch']
+];
+const iconHandle = name => 'Icon' + String(name).split(/[^a-z0-9]+/i).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join('');
+WANT.push({ handle: 'Interface', name: 'Interface', cover: 'far fa-icons', by: 'Shervin',
+  bio: 'What the site shows that is not a post or a user of its own: every icon it draws is a user listed here. Change a cover here and the icon changes on every page.', under: ['Legend'] },
+  ...ICONS.map(([name, called], i) => ({ handle: iconHandle(name), name: called, cover: 'far fa-' + name, by: 'Shervin', bio: 'An icon of the site: its cover is the picture drawn.', under: [['Interface', i + 1]] })));
+
 // A name this registry gave and was later asked to change. It is changed only while the user still carries exactly the
 // name written here: once anyone has renamed it on the ledger, the ledger's name stands. [handle, the name given, the new name]
 const RENAME = [['WhoToFollow', 'Suggested Users to Follow', 'Who to Follow']];
@@ -459,4 +525,4 @@ async function unlist(pool, { domain, creator, lists = UNLIST, log = () => {} })
   return made;
 }
 
-module.exports = { LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, seed, place, rename, order, arrange, unlist };
+module.exports = { ICONS, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, seed, place, rename, order, arrange, unlist };

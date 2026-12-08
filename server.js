@@ -243,6 +243,7 @@ async function legend() {
   const key = await pulse();
   if (legendMemo.data && legendMemo.key === key) return legendMemo.data;
   const words = {};
+  for (const [name] of registry.ICONS) if (WORDS[registry.iconHandle(name)] === undefined) WORDS[registry.iconHandle(name)] = 0;      // the icons: users this code wrote, found by the handles they were born with
   // a word with no id is a user this code wrote (registry.js), found by the handle it was born with, so renaming it moves nothing
   const keys = Object.keys(WORDS), bornIds = await born.idsOf(q, keys.filter(k => !WORDS[k])), idOfWord = k => WORDS[k] || bornIds[k.toLowerCase()] || 0;
   const unborn = keys.filter(k => !idOfWord(k)).map(k => k.toLowerCase());      // one written by hand, under the handle it has today
@@ -2388,6 +2389,46 @@ const LEDGER_VIEW = `CREATE OR REPLACE VIEW mench.ledger AS
     FROM mench.chains`;
 // Sign-in opens only once the keys are ready and no contact value is left readable, so a half-prepared ledger never looks like a lost code.
 const state = { ledger: false, verified: null, contacts: null, ready: false, trouble: '', tries: 0 };
+// Members brought in from another service (Shervin, 8 December: his Monday people). The list is a setting of the server,
+// IMPORT_MEMBERS, never a file of this repository, since it holds emails and phone numbers: a JSON list of
+// { name, title, email, phone, handle }. A row with a handle is that user; without one, the member who holds the email or
+// the phone; failing both, a new member. Each email and phone the member does not have yet is added, sealed like every
+// other. All of it is written as @Shervin, and a second run writes nothing. The log names users, never a contact.
+async function importMembers() {
+  let rows = []; try { rows = JSON.parse(process.env.IMPORT_MEMBERS || '[]'); } catch (e) { return console.error('[import] IMPORT_MEMBERS is not valid JSON'); }
+  if (!Array.isArray(rows) || !rows.length) return;
+  const BY = 1, k = await keys(), client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+  const add = async (type, c) => Number((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`, [HOME.id, BY, type, c.user_in ?? null, c.user_out ?? null, c.num ?? null, c.value ?? null]))[0].id);
+  const digits = p => { const d = String(p ?? '').replace(/\.0$/, '').replace(/[^\d+]/g, ''); return !d ? '' : d[0] === '+' ? d : d.length === 10 ? '+1' + d : '+' + d; };
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(64167)');
+    for (const r of rows) {
+      const name = oneLine(r.name, 233), email = seal.email(r.email), phone = seal.phone(digits(r.phone)), said = [];
+      const byEmail = email ? await seal.findBy(run, k, EMAIL, email) : null, byPhone = phone ? await seal.findBy(run, k, PHONE, phone) : null;
+      let id = 0, handle = '';
+      if (r.handle) { const [u] = await run(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [String(r.handle).replace(/^@/, '')]); if (!u) { console.log('[import] ' + name + ': @' + r.handle + ' is not on the ledger; nothing written'); continue; } id = Number(u.id); handle = u.handle; said.push('is'); }
+      else if (byEmail || byPhone) { id = Number((byEmail || byPhone).id ?? (byEmail || byPhone)); [{ handle }] = await run(`SELECT handle FROM mench.users WHERE id = $1`, [id]); said.push('found by ' + (byEmail ? 'email' : 'phone')); }
+      else {
+        handle = await freeHandle(run, name);
+        const [pick] = await run(`SELECT u.cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND u.cover ~ '^fa' ORDER BY random() LIMIT 1`, [ANIMALS, pub.INCLUDE]);
+        id = await add(USER_CHAIN, { value: '@' + handle + '\n' + (pick ? pick.cover : 'far fa-at') + '\n' + name + (r.title ? '\n' + oneLine(r.title, 200) : '') });
+        await add(pub.INCLUDE, { user_in: ACTIVE, user_out: id });
+        said.push('created');
+      }
+      const key = await seal.memberKey(run, k, id, true);
+      for (const [field, text, holder, what] of [[EMAIL, email, byEmail, 'email'], [PHONE, phone, byPhone, 'phone']]) {
+        if (!text) { said.push('no ' + what); continue; }
+        const held = holder ? Number(holder.id ?? holder) : 0;
+        if (held === id) said.push(what + ' there already');
+        else if (held) said.push(what + ' NOT added: member ' + held + ' holds it');
+        else { await add(pub.INCLUDE, { user_in: field, user_out: id, num: seal.blind(k, field, text), value: seal.seal(key, field, id, text) }); said.push(what + ' added'); }
+      }
+      console.log('[import] ' + name + ' → @' + handle + ' (user ' + id + '): ' + said.join(', '));
+    }
+    await client.query('COMMIT'); beat.at = 0;
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); console.error('[import] nothing was written: ' + e.message); } finally { client.release(); }
+}
 async function start() {
   if (!pool) return;
   try {
@@ -2423,6 +2464,7 @@ async function start() {
       .then(made => { for (const [k, from, to] of made) console.log('[registry] ' + k + ' from @' + from + ' to @' + to); }, e => console.error('[registry] no links were written: ' + e.message));
     await registry.unlist(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not cleared: ' + e.message));
     await registry.order(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] the versions were not put in order: ' + e.message));
+    if (process.env.IMPORT_MEMBERS) await importMembers().catch(e => console.error('[import] ' + e.message));
     media.check().catch(e => console.error('[media] the check did not run: ' + e.message));      // can this server write to the bucket? said once in the log
     if (r.sealed) state.verified = { chains: r.chains, bad: 0, at: new Date().toISOString() };
     else {
