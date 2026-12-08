@@ -43,7 +43,7 @@
   let kit = false;
   // An icon is the cover of a user on the ledger: the user born @Icon and the icon's name (registry.js writes them, under
   // @Interface). Its cover says what is drawn, so the ledger decides every icon; until the ledger holds one, its name does.
-  const iconUser = name => word('Icon' + name.replace(/[^a-z0-9]/gi, ''));
+  const iconUser = name => word(name === 'search' ? 'IconMagnifier' : 'Icon' + name.replace(/[^a-z0-9]/gi, ''));      // @IconSearch was an app already, so the magnifying glass has a handle of its own
   const icon = name => {
     const on = /-on$/.test(name), base = name.replace(/-on$/, ''), u = iconUser(base), c = u ? String(u.cover || '').trim() : '';
     const mine = /^[A-Za-z0-9_ -]*\bfa-[a-z0-9-]+[A-Za-z0-9_ -]*$/.test(c), at = u ? ' data-icon="@' + esc(u.handle) + '"' : '';

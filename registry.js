@@ -262,7 +262,10 @@ const ICONS = [
   ['cube', 'Cube'],
   ['code-branch', 'Branch']
 ];
-const iconHandle = name => 'Icon' + String(name).split(/[^a-z0-9]+/i).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join('');
+// One icon's user has a handle of its own: @IconSearch was already an app on the ledger (User Cover Search), so the
+// magnifying glass is @IconMagnifier.
+const ICON_HANDLE = { search: 'IconMagnifier' };
+const iconHandle = name => ICON_HANDLE[name] || 'Icon' + String(name).split(/[^a-z0-9]+/i).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join('');
 WANT.push({ handle: 'Interface', name: 'Interface', cover: 'far fa-icons', by: 'Shervin',
   bio: 'What the site shows that is not a post or a user of its own: every icon it draws is a user listed here. Change a cover here and the icon changes on every page.', under: ['Legend'] },
   ...ICONS.map(([name, called], i) => ({ handle: iconHandle(name), name: called, cover: 'far fa-' + name, by: 'Shervin', bio: 'An icon of the site: its cover is the picture drawn.', under: [['Interface', i + 1]] })));
@@ -525,4 +528,4 @@ async function unlist(pool, { domain, creator, lists = UNLIST, log = () => {} })
   return made;
 }
 
-module.exports = { ICONS, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, seed, place, rename, order, arrange, unlist };
+module.exports = { ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, seed, place, rename, order, arrange, unlist };
