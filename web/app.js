@@ -1468,7 +1468,7 @@
     }
     box.innerHTML = avatar({ cover: v, name });
   }
-  function coverSet(input, value, say) { input.value = value; coverShow(input); const set = document.querySelector('.cvset[data-for="' + input.id + '"]'); if (set && say) set.querySelector('.cvsay').innerHTML = say; }
+  function coverSet(input, value, say) { if (!/^Suggested from the name/.test(say || '')) { delete input.dataset.auto; input.dataset.mine = '1'; } input.value = value; coverShow(input); const set = document.querySelector('.cvset[data-for="' + input.id + '"]'); if (set && say) set.querySelector('.cvsay').innerHTML = say; }
   function cvEmoList(box, query) {
     const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean), hits = [];
     for (const g of EMO.data) for (const e of g.e) { if (!words.length || words.every(w => (e[1] + ' ' + e[2]).includes(w))) hits.push(e); if (hits.length >= 240) break; }
@@ -1509,11 +1509,68 @@
     if (e.target.matches('[data-cover]')) coverShow(e.target);
     if (e.target.name === 'name' && e.target.form) { const c = e.target.form.querySelector('[data-cover]'); if (c) coverShow(c); }
   });
+  /* A new user, a new workspace, a new member: the name is typed first. Moving on from it, the handle is made from it (one
+     nobody has, from the ledger) and a picture is suggested for it: the emoji whose name or words best match the name's
+     words, or else a Font Awesome icon of the same word. Neither is touched once the person has changed it, and the
+     description is always theirs to write. No AI is asked: the matching is by words. A handle is letters and digits
+     only, after an @ that stays. */
+  const FA_WORDS = ['house', 'home', 'building', 'city', 'campground', 'tent', 'tree', 'leaf', 'seedling', 'sun', 'moon', 'star', 'fire', 'water', 'bolt', 'snowflake', 'mountain', 'umbrella-beach',
+    'music', 'guitar', 'headphones', 'microphone', 'film', 'camera', 'image', 'palette', 'paintbrush', 'book', 'graduation-cap', 'school', 'pen', 'code', 'laptop', 'robot', 'microchip', 'server', 'database',
+    'briefcase', 'chart-line', 'money-bill', 'coins', 'wallet', 'credit-card', 'store', 'cart-shopping', 'gift', 'tag', 'truck', 'car', 'bicycle', 'plane', 'ship', 'train', 'rocket', 'globe', 'map', 'compass',
+    'utensils', 'mug-hot', 'pizza-slice', 'burger', 'wine-glass', 'cake-candles', 'heart', 'hand-holding-heart', 'users', 'user', 'people-group', 'child', 'baby', 'paw', 'dog', 'cat', 'horse', 'fish', 'dove',
+    'hospital', 'stethoscope', 'pills', 'dumbbell', 'futbol', 'basketball', 'gamepad', 'dice', 'trophy', 'medal', 'flag', 'calendar', 'clock', 'bell', 'envelope', 'phone', 'comments', 'bullhorn', 'newspaper',
+    'scale-balanced', 'gavel', 'shield', 'lock', 'key', 'wrench', 'hammer', 'screwdriver-wrench', 'broom', 'soap', 'bed', 'couch', 'church', 'mosque', 'synagogue', 'landmark', 'flask', 'atom', 'dna', 'brain',
+    'lightbulb', 'puzzle-piece', 'list-check', 'folder', 'box', 'warehouse', 'industry', 'tractor', 'seedling', 'recycle'];
+  const FA_ALSO = { garden: 'seedling', plant: 'seedling', plants: 'seedling', farm: 'tractor', food: 'utensils', kitchen: 'utensils', restaurant: 'utensils', cafe: 'mug-hot', coffee: 'mug-hot', team: 'users', crew: 'users',
+    group: 'people-group', family: 'people-group', friends: 'users', community: 'people-group', camp: 'campground', festival: 'campground', money: 'money-bill', finance: 'chart-line', sales: 'chart-line', shop: 'store',
+    travel: 'plane', trip: 'plane', beach: 'umbrella-beach', health: 'stethoscope', doctor: 'stethoscope', gym: 'dumbbell', fitness: 'dumbbell', sport: 'futbol', soccer: 'futbol', game: 'gamepad', games: 'gamepad',
+    law: 'scale-balanced', legal: 'gavel', security: 'shield', tech: 'microchip', software: 'code', dev: 'code', ai: 'robot', news: 'newspaper', mail: 'envelope', chat: 'comments', clean: 'broom', cleaning: 'broom',
+    repair: 'screwdriver-wrench', maintenance: 'screwdriver-wrench', rental: 'key', rentals: 'key', property: 'building', properties: 'building', hotel: 'bed', host: 'house', art: 'palette', design: 'paintbrush',
+    photo: 'camera', video: 'film', learn: 'graduation-cap', class: 'school', idea: 'lightbulb', ideas: 'lightbulb', science: 'flask', research: 'flask', tasks: 'list-check', todo: 'list-check', party: 'cake-candles' };
+  const STOP = new Set(['the', 'and', 'for', 'with', 'our', 'your', 'my', 'of', 'a', 'an', 'to', 'in', 'on', 'at', 'by', 'team', 'inc', 'ltd', 'llc', 'co', 'club']);
+  const nameWords = name => String(name).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 1 && !/^\d+$/.test(w));
+  async function pictureFor(name) {
+    const words = nameWords(name), keep = words.filter(w => !STOP.has(w)), use = keep.length ? keep : words;
+    if (!use.length) return '';
+    if (!EMO.data) { try { EMO.data = await (await fetch('/emoji.json')).json(); } catch (e) { EMO.data = null; } }
+    let best = null, score = 0;
+    if (EMO.data) for (const g of EMO.data) { if (/flags|symbols/i.test(g.g)) continue;
+      for (const e of g.e) { if (/skin tone/.test(e[1])) continue;
+        const nm = e[1].toLowerCase().split(/[^a-z0-9]+/), kw = e[2].toLowerCase().split(/\s+/); let sc = 0;
+        use.forEach((w, i) => { const lead = i === 0 ? 1.2 : 1; if (nm.includes(w)) sc += 4 * lead; else if (kw.includes(w)) sc += 2.5 * lead; else if (w.length > 3 && (nm.some(x => x.startsWith(w) || w.startsWith(x) && x.length > 3))) sc += 1.5 * lead; });
+        if (/smileys/i.test(g.g) && !use.some(w => nm.includes(w))) sc *= 0.5;      // a face or a heart that only lists the word among many: a weak match
+        if (sc > score) { score = sc; best = e[0]; } } }
+    if (best && score >= 2.5) return best;
+    for (const w of use) { if (FA_ALSO[w]) return 'far fa-' + FA_ALSO[w]; const hit = FA_WORDS.find(f => f === w || f.split('-').includes(w) || f === w.replace(/s$/, '')); if (hit) return 'far fa-' + hit; }
+    return best && score >= 1.5 ? best : '';
+  }
+  async function fromName(nameBox) {
+    const form = nameBox.form; if (!form) return;
+    const name = nameBox.value.trim(), handle = form.querySelector('[data-handle], #jhandle'), cover = form.querySelector('[data-cover]');
+    if (!name) return;
+    if (handle && (!handle.value.trim() || handle.dataset.auto === '1') && !(handle.dataset.was)) {
+      const r = await ask('/api/handle?name=' + encodeURIComponent(name)).catch(() => null);
+      if (r && r.handle && nameBox.value.trim() === name && (!handle.value.trim() || handle.dataset.auto === '1')) { handle.value = r.handle; handle.dataset.auto = '1'; handle.dispatchEvent(new Event('input', { bubbles: true })); }
+    }
+    if (cover && (!cover.value.trim() || cover.dataset.auto === '1' || cover.value === 'far fa-folder-open' && !cover.dataset.mine)) {
+      const pic = await pictureFor(name);
+      if (pic && nameBox.value.trim() === name) { cover.dataset.auto = '1'; coverSet(cover, pic, 'Suggested from the name: ' + (pic.startsWith('far ') ? 'the icon <code>' + esc(pic) + '</code>' : 'the emoji ' + esc(pic)) + '. Choose another if you like.'); }
+    }
+  }
+  document.addEventListener('change', e => { const t = e.target; if (t.form && (t.id === 'nu_name' || t.id === 'jname')) fromName(t); });
+  document.addEventListener('focusin', e => { const t = e.target; if (t.matches && t.matches('[data-handle], #jhandle') && t.form && !t.value.trim()) { const n = t.form.querySelector('#nu_name, #jname'); if (n && n.value.trim()) fromName(n); } });
+  document.addEventListener('input', e => {
+    const t = e.target; if (!t.matches) return;
+    if (t.matches('[data-handle]') && e.isTrusted) { const clean = t.value.replace(/[^A-Za-z0-9]/g, ''); if (clean !== t.value) { const at = Math.max(0, t.selectionStart - (t.value.length - clean.length)); t.value = clean; t.setSelectionRange(at, at); } delete t.dataset.auto; }
+    if (t.id === 'jhandle' && e.isTrusted) delete t.dataset.auto;
+    if (t.matches('[data-cover]') && e.isTrusted) { delete t.dataset.auto; t.dataset.mine = '1'; }
+  }, true);
   // a handle, checked against every handle on the ledger while it is typed
   let hWait = 0, hTurn = 0;
   document.addEventListener('input', e => {
     const box = e.target; if (!box.matches || !box.matches('[data-handle]')) return;
-    const out = box.parentElement.querySelector('.hsay'), v = box.value.trim().replace(/^@/, ''), mine = ++hTurn;
+    const out = (box.closest('.tagin') || box).parentElement.querySelector('.hsay'), v = box.value.trim().replace(/^@/, ''), mine = ++hTurn;
+    if (!out) return;
     clearTimeout(hWait); out.className = 'hsay'; out.textContent = '';
     if (!v || v.toLowerCase() === (box.dataset.was || '').toLowerCase()) return;
     hWait = setTimeout(async () => {
@@ -2851,7 +2908,7 @@
     const ws = W('workspace');
     dialog('New ' + ws.toLowerCase(), pic('workspace', 'folder-open'),
       fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" maxlength="80" autocomplete="off" required>')
-      + fl('nu_handle', W('userhandle'), '<input class="field" id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="hsay" role="status" aria-live="polite"></span>', 'Letters and digits. Leave it empty and one is made from the name.')
+      + fl('nu_handle', W('userhandle'), '<div class="tagin"><span>@</span><input id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"></div><span class="hsay" role="status" aria-live="polite"></span>', 'Letters and digits. Made from the name when you move on from it; change it if you like.')
       + coverField('nu_cover', { cover: 'far fa-folder-open', name: '' }, true)
       + fl('nu_bio', W('UserBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="2000"></textarea>')
       + dlgEnd('Make the ' + ws.toLowerCase()), { save: 'newworkspace' });
@@ -2861,7 +2918,7 @@
     if (!ME || !ME.admin) return;
     dialog(W('NewSource'), pic('NewSource', 'user'),
       fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" maxlength="233" autocomplete="off" required>')
-      + fl('nu_handle', W('userhandle'), '<input class="field" id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="hsay" role="status" aria-live="polite"></span>', 'Letters and digits. Leave it empty and one is made from the name.')
+      + fl('nu_handle', W('userhandle'), '<div class="tagin"><span>@</span><input id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"></div><span class="hsay" role="status" aria-live="polite"></span>', 'Letters and digits. Made from the name when you move on from it; change it if you like.')
       + coverField('nu_cover', { cover: '', name: '' }, true)
       + fl('nu_bio', W('UserBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="5000"></textarea>')
       + dlgEnd(W('NewSource')), { save: 'newuser', of: under ? under.of : '', side: under ? under.side : '' });
