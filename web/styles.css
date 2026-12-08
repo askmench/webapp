@@ -1802,3 +1802,11 @@ body.lit .railtools button { color: inherit; opacity: .9; }
 .tsrow > a { width: auto; flex: 1 1 auto; min-width: 0; }
 .tsrow > a > b { flex: none; }
 @media (max-width: 690px) { .tsrow { width: auto; flex: none; } }
+/* A workspace's ⋯ takes no room of its own (Shervin, 8 December): the name and its count run to the column's edge, and
+   on hover the ⋯ shows over the line between the workspaces and the tasks. */
+.tsrow { position: relative; }
+.tsrow > a { width: 100%; }
+.tsrow .tdots { position: absolute; top: 50%; right: -23px; margin-top: -13px; z-index: 3; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 1px 4px rgba(0, 0, 0, .08); }
+.tsrow .tdots:hover, .tsrow .tdots[aria-expanded="true"] { background: var(--bg); border-color: var(--muted); }
+@media (hover: none) { .tsrow .tdots { opacity: 0; } .tsrow:focus-within .tdots, .tsrow .tdots[aria-expanded="true"] { opacity: 1; } }
+@media (max-width: 690px) { .tsrow .tdots { position: static; margin: 0; border: 0; box-shadow: none; opacity: 1; } }
