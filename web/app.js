@@ -157,24 +157,50 @@
   const chatDraft = new Map(), chatState = { key: '', bottom: true, files: [] };
   const people = list => list.map(u => esc(u.name || u.handle)).join(', ');
   const chatHref = key => urlOf('messages') + '/' + key.split('+').map(encodeURIComponent).join('+');
-  async function chatList() {
-    const r = await get('/api/messages');
-    const head = appHead('Messages', '<button type="button" class="btn small" data-chatnew>New message</button>');
-    const intro = '<p class="note dim">' + icon('lock') + ' A message is a post limited with <code>;@</code> to the people in its chat, and sealed on the ledger: only they can read it.</p>';
+  // The left column: every conversation, the latest first. A chat is a set of members; a conversation with an AI app is
+  // everything the member asked it and everything it answered them, private or public (Shervin, 7 December).
+  function chatList(r, at) {
     const start = '<form class="chatnew" data-chatto hidden><label for="chatto">To</label><input id="chatto" name="to" list="chattolist" autocomplete="off" placeholder="@handle, @another for a group" aria-describedby="chattosay"><datalist id="chattolist"></datalist>'
       + '<button class="btn small">Open the chat</button><p class="dim" id="chattosay" aria-live="polite"></p></form>';
-    if (!r || !r.chats) return head + intro + start + empty('Your messages could not be read', 'Try again in a moment.');
-    return head + intro + start + (r.chats.length ? '<ul class="chats">' + r.chats.map(c => {
-      const who = c.with.length ? c.with : [{ handle: ME.handle, name: ME.name }], last = c.last;
-      return '<li><a href="' + esc(chatHref(c.key)) + '"><span class="chatav' + (who.length > 1 ? ' many' : '') + '">' + who.slice(0, 2).map(u => avatar(u)).join('') + '</span><span class="chatmid"><b>' + people(who) + '</b><small>'
-        + (last ? (last.by === ME.handle ? 'You: ' : who.length > 1 ? '@' + esc(last.by) + ': ' : '') + esc((last.text || (last.files ? 'A photo or a video' : '')).replace(/\s+/g, ' ').slice(0, 90)) : '') + '</small></span><span class="dim chatwhen">' + (last ? ago(last.time) : '') + '</span></a></li>'; }).join('') + '</ul>'
+    if (!r || !r.chats) return start + empty('Your messages could not be read', 'Try again in a moment.');
+    const rows = [...r.chats.map(c => ({ c, time: c.last ? c.last.time : '' })), ...(r.ai || []).map(a => ({ a, time: a.last ? a.last.time : '' }))].sort((x, y) => String(y.time).localeCompare(String(x.time)));
+    const line = (href, av, many, name, last, group, ai) => '<li><a href="' + esc(href) + '"' + (at === href ? ' aria-current="page"' : '') + '><span class="chatav' + (many ? ' many' : '') + '">' + av + '</span><span class="chatmid"><b>' + name + (ai ? ' <i class="aitag">AI</i>' : '') + '</b><small>'
+      + (last ? (last.by === ME.handle ? 'You: ' : group ? '@' + esc(last.by) + ': ' : '') + esc((last.text || (last.files ? 'A photo or a video' : '')).replace(/\s+/g, ' ').slice(0, 90)) : '') + '</small></span><span class="dim chatwhen">' + (last ? ago(last.time) : '') + '</span></a></li>';
+    return start + (rows.length ? '<ul class="chats">' + rows.map(x => x.a
+        ? line(chatHref('ai:' + x.a.app.handle), avatar(x.a.app), false, esc(x.a.app.name), x.a.last, false, true)
+        : (() => { const c = x.c, who = c.with.length ? c.with : [{ handle: ME.handle, name: ME.name }]; return line(chatHref(c.key), who.slice(0, 2).map(u => avatar(u)).join(''), who.length > 1, people(who), c.last, who.length > 1); })()).join('') + '</ul>'
       : empty('No messages yet', 'Press New message, name one person or several, and write. Only the people you name will read it.'));
+  }
+  // A conversation with an AI app: the member's questions on the right, its answers on the left, each marked private or
+  // public; a public one is a post anyone can open. Writing here asks it in private, as a message to it alone.
+  async function aiThreadPage(handle) {
+    const before = new URLSearchParams(location.search).get('before') || '';
+    const r = await get('/api/messages/' + encodeURIComponent('ai:' + handle) + (/^\d{1,18}$/.test(before) ? '?before=' + before : ''));
+    const back = '<a class="btn line small mback" href="' + urlOf('messages') + '" aria-label="All your conversations">' + icon('arrow-left') + '</a>';
+    if (!r || r.missing) return '<div class="chathead">' + back + '</div>' + empty('That conversation cannot be opened', 'No AI app is called @' + handle + '.');
+    document.title = r.app.name + ' | ' + W('Messages');
+    const key = 'ai:' + r.app.handle;
+    if (chatState.key !== key) { chatState.key = key; chatState.bottom = true; chatState.files = []; }
+    ready = () => { const box = $('chatbox'); if (box) { box.value = chatDraft.get(key) || ''; chatGrow(box); } drawChatFiles(); if (chatState.bottom) window.scrollTo(0, document.documentElement.scrollHeight); };
+    const msg = m => { const body = rich((m.title ? m.title + '\n' : '') + String(m.text || ''), m.known, m.files, 'task');      // read as a conversation: the lines that only wire a post (its ideas, the post it answers) are left out; the post itself has them all
+      return '<li class="msg' + (m.mine ? ' own' : '') + '" data-mid="' + esc(m.hashtag) + '">' + (!m.mine ? '<a class="msgav" href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + avatar(m.by) + '</a>' : '')
+        + '<div class="bubble">' + (!m.mine ? '<b class="msgby">' + esc(m.by.name || m.by.handle) + '</b>' : '')
+        + (m.closed ? '<p class="dim">' + icon('lock') + ' Sealed</p>' : body.html + mediaOf({ files: body.media }, body.media))
+        + '<a class="msgwhen" href="/' + esc(m.hashtag) + '" title="' + esc(new Date(m.time).toLocaleString()) + '">' + (m.public ? icon('hashtag') + ' Public post · ' : icon('lock') + ' ') + ago(m.time) + '</a></div></li>'; };
+    return '<div class="chathead">' + back + '<a href="/@' + esc(r.app.handle) + '" data-glance="@' + esc(r.app.handle) + '">' + avatar(r.app) + '</a><div><b>' + esc(r.app.name) + ' <i class="aitag">AI</i></b><small class="dim">Your questions to @' + esc(r.app.handle) + ' and its answers, private and public</small></div></div>'
+      + (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '?before=' + esc(r.older) + '">Earlier</a></p>' : '')
+      + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '">The latest</a></p>' : '')
+      + (r.messages.length ? '<ol class="msgs">' + r.messages.map(msg).join('') + '</ol>' : '<p class="dim chatfirst">Nothing yet. Ask @' + esc(r.app.handle) + ' something.</p>')
+      + (r.connected ? '<form class="chatsend" data-chatsend="' + esc(r.app.handle) + '"><div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="A photo or a video" aria-label="Add a photo or a video">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>'
+          + '<textarea id="chatbox" rows="1" placeholder="Ask @' + esc(r.app.handle) + ', privately" aria-label="A private question to ' + esc(r.app.name) + '"></textarea><button class="btn small">Send</button></div><p class="dim" data-msg aria-live="polite"></p></form>'
+        : '<p class="note dim chatfirst">' + icon('lock') + ' Follow @' + esc(r.app.handle) + ' and connect your own key to ask it here. <a class="at" href="/@' + esc(r.app.handle) + '">@' + esc(r.app.handle) + '</a></p>');
   }
   async function chatPage(key) {
     const before = new URLSearchParams(location.search).get('before') || '';
     const r = await get('/api/messages/' + key.split('+').map(encodeURIComponent).join('+') + (/^\d{1,18}$/.test(before) ? '?before=' + before : ''));
-    const back = '<a class="btn line small" href="' + urlOf('messages') + '" aria-label="All your chats">' + icon('arrow-left') + ' All chats</a>';
-    if (!r || r.missing) return appHead('Messages', back) + empty('That chat cannot be opened', r && r.missing ? '@' + r.missing.join(', @') + ' is not on Mench.' : 'Try again in a moment.');
+    const back = '<a class="btn line small mback" href="' + urlOf('messages') + '" aria-label="All your conversations">' + icon('arrow-left') + '</a>';
+    if (r && r.aiThread) return aiThreadPage(r.aiThread);
+    if (!r || r.missing) return '<div class="chathead">' + back + '</div>' + empty('That chat cannot be opened', r && r.missing ? '@' + r.missing.join(', @') + ' is not on Mench.' : 'Try again in a moment.');
     const others = r.members.filter(u => u.id !== ME.id), group = others.length > 1;
     document.title = (others.length ? others.map(u => u.name || u.handle).join(', ') : ME.name) + ' | ' + W('Messages');
     if (chatState.key !== r.key) { chatState.key = r.key; chatState.bottom = true; chatState.files = []; }
@@ -187,8 +213,7 @@
         + (m.closed ? '<p class="dim">' + icon('lock') + ' Sealed</p>' : (m.task ? '<a class="msgtask" href="' + esc(urlOf('tasks') + '?task=' + encodeURIComponent(m.hashtag)) + '">' + pic('tasks', 'list-check') + esc(W('todo')) + '</a>' : '') + body.html + mediaOf({ files: body.media }, body.media))
         + '<a class="msgwhen" href="/' + esc(m.hashtag) + '" title="' + esc(new Date(m.time).toLocaleString()) + '">' + ago(m.time) + '</a></div></li>';
     };
-    return appHead('Messages', back)
-      + '<div class="chathead">' + others.slice(0, 4).map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u) + '</a>').join('') + '<div><b>' + (others.length ? people(others) : 'Notes to yourself') + '</b><small class="dim">'
+    return '<div class="chathead">' + back + others.slice(0, 4).map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u) + '</a>').join('') + '<div><b>' + (others.length ? people(others) : 'Notes to yourself') + '</b><small class="dim">'
         + icon('lock') + ' Sealed: only ' + (others.length ? 'you and ' + (group ? 'these ' + others.length + ' people' : '@' + esc(others[0].handle)) : 'you') + ' can read this chat</small></div></div>'
       + (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(r.key)) + '?before=' + esc(r.older) + '">Earlier messages</a></p>' : '')
       + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(r.key)) + '">The latest messages</a></p>' : '')
@@ -3649,7 +3674,12 @@
     async messages(arg) {
       document.title = W('Messages') + ' | ' + SITE.name;
       if (!ME) return signInFirst();
-      return arg ? chatPage(decodeURIComponent(arg)) : chatList();
+      // two columns, as Tasks: every conversation on the left, the open one beside it (on a phone, one or the other)
+      const key = arg ? decodeURIComponent(arg) : '', at = key ? chatHref(key) : '';
+      const [list, main] = await Promise.all([get('/api/messages'), key ? (/^ai:/i.test(key) ? aiThreadPage(key.slice(3)) : chatPage(key)) : Promise.resolve('')]);
+      return appHead('Messages', '<button type="button" class="btn small" data-chatnew>New message</button>')
+        + '<div class="mcols' + (key ? ' open' : '') + '"><nav class="mside" aria-label="Your conversations">' + chatList(list, at) + '</nav><section class="mmain">'
+        + (main || '<div class="mnone">' + icon('comment') + '<b>Your conversations</b><span class="dim">' + icon('lock') + ' A message is a post limited with <code>;@</code> to the people in its chat, and sealed: only they can read it. A conversation with an AI holds everything you asked it and everything it answered you.</span></div>') + '</section></div>';
     },
     async ledger(id) { return /^\d{1,18}$/.test(id || '') ? chainPage(id) : ledgerPage(); },
     // The apps, as a shelf of them: an icon and a name each, six to a row where there is room. What an app is called by
@@ -3862,7 +3892,7 @@
   const OUT = ['logout', 'logout', 'arrow-left'];
   /* The menu folds to its icons, and a page with a menu of its own (Tasks) opens with it folded; each way is remembered for
      pages of either kind. Light, dark, or as the device is set (the default), kept in this browser. */
-  const OWN_MENU = new Set(['tasks']);
+  const OWN_MENU = new Set(['tasks', 'messages']);
   let chromeAt = '';
   const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* a browser that keeps nothing: the choice lasts the visit */ } };
   const stored = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -3898,7 +3928,7 @@
     const menu = [...NAV.filter(e => !hide.has(bornOf(e))), ...added];
     const all = ME ? [...menu, mine] : menu.filter(x => x[0] !== 'saved' && x[0] !== 'messages' && x[0] !== 'tasks' && x[0] !== 'notifications');
     document.body.classList.toggle('at-home', name === 'home');
-    document.body.classList.toggle('wide', name === 'sheet' || name === 'names' || name === 'tasks' || name === 'calendar');   // a sheet, and the task list, take all the room beside the menu
+    document.body.classList.toggle('wide', name === 'sheet' || name === 'names' || name === 'tasks' || name === 'calendar' || name === 'messages');   // a sheet, and the task list, take all the room beside the menu
     $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + cur(e) + '>' + draw(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
     $('tabbar').innerHTML = (ME ? [...menu.filter(x => x[0] !== 'saved').slice(0, 6), mine] : [...all, ['login', 'login', 'user']]).map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + '>' + draw(e) + '</a>').join('');
     if (!sug.all) sugLoad(); else sugDraw();

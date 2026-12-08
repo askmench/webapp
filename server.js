@@ -1525,9 +1525,50 @@ const api = {
     const people = await api.messageUsers([...new Set(chats.flatMap(c => c.who.map(Number)))]);
     const lasts = chats.length ? await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($1)`, [chats.map(c => c.last)]) : [];
     const cards = new Map((await present(lasts)).map(c => [String(c.id), c]));
-    return { chats: chats.map(c => { const who = c.who.map(Number), last = cards.get(String(c.last)), others = who.filter(id => id !== me.id).map(id => people.get(id)).filter(Boolean);
+    const aiApps = new Set((await api.aiSets()).map(x => x.app.id));
+    return { ai: await api.aiThreads(me), chats: chats.filter(c => !(c.who.length === 2 && c.who.map(Number).some(id => aiApps.has(id)))).map(c => { const who = c.who.map(Number), last = cards.get(String(c.last)), others = who.filter(id => id !== me.id).map(id => people.get(id)).filter(Boolean);
       return { key: others.map(x => x.handle).sort((a, b) => a.localeCompare(b)).join('+'), with: others, count: c.n,
         last: last ? { hashtag: last.hashtag, by: last.author.handle, time: last.time, text: messageText(last), files: (last.files || []).length } : null }; }) };
+  },
+  // A member's conversation with an AI app (Shervin, 7 December): every post of theirs that asks it (references the app or
+  // one of its versions, or replies to a post it wrote) and every answer it wrote to a post of theirs, private or public,
+  // as one thread. A message that also names another person belongs to that chat instead. Translations are not talk.
+  async aiSets() {
+    if (aiSetMemo.key === beat.v) return aiSetMemo.sets;
+    const sets = [];
+    for (const a of await ai.apps()) if (a.service) sets.push({ app: { id: a.id, handle: a.handle, name: a.name, cover: a.cover || '' }, ids: [a.id, ...(await ai.versions(a)).map(v => v.id)] });
+    aiSetMemo = { key: beat.v, sets };
+    return sets;
+  },
+  aiThreadSql: `WITH asks AS (SELECT p.id FROM mench.posts p WHERE p.creator = $1 AND (
+        EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = ANY($2::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL)
+        OR EXISTS (SELECT 1 FROM mench.links l JOIN mench.posts o ON o.id = l.post_out WHERE l.post_in = p.id AND l.type = ANY($3::bigint[]) AND l.user_in IS NULL AND o.creator = ANY($2::bigint[])))
+      AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = p.id AND x.type = $4 AND x.user_in <> $1 AND x.user_in <> ALL($2::bigint[]) AND x.user_out IS NULL AND x.post_out IS NULL)),
+    answers AS (SELECT DISTINCT r.id FROM mench.posts r JOIN mench.links l ON l.post_in = r.id AND l.type = ANY($3::bigint[]) AND l.user_in IS NULL JOIN mench.posts o ON o.id = l.post_out AND o.creator = $1
+      WHERE r.creator = ANY($2::bigint[]) AND NOT EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = r.id AND t.user_in = $5 AND t.user_out IS NULL AND t.post_out IS NULL)),
+    thread AS (SELECT id FROM asks UNION SELECT id FROM answers)`,
+  async aiThreadArgs(me, set) { return [me.id, set.ids, [31834, 42337, 1734047], NAMED, (await born.idOf(q, 'Translation')) || 0]; },
+  async aiThreads(me) {
+    const out = [];
+    for (const set of await api.aiSets()) {
+      const [r] = await q(`${api.aiThreadSql} SELECT max(id) AS last, count(*)::int AS n FROM thread`, await api.aiThreadArgs(me, set));
+      if (r && r.last) out.push({ set, last: r.last, n: r.n });
+    }
+    if (!out.length) return [];
+    const cards = new Map((await present(await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($1)`, [out.map(x => x.last)]))).map(c => [String(c.id), c]));
+    return out.map(x => { const c = cards.get(String(x.last)); return { app: x.set.app, count: x.n, last: c ? { hashtag: c.hashtag, by: c.author.handle, time: c.time, text: messageText(c), files: (c.files || []).length } : null }; });
+  },
+  async aiThread(site, me, handle, before) {
+    if (!me) return null;
+    const set = (await api.aiSets()).find(x => x.app.handle.toLowerCase() === String(handle || '').replace(/^@/, '').toLowerCase());
+    if (!set) return { missing: [handle] };
+    const PER = 40, at = /^\d{1,18}$/.test(before || '') ? before : null, args = await api.aiThreadArgs(me, set);
+    const rows = await q(`${api.aiThreadSql} SELECT ${CARD}, (${OPEN.replace('$L', '$6')}) AS open FROM mench.posts p WHERE p.id IN (SELECT id FROM thread)${at ? ' AND p.id < $7' : ''} ORDER BY p.id DESC LIMIT ${PER + 1}`, [...args, LIMITS, ...(at ? [at] : [])]);
+    const page = rows.slice(0, PER), open = new Map(page.map(r => [String(r.id), !!r.open])), cards = (await present(page)).reverse();
+    const connected = !!(await ai.mine(me).catch(() => [])).find(a => Number(a.id) === set.app.id);
+    return { app: set.app, me: me.id, connected,
+      messages: cards.map(c => ({ id: c.id, hashtag: c.hashtag, time: c.time, by: c.author, title: c.title, text: c.text, known: c.known, files: c.files, closed: c.closed, mine: c.author.id === me.id, public: open.get(String(c.id)) })),
+      older: rows.length > PER ? String(page[page.length - 1].id) : null };
   },
   // one chat: its members (the reader and the handles given), and its messages, oldest first, 40 at a time going back
   async conversation(site, me, key, before) {
@@ -1536,6 +1577,8 @@ const api = {
     const found = handles.length ? await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = ANY($1)`, [handles]) : [];
     if (!handles.length || found.length !== handles.length) return { missing: handles.filter(h => !found.some(f => f.handle.toLowerCase() === h)) };
     const who = [...new Set([me.id, ...found.map(f => Number(f.id))])].sort((a, b) => a - b);
+    const alone = who.length === 2 ? (await api.aiSets()).find(x => who.includes(x.app.id)) : null;
+    if (alone) return { aiThread: alone.app.handle };                                  // the member and an AI app: that is its conversation
     const m = await api.messageSql(me), PER = 40, at = /^\d{1,18}$/.test(before || '') ? before : null;
     const rows = await q(`${m.sql} SELECT ${CARD} FROM mench.posts p WHERE p.id IN (SELECT id FROM msgs WHERE who = $4::bigint[])${at ? ' AND p.id < $5' : ''} ORDER BY p.id DESC LIMIT ${PER + 1}`, [...m.args, who, ...(at ? [at] : [])]);
     const page = rows.slice(0, PER), cards = (await present(page)).reverse(), people = await api.messageUsers(who);
@@ -2299,6 +2342,7 @@ async function leadsOf(cards, mine, admin) {
 const messageText = c => String(c.text || '') === '' && !c.title ? '' : [c.title, c.text].filter(x => x !== undefined && x !== null && x !== '').join('\n').split('\n').filter(l => !/^\s*;@[A-Za-z0-9_]+\s*$/.test(l)).join('\n').trim();
 // The users that stand for AI versions, whose answers in a chat belong to it: read again when the ledger moves.
 let aiVersionMemo = { key: '', ids: [] };
+let aiSetMemo = { key: '', sets: [] };
 async function aiVersionIds() {
   if (aiVersionMemo.key === beat.v) return aiVersionMemo.ids;
   const ids = [];
@@ -2704,7 +2748,7 @@ http.createServer(async (req, res) => {
         : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'ai' && rest[0] === 'usage' ? await ai.spent(me).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await api.feed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
-        : name === 'messages' ? (me ? (rest[0] ? await api.conversation(site, me, rest[0], arg('before')) : await api.conversations(site, me)) : { signin: true })
+        : name === 'messages' ? (me ? (rest[0] && /^ai:/i.test(decodeURIComponent(rest[0])) ? await api.aiThread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before')) : rest[0] ? await api.conversation(site, me, rest[0], arg('before')) : await api.conversations(site, me)) : { signin: true })
         : name === 'tasks' ? (rest[0] ? await tasks.one(site, me, decodeURIComponent(rest[0])) : await tasks.list(site, me))
         : name === 'calendar' ? (me ? await calendar.range(site, me, arg('from'), arg('to')).catch(e => ({ error: e.message })) : { signin: true })
         : name === 'notifications' ? (me ? (rest[0] === 'count' ? await notify.count(me) : await notify.list(site, me)) : { signin: true })
