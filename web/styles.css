@@ -1715,3 +1715,18 @@ body.folded .railtools button { padding: 12px; }
   .mmain { min-height: calc(100vh - 160px); }
 }
 .chatnew[hidden] { display: none; }
+
+/* tasks: the ⋯ at the end of a task and beside a workspace */
+.tdots { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; color: var(--muted); flex: none; }
+.tdots:hover, .tdots[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+.tdots .ic { width: 16px; height: 16px; }
+.thead, .trow { padding-right: 44px; position: relative; }
+.trdots { position: absolute; right: 8px; top: 50%; margin-top: -15px; opacity: .35; }
+.trow:hover .trdots, .trdots:focus-visible, .trdots[aria-expanded="true"] { opacity: 1; }
+.tsrow { display: flex; align-items: center; gap: 2px; }
+.tsrow > a { flex: 1; min-width: 0; }
+.tsrow .tdots { width: 26px; height: 26px; opacity: 0; }
+.tsrow:hover .tdots, .tsrow .tdots:focus-visible, .tsrow .tdots[aria-expanded="true"] { opacity: 1; }
+.tsmenu button.bad { color: var(--red); }
+.tsmenu button.bad .ic { color: var(--red); }
+@media (hover: none) { .trdots, .tsrow .tdots { opacity: 1; } }

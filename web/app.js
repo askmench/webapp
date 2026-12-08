@@ -363,7 +363,8 @@
       + '<span class="tsa">' + fieldCell(t, 'start') + '</span>'
       + '<span class="td">' + fieldCell(t, 'due', late) + '</span>'
       + '<span class="tti">' + timeChip(t) + '</span>'
-      + '<span class="ts">' + stateBtn(t, t.hashtag) + '</span></li>';
+      + '<span class="ts">' + stateBtn(t, t.hashtag) + '</span>'
+      + '<button type="button" class="tdots trdots" data-trowmenu="' + esc(t.hashtag) + '" aria-haspopup="menu" aria-expanded="false" aria-label="More for ' + esc(t.title || '#' + t.hashtag) + '">' + icon('ellipsis-h') + '</button></li>';
   }
   // the way in: a box written like a post, that grows with its lines. What stands under it is drawn by taskAddSync.
   function taskAdd() {
@@ -376,18 +377,24 @@
       + '<p class="err" data-msg role="alert"></p></form>';
   }
   function tasksHtml(r) {
-    const ws = tk.ws.toLowerCase(), inWs = t => !ws || (!!t.workspace && t.workspace.handle.toLowerCase() === ws), closed = tk.view === 'done';
-    const all = r.tasks.filter(inWs), cur = r.workspaces.find(w => w.handle.toLowerCase() === ws), name = W('workspace');
+    const ws = tk.ws.toLowerCase(), inWs = t => !ws || (!!t.workspace && t.workspace.handle.toLowerCase() === ws), closed = tk.view === 'done', shelf = tk.view === 'archived';
+    // Archived: tasks put away, and every task of a workspace put away. They leave TODO and DONE for a list of their own,
+    // which, like DONE, is offered only once it holds something (Shervin, 8 December).
+    const wsAway = new Set(r.workspaces.filter(w => w.archived).map(w => w.handle.toLowerCase())), away = t => !!t.archived || (!!t.workspace && wsAway.has(t.workspace.handle.toLowerCase()));
+    const live = r.tasks.filter(t => !away(t)), stored = r.tasks.filter(away);
+    const all = (shelf ? stored : live).filter(inWs), cur = r.workspaces.find(w => w.handle.toLowerCase() === ws), name = W('workspace');
     // to do: what is Pending or Working, and what was closed since the page was loaded. Done: what is Finished or
     // Cancelled, the latest first, and what was taken back since the page was loaded.
-    const shown = all.filter(t => closed ? taskClosed(t) || tk.first.get(t.hashtag) === true : !taskClosed(t) || tk.first.get(t.hashtag) === false);
+    const shown = shelf ? all : all.filter(t => closed ? taskClosed(t) || tk.first.get(t.hashtag) === true : !taskClosed(t) || tk.first.get(t.hashtag) === false);
     const openIn = list => list.filter(t => !taskClosed(t)).length, doneIn = list => list.filter(taskClosed).length;
     const side = '<nav class="tside" aria-label="' + esc(W('tasks')) + '">'
-      + '<a href="' + urlOf('tasks') + '"' + (!ws && !closed ? ' aria-current="page"' : '') + '>' + pic('PendingTasks', 'list-check') + '<span>' + esc(W('PendingTasks')) + '</span><b>' + openIn(r.tasks) + '</b></a>'
-      + '<a href="' + esc(listHref('', 'done')) + '"' + (!ws && closed ? ' aria-current="page"' : '') + '>' + pic('CompletedTasks', 'circle-check') + '<span>' + esc(W('CompletedTasks')) + '</span><b>' + doneIn(r.tasks) + '</b></a>'
+      + '<a href="' + urlOf('tasks') + '"' + (!ws && !closed && !shelf ? ' aria-current="page"' : '') + '>' + pic('PendingTasks', 'list-check') + '<span>' + esc(W('PendingTasks')) + '</span><b>' + openIn(live) + '</b></a>'
+      + (doneIn(live) || closed ? '<a href="' + esc(listHref('', 'done')) + '"' + (!ws && closed ? ' aria-current="page"' : '') + '>' + pic('CompletedTasks', 'circle-check') + '<span>' + esc(W('CompletedTasks')) + '</span><b>' + doneIn(live) + '</b></a>' : '')
+      + (stored.length || wsAway.size || shelf ? '<a href="' + esc(listHref('', 'archived')) + '"' + (!ws && shelf ? ' aria-current="page"' : '') + '>' + pic('ArchivedTasks', 'box-archive') + '<span>' + esc(W('ArchivedTasks') || 'Archived') + '</span><b>' + stored.length + '</b></a>' : '')
       + '<div class="twshd"><h2>' + esc(name) + '</h2><button type="button" class="twsplus" data-twsnew title="New ' + esc(name.toLowerCase()) + '" aria-label="New ' + esc(name.toLowerCase()) + '">' + icon('plus') + 'New</button></div>'
-      + r.workspaces.map(w => '<a href="' + esc(listHref(w.handle, '')) + '"' + (ws === w.handle.toLowerCase() ? ' aria-current="page"' : '') + '>' + wsIcon(w)
-        + '<span>' + esc(w.name) + '</span><b>' + openIn(r.tasks.filter(t => t.workspace && t.workspace.handle === w.handle)) + '</b></a>').join('')
+      + r.workspaces.filter(w => shelf ? w.archived : !w.archived).map(w => '<div class="tsrow"><a href="' + esc(listHref(w.handle, shelf ? 'archived' : '')) + '"' + (ws === w.handle.toLowerCase() ? ' aria-current="page"' : '') + '>' + wsIcon(w)
+        + '<span>' + esc(w.name) + '</span><b>' + (shelf ? stored : live).filter(t => t.workspace && t.workspace.handle === w.handle && (shelf || !taskClosed(t))).length + '</b></a>'
+        + (w.mine || (ME && ME.admin) ? '<button type="button" class="tdots" data-twsmenu="' + esc(w.handle) + '" aria-haspopup="menu" aria-expanded="false" aria-label="More for ' + esc(w.name) + '">' + icon('ellipsis-h') + '</button>' : '') + '</div>').join('')
       + '</nav>';
     // a workspace is a user: its name and its picture (an emoji or a photo) are changed where any user's are
     const wsHead = cur ? '<div class="twshead">' + wsIcon(cur) + '<a href="/@' + esc(cur.handle) + '" data-glance="@' + esc(cur.handle) + '">' + esc(cur.name) + '</a>'
@@ -399,13 +406,13 @@
       + '<span class="ttime live mine" data-tclock data-base="0" data-since="' + esc(mine.tracked.mine) + '"><b>' + clockOf(spentNow(0, [mine.tracked.mine])) + '</b></span>' + stateBtn(mine, mine.hashtag) + '</div>' : '';
     const section = (key, label, list) => list.length ? '<section class="tgroup g-' + key + '" aria-labelledby="tg-' + key + '"><h2 id="tg-' + key + '">' + esc(label) + ' <span>' + list.length + '</span></h2><ul class="tlist">' + list.map(taskRow).join('') + '</ul></section>' : '';
     const latest = (a, b) => String(b.stateAt || '').localeCompare(String(a.stateAt || ''));
-    const groups = closed ? section('back', 'Taken back', shown.filter(t => !taskClosed(t)).sort(latest)) + section('fin', W('Finished'), shown.filter(t => t.state === 'Finished').sort(latest)) + section('can', W('Cancelled'), shown.filter(t => t.state === 'Cancelled').sort(latest))
+    const groups = shelf ? section('arc', W('ArchivedTasks') || 'Archived', shown.slice().sort(latest)) : closed ? section('back', 'Taken back', shown.filter(t => !taskClosed(t)).sort(latest)) + section('fin', W('Finished'), shown.filter(t => t.state === 'Finished').sort(latest)) + section('can', W('Cancelled'), shown.filter(t => t.state === 'Cancelled').sort(latest))
       : T_GROUPS.map(([key, label]) => section(key, label, shown.filter(t => taskGroup(t) === key).sort(byDue))).join('');
     const columns = '<div class="thead" aria-hidden="true"><span></span><span>Task</span><span class="tw">' + esc(name) + '</span><span class="tp">People</span><span class="tsa">' + esc(W('StartAfter')) + '</span><span class="td">' + esc(W('DueDate')) + '</span><span class="tti">' + esc(W('TimeTracking')) + '</span><span class="ts">' + esc(W('TaskStatus')) + '</span></div>';
-    const none = closed ? empty('Nothing here yet', 'A task shows here once it is ' + W('Finished').toLowerCase() + ' or ' + W('Cancelled').toLowerCase() + ', the latest first.')
+    const none = shelf ? empty('Nothing archived', 'A task or a workspace put away shows here, and can be brought back.') : closed ? empty('Nothing here yet', 'A task shows here once it is ' + W('Finished').toLowerCase() + ' or ' + W('Cancelled').toLowerCase() + ', the latest first.')
       : all.length ? empty('Nothing left to do', 'Every task here is ' + W('Finished').toLowerCase() + ' or ' + W('Cancelled').toLowerCase() + '. They are under ' + W('CompletedTasks') + '.')
       : empty(cur ? 'No tasks in ' + cur.name + ' yet' : 'No tasks yet', 'Write one above. A task is a post that references @' + H('todo') + ': it is listed here when you wrote it, when it names you, or when it is in one of your ' + name.toLowerCase() + 's.');
-    return '<div class="tasks">' + side + '<div class="tmain">' + wsHead + now + (closed ? '' : taskAdd()) + (shown.length ? columns + groups : none) + (r.more ? '<p class="hint pad">Your 500 newest tasks are shown.</p>' : '') + '</div></div>';
+    return '<div class="tasks">' + side + '<div class="tmain">' + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length ? columns + groups : none) + (r.more ? '<p class="hint pad">Your 500 newest tasks are shown.</p>' : '') + '</div></div>';
   }
   async function tasksView() {
     if (!ME) return signInFirst();
@@ -413,7 +420,7 @@
     taskMenuClose(); taskSugClose();
     if (!(tk.pop && tk.pop.busy)) taskPopClose();
     const sp = new URLSearchParams(location.search), open = sp.get('task');
-    tk.ws = sp.get('ws') || ''; tk.view = sp.get('view') === 'done' ? 'done' : '';
+    tk.ws = sp.get('ws') || ''; tk.view = sp.get('view') === 'done' ? 'done' : sp.get('view') === 'archived' ? 'archived' : '';
     const r = await get('/api/tasks');
     if (!r || r.preparing) return appHead('tasks') + empty('Tasks are being prepared', 'Try again in a minute.');
     for (const t of r.tasks) if (!tk.first.has(t.hashtag)) tk.first.set(t.hashtag, taskClosed(t));
@@ -575,6 +582,53 @@
       document.body.appendChild(d); d.showModal(); d.querySelector('[data-tno]').focus();
     });
   }
+  /* The ⋯ at the end of a task: Edit (the post itself), Duplicate, Workspace (set or change), Archive or bring back,
+     Delete. And at a workspace: Edit (its name, handle, picture), Duplicate, Archive or bring back, Delete. */
+  function dotsMenu(btn, items) {
+    taskMenuClose(); taskPopClose();
+    const menu = document.createElement('div');
+    menu.className = 'ddmenu tsmenu'; menu.setAttribute('role', 'menu');
+    menu.innerHTML = items.filter(Boolean).map(([key, ic, label, bad]) => '<button type="button" role="menuitem" data-tdo="' + key + '"' + (bad ? ' class="bad"' : '') + '>' + ic + '<span>' + esc(label) + '</span></button>').join('');
+    document.body.appendChild(menu);
+    const r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+    menu.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+    menu.style.top = (r.bottom + h + 8 > innerHeight && r.top - h - 6 > 0 ? r.top - h - 6 : r.bottom + 6) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+    tk.menu = { btn, menu, tag: btn.dataset.trowmenu || '', ws: btn.dataset.twsmenu || '' };
+    menu.querySelector('button').focus({ preventScroll: true });
+  }
+  async function dotsDo(what, m) {
+    if (m.tag) {
+      const t = taskOf(m.tag), tag = m.tag;
+      if (what === 'edit') return composer({ edit: tag });
+      if (what === 'workspace') { const cell = document.querySelector('.trow[data-task="' + CSS.escape(tag) + '"] [data-tfield="workspace"]'); if (cell) return taskPop(cell); return toast('Only its author changes this task'); }
+      if (what === 'duplicate') { const r = await post('/api/tasks/duplicate', { task: tag }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again'); toast('Duplicated', taskHref(r.hashtag), '#' + r.hashtag); return taskAfter(); }
+      if (what === 'archive' || what === 'unarchive') { const r = await post('/api/tasks/archive', { task: tag, on: what === 'archive' }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again'); toast(what === 'archive' ? 'Archived' : 'Back in its list'); return taskAfter(); }
+      if (what === 'delete') return act('removePost', { k: 'post', post: tag, mine: !!(t && t.mine) });
+    }
+    if (m.ws) {
+      const w = wsBy(m.ws); if (!w) return;
+      if (what === 'edit') return act('editUser', { k: 'user', user: w.handle });
+      if (what === 'duplicate' || what === 'archive' || what === 'unarchive' || what === 'delete') {
+        if (what === 'delete' && !(await sure('Delete ' + w.name + '?', 'Delete', 'The workspace is taken off the ledger\'s lists and its members are let go. Its tasks stay, without it. The ledger keeps the record.'))) return;
+        const r = await post('/api/tasks/workspace/' + what, { workspace: w.handle }).catch(() => null);
+        if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again');
+        toast(what === 'duplicate' ? 'Duplicated as @' + r.handle : what === 'archive' ? 'Archived' : what === 'unarchive' ? 'Back in your workspaces' : 'Deleted');
+        return go(what === 'duplicate' ? listHref(r.handle, '') : listHref('', what === 'unarchive' ? '' : tk.view));
+      }
+    }
+  }
+  document.addEventListener('click', e => {
+    const rb = e.target.closest('[data-trowmenu]'), wb = e.target.closest('[data-twsmenu]'), item = e.target.closest('.tsmenu [data-tdo]');
+    if (item && tk.menu) { e.preventDefault(); e.stopPropagation(); const m = tk.menu; taskMenuClose(); return dotsDo(item.dataset.tdo, m); }
+    if (rb) { e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === rb) return taskMenuClose();
+      const t = taskOf(rb.dataset.trowmenu); if (!t) return;
+      return dotsMenu(rb, [t.edit && ['edit', pic('IdeaEditor', 'feather'), 'Edit task'], ['duplicate', icon('plus'), 'Duplicate'], t.edit && ['workspace', wsIcon({ cover: 'far fa-folder-open', name: '' }), t.workspace ? 'Change ' + W('workspace').toLowerCase() : 'Set ' + W('workspace').toLowerCase()],
+        t.on && (t.archived ? ['unarchive', pic('ArchivedTasks', 'box-archive'), 'Bring back'] : ['archive', pic('ArchivedTasks', 'box-archive'), 'Archive']), (t.mine || (ME && ME.admin)) && ['delete', icon('times'), 'Delete', true]]); }
+    if (wb) { e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === wb) return taskMenuClose();
+      const w = wsBy(wb.dataset.twsmenu); if (!w) return;
+      return dotsMenu(wb, [['edit', pic('SourceEditor', 'feather'), 'Edit ' + W('workspace').toLowerCase()], ['duplicate', icon('plus'), 'Duplicate'], w.archived ? ['unarchive', pic('ArchivedTasks', 'box-archive'), 'Bring back'] : ['archive', pic('ArchivedTasks', 'box-archive'), 'Archive'], ['delete', icon('times'), 'Delete', true]]); }
+  }, true);
   function taskMenuClose(back) { if (!tk.menu) return; tk.menu.menu.remove(); tk.menu.btn.setAttribute('aria-expanded', 'false'); if (back && tk.menu.btn.isConnected) tk.menu.btn.focus(); tk.menu = null; }
   function taskMenu(btn) {
     taskMenuClose(); taskPopClose();

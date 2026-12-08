@@ -155,6 +155,7 @@ const USAGE = [
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   { handle: 'PendingTasks', name: 'TODO', cover: 'far fa-list-check', by: 'Shervin', bio: 'The tasks still to do: Pending and Working.', under: [['tasks', 1]] },
   { handle: 'CompletedTasks', name: 'DONE', cover: 'far fa-circle-check', by: 'Shervin', bio: 'The tasks that are done with, the latest first: Finished, and Cancelled.', under: [['tasks', 2]] },
+  { handle: 'ArchivedTasks', name: 'Archived', cover: 'far fa-box-archive', by: 'Shervin', bio: 'Tasks put away: no longer in TODO or DONE. A link of this type, from the member who put the task away, at the task; taken back, it is voided.', under: [['tasks', 3], ['Views', 25]] },
   { handle: 'Translation', name: 'Translation', cover: 'far fa-language',
     bio: 'A post put into another language by an AI, with the key of the member who asked for it. It replies to the post it translates and references this user; its own language is referenced as on any post.' },
   { handle: 'InputPrice', name: 'Input Price', cover: 'far fa-tag',

@@ -53,7 +53,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
 
   // the users this app reads, found by the handles they were born with (registry.js writes them), so renaming one moves nothing
   async function ids() {
-    const want = ['todo', 'workspace', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded'], got = await idsOf(q, want);
+    const want = ['todo', 'workspace', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded', 'ArchivedTasks'], got = await idsOf(q, want);
     const missing = want.map(h => h.toLowerCase()).filter(h => !got[h]);
     if (missing.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.users WHERE lower(handle) = ANY($1) GROUP BY 1`, [missing])) got[r.h] = Number(r.id);      // a user written by hand (Shervin made @workspace himself) is found by the handle it has today
     const k = { todo: got.todo, workspace: got.workspace, due: got.duedate, state: {} };
@@ -61,6 +61,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
     if (!k.todo || !k.workspace || !k.due || STATES.some(s => !k.state[s])) return null;
     // the newer ones: a ledger that does not hold them yet (the registry writes them at the next start) simply goes without
     k.start = got.startafter || 0;
+    k.archive = got.archivedtasks || 0;
     k.time = got.timetracking && got.timetracked && got.timestarted && got.timeended ? { list: got.timetracking, link: got.timetracked, from: got.timestarted, to: got.timeended } : null;
     k.stateIds = STATES.map(s => k.state[s]);
     k.stateOf = new Map(STATES.map(s => [k.state[s], s]));
@@ -212,6 +213,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
     const people = new Set((await q(`SELECT user_out FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [INCLUDE, ACTIVE, userIds])).map(r => N(r.user_out)));
     const steps = await stepsOf(q, ids, me, k);
     const states = await statesOf(q, [...new Set([...ids.map(String), ...[...steps.values()].flatMap(o => [...o.tasks])])], k);
+    // archived: a live @ArchivedTasks link on the task, from whoever put it away (see archive below)
+    const shelved = new Set(k.archive ? (await q(`SELECT DISTINCT post_out FROM mench.links WHERE type = $1 AND post_out = ANY($2::bigint[]) AND post_in = post_out AND user_out IS NULL`, [k.archive, ids])).map(r => String(r.post_out)) : []);
     const out = [];
     for (const r of rows) {
       const c = cards.get(String(r.id)), own = refs.filter(x => String(x.post_in) === String(r.id)), creator = N(r.creator);
@@ -237,7 +240,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
       const mineHere = spent.filter(x => String(x.task) === String(r.id)), live = mineHere.filter(x => !x.end);
       const tracked = mineHere.length ? { spent: mineHere.reduce((sum, x) => sum + secondsOf(x.start, x.end), 0),
         live: live.map(x => ({ handle: (users.get(N(x.creator)) || {}).handle || '', since: x.start })), mine: (live.find(x => N(x.creator) === me.id) || {}).start } : undefined;
-      out.push({ hashtag: r.hashtag, title: c ? c.title : '', author: c ? c.author : { handle: '', name: '' }, time: c ? c.time : null,
+      out.push({ id: N(r.id), archived: shelved.has(String(r.id)) || undefined, hashtag: r.hashtag, title: c ? c.title : '', author: c ? c.author : { handle: '', name: '' }, time: c ? c.time : null,
         due, start, state: st ? st.state : 'Pending', stateAt: st ? st.at : undefined, workspace: ws ? { handle: ws.handle, name: ws.name, cover: ws.cover } : null,
         people: who.map(id => users.get(id)).filter(Boolean), private: priv || undefined, tracked,
         steps: counted ? [done, counted] : undefined, on, mine: creator === me.id, edit: creator === me.id || (!!me.admin && !priv) });
@@ -275,8 +278,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
       const key = N(r.user_in); if (!members.has(key)) members.set(key, []);
       members.get(key).push({ handle: r.handle, name: r.name || r.handle, cover: r.cover });
     }
+    // a workspace put away: an @ArchivedTasks link to it from its maker (or an administrator)
+    const shelvedWs = new Set(k.archive && made.length ? (await q(`SELECT DISTINCT user_out FROM mench.links WHERE type = $1 AND user_out = ANY($2::bigint[]) AND user_in IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [k.archive, made])).map(r => N(r.user_out)) : []);
     return { tasks, more: rows.length > MOST || undefined,
-      workspaces: left.map(w => ({ handle: w.handle, name: w.name, cover: w.cover, mine: w.mine || undefined, follows: w.follows || undefined, member: w.member || undefined,
+      workspaces: left.map(w => ({ handle: w.handle, name: w.name, cover: w.cover, mine: w.mine || undefined, follows: w.follows || undefined, member: w.member || undefined, archived: shelvedWs.has(w.id) || undefined,
         members: members.get(w.id) || [] })) };
   }
 
@@ -710,6 +715,86 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
     return { ok: true, hashtag: done.hashtag, chains: done.chains };
   }
 
+  // Put away, and back (Shervin, 8 December): a task archived leaves TODO and DONE for a list of its own, Archived. It is
+  // a link of the type @ArchivedTasks, written as a state is (from the member, at the task, in the task); taken back, voided.
+  // Whoever may change the task's state may archive it.
+  async function archive(site, me, body) {
+    if (!me) throw new Refuse('Sign in first');
+    if (!allowed('set', me.id, 900)) throw new Say('That is a lot of changes in one hour. Try again a little later');
+    const k = await ready();
+    if (!k.archive) throw new Say('Archiving is being prepared. Try again in a minute');
+    const [post] = await q(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.task), LIMITS, me.id]);
+    if (!post || !may(post, me)) throw new Say('That task no longer exists');
+    if (!(await onTask(q, me, post, k))) throw new Refuse('Only the people on this task, and its workspace, put it away');
+    const on = body.on !== false, client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try {
+      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+      const live = await run(`SELECT id FROM mench.links WHERE type = $1 AND post_in = $2 AND post_out = $2 AND user_out IS NULL`, [k.archive, post.id]);
+      let chains = 0;
+      if (on && !live.length) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_post_in => $4, p_post_out => $4)`, [site.id, me.id, k.archive, post.id]); chains++; }
+      if (!on) for (const l of live) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, l.id]); chains++; }
+      await client.query('COMMIT');
+      return { ok: true, hashtag: post.hashtag, archived: on, chains };
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+  // A workspace's ⋯ (Shervin, 8 December), for its maker or an administrator:
+  //   archive / unarchive   an @ArchivedTasks link to the workspace from the member, voided to bring it back; its tasks go
+  //                         to Archived with it
+  //   duplicate             a new workspace with its name (and "copy"), picture and description, and the same members
+  //   delete                every link to and from it voided (its place under @workspace, its members), then the user
+  //                         itself; its tasks stay, without it
+  async function workspaceDo(site, me, verb, body) {
+    if (!me) throw new Refuse('Sign in first');
+    if (!allowed('set', me.id, 900)) throw new Say('That is a lot of changes in one hour. Try again a little later');
+    const k = await ready();
+    const [w] = await q(`SELECT u.id, u.handle, u.name, u.cover, u.bio, u.creator, u.version FROM mench.users u JOIN mench.links l ON l.user_out = u.id AND l.user_in = $2 AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL WHERE lower(u.handle) = lower($1) LIMIT 1`, [handleOf(body.workspace), k.workspace, INCLUDE]);
+    if (!w) throw new Say('That is not a workspace');
+    if (N(w.creator) !== me.id && !me.admin) throw new Refuse('Only the member who made ' + w.name + ' changes it');
+    if (verb === 'duplicate') {
+      const made = await newWorkspace(site, me, { name: String(w.name).slice(0, 74) + ' copy', cover: w.cover || '', bio: String(w.bio || '').split('\n').slice(0, 20).join('\n') });
+      const [nw] = await q(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [made.handle]);
+      const folk = await q(`SELECT DISTINCT user_out FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out <> $3 AND post_in IS NULL AND post_out IS NULL`, [INCLUDE, w.id, me.id]);
+      let chains = made.chains;
+      if (nw && folk.length) { const client = await pool.connect();
+        try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+          for (const f of folk) { await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [site.id, me.id, INCLUDE, nw.id, f.user_out]); chains++; }
+          await client.query('COMMIT'); } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); } }
+      return { ok: true, handle: made.handle, chains };
+    }
+    if (!['archive', 'unarchive', 'delete'].includes(verb)) throw new Say('That is not something a workspace does');
+    if (verb !== 'delete' && !k.archive) throw new Say('Archiving is being prepared. Try again in a minute');
+    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try {
+      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+      let chains = 0;
+      const live = k.archive ? await run(`SELECT id FROM mench.links WHERE type = $1 AND user_out = $2 AND user_in IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [k.archive, w.id]) : [];
+      if (verb === 'archive' && !live.length) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_user_out => $4)`, [site.id, me.id, k.archive, w.id]); chains++; }
+      if (verb === 'unarchive') for (const l of live) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, l.id]); chains++; }
+      if (verb === 'delete') {
+        for (const l of await run(`SELECT id FROM mench.links WHERE (user_in = $1 OR user_out = $1) AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [w.id])) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, l.id]); chains++; }
+        if (w.version) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, w.version]); chains++; }
+      }
+      await client.query('COMMIT');
+      return { ok: true, handle: w.handle, chains };
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+  // A copy: a new post with the same words, title first, limits and all, as the member who asks reads them. It starts
+  // Pending, with none of the old one's checks, time or comments.
+  async function duplicate(site, me, body) {
+    if (!me) throw new Refuse('Sign in first');
+    if (!allowed('made', me.id, 200)) throw new Say('That is a lot of tasks and comments in one hour. Try again a little later');
+    await ready();
+    const [row] = await q(`SELECT ${CARD}, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.task), LIMITS, me.id]);
+    if (!row || !may(row, me)) throw new Say('That task no longer exists');
+    const [c] = await present([row]);
+    if (!c || c.closed) throw new Say('That task cannot be read here');
+    const text = ((c.title || '') + '\n' + String(c.text || '')).replace(/\s+$/, '');
+    await social.guard(me, text);
+    const done = await pub.publish(pool, q, { site, me, text });
+    try { await wake(site, me, done); } catch (e) { /* as above */ }
+    return { ok: true, hashtag: done.hashtag, chains: done.chains };
+  }
+
   // A stretch of time written by hand (body: task, start, end: two moments), by a member who is on the task
   async function addTime(site, me, body) {
     if (!me) throw new Refuse('Sign in first');
@@ -760,5 +845,5 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
 
-  return { Refuse, STATES, list, one, setState, create, comment, newWorkspace, member, ownsWorkspace, edit, addTime, removeTime };
+  return { Refuse, STATES, list, one, setState, create, comment, newWorkspace, member, ownsWorkspace, edit, addTime, removeTime, archive, duplicate, workspaceDo };
 };
