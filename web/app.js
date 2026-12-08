@@ -320,6 +320,10 @@
     return (diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : diff > 1 && diff < 7 ? at.toLocaleDateString(undefined, { weekday: 'long' })
       : at.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(y !== now.getFullYear() ? { year: 'numeric' } : {}) })) + time;
   }
+  // a date in a row of the list, one shape for every row: the month in three letters and the day, and the year in two
+  // digits only when it is not this one ("Dec 8", "Jan 12 '27"). No Today or Tomorrow (Shervin, 8 December)
+  const MONTHS3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const rowDate = v => { const [y, m, d] = String(v).slice(0, 10).split('-').map(Number); return !m ? '' : MONTHS3[m - 1] + ' ' + d + (y !== new Date().getFullYear() ? " '" + String(y).slice(-2) : ''); };
   const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || String(b.time || '').localeCompare(String(a.time || ''));
   const stateIcon = s => pic(s, { Pending: 'circle', Working: 'circle-half-stroke', Finished: 'circle-check', Cancelled: 'circle-xmark' }[s] || 'circle');
   // time: a span as "1h 05m", a running clock as "1:05:09"
@@ -348,14 +352,17 @@
   const checkBtn = (on, attr, label, may) => may ? '<button type="button" class="tchk" ' + attr + ' aria-pressed="' + on + '" aria-label="' + esc(label) + '">' + chkIcon(on) + '</button>'
     : '<span class="tchk" aria-hidden="true">' + chkIcon(on) + '</span>';
   // the eye with a slash: a post or a task kept to its author, and to whoever else it names with ;@
-  const privBtn = (attr, on) => '<button type="button" class="ins priv" ' + attr + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="Private" title="Private: sealed, read only by you and whoever it names with ;@">' + icon('eye-slash') + '</button>';
+  // The lock (Shervin, 8 December): open by default; shut, it limits what is written to its writer with ;@ and their
+  // handle, so it is sealed. It shuts by itself when what is written already carries a limit, and says on hover why and to whom.
+  const lockSay = on => on ? 'Locked: sealed, so only you and whoever it names with ;@ can read it. Press to unlock it.' : 'Unlocked: anyone can read it. Press to lock it to you' + (ME ? ' (;@' + ME.handle + ')' : '') + '.';
+  const privBtn = (attr, on, why) => '<button type="button" class="ins priv" ' + attr + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(why || lockSay(on)) + '" title="' + esc(why || lockSay(on)) + '">' + icon(on ? 'lock' : 'unlock') + '</button>';
   // One field of a task, in the list and in its window alike: a press on it opens what changes it (a list of
   // workspaces, the people on it, a calendar). Whoever may not change the task sees the same thing, without the press.
   const T_FIELD = { workspace: () => W('workspace'), people: () => 'People', start: () => W('StartAfter'), due: () => W('DueDate') };
   function fieldCell(t, what, late, wide) {
     const inner = what === 'workspace' ? (t.workspace ? wsIcon(t.workspace) + '<span>' + esc(t.workspace.name) + '</span>' : '')
       : what === 'people' ? (wide ? '<span class="tfolk">' + t.people.map(u => '<span>' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></span>').join('') + '</span>' : peopleOf(t.people))
-      : t[what] ? '<time datetime="' + esc(t[what]) + '" title="' + esc(t[what]) + '">' + esc(dueLabel(t[what])) + '</time>' + (wide ? '<small class="dim">' + esc(t[what]) + '</small>' : '') : '';
+      : t[what] ? '<time datetime="' + esc(t[what]) + '" title="' + esc(dueLabel(t[what]) + ' · ' + t[what]) + '">' + esc(wide ? dueLabel(t[what]) : rowDate(t[what])) + '</time>' + (wide ? '<small class="dim">' + esc(t[what]) + '</small>' : '') : '';
     const cls = 'tcell f-' + what + (late ? ' late' : '') + (inner ? '' : ' none') + (wide ? ' wide' : '');
     const blank = (icon('plus') || '+') + (wide ? '<span>' + (what === 'workspace' ? 'Choose one' : what === 'people' ? 'Add people' : 'Set a date') + '</span>' : '<span class="tlab">' + esc(T_FIELD[what]()) + '</span>');
     return t.edit ? '<button type="button" class="' + cls + '" data-tfield="' + what + '" data-task="' + esc(t.hashtag) + '" aria-haspopup="dialog" aria-expanded="false" aria-label="' + esc(T_FIELD[what]() + ': change') + '" title="' + esc(T_FIELD[what]()) + '">' + (inner || blank) + '</button>'
@@ -366,19 +373,20 @@
     return '<li class="trow' + (t.state === 'Finished' ? ' fin' : t.state === 'Cancelled' ? ' off' : '') + '" data-task="' + esc(t.hashtag) + '">'
       + checkBtn(done, 'data-tcheck="' + esc(t.hashtag) + '"', (done ? 'Take back: ' : W('Finished') + ': ') + (t.title || '#' + t.hashtag), t.on)
       + '<span class="tt"><a href="' + esc(taskHref(t.hashtag)) + '" data-topen="' + esc(t.hashtag) + '">' + esc(t.title || '#' + t.hashtag) + '</a>'
-        + (t.private ? '<small class="tlock" title="Private">' + icon('lock') + '<span class="vh">Private</span></small>' : '')
         + (t.steps ? '<small class="tprog' + (t.steps[0] === t.steps[1] ? ' all' : '') + '" title="Steps checked off">' + icon('list-check') + t.steps[0] + '/' + t.steps[1] + '</small>' : '')
         + (t.under ? '<small class="tpar" title="A step of this task">↳ <a href="' + esc(taskHref(t.under.hashtag)) + '" data-topen="' + esc(t.under.hashtag) + '">' + esc(t.under.title || '#' + t.under.hashtag) + '</a></small>' : '')
         + '</span>'
       // two lines (Shervin, 8 December): the check and the title across the whole first, everything else on the second
       + '<button type="button" class="tdots trdots" data-trowmenu="' + esc(t.hashtag) + '" aria-haspopup="menu" aria-expanded="false" aria-label="More for ' + esc(t.title || '#' + t.hashtag) + '">' + icon('ellipsis-h') + '</button>'
+      // the second line in columns of one width on every row (Shervin, 8 December): the people (room for three), the
+      // status, the due date, then the start and the time where there are any, and last the workspace
       + '<div class="tinfo">'
-      + '<span class="ts">' + stateBtn(t, t.hashtag) + '</span>'
-      + (t.workspace || t.edit ? '<span class="tw">' + fieldCell(t, 'workspace') + '</span>' : '')
       + '<span class="tp">' + fieldCell(t, 'people') + '</span>'
-      + (t.start || t.edit ? '<span class="tsa" title="' + esc(T_FIELD.start()) + '">' + (t.start ? '<span class="tkey">' + pic('StartAfter', 'clock') + '</span>' : '') + fieldCell(t, 'start') + '</span>' : '')
-      + (t.due || t.edit ? '<span class="td" title="' + esc(T_FIELD.due()) + '">' + (t.due ? '<span class="tkey">' + pic('DueDate', 'calendar') + '</span>' : '') + fieldCell(t, 'due', late) + '</span>' : '')
+      + '<span class="ts">' + stateBtn(t, t.hashtag) + '</span>'
+      + '<span class="td" title="' + esc(T_FIELD.due()) + '">' + (t.due || t.edit ? (t.due ? '<span class="tkey">' + pic('DueDate', 'calendar') + '</span>' : '') + fieldCell(t, 'due', late) : '') + '</span>'
+      + (t.start ? '<span class="tsa" title="' + esc(T_FIELD.start()) + '"><span class="tkey">' + pic('StartAfter', 'clock') + '</span>' + fieldCell(t, 'start') + '</span>' : t.edit ? '<span class="tsa">' + fieldCell(t, 'start') + '</span>' : '')
       + (t.tracked ? '<span class="tti">' + timeChip(t) + '</span>' : '')
+      + (t.workspace || t.edit ? '<span class="tw">' + fieldCell(t, 'workspace') + '</span>' : '')
       + '</div></li>';
   }
   // the way in: a box written like a post, that grows with its lines. What stands under it is drawn by taskAddSync.
@@ -1095,7 +1103,9 @@
       if (f && f.handle && !placed.has(f.handle)) { placed.add(f.handle); group.push(minimal === 'chat' ? { ...f, handle: '' } : f); continue; }      // in a chat a photo is shown without the user that stands for it
       if (MEDIA.test(t)) { group.push({ url: t, kind: isVideo(t) ? 'video' : 'photo', handle: '', says: '' }); continue; }
       if (!t && group.length) continue;                      // a blank line between two of them keeps them together
-      if (minimal === 'chat' ? /^;@[A-Za-z0-9_]+$/.test(t) : minimal && (/^([+\-!?:;.,|=_~^*][@#][A-Za-z0-9]|[@#][A-Za-z0-9._]+$)/.test(t) || (minimal === 'task' && (dueLine().test(t) || /^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t))))) continue;      // a chat leaves out only the lines that say who it is for; a task, the lines its fields show
+      // a home page leaves out every line that is only references, with no words of its own around them (Shervin, 8 December)
+      if (minimal === 'home') { if (/^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t)) continue; if (!t && (!out.length || /^<p>\s*<\/p>$/.test(out[out.length - 1]))) continue; }
+      else if (minimal === 'chat' ? /^;@[A-Za-z0-9_]+$/.test(t) : minimal && (/^([+\-!?:;.,|=_~^*][@#][A-Za-z0-9]|[@#][A-Za-z0-9._]+$)/.test(t) || (minimal === 'task' && (dueLine().test(t) || /^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t))))) continue;      // a chat leaves out only the lines that say who it is for; a task, the lines its fields show
       flush();
       out.push('<p>' + esc(line).replace(/(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9][A-Za-z0-9._]{0,80})/g, (all, lead, prefix, sign, typed) => {
         const name = typed.replace(/[._]+$/, ''), tail = typed.slice(name.length);     // a full stop after a name belongs to the sentence
@@ -1104,6 +1114,7 @@
       }).replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (all, lead, url) => lead + '<a href="' + url + '" rel="noopener nofollow" target="_blank">' + url.replace(/^https?:\/\//, '').slice(0, 48) + '</a>') + '</p>');
     }
     flush();
+    if (minimal === 'home') while (out.length && /^<p>\s*<\/p>$/.test(out[out.length - 1])) out.pop();      // and no empty lines left after them
     return { html: out.join(''), media: (files || []).filter(f => !placed.has(f.handle)) };      // media: the photos and videos it did not place
   }
   const via = v => v && v.name ? '<span class="via">' + (v.mark ? '<code>' + esc(v.mark) + '</code>' : '') + esc(v.name) + '</span>' : '';
@@ -1124,7 +1135,7 @@
   // author, handle, time or kind) and no row under them. The whole post is a link to it; a post that starts a walk
   // opens the walk itself, in Focus.
   function homeCard(p) {
-    const body = rich(p.text, p.known, p.files), walk = !!(p.starts && p.counts && p.counts.next), title = p.title || '#' + p.hashtag;
+    const body = rich(p.text, p.known, p.files, 'home'), walk = !!(p.starts && p.counts && p.counts.next), title = p.title || '#' + p.hashtag;
     return '<article class="post hpost" data-go="/' + esc(p.hashtag) + '"' + (walk ? ' data-start="' + esc(p.hashtag) + '"' : '') + ' tabindex="0" role="link" aria-label="' + esc((walk ? W('start') + ': ' : '') + title) + '">'
       + '<div class="text"><p class="t">' + (p.locked || p.secret ? icon('lock') + ' ' : '') + esc(title) + '</p>' + (p.closed ? '<p class="dim">Sealed: only its author and the people it names can read it.</p>' : body.html) + '</div>'
       + mediaOf(p, body.media) + (walk ? '<span class="hgo">' + icon('play') + '<span>' + esc(W('start')) + '</span></span>' : '') + '</article>';
@@ -2212,7 +2223,7 @@
         + '<dl class="pts">' + pt('Four states', esc(['Pending', 'Working', 'Finished', 'Cancelled'].map(W).join(', ')) + '. Each is a type of link, written by whoever sets it, and the one it replaces is voided, so the history of a task is on the ledger: who took it on, who checked off each step, and when.')
         + pt('Workspaces', 'A workspace is a user placed under ' + keyAt('workspace') + ': a group of tasks. Its maker and its members see its tasks, and so does anyone who follows it, for the tasks open to them.')
         + pt('Yours, by when they are due', '<a class="u" href="' + urlOf('tasks') + '">' + esc(W('tasks')) + '</a> lists the tasks you wrote, the ones that name you, and the ones in your workspaces: today, this week, later, past due, and with no date. A task opens with its steps to check off, its comments and its history.')
-        + pt('Private when you want', 'The eye with a slash, when you write, keeps a task or a post to you: it adds ' + c(';@') + ' and your handle. Add others with ' + c(';@') + ' too. A private task is sealed, and so are its comments.') + '</dl>')
+        + pt('Private when you want', 'The lock, when you write, keeps a task or a post to you: it adds ' + c(';@') + ' and your handle. Add others with ' + c(';@') + ' too. A private task is sealed, and so are its comments.') + '</dl>')
       + sec('media', 'Photos and video',
         '<p>Every photo and video on Mench is a user of its own, under ' + keyAt('image') + ' or ' + keyAt('video') + ', named by the start of its SHA-256. A post shows one by referencing it on a line of its own; the rest of that line is its caption.</p><dl class="pts">'
         + pt('Where it is referenced', 'A photo stands where its post references it. Referenced one after another, photos stand together as a grid; with words between them, each stands in its place.')
@@ -2243,7 +2254,7 @@
         '<dl class="pts">' + pt('Posts are open', 'Anyone can read a post unless its author limits it.')
         + pt('A limited post is sealed', 'A post with a limit on it is written to the ledger sealed, under its author\'s own key, the way an email or a phone number is: its words, and the words on its links. Only its author and the people its limits name can read it: not even the site\'s administrators. Its hashtag is made at random, so its name says nothing either. What stays readable is that it is there, and whom it names: that is how the ledger knows who may open it.')
         + pt('<a class="u" href="' + urlOf('messages') + '">' + esc(W('Messages')) + '</a>', 'A direct or group message is a post limited with ' + c(';@') + ' to the people in its chat, the sender among them. A chat is every such post that names the same people, oldest first. Photos and videos in a message are sealed too, and open only for the people who may read it. The ' + c(';@') + ' lines are not shown inside a message.')
-        + pt('Private in one press', 'When you write, the eye with a slash adds ' + c(';@') + ' and your own handle on a line of its own: the post is sealed, and only you read it, with anyone else you name with ' + c(';@') + '. Press it again and the post is public.')
+        + pt('Private in one press', 'When you write, the lock adds ' + c(';@') + ' and your own handle on a line of its own: the post is sealed, and only you read it, with anyone else you name with ' + c(';@') + '. It shuts by itself whenever a post names anyone or anything that limits it, and its hover says why and to whom. Press it again and the post is public.')
         + pt('Contact details are sealed', 'An email or a phone number is encrypted before it is written, under its member\'s own key.' + (a.sealed ? ' ' + b('sealed') + ' are sealed on this ledger, and a copy of it says nothing about how to reach anyone.' : ''))
         + pt('Your activity is yours', 'The list of who viewed a post is shown to its author. The list of what you viewed is shown to you. Administrators of the site can see both.')
         + pt('No passwords', 'You sign in with a six-digit code sent by email or text.') + '</dl>'
@@ -2754,12 +2765,13 @@
     const box = $('plan'), ta = $('ta');
     if (!box || !ta) return;
     const c = $('count'); if (c) c.textContent = ta.value.length > 15000 ? n(ta.value.length) + ' / 20,000' : '';
-    if (!ta.value.trim()) { planSeq++; box.innerHTML = ''; upPreview([]); $('tag').placeholder = 'chosen from your first line'; return; }
+    if (!ta.value.trim()) { planSeq++; box.innerHTML = ''; upPreview([]); $('tag').placeholder = 'chosen from your first line'; lockSeen = []; lockSync(''); return; }
     const mine = ++planSeq;
     let r; try { r = await post('/api/preview', { text: fullText(ta.value), edit: draft.edit }); } catch (e) { return; }
     if (mine !== planSeq || !$('plan')) return;
     if (!r.ok) { box.innerHTML = '<p class="warn">' + esc(r.error || 'The preview did not load') + '</p>'; return; }
     $('tag').placeholder = r.hashtag || 'chosen from your first line';
+    lockSeen = r.refs.filter(x => x.limit).map(x => ({ mark: x.prefix + x.sign + x.name, type: x.type })); lockSync(ta.value);
     upPreview(r.refs);
     const made = new Set(r.refs.filter(x => x.creates).map(x => x.name.toLowerCase())).size, links = r.refs.length;
     const added = r.refs.filter(x => x.state === 'new').length, s = (k, word) => '<b>' + k + ' ' + word + (k === 1 ? '' : 's') + '</b>';
@@ -2954,20 +2966,42 @@
      A new post, a reply and a change to a post are all written in a window that opens over the page the reader is on,
      and closes back onto it: the page underneath is not left. The composer has no address of its own. */
   const replyMark = () => { const mark = ((word('PublicReply') || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : '+#'; };
-  // The eye with a slash makes a post private: it writes ;@ and the writer's own handle on a line of its own, which seals the
-  // post and leaves it to its author (and to anyone else it names with ;@). Pressed again, it takes that line away.
+  // The lock makes a post private (Shervin, 8 December): shut, it writes ;@ and the writer's own handle on a line of its
+  // own, which seals the post and leaves it to its author (and to anyone else it names with ;@). It is shut whenever the
+  // post carries any limit (the writer named, or any other user or post that limits who reads it), as the preview of the
+  // post finds them, and its hover says which. Opened, it takes away every line that is only limits.
   const privLine = () => ';@' + (ME ? ME.handle : '');
   const privOn = text => !!ME && String(text || '').split('\n').some(l => l.trim().toLowerCase() === privLine().toLowerCase());
+  let lockSeen = [];                                        // the limits the last preview found: { mark, type }
+  const limitIn = (text, mark) => new RegExp('(^|[\\s(\\[{"\'])' + mark.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])', 'i').test(text);
+  function lockSync(text) {
+    const b = document.querySelector('[data-private]'); if (!b) return false;
+    const mine = privLine().toLowerCase(), by = lockSeen.filter(x => limitIn(text, x.mark));
+    if (privOn(text) && !by.some(x => x.mark.toLowerCase() === mine)) by.unshift({ mark: privLine(), type: '' });
+    const on = by.length > 0, others = by.filter(x => x.mark.toLowerCase() !== mine);
+    const list = xs => xs.length < 2 ? xs[0] : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
+    const why = !on ? lockSay(false) : !others.length ? 'Locked to you (' + privLine() + '): it is sealed, so only you can read it. Press to unlock it.'
+      : 'Locked by ' + list(by.map(x => x.mark + (x.type ? ' (' + x.type + ')' : ''))) + ': it is sealed, so only you and whoever ' + (by.length === 1 ? 'it names' : 'these name') + ' can read it. Press to unlock it.';
+    b.setAttribute('aria-pressed', String(on)); b.title = why; b.setAttribute('aria-label', why);
+    if (b.dataset.on !== String(on)) { b.dataset.on = String(on); b.innerHTML = icon(on ? 'lock' : 'unlock'); }
+    return on;
+  }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-private]'), ta = b && $('ta');
     if (!ta) return;
     e.preventDefault();
-    const mine = privLine().toLowerCase();
-    if (privOn(ta.value)) ta.value = ta.value.split('\n').filter(l => l.trim().toLowerCase() !== mine).join('\n').replace(/\n+$/, '');
-    else ta.value = ta.value.replace(/\s+$/, '') + (ta.value.trim() ? '\n' : '') + privLine();
-    ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    if (b.getAttribute('aria-pressed') === 'true') {
+      // unlocking: every line that holds limits and nothing else goes
+      const marks = new Set([privLine(), ...lockSeen.map(x => x.mark)].map(x => x.toLowerCase()));
+      ta.value = ta.value.split('\n').filter(l => { const w = l.trim().toLowerCase().split(/\s+/).filter(Boolean); return !w.length || !w.every(x => marks.has(x)); }).join('\n').replace(/\n+$/, '');
+    } else ta.value = ta.value.replace(/\s+$/, '') + (ta.value.trim() ? '\n' : '') + privLine();
+    draft.text = ta.value; grow(ta); planSoon(); lockSync(ta.value); clearTimeout(sg.timer); closeSug(); if (ta.form.dataset.named === '1') { const f = ta.form, box = $('tag'); f.dataset.named = ''; $('naming').hidden = true; if (box.value === f.dataset.auto) { box.value = ''; draft.hashtag = ''; } const p = $('pub'); p.textContent = pubWord(); p.disabled = false; } ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);      // not an input event: no list of names opens over the bar
+    if (lockSync(ta.value) && b.getAttribute('aria-pressed') === 'true' && !privOn(ta.value) && e.isTrusted !== false) {
+      const left = lockSeen.filter(x => limitIn(ta.value, x.mark)).map(x => x.mark);
+      if (left.length) toast('Still locked: ' + left.join(', ') + ' ' + (left.length === 1 ? 'is' : 'are') + ' inside a line. Take ' + (left.length === 1 ? 'it' : 'them') + ' out to unlock it.');
+    }
   });
-  document.addEventListener('input', e => { if (e.target.id === 'ta') { const b = document.querySelector('[data-private]'); if (b) b.setAttribute('aria-pressed', String(privOn(e.target.value))); } });
+  document.addEventListener('input', e => { if (e.target.id === 'ta') lockSync(e.target.value); });
   const fullText = text => draft.reply ? String(text).replace(/\s+$/, '') + '\n' + replyMark() + draft.reply : text;      // a reply is a post that names the post it answers
   function composeForm() {
     return '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
@@ -2980,9 +3014,9 @@
       // a photo or a video: the button carries the ledger's name and picture for an upload
       + (SITE.uploads ? '<button type="button" class="ins up" data-upload aria-label="' + esc(W('FileUpload')) + ': ' + esc(W('Image')) + ', ' + esc(W('Video')) + '" title="' + esc(W('FileUpload')) + '">' + pic('FileUpload', 'image') + '</button>'
         + '<input type="file" id="upfile" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden>' : '')
-      + '<button type="button" class="ins emob" data-emoji aria-expanded="false" aria-controls="emo" aria-label="Emoji" title="Emoji">\u{1F642}</button>'
+      + '<button type="button" class="ins emob" data-emoji aria-expanded="false" aria-controls="emo" aria-label="Emoji" title="Emoji">' + icon('face-smile') + '</button>'
       + privBtn('data-private', privOn(draft.text))      // private: a ;@ line for the writer, so the post is sealed and only they (and whoever else it names with ;@) read it
-      + '<button type="button" class="ins wide" data-guide aria-expanded="false" aria-controls="guide">@ # All references</button><span class="count" id="count"></span>'
+      + '<button type="button" class="ins more" data-guide aria-expanded="false" aria-controls="guide" aria-label="All references: users, posts and the marks that link them" title="All references: @ users, # posts and the marks that link them">' + icon('ellipsis-h') + '</button><span class="count" id="count"></span>'
       + '<button class="btn" id="pub">' + (draft.edit ? 'Save' : draft.reply ? esc(W('PublicReply')) : 'Publish') + '</button></div>'
       // a new post is named when it is done: the hashtag and the posts that may say the same come up under this row at the first press of Publish
       + (draft.edit ? '' : '<div class="naming" id="naming" hidden>' + tagLine() + '<div class="similar" id="similar"></div></div>')
@@ -4516,11 +4550,13 @@
   document.addEventListener('keydown', e => {
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
     if (busy()) return;
-    if ((e.key === '/' && !typing && !e.metaKey && !e.ctrlKey) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {       // "/" or Cmd-K: go to search
+    const bare = !typing && !e.metaKey && !e.ctrlKey && !e.altKey;
+    // Cmd-K: search (S is below); "/": the apps (Shervin, 8 December)
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       const box = $('xq');
       if (box) { box.focus(); box.select(); } else go(urlOf('explore'));
-    }
+    } else if (bare && e.key === '/') { e.preventDefault(); if (route()[0] !== 'apps') go(urlOf('apps')); }
   });
   /* writing: typing, the list of names, the keyboard, and publishing */
   document.addEventListener('input', e => {
@@ -4575,7 +4611,7 @@
   const busy = () => !!document.querySelector('dialog[open]');
   // S goes to the search box, from anywhere a letter is not being typed
   document.addEventListener('keydown', e => {
-    if ((e.key !== 's' && e.key !== 'S' && e.key !== '/') || e.metaKey || e.ctrlKey || e.altKey || busy()) return;
+    if ((e.key !== 's' && e.key !== 'S') || e.metaKey || e.ctrlKey || e.altKey || busy()) return;
     const t = document.activeElement; if (t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable)) return;
     e.preventDefault();
     const box = $('xq'); if (box) { box.focus(); box.select(); return; }

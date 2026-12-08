@@ -1883,3 +1883,23 @@ body.full .main { border: 0; max-width: none; }
 .tmain .trow > .tinfo .late { color: var(--red); }
 .tmain .trow > .tinfo .tstate { padding: 3px 9px 3px 7px; font-size: 12px; }
 .tmain .trow > .tinfo > span.show:has(> .tcell) { display: inline-flex; }
+
+/* The writing bar (Shervin, 8 December): every button in it gray; the smiley and the three dots are icons like the rest;
+   the lock is open and gray until the post carries a limit, then shut and dark. */
+.compose .row .ins, .tadd .ins.priv { color: var(--muted); }
+.compose .row .ins:hover, .tadd .ins.priv:hover { background: var(--hover); color: var(--ink); }
+.write .ins.emob, .write .ins.more { display: inline-grid; place-items: center; font-size: 17px; }
+.write .ins.emob svg, .write .ins.emob i, .write .ins.more svg, .write .ins.more i { width: 17px; height: 17px; font-size: 17px; }
+.ins.priv[aria-pressed="true"], .ins.priv[aria-pressed="true"]:hover { background: var(--hover); color: var(--ink); opacity: 1; }
+
+/* The second line of a task in fixed columns (Shervin, 8 December): people (room for three), status, due date, each the
+   same width on every row whatever it holds, so the columns line up down the list; the workspace comes last. */
+.tmain .trow > .tinfo { flex-wrap: wrap; gap: 6px 10px; }
+.tmain .trow > .tinfo > span.tp, .tmain .trow > .tinfo > span.ts, .tmain .trow > .tinfo > span.td { flex: none; display: inline-flex; visibility: visible; }
+.tmain .trow > .tinfo > span.tp { width: var(--tcol-p, 88px); }
+.tmain .trow > .tinfo > span.ts { width: var(--tcol-s, 108px); }
+.tmain .trow > .tinfo > span.td { width: var(--tcol-d, 104px); }
+.tmain .trow > .tinfo > span.tp:not(.show):has(> .tcell.none), .tmain .trow > .tinfo > span.td:not(.show):has(> .tcell.none) { display: inline-flex; visibility: hidden; }      /* an empty column keeps its room */
+.tmain .trow > .tinfo > span.td .tcell { max-width: none; white-space: nowrap; }
+.tmain .trow > .tinfo > span.tp .tppl { flex-wrap: nowrap; }
+@container (max-width: 420px) { .tmain .trow > .tinfo { gap: 6px 8px; --tcol-p: 80px; --tcol-s: 104px; --tcol-d: 100px; } }

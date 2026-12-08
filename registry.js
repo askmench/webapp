@@ -266,7 +266,9 @@ const ICONS = [
   ['language', 'Language'],
   ['gauge-high', 'Gauge'],
   ['cube', 'Cube'],
-  ['code-branch', 'Branch']
+  ['code-branch', 'Branch'],
+  ['face-smile', 'Smile'],
+  ['unlock', 'Unlocked']
 ];
 // One icon's user has a handle of its own: @IconSearch was already an app on the ledger (User Cover Search), so the
 // magnifying glass is @IconMagnifier.
