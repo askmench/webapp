@@ -117,6 +117,27 @@ const USAGE = [
     bio: 'Posts from any creator, ranked for the reader: what people responded to, how new it is, how close its author is to them, and a mix of creators.', under: [['feed', 1]] },
   { handle: 'Following', name: 'Following', cover: 'far fa-user-check', by: 'Shervin',
     bio: 'The posts of the users the reader follows, newest first.', under: [['feed', 2]] },
+  // The task manager, asked for by Shervin on 7 December, written as him. A task is a post that references @todo. It
+  // belongs to a workspace by referencing one (a user placed under @workspace), is due by the date on its @DueDate link,
+  // and moves through the four states under @TaskStatus. A state is a type of link: a member who sets one writes it from
+  // themselves, at the task (or at a step of it: a post the task leads to), and the one it replaces is voided.
+  { handle: 'workspace', name: 'Workspace', cover: 'far fa-folder-open', by: 'Shervin',
+    bio: 'A user placed under @workspace is a workspace: a group of tasks. A task joins one by referencing it. Its creator and the members placed under it see its tasks in @tasks, and so does anyone who follows it, for the tasks open to them.',
+    under: [['todo', 1]] },
+  { handle: 'DueDate', name: 'Due Date', cover: 'far fa-calendar-day', by: 'Shervin',
+    bio: 'When a task is due. A task references @DueDate with the date after it, as in @DueDate 2026-12-31.', under: [['todo', 2], 'Date', 'DynamicInputField'] },      // a setting of the form @todo: under @todo and under @FormSettings
+  { handle: 'TaskStatus', name: 'Task Status', cover: 'far fa-list-check', by: 'Shervin',
+    bio: 'The four states a task moves through: Pending until someone takes it on, then Working, and at the end Finished or Cancelled. Each is a type of link that the member who sets it writes, and the one it replaces is voided, so every change stays on the ledger.',
+    under: [['todo', 3], ['ChainUserTypeGroups', 19]] },
+  { handle: 'Pending', name: 'Pending', cover: 'far fa-circle', by: 'Shervin',
+    bio: 'Nobody has taken the task on yet: where every task starts. On a step of a task, the step is not checked off.', under: [['TaskStatus', 1], ['Views', 20]] },
+  { handle: 'Working', name: 'Working', cover: 'far fa-circle-half-stroke', by: 'Shervin', bio: 'Someone is on the task.', under: [['TaskStatus', 2], ['Views', 21]] },
+  { handle: 'Finished', name: 'Finished', cover: 'far fa-circle-check', by: 'Shervin',
+    bio: 'The task is done. On a step of a task, the step is checked off.', under: [['TaskStatus', 3], ['Views', 22]] },
+  { handle: 'Cancelled', name: 'Cancelled', cover: 'far fa-circle-xmark', by: 'Shervin', bio: 'The task was called off: it will not be done.', under: [['TaskStatus', 4], ['Views', 23]] },
+  { handle: 'tasks', name: 'Tasks', cover: 'far fa-list-check', by: 'Shervin',
+    bio: 'Your tasks: every post that references @todo and you, or a workspace of yours, by when it is due. Open one for its steps, its comments and its history.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   { handle: 'Translation', name: 'Translation', cover: 'far fa-language',
     bio: 'A post put into another language by an AI, with the key of the member who asked for it. It replies to the post it translates and references this user; its own language is referenced as on any post.' },
   { handle: 'InputPrice', name: 'Input Price', cover: 'far fa-tag',
@@ -368,7 +389,11 @@ async function retire(pool, { domain, creator, gone = RETIRE, log = () => {} }) 
 // there is voided, so this is done once. Retired by Shervin on 7 December: the old platform's apps that this server
 // does in its own way (it reads the ledger itself, and memoizes only until the ledger moves). Lists, users and the one
 // who asked are found by the handles they were born with.
-const UNLIST = [['apps', ['memory', 'CacheAppSeconds', 'CronJobs', 'SyncPosts', 'SyncUsers', 'SyncSearchIndex', 'Weights', 'phpinfo', 'ServerTime', 'MultiApply', 'SyncGephi', 'CleanupDeletedIdeas', 'GraphCleanup'], 'Shervin']];
+// Shervin, 7 December, later: the old platform's apps that this server does without, or does as part of a page of its own
+// (a post's page, the walk through a tree, a profile's lists, one chain on History, the page frame). @pass stays: it is how
+// an app beside Mench (the Genie dashboard) signs a member in.
+const UNLIST = [['apps', ['memory', 'CacheAppSeconds', 'CronJobs', 'SyncPosts', 'SyncUsers', 'SyncSearchIndex', 'Weights', 'phpinfo', 'ServerTime', 'MultiApply', 'SyncGephi', 'CleanupDeletedIdeas', 'GraphCleanup'], 'Shervin'],
+  ['apps', ['NextNext', 'Ideation', 'InteractionMetadataView', 'PageNotFound', 'Playing', 'step', 'websiteheader', 'websitefooter', 'websitecss', 'websitejs'], 'Shervin']];
 async function unlist(pool, { domain, creator, lists = UNLIST, log = () => {} }) {
   const made = [];
   for (const [list, handles, by] of lists) {

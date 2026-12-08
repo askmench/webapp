@@ -21,9 +21,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage' };
+  const APP_VIEWS = { tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
@@ -181,10 +181,10 @@
     if (r.key !== key && location.pathname !== chatHref(r.key)) history.replaceState(null, '', chatHref(r.key) + location.search);
     ready = () => { const box = $('chatbox'); if (box) { box.value = chatDraft.get(r.key) || ''; chatGrow(box); } drawChatFiles(); if (chatState.bottom) window.scrollTo(0, document.documentElement.scrollHeight); };
     const msg = m => {
-      const body = rich((m.title ? m.title + '\n' : '') + String(m.text || ''), m.known, m.files, 'chat');
+      const body = rich((m.title ? m.title + '\n' : '') + String(m.text || ''), m.known, m.files, m.task ? 'task' : 'chat');      // a task in a chat reads as it does in the task app, which it opens in
       return '<li class="msg' + (m.mine ? ' own' : '') + '" data-mid="' + esc(m.hashtag) + '">' + (group && !m.mine ? '<a class="msgav" href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + avatar(m.by) + '</a>' : '')
         + '<div class="bubble">' + (group && !m.mine ? '<b class="msgby">' + esc(m.by.name || m.by.handle) + '</b>' : '')
-        + (m.closed ? '<p class="dim">' + icon('lock') + ' Sealed</p>' : body.html + mediaOf({ files: body.media }, body.media))
+        + (m.closed ? '<p class="dim">' + icon('lock') + ' Sealed</p>' : (m.task ? '<a class="msgtask" href="' + esc(urlOf('tasks') + '?task=' + encodeURIComponent(m.hashtag)) + '">' + pic('tasks', 'list-check') + esc(W('todo')) + '</a>' : '') + body.html + mediaOf({ files: body.media }, body.media))
         + '<a class="msgwhen" href="/' + esc(m.hashtag) + '" title="' + esc(new Date(m.time).toLocaleString()) + '">' + ago(m.time) + '</a></div></li>';
     };
     return appHead('Messages', back)
@@ -253,6 +253,327 @@
       render();
     } catch (err) { say.textContent = 'That did not reach the server. Try again'; } finally { btn.disabled = false; }
   });
+  /* ---------- tasks: the app @tasks ----------
+     A task is a post that references @todo. This page lists the member's tasks (the ones they wrote, the ones that name
+     them, and the ones in their workspaces) by when they are due, with the workspaces to filter by on the left. A task
+     opens in a window: its words, its steps (the posts it leads to) to check off, its comments and its history. Its state
+     and every check are links on the ledger, written by whoever set them (tasks.js). */
+  const T_STATES = ['Pending', 'Working', 'Finished', 'Cancelled'];
+  const T_GROUPS = [['today', 'Today'], ['week', 'This week'], ['later', 'Later'], ['past', 'Past due'], ['none', 'No due date'], ['done', 'Finished and cancelled']];
+  const tk = { show: false, ws: '', data: null, open: '', draft: new Map(), menu: null, focusAdd: false };
+  try { tk.show = localStorage.getItem('mench.tasks.done') === '1'; } catch (e) { /* no storage here: the choice lasts for this visit */ }
+  const dayOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  // which group a task is in, by the reader's own calendar: a week runs Monday to Sunday
+  function taskGroup(t) {
+    if (t.state === 'Finished' || t.state === 'Cancelled') return 'done';
+    if (!t.due) return 'none';
+    const d = t.due.slice(0, 10), now = new Date(), today = dayOf(now);
+    if (d < today) return 'past';
+    if (d === today) return 'today';
+    const sunday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (7 - (now.getDay() || 7)));
+    return d <= dayOf(sunday) ? 'week' : 'later';
+  }
+  function dueLabel(due) {
+    if (!due) return '';
+    const [y, m, d] = due.slice(0, 10).split('-').map(Number), at = new Date(y, m - 1, d), now = new Date();
+    const diff = Math.round((at - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000), time = due.length > 10 ? ' ' + due.slice(11) : '';
+    return (diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : diff > 1 && diff < 7 ? at.toLocaleDateString(undefined, { weekday: 'long' })
+      : at.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(y !== now.getFullYear() ? { year: 'numeric' } : {}) })) + time;
+  }
+  const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || String(b.time || '').localeCompare(String(a.time || ''));
+  const stateIcon = s => pic(s, { Pending: 'circle', Working: 'circle-half-stroke', Finished: 'circle-check', Cancelled: 'circle-xmark' }[s] || 'circle');
+  const stateBtn = (t, tag) => '<button type="button" class="tstate s-' + t.state.toLowerCase() + '" data-tstate="' + esc(tag) + '" data-now="' + esc(t.state) + '" aria-haspopup="menu" aria-expanded="false"'
+    + ' aria-label="' + esc(W('TaskStatus') + ': ' + W(t.state)) + '"' + (t.on ? '' : ' disabled title="Only the people on this task change it"') + '>' + stateIcon(t.state) + '<span>' + esc(W(t.state)) + '</span></button>';
+  const peopleOf = list => '<span class="tppl">' + list.slice(0, 4).map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '" aria-label="' + esc(u.name || u.handle) + '">' + avatar(u, 's') + '</a>').join('')
+    + (list.length > 4 ? '<i>+' + (list.length - 4) + '</i>' : '') + '</span>';
+  const taskHref = tag => urlOf('tasks') + '?' + (tk.ws ? 'ws=' + encodeURIComponent(tk.ws) + '&' : '') + 'task=' + encodeURIComponent(tag);
+  const checkBtn = (on, attr, label, may) => may ? '<button type="button" class="tchk" ' + attr + ' aria-pressed="' + on + '" aria-label="' + esc(label) + '">' + icon(on ? 'circle-check' : 'circle') + '</button>'
+    : '<span class="tchk" aria-hidden="true">' + icon(on ? 'circle-check' : 'circle') + '</span>';
+  // the eye with a slash: a post or a task kept to its author, and to whoever else it names with ;@
+  const privBtn = (attr, on) => '<button type="button" class="ins priv" ' + attr + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="Private" title="Private: sealed, read only by you and whoever it names with ;@">' + icon('eye-slash') + '</button>';
+  function taskRow(t) {
+    const g = taskGroup(t), done = t.state === 'Finished';
+    return '<li class="trow' + (done ? ' done' : t.state === 'Cancelled' ? ' off' : '') + '" data-task="' + esc(t.hashtag) + '">'
+      + checkBtn(done, 'data-tcheck="' + esc(t.hashtag) + '"', (done ? 'Take back: ' : W('Finished') + ': ') + (t.title || '#' + t.hashtag), t.on)
+      + '<span class="tt"><a href="' + esc(taskHref(t.hashtag)) + '" data-topen="' + esc(t.hashtag) + '">' + esc(t.title || '#' + t.hashtag) + '</a>'
+        + (t.private ? '<small class="tlock" title="Private">' + icon('lock') + '<span class="vh">Private</span></small>' : '')
+        + (t.steps ? '<small class="tprog' + (t.steps[0] === t.steps[1] ? ' all' : '') + '" title="Steps checked off">' + icon('list-check') + t.steps[0] + '/' + t.steps[1] + '</small>' : '')
+        + '<small class="tsub">' + (t.workspace ? coverIcon(t.workspace.cover, 'folder-open') + esc(t.workspace.name) : '') + '</small></span>'
+      + '<span class="tw">' + (t.workspace ? '<a href="' + esc(urlOf('tasks') + '?ws=' + encodeURIComponent(t.workspace.handle)) + '">' + coverIcon(t.workspace.cover, 'folder-open') + '<span>' + esc(t.workspace.name) + '</span></a>' : '') + '</span>'
+      + '<span class="tp">' + peopleOf(t.people) + '</span>'
+      + '<span class="td' + (g === 'past' ? ' late' : '') + '">' + (t.due ? '<time datetime="' + esc(t.due) + '" title="' + esc(t.due) + '">' + esc(dueLabel(t.due)) + '</time>' : '') + '</span>'
+      + '<span class="ts">' + stateBtn(t, t.hashtag) + '</span></li>';
+  }
+  // the quick way in: a title and Enter is a task; the rest is under More
+  function taskAdd(r, cur) {
+    const usable = r.workspaces.filter(w => w.mine || w.member || w.follows), ws = W('workspace');
+    return '<form class="tadd" data-tadd novalidate><div class="taddrow">' + checkBtn(false, '', '', false)
+      + '<input class="tin" id="tadd" name="title" maxlength="200" placeholder="Add a task" aria-label="A new task: its title" autocomplete="off">'
+      + '<input class="field tdate" type="date" name="due" aria-label="' + esc(W('DueDate')) + '" title="' + esc(W('DueDate')) + '">'
+      + privBtn('data-tpriv', false)
+      + '<button type="button" class="ins" data-tmore aria-expanded="false" aria-controls="tmore" aria-label="More: ' + esc(ws) + ', people, steps, details" title="More">' + icon('ellipsis-h') + '</button>'
+      + '<button class="btn small">Add</button></div>'
+      + '<div class="tmore" id="tmore" hidden>'
+        + '<label><span>' + esc(ws) + '</span><select class="field" name="workspace"><option value="">None</option>' + usable.map(w => '<option value="' + esc(w.handle) + '"' + (cur && cur.handle === w.handle ? ' selected' : '') + '>' + esc(w.name) + '</option>').join('') + '</select></label>'
+        + '<label><span>People</span><input class="field" name="people" list="tppl" placeholder="@handle, @another" autocomplete="off" data-tsug="@"><datalist id="tppl"></datalist></label>'
+        + '<label><span>Steps</span><input class="field" name="steps" list="tstp" placeholder="#hashtag of a post that lists them" autocomplete="off" data-tsug="#"><datalist id="tstp"></datalist></label>'
+        + '<label class="wide"><span>Details</span><textarea class="field" name="details" rows="3" maxlength="8000"></textarea></label></div>'
+      + '<p class="hint tprivsay" data-tprivsay hidden>' + icon('lock') + ' Private: sealed on the ledger, read only by you, the people you add and the members of its ' + esc(ws.toLowerCase()) + '.</p>'
+      + '<p class="err" data-msg role="alert"></p></form>';
+  }
+  function tasksHtml(r) {
+    const ws = tk.ws.toLowerCase(), inWs = t => !ws || (!!t.workspace && t.workspace.handle.toLowerCase() === ws);
+    const all = r.tasks.filter(inWs), shown = all.filter(t => tk.show || taskGroup(t) !== 'done'), cur = r.workspaces.find(w => w.handle.toLowerCase() === ws);
+    const openIn = list => list.filter(t => taskGroup(t) !== 'done').length, name = W('workspace');
+    const side = '<nav class="tside" aria-label="Filter by ' + esc(name.toLowerCase()) + '">'
+      + '<a href="' + urlOf('tasks') + '"' + (!ws ? ' aria-current="page"' : '') + '>' + icon('list-check') + '<span>All tasks</span><b>' + openIn(r.tasks) + '</b></a>'
+      + '<h2>' + esc(name) + '</h2>'
+      + r.workspaces.map(w => '<a href="' + esc(urlOf('tasks') + '?ws=' + encodeURIComponent(w.handle)) + '"' + (ws === w.handle.toLowerCase() ? ' aria-current="page"' : '') + '>' + coverIcon(w.cover, 'folder-open')
+        + '<span>' + esc(w.name) + '</span><b>' + openIn(r.tasks.filter(t => t.workspace && t.workspace.handle === w.handle)) + '</b></a>').join('')
+      + '<button type="button" class="tnewws" data-twsnew aria-expanded="false" aria-controls="twsform">' + icon('plus') + '<span>New ' + esc(name.toLowerCase()) + '</span></button>'
+      + '<form class="twsform" id="twsform" data-twsform hidden><input class="field" name="name" maxlength="80" placeholder="Its name" aria-label="The name of the new ' + esc(name.toLowerCase()) + '" autocomplete="off"><button class="btn small">Make it</button><p class="err" data-msg role="alert"></p></form>'
+      + '<label class="tdone"><input type="checkbox" data-tshow' + (tk.show ? ' checked' : '') + '> Show ' + esc(W('Finished').toLowerCase()) + ' and ' + esc(W('Cancelled').toLowerCase()) + '</label></nav>';
+    const wsHead = cur ? '<div class="twshead">' + coverIcon(cur.cover, 'folder-open') + '<a href="/@' + esc(cur.handle) + '" data-glance="@' + esc(cur.handle) + '">' + esc(cur.name) + '</a>'
+      + (cur.mine ? '<button type="button" class="btn line small" data-tmembers="' + esc(cur.handle) + '">' + icon('user') + ' Members <i>' + cur.members.length + '</i></button>' : '') + '</div>' : '';
+    const groups = T_GROUPS.filter(([key]) => key !== 'done' || tk.show).map(([key, label]) => {
+      const list = shown.filter(t => taskGroup(t) === key).sort(key === 'done' ? (a, b) => String(b.time || '').localeCompare(String(a.time || '')) : byDue);
+      return list.length ? '<section class="tgroup g-' + key + '" aria-labelledby="tg-' + key + '"><h2 id="tg-' + key + '">' + esc(label) + ' <span>' + list.length + '</span></h2><ul class="tlist">' + list.map(taskRow).join('') + '</ul></section>' : '';
+    }).join('');
+    const columns = '<div class="thead" aria-hidden="true"><span></span><span>Task</span><span>' + esc(name) + '</span><span>People</span><span>' + esc(W('DueDate')) + '</span><span>' + esc(W('TaskStatus')) + '</span></div>';
+    const none = all.length && !shown.length ? empty('Nothing left to do', 'Every task here is ' + W('Finished').toLowerCase() + ' or ' + W('Cancelled').toLowerCase() + '. Show them with the box on the left.')
+      : empty(cur ? 'No tasks in ' + cur.name + ' yet' : 'No tasks yet', 'Type a title above and press Enter. A task is a post that references @' + H('todo') + ': it is listed here when you wrote it, when it names you, or when it is in one of your ' + name.toLowerCase() + 's.');
+    return '<div class="tasks">' + side + '<div class="tmain">' + wsHead + taskAdd(r, cur) + (shown.length ? columns + groups : none) + (r.more ? '<p class="hint pad">Your 500 newest tasks are shown.</p>' : '') + '</div></div>';
+  }
+  async function tasksView() {
+    if (!ME) return signInFirst(W('tasks'));
+    document.title = W('tasks') + ' | ' + SITE.name;
+    taskMenuClose();
+    const sp = new URLSearchParams(location.search), open = sp.get('task');
+    tk.ws = sp.get('ws') || '';
+    const r = await get('/api/tasks');
+    if (!r || r.preparing) return appHead('tasks') + empty('Tasks are being prepared', 'Try again in a minute.');
+    tk.data = r;
+    ready = () => {
+      if (open) taskOpen(open); else if ($('tdlg') && $('tdlg').open) $('tdlg').close();
+      if (tk.focusAdd && $('tadd')) { $('tadd').focus(); tk.focusAdd = false; }
+    };
+    return appHead('tasks', '<button type="button" class="btn small" data-tnew>' + icon('plus') + ' New task</button>') + tasksHtml(r);
+  }
+
+  // A task, opened in a window over the list: its address is the list's, with ?task= and its hashtag
+  function taskWin() {
+    let d = $('tdlg');
+    if (d) return d;
+    d = document.createElement('dialog'); d.id = 'tdlg'; d.className = 'dlg wr tdlg'; document.body.appendChild(d);
+    d.addEventListener('close', () => {
+      tk.open = ''; d.innerHTML = ''; taskMenuClose();
+      const sp = new URLSearchParams(location.search);
+      if (route()[0] === 'tasks' && sp.has('task')) { sp.delete('task'); history.replaceState(null, '', urlOf('tasks') + (sp.toString() ? '?' + sp : '')); }
+    });
+    d.addEventListener('mousedown', e => { d.dataset.down = e.target === d ? '1' : ''; });
+    d.addEventListener('click', e => {
+      if ((e.target === d && d.dataset.down === '1') || e.target.closest('[data-close]')) return d.close();
+      const a = e.target.closest('a[href^="/"]');                 // a link inside the window leaves it for that page
+      if (a && !a.target && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); const href = a.getAttribute('href'); d.close(); go(href); }
+    });
+    return d;
+  }
+  async function taskOpen(tag) {
+    const d = taskWin(), again = d.open && tk.open.toLowerCase() === String(tag).toLowerCase();
+    tk.open = tag;
+    if (!again) { d.innerHTML = '<div class="wrhead"><h2>' + icon('list-check') + '<span>#' + esc(tag) + '</span></h2><button type="button" class="wrx" data-close aria-label="Close">' + icon('times') + '</button></div><p class="dim tload">Opening the task…</p>'; d.showModal(); }
+    const t = await ask('/api/tasks/' + encodeURIComponent(tag));
+    if (tk.open !== tag || !d.open) return;
+    const box = d.querySelector('[data-tcomment] textarea'), typing = box && document.activeElement === box, at = d.scrollTop;
+    if (box) tk.draft.set(tag.toLowerCase(), box.value);
+    d.innerHTML = taskPanel(t, tag);
+    const nb = d.querySelector('[data-tcomment] textarea');
+    if (nb) { nb.value = tk.draft.get(tag.toLowerCase()) || ''; if (typing) { nb.focus(); nb.setSelectionRange(nb.value.length, nb.value.length); } }
+    if (again) d.scrollTop = at;
+  }
+  const closeOnly = (tag, title, line) => '<div class="wrhead"><h2>' + icon('list-check') + '<span>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="Close">' + icon('times') + '</button></div><div class="tbody">' + empty(title, line) + '</div>';
+  function taskPanel(t, tag) {
+    if (!t) return closeOnly(tag, '#' + tag + ' does not exist', 'The hashtag may have been renamed or removed.');
+    if (t.locked) return closeOnly(tag, '#' + t.hashtag + ' is private', 'Its author opened it only to certain people.');
+    if (t.preparing) return closeOnly(tag, 'Tasks are being prepared', 'Try again in a minute.');
+    const steps = t.steps || [], done = steps.filter(s => s.state === 'Finished').length, body = rich(t.text, t.known, t.files, 'task'), none = '<span class="dim">None</span>';
+    const meta = [
+      [W('TaskStatus'), stateBtn(t, t.hashtag) + (t.stateBy ? '<small class="dim">by @' + esc(t.stateBy.handle) + ' · ' + ago(t.stateAt) + '</small>' : '')],
+      [W('DueDate'), t.due ? '<time class="' + (taskGroup(t) === 'past' ? 'late' : '') + '" datetime="' + esc(t.due) + '">' + esc(dueLabel(t.due)) + '</time><small class="dim">' + esc(t.due) + '</small>' : none],
+      [W('workspace'), t.workspace ? '<a href="' + esc(urlOf('tasks') + '?ws=' + encodeURIComponent(t.workspace.handle)) + '">' + coverIcon(t.workspace.cover, 'folder-open') + esc(t.workspace.name) + '</a>' : none],
+      ['People', '<span class="tfolk">' + t.people.map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></a>').join('') + '</span>'],
+      ['Who reads it', t.private ? icon('lock') + ' Private: only its author and the people it names' : 'Everyone']];
+    const comment = c => '<li class="tcom"><a href="/@' + esc(c.author.handle) + '" aria-label="' + esc(c.author.name) + '">' + avatar(c.author, 's') + '</a><div><div class="who"><b>' + esc(c.author.name || c.author.handle) + '</b><span>@' + esc(c.author.handle) + ' · <a href="/' + esc(c.hashtag) + '">' + ago(c.time) + '</a></span></div>'
+      + '<div class="text">' + (() => { const b = rich((c.title ? c.title + '\n' : '') + (c.text || ''), c.known, c.files, 'task'); return b.html + mediaOf({ files: b.media }, b.media); })() + '</div></div></li>';
+    const step = s => { const on = s.state === 'Finished';
+      return '<li class="tstep' + (on ? ' on' : s.state === 'Cancelled' ? ' off' : '') + '" style="--d:' + Math.min(6, s.depth - 1) + '">' + checkBtn(on, 'data-tstep="' + esc(s.hashtag) + '"', (on ? 'Take back: ' : W('Finished') + ': ') + (s.title || '#' + s.hashtag), t.on)
+        + '<div><a href="/' + esc(s.hashtag) + '">' + esc(s.title || '#' + s.hashtag) + '</a>'
+        + (s.by && s.state !== 'Pending' ? '<small class="dim">' + esc(W(s.state)) + ' by @' + esc(s.by.handle) + ' · ' + ago(s.at) + '</small>' : '') + '</div></li>'; };
+    const when = h => '<time class="dim" datetime="' + esc(h.time) + '" title="' + esc(new Date(h.time).toLocaleString()) + '">' + ago(h.time) + '</time>';
+    const did = h => h.what === 'created' ? 'wrote the task' : h.what === 'edited' ? 'changed the task' : h.what === 'comment' ? 'commented'
+      : h.what === 'state' ? 'set it to <b>' + esc(W(h.state)) + '</b>'
+      : (h.state === 'Finished' ? 'checked off ' : h.state === 'Pending' ? 'took the check off ' : 'set ') + '<a href="/' + esc(h.step.hashtag) + '">' + esc(h.step.title || '#' + h.step.hashtag) + '</a>' + (h.state === 'Finished' || h.state === 'Pending' ? '' : ' to <b>' + esc(W(h.state)) + '</b>');
+    return '<div class="wrhead"><h2>' + stateIcon(t.state) + '<span>' + esc(t.title || '#' + t.hashtag) + '</span></h2><button type="button" class="wrx" data-close aria-label="Close">' + icon('times') + '</button></div>'
+      + '<div class="tbody">'
+      + (t.isTask ? '' : '<p class="sample">' + icon('lock') + ' #' + esc(t.hashtag) + ' does not reference @' + esc(H('todo')) + ', so it is not a task.</p>')
+      + '<dl class="tmeta">' + meta.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + v + '</dd>').join('') + '</dl>'
+      + (body.html.trim() || body.media.length ? '<div class="text tdesc">' + body.html + mediaOf({ files: body.media }, body.media) + '</div>' : '')
+      + '<p class="tlinks"><a class="btn line small" href="/' + esc(t.hashtag) + '">' + icon('hashtag') + ' The post</a>' + (t.may && t.may.edit ? '<button type="button" class="btn line small" data-tedit="' + esc(t.hashtag) + '">' + pic('IdeaEditor', 'feather') + ' Edit</button>' : '') + '</p>'
+      + (steps.length ? '<section class="tsec"><h3>Steps <span>' + done + ' of ' + steps.length + '</span></h3><ul class="tsteps">' + steps.map(step).join('') + '</ul></section>' : '')
+      + '<section class="tsec"><h3>Comments <span>' + t.comments.length + '</span></h3>' + (t.comments.length ? '<ul class="tcoms">' + t.comments.map(comment).join('') + '</ul>' : '')
+        + '<form class="tcomform" data-tcomment="' + esc(t.hashtag) + '"><textarea class="field" name="text" rows="2" maxlength="8000" placeholder="Write a comment" aria-label="A comment on this task"></textarea><button class="btn small">Comment</button>'
+        + (t.private ? '<p class="hint">' + icon('lock') + ' Comments keep this task\'s limits: only the people who read the task read them.</p>' : '') + '<p class="err" data-msg role="alert"></p></form></section>'
+      + '<section class="tsec"><h3>History</h3><ol class="thist">' + t.history.map(h => '<li>' + avatar(h.by, 's') + '<span><b>' + esc(h.by.name || h.by.handle) + '</b> ' + did(h) + ' ' + when(h) + '</span></li>').join('') + '</ol></section>'
+      + '</div>';
+  }
+
+  // The state of a task or of one of its steps, set from the list or the window: written, then read back
+  async function taskSet(body) {
+    const r = await post('/api/tasks/state', body).catch(() => null);
+    if (!r || !r.ok) { toast((r && r.error) || 'That did not reach the server. Try again'); return false; }
+    if (route()[0] === 'tasks') { await render(); if (tk.open && $('tdlg') && $('tdlg').open) taskOpen(tk.open); }
+    return true;
+  }
+  function taskMenuClose(back) { if (!tk.menu) return; tk.menu.menu.remove(); tk.menu.btn.setAttribute('aria-expanded', 'false'); if (back && tk.menu.btn.isConnected) tk.menu.btn.focus(); tk.menu = null; }
+  function taskMenu(btn) {
+    taskMenuClose();
+    const menu = document.createElement('div'), now = btn.dataset.now;
+    menu.className = 'ddmenu tsmenu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', W('TaskStatus'));
+    menu.innerHTML = T_STATES.map(s => '<button type="button" role="menuitemradio" aria-checked="' + (s === now) + '" data-tset="' + s + '">' + stateIcon(s) + '<span>' + esc(W(s)) + '</span>' + (s === now ? icon('check') : '') + '</button>').join('');
+    (btn.closest('dialog') || document.body).appendChild(menu);
+    const r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+    menu.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+    menu.style.top = (r.bottom + h + 8 > innerHeight && r.top - h - 6 > 0 ? r.top - h - 6 : r.bottom + 6) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+    tk.menu = { btn, menu, tag: btn.dataset.tstate };
+    (menu.querySelector('[aria-checked="true"]') || menu.querySelector('button')).focus({ preventScroll: true });
+  }
+  document.addEventListener('keydown', e => {
+    if (!tk.menu) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return taskMenuClose(true); }
+    if (e.key === 'Tab') return taskMenuClose();
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const all = [...tk.menu.menu.querySelectorAll('button')], at = all.indexOf(document.activeElement);
+    all[(at + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus();
+  }, true);
+  window.addEventListener('resize', () => taskMenuClose());
+  document.addEventListener('click', async e => {
+    const st = e.target.closest('[data-tstate]'), item = e.target.closest('.tsmenu [data-tset]');
+    if (item && tk.menu) { e.preventDefault(); const tag = tk.menu.tag, s = item.dataset.tset, was = tk.menu.btn.dataset.now; taskMenuClose(true); if (s !== was) await taskSet({ task: tag, state: s }); return; }
+    if (st) { e.preventDefault(); return tk.menu && tk.menu.btn === st ? taskMenuClose() : taskMenu(st); }
+    if (tk.menu && !e.target.closest('.tsmenu')) taskMenuClose();
+    const chk = e.target.closest('[data-tcheck]');
+    if (chk) {
+      e.preventDefault();
+      const t = (tk.data ? tk.data.tasks : []).find(x => x.hashtag === chk.dataset.tcheck), on = chk.getAttribute('aria-pressed') === 'true';
+      chk.setAttribute('aria-pressed', String(!on)); chk.innerHTML = icon(on ? 'circle' : 'circle-check'); chk.closest('.trow') && chk.closest('.trow').classList.toggle('done', !on);
+      return taskSet({ task: chk.dataset.tcheck, state: on ? (t && t.steps && t.steps[0] ? 'Working' : 'Pending') : 'Finished' });
+    }
+    const sc = e.target.closest('[data-tstep]');
+    if (sc && tk.open) {
+      e.preventDefault();
+      const on = sc.getAttribute('aria-pressed') === 'true';
+      sc.setAttribute('aria-pressed', String(!on)); sc.innerHTML = icon(on ? 'circle' : 'circle-check'); sc.closest('.tstep').classList.toggle('on', !on);
+      return taskSet({ task: tk.open, step: sc.dataset.tstep, state: on ? 'Pending' : 'Finished' });
+    }
+    const op = e.target.closest('[data-topen]');
+    if (op && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); history.pushState(null, '', taskHref(op.dataset.topen)); return taskOpen(op.dataset.topen); }
+    if (e.target.closest('[data-tnew]')) { const f = document.querySelector('[data-tadd]'); if (f) { f.scrollIntoView({ block: 'nearest' }); $('tadd').focus(); } return; }
+    const more = e.target.closest('[data-tmore]');
+    if (more) { const box = $('tmore'), open = box.hidden; box.hidden = !open; more.setAttribute('aria-expanded', String(open)); return; }
+    const pv = e.target.closest('[data-tpriv]');
+    if (pv) { const on = pv.getAttribute('aria-pressed') !== 'true'; pv.setAttribute('aria-pressed', String(on)); const say = document.querySelector('[data-tprivsay]'); if (say) say.hidden = !on; return; }
+    const nw = e.target.closest('[data-twsnew]');
+    if (nw) { const f = $('twsform'), open = f.hidden; f.hidden = !open; nw.setAttribute('aria-expanded', String(open)); if (open) f.name.focus(); return; }
+    const ed = e.target.closest('[data-tedit]');
+    if (ed) { e.preventDefault(); return composer({ edit: ed.dataset.tedit }); }
+    const mb = e.target.closest('[data-tmembers]');
+    if (mb) { e.preventDefault(); return taskMembers(mb.dataset.tmembers); }
+  });
+  document.addEventListener('change', e => {
+    if (!e.target.matches('[data-tshow]')) return;
+    tk.show = e.target.checked;
+    try { localStorage.setItem('mench.tasks.done', tk.show ? '1' : '0'); } catch (err) { /* kept for this visit only */ }
+    if (tk.data && route()[0] === 'tasks') { const main = $('main'), y = window.scrollY; main.querySelector('.tasks').outerHTML = tasksHtml(tk.data); window.scrollTo(0, y); }
+  });
+  // people and steps are suggested while they are typed, as in the composer
+  let tkSug = 0;
+  document.addEventListener('input', e => {
+    const f = e.target.closest('[data-tsug]'); if (!f) return;
+    clearTimeout(tkSug);
+    const sign = f.dataset.tsug, last = f.value.split(/[\s,]+/).pop().replace(/^[;:_]?[@#]/, '');
+    if (!last) return;
+    tkSug = setTimeout(async () => { const got = await ask('/api/suggest?sign=' + encodeURIComponent(sign) + '&q=' + encodeURIComponent(last)), list = $(f.getAttribute('list')), before = f.value.replace(/[^\s,]*$/, '');
+      if (got && list) list.innerHTML = got.map(x => '<option value="' + esc(before + sign + x.name) + '">' + esc(x.title || '') + '</option>').join(''); }, 150);
+  });
+  document.addEventListener('submit', async e => {
+    const f = e.target;
+    if (f.matches('[data-tadd]')) {
+      e.preventDefault();
+      const msg = f.querySelector('[data-msg]'), btn = f.querySelector('.btn'), title = f.title.value.trim();
+      if (!title) { msg.textContent = 'Give the task a title'; f.title.focus(); return; }
+      btn.disabled = true; msg.textContent = '';
+      const r = await post('/api/tasks', { title, due: f.due.value, workspace: f.workspace.value, people: f.people.value, steps: f.steps.value.trim().replace(/^#/, ''), details: f.details.value,
+        private: f.querySelector('[data-tpriv]').getAttribute('aria-pressed') === 'true' }).catch(() => null);
+      btn.disabled = false;
+      if (!r || !r.ok) { msg.textContent = (r && r.error) || 'That did not reach the server. Your task is still here: try again'; return; }
+      tk.focusAdd = true; await render();
+      toast('Added', taskHref(r.hashtag), title.length > 40 ? title.slice(0, 40) + '…' : title);
+      return;
+    }
+    if (f.matches('[data-twsform]')) {
+      e.preventDefault();
+      const msg = f.querySelector('[data-msg]'), name = f.name.value.trim();
+      if (name.length < 2) { msg.textContent = 'Give it a name'; return; }
+      const r = await post('/api/tasks/workspace', { name }).catch(() => null);
+      if (!r || !r.ok) { msg.textContent = (r && r.error) || 'That did not reach the server. Try again'; return; }
+      return go(urlOf('tasks') + '?ws=' + encodeURIComponent(r.handle));
+    }
+    if (f.matches('[data-tcomment]')) {
+      e.preventDefault();
+      const msg = f.querySelector('[data-msg]'), btn = f.querySelector('.btn'), text = f.text.value.trim(), tag = f.dataset.tcomment;
+      if (!text) { msg.textContent = 'Write a comment first'; return; }
+      btn.disabled = true; msg.textContent = '';
+      const r = await post('/api/tasks/comment', { task: tag, text }).catch(() => null);
+      btn.disabled = false;
+      if (!r || !r.ok) { msg.textContent = (r && r.error) || 'That did not reach the server. Your comment is still here: try again'; return; }
+      tk.draft.delete(tag.toLowerCase()); f.text.value = '';
+      return taskOpen(tag);
+    }
+    if (f.matches('[data-tmemberform]')) {
+      e.preventDefault();
+      const msg = f.querySelector('[data-msg]'), who = f.who.value.trim();
+      if (!who) { msg.textContent = 'Type @handle'; return; }
+      const r = await post('/api/tasks/member', { workspace: f.dataset.tmemberform, handle: who }).catch(() => null);
+      if (!r || !r.ok) { msg.textContent = (r && r.error) || 'That did not reach the server. Try again'; return; }
+      await render(); return taskMembers(f.dataset.tmemberform);
+    }
+  });
+  document.addEventListener('keydown', e => { if (e.target.matches('[data-tcomment] textarea') && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.target.form.requestSubmit(); } });
+  document.addEventListener('input', e => { if (e.target.matches('[data-tcomment] textarea')) tk.draft.set(e.target.form.dataset.tcomment.toLowerCase(), e.target.value); });
+  // the members of a workspace its maker made: they open its private tasks. Added and taken away by the maker alone.
+  function taskMembers(handle) {
+    const w = tk.data && tk.data.workspaces.find(x => x.handle === handle);
+    if (!w || !w.members) return;
+    let d = $('tmdlg');
+    if (!d) { d = document.createElement('dialog'); d.id = 'tmdlg'; d.className = 'dlg wr tmdlg'; document.body.appendChild(d);
+      d.addEventListener('click', async e => {
+        if (e.target === d || e.target.closest('[data-close]')) return d.close();
+        const rm = e.target.closest('[data-tmemberrm]');
+        if (rm) { const r = await post('/api/tasks/member', { workspace: d.dataset.ws, handle: rm.dataset.tmemberrm, remove: true }).catch(() => null);
+          if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again');
+          await render(); taskMembers(d.dataset.ws); }
+      }); }
+    d.dataset.ws = handle;
+    d.innerHTML = '<div class="wrhead"><h2>' + coverIcon(w.cover, 'folder-open') + '<span>Members of ' + esc(w.name) + '</span></h2><button type="button" class="wrx" data-close aria-label="Close">' + icon('times') + '</button></div>'
+      + '<div class="tbody"><p class="hint">Its members read the tasks that are private to @' + esc(w.handle) + ' (written with ;@' + esc(w.handle) + '), and can change any task in it.</p>'
+      + '<ul class="tmembers">' + w.members.map(u => '<li>' + avatar(u, 's') + '<span>' + esc(u.name) + ' <small class="dim">@' + esc(u.handle) + '</small></span>' + (u.handle === ME.handle ? '<small class="dim">You made it</small>' : '<button type="button" class="btn line small" data-tmemberrm="' + esc(u.handle) + '">Remove</button>') + '</li>').join('') + '</ul>'
+      + '<form class="tmemberform" data-tmemberform="' + esc(w.handle) + '"><input class="field" name="who" list="tmbl" placeholder="@handle" aria-label="A member to add" autocomplete="off" data-tsug="@"><datalist id="tmbl"></datalist><button class="btn small">Add</button><p class="err" data-msg role="alert"></p></form></div>';
+    if (!d.open) d.showModal();
+  }
+
+  const dueLine = () => new RegExp('^@' + H('DueDate') + '(\\s|$)', 'i');
   function rich(text, known, files, minimal) {              // known: the references the ledger resolved; without it every name is linked. files: the post's photos and videos
     const real = known ? new Set(known) : null, byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [];
     let group = [];
@@ -262,7 +583,7 @@
       if (f && f.handle && !placed.has(f.handle)) { placed.add(f.handle); group.push(minimal === 'chat' ? { ...f, handle: '' } : f); continue; }      // in a chat a photo is shown without the user that stands for it
       if (MEDIA.test(t)) { group.push({ url: t, kind: isVideo(t) ? 'video' : 'photo', handle: '', says: '' }); continue; }
       if (!t && group.length) continue;                      // a blank line between two of them keeps them together
-      if (minimal === 'chat' ? /^;@[A-Za-z0-9_]+$/.test(t) : minimal && /^([+\-!?:;.,|=_~^*][@#][A-Za-z0-9]|[@#][A-Za-z0-9._]+$)/.test(t)) continue;      // a chat leaves out only the lines that say who it is for
+      if (minimal === 'chat' ? /^;@[A-Za-z0-9_]+$/.test(t) : minimal && (/^([+\-!?:;.,|=_~^*][@#][A-Za-z0-9]|[@#][A-Za-z0-9._]+$)/.test(t) || (minimal === 'task' && dueLine().test(t)))) continue;      // a chat leaves out only the lines that say who it is for; a task, the lines its fields show
       flush();
       out.push('<p>' + esc(line).replace(/(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9][A-Za-z0-9._]{0,80})/g, (all, lead, prefix, sign, typed) => {
         const name = typed.replace(/[._]+$/, ''), tail = typed.slice(name.length);     // a full stop after a name belongs to the sentence
@@ -1055,7 +1376,7 @@
   /* ---------- Mench on one page (/about) ----------
      The words are written here. Every number, the name of each kind and type, the newest chains and the sequence offered
      as an example are read from the ledger, and the numbers keep themselves current like the ones on /stats. */
-  const PARTS = [['overview', 'Overview'], ['harness', 'AI harness'], ['uses', 'Uses'], ['signs', 'Posts and users'], ['links', 'Links'], ['sequences', 'Sequences'], ['writing', 'Writing'], ['forms', 'Forms'], ['media', 'Photos and video'],
+  const PARTS = [['overview', 'Overview'], ['harness', 'AI harness'], ['uses', 'Uses'], ['signs', 'Posts and users'], ['links', 'Links'], ['sequences', 'Sequences'], ['writing', 'Writing'], ['forms', 'Forms'], ['tasks', 'Tasks'], ['media', 'Photos and video'],
     ['ai', 'AI'], ['costs', 'AI costs'], ['privacy', 'Who reads what'], ['people', 'Following'], ['search', 'Search'], ['languages', 'Languages'], ['ledger', 'Ledger'], ['keys', 'Key users'], ['sites', 'Sites'], ['apps', 'Apps'],
     ['machines', 'For machines'], ['words', 'Glossary'], ['faq', 'Questions'], ['source', 'No owner'], ['status', 'Status']];
   // What each of the users that hold Mench together does, by the handle it was born with. The ledger's own description,
@@ -1230,10 +1551,16 @@
         + wrote('#', '#GrindTheBeans', typeName('#', 'Next'), 'That post becomes the next step.')
         + wrote(':@', '@Members', typeName(':@', 'Includes All'), 'Only people under @Members may open it.') + '</ul></div>'
         + '<p>Before anything is published, the page lists exactly what will be written: one post, and one link for each reference.</p>'
-        + '<details class="allrefs"><summary>All ' + n(marks) + ' references</summary><div class="gcols"><div><h3>To a person or source</h3><ul>' + refs('mentions') + '</ul></div><div><h3>To a post</h3><ul>' + refs('ideas') + '</ul></div></div></details>')
+        + '<details class="allrefs"><summary>All ' + n(marks) + ' references</summary><div class="gcols"><div><h3>To a user</h3><ul>' + refs('mentions') + '</ul></div><div><h3>To a post</h3><ul>' + refs('ideas') + '</ul></div></div></details>')
       + sec('forms', 'Forms: what a step asks',
         '<p>A step of a sequence can ask its reader something. What it asks is a form, and a form is a user under ' + keyAt('posttype') + ': a post takes one by referencing it. The reader\'s answer is a link from them to the post, with the answer as its value, so every answer is on the ledger with everything else.</p>'
         + keyList('forms') + '<p class="dim">The author of a sequence gets a ' + esc(W('sheet')) + ': a row for each reader and a column for each question. Forms are counted, with how often each is used, on ' + '<a class="u" href="' + urlOf('stats') + '">' + esc(W('stats')) + '</a>.</p>')
+      + sec('tasks', 'Tasks',
+        '<p>A task is a post that references ' + keyAt('todo') + '. Everything about it is on the ledger like any other post: the people it names, the workspace it is in, when it is due (' + c('@' + H('DueDate') + ' 2026-12-31') + '), and the posts it leads to, which are its steps. A post of steps is a template: every task that references it walks the same steps, with checks of its own.</p>'
+        + '<dl class="pts">' + pt('Four states', esc(['Pending', 'Working', 'Finished', 'Cancelled'].map(W).join(', ')) + '. Each is a type of link, written by whoever sets it, and the one it replaces is voided, so the history of a task is on the ledger: who took it on, who checked off each step, and when.')
+        + pt('Workspaces', 'A workspace is a user placed under ' + keyAt('workspace') + ': a group of tasks. Its maker and its members see its tasks, and so does anyone who follows it, for the tasks open to them.')
+        + pt('Yours, by when they are due', '<a class="u" href="' + urlOf('tasks') + '">' + esc(W('tasks')) + '</a> lists the tasks you wrote, the ones that name you, and the ones in your workspaces: today, this week, later, past due, and with no date. A task opens with its steps to check off, its comments and its history.')
+        + pt('Private when you want', 'The eye with a slash, when you write, keeps a task or a post to you: it adds ' + c(';@') + ' and your handle. Add others with ' + c(';@') + ' too. A private task is sealed, and so are its comments.') + '</dl>')
       + sec('media', 'Photos and video',
         '<p>Every photo and video on Mench is a user of its own, under ' + keyAt('image') + ' or ' + keyAt('video') + ', named by the start of its SHA-256. A post shows one by referencing it on a line of its own; the rest of that line is its caption.</p><dl class="pts">'
         + pt('Where it is referenced', 'A photo stands where its post references it. Referenced one after another, photos stand together as a grid; with words between them, each stands in its place.')
@@ -1262,15 +1589,16 @@
         + pt('Your maker\'s bill is the final word', 'Caching, batch prices and taxes can make a bill differ from the list price.') + '</dl>')
       + sec('privacy', 'Who reads what',
         '<dl class="pts">' + pt('Posts are open', 'Anyone can read a post unless its author limits it.')
-        + pt('A limited post is sealed', 'A post with a limit on it is written to the ledger sealed, under its author\'s own key, the way an email or a phone number is: its words, and the words on its links. Only its author and the people its limits name can read it, administrators included. Its hashtag is made at random, so its name says nothing either. What stays readable is that it is there, and whom it names: that is how the ledger knows who may open it.')
+        + pt('A limited post is sealed', 'A post with a limit on it is written to the ledger sealed, under its author\'s own key, the way an email or a phone number is: its words, and the words on its links. Only its author and the people its limits name can read it: not even the site\'s administrators. Its hashtag is made at random, so its name says nothing either. What stays readable is that it is there, and whom it names: that is how the ledger knows who may open it.')
         + pt('<a class="u" href="' + urlOf('messages') + '">' + esc(W('Messages')) + '</a>', 'A direct or group message is a post limited with ' + c(';@') + ' to the people in its chat, the sender among them. A chat is every such post that names the same people, oldest first. Photos and videos in a message are sealed too, and open only for the people who may read it. The ' + c(';@') + ' lines are not shown inside a message.')
+        + pt('Private in one press', 'When you write, the eye with a slash adds ' + c(';@') + ' and your own handle on a line of its own: the post is sealed, and only you read it, with anyone else you name with ' + c(';@') + '. Press it again and the post is public.')
         + pt('Contact details are sealed', 'An email or a phone number is encrypted before it is written, under its member\'s own key.' + (a.sealed ? ' ' + b('sealed') + ' are sealed on this ledger, and a copy of it says nothing about how to reach anyone.' : ''))
         + pt('Your activity is yours', 'The list of who viewed a post is shown to its author. The list of what you viewed is shown to you. Administrators of the site can see both.')
         + pt('No passwords', 'You sign in with a six-digit code sent by email or text.') + '</dl>'
         + (LIM.length ? '<h3>Limits, written on the post</h3><p>A post says who may read it with a mark in front of a name: the ledger\'s restrictors. They are part of the post and stay in the open, so anyone can see that a post is limited, and by what, without seeing what it says.</p>'
           + '<div class="gcols"><div><h3>By users</h3><ul class="refl lims">' + lims('user') + '</ul></div><div><h3>By posts</h3><ul class="refl lims">' + lims('post') + '</ul></div></div>'
           + (a.grant ? '<p><code class="mk">' + esc(a.grant.mark) + '</code> ' + at(a.grant) + ' names one member who may open a limited post whatever its limits. It is how a member reads the AI answers to their own limited post.</p>' : '')
-          + '<p class="dim">Today a limited post opens to its author, to the members it names with ' + esc(a.grant ? a.grant.name : 'a grant') + ', and to the site\'s administrators. Opening it to the members of its groups comes next: see ' + to('status', 'where things stand') + '. The same marks already narrow a ' + to('search', 'search') + '.</p>' : ''))
+          + '<p class="dim">A limited post opens to its author; to the members it names with ' + c(';@') + ' or ' + esc(a.grant ? a.grant.name : 'a grant') + '; to the members placed under a group it names with ' + c(';@') + '; and to the members placed under every group it names with ' + c(':@') + '. Not even the site\'s administrators can open it. The same marks narrow a ' + to('search', 'search') + '.</p>' : ''))
       + sec('people', 'Following, profiles and who to follow',
         '<dl class="pts">' + pt(esc(W('Follow')), 'Following someone is a link from you to them, and their posts come to you. Following an AI app is how it is connected: you are asked for its key.')
         + pt(esc(W('WhoToFollow')), 'At the foot of the menu: three AI apps first, until you follow one, then people. People are drawn by lot, the better followed and the closer to you the likelier, and someone shown twice without a follow gives way to others. Each showing is written as a link from you, so the list keeps moving.')
@@ -1740,7 +2068,7 @@
     if (!box) return;
     if (!t) return closeSug();
     sg.from = t.from;
-    if (!t.q) { sg.items = []; sg.open = true; sg.seq++; box.innerHTML = tip(t.sign === '@' ? 'Type a name to find a person or source.' : 'Type to find a post. A hashtag nobody has yet starts a new post.'); box.hidden = false; return; }
+    if (!t.q) { sg.items = []; sg.open = true; sg.seq++; box.innerHTML = tip(t.sign === '@' ? 'Type a name to find a user.' : 'Type to find a post. A hashtag nobody has yet starts a new post.'); box.hidden = false; return; }
     const mine = ++sg.seq;
     let items = []; try { items = await get('/api/suggest?sign=' + encodeURIComponent(t.sign) + '&q=' + encodeURIComponent(t.q)) || []; } catch (e) { /* no suggestions this time */ }
     const now = $('ta') && trigger($('ta'));
@@ -1798,25 +2126,43 @@
   async function guide(btn) {                               // the prefixes this ledger knows, read from its own type tree
     const box = $('guide'); if (!box) return;
     if (!box.dataset.done) {
-      let s; try { s = await get('/api/stats'); } catch (e) { return; }
+      let s, fs = null; try { [s, fs] = await Promise.all([get('/api/stats'), ask('/api/formsettings')]); } catch (e) { return; }
       // One line each: the mark and the type's name for a kind of link, the @handle alone for an entry of a list. What a
       // row is about opens as a glance: on hover or with the keyboard, and from the eye at the end of the row where there is no hover.
-      const row = (ins, attr, inner, handle) => '<div class="gref"><button type="button" ' + attr + '="' + esc(ins) + '" data-glance="@' + esc(handle) + '">' + inner + '</button>'
-        + '<button type="button" class="eye" data-eye aria-label="About @' + esc(handle) + '">' + icon('eye') + '</button></div>';
+      // An entry that holds more (an AI app its versions, a form its settings) says how many at the right of its line; that
+      // opens them under it, one line each.
+      const row = (ins, attr, inner, handle, more) => '<div class="gref' + (more ? ' gmore' : '') + '"><button type="button" ' + attr + '="' + esc(ins) + '" data-glance="@' + esc(handle) + '">' + inner + '</button>'
+        + (more || '') + '<button type="button" class="eye" data-eye aria-label="About @' + esc(handle) + '">' + icon('eye') + '</button></div>';
       const col = (key, title) => '<div><h3>' + title + '</h3>' + s.kinds.find(k => k.key === key).types.filter(t => t.mark).map(t => row(t.mark, 'data-ins', '<code>' + esc(t.mark) + '</code><span>' + esc(t.name) + '</span>', t.handle)).join('') + '</div>';
-      // the ledger's own lists of what a reference can turn a post into: a form (@PostType), a question to an AI (@AIApps)
+      let sub = 0;
+      const opens = (count, word, id) => '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="false" aria-controls="' + id + '">' + n(count) + ' ' + word + (count === 1 ? '' : 's') + icon('chevron-down') + '</button>';
       // an AI app opens onto its versions, newest first: reference the app alone and its newest version answers, or pick versions, as many as you like
-      const vers = u => !u.versions || !u.versions.length ? '' : '<details class="gvers"><summary>' + icon('code-branch') + ' ' + n(u.versions.length) + ' versions</summary>'
-        + u.versions.map((v, i) => row('@' + v.handle, 'data-insline', '<code class="h">@' + esc(v.handle) + '</code><span class="dim">' + esc(v.name) + (i ? '' : ' · newest') + '</span>', v.handle)).join('') + '</details>';
-      const L = LEDGER.lists || {}, listCol = (l, note, more) => !l || !l.items.length ? '' : '<div><h3>' + coverIcon(l.cover, 'at') + ' ' + esc(l.name) + '</h3><p class="hint">' + esc(l.about || note) + '</p>'
-        + (more && l.items.some(u => u.versions) ? '<p class="hint">' + more + '</p>' : '')
-        + l.items.map(u => row('@' + u.handle, 'data-insline', '<code class="h">@' + esc(u.handle) + '</code>', u.handle) + vers(u)).join('') + '</div>';
-      box.innerHTML = '<p class="hint">A reference is @ or # followed by a name. One character in front says what kind of link it is. Choose one to insert it.</p><div class="gcols">' + col('mentions', 'To a person or source') + col('ideas', 'To a post')
-        + listCol(L.forms, 'Reference one on a line of its own and the post asks its reader for that.') + listCol(L.ai, 'Reference one on a line of its own and it answers the post.', 'An app on its own answers with its newest version your key can use. Open its versions to choose others, as many as you like, each on its own line. Every version you reference answers separately, so you can compare them.') + '</div>';
+      const vers = (u, id) => '<div class="gsub" id="' + id + '" hidden>' + u.versions.map((v, i) => row('@' + v.handle, 'data-insline', '<code class="h">@' + esc(v.handle) + '</code><span class="dim">' + esc(v.name) + (i ? '' : ' · newest') + '</span>', v.handle)).join('') + '</div>';
+      // a form opens onto its settings: a switch goes on a line of its own; a setting that takes a value is followed by it
+      const sets = (list, id) => '<div class="gsub" id="' + id + '" hidden>' + list.map(x => row('@' + x.handle + (x.kind ? ' ' : ''), 'data-insline', '<code class="h">@' + esc(x.handle) + '</code><span class="dim">' + esc(x.name)
+        + (x.kind ? ' · ' + esc(x.kind.name.replace(/^Data\s+/i, '')) : '') + '</span>', x.handle)).join('') + '</div>';      // the data type it is placed under says what follows it: a date, a number, words
+      const settingsOf = u => ((fs && fs.forms) || {})[String(u.id)] || [];
+      const L = LEDGER.lists || {}, listCol = (l, note, more, kind) => !l || !l.items.length ? '' : '<div><h3>' + coverIcon(l.cover, 'at') + ' ' + esc(l.name) + '</h3><p class="hint">' + esc(l.about || note) + '</p>'
+        + (more ? '<p class="hint">' + more + '</p>' : '')
+        + l.items.map(u => { const id = 'gsub' + (++sub), list = kind === 'ai' ? u.versions || [] : settingsOf(u);
+          return row('@' + u.handle, 'data-insline', '<code class="h">@' + esc(u.handle) + '</code>', u.handle, list.length ? opens(list.length, kind === 'ai' ? 'version' : 'setting', id) : '')
+            + (!list.length ? '' : kind === 'ai' ? vers(u, id) : sets(list, id)); }).join('') + '</div>';
+      box.innerHTML = '<p class="hint">A reference is @ or # followed by a name. One character in front says what kind of link it is. Choose one to insert it.</p><div class="gcols">' + col('mentions', 'To a user') + col('ideas', 'To a post')
+        + listCol(L.forms, 'Reference one on a line of its own and the post asks its reader for that.', 'Choose one and its settings open under it: add the ones you want, each on its own line.', 'form')
+        + listCol(L.ai, 'Reference one on a line of its own and it answers the post.', 'An app on its own answers with its newest version your key can use. Its versions open from the number beside it: choose others, as many as you like, each on its own line.', 'ai') + '</div>';
       box.dataset.done = '1';
     }
     box.hidden = !box.hidden; btn.setAttribute('aria-expanded', String(!box.hidden));
   }
+  // what an entry of the guide holds (an app's versions, a form's settings), opened under it from the number at its right,
+  // and a form's settings opened too when the form is chosen
+  const gOpen = (b, open) => { const list = $(b.getAttribute('aria-controls')); if (!list) return; list.hidden = !open; b.setAttribute('aria-expanded', String(open)); };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-gopen]');
+    if (b) { e.preventDefault(); return gOpen(b, b.getAttribute('aria-expanded') !== 'true'); }
+    const chosen = e.target.closest('.gmore > [data-insline]');
+    if (chosen) { const c = chosen.parentElement.querySelector('[data-gopen]'); if (c && /setting/.test(c.textContent)) gOpen(c, true); }
+  });
 
   /* ---------- search: results while typing, under the search box and on Explore ---------- */
   // the words of a search that a result is marked for: what is in quotes and what stands alone, not what was excluded or what narrows it
@@ -1956,6 +2302,20 @@
      A new post, a reply and a change to a post are all written in a window that opens over the page the reader is on,
      and closes back onto it: the page underneath is not left. The composer has no address of its own. */
   const replyMark = () => { const mark = ((word('PublicReply') || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : '+#'; };
+  // The eye with a slash makes a post private: it writes ;@ and the writer's own handle on a line of its own, which seals the
+  // post and leaves it to its author (and to anyone else it names with ;@). Pressed again, it takes that line away.
+  const privLine = () => ';@' + (ME ? ME.handle : '');
+  const privOn = text => !!ME && String(text || '').split('\n').some(l => l.trim().toLowerCase() === privLine().toLowerCase());
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-private]'), ta = b && $('ta');
+    if (!ta) return;
+    e.preventDefault();
+    const mine = privLine().toLowerCase();
+    if (privOn(ta.value)) ta.value = ta.value.split('\n').filter(l => l.trim().toLowerCase() !== mine).join('\n').replace(/\n+$/, '');
+    else ta.value = ta.value.replace(/\s+$/, '') + (ta.value.trim() ? '\n' : '') + privLine();
+    ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  });
+  document.addEventListener('input', e => { if (e.target.id === 'ta') { const b = document.querySelector('[data-private]'); if (b) b.setAttribute('aria-pressed', String(privOn(e.target.value))); } });
   const fullText = text => draft.reply ? String(text).replace(/\s+$/, '') + '\n' + replyMark() + draft.reply : text;      // a reply is a post that names the post it answers
   function composeForm() {
     return '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
@@ -1969,6 +2329,7 @@
       + (SITE.uploads ? '<button type="button" class="ins up" data-upload aria-label="' + esc(W('FileUpload')) + ': ' + esc(W('Image')) + ', ' + esc(W('Video')) + '" title="' + esc(W('FileUpload')) + '">' + pic('FileUpload', 'image') + '</button>'
         + '<input type="file" id="upfile" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden>' : '')
       + '<button type="button" class="ins emob" data-emoji aria-expanded="false" aria-controls="emo" aria-label="Emoji" title="Emoji">\u{1F642}</button>'
+      + privBtn('data-private', privOn(draft.text))      // private: a ;@ line for the writer, so the post is sealed and only they (and whoever else it names with ;@) read it
       + '<button type="button" class="ins wide" data-guide aria-expanded="false" aria-controls="guide">@ # All references</button><span class="count" id="count"></span>'
       + '<button class="btn" id="pub">' + (draft.edit ? 'Save' : draft.reply ? esc(W('PublicReply')) : 'Publish') + '</button></div>'
       // a new post is named when it is done: the hashtag and the posts that may say the same come up under this row at the first press of Publish
@@ -2874,8 +3235,13 @@
         return '<' + tag + ' class="app' + (can ? '' : ' off') + '"' + (can ? ' href="' + esc(x.href || '/@' + x.handle) + '"' : ' tabindex="0"') + ' data-glance="@' + esc(x.handle) + '"' + (x.open && x.inputs ? ' data-appin="' + esc(x.handle) + '"' : '')
           + (r.admin && (x.note || flags) ? ' title="' + esc([x.note, flags].filter(Boolean).join(' · ')) + '"' : '') + '><span class="appic">' + (coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name })) + '</span><b>' + esc(x.name) + '</b>' + '</' + tag + '>'; };
       document.title = W('apps') + ' | ' + SITE.name;
+      // the featured apps first, in the order @FeaturedApps lists them, then the rest. Leaving is an app for a member only.
+      const usable = x => x.status === 'live' && (x.href || x.open), apps = r.apps.filter(x => ME || x.handle.toLowerCase() !== String(H('logout')).toLowerCase());
+      const top = apps.filter(x => x.featured && usable(x)).sort((a, b) => a.featured - b.featured), rest = apps.filter(x => !top.includes(x));
+      const shelfOf = list => '<div class="shelf">' + list.map(tile).join('') + '</div>';
       return appHead('apps') + (r.admin ? '<div class="sample">' + icon('lock') + ' Members see the live apps only. You see all ' + r.apps.length + ' that the old platform registered, and where each one stands.</div>' : '')
-        + GROUP.map(([k, title, line]) => { const list = r.apps.filter(x => x.status === k); return !list.length ? '' : (r.admin ? '<h2 class="sec"><span>' + title + '</span><b>' + list.length + '</b></h2><p class="hint pad">' + line + '</p>' : '') + '<div class="shelf">' + list.map(tile).join('') + '</div>'; }).join('')
+        + (top.length ? '<h2 class="sec"><span>' + esc(W('FeaturedApps')) + '</span><b>' + top.length + '</b></h2>' + shelfOf(top) + (r.admin || !rest.length ? '' : '<h2 class="sec"><span>More apps</span><b>' + rest.length + '</b></h2>') : '')
+        + GROUP.map(([k, title, line]) => { const list = rest.filter(x => x.status === k); return !list.length ? '' : (r.admin ? '<h2 class="sec"><span>' + title + '</span><b>' + list.length + '</b></h2><p class="hint pad">' + line + '</p>' : '') + '<div class="shelf">' + list.map(tile).join('') + '</div>'; }).join('')
         + (r.apps.length ? '' : empty('No apps yet', 'Apps will be listed here as they open.'));
     },
     async doc(tag) {
@@ -2957,6 +3323,7 @@
       : f.posts.length ? listOf(f) + (f.more ? moreAt(next + f.more) : '') : empty('Nothing here yet', f.tab === 'following' ? 'The users you follow have not posted yet.' : 'No post is open to show yet.');
     return appHead('feed') + bar + body;
   };
+  views.tasks = tasksView;
   views.saved = async () => {
     if (!ME) return signInFirst(W('saved'));
     document.title = W('saved') + ' | ' + SITE.name;
@@ -2983,7 +3350,7 @@
   // The menu has no Home: the logo at its top leads there, and on the home page itself the logo steps aside for the page's own.
   // Every entry stands for a user on the ledger and is named, drawn and addressed by it: Search is @Search, the stats page
   // is @stats, leaving is @logout. [the page in this code, the user on the ledger, an icon of the small free set]
-  const NAV = [['explore', 'Search', 'search'], ['feed', 'feed', 'home'], ['messages', 'Messages', 'comment'], ['saved', 'saved', 'bookmark'], ['stats', 'stats', 'chart-bar'], ['apps', 'apps', 'grid']];
+  const NAV = [['explore', 'Search', 'search'], ['feed', 'feed', 'home'], ['messages', 'Messages', 'comment'], ['saved', 'saved', 'bookmark'], ['apps', 'apps', 'grid']];      // the stats are an app among the others (Shervin, 7 December)
   const OUT = ['logout', 'logout', 'arrow-left'];
   function chrome(name) {
     const hrefOf = e => e[0].startsWith('/') ? e[0] : urlOf(e[0]);
@@ -2993,7 +3360,7 @@
     const mine = ME ? ['/@' + ME.handle, '', 'user', ME.name || ME.handle] : null;
     const all = ME ? [...NAV, mine] : NAV.filter(x => x[0] !== 'saved' && x[0] !== 'messages');
     document.body.classList.toggle('at-home', name === 'home');
-    document.body.classList.toggle('wide', name === 'sheet' || name === 'names');   // a sheet takes all the room beside the menu
+    document.body.classList.toggle('wide', name === 'sheet' || name === 'names' || name === 'tasks');   // a sheet, and the task list, take all the room beside the menu
     $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + cur(e) + '>' + draw(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
     $('tabbar').innerHTML = (ME ? [...NAV, mine] : [...all, ['login', 'login', 'user']]).map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + '>' + draw(e) + '</a>').join('');
     if (!sug.all) sugLoad(); else sugDraw();
@@ -3006,7 +3373,7 @@
     if (ub) { ub.hidden = !(ME && ME.admin); ub.innerHTML = pic('NewSource', 'user') + '<span>' + esc(W('NewSource')) + '</span>'; ub.setAttribute('aria-label', W('NewSource')); }          // on the sign-in page itself the button would lead nowhere new
     $('fab').innerHTML = icon('plus');
     $('fab').href = '#'; $('fab').setAttribute('data-compose', '');
-    $('fab').hidden = !ME || name === 'messages';               // the floating button writes a post, so it shows only to someone signed in (and not over a chat's own box)
+    $('fab').hidden = !ME || name === 'messages' || name === 'tasks';               // the floating button writes a post, so it shows only to someone signed in (and not over a chat's own box)
     for (const el of [$('brand'), $('mbrand')]) {            // every site wears its own name and logo
       el.innerHTML = avatar({ cover: SITE.logo, name: SITE.name }, 'b') + '<span>' + esc(SITE.name) + '</span>';
       el.classList.toggle('long', String(SITE.name).length > 11);
@@ -3146,6 +3513,11 @@
     } catch (e) { /* the next beat tries again */ } finally { syncing = false; }
   }
   setInterval(sync, 5000);
+  window.addEventListener('pageshow', async e => {
+    if (!e.persisted) return;
+    const me = await ask('/api/me');
+    if (me && JSON.stringify(me.user || null) !== JSON.stringify(ME)) { ME = me.user || null; render(); }
+  });
   function go(href, keep) { if (sel.on && !keep) selStop(); history.pushState(null, '', href); if (!keep) window.scrollTo(0, 0); render(); }   // keep: stay where you are, for tabs lower on a page
   document.addEventListener('click', e => {
     if (e.target.closest('.dd, .ddmenu, dialog, [data-adder], [data-act], [data-zoom], .reply')) return;      // a dropdown, a dialog, a button, a box to type in: not a press on what lies under them
@@ -3292,7 +3664,10 @@
     if (e.target.id === 'ta') return suggestSoon(e.target);
     const whole = e.target.closest('[data-insline]');
     if (whole) { const ta = $('ta'); if (ta) { const at = ta.selectionStart, before = ta.value.slice(0, at), after = ta.value.slice(ta.selectionEnd);
-      ta.setRangeText((before && !before.endsWith('\n') ? '\n' : '') + whole.dataset.insline + (after.startsWith('\n') ? '' : '\n'), at, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); } return; }
+      const line = whole.dataset.insline, lead = before && !before.endsWith('\n') ? '\n' : '';
+      ta.setRangeText(lead + line + (after.startsWith('\n') ? '' : '\n'), at, ta.selectionEnd, 'end');
+      if (/ $/.test(line)) { const caret = at + lead.length + line.length; ta.setSelectionRange(caret, caret); }      // a setting that takes a value: the caret waits after it, on its line
+      ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); } return; }
     const ins = e.target.closest('[data-ins]'), g = e.target.closest('[data-guide]');
     if (ins) insert(ins.dataset.ins); else if (g) guide(g); else if (sg.open && !e.target.closest('#sug')) closeSug();
   });

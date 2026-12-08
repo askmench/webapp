@@ -112,9 +112,9 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { FeaturedApps: 30841, tasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
-  ViewProfile: 26105, EditProfile: 42246, Home: 14565, PageNotFound: 14563, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
+  ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
   usercover: 6198, chainvalue: 4372, chainkey: 4370, chainusertype: 4593, chainuserinput: 4366, chainuseroutput: 4429, ApplyChanges: 14039, CancelEditing: 40639, SourceAdd: 14421, Updated: 14424,
   LinkSource: 26013, Unlink: 10673, DeleteIdea: 42648, SourceDeleted: 42649,
@@ -153,6 +153,35 @@ async function aiList() {
   const l = await ledgerList(3467924);
   if (l) for (const u of l.items) { const vs = await ai.versions(u); if (vs.length) u.versions = vs.map(v => ({ handle: v.handle, name: v.name, cover: v.cover, model: v.model })); }
   return l;
+}
+// The settings of each form, read from the ledger: a user placed under a form (a user under @PostType) that is also placed
+// under @FormSettings (user 42179) is a setting of that form, in the order the form lists them. What a setting takes is the
+// data type it is placed under (a user under @DataTypes): a number, a date, a time, words. A setting under none is a switch,
+// on when it is referenced. The composer's guide shows a form's settings once that form is chosen.
+const FORM_SETTINGS = 42179, DATA_TYPES = 4592;
+const settingsMemo = { key: '', data: null };
+async function formSettings() {
+  const key = await pulse();
+  if (settingsMemo.key === key && settingsMemo.data) return settingsMemo.data;
+  const rows = await q(`SELECT pl.user_out AS form, s.id, s.handle, s.name, coalesce(s.cover, '') AS cover, split_part(coalesce(s.bio, ''), E'\n', 1) AS about, fl.value AS says,
+      (SELECT dl.user_in FROM mench.links dl JOIN mench.links dd ON dd.user_in = $3 AND dd.user_out = dl.user_in AND dd.type = $2 AND dd.post_in IS NULL AND dd.post_out IS NULL
+        WHERE dl.user_out = s.id AND dl.type = $2 AND dl.post_in IS NULL AND dl.post_out IS NULL ORDER BY dd.num NULLS LAST, dd.id LIMIT 1) AS kind
+    FROM mench.links pl JOIN mench.links fl ON fl.user_in = pl.user_out AND fl.type = $2 AND fl.post_in IS NULL AND fl.post_out IS NULL JOIN mench.users s ON s.id = fl.user_out
+    WHERE pl.user_in = $1 AND pl.type = $2 AND pl.post_in IS NULL AND pl.post_out IS NULL
+      AND EXISTS (SELECT 1 FROM mench.links x WHERE x.user_in = $4 AND x.user_out = s.id AND x.type = $2 AND x.post_in IS NULL AND x.post_out IS NULL)
+    ORDER BY pl.user_out, fl.num NULLS LAST, fl.id DESC`, [4737, pub.INCLUDE, DATA_TYPES, FORM_SETTINGS]);
+  const kinds = new Map((await q(`SELECT d.id, d.handle, d.name, l.value AS sample FROM mench.links l JOIN mench.users d ON d.id = l.user_out
+    WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL`, [DATA_TYPES, pub.INCLUDE])).map(d => [Number(d.id), { handle: d.handle, name: d.name, sample: d.sample || '' }]));
+  const forms = {};
+  for (const r of rows) {
+    const list = forms[String(r.form)] || (forms[String(r.form)] = []);
+    if (list.some(x => x.handle === r.handle)) continue;
+    const k = r.kind ? kinds.get(Number(r.kind)) : null;
+    list.push({ handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about || '', says: r.says && !seal.isSealed(r.says) ? String(r.says).slice(0, 200) : undefined,
+      kind: k ? { handle: k.handle, name: k.name, sample: k.sample } : undefined });
+  }
+  settingsMemo.key = key; settingsMemo.data = { forms };
+  return settingsMemo.data;
 }
 async function ledgerList(id) {
   const [head] = await q(`SELECT id, handle, name, cover, split_part(coalesce(bio, ''), E'\n', 1) AS about FROM mench.users WHERE id = $1`, [id]);
@@ -302,21 +331,20 @@ const INPUTS = { 42922: '', 42905: 'user', 42911: 'post', 44329: 'post post', 44
 const APP_OPEN = { doc: '/doc/{post}', json: '/json/{post}', list: '/list/{post}', sheet: '/sheet/{post}', tree: '/{post}', treemap: 'map:{post}', up: '/@{user}?tab={Followings}', community: '/@{user}?tab={Followers}' };
 const APPS_HOME = 6287, WAIT = { steps: 'Waits for recording a reader\'s steps and answers', send: 'Waits for scheduled sending by email and text', pay: 'Waits for PayPal',
   power: 'Waits for superpowers, since it opens or changes private values', ai: 'Waits for a key from the AI provider', new: 'Registered on the old ledger without a page of its own' };
-const APP_STATE = { feed: ['live', 'self', 'Posts from across Mench: For You, ranked for each reader, and Following'], aiusage: ['live', 'self', 'The tokens and cost of your AI answers, by app, version and month'], whotofollow: ['live', 'self', 'Who to follow, starting with the AI apps: at the foot of the menu, and on a page of its own'], namesearch: ['live', 'self', 'Whether a name is taken, as a handle and as a hashtag, while you type'], home: ['live', '/'], login: ['live', 'self'], logout: ['live', '', 'Sign out, on your profile'], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', 'Mench explained on one page'], ideation: ['live', '', 'Writing and editing posts, in a window over any page'], search: ['live', 'self', 'People and posts, while you type'], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', 'Signs a member in to an app beside Mench'], media: ['live', '', 'Where a photo or a video is read from when the file store keeps its files closed'],
+const APP_STATE = { feed: ['live', 'self', 'Posts from across Mench: For You, ranked for each reader, and Following'], aiusage: ['live', 'self', 'The tokens and cost of your AI answers, by app, version and month'], whotofollow: ['live', 'self', 'Who to follow, starting with the AI apps: at the foot of the menu, and on a page of its own'], namesearch: ['live', 'self', 'Whether a name is taken, as a handle and as a hashtag, while you type'], home: ['live', '/'], login: ['live', 'self'], logout: ['live', 'self', 'Sign out of this site, from any page: its address signs you out'], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', 'Mench explained on one page'], ideation: ['live', '', 'Writing and editing posts, in a window over any page'], search: ['live', 'self', 'People and posts, while you type'], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', 'Signs a member in to an app beside Mench'], media: ['live', '', 'Where a photo or a video is read from when the file store keeps its files closed'],
   history: ['live', 'self', 'Every chain, newest first, with filters and orders (administrators)'], ideachains: ['live', '@history'], chainusertype: ['live', '@stats', 'Every type with its count'], chainhash: ['live', '@history', 'Every hash is re-checked at each start'],
-  json: ['live', '', 'A post\'s whole sequence as JSON, at its address followed by a hashtag'], doc: ['live', '', 'A post\'s whole sequence as one document, at its address followed by a hashtag'], playing: ['live', '', 'The lists on every profile'], checkmy: ['live', '', 'Your own links, under Following on your profile'],
-  up: ['live', '', 'Following, on a profile'], community: ['live', '', 'Followers, on a profile'], communities: ['live', '', 'Followers, on a profile'], step: ['live', '', 'A post\'s page, and the walk through its tree with one post on the screen'],
-  pagenotfound: ['live', ''], websiteheader: ['live', '', 'The page frame'], websitefooter: ['live', '', 'The page frame'], websitecss: ['live', '', 'The page frame'], websitejs: ['live', '', 'The page frame'],
+  json: ['live', '', 'A post\'s whole sequence as JSON, at its address followed by a hashtag'], doc: ['live', '', 'A post\'s whole sequence as one document, at its address followed by a hashtag'], checkmy: ['live', '', 'Your own links, under Following on your profile'],
+  up: ['live', '', 'Following, on a profile'], community: ['live', '', 'Followers, on a profile'], communities: ['live', '', 'Followers, on a profile'],
   flattentree: ['live', 'self', 'Every post a tree leads to, as one flat list'], tree: ['live', '', 'The walk through a tree: Start on a post that leads somewhere'], treemap: ['live', '', 'In the menu of a post, for its author and administrators'], treelister: ['live', 'self', 'The posts that start a tree'], discoverytreeinfo: ['live', 'self', 'What the ledger holds about a tree'], list: ['live', '', 'The same sheet, at its address followed by a hashtag'], sheet: ['live', '', 'A post\'s members and what each answered, at its address followed by a hashtag (its author and administrators)'], monthlytokens: ['live', 'self', 'The tokens and cost of every AI answer, month by month'],
-  interactionmetadataview: ['live', '', 'One chain, shown whole, at the History app\'s address followed by its number (administrators)'], ideaduplicates: ['live', 'self', 'Posts with the same title'], ideaorphaned: ['live', 'self', 'Posts linked to no other post'], sourceduplicates: ['live', 'self', 'Users with the same name'], sourceorphaned: ['live', 'self', 'Users with no link and no post'], iconsearch: ['live', 'self', 'The icons users wear as covers, to search'],
+  ideaduplicates: ['live', 'self', 'Posts with the same title'], ideaorphaned: ['live', 'self', 'Posts linked to no other post'], sourceduplicates: ['live', 'self', 'Users with the same name'], sourceorphaned: ['live', 'self', 'Users with no link and no post'], iconsearch: ['live', 'self', 'The icons users wear as covers, to search'],
   slide: ['waiting', '', WAIT.steps], timelimit: ['waiting', '', WAIT.steps], resetdiscoveries: ['waiting', '', WAIT.steps], syncaddfollower: ['waiting', '', WAIT.steps], snoozingsubscriber: ['waiting', '', WAIT.steps],
-  matchpattern: ['waiting', '', WAIT.steps], cleanuppattern: ['waiting', '', WAIT.steps], guestlogin: ['waiting', '', WAIT.steps], nextnext: ['live', '', 'Going on to the next post of a walk, written to the ledger as Start, Next, Skip and Choose'],
-  messenger: ['waiting', '', WAIT.send], eventreminder: ['waiting', '', WAIT.send], reports: ['waiting', '', WAIT.send], notificationlevel: ['waiting', '', WAIT.send], receivedsms: ['waiting', '', WAIT.send], messages: ['live', 'self', 'Direct and group messages: each a sealed post limited with ;@ to the members of its chat'],
+  matchpattern: ['waiting', '', WAIT.steps], cleanuppattern: ['waiting', '', WAIT.steps], guestlogin: ['waiting', '', WAIT.steps],
+  messenger: ['waiting', '', WAIT.send], eventreminder: ['waiting', '', WAIT.send], reports: ['waiting', '', WAIT.send], notificationlevel: ['waiting', '', WAIT.send], receivedsms: ['waiting', '', WAIT.send], messages: ['live', 'self', 'Direct and group messages: each a sealed post limited with ;@ to the members of its chat'], tasks: ['live', 'self', 'Your tasks by when they are due, with their workspaces, people, steps, comments and history'],
   paypalinvoice: ['waiting', '', WAIT.pay], paypalwebhook: ['waiting', '', WAIT.pay],
   contacts: ['waiting', '', WAIT.power], emailimporter: ['waiting', '', WAIT.power], loginas: ['waiting', '', WAIT.power], sourcesearchreplace: ['waiting', '', WAIT.power], sourcerandomavatars: ['waiting', '', WAIT.power],
   chatgpt: ['waiting', '', WAIT.ai], claude: ['waiting', '', WAIT.ai], geminiai: ['waiting', '', WAIT.ai], grok: ['waiting', '', WAIT.ai], sora: ['waiting', '', WAIT.ai], allaiagents: ['waiting', '', WAIT.ai], prompt: ['waiting', '', WAIT.ai],
   calendar: ['waiting', '', WAIT.new], presentation: ['waiting', '', WAIT.new],
-  // the old apps marked to retire were taken off @apps on 7 December (registry.js, UNLIST), so none is listed here
+  // the old apps marked to retire were taken off @apps on 7 December, and ten more that evening (registry.js, UNLIST), so none is listed here
 };
 
 // What a row about a user shows under the name, as a post shows its counts: how many follow it, how many it follows, and
@@ -337,7 +365,7 @@ let statsMemo = { key: '', at: 0, data: null, busy: null }, aboutMemo = { key: '
 let countsMemo = { key: '', data: null };                    // the totals on the ledger page, counted again only when the pulse has moved
 // Where this version stands, as the About page says it: what works, and what the earlier platform did that is still to be
 // connected here. Kept in this one place; move a line from the second list to the first when its piece ships.
-const WORKS = ['direct and group messages, sealed', 'reading posts and whole sequences', 'walking a sequence with your steps and answers kept', 'search by words, exact words and the ledger\'s restrictors', 'writing and editing posts', 'photos and videos in posts',
+const WORKS = ['tasks: posts that reference @todo, by when they are due, with steps to check off', 'direct and group messages, sealed', 'reading posts and whole sequences', 'walking a sequence with your steps and answers kept', 'search by words, exact words and the ledger\'s restrictors', 'writing and editing posts', 'photos and videos in posts',
   'replies, likes, saves and follows', 'AI apps that answer with your own key, version by version, with their tokens and cost', 'a language referenced on every post that is not in English', 'reports to moderators',
   'sign-in and new accounts by a code', 'the ledger in numbers and chain by chain, live', 'sheets for authors', 'many sites on one ledger'];
 const SOON = ['opening a limited post to the members of its group', 'translations of a post, each a post of its own', 'notifications'];
@@ -717,12 +745,15 @@ const api = {
     const B_OPEN = OPEN.replace('p.id', 'b.id').replace('$L', '$3'), MAY = admin ? '$3::bigint[] IS NOT NULL' : `(${OPEN.replace('$L', '$3')} OR p.creator = ${Number(mine)} OR ${GRANTED('p', mine)})`;
     // a reader does not meet the people they muted or blocked, nor the ones who blocked them (ids from the ledger, so safe to write into the query)
     const away = [...await social.hidden(me)], QUIET = away.length ? ` AND p.creator <> ALL(ARRAY[${away.join(',')}]::bigint[])` : '';
+    // a link can name a third end, the post it was made in (a step checked off in a task, a step of a walk): it is read only
+    // by whoever can open that post too, so a private task's checks are not seen on the public posts it uses as steps
+    const CTX = every ? '' : ` AND (l.post_out IS NULL OR l.post_out = l.post_in OR EXISTS (SELECT 1 FROM mench.posts x WHERE x.id = l.post_out AND (${OPEN.replace('p.id', 'x.id').replace('$L', '$3')} OR x.creator = ${Number(mine)} OR ${GRANTED('x', mine)})))`;
     const KNOWN = {
       // `some`: the types of this entry that everyone who can open the post may read. The rest is its author's and administrators'.
       [LEDGER.replies]: { shape: 'replies', some: social.PUBLIC_REPLIES, types: () => listed(LEDGER.replies), from: `mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.user_in IS NULL AND l.user_out IS NULL AND l.type = ANY($2) AND ${MAY}${QUIET}`, at: 'l.id' },
       [LEDGER.references]: { open: true, shape: 'references', types: () => listed(LEDGER.references), from: `mench.links l JOIN mench.posts b ON b.id = l.post_out WHERE l.post_in = $1 AND l.user_in IS NULL AND l.user_out IS NULL AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
       [K.mentions]: { open: true, shape: 'mentions', types: () => kindTypes('mentions'), from: `mench.links l JOIN mench.users o ON o.id = l.user_in WHERE l.post_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, byNum: true },
-      [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l JOIN mench.users u ON u.id = coalesce(l.user_in, l.creator) WHERE l.post_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL`, at: 'l.id' } };
+      [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l JOIN mench.users u ON u.id = coalesce(l.user_in, l.creator) WHERE l.post_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL${CTX}`, at: 'l.id' } };
     // Every entry is open to whoever can open the post, with the types the ledger hides (@HiddenTransaction) left out; its
     // author and administrators read all of it.
     const menu = (await under(LEDGER.postMenu)).filter(e => KNOWN[e.id]);
@@ -1158,10 +1189,11 @@ const api = {
         AND NOT EXISTS (SELECT 1 FROM mench.links c WHERE c.user_out = u.id AND c.user_in = ANY($2))         -- a person listed under @apps is not an app
       ORDER BY lower(u.name)`, [APPS_HOME, [EMAIL, PHONE]]);
     const talks = new Map((await ai.apps()).map(a => [a.id, a]));                       // the AI apps: live where this code can speak to them, or need no key of their own
+    const fid = await born.idOf(q, 'FeaturedApps'), featured = new Map(fid ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL ORDER BY num NULLS LAST, id DESC`, [fid, pub.INCLUDE])).map((x, i) => [Number(x.user_out), i + 1]) : []);
     const apps = rows.map(r => { const bot = talks.get(Number(r.id)), st = bot && (bot.service || bot.all || bot.every) ? ['live', '', 'Follow it and connect your own key: it answers the posts where you reference it'] : APP_STATE[r.born] || ['waiting', '', WAIT.new], power = (r.powers || [])[0] || '';      // the superpower it needs, by the name the ledger gives it today
       const to = st[1] === 'self' ? r.handle : String(st[1] || '').startsWith('@') ? (rows.find(x => x.born === st[1].slice(1).toLowerCase()) || {}).handle : '';      // a page's address is the handle of its app, as the ledger spells it today
       return { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, status: st[0], href: st[1] === '/' ? '/' : to ? '/' + to.toLowerCase() : bot && st[0] === 'live' ? '/@' + r.handle : '', note: st[2] || '', power, ai: !!bot || undefined,
-        hidden: r.groups.some(g => /^hiddenapps?$/.test(g)), featured: r.groups.includes('featuredapps'), scheduled: r.groups.includes('cronjobs'),
+        hidden: r.groups.some(g => /^hiddenapps?$/.test(g)), featured: featured.get(Number(r.id)) || 0, scheduled: r.groups.includes('cronjobs'),      // featured: its place on @FeaturedApps, from 1
         inputs: INPUTS[(r.ids || []).map(Number).find(id => INPUTS[id] !== undefined)] || '',
         // where the app opens once it has what it asks for: an address with {post} or {user} in it, or what the page does with them
         open: st[0] !== 'live' ? '' : bot ? 'ask:{post}' : APP_OPEN[r.born] || '' }; })
@@ -1463,8 +1495,9 @@ const api = {
     const m = await api.messageSql(me), PER = 40, at = /^\d{1,18}$/.test(before || '') ? before : null;
     const rows = await q(`${m.sql} SELECT ${CARD} FROM mench.posts p WHERE p.id IN (SELECT id FROM msgs WHERE who = $4::bigint[])${at ? ' AND p.id < $5' : ''} ORDER BY p.id DESC LIMIT ${PER + 1}`, [...m.args, who, ...(at ? [at] : [])]);
     const page = rows.slice(0, PER), cards = (await present(page)).reverse(), people = await api.messageUsers(who);
+    const todo = await born.idOf(q, 'todo'), tasky = new Set(todo && page.length ? (await q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1) AND user_in = $2 AND user_out IS NULL AND post_out IS NULL`, [page.map(r => r.id), todo])).map(r => String(r.post_in)) : []);      // a task sent to the chat: opened in the task app
     return { key: who.filter(id => id !== me.id).map(id => people.get(id).handle).sort((a, b) => a.localeCompare(b)).join('+'), members: who.map(id => people.get(id)), me: me.id,
-      messages: cards.map(c => ({ id: c.id, hashtag: c.hashtag, time: c.time, by: c.author, title: c.title, text: c.text, known: c.known, files: c.files, closed: c.closed, mine: c.author.id === me.id })),
+      messages: cards.map(c => ({ id: c.id, hashtag: c.hashtag, time: c.time, by: c.author, title: c.title, text: c.text, known: c.known, files: c.files, closed: c.closed, mine: c.author.id === me.id, task: tasky.has(String(c.id)) || undefined })),
       older: rows.length > PER ? String(page[page.length - 1].id) : null };
   },
   // a message: the words and files as typed, then a ;@ line for every member of the chat, the sender first. Published as
@@ -1735,9 +1768,11 @@ async function aboutText(site, where) {
     `## Who reads what`,
     `A post is open to everyone unless it is limited. A limit is a mark in front of a name, written on the post and kept in the open: anyone can see that a post is limited and by what, without seeing what it says.`,
     L.length ? `| Mark | Name | User | Posts limited this way | Who may read |\n|---|---|---|---|---|\n` + L.map(x => `| \`${cell(x.mark)}\` | ${cell(x.name)} | @${x.handle} | ${n(x.count)} | ${means[x.mark] || ''} |`).join('\n') : '',
-    (a.grant ? `\`${a.grant.mark}\` ${a.grant.name} (@${a.grant.handle}) names one member who may open a limited post whatever its limits. ` : '') + `Today a limited post opens to its author, to the members it names that way, and to the site's administrators; opening it to the members of its groups is the next piece.`,
-    `A post with a limit on it is sealed: its words, and the words on its links, are written encrypted under its author's own key, and only its author and the people its limits name (by ;@, _@, or a group they are under) can read them, administrators included. Its hashtag is made at random. Direct and group messages (/messages) are such posts: limited with ;@ to the members of the chat, and their photos and videos are sealed too.`,
+    (a.grant ? `\`${a.grant.mark}\` ${a.grant.name} (@${a.grant.handle}) names one member who may open a limited post whatever its limits. ` : '') + `A limited post opens to its author; to the members it names with ;@ or _@; to the members placed under a group it names with ;@; and to the members placed under every group it names with :@. Not even the site's administrators can open it.`,
+    `A post with a limit on it is sealed: its words, and the words on its links, are written encrypted under its author's own key, and only its author and the people its limits name (by ;@, _@, or a group they are under) can read them, not even the site's administrators. Its hashtag is made at random. Direct and group messages (/messages) are such posts: limited with ;@ to the members of the chat, and their photos and videos are sealed too. When writing, the eye with a slash makes a post private in one press: it adds ;@ and the writer's own handle.`,
     `Contact details (an email, a phone number) are encrypted before they are written, under the member's own key` + (a.sealed ? `: ${n(a.sealed)} are sealed on this ledger` : '') + `. Who viewed a post is shown to its author; what a member viewed is shown to that member. Sign-in is a six-digit code, with no passwords.`,
+    `## Tasks`,
+    `A task is a post that references @todo: its people are the members it names, its workspace a user it references that is placed under @workspace, its due date the value on its @DueDate link (\`@DueDate 2026-12-31\`), and its steps the posts it leads to. A post of steps is a template: every task that references it walks the same steps, with checks of its own. A task is Pending, Working, Finished or Cancelled: each state is a type of link (under @TaskStatus) written by whoever set it, at the task or at one of its steps, and the one it replaces is voided, so who did what and when is on the ledger. /tasks lists a member's tasks by when they are due: today, this week, later, past due, no date.`,
     `## Search`,
     `Words find what holds them all. \`"exact words"\` finds them side by side. \`-word\` leaves out whatever holds it. \`@name\` or \`#name\` at the start looks at users only or posts only. The restrictors narrow a search as they limit a post: \`:@name\` (all), \`;@name\` (any), \`,@name\` (none), \`.@name\` (not all) keep only what belongs to those users (the people under them, and the posts that reference them or that they wrote); with \`#\` they keep the posts joined to a post. Search: ${where}/search`,
     `## Languages`,
@@ -2161,6 +2196,9 @@ function mayUpload(id, now = Date.now()) {
 const FILE_KIND = { photo: 4260, video: 4258 };                // @Image and @Video
 const IS_FILE = `EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.user_out = u.id AND k.type = ${pub.INCLUDE} AND k.post_in IS NULL AND k.post_out IS NULL)`;
 const discover = require('./discover')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE: () => IS_FILE });      // walking a tree: start, next, skip, choose
+// the task manager: tasks are posts that reference @todo, their states links of the four types under @TaskStatus (tasks.js)
+const tasks = require('./tasks')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree: (...a) => api.tree(...a), openSealed, seal, freeHandle,
+  idsOf: born.idsOf, social, wake: (...a) => ai.wake(...a), ACTIVE });
 const sizeSaid = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 async function fileUser(site, me, kept) {
   const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
@@ -2347,10 +2385,9 @@ http.createServer(async (req, res) => {
     }
     if (url === await pathOf('logout')) {
       // Leaving: the session is removed here, on the server (the page cannot reach that cookie), and the reader is sent to the
-      // home page of the site they are on. A link on someone else's site cannot sign a member out: only a visit that starts
-      // on this site, or an address typed by hand, does.
-      const own = req.headers['sec-fetch-site'] !== 'cross-site';
-      res.writeHead(302, { location: '/', 'cache-control': 'no-store', ...(own ? { 'set-cookie': 'mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' } : {}) });
+      // home page of the site they are on. Whoever opens this address is signed out, however they came to it (Shervin, 7
+      // December): typed, from a link on this site or another, or from the app on the Apps page. Nothing here is cached.
+      res.writeHead(302, { location: '/', 'cache-control': 'no-store', 'set-cookie': 'mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT' });
       return res.end();
     }
     // A photo or a video kept in a bucket that does not hand its files out: the reader is passed on to it for an hour.
@@ -2516,6 +2553,22 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
+        if (url === '/api/tasks' || url.startsWith('/api/tasks/')) {                 // the task manager: a new task, a state set, a comment, a workspace, a member of one
+          if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
+          const verb = url.slice('/api/tasks'.length).replace(/^\//, '');
+          try {
+            const done = verb === '' ? await tasks.create(site, me, body) : verb === 'state' ? await tasks.setState(site, me, body) : verb === 'comment' ? await tasks.comment(site, me, body)
+              : verb === 'workspace' ? await tasks.newWorkspace(site, me, body) : verb === 'member' ? await tasks.member(site, me, body) : undefined;
+            if (done === undefined) return json(res, 404, { error: 'No such address' });
+            beat.at = 0;
+            console.log('[tasks] member ' + me.id + ' ' + (verb || 'new task') + (done.hashtag ? ' #' + done.hashtag : done.handle ? ' @' + done.handle : '') + ' in ' + (done.chains || 0) + ' chains');
+            return json(res, 200, done);
+          } catch (e) {
+            if (e instanceof tasks.Refuse) return json(res, 403, { ok: false, error: e.message });
+            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
+            throw e;
+          }
+        }
         if (url === '/api/step') {                                                    // one step through a tree: went through, answered, picked or passed
           if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
           try { const done = await discover.step(site, me, body); beat.at = 0; return json(res, 200, done); }
@@ -2584,6 +2637,8 @@ http.createServer(async (req, res) => {
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
         : name === 'messages' ? (me ? (rest[0] ? await api.conversation(site, me, rest[0], arg('before')) : await api.conversations(site, me)) : { signin: true })
+        : name === 'tasks' ? (rest[0] ? await tasks.one(site, me, decodeURIComponent(rest[0])) : await tasks.list(site, me))
+        : name === 'formsettings' ? await formSettings()
         : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'report' ? await api.report(site, rest[0], { post: arg('post'), q: arg('q') }, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me) : name === 'discover' ? await api.discover(site, rest.join('/'), me)
         : name === 'chains' ? await api.chains(site, me, arg)
         : name === 'sheet' ? await api.sheet(site, rest.join('/'), me)
