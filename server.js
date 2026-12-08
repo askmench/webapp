@@ -160,6 +160,23 @@ async function aiList() {
 // on when it is referenced. The composer's guide shows a form's settings once that form is chosen.
 const FORM_SETTINGS = 42179, DATA_TYPES = 4592;
 const settingsMemo = { key: '', data: null };
+// The apps a visitor is sent to sign in for: the ones the ledger lists under @RequireMemberApps that have a page of their own
+// here, by the address each has today, with the address of the sign-in page. Read again only when the ledger moves.
+const gateMemo = { key: '', data: null };
+async function gates() {
+  const key = await pulse();
+  if (gateMemo.key === key && gateMemo.data) return gateMemo.data;
+  const need = await born.idOf(q, 'RequireMemberApps').catch(() => 0);
+  const rows = await q(`SELECT u.handle, ${born.BORN('u')} AS born,
+      EXISTS (SELECT 1 FROM mench.links m WHERE m.user_in = $2 AND m.user_out = u.id AND m.type = $3 AND m.post_in IS NULL AND m.post_out IS NULL) AS members
+    FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL`, [APPS_HOME, Number(need) || 0, pub.INCLUDE]);
+  const page = r => { const st = APP_STATE[r.born]; return st && st[0] === 'live' && st[1] === 'self'; };
+  const login = rows.find(r => r.born === 'login');
+  const data = { login: '/' + String(login ? login.handle : 'login').toLowerCase(), pages: new Set(rows.filter(r => r.members && page(r)).map(r => String(r.handle).toLowerCase())) };
+  gateMemo.key = key; gateMemo.data = data;
+  return data;
+}
+
 async function formSettings() {
   const key = await pulse();
   if (settingsMemo.key === key && settingsMemo.data) return settingsMemo.data;
@@ -2647,6 +2664,11 @@ http.createServer(async (req, res) => {
         : name === 'suggest' ? await pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS)
         : name === 'search' ? await api.search(site, arg('q'), me, arg('full') === '1') : undefined;
       return out === undefined ? json(res, 404, { error: 'No such address' }) : out === null ? json(res, 404, { error: 'Not found' }) : json(res, 200, out);
+    }
+    // a visitor who opens an app that is for members goes straight to the sign-in page, which brings them back here after
+    if (!asset && pool && state.ledger && req.method === 'GET' && !(/mench_session=/.test(req.headers.cookie || '') && await whoIs(req).catch(() => null))) {
+      const first = (url.split('/')[1] || '').toLowerCase(), g = first && !first.includes('.') ? await gates().catch(() => null) : null;
+      if (g && g.pages.has(first)) { res.writeHead(302, { location: g.login + '?next=' + encodeURIComponent(u.pathname + u.search), 'cache-control': 'no-store' }); return res.end(); }
     }
     let file = FILES[url] || path.join(WEB, path.normalize(url));
     if (!FILES[url] && !file.startsWith(WEB + path.sep) && file !== WEB) { res.writeHead(403); return res.end(); }

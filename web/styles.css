@@ -1467,3 +1467,22 @@ dialog.wr.tdlg { width: min(760px, calc(100vw - 16px)); }
   .tbody { padding: 4px 16px 22px; }
 }
 @media (max-width: 690px) { dialog.wr.tdlg { width: 100vw; } }
+/* why the sign-in page was opened: the app the reader was on the way to */
+.signin .why { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--soft); font-size: 15px; margin-bottom: 4px; }
+.signin .why > :first-child { flex: none; margin-top: 2px; }
+
+/* ---------- stats: one column for every count, one for every share ----------
+   At every depth, opened or closed, each count ends on the same line down the page and each share on the line just before it.
+   The count and the share have widths of their own, every row ends the same way, and an administrator's rows keep room
+   at the end for the arrow to a type's chains, also where a row has none. */
+.stats { --stn: 6.6em; --stp: 4.6em; --stend: 16px; }
+.stats.stadm { --stend: 48px; }
+.stats .part b[data-n] { flex: none; display: inline-block; min-width: var(--stn); text-align: right; font-size: 14px; white-space: nowrap; }
+.stats .part .pc { flex: none; display: inline-block; width: var(--stp); margin: 0; text-align: right; white-space: nowrap; }
+.stats .sec { gap: 10px; padding-right: var(--stend); }
+.stats .kind > summary { column-gap: 10px; padding-right: var(--stend); }
+.stats .grp > summary h3 { gap: 10px; padding-right: var(--stend); }
+.stats .leaf .st { gap: 10px; padding-right: var(--stend); }
+.stats .leaf .st:not(:only-child) { padding-right: 0; }
+.stats .leaf .stgo { box-sizing: border-box; width: var(--stend); padding: 6px 16px 6px 0; text-align: right; }
+@media (max-width: 560px) { .stats { --stn: 5.4em; --stp: 4em; } .stats.stadm { --stend: 40px; } .stats .leaf .stgo { padding-right: 12px; } }

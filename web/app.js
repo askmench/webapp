@@ -345,7 +345,7 @@
     return '<div class="tasks">' + side + '<div class="tmain">' + wsHead + taskAdd(r, cur) + (shown.length ? columns + groups : none) + (r.more ? '<p class="hint pad">Your 500 newest tasks are shown.</p>' : '') + '</div></div>';
   }
   async function tasksView() {
-    if (!ME) return signInFirst(W('tasks'));
+    if (!ME) return signInFirst();
     document.title = W('tasks') + ' | ' + SITE.name;
     taskMenuClose();
     const sp = new URLSearchParams(location.search), open = sp.get('task');
@@ -701,7 +701,7 @@
     const b = e.target.closest('[data-act]');
     if (!b) return;
     e.preventDefault(); e.stopPropagation();
-    if (!ME) return go(urlOf('login'));
+    if (!ME) return go(loginFor());
     if (b.disabled) return;
     const verb = b.dataset.act, was = b.getAttribute('aria-pressed') === 'true';
     if (was && UNDO[verb] && b.dataset.user && !(await sure(UNDO[verb] + ' @' + b.dataset.user + '?', UNDO[verb], 'You can follow again at any time.'))) return;
@@ -720,7 +720,11 @@
     : '<span>' + icon('chart-bar') + ' ' + num(p.counts.views) + '</span>';
   const empty = (title, line) => '<div class="empty"><b>' + esc(title) + '</b>' + esc(line) + '</div>';
   const head = (title, back, extra = '') => '<div class="head"><h1>' + (back ? '<a href="/" data-back aria-label="Back">' + icon('arrow-left') + '</a>' : '') + '<span>' + esc(title) + '</span>' + extra + '</h1></div>';
-  const signInFirst = title => head(title) + '<div class="empty"><a class="btn" href="' + urlOf('login') + '" style="margin-top:12px">' + pic('login', 'user') + esc(W('login')) + '</a></div>';
+  // The sign-in page, with the way back to where the reader was: once signed in, they are taken there.
+  const loginFor = () => urlOf('login') + '?next=' + encodeURIComponent(location.pathname + location.search);
+  // A page for members, opened by a visitor: they go straight to the sign-in page, which says why and brings them back after.
+  // The address is replaced, so Back does not lead to the page again.
+  const signInFirst = () => { history.replaceState(null, '', loginFor()); render(); return ''; };
   // Leaving goes through an address, /logout: the server removes the session there and sends the reader to the site's home page.
   const leave = () => '<a class="btn line" href="' + urlOf('logout') + '">' + pic('logout') + esc(W('logout')) + '</a>';
   // A word at the foot of the window. With a way on (a new post, a new user) it is a small card laid over the page: what
@@ -1335,7 +1339,7 @@
       const other = sec.other ? '<div class="leaf"><span class="st"><span class="ico">' + icon('ellipsis') + '</span><span class="nm">Other link types</span>' + b('o_' + sec.id) + '</span></div>' : '';
       return kids ? '<details class="part" data-h="' + esc(sec.handle) + '"' + (sec.is === 'nodes' || sec.is === 'links' ? ' open' : '') + ' id="st-s' + sec.id + '"><summary>' + top + '</summary>' + hint + '<div class="kids">' + kids + other + '</div></details>' : '<div class="part" id="st-s' + sec.id + '">' + top + hint + '</div>';
     };
-    return '<div class="stats"><div class="total">' + b('chains') + (s.total ? '<span><span class="pulse"></span><a href="/@' + esc(s.total.handle) + '"' + (s.total.about ? ' title="' + esc(s.total.about) + '"' : '') + '>' + esc(s.total.name) + '</a></span>' : '') + '</div>'
+    return '<div class="stats' + (ME && ME.admin ? ' stadm' : '') + '"><div class="total">' + b('chains') + (s.total ? '<span><span class="pulse"></span><a href="/@' + esc(s.total.handle) + '"' + (s.total.about ? ' title="' + esc(s.total.about) + '"' : '') + '>' + esc(s.total.name) + '</a></span>' : '') + '</div>'
       + '<nav class="stmap" aria-label="Open or close the tree"><span class="stall"><button type="button" class="btn line small" data-stall="1">Open all</button><button type="button" class="btn line small" data-stall="0">Close all</button></span></nav>'
       + s.sections.map(part).join('') + '</div>';
   }
@@ -2373,7 +2377,7 @@
     msg.textContent = ''; btn.focus(); $('naming').scrollIntoView({ block: 'nearest' });
   }
   async function composer(o = {}) {
-    if (!ME) return go(urlOf('login'));
+    if (!ME) return go(loginFor());
     if (o.edit) {
       if (!(draft.edit && draft.tag.toLowerCase() === o.edit.toLowerCase())) {
         const s = await get('/api/source/' + encodeURIComponent(o.edit)).catch(() => null);
@@ -3029,7 +3033,7 @@
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-sfollow]'); if (!b) return;
     e.preventDefault(); e.stopPropagation();
-    if (!ME) return go(urlOf('login'));
+    if (!ME) return go(loginFor());
     if (b.disabled) return;
     b.disabled = true;
     const handle = b.dataset.sfollow, r = await post('/api/act', { verb: 'follow', user: handle, on: true }).catch(() => null);
@@ -3180,7 +3184,7 @@
     // @AICost): the totals, then each app opening onto its versions, then each month.
     async usage() {
       document.title = W('AIUsage') + ' | ' + SITE.name;
-      if (!ME) return appHead('AIUsage') + empty('Sign in to see your AI usage', 'Every answer an AI writes with your key is counted here: the tokens it took and what it cost.');
+      if (!ME) return signInFirst();
       const r = await get('/api/ai/usage');
       if (!r || !r.ok) return appHead('AIUsage') + empty('Your usage could not be read', (r && r.error) || 'Try again in a moment.');
       // a cost is kept in the currency it was priced in: one line for each currency, never added together
@@ -3220,7 +3224,7 @@
     // sealed, read by its members alone. /messages lists the chats; /messages/Ana+Bo is the chat with @Ana and @Bo.
     async messages(arg) {
       document.title = W('Messages') + ' | ' + SITE.name;
-      if (!ME) return appHead('Messages') + empty('Sign in to read your messages', 'A message on Mench is a sealed post that only the people in its chat can read.');
+      if (!ME) return signInFirst();
       return arg ? chatPage(decodeURIComponent(arg)) : chatList();
     },
     async ledger(id) { return /^\d{1,18}$/.test(id || '') ? chainPage(id) : ledgerPage(); },
@@ -3295,11 +3299,12 @@
       // said here and nowhere else, and not on Mench's own site, which has no need to say what it runs on
       const powered = SITE.home ? '' : '<p class="powered">Powered by <a href="https://mench.com" target="_blank" rel="noopener">mench.com</a> · <a href="https://github.com/askmench/webapp" target="_blank" rel="noopener">open source</a></p>';
       document.title = W('login') + ' | ' + SITE.name;
-      if (ME && onward()) { location.replace(onward()); return appHead('login') + empty('One moment', 'Taking you on.'); }      // already signed in, and on the way somewhere
+      if (ME && onward()) { const next = onward(); if (passing(next)) { location.replace(next); return appHead('login') + empty('One moment', 'Taking you on.'); } history.replaceState(null, '', next); render(); return ''; }      // already signed in, and on the way somewhere
       if (ME) return appHead('login') + '<div class="empty">' + avatar(ME, 'l') + '<b style="margin-top:12px">' + esc(ME.name || ME.handle) + '</b>@' + esc(ME.handle) + '<br><br><a class="btn" href="/@' + esc(ME.handle) + '">@' + esc(ME.handle) + '</a> ' + leave() + '</div>' + powered;
       // One box for members and for someone new alike: an address, a code sent to it, and no password. A member is signed in;
       // someone new is asked for the rest of their profile, and the account is made from that. The fields are named as the ledger names them.
-      return appHead('login') + '<form class="signin" data-signin><h2>' + esc(SITE.name) + '</h2><p class="dim">Enter your email or mobile number. A code is sent to it, and there is no password. If you are new here, that is also how an account begins.</p>'
+      const app = bound(), why = app === null ? '' : '<p class="why" role="status">' + (app ? pic(app, 'lock') : icon('lock')) + '<span>' + (app ? '<b>' + esc(W(app)) + '</b> is for members. Sign in and you go straight to it.' : 'Sign in and you go straight back to where you were.') + '</span></p>';
+      return appHead('login') + '<form class="signin" data-signin>' + why + '<h2>' + esc(SITE.name) + '</h2><p class="dim">Enter your email or mobile number. A code is sent to it, and there is no password. If you are new here, that is also how an account begins.</p>'
         + '<label for="contact">' + esc(W('EmailAddress')) + ' or ' + esc(W('Phone')) + '</label><input class="field" id="contact" name="contact" autocomplete="username" inputmode="email" required>'
         + '<div class="row"><button class="btn" name="by" value="email">Email me a code</button><button class="btn line" name="by" value="text">Text me a code</button></div>'
         + '<div data-step2 hidden><label for="code">' + esc(W('LoginCode')) + '</label><input class="field" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7"><div class="row"><button class="btn" name="go" value="verify">' + esc(W('login')) + '</button></div></div>'
@@ -3332,7 +3337,7 @@
   };
   views.tasks = tasksView;
   views.saved = async () => {
-    if (!ME) return signInFirst(W('saved'));
+    if (!ME) return signInFirst();
     document.title = W('saved') + ' | ' + SITE.name;
     const s = await get('/api/saved');
     return appHead('saved') + (s.posts.length ? listOf(s) + (s.more ? moreAt('/api/saved?before=' + s.more) : '') : empty('Nothing here yet', 'Press the bookmark under a post and it is kept here.'));
@@ -3575,8 +3580,18 @@
   // Someone new, once the code has shown the address is theirs: the rest of the profile, then the account.
   // Signed in. A reader who was sent here on the way to an app beside this site (its address asks for a pass, see pass.js on
   // the server) goes on to it; everyone else lands on their profile. Only this site's own pass address is followed.
-  const onward = () => { const next = new URLSearchParams(location.search).get('next') || ''; return next.startsWith(urlOf('pass') + '?') && /^\?to=[a-z0-9.:-]{4,260}&state=[A-Za-z0-9_-]{16,128}$/.test(next.slice(urlOf('pass').length)) ? next : ''; };
-  const arrived = () => { const next = onward(); if (next) location.assign(next); else go(ME ? '/@' + ME.handle : '/'); };
+  // A page of this site is followed too: the one a reader opened before being asked to sign in. Only an address on this
+  // site, never the sign-in or sign-out page itself.
+  const passing = next => next.startsWith(urlOf('pass') + '?');
+  const onward = () => {
+    const next = new URLSearchParams(location.search).get('next') || '';
+    if (passing(next)) return /^\?to=[a-z0-9.:-]{4,260}&state=[A-Za-z0-9_-]{16,128}$/.test(next.slice(urlOf('pass').length)) ? next : '';
+    const page = next.split(/[?#]/)[0].toLowerCase();
+    return next.length <= 600 && /^\/(?![\/\\])/.test(next) && !/[\s\\]/.test(next) && page !== urlOf('login') && page !== urlOf('logout') ? next : '';
+  };
+  // the app a reader was on the way to, by the name the ledger gives it, for the line that says why they are asked to sign in
+  const bound = () => { const next = onward(); if (!next || passing(next)) return null; const page = next.split(/[?#]/)[0].toLowerCase(); const k = Object.keys(APP_VIEWS).find(v => urlOf(v) === page); return k ? APP_VIEWS[k] : ''; };
+  const arrived = () => { const next = onward(); if (next && passing(next)) location.assign(next); else go(next || (ME ? '/@' + ME.handle : '/')); };
   const joinForm = (contact, ticket, suggest) => '<form class="signin" data-join data-ticket="' + esc(ticket) + '"><h2>' + pic('NewSource') + ' ' + esc(W('NewSource')) + '</h2>'
     + '<p class="dim">' + esc(contact) + ' is confirmed. Tell us who you are and your account is ready.</p>'
     + '<label for="jname">' + esc(W('username')) + '</label><input class="field" id="jname" name="name" required maxlength="233" autocomplete="name" value="' + esc(suggest || '') + '">'
