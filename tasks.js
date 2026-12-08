@@ -245,7 +245,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
       out.push({ id: N(r.id), archived: shelved.has(String(r.id)) || undefined, hashtag: r.hashtag, title: c ? c.title : '', author: c ? c.author : { handle: '', name: '' }, time: c ? c.time : null,
         due, start, state: st ? st.state : 'Pending', stateAt: st ? st.at : undefined, workspace: ws ? { handle: ws.handle, name: ws.name, cover: ws.cover } : null,
         people: who.map(id => users.get(id)).filter(Boolean), private: priv || undefined, tracked,
-        steps: counted ? [done, counted] : undefined, on, mine: creator === me.id, edit: creator === me.id || (!!me.admin && !priv) });
+        steps: counted ? [done, counted] : undefined, on, mine: creator === me.id, forMe: who.includes(me.id) || undefined, edit: creator === me.id || (!!me.admin && !priv) });      // forMe: given to the reader (or theirs, naming nobody)
     }
     return out;
   }

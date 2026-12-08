@@ -1845,3 +1845,22 @@ body.full .main { border: 0; max-width: none; }
 @container (max-width: 700px) {
   .tasks { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- the second menu of Tasks and Messages, folded to its icons and counts ---------- */
+.f2btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; color: var(--muted); justify-self: end; margin: -4px 0 2px; }
+.f2btn:hover { background: var(--hover); color: var(--ink); }
+.f2btn .ic { width: 13px; height: 13px; }
+.mside .f2btn { margin: 8px 10px 0 auto; display: flex; }
+.tasks.f2 { grid-template-columns: 62px minmax(0, 1fr); }
+.tasks.f2 .tside { padding-inline: 6px; justify-items: center; }
+.tasks.f2 .tside a { position: relative; justify-content: center; padding: 9px 6px; width: 44px; }
+.tasks.f2 .tside a > span:not(.wsi), .tasks.f2 .twshd h2, .tasks.f2 .twsplus { display: none; }
+.tasks.f2 .tside a > b { position: absolute; right: -4px; top: 0; min-width: 17px; padding: 0 4px; border-radius: 9px; background: var(--soft); border: 1px solid var(--line); font-size: 10.5px; line-height: 15px; text-align: center; }
+.tasks.f2 .twshd { margin: 10px 0 2px; justify-content: center; border-top: 1px solid var(--line); padding-top: 8px; width: 44px; }
+.tasks.f2 .tsrow { width: auto; }
+.tasks.f2 .tsrow .tdots { display: none; }
+.mcols.f2 { grid-template-columns: 76px minmax(0, 1fr); }
+.mcols.f2 .chatmid, .mcols.f2 .chatwhen, .mcols.f2 .chatnew { display: none; }
+.mcols.f2 .mside .chats a { justify-content: center; padding: 10px 6px; }
+.mcols.f2 .chatav.many .av:nth-child(2) { display: none; }
+@media (max-width: 690px) { .f2btn { display: none !important; } .tasks.f2, .mcols.f2 { grid-template-columns: minmax(0, 1fr); } .tasks.f2 .tside a > span:not(.wsi) { display: inline; } .tasks.f2 .tside a { width: auto; } .tasks.f2 .tside a > b { position: static; background: none; border: 0; } }

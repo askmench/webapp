@@ -393,19 +393,22 @@
     // Archived: tasks put away, and every task of a workspace put away. They leave TODO and DONE for a list of their own,
     // which, like DONE, is offered only once it holds something (Shervin, 8 December).
     const wsAway = new Set(r.workspaces.filter(w => w.archived).map(w => w.handle.toLowerCase())), away = t => !!t.archived || (!!t.workspace && wsAway.has(t.workspace.handle.toLowerCase()));
-    const live = r.tasks.filter(t => !away(t)), stored = r.tasks.filter(away);
+    // TODO, DONE and Archived hold the tasks given to the reader (Shervin, 8 December); a workspace holds all of its own
+    const mineOnly = t => ws ? true : !!t.forMe;
+    const live = r.tasks.filter(t => !away(t) && mineOnly(t)), stored = r.tasks.filter(t => away(t) && mineOnly(t));
+    const liveAll = r.tasks.filter(t => !away(t)), storedAll = r.tasks.filter(away), myLive = liveAll.filter(t => t.forMe), myStored = storedAll.filter(t => t.forMe);
     const all = (shelf ? stored : live).filter(inWs), cur = r.workspaces.find(w => w.handle.toLowerCase() === ws), name = W('workspace');
     // to do: what is Pending or Working, and what was closed since the page was loaded. Done: what is Finished or
     // Cancelled, the latest first, and what was taken back since the page was loaded.
     const shown = shelf ? all : all.filter(t => closed ? taskClosed(t) || tk.first.get(t.hashtag) === true : !taskClosed(t) || tk.first.get(t.hashtag) === false);
     const openIn = list => list.filter(t => !taskClosed(t)).length, doneIn = list => list.filter(taskClosed).length;
-    const side = '<nav class="tside" aria-label="' + esc(W('tasks')) + '">'
-      + '<a href="' + urlOf('tasks') + '"' + (!ws && !closed && !shelf ? ' aria-current="page"' : '') + '>' + pic('PendingTasks', 'list-check') + '<span>' + esc(W('PendingTasks')) + '</span><b>' + openIn(live) + '</b></a>'
-      + (doneIn(live) || closed ? '<a href="' + esc(listHref('', 'done')) + '"' + (!ws && closed ? ' aria-current="page"' : '') + '>' + pic('CompletedTasks', 'circle-check') + '<span>' + esc(W('CompletedTasks')) + '</span><b>' + doneIn(live) + '</b></a>' : '')
-      + (stored.length || wsAway.size || shelf ? '<a href="' + esc(listHref('', 'archived')) + '"' + (!ws && shelf ? ' aria-current="page"' : '') + '>' + pic('ArchivedTasks', 'box-archive') + '<span>' + esc(W('ArchivedTasks') || 'Archived') + '</span><b>' + stored.length + '</b></a>' : '')
+    const side = '<nav class="tside" aria-label="' + esc(W('tasks')) + '">' + fold2Btn('tasks')
+      + '<a href="' + urlOf('tasks') + '"' + (!ws && !closed && !shelf ? ' aria-current="page"' : '') + '>' + pic('PendingTasks', 'list-check') + '<span>' + esc(W('PendingTasks')) + '</span><b>' + openIn(myLive) + '</b></a>'
+      + (doneIn(myLive) || closed ? '<a href="' + esc(listHref('', 'done')) + '"' + (!ws && closed ? ' aria-current="page"' : '') + '>' + pic('CompletedTasks', 'circle-check') + '<span>' + esc(W('CompletedTasks')) + '</span><b>' + doneIn(myLive) + '</b></a>' : '')
+      + (myStored.length || wsAway.size || shelf ? '<a href="' + esc(listHref('', 'archived')) + '"' + (!ws && shelf ? ' aria-current="page"' : '') + '>' + pic('ArchivedTasks', 'box-archive') + '<span>' + esc(W('ArchivedTasks') || 'Archived') + '</span><b>' + myStored.length + '</b></a>' : '')
       + '<div class="twshd"><h2>' + esc(name) + '</h2><button type="button" class="twsplus" data-twsnew title="New ' + esc(name.toLowerCase()) + '" aria-label="New ' + esc(name.toLowerCase()) + '">' + icon('plus') + 'New</button></div>'
-      + r.workspaces.filter(w => shelf ? w.archived : !w.archived).map(w => '<div class="tsrow"><a href="' + esc(listHref(w.handle, shelf ? 'archived' : '')) + '"' + (ws === w.handle.toLowerCase() ? ' aria-current="page"' : '') + '>' + wsIcon(w)
-        + '<span>' + esc(w.name) + '</span><b>' + (shelf ? stored : live).filter(t => t.workspace && t.workspace.handle === w.handle && (shelf || !taskClosed(t))).length + '</b></a>'
+      + r.workspaces.filter(w => shelf ? w.archived : !w.archived).map(w => '<div class="tsrow"><a href="' + esc(listHref(w.handle, shelf ? 'archived' : '')) + '" title="' + esc(w.name) + '"' + (ws === w.handle.toLowerCase() ? ' aria-current="page"' : '') + '>' + wsIcon(w)
+        + '<span>' + esc(w.name) + '</span><b>' + (shelf ? storedAll : liveAll).filter(t => t.workspace && t.workspace.handle === w.handle && (shelf || !taskClosed(t))).length + '</b></a>'
         + (w.mine || (ME && ME.admin) ? '<button type="button" class="tdots" data-twsmenu="' + esc(w.handle) + '" aria-haspopup="menu" aria-expanded="false" aria-label="More for ' + esc(w.name) + '">' + icon('ellipsis-h') + '</button>' : '') + '</div>').join('')
       + '</nav>';
     // a workspace is a user: its name and its picture (an emoji or a photo) are changed where any user's are
@@ -424,7 +427,7 @@
     const none = shelf ? empty('Nothing archived', 'A task or a workspace put away shows here, and can be brought back.') : closed ? empty('Nothing here yet', 'A task shows here once it is ' + W('Finished').toLowerCase() + ' or ' + W('Cancelled').toLowerCase() + ', the latest first.')
       : all.length ? empty('Nothing left to do', 'Every task here is ' + W('Finished').toLowerCase() + ' or ' + W('Cancelled').toLowerCase() + '. They are under ' + W('CompletedTasks') + '.')
       : empty(cur ? 'No tasks in ' + cur.name + ' yet' : 'No tasks yet', 'Write one above. A task is a post that references @' + H('todo') + ': it is listed here when you wrote it, when it names you, or when it is in one of your ' + name.toLowerCase() + 's.');
-    return '<div class="tasks">' + side + '<div class="tmain">' + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length ? columns + groups : none) + (r.more ? '<p class="hint pad">Your 500 newest tasks are shown.</p>' : '') + '</div></div>';
+    return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '">' + side + '<div class="tmain">' + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length ? columns + groups : none) + (r.more ? '<p class="hint pad">Your 500 newest tasks are shown.</p>' : '') + '</div></div>';
   }
   async function tasksView() {
     if (!ME) return signInFirst();
@@ -3922,7 +3925,7 @@
       const key = arg ? decodeURIComponent(arg) : '', at = key ? chatHref(key) : '';
       const [list, main] = await Promise.all([get('/api/messages'), key ? (/^ai:/i.test(key) ? aiThreadPage(key.slice(3)) : chatPage(key)) : Promise.resolve('')]);
       return appHead('Messages', '<button type="button" class="btn small" data-chatnew>New message</button>')
-        + '<div class="mcols' + (key ? ' open' : '') + '"><nav class="mside" aria-label="Your conversations">' + chatList(list, at) + '</nav><section class="mmain">'
+        + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"><nav class="mside" aria-label="Your conversations">' + fold2Btn('messages') + chatList(list, at) + '</nav><section class="mmain">'
         + (main || '<div class="mnone">' + icon('comment') + '<b>Your conversations</b><span class="dim">' + icon('lock') + ' A message is a post limited with <code>;@</code> to the people in its chat, and sealed: only they can read it. A conversation with an AI holds everything you asked it and everything it answered you.</span></div>') + '</section></div>';
     },
     async ledger(id) { return /^\d{1,18}$/.test(id || '') ? chainPage(id) : ledgerPage(); },
@@ -4174,6 +4177,26 @@
   document.addEventListener('click', e => {
     if (e.target.closest('[data-fold]')) { const f = !document.body.classList.contains('folded'); store(foldKey(chromeAt), f ? '1' : '0'); document.body.classList.toggle('folded', f); tools(); if (!f) sugDraw(); return; }
   });
+  /* The second menu, of an app that has one (Tasks' lists and workspaces, Messages' conversations), folds to its icons
+     like the first, each with its count (Shervin, 8 December). On a narrow screen only one of the two is open at a time:
+     opening either folds the other. */
+  const NARROW = () => innerWidth < 1100;
+  const fold2 = kind => stored('mench.fold2.' + kind) === '1';
+  const fold2Btn = kind => { const f = fold2(kind); return '<button type="button" class="f2btn" data-fold2="' + kind + '" aria-expanded="' + !f + '" aria-label="' + (f ? 'Open this list' : 'Fold this list to its icons') + '" title="' + (f ? 'Open this list' : 'Fold this list to its icons') + '">' + icon(f ? 'chevron-right' : 'chevron-left') + '</button>'; };
+  function fold2Set(kind, f) {
+    store('mench.fold2.' + kind, f ? '1' : '0');
+    const box = document.querySelector(kind === 'tasks' ? '.tasks' : '.mcols'); if (box) box.classList.toggle('f2', f);
+    const b = document.querySelector('[data-fold2="' + kind + '"]'); if (b) b.outerHTML = fold2Btn(kind);
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-fold2]');
+    if (b) { const kind = b.dataset.fold2, f = !fold2(kind); fold2Set(kind, f);
+      if (!f && NARROW() && !document.body.classList.contains('folded')) { store(foldKey(chromeAt), '1'); document.body.classList.add('folded'); tools(); }
+      return; }
+    if (e.target.closest('[data-fold]') && NARROW() && document.body.classList.contains('folded')) {      // the first menu is about to open: the second folds
+      const kind = document.querySelector('.tasks') ? 'tasks' : document.querySelector('.mcols') ? 'messages' : ''; if (kind && !fold2(kind)) fold2Set(kind, true);
+    }
+  }, true);
   function chrome(name) {
     const hrefOf = e => e[0].startsWith('/') ? e[0] : urlOf(e[0]);
     const cur = e => e[0] === name ? ' aria-current="page"' : '';

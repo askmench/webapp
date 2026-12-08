@@ -1635,20 +1635,30 @@ const api = {
     aiSetMemo = { key: beat.v, sets };
     return sets;
   },
-  aiThreadSql: `WITH asks AS (SELECT p.id FROM mench.posts p WHERE p.creator = $1 AND (
-        EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.user_in = ANY($2::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL)
-        OR EXISTS (SELECT 1 FROM mench.links l JOIN mench.posts o ON o.id = l.post_out WHERE l.post_in = p.id AND l.type = ANY($3::bigint[]) AND l.user_in IS NULL AND o.creator = ANY($2::bigint[])))
-      AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = p.id AND x.type = $4 AND x.user_in <> $1 AND x.user_in <> ALL($2::bigint[]) AND x.user_out IS NULL AND x.post_out IS NULL)),
-    answers AS (SELECT DISTINCT r.id FROM mench.posts r JOIN mench.links l ON l.post_in = r.id AND l.type = ANY($3::bigint[]) AND l.user_in IS NULL JOIN mench.posts o ON o.id = l.post_out AND o.creator = $1
-      WHERE r.creator = ANY($2::bigint[]) AND NOT EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = r.id AND t.user_in = $5 AND t.user_out IS NULL AND t.post_out IS NULL)),
-    thread AS (SELECT id FROM asks UNION SELECT id FROM answers)`,
-  async aiThreadArgs(me, set) { return [me.id, set.ids, [31834, 42337, 1734047], NAMED, (await born.idOf(q, 'Translation')) || 0]; },
+  // The posts of a member's talk with AI apps, with the AI user each is to or from: what they asked (a post of theirs that
+  // references an app or a version, or answers a post one wrote) and what was answered them. Read from the links, by
+  // index, for every app at once. A post that names another person with ;@ belongs to that chat instead; translations are not talk.
+  aiPairsSql: `WITH asks AS (
+        SELECT l.post_in AS id, l.user_in AS who FROM mench.links l JOIN mench.posts p ON p.id = l.post_in AND p.creator = $1
+          WHERE l.user_in = ANY($2::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL
+        UNION SELECT l.post_in, o.creator FROM mench.posts o JOIN mench.links l ON l.post_out = o.id AND l.type = ANY($3::bigint[]) AND l.user_in IS NULL JOIN mench.posts p ON p.id = l.post_in AND p.creator = $1
+          WHERE o.creator = ANY($2::bigint[])),
+      answers AS (SELECT r.id, r.creator AS who FROM mench.posts r JOIN mench.links l ON l.post_in = r.id AND l.type = ANY($3::bigint[]) AND l.user_in IS NULL JOIN mench.posts o ON o.id = l.post_out AND o.creator = $1
+          WHERE r.creator = ANY($2::bigint[]) AND NOT EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = r.id AND t.user_in = $5 AND t.user_out IS NULL AND t.post_out IS NULL)),
+      pairs AS (SELECT id, who FROM asks UNION SELECT id, who FROM answers)
+    SELECT x.id, x.who FROM pairs x WHERE NOT EXISTS (SELECT 1 FROM mench.links n WHERE n.post_in = x.id AND n.type = $4 AND n.user_in <> $1 AND n.user_out IS NULL AND n.post_out IS NULL AND NOT (n.user_in = ANY($2::bigint[])))`,
+  async aiPairs(me) {
+    const sets = await api.aiSets(), all = sets.flatMap(x => x.ids), appOf = new Map();
+    for (const x of sets) for (const id of x.ids) appOf.set(Number(id), x);
+    if (!all.length) return { sets, byApp: new Map() };
+    const rows = await q(api.aiPairsSql, [me.id, all, [31834, 42337, 1734047], NAMED, (await born.idOf(q, 'Translation')) || 0]);
+    const byApp = new Map();
+    for (const r of rows) { const set = appOf.get(Number(r.who)); if (!set) continue; if (!byApp.has(set.app.id)) byApp.set(set.app.id, new Set()); byApp.get(set.app.id).add(Number(r.id)); }
+    return { sets, byApp };
+  },
   async aiThreads(me) {
-    const out = [];
-    for (const set of await api.aiSets()) {
-      const [r] = await q(`${api.aiThreadSql} SELECT max(id) AS last, count(*)::int AS n FROM thread`, await api.aiThreadArgs(me, set));
-      if (r && r.last) out.push({ set, last: r.last, n: r.n });
-    }
+    const { sets, byApp } = await api.aiPairs(me), out = [];
+    for (const set of sets) { const ids = byApp.get(set.app.id); if (ids && ids.size) out.push({ set, last: Math.max(...ids), n: ids.size }); }
     if (!out.length) return [];
     const cards = new Map((await present(await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($1)`, [out.map(x => x.last)]))).map(c => [String(c.id), c]));
     return out.map(x => { const c = cards.get(String(x.last)); return { app: x.set.app, count: x.n, last: c ? { hashtag: c.hashtag, by: c.author.handle, time: c.time, text: messageText(c), files: (c.files || []).length } : null }; });
@@ -1657,8 +1667,8 @@ const api = {
     if (!me) return null;
     const set = (await api.aiSets()).find(x => x.app.handle.toLowerCase() === String(handle || '').replace(/^@/, '').toLowerCase());
     if (!set) return { missing: [handle] };
-    const PER = 40, at = /^\d{1,18}$/.test(before || '') ? before : null, args = await api.aiThreadArgs(me, set);
-    const rows = await q(`${api.aiThreadSql} SELECT ${CARD}, (${OPEN.replace('$L', '$6')}) AS open FROM mench.posts p WHERE p.id IN (SELECT id FROM thread)${at ? ' AND p.id < $7' : ''} ORDER BY p.id DESC LIMIT ${PER + 1}`, [...args, LIMITS, ...(at ? [at] : [])]);
+    const PER = 40, at = /^\d{1,18}$/.test(before || '') ? before : null, mineIds = [...((await api.aiPairs(me)).byApp.get(set.app.id) || [])];
+    const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE p.id = ANY($1::bigint[])${at ? ' AND p.id < $3' : ''} ORDER BY p.id DESC LIMIT ${PER + 1}`, [mineIds, LIMITS, ...(at ? [at] : [])]);
     const page = rows.slice(0, PER), open = new Map(page.map(r => [String(r.id), !!r.open])), cards = (await present(page)).reverse();
     const connected = !!(await ai.mine(me).catch(() => [])).find(a => Number(a.id) === set.app.id);
     return { app: set.app, me: me.id, connected,
