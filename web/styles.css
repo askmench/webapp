@@ -1864,3 +1864,22 @@ body.full .main { border: 0; max-width: none; }
 .mcols.f2 .mside .chats a { justify-content: center; padding: 10px 6px; }
 .mcols.f2 .chatav.many .av:nth-child(2) { display: none; }
 @media (max-width: 690px) { .f2btn { display: none !important; } .tasks.f2, .mcols.f2 { grid-template-columns: minmax(0, 1fr); } .tasks.f2 .tside a > span:not(.wsi) { display: inline; } .tasks.f2 .tside a { width: auto; } .tasks.f2 .tside a > b { position: static; background: none; border: 0; } }
+
+/* ---------- a task in two lines (Shervin, 8 December): the check and the title across the first, the rest beneath ---------- */
+.tmain .trow { display: grid; grid-template-columns: 30px minmax(0, 1fr) 30px; grid-template-areas: "c t m" ". i i"; row-gap: 5px; column-gap: 10px; align-items: center; padding: 10px 12px 10px 16px; }
+.tmain .trow > .tchk { grid-area: c; grid-row: 1; align-self: center; }
+.tmain .trow > .tt { grid-area: t; min-width: 0; }
+.tmain .trow > .tt > a { white-space: normal; }
+.tmain .trow > .trdots { grid-area: m; position: static; margin: 0; }
+.tmain .trow .tsub { display: none; }
+.tmain .trow > .tinfo { grid-area: i; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; font-size: 13.5px; color: var(--muted); }
+.tmain .trow > .tinfo > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; grid-column: auto; grid-row: auto; }
+.tmain .trow > .tinfo .tcell { display: inline-flex; align-items: center; gap: 5px; width: auto; max-width: 240px; padding: 2px 6px; margin-left: -6px; border-radius: 7px; }
+.tmain .trow > .tinfo > span:has(> .tcell.none) { display: none; }      /* a field with nothing in it is set in the task's window, or its ⋯ */
+.tmain .trow > .tinfo .tcell span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tmain .trow > .tinfo .tlab { font-size: 12.5px; }
+.tmain .trow > .tinfo .tkey { color: var(--muted); }
+.tmain .trow > .tinfo .tkey .ic, .tmain .trow > .tinfo .tkey i { width: 12px; height: 12px; font-size: 12px; }
+.tmain .trow > .tinfo .late { color: var(--red); }
+.tmain .trow > .tinfo .tstate { padding: 3px 9px 3px 7px; font-size: 12px; }
+.tmain .trow > .tinfo > span.show:has(> .tcell) { display: inline-flex; }

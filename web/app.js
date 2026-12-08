@@ -357,7 +357,7 @@
       : what === 'people' ? (wide ? '<span class="tfolk">' + t.people.map(u => '<span>' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></span>').join('') + '</span>' : peopleOf(t.people))
       : t[what] ? '<time datetime="' + esc(t[what]) + '" title="' + esc(t[what]) + '">' + esc(dueLabel(t[what])) + '</time>' + (wide ? '<small class="dim">' + esc(t[what]) + '</small>' : '') : '';
     const cls = 'tcell f-' + what + (late ? ' late' : '') + (inner ? '' : ' none') + (wide ? ' wide' : '');
-    const blank = (icon('plus') || '+') + (wide ? '<span>' + (what === 'workspace' ? 'Choose one' : what === 'people' ? 'Add people' : 'Set a date') + '</span>' : '');
+    const blank = (icon('plus') || '+') + (wide ? '<span>' + (what === 'workspace' ? 'Choose one' : what === 'people' ? 'Add people' : 'Set a date') + '</span>' : '<span class="tlab">' + esc(T_FIELD[what]()) + '</span>');
     return t.edit ? '<button type="button" class="' + cls + '" data-tfield="' + what + '" data-task="' + esc(t.hashtag) + '" aria-haspopup="dialog" aria-expanded="false" aria-label="' + esc(T_FIELD[what]() + ': change') + '" title="' + esc(T_FIELD[what]()) + '">' + (inner || blank) + '</button>'
       : '<span class="' + cls + '">' + inner + '</span>';
   }
@@ -369,14 +369,17 @@
         + (t.private ? '<small class="tlock" title="Private">' + icon('lock') + '<span class="vh">Private</span></small>' : '')
         + (t.steps ? '<small class="tprog' + (t.steps[0] === t.steps[1] ? ' all' : '') + '" title="Steps checked off">' + icon('list-check') + t.steps[0] + '/' + t.steps[1] + '</small>' : '')
         + (t.under ? '<small class="tpar" title="A step of this task">↳ <a href="' + esc(taskHref(t.under.hashtag)) + '" data-topen="' + esc(t.under.hashtag) + '">' + esc(t.under.title || '#' + t.under.hashtag) + '</a></small>' : '')
-        + '<small class="tsub">' + (t.workspace ? wsIcon(t.workspace) + esc(t.workspace.name) : '') + '</small></span>'
-      + '<span class="tw">' + fieldCell(t, 'workspace') + '</span>'
-      + '<span class="tp">' + fieldCell(t, 'people') + '</span>'
-      + '<span class="tsa">' + fieldCell(t, 'start') + '</span>'
-      + '<span class="td">' + fieldCell(t, 'due', late) + '</span>'
-      + '<span class="tti">' + timeChip(t) + '</span>'
+        + '</span>'
+      // two lines (Shervin, 8 December): the check and the title across the whole first, everything else on the second
+      + '<button type="button" class="tdots trdots" data-trowmenu="' + esc(t.hashtag) + '" aria-haspopup="menu" aria-expanded="false" aria-label="More for ' + esc(t.title || '#' + t.hashtag) + '">' + icon('ellipsis-h') + '</button>'
+      + '<div class="tinfo">'
       + '<span class="ts">' + stateBtn(t, t.hashtag) + '</span>'
-      + '<button type="button" class="tdots trdots" data-trowmenu="' + esc(t.hashtag) + '" aria-haspopup="menu" aria-expanded="false" aria-label="More for ' + esc(t.title || '#' + t.hashtag) + '">' + icon('ellipsis-h') + '</button></li>';
+      + (t.workspace || t.edit ? '<span class="tw">' + fieldCell(t, 'workspace') + '</span>' : '')
+      + '<span class="tp">' + fieldCell(t, 'people') + '</span>'
+      + (t.start || t.edit ? '<span class="tsa" title="' + esc(T_FIELD.start()) + '">' + (t.start ? '<span class="tkey">' + pic('StartAfter', 'clock') + '</span>' : '') + fieldCell(t, 'start') + '</span>' : '')
+      + (t.due || t.edit ? '<span class="td" title="' + esc(T_FIELD.due()) + '">' + (t.due ? '<span class="tkey">' + pic('DueDate', 'calendar') + '</span>' : '') + fieldCell(t, 'due', late) + '</span>' : '')
+      + (t.tracked ? '<span class="tti">' + timeChip(t) + '</span>' : '')
+      + '</div></li>';
   }
   // the way in: a box written like a post, that grows with its lines. What stands under it is drawn by taskAddSync.
   function taskAdd() {
@@ -423,7 +426,7 @@
     const latest = (a, b) => String(b.stateAt || '').localeCompare(String(a.stateAt || ''));
     const groups = shelf ? section('arc', W('ArchivedTasks') || 'Archived', shown.slice().sort(latest)) : closed ? section('back', 'Taken back', shown.filter(t => !taskClosed(t)).sort(latest)) + section('fin', W('Finished'), shown.filter(t => t.state === 'Finished').sort(latest)) + section('can', W('Cancelled'), shown.filter(t => t.state === 'Cancelled').sort(latest))
       : T_GROUPS.map(([key, label]) => section(key, label, shown.filter(t => taskGroup(t) === key).sort(byDue))).join('');
-    const columns = '<div class="thead" aria-hidden="true"><span></span><span>Task</span><span class="tw">' + esc(name) + '</span><span class="tp">People</span><span class="tsa">' + esc(W('StartAfter')) + '</span><span class="td">' + esc(W('DueDate')) + '</span><span class="tti">' + esc(W('TimeTracking')) + '</span><span class="ts">' + esc(W('TaskStatus')) + '</span></div>';
+    const columns = '', columnsWere = '<div class="thead" aria-hidden="true"><span></span><span>Task</span><span class="tw">' + esc(name) + '</span><span class="tp">People</span><span class="tsa">' + esc(W('StartAfter')) + '</span><span class="td">' + esc(W('DueDate')) + '</span><span class="tti">' + esc(W('TimeTracking')) + '</span><span class="ts">' + esc(W('TaskStatus')) + '</span></div>';
     const none = shelf ? empty('Nothing archived', 'A task or a workspace put away shows here, and can be brought back.') : closed ? empty('Nothing here yet', 'A task shows here once it is ' + W('Finished').toLowerCase() + ' or ' + W('Cancelled').toLowerCase() + ', the latest first.')
       : all.length ? empty('Nothing left to do', 'Every task here is ' + W('Finished').toLowerCase() + ' or ' + W('Cancelled').toLowerCase() + '. They are under ' + W('CompletedTasks') + '.')
       : empty(cur ? 'No tasks in ' + cur.name + ' yet' : 'No tasks yet', 'Write one above. A task is a post that references @' + H('todo') + ': it is listed here when you wrote it, when it names you, or when it is in one of your ' + name.toLowerCase() + 's.');
@@ -616,7 +619,11 @@
     if (m.tag) {
       const t = taskOf(m.tag), tag = m.tag;
       if (what === 'edit') return composer({ edit: tag });
-      if (what === 'workspace') { const cell = document.querySelector('.trow[data-task="' + CSS.escape(tag) + '"] [data-tfield="workspace"]'); if (cell) return taskPop(cell); return toast('Only its author changes this task'); }
+      if (['workspace', 'people', 'due', 'start'].includes(what)) {            // a field with nothing in it is not shown on the row: it shows while it is being set
+        const cell = document.querySelector('.trow[data-task="' + CSS.escape(tag) + '"] [data-tfield="' + what + '"]');
+        if (!cell) return toast('Only its author changes this task');
+        cell.parentElement.classList.add('show'); return taskPop(cell);
+      }
       if (what === 'duplicate') { const r = await post('/api/tasks/duplicate', { task: tag }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again'); toast('Duplicated', taskHref(r.hashtag), '#' + r.hashtag); return taskAfter(); }
       if (what === 'archive' || what === 'unarchive') { const r = await post('/api/tasks/archive', { task: tag, on: what === 'archive' }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again'); toast(what === 'archive' ? 'Archived' : 'Back in its list'); return taskAfter(); }
       if (what === 'delete') return act('removePost', { k: 'post', post: tag, mine: !!(t && t.mine) });
@@ -639,6 +646,7 @@
     if (rb) { e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === rb) return taskMenuClose();
       const t = taskOf(rb.dataset.trowmenu); if (!t) return;
       return dotsMenu(rb, [t.edit && ['edit', pic('IdeaEditor', 'feather'), 'Edit task'], ['duplicate', icon('plus'), 'Duplicate'], t.edit && ['workspace', wsIcon({ cover: 'far fa-folder-open', name: '' }), t.workspace ? 'Change ' + W('workspace').toLowerCase() : 'Set ' + W('workspace').toLowerCase()],
+        t.edit && ['people', icon('user'), 'People'], t.edit && ['due', pic('DueDate', 'calendar'), (t.due ? 'Change ' : 'Set ') + W('DueDate').toLowerCase()], t.edit && ['start', pic('StartAfter', 'clock'), (t.start ? 'Change ' : 'Set ') + W('StartAfter').toLowerCase()],
         t.on && (t.archived ? ['unarchive', pic('ArchivedTasks', 'box-archive'), 'Bring back'] : ['archive', pic('ArchivedTasks', 'box-archive'), 'Archive']), (t.mine || (ME && ME.admin)) && ['delete', icon('times'), 'Delete', true]]); }
     if (wb) { e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === wb) return taskMenuClose();
       const w = wsBy(wb.dataset.twsmenu); if (!w) return;
