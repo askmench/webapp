@@ -35,7 +35,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
 
   // the users this app reads, found by the handles they were born with (registry.js writes them), so renaming one moves nothing
   async function ids() {
-    const got = await idsOf(q, ['todo', 'workspace', 'DueDate', ...STATES]);
+    const want = ['todo', 'workspace', 'DueDate', ...STATES], got = await idsOf(q, want);
+    const missing = want.map(h => h.toLowerCase()).filter(h => !got[h]);
+    if (missing.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.users WHERE lower(handle) = ANY($1) GROUP BY 1`, [missing])) got[r.h] = Number(r.id);      // a user written by hand (Shervin made @workspace himself) is found by the handle it has today
     const k = { todo: got.todo, workspace: got.workspace, due: got.duedate, state: {} };
     for (const s of STATES) k.state[s] = got[s.toLowerCase()];
     if (!k.todo || !k.workspace || !k.due || STATES.some(s => !k.state[s])) return null;
