@@ -135,9 +135,23 @@ const USAGE = [
   { handle: 'Finished', name: 'Finished', cover: 'far fa-circle-check', by: 'Shervin',
     bio: 'The task is done. On a step of a task, the step is checked off.', under: [['TaskStatus', 3], ['Views', 22]] },
   { handle: 'Cancelled', name: 'Cancelled', cover: 'far fa-circle-xmark', by: 'Shervin', bio: 'The task was called off: it will not be done.', under: [['TaskStatus', 4], ['Views', 23]] },
+  // Asked for by Shervin on 7 December, late: when a task may be started, and the time spent on it. A stretch of time is a
+  // user of its own under @TimeTracking; @TimeTracked is the one type of link that says what it belongs to (the task, the
+  // member, the workspace); @TimeStarted and @TimeEnded carry when it began and ended. @TimeTracked starts among the hidden
+  // types, as visits and saves are: unlink it from @HiddenTransaction to open it.
+  { handle: 'StartAfter', name: 'Start After', cover: 'far fa-calendar-plus', by: 'Shervin',
+    bio: 'When a task may be started: not before this. A task references @StartAfter with the date after it, as in @StartAfter 2026-12-24. Left out, the task can be started any time.', under: [['todo', 2], 'Date', 'DynamicInputField'] },
+  { handle: 'TimeTracking', name: 'Time Tracking', cover: 'far fa-stopwatch', by: 'Shervin',
+    bio: 'The time spent on tasks. Every stretch of time a member spent on a task is a user placed under @TimeTracking, written by that member: started when they set the task to Working, ended when the task leaves Working, or written whole by hand.', under: [['todo', 4]] },
+  { handle: 'TimeTracked', name: 'Time Tracked', cover: 'far fa-stopwatch', by: 'Shervin',
+    bio: 'What a stretch of tracked time belongs to: written from the stretch at its task, from the member to the stretch, and from the workspace of the task to the stretch.', under: [['Views', 24], 'HiddenTransaction'] },
+  { handle: 'TimeStarted', name: 'Time Started', cover: 'far fa-play', by: 'Shervin', bio: 'When a stretch of tracked time began: the value of its link under @TimeStarted.', under: ['Date'] },
+  { handle: 'TimeEnded', name: 'Time Ended', cover: 'far fa-stop', by: 'Shervin', bio: 'When a stretch of tracked time ended: the value of its link under @TimeEnded. A stretch with none is still running.', under: ['Date'] },
   { handle: 'tasks', name: 'Tasks', cover: 'far fa-list-check', by: 'Shervin',
     bio: 'Your tasks: every post that references @todo and you, or a workspace of yours, by when it is due. Open one for its steps, its comments and its history.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  { handle: 'PendingTasks', name: 'TODO', cover: 'far fa-list-check', by: 'Shervin', bio: 'The tasks still to do: Pending and Working.', under: [['tasks', 1]] },
+  { handle: 'CompletedTasks', name: 'DONE', cover: 'far fa-circle-check', by: 'Shervin', bio: 'The tasks that are done with, the latest first: Finished, and Cancelled.', under: [['tasks', 2]] },
   { handle: 'Translation', name: 'Translation', cover: 'far fa-language',
     bio: 'A post put into another language by an AI, with the key of the member who asked for it. It replies to the post it translates and references this user; its own language is referenced as on any post.' },
   { handle: 'InputPrice', name: 'Input Price', cover: 'far fa-tag',

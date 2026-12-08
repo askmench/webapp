@@ -21,6 +21,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `pass.js` | A pass: how an app that runs beside Mench (a site's own dashboard) signs a member in through Mench, with no password of its own. |
 | `mail.js` | Who an email is from: the address each site keeps for itself on the ledger, and the default when Amazon SES has not verified it. |
 | `registry.js` | The few users the platform writes for itself, once, when the ledger has never held them. |
+| `tasks.js` | The task manager: a task is a post that references `@todo`. Its lists, its steps as a tree of tasks, its states, the time spent on it, its workspaces, and the changes one press makes to its fields. |
 | `publish.js` | Writing a post on the real ledger: reads what a member typed, turns every name into an id, and appends one post chain and one link chain per reference. What each prefix means is read from the ledger's own type tree. |
 | `server.js` | The web server, with no framework: one process answers for many domains, serves the app, signs members in, publishes posts and reads the ledger's caches. |
 | `genie/` | Genie's dashboard, a second app beside Mench that reads the same ledger and signs its readers in through Mench. It has its own README. |
@@ -95,6 +96,39 @@ A new post, a reply and a change to a post are written in a window that opens ov
 - **Views.** A post in the feed is a card like any other: when at least half of it is on screen, a member's View Post is written (once per half hour per post), the same chain a post's own page and a walk write. A post's Views add up wherever it was seen.
 
 `GET /api/timeline` is what the page reads: `tab=` (a list's handle), `seed=` and `before=` for the batches that follow.
+
+## Tasks
+
+`/tasks` is the app `@tasks`, for members: in the menu above Apps, and among the featured apps. A task is a post that references `@todo`. Everything about it is on the ledger, as references in its text or as links, so a task can be read, written and changed like any other post.
+
+- **Two lists, then the workspaces.** `@PendingTasks` and `@CompletedTasks`, placed under `@tasks`, are shown under the names the ledger gives them (TODO and DONE). TODO holds what is Pending or Working, in groups by when it is due. DONE holds what is Finished or Cancelled, the latest first. A workspace opens its own TODO and DONE.
+- **A check can be taken back.** A task checked off stays in TODO, checked and struck through, until the page is loaded again, so a second press undoes it. A task taken back in DONE stays there the same way.
+- **Adding a task** is one box, written the way a post is: the title on the first line, and the box grows with every line after it. Under it stands one question, which workspace, until the task names one: choosing writes `@Workspace` into the task and the question goes. `@` puts someone on the task (the people of its workspace are offered first, and each is also one press under the box), `#` names a step, and `@DueDate 2026-12-31 17:00` says when it is due (the Due Date button opens a calendar and writes that line). Ctrl or ⌘ with Enter adds it. Written in a workspace's own list, it goes into that workspace.
+- **Its fields** are changed with one press on them, in the list and in the task's window alike, by its author (or an administrator, when the task is not private). Each change is an edit of the post's own lines.
+
+| Field | On the ledger | The press opens |
+|---|---|---|
+| Workspace | a reference to a user placed under `@workspace` | the member's workspaces |
+| People | references to members: who the task is given to. A task that names nobody is its author's | the people on it, the people of its workspace, and a search of every member |
+| Start After | the value of its link to `@StartAfter`: a day, with an hour if wanted | a calendar, with no day chosen |
+| Due Date | the value of its link to `@DueDate` | a calendar on this month, with today chosen |
+| Status | a link of one of the four types under `@TaskStatus`, written by whoever set it; the one before is voided | Pending, Working, Finished, Cancelled |
+
+- **Only a member moves a task.** A task is Pending until someone sets it otherwise. Checking off its steps shows how far it is and changes nothing else.
+- **Steps make a tree.** Every `#hashtag` a task references is a step of it, and so is what those lead to. A step that is a plain post is checked off in the task, so one post can serve many tasks as a template, each with checks of its own. A step that is itself a task has the one state it has as a task, wherever it is a step, and what it leads to are its own steps. A hashtag nobody has yet, written in a task, starts as a task of its own in the same workspace and behind the same limits. **A task is finished after its steps**: while one of them is Pending or Working it cannot be set to Finished (a Cancelled step is out of the way). A step taken back in a finished task takes the task back to Pending.
+- **Time.** Setting a task to Working starts the member's clock on it, and nothing else does. Any other state stops every clock running on it. A member is on one clock at a time: starting a second task asks whether to switch (the first goes back to Pending) or to stay. Each stretch is a user of its own, placed under `@TimeTracking` and written by the member, with links of the type `@TimeTracked` from the stretch at its task, from the member to the stretch and from the task's workspace to the stretch, and with its beginning and end as the values of its links under `@TimeStarted` and `@TimeEnded`. A stretch can also be written whole by hand, and removed by whoever wrote it or an administrator, after being asked once more. The list shows each task's total, and a beating dot where a clock runs (red for the reader's own). The task's window lists every stretch, the total for each member, and the total with the tasks among its steps.
+- **Workspaces.** A member makes one from the list; it is a user placed under `@workspace`, with its members placed under it. Its maker changes its name and its picture (an emoji or a photo) in the User Editor, as they would their own, and adds and removes its members.
+- **Private.** One press before adding: every member and workspace named on a line of its own is written `;@`, the author too, so the task is sealed and opened only by them. Its comments keep the same limits, and so do the steps it starts.
+
+| Address | What it does |
+|---|---|
+| `GET /api/tasks` | the member's tasks and workspaces |
+| `GET /api/tasks/hashtag` | one task: fields, steps, time, comments, history |
+| `POST /api/tasks` `{ text, workspace?, private?, under? }` | a new task. `under` makes it a step of another task |
+| `POST /api/tasks/state` `{ task, step?, state, switch? }` | sets a state. Answers `open` when steps are still open, `busy` when the member's clock runs elsewhere |
+| `POST /api/tasks/edit` `{ task, workspace?, people?, due?, start?, addStep? }` | one or more fields |
+| `POST /api/tasks/time` `{ task, start, end }` or `{ remove, confirm }` | a stretch written by hand, or one removed |
+| `POST /api/tasks/comment`, `/workspace`, `/member` | a comment, a new workspace, a member of one |
 
 ## The ledger page
 

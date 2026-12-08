@@ -7,7 +7,7 @@
 //
 // Who may do what, until superpowers are read from the ledger:
 //   an administrator ........ everything here
-//   a member ................ their own name, handle, picture and words
+//   a member ................ their own name, handle, picture and words, and those of a workspace they made (`owns`)
 //   a post's author ......... removing their own post
 // A post's references to users and to other posts are not changed here: they are written in its text, and the text is
 // where they are changed (the Post Editor).
@@ -40,7 +40,7 @@ const isEmoji = c => c.length <= 16 && !/[\w<>&"'\s]/.test(c);
 const line = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const N = Number;
 
-module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () => false, sourceOf = null }) => {
+module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false }) => {
   const { Say } = pub;
   class Refuse extends Say {}                                // not theirs to do: answered as 403 rather than 400
   const admin = me => { if (!me || !me.admin) throw new Refuse('Only an administrator can do that'); };
@@ -116,7 +116,7 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
     if (!me) throw new Refuse('Sign in first');
     const u = await findUser(q, ref);
     if (!u) return null;
-    const own = me.id === N(u.id);
+    const own = me.id === N(u.id) || (!me.admin && await owns(me, u));
     if (!me.admin && !own) throw new Refuse('Only an administrator can change another user');
     const out = { user: { id: N(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', own, pictures: !!me.admin }, link: null };
     if (me.admin && /^\d{1,18}$/.test(String(linkId || ''))) {
@@ -204,7 +204,7 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
     const saved = await write(async run => {
       const [u] = await run(`SELECT id, version, handle, name, cover, bio, creator FROM mench.users WHERE id = $1`, [String(id)]);
       if (!u) throw new Say('That user no longer exists');
-      const own = me.id === N(u.id);
+      const own = me.id === N(u.id) || (!me.admin && await owns(me, u));
       if (!me.admin && !own) throw new Refuse('Only an administrator can change another user');
       const was = { handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '' };
       if (!(await coverOk(typed.cover, me, was.cover))) throw new Say(me.admin ? 'A picture is an emoji, an icon such as "far fa-user", a photo you send, or the https address of an image' : 'A picture is an emoji or an icon such as "far fa-user"');

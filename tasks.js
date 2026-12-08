@@ -1,22 +1,30 @@
 // The task manager (the app @tasks), asked for by Shervin on 7 December 2026.
 //
 // A task is a post that references @todo. Nothing else makes it one, and nothing about it is kept off the ledger:
-//   its people      the members it references (@Name, or ;@Name when it is private), with its author always among them
+//   its people      the members it references (@Name, or ;@Name when it is private): who it is given to. A task that
+//                   references nobody is its author's. Its author may always change it, on it or not.
 //   its workspace   a user it references that is placed under @workspace: a group of tasks
-//   when it is due  the value of its link to @DueDate, written in the post as "@DueDate 2026-12-31"
-//   its steps       the posts it leads to, and the posts those lead to: a template of steps is a post like any other,
-//                   and every task that references it walks the same steps with checks of its own
+//   when it is due  the value of its link to @DueDate, written in the post as "@DueDate 2026-12-31" or, with an hour,
+//                   "@DueDate 2026-12-31 17:00". @StartAfter is written the same way: the task is not to be started before it
+//   its time        every stretch of time a member spent on it is a user of its own, placed under @TimeTracking: see
+//                   "time tracked" below
+//   its steps       the posts it leads to (every #hashtag it references), and the posts those lead to. A step that is a
+//                   plain post is checked off in the task, so a template of steps is a post like any other and every
+//                   task that references it walks the same steps with checks of its own. A step that is itself a task
+//                   is one step of the task above it, with the one state it has as a task: so tasks that reference
+//                   tasks are a tree, and what such a step leads to are its own steps. A task is Finished after its
+//                   steps: while one of them is still Pending or Working, it cannot be.
 //   its state       a link of one of the four types under @TaskStatus (Pending, Working, Finished, Cancelled), written by
 //                   the member who set it: from them, at the post (the task, or one of its steps), in the task. Setting
 //                   another voids the one before, so every change stays on the ledger, with who made it and when.
-//                   A task with no state yet is Pending. A step is checked off when it is Finished; checking it off again
-//                   writes Pending.
+//                   A task with no state yet is Pending, and only a member moves it: nothing moves a task by itself.
+//                   A step is checked off when it is Finished; checking it off again writes Pending.
 //   its comments    the posts that answer it (Public Reply, Community Notes, Private Reply)
 // A task is private when it carries a limit, as every post with a limit is: sealed, and opened only by its author and the
 // people its limits name (;@me makes it private to its author alone). Its comments carry the same limits.
 'use strict';
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, openSealed, seal, freeHandle, idsOf, social, wake, ACTIVE }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, openSealed, seal, freeHandle, idsOf, social, wake, ACTIVE, source }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   const N = Number;
@@ -32,15 +40,28 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
   const handleOf = s => String(s || '').trim().replace(/^[;:_]?@/, '');
   const may = (r, me) => !!r && (r.open || N(r.creator) === me.id || r.granted);      // open to all, written by them, or naming them
   const isOpen = at => OPEN.replace('$L', at);
+  const MARKS = ['', ';', ':', '_'];                                // the marks that put a member or a workspace on a post: @ ;@ :@ _@
+  const LIMIT_MARKS = [';', ':', '_'];                              // the ones that also close the post to everyone else
+  // a line that is one reference to a user, with whatever follows it: "@DueDate 2026-12-31", ";@Name"
+  const refOf = line => { const m = /^\s*([;:_.,!+|~^*-]?)@([A-Za-z0-9_.]+)(?:[ \t]+(.*))?\s*$/.exec(line); return m ? { mark: m[1], handle: m[2].toLowerCase(), rest: (m[3] || '').trim() } : null; };
+  const bareRef = line => /^\s*[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9_.]+\s*$/.test(line);      // a line that is a reference and nothing else
+  // whether a text names a user anywhere, on a line of its own or among its words
+  const namedIn = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[;:_]?@' + h.replace(/[.]/g, '[.]') + '(?![A-Za-z0-9_])', 'im').test(text);
+  const handlesIn = text => new Set([...String(text).matchAll(/(?:^|[^A-Za-z0-9_.])[;:_]?@([A-Za-z0-9_.]+)/gm)].map(m => m[1].replace(/[._]+$/, '').toLowerCase()));
+  const MEMBER = `EXISTS (SELECT 1 FROM mench.links a WHERE a.type = ${INCLUDE} AND a.user_in = ${N(ACTIVE)} AND a.user_out = u.id AND a.post_in IS NULL AND a.post_out IS NULL)`;
+  const wordsOf = h => String(h).replace(/([a-z0-9])([A-Z])/g, '$1 $2');      // a hashtag read as words: DesignHomepage → Design Homepage
 
   // the users this app reads, found by the handles they were born with (registry.js writes them), so renaming one moves nothing
   async function ids() {
-    const want = ['todo', 'workspace', 'DueDate', ...STATES], got = await idsOf(q, want);
+    const want = ['todo', 'workspace', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded'], got = await idsOf(q, want);
     const missing = want.map(h => h.toLowerCase()).filter(h => !got[h]);
     if (missing.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.users WHERE lower(handle) = ANY($1) GROUP BY 1`, [missing])) got[r.h] = Number(r.id);      // a user written by hand (Shervin made @workspace himself) is found by the handle it has today
     const k = { todo: got.todo, workspace: got.workspace, due: got.duedate, state: {} };
     for (const s of STATES) k.state[s] = got[s.toLowerCase()];
     if (!k.todo || !k.workspace || !k.due || STATES.some(s => !k.state[s])) return null;
+    // the newer ones: a ledger that does not hold them yet (the registry writes them at the next start) simply goes without
+    k.start = got.startafter || 0;
+    k.time = got.timetracking && got.timetracked && got.timestarted && got.timeended ? { list: got.timetracking, link: got.timetracked, from: got.timestarted, to: got.timeended } : null;
     k.stateIds = STATES.map(s => k.state[s]);
     k.stateOf = new Map(STATES.map(s => [k.state[s], s]));
     return k;
@@ -68,69 +89,158 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
       mine: N(r.creator) === me.id, follows: !!r.follows, member: !!r.member }]));
   }
 
-  // The steps of tasks: every post each leads to, level by level, each taken once, up to STEPS_MOST, and only those this
-  // member may open (a post behind a limit is left out with everything only it leads to). root id → [step ids], in order.
-  async function stepsOf(run, roots, me) {
-    const seen = new Map(roots.map(r => [String(r), [String(r)]])), front = new Map(roots.map(r => [String(r), [String(r)]]));
-    const opened = new Set(roots.map(String));
-    for (let level = 0; level < DEPTH; level++) {
-      const from = [...new Set([...front.values()].flat())];
-      if (!from.length) break;
-      const kids = new Map(), fresh = new Set();
+  // The steps of tasks. A task's steps are the posts it leads to and the posts those lead to, level by level, each taken
+  // once, up to STEPS_MOST, and only those this member may open (a post behind a limit is left out with everything only
+  // it leads to). A step that is itself a task is one step of the task above it and the walk ends there: what it leads to
+  // are its own steps, checked off in it.
+  //   root id → { list: [step ids, level by level], tasks: the steps that are tasks, kids: post → the steps under it }
+  async function stepsOf(run, roots, me, k) {
+    const own = new Map(roots.map(r => [String(r), { list: [], tasks: new Set(), kids: new Map() }]));
+    let front = new Map(roots.map(r => [String(r), [String(r)]]));
+    const opened = new Set(), isTask = new Map();
+    for (let level = 0; level < DEPTH && front.size; level++) {
+      const from = [...new Set([...front.values()].flat())], kids = new Map(), fresh = new Set();
       for (const e of await run(`SELECT post_in, post_out FROM mench.links WHERE type = $1 AND post_in = ANY($2::bigint[]) AND post_out IS NOT NULL AND user_in IS NULL AND user_out IS NULL ORDER BY num NULLS LAST, id`, [NEXT, from])) {
         const a = String(e.post_in), b = String(e.post_out);
         if (!kids.has(a)) kids.set(a, []);
-        kids.get(a).push(b);
-        if (!opened.has(b)) fresh.add(b);
+        if (!kids.get(a).includes(b)) kids.get(a).push(b);
+        if (!isTask.has(b)) fresh.add(b);
       }
-      if (fresh.size) for (const r of await run(`SELECT p.id, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE p.id = ANY($1::bigint[])`, [[...fresh], LIMITS, me.id]))
-        if (may(r, me)) opened.add(String(r.id));
+      if (fresh.size) {
+        for (const r of await run(`SELECT p.id, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE p.id = ANY($1::bigint[])`, [[...fresh], LIMITS, me.id]))
+          if (may(r, me)) opened.add(String(r.id));
+        const todo = new Set((await run(`SELECT DISTINCT post_in FROM mench.links WHERE user_in = $1 AND post_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [k.todo, [...fresh]])).map(r => String(r.post_in)));
+        for (const f of fresh) isTask.set(f, todo.has(f));
+      }
+      const next = new Map();
       for (const [root, nodes] of front) {
-        const list = seen.get(root), next = [];
-        for (const n of nodes) for (const c of kids.get(n) || []) if (opened.has(c) && !list.includes(c) && list.length <= STEPS_MOST) { list.push(c); next.push(c); }
-        front.set(root, next);
+        const o = own.get(root), on = [];
+        for (const n of nodes) for (const c of kids.get(n) || []) {
+          if (c === root || !opened.has(c) || o.list.includes(c) || o.list.length >= STEPS_MOST) continue;
+          o.list.push(c);
+          if (!o.kids.has(n)) o.kids.set(n, []);
+          o.kids.get(n).push(c);
+          if (isTask.get(c)) o.tasks.add(c); else on.push(c);
+        }
+        if (on.length) next.set(root, on);
       }
+      front = next;
     }
-    return new Map([...seen].map(([root, list]) => [root, list.slice(1)]));
+    return own;
   }
+  // The steps of one task as its window lists them: in the author's order, depth first, each with the task it is checked
+  // off in (`in`: the nearest task above it). A step that is a task is followed into its own steps, which are checked off
+  // in it; a task met again on the way down from itself is listed and not followed again.
+  async function walkSteps(run, rootId, me, k) {
+    const trees = new Map();
+    for (let level = [String(rootId)], depth = 0; level.length && depth < 12 && trees.size < 200; depth++) {
+      const next = [];
+      for (const [root, own] of await stepsOf(run, level, me, k)) { trees.set(root, own); for (const s of own.tasks) if (!trees.has(s) && !next.includes(s)) next.push(s); }
+      level = next.filter(s => !trees.has(s));
+    }
+    const out = [], onPath = new Set([String(rootId)]);
+    const walk = (ctx, node, depth) => {
+      const own = trees.get(ctx);
+      for (const c of (own && own.kids.get(node)) || []) {
+        if (out.length >= STEPS_MOST) return;
+        const sub = own.tasks.has(c);
+        out.push({ id: c, depth, in: ctx, task: sub });
+        if (!sub) walk(ctx, c, depth + 1);
+        else if (!onPath.has(c) && trees.has(c)) { onPath.add(c); walk(c, c, depth + 1); onPath.delete(c); }
+      }
+    };
+    walk(String(rootId), String(rootId), 1);
+    return out;
+  }
+  // the state of a step as a task counts it: its own when it is a task, the one it has in this task otherwise
+  const stepState = (states, taskId, stepId, sub) => (states.get(sub ? stepId + ':' + stepId : String(taskId) + ':' + stepId) || {}).state || 'Pending';
+  const isClosed = s => s === 'Finished' || s === 'Cancelled';
 
   // The live state of each post within each task: "task:post" → { state, link, by }
   async function statesOf(run, taskIds, k) {
     const out = new Map();
-    if (taskIds.length) for (const r of await run(`SELECT id, post_in, post_out, type, user_in FROM mench.links WHERE post_out = ANY($1::bigint[]) AND type = ANY($2::bigint[]) AND user_out IS NULL ORDER BY id`, [taskIds, k.stateIds]))
-      out.set(String(r.post_out) + ':' + String(r.post_in), { state: k.stateOf.get(N(r.type)), link: String(r.id), by: N(r.user_in) });
+    if (taskIds.length) for (const r of await run(`SELECT l.id, l.post_in, l.post_out, l.type, l.user_in, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS at FROM mench.links l WHERE l.post_out = ANY($1::bigint[]) AND l.type = ANY($2::bigint[]) AND l.user_out IS NULL ORDER BY l.id`, [taskIds, k.stateIds]))
+      out.set(String(r.post_out) + ':' + String(r.post_in), { state: k.stateOf.get(N(r.type)), link: String(r.id), by: N(r.user_in), at: r.at });
     return out;
   }
+
+  /* ---------- time tracked ----------
+     Every stretch of time a member spent on a task is a user of its own, written by that member and placed under
+     @TimeTracking. What it belongs to is said by links of one type, @TimeTracked: from the stretch at the task, from the
+     member to the stretch, and from the task's workspace to the stretch. When it began and when it ended are the values
+     of its links under @TimeStarted and @TimeEnded. A stretch with no end yet is running.
+     Setting a task to Working is what starts one, for the member who set it; the task leaving Working, whoever moves it,
+     ends every stretch running on it. A member has one stretch running at most. A stretch can also be written whole, by
+     hand, and taken away again by whoever wrote it (or an administrator): its links are voided, then the user itself. */
+  const STRETCH = k => `p.id, p.handle, p.version, p.creator, t.post_in AS task, s.value AS start, e.value AS "end"
+      FROM mench.links t JOIN mench.users p ON p.id = t.user_in
+      JOIN mench.links s ON s.type = ${INCLUDE} AND s.user_in = ${N(k.time.from)} AND s.user_out = p.id AND s.post_in IS NULL AND s.post_out IS NULL
+      LEFT JOIN mench.links e ON e.type = ${INCLUDE} AND e.user_in = ${N(k.time.to)} AND e.user_out = p.id AND e.post_in IS NULL AND e.post_out IS NULL
+      WHERE t.type = ${N(k.time.link)} AND t.post_in IS NOT NULL AND t.user_out IS NULL AND t.post_out IS NULL`;
+  const secondsOf = (start, end) => { const a = Date.parse(start), b = end ? Date.parse(end) : NaN; return isNaN(a) || isNaN(b) || b < a ? 0 : Math.round((b - a) / 1000); };
+  // every stretch on these tasks, oldest first
+  const stretchesOf = async (run, k, taskIds) => !k.time || !taskIds.length ? [] : run(`SELECT ${STRETCH(k)} AND t.post_in = ANY($1::bigint[]) ORDER BY p.id`, [taskIds]);
+  // the stretches of one member that are still running (one at most, unless something went wrong: all are returned)
+  const runningOf = async (run, k, memberId) => !k.time ? [] : run(`SELECT ${STRETCH(k)} AND e.id IS NULL
+      AND EXISTS (SELECT 1 FROM mench.links m WHERE m.type = ${N(k.time.link)} AND m.user_in = $1 AND m.user_out = p.id AND m.post_in IS NULL AND m.post_out IS NULL) ORDER BY p.id`, [memberId]);
+  // write one: the user, its place under @TimeTracking, whose it is, which workspace, when it began (and ended), and the task
+  async function writeStretch(run, site, me, k, task, start, end) {
+    const add = async (type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_post_in => $6, p_value => $7) AS id`, [site.id, me.id, type, c.user_in ?? null, c.user_out ?? null, c.post_in ?? null, c.value ?? null]))[0].id);
+    const handle = await freeHandle(run, 'Time ' + task.hashtag);
+    const id = await add(USER, { value: '@' + handle + '\nfar fa-stopwatch\nTime on #' + task.hashtag });
+    let chains = 5;
+    await add(INCLUDE, { user_in: k.time.list, user_out: id });
+    await add(k.time.link, { user_in: me.id, user_out: id });
+    const [ws] = await run(`SELECT r.user_in FROM mench.links r WHERE r.post_in = $1 AND r.type = ANY($2::bigint[]) AND r.user_out IS NULL AND r.post_out IS NULL
+        AND EXISTS (SELECT 1 FROM mench.links g WHERE g.type = $3 AND g.user_in = $4 AND g.user_out = r.user_in AND g.post_in IS NULL AND g.post_out IS NULL) ORDER BY r.num NULLS LAST, r.id LIMIT 1`, [task.id, ASSIGN, INCLUDE, k.workspace]);
+    if (ws) { await add(k.time.link, { user_in: N(ws.user_in), user_out: id }); chains++; }
+    await add(INCLUDE, { user_in: k.time.from, user_out: id, value: start });
+    if (end) { await add(INCLUDE, { user_in: k.time.to, user_out: id, value: end }); chains++; }
+    await add(k.time.link, { user_in: id, post_in: task.id });
+    return { handle, chains };
+  }
+  const endStretch = async (run, site, me, k, stretch, at) => { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, INCLUDE, k.time.to, stretch.id, at]); return 1; };
 
   // What a list of tasks shows: each as a card, with its due date, workspace, people, state and steps done
   async function describe(rows, me, k, spaces) {
     if (!rows.length) return [];
     const ids = rows.map(r => r.id), cards = new Map((await present(rows)).map(c => [String(c.id), c]));
     const refs = await q(`SELECT l.post_in, l.type, l.user_in, l.value FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [ids]);
-    const userIds = [...new Set([...refs.map(r => N(r.user_in)), ...rows.map(r => N(r.creator))])];
+    const spent = await stretchesOf(q, k, ids);
+    const userIds = [...new Set([...refs.map(r => N(r.user_in)), ...rows.map(r => N(r.creator)), ...spent.map(x => N(x.creator))])];
     const users = new Map((await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [userIds])).map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }]));
     const people = new Set((await q(`SELECT user_out FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [INCLUDE, ACTIVE, userIds])).map(r => N(r.user_out)));
-    const states = await statesOf(q, ids, k), steps = await stepsOf(q, ids, me);
+    const steps = await stepsOf(q, ids, me, k);
+    const states = await statesOf(q, [...new Set([...ids.map(String), ...[...steps.values()].flatMap(o => [...o.tasks])])], k);
     const out = [];
     for (const r of rows) {
       const c = cards.get(String(r.id)), own = refs.filter(x => String(x.post_in) === String(r.id)), creator = N(r.creator);
-      const dueLink = own.find(x => N(x.user_in) === k.due);
-      let due = '';
-      if (dueLink && dueLink.value) {
-        const v = seal.isSealed(dueLink.value) ? await openSealed(creator, 'link', dueLink.value) : dueLink.value;
+      // a day, with an hour when one was written: the value of the task's link to @DueDate, and to @StartAfter
+      const whenOf = async field => {
+        const l = field ? own.find(x => N(x.user_in) === field) : null;
+        if (!l || !l.value) return '';
+        const v = seal.isSealed(l.value) ? await openSealed(creator, 'link', l.value) : l.value;
         const m = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}:\d{2}))?/.exec(String(v || '').trim());
-        if (m && !isNaN(Date.parse(m[1]))) due = m[1] + (m[2] ? ' ' + m[2].padStart(5, '0') : '');
-      }
+        return m && !isNaN(Date.parse(m[1])) ? m[1] + (m[2] ? ' ' + m[2].padStart(5, '0') : '') : '';
+      };
+      const due = await whenOf(k.due), start = await whenOf(k.start);
       const named = own.filter(x => ASSIGN.includes(N(x.type)));
       const wsRef = named.find(x => spaces.has(N(x.user_in))), ws = wsRef ? spaces.get(N(wsRef.user_in)) : null;
-      const who = [...new Set([creator, ...named.map(x => N(x.user_in)).filter(id => people.has(id))])];
-      const st = states.get(String(r.id) + ':' + String(r.id)), list = steps.get(String(r.id)) || [];
-      const done = list.filter(s => (states.get(String(r.id) + ':' + s) || {}).state === 'Finished').length;
+      // who it is given to: the members it names, or its author while it names nobody
+      const given = [...new Set(named.map(x => N(x.user_in)).filter(id => people.has(id)))], who = given.length ? given : [creator];
+      const st = states.get(String(r.id) + ':' + String(r.id)), stp = steps.get(String(r.id)) || { list: [], tasks: new Set() };
+      // its steps: how many are Finished, of those that count (a Cancelled step is out of the way)
+      const stepStates = stp.list.map(s => stepState(states, r.id, s, stp.tasks.has(s))), counted = stepStates.filter(x => x !== 'Cancelled').length, done = stepStates.filter(x => x === 'Finished').length;
       const on = creator === me.id || !!me.admin || named.some(x => N(x.user_in) === me.id) || (!!ws && (ws.mine || ws.member));
+      const priv = own.some(x => LIMITS.includes(N(x.type)));
+      // the time spent on it: what is closed, in seconds, and who is on the clock now, since when
+      const mineHere = spent.filter(x => String(x.task) === String(r.id)), live = mineHere.filter(x => !x.end);
+      const tracked = mineHere.length ? { spent: mineHere.reduce((sum, x) => sum + secondsOf(x.start, x.end), 0),
+        live: live.map(x => ({ handle: (users.get(N(x.creator)) || {}).handle || '', since: x.start })), mine: (live.find(x => N(x.creator) === me.id) || {}).start } : undefined;
       out.push({ hashtag: r.hashtag, title: c ? c.title : '', author: c ? c.author : { handle: '', name: '' }, time: c ? c.time : null,
-        due, state: st ? st.state : 'Pending', workspace: ws ? { handle: ws.handle, name: ws.name, cover: ws.cover } : null,
-        people: who.map(id => users.get(id)).filter(Boolean), private: own.some(x => LIMITS.includes(N(x.type))) || undefined,
-        steps: list.length ? [done, list.length] : undefined, on, mine: creator === me.id });
+        due, start, state: st ? st.state : 'Pending', stateAt: st ? st.at : undefined, workspace: ws ? { handle: ws.handle, name: ws.name, cover: ws.cover } : null,
+        people: who.map(id => users.get(id)).filter(Boolean), private: priv || undefined, tracked,
+        steps: counted ? [done, counted] : undefined, on, mine: creator === me.id, edit: creator === me.id || (!!me.admin && !priv) });
     }
     return out;
   }
@@ -146,13 +256,20 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
       WHERE p.id IN (SELECT t.post_in FROM mench.links t WHERE t.user_in = $1 AND t.post_in IS NOT NULL AND t.user_out IS NULL AND t.post_out IS NULL)
         AND (p.creator = $2 OR EXISTS (SELECT 1 FROM mench.links r WHERE r.post_in = p.id AND r.type = ANY($3::bigint[]) AND (r.user_in = $2 OR r.user_in = ANY($4::bigint[])) AND r.user_out IS NULL AND r.post_out IS NULL))
       ORDER BY p.id DESC LIMIT ${MOST + 1}`, [k.todo, me.id, ASSIGN, theirs, LIMITS]);
-    const tasks = await describe(rows.slice(0, MOST).filter(r => may(r, me)), me, k, spaces);
+    const kept = rows.slice(0, MOST).filter(r => may(r, me)), tasks = await describe(kept, me, k, spaces);
+    // a task that another of these tasks leads to is a step of it: it says which, so the list can show where it belongs
+    const at = new Map(kept.map((r, i) => [String(r.id), i]));
+    if (kept.length) for (const e of await q(`SELECT post_in, post_out FROM mench.links WHERE type = $1 AND post_in = ANY($2::bigint[]) AND post_out = ANY($2::bigint[]) AND user_in IS NULL AND user_out IS NULL ORDER BY id`, [NEXT, kept.map(r => r.id)])) {
+      const child = tasks[at.get(String(e.post_out))], parent = tasks[at.get(String(e.post_in))];
+      if (child && parent && child !== parent && !child.under) child.under = { hashtag: parent.hashtag, title: parent.title };
+    }
     // the workspaces to filter by: the member's own, and every other one their tasks are in
     const shown = new Set(theirs), onTasks = new Set(tasks.filter(t => t.workspace).map(t => t.workspace.handle.toLowerCase()));
     const left = [...spaces.values()].filter(w => shown.has(w.id) || onTasks.has(w.handle.toLowerCase()))
       .sort((a, b) => (b.mine - a.mine) || a.name.localeCompare(b.name));
+    // who is in each: the members placed under it. They are offered when a task of it is given to someone.
     const members = new Map();
-    const made = left.filter(w => w.mine).map(w => w.id);
+    const made = left.map(w => w.id);
     if (made.length) for (const r of await q(`SELECT m.user_in, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links m JOIN mench.users u ON u.id = m.user_out
         WHERE m.type = $1 AND m.user_in = ANY($2::bigint[]) AND m.post_in IS NULL AND m.post_out IS NULL ORDER BY m.id`, [INCLUDE, made])) {
       const key = N(r.user_in); if (!members.has(key)) members.set(key, []);
@@ -160,7 +277,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
     }
     return { tasks, more: rows.length > MOST || undefined,
       workspaces: left.map(w => ({ handle: w.handle, name: w.name, cover: w.cover, mine: w.mine || undefined, follows: w.follows || undefined, member: w.member || undefined,
-        members: w.mine ? members.get(w.id) || [] : undefined })) };
+        members: members.get(w.id) || [] })) };
   }
 
   // One task, whole: its words, its steps with who checked each off and when, its comments, and its history
@@ -175,34 +292,54 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
     const spaces = await workspaces(q, me, k);
     const [t] = await describe([row], me, k, spaces);
     const [card] = await present([row]);
-    // the steps: the tree the task leads to, as the post page walks it, with the state of each in this task
-    const walk = await tree(site, row.hashtag, me);
-    const live = await q(`SELECT l.post_in, l.type, l.user_in, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id
-      WHERE l.post_out = $1 AND l.type = ANY($2::bigint[]) AND l.user_out IS NULL ORDER BY l.id`, [row.id, k.stateIds]);
-    const byPost = new Map(live.map(l => [String(l.post_in), l]));
-    const who = new Map((await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set(live.map(l => N(l.user_in)))]]))
+    // the steps: the tree the task leads to, in its author's order. A step that is a task carries what a task carries
+    // (its own state, when it is due, how far its own steps are), and its steps follow under it.
+    const nest = await walkSteps(q, row.id, me, k), stepIds = [...new Set(nest.map(x => x.id))];
+    const stepRows = stepIds.length ? await q(`SELECT ${CARD}, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE p.id = ANY($1::bigint[])`, [stepIds, LIMITS, me.id]) : [];
+    const stepCards = new Map((await present(stepRows)).map(c => [String(c.id), c]));
+    const subIds = new Set(nest.filter(x => x.task).map(x => x.id)), subRows = stepRows.filter(r => subIds.has(String(r.id)));
+    const subs = new Map((await describe(subRows, me, k, spaces)).map((d, i) => [String(subRows[i].id), d]));
+    const states = await statesOf(q, [...new Set([String(row.id), ...nest.map(x => x.in), ...subIds])], k);
+    const who = new Map((await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set([...states.values()].map(x => x.by))]]))
       .map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }]));
-    const stepsList = (walk ? walk.posts : []).filter(x => x.depth > 0 && !x.closed).map(x => {
-      const l = byPost.get(String(x.id));
-      return { hashtag: x.hashtag, title: x.title, text: x.text, known: x.known, files: x.files, depth: x.depth, parent: x.parent,
-        state: l ? k.stateOf.get(N(l.type)) : 'Pending', by: l ? who.get(N(l.user_in)) : undefined, at: l ? l.time : undefined };
-    });
-    const own = byPost.get(String(row.id));
+    const tagOf = id => id === String(row.id) ? row.hashtag : (stepCards.get(id) || {}).hashtag || '', onOf = id => id === String(row.id) ? t.on : !!(subs.get(id) || {}).on;
+    const stepsList = nest.map(x => {
+      const c = stepCards.get(x.id), d = x.task ? subs.get(x.id) : null, l = states.get(x.task ? x.id + ':' + x.id : x.in + ':' + x.id);
+      return !c ? null : { hashtag: c.hashtag, title: c.title, depth: x.depth, in: tagOf(x.in), task: x.task || undefined, may: (x.task ? !!(d && d.on) : onOf(x.in)) || undefined,
+        state: l ? l.state : 'Pending', by: l ? who.get(l.by) : undefined, at: l ? l.at : undefined,
+        due: d && d.due ? d.due : undefined, steps: d ? d.steps : undefined, clock: d && d.tracked && d.tracked.live.length ? { mine: !!d.tracked.mine } : undefined };
+    }).filter(Boolean);
+    const own = states.get(String(row.id) + ':' + String(row.id));
+    // the tasks it is a step of: every task that leads straight to it and that this member may open
+    const ups = await q(`SELECT ${CARD}, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p
+      WHERE p.id IN (SELECT l.post_in FROM mench.links l WHERE l.type = $4 AND l.post_out = $1 AND l.post_in IS NOT NULL AND l.user_in IS NULL AND l.user_out IS NULL)
+        AND EXISTS (SELECT 1 FROM mench.links d WHERE d.post_in = p.id AND d.user_in = $5 AND d.user_out IS NULL AND d.post_out IS NULL) ORDER BY p.id LIMIT 20`, [row.id, LIMITS, me.id, NEXT, k.todo]);
+    const parents = (await present(ups.filter(r => may(r, me)))).map(c => ({ hashtag: c.hashtag, title: c.title }));
     // the comments: every post that answers it and that this member may open, oldest first
     const ans = await q(`SELECT ${CARD}, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p
       WHERE p.id IN (SELECT l.post_in FROM mench.links l WHERE l.post_out = $1 AND l.type = ANY($4::bigint[]) AND l.user_in IS NULL AND l.user_out IS NULL)
       ORDER BY p.id LIMIT 300`, [row.id, LIMITS, me.id, ANSWERS]);
     const comments = (await present(ans.filter(r => may(r, me)))).map(c => ({ hashtag: c.hashtag, title: c.title, text: c.text, known: c.known, files: c.files, author: c.author, time: c.time }));
-    return { ...t, isTask, text: card.text, known: card.known, files: card.files, may: { state: t.on, edit: t.mine || !!me.admin },
-      stateBy: own ? who.get(N(own.user_in)) : undefined, stateAt: own ? own.time : undefined,
-      steps: stepsList, comments, history: await historyOf(row, me, k, stepsList, comments) };
+    // the time spent on it, stretch by stretch, the newest first
+    const stretches = await stretchesOf(q, k, [row.id]);
+    const trackers = new Map((await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set(stretches.map(x => N(x.creator)))]]))
+      .map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }]));
+    const entries = stretches.map(x => ({ entry: x.handle, by: trackers.get(N(x.creator)) || { handle: '', name: '' }, start: x.start, end: x.end || undefined, seconds: secondsOf(x.start, x.end),
+      mine: N(x.creator) === me.id || undefined, may: N(x.creator) === me.id || !!me.admin || undefined })).reverse();
+    // and the time on the tasks among its steps, all the way down: what a task took with everything under it
+    const below = await stretchesOf(q, k, [...subIds]);
+    const stepsTime = below.length ? { spent: below.reduce((sum, x) => sum + secondsOf(x.start, x.end), 0), since: below.filter(x => !x.end).map(x => x.start) } : undefined;
+    return { ...t, isTask, text: card.text, known: card.known, files: card.files, may: { state: t.on, edit: t.edit, time: t.on && !!k.time }, entries, stepsTime,
+      stateBy: own ? who.get(own.by) : undefined, stateAt: own ? own.at : undefined, parents: parents.length ? parents : undefined,
+      progress: t.steps, steps: stepsList, comments, history: await historyOf(row, me, k, stepsList, comments, [...subIds]) };
   }
 
   // What happened to a task, the newest first: written, changed, each state set on it or on a step, each comment
-  async function historyOf(row, me, k, steps, comments) {
+  async function historyOf(row, me, k, steps, comments, subIds = []) {
     const rows = await q(`(SELECT c.id, c.time, c.creator, c.type, c.post_in, c.post_out FROM mench.chains c WHERE c.post_in = $1 AND c.type = $2 AND c.user_in IS NULL AND c.post_out IS NULL)
       UNION ALL (SELECT c.id, c.time, c.creator, c.type, c.post_in, c.post_out FROM mench.chains c WHERE c.post_out = $1 AND c.type = ANY($3::bigint[]))
-      ORDER BY id LIMIT 600`, [row.id, POST, [...k.stateIds, ...ANSWERS]]);
+      UNION ALL (SELECT c.id, c.time, c.creator, c.type, c.post_in, c.post_out FROM mench.chains c WHERE c.post_out = ANY($4::bigint[]) AND c.post_in = c.post_out AND c.type = ANY($5::bigint[]))
+      ORDER BY id LIMIT 600`, [row.id, POST, [...k.stateIds, ...ANSWERS], subIds, k.stateIds]);
     const people = new Map((await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set(rows.map(r => N(r.creator)))]]))
       .map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }]));
     const stepOf = new Map(steps.map(s => [s.hashtag.toLowerCase(), s])), said = new Set(comments.map(c => c.hashtag.toLowerCase()));
@@ -235,9 +372,19 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
     return !!(r && r.yes);
   }
 
-  // Set the state of a task, or of one of its steps (body: task, step?, state). Checking off a step moves the task along
-  // by itself: the first step checked off makes a Pending task Working, the last one makes it Finished, and a step checked
-  // off again takes a Finished task back to Working. A Cancelled task is left as it is. Each change is written by this member.
+  // Set the state of a task, or of one of its steps (body: task, step?, state). Each change is written by this member,
+  // and nothing moves a task but a member: checking off its steps shows how far it is, and the task stays as it was set.
+  //
+  // A task is finished after its steps. Setting it to Finished while one of its steps is still Pending or Working is
+  // answered with `open` (how many) and nothing is written. A step that is itself a task has the one state it has as a
+  // task: setting it as a step sets the task it is, for whoever is on that task. A step taken back in a task that was
+  // Finished takes the task back to Pending with it, since it is no longer done.
+  //
+  // The clock follows the task's own state. A member who sets a task to Working starts a stretch of their time on it,
+  // and nothing else starts one. A task that leaves Working, whoever moved it, ends every stretch running on it. A member
+  // is on one clock at a time: setting a second task to Working is answered with `busy` and the task they are on, and
+  // nothing is written, until they say `switch`: then that stretch ends, its task goes back to Pending (unless someone
+  // else is still on its clock), and this one starts.
   async function setState(site, me, body) {
     if (!me) throw new Refuse('Sign in first');
     if (!allowed('set', me.id, 900)) throw new Say('That is a lot of changes in one hour. Try again a little later');
@@ -249,77 +396,166 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
     try {
       await client.query('BEGIN');
       await client.query('SELECT pg_advisory_xact_lock(64167)');
-      const task = await find(body.task);
+      let task = await find(body.task);
       if (!task) throw new Say('That task no longer exists');
       if (!may(task, me)) throw new Refuse('That task is not open to you');
       if (!(await run(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [task.id, k.todo])).length) throw new Say('#' + task.hashtag + ' is not a task: it does not reference @todo');
-      if (!(await onTask(run, me, task, k))) throw new Refuse('Only the people on this task can change it');
-      let node = task, list = null;
+      let node = task;
       if (body.step && tag(body.step).toLowerCase() !== task.hashtag.toLowerCase()) {
         node = await find(body.step);
-        list = (await stepsOf(run, [task.id], me)).get(String(task.id)) || [];
-        if (!node || !list.includes(String(node.id))) throw new Say('That is not a step of this task');
+        const own = (await stepsOf(run, [task.id], me, k)).get(String(task.id));
+        if (!node || !own.list.includes(String(node.id))) throw new Say('That is not a step of this task');
+        if (own.tasks.has(String(node.id))) task = node;            // a step that is a task: its state is its own, wherever it is a step
+      }
+      if (!(await onTask(run, me, task, k))) throw new Refuse('Only the people on this task can change it');
+      // finished after its steps: each of them Finished, or Cancelled and so out of the way
+      if (node === task && want === 'Finished') {
+        const own = (await stepsOf(run, [task.id], me, k)).get(String(task.id));
+        const all = own.list.length ? await statesOf(run, [String(task.id), ...own.tasks], k) : null;
+        const left = own.list.filter(id => !isClosed(stepState(all, task.id, id, own.tasks.has(id)))).length;
+        if (left) {
+          await client.query('ROLLBACK');
+          return { ok: false, open: left, hashtag: task.hashtag, error: (left === 1 ? 'One of its steps is still open' : left + ' of its steps are still open') + '. A task is finished after its steps' };
+        }
       }
       let chains = 0;
       const stateNow = async at => { const s = (await statesOf(run, [task.id], k)).get(String(task.id) + ':' + String(at.id)); return s ? s.state : 'Pending'; };
-      const write = async (at, s) => {
-        const had = await run(`SELECT id, type FROM mench.links WHERE post_in = $1 AND post_out = $2 AND type = ANY($3::bigint[]) AND user_out IS NULL ORDER BY id`, [at.id, task.id, k.stateIds]);
+      const write = async (at, s, inTask = task) => {
+        const had = await run(`SELECT id, type FROM mench.links WHERE post_in = $1 AND post_out = $2 AND type = ANY($3::bigint[]) AND user_out IS NULL ORDER BY id`, [at.id, inTask.id, k.stateIds]);
         const now = had.length ? k.stateOf.get(N(had[had.length - 1].type)) : 'Pending';
         if (now === s && had.length <= 1) return false;            // already so: nothing to write
         for (const h of had) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, h.id]); chains++; }
-        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_post_out => $6)`, [site.id, me.id, k.state[s], me.id, at.id, task.id]); chains++;
+        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_post_out => $6)`, [site.id, me.id, k.state[s], me.id, at.id, inTask.id]); chains++;
         return true;
       };
+      const clocked = !!k.time && node === task && want === 'Working', nowIso = new Date().toISOString();
+      const runningOn = async id => run(`SELECT ${STRETCH(k)} AND e.id IS NULL AND t.post_in = $1 ORDER BY p.id`, [id]);
+      const mineRunning = clocked ? await runningOf(run, k, me.id) : [], elsewhere = mineRunning.filter(x => String(x.task) !== String(task.id));
+      if (elsewhere.length && !body.switch) {
+        const [o] = await run(`SELECT hashtag FROM mench.posts WHERE id = $1`, [elsewhere[0].task]);
+        await client.query('ROLLBACK');
+        return { ok: false, busy: { hashtag: o ? o.hashtag : '', since: elsewhere[0].start } };
+      }
+      for (const x of elsewhere) {
+        chains += await endStretch(run, site, me, k, x, nowIso);
+        const [o] = await run(`SELECT id, hashtag FROM mench.posts WHERE id = $1`, [x.task]);
+        if (o && !(await runningOn(o.id)).length && ((await statesOf(run, [o.id], k)).get(String(o.id) + ':' + String(o.id)) || {}).state === 'Working') await write(o, 'Pending', o);
+      }
       const changed = await write(node, want);
-      if (changed && node !== task) {
-        const was = await stateNow(task);
-        if (was !== 'Cancelled') {
-          const all = await statesOf(run, [task.id], k), done = list.every(id => (all.get(String(task.id) + ':' + id) || {}).state === 'Finished');
-          if (done && was !== 'Finished') await write(task, 'Finished');
-          else if (!done && was === 'Finished') await write(task, 'Working');
-          else if (!done && was === 'Pending' && want === 'Finished') await write(task, 'Working');
+      if (changed && node !== task && !isClosed(want) && (await stateNow(task)) === 'Finished') await write(task, 'Pending');
+      const task_state = await stateNow(task);
+      let since;
+      if (k.time) {
+        if (task_state !== 'Working') for (const x of await runningOn(task.id)) chains += await endStretch(run, site, me, k, x, nowIso);
+        else if (clocked) {
+          const here = mineRunning.find(x => String(x.task) === String(task.id));
+          if (here) since = here.start; else { chains += (await writeStretch(run, site, me, k, task, nowIso)).chains; since = nowIso; }
         }
       }
-      const task_state = await stateNow(task);
       await client.query('COMMIT');
-      return { ok: true, chains, state: task_state, step: node !== task ? want : undefined };
+      return { ok: true, hashtag: task.hashtag, chains, state: task_state, step: node !== task ? want : undefined, tracking: since };
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
 
-  // A new task, from the fields of the quick form: written as a post that reads like any other, and published as one.
-  //   title, details, due (YYYY-MM-DD), workspace (a handle), people (handles), steps (a hashtag), private (true: ;@ for all)
+  // A day as the ledger keeps it on a task: "2026-12-31", or with an hour "2026-12-31 17:00". Empty stays empty.
+  function dayOf(value, what) {
+    const v = String(value ?? '').trim().replace('T', ' ');
+    if (!v) return '';
+    const m = /^(\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}))?$/.exec(v);
+    if (!m || isNaN(Date.parse(m[1])) || m[1] < '2000-01-01' || m[1] > '2199-12-31' || (m[2] && !/^([01]\d|2[0-3]):[0-5]\d$/.test(m[2]))) throw new Say(what + ' is a day, with an hour if you like, as 2026-12-31 or 2026-12-31 17:00');
+    return m[1] + (m[2] ? ' ' + m[2] : '');
+  }
+
+  // A new task. It is written the way a post is: `text` is its words as its author typed them, its title on the first
+  // line, and every @name and #hashtag in it a reference like any other. What makes it a task is added when it is not
+  // there already: the reference to @todo, and (given beside the text) `workspace`, the one the list was opened in.
+  //   @Name           a member on the task, or the workspace it is in (one of the author's own: made, joined or followed)
+  //   @DueDate …      when it is due, and @StartAfter … when it may be started: a day, with an hour if you like
+  //   #hashtag        a step. One that nobody has yet is started here, as a task of its own in the same workspace and
+  //                   open to the same people, so a task written with its steps is a tree of tasks from the start
+  //   private         true: every member and workspace on a line of its own is written ;@, and the author too, which
+  //                   seals the task and leaves it to them
+  //   under           the hashtag of a task this one is a step of: this task takes its workspace and its limits, and
+  //                   is added to it as a step. Only whoever may change that task adds a step to it.
+  // The older form is still read: title, details, due, people (handles), steps (a hashtag), with the same result.
   async function create(site, me, body) {
     if (!me) throw new Refuse('Sign in first');
     if (!allowed('made', me.id, 200)) throw new Say('That is a lot of tasks and comments in one hour. Try again a little later');
     const k = await ready();
-    const title = oneLine(body.title, 200), details = pub.clean(String(body.details || '')).trim().slice(0, 8000), priv = !!body.private;
-    if (!title) throw new Say('Give the task a title');
-    const due = String(body.due || '').trim();
-    if (due && (!/^\d{4}-\d{2}-\d{2}$/.test(due) || isNaN(Date.parse(due)) || due < '2000-01-01' || due > '2199-12-31')) throw new Say('A due date is a day, as 2026-12-31');
-    const named = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[k.todo, k.due]])).map(u => [N(u.id), u.handle]));      // the handles they go by today
-    const mark = priv ? ';@' : '@', lines = [title, ...(details ? [details] : []), '', '@' + (named.get(k.todo) || 'todo')];
-    if (due) lines.push('@' + (named.get(k.due) || 'DueDate') + ' ' + due);
-    if (body.steps) {
-      const [s] = await q(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.steps), LIMITS, me.id]);
-      if (!s || !may(s, me)) throw new Say('#' + tag(body.steps) + ' is not a post you can use as steps');
-      lines.push('#' + s.hashtag);
+    const priv = !!body.private, mark = priv ? ';@' : '@';
+    const fields = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[k.todo, k.due, k.start].filter(Boolean)])).map(u => [N(u.id), u.handle]));      // the handles they go by today
+    const todoH = fields.get(k.todo) || 'todo', dueH = fields.get(k.due) || 'DueDate', startH = (k.start && fields.get(k.start)) || '';
+    const lineFor = h => l => { const r = refOf(l); return !!r && !!h && r.handle === h.toLowerCase(); };
+    let lines;
+    // a reference added under the words: after an empty line when the words come right before it
+    const add = line => { const last = lines.length ? lines[lines.length - 1] : ''; if (last.trim() && !bareRef(last) && !refOf(last)) lines.push(''); lines.push(line); };
+    if (body.text !== undefined && body.text !== null) lines = pub.clean(String(body.text)).slice(0, 12000).split('\n');
+    else {
+      const title = oneLine(body.title, 200), details = pub.clean(String(body.details || '')).trim().slice(0, 8000);
+      lines = [title, ...(details ? details.split('\n') : [])];
+      if (body.steps) {
+        const [st] = await q(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.steps), LIMITS, me.id]);
+        if (!st || !may(st, me)) throw new Say('#' + tag(body.steps) + ' is not a post you can use as steps');
+        add('#' + st.hashtag);
+      }
+      const asked = [...new Set((Array.isArray(body.people) ? body.people : String(body.people || '').split(/[\s,]+/)).map(handleOf).filter(Boolean).map(h => h.toLowerCase()))].slice(0, 30);
+      const found = asked.length ? await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = ANY($1)`, [asked]) : [];
+      const missing = asked.filter(h => !found.some(f => f.handle.toLowerCase() === h));
+      if (missing.length) throw new Say('@' + missing[0] + ' is not on Mench');
+      for (const f of found) if (N(f.id) !== me.id || found.length > 1) add(mark + f.handle);
     }
-    if (body.workspace) {
-      const spaces = await workspaces(q, me, k), w = [...spaces.values()].find(x => x.handle.toLowerCase() === handleOf(body.workspace).toLowerCase());
-      if (!w || !(w.mine || w.member || w.follows)) throw new Say('@' + handleOf(body.workspace) + ' is not a workspace of yours');
-      lines.push(mark + w.handle);
+    // its title: a line that says something, and is not only a reference or one of its dates
+    if (!lines.some(l => l.trim() && !bareRef(l) && !lineFor(dueH)(l) && !lineFor(startH)(l))) throw new Say('Give the task a title');
+    // under another task: only whoever may change that task adds a step to it, so this is settled before anything is written.
+    // The step starts where the task is: in its workspace, and open to the same people.
+    let parent = null;
+    const spaces = await workspaces(q, me, k), byHandle = new Map([...spaces.values()].map(w => [w.handle.toLowerCase(), w])), usable = w => !!w && (w.mine || w.member || w.follows);
+    if (body.under) {
+      parent = await source(site, tag(body.under), me);
+      if (!parent) throw new Refuse('Only the author of a task adds steps to it');
+      if (!(await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [parent.id, k.todo])).length) throw new Say('#' + parent.hashtag + ' is not a task: it does not reference @todo');
+      const theirs = String(parent.text).split('\n'), limits = theirs.filter(l => { const r = refOf(l); return !!r && LIMIT_MARKS.includes(r.mark) && !r.rest; });
+      const said = handlesIn(lines.join('\n'));
+      for (const l of limits.length ? limits : theirs.filter(l => { const r = refOf(l); return !!r && r.mark === '' && !r.rest && byHandle.has(r.handle); })) if (!said.has(refOf(l).handle)) add(l.trim());
     }
-    const asked = [...new Set((Array.isArray(body.people) ? body.people : String(body.people || '').split(/[\s,]+/)).map(handleOf).filter(Boolean).map(h => h.toLowerCase()))].slice(0, 30);
-    const found = asked.length ? await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = ANY($1)`, [asked]) : [];
-    const missing = asked.filter(h => !found.some(f => f.handle.toLowerCase() === h));
-    if (missing.length) throw new Say('@' + missing[0] + ' is not on Mench');
-    for (const f of found) if (N(f.id) !== me.id) lines.push(mark + f.handle);
-    if (priv) lines.push(';@' + me.handle);
-    const text = lines.join('\n');
+    // the dates, as the ledger keeps them
+    lines = lines.map(l => { const r = refOf(l); if (!r || r.mark || !r.rest) return l;
+      return r.handle === dueH.toLowerCase() ? '@' + dueH + ' ' + dayOf(r.rest, 'A due date') : startH && r.handle === startH.toLowerCase() ? '@' + startH + ' ' + dayOf(r.rest, 'Start After') : l; });
+    if (!handlesIn(lines.join('\n')).has(todoH.toLowerCase())) add('@' + todoH);
+    if (body.due && !lines.some(lineFor(dueH))) add('@' + dueH + ' ' + dayOf(body.due, 'A due date'));
+    // its workspace: any it names is one of the author's own, and when it names none it is in the one it was written in
+    const said = handlesIn(lines.join('\n')), inText = [...said].filter(h => byHandle.has(h));
+    if (!parent) for (const h of inText) if (!usable(byHandle.get(h))) throw new Say('@' + byHandle.get(h).handle + ' is not a workspace of yours');
+    if (!inText.length && body.workspace) {
+      const w = byHandle.get(handleOf(body.workspace).toLowerCase());
+      if (!usable(w)) throw new Say('@' + handleOf(body.workspace) + ' is not a workspace of yours');
+      add(mark + w.handle);
+    }
+    if (priv) {
+      const refs = lines.map(refOf), plain = r => !!r && r.mark === '' && !r.rest, asked = [...new Set(refs.filter(plain).map(r => r.handle))];
+      const members = new Set(asked.length ? (await q(`SELECT lower(u.handle) AS h FROM mench.users u WHERE lower(u.handle) = ANY($1) AND ${MEMBER}`, [asked])).map(r => r.h) : []);
+      lines = lines.map((l, i) => plain(refs[i]) && (members.has(refs[i].handle) || byHandle.has(refs[i].handle)) ? ';' + l.trim() : l);
+      if (!lines.some(l => { const r = refOf(l); return !!r && r.mark === ';' && r.handle === me.handle.toLowerCase(); })) add(';@' + me.handle);
+    }
+    const text = lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
     await social.guard(me, text);
     const done = await pub.publish(pool, q, { site, me, text });
+    let chains = done.chains;
+    // A hashtag nobody had yet was started as a post of its own. Here it starts as a task of its own: in the workspace of
+    // the task that names it, and behind the same limits when that task is private.
+    const final = text.split('\n'), limits = final.filter(l => { const r = refOf(l); return !!r && LIMIT_MARKS.includes(r.mark) && !r.rest; });
+    const inWs = [...handlesIn(text)].find(h => byHandle.has(h)), carried = limits.length ? limits.map(l => l.trim()) : inWs ? ['@' + byHandle.get(inWs).handle] : [];
+    for (const h of done.created || []) {
+      const [made] = await q(`SELECT id, hashtag FROM mench.posts WHERE lower(hashtag) = lower($1) AND creator = $2`, [h, me.id]);
+      if (!made) continue;
+      try { chains += (await pub.publish(pool, q, { site, me, text: [wordsOf(made.hashtag), '', '@' + todoH, ...carried].join('\n'), edit: N(made.id) })).chains; }
+      catch (e) { if (!(e instanceof Say)) throw e; }               // it stays the plain post it was started as: a step all the same
+    }
+    // and the task it is a step of now leads to it
+    if (parent && !new RegExp('(^|[^A-Za-z0-9])#' + done.hashtag + '(?![A-Za-z0-9])', 'i').test(parent.text))
+      chains += (await pub.publish(pool, q, { site, me, text: String(parent.text).replace(/\s+$/, '') + '\n#' + done.hashtag, edit: N(parent.id) })).chains;
     try { await wake(site, me, done); } catch (e) { /* an AI that could not answer says so in its own log */ }
-    return { ok: true, hashtag: done.hashtag, chains: done.chains };
+    return { ok: true, hashtag: done.hashtag, chains, created: done.created && done.created.length ? done.created : undefined, under: parent ? parent.hashtag : undefined };
   }
 
   // A comment: a reply to the task that carries the task's own limits, so a private task's comments are as private as it is
@@ -362,6 +598,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
 
+  // Whether this member made this workspace. A workspace is a user, and its maker changes its name and its picture (an
+  // emoji or a photo) where any user's are changed: the user editor asks here whether it is theirs to change.
+  async function ownsWorkspace(me, u) {
+    if (!me || !u || N(u.creator) !== me.id) return false;
+    const k = await ids();
+    return !!k && (await q(`SELECT 1 FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [INCLUDE, k.workspace, u.id])).length > 0;
+  }
+
   // A member placed under a workspace, or taken from it, by the workspace's maker: members open its private tasks
   async function member(site, me, body) {
     if (!me) throw new Refuse('Sign in first');
@@ -389,5 +633,123 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
 
-  return { Refuse, STATES, list, one, setState, create, comment, newWorkspace, member };
+  // One or more fields of a task changed with a press, from the list or from its window (body: task, and any of
+  // workspace, people, due, start). A task is a post and its fields are lines of it, so the change is an edit of the
+  // post, by its author (or an administrator, for a task that is not private), exactly as if they had retyped those
+  // lines: `workspace` a handle or '', `people` every member who is to be on it, `due` and `start` a day or '', and
+  // `addStep` the hashtag of a post (or a task) that becomes one of its steps.
+  async function edit(site, me, body) {
+    if (!me) throw new Refuse('Sign in first');
+    if (!allowed('set', me.id, 900)) throw new Say('That is a lot of changes in one hour. Try again a little later');
+    const k = await ready();
+    const [post] = await q(`SELECT id, hashtag, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag(body.task)]);
+    if (!post) throw new Say('That task no longer exists');
+    const src = await source(site, post.hashtag, me);
+    if (!src) throw new Refuse('Only its author changes this task');
+    if (!(await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [post.id, k.todo])).length) throw new Say('#' + post.hashtag + ' is not a task: it does not reference @todo');
+    const priv = (await q(`SELECT 1 FROM mench.links WHERE post_in = $1 AND type = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [post.id, LIMITS])).length > 0, mark = priv ? ';@' : '@';
+    const handles = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[k.todo, k.due, k.start, N(post.creator)].filter(Boolean)])).map(u => [N(u.id), u.handle]));
+    const named = namedIn;
+    let lines = String(src.text).split('\n');
+    const lineOf = id => { const h = (handles.get(id) || '').toLowerCase(); return h ? lines.findIndex(l => { const r = refOf(l); return !!r && r.handle === h; }) : -1; };
+    // a field that is a line of its own: "@DueDate 2026-12-31". Taken out, then written again where it belongs.
+    const setField = (id, value, afterId, beforeId) => {
+      const h = handles.get(id);
+      if (!h) throw new Say('That field is not on this ledger yet. Try again in a minute');
+      lines = lines.filter(l => { const r = refOf(l); return !(r && r.handle === h.toLowerCase()); });
+      if (!value) return;
+      const before = beforeId ? lineOf(beforeId) : -1, after = lineOf(afterId) >= 0 ? lineOf(afterId) : lineOf(k.todo);
+      lines.splice(before >= 0 ? before : after >= 0 ? after + 1 : lines.length, 0, '@' + h + ' ' + value);
+    };
+    if (body.start !== undefined) setField(k.start, dayOf(body.start, 'Start After'), k.todo, k.due);
+    if (body.due !== undefined) setField(k.due, dayOf(body.due, 'A due date'), k.start && lineOf(k.start) >= 0 ? k.start : k.todo);
+    if (body.workspace !== undefined) {
+      const spaces = await workspaces(q, me, k), byHandle = new Map([...spaces.values()].map(w => [w.handle.toLowerCase(), w])), want = handleOf(body.workspace).toLowerCase(), w = byHandle.get(want);
+      if (want && (!w || !(w.mine || w.member || w.follows))) throw new Say('@' + handleOf(body.workspace) + ' is not a workspace of yours');
+      lines = lines.filter(l => { const r = refOf(l); return !(r && byHandle.has(r.handle) && MARKS.includes(r.mark)); });
+      const still = [...byHandle.keys()].find(h => named(lines.join('\n'), h));
+      if (still && still !== want) throw new Say('@' + byHandle.get(still).handle + ' is named in the words of the task itself. Open Edit to take it out');
+      if (w && !named(lines.join('\n'), want)) lines.push(mark + w.handle);
+    }
+    if (body.people !== undefined) {
+      // everyone the task is to be given to. Those named and not asked for lose their line; those asked for and not named
+      // gain one. The author needs no line while they are the only one on it, and never loses the line that keeps a
+      // private task theirs.
+      const asked = [...new Set((Array.isArray(body.people) ? body.people : String(body.people || '').split(/[\s,]+/)).map(handleOf).filter(Boolean).map(h => h.toLowerCase()))].slice(0, 30);
+      const found = asked.length ? await q(`SELECT u.id, u.handle FROM mench.users u WHERE lower(u.handle) = ANY($1) AND ${MEMBER}`, [asked]) : [];
+      const missing = asked.filter(h => !found.some(f => f.handle.toLowerCase() === h));
+      if (missing.length) throw new Say('@' + missing[0] + ' is not a member of Mench');
+      const refs = lines.map(refOf), there = [...new Set(refs.filter(r => r && MARKS.includes(r.mark)).map(r => r.handle))];
+      const members = new Set(there.length ? (await q(`SELECT lower(u.handle) AS h FROM mench.users u WHERE lower(u.handle) = ANY($1) AND ${MEMBER}`, [there])).map(r => r.h) : []);
+      const author = (handles.get(N(post.creator)) || '').toLowerCase(), keep = new Set(asked);
+      const gone = [...members].filter(h => !keep.has(h));
+      lines = lines.filter((l, i) => { const r = refs[i]; return !(r && MARKS.includes(r.mark) && gone.includes(r.handle) && !(r.handle === author && LIMIT_MARKS.includes(r.mark))); });
+      const still = gone.find(h => h !== author && named(lines.join('\n'), h));
+      if (still) throw new Say('@' + still + ' is named in the words of the task itself. Open Edit to take them out');
+      for (const f of found) if (!named(lines.join('\n'), f.handle.toLowerCase()) && !(N(f.id) === N(post.creator) && found.length === 1)) lines.push(mark + f.handle);
+    }
+    if (body.addStep !== undefined) {
+      const [st] = await q(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.addStep), LIMITS, me.id]);
+      if (!st || !may(st, me)) throw new Say('#' + tag(body.addStep) + ' is not a post you can open. To start a new step, type what it is');
+      if (N(st.id) === N(post.id)) throw new Say('A task is not a step of itself');
+      if (!new RegExp('(^|[^A-Za-z0-9])#' + st.hashtag + '(?![A-Za-z0-9])', 'i').test(lines.join('\n'))) lines.push('#' + st.hashtag);
+    }
+    const text = lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
+    if (text === String(src.text).replace(/\s+$/, '')) return { ok: true, hashtag: post.hashtag, chains: 0 };
+    await social.guard(me, text);
+    const done = await pub.publish(pool, q, { site, me, text, edit: N(post.id) });
+    return { ok: true, hashtag: done.hashtag, chains: done.chains };
+  }
+
+  // A stretch of time written by hand (body: task, start, end: two moments), by a member who is on the task
+  async function addTime(site, me, body) {
+    if (!me) throw new Refuse('Sign in first');
+    if (!allowed('set', me.id, 900)) throw new Say('That is a lot of changes in one hour. Try again a little later');
+    const k = await ready();
+    if (!k.time) throw new Say('Time tracking is being prepared. Try again in a minute');
+    const a = Date.parse(String(body.start || '')), b = Date.parse(String(body.end || ''));
+    if (isNaN(a) || isNaN(b)) throw new Say('Say when it began and when it ended');
+    if (b <= a) throw new Say('It has to end after it began');
+    if (b - a > 86400000) throw new Say('One entry holds a day at most. Add one for each day');
+    if (a < Date.parse('2000-01-01') || b > Date.now() + 300000) throw new Say('Time can be added for the past, not for what has not happened yet');
+    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(64167)');
+      const [task] = await run(`SELECT p.id, p.hashtag, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag(body.task), LIMITS, me.id]);
+      if (!task) throw new Say('That task no longer exists');
+      if (!may(task, me)) throw new Refuse('That task is not open to you');
+      if (!(await run(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [task.id, k.todo])).length) throw new Say('#' + task.hashtag + ' is not a task: it does not reference @todo');
+      if (!(await onTask(run, me, task, k))) throw new Refuse('Only the people on this task add time to it');
+      const done = await writeStretch(run, site, me, k, task, new Date(a).toISOString(), new Date(b).toISOString());
+      await client.query('COMMIT');
+      return { ok: true, entry: done.handle, hashtag: task.hashtag, chains: done.chains };
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+
+  // A stretch taken away, by whoever wrote it or an administrator (body: entry, its handle; confirm). Nothing is taken
+  // away on a bare request: the page asks first and says that it did. Its links are voided, then the user itself.
+  async function removeTime(site, me, body) {
+    if (!me) throw new Refuse('Sign in first');
+    if (!allowed('set', me.id, 900)) throw new Say('That is a lot of changes in one hour. Try again a little later');
+    const k = await ready();
+    if (!k.time) throw new Say('Time tracking is being prepared. Try again in a minute');
+    if (!body.confirm) throw new Say('Confirm that this entry is to be removed');
+    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(64167)');
+      const [u] = await run(`SELECT u.id, u.handle, u.version, u.creator FROM mench.users u WHERE lower(u.handle) = lower($1)
+        AND EXISTS (SELECT 1 FROM mench.links g WHERE g.type = $2 AND g.user_in = $3 AND g.user_out = u.id AND g.post_in IS NULL AND g.post_out IS NULL)`, [handleOf(body.entry), INCLUDE, k.time.list]);
+      if (!u) throw new Say('That entry is already gone');
+      if (N(u.creator) !== me.id && !me.admin) throw new Refuse('Only whoever tracked this time, or an administrator, removes it');
+      let chains = 0;
+      for (const l of await run(`SELECT id FROM mench.links WHERE user_in = $1 OR user_out = $1 ORDER BY id`, [u.id])) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, l.id]); chains++; }
+      await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, u.version]); chains++;
+      await client.query('COMMIT');
+      return { ok: true, entry: u.handle, chains };
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+
+  return { Refuse, STATES, list, one, setState, create, comment, newWorkspace, member, ownsWorkspace, edit, addTime, removeTime };
 };

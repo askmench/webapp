@@ -259,13 +259,15 @@
      opens in a window: its words, its steps (the posts it leads to) to check off, its comments and its history. Its state
      and every check are links on the ledger, written by whoever set them (tasks.js). */
   const T_STATES = ['Pending', 'Working', 'Finished', 'Cancelled'];
-  const T_GROUPS = [['today', 'Today'], ['week', 'This week'], ['later', 'Later'], ['past', 'Past due'], ['none', 'No due date'], ['done', 'Finished and cancelled']];
-  const tk = { show: false, ws: '', data: null, open: '', draft: new Map(), menu: null, focusAdd: false };
-  try { tk.show = localStorage.getItem('mench.tasks.done') === '1'; } catch (e) { /* no storage here: the choice lasts for this visit */ }
+  const T_GROUPS = [['today', 'Today'], ['week', 'This week'], ['later', 'Later'], ['past', 'Past due'], ['none', 'No due date']];
+  // first: whether each task was closed when the page first read it. A task closed since then stays in the list of what
+  // is to do, checked and struck through, so a press takes the check back; one taken back stays among the done ones the
+  // same way. Loading the page again is what lets them go.
+  const tk = { view: '', ws: '', data: null, cur: null, open: '', draft: new Map(), menu: null, pop: null, focusAdd: false, noOpen: false, first: new Map(), add: { text: '', priv: false, row: '' } };
   const dayOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const taskClosed = t => t.state === 'Finished' || t.state === 'Cancelled';
   // which group a task is in, by the reader's own calendar: a week runs Monday to Sunday
   function taskGroup(t) {
-    if (t.state === 'Finished' || t.state === 'Cancelled') return 'done';
     if (!t.due) return 'none';
     const d = t.due.slice(0, 10), now = new Date(), today = dayOf(now);
     if (d < today) return 'past';
@@ -282,80 +284,118 @@
   }
   const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || String(b.time || '').localeCompare(String(a.time || ''));
   const stateIcon = s => pic(s, { Pending: 'circle', Working: 'circle-half-stroke', Finished: 'circle-check', Cancelled: 'circle-xmark' }[s] || 'circle');
-  const stateBtn = (t, tag) => '<button type="button" class="tstate s-' + t.state.toLowerCase() + '" data-tstate="' + esc(tag) + '" data-now="' + esc(t.state) + '" aria-haspopup="menu" aria-expanded="false"'
-    + ' aria-label="' + esc(W('TaskStatus') + ': ' + W(t.state)) + '"' + (t.on ? '' : ' disabled title="Only the people on this task change it"') + '>' + stateIcon(t.state) + '<span>' + esc(W(t.state)) + '</span></button>';
-  const peopleOf = list => '<span class="tppl">' + list.slice(0, 4).map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '" aria-label="' + esc(u.name || u.handle) + '">' + avatar(u, 's') + '</a>').join('')
-    + (list.length > 4 ? '<i>+' + (list.length - 4) + '</i>' : '') + '</span>';
-  const taskHref = tag => urlOf('tasks') + '?' + (tk.ws ? 'ws=' + encodeURIComponent(tk.ws) + '&' : '') + 'task=' + encodeURIComponent(tag);
+  // time: a span as "1h 05m", a running clock as "1:05:09"
+  const spanOf = sec => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h ? h + 'h ' + String(m).padStart(2, '0') + 'm' : m ? m + 'm' : sec + 's'; };
+  const clockOf = sec => { sec = Math.max(0, Math.floor(sec)); return Math.floor(sec / 3600) + ':' + String(Math.floor(sec % 3600 / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0'); };
+  const spentNow = (base, since) => base + since.reduce((sum, s) => sum + Math.max(0, (Date.now() - Date.parse(s)) / 1000), 0);
+  // the time on a task: what is closed, plus every clock running on it, counted on as the page stays open
+  const timeChip = (t, cls = '') => { const k = t.tracked; if (!k) return ''; const since = k.live.map(x => x.since);
+    return '<span class="ttime' + (since.length ? ' live' : '') + (k.mine ? ' mine' : '') + (cls ? ' ' + cls : '') + '" data-tclock data-base="' + k.spent + '" data-since="' + esc(since.join(',')) + '" title="' + esc(W('TimeTracking') + (since.length ? ': ' + k.live.map(x => '@' + x.handle).join(', ') + ' on the clock' : '')) + '">'
+      + (since.length ? '<i class="tdot"></i>' : '') + '<b>' + (since.length ? clockOf(spentNow(k.spent, since)) : spanOf(k.spent)) + '</b></span>'; };
+  setInterval(() => { if (document.hidden) return; for (const el of document.querySelectorAll('[data-tclock][data-since]:not([data-since=""])')) { const b = el.querySelector('b'); if (b) b.textContent = clockOf(spentNow(Number(el.dataset.base) || 0, el.dataset.since.split(','))); } }, 1000);
+  const stateBtn = (t, tag) => '<button type="button" class="tstate s-' + t.state.toLowerCase() + (t.tracked && t.tracked.mine ? ' on' : '') + '" data-tstate="' + esc(tag) + '" data-now="' + esc(t.state) + '"' + (t.tracked && t.tracked.mine ? ' data-mine="1"' : '') + ' aria-haspopup="menu" aria-expanded="false"'
+    + ' aria-label="' + esc(W('TaskStatus') + ': ' + W(t.state)) + '"' + (t.on ? '' : ' disabled title="Only the people on this task change it"') + '>' + (t.tracked && t.tracked.mine ? '<i class="tdot"></i>' : stateIcon(t.state)) + '<span>' + esc(W(t.state)) + '</span></button>';
+  const peopleOf = list => '<span class="tppl">' + list.slice(0, 3).map(u => '<span class="tper" title="' + esc((u.name || u.handle) + ' @' + u.handle) + '">' + avatar(u, 's') + '</span>').join('')
+    + (list.length > 3 ? '<i>+' + (list.length - 3) + '</i>' : '') + '</span>';
+  // a workspace under its own picture: an emoji or a photo once its maker gave it one, the folder until then
+  const wsIcon = w => { const c = String((w && w.cover) || '').trim();
+    return /^(https:\/\/|\/)\S+$/.test(c) ? '<img class="wsi" src="' + esc(c) + '" alt="" loading="lazy">'
+      : c && !ICON_CLASS.test(c) && c.length <= 16 && !/[\w<>&\s]/.test(c) ? '<span class="wsi wse" aria-hidden="true">' + esc(c) + '</span>'
+      : '<span class="wsi ic">' + (coverIcon(c, 'folder-open') || icon('folder-open')) + '</span>'; };
+  const taskHref = tag => urlOf('tasks') + '?' + (tk.ws ? 'ws=' + encodeURIComponent(tk.ws) + '&' : '') + (tk.view ? 'view=' + tk.view + '&' : '') + 'task=' + encodeURIComponent(tag);
+  const listHref = (ws, view) => { const q = [ws ? 'ws=' + encodeURIComponent(ws) : '', view ? 'view=' + view : ''].filter(Boolean).join('&'); return urlOf('tasks') + (q ? '?' + q : ''); };
   const checkBtn = (on, attr, label, may) => may ? '<button type="button" class="tchk" ' + attr + ' aria-pressed="' + on + '" aria-label="' + esc(label) + '">' + icon(on ? 'circle-check' : 'circle') + '</button>'
     : '<span class="tchk" aria-hidden="true">' + icon(on ? 'circle-check' : 'circle') + '</span>';
   // the eye with a slash: a post or a task kept to its author, and to whoever else it names with ;@
   const privBtn = (attr, on) => '<button type="button" class="ins priv" ' + attr + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="Private" title="Private: sealed, read only by you and whoever it names with ;@">' + icon('eye-slash') + '</button>';
+  // One field of a task, in the list and in its window alike: a press on it opens what changes it (a list of
+  // workspaces, the people on it, a calendar). Whoever may not change the task sees the same thing, without the press.
+  const T_FIELD = { workspace: () => W('workspace'), people: () => 'People', start: () => W('StartAfter'), due: () => W('DueDate') };
+  function fieldCell(t, what, late, wide) {
+    const inner = what === 'workspace' ? (t.workspace ? wsIcon(t.workspace) + '<span>' + esc(t.workspace.name) + '</span>' : '')
+      : what === 'people' ? (wide ? '<span class="tfolk">' + t.people.map(u => '<span>' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></span>').join('') + '</span>' : peopleOf(t.people))
+      : t[what] ? '<time datetime="' + esc(t[what]) + '" title="' + esc(t[what]) + '">' + esc(dueLabel(t[what])) + '</time>' + (wide ? '<small class="dim">' + esc(t[what]) + '</small>' : '') : '';
+    const cls = 'tcell f-' + what + (late ? ' late' : '') + (inner ? '' : ' none') + (wide ? ' wide' : '');
+    const blank = (icon('plus') || '+') + (wide ? '<span>' + (what === 'workspace' ? 'Choose one' : what === 'people' ? 'Add people' : 'Set a date') + '</span>' : '');
+    return t.edit ? '<button type="button" class="' + cls + '" data-tfield="' + what + '" data-task="' + esc(t.hashtag) + '" aria-haspopup="dialog" aria-expanded="false" aria-label="' + esc(T_FIELD[what]() + ': change') + '" title="' + esc(T_FIELD[what]()) + '">' + (inner || blank) + '</button>'
+      : '<span class="' + cls + '">' + inner + '</span>';
+  }
   function taskRow(t) {
-    const g = taskGroup(t), done = t.state === 'Finished';
-    return '<li class="trow' + (done ? ' done' : t.state === 'Cancelled' ? ' off' : '') + '" data-task="' + esc(t.hashtag) + '">'
+    const done = t.state === 'Finished', late = !taskClosed(t) && taskGroup(t) === 'past';
+    return '<li class="trow' + (done ? ' fin' : t.state === 'Cancelled' ? ' off' : '') + '" data-task="' + esc(t.hashtag) + '">'
       + checkBtn(done, 'data-tcheck="' + esc(t.hashtag) + '"', (done ? 'Take back: ' : W('Finished') + ': ') + (t.title || '#' + t.hashtag), t.on)
       + '<span class="tt"><a href="' + esc(taskHref(t.hashtag)) + '" data-topen="' + esc(t.hashtag) + '">' + esc(t.title || '#' + t.hashtag) + '</a>'
         + (t.private ? '<small class="tlock" title="Private">' + icon('lock') + '<span class="vh">Private</span></small>' : '')
         + (t.steps ? '<small class="tprog' + (t.steps[0] === t.steps[1] ? ' all' : '') + '" title="Steps checked off">' + icon('list-check') + t.steps[0] + '/' + t.steps[1] + '</small>' : '')
-        + '<small class="tsub">' + (t.workspace ? coverIcon(t.workspace.cover, 'folder-open') + esc(t.workspace.name) : '') + '</small></span>'
-      + '<span class="tw">' + (t.workspace ? '<a href="' + esc(urlOf('tasks') + '?ws=' + encodeURIComponent(t.workspace.handle)) + '">' + coverIcon(t.workspace.cover, 'folder-open') + '<span>' + esc(t.workspace.name) + '</span></a>' : '') + '</span>'
-      + '<span class="tp">' + peopleOf(t.people) + '</span>'
-      + '<span class="td' + (g === 'past' ? ' late' : '') + '">' + (t.due ? '<time datetime="' + esc(t.due) + '" title="' + esc(t.due) + '">' + esc(dueLabel(t.due)) + '</time>' : '') + '</span>'
+        + (t.under ? '<small class="tpar" title="A step of this task">↳ <a href="' + esc(taskHref(t.under.hashtag)) + '" data-topen="' + esc(t.under.hashtag) + '">' + esc(t.under.title || '#' + t.under.hashtag) + '</a></small>' : '')
+        + '<small class="tsub">' + (t.workspace ? wsIcon(t.workspace) + esc(t.workspace.name) : '') + '</small></span>'
+      + '<span class="tw">' + fieldCell(t, 'workspace') + '</span>'
+      + '<span class="tp">' + fieldCell(t, 'people') + '</span>'
+      + '<span class="tsa">' + fieldCell(t, 'start') + '</span>'
+      + '<span class="td">' + fieldCell(t, 'due', late) + '</span>'
+      + '<span class="tti">' + timeChip(t) + '</span>'
       + '<span class="ts">' + stateBtn(t, t.hashtag) + '</span></li>';
   }
-  // the quick way in: a title and Enter is a task; the rest is under More
-  function taskAdd(r, cur) {
-    const usable = r.workspaces.filter(w => w.mine || w.member || w.follows), ws = W('workspace');
-    return '<form class="tadd" data-tadd novalidate><div class="taddrow">' + checkBtn(false, '', '', false)
-      + '<input class="tin" id="tadd" name="title" maxlength="200" placeholder="Add a task" aria-label="A new task: its title" autocomplete="off">'
-      + '<input class="field tdate" type="date" name="due" aria-label="' + esc(W('DueDate')) + '" title="' + esc(W('DueDate')) + '">'
-      + privBtn('data-tpriv', false)
-      + '<button type="button" class="ins" data-tmore aria-expanded="false" aria-controls="tmore" aria-label="More: ' + esc(ws) + ', people, steps, details" title="More">' + icon('ellipsis-h') + '</button>'
-      + '<button class="btn small">Add</button></div>'
-      + '<div class="tmore" id="tmore" hidden>'
-        + '<label><span>' + esc(ws) + '</span><select class="field" name="workspace"><option value="">None</option>' + usable.map(w => '<option value="' + esc(w.handle) + '"' + (cur && cur.handle === w.handle ? ' selected' : '') + '>' + esc(w.name) + '</option>').join('') + '</select></label>'
-        + '<label><span>People</span><input class="field" name="people" list="tppl" placeholder="@handle, @another" autocomplete="off" data-tsug="@"><datalist id="tppl"></datalist></label>'
-        + '<label><span>Steps</span><input class="field" name="steps" list="tstp" placeholder="#hashtag of a post that lists them" autocomplete="off" data-tsug="#"><datalist id="tstp"></datalist></label>'
-        + '<label class="wide"><span>Details</span><textarea class="field" name="details" rows="3" maxlength="8000"></textarea></label></div>'
-      + '<p class="hint tprivsay" data-tprivsay hidden>' + icon('lock') + ' Private: sealed on the ledger, read only by you, the people you add and the members of its ' + esc(ws.toLowerCase()) + '.</p>'
+  // the way in: a box written like a post, that grows with its lines. What stands under it is drawn by taskAddSync.
+  function taskAdd() {
+    const ws = W('workspace');
+    return '<form class="tadd" data-tadd novalidate><div class="taddbox">' + checkBtn(false, '', '', false)
+      + '<div class="ta"><textarea class="tin" id="tadd" name="text" rows="1" maxlength="8000" placeholder="Add a task" aria-label="A new task: its title on the first line, then anything else about it. @ puts someone on it, # names a step" aria-autocomplete="list" aria-controls="tsug" autocomplete="off"></textarea>'
+      + '<ul class="sug" id="tsug" role="listbox" aria-label="Suggestions" hidden></ul></div></div>'
+      + '<div class="taddrow" data-taddrow></div>'
+      + '<p class="hint tprivsay" data-tprivsay hidden>' + icon('lock') + ' Private: sealed on the ledger, read only by you, the people you put on it and the members of its ' + esc(ws.toLowerCase()) + '.</p>'
       + '<p class="err" data-msg role="alert"></p></form>';
   }
   function tasksHtml(r) {
-    const ws = tk.ws.toLowerCase(), inWs = t => !ws || (!!t.workspace && t.workspace.handle.toLowerCase() === ws);
-    const all = r.tasks.filter(inWs), shown = all.filter(t => tk.show || taskGroup(t) !== 'done'), cur = r.workspaces.find(w => w.handle.toLowerCase() === ws);
-    const openIn = list => list.filter(t => taskGroup(t) !== 'done').length, name = W('workspace');
-    const side = '<nav class="tside" aria-label="Filter by ' + esc(name.toLowerCase()) + '">'
-      + '<a href="' + urlOf('tasks') + '"' + (!ws ? ' aria-current="page"' : '') + '>' + icon('list-check') + '<span>All tasks</span><b>' + openIn(r.tasks) + '</b></a>'
+    const ws = tk.ws.toLowerCase(), inWs = t => !ws || (!!t.workspace && t.workspace.handle.toLowerCase() === ws), closed = tk.view === 'done';
+    const all = r.tasks.filter(inWs), cur = r.workspaces.find(w => w.handle.toLowerCase() === ws), name = W('workspace');
+    // to do: what is Pending or Working, and what was closed since the page was loaded. Done: what is Finished or
+    // Cancelled, the latest first, and what was taken back since the page was loaded.
+    const shown = all.filter(t => closed ? taskClosed(t) || tk.first.get(t.hashtag) === true : !taskClosed(t) || tk.first.get(t.hashtag) === false);
+    const openIn = list => list.filter(t => !taskClosed(t)).length, doneIn = list => list.filter(taskClosed).length;
+    const side = '<nav class="tside" aria-label="' + esc(W('tasks')) + '">'
+      + '<a href="' + urlOf('tasks') + '"' + (!ws && !closed ? ' aria-current="page"' : '') + '>' + pic('PendingTasks', 'list-check') + '<span>' + esc(W('PendingTasks')) + '</span><b>' + openIn(r.tasks) + '</b></a>'
+      + '<a href="' + esc(listHref('', 'done')) + '"' + (!ws && closed ? ' aria-current="page"' : '') + '>' + pic('CompletedTasks', 'circle-check') + '<span>' + esc(W('CompletedTasks')) + '</span><b>' + doneIn(r.tasks) + '</b></a>'
       + '<h2>' + esc(name) + '</h2>'
-      + r.workspaces.map(w => '<a href="' + esc(urlOf('tasks') + '?ws=' + encodeURIComponent(w.handle)) + '"' + (ws === w.handle.toLowerCase() ? ' aria-current="page"' : '') + '>' + coverIcon(w.cover, 'folder-open')
+      + r.workspaces.map(w => '<a href="' + esc(listHref(w.handle, '')) + '"' + (ws === w.handle.toLowerCase() ? ' aria-current="page"' : '') + '>' + wsIcon(w)
         + '<span>' + esc(w.name) + '</span><b>' + openIn(r.tasks.filter(t => t.workspace && t.workspace.handle === w.handle)) + '</b></a>').join('')
       + '<button type="button" class="tnewws" data-twsnew aria-expanded="false" aria-controls="twsform">' + icon('plus') + '<span>New ' + esc(name.toLowerCase()) + '</span></button>'
-      + '<form class="twsform" id="twsform" data-twsform hidden><input class="field" name="name" maxlength="80" placeholder="Its name" aria-label="The name of the new ' + esc(name.toLowerCase()) + '" autocomplete="off"><button class="btn small">Make it</button><p class="err" data-msg role="alert"></p></form>'
-      + '<label class="tdone"><input type="checkbox" data-tshow' + (tk.show ? ' checked' : '') + '> Show ' + esc(W('Finished').toLowerCase()) + ' and ' + esc(W('Cancelled').toLowerCase()) + '</label></nav>';
-    const wsHead = cur ? '<div class="twshead">' + coverIcon(cur.cover, 'folder-open') + '<a href="/@' + esc(cur.handle) + '" data-glance="@' + esc(cur.handle) + '">' + esc(cur.name) + '</a>'
+      + '<form class="twsform" id="twsform" data-twsform hidden><input class="field" name="name" maxlength="80" placeholder="Its name" aria-label="The name of the new ' + esc(name.toLowerCase()) + '" autocomplete="off"><button class="btn small">Make it</button><p class="err" data-msg role="alert"></p></form></nav>';
+    // a workspace is a user: its name and its picture (an emoji or a photo) are changed where any user's are
+    const wsHead = cur ? '<div class="twshead">' + wsIcon(cur) + '<a href="/@' + esc(cur.handle) + '" data-glance="@' + esc(cur.handle) + '">' + esc(cur.name) + '</a>'
+      + '<span class="twstabs"><a data-keep href="' + esc(listHref(cur.handle, '')) + '"' + (closed ? '' : ' aria-current="page"') + '>' + esc(W('PendingTasks')) + '</a><a data-keep href="' + esc(listHref(cur.handle, 'done')) + '"' + (closed ? ' aria-current="page"' : '') + '>' + esc(W('CompletedTasks')) + '</a></span>'
+      + (cur.mine || (ME && ME.admin) ? '<button type="button" class="btn line small" data-twsedit="' + esc(cur.handle) + '" title="Its name and its picture: an emoji or a photo">' + pic('SourceEditor', 'feather') + ' Edit</button>' : '')
       + (cur.mine ? '<button type="button" class="btn line small" data-tmembers="' + esc(cur.handle) + '">' + icon('user') + ' Members <i>' + cur.members.length + '</i></button>' : '') + '</div>' : '';
-    const groups = T_GROUPS.filter(([key]) => key !== 'done' || tk.show).map(([key, label]) => {
-      const list = shown.filter(t => taskGroup(t) === key).sort(key === 'done' ? (a, b) => String(b.time || '').localeCompare(String(a.time || '')) : byDue);
-      return list.length ? '<section class="tgroup g-' + key + '" aria-labelledby="tg-' + key + '"><h2 id="tg-' + key + '">' + esc(label) + ' <span>' + list.length + '</span></h2><ul class="tlist">' + list.map(taskRow).join('') + '</ul></section>' : '';
-    }).join('');
-    const columns = '<div class="thead" aria-hidden="true"><span></span><span>Task</span><span>' + esc(name) + '</span><span>People</span><span>' + esc(W('DueDate')) + '</span><span>' + esc(W('TaskStatus')) + '</span></div>';
-    const none = all.length && !shown.length ? empty('Nothing left to do', 'Every task here is ' + W('Finished').toLowerCase() + ' or ' + W('Cancelled').toLowerCase() + '. Show them with the box on the left.')
-      : empty(cur ? 'No tasks in ' + cur.name + ' yet' : 'No tasks yet', 'Type a title above and press Enter. A task is a post that references @' + H('todo') + ': it is listed here when you wrote it, when it names you, or when it is in one of your ' + name.toLowerCase() + 's.');
-    return '<div class="tasks">' + side + '<div class="tmain">' + wsHead + taskAdd(r, cur) + (shown.length ? columns + groups : none) + (r.more ? '<p class="hint pad">Your 500 newest tasks are shown.</p>' : '') + '</div></div>';
+    const mine = r.tasks.find(t => t.tracked && t.tracked.mine);
+    const now = mine ? '<div class="tnow" role="status"><i class="tdot"></i><span>Your clock is running on <a href="' + esc(taskHref(mine.hashtag)) + '" data-topen="' + esc(mine.hashtag) + '">' + esc(mine.title || '#' + mine.hashtag) + '</a></span>'
+      + '<span class="ttime live mine" data-tclock data-base="0" data-since="' + esc(mine.tracked.mine) + '"><b>' + clockOf(spentNow(0, [mine.tracked.mine])) + '</b></span>' + stateBtn(mine, mine.hashtag) + '</div>' : '';
+    const section = (key, label, list) => list.length ? '<section class="tgroup g-' + key + '" aria-labelledby="tg-' + key + '"><h2 id="tg-' + key + '">' + esc(label) + ' <span>' + list.length + '</span></h2><ul class="tlist">' + list.map(taskRow).join('') + '</ul></section>' : '';
+    const latest = (a, b) => String(b.stateAt || '').localeCompare(String(a.stateAt || ''));
+    const groups = closed ? section('back', 'Taken back', shown.filter(t => !taskClosed(t)).sort(latest)) + section('fin', W('Finished'), shown.filter(t => t.state === 'Finished').sort(latest)) + section('can', W('Cancelled'), shown.filter(t => t.state === 'Cancelled').sort(latest))
+      : T_GROUPS.map(([key, label]) => section(key, label, shown.filter(t => taskGroup(t) === key).sort(byDue))).join('');
+    const columns = '<div class="thead" aria-hidden="true"><span></span><span>Task</span><span class="tw">' + esc(name) + '</span><span class="tp">People</span><span class="tsa">' + esc(W('StartAfter')) + '</span><span class="td">' + esc(W('DueDate')) + '</span><span class="tti">' + esc(W('TimeTracking')) + '</span><span class="ts">' + esc(W('TaskStatus')) + '</span></div>';
+    const none = closed ? empty('Nothing here yet', 'A task shows here once it is ' + W('Finished').toLowerCase() + ' or ' + W('Cancelled').toLowerCase() + ', the latest first.')
+      : all.length ? empty('Nothing left to do', 'Every task here is ' + W('Finished').toLowerCase() + ' or ' + W('Cancelled').toLowerCase() + '. They are under ' + W('CompletedTasks') + '.')
+      : empty(cur ? 'No tasks in ' + cur.name + ' yet' : 'No tasks yet', 'Write one above. A task is a post that references @' + H('todo') + ': it is listed here when you wrote it, when it names you, or when it is in one of your ' + name.toLowerCase() + 's.');
+    return '<div class="tasks">' + side + '<div class="tmain">' + wsHead + now + (closed ? '' : taskAdd()) + (shown.length ? columns + groups : none) + (r.more ? '<p class="hint pad">Your 500 newest tasks are shown.</p>' : '') + '</div></div>';
   }
   async function tasksView() {
     if (!ME) return signInFirst();
     document.title = W('tasks') + ' | ' + SITE.name;
-    taskMenuClose();
+    taskMenuClose(); taskSugClose();
+    if (!(tk.pop && tk.pop.busy)) taskPopClose();
     const sp = new URLSearchParams(location.search), open = sp.get('task');
-    tk.ws = sp.get('ws') || '';
+    tk.ws = sp.get('ws') || ''; tk.view = sp.get('view') === 'done' ? 'done' : '';
     const r = await get('/api/tasks');
     if (!r || r.preparing) return appHead('tasks') + empty('Tasks are being prepared', 'Try again in a minute.');
+    for (const t of r.tasks) if (!tk.first.has(t.hashtag)) tk.first.set(t.hashtag, taskClosed(t));
+    // a workspace that was renamed, or is no longer one of theirs: the whole list in its place
+    if (tk.ws && !r.workspaces.some(w => w.handle.toLowerCase() === tk.ws.toLowerCase())) { tk.ws = ''; sp.delete('ws'); history.replaceState(null, '', urlOf('tasks') + (sp.toString() ? '?' + sp : '')); }
     tk.data = r;
     ready = () => {
-      if (open) taskOpen(open); else if ($('tdlg') && $('tdlg').open) $('tdlg').close();
-      if (tk.focusAdd && $('tadd')) { $('tadd').focus(); tk.focusAdd = false; }
+      if (open) { if (!tk.noOpen) taskOpen(open); } else if ($('tdlg') && $('tdlg').open) $('tdlg').close();
+      const ta = $('tadd');
+      if (ta) { ta.value = tk.add.text; taskAddSync(true); if (tk.focusAdd) { ta.focus(); tk.focusAdd = false; } }
     };
     return appHead('tasks', '<button type="button" class="btn small" data-tnew>' + icon('plus') + ' New task</button>') + tasksHtml(r);
   }
@@ -366,14 +406,14 @@
     if (d) return d;
     d = document.createElement('dialog'); d.id = 'tdlg'; d.className = 'dlg wr tdlg'; document.body.appendChild(d);
     d.addEventListener('close', () => {
-      tk.open = ''; d.innerHTML = ''; taskMenuClose();
+      tk.open = ''; tk.cur = null; taskMenuClose(); taskPopClose(); d.innerHTML = '';
       const sp = new URLSearchParams(location.search);
       if (route()[0] === 'tasks' && sp.has('task')) { sp.delete('task'); history.replaceState(null, '', urlOf('tasks') + (sp.toString() ? '?' + sp : '')); }
     });
     d.addEventListener('mousedown', e => { d.dataset.down = e.target === d ? '1' : ''; });
     d.addEventListener('click', e => {
       if ((e.target === d && d.dataset.down === '1') || e.target.closest('[data-close]')) return d.close();
-      const a = e.target.closest('a[href^="/"]');                 // a link inside the window leaves it for that page
+      const a = e.target.closest('a[href^="/"]:not([data-topen])');      // a link inside the window leaves it for that page; a link to another task opens that task in it
       if (a && !a.target && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); const href = a.getAttribute('href'); d.close(); go(href); }
     });
     return d;
@@ -381,65 +421,138 @@
   async function taskOpen(tag) {
     const d = taskWin(), again = d.open && tk.open.toLowerCase() === String(tag).toLowerCase();
     tk.open = tag;
-    if (!again) { d.innerHTML = '<div class="wrhead"><h2>' + icon('list-check') + '<span>#' + esc(tag) + '</span></h2><button type="button" class="wrx" data-close aria-label="Close">' + icon('times') + '</button></div><p class="dim tload">Opening the task…</p>'; d.showModal(); }
+    if (!again) {
+      taskMenuClose(); taskPopClose();
+      d.innerHTML = '<div class="wrhead"><h2>' + icon('list-check') + '<span>#' + esc(tag) + '</span></h2><button type="button" class="wrx" data-close aria-label="Close">' + icon('times') + '</button></div><p class="dim tload">Opening the task…</p>';
+      if (!d.open) d.showModal();
+    }
     const t = await ask('/api/tasks/' + encodeURIComponent(tag));
     if (tk.open !== tag || !d.open) return;
+    tk.cur = t && t.hashtag && !t.locked ? t : null;
     const box = d.querySelector('[data-tcomment] textarea'), typing = box && document.activeElement === box, at = d.scrollTop;
     if (box) tk.draft.set(tag.toLowerCase(), box.value);
+    const pop = tk.pop && tk.pop.host === d ? tk.pop.el : null;      // a field being changed in the window stays open over what is drawn again
     d.innerHTML = taskPanel(t, tag);
+    if (pop) d.appendChild(pop);
     const nb = d.querySelector('[data-tcomment] textarea');
     if (nb) { nb.value = tk.draft.get(tag.toLowerCase()) || ''; if (typing) { nb.focus(); nb.setSelectionRange(nb.value.length, nb.value.length); } }
-    if (again) d.scrollTop = at;
+    d.scrollTop = again ? at : 0;
   }
   const closeOnly = (tag, title, line) => '<div class="wrhead"><h2>' + icon('list-check') + '<span>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="Close">' + icon('times') + '</button></div><div class="tbody">' + empty(title, line) + '</div>';
   function taskPanel(t, tag) {
     if (!t) return closeOnly(tag, '#' + tag + ' does not exist', 'The hashtag may have been renamed or removed.');
     if (t.locked) return closeOnly(tag, '#' + t.hashtag + ' is private', 'Its author opened it only to certain people.');
     if (t.preparing) return closeOnly(tag, 'Tasks are being prepared', 'Try again in a minute.');
-    const steps = t.steps || [], done = steps.filter(s => s.state === 'Finished').length, body = rich(t.text, t.known, t.files, 'task'), none = '<span class="dim">None</span>';
+    const steps = t.steps || [], prog = t.progress, body = rich(t.text, t.known, t.files, 'task'), none = '<span class="dim">None</span>', late = !taskClosed(t) && taskGroup(t) === 'past';
+    const when = v => v ? '<time datetime="' + esc(v) + '">' + esc(dueLabel(v)) + '</time><small class="dim">' + esc(v) + '</small>' : none;
+    // the same fields as its row in the list, each changed with a press, for whoever may change the task
     const meta = [
       [W('TaskStatus'), stateBtn(t, t.hashtag) + (t.stateBy ? '<small class="dim">by @' + esc(t.stateBy.handle) + ' · ' + ago(t.stateAt) + '</small>' : '')],
-      [W('DueDate'), t.due ? '<time class="' + (taskGroup(t) === 'past' ? 'late' : '') + '" datetime="' + esc(t.due) + '">' + esc(dueLabel(t.due)) + '</time><small class="dim">' + esc(t.due) + '</small>' : none],
-      [W('workspace'), t.workspace ? '<a href="' + esc(urlOf('tasks') + '?ws=' + encodeURIComponent(t.workspace.handle)) + '">' + coverIcon(t.workspace.cover, 'folder-open') + esc(t.workspace.name) + '</a>' : none],
-      ['People', '<span class="tfolk">' + t.people.map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></a>').join('') + '</span>'],
+      [W('workspace'), t.edit ? fieldCell(t, 'workspace', false, true) : t.workspace ? '<a href="' + esc(listHref(t.workspace.handle, '')) + '">' + wsIcon(t.workspace) + esc(t.workspace.name) + '</a>' : none],
+      ['People', t.edit ? fieldCell(t, 'people', false, true) : '<span class="tfolk">' + t.people.map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></a>').join('') + '</span>'],
+      [W('StartAfter'), t.edit ? fieldCell(t, 'start', false, true) : when(t.start)],
+      [W('DueDate'), t.edit ? fieldCell(t, 'due', late, true) : t.due ? '<span class="' + (late ? 'late' : '') + '">' + when(t.due) + '</span>' : none],
+      ...(t.parents ? [['A step of', t.parents.map(p => '<a href="' + esc(taskHref(p.hashtag)) + '" data-topen="' + esc(p.hashtag) + '">' + icon('list-check') + esc(p.title || '#' + p.hashtag) + '</a>').join('')]] : []),
       ['Who reads it', t.private ? icon('lock') + ' Private: only its author and the people it names' : 'Everyone']];
     const comment = c => '<li class="tcom"><a href="/@' + esc(c.author.handle) + '" aria-label="' + esc(c.author.name) + '">' + avatar(c.author, 's') + '</a><div><div class="who"><b>' + esc(c.author.name || c.author.handle) + '</b><span>@' + esc(c.author.handle) + ' · <a href="/' + esc(c.hashtag) + '">' + ago(c.time) + '</a></span></div>'
       + '<div class="text">' + (() => { const b = rich((c.title ? c.title + '\n' : '') + (c.text || ''), c.known, c.files, 'task'); return b.html + mediaOf({ files: b.media }, b.media); })() + '</div></div></li>';
-    const step = s => { const on = s.state === 'Finished';
-      return '<li class="tstep' + (on ? ' on' : s.state === 'Cancelled' ? ' off' : '') + '" style="--d:' + Math.min(6, s.depth - 1) + '">' + checkBtn(on, 'data-tstep="' + esc(s.hashtag) + '"', (on ? 'Take back: ' : W('Finished') + ': ') + (s.title || '#' + s.hashtag), t.on)
-        + '<div><a href="/' + esc(s.hashtag) + '">' + esc(s.title || '#' + s.hashtag) + '</a>'
-        + (s.by && s.state !== 'Pending' ? '<small class="dim">' + esc(W(s.state)) + ' by @' + esc(s.by.handle) + ' · ' + ago(s.at) + '</small>' : '') + '</div></li>'; };
-    const when = h => '<time class="dim" datetime="' + esc(h.time) + '" title="' + esc(new Date(h.time).toLocaleString()) + '">' + ago(h.time) + '</time>';
+    // A step. A plain post is checked off here, in this task. A step that is a task is the task it is: it opens in this
+    // window, shows how far its own steps are, and is finished only after them.
+    const step = s => { const on = s.state === 'Finished', left = s.task && s.steps ? s.steps[1] - s.steps[0] : 0, name = s.title || '#' + s.hashtag;
+      return '<li class="tstep' + (on ? ' on' : s.state === 'Cancelled' ? ' off' : '') + (s.task ? ' sub' : '') + '" style="--d:' + Math.min(6, s.depth - 1) + '">'
+        + checkBtn(on, 'data-tstep="' + esc(s.hashtag) + '" data-tin="' + esc(s.in) + '"' + (s.task ? ' data-tsub="1"' : '') + (left > 0 ? ' data-tleft="' + left + '"' : ''), (on ? 'Take back: ' : W('Finished') + ': ') + name, s.may)
+        + '<div>' + (s.task ? '<a href="' + esc(taskHref(s.hashtag)) + '" data-topen="' + esc(s.hashtag) + '">' : '<a href="/' + esc(s.hashtag) + '">') + esc(name) + '</a>'
+        + (s.task ? (s.steps ? '<small class="tprog' + (left ? '' : ' all') + '" title="Its own steps checked off">' + icon('list-check') + s.steps[0] + '/' + s.steps[1] + '</small>' : '')
+            + (s.due ? '<small class="' + (!on && s.state !== 'Cancelled' && taskGroup(s) === 'past' ? 'late' : 'dim') + '">' + esc(dueLabel(s.due)) + '</small>' : '') : '')
+        + (s.by && s.state !== 'Pending' ? '<small class="' + (s.state === 'Working' ? 'tworking' : 'dim') + '">' + (s.clock ? '<i class="tdot"></i>' : '') + esc(W(s.state)) + ' by @' + esc(s.by.handle) + ' · ' + ago(s.at) + '</small>' : '') + '</div></li>'; };
+    const whenAgo = h => '<time class="dim" datetime="' + esc(h.time) + '" title="' + esc(new Date(h.time).toLocaleString()) + '">' + ago(h.time) + '</time>';
     const did = h => h.what === 'created' ? 'wrote the task' : h.what === 'edited' ? 'changed the task' : h.what === 'comment' ? 'commented'
       : h.what === 'state' ? 'set it to <b>' + esc(W(h.state)) + '</b>'
       : (h.state === 'Finished' ? 'checked off ' : h.state === 'Pending' ? 'took the check off ' : 'set ') + '<a href="/' + esc(h.step.hashtag) + '">' + esc(h.step.title || '#' + h.step.hashtag) + '</a>' + (h.state === 'Finished' || h.state === 'Pending' ? '' : ' to <b>' + esc(W(h.state)) + '</b>');
+    // its steps: how far they are, each one, and a line that adds another
+    const stepsSec = steps.length || t.edit ? '<section class="tsec"><h3>Steps' + (prog ? ' <span>' + prog[0] + ' of ' + prog[1] + '</span>' : '') + '</h3>'
+      + (prog ? '<div class="tbar" role="progressbar" aria-valuemin="0" aria-valuemax="' + prog[1] + '" aria-valuenow="' + prog[0] + '" aria-label="Steps checked off"><i style="width:' + Math.round(100 * prog[0] / prog[1]) + '%"></i></div>' : '')
+      + (prog && !taskClosed(t) ? '<p class="hint">' + (prog[0] < prog[1] ? 'This task is finished after its steps: ' + (prog[1] - prog[0]) + ' still to do.' : 'Every step is done: the task can be finished now.') + '</p>' : '')
+      + (steps.length ? '<ul class="tsteps">' + steps.map(step).join('') + '</ul>' : '')
+      + (t.edit ? '<form class="tstepform" data-tstepadd="' + esc(t.hashtag) + '"><input class="field" name="title" maxlength="200" placeholder="Add a step: what is to be done, or the #hashtag of a post or a task" aria-label="A new step of this task" autocomplete="off"><button class="btn line small">Add</button><p class="err" data-msg role="alert"></p></form>' : '')
+      + '</section>' : '';
+    // its time: the total, who spent it, every stretch (taken away by whoever wrote it or an administrator), and one written by hand
+    const entries = t.entries || [], people = new Map(), today = dayOf(new Date());
+    for (const e of entries) { const p = people.get(e.by.handle) || { by: e.by, spent: 0, since: [] }; if (e.end) p.spent += e.seconds; else p.since.push(e.start); people.set(e.by.handle, p); }
+    const stamp = iso => { const d = new Date(iso), y = d.getFullYear() !== new Date().getFullYear(); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(y ? { year: 'numeric' } : {}) }) + ', ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
+    const hour = iso => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    const clock = (base, since, mine) => since.length ? '<span class="ttime live' + (mine ? ' mine' : '') + '" data-tclock data-base="' + base + '" data-since="' + esc(since.join(',')) + '"><i class="tdot"></i><b>' + clockOf(spentNow(base, since)) + '</b></span>' : '<span class="ttime"><b>' + spanOf(base) + '</b></span>';
+    const entry = e => '<li class="tentry' + (e.end ? '' : ' live') + '">' + avatar(e.by, 's') + '<span class="who"><b>' + esc(e.by.name || e.by.handle) + '</b><small class="dim">' + esc(stamp(e.start)) + ' to ' + (e.end ? esc(dayOf(new Date(e.end)) === dayOf(new Date(e.start)) ? hour(e.end) : stamp(e.end)) : 'now') + '</small></span>'
+      + clock(e.end ? e.seconds : 0, e.end ? [] : [e.start], e.mine)
+      + (e.may && e.end ? '<button type="button" class="ins" data-ttimerm="' + esc(e.entry) + '" aria-label="Remove this entry" title="Remove this entry">' + icon('times') + '</button>' : '<span></span>') + '</li>';
+    const total = t.tracked ? { spent: t.tracked.spent, since: t.tracked.live.map(x => x.since) } : { spent: 0, since: [] };
+    const timeSec = entries.length || (t.may && t.may.time) || t.stepsTime ? '<section class="tsec ttrack"><h3>' + esc(W('TimeTracking')) + ' ' + clock(total.spent, total.since, !!(t.tracked && t.tracked.mine)) + '</h3>'
+      + (t.stepsTime ? '<p class="hint">With the tasks among its steps: ' + clock(total.spent + t.stepsTime.spent, [...total.since, ...t.stepsTime.since], false) + '</p>' : '')
+      + (people.size > 1 ? '<ul class="twho">' + [...people.values()].map(p => '<li>' + avatar(p.by, 's') + '<span>' + esc(p.by.name || p.by.handle) + '</span>' + clock(p.spent, p.since, false) + '</li>').join('') + '</ul>' : '')
+      + (entries.length ? '<ul class="tentries">' + entries.map(entry).join('') + '</ul>' : '<p class="dim">No time on this task yet.' + (t.may && t.may.time ? ' Setting it to ' + esc(W('Working')) + ' starts your clock, and any other state stops it. Or add the time by hand.' : '') + '</p>')
+      + (t.may && t.may.time ? '<form class="ttimeform" data-ttimeadd="' + esc(t.hashtag) + '"><label><span>Day</span><input class="field" type="date" name="day" value="' + today + '" max="' + today + '"></label><label><span>From</span><input class="field" type="time" name="from"></label>'
+        + '<label><span>To</span><input class="field" type="time" name="to"></label><button class="btn line small">Add time</button><p class="err" data-msg role="alert"></p></form>' : '')
+      + '</section>' : '';
     return '<div class="wrhead"><h2>' + stateIcon(t.state) + '<span>' + esc(t.title || '#' + t.hashtag) + '</span></h2><button type="button" class="wrx" data-close aria-label="Close">' + icon('times') + '</button></div>'
       + '<div class="tbody">'
       + (t.isTask ? '' : '<p class="sample">' + icon('lock') + ' #' + esc(t.hashtag) + ' does not reference @' + esc(H('todo')) + ', so it is not a task.</p>')
       + '<dl class="tmeta">' + meta.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + v + '</dd>').join('') + '</dl>'
       + (body.html.trim() || body.media.length ? '<div class="text tdesc">' + body.html + mediaOf({ files: body.media }, body.media) + '</div>' : '')
       + '<p class="tlinks"><a class="btn line small" href="/' + esc(t.hashtag) + '">' + icon('hashtag') + ' The post</a>' + (t.may && t.may.edit ? '<button type="button" class="btn line small" data-tedit="' + esc(t.hashtag) + '">' + pic('IdeaEditor', 'feather') + ' Edit</button>' : '') + '</p>'
-      + (steps.length ? '<section class="tsec"><h3>Steps <span>' + done + ' of ' + steps.length + '</span></h3><ul class="tsteps">' + steps.map(step).join('') + '</ul></section>' : '')
+      + stepsSec + timeSec
       + '<section class="tsec"><h3>Comments <span>' + t.comments.length + '</span></h3>' + (t.comments.length ? '<ul class="tcoms">' + t.comments.map(comment).join('') + '</ul>' : '')
         + '<form class="tcomform" data-tcomment="' + esc(t.hashtag) + '"><textarea class="field" name="text" rows="2" maxlength="8000" placeholder="Write a comment" aria-label="A comment on this task"></textarea><button class="btn small">Comment</button>'
         + (t.private ? '<p class="hint">' + icon('lock') + ' Comments keep this task\'s limits: only the people who read the task read them.</p>' : '') + '<p class="err" data-msg role="alert"></p></form></section>'
-      + '<section class="tsec"><h3>History</h3><ol class="thist">' + t.history.map(h => '<li>' + avatar(h.by, 's') + '<span><b>' + esc(h.by.name || h.by.handle) + '</b> ' + did(h) + ' ' + when(h) + '</span></li>').join('') + '</ol></section>'
+      + '<section class="tsec"><h3>History</h3><ol class="thist">' + t.history.map(h => '<li>' + avatar(h.by, 's') + '<span><b>' + esc(h.by.name || h.by.handle) + '</b> ' + did(h) + ' ' + whenAgo(h) + '</span></li>').join('') + '</ol></section>'
       + '</div>';
   }
 
   // The state of a task or of one of its steps, set from the list or the window: written, then read back
+  async function taskAfter() {
+    if (route()[0] !== 'tasks') return;
+    tk.noOpen = true;
+    try { await render(); } finally { tk.noOpen = false; }
+    if (tk.open && $('tdlg') && $('tdlg').open) await taskOpen(tk.open);
+  }
+  const leftSay = n => (n === 1 ? 'One of its steps is still open' : n + ' of its steps are still open') + '. A task is finished after its steps';
   async function taskSet(body) {
-    const r = await post('/api/tasks/state', body).catch(() => null);
-    if (!r || !r.ok) { toast((r && r.error) || 'That did not reach the server. Try again'); return false; }
-    if (route()[0] === 'tasks') { await render(); if (tk.open && $('tdlg') && $('tdlg').open) taskOpen(tk.open); }
+    let r = await post('/api/tasks/state', body).catch(() => null);
+    if (r && r.busy) {                                        // their clock runs on another task: one at a time, so they choose
+      if (!(await taskBusy(r.busy))) { await taskAfter(); return false; }
+      r = await post('/api/tasks/state', { ...body, switch: true }).catch(() => null);
+    }
+    if (r && r.open) {                                        // its steps come first: say so, and show them
+      toast(r.error || leftSay(r.open)); await taskAfter();
+      if (r.hashtag && !tk.open && route()[0] === 'tasks') { history.pushState(null, '', taskHref(r.hashtag)); taskOpen(r.hashtag); }
+      return false;
+    }
+    if (!r || !r.ok) { toast((r && r.error) || 'That did not reach the server. Try again'); await taskAfter(); return false; }
+    await taskAfter();
     return true;
+  }
+  // One clock at a time. A member whose clock runs on another task chooses: move over to this one (the other goes back
+  // to Pending), or stay on the other and leave this one as it was.
+  function taskBusy(busy) {
+    return new Promise(done => {
+      const other = taskOf(busy.hashtag), name = other && other.title ? other.title : '#' + busy.hashtag, d = document.createElement('dialog');
+      d.className = 'sheet tbusy'; d.setAttribute('aria-label', 'Your clock is already running');
+      d.innerHTML = '<p class="q">Your clock is already running</p><p class="dim">You are on <b>' + esc(name) + '</b>, for ' + esc(spanOf((Date.now() - Date.parse(busy.since)) / 1000)) + ' now. Time is tracked on one task at a time.</p>'
+        + '<div class="col"><button type="button" class="btn" data-tyes>Switch to this one, and set that one back to ' + esc(W('Pending')) + '</button><button type="button" class="btn line" data-tno>Stay on that one, and do not start this one</button></div>';
+      let said = false; const end = yes => { if (said) return; said = true; d.close(); d.remove(); done(yes); };
+      d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-tno]')) end(false); else if (e.target.closest('[data-tyes]')) end(true); });
+      d.addEventListener('cancel', e => { e.preventDefault(); end(false); });
+      document.body.appendChild(d); d.showModal(); d.querySelector('[data-tno]').focus();
+    });
   }
   function taskMenuClose(back) { if (!tk.menu) return; tk.menu.menu.remove(); tk.menu.btn.setAttribute('aria-expanded', 'false'); if (back && tk.menu.btn.isConnected) tk.menu.btn.focus(); tk.menu = null; }
   function taskMenu(btn) {
-    taskMenuClose();
-    const menu = document.createElement('div'), now = btn.dataset.now;
+    taskMenuClose(); taskPopClose();
+    const menu = document.createElement('div'), now = btn.dataset.now, mine = btn.dataset.mine === '1';
     menu.className = 'ddmenu tsmenu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', W('TaskStatus'));
-    menu.innerHTML = T_STATES.map(s => '<button type="button" role="menuitemradio" aria-checked="' + (s === now) + '" data-tset="' + s + '">' + stateIcon(s) + '<span>' + esc(W(s)) + '</span>' + (s === now ? icon('check') : '') + '</button>').join('');
+    // Working starts their clock and every other state stops it: the menu says which it would do
+    const t = taskOf(btn.dataset.tstate), early = t && t.start && Date.parse(t.start.replace(' ', 'T')) > Date.now() ? ', though it is to start after ' + dueLabel(t.start).toLowerCase() : '';
+    const note = s => s === 'Working' ? (mine ? 'your clock is running' : 'starts your clock' + early) : mine || now === 'Working' ? 'stops the clock' : '';
+    menu.innerHTML = T_STATES.map(s => '<button type="button" role="menuitemradio" aria-checked="' + (s === now) + '" data-tset="' + s + '">' + stateIcon(s) + '<span>' + esc(W(s)) + (note(s) && (s !== now || s === 'Working') ? '<small>' + note(s) + '</small>' : '') + '</span>' + (s === now ? icon('check') : '') + '</button>').join('');
     (btn.closest('dialog') || document.body).appendChild(menu);
     const r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
     menu.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
@@ -448,7 +561,255 @@
     tk.menu = { btn, menu, tag: btn.dataset.tstate };
     (menu.querySelector('[aria-checked="true"]') || menu.querySelector('button')).focus({ preventScroll: true });
   }
+
+  /* One press on a field of a task opens what changes it, beside the field: the workspaces to choose from, the people on
+     it with a search of every member, or a calendar. A choice is written at once (the task is a post, and the change is
+     an edit of its lines), and the people and the calendar stay open for the next one. On the box that adds a task the
+     calendar writes the date into the words being typed instead. */
+  const taskOf = tag => { const low = String(tag || '').toLowerCase(); return !low ? null : (tk.cur && tk.cur.hashtag.toLowerCase() === low ? tk.cur : (tk.data ? tk.data.tasks : []).find(x => x.hashtag.toLowerCase() === low)) || null; };
+  const wsMine = () => (tk.data ? tk.data.workspaces : []).filter(w => w.mine || w.member || w.follows);
+  const wsBy = handle => (tk.data ? tk.data.workspaces : []).find(w => w.handle.toLowerCase() === String(handle || '').toLowerCase()) || null;
+  const taskPopValue = p => p.sel ? p.sel + (p.time ? ' ' + p.time : '') : '';
+  function taskPopClose(back) {
+    const p = tk.pop; if (!p) return;
+    tk.pop = null; clearTimeout(p.timer); p.el.remove();
+    if (p.btn && p.btn.isConnected) { p.btn.setAttribute('aria-expanded', 'false'); if (back) p.btn.focus(); }
+    // an hour typed and not yet written is written as the calendar closes
+    if (p.dirty && p.sel && taskPopValue(p) !== p.saved) { if (p.tag) taskEdit({ task: p.tag, [p.what]: taskPopValue(p) }); else taskAddField(H('DueDate'), taskPopValue(p)); }
+  }
+  function taskPopPlace() {
+    const p = tk.pop; if (!p || !p.btn || !p.btn.isConnected) return;
+    const r = p.btn.getBoundingClientRect(), w = p.el.offsetWidth, h = p.el.offsetHeight;
+    p.el.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+    p.el.style.top = Math.max(8, r.bottom + h + 8 > innerHeight && r.top - h - 6 > 0 ? r.top - h - 6 : Math.min(r.bottom + 6, innerHeight - h - 8)) + 'px';
+  }
+  function taskPop(btn) {
+    const what = btn.dataset.tfield, tag = btn.dataset.task || '', host = btn.closest('dialog') || document.body;
+    const same = tk.pop && tk.pop.what === what && tk.pop.tag === tag && tk.pop.host === host;
+    taskMenuClose(); taskPopClose(); taskSugClose();
+    if (same) return;                                         // a second press on the field closes it
+    const t = tag ? taskOf(tag) : null;
+    if (tag && !t) return;
+    const el = document.createElement('div');
+    el.className = (what === 'workspace' ? 'ddmenu ' : '') + 'tpop p-' + what; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', T_FIELD[what]());
+    host.appendChild(el);
+    const p = tk.pop = { el, btn, host, what, tag, busy: false, timer: 0, drawn: false };
+    btn.setAttribute('aria-expanded', 'true');
+    if (what === 'people') p.found = null;
+    if (what === 'due' || what === 'start') {
+      // the month it opens on is the one its date is in, or this one, with today chosen for a due date not set yet
+      const value = tag ? t[what] || '' : addField(($('tadd') || {}).value || '', H('DueDate')), today = dayOf(new Date()), at = value ? value.slice(0, 10) : today;
+      p.saved = value; p.sel = value ? value.slice(0, 10) : what === 'due' ? today : ''; p.time = value.length > 10 ? value.slice(11) : '';
+      p.y = Number(at.slice(0, 4)); p.m = Number(at.slice(5, 7)) - 1;
+    }
+    el.addEventListener('click', taskPopClick);
+    el.addEventListener('input', taskPopInput);
+    el.addEventListener('change', taskPopChange);
+    taskPopDraw(); taskPopPlace();
+    const first = el.querySelector('[data-tfocus]') || el.querySelector('button:not([disabled]), input');
+    if (first) first.focus({ preventScroll: true });
+  }
+  const tpPerson = u => avatar(u, 's') + '<span><b>' + esc(u.name || u.handle) + '</b><small>@' + esc(u.handle) + '</small></span>';
+  function taskPopDraw() {
+    const p = tk.pop; if (!p) return;
+    const t = p.tag ? taskOf(p.tag) : null, x = icon('times') || '×', plus = icon('plus') || '+', tick = icon('check') || '✓';
+    if (p.tag && !t) return taskPopClose();
+    if (p.what === 'workspace') {
+      const cur = t.workspace ? t.workspace.handle.toLowerCase() : '', list = wsMine(), row = (w, on, off) => '<button type="button" role="menuitemradio" aria-checked="' + on + '"' + (off ? ' disabled' : ' data-tpws="' + esc(w.handle) + '"') + (on ? ' data-tfocus' : '') + '>' + wsIcon(w) + '<span>' + esc(w.name) + '</span>' + (on ? tick : '') + '</button>';
+      p.el.innerHTML = '<p class="tpoph">' + esc(W('workspace')) + '</p>' + list.map(w => row(w, w.handle.toLowerCase() === cur)).join('')
+        + (cur && !list.some(w => w.handle.toLowerCase() === cur) ? row(t.workspace, true, true) : '')
+        + '<button type="button" role="menuitemradio" aria-checked="' + !cur + '" data-tpws=""' + (cur ? '' : ' data-tfocus') + '><span class="wsi ic">' + x + '</span><span>None</span>' + (cur ? '' : tick) + '</button>'
+        + (list.length ? '' : '<p class="hint">You have no ' + esc(W('workspace').toLowerCase()) + ' yet. Make one with the button on the left.</p>');
+      return;
+    }
+    if (p.what === 'people') {
+      if (!p.drawn) { p.drawn = true; p.el.innerHTML = '<input class="field" type="search" data-tpq data-tfocus placeholder="Search everyone on ' + esc(SITE.name) + '" aria-label="Search for a member to put on this task" autocomplete="off"><div data-tpbody></div>'; }
+      const has = new Set(t.people.map(u => u.handle.toLowerCase())), author = t.author && t.author.handle ? t.author.handle.toLowerCase() : '', typed = p.el.querySelector('[data-tpq]').value.trim();
+      const near = t.workspace ? ((wsBy(t.workspace.handle) || {}).members || []) : [], offered = (p.found || near).filter(u => !has.has(u.handle.toLowerCase())).slice(0, 8);
+      p.el.querySelector('[data-tpbody]').innerHTML = '<p class="tpoph">On this task</p><ul class="tpl">' + t.people.map(u => '<li><span class="tpw">' + tpPerson(u) + '</span>'
+          + (u.handle.toLowerCase() === author && (t.people.length === 1 || t.private) ? '<small class="dim" title="' + (t.private ? 'A private task stays its author\'s' : 'A task given to nobody else is its author\'s') + '">wrote it</small>'
+            : '<button type="button" class="ins" data-tprm="' + esc(u.handle) + '" aria-label="Take @' + esc(u.handle) + ' off this task" title="Take off this task">' + x + '</button>') + '</li>').join('') + '</ul>'
+        + (offered.length ? '<p class="tpoph">' + (p.found ? 'Add' : 'In ' + esc(t.workspace.name)) + '</p><ul class="tpl">' + offered.map(u => '<li><button type="button" class="tpw" data-tpadd="' + esc(u.handle) + '" aria-label="Put @' + esc(u.handle) + ' on this task">' + tpPerson(u) + plus + '</button></li>').join('') + '</ul>'
+          : p.found && typed ? '<p class="hint">Nobody new by that name.</p>' : '');
+      return;
+    }
+    // a calendar: the month, a week from Monday to Sunday, and an hour for whoever wants one
+    if (!p.drawn) { p.drawn = true; p.el.innerHTML = '<div data-tcalgrid></div><label class="tcalt"><span>Time</span><input class="field" type="time" data-ttimeof aria-label="The hour, for a date that has one" value="' + esc(p.time) + '"></label><div class="tcalb" data-tcalbtns></div>'; }
+    const today = dayOf(new Date()), first = new Date(p.y, p.m, 1), lead = (first.getDay() + 6) % 7, days = new Date(p.y, p.m + 1, 0).getDate(), value = taskPopValue(p);
+    let cells = '';
+    for (let i = 0; i < lead; i++) cells += '<span></span>';
+    for (let d = 1; d <= days; d++) { const v = p.y + '-' + String(p.m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+      cells += '<button type="button" data-tday="' + v + '"' + (v === p.sel ? ' aria-pressed="true" data-tfocus' : '') + (v === today ? ' aria-current="date"' : '') + '>' + d + '</button>'; }
+    p.el.querySelector('[data-tcalgrid]').innerHTML = '<div class="tcalh"><button type="button" class="ins" data-tcal="-1" aria-label="The month before">' + (icon('chevron-left') || '‹') + '</button><b aria-live="polite">' + esc(first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })) + '</b>'
+      + '<button type="button" class="ins" data-tcal="1" aria-label="The month after">' + (icon('chevron-right') || '›') + '</button></div>'
+      + '<div class="tcal">' + [...Array(7)].map((_, i) => '<i>' + esc(new Date(2024, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 2)) + '</i>').join('') + cells + '</div>';
+    p.el.querySelector('[data-tcalbtns]').innerHTML = '<button type="button" class="btn line small" data-tcalclear' + (p.saved ? '' : ' disabled') + '>Clear</button><button type="button" class="btn line small" data-tcaltoday>Today</button>'
+      + '<button type="button" class="btn small" data-tcaldone>' + (value && value !== p.saved ? 'Set' : 'Done') + '</button>';
+  }
+  // the date as the calendar now has it, written: on the task, or into the words of the task being typed
+  async function taskPopDate(close) {
+    const p = tk.pop; if (!p) return;
+    const value = taskPopValue(p), was = p.saved;
+    p.dirty = false; clearTimeout(p.timer);
+    if (!p.tag) { taskAddField(H('DueDate'), value); p.saved = value; return close ? taskPopClose(true) : taskPopDraw(); }
+    if (value === was) return close ? taskPopClose(true) : taskPopDraw();
+    p.saved = value; taskPopDraw();
+    if (close) taskPopClose(true);
+    const ok = await taskEdit({ task: p.tag, [p.what]: value }, !close);
+    if (!ok && tk.pop === p) { p.saved = was; taskPopDraw(); }
+  }
+  async function taskPopClick(e) {
+    const p = tk.pop; if (!p) return;
+    e.stopPropagation();
+    const t = p.tag ? taskOf(p.tag) : null, ws = e.target.closest('[data-tpws]');
+    if (ws) { const tag = p.tag, to = ws.dataset.tpws; taskPopClose(true); if ((t.workspace ? t.workspace.handle : '').toLowerCase() !== to.toLowerCase()) await taskEdit({ task: tag, workspace: to }); return; }
+    const rm = e.target.closest('[data-tprm]'), add = e.target.closest('[data-tpadd]');
+    if ((rm || add) && t && !p.busy) {
+      const now = t.people.map(u => u.handle), q = p.el.querySelector('[data-tpq]');
+      const ok = await taskEdit({ task: p.tag, people: rm ? now.filter(h => h.toLowerCase() !== rm.dataset.tprm.toLowerCase()) : [...now, add.dataset.tpadd] }, true);
+      if (ok && add && tk.pop === p && q) { q.value = ''; p.found = null; taskPopDraw(); q.focus(); }
+      return;
+    }
+    const nav = e.target.closest('[data-tcal]');
+    if (nav) { const d = new Date(p.y, p.m + Number(nav.dataset.tcal), 1); p.y = d.getFullYear(); p.m = d.getMonth(); taskPopDraw(); taskPopPlace(); return; }
+    const day = e.target.closest('[data-tday]');
+    if (day) { p.sel = day.dataset.tday; return taskPopDate(); }
+    if (e.target.closest('[data-tcaltoday]')) { const now = new Date(); p.sel = dayOf(now); p.y = now.getFullYear(); p.m = now.getMonth(); return taskPopDate(); }
+    if (e.target.closest('[data-tcalclear]')) { p.sel = ''; p.time = ''; const f = p.el.querySelector('[data-ttimeof]'); if (f) f.value = ''; return taskPopDate(true); }
+    if (e.target.closest('[data-tcaldone]')) return taskPopDate(true);
+  }
+  function taskPopInput(e) {
+    const p = tk.pop; if (!p || !e.target.matches('[data-tpq]')) return;
+    clearTimeout(p.timer);
+    const typed = e.target.value.trim().replace(/^@/, '');
+    if (!typed) { p.found = null; taskPopDraw(); return; }
+    p.timer = setTimeout(async () => {
+      const got = await ask('/api/suggest?sign=%40&q=' + encodeURIComponent(typed));
+      if (tk.pop !== p || e.target.value.trim().replace(/^@/, '') !== typed) return;
+      p.found = (got || []).map(u => ({ handle: u.name, name: u.title || u.name, cover: u.cover || '' })); taskPopDraw(); taskPopPlace();
+    }, 150);
+  }
+  function taskPopChange(e) {
+    const p = tk.pop; if (!p || !e.target.matches('[data-ttimeof]')) return;
+    p.time = /^\d{2}:\d{2}/.test(e.target.value) ? e.target.value.slice(0, 5) : ''; p.dirty = true;
+    clearTimeout(p.timer);
+    if (p.sel) p.timer = setTimeout(() => { if (tk.pop === p) taskPopDate(); }, 900);      // an hour is written once it has stopped changing; on its own it waits for its day
+    taskPopDraw();
+  }
+  // a field written from its popover (keep: the popover stays, and is tied again to the field as it is now drawn)
+  async function taskEdit(body, keep) {
+    const p = keep ? tk.pop : null;
+    if (p) p.busy = true;
+    const r = await post('/api/tasks/edit', body).catch(() => null);
+    if (!r || !r.ok) { if (p) p.busy = false; toast((r && r.error) || 'That did not reach the server. Try again'); return false; }
+    await taskAfter();
+    if (p) {
+      p.busy = false;
+      if (tk.pop === p) { const b = [...p.host.querySelectorAll('[data-tfield="' + p.what + '"]')].find(x => (x.dataset.task || '') === p.tag); if (b) { p.btn = b; b.setAttribute('aria-expanded', 'true'); } taskPopDraw(); taskPopPlace(); }
+    }
+    return true;
+  }
+  document.addEventListener('scroll', () => { if (tk.pop) taskPopPlace(); }, { capture: true, passive: true });
+
+  /* The box that adds a task is written in the way a post is: the title on the first line, more lines as they come (the
+     box grows with them), @ for the people on it and # for its steps. Under it stands what is still to be said: which
+     workspace it goes in, until one is named; the people of that workspace, each added with a press; when it is due. */
+  const rxSafe = h => String(h).replace(/[^A-Za-z0-9_]/g, '\\$&');      // handles are letters and digits; a name used in a pattern is made safe all the same
+  const saysHandle = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[;:_]?@' + rxSafe(h) + '(?![A-Za-z0-9_])', 'i').test(text);
+  const addField = (text, handle) => { const m = new RegExp('^[ \\t]*@' + rxSafe(handle) + '[ \\t]+(\\d{4}-\\d{2}-\\d{2}(?:[ T]\\d{1,2}:\\d{2})?)[ \\t]*$', 'im').exec(text); return m ? m[1].replace('T', ' ') : ''; };
+  const addWs = text => wsMine().find(w => saysHandle(text, w.handle)) || null;
+  const wsHere = () => { const w = tk.ws ? wsBy(tk.ws) : null; return w && (w.mine || w.member || w.follows) ? w : null; };
+  function taskAddSync(force) {
+    const f = document.querySelector('[data-tadd]'), ta = f && f.elements.text, row = f && f.querySelector('[data-taddrow]');
+    if (!row) return;
+    tk.add.text = ta.value;
+    ta.style.height = 'auto'; ta.style.height = Math.min(420, ta.scrollHeight + 2) + 'px';
+    const text = ta.value, named = addWs(text), here = wsHere(), ws = named || here, list = wsMine(), due = addField(text, H('DueDate'));
+    const folk = ws ? (ws.members || []).filter(u => u.handle !== ME.handle && !saysHandle(text, u.handle)).slice(0, 6) : [];
+    // the workspace is asked for until the task names one: then the question has been answered, and it goes
+    const html = (named ? '' : here ? '<span class="taddin" title="' + esc(W('workspace')) + '">' + wsIcon(here) + '<span>' + esc(here.name) + '</span></span>'
+        : list.length ? '<select class="field taddws" data-taddws aria-label="' + esc(W('workspace')) + '"><option value="">' + esc(W('workspace')) + '</option>' + list.map(w => '<option value="' + esc(w.handle) + '">' + esc(w.name) + '</option>').join('') + '</select>' : '')
+      + (folk.length ? '<span class="taddppl" role="group" aria-label="The people of ' + esc(ws.name) + '">' + folk.map(u => '<button type="button" class="tchip" data-taddwho="' + esc(u.handle) + '" title="Put @' + esc(u.handle) + ' on the task">' + avatar(u, 'xs') + '<span>' + esc((u.name || u.handle).split(' ')[0]) + '</span></button>').join('') + '</span>' : '')
+      // when it is due, whether it is private, and the button that adds it come with the first words: an empty box asks for nothing
+      + (text.trim() || tk.add.priv ? '<span class="taddend"><button type="button" class="tcell f-due tadddue' + (due ? '' : ' none') + '" data-tfield="due" data-task="" aria-haspopup="dialog" aria-label="' + esc(W('DueDate')) + '" title="' + esc(W('DueDate')) + '">' + pic('DueDate', 'calendar') + '<span>' + esc(due ? dueLabel(due) : W('DueDate')) + '</span></button>'
+        + privBtn('data-tpriv', tk.add.priv) + '<button class="btn small" title="Add the task (Ctrl or ⌘ and Enter)">Add</button></span>' : '');
+    if (force || html !== tk.add.row) {
+      row.innerHTML = html; tk.add.row = html;
+      if (tk.pop && !tk.pop.tag) { const b = row.querySelector('[data-tfield]'); if (b) { tk.pop.btn = b; b.setAttribute('aria-expanded', 'true'); } }
+    }
+    const say = f.querySelector('[data-tprivsay]'); if (say) say.hidden = !tk.add.priv;
+  }
+  // a line of its own added under what is typed: a reference, as the writing page writes one
+  function taskAddLine(line) {
+    const ta = $('tadd'); if (!ta) return;
+    const at = ta.selectionStart, had = ta.value.replace(/\s+$/, ''), caret = had ? Math.min(at, had.length) : 0;
+    ta.value = had + '\n' + line;
+    ta.focus(); ta.setSelectionRange(caret, caret);
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  // a field that is a line of its own ("@DueDate 2026-12-31"): taken out, and written again when it has a value
+  function taskAddField(handle, value) {
+    const ta = $('tadd'); if (!ta) return;
+    const at = ta.selectionStart;
+    let text = ta.value.replace(new RegExp('^[ \\t]*@' + rxSafe(handle) + '(?:[ \\t].*)?$\\n?', 'im'), '');
+    if (value) text = text.replace(/\s+$/, '') + '\n@' + handle + ' ' + value;
+    ta.value = text; ta.setSelectionRange(Math.min(at, text.length), Math.min(at, text.length));
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  // names offered while @ or # is typed: first who and what is close by (the people of the task's workspace, the member's
+  // own open tasks), then everyone and everything else on the ledger
+  const tsg = { open: false, items: [], at: 0, from: 0, seq: 0, timer: 0 };
+  function taskSugClose() { tsg.open = false; tsg.items = []; tsg.seq++; clearTimeout(tsg.timer); const box = $('tsug'); if (box) { box.hidden = true; box.innerHTML = ''; } }
+  function taskSugShow(items, note) {
+    const box = $('tsug'); if (!box) return;
+    tsg.items = items; tsg.at = 0; tsg.open = true;
+    box.innerHTML = items.map((i, k) => '<li role="option" id="tsug' + k + '" data-k="' + k + '"' + (k === 0 ? ' aria-selected="true"' : '') + '>'
+      + (i.sign === '@' ? avatar({ cover: i.cover, name: i.title || i.name }, 's') : '<span class="av s sq">' + (i.task ? icon('list-check') || '#' : '#') + '</span>')
+      + '<div><b>' + esc(i.sign === '@' ? i.title || i.name : i.title || '#' + i.name) + '</b><span>' + esc(i.sign + i.name + (i.note ? ' · ' + i.note : '')) + '</span></div></li>').join('') + (note ? tip(note) : '');
+    box.hidden = false;
+  }
+  async function taskSug(ta) {
+    if (!$('tsug')) return;
+    const t = trigger(ta);
+    if (!t) return taskSugClose();
+    tsg.from = t.from;
+    const q = t.q.toLowerCase(), ws = addWs(ta.value) || wsHere(), mine = ++tsg.seq, hit = (name, title) => !q || name.toLowerCase().startsWith(q) || String(title || '').toLowerCase().includes(q);
+    const near = t.sign === '@'
+      ? (ws ? ws.members || [] : []).filter(u => u.handle !== ME.handle && hit(u.handle, u.name)).map(u => ({ sign: '@', name: u.handle, title: u.name, cover: u.cover, note: ws.name }))
+      : (tk.data ? tk.data.tasks : []).filter(x => !taskClosed(x) && hit(x.hashtag, x.title)).slice(0, 6).map(x => ({ sign: '#', name: x.hashtag, title: x.title, task: true, note: 'a task of yours' }));
+    if (!t.q) return taskSugShow(near.slice(0, 8), near.length ? '' : t.sign === '@' ? 'Type a name to find anyone on ' + esc(SITE.name) + '.' : 'Type to find a post or a task: it becomes a step of this one. A hashtag nobody has yet starts a new task.');
+    let items = []; try { items = await get('/api/suggest?sign=' + encodeURIComponent(t.sign) + '&q=' + encodeURIComponent(t.q)) || []; } catch (e) { /* what is close by, this time */ }
+    const now = $('tadd') && trigger($('tadd'));
+    if (mine !== tsg.seq || !now || now.q !== t.q || now.sign !== t.sign) return;      // a newer keystroke has taken over
+    const seen = new Set(near.map(i => i.name.toLowerCase())), all = [...near, ...items.filter(i => !seen.has(i.name.toLowerCase()))].slice(0, 8);
+    const free = t.sign === '#' && /^[A-Za-z0-9]+$/.test(t.q) && /[A-Za-z]/.test(t.q) && !all.some(i => i.name.toLowerCase() === q);
+    taskSugShow(all, free ? '<b>#' + esc(t.q) + '</b> is free. Adding the task starts it as a step: a task of its own.' : all.length ? '' : t.sign === '@' ? 'Nobody by that name. It will stay as plain text.' : 'No post by that name.');
+  }
+  const taskSugSoon = ta => { clearTimeout(tsg.timer); tsg.timer = setTimeout(() => taskSug(ta), 110); };
+  function taskSugPick(k) {
+    const ta = $('tadd'), i = tsg.items[k];
+    if (!ta || !i) return;
+    ta.setRangeText(i.name + ' ', tsg.from, ta.selectionStart, 'end');
+    taskSugClose(); ta.focus(); taskAddSync();
+  }
+  document.addEventListener('input', e => { if (e.target.id === 'tadd') { taskAddSync(); taskSugSoon(e.target); } });
+  document.addEventListener('keyup', e => { if (e.target.id === 'tadd' && /^(Arrow(Left|Right)|Home|End)$/.test(e.key)) taskSugSoon(e.target); });
+  document.addEventListener('mousedown', e => { const li = e.target.closest('#tsug [role=option]'); if (li) { e.preventDefault(); taskSugPick(Number(li.dataset.k)); } });
   document.addEventListener('keydown', e => {
+    if (e.target.id !== 'tadd') return;
+    if (tsg.open && tsg.items.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      tsg.at = (tsg.at + (e.key === 'ArrowDown' ? 1 : tsg.items.length - 1)) % tsg.items.length;
+      document.querySelectorAll('#tsug [role=option]').forEach((li, k) => { if (k === tsg.at) { li.setAttribute('aria-selected', 'true'); li.scrollIntoView({ block: 'nearest' }); } else li.removeAttribute('aria-selected'); });
+      e.target.setAttribute('aria-activedescendant', 'tsug' + tsg.at);
+    } else if (tsg.open && tsg.items.length && (e.key === 'Enter' || e.key === 'Tab') && !e.metaKey && !e.ctrlKey) { e.preventDefault(); taskSugPick(tsg.at); }
+    else if (tsg.open && e.key === 'Escape') { e.preventDefault(); taskSugClose(); }
+    else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.target.form.requestSubmit(); }
+  });
+  document.addEventListener('change', e => { if (e.target.matches('[data-taddws]') && e.target.value) taskAddLine('@' + e.target.value); });
+
+  document.addEventListener('keydown', e => {
+    if (tk.pop && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return taskPopClose(true); }
     if (!tk.menu) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return taskMenuClose(true); }
     if (e.key === 'Tab') return taskMenuClose();
@@ -457,47 +818,65 @@
     const all = [...tk.menu.menu.querySelectorAll('button')], at = all.indexOf(document.activeElement);
     all[(at + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus();
   }, true);
-  window.addEventListener('resize', () => taskMenuClose());
+  window.addEventListener('resize', () => { taskMenuClose(); taskPopPlace(); });
   document.addEventListener('click', async e => {
+    if (tk.pop && !e.target.closest('.tpop') && !e.target.closest('[data-tfield]')) taskPopClose();
+    if (tsg.open && e.target.id !== 'tadd' && !e.target.closest('#tsug')) taskSugClose();
+    if (e.target.id === 'tadd') return taskSugSoon(e.target);
+    const fld = e.target.closest('[data-tfield]');
+    if (fld) { e.preventDefault(); return taskPop(fld); }
     const st = e.target.closest('[data-tstate]'), item = e.target.closest('.tsmenu [data-tset]');
-    if (item && tk.menu) { e.preventDefault(); const tag = tk.menu.tag, s = item.dataset.tset, was = tk.menu.btn.dataset.now; taskMenuClose(true); if (s !== was) await taskSet({ task: tag, state: s }); return; }
+    if (item && tk.menu) {
+      e.preventDefault();
+      const tag = tk.menu.tag, s = item.dataset.tset, was = tk.menu.btn.dataset.now, mine = tk.menu.btn.dataset.mine === '1';
+      taskMenuClose(true);
+      if (s !== was || (s === 'Working' && !mine)) await taskSet({ task: tag, state: s });      // Working again, on a task someone else set to it, starts this member's own clock
+      return;
+    }
     if (st) { e.preventDefault(); return tk.menu && tk.menu.btn === st ? taskMenuClose() : taskMenu(st); }
     if (tk.menu && !e.target.closest('.tsmenu')) taskMenuClose();
     const chk = e.target.closest('[data-tcheck]');
     if (chk) {
       e.preventDefault();
-      const t = (tk.data ? tk.data.tasks : []).find(x => x.hashtag === chk.dataset.tcheck), on = chk.getAttribute('aria-pressed') === 'true';
-      chk.setAttribute('aria-pressed', String(!on)); chk.innerHTML = icon(on ? 'circle' : 'circle-check'); chk.closest('.trow') && chk.closest('.trow').classList.toggle('done', !on);
-      return taskSet({ task: chk.dataset.tcheck, state: on ? (t && t.steps && t.steps[0] ? 'Working' : 'Pending') : 'Finished' });
+      const tag = chk.dataset.tcheck, t = taskOf(tag), on = chk.getAttribute('aria-pressed') === 'true', left = t && t.steps ? t.steps[1] - t.steps[0] : 0;
+      if (!on && left > 0) { toast(leftSay(left)); history.pushState(null, '', taskHref(tag)); return taskOpen(tag); }      // its steps come first: here they are
+      chk.setAttribute('aria-pressed', String(!on)); chk.innerHTML = icon(on ? 'circle' : 'circle-check'); if (chk.closest('.trow')) chk.closest('.trow').classList.toggle('fin', !on);
+      return taskSet({ task: tag, state: on ? 'Pending' : 'Finished' });
     }
     const sc = e.target.closest('[data-tstep]');
     if (sc && tk.open) {
       e.preventDefault();
-      const on = sc.getAttribute('aria-pressed') === 'true';
+      const on = sc.getAttribute('aria-pressed') === 'true', left = Number(sc.dataset.tleft || 0);
+      if (!on && left > 0) return toast(leftSay(left));
       sc.setAttribute('aria-pressed', String(!on)); sc.innerHTML = icon(on ? 'circle' : 'circle-check'); sc.closest('.tstep').classList.toggle('on', !on);
-      return taskSet({ task: tk.open, step: sc.dataset.tstep, state: on ? 'Pending' : 'Finished' });
+      return taskSet(sc.dataset.tsub ? { task: sc.dataset.tstep, state: on ? 'Pending' : 'Finished' } : { task: sc.dataset.tin, step: sc.dataset.tstep, state: on ? 'Pending' : 'Finished' });
     }
     const op = e.target.closest('[data-topen]');
-    if (op && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); history.pushState(null, '', taskHref(op.dataset.topen)); return taskOpen(op.dataset.topen); }
-    if (e.target.closest('[data-tnew]')) { const f = document.querySelector('[data-tadd]'); if (f) { f.scrollIntoView({ block: 'nearest' }); $('tadd').focus(); } return; }
-    const more = e.target.closest('[data-tmore]');
-    if (more) { const box = $('tmore'), open = box.hidden; box.hidden = !open; more.setAttribute('aria-expanded', String(open)); return; }
+    // a task opens in its window, over the list. The press ends here: the page's own handling of links would otherwise follow it as well, and add a second step to the way back.
+    if (op && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); if (tk.open.toLowerCase() !== op.dataset.topen.toLowerCase()) history.pushState(null, '', taskHref(op.dataset.topen)); return taskOpen(op.dataset.topen); }
+    if (e.target.closest('[data-tnew]')) { const f = document.querySelector('[data-tadd]'); if (f) { f.scrollIntoView({ block: 'nearest' }); $('tadd').focus(); } else { tk.focusAdd = true; go(listHref(tk.ws, '')); } return; }
+    const who = e.target.closest('[data-taddwho]');
+    if (who) { e.preventDefault(); return taskAddLine('@' + who.dataset.taddwho); }
     const pv = e.target.closest('[data-tpriv]');
-    if (pv) { const on = pv.getAttribute('aria-pressed') !== 'true'; pv.setAttribute('aria-pressed', String(on)); const say = document.querySelector('[data-tprivsay]'); if (say) say.hidden = !on; return; }
+    if (pv) { e.preventDefault(); tk.add.priv = !tk.add.priv; return taskAddSync(true); }
     const nw = e.target.closest('[data-twsnew]');
     if (nw) { const f = $('twsform'), open = f.hidden; f.hidden = !open; nw.setAttribute('aria-expanded', String(open)); if (open) f.name.focus(); return; }
     const ed = e.target.closest('[data-tedit]');
     if (ed) { e.preventDefault(); return composer({ edit: ed.dataset.tedit }); }
+    const we = e.target.closest('[data-twsedit]');      // a workspace is a user: its name and its picture are changed where any user's are
+    if (we) { e.preventDefault(); return act('editUser', { k: 'user', user: we.dataset.twsedit, own: true }); }
     const mb = e.target.closest('[data-tmembers]');
     if (mb) { e.preventDefault(); return taskMembers(mb.dataset.tmembers); }
+    const trm = e.target.closest('[data-ttimerm]');
+    if (trm) {
+      e.preventDefault();
+      if (!(await sure('Remove this entry?', 'Remove', 'Its time is taken off the task. The ledger keeps the record that it was there.'))) return;
+      const r = await post('/api/tasks/time', { remove: trm.dataset.ttimerm, confirm: true }).catch(() => null);
+      if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again');
+      return taskAfter();
+    }
   });
-  document.addEventListener('change', e => {
-    if (!e.target.matches('[data-tshow]')) return;
-    tk.show = e.target.checked;
-    try { localStorage.setItem('mench.tasks.done', tk.show ? '1' : '0'); } catch (err) { /* kept for this visit only */ }
-    if (tk.data && route()[0] === 'tasks') { const main = $('main'), y = window.scrollY; main.querySelector('.tasks').outerHTML = tasksHtml(tk.data); window.scrollTo(0, y); }
-  });
-  // people and steps are suggested while they are typed, as in the composer
+  // people are suggested while they are typed in the box that adds a member to a workspace
   let tkSug = 0;
   document.addEventListener('input', e => {
     const f = e.target.closest('[data-tsug]'); if (!f) return;
@@ -511,16 +890,41 @@
     const f = e.target;
     if (f.matches('[data-tadd]')) {
       e.preventDefault();
-      const msg = f.querySelector('[data-msg]'), btn = f.querySelector('.btn'), title = f.title.value.trim();
-      if (!title) { msg.textContent = 'Give the task a title'; f.title.focus(); return; }
-      btn.disabled = true; msg.textContent = '';
-      const r = await post('/api/tasks', { title, due: f.due.value, workspace: f.workspace.value, people: f.people.value, steps: f.steps.value.trim().replace(/^#/, ''), details: f.details.value,
-        private: f.querySelector('[data-tpriv]').getAttribute('aria-pressed') === 'true' }).catch(() => null);
-      btn.disabled = false;
+      const msg = f.querySelector('[data-msg]'), text = f.elements.text.value.replace(/\s+$/, ''), here = wsHere();
+      if (!text.trim()) { msg.textContent = 'Write what is to be done'; f.elements.text.focus(); return; }
+      if (f.dataset.busy) return;
+      f.dataset.busy = '1'; msg.textContent = ''; taskSugClose(); taskPopClose();
+      const r = await post('/api/tasks', { text, workspace: here ? here.handle : '', private: tk.add.priv }).catch(() => null);
+      delete f.dataset.busy;
       if (!r || !r.ok) { msg.textContent = (r && r.error) || 'That did not reach the server. Your task is still here: try again'; return; }
-      tk.focusAdd = true; await render();
+      const title = (text.split('\n').find(l => l.trim()) || '').trim();
+      tk.add = { text: '', priv: false, row: '' }; tk.focusAdd = true; await render();
       toast('Added', taskHref(r.hashtag), title.length > 40 ? title.slice(0, 40) + '…' : title);
       return;
+    }
+    if (f.matches('[data-tstepadd]')) {                        // a step: a new task under this one, or (#hashtag) a post or a task there already is
+      e.preventDefault();
+      const msg = f.querySelector('[data-msg]'), btn = f.querySelector('.btn'), v = f.elements.title.value.trim(), tag = f.dataset.tstepadd, link = /^#([A-Za-z0-9]+)$/.exec(v);
+      if (!v) { msg.textContent = 'Say what the step is'; return; }
+      btn.disabled = true; msg.textContent = '';
+      const r = await post(link ? '/api/tasks/edit' : '/api/tasks', link ? { task: tag, addStep: link[1] } : { text: v, under: tag }).catch(() => null);
+      btn.disabled = false;
+      if (!r || !r.ok) { msg.textContent = (r && r.error) || 'That did not reach the server. Your step is still here: try again'; return; }
+      await taskAfter();
+      const again = $('tdlg') && $('tdlg').querySelector('[data-tstepadd] input'); if (again) again.focus();
+      return;
+    }
+    if (f.matches('[data-ttimeadd]')) {                        // time written by hand: a day, and when it began and ended
+      e.preventDefault();
+      const msg = f.querySelector('[data-msg]'), btn = f.querySelector('.btn'), day = f.elements.day.value, from = f.elements.from.value, to = f.elements.to.value;
+      if (!day || !from || !to) { msg.textContent = 'Give the day, and when it began and ended'; return; }
+      const at = v => { const [y, m, d] = day.split('-').map(Number), [h, mi] = v.split(':').map(Number); return new Date(y, m - 1, d, h, mi); }, a = at(from), b = at(to);
+      if (!(b > a)) { msg.textContent = 'It has to end after it began'; return; }
+      btn.disabled = true; msg.textContent = '';
+      const r = await post('/api/tasks/time', { task: f.dataset.ttimeadd, start: a.toISOString(), end: b.toISOString() }).catch(() => null);
+      btn.disabled = false;
+      if (!r || !r.ok) { msg.textContent = (r && r.error) || 'That did not reach the server. Try again'; return; }
+      return taskAfter();
     }
     if (f.matches('[data-twsform]')) {
       e.preventDefault();
@@ -573,7 +977,7 @@
     if (!d.open) d.showModal();
   }
 
-  const dueLine = () => new RegExp('^@' + H('DueDate') + '(\\s|$)', 'i');
+  const dueLine = () => new RegExp('^@(' + H('DueDate') + '|' + H('StartAfter') + ')(\\s|$)', 'i');      // the two dates of a task: its window shows them as fields
   function rich(text, known, files, minimal) {              // known: the references the ledger resolved; without it every name is linked. files: the post's photos and videos
     const real = known ? new Set(known) : null, byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [];
     let group = [];
@@ -583,7 +987,7 @@
       if (f && f.handle && !placed.has(f.handle)) { placed.add(f.handle); group.push(minimal === 'chat' ? { ...f, handle: '' } : f); continue; }      // in a chat a photo is shown without the user that stands for it
       if (MEDIA.test(t)) { group.push({ url: t, kind: isVideo(t) ? 'video' : 'photo', handle: '', says: '' }); continue; }
       if (!t && group.length) continue;                      // a blank line between two of them keeps them together
-      if (minimal === 'chat' ? /^;@[A-Za-z0-9_]+$/.test(t) : minimal && (/^([+\-!?:;.,|=_~^*][@#][A-Za-z0-9]|[@#][A-Za-z0-9._]+$)/.test(t) || (minimal === 'task' && dueLine().test(t)))) continue;      // a chat leaves out only the lines that say who it is for; a task, the lines its fields show
+      if (minimal === 'chat' ? /^;@[A-Za-z0-9_]+$/.test(t) : minimal && (/^([+\-!?:;.,|=_~^*][@#][A-Za-z0-9]|[@#][A-Za-z0-9._]+$)/.test(t) || (minimal === 'task' && (dueLine().test(t) || /^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t))))) continue;      // a chat leaves out only the lines that say who it is for; a task, the lines its fields show
       flush();
       out.push('<p>' + esc(line).replace(/(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9][A-Za-z0-9._]{0,80})/g, (all, lead, prefix, sign, typed) => {
         const name = typed.replace(/[._]+$/, ''), tail = typed.slice(name.length);     // a full stop after a name belongs to the sentence
@@ -3509,7 +3913,7 @@
       if (frame) { chrome(name); backdrop(name === 'home'); }
       if (QUIET.has(name)) { stale = false; if (renamed && name !== 'explore') render(); else if (frame) document.title = SITE.name; return; }
       // a box someone is typing in (the one that adds to a list) and an open dropdown are not pulled from under them: the next beat tries again
-      if (shown || (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && $('main').contains(document.activeElement))) return;
+      if (shown || tk.menu || tk.pop || (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && ($('main').contains(document.activeElement) || ($('tdlg') && $('tdlg').contains(document.activeElement))))) return;
       const kept = ready, said = heard = [];
       ready = null;
       let html, after;
