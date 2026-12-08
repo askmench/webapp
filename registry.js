@@ -435,7 +435,9 @@ async function retire(pool, { domain, creator, gone = RETIRE, log = () => {} }) 
 // (a post's page, the walk through a tree, a profile's lists, one chain on History, the page frame). @pass stays: it is how
 // an app beside Mench (the Genie dashboard) signs a member in.
 const UNLIST = [['apps', ['memory', 'CacheAppSeconds', 'CronJobs', 'SyncPosts', 'SyncUsers', 'SyncSearchIndex', 'Weights', 'phpinfo', 'ServerTime', 'MultiApply', 'SyncGephi', 'CleanupDeletedIdeas', 'GraphCleanup'], 'Shervin'],
-  ['apps', ['NextNext', 'Ideation', 'InteractionMetadataView', 'PageNotFound', 'Playing', 'step', 'websiteheader', 'websitefooter', 'websitecss', 'websitejs'], 'Shervin']];
+  ['apps', ['NextNext', 'Ideation', 'InteractionMetadataView', 'PageNotFound', 'Playing', 'step', 'websiteheader', 'websitefooter', 'websitecss', 'websitejs'], 'Shervin'],
+  // the waiting apps Shervin did not choose to build (7 December, night)
+  ['apps', ['MatchPattern', 'CleanupPattern', 'GuestLogin', 'EventReminder', 'SnoozingSubscriber', 'SourceRandomAvatars', 'SyncAddFollower'], 'Shervin']];
 async function unlist(pool, { domain, creator, lists = UNLIST, log = () => {} }) {
   const made = [];
   for (const [list, handles, by] of lists) {
