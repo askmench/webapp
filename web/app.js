@@ -330,8 +330,11 @@
       : '<span class="wsi ic">' + (coverIcon(c, 'folder-open') || icon('folder-open')) + '</span>'; };
   const taskHref = tag => urlOf('tasks') + '?' + (tk.ws ? 'ws=' + encodeURIComponent(tk.ws) + '&' : '') + (tk.view ? 'view=' + tk.view + '&' : '') + 'task=' + encodeURIComponent(tag);
   const listHref = (ws, view) => { const q = [ws ? 'ws=' + encodeURIComponent(ws) : '', view ? 'view=' + view : ''].filter(Boolean).join('&'); return urlOf('tasks') + (q ? '?' + q : ''); };
-  const checkBtn = (on, attr, label, may) => may ? '<button type="button" class="tchk" ' + attr + ' aria-pressed="' + on + '" aria-label="' + esc(label) + '">' + icon(on ? 'circle-check' : 'circle') + '</button>'
-    : '<span class="tchk" aria-hidden="true">' + icon(on ? 'circle-check' : 'circle') + '</span>';
+  // A task's check is the picture of the list it is in: @PendingTasks (TODO) for one still to do, @CompletedTasks (DONE)
+  // for one done with, Finished or Cancelled. Whatever covers the ledger gives those two, every check wears.
+  const chkIcon = on => on ? pic('CompletedTasks', 'square-check') : pic('PendingTasks', 'square');
+  const checkBtn = (on, attr, label, may) => may ? '<button type="button" class="tchk" ' + attr + ' aria-pressed="' + on + '" aria-label="' + esc(label) + '">' + chkIcon(on) + '</button>'
+    : '<span class="tchk" aria-hidden="true">' + chkIcon(on) + '</span>';
   // the eye with a slash: a post or a task kept to its author, and to whoever else it names with ;@
   const privBtn = (attr, on) => '<button type="button" class="ins priv" ' + attr + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="Private" title="Private: sealed, read only by you and whoever it names with ;@">' + icon('eye-slash') + '</button>';
   // One field of a task, in the list and in its window alike: a press on it opens what changes it (a list of
@@ -347,8 +350,8 @@
       : '<span class="' + cls + '">' + inner + '</span>';
   }
   function taskRow(t) {
-    const done = t.state === 'Finished', late = !taskClosed(t) && taskGroup(t) === 'past';
-    return '<li class="trow' + (done ? ' fin' : t.state === 'Cancelled' ? ' off' : '') + '" data-task="' + esc(t.hashtag) + '">'
+    const done = taskClosed(t), late = !done && taskGroup(t) === 'past';      // Finished and Cancelled are both done: checked
+    return '<li class="trow' + (t.state === 'Finished' ? ' fin' : t.state === 'Cancelled' ? ' off' : '') + '" data-task="' + esc(t.hashtag) + '">'
       + checkBtn(done, 'data-tcheck="' + esc(t.hashtag) + '"', (done ? 'Take back: ' : W('Finished') + ': ') + (t.title || '#' + t.hashtag), t.on)
       + '<span class="tt"><a href="' + esc(taskHref(t.hashtag)) + '" data-topen="' + esc(t.hashtag) + '">' + esc(t.title || '#' + t.hashtag) + '</a>'
         + (t.private ? '<small class="tlock" title="Private">' + icon('lock') + '<span class="vh">Private</span></small>' : '')
@@ -483,7 +486,7 @@
       + '<div class="text">' + (() => { const b = rich((c.title ? c.title + '\n' : '') + (c.text || ''), c.known, c.files, 'task'); return b.html + mediaOf({ files: b.media }, b.media); })() + '</div></div></li>';
     // A step. A plain post is checked off here, in this task. A step that is a task is the task it is: it opens in this
     // window, shows how far its own steps are, and is finished only after them.
-    const step = s => { const on = s.state === 'Finished', left = s.task && s.steps ? s.steps[1] - s.steps[0] : 0, name = s.title || '#' + s.hashtag;
+    const step = s => { const on = s.state === 'Finished' || s.state === 'Cancelled', left = s.task && s.steps ? s.steps[1] - s.steps[0] : 0, name = s.title || '#' + s.hashtag;
       return '<li class="tstep' + (on ? ' on' : s.state === 'Cancelled' ? ' off' : '') + (s.task ? ' sub' : '') + '" style="--d:' + Math.min(6, s.depth - 1) + '">'
         + checkBtn(on, 'data-tstep="' + esc(s.hashtag) + '" data-tin="' + esc(s.in) + '"' + (s.task ? ' data-tsub="1"' : '') + (left > 0 ? ' data-tleft="' + left + '"' : ''), (on ? 'Take back: ' : W('Finished') + ': ') + name, s.may)
         + '<div>' + (s.task ? '<a href="' + esc(taskHref(s.hashtag)) + '" data-topen="' + esc(s.hashtag) + '">' : '<a href="/' + esc(s.hashtag) + '">') + esc(name) + '</a>'
@@ -868,7 +871,7 @@
       e.preventDefault();
       const tag = chk.dataset.tcheck, t = taskOf(tag), on = chk.getAttribute('aria-pressed') === 'true', left = t && t.steps ? t.steps[1] - t.steps[0] : 0;
       if (!on && left > 0) { toast(leftSay(left)); history.pushState(null, '', taskHref(tag)); return taskOpen(tag); }      // its steps come first: here they are
-      chk.setAttribute('aria-pressed', String(!on)); chk.innerHTML = icon(on ? 'circle' : 'circle-check'); if (chk.closest('.trow')) chk.closest('.trow').classList.toggle('fin', !on);
+      chk.setAttribute('aria-pressed', String(!on)); chk.innerHTML = chkIcon(!on); if (chk.closest('.trow')) chk.closest('.trow').classList.toggle('fin', !on);
       return taskSet({ task: tag, state: on ? 'Pending' : 'Finished' });
     }
     const sc = e.target.closest('[data-tstep]');
@@ -876,7 +879,7 @@
       e.preventDefault();
       const on = sc.getAttribute('aria-pressed') === 'true', left = Number(sc.dataset.tleft || 0);
       if (!on && left > 0) return toast(leftSay(left));
-      sc.setAttribute('aria-pressed', String(!on)); sc.innerHTML = icon(on ? 'circle' : 'circle-check'); sc.closest('.tstep').classList.toggle('on', !on);
+      sc.setAttribute('aria-pressed', String(!on)); sc.innerHTML = chkIcon(!on); sc.closest('.tstep').classList.toggle('on', !on);
       return taskSet(sc.dataset.tsub ? { task: sc.dataset.tstep, state: on ? 'Pending' : 'Finished' } : { task: sc.dataset.tin, step: sc.dataset.tstep, state: on ? 'Pending' : 'Finished' });
     }
     const op = e.target.closest('[data-topen]');
