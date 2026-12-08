@@ -2467,7 +2467,7 @@ async function importMembers() {
 // the workspace already holds. The log names workspaces and counts, never a task's words.
 async function importMonday() {
   let data = null; try { data = JSON.parse(process.env.IMPORT_MONDAY || 'null'); } catch (e) { return console.error('[monday] IMPORT_MONDAY is not valid JSON'); }
-  if (!data || !Array.isArray(data.boards) || !data.boards.length) return;
+  if (!data || !Array.isArray(data.boards)) return;
   const [sh] = await q(`SELECT id, handle FROM mench.users WHERE id = 1`);
   if (!sh) return console.error('[monday] user 1 was not found');
   const me = { id: 1, handle: sh.handle, admin: true }, k = await keys(), who = new Map();
@@ -2482,6 +2482,25 @@ async function importMonday() {
   const first = s => { const g = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(String(s))][0]; return g && /[^\x00-\x7F]/.test(g.segment) ? g.segment : (/^#\uFE0F?/.exec(String(s)) || [''])[0]; };
   const camel = s => String(s).normalize('NFKD').replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).map(w => /^[A-Z0-9]+$/.test(w) && w.length > 3 ? w[0] + w.slice(1).toLowerCase() : w[0].toUpperCase() + w.slice(1)).join('').slice(0, 40);
   const safe = s => String(s || '').replace(/[\r\n]+/g, ' ').replace(/@(?=[A-Za-z0-9])/g, '＠').replace(/#(?=[A-Za-z0-9])/g, '＃').trim();
+  // Afterwards (Shervin, 8 December): `drop` lists boards whose workspace is taken back, when it holds no task; `offAuthor`
+  // lists boards whose tasks are their people's alone, so the line that names their author is taken out of each task that
+  // names someone else. Both find a workspace by its "Monday board" line, and a second run changes nothing.
+  const spaceOf = async id => (await q(`SELECT u.id, u.handle FROM mench.users u JOIN mench.links l ON l.user_out = u.id AND l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL WHERE u.creator = 1 AND u.bio LIKE $3 ORDER BY u.id LIMIT 1`, [wsHome.id, pub.INCLUDE, '%Monday board ' + String(id).replace(/\D/g, '') + '%']))[0];
+  for (const id of data.drop || []) { try { const w = await spaceOf(id); if (!w) continue;
+    const [{ n }] = await q(`SELECT count(DISTINCT post_in) AS n FROM mench.links WHERE user_in = $1 AND post_in IS NOT NULL`, [w.id]);
+    if (Number(n)) { console.log('[monday] @' + w.handle + ' holds ' + n + ' tasks: not taken back'); continue; }
+    await tasks.workspaceDo(HOME, me, 'delete', { workspace: w.handle }); beat.at = 0; console.log('[monday] workspace @' + w.handle + ' taken back');
+  } catch (e) { console.error('[monday] board ' + id + ' was not taken back: ' + quiet(e)); } }
+  for (const id of data.offAuthor || []) { try { const w = await spaceOf(id); if (!w) continue; let changed = 0;
+    for (const p of await q(`SELECT DISTINCT p.id, p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL AND p.creator = 1 ORDER BY p.id`, [w.id])) {
+      const src = await api.source(HOME, p.hashtag, me); if (!src || typeof src.text !== 'string') continue;
+      const lines = src.text.split('\n'), mine = l => l.trim().toLowerCase() === ';@' + me.handle.toLowerCase();
+      const others = lines.some(l => { const m = /^;@([A-Za-z0-9]+)$/.exec(l.trim()); return m && m[1].toLowerCase() !== me.handle.toLowerCase() && m[1].toLowerCase() !== w.handle.toLowerCase(); });
+      if (!others || !lines.some(mine)) continue;
+      await pub.publish(pool, q, { site: HOME, me, text: lines.filter(l => !mine(l)).join('\n'), edit: Number(p.id) }); changed++;
+    }
+    beat.at = 0; console.log('[monday] @' + w.handle + ': ' + changed + ' tasks left to their people alone');
+  } catch (e) { console.error('[monday] board ' + id + ' was not changed: ' + quiet(e)); } }
   let spaces = 0, written = 0;
   for (const b of data.boards) {
     try {
