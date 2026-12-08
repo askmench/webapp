@@ -1649,3 +1649,46 @@ body.folded .railtools button { padding: 12px; }
 .twsplus .ic { width: 11px; height: 11px; }
 .tdescsec h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .tdescsec .tdesc { white-space: normal; }
+
+/* ---------- calendar: the app @calendar, a month and the chosen day ---------- */
+.cnav { margin-left: auto; display: inline-flex; gap: 6px; }
+.cnav .btn { font-weight: 500; }
+.cal { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
+.cmonth { border-right: 1px solid var(--line); min-width: 0; }
+.ctitle { margin: 0; padding: 14px 16px 10px; font-size: 22px; }
+.cgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+.chead { padding: 6px 8px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.cday { min-height: 112px; padding: 4px 4px 6px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cday:nth-child(7n + 7) { border-right: 0; }
+.cday.out { background: var(--soft); }
+.cday.out .cnum { color: var(--muted); }
+.cnum { align-self: flex-start; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; }
+.cnum:hover { background: var(--hover); }
+.cday.today .cnum { background: var(--blue); color: #fff; }
+.cday.on { box-shadow: inset 0 0 0 2px var(--ink); }
+.cchip { display: block; padding: 1px 6px; border-radius: 5px; font-size: 12px; line-height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: color-mix(in srgb, var(--blue) 14%, transparent); }
+.cchip.task { background: color-mix(in srgb, var(--green) 16%, transparent); }
+.cchip b { font-weight: 600; margin-right: 4px; }
+.cchip:hover { filter: brightness(.95); }
+.cmore, .cposted { font-size: 11.5px; color: var(--muted); padding: 0 6px; }
+.cposted { margin-top: auto; }
+.cagenda { position: sticky; top: 61px; padding: 14px 16px; }
+.cagenda h2 { margin: 0 0 10px; font-size: 17px; }
+.cagenda ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.cagenda li { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 8px; align-items: start; }
+.cagenda .ctime { font-size: 12.5px; color: var(--muted); padding-top: 9px; }
+.cagenda li a { display: flex; gap: 10px; align-items: flex-start; padding: 7px 8px; border-radius: 10px; }
+.cagenda li a:hover { background: var(--hover); }
+.cagenda li a .ic { margin-top: 3px; color: var(--muted); }
+.cagenda li a span { display: grid; min-width: 0; }
+.cagenda li a b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.cagenda li a small { color: var(--muted); }
+.cagenda li.wrote b { font-weight: 400; }
+@media (max-width: 1100px) { .cal { grid-template-columns: minmax(0, 1fr); } .cmonth { border-right: 0; } .cagenda { position: static; border-top: 1px solid var(--line); } }
+@media (max-width: 690px) {
+  .cday { min-height: 54px; padding: 2px; align-items: center; }
+  .cchip, .cmore { display: none; }
+  .cday:has(.cchip)::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
+  .cposted { display: none; }
+  .chead { text-align: center; padding: 6px 0; }
+}

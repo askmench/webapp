@@ -21,9 +21,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage' };
+  const APP_VIEWS = { calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
@@ -3772,6 +3772,45 @@
     document.querySelectorAll('[data-nbadge]').forEach(b => { b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n); });
     document.querySelectorAll('a[href="' + urlOf('notifications') + '"]').forEach(a => a.setAttribute('aria-label', W('Notifications') + (n ? ', ' + n + ' new' : '')));
   }
+  /* ---------- Calendar (@calendar) ----------
+     A month of every date that bears on the member: the dates on the links of their posts and of the posts that name them
+     (a task's due date, when it may start, a date a form asked for), and the days they wrote posts. A day opens its list. */
+  const pad = n => String(n).padStart(2, '0'), ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  views.calendar = async () => {
+    if (!ME) return signInFirst();
+    document.title = W('calendar') + ' | ' + SITE.name;
+    const sp = new URLSearchParams(location.search), today = ymd(new Date());
+    const m = /^(\d{4})-(\d{2})$/.exec(sp.get('m') || '') || /^(\d{4})-(\d{2})/.exec(today), year = Number(m[1]), month = Number(m[2]) - 1;
+    const first = new Date(year, month, 1), start = new Date(year, month, 1 - first.getDay()), end = new Date(start); end.setDate(start.getDate() + 41);
+    const r = await get('/api/calendar?from=' + ymd(start) + '&to=' + ymd(end));
+    if (!r || !r.items) return appHead('calendar') + empty('The calendar could not be read', (r && r.error) || 'Try again in a moment.');
+    const byDay = new Map(), put = (d, x) => { if (!byDay.has(d)) byDay.set(d, { dates: [], posted: [] }); byDay.get(d)[x.kind === 'date' ? 'dates' : 'posted'].push(x); };
+    for (const x of r.items) put(x.kind === 'date' ? x.date : ymd(new Date(x.at)), x);
+    for (const v of byDay.values()) v.dates.sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+    const pick = /^\d{4}-\d{2}-\d{2}$/.test(sp.get('d') || '') ? sp.get('d') : (today.slice(0, 7) === year + '-' + pad(month + 1) ? today : ymd(first));
+    const monthHref = (y, mo) => { const d = new Date(y, mo, 1); return urlOf('calendar') + '?m=' + d.getFullYear() + '-' + pad(d.getMonth() + 1); };
+    const label = new Date(year, month, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    const hrefOf = p => p.task ? urlOf('tasks') + '?task=' + encodeURIComponent(p.hashtag) : '/' + p.hashtag;
+    const named = p => p.closed ? '#' + esc(p.hashtag) : esc(p.title || '#' + p.hashtag);
+    const chip = x => '<a class="cchip' + (x.post.task ? ' task' : '') + '" href="' + esc(hrefOf(x.post)) + '" title="' + esc(x.field.name + ': ' + (x.post.title || '#' + x.post.hashtag)) + '">' + (x.time ? '<b>' + esc(x.time) + '</b>' : '') + named(x.post) + '</a>';
+    const days = [];
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start); d.setDate(start.getDate() + i);
+      const key = ymd(d), v = byDay.get(key) || { dates: [], posted: [] }, out = d.getMonth() !== month;
+      days.push('<div class="cday' + (out ? ' out' : '') + (key === today ? ' today' : '') + (key === pick ? ' on' : '') + '" role="gridcell">'
+        + '<a class="cnum" href="' + esc(urlOf('calendar') + '?m=' + year + '-' + pad(month + 1) + '&d=' + key) + '" aria-label="' + esc(d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })) + (v.dates.length ? ', ' + v.dates.length + ' dated' : '') + '">' + d.getDate() + '</a>'
+        + v.dates.slice(0, 3).map(chip).join('') + (v.dates.length > 3 ? '<span class="cmore">' + (v.dates.length - 3) + ' more</span>' : '')
+        + (v.posted.length ? '<span class="cposted" title="' + v.posted.length + ' posts written">' + v.posted.length + ' written</span>' : '') + '</div>');
+    }
+    const heads = Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return '<div class="chead" role="columnheader">' + esc(d.toLocaleDateString(undefined, { weekday: 'short' })) + '</div>'; }).join('');
+    const sel = byDay.get(pick) || { dates: [], posted: [] }, pickDate = new Date(pick + 'T12:00:00');
+    const agenda = '<section class="cagenda" aria-live="polite"><h2>' + esc(pickDate.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + '</h2>'
+      + (sel.dates.length || sel.posted.length ? '<ul>' + sel.dates.map(x => '<li><span class="ctime">' + esc(x.time || 'All day') + '</span><a href="' + esc(hrefOf(x.post)) + '">' + (x.post.task ? icon('list-check') : icon('hashtag')) + '<span><b>' + named(x.post) + '</b><small>' + esc(x.field.name) + '</small></span></a></li>').join('')
+          + sel.posted.map(x => '<li class="wrote"><span class="ctime">' + esc(new Date(x.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })) + '</span><a href="/' + esc(x.post.hashtag) + '">' + icon('feather') + '<span><b>' + named(x.post) + '</b><small>You wrote it</small></span></a></li>').join('') + '</ul>'
+        : '<p class="dim">Nothing on this day.</p>') + '</section>';
+    return appHead('calendar', '<span class="cnav"><a class="btn line small" href="' + esc(monthHref(year, month - 1)) + '" aria-label="The month before">' + icon('chevron-left') + '</a><a class="btn line small" href="' + esc(urlOf('calendar')) + '">Today</a><a class="btn line small" href="' + esc(monthHref(year, month + 1)) + '" aria-label="The month after">' + icon('chevron-right') + '</a></span>')
+      + '<div class="cal"><div class="cmonth"><h2 class="ctitle">' + esc(label) + '</h2><div class="cgrid" role="grid" aria-label="' + esc(label) + '">' + heads + days.join('') + '</div></div>' + agenda + '</div>';
+  };
   views.notifications = async () => {
     if (!ME) return signInFirst();
     document.title = W('Notifications') + ' | ' + SITE.name;
@@ -3859,7 +3898,7 @@
     const menu = [...NAV.filter(e => !hide.has(bornOf(e))), ...added];
     const all = ME ? [...menu, mine] : menu.filter(x => x[0] !== 'saved' && x[0] !== 'messages' && x[0] !== 'tasks' && x[0] !== 'notifications');
     document.body.classList.toggle('at-home', name === 'home');
-    document.body.classList.toggle('wide', name === 'sheet' || name === 'names' || name === 'tasks');   // a sheet, and the task list, take all the room beside the menu
+    document.body.classList.toggle('wide', name === 'sheet' || name === 'names' || name === 'tasks' || name === 'calendar');   // a sheet, and the task list, take all the room beside the menu
     $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + cur(e) + '>' + draw(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
     $('tabbar').innerHTML = (ME ? [...menu.filter(x => x[0] !== 'saved').slice(0, 6), mine] : [...all, ['login', 'login', 'user']]).map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + '>' + draw(e) + '</a>').join('');
     if (!sug.all) sugLoad(); else sugDraw();
