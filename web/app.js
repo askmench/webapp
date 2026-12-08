@@ -1097,6 +1097,16 @@
       + (bare === true || p.locked ? '' : actsOf(p))
       + '</div></article>';
   }
+  // A post on a site's home page (Shervin, 8 December): its title and its words, whole and larger, nothing above them (no
+  // author, handle, time or kind) and no row under them. The whole post is a link to it; a post that starts a walk
+  // opens the walk itself, in Focus.
+  function homeCard(p) {
+    const body = rich(p.text, p.known, p.files), walk = !!(p.starts && p.counts && p.counts.next), title = p.title || '#' + p.hashtag;
+    return '<article class="post hpost" data-go="/' + esc(p.hashtag) + '"' + (walk ? ' data-start="' + esc(p.hashtag) + '"' : '') + ' tabindex="0" role="link" aria-label="' + esc((walk ? W('start') + ': ' : '') + title) + '">'
+      + '<div class="text"><p class="t">' + (p.locked || p.secret ? icon('lock') + ' ' : '') + esc(title) + '</p>' + (p.closed ? '<p class="dim">Sealed: only its author and the people it names can read it.</p>' : body.html) + '</div>'
+      + mediaOf(p, body.media) + (walk ? '<span class="hgo">' + icon('play') + '<span>' + esc(W('start')) + '</span></span>' : '') + '</article>';
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('article.hpost')) { e.preventDefault(); e.target.click(); } });
   // The row under a post. Reply, like and save are the ledger's own types (Public Reply, Vote Up, Save): each button wears
   // that type's name, shows how many the post has, and is pressed by a member to add theirs or take it back.
   const pressBtn = (verb, on, ic, count, label, at) => '<button type="button" class="actb ' + verb + '" data-act="' + verb + '" ' + at + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(ic + (on ? '-on' : '')) + (count === null ? '' : '<b>' + num(count) + '</b>') + '</button>';
@@ -3645,7 +3655,7 @@
       const [feed, forest] = await Promise.all([get('/api/feed'), SITE.homeKind === 'tree' ? get('/api/forest').catch(() => null) : null]);
       const walk = !!forest && !!forest.roots && forest.roots.length > 0;
       if (walk) ready = () => groveStart(forest, $('grove'), grove);
-      return (walk ? groveHtml(forest) : hero) + '<div class="sheet" id="feed">' + (feed.posts.length ? feed.posts.map(p => card(p, true)).join('') : empty('Nothing here yet', 'Posts that start a sequence on ' + SITE.name + ' will appear here.')) + '</div>'
+      return (walk ? groveHtml(forest) : hero) + '<div class="sheet" id="feed">' + (feed.posts.length ? feed.posts.map(homeCard).join('') : empty('Nothing here yet', 'Posts that start a sequence on ' + SITE.name + ' will appear here.')) + '</div>'
         + (feed.more ? moreAt('/api/feed?before=' + feed.more, 'feed', true) : '');
     },
     async post(tag) {
@@ -3872,11 +3882,18 @@
       // One box for members and for someone new alike: an address, a code sent to it, and no password. A member is signed in;
       // someone new is asked for the rest of their profile, and the account is made from that. The fields are named as the ledger names them.
       const app = bound(), why = app === null ? '' : '<p class="why" role="status">' + (app ? pic(app, 'lock') : icon('lock')) + '<span>' + (app ? '<b>' + esc(W(app)) + '</b> is for members. Sign in and you go straight to it.' : 'Sign in and you go straight back to where you were.') + '</span></p>';
-      return appHead('login') + '<form class="signin" data-signin>' + why + '<h2>' + esc(SITE.name) + '</h2><p class="dim">Enter your email or mobile number. A code is sent to it, and there is no password. If you are new here, that is also how an account begins.</p>'
-        + '<label for="contact">' + esc(W('EmailAddress')) + ' or ' + esc(W('Phone')) + '</label><input class="field" id="contact" name="contact" autocomplete="username" inputmode="email" required>'
-        + '<div class="row"><button class="btn" name="by" value="email">Email me a code</button><button class="btn line" name="by" value="text">Text me a code</button></div>'
-        + '<div data-step2 hidden><label for="code">' + esc(W('LoginCode')) + '</label><input class="field" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7"><div class="row"><button class="btn" name="go" value="verify">' + esc(W('login')) + '</button></div></div>'
-        + '<p class="err" data-msg role="status"></p><p class="dim small">If a text does not arrive, use your email instead.</p></form>' + powered;
+      // On its own, with no menu around it (Shervin, 8 December): one box, one button, and the next step where the eye is.
+      ready = () => { const c = $('contact'); if (c && !c.value) c.focus(); };
+      return '<div class="lonely"><form class="signin solo" data-signin novalidate>' + avatar({ cover: SITE.logo, name: SITE.name }, 'l') + '<h1>' + esc(SITE.name) + '</h1>' + why
+        + '<div data-step1><label for="contact">' + esc(W('EmailAddress')) + ' or ' + esc(W('Phone')) + '</label>'
+        + '<input class="field big" id="contact" name="contact" autocomplete="username" inputmode="email" placeholder="you@example.com or +1 604 555 0100" required autofocus>'
+        + '<button class="btn big" name="by" value="auto" data-send>Send me a code</button>'
+        + '<p class="dim small">A six-digit code comes to you by email or by text. There is no password, and if you are new here, this is also how an account begins.</p></div>'
+        + '<div data-step2 hidden><p class="sent" data-sent></p><label for="code">' + esc(W('LoginCode')) + '</label>'
+        + '<input class="field big code" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······">'
+        + '<button class="btn big" name="go" value="verify">' + esc(W('login')) + '</button>'
+        + '<p class="dim small"><button type="button" class="linkish" data-again>Use another email or number</button></p></div>'
+        + '<p class="err" data-msg role="status"></p></form>' + powered + '</div>';
     }
   };
   /* ---------- the feed (@feed): For You and Following ----------
@@ -4052,6 +4069,7 @@
     $('postbtn').href = ME ? '#' : urlOf('login'); $('postbtn').toggleAttribute('data-compose', !!ME);      // signed in, it opens the composer over the page; it has no page of its own
     $('postbtn').setAttribute('aria-label', ME ? W('NewIdea') : W('login'));
     $('postbtn').hidden = !ME && name === 'login';
+    document.body.classList.toggle('bare', name === 'login' && !ME);      // the sign-in page stands alone: no menu, no tabs
     let ub = $('userbtn');                                   // an administrator's second button: a new user, in a window
     if (ME && ME.admin && !ub) { ub = document.createElement('button'); ub.type = 'button'; ub.id = 'userbtn'; ub.className = 'btn line big'; ub.setAttribute('data-newuser', ''); $('postbtn').after(ub); }
     if (ub) { ub.hidden = !(ME && ME.admin); ub.innerHTML = pic('NewSource', 'user') + '<span>' + esc(W('NewSource')) + '</span>'; ub.setAttribute('aria-label', W('NewSource')); }          // on the sign-in page itself the button would lead nowhere new
@@ -4215,7 +4233,7 @@
       return;
     }
     const post = e.target.closest('[data-go]');
-    if (post && !window.getSelection().toString()) go(post.dataset.go);
+    if (post && !window.getSelection().toString()) { if (post.dataset.start && !e.target.closest('video, button')) return focusOpen(post.dataset.start); go(post.dataset.go); }      // a home page's post that starts a walk opens the walk
   });
   /* ---------- lists that go on ----------
      The next batch of a list loads by itself when the reader comes within a window's height of its end, on every list
@@ -4232,7 +4250,7 @@
       const more = u.list ? u.list.more : u.more;           // a post's list of links, or a profile's, the home feed's or the ledger's
       const chains = Array.isArray(u.rows) && u.tip !== undefined;      // a batch of chains, on the ledger page
       if (chains) lgKeep(u);
-      const html = chains ? u.rows.map(x => chainRow(x)).join('') : u.list ? linkRows(u.list) : b.hasAttribute('data-bare') ? u.posts.map(p => card(p, true)).join('') : listOf(u);
+      const html = chains ? u.rows.map(x => chainRow(x)).join('') : u.list ? linkRows(u.list) : b.hasAttribute('data-bare') ? u.posts.map(homeCard).join('') : listOf(u);
       const into = b.dataset.into && $(b.dataset.into);
       if (into) into.insertAdjacentHTML('beforeend', html); else b.parentElement.insertAdjacentHTML('beforebegin', html);
       grown = true;
@@ -4287,7 +4305,8 @@
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches('[data-signin]')) return;
     e.preventDefault();
-    const msg = f.querySelector('[data-msg]'), verifying = e.submitter && e.submitter.name === 'go', contact = f.contact.value.trim();
+    const step2 = f.querySelector('[data-step2]'), msg = f.querySelector('[data-msg]'), verifying = e.submitter ? e.submitter.name === 'go' : !step2.hidden, contact = f.contact.value.trim();
+    if (!verifying && !contact) { msg.className = 'err'; msg.textContent = 'Type your email or mobile number'; f.contact.focus(); return; }
     msg.textContent = ''; msg.className = 'err';
     try {
       if (verifying) {
@@ -4296,13 +4315,19 @@
         if (r.fresh) { f.outerHTML = joinForm(contact, r.ticket, r.suggest); const first = $('jname'); if (first) { first.focus(); first.select(); } return; }      // not a member yet: the rest of the profile
         ME = (await get('/api/me')).user; arrived();
       } else {
-        const r = await post('/api/login/start', { contact, by: e.submitter ? e.submitter.value : 'email' });
+        const want = e.submitter ? e.submitter.value : 'auto', by = want === 'auto' ? (contact.includes('@') ? 'email' : /^[+\d][\d\s().-]{6,}$/.test(contact) ? 'text' : 'email') : want;
+        const r = await post('/api/login/start', { contact, by });
         if (!r.ok) { msg.textContent = r.error; return; }
-        f.querySelector('[data-step2]').hidden = false; f.code.focus();
-        msg.className = 'ok'; msg.textContent = 'A six-digit code is on its way. It expires in 10 minutes.';
+        f.querySelector('[data-step1]').hidden = true; step2.hidden = false;
+        const sent = f.querySelector('[data-sent]'); if (sent) sent.innerHTML = 'A code is on its way to <b>' + esc(contact) + '</b>. It expires in 10 minutes.';
+        f.code.value = ''; f.code.focus();
       }
     } catch (err) { msg.textContent = 'That did not go through. Try again in a moment.'; }
   });
+  // the code: six digits are enough, so it goes as soon as they are typed; another address starts again
+  document.addEventListener('input', e => { const t = e.target; if (t.id !== 'code' || !t.form || !t.form.matches('[data-signin]')) return; const d = t.value.replace(/\D/g, '').slice(0, 6); if (d !== t.value) t.value = d; if (d.length === 6) t.form.requestSubmit(t.form.querySelector('[name=go]')); });
+  document.addEventListener('keydown', e => { const t = e.target; if (e.key === 'Enter' && t.id === 'code' && t.form && t.form.matches('[data-signin]')) { e.preventDefault(); t.form.requestSubmit(t.form.querySelector('[name=go]')); } });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-again]'); if (!b) return; const f = b.closest('form'); f.querySelector('[data-step2]').hidden = true; f.querySelector('[data-step1]').hidden = false; f.querySelector('[data-msg]').textContent = ''; f.contact.focus(); f.contact.select(); });
   document.addEventListener('click', async e => {
     const tryIt = e.target.closest('[data-try]'), help = e.target.closest('[data-sguide]');
     if (tryIt) { const box = $('xq'); if (!box) return; e.preventDefault(); box.value = tryIt.dataset.try; const g = $('xguide'); if (g) { g.hidden = true; const b = document.querySelector('[data-sguide]'); if (b) b.setAttribute('aria-expanded', 'false'); }

@@ -1730,3 +1730,34 @@ body.folded .railtools button { padding: 12px; }
 .tsmenu button.bad { color: var(--red); }
 .tsmenu button.bad .ic { color: var(--red); }
 @media (hover: none) { .trdots, .tsrow .tdots { opacity: 1; } }
+
+/* a site's home page: each post its title and its words, whole and larger, the whole post a link */
+.hpost { display: block; padding: 18px 20px; cursor: pointer; }
+.hpost .text .t { font-size: 21px; line-height: 1.3; font-weight: 700; margin: 0 0 6px; }
+.hpost .text { font-size: 17.5px; line-height: 1.55; }
+.hpost:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; border-radius: 12px; }
+.hgo { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; background: var(--ink); color: var(--bg); }
+.hgo .ic { width: 12px; height: 12px; }
+
+/* the sign-in page on its own: no menu, no tabs; one box and one button, centred */
+body.bare .rail, body.bare .tabbar, body.bare .fab, body.bare .mhead { display: none; }
+body.bare .shell { display: block; }
+body.bare .main { border: 0; padding-bottom: 0; min-height: 100vh; }
+.lonely { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 18px; }
+.signin.solo { width: 100%; max-width: 400px; padding: 0; gap: 12px; justify-items: center; text-align: center; }
+.signin.solo > .av { width: 64px; height: 64px; font-size: 26px; }
+.signin.solo h1 { margin: 4px 0 6px; font-size: 26px; }
+.signin.solo [data-step1], .signin.solo [data-step2] { display: grid; gap: 12px; width: 100%; text-align: left; }
+.signin.solo [hidden] { display: none; }
+.signin.solo label { margin-top: 0; font-size: 14px; color: var(--muted); }
+.field.big { font-size: 18px; padding: 14px 16px; border-radius: 14px; }
+.field.big.code { font: 600 28px/1.2 var(--mono); letter-spacing: .45em; text-align: center; }
+.signin.solo .btn.big { margin-top: 2px; }
+.signin.solo .small { font-size: 13.5px; text-align: center; }
+.signin.solo .sent { margin: 0; text-align: center; }
+.signin.solo .why { width: 100%; text-align: left; }
+.signin.solo .err:empty { display: none; }
+.linkish { color: var(--blue); text-decoration: underline; font: inherit; }
+.lonely .powered { margin-top: 28px; }
+.signin.solo .btn.big { width: 100%; padding: 0 18px; }
+body.lit .railtools button { color: inherit; opacity: .9; }
