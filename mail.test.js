@@ -64,5 +64,14 @@ const ses = (verified, sent) => async from => {
     await assert.rejects(mail.send(async f => { sent.push(f); const e = new Error('Rate exceeded'); e.name = 'TooManyRequestsException'; throw e; }, from, T0), { name: 'TooManyRequestsException' });
     assert.strictEqual(sent.length, 1); assert.strictEqual(mail.refused.size, 0);
   });
+  await test('a direct message is sent on as written, with where to answer and how to stop', async () => {
+    const m = mail.notice({ site: 'Atlas Camp', by: { handle: 'Ana', name: 'Ana\r\nBcc: x@y.example' }, words: 'Hello there\nsecond line ', files: 2, origin: 'https://atlascamp.org', messages: '/messages' });
+    assert.strictEqual(m.subject, 'Ana Bcc: x@y.example (@Ana) sent you a message on Atlas Camp');
+    assert.ok(!/[\r\n]/.test(m.subject));
+    assert.ok(m.text.includes('\n\nHello there\nsecond line\n\n[2 photos or videos: open the chat to see them]\n\nReply here: https://atlascamp.org/messages/Ana\n\n'));
+    assert.ok(m.text.endsWith('mute them on their profile: https://atlascamp.org/@Ana'));
+    const bare = mail.notice({ site: 'Mench', by: { handle: 'bo', name: 'Bo' }, words: '', files: 1, origin: 'https://mench.com', messages: '/messages' });
+    assert.ok(bare.subject.startsWith('@bo sent you')); assert.ok(bare.text.includes('[1 photo or video: open the chat to see it]'));
+  });
   console.log(n + ' mail tests passed');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -1367,7 +1367,10 @@ const api = {
     const members = [me.handle, ...found.filter(f => Number(f.id) !== me.id).map(f => f.handle)];
     const text = [words.trim() ? words : '', ...files.map(h => '@' + h), ...members.map(h => ';@' + h)].filter(Boolean).join('\n');
     await social.guard(me, text);
-    return pub.publish(pool, q, { site, me, text, language: 'en' });
+    const done = await pub.publish(pool, q, { site, me, text, language: 'en' });
+    const others = found.filter(f => Number(f.id) !== me.id);
+    if (others.length === 1) emailMessage(site, me, others[0], words, files.length).catch(e => console.error('[message] the email was not sent: ' + quiet(e)));      // a direct message also reaches the other member by email
+    return done;
   },
   async tree(site, tag, me) {
     const mine = me ? me.id : 0, admin = !!me && ADMINS.has(me.id);
@@ -1724,6 +1727,17 @@ async function sendText(to, body) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error('Twilio answered ' + r.status + ': ' + (j.message || 'no detail'));
   return j.sid;
+}
+// A direct message, sent on to the member it is for at the email address they keep on the ledger. A member with no
+// address gets none, and so does one who cannot be written to (the sender is refused before this, when either has muted
+// or blocked the other). The words leave the ledger's seal here: an email is read wherever the member reads their mail.
+async function emailMessage(site, by, to, words, files) {
+  const address = await contactOf(Number(to.id), EMAIL);
+  if (!address) return;
+  const n = mail.notice({ site: site.name, by, words, files, origin: 'https://' + site.host, messages: await pathOf('Messages') });
+  if (DEV) return console.log('[dev] message email for member ' + to.id + ': ' + n.subject);
+  await sendEmail(address, n.subject, n.text, site);
+  console.log('[message] member ' + to.id + ' was sent the message by email');
 }
 // A test send, for the owner only: it goes to the two addresses in TEST_EMAIL_TO and TEST_SMS_TO, at most once a minute,
 // and stops answering at the time in TEST_UNTIL.
