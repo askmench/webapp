@@ -437,7 +437,9 @@ async function retire(pool, { domain, creator, gone = RETIRE, log = () => {} }) 
 const UNLIST = [['apps', ['memory', 'CacheAppSeconds', 'CronJobs', 'SyncPosts', 'SyncUsers', 'SyncSearchIndex', 'Weights', 'phpinfo', 'ServerTime', 'MultiApply', 'SyncGephi', 'CleanupDeletedIdeas', 'GraphCleanup'], 'Shervin'],
   ['apps', ['NextNext', 'Ideation', 'InteractionMetadataView', 'PageNotFound', 'Playing', 'step', 'websiteheader', 'websitefooter', 'websitecss', 'websitejs'], 'Shervin'],
   // the waiting apps Shervin did not choose to build (7 December, night)
-  ['apps', ['MatchPattern', 'CleanupPattern', 'GuestLogin', 'EventReminder', 'SnoozingSubscriber', 'SourceRandomAvatars', 'SyncAddFollower'], 'Shervin']];
+  ['apps', ['MatchPattern', 'CleanupPattern', 'GuestLogin', 'EventReminder', 'SnoozingSubscriber', 'SourceRandomAvatars', 'SyncAddFollower'], 'Shervin'],
+  // and these, which Messages and the AI apps replace, and Login As, a risk (Shervin, 7 December)
+  ['apps', ['Messenger', 'Sora', 'LoginAs', 'Prompt'], 'Shervin']];
 async function unlist(pool, { domain, creator, lists = UNLIST, log = () => {} }) {
   const made = [];
   for (const [list, handles, by] of lists) {

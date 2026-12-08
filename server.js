@@ -383,11 +383,11 @@ const APP_STATE = { feed: ['live', 'self', 'Posts from across Mench: For You, ra
   ideaduplicates: ['live', 'self', 'Posts with the same title'], ideaorphaned: ['live', 'self', 'Posts linked to no other post'], sourceduplicates: ['live', 'self', 'Users with the same name'], sourceorphaned: ['live', 'self', 'Users with no link and no post'], iconsearch: ['live', 'self', 'The icons users wear as covers, to search'],
   slide: ['waiting', '', WAIT.steps], timelimit: ['waiting', '', WAIT.steps], resetdiscoveries: ['waiting', '', WAIT.steps], 
   
-  messenger: ['waiting', '', WAIT.send], reports: ['waiting', '', WAIT.send], notificationlevel: ['waiting', '', WAIT.send], receivedsms: ['waiting', '', WAIT.send], messages: ['live', 'self', 'Direct and group messages: each a sealed post limited with ;@ to the members of its chat'], tasks: ['live', 'self', 'Your tasks by when they are due, with their workspaces, people, steps, comments and history'], notifications: ['live', 'self', 'What others did that concerns you: tasks, messages, mentions, replies and follows'], calendar: ['live', 'self', 'Every date that bears on you, from your posts and the links on them, tasks included, by month'],
+  reports: ['waiting', '', WAIT.send], notificationlevel: ['waiting', '', WAIT.send], receivedsms: ['waiting', '', WAIT.send], messages: ['live', 'self', 'Direct and group messages: each a sealed post limited with ;@ to the members of its chat'], tasks: ['live', 'self', 'Your tasks by when they are due, with their workspaces, people, steps, comments and history'], notifications: ['live', 'self', 'What others did that concerns you: tasks, messages, mentions, replies and follows'], calendar: ['live', 'self', 'Every date that bears on you, from your posts and the links on them, tasks included, by month'],
   paypalinvoice: ['waiting', '', WAIT.pay], paypalwebhook: ['waiting', '', WAIT.pay],
-  contacts: ['waiting', '', WAIT.power], emailimporter: ['waiting', '', WAIT.power], loginas: ['waiting', '', WAIT.power], sourcesearchreplace: ['waiting', '', WAIT.power], 
-  chatgpt: ['waiting', '', WAIT.ai], claude: ['waiting', '', WAIT.ai], geminiai: ['waiting', '', WAIT.ai], grok: ['waiting', '', WAIT.ai], sora: ['waiting', '', WAIT.ai], allaiagents: ['waiting', '', WAIT.ai], prompt: ['waiting', '', WAIT.ai],
-  calendar: ['waiting', '', WAIT.new], presentation: ['waiting', '', WAIT.new],
+  contacts: ['waiting', '', WAIT.power], emailimporter: ['waiting', '', WAIT.power], sourcesearchreplace: ['waiting', '', WAIT.power], 
+  chatgpt: ['waiting', '', WAIT.ai], claude: ['waiting', '', WAIT.ai], geminiai: ['waiting', '', WAIT.ai], grok: ['waiting', '', WAIT.ai], allaiagents: ['waiting', '', WAIT.ai], 
+  presentation: ['waiting', '', WAIT.new],
   // the old apps marked to retire were taken off @apps on 7 December, and ten more that evening (registry.js, UNLIST), so none is listed here
 };
 
@@ -1229,7 +1229,7 @@ const api = {
         ARRAY(SELECT g.name FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.post_in IS NULL AND x.post_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%' ORDER BY x.id LIMIT 1) AS powers,
         ARRAY(SELECT x.user_in FROM mench.links x WHERE x.user_out = u.id AND x.type = ${pub.INCLUDE} AND x.post_in IS NULL AND x.post_out IS NULL) AS ids
       FROM mench.links l JOIN mench.users u ON u.id = l.user_out
-      WHERE l.user_in = $1 AND l.post_in IS NULL AND l.post_out IS NULL AND u.id <> $1
+      WHERE l.user_in = $1 AND l.type = ${pub.INCLUDE} AND l.post_in IS NULL AND l.post_out IS NULL AND u.id <> $1      -- placed under @apps: another kind of link (a site that blocks @apps from its menu) is not
         AND NOT EXISTS (SELECT 1 FROM mench.links c WHERE c.user_out = u.id AND c.user_in = ANY($2))         -- a person listed under @apps is not an app
       ORDER BY lower(u.name)`, [APPS_HOME, [EMAIL, PHONE]]);
     const talks = new Map((await ai.apps()).map(a => [a.id, a]));                       // the AI apps: live where this code can speak to them, or need no key of their own
