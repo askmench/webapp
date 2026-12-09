@@ -990,7 +990,9 @@ const api = {
       [K.views]: { shape: 'views', types: () => kindTypes('views'), from: `mench.links l JOIN mench.users u ON u.id = coalesce(l.user_in, l.creator) WHERE l.post_in = $1 AND l.type = ANY($2) AND $3::bigint[] IS NOT NULL${CTX}`, at: 'l.id' } };
     // Every entry is open to whoever can open the post, with the types the ledger hides (@HiddenTransaction) left out; its
     // author and administrators read all of it.
-    const menu = (await under(LEDGER.postMenu)).filter(e => KNOWN[e.id]);
+    // a copy of each entry for this request: the list itself is shared by every request, and two pages read at once must
+    // not write their own post, types or arguments onto the same entry (a page could then be given another's list)
+    const menu = (await under(LEDGER.postMenu)).filter(e => KNOWN[e.id]).map(e => ({ ...e }));
     const counts = {};
     for (const e of menu) {
       const k = KNOWN[e.id];
@@ -1327,7 +1329,10 @@ const api = {
     // administrators read those too. A value on a link stays the member's and administrators', since it may be personal.
     // (the users a list is made of are joined before a page is cut from it, so a link whose user is gone neither shortens a page nor ends the list early)
     // `some`: the types of an entry that everyone may see (who follows whom). The rest of it, and every value, is the member's and administrators'.
-    const menu = (await under(LEDGER.userMenu)).filter(e => KNOWN[e.id]);
+    // a copy of each entry for this request (Shervin, 8 December: his own posts vanished from his profile now and then). The
+    // list is shared by every request; written onto directly, a profile read at the same moment as another (crawlers read
+    // them all day) could have its entries' user and types replaced by the other's, and be given that user's empty list.
+    const menu = (await under(LEDGER.userMenu)).filter(e => KNOWN[e.id]).map(e => ({ ...e }));
     for (const e of menu) { const k = KNOWN[e.id]; e.types = k.types ? await k.types() : []; e.hidden = e.types.filter(t => HIDE.has(t)); if (!every) e.types = e.types.filter(t => !HIDE.has(t)); e.args = [u.id, e.types, LIMITS]; }
     const paging = /^(o?\d{1,18})$/.test(before || '');
     // how many each entry holds, remembered for a minute (and dropped when the ledger changes)
