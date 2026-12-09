@@ -14,7 +14,9 @@
 
 const TYPE = { like: 42292, save: 12896, follow: 3453406, subscribe: 32486, mute: 42580, block: 3484679,
   reportUser: 3464720, reportPost: 3464734, reply: 31834, privateReply: 1734047, notes: 42337, seenUser: 44176, seenPost: 1309378, listedUser: 3459270 };      // @UserSeen "View User" and @CreatorView "View Post"
-const ON_POST = { like: TYPE.like, save: TYPE.save }, ON_USER = { follow: TYPE.follow, subscribe: TYPE.subscribe, mute: TYPE.mute, block: TYPE.block };
+// followPost: a member follows a #hashtag as they follow a person (Shervin, 8 December): a Follow link from the member at
+// the post, shaped as a like is. The posts that reference it then come into their Following.
+const ON_POST = { like: TYPE.like, save: TYPE.save, followPost: TYPE.follow }, ON_USER = { follow: TYPE.follow, subscribe: TYPE.subscribe, mute: TYPE.mute, block: TYPE.block };
 // Links a member places on themselves with a press. They say what the member wants to see, never what the member may
 // open: being "under" a user in this way does not pass a post's limits (see walk.js).
 const SELF = [TYPE.follow, TYPE.subscribe, TYPE.mute, TYPE.block, TYPE.seenUser];
@@ -223,5 +225,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
     return { reports: rows.map(r => ({ id: String(r.id), time: r.time, hashtag: r.hashtag, title: named(r.title, names), by: { handle: r.by_handle, name: r.by_name || '' }, about: r.about_user ? '@' + r.about_user : r.about_post ? '#' + r.about_post : 'something that was removed' })) };
   }
 
-  return { TYPE, nextNum, seen, listed, SELF, PUBLIC_REPLIES, Refuse, act, mine, around, hidden, guard, report, reports };
+  // Types of link the server finds on the ledger once it starts (registry.js writes them): a press of that name writes one,
+  // shaped as a like is, from the member at the post.
+  function extend(verbs) { for (const [verb, id] of Object.entries(verbs)) if (id) { ON_POST[verb] = Number(id); TYPE[verb] = Number(id); } }
+  return { TYPE, extend, ON_POST, nextNum, seen, listed, SELF, PUBLIC_REPLIES, Refuse, act, mine, around, hidden, guard, report, reports };
 };

@@ -1123,6 +1123,7 @@
     return '<article class="post" data-go="/' + esc(p.hashtag) + '">' + '<a href="/@' + esc(p.author.handle) + '" aria-label="' + esc(p.author.name) + '">' + avatar(p.author) + '</a><div>'
       + (bare === true || p.locked ? '' : dd(typeof menu === 'string' ? menu : 'post', { post: p.hashtag, mine: !!ME && ME.id === p.author.id, ...(p.link && p.of ? { user: p.of, own: !!ME && ME.handle === p.of, link: p.link, on: true } : {}) }))
       + (p.via ? '<div class="ctx">' + via(p.via) + '</div>' : '')
+      + (p.why ? '<div class="ctx why">' + pic('WhyThisPost', 'circle-question') + '<span>' + esc(p.why) + '</span>' + (p.fewer ? '<button type="button" class="linkish" data-fewer="' + esc(p.hashtag) + '">' + esc(W('ShowFewer')) + '</button>' : '') + '</div>' : '')
       + (p.sealed ? '<div class="val dim">' + icon('lock') + ' Sealed</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the user
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p) + (p.pinned ? ' · Pinned' : '') + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div>'
       + '<div class="text"><p class="t">' + (p.locked || p.secret ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + (p.closed ? '<p class="dim">Sealed: only its author and the people it names can read it.</p>' : body.html) + '</div>' + mediaOf(p, body.media)
@@ -1230,6 +1231,21 @@
     });
   }
   const UNDO = { follow: 'Unfollow', subscribe: 'Unsubscribe' };      // what stopping each is called
+  // Following a #hashtag as one follows a person (Shervin, 8 December): the posts that reference it come into Following
+  document.addEventListener('click', async e => {
+    const f = e.target.closest('[data-fewer]'), u = e.target.closest('[data-unfewer]');
+    if (!f && !u) return;
+    e.preventDefault(); e.stopPropagation();
+    if (!ME) return go(loginFor());
+    const tag = (f || u).dataset.fewer || (f || u).dataset.unfewer;
+    if (u && !(await sure('Show posts like #' + tag + ' again?', 'Show again', 'It can come back into your For You, and its author counts as before.'))) return;
+    const r = await post('/api/act', { verb: 'fewer', post: tag, on: !!f }).catch(() => null);
+    if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again');
+    if (f) { const art = f.closest('article.post'); if (art) art.outerHTML = '<div class="fewer" role="status">' + pic('ShowFewer', 'eye-slash') + '<span>Fewer posts like this from now on.</span><button type="button" class="linkish" data-unfewer="' + esc(tag) + '">Undo</button></div>'; }
+    else { const n = u.closest('.fewer'); if (n) n.innerHTML = '<span>It can show again.</span>'; }
+  }, true);
+  const tagFollowBtn = (tag, on, count) => '<button type="button" class="btn small tagf' + (on ? ' line' : '') + '" data-act="followPost" data-post="' + esc(tag) + '" aria-pressed="' + !!on + '" title="' + esc(count + (count === 1 ? ' follows' : ' follow') + ' #' + tag + '. Posts that reference it come into your Following') + '">'
+    + (on ? icon('check') : '') + esc(W('Follow')) + (count ? ' <b data-n="followPost">' + num(count) + '</b>' : '') + '</button>';
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
@@ -1238,11 +1254,13 @@
     if (b.disabled) return;
     const verb = b.dataset.act, was = b.getAttribute('aria-pressed') === 'true';
     if (was && UNDO[verb] && b.dataset.user && !(await sure(UNDO[verb] + ' @' + b.dataset.user + '?', UNDO[verb], 'You can follow again at any time.'))) return;
+    if (was && verb === 'followPost' && !(await sure('Unfollow #' + b.dataset.post + '?', 'Unfollow', 'The posts that reference it leave your Following. You can follow it again at any time.'))) return;
     b.disabled = true;
     try {
       const r = await post('/api/act', { verb, post: b.dataset.post, user: b.dataset.user, on: !was });
       if (!r.ok) return toast(r.error || 'That did not work. Try again');
-      if (b.dataset.post) setPressed(b, r.on, r.count); else { render(); sugRefresh(); }      // a press on a user redraws the profile: the count, the button, what the menu offers
+      if (verb === 'followPost') b.outerHTML = tagFollowBtn(b.dataset.post, r.on, r.count);
+      else if (b.dataset.post) setPressed(b, r.on, r.count); else { render(); sugRefresh(); }      // a press on a user redraws the profile: the count, the button, what the menu offers
       if (verb === 'follow' && r.on && b.hasAttribute('data-ai')) aiOpen(b.dataset.user, true);      // following an AI app is how it is connected: the window opens at once
     } catch (err) { toast('That did not reach the server. Try again'); } finally { b.disabled = false; }
   }, true);
@@ -3850,7 +3868,7 @@
       const more = l.more ? moreAt('/api/post/' + encodeURIComponent(p.hashtag) + '?links=' + encodeURIComponent(l.tab) + (l.only ? '&type=' + l.only : '') + '&before=' + l.more) : '';
       const refs = menuOf(p.menu, l.tab, l.first, key => base + (key ? '?links=' + encodeURIComponent(key) : ''), true)
         + noteOf(cur, p.mine ? '' : '@' + p.author.handle) + (cur ? chipsOf(l.types, l.only, cur.count, base + '?links=' + encodeURIComponent(l.tab), l.shape === 'views') : '') + linkRows(l) + more;
-      const tools = (p.every ? '<a class="btn line small" href="' + urlOf('sheet') + '/' + encodeURIComponent(p.hashtag) + '">' + esc(W('sheet')) + '</a>' : '') + dd('post', { post: p.hashtag, mine: p.mine, page: true });
+      const tools = (p.follow ? tagFollowBtn(p.hashtag, p.follow.on, p.follow.count) : '') + (p.every ? '<a class="btn line small" href="' + urlOf('sheet') + '/' + encodeURIComponent(p.hashtag) + '">' + esc(W('sheet')) + '</a>' : '') + dd('post', { post: p.hashtag, mine: p.mine, page: true });
       views.backHref = p.previous ? '/' + p.previous : '/';
       // the conversation above it, oldest first, joined by a line down the side as on X; the page opens on the post itself
       const up = p.above || [], upRow = x => x.locked
@@ -4118,10 +4136,12 @@
     const first = (f.tabs[0] || {}).key, hrefOf = t => urlOf('feed') + (t.key === first ? '' : '?tab=' + encodeURIComponent(t.handle.toLowerCase()));
     const bar = f.tabs.length > 1 ? '<div class="tabs" role="tablist">' + f.tabs.map(t => '<a data-keep role="tab" href="' + esc(hrefOf(t)) + '"' + (t.key === f.tab ? ' aria-current="page"' : '') + (t.about ? ' title="' + esc(t.about) + '"' : '') + '><span>' + esc(t.name) + '</span></a>').join('') + '</div>' : '';
     const now = f.tabs.find(t => t.key === f.tab) || { name: W('feed') };
-    const next = f.tab === 'following' ? '/api/timeline?tab=following&before=' : '/api/timeline?seed=' + f.seed + '&before=';
+    const next = f.tab === 'following' ? '/api/timeline?tab=following&before=' : f.tab === 'trending' ? '/api/timeline?tab=trending&before=' : '/api/timeline?seed=' + f.seed + '&before=';
+    // Trending: the hashtags most referenced today, above the posts that moved most (Shervin, 8 December)
+    const trend = f.tags && f.tags.length ? '<div class="trtags" aria-label="Hashtags referenced most today">' + f.tags.map(t => '<a class="trtag" href="/' + esc(t.hashtag) + '"><b>#' + esc(t.hashtag) + '</b>' + (t.title && t.title.toLowerCase() !== t.hashtag.toLowerCase() ? '<span>' + esc(t.title) + '</span>' : '') + '<i>' + num(t.count) + ' posts</i></a>').join('') + '</div>' : '';
     const body = f.signin ? empty(now.name, 'Sign in to see the posts of the users you follow.') + '<p class="center"><a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a></p>'
-      : f.nobody ? empty(now.name, 'You follow nobody yet. Follow someone and their posts show here.') + '<p class="center"><a class="btn line" href="' + urlOf('suggest') + '">' + esc(W('WhoToFollow')) + '</a></p>'
-      : f.posts.length ? listOf(f) + (f.more ? moreAt(next + f.more) : '') : empty('Nothing here yet', f.tab === 'following' ? 'The users you follow have not posted yet.' : 'No post is open to show yet.');
+      : f.nobody ? empty(now.name, 'You follow nobody yet. Follow someone, or a #hashtag, and their posts show here.') + '<p class="center"><a class="btn line" href="' + urlOf('suggest') + '">' + esc(W('WhoToFollow')) + '</a></p>'
+      : f.posts.length ? trend + listOf(f) + (f.more ? moreAt(next + f.more) : '') : trend + empty('Nothing here yet', f.tab === 'following' ? 'The users and hashtags you follow have nothing new yet.' : f.tab === 'trending' ? 'Nothing has moved on ' + SITE.name + ' in the last day.' : 'No post is open to show yet.');
     return appHead('feed') + bar + body;
   };
   views.tasks = tasksView;

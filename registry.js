@@ -387,6 +387,20 @@ const HELD = `SELECT DISTINCT lower(substr(split_part(c.value, E'\\n', 1), 2)) A
 const line = text => String(text || '').replace(/\s*\n\s*/g, ' ').trim();        // a user chain is read line by line, so no part may hold a line break
 
 // Write the users in `want` that the ledger has never held. Returns what was written: [{ handle, id, under, holds }].
+// Asked for by Shervin on 8 December, from the thirty ideas he checked: what the feed says and does about why a post is
+// there, what is moving on a site, and the types of link they need. Each is a user, written as him.
+WANT.push(
+  { handle: 'ShowFewer', name: 'Show fewer like this', cover: 'far fa-eye-low-vision', by: 'Shervin',
+    bio: 'A member asked to see fewer posts like this one: it leaves their For You, and its author counts for less there. A link from the member at the post; one of the hidden types.',
+    under: [['Views', 26], 'HiddenTransaction'] },
+  { handle: 'Trending', name: 'Trending', cover: 'far fa-arrow-trend-up', by: 'Shervin',
+    bio: 'What is moving on this site in the last day: the hashtags people referenced most, and the posts that gained the most replies, likes, saves, reposts and walks.',
+    under: [['feed', 3]] },
+  { handle: 'WhyThisPost', name: 'Why this post', cover: 'far fa-circle-question', by: 'Shervin',
+    bio: 'Each post in For You says why it is there: someone you follow wrote it, liked it or reposted it, it references a hashtag you follow, it is moving on this site, or few have seen it yet.',
+    under: [['ForYou', 1]] }
+);
+
 async function seed(pool, { domain, creator, want = WANT, log = () => {} }) {
   const handles = [...new Set(want.map(w => w.handle.toLowerCase()))];
   const held = async run => new Set((await run(HELD, [handles])).map(r => r.handle));

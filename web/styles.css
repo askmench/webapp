@@ -1948,3 +1948,21 @@ button.pmsp small { color: var(--blue); font-weight: 600; }
 .pmsf span { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (max-width: 560px) { .pmsks summary, .pmsrow { grid-template-columns: minmax(0, 1fr) 64px; } .pmsw { grid-column: 1 / -1; } .pmsf { padding-left: 8px; } }
 @media (max-width: 560px) { .pmsl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .pmsp { padding: 10px 4px 8px; } .pmsp b { font-size: 13px; } }
+
+/* Why a post is in the feed, and Show fewer like this (Shervin, 8 December) */
+.post .ctx.why { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--muted); font-size: 13px; margin: 0 0 4px; }
+.post .ctx.why .ic, .post .ctx.why i { width: 13px; height: 13px; font-size: 13px; }
+.post .ctx.why .linkish { margin-left: auto; font-size: 12.5px; color: var(--muted); }
+.post .ctx.why .linkish:hover { color: var(--ink); text-decoration: underline; }
+.fewer { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+.fewer .linkish { margin-left: auto; }
+/* Trending: the hashtags referenced most today */
+.trtags { display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+.trtags::-webkit-scrollbar { display: none; }
+.trtag { flex: none; display: flex; flex-direction: column; gap: 1px; max-width: 210px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); text-decoration: none; }
+.trtag:hover { background: var(--hover); }
+.trtag b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trtag span { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trtag i { font-style: normal; font-size: 12px; color: var(--muted); }
+/* following a hashtag, on its page */
+.btn.tagf b { font-weight: 600; margin-left: 4px; opacity: .75; }
