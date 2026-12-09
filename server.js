@@ -3510,7 +3510,12 @@ async function apiNames() {
   if (apiNamed.key !== key) {
     const ids = await born.idsOf(q, apiv1.SEED.map(w => w.handle)), rows = Object.keys(ids).length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio FROM mench.users WHERE id = ANY($1)`, [Object.values(ids)]) : [];
     const byId = new Map(rows.map(r => [Number(r.id), r])), map = new Map();
-    for (const w of apiv1.SEED) { const r = byId.get(ids[w.handle.toLowerCase()]); map.set(w.handle, r ? { handle: r.handle, name: r.name || w.name, cover: r.cover, about: r.bio.trim(), on: true } : { handle: w.handle, name: w.name, cover: w.cover || '', about: w.bio || '', on: false }); }
+    // where each one stands in its list: the ledger's order (the number on the link that places it), which the page, /api.md and the index follow
+    const lists = ['apiendpoints', 'apiscopes', 'apiusecases'].map(h => ids[h]).filter(Boolean);
+    const placed = lists.length ? await q(`SELECT l.user_out AS id, row_number() OVER (PARTITION BY l.user_in ORDER BY nullif(l.num, 0) NULLS LAST, l.id DESC) AS at FROM mench.links l
+      WHERE l.user_in = ANY($1) AND l.type = $2 AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL`, [lists, pub.INCLUDE]) : [];
+    const at = new Map(); for (const r of placed) if (!at.has(Number(r.id))) at.set(Number(r.id), Number(r.at));
+    for (const w of apiv1.SEED) { const r = byId.get(ids[w.handle.toLowerCase()]); map.set(w.handle, r ? { handle: r.handle, name: r.name || w.name, cover: r.cover, about: r.bio.trim(), on: true, at: at.get(Number(r.id)) } : { handle: w.handle, name: w.name, cover: w.cover || '', about: w.bio || '', on: false }); }
     apiNamed.key = key; apiNamed.map = map;
   }
   return k => apiNamed.map.get(k) || { handle: k, name: k, cover: '', about: '', on: false };
@@ -3947,7 +3952,7 @@ http.createServer(async (req, res) => {
             return { base: d.where + apiv1.BASE, md: d.where + '/api.md', openapi: d.where + '/openapi.json', limits: d.limits, words: Object.fromEntries(apiv1.WORDS.map(([k]) => [k, n(k).name])),
               app: user('API'), lists: { endpoints: user('APIEndpoints'), scopes: user('APIScopes'), cases: user('APIUseCases'), keys: user('APIKeys') },
               endpoints: apiv1.listing(d.where, n), needs: Object.fromEntries(Object.entries(apiv1.NEEDS).map(([k, w]) => [k, n(w).name])),
-              scopes: apiv1.SCOPES.map(([key, h]) => ({ ...user(h), key })), cases: apiv1.CASES.map(([h]) => user(h)) }; })()
+              scopes: apiv1.ordered(apiv1.SCOPES, n, x => x[1]).map(([key, h]) => ({ ...user(h), key })), cases: apiv1.ordered(apiv1.CASES, n, x => x[0]).map(([h]) => user(h)) }; })()
         : name === 'search' ? await api.search(site, arg('q'), me, arg('full') === '1') : undefined;
       return out === undefined ? json(res, 404, { error: 'No such address' }) : out === null ? json(res, 404, { error: 'Not found' }) : json(res, 200, out);
     }

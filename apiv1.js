@@ -82,7 +82,7 @@ const ENDPOINTS = [
     params: [], answer: { name: 'Mench API', version: 1, documentation: 'https://mench.com/api', you: { handle: 'Shervin', may: 'write' } },
     run: async c => ({ name: c.site.name + ' API', version: 1, protocol: 'Mench', site: { name: c.site.name, url: c.where }, documentation: c.where + c.page, markdown: c.where + '/api.md', openapi: c.where + '/openapi.json',
       source: 'https://github.com/askmench/webapp', you: c.me ? { handle: c.me.handle, name: c.me.name, may: c.me.scope } : null,
-      endpoints: ENDPOINTS.map(e => ({ method: e.methods ? e.methods.join(' or ') : e.method, path: BASE + (e.path === '/' ? '' : e.path), name: c.named(e.key).name, needs: e.needs })) }) },
+      endpoints: ordered(ENDPOINTS, c.named, e => e.key).map(e => ({ method: e.methods ? e.methods.join(' or ') : e.method, path: BASE + (e.path === '/' ? '' : e.path), name: c.named(e.key).name, needs: e.needs })) }) },
   { key: 'APIMe', name: 'Who a key acts as', cover: 'far fa-id-badge', group: 'read', needs: 'read', method: 'GET', path: '/me',
     about: 'The member a key belongs to and what the key may do. Everything written with a key is written as that member.',
     params: [], answer: { handle: 'Shervin', name: 'Shervin Enayati', url: 'https://mench.com/@Shervin', key: { name: 'My bot', may: 'write' } },
@@ -109,7 +109,7 @@ const ENDPOINTS = [
       return { list: r.tab, lists: (r.tabs || []).map(t => ({ list: t.key, name: t.name, about: t.about })), posts: (r.posts || []).map(p => postOf(p, c)), next: r.more ? (r.tab === 'foryou' && r.seed ? r.seed + '.' + r.more : String(r.more)) : null }; } },
   { key: 'APIReadPost', name: 'Read a post', cover: 'far fa-hashtag', group: 'read', needs: 'none', method: 'GET', path: '/posts/{hashtag}',
     about: 'One post: its title, its text, its author, what people did with it, the posts it leads to, and the lists it has (its replies, the posts that reference it, the users it mentions), each by the name the ledger gives it.',
-    params: [P.hashtag], answer: { hashtag: 'HowToBrewFilterCoffee', title: 'How to brew filter coffee', text: 'Six steps, ten minutes.', author: { handle: 'Shervin' }, private: false, leads_to: [{ hashtag: 'BoilWater', title: 'Boil the water' }], lists: [{ list: 'Quoted', name: 'Replies', count: 3 }] },
+    params: [P.hashtag], answer: { hashtag: 'HowToBrewFilterCoffee', title: 'How to brew filter coffee', text: 'Six steps, ten minutes.', author: { handle: 'Shervin' }, private: false, leads_to: [{ hashtag: 'BoilWater', title: 'Boil the water' }], lists: [{ list: 'Replies', name: 'Replies', count: 3 }] },
     run: async c => { const r = await readPost(c, tagOf(c.params.hashtag));
       return { ...postOf(r, c), leads_to: (r.nexts || []).map(n => ({ hashtag: n.hashtag, title: n.title || '' })), follows: r.previous || null, answers: (r.above || []).map(p => postOf(p, c)), lists: listsOf(r.menu) }; } },
   { key: 'APIPostSource', name: 'Read a post as it was written', cover: 'far fa-file-lines', group: 'read', needs: 'read', method: 'GET', path: '/posts/{hashtag}/source',
@@ -123,7 +123,7 @@ const ENDPOINTS = [
       return { root: r.root, count: num(r.count), complete: !r.more, posts: (r.posts || []).map(p => ({ ...postOf(p, c), depth: num(p.depth), under: p.parent || null, leads_to: p.next || [], closed: p.closed ? true : undefined, counts: undefined })) }; } },
   { key: 'APIPostList', name: 'Read a list of a post', cover: 'far fa-list', group: 'read', needs: 'none', method: 'GET', path: '/posts/{hashtag}/{list}',
     about: 'One of the lists a post has, a page at a time: its replies, the posts that reference it, the users it mentions. Which lists there are, and what each is called, comes with the post itself. A list of posts answers under "posts"; any other list answers under "rows", one link in each.',
-    params: [P.hashtag, { name: 'list', in: 'path', required: true, about: 'A list the post names under "lists"', eg: 'Quoted' }, P.next], answer: { list: 'Quoted', name: 'Replies', posts: [{ hashtag: 'GrindFiner', title: 'Grind finer', text: 'Finer than you think.', author: { handle: 'Nadine' } }], rows: [], next: null },
+    params: [P.hashtag, { name: 'list', in: 'path', required: true, about: 'A list the post names under "lists", by its "list" or its "name"', eg: 'Replies' }, P.next], answer: { list: 'Replies', name: 'Replies', posts: [{ hashtag: 'GrindFiner', title: 'Grind finer', text: 'Finer than you think.', author: { handle: 'Nadine' } }], rows: [], next: null },
     run: async c => { const tag = tagOf(c.params.hashtag), first = await readPost(c, tag), tab = pick(first.menu, c.params.list);
       if (!tab || tab.closed) throw new Fail(404, '#' + first.hashtag + ' has no list called ' + c.params.list + '. It has: ' + said(first.menu));
       const r = (await readPost(c, tag, tab.key, cursor(c))).list || {};
@@ -135,7 +135,7 @@ const ENDPOINTS = [
       return { ...userOf(r, c), counts: r.social ? { followers: num(r.social.followers), following: num(r.social.following) } : undefined, lists: listsOf(r.tabs) }; } },
   { key: 'APIUserList', name: 'Read a list of a user', cover: 'far fa-list-ul', group: 'read', needs: 'none', method: 'GET', path: '/users/{handle}/{list}',
     about: 'One of the lists a user has, a page at a time: the posts it wrote, the posts that mention it, the users under it, who it follows and who follows it. Which lists there are, and what each is called, comes with the user itself. A list of posts answers under "posts"; any other list answers under "rows", one link in each.',
-    params: [P.handle, { name: 'list', in: 'path', required: true, about: 'A list the user names under "lists"', eg: 'Followers' }, P.next], answer: { list: 'Followers', name: 'Followers', posts: [], rows: [{ link: '3899120', type: 'Follow', time: '2026-12-08T19:20:03.433Z', user: { handle: 'Nadine', name: 'Nadine' } }], next: '3899001' },
+    params: [P.handle, { name: 'list', in: 'path', required: true, about: 'A list the user names under "lists", by its "list" or its "name"', eg: 'Followers' }, P.next], answer: { list: 'Followers', name: 'Followers', posts: [], rows: [{ link: '3899120', type: 'Follow', time: '2026-12-08T19:20:03.433Z', user: { handle: 'Nadine', name: 'Nadine' } }], next: '3899001' },
     run: async c => { const first = await readUser(c, handleOf(c.params.handle)), h = first.handle, tab = pick(first.tabs, c.params.list);
       if (!tab || tab.closed) throw new Fail(404, '@' + first.handle + ' has no list called ' + c.params.list + '. It has: ' + said(first.tabs));
       const next = cursor(c), r = await readUser(c, h, '?tab=' + enc(tab.key) + (next ? '&before=' + enc(next) : ''));
@@ -266,6 +266,9 @@ const SEED = [
 ].map(w => ({ ...w, by: 'Shervin' }));
 
 /* ---------- the documentation, from the same table ---------- */
+// A list in the ledger's order: each one stands where the link that places it under its list says (`at`, from the server),
+// and one the ledger does not place comes last, in the order of this file.
+const ordered = (rows, named, keyOf) => rows.map((r, i) => [r, named(keyOf(r)).at ?? Infinity, i]).sort((x, y) => (x[1] === y[1] ? x[2] - y[2] : x[1] - y[1])).map(x => x[0]);
 const NEEDS = { none: 'APISayNeedsNone', read: 'APISayNeedsRead', write: 'APISayNeedsWrite', admin: 'APISayNeedsAdmin' };
 const sample = (e, where) => e.path.replace(/\{([a-z]+)\}/g, (m, n) => (e.params.find(p => p.name === n) || {}).eg || n);
 // one request as a curl line, the way the page and /api.md show it
@@ -277,7 +280,7 @@ function curl(e, where, method = (e.methods || [e.method])[0]) {
     + '"' + where + BASE + (e.path === '/' ? '' : sample(e, where)) + (query ? '?' + query : '') + '"';
 }
 // everything the page shows about the endpoints, with the names the ledger gives them
-const listing = (where, named) => ENDPOINTS.map(e => { const u = named(e.key); return { key: e.key, handle: u.handle, name: u.name, about: u.about, cover: u.cover, group: e.group, needs: e.needs,
+const listing = (where, named) => ordered(ENDPOINTS, named, e => e.key).map(e => { const u = named(e.key); return { key: e.key, handle: u.handle, name: u.name, about: u.about, cover: u.cover, group: e.group, needs: e.needs,
   methods: e.methods || [e.method], path: BASE + (e.path === '/' ? '' : e.path), params: e.params.map(p => ({ name: p.name, in: p.in, required: !!p.required, about: p.about })), curl: curl(e, where), answer: e.answer, status: e.status || 200 }; });
 
 function markdown(d) {
@@ -312,7 +315,8 @@ function markdown(d) {
     '4. A line that opens with an `@` reference gives the rest of that line to the link as its value: `@DueDate 2026-12-31` sets a date.',
     '5. Naming a post with a plain `#hashtag` makes this post lead to it. That is how a sequence is built: write the steps, then write the post that names them in order.',
     '6. A limit mark in front of a name keeps a post for some readers. `;@handle` limits it to that user and the users under it; written on several lines, to anyone under at least one of them. The words of a limited post are sealed on the ledger: only its author and the members its limits name can open it. That it is limited, and by what, stays in the open.',
-    '7. Naming an AI app' + (d.aiApps && d.aiApps.length ? ' (' + d.aiApps.map(h => '`@' + h + '`').join(', ') + ')' : '') + ' asks that AI to answer, with the author\'s own key for it, when the author has connected one. Do not name one unless an answer is wanted.', '',
+    '7. Naming an AI app' + (d.aiApps && d.aiApps.length ? ' (' + d.aiApps.map(h => '`@' + h + '`').join(', ') + ')' : '') + ' asks that AI to answer, with the author\'s own key for it, when the author has connected one. Do not name one unless an answer is wanted.',
+    '8. A photo or a video in a post is a user as well: the post names it with `@`, and that user\'s cover is the address of the file. Files are sent on the site; this API reads them and does not take them yet.', '',
     '```', 'How to brew filter coffee', 'Six steps, about four minutes.', '@CoffeeClub', '#GrindTheBeans', '```', '',
     'That is one post and two links: a mention of the user @CoffeeClub, and #GrindTheBeans as the post it leads to.', '',
     '### The marks', '',
@@ -327,7 +331,7 @@ function markdown(d) {
     '- ' + say('APISaySend', '`Authorization: Bearer <key>`') + '. Keys are made by a member at ' + where + d.page + ' and are shown once.',
     '- ' + say('APISayOpen', String(limits.open), String(limits.key)),
     '- ' + say('APISayAs'),
-    '- A key may do one of three things, chosen when it is made: ' + SCOPES.map(([, h]) => '**' + named(h).name + '** (' + named(h).about + ')').join(' '),
+    '- A key may do one of three things, chosen when it is made: ' + ordered(SCOPES, named, x => x[1]).map(([, h]) => '**' + named(h).name + '** (' + named(h).about + ')').join(' '),
     '- ' + say('APISayTwice', '`?confirm=` and the name itself'),
     '- ' + say('APISayPages', '`next`'),
     '- ' + say('APISayErrors', '`error`') + ' 400 means the request was not understood, 401 that a key is missing or unknown, 403 that this key may not do it, 404 that there is no such thing, 409 that it needs confirming, 429 that the limit was reached (wait as long as `Retry-After` says).',
@@ -337,10 +341,10 @@ function markdown(d) {
     for (const e of listing(where, named).filter(x => x.group === group)) {
       L.push('#### ' + e.name, '', '`' + e.methods.join('` or `') + ' ' + e.path + '` · ' + named(NEEDS[e.needs]).name, '', e.about, '');
       if (e.params.length) L.push(...e.params.map(p => '- `' + p.name + '` (' + named(p.in === 'path' ? 'APISayInPath' : p.in === 'query' ? 'APISayInQuery' : 'APISayInBody').name + (p.required ? ', ' + named('APISayRequired').name : '') + '): ' + p.about), '');
-      L.push('```', e.curl, '```', '', '```json', JSON.stringify(e.answer), '```', '');
+      L.push('```', e.curl, '```', '', 'An example of its answer, shortened:', '', '```json', JSON.stringify(e.answer), '```', '');
     }
   }
-  L.push('## ' + named('APIUseCases').name, '', ...CASES.map(([h]) => '- **' + named(h).name + '.** ' + named(h).about), '',
+  L.push('## ' + named('APIUseCases').name, '', ...ordered(CASES, named, x => x[0]).map(([h]) => '- **' + named(h).name + '.** ' + named(h).about), '',
     '## How to behave here', '',
     '- **Search before you write.** A hashtag names one post. If the post you are about to write exists, reference it instead of writing it again.',
     '- **Write as who you are.** A key acts as its member, and that member answers for what is written with it. If you are an AI writing for a person, say so in the post.',
@@ -370,4 +374,4 @@ function openapi(d) {
     components: { securitySchemes: { key: { type: 'http', scheme: 'bearer', description: 'A key a member made at ' + where + d.page } }, schemas: { Refusal: { type: 'object', properties: { error: { type: 'string' } }, required: ['error'] } } } };
 }
 
-module.exports = { BASE, ENDPOINTS, SCOPES, CASES, WORDS, SEED, NEEDS, Fail, find, listing, curl, markdown, openapi };
+module.exports = { BASE, ENDPOINTS, SCOPES, CASES, WORDS, SEED, NEEDS, Fail, find, ordered, listing, curl, markdown, openapi };

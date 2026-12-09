@@ -203,7 +203,7 @@ On a developer's machine `PMS_BASE_GUESTY`, `PMS_TOKEN_GUESTY` and `PMS_PER_MINU
 
 - **Limits.** 30 requests a minute for an address without a key, 120 for a key, and 20 a minute for an address that keeps sending keys nobody made. The site's own limits (posts an hour, searches a minute) apply on top, since the same code runs.
 - **Asked twice.** Removing a post or a user answers 409 with what would go; the same request with `?confirm=` and the name itself removes it.
-- **Names.** Every endpoint, scope, use case and sentence of the page is a user on the ledger, written once as `@Shervin` under `@API` (`@APIEndpoints`, `@APIScopes`, `@APIUseCases`, `@APIWords`). Rename one, or change its description, and the page, `/api.md` and `/openapi.json` say the new words.
+- **Names.** Every endpoint, scope, use case and sentence of the page is a user on the ledger, written once as `@Shervin` under `@API` (`@APIEndpoints`, `@APIScopes`, `@APIUseCases`, `@APIWords`). Rename one, or change its description, and the page, `/api.md` and `/openapi.json` say the new words. The endpoints, the scopes and the use cases are shown in the ledger's order: the number on the link that places each under its list.
 - **Tests.** `node apiv1.test.js` runs every endpoint against a stand-in for the site: reading never writes, a removal is asked twice, and a refusal of the site is passed on in its own words.
 
 ## The ledger page

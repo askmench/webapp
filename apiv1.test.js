@@ -175,6 +175,15 @@ const bodyOf = e => Object.fromEntries(e.params.filter(p => p.in === 'body').map
     assert.deepStrictEqual(r.calls.map(c => c.path), ['/api/user/Old', '/api/user/Cora']); assert.strictEqual(out.handle, 'Cora');
   });
 
+  await test('lists follow the ledger\'s order, and what the ledger does not place comes last', () => {
+    const at = { APILedger: 1, APIIndex: 2, APIReadUser: 3 }, named = k => ({ handle: k, name: k, cover: '', about: '', on: true, at: at[k] });
+    const keys = api.listing('https://mench.com', named).map(e => e.key);
+    assert.deepStrictEqual(keys.slice(0, 3), ['APILedger', 'APIIndex', 'APIReadUser']);
+    assert.deepStrictEqual(keys.slice(3), api.ENDPOINTS.map(e => e.key).filter(k => !(k in at)), 'the rest keep the order of the table');
+    assert.deepStrictEqual(api.ordered([['a'], ['b'], ['c']], k => ({ at: { c: 1, a: 2 }[k] }), x => x[0]).map(x => x[0]), ['c', 'a', 'b']);
+    assert.deepStrictEqual(api.listing('https://mench.com', k => ({ handle: k, name: k, cover: '', about: '' })).map(e => e.key), api.ENDPOINTS.map(e => e.key), 'with nothing placed, the table\'s own order');
+  });
+
   await test('the documentation is made from the same table', async () => {
     const named = k => { const w = api.SEED.find(x => x.handle === k); return w ? { handle: w.handle, name: w.name, cover: w.cover, about: w.bio, on: true } : { handle: k, name: k, cover: '', about: '', on: false }; };
     const d = { where: 'https://mench.com', page: '/api', site: { name: 'MENCH' }, named, limits: { open: 30, key: 120 }, aiApps: ['Claude'], ledger: { chains: 10, users: 3, posts: 4, links: 3, last: { id: '10', hash: 'ab' } },
