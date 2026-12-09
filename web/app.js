@@ -4180,7 +4180,7 @@
         + (c.updates ? '<button type="button" class="btn small line" data-pmsupdate="' + esc(c.handle) + '" title="' + esc((word('PMSUpdate') || {}).about || '') + '">' + pic('PMSUpdate', 'redo') + esc(W('PMSUpdate')) + '</button>' : '')
         + '<button type="button" class="btn small line danger" data-pmsremove="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">' + esc(W('PMSRemove')) + '</button></div></header>'
         + pmsBrought(c) + pmsEvery(c, r.schedules || [])
-        + (c.cut && !c.run ? '<p class="pmsrun bad">' + icon('circle-xmark') + ' Its last import was cut short by restarts. What it wrote stays: preview and import again to go on from there.</p>' : '')
+        + (c.cut && !c.run ? '<p class="pmsrun bad">' + icon('circle-xmark') + ' Its last import stopped part of the way and was not taken up again. What it wrote stays: press Update, or preview and import again, to go on from there.</p>' : '')
         + '<div class="pmsr" id="pmsr-' + esc(c.handle.toLowerCase()) + '" aria-live="polite">' + (c.run ? (pmsKept.has(c.handle.toLowerCase()) ? pmsHtml(c.handle, pmsKept.get(c.handle.toLowerCase())) : pmsRunLine(c.run, c.handle))
           : '<p class="hint">' + esc((word('PMSPreview') || {}).about || '') + ' ' + esc(W('PMSImport')) + ' comes after it: everything a preview shows is ticked, and what stays ticked is brought in.</p>') + '</div></article>';
       return appHead('PMSImporter') + about

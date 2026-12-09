@@ -132,7 +132,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     const accounts = new Map(), brought = new Map(), named = mine.length ? await kindsNamed(at) : [];
     for (const c of mine) {
       const a = at.pmsaccount ? await openOf(q, c, at.pmsaccount) : null; accounts.set(c.id, a ? a.text.split('\n')[1] || '' : '');
-      const t = await totalsOf(c.id).catch(() => null), last = await engine.lastReport(c.id).catch(() => null), cut = runs.has(c.id) ? null : await engine.marked(c.id).catch(() => null);
+      const t = await totalsOf(c.id).catch(() => null), last = await engine.lastReport(c.id).catch(() => null), cut = runs.has(c.id) ? null : await engine.marked(c.id).catch(() => null);      // a mark with no run: an import that was given up on
       brought.set(c.id, { totals: t ? { properties: t.properties, people: t.people, reservations: t.reservations,
           kinds: named.filter(k => t.kinds[kindBorn(k)] > 0).map(k => ({ handle: k.handle, name: k.name || k.handle, cover: k.cover || '', n: t.kinds[kindBorn(k)], opens: (M.KINDS[kindBorn(k)] || {}).as === 'object' })) } : null,
         last: last && last.data ? { at: last.time, state: last.data.state, made: last.data.made || 0, changed: last.data.changed || 0, same: last.data.same || 0, failed: last.data.failed || 0, chains: last.data.chains || 0 } : null,
@@ -375,7 +375,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       let c = null;
       try {
         // a run the schedule started leaves no mark: cut short, it is simply started again when it is next due
-        if (!quiet) await engine.mark(site.id, me.id, conn.id, { site: site.id, how, kinds: run.kinds.map(k => ({ born: k.born, handle: k.handle, name: k.name, cover: k.cover, about: k.about, total: k.total, exact: k.exact })), tries, started: run.started });
+        if (!quiet) await engine.mark(site.id, me.id, conn.id, { site: site.id, how, kinds: run.kinds.map(k => ({ born: k.born, handle: k.handle, name: k.name, cover: k.cover, about: k.about, total: k.total, exact: k.exact })), tries, started: run.started, had: await wroteSoFar(conn.id) });
         const all = await pmss(at), client = await clientOf(site, me, at, conn), spent = client.spent(), account = await conn.pms.adapter.account(client), acct = await openOf(q, conn, at.pmsaccount);
         const wanted = new Set(run.kinds.map(k => k.born));
         c = await engine.open({ site, me, conn, pmsId: conn.pms.id, account: acct ? acct.text.split('\n')[0] : account.id, others: (await connectionsOf(me, at, all)).map(x => x.id), kin: await kinOf(me, at, conn), state: run, wanted });
@@ -423,7 +423,10 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     r.stop = true;
     return { ok: true, connection: conn.handle, run: brief(r) };
   }
-  // After a restart: an import that was under way goes on by itself, twice at the most. Nothing else ever starts on its own.
+  const wroteSoFar = async id => N((await q(`SELECT count(*) AS n FROM mench.chains WHERE creator = $1`, [id]))[0].n);
+  // After a restart: an import that was under way goes on by itself. Every push to main restarts the server, so a long
+  // import may be cut short many times: it goes on for as long as each go writes something, and is left to its member
+  // after two goes in a row that wrote nothing (a fault that stops it at the same place each time).
   async function resume() {
     const at = await ids();
     if (!at.pmsimporter || !at.pmsconnections) return 0;
@@ -432,12 +435,13 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       try {
         const kept = await engine.marked(id);
         if (!kept || !kept.data || !Array.isArray(kept.data.kinds) || runs.has(id)) continue;
-        if (N(kept.data.tries) >= 2) { log('[pms] the import of connection ' + id + ' was cut short twice: left for its member to start again'); continue; }
+        const moved$ = (await wroteSoFar(id)) > N(kept.data.had || 0), tries = moved$ ? 1 : N(kept.data.tries) + 1;
+        if (tries > 2) { log('[pms] the import of connection ' + id + ' was cut short twice without writing anything: left for its member to start again'); continue; }
         const me = { id: kept.by }, all = await pmss(at), conn = (await connectionsOf(me, at, all)).find(c => c.id === id);
         if (!conn || !conn.pms || !conn.pms.adapter || !(await allowed(me, at))) continue;
         const kinds = kept.data.kinds.filter(k => k && M.KINDS[k.born] && conn.pms.adapter.kinds.some(x => x.born === k.born && x.pull && x.shape));
         if (!kinds.length) continue;
-        begin({ id: N(kept.data.site) }, me, at, conn, kinds, N(kept.data.tries) + 1, kept.data.how || ''); n++;
+        begin({ id: N(kept.data.site) }, me, at, conn, kinds, tries, kept.data.how || ''); n++;
         log('[pms] the import of connection ' + id + ' goes on after a restart');
       } catch (e) { log('[pms] an import was not taken up again: ' + String(e && e.message).slice(0, 160)); }
     }
