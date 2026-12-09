@@ -948,7 +948,9 @@ dialog.fx :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; 
 .glance { position: absolute; z-index: 39; width: min(340px, calc(100vw - 16px)); padding: 14px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 34px rgba(0, 0, 0, .2); font-size: 14px; }
 .glance > p { margin: 0; }
 .glhead { display: flex; align-items: center; gap: 10px; color: inherit; }
-.glhead .av { width: 44px; height: 44px; font-size: 17px; flex: none; }
+.glhead .av { width: 104px; height: 104px; font-size: 40px; flex: none; }      /* the picture large, about two and a half times what it was (Shervin, 9 December) */
+.glhead .av svg { width: 44px; height: 44px; }
+.glhead { gap: 14px; }
 .glhead span:last-child, .gltitle { display: grid; min-width: 0; }
 .glhead b, .glhead small, .gltitle small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .glhead b { font-size: 15px; } .glhead small, .gltitle small { color: var(--muted); font-size: 13px; }
