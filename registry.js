@@ -286,6 +286,11 @@ const iconHandle = name => ICON_HANDLE[name] || 'Icon' + String(name).split(/[^a
 // 11047). It opens a copy in a window, to change before it is saved as a new user or a new post.
 // Copy (Shervin, 8 December): a standard entry of the dropdowns of a user and of a post, and of a workspace's and a task's
 // ⋯ in Tasks. It puts the handle with its @, or the hashtag with its #, on the clipboard to paste anywhere.
+// How wide a member keeps the second menu of an app (Shervin, 8 December): one field of every member's profile. Its answer
+// is the value of the link that places the member under it, one width per app, as "tasks=260 messages=320" (pixels).
+WANT.push({ handle: 'SecondMenuWidth', name: 'Second menu width', cover: 'far fa-left-right', by: 'Shervin',
+  bio: 'How wide you keep the second menu of an app (the lists and workspaces of Tasks, the conversations of Messages). Drag its edge to change it; the width is kept here, one for each app, in pixels.',
+  under: ['DynamicInputField'] });
 WANT.push({ handle: 'CopyHandle', name: 'Copy handle', cover: 'far fa-at', by: 'Shervin', bio: 'Puts the handle of this user, with its @, on your clipboard, to paste anywhere.', under: [12887, 14956] },
   { handle: 'CopyHashtag', name: 'Copy hashtag', cover: 'far fa-hashtag', by: 'Shervin', bio: 'Puts the hashtag of this post, with its #, on your clipboard, to paste anywhere.', under: [11047, 14955, 28787] });
 WANT.push({ handle: 'DuplicateCopy', name: 'Duplicate', cover: 'far fa-copy', by: 'Shervin', bio: 'Opens a copy of a user or a post in a window, to change before it is saved as a new one.', under: [12887, 11047] });

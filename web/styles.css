@@ -2050,3 +2050,21 @@ button.pmschip { cursor: pointer; }
 .rlock:hover, .rlock:focus-visible { background: var(--hover); color: var(--ink); outline: 0; }
 .rlock .ic, .rlock i { width: 11px; height: 11px; font-size: 11px; }
 .rlockbub { position: fixed; z-index: 80; max-width: 300px; padding: 9px 12px; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: 13.5px; line-height: 1.4; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+
+/* The second menu: as wide as the member keeps it, and scrolling on its own when it is taller than the window (Shervin, 8 December) */
+.tasks, .mcols { position: relative; }
+.sgrip { display: none; }
+@media (min-width: 861px) {
+  .tasks:not(.f2) { grid-template-columns: var(--side-w, 216px) minmax(0, 1fr); }
+  .tasks:not(.f2) > .sgrip { display: block; left: calc(var(--side-w, 216px) - 4px); }
+  .tside { height: calc(100vh - 61px); min-height: 0; max-height: calc(100vh - 61px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+}
+@media (min-width: 901px) {
+  .mcols:not(.f2) { grid-template-columns: var(--side-w, 340px) minmax(0, 1fr); }
+  .mcols:not(.f2) > .sgrip { display: block; left: calc(var(--side-w, 340px) - 4px); }
+}
+.sgrip { position: absolute; top: 0; bottom: 0; width: 8px; z-index: 5; cursor: col-resize; touch-action: none; }
+.sgrip::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; transition: background .15s; }
+.sgrip:hover::after, .sgrip.on::after, .sgrip:focus-visible::after { background: var(--blue, #1d9bf0); }
+.sgrip:focus-visible { outline: 0; }
+body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }

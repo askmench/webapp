@@ -438,7 +438,7 @@
     const none = shelf ? empty('Nothing archived', 'A task or a workspace put away shows here, and can be brought back.') : closed ? empty('Nothing here yet', 'A task shows here once it is ' + W('Finished').toLowerCase() + ' or ' + W('Cancelled').toLowerCase() + ', the latest first.')
       : all.length ? empty('Nothing left to do', 'Every task here is ' + W('Finished').toLowerCase() + ' or ' + W('Cancelled').toLowerCase() + '. They are under ' + W('CompletedTasks') + '.')
       : empty(cur ? 'No tasks in ' + cur.name + ' yet' : 'No tasks yet', 'Write one above. A task is a post that references @' + H('todo') + ': it is listed here when you wrote it, when it names you, or when it is in one of your ' + name.toLowerCase() + 's.');
-    return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '">' + side + '<div class="tmain">' + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length ? columns + groups : none) + (r.more ? '<p class="hint pad">Your 500 newest tasks are shown.</p>' : '') + '</div></div>';
+    return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length ? columns + groups : none) + (r.more ? '<p class="hint pad">Your 500 newest tasks are shown.</p>' : '') + '</div></div>';
   }
   async function tasksView() {
     if (!ME) return signInFirst();
@@ -4238,7 +4238,7 @@
       const key = arg ? decodeURIComponent(arg) : '', at = key ? chatHref(key) : '';
       const [list, main] = await Promise.all([get('/api/messages'), key ? (/^ai:/i.test(key) ? aiThreadPage(key.slice(3)) : chatPage(key)) : Promise.resolve('')]);
       return appHead('Messages', '<button type="button" class="btn small" data-chatnew>New message</button>')
-        + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"><nav class="mside" aria-label="Your conversations">' + fold2Btn('messages') + chatList(list, at) + '</nav><section class="mmain">'
+        + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"' + sideStyle('messages') + '>' + sideGrip('messages') + '<nav class="mside" aria-label="Your conversations">' + fold2Btn('messages') + chatList(list, at) + '</nav><section class="mmain">'
         + (main || '<div class="mnone">' + icon('comment') + '<b>Your conversations</b><span class="dim">' + icon('lock') + ' A message is a post limited with <code>;@</code> to the people in its chat, and sealed: only they can read it. A conversation with an AI holds everything you asked it and everything it answered you.</span></div>') + '</section></div>';
     },
     async ledger(id) { return /^\d{1,18}$/.test(id || '') ? chainPage(id) : ledgerPage(); },
@@ -4685,6 +4685,32 @@
      opening either folds the other. */
   const NARROW = () => innerWidth < 1100;
   const fold2 = kind => stored('mench.fold2.' + kind) === '1';
+  // The second menu's width (Shervin, 8 December): dragged by its edge, or moved with the arrow keys there, and kept on the
+  // member's profile (@SecondMenuWidth), one width for each app.
+  const SIDE_DEFAULT = { tasks: 216, messages: 340 };
+  const sideWidth = kind => (ME && ME.widths && ME.widths[kind]) || SIDE_DEFAULT[kind];
+  const sideStyle = kind => ME && ME.widths && ME.widths[kind] ? ' style="--side-w:' + ME.widths[kind] + 'px"' : '';
+  const sideGrip = kind => '<div class="sgrip" data-sgrip="' + kind + '" role="separator" aria-orientation="vertical" tabindex="0" aria-label="' + esc((word('SecondMenuWidth') || {}).name || 'Width of this list') + ': drag, or use the arrow keys" aria-valuemin="160" aria-valuemax="560" aria-valuenow="' + sideWidth(kind) + '"></div>';
+  let sideSave = 0;
+  function sideSet(grip, w, keep) {
+    const box = grip.parentElement, kind = grip.dataset.sgrip; w = Math.max(160, Math.min(560, Math.round(w)));
+    box.style.setProperty('--side-w', w + 'px'); grip.setAttribute('aria-valuenow', String(w));
+    if (!keep) return;
+    ME.widths = { ...(ME.widths || {}), [kind]: w };
+    clearTimeout(sideSave); sideSave = setTimeout(() => post('/api/menuwidth', { kind, width: w }).then(r => { if (!r || !r.ok) toast((r && r.error) || 'The width was not saved'); }).catch(() => toast('The width did not reach the server')), 400);
+  }
+  document.addEventListener('pointerdown', e => {
+    const grip = e.target.closest('[data-sgrip]'); if (!grip || e.button !== 0) return;
+    e.preventDefault(); grip.setPointerCapture(e.pointerId); grip.classList.add('on'); document.body.classList.add('resizing');
+    const left = grip.parentElement.getBoundingClientRect().left;
+    const move = ev => sideSet(grip, ev.clientX - left, false);
+    const up = ev => { grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); grip.classList.remove('on'); document.body.classList.remove('resizing'); sideSet(grip, ev.clientX - left, true); };
+    grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+  });
+  document.addEventListener('keydown', e => {
+    const grip = e.target.closest && e.target.closest('[data-sgrip]'); if (!grip || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    e.preventDefault(); sideSet(grip, Number(grip.getAttribute('aria-valuenow')) + (e.key === 'ArrowRight' ? 16 : -16), true);
+  });
   const fold2Btn = kind => { const f = fold2(kind); return '<button type="button" class="f2btn" data-fold2="' + kind + '" aria-expanded="' + !f + '" aria-label="' + (f ? 'Open this list' : 'Fold this list to its icons') + '" title="' + (f ? 'Open this list' : 'Fold this list to its icons') + '">' + icon(f ? 'chevron-right' : 'chevron-left') + '</button>'; };
   function fold2Set(kind, f) {
     store('mench.fold2.' + kind, f ? '1' : '0');

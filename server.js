@@ -273,6 +273,32 @@ async function orderSave(site, me, body) {
   return { ok: true, chains: want.length };
 }
 // The member's Appearance (a field of their profile): 'light', 'dark', or '' for as the device is set
+// The widths a member keeps the second menus at (@SecondMenuWidth): { tasks: 260, messages: 320 }
+const SIDE_KINDS = ['tasks', 'messages'];
+async function widthsOf(uid) {
+  const f = await born.idOf(q, 'SecondMenuWidth').catch(() => 0); if (!f) return {};
+  const [r] = await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC LIMIT 1`, [f, uid, pub.INCLUDE]);
+  const out = {}; for (const m of String((r && r.value) || '').matchAll(/([a-z]+)=(\d{2,4})/g)) if (SIDE_KINDS.includes(m[1])) out[m[1]] = Number(m[2]);
+  return out;
+}
+async function widthSave(site, me, body) {
+  const kind = String(body.kind || ''), w = Math.round(Number(body.width));
+  if (!SIDE_KINDS.includes(kind) || !(w >= 160 && w <= 560)) throw new pub.Say('A width is 160 to 560 pixels');
+  const f = await born.idOf(q, 'SecondMenuWidth'); if (!f) throw new pub.Say('The width is not set up on this ledger yet');
+  const client = await pool.connect(); const run = async (sql, args) => (await client.query(sql, args)).rows;
+  try {
+    await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+    const had = await run(`SELECT id, value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [f, me.id, pub.INCLUDE]);
+    const now = {}; for (const h of had) for (const m of String(h.value || '').matchAll(/([a-z]+)=(\d{2,4})/g)) if (SIDE_KINDS.includes(m[1])) now[m[1]] = Number(m[2]);
+    if (now[kind] === w) { await client.query('COMMIT'); return { ok: true, widths: now, chains: 0 }; }
+    now[kind] = w;
+    const value = SIDE_KINDS.filter(k => now[k]).map(k => k + '=' + now[k]).join(' ');
+    for (const h of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, pub.VOID, h.id]);
+    await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, pub.INCLUDE, f, me.id, value]);
+    await client.query('COMMIT');
+    return { ok: true, widths: now, chains: had.length + 1 };
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+}
 async function appearanceOf(uid) {
   const [r] = await q(`SELECT ${born.BORN('o')} AS b FROM mench.links l JOIN mench.users o ON o.id = l.user_in WHERE l.user_out = $1 AND l.type = ANY($2::bigint[]) AND l.post_in IS NULL AND l.post_out IS NULL
     AND ${born.BORN('o')} IN ('appearancelight', 'appearancedark', 'appearancedevice') ORDER BY l.id DESC LIMIT 1`, [uid, [pub.INCLUDE, 41011]]);
@@ -3121,6 +3147,11 @@ http.createServer(async (req, res) => {
           const done = await social.seen(site, me, body); if (done.chains) beat.at = 0;
           return json(res, 200, done);
         }
+        if (url === '/api/menuwidth') {                                               // how wide the member keeps a second menu, kept on their profile
+          if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
+          try { return json(res, 200, await widthSave(site, me, body)); }
+          catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
+        }
         if (url === '/api/act' || url === '/api/report') {                            // one press: like, save, follow, subscribe, mute, block; and a report
           if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
           try {
@@ -3199,7 +3230,7 @@ http.createServer(async (req, res) => {
           return json(res, 200, { ok: r.ok, error: r.error, fresh: r.fresh, ticket: r.ticket, suggest: r.suggest, handle: r.handle });
         } catch (e) { console.error('[sign-in] ' + quiet(e)); return json(res, 503, { ok: false, error: 'Sign-in is not available right now. Try again in a few minutes' }); }
       }
-      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, menu: await menuOf(me.id).catch(() => ({ hide: [], add: [] })), appearance: await appearanceOf(me.id).catch(() => '') } : me });
+      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, menu: await menuOf(me.id).catch(() => ({ hide: [], add: [] })), appearance: await appearanceOf(me.id).catch(() => ''), widths: await widthsOf(me.id).catch(() => ({})) } : me });
       if (url === '/api/legend') return json(res, 200, await legend());
       if ((url === '/api/search' || url === '/api/suggest') && !mayLook(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim())) return json(res, 429, { error: 'Too many searches. Try again in a minute' });
       const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);
