@@ -187,27 +187,103 @@
   // minimal (Focus, one post at a time): only what the reader reads. A line that only wires the post (a reference with a
   // mark in front of it, such as +@Name, or a reference standing alone) is left out; its photos and videos still show.
   /* ---------- messages ---------- */
-  const chatDraft = new Map(), chatState = { key: '', bottom: true, files: [], requests: false, reply: null };
+  const chatDraft = new Map(), chatState = { key: '', bottom: true, files: [], requests: false, reply: null, source: '', done: false };
+  // which source the inbox shows and whether what is pending or what is done: kept on this device, so Messages opens as it was left
+  try { const was = JSON.parse(localStorage.getItem('mench.inbox') || '{}'); chatState.source = typeof was.source === 'string' ? was.source.slice(0, 60) : ''; chatState.done = was.done === true; } catch (e) { /* a browser that keeps nothing: all sources, pending */ }
+  const inboxKeep = () => { try { localStorage.setItem('mench.inbox', JSON.stringify({ source: chatState.source, done: chatState.done })); } catch (e) { /* not kept */ } };
   const people = list => list.map(u => esc(u.name || u.handle)).join(', ');
   const chatHref = key => urlOf('messages') + '/' + key.split('+').map(encodeURIComponent).join('+');
   // The left column: every conversation, the latest first. A chat is a set of members; a conversation with an AI app is
   // everything the member asked it and everything it answered them, private or public (Shervin, 7 December).
-  function chatList(r, at) {
+  // What a connection brought in sits in the same list (Shervin, 9 December): a conversation with a guest, an email thread,
+  // a review. Each is a row with its source, its newest message and a button that says it is done. Above the list: which
+  // source to show (all of them, one connection, or the member's own chats alone), and pending or done.
+  const inRow = (t, at, src) => { const href = chatHref('in:' + t.tag), last = t.last || {};
+    return '<li class="inrow"><a href="' + esc(href) + '"' + (at === href ? ' aria-current="page"' : '') + '><span class="chatav insrc" title="' + esc(src ? src.name : '') + '">' + coverIcon(src ? src.cover : '', t.kind === 'GuestReviews' ? 'heart' : 'comment') + '</span><span class="chatmid"><b>' + esc(t.title) + '</b><small>'
+      + (last.way === 'out' ? icon('arrow-right') + ' ' : '') + esc((last.who ? last.who + ': ' : '') + (last.text || '')) + '</small></span><span class="dim chatwhen">' + (t.time ? ago(t.time) : '') + '</span></a>'
+      + (t.done ? '<button type="button" class="indone on" data-indone="' + esc(t.tag) + '" data-on="0" title="' + Hx('SayMarkAsPending', "Mark as pending") + '" aria-label="' + Hx('SayMarkAsPending', "Mark as pending") + '">' + icon('clock-rotate-left') + '</button>'
+        : '<button type="button" class="indone" data-indone="' + esc(t.tag) + '" data-on="1" title="' + Hx('SayMarkAsDone', "Mark as done") + '" aria-label="' + Hx('SayMarkAsDone', "Mark as done") + '">' + icon('check') + '</button>') + '</li>'; };
+  // the button over a thread that says it is done, or pending again
+  const inDoneBtn = (tag, isDone) => isDone ? '<button type="button" class="btn small line indoneb" data-indone="' + esc(tag) + '" data-on="0">' + icon('check') + '<span>' + Hx('SayDone', "Done") + '</span><small>' + Hx('SayMarkAsPending', "Mark as pending") + '</small></button>'
+    : '<button type="button" class="btn small indoneb" data-indone="' + esc(tag) + '" data-on="1">' + icon('check') + '<span>' + Hx('SayMarkAsDone', "Mark as done") + '</span></button>';
+  function chatList(r, at, box) {
     const start = '<form class="chatnew" data-chatto hidden><label for="chatto">' + Hx('SayTo', "To") + '</label><input id="chatto" name="to" list="chattolist" autocomplete="off" placeholder="' + Hx('SayHandleAnotherForAGroup9rpu', "@handle, @another for a group") + '" aria-describedby="chattosay"><datalist id="chattolist"></datalist>'
       + '<button class="btn small">' + Hx('SayOpenTheChat', "Open the chat") + '</button><p class="dim" id="chattosay" aria-live="polite"></p></form>';
     if (!r || !r.chats) return start + empty(Tx('SayYourMessagesCouldNotBeRead', "Your messages could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
+    const sources = (box && box.sources) || [], inbox = sources.length > 0, src = !inbox ? 'dm' : chatState.source === 'dm' || sources.some(x => x.handle === chatState.source) ? chatState.source : '', srcOf = new Map(sources.map(x => [x.handle, x]));
     // requests wait apart (Shervin, 8 December): chats begun by people the member does not follow, until accepted or answered
-    const asks = r.chats.filter(c => c.request), showAsks = chatState.requests && asks.length > 0;
-    const rows = showAsks ? asks.map(c => ({ c, time: c.last ? c.last.time : '' }))
-      : [...r.chats.filter(c => !c.request).map(c => ({ c, time: c.last ? c.last.time : '' })), ...(r.ai || []).map(a => ({ a, time: a.last ? a.last.time : '' }))].sort((x, y) => String(y.time).localeCompare(String(x.time)));
-    const asksBar = !asks.length ? '' : '<button type="button" class="chatasks" data-chatasks aria-pressed="' + !!showAsks + '">' + pic('MessageRequests', 'comment') + '<span>' + (showAsks ? Hx('SayBackToYourMessages', "Back to your messages") : esc(W('MessageRequests') || Tx('SayRequests', "Requests"))) + '</span>' + (showAsks ? '' : '<b>' + asks.length + '</b>') + '</button>';
+    const asks = r.chats.filter(c => c.request), showAsks = chatState.requests && asks.length > 0 && (src === 'dm' || src === '');
+    const own = [...r.chats.filter(c => !c.request).map(c => ({ c, time: c.last ? c.last.time : '' })), ...(r.ai || []).map(a => ({ a, time: a.last ? a.last.time : '' }))];
+    const theirs = src === 'dm' || !box || !box.threads ? [] : box.threads.map(t => ({ t, time: t.time || '' }));
+    // all sources, pending: the member's own chats stand among the rest by time, down to where this page of the rest ends
+    const floor = box && box.more && theirs.length ? Date.parse(theirs[theirs.length - 1].time) || 0 : 0, when = x => Date.parse(x.time) || 0;
+    const rows = (showAsks ? asks.map(c => ({ c, time: c.last ? c.last.time : '' })) : src === 'dm' ? own : src === '' && !chatState.done ? [...theirs, ...own.filter(x => when(x) >= floor)] : theirs).sort((x, y) => when(y) - when(x));
+    const asksBar = !asks.length || (src !== 'dm' && src !== '') ? '' : '<button type="button" class="chatasks" data-chatasks aria-pressed="' + !!showAsks + '">' + pic('MessageRequests', 'comment') + '<span>' + (showAsks ? Hx('SayBackToYourMessages', "Back to your messages") : esc(W('MessageRequests') || Tx('SayRequests', "Requests"))) + '</span>' + (showAsks ? '' : '<b>' + asks.length + '</b>') + '</button>';
+    const old = sources.filter(x => x.old > 0 && (src === '' || src === x.handle));
+    const bar = !inbox ? '' : '<div class="inbar"><select class="field" data-insrc aria-label="' + Hx('SayShowTheConversationsOf', "Show the conversations of") + '"><option value=""' + (src === '' ? ' selected' : '') + '>' + Hx('SayAllSources', "All sources") + '</option>'
+      + sources.map(x => '<option value="' + esc(x.handle) + '"' + (src === x.handle ? ' selected' : '') + '>' + esc(x.name) + (x.pending ? ' (' + n(x.pending) + ')' : '') + '</option>').join('')
+      + '<option value="dm"' + (src === 'dm' ? ' selected' : '') + '>' + Hx('SayDirectMessages', "Direct messages") + '</option></select>'
+      + (src === 'dm' ? '' : '<span class="inst"><button type="button" data-instate="" aria-pressed="' + !chatState.done + '">' + Hx('SayPending0z5c', "Pending {}", '<b>' + (n(box.pending || 0)) + '</b>') + '</button><button type="button" data-instate="done" aria-pressed="' + !!chatState.done + '">' + Hx('SayDone9x6f', "Done {}", '<b>' + (n(box.done || 0)) + '</b>') + '</button></span>') + '</div>'
+      + (old.length && !chatState.done ? '<p class="hint inold">' + icon('clock-rotate-left') + ' ' + Hx('SayAreStillOnePostEachAsTheyWereFirstBroughtInP1c0s', "{} are still one post each, as they were first brought in. Press Update on the connection in {} and each becomes a thread here.", (old.map(x => Hx('SayOf0d97', "{} of {}", '<b>' + n(x.old) + '</b>', esc(x.name))).join(', ')), '<a class="u" href="' + urlOf('pms') + '">' + (esc(W('PMSImporter'))) + '</a>') + '</p>' : '');
     const line = (href, av, many, name, last, group, ai) => '<li><a href="' + esc(href) + '"' + (at === href ? ' aria-current="page"' : '') + '><span class="chatav' + (many ? ' many' : '') + '">' + av + '</span><span class="chatmid"><b>' + name + (ai ? ' <i class="aitag">' + Hx('SayAI7ibg', "AI") + '</i>' : '') + '</b><small>'
       + (last ? (last.by === ME.handle ? Hx('SayYou0yqt', "You:") + ' ' : group ? '@' + esc(last.by) + ': ' : '') + esc((last.text || (last.files ? 'A photo or a video' : '')).replace(/\s+/g, ' ').slice(0, 90)) : '') + '</small></span><span class="dim chatwhen">' + (last ? ago(last.time) : '') + '</span></a></li>';
-    return start + asksBar + (rows.length ? '<ul class="chats">' + rows.map(x => x.a
-        ? line(chatHref('ai:' + x.a.app.handle), avatar(x.a.app), false, esc(x.a.app.name), x.a.last, false, true)
+    return start + bar + asksBar + (rows.length ? '<ul class="chats">' + rows.map(x => x.t ? inRow(x.t, at, srcOf.get(x.t.source))
+        : x.a ? line(chatHref('ai:' + x.a.app.handle), avatar(x.a.app), false, esc(x.a.app.name), x.a.last, false, true)
         : (() => { const c = x.c, who = c.with.length ? c.with : [{ handle: ME.handle, name: ME.name }]; return line(chatHref(c.key), who.slice(0, 2).map(u => avatar(u)).join(''), who.length > 1, people(who), c.last, who.length > 1); })()).join('') + '</ul>'
-      : empty(Tx('SayNoMessagesYet', "No messages yet"), Tx('SayPressNewMessageNameOnePersonOrSeveralAndWrit374e', "Press New message, name one person or several, and write. Only the people you name will read it.")));
+        + (box && box.more && src !== 'dm' && !showAsks ? '<p class="chatolder"><button type="button" class="btn line small" data-inmore="' + esc(box.more) + '">' + Hx('SayOlderConversations', "Older conversations") + '</button></p>' : '')
+      : src === 'dm' || !inbox ? empty(Tx('SayNoMessagesYet', "No messages yet"), Tx('SayPressNewMessageNameOnePersonOrSeveralAndWrit374e', "Press New message, name one person or several, and write. Only the people you name will read it."))
+      : chatState.done ? empty(Tx('SayNothingDoneYet', "Nothing done yet"), Tx('SayAConversationYouMarkAsDoneIsKeptHere5fzq', "A conversation you mark as done is kept here."))
+      : empty(Tx('SayNothingIsPending', "Nothing is pending"), Tx('SayEveryConversationHereHasBeenMarkedAsDoneANew4f2f', "Every conversation here has been marked as done. A new message brings its conversation back.")));
   }
+  // A thread a connection brought in: what it is about, then every message in the order they were sent. What came from the
+  // other side stands on the left, what our side sent on the right, a note of the team's between them. The words are shown
+  // as they were written and name nobody: an @ a guest typed is not a reference.
+  async function inThreadPage(tag) {
+    const before = new URLSearchParams(location.search).get('before') || '';
+    const r = await get('/api/messages/' + encodeURIComponent('in:' + tag) + (/^\d{1,6}$/.test(before) ? '?before=' + before : ''));
+    const back = '<a class="btn line small mback" href="' + urlOf('messages') + '" aria-label="' + Hx('SayAllYourConversations', "All your conversations") + '">' + icon('arrow-left') + '</a>';
+    if (!r || !r.ok) return '<div class="chathead">' + back + '</div>' + empty(Tx('SayThatConversationCannotBeOpened', "That conversation cannot be opened"), Tx('SayItIsNotAmongTheConversationsYourConnectionsB83b1', "It is not among the conversations your connections brought in."));
+    document.title = r.title + ' | ' + W('Messages');
+    const key = 'in:' + r.tag;
+    if (chatState.key !== key) { chatState.key = key; chatState.bottom = true; chatState.files = []; chatState.reply = null; }
+    ready = () => { if (chatState.bottom) window.scrollTo(0, document.documentElement.scrollHeight); };
+    // (a message here is not reported as seen, as one of a chat is: nobody waits for a receipt, and every one would be a chain)
+    const msg = m => '<li class="msg' + (m.way === 'out' ? ' own' : m.way === 'note' ? ' note' : '') + '" data-inmid="' + esc(m.tag) + '"><div class="bubble"><b class="msgby">' + (m.by ? '<a href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + esc(m.who || m.by.name) + '</a>' : esc(m.who || r.source.name)) + '</b>'
+      + '<p class="intext">' + esc(m.text) + '</p><a class="msgwhen" href="/' + esc(m.tag) + '" title="' + esc(m.time ? new Date(m.time).toLocaleString() : '') + '">' + esc(m.via ? m.via + ' · ' : '') + (m.time ? ago(m.time) : '') + '</a></div></li>';
+    return '<div class="chathead inhead">' + back + '<a class="chatav insrc" href="/@' + esc(r.source.handle) + '" data-glance="@' + esc(r.source.handle) + '">' + coverIcon(r.source.cover, 'comment') + '</a><div><b>' + esc(r.title) + '</b><small class="dim">' + esc(r.source.name) + ' · ' + (r.count === 1 ? Hx('Say1Message5257', "1 message") : Hx('SayMessages9zej', "{} messages", n(r.count))) + '</small></div>'
+      + inDoneBtn(r.tag, r.done) + '</div>'
+      + (r.about.length ? '<p class="inabout">' + r.about.map(a => '<a class="pmschip" href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + coverIcon(a.cover, 'cube') + esc(a.name) + '</a>').join('') + '</p>' : '')
+      + (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '?before=' + esc(r.older) + '">' + Hx('SayEarlierMessages', "Earlier messages") + '</a></p>' : '')
+      + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '">' + Hx('SayTheLatestMessages', "The latest messages") + '</a></p>' : '')
+      + (r.messages.length ? '<ol class="msgs">' + r.messages.map(msg).join('') + '</ol>' : '<p class="dim chatfirst">' + Hx('SayNothingHasBeenSaidInItYet59wn', "Nothing has been said in it yet.") + '</p>')
+      + '<div class="inreply"><p class="dim">' + icon('lock') + ' ' + Hx('SaySealedReadByWhoeverMadeThisConnectionAndTheM8r8t', "Sealed: read by whoever made this connection and the members of its company. It is answered where it came from for now: answering from here is not built yet.") + '</p>' + inDoneBtn(r.tag, r.done) + '</div>';
+  }
+  // which source, pending or done, a conversation marked, an older page asked for
+  document.addEventListener('change', e => { const pick = e.target; if (!pick.matches || !pick.matches('select[data-insrc]')) return; chatState.source = pick.value; chatState.requests = false; inboxKeep(); pick.blur(); render(); });      // (left, so the list goes on following the ledger: a page is not drawn again under a box somebody is in)
+  document.addEventListener('click', async e => {
+    const t = e.target, st = t.closest('[data-instate]'), done = t.closest('[data-indone]'), more = t.closest('[data-inmore]');
+    if (st) { chatState.done = st.dataset.instate === 'done'; inboxKeep(); return render(); }
+    if (done) {
+      e.preventDefault(); if (done.disabled) return; done.disabled = true;
+      const on = done.dataset.on === '1', r = await post('/api/inbox/done', { thread: done.dataset.indone, done: on }).catch(() => null);
+      if (!r || !r.ok) { done.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
+      toast(on ? Tx('SayMarkedAsDone', "Marked as done") : Tx('SayPendingAgain', "Pending again"));
+      // shown at once, before the page is drawn again from the ledger: its row leaves the list it was in, the button over its thread turns, and the two counts follow
+      const tag = done.dataset.indone, bump = (st, by) => { const b = document.querySelector('.inst button[data-instate="' + st + '"] b'); if (b) b.textContent = n(Math.max(0, Number(b.textContent.replace(/[^0-9]/g, '')) + by)); };
+      for (const li of document.querySelectorAll('li.inrow')) if ((li.querySelector('[data-indone]') || {}).dataset && li.querySelector('[data-indone]').dataset.indone === tag) li.remove();
+      for (const over of document.querySelectorAll('.indoneb[data-indone="' + CSS.escape(tag) + '"]')) over.outerHTML = inDoneBtn(tag, on);
+      bump('', on ? -1 : 1); bump('done', on ? 1 : -1);
+      return render();
+    }
+    if (more) {
+      if (more.disabled) return; more.disabled = true;
+      const src = chatState.source && chatState.source !== 'dm' ? chatState.source : '', r = await ask('/api/inbox?source=' + encodeURIComponent(src) + '&state=' + (chatState.done ? 'done' : '') + '&before=' + encodeURIComponent(more.dataset.inmore));
+      if (!r || !r.ok) { more.disabled = false; return toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
+      const list = more.closest('.mside').querySelector('ul.chats'), srcOf = new Map((r.sources || []).map(x => [x.handle, x]));
+      if (list) list.insertAdjacentHTML('beforeend', r.threads.map(x => inRow(x, location.pathname, srcOf.get(x.source))).join(''));
+      if (r.more) { more.dataset.inmore = r.more; more.disabled = false; } else more.closest('p').remove();
+    }
+  });
   // A conversation with an AI app: the member's questions on the right, its answers on the left, each marked private or
   // public; a public one is a post anyone can open. Writing here asks it in private, as a message to it alone.
   async function aiThreadPage(handle) {
@@ -4660,9 +4736,11 @@
       if (!ME) return signInFirst();
       // two columns, as Tasks: every conversation on the left, the open one beside it (on a phone, one or the other)
       const key = arg ? decodeURIComponent(arg) : '', at = key ? chatHref(key) : '';
-      const [list, main] = await Promise.all([get('/api/messages'), key ? (/^ai:/i.test(key) ? aiThreadPage(key.slice(3)) : chatPage(key)) : Promise.resolve('')]);
+      // what the member's connections brought in is asked for too (Shervin, 9 December): one inbox for every source
+      const src = chatState.source && chatState.source !== 'dm' ? chatState.source : '';
+      const [list, box, main] = await Promise.all([get('/api/messages'), get('/api/inbox?source=' + encodeURIComponent(src) + '&state=' + (chatState.done ? 'done' : '')).catch(() => null), key ? (/^ai:/i.test(key) ? aiThreadPage(key.slice(3)) : /^in:/i.test(key) ? inThreadPage(key.slice(3)) : chatPage(key)) : Promise.resolve('')]);
       return appHead('Messages', '<button type="button" class="btn small" data-chatnew>New message</button>')
-        + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"' + sideStyle('messages') + '>' + sideGrip('messages') + '<nav class="mside" aria-label="' + Hx('SayYourConversations', "Your conversations") + '">' + fold2Btn('messages') + chatList(list, at) + '</nav><section class="mmain">'
+        + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"' + sideStyle('messages') + '>' + sideGrip('messages') + '<nav class="mside" aria-label="' + Hx('SayYourConversations', "Your conversations") + '">' + fold2Btn('messages') + chatList(list, at, box) + '</nav><section class="mmain">'
         + (main || '<div class="mnone">' + icon('comment') + '<b>' + Hx('SayYourConversations', "Your conversations") + '</b><span class="dim">' + icon('lock') + ' ' + Hx('SayAMessageIsAPostLimitedWithToThePeopleInItsCh1ql8', "A message is a post limited with {} to the people in its chat, and sealed: only they can read it. A conversation with an AI holds everything you asked it and everything it answered you.", '<code>;@</code>') + '</span></div>') + '</section></div>';
     },
     async ledger(id) { return /^\d{1,18}$/.test(id || '') ? chainPage(id) : ledgerPage(); },

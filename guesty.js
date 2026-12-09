@@ -299,15 +299,19 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     const overall = num(first(raw.overall_rating, sc && sc.review_score, raw.starRatingOverall, raw.rating)), headline = first(text(pick(raw, 'content', 'headline')), text(pick(raw, 'title', 'value')), text(raw.title));
     const shown = first(text(raw.public_review), text(pick(raw, 'body', 'value')), text(raw.body), text(raw.comments), text(raw.review)), good = text(pick(raw, 'content', 'positive')), bad = text(pick(raw, 'content', 'negative'));
     const hidden = text(raw.private_feedback), answer = first(text(raw.reviewee_response), text(pick(raw, 'response', 'body')), text(pick(raw, 'reply', 'body')), text(raw.reply));
-    const lines = [headline && plain(headline), shown && plain(shown), good && 'Liked: ' + plain(good), bad && 'Disliked: ' + plain(bad), ...said, hidden && 'Private feedback: ' + plain(hidden), answer && 'Reply from the host: ' + plain(answer)].filter(Boolean);
-    if (overall === undefined && !lines.length) return null;
+    const lines = [headline && plain(headline), shown && plain(shown), good && 'Liked: ' + plain(good), bad && 'Disliked: ' + plain(bad), ...said, hidden && 'Private feedback: ' + plain(hidden)].filter(Boolean);
+    if (overall === undefined && !lines.length && !answer) return null;
     // the scale the site gave them on: Booking.com's is 10, a rating above 5 can only be out of 10, every other is out of 5
     const outOf = sc || [overall, ...marks.map(k => fields[k])].some(n => n > 5) ? 10 : 5, ten = n => n === undefined ? undefined : Math.round(Math.min(10, Math.max(0, n * 10 / outOf)) * 10) / 10;
     for (const k of marks) fields[k] = ten(fields[k]);
-    const rating = ten(overall);
-    return { id: first(v._id, v.id), title: (rating !== undefined ? rating + ' out of 10 · ' : '') + (ch ? ch + ' review' : 'Guest review'), parts: lines, lang: tongue(first(pick(raw, 'content', 'language_code'), pick(raw, 'body', 'locale'), pick(raw, 'title', 'locale'))),
-      fields: { ReviewRating: rating, RatingOutOf: rating === undefined && !marks.length ? undefined : outOf, ReviewedAt: when(first(raw.submitted_at, raw.created_timestamp, raw.createdDateTime, v.createdAt)), ...fields, Language: first(pick(raw, 'content', 'language_code'), pick(raw, 'body', 'locale')) },
-      options: { Channels: [ch] }, links: { Reservations: [v.reservationId], Listings: [v.listingId], Guests: [v.guestId] } };
+    const rating = ten(overall), at = when(first(raw.submitted_at, raw.created_timestamp, raw.createdDateTime, v.createdAt)), guest = first(v.guestId, idOf(v.guest));
+    // A review is a thread (Shervin, 9 December): what the guest wrote, in the guest's name, and then the host's answer, each a post of its own.
+    const said$ = who => '[' + [String(at || '').slice(0, 16).replace('T', ' ') + (at ? ' UTC' : ''), who, ch ? ch + ' review' : 'Review'].filter(Boolean).join(' · ') + ']';
+    const msgs = [{ id: 'review', at, side: 'in', from: guest ? { kind: 'Guests', id: guest } : null, to: [], text: said$('Guest') + '\n' + (lines.join('\n\n') || (rating !== undefined ? rating + ' out of 10' : '(no words)')) },
+      ...(answer ? [{ id: 'answer', at: when(first(raw.reviewee_response_at, pick(raw, 'response', 'created_timestamp'), pick(raw, 'reply', 'createdDateTime'))) || at, side: 'out', from: null, to: guest ? [{ kind: 'Guests', id: guest }] : [], text: said$('Host') + '\n' + plain(answer) }] : [])];
+    return { id: first(v._id, v.id), title: (rating !== undefined ? rating + ' out of 10 · ' : '') + (ch ? ch + ' review' : 'Guest review'), msgs, lang: tongue(first(pick(raw, 'content', 'language_code'), pick(raw, 'body', 'locale'), pick(raw, 'title', 'locale'))),
+      fields: { ReviewRating: rating, RatingOutOf: rating === undefined && !marks.length ? undefined : outOf, ReviewedAt: at, ...fields, Language: first(pick(raw, 'content', 'language_code'), pick(raw, 'body', 'locale')) },
+      options: { Channels: [ch] }, links: { Reservations: [v.reservationId], Listings: [v.listingId], Guests: [guest] } };
   }
   // What Guesty's inbox list says of a conversation, as far as it tells that something moved: whether it is read, where it
   // stands, who it is given to, and its bookings as they stand. The list carries no time of the last message.
@@ -315,21 +319,27 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // Still in play: a booking of its guest is ahead, under way, or ended within the last two weeks; or it began within the last month.
   const convLive = (cv, at) => list(pick(cv, 'meta', 'reservations')).some(r => r && r.checkOut && new Date(r.checkOut).getTime() > at - 14 * 864e5 && String(r.status || '').toLowerCase() !== 'canceled') || (cv.createdAt && new Date(cv.createdAt).getTime() > at - 30 * 864e5);
   const VIA = { airbnb2: 'Airbnb', airbnb: 'Airbnb', bookingcom: 'Booking.com', homeaway2: 'Vrbo', homeaway: 'Vrbo', email: 'Email', sms: 'SMS', whatsapp: 'WhatsApp', note: 'Note', log: 'Log' };
+  // A conversation is a thread (Shervin, 9 December): each message a post of its own, in the name of whoever sent it. A
+  // message from the guest is the guest's; one a team member sent is theirs, where Guesty says who; one Guesty sent by
+  // itself (a scheduled message, a line of its log) and one whose sender it does not name are the connection's own.
   function conversation(cv) {
     if (cv.unchanged) return { id: cv._id, unchanged: true };
-    const g = pick(cv, 'meta', 'guest') || {}, rs = list(pick(cv, 'meta', 'reservations')).filter(r => r && typeof r === 'object');
+    const g = pick(cv, 'meta', 'guest') || {}, rs = list(pick(cv, 'meta', 'reservations')).filter(r => r && typeof r === 'object'), guest = first(g._id, cv.guestId);
     const msgs = list(cv.posts).filter(m => m && typeof m === 'object').sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
     const one = m => {
       const via = String(pick(m, 'module', 'type') || '').toLowerCase().replace(/[^a-z0-9]/g, ''), by = String(m.sentBy || pick(m, 'from', 'type') || '').toLowerCase(), who = text(pick(m, 'from', 'fullName'));
-      const side = via === 'note' ? 'Note' + (who ? ' by ' + who : '') : via === 'log' || by === 'log' ? 'Log' : by === 'guest' ? 'Guest' + (first(who, text(g.fullName)) ? ', ' + first(who, text(g.fullName)) : '') : by === 'host' || by === 'user' ? 'Host' + (who ? ', ' + who : '') : who || title(by) || 'Message';
+      const said = via === 'note' ? 'Note' + (who ? ' by ' + who : '') : via === 'log' || by === 'log' ? 'Log' : by === 'guest' ? 'Guest' + (first(who, text(g.fullName)) ? ', ' + first(who, text(g.fullName)) : '') : by === 'host' || by === 'user' ? 'Host' + (who ? ', ' + who : '') : who || title(by) || 'Message';
       const files = list(m.attachments).length, body = plain(first(m.body, m.plainTextBody, m.text));
-      return '[' + [String(when(m.createdAt) || '').slice(0, 16).replace('T', ' ') + (m.createdAt ? ' UTC' : ''), side, VIA[via] || (via && via !== 'note' && via !== 'log' ? title(via) : '')].filter(Boolean).join(' · ') + ']\n' + (body || '(no words)') + (files ? '\n(' + files + (files === 1 ? ' attachment)' : ' attachments)') : '');
+      const own = m.isAutomatic === true || via === 'log' || by === 'log', side = via === 'note' || via === 'log' || by === 'log' ? 'note' : by === 'guest' ? 'in' : 'out';      // a note and a line of Guesty's log are for the team alone
+      const member = side === 'in' || own ? undefined : first(idOf(m.from), text(m.sentById), idOf(m.user), text(m.userId), idOf(m.createdBy));
+      return { id: first(m._id, m.id), at: when(m.createdAt), side, from: side === 'in' ? (guest ? { kind: 'Guests', id: guest } : null) : member ? { kind: 'TeamUsers', id: member } : null, to: side === 'out' && guest ? [{ kind: 'Guests', id: guest }] : [],
+        text: '[' + [String(when(m.createdAt) || '').slice(0, 16).replace('T', ' ') + (m.createdAt ? ' UTC' : ''), said, VIA[via] || (via && via !== 'note' && via !== 'log' ? title(via) : '')].filter(Boolean).join(' · ') + ']\n' + (body || '(no words)') + (files ? '\n(' + files + (files === 1 ? ' attachment)' : ' attachments)') : '') };
     };
-    return { id: first(cv._id, cv.id), title: 'Conversation with ' + (text(g.fullName) || 'a guest'), parts: msgs.map(one), lang: 'en', stamp: convStamp(cv),      // its words are in as many languages as its guests and templates: none is named for it
-      fields: { ConversationStatus: title(pick(cv, 'state', 'status')) || undefined, MessageCount: msgs.length, FirstMessageAt: msgs.length ? when(msgs[0].createdAt) : undefined, LastMessageAt: msgs.length ? when(msgs[msgs.length - 1].createdAt) : undefined },
+    return { id: first(cv._id, cv.id), title: 'Conversation with ' + (text(g.fullName) || 'a guest'), msgs: msgs.map(one), lang: 'en', stamp: convStamp(cv),      // its words are in as many languages as its guests and templates: none is named for it
+      fields: {},
       options: { Channels: [...new Set(rs.map(r => channel(r.source)).filter(Boolean))].slice(0, 3) },
       // what it is about: its guest, its bookings, the listing of each and the listing it names itself. The import adds each booking's own listing and guest, and a unit's multi-unit (pmsimport.js, settle)
-      links: { Guests: ids(g._id, cv.guestId), Reservations: ids(...rs.map(r => first(r._id, r.id))), Listings: ids(...rs.flatMap(r => [r.listing, r.listingId, r.unitId]), pick(cv, 'meta', 'listing'), cv.listingId), TeamUsers: [idOf(cv.assignee)] } };
+      links: { Guests: ids(guest), Reservations: ids(...rs.map(r => first(r._id, r.id))), Listings: ids(...rs.flatMap(r => [r.listing, r.listingId, r.unitId]), pick(cv, 'meta', 'listing'), cv.listingId) } };
   }
   // Every message of a conversation: Guesty gives them a page at a time, newest first.
   async function messagesOf(c, id) {

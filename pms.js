@@ -177,6 +177,17 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     const rows = await q(`SELECT x.* FROM (${CONNS} AND c.creator <> $4) x WHERE x.company IS NOT NULL AND ${BELONGS('x.company', '$4', '$6')} ORDER BY x.id`, [at.pmsconnections, INCLUDE, all.map(p => p.id), me.id, at.pmscompanyof, [...admins]]);
     return rows.map(r => connOf(r, all));
   }
+  // The connections a member reads what was brought in of (Shervin, 9 December: every conversation in Messages, whatever
+  // source it came by): the ones they made, and the ones of the companies they belong to. Each with the earlier
+  // connections to the same account, removed since, whose posts it took up.
+  async function readable(me) {
+    const at = await ids();
+    if (!me || !at.pmsconnections) return [];
+    const all = await pmss(at), out = [];
+    for (const c of [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)])
+      out.push({ id: c.id, handle: c.handle, name: c.name, cover: c.cover, creator: c.creator, site: c.site, own: c.creator === me.id, app: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, kin: await kinOf({ id: c.creator }, at, c) });
+    return out;
+  }
   // The PMS connections a pricing tool's connection writes on: every connection still on the list that imports for the
   // same company through an adapter that makes its own objects, whoever in the company made it. Each with its PMS, the
   // names that PMS goes by, and the account it signs in to there. One whose account cannot be opened is passed over.
@@ -979,7 +990,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   async function writeOne(at, conn, me, born, recs, kinds) {
     const own = { id: conn.site }, all = await pmss(at), acct = await openOf(q, conn, at.pmsaccount);
     if (!acct) throw new Say(Sx('SayThisConnectionsAccountCanNoLongerBeOpened6ota', "This connection's account can no longer be opened"));
-    const c = await engine.open({ site: own, me, conn, company: conn.company, pmsId: conn.pms.id, account: acct.text.split('\n')[0], others: (await connectionsOf(me, at, all)).map(x => x.id), kin: await kinOf(me, at, conn), state: null, wanted: new Set([...kinds.map(k => k.born), born]) });
+    const c = await engine.open({ site: own, me, conn, company: conn.company, pmsId: conn.pms.id, account: acct.text.split('\n')[0], others: (await connectionsOf(me, at, all)).map(x => x.id), kin: await kinOf(me, at, conn), state: null, wanted: new Set([...kinds.map(k => k.born), born]), few: true });
     const row = { read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, placed: 0, posts: 0, chains: 0 };
     await engine.kind(c, born, row, (async function* () { yield recs; })());
     totalsMemo.delete(conn.id); moved();
@@ -1153,7 +1164,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     return out;
   }
 
-  return { Refuse, state, connect, remove, preview, report, coverage, importNow, stop, resume, objects, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook };
+  return { Refuse, state, connect, remove, preview, report, coverage, importNow, stop, resume, objects, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readable, engine };
 };
 module.exports.coverage = coverage;
 module.exports.LISTS = LISTS;

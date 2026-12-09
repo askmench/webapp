@@ -229,17 +229,27 @@ const randomTag = () => 'S' + require('crypto').randomBytes(7).toString('hex');
 const sealable = v => v !== null && v !== undefined && v !== '' && !/^-?\d+(\.\d+)?$/.test(String(v)) && !(sealer && sealer.plain && sealer.plain.has(String(v)));
 const isLimited = parsed => !!sealer && parsed.refs.some(r => !r.creates && r.as && sealer.limits.includes(r.as.id));
 
+// A reference only a person adds (Shervin, 9 December: a conversation is done when a person says so, never an AI). The
+// server names the users that are such tags (guardWith): a post written through an API key that would gain a reference
+// to one is refused, whatever its key may otherwise do. An AI app writes as its own user and changes no post but its own.
+let guarded = null;
+const guardWith = g => { guarded = g; };
+
 /* ---------- publishing: one post chain, one link chain for every reference ---------- */
 // One post, written inside a transaction already open (run is its connection, the writer lock already taken), so a
 // poll and its options go onto the ledger together or not at all. Names are read through the same
 // connection, so a post written a moment before in this transaction is found when the next one references it.
-async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi }) {
+// `as` (Shervin, 9 December; given by an import alone, never by a request): the user a new post is written in the name of,
+// when that is not its writer: a message a guest sent, brought in by a connection. The post is theirs: it reads as their
+// post and is sealed under their key. Every link of it is the writer's own chain, which is how the ledger still says who
+// brought it in. An edit never changes whose a post is.
+async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi, as }) {
   text = clean(text);
   if (!text.trim()) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
   if (text.length > 20000) throw new Say(Sx('SayThatIsTooLong20000CharactersAtMost0rbs', "That is too long: 20,000 characters at most"));
   const t = await types(run);
-  const add = async c => Number((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_post_out => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`,
-    [site.id, me.id, c.type, c.user_in ?? null, c.post_in ?? null, c.post_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
+  const add = async (c, by) => Number((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_post_out => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`,
+    [site.id, by || me.id, c.type, c.user_in ?? null, c.post_in ?? null, c.post_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
   // A poll (Shervin, 8 December): each option becomes a post of its own, and the question references @Poll, the ledger's
   // own @SingleChoice or @MultipleChoice, and each option on a line of its own, so it leads on to them in their order.
   // A vote is a Choose link, as an answer in a walk is.
@@ -275,7 +285,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
       if (!current) throw new Say(Sx('SayThatPostNoLongerExists', "That post no longer exists"));
       if (Number(current.creator) !== me.id && !me.admin) throw new Say(Sx('SayOnlyItsAuthorOrAnAdministratorCanChangeAPost', "Only its author or an administrator can change a post"));
     }
-    const sealed = isLimited(parsed), author = current ? Number(current.creator) : me.id;
+    const sealed = isLimited(parsed), author = current ? Number(current.creator) : Number(as) || me.id;
     if (!tag) tag = current ? current.hashtag : sealed ? randomTag() : await freeTag(run, baseTag(parsed.title));
     const holder = (await run(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]))[0];
     if (holder && (!current || Number(holder.id) !== Number(current.id))) throw taken(Sx('SayIsTakenChooseAnotherHashtag9lms', "#{} is taken. Choose another hashtag", tag));
@@ -291,7 +301,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     }
     const plainBody = Mench.canonical(parsed, s => s.node.id);                        // every name replaced by its id
     const body = sealed ? await sealer.body(author, plainBody) : plainBody;
-    const chain = await add({ type: POST, post_in: current ? Number(current.id) : null, voids: current ? Number(current.version) : null, value: '#' + tag + '\n' + body });
+    const chain = await add({ type: POST, post_in: current ? Number(current.id) : null, voids: current ? Number(current.version) : null, value: '#' + tag + '\n' + body }, current ? 0 : author);
     const post = current ? Number(current.id) : chain;
 
     // links: keep the ones that still stand, add the new ones, void the ones that left. On a sealed post a value is compared
@@ -305,7 +315,10 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
       const same = before.find(l => !kept.has(l.id) && keyOf(l) === keyOf(want));
       const write = async w => add(sealed && sealable(w.value) ? { ...w, value: await sealer.value(author, w.value) } : w);
       if (same) { kept.add(same.id); if (same.num !== n || (sealed && sealable(want.value) && !sealer.isSealed((before.find(x => x.id === same.id) || {}).raw))) { await write({ ...want, voids: same.id }); written++; } }
-      else { await write(want); written++; }
+      else {
+        if (guarded && me.viaKey && want.user_in && await guarded(want.user_in)) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteAddsThatReferenc35px', "Only a person signed in on the site adds that reference: it cannot be added through an API key"));
+        await write(want); written++;
+      }
     }
     for (const l of before) if (!kept.has(l.id)) { await add({ type: VOID, voids: l.id }); written++; }
     const holderOf = await run(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) AND id <> $2 LIMIT 1`, [tag, post]);
@@ -351,4 +364,4 @@ async function suggest(q, sign, text, me, openSql, limits, skip = '') {      // 
   return rows.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
 }
 
-module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_INDEXED, LANGUAGES, intentTag, freeTag, clean, lookup, named, types, forget, parse, preview, publish, writeOne, appNamed, suggest, languages, sealWith, isLimited: parsed => isLimited(parsed) };
+module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_INDEXED, LANGUAGES, intentTag, freeTag, clean, lookup, named, types, forget, parse, preview, publish, writeOne, appNamed, suggest, languages, sealWith, guardWith, isLimited: parsed => isLimited(parsed) };

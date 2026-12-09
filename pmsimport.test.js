@@ -210,7 +210,12 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     assert.deepStrictEqual(long.map(p => p.length), [6, PART, PART, 5 + 2 + 5]);
     // what a post weighs: no user; a post for each part; a line for its site, company, connection, member, kind and print, and for what it names and carries
     assert.deepStrictEqual(weigh('SavedReplies', { id: 1, title: 't', text: 'a', fields: { ReplyFolder: 'General', ReplyType: '' } }), { users: 0, posts: 1, links: 4, held: 0 });
-    assert.deepStrictEqual(weigh('Conversations', { id: 1, parts: msgs, fields: { MessageCount: 10 }, options: { Channels: ['Airbnb'] }, links: { Guests: ['g'], Reservations: ['r', 'r'], Listings: [null] } }), { users: 0, posts: 3, links: 3 + 1 + 1 + 2 + 2 * 5, held: 0 });
+    // a thread (Shervin, 9 December): a post a message. Its first post names its connection, its kind, its message and its print, with what it is about; each later one its
+    // connection, its message and the post it answers; one from our side also who it is for; and the thread's latest is a link of its own
+    assert.ok(M.KINDS.Conversations.thread && M.KINDS.GuestReviews.thread && !M.KINDS.SavedReplies.thread && M.keysOf('Conversations').includes('MessageAt'));
+    const said = [{ id: 'a', side: 'in', text: 'hello' }, { id: 'b', side: 'out', text: 'welcome' }, { id: 'c', side: 'out', text: 'one more' }, { id: 'd', side: 'note', text: 'for the team' }, { id: 'e', side: 'in', text: '   ' }];
+    assert.deepStrictEqual(weigh('Conversations', { id: 1, msgs: said, fields: {}, options: { Channels: ['Airbnb'] }, links: { Guests: ['g'], Reservations: ['r', 'r'], Listings: [null] } }), { users: 0, posts: 4, links: 5 + 1 + 2 + 3 * 3 + 2, held: 0 });
+    assert.deepStrictEqual(weigh('Conversations', { id: 1, msgs: [], links: { Guests: ['g'] } }), { users: 0, posts: 0, links: 0, held: 0 });      // nothing was said in it: nothing is written
     assert.deepStrictEqual(weigh('Conversations', { id: 1, unchanged: true }), { users: 0, links: 0, held: 0 });
   });
 
@@ -222,14 +227,20 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     const air = shape({ ...base, channelId: 'airbnb2', rawReview: { overall_rating: 5, public_review: 'Great stay', private_feedback: 'Key stuck', submitted_at: '2026-10-02T09:00:00Z',
       category_ratings: [{ category: 'cleanliness', rating: 5, comment: 'Spotless' }, { category: 'checkin', rating: 4 }], category_ratings_value: 4, category_ratings_cleanliness: 3, category_ratings_cleanliness_comment: 'x' } });
     assert.strictEqual(air.title, '10 out of 10 · Airbnb review');      // every rating is brought to 1 to 10: five stars are doubled
-    assert.deepStrictEqual(air.parts, ['Great stay', 'Cleanliness: Spotless', 'Private feedback: Key stuck']);
+    // a review is a thread: what the guest wrote, in the guest's name
+    assert.deepStrictEqual(air.msgs, [{ id: 'review', at: '2026-10-02T09:00:00.000Z', side: 'in', from: { kind: 'Guests', id: 'g1' }, to: [], text: '[2026-10-02 09:00 UTC · Guest · Airbnb review]\nGreat stay\n\nCleanliness: Spotless\n\nPrivate feedback: Key stuck' }]);
     assert.deepStrictEqual([air.fields.ReviewRating, air.fields.RatingOutOf, air.fields.RatingCleanliness, air.fields.RatingCheckIn, air.fields.RatingValue, air.fields.ReviewedAt], [10, 5, 10, 8, 8, '2026-10-02T09:00:00.000Z']);      // the site's own scale stays beside them
     assert.deepStrictEqual([air.options.Channels, air.links], [['Airbnb'], { Reservations: ['r1'], Listings: ['l1'], Guests: ['g1'] }]);
     const bk = shape({ ...base, channelId: 'bookingCom', rawReview: { scoring: { review_score: 8.8, clean: 10, staff: 9, facilities: 7.5 }, content: { language_code: 'fr', headline: 'Très bien', positive: 'Tout', negative: 'Rien' }, created_timestamp: '2026-09-30 10:00:00' } });
-    assert.deepStrictEqual([bk.title, bk.parts, bk.lang], ['8.8 out of 10 · Booking.com review', ['Très bien', 'Liked: Tout', 'Disliked: Rien'], 'fr']);
+    assert.deepStrictEqual([bk.title, bk.msgs.map(m => m.text), bk.lang], ['8.8 out of 10 · Booking.com review', ['[2026-09-30 10:00 UTC · Guest · Booking.com review]\nTrès bien\n\nLiked: Tout\n\nDisliked: Rien'], 'fr']);
     assert.deepStrictEqual([bk.fields.ReviewRating, bk.fields.RatingOutOf, bk.fields.RatingCleanliness, bk.fields.RatingStaff, bk.fields.RatingFacilities, bk.fields.ReviewedAt], [8.8, 10, 10, 9, 7.5, '2026-09-30T10:00:00.000Z']);      // a time with no zone is read as UTC wherever the server runs
     const vr = shape({ ...base, channelId: 'homeaway2', rawReview: { title: { locale: 'en_US', value: 'Lovely' }, body: { locale: 'en_US', value: 'We enjoyed it' }, starRatingOverall: 4, starRatings: [{ category: 'CLEANLINESS', value: 5 }], createdDateTime: '2026-09-29T12:00:00Z' } });
-    assert.deepStrictEqual([vr.title, vr.parts, vr.fields.ReviewRating, vr.fields.RatingOutOf, vr.fields.RatingCleanliness, vr.lang], ['8 out of 10 · VRBO review', ['Lovely', 'We enjoyed it'], 8, 5, 10, 'en']);
+    assert.deepStrictEqual([vr.title, vr.msgs.map(m => m.text.split('\n').slice(1).join('|')), vr.fields.ReviewRating, vr.fields.RatingOutOf, vr.fields.RatingCleanliness, vr.lang], ['8 out of 10 · VRBO review', ['Lovely||We enjoyed it'], 8, 5, 10, 'en']);
+    // and then the host's answer, a post of its own, written as the connection and for the guest
+    const answered = shape({ ...base, channelId: 'airbnb2', rawReview: { overall_rating: 4, public_review: 'Good', reviewee_response: 'Thank you, Ann' } });
+    assert.deepStrictEqual(answered.msgs.map(m => [m.id, m.side, m.from, m.to, m.text.split('\n')[1]]), [['review', 'in', { kind: 'Guests', id: 'g1' }, [], 'Good'], ['answer', 'out', null, [{ kind: 'Guests', id: 'g1' }], 'Thank you, Ann']]);
+    // a rating and no word: the rating is what is said
+    assert.strictEqual(shape({ ...base, channelId: 'airbnb2', rawReview: { overall_rating: 5 } }).msgs[0].text.split('\n')[1], '10 out of 10');
     // halves and odd ratings: 4.5 stars is 9, one star is 2, and nothing leaves the scale
     const half = shape({ ...base, channelId: 'airbnb2', rawReview: { overall_rating: 4.5, category_ratings: [{ category: 'location', rating: 1 }, { category: 'communication', rating: 3.33 }] } });
     assert.deepStrictEqual([half.title, half.fields.ReviewRating, half.fields.RatingLocation, half.fields.RatingCommunication, half.fields.RatingOutOf], ['9 out of 10 · Airbnb review', 9, 2, 6.7, 5]);
@@ -279,9 +290,14 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     // the shape: who said what, when, by what way; oldest first; a web page's words; what it names
     const rec = kind.shape(by('new1'));
     assert.strictEqual(rec.title, 'Conversation with Ann Guest');
-    assert.deepStrictEqual(rec.parts, ['[2026-11-01 10:01 UTC · Guest, Ann Guest · Airbnb]\nMessage 1', '[2026-11-01 10:02 UTC · Host, Tom Host · Airbnb]\nMessage 2\n(2 attachments)', '[2026-11-01 10:03 UTC · Guest, Ann Guest · Email]\nHi there\nTwo']);
-    assert.deepStrictEqual([rec.fields.MessageCount, rec.fields.FirstMessageAt, rec.fields.LastMessageAt, rec.fields.ConversationStatus, rec.lang], [3, '2026-11-01T10:01:00.000Z', '2026-11-01T10:03:00.000Z', 'OPEN', 'en']);
-    assert.deepStrictEqual([rec.links, rec.options], [{ Guests: ['g1'], Reservations: ['r1'], Listings: ['l1'], TeamUsers: ['u1'] }, { Channels: ['Airbnb'] }]);
+    assert.deepStrictEqual(rec.msgs.map(m => m.text), ['[2026-11-01 10:01 UTC · Guest, Ann Guest · Airbnb]\nMessage 1', '[2026-11-01 10:02 UTC · Host, Tom Host · Airbnb]\nMessage 2\n(2 attachments)', '[2026-11-01 10:03 UTC · Guest, Ann Guest · Email]\nHi there\nTwo']);
+    // each message with its own id and time, which way it went, who sent it and who it was for: the guest's are the guest's, and the host's are for the guest
+    assert.deepStrictEqual(rec.msgs.map(m => [m.id, m.at, m.side, m.from, m.to]), [['m1', '2026-11-01T10:01:00.000Z', 'in', { kind: 'Guests', id: 'g1' }, []], ['m2', '2026-11-01T10:02:00.000Z', 'out', null, [{ kind: 'Guests', id: 'g1' }]], ['m3', '2026-11-01T10:03:00.000Z', 'in', { kind: 'Guests', id: 'g1' }, []]]);
+    // a team member Guesty names is the sender; a message it sent by itself, a line of its log and a note have nobody to answer for them but the connection or the team
+    const told = kind.shape(row('t1', { posts: [msg(2, { from: { _id: 'u7', type: 'user', fullName: 'Tom Host' } }), msg(4, { from: { _id: 'u7', type: 'user' }, isAutomatic: true }), msg(6, { module: { type: 'note' }, from: { _id: 'u7', fullName: 'Tom Host' } }), msg(8, { module: { type: 'log' } })] }));
+    assert.deepStrictEqual(told.msgs.map(m => [m.side, m.from, m.to.length]), [['out', { kind: 'TeamUsers', id: 'u7' }, 1], ['out', null, 1], ['note', { kind: 'TeamUsers', id: 'u7' }, 0], ['note', null, 0]]);
+    assert.deepStrictEqual([rec.fields, rec.lang], [{}, 'en']);      // what moves (how many messages, when the last came, where it stands in Guesty's inbox) is not kept on its first post
+    assert.deepStrictEqual([rec.links, rec.options], [{ Guests: ['g1'], Reservations: ['r1'], Listings: ['l1'] }, { Channels: ['Airbnb'] }]);
     assert.deepStrictEqual(kind.shape(by('old1')), { id: 'old1', unchanged: true });
     // its stamp reads the same while the inbox row does, and differently once the row is unread
     assert.strictEqual(kind.shape(row('z')).stamp, kind.shape({ ...row('z'), createdAt: at(-1) }).stamp);

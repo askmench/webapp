@@ -174,6 +174,8 @@ const FIELDS = [
   ['PartNumber', 'PMSPartNumber', 'Part', '📑', 'decimal', 'Which part of a long conversation a post holds. A conversation too long for one post goes on in the next part.'],
   ['FirstMessageAt', 'PMSFirstMessageAt', 'First Message', '🕐', 'time', 'When the first message of a conversation was sent.'],
   ['LastMessageAt', 'PMSLastMessageAt', 'Last Message', '🕘', 'time', 'When the latest message of a conversation was sent.'],
+  // Shervin, 9 December: every message of a conversation is a post of its own, written in the name of whoever sent it
+  ['MessageAt', 'PMSMessageAt', 'Message', '✉️', 'decimal', 'What an import keeps on each message it brings in as a post: the second it was sent, counted from 1970, then a number that tells the message from every other, so it is found again and never written twice.'],
   ['ReviewRating', 'PMSReviewRating', 'Rating', '⭐', 'decimal', 'The overall rating a guest gave in a review, from 1 to 10 whatever the booking site: five stars are doubled, a rating out of 10 stays as it is.'],
   ['RatingOutOf', 'PMSRatingOutOf', 'Rating Out Of', '🔟', 'decimal', 'The top of the scale the booking site itself gave a review\'s ratings on, before they were brought to 1 to 10: 5 on Airbnb and Vrbo, 10 on Booking.com.'],
   ['ReviewedAt', 'PMSReviewedAt', 'Reviewed On', '🗓️', 'time', 'When a guest wrote their review.'],
@@ -250,9 +252,9 @@ const PROFILE_LIST = [
       'TotalTaxes', 'TotalFees', 'HostServiceFee', 'HostPayout', 'TotalPaid', 'TotalRefunded', 'BalanceDue', 'FullyPaid', 'Commission', 'OwnerRevenue', 'NetIncome']],
   ['PMSTaskProfile', 'PMS Task Profile', '✅', 'What a PMS holds about a task: what it asks for, where it stands and when it is due.',
     ['TaskTitle', 'TaskStatus', 'TaskType', 'TaskNumber', 'ScheduledFor', 'EndTime', 'CanStartAfter', 'MustFinishBefore']],
-  ['PMSConversationProfile', 'PMS Conversation Profile', '💬', 'What a PMS holds about a conversation with a guest besides its messages.', ['ConversationStatus', 'MessageCount', 'PartNumber', 'FirstMessageAt', 'LastMessageAt', 'RecordPrint']],
+  ['PMSConversationProfile', 'PMS Conversation Profile', '💬', 'What a PMS holds about a conversation with a guest besides its messages.', ['ConversationStatus', 'MessageCount', 'PartNumber', 'FirstMessageAt', 'LastMessageAt', 'MessageAt', 'RecordPrint']],
   ['PMSReviewProfile', 'PMS Review Profile', '⭐', 'What a PMS holds about a guest\'s review besides its words.',
-    ['ReviewRating', 'RatingOutOf', 'ReviewedAt', 'RatingCleanliness', 'RatingAccuracy', 'RatingCheckIn', 'RatingCommunication', 'RatingLocation', 'RatingValue', 'RatingComfort', 'RatingFacilities', 'RatingStaff', 'Language', 'RecordPrint']],
+    ['ReviewRating', 'RatingOutOf', 'ReviewedAt', 'RatingCleanliness', 'RatingAccuracy', 'RatingCheckIn', 'RatingCommunication', 'RatingLocation', 'RatingValue', 'RatingComfort', 'RatingFacilities', 'RatingStaff', 'Language', 'MessageAt', 'RecordPrint']],
   ['PMSSavedReplyProfile', 'PMS Saved Reply Profile', '📝', 'What a PMS holds about a saved reply besides its words.', ['ReplyFolder', 'ReplyType', 'Language', 'RecordPrint']]
 ];
 
@@ -299,10 +301,13 @@ const KINDS = {
   // a task kept in a PMS is a task here (Shervin, 8 December, 11:06 pm): a post that references @todo, in a workspace of its
   // connection's own, with the state the PMS gives it and when it is due. The task engine (tasks.js) reads it as any other
   PMSTasks: { as: 'post', one: 'PMS Task', group: 'posts', task: true, profiles: ['PMSTaskProfile'], rel: { Listings: {}, Reservations: {}, TeamUsers: {} } },
-  // a post: its words sealed, written by the connection, open to the members of the connection's company and the member
-  // the import is made for. `rel`: the objects it names. `fields`: the values it carries, each on a line of its own
-  Conversations: { as: 'post', one: 'Conversation', group: 'posts', profiles: ['PMSConversationProfile'], rel: { Guests: {}, Reservations: {}, Listings: {}, TeamUsers: {} } },
-  GuestReviews: { as: 'post', one: 'Guest Review', group: 'posts', profiles: ['PMSReviewProfile'], rel: { Reservations: {}, Listings: {}, Guests: {} } },
+  // a post: its words sealed, limited to the connection, open to the members of the connection's company and the member
+  // the import is made for. `rel`: the objects it names. `fields`: the values it carries, each on a line of its own.
+  // `thread` (Shervin, 9 December): each message is a post of its own, written in the name of whoever sent it, and each
+  // answers the one before it. The first message starts the thread and stands for the whole: it names what the thread is
+  // about, and it is what a person tags @PMSConversationDone. A review is a thread too: the guest's words, then the host's answer.
+  Conversations: { as: 'post', one: 'Conversation', group: 'posts', thread: true, profiles: ['PMSConversationProfile'], rel: { Guests: {}, Reservations: {}, Listings: {} } },
+  GuestReviews: { as: 'post', one: 'Guest Review', group: 'posts', thread: true, profiles: ['PMSReviewProfile'], rel: { Reservations: {}, Listings: {}, Guests: {} } },
   // a saved reply is a skill (Shervin, 8 December, 11:06 pm): it references the ledger's own skill user, so Genie knows it for one
   // and it names the listings it is kept for, where the PMS says which (Shervin, 9 December: what is brought in is tied together, not only brought in)
   SavedReplies: { as: 'post', one: 'Saved Reply', group: 'posts', names: ['skill', 'Skills'], profiles: ['PMSSavedReplyProfile'], rel: { Listings: {} }, most: 400 }
@@ -325,6 +330,8 @@ const OWN = [
   ['PMSPriceChanges', 'Price Changes', 'far fa-clipboard-check', 'Every change to a listing\'s prices that an administrator approved and Mench sent to its pricing tool. Each is a link from here to the listing, written by the administrator who approved it; its value, sealed, says what changed.', 15],
   // Shervin, 9 December: both ways. A change made on Mench to what a connection keeps is sent to its PMS; the PMS calls when something changes there
   ['PMSChanges', 'Changes', 'far fa-right-left', 'Every change a member made on Mench to something a connection keeps. Each is a link from here to the thing changed, written by the member who changed it. Its number says where it stands: 1 waiting to be sent to the PMS, 2 taken by the PMS, 3 not taken by it. Its value, sealed, says what changed.', 16],
+  // Shervin, 9 December: a conversation is pending until a person says it is done
+  ['PMSConversationDone', 'Conversation Done', 'far fa-circle-check', 'A conversation, an email thread or a review that a person has dealt with. Its first post references this user, and taking the reference away makes it pending again. Only a person sets it, in Messages: never an AI, and never anything that runs by itself.', 18],
   ['PMSWebhook', 'Live Updates', 'far fa-bolt', 'The address a PMS calls the moment something changes there, so the change is read and written here at once. Kept on the connection, sealed, with the key its calls are signed with. Its member switches it on and off.', 17]
 ];
 
