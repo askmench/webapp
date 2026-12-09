@@ -659,4 +659,53 @@ async function unlist(pool, { domain, creator, lists = UNLIST, log = () => {} })
   return made;
 }
 
-module.exports = { ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, seed, place, rename, describe, order, arrange, unlist };
+// The users of a whole model at once (pmsmodel.js: every profile, field and option a PMS import writes into): { users:
+// [{ handle, name, cover, bio, under: [[parent, place]] }], place: [[parent, child, place]] }, a parent or child being a
+// handle as it was born, or an id. Each is written once, as `by`: a handle the ledger ever held is not written again, and
+// a placement the ledger ever held, even one unlinked since, is not made again. Everything is looked up before the
+// ledger's writer is locked, and nothing is locked when nothing is missing.
+async function model(pool, { domain, creator, by = 'Shervin', spec, log = () => {} }) {
+  const { idsOf } = require('./born');
+  const q = async (sql, args) => (await pool.query(sql, args)).rows, low = h => String(h).toLowerCase();
+  const handles = [...new Set(spec.users.map(u => low(u.handle)))];
+  const heldNow = async run => new Set((await run(HELD, [handles])).map(r => r.handle));
+  const fresh = (await heldNow(q)), missing = spec.users.filter(u => !fresh.has(low(u.handle)));
+  const names = new Set();
+  for (const u of spec.users) for (const [p] of u.under || []) if (typeof p === 'string') names.add(p);
+  for (const [p, c] of spec.place || []) { if (typeof p === 'string') names.add(p); if (typeof c === 'string') names.add(c); }
+  for (const u of spec.users) names.add(u.handle);
+  const known = await idsOf(q, [...names]), idOf = r => typeof r === 'number' ? r : known[low(r)] || null;
+  const EVER = `SELECT DISTINCT user_in || ':' || user_out AS k FROM mench.chains WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`;
+  const everOf = async (run, pairs) => pairs.length ? new Set((await run(EVER, [INCLUDE, [...new Set(pairs.map(x => x[0]))], [...new Set(pairs.map(x => x[1]))]])).map(r => r.k)) : new Set();
+  const placed = (spec.place || []).map(([p, c, num]) => [idOf(p), idOf(c), num, p, c]);
+  const there = await everOf(q, placed.filter(x => x[0] && x[1]));
+  const waiting = placed.filter(x => !(x[0] && x[1] && there.has(x[0] + ':' + x[1])));
+  if (!missing.length && !waiting.some(x => x[0] && x[1])) return { users: 0, links: 0 };      // the usual start
+  const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+  let users = 0, links = 0;
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(64167)');
+    const have = await heldNow(run), [who] = await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [by]), author = who ? Number(who.id) : creator;
+    if (!who) log('the model is written by the site: @' + by + ' was not found');
+    const link = async (parent, child, num) => { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6)`, [domain, author, INCLUDE, parent, child, num ?? null]); links++; };
+    const later = [];                                        // a parent that is itself written further down the list
+    for (const u of spec.users) {
+      if (have.has(low(u.handle))) continue;
+      const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [domain, author, USER, '@' + u.handle + '\n' + line(u.cover) + '\n' + line(u.name) + (u.bio ? '\n' + String(u.bio).trim() : '')]);
+      known[low(u.handle)] = Number(id); have.add(low(u.handle)); users++;
+      for (const [p, num] of u.under || []) { if (idOf(p)) await link(idOf(p), Number(id), num); else later.push([p, Number(id), num, u.handle]); }
+    }
+    for (const [p, child, num, handle] of later) { if (idOf(p)) await link(idOf(p), child, num); else log('@' + handle + ' was not placed under ' + (typeof p === 'number' ? 'user ' + p : '@' + p) + ': no such user'); }
+    const pairs = placed.map(x => [idOf(x[3]), idOf(x[4]), x[2], x[3], x[4]]), ever = await everOf(run, pairs.filter(x => x[0] && x[1]));
+    for (const [p, c, num, pn, cn] of pairs) {
+      if (!p || !c) { log((typeof cn === 'number' ? 'user ' + cn : '@' + cn) + ' was not placed under ' + (typeof pn === 'number' ? 'user ' + pn : '@' + pn) + ': ' + (!p ? 'no such list' : 'no such user')); continue; }
+      if (ever.has(p + ':' + c)) continue;
+      await link(p, c, num); ever.add(p + ':' + c);
+    }
+    await client.query('COMMIT');
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  return { users, links };
+}
+
+module.exports = { ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, seed, place, rename, describe, order, arrange, unlist, model };

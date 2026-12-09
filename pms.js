@@ -16,14 +16,19 @@
 //                     account is not connected twice by one member
 //   removing one      voids its place on the lists, its credentials and its token. The user stays, and so does everything
 //                     it imported: an import is written as the connection, which is how each data point says where it came from
-//   a preview         counts what a connection holds, kind by kind (@PMSObjects), and which fields the account really
-//                     fills. It writes nothing, and keeps the names of fields only, never a value
+//   a preview         counts what a connection holds, kind by kind (@PMSObjects), which fields the account really fills,
+//                     and about how many users and links bringing each kind in would write. It writes nothing, and keeps
+//                     the names of fields only, never a value
+//   an import         always after a preview: it brings in the kinds left ticked there, in full (pmsimport.js writes them,
+//                     as the connection). Only when a member starts one; one a server restart cut short is gone on with
+//   what it brought   counted on the ledger each time it is shown, and each import's own report is kept on the connection
 //
 // Who: the member who made a connection. While @PMSImporter sits under a superpower, only administrators; unlink it there
 // and every member may connect their own.
 'use strict';
 const { BORN, idsOf } = require('./born');
 const { PmsError } = require('./guesty');
+const M = require('./pmsmodel');
 const N = Number;
 const INCLUDE = 4230, VOID = 44395, USER = 12274;
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
@@ -55,9 +60,19 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   const tries = new Map();                                   // pairs tried an hour by one member: a wrong pair is not guessed at
   const within = (map, id, most) => { const t = now(), had = (map.get(id) || []).filter(x => t - x < 3600000); if (had.length >= most) return false; if (map.size > 5000) map.clear(); map.set(id, [...had, t]); return true; };
   const looks = new Map();                                   // previews an hour by one member: each costs the PMS a few hundred requests
-  const runs = new Map();                                    // connection id → its preview, in memory only: a preview writes nothing
+  const runs = new Map();                                    // connection id → its preview or its import as far as it has come. A preview is in memory only: it writes nothing
+  const starts = new Map();                                  // imports started an hour by one member
+  const engine = require('./pmsimport')({ pool, q, seal, keys, freeHandle, log, moved });
+  const totalsMemo = new Map();                              // what a connection brought in, counted on the ledger, kept a minute
+  // The member's earlier connections to the same account as this one, removed since: found by the account's blind index, which stays on a removed connection.
+  const kinOf = async (me, at, conn) => at.pmsaccount ? (await q(`SELECT DISTINCT c.id FROM mench.links mine JOIN mench.links a ON a.user_in = mine.user_in AND a.num = mine.num AND a.type = $3 AND ${LIVE('a')} JOIN mench.users c ON c.id = a.user_out AND c.creator = $4
+    WHERE mine.user_in = $1 AND mine.user_out = $2 AND mine.type = $3 AND mine.num IS NOT NULL AND ${LIVE('mine')} AND a.user_out <> $2`, [at.pmsaccount, conn.id, INCLUDE, me.id])).map(r => N(r.id)) : [];
+  const totalsOf = async id => { const had = totalsMemo.get(id); if (had && now() - had.at < 60000) return had.data; const data = await engine.totals(id); if (totalsMemo.size > 500) totalsMemo.clear(); totalsMemo.set(id, { at: now(), data }); return data; };
+  // the kinds, as the ledger names them: the users under @PMSObjects, by the handles they were born with
+  const kindsNamed = async at => at.pmsobjects ? q(`SELECT ${WORD('u')} FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY l.num NULLS LAST, l.id`, [at.pmsobjects, INCLUDE]) : [];
   const adapterFor = u => adapters.find(a => a.born.toLowerCase() === u.born || a.born.toLowerCase() === String(u.handle).toLowerCase()) || null;
   const word = u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '' });
+  const kindBorn = u => Object.keys(M.KINDS).find(k => k.toLowerCase() === u.born) || u.born;
   const WORD = a => `${a}.id, ${a}.handle, ${BORN(a)} AS born, ${a}.name, coalesce(${a}.cover, '') AS cover, split_part(coalesce(${a}.bio, ''), E'\\n', 1) AS about`;
 
   // The users this file reads by the handles they were born with: { handle in lower case: id }. Empty until registry.js has written them.
@@ -110,11 +125,18 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     const at = await ids();
     if (!at.pmsimporter || !at.pmsapps) return { ok: true, ready: false, allowed: false, pmss: [], connections: [] };
     const all = await pmss(at), may = await allowed(me, at), mine = may ? await connectionsOf(me, at, all) : [];
-    const accounts = new Map();
-    for (const c of mine) { const a = at.pmsaccount ? await openOf(q, c, at.pmsaccount) : null; accounts.set(c.id, a ? a.text.split('\n')[1] || '' : ''); }
+    const accounts = new Map(), brought = new Map(), named = mine.length ? await kindsNamed(at) : [];
+    for (const c of mine) {
+      const a = at.pmsaccount ? await openOf(q, c, at.pmsaccount) : null; accounts.set(c.id, a ? a.text.split('\n')[1] || '' : '');
+      const t = await totalsOf(c.id).catch(() => null), last = await engine.lastReport(c.id).catch(() => null), cut = runs.has(c.id) ? null : await engine.marked(c.id).catch(() => null);
+      brought.set(c.id, { totals: t ? { properties: t.properties, people: t.people, reservations: t.reservations,
+          kinds: named.filter(k => t.kinds[kindBorn(k)] > 0).map(k => ({ handle: k.handle, name: k.name || k.handle, cover: k.cover || '', n: t.kinds[kindBorn(k)], opens: (M.KINDS[kindBorn(k)] || {}).as === 'object' })) } : null,
+        last: last && last.data ? { at: last.time, state: last.data.state, made: last.data.made || 0, changed: last.data.changed || 0, same: last.data.same || 0, failed: last.data.failed || 0, chains: last.data.chains || 0 } : null,
+        cut: !!cut });
+    }
     return { ok: true, ready: true, allowed: may, signedIn: !!me, gated: await gated(at.pmsimporter),
       pmss: all.map(p => ({ handle: p.handle, name: p.name, cover: p.cover, about: p.about, connectable: !!p.adapter, where: p.where, asks: p.asks.map(a => ({ handle: a.handle, name: a.name, cover: a.cover, about: a.about, secret: a.secret })) })),
-      connections: mine.map(c => ({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: accounts.get(c.id) || '', pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, run: brief(runs.get(c.id)) })) };
+      connections: mine.map(c => ({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: accounts.get(c.id) || '', pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, run: brief(runs.get(c.id)), ...brought.get(c.id) })) };
   }
 
   // Connect: the pair is tried with the PMS, and only when it is accepted is the connection written, with the pair sealed.
@@ -201,7 +223,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   async function remove(site, me, body) {
     const { at, conn } = await mine(me, body.connection);
     const r = runs.get(conn.id);
-    if (r && r.state === 'running') throw new Say('Wait for its preview to finish first');
+    if (r && r.state === 'running') throw new Say(r.what === 'import' ? 'Stop its import first' : 'Wait for its preview to finish first');
     if (body.confirmed !== true) throw new Say('Removing a connection has to be confirmed');
     const places = [at.pmsaccesstoken, at.pmsconnections, ...(conn.pms ? [conn.pms.id] : [])];
     const voided = await write(async run => {
@@ -217,33 +239,44 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   }
 
   /* ---------- the preview ---------- */
-  const brief = r => r ? { what: r.what, state: r.state, started: r.started, finished: r.finished || null, done: r.kinds.filter(k => k.state !== 'waiting' && k.state !== 'reading').length, of: r.kinds.length, requests: r.requests, error: r.error || '' } : null;
+  const brief = r => r ? { what: r.what, state: r.state, started: r.started, finished: r.finished || null, done: r.kinds.filter(k => k.state !== 'waiting' && k.state !== 'reading').length, of: r.kinds.length, requests: r.requests, chains: r.chains || 0,
+    stopping: !!r.stop && r.state === 'running' || undefined, again: r.again || undefined, error: r.error || '' } : null;
   const NOT = { refused: 'Not offered to this account', missing: 'This account has no such list', busy: 'The PMS kept refusing for being asked too often', network: 'The PMS did not answer', pair: 'The PMS no longer accepts this connection' };
   async function preview(site, me, body) {
     const { at, conn } = await mine(me, body.connection);
     if (!conn.pms || !conn.pms.adapter) throw new Say('This connection\'s PMS cannot be asked yet');
     const had = runs.get(conn.id);
-    if (had && had.state === 'running') return { ok: true, connection: conn.handle, run: brief(had) };
+    if (had && had.state === 'running') { if (had.what === 'import') throw new Say('An import is under way. A preview can follow it'); return { ok: true, connection: conn.handle, run: brief(had) }; }
     if (!within(looks, me.id, 8)) throw new Say('That is a lot of previews in one hour. Try again a little later');
     // the kinds, as the ledger names them: the users under @PMSObjects that the adapter knows how to read, in the adapter's order
-    const named = at.pmsobjects ? await q(`SELECT ${WORD('u')} FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')}`, [at.pmsobjects, INCLUDE]) : [];
-    const kinds = conn.pms.adapter.kinds.map(k => { const u = named.find(x => x.born === k.born.toLowerCase()); return { read: k.read, born: k.born, ...(u ? word(u) : { handle: k.born, name: k.born, cover: '', about: '' }), state: 'waiting', total: null, exact: true, sampled: 0, note: '', fields: [] }; });
+    const named = await kindsNamed(at), ready = (await engine.ids()).ready;
+    // a kind can be imported when the adapter gives it a shape and the ledger holds the model it is written into
+    const kinds = conn.pms.adapter.kinds.map(k => { const u = named.find(x => x.born === k.born.toLowerCase()); return { read: k.read, shape: k.shape, born: k.born, ...(u ? word(u) : { handle: k.born, name: k.born, cover: '', about: '' }), state: 'waiting', total: null, exact: true, sampled: 0, note: '', fields: [],
+      can: !!(ready && k.shape && k.pull && M.KINDS[k.born]), have: 0, est: null }; });
     const run = { what: 'preview', state: 'running', started: new Date(now()).toISOString(), finished: null, by: me.id, connection: conn.handle, requests: 0, limited: 0, error: '', kinds };
     runs.set(conn.id, run);
     (async () => {
       try {
-        const client = await clientOf(site, me, at, conn), account = await conn.pms.adapter.account(client);
+        const client = await clientOf(site, me, at, conn), spent = client.spent(), account = await conn.pms.adapter.account(client), have = await engine.totals(conn.id).catch(() => ({ kinds: {} }));
+        // what an earlier connection to this same account brought in is taken up, not written again: its objects are not new users
+        const elder = {}; for (const id of await kinOf(me, at, conn).catch(() => [])) { const t = await engine.totals(id).catch(() => ({ kinds: {} })); for (const [b, n] of Object.entries(t.kinds)) elder[b] = Math.max(elder[b] || 0, N(n) || 0); }
         for (const k of kinds) {
           k.state = 'reading';
           try {
             const got = await k.read(client, { account });
             Object.assign(k, { state: 'read', total: N(got.total) || 0, exact: got.exact !== false, sampled: (got.sample || []).length, note: got.note || '', fields: coverage(got.sample) });
+            // about what bringing this kind in would write: what the ones read come to, each weighed as the import writes it, for as many as are not there yet
+            if (k.can) {
+              const w = (got.sample || []).map(raw => { try { return engine.weigh(k.born, k.shape(raw, { account })); } catch (e) { return null; } }).filter(x => x && (x.users || x.links)), left = Math.max(0, k.total - (N(have.kinds[k.born]) || 0));
+              k.have = N(have.kinds[k.born]) || 0;
+              k.est = { users: w.length ? Math.round(w.reduce((n, x) => n + x.users, 0) / w.length * Math.max(0, k.total - Math.max(k.have, elder[k.born] || 0))) : 0, posts: 0, links: w.length ? Math.round(w.reduce((n, x) => n + x.links, 0) / w.length * left) : 0 };
+            }
           } catch (e) {
             if (!(e instanceof PmsError)) throw e;
             Object.assign(k, { state: e.kind === 'refused' || e.kind === 'missing' ? 'refused' : 'failed', note: NOT[e.kind] || 'Could not be read' + (e.status ? ' (' + e.status + ')' : '') });
             if (e.kind === 'pair' || e.kind === 'busy') throw e;            // no use going on: the rest would fail the same way
           }
-          Object.assign(run, client.spent());
+          const s = client.spent(); run.requests = s.requests - spent.requests; run.limited = s.limited - spent.limited;
         }
         run.state = 'done';
       } catch (e) {
@@ -258,15 +291,120 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     })();
     return { ok: true, connection: conn.handle, run: brief(run) };
   }
+
+  /* ---------- the import ---------- */
+  // Always after a preview (Shervin, 8 December): what the preview read and the member left ticked is brought in, in full.
+  // body: { connection, kinds: [the handles left ticked] }
+  async function importNow(site, me, body) {
+    const { at, conn } = await mine(me, body.connection);
+    if (!conn.pms || !conn.pms.adapter) throw new Say('This connection\'s PMS cannot be asked yet');
+    const had = runs.get(conn.id);
+    if (had && had.state === 'running') throw new Say(had.what === 'import' ? 'An import is already under way' : 'Wait for the preview to finish first');
+    if (!had || had.what !== 'preview' || had.state !== 'done') throw new Say('Preview first: an import brings in what its preview shows');
+    const ticked = new Set((Array.isArray(body.kinds) ? body.kinds : []).slice(0, 60).map(h => String(h).replace(/^@/, '').toLowerCase()));
+    const picked = had.kinds.filter(k => k.can && k.state === 'read' && ticked.has(k.handle.toLowerCase()));
+    if (!picked.length) throw new Say('Tick at least one thing to import');
+    if (!within(starts, me.id, 20)) throw new Say('That is a lot of imports in one hour. Try again a little later');
+    const run = begin(site, me, at, conn, picked.map(k => ({ born: k.born, handle: k.handle, name: k.name, cover: k.cover, about: k.about, total: k.total, exact: k.exact })), 0);
+    return { ok: true, connection: conn.handle, run: brief(run) };
+  }
+  const NOTE = e => NOT[e.kind] || 'Could not be read' + (e.status ? ' (' + e.status + ')' : '');
+  // Start an import, or take one up again after a restart. The mark of it is kept on the connection until it ends.
+  function begin(site, me, at, conn, kinds, tries) {
+    const order = M.ORDER.filter(b => kinds.some(k => k.born === b));
+    const run = { what: 'import', state: 'running', started: new Date(now()).toISOString(), finished: null, by: me.id, connection: conn.handle, requests: 0, limited: 0, chains: 0, error: '', stop: false, again: tries || 0,
+      kinds: order.map(b => ({ ...kinds.find(k => k.born === b), state: 'waiting', read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, chains: 0, note: '' })) };
+    runs.set(conn.id, run);
+    (async () => {
+      let c = null;
+      try {
+        await engine.mark(site.id, me.id, conn.id, { site: site.id, kinds: run.kinds.map(k => ({ born: k.born, handle: k.handle, name: k.name, cover: k.cover, about: k.about, total: k.total, exact: k.exact })), tries, started: run.started });
+        const all = await pmss(at), client = await clientOf(site, me, at, conn), spent = client.spent(), account = await conn.pms.adapter.account(client), acct = await openOf(q, conn, at.pmsaccount);
+        const wanted = new Set(run.kinds.map(k => k.born));
+        c = await engine.open({ site, me, conn, pmsId: conn.pms.id, account: acct ? acct.text.split('\n')[0] : account.id, others: (await connectionsOf(me, at, all)).map(x => x.id), kin: await kinOf(me, at, conn), state: run, wanted });
+        const ctx = { account, custom: wanted.has('ListingCustomFields') };
+        for (const row of run.kinds) {
+          const kind = conn.pms.adapter.kinds.find(k => k.born === row.born);
+          if (run.stop) throw new engine.Stop();
+          row.state = 'reading';
+          try {
+            const pages = (async function* () { for await (const raws of kind.pull(client, ctx)) yield (raws || []).map(raw => { try { return kind.shape(raw, ctx); } catch (e) { row.failed++; return null; } }).filter(Boolean); })();
+            await engine.kind(c, row.born, row, pages);
+            row.state = 'done';
+          } catch (e) {
+            if (e instanceof engine.Stop) throw e;
+            if (e instanceof PmsError) { Object.assign(row, { state: e.kind === 'refused' || e.kind === 'missing' ? 'refused' : 'failed', note: NOTE(e) }); if (e.kind === 'pair' || e.kind === 'busy') throw e; }
+            else { row.state = 'failed'; row.note = 'Stopped on an error. What it wrote stays'; log('[pms] import of connection ' + conn.id + ', ' + row.born + ' stopped: ' + String(e && e.message).slice(0, 160)); }
+          }
+          const s = client.spent(); run.requests = s.requests - spent.requests; run.limited = s.limited - spent.limited; run.chains = c.chains;
+          moved();
+        }
+        run.state = 'done';
+      } catch (e) {
+        if (e instanceof engine.Stop) run.state = 'stopped';
+        else { run.state = 'failed'; run.error = e instanceof Say || e instanceof PmsError ? e.message : 'The import stopped on an error. What it wrote stays';
+          if (!(e instanceof Say) && !(e instanceof PmsError)) log('[pms] import of connection ' + conn.id + ' stopped: ' + String(e && e.message).slice(0, 160)); }
+        for (const k of run.kinds) if (k.state === 'reading') k.state = run.state === 'stopped' ? 'stopped' : 'failed';
+      }
+      run.finished = new Date(now()).toISOString(); if (c) run.chains = c.chains;
+      const sum = key => run.kinds.reduce((n, k) => n + (k[key] || 0), 0);
+      const told = { state: run.state, by: me.id, started: run.started, finished: run.finished, requests: run.requests, chains: run.chains, made: sum('made'), matched: sum('matched'), changed: sum('changed'), same: sum('same'), failed: sum('failed'), gone: sum('gone'),
+        kinds: run.kinds.map(k => ({ born: k.born, state: k.state, read: k.read, made: k.made, matched: k.matched, changed: k.changed, same: k.same, failed: k.failed, gone: k.gone, chains: k.chains, note: k.note || undefined })) };
+      totalsMemo.delete(conn.id);
+      try { await engine.mark(site.id, me.id, conn.id, null); await engine.report(site.id, conn.id, told); } catch (e) { log('[pms] the report of an import of connection ' + conn.id + ' was not written: ' + String(e && e.message).slice(0, 160)); }
+      try { run.totals = await totalsOf(conn.id); } catch (e) { run.totals = null; }
+      moved();
+      log('[pms] import of connection ' + conn.id + ' by member ' + me.id + ' ' + run.state + ' after ' + run.requests + ' requests and ' + run.chains + ' chains: ' + run.kinds.map(k => k.born + ' ' + k.state + ' read ' + k.read + ', new ' + k.made + ', matched ' + k.matched + ', changed ' + k.changed + ', same ' + k.same + (k.failed ? ', failed ' + k.failed : '')).join('; '));
+    })();
+    return run;
+  }
+  // Stop an import where it stands: it ends after the part it is writing.
+  async function stop(site, me, body) {
+    const { conn } = await mine(me, body.connection), r = runs.get(conn.id);
+    if (!r || r.what !== 'import' || r.state !== 'running') throw new Say('No import is under way');
+    r.stop = true;
+    return { ok: true, connection: conn.handle, run: brief(r) };
+  }
+  // After a restart: an import that was under way goes on by itself, twice at the most. Nothing else ever starts on its own.
+  async function resume() {
+    const at = await ids();
+    if (!at.pmsimporter || !at.pmsconnections) return 0;
+    let n = 0;
+    for (const id of await engine.marks()) {
+      try {
+        const kept = await engine.marked(id);
+        if (!kept || !kept.data || !Array.isArray(kept.data.kinds) || runs.has(id)) continue;
+        if (N(kept.data.tries) >= 2) { log('[pms] the import of connection ' + id + ' was cut short twice: left for its member to start again'); continue; }
+        const me = { id: kept.by }, all = await pmss(at), conn = (await connectionsOf(me, at, all)).find(c => c.id === id);
+        if (!conn || !conn.pms || !conn.pms.adapter || !(await allowed(me, at))) continue;
+        const kinds = kept.data.kinds.filter(k => k && M.KINDS[k.born] && conn.pms.adapter.kinds.some(x => x.born === k.born && x.pull && x.shape));
+        if (!kinds.length) continue;
+        begin({ id: N(kept.data.site) }, me, at, conn, kinds, N(kept.data.tries) + 1); n++;
+        log('[pms] the import of connection ' + id + ' goes on after a restart');
+      } catch (e) { log('[pms] an import was not taken up again: ' + String(e && e.message).slice(0, 160)); }
+    }
+    return n;
+  }
+  // What a connection brought in of one kind, opened for the member it belongs to, thirty at a time.
+  async function objects(site, me, handle, kind, skip) {
+    const { at, conn } = await mine(me, handle), all = await pmss(at), named = await kindsNamed(at);
+    const u = named.find(k => k.handle.toLowerCase() === String(kind || '').replace(/^@/, '').toLowerCase());
+    if (!u) throw new Say('No such kind');
+    const got = await engine.browse(conn.id, (await connectionsOf(me, at, all)).map(c => c.id), kindBorn(u), N(skip) || 0);
+    return { ok: true, connection: conn.handle, kind: { handle: u.handle, name: u.name || u.handle, cover: u.cover || '' }, ...got };
+  }
   // The preview as far as it has come, for the member who owns the connection.
   async function report(site, me, handle) {
     const { conn } = await mine(me, handle), r = runs.get(conn.id);
     if (!r) return { ok: true, connection: conn.handle, run: null, kinds: [] };
-    return { ok: true, connection: conn.handle, name: conn.name, run: brief(r),
-      kinds: r.kinds.map(k => ({ handle: k.handle, name: k.name, cover: k.cover, about: k.about, state: k.state, total: k.total, exact: k.exact, sampled: k.sampled, note: k.note, fields: k.fields })) };
+    const t = r.what === 'import' && r.totals ? { properties: r.totals.properties, people: r.totals.people, reservations: r.totals.reservations } : undefined;
+    return { ok: true, connection: conn.handle, name: conn.name, run: brief(r), totals: t,
+      kinds: r.what === 'import' ? r.kinds.map(k => ({ handle: k.handle, name: k.name, cover: k.cover, about: k.about, state: k.state, total: k.total, exact: k.exact, read: k.read, made: k.made, matched: k.matched, changed: k.changed, same: k.same, failed: k.failed, gone: k.gone, chains: k.chains, note: k.note,
+          opens: (M.KINDS[k.born] || {}).as === 'object' }))
+        : r.kinds.map(k => ({ handle: k.handle, name: k.name, cover: k.cover, about: k.about, state: k.state, total: k.total, exact: k.exact, sampled: k.sampled, note: k.note, fields: k.fields, can: k.can, have: k.have, est: k.est })) };
   }
 
-  return { Refuse, state, connect, remove, preview, report, coverage };
+  return { Refuse, state, connect, remove, preview, report, coverage, importNow, stop, resume, objects };
 };
 module.exports.coverage = coverage;
 module.exports.LISTS = LISTS;

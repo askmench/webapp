@@ -1,0 +1,293 @@
+// The one shape every PMS is brought into (Shervin, 8 December 2026: unify what all PMSs hold, so the same thing is never
+// two users). An adapter (guesty.js) turns what its PMS answers into records of this shape; pmsimport.js writes them.
+// Nothing here is a table: every kind, profile, field and option below is a user on the ledger, written once by
+// registry.js, and found again by the handle it was born with.
+//
+//   a kind       what a record is (@Listings, @Guests, @Reservations): a dynamic user, so whatever is placed under it
+//                takes on its profiles (profiles.js)
+//   a profile    the fields a kind is asked: a user under @DynamicProfiles that lists them in order
+//   a field      a user under @FormSettings with a data type. Its value on one object is the value of the link that
+//                places the object under the field, sealed. A field is one user whatever kind uses it: a listing's
+//                city and a guest's city are the same @PMSCity
+//   a choice     a field whose answers are users (a status, a channel, a tag, an amenity): the object is placed under
+//                the option. Options a PMS brings that the ledger does not hold yet are written as they are met
+//   an object    a user with a random handle and its kind's name, cover and description: what it is called, who it is
+//                and every detail are sealed values, so the ledger says that a guest exists and nothing about them
+'use strict';
+
+const TYPE = { text: 4255, url: 4256, decimal: 4319, time: 4318, date: 43939, phone: 42181, email: 32097, one: 33331, many: 33332 };
+const DYNAMIC_USERS = 42178, PROFILES = 42145, FORM = 42179;
+
+// [key, the handle it is born with, name, cover, data type, what it is]
+const FIELDS = [
+  // the account a connection signs in to: kept on the connection itself
+  ['AccountName', 'PMSAccountName', 'Account Name', '🏢', 'text', 'The name of the account a PMS connection signs in to.'],
+  ['AccountEmail', 'PMSAccountEmail', 'Account Email', '📧', 'email', 'The email address a PMS account is registered with.'],
+  ['AccountCurrency', 'PMSAccountCurrency', 'Account Currency', '💱', 'text', 'The currency a PMS account works in, as a three-letter code.'],
+  ['AccountTimezone', 'PMSAccountTimezone', 'Account Time Zone', '🕒', 'text', 'The time zone a PMS account is set to.'],
+  ['AccountCountry', 'PMSAccountCountry', 'Account Country', '🌍', 'text', 'The country a PMS account\'s company is in.'],
+  // what several kinds share
+  ['Nickname', 'PMSNickname', 'Nickname', '🔖', 'text', 'The short name an operator uses for a listing, a building or a contact inside their PMS.'],
+  ['Address', 'PMSAddress', 'Address', '📍', 'text', 'A full address on one line.'],
+  ['Street', 'PMSStreet', 'Street', '🛣️', 'text', 'The street line of an address.'],
+  ['City', 'PMSCity', 'City', '🏙️', 'text', 'The city of an address.'],
+  ['State', 'PMSState', 'State or Province', '🗺️', 'text', 'The state or province of an address.'],
+  ['PostalCode', 'PMSPostalCode', 'Postal Code', '🔢', 'text', 'The postal or ZIP code of an address.'],
+  ['Country', 'PMSCountry', 'Country', '🌍', 'text', 'The country of an address.'],
+  ['Timezone', 'PMSTimezone', 'Time Zone', '🕒', 'text', 'The time zone a listing or a person is in.'],
+  ['Language', 'PMSLanguage', 'Language', '🗣️', 'text', 'The language a person prefers, or a text is written in.'],
+  ['Currency', 'PMSCurrency', 'Currency', '💱', 'text', 'The currency amounts are in, as a three-letter code.'],
+  ['Picture', 'PMSPicture', 'Picture', '🖼️', 'url', 'The address of the main picture of a listing or a person.'],
+  ['Tags', 'PMSTags', 'Tags', '🏷️', 'text', 'The tags a PMS keeps on a person or a record, separated by commas.'],
+  ['Notes', 'PMSNotes', 'Notes', '🗒️', 'text', 'What an operator wrote down about a person or a record in their PMS.'],
+  ['Active', 'PMSActive', 'Active', '🟢', 'text', 'Whether a listing or a person is active in the PMS: Yes or No.'],
+  ['CreatedAt', 'PMSCreatedAt', 'Created in PMS', '🗓️', 'time', 'When a record was first created in the PMS.'],
+  // a person: guests, owners, team users, contacts and vendors are all asked these
+  ['FullName', 'PMSFullName', 'Full Name', '🪪', 'text', 'A person\'s full name, as the PMS holds it.'],
+  ['FirstName', 'PMSFirstName', 'First Name', '🪪', 'text', 'A person\'s first name.'],
+  ['LastName', 'PMSLastName', 'Last Name', '🪪', 'text', 'A person\'s last name.'],
+  ['Email', 'PMSEmail', 'Email', '📧', 'email', 'A person\'s main email address in a PMS. Sealed, with a blind index so the same person is found again.'],
+  ['OtherEmails', 'PMSOtherEmails', 'Other Emails', '📨', 'text', 'The other email addresses a PMS holds for a person.'],
+  ['Phone', 'PMSPhone', 'Phone', '📞', 'phone', 'A person\'s main phone number in a PMS. Sealed, with a blind index so the same person is found again.'],
+  ['OtherPhones', 'PMSOtherPhones', 'Other Phones', '☎️', 'text', 'The other phone numbers a PMS holds for a person.'],
+  ['Company', 'PMSCompany', 'Company', '🏢', 'text', 'The company a person works for or stands for.'],
+  ['JobTitle', 'PMSJobTitle', 'Job Title', '💼', 'text', 'A person\'s role or title at their company.'],
+  ['Birthday', 'PMSBirthday', 'Birthday', '🎂', 'date', 'A person\'s date of birth, where the PMS holds it.'],
+  ['Nationality', 'PMSNationality', 'Nationality', '🛂', 'text', 'A person\'s nationality, where the PMS holds it.'],
+  ['PreferredContact', 'PMSPreferredContact', 'Preferred Contact Method', '📬', 'text', 'How a person asked to be reached.'],
+  // a guest
+  ['Hometown', 'PMSHometown', 'Hometown', '🏡', 'text', 'Where a guest says they are from.'],
+  ['Gender', 'PMSGender', 'Gender', '⚧️', 'text', 'A guest\'s gender, where the PMS holds it.'],
+  ['MaritalStatus', 'PMSMaritalStatus', 'Marital Status', '💍', 'text', 'A guest\'s marital status, where the PMS holds it.'],
+  ['Kids', 'PMSKids', 'Kids', '🧒', 'decimal', 'How many children a guest has, where the PMS holds it.'],
+  ['GoodToKnow', 'PMSGoodToKnow', 'Good to Know', '💡', 'text', 'What a host should keep in mind about a guest.'],
+  ['Allergies', 'PMSAllergies', 'Allergies', '🤧', 'text', 'The allergies a guest told their host about.'],
+  ['DietaryPreferences', 'PMSDietaryPreferences', 'Dietary Preferences', '🥗', 'text', 'What a guest eats and does not eat.'],
+  ['Interests', 'PMSInterests', 'Interests', '🎯', 'text', 'What a guest likes to do.'],
+  ['ReturningGuest', 'PMSReturningGuest', 'Returning Guest', '🔁', 'text', 'Whether a guest has stayed before: Yes or No.'],
+  ['MarketingConsent', 'PMSMarketingConsent', 'Marketing Consent', '📣', 'text', 'Whether a guest agreed to receive marketing: Yes or No.'],
+  ['LastCommunication', 'PMSLastCommunication', 'Last Communication', '💬', 'time', 'When a guest and the host last wrote to each other.'],
+  ['ChannelProfile', 'PMSChannelProfile', 'Channel Profile', '🔗', 'url', 'A guest\'s profile page on the booking site they came through.'],
+  // an owner
+  ['BusinessName', 'PMSBusinessName', 'Business Name', '🏛️', 'text', 'The business an owner holds their properties through.'],
+  ['BusinessType', 'PMSBusinessType', 'Business Type', '🏛️', 'text', 'What kind of business an owner is: a person, a company and so on.'],
+  // a listing
+  ['Title', 'PMSTitle', 'Title', '🏠', 'text', 'The public title of a listing or a building, as guests read it.'],
+  ['Listed', 'PMSListed', 'Listed', '📢', 'text', 'Whether a listing is published to guests: Yes or No.'],
+  ['Latitude', 'PMSLatitude', 'Latitude', '🧭', 'decimal', 'The latitude of a listing.'],
+  ['Longitude', 'PMSLongitude', 'Longitude', '🧭', 'decimal', 'The longitude of a listing.'],
+  ['Accommodates', 'PMSAccommodates', 'Accommodates', '👥', 'decimal', 'How many guests a listing sleeps.'],
+  ['Bedrooms', 'PMSBedrooms', 'Bedrooms', '🛏️', 'decimal', 'How many bedrooms a listing has.'],
+  ['Beds', 'PMSBeds', 'Beds', '🛌', 'decimal', 'How many beds a listing has.'],
+  ['Bathrooms', 'PMSBathrooms', 'Bathrooms', '🚿', 'decimal', 'How many bathrooms a listing has.'],
+  ['Area', 'PMSArea', 'Area (sq ft)', '📐', 'decimal', 'The size of a listing in square feet.'],
+  ['CheckInTime', 'PMSCheckInTime', 'Check-in Time', '🕓', 'text', 'The time of day guests may arrive at a listing.'],
+  ['CheckOutTime', 'PMSCheckOutTime', 'Check-out Time', '🕚', 'text', 'The time of day guests must leave a listing.'],
+  ['Summary', 'PMSSummary', 'Summary', '📝', 'text', 'The opening description of a listing.'],
+  ['Space', 'PMSSpace', 'The Space', '🛋️', 'text', 'The description of a listing\'s rooms and layout.'],
+  ['GuestAccess', 'PMSGuestAccess', 'Guest Access', '🚪', 'text', 'Which parts of a property guests may use.'],
+  ['Neighborhood', 'PMSNeighborhood', 'Neighborhood', '🏘️', 'text', 'The description of the area around a listing.'],
+  ['Transit', 'PMSTransit', 'Getting Around', '🚌', 'text', 'How guests get to and around a listing.'],
+  ['ListingNotes', 'PMSListingNotes', 'Other Things to Note', '📌', 'text', 'What else guests are told about a listing.'],
+  ['HouseRules', 'PMSHouseRules', 'House Rules', '📜', 'text', 'The rules guests agree to at a listing.'],
+  ['GuestInteraction', 'PMSGuestInteraction', 'Interaction with Guests', '🤝', 'text', 'How much the host is around during a stay.'],
+  ['CheckInInstructions', 'PMSCheckInInstructions', 'Check-in Instructions', '🗝️', 'text', 'How a guest gets into a listing.'],
+  ['CleaningInstructions', 'PMSCleaningInstructions', 'Cleaning Instructions', '🧹', 'text', 'What the cleaners of a listing are told.'],
+  ['BasePrice', 'PMSBasePrice', 'Base Price', '💵', 'decimal', 'The nightly price a listing starts from, before any pricing tool changes it.'],
+  ['WeekendPrice', 'PMSWeekendPrice', 'Weekend Base Price', '💵', 'decimal', 'The nightly price a listing starts from on weekends.'],
+  ['CleaningFee', 'PMSCleaningFee', 'Cleaning Fee', '🧼', 'decimal', 'The cleaning fee a listing charges a stay.'],
+  ['SecurityDeposit', 'PMSSecurityDeposit', 'Security Deposit', '🔒', 'decimal', 'The security deposit a listing asks for.'],
+  ['ExtraPersonFee', 'PMSExtraPersonFee', 'Extra Person Fee', '➕', 'decimal', 'The nightly fee for each guest beyond those included.'],
+  ['GuestsIncluded', 'PMSGuestsIncluded', 'Guests Included', '👥', 'decimal', 'How many guests the nightly price covers.'],
+  ['WeeklyFactor', 'PMSWeeklyFactor', 'Weekly Price Factor', '📉', 'decimal', 'What a week\'s stay is multiplied by: 0.9 is 10% off.'],
+  ['MonthlyFactor', 'PMSMonthlyFactor', 'Monthly Price Factor', '📉', 'decimal', 'What a month\'s stay is multiplied by: 0.8 is 20% off.'],
+  ['MinNights', 'PMSMinNights', 'Minimum Nights', '🌙', 'decimal', 'The shortest stay a listing takes.'],
+  ['MaxNights', 'PMSMaxNights', 'Maximum Nights', '🌙', 'decimal', 'The longest stay a listing takes.'],
+  ['CancellationPolicy', 'PMSCancellationPolicy', 'Cancellation Policy', '↩️', 'text', 'The cancellation policy of a listing.'],
+  ['Pictures', 'PMSPictures', 'Pictures', '🖼️', 'text', 'The addresses of a listing\'s pictures, one a line, in order.'],
+  ['AirbnbLink', 'PMSAirbnbLink', 'Airbnb Link', '🔗', 'url', 'A listing\'s page on Airbnb.'],
+  ['BookingLink', 'PMSBookingLink', 'Booking.com Link', '🔗', 'text', 'A listing\'s page on Booking.com, or its id there.'],
+  ['VrboLink', 'PMSVrboLink', 'Vrbo Link', '🔗', 'url', 'A listing\'s page on Vrbo.'],
+  // a reservation
+  ['ConfirmationCode', 'PMSConfirmationCode', 'Confirmation Code', '🎫', 'text', 'The code a booking is known by to the guest and the channel.'],
+  ['Source', 'PMSSource', 'Source', '🧭', 'text', 'Where a booking came from, in the PMS\'s own words.'],
+  ['CheckIn', 'PMSCheckIn', 'Check-in', '🛬', 'time', 'The moment a stay begins.'],
+  ['CheckOut', 'PMSCheckOut', 'Check-out', '🛫', 'time', 'The moment a stay ends.'],
+  ['CheckInDate', 'PMSCheckInDate', 'Check-in Date', '🛬', 'date', 'The day a stay begins, at the listing.'],
+  ['CheckOutDate', 'PMSCheckOutDate', 'Check-out Date', '🛫', 'date', 'The day a stay ends, at the listing.'],
+  ['Nights', 'PMSNights', 'Nights', '🌙', 'decimal', 'How many nights a stay lasts.'],
+  ['GuestsCount', 'PMSGuestsCount', 'Guests', '👥', 'decimal', 'How many guests a booking is for.'],
+  ['Adults', 'PMSAdults', 'Adults', '🧑', 'decimal', 'How many adults a booking is for.'],
+  ['Children', 'PMSChildren', 'Children', '🧒', 'decimal', 'How many children a booking is for.'],
+  ['Infants', 'PMSInfants', 'Infants', '👶', 'decimal', 'How many infants a booking is for.'],
+  ['Pets', 'PMSPets', 'Pets', '🐾', 'decimal', 'How many pets a booking is for.'],
+  ['GuestName', 'PMSGuestName', 'Guest Name', '🪪', 'text', 'The name a booking was made under.'],
+  ['BookedAt', 'PMSBookedAt', 'Booked', '🗓️', 'time', 'When a booking was made.'],
+  ['ConfirmedAt', 'PMSConfirmedAt', 'Confirmed', '✅', 'time', 'When a booking was confirmed.'],
+  ['CanceledAt', 'PMSCanceledAt', 'Canceled', '🚫', 'time', 'When a booking was canceled.'],
+  ['CancellationReason', 'PMSCancellationReason', 'Cancellation Reason', '🚫', 'text', 'Why a booking was canceled.'],
+  ['CanceledBy', 'PMSCanceledBy', 'Canceled By', '🚫', 'text', 'Who canceled a booking: the guest, the host or the channel.'],
+  ['PlannedArrival', 'PMSPlannedArrival', 'Planned Arrival', '🕓', 'text', 'The time of day a guest said they will arrive.'],
+  ['PlannedDeparture', 'PMSPlannedDeparture', 'Planned Departure', '🕚', 'text', 'The time of day a guest said they will leave.'],
+  ['GuestNotes', 'PMSGuestNotes', 'Guest Notes', '🗒️', 'text', 'The notes kept on a booking about its guest.'],
+  ['CleaningNotes', 'PMSCleaningNotes', 'Cleaning Notes', '🧹', 'text', 'The notes kept on a booking for the cleaners.'],
+  ['OtherNotes', 'PMSOtherNotes', 'Other Notes', '🗒️', 'text', 'The other notes kept on a booking.'],
+  ['SpecialRequests', 'PMSSpecialRequests', 'Special Requests', '🙋', 'text', 'What a guest asked for when they booked.'],
+  ['KeyCode', 'PMSKeyCode', 'Key Code', '🗝️', 'text', 'The door or lockbox code given for a stay.'],
+  ['AccommodationFare', 'PMSAccommodationFare', 'Accommodation Fare', '💵', 'decimal', 'What the nights of a stay cost, before fees and taxes.'],
+  ['CleaningFare', 'PMSCleaningFare', 'Cleaning Fare', '🧼', 'decimal', 'The cleaning fee charged on a booking.'],
+  ['Subtotal', 'PMSSubtotal', 'Subtotal', '🧮', 'decimal', 'The fare and fees of a booking, before taxes.'],
+  ['TotalTaxes', 'PMSTotalTaxes', 'Total Taxes', '🧾', 'decimal', 'The taxes charged on a booking.'],
+  ['TotalFees', 'PMSTotalFees', 'Total Fees', '🧾', 'decimal', 'The fees charged on a booking.'],
+  ['HostServiceFee', 'PMSHostServiceFee', 'Host Service Fee', '🏦', 'decimal', 'What the channel keeps from the host on a booking.'],
+  ['HostPayout', 'PMSHostPayout', 'Host Payout', '💰', 'decimal', 'What a booking pays out to the host.'],
+  ['TotalPaid', 'PMSTotalPaid', 'Total Paid', '💳', 'decimal', 'What the guest has paid on a booking so far.'],
+  ['TotalRefunded', 'PMSTotalRefunded', 'Total Refunded', '↩️', 'decimal', 'What was refunded to the guest on a booking.'],
+  ['BalanceDue', 'PMSBalanceDue', 'Balance Due', '⚖️', 'decimal', 'What the guest still owes on a booking.'],
+  ['FullyPaid', 'PMSFullyPaid', 'Fully Paid', '✅', 'text', 'Whether a booking is paid in full: Yes or No.'],
+  ['Commission', 'PMSCommission', 'Commission', '🏷️', 'decimal', 'The management commission on a booking.'],
+  ['OwnerRevenue', 'PMSOwnerRevenue', 'Owner Revenue', '🔑', 'decimal', 'What a booking earns the owner of the property.'],
+  ['NetIncome', 'PMSNetIncome', 'Net Income', '📈', 'decimal', 'What a booking nets after channel fees and taxes.'],
+  // a task kept in a PMS
+  ['TaskTitle', 'PMSTaskTitle', 'Task Title', '✅', 'text', 'What a task in a PMS asks for.'],
+  ['TaskStatus', 'PMSTaskStatus', 'Task Status', '🚦', 'text', 'Where a task in a PMS stands: pending, confirmed, in progress, completed or canceled.'],
+  ['TaskType', 'PMSTaskType', 'Task Type', '🧰', 'text', 'What kind of work a task in a PMS is: cleaning, maintenance and so on.'],
+  ['TaskNumber', 'PMSTaskNumber', 'Task Number', '🔢', 'text', 'The short number a PMS gives a task.'],
+  ['ScheduledFor', 'PMSScheduledFor', 'Scheduled For', '🗓️', 'time', 'When a task is due to start.'],
+  ['EndTime', 'PMSEndTime', 'End Time', '🏁', 'time', 'When a task is due to end.'],
+  ['CanStartAfter', 'PMSCanStartAfter', 'Can Start After', '⏳', 'time', 'The earliest a task may start.'],
+  ['MustFinishBefore', 'PMSMustFinishBefore', 'Must Finish Before', '⌛', 'time', 'The latest a task may finish.']
+];
+
+// A choice: [key, handle, name, cover, one or many, what it is, { prefix of a new option's handle, its cover, what a new option is, the options it starts with }].
+// `born` marks one that was on the ledger already (a kind the preview lists): it is placed, not written.
+const CHOICES = [
+  ['ListingType', 'PMSListingType', 'Listing Type', '🏠', 'one', 'How a listing is built: one unit, a property of several units, or one of those units.',
+    { prefix: 'ListingType', cover: '🏠', about: 'A way a listing is built.', options: [
+      ['Single Unit', 'PMSListingTypeSingle', '🏠', 'A listing that is one place to stay.'],
+      ['Multi-Unit', 'PMSListingTypeMulti', '🏢', 'A listing that stands for several like units, sold as one type.'],
+      ['Sub-Unit', 'PMSListingTypeSub', '🚪', 'One of the units of a multi-unit listing.']] }],
+  ['PropertyType', 'PMSPropertyType', 'Property Type', '🏘️', 'one', 'What kind of property a listing is: an apartment, a house, a cabin.',
+    { prefix: 'PropertyType', cover: '🏘️', about: 'A kind of property a listing can be.', options: [] }],
+  ['RoomType', 'PMSRoomType', 'Room Type', '🚪', 'one', 'How much of a property a guest gets: the whole place, a private room, a shared room.',
+    { prefix: 'RoomType', cover: '🚪', about: 'How much of a property a guest gets.', options: [] }],
+  ['ReservationStatus', 'PMSReservationStatus', 'Reservation Status', '🚦', 'one', 'Where a booking stands, from an inquiry to a finished stay.',
+    { prefix: 'Reservation', cover: '🚦', about: 'A state a booking can be in.', options: [
+      ['Inquiry', 'PMSReservationInquiry', '❓', 'A guest asked about a stay and has not booked.'],
+      ['Reserved', 'PMSReservationReserved', '⏳', 'The dates are held for a guest who has not confirmed yet.'],
+      ['Awaiting Payment', 'PMSReservationAwaitingPayment', '💳', 'The booking waits for the guest to pay.'],
+      ['Confirmed', 'PMSReservationConfirmed', '✅', 'The booking is confirmed.'],
+      ['Checked In', 'PMSReservationCheckedIn', '🛬', 'The guest has arrived.'],
+      ['Checked Out', 'PMSReservationCheckedOut', '🛫', 'The guest has left.'],
+      ['Completed', 'PMSReservationCompleted', '🏁', 'The stay is over and closed.'],
+      ['Canceled', 'PMSReservationCanceled', '🚫', 'The booking was canceled.'],
+      ['Declined', 'PMSReservationDeclined', '🙅', 'The host declined the request.'],
+      ['Expired', 'PMSReservationExpired', '⌛', 'The request ran out before it was answered or paid.'],
+      ['Closed', 'PMSReservationClosed', '📁', 'The inquiry was closed without a booking.'],
+      ['Alteration', 'PMSReservationAlteration', '✏️', 'A change to the booking has been asked for.']] }],
+  ['ListingTags', 'ListingTags', '', '', 'many', '', { born: true, prefix: 'Tag', cover: '🏷️', about: 'A tag an operator groups listings by in their PMS.', options: [] }],
+  ['Amenities', 'Amenities', '', '', 'many', '', { born: true, prefix: 'Amenity', cover: '🛁', about: 'Something a listing offers its guests.', options: [] }],
+  ['Channels', 'Channels', '', '', 'many', '', { born: true, prefix: 'Channel', cover: '🔀', about: 'A way bookings reach a PMS.', holds: [19976, 30372, 30373, 34152], options: [
+    ['Direct', 'PMSChannelDirect', '🤝', 'Bookings made with the operator directly: by phone, by email or on their own website.'],
+    ['Manual', 'PMSChannelManual', '✍️', 'Bookings an operator entered by hand in their PMS.']] }]
+];
+
+const PERSON = ['FullName', 'FirstName', 'LastName', 'Nickname', 'Email', 'OtherEmails', 'Phone', 'OtherPhones', 'Company', 'JobTitle', 'Address', 'City', 'State', 'PostalCode', 'Country', 'Language', 'Timezone',
+  'Picture', 'Birthday', 'Nationality', 'PreferredContact', 'Tags', 'Notes', 'Active', 'CreatedAt'];
+// [the handle it is born with, name, cover, what it is, its fields in order]
+const PROFILE_LIST = [
+  ['PMSAccountProfile', 'PMS Account Profile', '🏢', 'What a PMS connection holds about the account it signs in to.', ['AccountName', 'AccountEmail', 'AccountCurrency', 'AccountTimezone', 'AccountCountry']],
+  ['PMSPersonProfile', 'PMS Person Profile', '🪪', 'What a PMS holds about a person, whatever their part: guest, owner, team member, contact or vendor.', PERSON],
+  ['PMSGuestProfile', 'PMS Guest Profile', '🧳', 'What a PMS holds about a guest besides who they are.',
+    ['Hometown', 'Gender', 'MaritalStatus', 'Kids', 'GoodToKnow', 'Allergies', 'DietaryPreferences', 'Interests', 'ReturningGuest', 'MarketingConsent', 'LastCommunication', 'ChannelProfile']],
+  ['PMSOwnerProfile', 'PMS Owner Profile', '🔑', 'What a PMS holds about an owner besides who they are.', ['BusinessName', 'BusinessType']],
+  ['PMSListingProfile', 'PMS Listing Profile', '🏠', 'What a PMS holds about a listing: what it is, where it is, what it says to guests and what it charges.',
+    ['Title', 'Nickname', 'ListingType', 'PropertyType', 'RoomType', 'Active', 'Listed', 'Address', 'Street', 'City', 'State', 'PostalCode', 'Country', 'Latitude', 'Longitude', 'Timezone', 'Accommodates', 'Bedrooms', 'Beds', 'Bathrooms', 'Area',
+      'CheckInTime', 'CheckOutTime', 'Summary', 'Space', 'GuestAccess', 'Neighborhood', 'Transit', 'ListingNotes', 'HouseRules', 'GuestInteraction', 'CheckInInstructions', 'CleaningInstructions', 'BasePrice', 'WeekendPrice', 'Currency',
+      'CleaningFee', 'SecurityDeposit', 'ExtraPersonFee', 'GuestsIncluded', 'WeeklyFactor', 'MonthlyFactor', 'MinNights', 'MaxNights', 'CancellationPolicy', 'Picture', 'Pictures', 'AirbnbLink', 'BookingLink', 'VrboLink',
+      'ListingTags', 'Amenities', 'Channels', 'CreatedAt']],
+  ['PMSComplexProfile', 'PMS Complex Profile', '🏬', 'What a PMS holds about a building or a group of listings.', ['Title', 'Nickname', 'Tags']],
+  ['PMSReservationProfile', 'PMS Reservation Profile', '🗓️', 'What a PMS holds about a booking: when, for whom, where it stands and what it is worth.',
+    ['ConfirmationCode', 'ReservationStatus', 'Channels', 'Source', 'GuestName', 'CheckInDate', 'CheckOutDate', 'CheckIn', 'CheckOut', 'Nights', 'GuestsCount', 'Adults', 'Children', 'Infants', 'Pets', 'BookedAt', 'ConfirmedAt',
+      'CanceledAt', 'CancellationReason', 'CanceledBy', 'PlannedArrival', 'PlannedDeparture', 'GuestNotes', 'CleaningNotes', 'OtherNotes', 'SpecialRequests', 'KeyCode', 'Currency', 'AccommodationFare', 'CleaningFare', 'Subtotal',
+      'TotalTaxes', 'TotalFees', 'HostServiceFee', 'HostPayout', 'TotalPaid', 'TotalRefunded', 'BalanceDue', 'FullyPaid', 'Commission', 'OwnerRevenue', 'NetIncome']],
+  ['PMSTaskProfile', 'PMS Task Profile', '✅', 'What a PMS holds about a task: what it asks for, where it stands and when it is due.',
+    ['TaskTitle', 'TaskStatus', 'TaskType', 'TaskNumber', 'ScheduledFor', 'EndTime', 'CanStartAfter', 'MustFinishBefore']]
+];
+
+// What each kind is on the ledger. `as`: an object (an opaque user), an option (a named user under a choice), a field
+// (a named user that is itself a field), or self (values on the connection). `rel`: what an object is placed under, by
+// the kind of the other one; `over` turns it around (a complex holds its listings). `title` and `sub`: the fields an
+// object is called by where its owner reads it.
+const KINDS = {
+  PMSAccount: { as: 'self', profiles: ['PMSAccountProfile'], title: ['AccountName'] },
+  ListingCustomFields: { as: 'field', prefix: 'CustomField', cover: '🧩', about: 'A field an operator added in their PMS.' },
+  ListingTags: { as: 'option', choice: 'ListingTags' },
+  Amenities: { as: 'option', choice: 'Amenities' },
+  Channels: { as: 'option', choice: 'Channels' },
+  HomeOwners: { as: 'object', one: 'Home Owner', people: true, group: 'people', profiles: ['PMSPersonProfile', 'PMSOwnerProfile'], title: ['FullName', 'BusinessName', 'Email'], sub: ['Email', 'Phone'],
+    about: 'An owner of a property a PMS manages. Who they are is sealed: it opens for the connection that brought them in.' },
+  TeamUsers: { as: 'object', one: 'Team User', people: true, group: 'people', profiles: ['PMSPersonProfile'], title: ['FullName', 'Email'], sub: ['JobTitle', 'Email'],
+    about: 'A person who works in a PMS account. Who they are is sealed: it opens for the connection that brought them in.' },
+  PhoneBook: { as: 'object', one: 'Contact', people: true, group: 'people', profiles: ['PMSPersonProfile'], title: ['FullName', 'Company', 'Email'], sub: ['Company', 'Phone'],
+    about: 'A contact a PMS account keeps. Who they are is sealed: it opens for the connection that brought them in.' },
+  Vendors: { as: 'object', one: 'Vendor', people: true, group: 'people', profiles: ['PMSPersonProfile'], title: ['Company', 'FullName', 'Email'], sub: ['FullName', 'Phone'],
+    about: 'An outside service provider of a PMS account. Who they are is sealed: it opens for the connection that brought them in.' },
+  Listings: { as: 'object', one: 'Listing', group: 'properties', profiles: ['PMSListingProfile'], title: ['Nickname', 'Title'], sub: ['City', 'Title'], custom: true,
+    rel: { HomeOwners: {}, Listings: {} },
+    about: 'A property a PMS holds. What it is called, where it is and everything else about it are sealed: they open for the connection that brought it in.' },
+  Complexes: { as: 'object', one: 'Complex', profiles: ['PMSComplexProfile'], title: ['Title', 'Nickname'], sub: ['Nickname'], rel: { Listings: { over: true } },
+    about: 'A building or a group of listings in a PMS. Its name is sealed: it opens for the connection that brought it in.' },
+  Guests: { as: 'object', one: 'Guest', people: true, group: 'people', profiles: ['PMSPersonProfile', 'PMSGuestProfile'], title: ['FullName', 'Email', 'Phone'], sub: ['Email', 'Phone'],
+    about: 'A guest in a PMS. Who they are is sealed: it opens for the connection that brought them in.' },
+  Reservations: { as: 'object', one: 'Reservation', group: 'reservations', profiles: ['PMSReservationProfile'], title: ['ConfirmationCode', 'GuestName'], sub: ['GuestName', 'CheckInDate', 'CheckOutDate'], custom: true,
+    rel: { Listings: {}, Guests: {} },
+    about: 'A booking in a PMS. Its guest, its dates and its money are sealed: they open for the connection that brought it in.' },
+  PMSTasks: { as: 'object', one: 'PMS Task', profiles: ['PMSTaskProfile'], title: ['TaskTitle'], sub: ['TaskStatus', 'ScheduledFor'], rel: { Listings: {}, Reservations: {}, TeamUsers: {} },
+    about: 'A task kept in a PMS. What it asks for is sealed: it opens for the connection that brought it in.' }
+};
+// the order kinds are written in: what others point at comes first
+const ORDER = ['PMSAccount', 'ListingCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'Complexes', 'Guests', 'Reservations', 'PMSTasks'];
+// lists and buttons the import itself needs: [handle, name, cover, what it is, its place under @PMSImporter]
+const OWN = [
+  ['PMSImport', 'Import', 'far fa-cloud-arrow-down', 'Bring in what is ticked in a preview, in full. What is there already is left as it is, and only what changed is written.', 8],
+  ['PMSStop', 'Stop Import', 'far fa-circle-stop', 'Stop an import where it stands. What it wrote stays, and the next import goes on from there.', 9],
+  ['PMSRunning', 'PMS Running', 'far fa-spinner', 'An import that is under way: kept on the connection until it ends, so a server that restarts goes on with it.', 10],
+  ['PMSImportReports', 'PMS Import Reports', 'far fa-clipboard-list', 'What each import of a connection brought in: kept on the connection, sealed, newest last.', 11]
+];
+
+const fieldOf = new Map(FIELDS.map(f => [f[0], { key: f[0], handle: f[1], name: f[2], cover: f[3], type: f[4], about: f[5] }]));
+const choiceOf = new Map(CHOICES.map(c => [c[0], { key: c[0], handle: c[1], name: c[2], cover: c[3], many: c[4] === 'many', about: c[5], ...c[6] }]));
+const profileOf = new Map(PROFILE_LIST.map(p => [p[0], { handle: p[0], name: p[1], cover: p[2], about: p[3], fields: p[4] }]));
+// every field and choice a kind's profiles list, in order, once
+const keysOf = kind => { const k = KINDS[kind], seen = new Set(), out = []; for (const p of (k && k.profiles) || []) for (const key of profileOf.get(p).fields) if (!seen.has(key)) { seen.add(key); out.push(key); } return out; };
+
+// What registry.js writes, once: { users: [{ handle, name, cover, bio, under: [[parent, place]] }], place: [[parent, child, place]] }.
+// A parent or a child is a handle (as it was born) or an id.
+function ledger() {
+  const users = [], place = [], seenField = new Map();
+  for (const [handle, name, cover, bio, num] of OWN) users.push({ handle, name, cover, bio, under: [['PMSImporter', num]] });
+  // each field is placed under the first profile that lists it when it is written, and under the others afterwards
+  PROFILE_LIST.forEach(([handle, name, cover, bio, keys], i) => {
+    users.push({ handle, name, cover, bio, under: [[PROFILES, 900 + i]] });
+    keys.forEach((key, n) => { const list = seenField.get(key) || []; list.push([handle, n + 1]); seenField.set(key, list); });
+  });
+  for (const f of fieldOf.values()) users.push({ handle: f.handle, name: f.name, cover: f.cover, bio: f.about, under: [...(seenField.get(f.key) || []), [FORM], [TYPE[f.type]]] });
+  for (const c of choiceOf.values()) {
+    const spots = seenField.get(c.key) || [];
+    if (c.born) { for (const [p, n] of spots) place.push([p, c.handle, n]); place.push([FORM, c.handle], [c.many ? TYPE.many : TYPE.one, c.handle]); }
+    else users.push({ handle: c.handle, name: c.name, cover: c.cover, bio: c.about, under: [...spots, [FORM], [c.many ? TYPE.many : TYPE.one]] });
+    (c.options || []).forEach(([name, handle, cover, bio], n) => users.push({ handle, name, cover, bio, under: [[c.handle, n + 1]] }));
+    for (const id of c.holds || []) place.push([c.handle, id]);
+  }
+  // a kind whose records are objects is a dynamic user under its profiles; a connection is one too, for its account
+  for (const [kind, k] of Object.entries(KINDS)) {
+    const who = k.as === 'self' ? 'PMSConnections' : kind;
+    if (k.as !== 'object' && k.as !== 'self') continue;
+    place.push([DYNAMIC_USERS, who]);
+    for (const p of k.profiles) place.push([p, who]);
+  }
+  return { users, place };
+}
+
+module.exports = { TYPE, FIELDS, CHOICES, KINDS, ORDER, OWN, PERSON, fieldOf, choiceOf, profileOf, keysOf, ledger };

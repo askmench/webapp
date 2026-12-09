@@ -14,6 +14,7 @@
 'use strict';
 
 const BASE = 'https://open-api.guesty.com/v1', TOKEN_URL = 'https://open-api.guesty.com/oauth2/token';
+const waitAtMost = ms => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;
 const N = Number;
 
 // What went wrong, in words a member can read. kind: 'pair' (the pair is not accepted), 'tokens' (no token left today),
@@ -51,7 +52,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   async function issue(c) {
     let res, text = '';
     try {
-      res = await ask(tokenUrl, { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' },
+      res = await ask(tokenUrl, { method: 'POST', signal: waitAtMost(30000), headers: { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ grant_type: 'client_credentials', scope: 'open-api', client_id: String(c.clientId), client_secret: String(c.clientSecret) }).toString() });
       text = await res.text();
     } catch (e) { throw new PmsError('Guesty did not answer. Try again in a moment', { kind: 'network' }); }
@@ -84,7 +85,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       for (let attempt = 1; ; attempt++) {
         let res, text = '';
         await lane.take();
-        try { await lane.enter(); res = await ask(url, { headers: { authorization: 'Bearer ' + token, accept: 'application/json' } }); text = await res.text(); }
+        try { await lane.enter(); res = await ask(url, { headers: { authorization: 'Bearer ' + token, accept: 'application/json' }, signal: waitAtMost(90000) }); text = await res.text(); }      // an answer that never comes is given up on, and asked for again
         catch (e) { res = null; }
         finally { lane.give(); }
         if (!res) { if (attempt >= 4) throw new PmsError('Guesty did not answer', { kind: 'network', path }); await sleep(800 * attempt); continue; }
@@ -129,9 +130,12 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     return { id: String(id), name: String((me && (me.name || me.title || me.companyName)) || '').slice(0, 120), raw: me };
   }
 
-  /* ---------- what an account holds, as a preview counts it ---------- */
-  // Each kind is read its own way: Guesty's lists do not answer alike. A reader gives { total, exact, sample }: how many
-  // there are (exact, or at least that many), and up to a page of them, from which only the names of the fields are kept.
+  /* ---------- what an account holds: counted for a preview, and read whole for an import ---------- */
+  // Each kind is read its own way: Guesty's lists do not answer alike.
+  //   read    for a preview: { total, exact, sample }: how many there are (exact, or at least that many) and up to a page of them
+  //   pull    for an import: every one of them, a page at a time, as Guesty gives them
+  //   shape   one of them as a record of the one shape every PMS is brought into (pmsmodel.js). A kind with no shape is
+  //           counted and not imported yet
   const arr = r => Array.isArray(r) ? r : (r && (r.results || r.data || r.customFields || r.tags)) || [];
   const counted = (path, query, { list = r => (r && r.results) || [], total = r => r && (r.count ?? r.total ?? r.totalCount), size = 100 } = {}) => async c => {
     const r = await c.get(path, { ...query, limit: size, skip: 0 }), rows = list(r) || [], n = N(total(r));
@@ -143,39 +147,183 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     return { total, exact: ended, sample };
   };
   const whole = (path, list = arr) => async c => { const rows = list(await c.get(path)) || []; return { total: rows.length, exact: true, sample: rows.slice(0, 100) }; };
+  const all = (path, query, more) => async function* (c) { for await (const page of c.pages(path, query, more)) yield page.rows; };
+  const once = (path, list = arr) => async function* (c) { yield list(await c.get(path)) || []; };
 
   // A guest's passport and identity numbers are never asked for: nothing on Mench has a use for them.
   const GUEST_COLUMNS = 'id fullName firstName lastName guestEmail guestOtherEmails guestPhone guestOtherPhones guestHometown address nationality preferredLanguage birthday gender tags notes goodToKnowNotes allergies interests dietaryPreferences returningGuest lastCommunicationDate marketingConsent';
   const TASK_COLUMNS = 'id taskTitle status type listing reservation scheduledFor endTime canStartAfter mustFinishBefore assignee';
+  const LISTING_FIELDS = '_id accountId title nickname type active isListed listed tags propertyType roomType accommodates bedrooms beds bathrooms areaSquareFeet address timezone defaultCheckInTime defaultCheckOutTime publicDescription prices terms picture pictures amenities integrations owners mtl customFields checkInInstructions cleaning createdAt';
   const reviews = r => { const d = r && (r.data || r); return Array.isArray(d) ? d : (d && (d.reviews || d.results)) || []; };
 
-  // [the kind, as the user that stands for it was born on the ledger; how it is read]. In the order a preview reads them.
+  /* ---------- Guesty's answers, in the one shape ---------- */
+  const first = (...vs) => vs.find(v => v !== undefined && v !== null && v !== '');
+  const pick = (o, ...path) => path.reduce((v, k) => (v === null || v === undefined ? undefined : v[k]), o);
+  const list = v => Array.isArray(v) ? v : v === undefined || v === null || v === '' ? [] : [v];
+  const idOf = v => v && typeof v === 'object' ? first(v._id, v.id) : v;
+  const words = v => list(v).flat().filter(x => typeof x === 'string' && x.trim()).map(x => x.trim());
+  const picture = p => typeof p === 'string' ? p : p && typeof p === 'object' ? first(p.large, p.regular, p.original, p.thumbnail) : undefined;
+  const val = v => v && typeof v === 'object' && !Array.isArray(v) && 'children' in v ? v.children : v;      // a column of the task list comes wrapped
+  // the booking site or the way a booking came, by the name the ledger knows it by
+  const channel = s => {
+    const t = String(s || '').trim(), l = t.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!l) return '';
+    return l.includes('airbnb') ? 'Airbnb' : l.includes('booking') && l !== 'bookingengine' ? 'Booking.com' : l.includes('homeaway') || l.includes('vrbo') ? 'VRBO' : l.includes('expedia') ? 'Expedia'
+      : l === 'manual' ? 'Manual' : ['direct', 'website', 'websitebookings', 'bookingengine', 'be', 'guestywebsite'].includes(l) ? 'Direct'
+      : l.includes('tripadvisor') ? 'Tripadvisor' : l.includes('rentalsunited') ? 'Rentals United' : l.includes('agoda') ? 'Agoda' : l.includes('google') ? 'Google' : t.slice(0, 60);
+  };
+  const STATUS = { confirmed: 'Confirmed', reserved: 'Reserved', awaiting_payment: 'Awaiting Payment', inquiry: 'Inquiry', canceled: 'Canceled', cancelled: 'Canceled', closed: 'Closed', declined: 'Declined', expired: 'Expired',
+    alteration: 'Alteration', completed: 'Completed', checked_in: 'Checked In', checked_out: 'Checked Out' };
+  const LISTING_TYPE = { SINGLE: 'Single Unit', MTL: 'Multi-Unit', MTL_CHILD: 'Sub-Unit' };
+  const title = s => String(s || '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b[a-z]/g, m => m.toUpperCase()).slice(0, 60);
+  // Someone, whatever part they have in the account. `name`, `emails` and `phones` are what the same person is found again by.
+  function person(o, more = {}) {
+    const emails = words([o.email, o.guestEmail, o.emails, o.guestOtherEmails]), phones = words([o.phone, o.guestPhone, o.phones, o.guestOtherPhones]);
+    const full = first(o.fullName, [o.firstName, o.lastName].filter(x => typeof x === 'string' && x.trim()).join(' ').trim(), typeof o.name === 'string' ? o.name : undefined);
+    const a = [o.address, o.personalAddress].find(x => x && typeof x === 'object') || {}, line = [o.address, o.personalAddress].find(x => typeof x === 'string' && x.trim());
+    return { id: first(o._id, o.id), name: full || '', emails, phones, fields: { FullName: full, FirstName: o.firstName, LastName: o.lastName, Email: emails[0], OtherEmails: [...new Set(emails.slice(1))], Phone: phones[0], OtherPhones: [...new Set(phones.slice(1))],
+      Address: first(line, a.full, a.fullAddress, [a.street, a.city, a.state, first(a.zipCode, a.zipcode), a.country].filter(Boolean).join(', ')), City: a.city, State: a.state, PostalCode: first(a.zipCode, a.zipcode), Country: a.country,
+      Picture: picture(o.picture), Notes: typeof o.notes === 'string' ? o.notes : undefined, ...more } };
+  }
+  const owner = o => person(o, { Language: o.locale, Active: o.active, Birthday: o.birthday, CreatedAt: o.createdAt, BusinessName: pick(o, 'businessInformation', 'businessName'), BusinessType: pick(o, 'businessInformation', 'businessType') });
+  const teamUser = o => person(o, { JobTitle: o.title, Timezone: o.timezone, Language: o.displayLanguage, PreferredContact: o.preferredContactMethod, Tags: words(o.tags) });
+  const contact = o => person(o, { Nickname: o.nickname, Company: o.company, JobTitle: o.title, PreferredContact: o.preferredContactMethod });
+  const vendor = o => person(o, { Company: o.company, Nickname: o.code });      // how a vendor is paid (their bank account) is never read
+  const guest = g => person(g, { Hometown: first(g.guestHometown, g.hometown), Nationality: g.nationality, Language: words(g.preferredLanguage).join(', '), Birthday: g.birthday, Gender: g.gender, MaritalStatus: g.maritalStatus, Kids: g.kids,
+    Tags: words(g.tags), GoodToKnow: g.goodToKnowNotes, Allergies: words(g.allergies), DietaryPreferences: words(g.dietaryPreferences), Interests: words(g.interests), ReturningGuest: g.returningGuest,
+    MarketingConsent: first(g.marketingConsent, pick(g, 'policy', 'marketing', 'isAccepted')), LastCommunication: g.lastCommunicationDate, ChannelProfile: first(pick(g, 'otaLinks', 0, 'url'), pick(g, 'airbnb2', 'url')), CreatedAt: g.createdAt });
+  // A listing's page on each booking site, from its connections to them. Airbnb's and Vrbo's are made from the listing's id
+  // there when Guesty keeps no address; Booking.com's cannot be, so its id stands in.
+  function channelLinks(l) {
+    const out = {};
+    for (const ig of list(l.integrations)) {
+      if (!ig || typeof ig !== 'object') continue;
+      const name = channel(ig.platform), key = name === 'Airbnb' ? 'airbnb' : name === 'Booking.com' ? 'booking' : name === 'VRBO' ? 'vrbo' : null;
+      if (!key || out[key]) continue;
+      const direct = first(ig.listingUrl, ig.externalUrl, ig.url, pick(ig, 'airbnb2', 'listingUrl'), pick(ig, 'airbnb2', 'url'), pick(ig, 'homeaway2', 'listingUrl'), pick(ig, 'homeaway2', 'url'), pick(ig, 'bookingCom', 'listingUrl'), pick(ig, 'bookingCom', 'url'));
+      const ext = first(ig.externalId, ig.id, ig.listingId, pick(ig, 'airbnb2', 'id'), pick(ig, 'airbnb2', 'listingId'), pick(ig, 'homeaway2', 'id'), pick(ig, 'homeaway2', 'listingId'), pick(ig, 'homeaway2', 'unitId'), pick(ig, 'bookingCom', 'id'), pick(ig, 'bookingCom', 'hotelId'), pick(ig, 'bookingCom', 'roomId'));
+      out[key] = typeof direct === 'string' && /^https?:\/\//i.test(direct) ? direct : ext && key === 'airbnb' ? 'https://www.airbnb.com/rooms/' + ext : ext && key === 'vrbo' ? 'https://www.vrbo.com/' + ext : ext ? 'ID: ' + ext : undefined;
+    }
+    return out;
+  }
+  // The values of the fields an operator added: Guesty cuts a long text short in `value` and gives it whole in `fullText`.
+  const customValues = rows => list(rows).filter(x => x && typeof x === 'object').map(x => ({ id: first(x.fieldId, pick(x, 'customField', '_id'), pick(x, 'customField', 'id'), x._id, x.id), value: val(first(x.fullText, x.value)) })).filter(x => x.id);
+  function listing(l) {
+    const a = l.address || {}, pd = l.publicDescription || {}, pr = l.prices || {}, tm = l.terms || {}, at = channelLinks(l), ci = l.checkInInstructions || {};
+    const typed = String(l.type || '').toUpperCase(), parent = typed === 'MTL_CHILD' || l.mtl ? first(pick(l, 'mtl', 'p'), pick(l, 'mtl', 'parent'), pick(l, 'mtl', 'parentId'), l.parentId) : undefined;
+    const told = v => typeof v === 'string' ? v : v && typeof v === 'object' ? first(v.instructions, v.text, v.description, v.type) : undefined;
+    return { id: first(l._id, l.id), fields: { Title: l.title, Nickname: l.nickname, Active: l.active, Listed: first(l.isListed, l.listed), Address: a.full, Street: a.street, City: a.city, State: a.state, PostalCode: first(a.zipcode, a.zipCode), Country: a.country,
+      Latitude: a.lat, Longitude: a.lng, Timezone: l.timezone, Accommodates: l.accommodates, Bedrooms: l.bedrooms, Beds: l.beds, Bathrooms: l.bathrooms, Area: l.areaSquareFeet, CheckInTime: l.defaultCheckInTime, CheckOutTime: l.defaultCheckOutTime,
+      Summary: pd.summary, Space: pd.space, GuestAccess: pd.access, Neighborhood: pd.neighborhood, Transit: pd.transit, ListingNotes: pd.notes, HouseRules: pd.houseRules, GuestInteraction: pd.interactionWithGuests,
+      CheckInInstructions: [told(ci.primaryCheckIn), told(ci.alternativeCheckIn), told(ci.notes)].filter(x => typeof x === 'string' && x.trim()).join('\n\n'), CleaningInstructions: pick(l, 'cleaning', 'instructions'),
+      BasePrice: pr.basePrice, WeekendPrice: pr.weekendBasePrice, Currency: pr.currency, CleaningFee: pr.cleaningFee, SecurityDeposit: pr.securityDepositFee, ExtraPersonFee: pr.extraPersonFee, GuestsIncluded: pr.guestsIncludedInRegularFee,
+      WeeklyFactor: pr.weeklyPriceFactor, MonthlyFactor: pr.monthlyPriceFactor, MinNights: tm.minNights, MaxNights: tm.maxNights, CancellationPolicy: typeof tm.cancellation === 'string' ? tm.cancellation : undefined,
+      Picture: picture(l.picture), Pictures: list(l.pictures).map(picture).filter(x => typeof x === 'string').slice(0, 80).join('\n'), AirbnbLink: at.airbnb, BookingLink: at.booking, VrboLink: at.vrbo, CreatedAt: l.createdAt },
+      options: { ListingType: [LISTING_TYPE[typed] || title(l.type)], PropertyType: [title(l.propertyType)], RoomType: [title(l.roomType)], ListingTags: words(l.tags), Amenities: words(l.amenities), Channels: list(l.integrations).map(i => channel(i && i.platform)) },
+      links: { HomeOwners: list(l.owners).map(idOf), Listings: [parent] }, custom: customValues(l.customFieldValues || l.customFields) };
+  }
+  function reservation(r) {
+    const m = r.money || {}, g = r.guest || {}, n = r.numberOfGuests || pick(r, 'stay', 0, 'numberOfGuests') || {}, st = (Array.isArray(r.stay) && r.stay[0]) || {}, notes = r.notes || {}, text = v => typeof v === 'string' ? v : undefined;
+    return { id: first(r.reservationId, r._id, r.id), fields: { ConfirmationCode: r.confirmationCode, Source: text(r.source), GuestName: first(g.fullName, [g.firstName, g.lastName].filter(Boolean).join(' ').trim()),
+      CheckIn: r.checkIn, CheckOut: r.checkOut, CheckInDate: first(r.checkInDate, r.checkInDateLocalized, st.checkInDateLocalized), CheckOutDate: first(r.checkOutDate, r.checkOutDateLocalized, st.checkOutDateLocalized),
+      Nights: first(r.numberOfNights, r.nightsCount), GuestsCount: first(r.guestsCount, st.guestsCount), Adults: n.numberOfAdults, Children: n.numberOfChildren || undefined, Infants: n.numberOfInfants || undefined, Pets: n.numberOfPets || undefined,      // none of them is not written on every booking
+      BookedAt: first(r.createdAt, r.bookingDate), ConfirmedAt: first(r.confirmationDate, r.confirmedAt), CanceledAt: first(r.cancelationDate, r.canceledAt), CancellationReason: first(text(r.cancelationReason), text(r.cancellationNote)), CanceledBy: text(r.canceledBy),
+      PlannedArrival: r.plannedArrival, PlannedDeparture: r.plannedDeparture, GuestNotes: first(notes.guestNotes, notes.guest), CleaningNotes: first(notes.cleaningNotes, notes.cleaning), OtherNotes: first(notes.otherNotes, notes.other),
+      SpecialRequests: notes.specialRequests, KeyCode: notes.keyCode, Currency: m.currency, AccommodationFare: m.fareAccommodation, CleaningFare: m.fareCleaning, Subtotal: m.subTotalPrice, TotalTaxes: m.totalTaxes, TotalFees: m.totalFees,
+      HostServiceFee: m.hostServiceFee, HostPayout: m.hostPayout, TotalPaid: m.totalPaid, TotalRefunded: m.totalRefunded, BalanceDue: m.balanceDue, FullyPaid: m.isFullyPaid, Commission: m.commission, OwnerRevenue: m.ownerRevenue, NetIncome: m.netIncome },
+      options: { ReservationStatus: [STATUS[String(r.status || '').toLowerCase()] || title(r.status)], Channels: [channel(first(pick(r, 'integration', 'platform'), text(r.channel), text(r.source)))] },
+      links: { Listings: [first(r.listingId, st.listingId, pick(r, 'listing', '_id'))], Guests: [first(r.guestId, g._id)] }, custom: customValues(r.customFields) };
+  }
+  const task = t => ({ id: first(t.id, t._id), fields: { TaskTitle: val(t.taskTitle), TaskStatus: val(t.status), TaskType: val(t.type), TaskNumber: val(t.shortTaskId), ScheduledFor: first(pick(t, 'scheduledFor', 'startTime'), typeof t.scheduledFor === 'string' ? t.scheduledFor : undefined),
+    EndTime: val(t.endTime), CanStartAfter: first(val(t.canStartAfter), pick(t, 'scheduledFor', 'canStartAfter')), MustFinishBefore: first(val(t.mustFinishBefore), pick(t, 'scheduledFor', 'mustFinishBefore')) },
+    links: { Listings: [first(pick(t, 'listing', 'listingId'), pick(t, 'listing', '_id'))], Reservations: [first(pick(t, 'reservation', 'reservationId'), pick(t, 'reservation', '_id'), typeof t.reservation === 'string' ? t.reservation : undefined)],
+      TeamUsers: [first(pick(t, 'assignee', 'assigneeId'), pick(t, 'assignee', '_id'))] } });
+  const accountOf = me => ({ id: first(me._id, me.id, 'account'), fields: { AccountName: first(me.name, me.title, me.companyName), AccountEmail: typeof me.email === 'string' ? me.email : undefined, AccountCurrency: me.currency, AccountTimezone: me.timezone,
+    AccountCountry: first(pick(me, 'companyInformation', 'country'), pick(me, 'companyInformation', 'address', 'country')) } });
+  const customField = f => ({ id: first(f.fieldId, f._id, f.id), name: first(f.key, f.displayName, f.name, f.label), type: /^number$/i.test(String(f.type || f.fieldType || '')) ? 'decimal' : /^date$/i.test(String(f.type || f.fieldType || '')) ? 'date' : 'text' });
+
+  /* ---------- reading every one of a kind ---------- */
+  // Guesty leaves inactive and unlisted listings out unless asked: each way is asked for, and a listing is given once.
+  async function* allListings(c, ctx) {
+    const seen = new Set();
+    for (const more of [{}, { active: false }, { listed: false }, { pmsActive: false }]) {
+      for await (const page of c.pages('/listings', { ...more, fields: LISTING_FIELDS, sort: '_id' })) {
+        const rows = page.rows.filter(l => l && l._id && !seen.has(String(l._id)));
+        for (const l of rows) {
+          seen.add(String(l._id));
+          // the values of the fields the operator added, whole: one request for each listing
+          if (ctx && ctx.custom) try { l.customFieldValues = arr(await c.get('/properties-api/custom-fields/' + encodeURIComponent(l._id))); } catch (e) { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; }
+        }
+        if (rows.length) yield rows;
+      }
+    }
+  }
+  // Every booking, with its money and its guest's name, a hundred at a time, oldest first. Guesty's lists stop answering
+  // far down a long list, so past nine thousand the walk starts again from the last booking's date, and what was given is not given twice.
+  async function* allReservations(c) {
+    let path = '/reservations-reports/reservations/search';
+    const seen = new Set();
+    for (let since = '', turns = 0; turns < 200; turns++) {
+      let n = 0, last = '', ended = false;
+      const query = { sort: 'createdAt', ...(since ? { 'filter[createdAt][gte]': since } : {}) };
+      try {
+        for await (const page of c.pages(path, query, { most: 90 })) {
+          n += page.rows.length; ended = page.last;
+          const rows = page.rows.filter(r => { const id = String(first(r.reservationId, r._id, r.id) || ''); if (!id || seen.has(id)) return false; seen.add(id); return true; });
+          if (page.rows.length) last = String(page.rows[page.rows.length - 1].createdAt || last);
+          if (rows.length) yield rows;
+        }
+      } catch (e) {
+        // an account that is not given the list with money gets the plain one: the bookings without what they are worth
+        if (e instanceof PmsError && !seen.size && path !== '/reservations-v3/search' && ['refused', 'missing', 'error'].includes(e.kind)) { path = '/reservations-v3/search'; turns--; continue; }
+        throw e;
+      }
+      if (ended || !last || last === since) return;
+      since = last;
+    }
+  }
+  const shaped = (path, query, more) => ({ pull: all(path, query, more) });
+
+  // [the kind, as the user that stands for it was born on the ledger; how it is counted, read whole, and shaped]. In the order a preview reads them.
   const kinds = [
-    { born: 'PMSAccount', read: async (c, ctx) => ({ total: 1, exact: true, sample: [ctx.account.raw] }) },
+    { born: 'PMSAccount', read: async (c, ctx) => ({ total: 1, exact: true, sample: [ctx.account.raw] }), pull: async function* (c, ctx) { yield [ctx.account.raw]; }, shape: accountOf },
     { born: 'Listings', read: async c => {
       // Guesty leaves inactive listings out unless asked: all of them are counted, the active ones and the others
       const all = await counted('/listings', {})(c), on = await counted('/listings', { active: true })(c), off = await counted('/listings', { active: false })(c);
       const total = Math.max(all.total, on.total + off.total);
       return { total, exact: all.exact && on.exact && off.exact, sample: all.sample.length >= on.sample.length ? all.sample : [...on.sample, ...off.sample].slice(0, 100), note: on.total + ' active, ' + Math.max(0, total - on.total) + ' not' };
-    } },
-    { born: 'ListingCustomFields', read: (c, ctx) => whole('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields')(c) },
-    { born: 'ListingTags', read: whole('/listings/tags') },
-    { born: 'Amenities', read: whole('/properties-api/amenities/supported') },
-    { born: 'Complexes', read: whole('/properties-api/complexes') },
-    { born: 'Channels', read: counted('/integrations', {}) },
-    { born: 'HomeOwners', read: counted('/owners', { pagination: true }) },
-    { born: 'TeamUsers', read: counted('/users', {}, { size: 200 }) },
-    { born: 'PhoneBook', read: counted('/contacts', {}, { size: 200 }) },
-    { born: 'Vendors', read: counted('/vendors', {}) },
+    }, pull: allListings, shape: listing },
+    { born: 'ListingCustomFields', read: (c, ctx) => whole('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields')(c), pull: (c, ctx) => once('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields')(c), shape: customField },
+    { born: 'ListingTags', read: whole('/listings/tags'), pull: once('/listings/tags'), shape: t => (typeof t === 'string' && t.trim() ? { id: t.trim(), name: t.trim() } : null) },
+    { born: 'Amenities', read: whole('/properties-api/amenities/supported'), pull: once('/properties-api/amenities/supported'),
+      shape: a => { const name = typeof a === 'string' ? a : a && a.name; return name ? { id: name, name, about: a && a.group ? 'Something a listing offers its guests, in the group ' + String(a.group).slice(0, 60) + '.' : '' } : null; } },
+    { born: 'Complexes', read: whole('/properties-api/complexes'), pull: once('/properties-api/complexes'), shape: x => ({ id: first(x.id, x._id), fields: { Title: x.title, Nickname: x.nickname, Tags: words(x.tags) }, links: { Listings: list(x.propertyIds).map(idOf) } }) },
+    { born: 'Channels', read: counted('/integrations', {}), ...shaped('/integrations', {}), shape: i => { const name = channel(i && i.platform); return name ? { id: first(i._id, i.id, name), name } : null; } },
+    { born: 'HomeOwners', read: counted('/owners', { pagination: true }), ...shaped('/owners', { pagination: true }), shape: owner },
+    { born: 'TeamUsers', read: counted('/users', {}, { size: 200 }), ...shaped('/users', {}, { size: 200 }), shape: teamUser },
+    { born: 'PhoneBook', read: counted('/contacts', {}, { size: 200 }), ...shaped('/contacts', {}, { size: 200 }), shape: contact },
+    { born: 'Vendors', read: counted('/vendors', {}), ...shaped('/vendors', {}), shape: vendor },
     { born: 'Guests', read: async c => {
       try { return await counted('/guests-crud', { columns: GUEST_COLUMNS })(c); }
       catch (e) { if (e.status !== 400) throw e; return counted('/guests-crud', { columns: 'id fullName guestEmail guestPhone' })(c); }   // a column this account does not have
-    } },
-    { born: 'Reservations', read: walked('/reservations-v3/search', { sort: '_id' }, { most: 400 }) },
+    }, pull: async function* (c) {
+      let columns = GUEST_COLUMNS, any = false;
+      for (;;) {
+        try { for await (const page of c.pages('/guests-crud', { columns })) { any = true; yield page.rows; } return; }
+        catch (e) { if (any || e.status !== 400 || columns !== GUEST_COLUMNS) throw e; columns = 'id fullName guestEmail guestPhone'; }
+      }
+    }, shape: guest },
+    { born: 'Reservations', read: async c => {
+      // counted on the plain list; what one holds is read from the list that carries its money, where the account is given it
+      const n = await walked('/reservations-v3/search', { sort: '_id' }, { most: 400 })(c);
+      try { const rich = (await c.get('/reservations-reports/reservations/search', { limit: 100, skip: 0, sort: 'createdAt' })) || {}; if (Array.isArray(rich.results) && rich.results.length) n.sample = rich.results; }
+      catch (e) { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; n.note = 'Without what each booking is worth: this account is not given that list'; }
+      return n;
+    }, pull: allReservations, shape: reservation },
     { born: 'Conversations', read: async c => { const r = await c.get('/communication/conversations', { limit: 100 }), d = (r && r.data) || {}, rows = d.conversations || [];
       return { total: N(d.count) >= rows.length ? N(d.count) : rows.length, exact: N(d.count) >= 0, sample: rows }; } },
     { born: 'GuestReviews', read: walked('/reviews', {}, { list: reviews, most: 300 }) },
-    { born: 'PMSTasks', read: walked('/tasks-open-api/tasks', { columns: TASK_COLUMNS }, { list: arr, most: 200 }) },
+    { born: 'PMSTasks', read: walked('/tasks-open-api/tasks', { columns: TASK_COLUMNS }, { list: arr, most: 200 }), ...shaped('/tasks-open-api/tasks', { columns: TASK_COLUMNS }, { list: arr }), shape: task },
     { born: 'SavedReplies', read: counted('/saved-replies', {}) }
   ];
 

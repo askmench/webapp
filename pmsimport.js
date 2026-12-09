@@ -1,0 +1,480 @@
+// What a PMS import writes on the ledger (Shervin, 8 December 2026). pms.js knows a member's connections and asks the
+// PMS; an adapter (guesty.js) turns each answer into a record of the one shape (pmsmodel.js); this file writes those
+// records as users and links, and reads them back for the member they belong to. Nothing here has a table of its own.
+//
+//   who writes       every chain of an import is written by the connection's own user. That is how each data point says
+//                    which connection it came from, and "everything this connection brought in" is one read
+//   an object        a user with a random handle, its kind's cover and name, and a description of what it is. It is
+//                    placed under its kind, which gives it the kind's profiles (profiles.js)
+//   its identity     that link under the kind: its num is a blind index of the PMS, the account and the record's id
+//                    there, so the same record is found again and never written twice; its value, sealed, is that id
+//                    and a fingerprint of the record as last written
+//   its values       the value of the link that places it under each field, sealed under the connection's key
+//   its choices      it is placed under the option (a status, a channel, a tag, an amenity): a link with no value
+//   what it is of    it is placed under what it belongs to: a booking under its listing and its guest, a listing
+//                    under its owners, a sub-unit under its listing
+//   one person       someone met again with the same email or phone and the same name is the same user, whatever
+//                    account or part (guest, owner, team) they are met in. Relay addresses of booking sites do not count
+//   the same account an account connected again (a connection removed, then made anew) meets what the earlier connection
+//                    brought in: the same objects, now also under the new connection, with its own values. Nothing twice
+//   a second run     a record whose fingerprint has not changed writes nothing. One that changed writes only the
+//                    values that changed: the new link, and a void of the old one
+//   reading          only the member who made the connection, through pms.js. A value opens with its writer's key
+'use strict';
+const crypto = require('crypto');
+const M = require('./pmsmodel');
+const { idsOf } = require('./born');
+const N = Number;
+const INCLUDE = 4230, VOID = 44395, USER = 12274, FORM = 42179;
+const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
+const MOST = 16000;                                          // the longest value kept, in characters
+const low = s => String(s).toLowerCase();
+const whole = s => String(s).replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]|\u0000/g, '');      // half a character left by a cut, or sent that way, is dropped, and so is a zero byte
+
+/* ---------- what can be said without the ledger ---------- */
+// A value as it is written: text, a number as it reads, Yes or No, a list with commas. Nothing for what holds nothing.
+const say = v => v === null || v === undefined ? '' : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : typeof v === 'number' ? (Number.isFinite(v) ? String(v) : '')
+  : Array.isArray(v) ? v.map(say).filter(Boolean).join(', ') : typeof v === 'object' ? '' : whole(String(v).replace(/\r/g, '').replace(/\u0000/g, '').trim().slice(0, MOST));
+const hash = s => crypto.createHash('sha256').update(String(s)).digest('hex').slice(0, 16);
+const names = list => [...new Map((Array.isArray(list) ? list : []).map(n => whole(String(n ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)).trim()).filter(Boolean).map(n => [low(n), n])).values()];
+// an address a booking site stands in for a guest with, or one that is nobody's: never a reason to call two people one
+const realEmail = e => !!e && !/@(guest\.airbnb\.com|guest\.booking\.com|.*\bhomeaway\.com|.*\bvrbo\.com|.*expediapartnercentral\.com|.*\.guesty\.com|example\.(com|org|net)|.*\binvalid)$/i.test(e) && !/^(no-?reply|no-?email|none|unknown|test|null|na|n\/a)@/i.test(e) && !/relay|noreply/i.test(e);
+const realPhone = p => !!p && !/^\+?(\d)\1+$/.test(p) && !/^\+?1?(0{7,}|1234567890|5555555555)$/.test(p);
+// Two names that can be one person's: the same first and last word, or one inside the other. No name on one side passes.
+function sameName(a, b) {
+  const words = s => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9À-￿ ]+/g, ' ').split(/\s+/).filter(Boolean);
+  const x = words(a), y = words(b);
+  if (!x.length || !y.length) return true;
+  if (x[0] === y[0] && x[x.length - 1] === y[y.length - 1]) return true;
+  const inside = (s, t) => s.every(w => t.includes(w));
+  return inside(x, y) || inside(y, x);
+}
+const camel = s => String(s).normalize('NFKD').replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('').slice(0, 36);
+
+// What one record would write: users, links. Counted the way the import writes it, so a preview can say it beforehand.
+function weigh(born, rec) {
+  const k = M.KINDS[born];
+  if (!k || !rec) return { users: 0, links: 0 };
+  if (k.as === 'option') return { users: 1, links: 1 };
+  if (k.as === 'field') return { users: 1, links: 3 };
+  const filled = Object.values(rec.fields || {}).filter(v => say(v) !== '').length + (rec.custom || []).filter(c => say(c.value) !== '').length;
+  if (k.as === 'self') return { users: 0, links: filled };
+  const chosen = Object.values(rec.options || {}).reduce((n, list) => n + names(list).length, 0), tied = Object.values(rec.links || {}).reduce((n, list) => n + new Set((list || []).filter(Boolean).map(String)).size, 0);
+  return { users: 1, links: 1 + filled + chosen + tied };
+}
+
+module.exports = ({ pool, q, seal, keys, freeHandle, log = () => {}, moved = () => {}, batch = 10, rest = 20 }) => {
+  class Stop extends Error {}
+  // `batch`: how many records one change holds (some three hundred chains, written in well under a second); `rest`: the
+  // milliseconds left between two of them, so the site's own writes and reads get through while an import goes on
+  const breathe = () => rest > 0 ? new Promise(r => setTimeout(r, rest)) : null;
+
+  /* ---------- the model's users, by the handles they were born with ---------- */
+  async function ids() {
+    const want = [...[...M.fieldOf.values()].map(f => f.handle), ...[...M.choiceOf.values()].map(c => c.handle), ...Object.keys(M.KINDS), ...M.OWN.map(o => o[0]), 'PMSConnections'];
+    const got = await idsOf(q, want), id = h => got[low(h)] || 0;
+    const field = new Map([...M.fieldOf.values()].map(f => [f.key, id(f.handle)])), choice = new Map([...M.choiceOf.values()].map(c => [c.key, id(c.handle)])), kind = new Map(Object.keys(M.KINDS).map(k => [k, id(k)]));
+    const lacks = [...field].filter(x => !x[1]).map(x => x[0]).concat([...choice].filter(x => !x[1]).map(x => x[0]), [...kind].filter(x => !x[1]).map(x => x[0]));
+    return { field, choice, kind, running: id('PMSRunning'), reports: id('PMSImportReports'), connections: id('PMSConnections'), ready: !lacks.length && !!id('PMSRunning') && !!id('PMSImportReports'), lacks };
+  }
+  const keyring = new Map();                                 // the key of a connection, kept while the server runs
+  async function keyOf(run, id, create = false) {
+    if (keyring.has(id)) return keyring.get(id);
+    const key = await seal.memberKey(run, await keys(), id, create);
+    if (key) { if (keyring.size > 200) keyring.clear(); keyring.set(id, key); }
+    return key;
+  }
+
+  /* ---------- writing ---------- */
+  // One change: under the ledger's writer lock, which every write of the site waits for. So an import writes in small
+  // parts, a few hundred chains at the most, and lets the others through between them.
+  async function write(work) {
+    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
+    catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+  // Many chains in one statement, in the order given: [{ t: type, a: user_in, b: user_out, n: num, v: value, d: the chain it voids }]. Gives their ids in that order.
+  const MANY = `SELECT coalesce(array_agg(y.id ORDER BY y.i), '{}') AS ids FROM (SELECT x.i, mench.append($1, $2, x.t, p_user_in => x.a, p_user_out => x.b, p_num => x.n, p_value => x.v, p_voids => x.d) AS id
+    FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, t bigint, a bigint, b bigint, n bigint, v text, d bigint) ORDER BY i) x) y`;
+  async function addMany(run, site, by, rows) {
+    if (!rows.length) return [];
+    const [r] = await run(MANY, [site, by, JSON.stringify(rows.map((c, i) => ({ i, t: c.t, a: c.a ?? null, b: c.b ?? null, n: c.n ?? null, v: c.v ?? null, d: c.d ?? null })))]);
+    return r.ids.map(N);
+  }
+  const link = (a, b, v, n) => ({ t: INCLUDE, a, b, v: v ?? null, n: n ?? null }), gone = d => ({ t: VOID, d });
+  const opaque = () => 'S' + crypto.randomBytes(7).toString('hex');
+
+  /* ---------- what one run of an import knows ---------- */
+  // conn: { id, handle }; pmsId: the PMS's user; account: its account's id at the PMS; others: the member's other connections.
+  async function open({ site, me, conn, pmsId, account, others = [], kin = [], state, wanted: picked = null }) {
+    const at = await ids();
+    if (!at.ready) throw new Error('The ledger does not hold the PMS model yet: ' + at.lacks.slice(0, 5).join(', '));
+    const k = await keys(), key = await keyOf(q, conn.id, true);
+    const covers = new Map((await q(`SELECT id, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...at.kind.values()]])).map(r => [N(r.id), r.cover]));
+    // `others`: the member's other connections, whose people may be the same people. `kin`: the member's earlier connections to this same account, removed since: what they brought in is taken up, not written again
+    return { site: site.id, me, conn, by: conn.id, pmsId, account: String(account), mine: [...new Set([conn.id, ...others, ...kin])], kin: [...new Set(kin)].filter(id => id !== conn.id), at, k, key, covers, state,
+      ident: new Map(), elder: new Map(), opts: new Map(), cf: null, people: new Map(), chains: 0, stop: () => !!(state && state.stop),
+      // a kind left unticked is not brought in through another: no tags on a listing when tags were left out
+      left: new Set(picked ? Object.keys(M.KINDS).filter(k => !picked.has(k)) : []) };
+  }
+  const blindOf = (c, kindId, id) => seal.blind(c.k, kindId, c.pmsId + ':' + c.account + ':' + id);
+
+  // Every record of a kind this connection has brought in: { blind → { id, link, fp } }, read once for a run and kept up as it writes.
+  async function identOf(c, born) {
+    if (c.ident.has(born)) return c.ident.get(born);
+    const kindId = c.at.kind.get(born), map = new Map(), all = new Set();
+    for (const r of await q(`SELECT l.id, l.user_out, l.num, l.value FROM mench.links l WHERE l.user_in = $1 AND l.creator = $2 AND l.type = $3 AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [kindId, c.by, INCLUDE])) {
+      let fp = ''; try { fp = String(seal.open(c.key, kindId, N(r.user_out), r.value) || '').split('\n')[1] || ''; } catch (e) { fp = ''; }
+      map.set(String(r.num), { id: N(r.user_out), link: N(r.id), fp }); all.add(N(r.user_out));
+    }
+    const held = { map, all };
+    c.ident.set(born, held);
+    return held;
+  }
+
+  // What earlier connections to the same account brought in of a kind: { blind → the object }. The newest wins.
+  async function elderOf(c, born) {
+    if (c.elder.has(born)) return c.elder.get(born);
+    const map = new Map();
+    if (c.kin.length) for (const r of await q(`SELECT l.user_out, l.num FROM mench.links l WHERE l.user_in = $1 AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND l.user_out IS NOT NULL AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [c.at.kind.get(born), c.kin, INCLUDE])) map.set(String(r.num), N(r.user_out));
+    c.elder.set(born, map);
+    return map;
+  }
+
+  /* ---------- options: the users a choice offers ---------- */
+  async function optionsOf(c, choiceKey) {
+    if (c.opts.has(choiceKey)) return c.opts.get(choiceKey);
+    const fieldId = c.at.choice.get(choiceKey), o = { field: fieldId, byName: new Map(), ids: new Set(), mine: new Set() };
+    for (const r of await q(`SELECT l.user_out AS id, u.name, l.creator FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY l.id`, [fieldId, INCLUDE])) {
+      const name = low(String(r.name || '').replace(/\s+/g, ' ').trim());
+      if (name && !o.byName.has(name)) o.byName.set(name, N(r.id));
+      o.ids.add(N(r.id)); if (N(r.creator) === c.by) o.mine.add(N(r.id));
+    }
+    c.opts.set(choiceKey, o);
+    return o;
+  }
+  // The options these names stand for, written where the ledger does not hold them yet, and each marked as one this
+  // connection has (a link under the choice, by the connection). Gives { ids, made, marked }.
+  async function ensureOptions(c, choiceKey, list, about = null) {
+    const spec = M.choiceOf.get(choiceKey), o = await optionsOf(c, choiceKey), want = names(list), out = { ids: [], made: 0, marked: 0 };
+    const fresh = want.filter(n => !o.byName.has(low(n))), mark = want.filter(n => o.byName.has(low(n)) && !o.mine.has(o.byName.get(low(n))));
+    for (let i = 0; i < fresh.length; i += 12) await write(async run => {
+      for (const name of fresh.slice(i, i + 12)) {
+        if (o.byName.has(low(name))) continue;
+        const handle = await freeHandle(run, spec.prefix + (camel(name) || 'Option'));
+        const [id] = await addMany(run, c.site, c.by, [{ t: USER, v: '@' + handle + '\n' + spec.cover + '\n' + name.replace(/\n/g, ' ') + '\n' + ((about && about.get(low(name))) || spec.about) }]);
+        await addMany(run, c.site, c.by, [link(o.field, id)]);
+        o.byName.set(low(name), id); o.ids.add(id); o.mine.add(id); out.made++; c.chains += 2;
+      }
+    });
+    for (let i = 0; i < mark.length; i += 100) await write(async run => {
+      const part = mark.slice(i, i + 100).map(n => o.byName.get(low(n))).filter(id => !o.mine.has(id));
+      await addMany(run, c.site, c.by, part.map(id => link(o.field, id)));
+      for (const id of part) o.mine.add(id);
+      out.marked += part.length; c.chains += part.length;
+    });
+    out.ids = want.map(n => o.byName.get(low(n))).filter(Boolean);
+    return out;
+  }
+
+  /* ---------- fields an operator added in their PMS ---------- */
+  // { the field's id at the PMS → its user }, for this connection: read from the links that mark each one as its own.
+  async function customOf(c) {
+    if (c.cf) return c.cf;
+    const list = c.at.kind.get('ListingCustomFields'), cf = { list, byId: new Map(), byName: new Map(), ids: new Set() };
+    for (const r of await q(`SELECT l.user_out AS id, u.name, l.creator, l.value FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY l.id`, [list, INCLUDE])) {
+      const name = low(String(r.name || '').replace(/\s+/g, ' ').trim());
+      if (name && !cf.byName.has(name)) cf.byName.set(name, N(r.id));
+      if (N(r.creator) !== c.by) continue;
+      cf.ids.add(N(r.id));
+      try { const at = seal.open(c.key, list, N(r.id), r.value); if (at) cf.byId.set(String(at), N(r.id)); } catch (e) { /* not one of this connection's */ }
+    }
+    c.cf = cf;
+    return cf;
+  }
+  // defs: [{ id, name, type: text | decimal | date }]
+  async function ensureCustom(c, defs) {
+    const cf = await customOf(c), spec = M.KINDS.ListingCustomFields, out = { made: 0, marked: 0, same: 0 };
+    const todo = defs.map(d => ({ id: String(d.id), name: whole(String(d.name || '').replace(/\s+/g, ' ').trim().slice(0, 80)).trim(), type: M.TYPE[d.type] || M.TYPE.text })).filter(d => d.id && d.name);
+    for (let i = 0; i < todo.length; i += 10) await write(async run => {
+      for (const d of todo.slice(i, i + 10)) {
+        if (cf.byId.has(d.id)) { out.same++; continue; }
+        let user = cf.byName.get(low(d.name));
+        if (!user) {
+          const handle = await freeHandle(run, spec.prefix + (camel(d.name) || 'Field'));
+          [user] = await addMany(run, c.site, c.by, [{ t: USER, v: '@' + handle + '\n' + spec.cover + '\n' + d.name + '\n' + spec.about }]);
+          await addMany(run, c.site, c.by, [link(FORM, user), link(d.type, user)]);
+          cf.byName.set(low(d.name), user); out.made++; c.chains += 3;
+        } else out.marked++;
+        await addMany(run, c.site, c.by, [link(cf.list, user, seal.seal(c.key, cf.list, user, d.id))]);
+        cf.byId.set(d.id, user); cf.ids.add(user); c.chains++;
+      }
+    });
+    return out;
+  }
+
+  /* ---------- one record, as it stands against the ledger ---------- */
+  // What a record's choices and ties come to on the ledger now: option ids, and the objects it belongs to that are there.
+  async function settle(c, born, rec) {
+    const spec = M.KINDS[born], opt = {}, rel = {};
+    let waits = false;
+    for (const [key, list] of Object.entries(rec.options || {})) { if (!c.at.choice.get(key) || c.left.has(key)) continue; opt[key] = (await ensureOptions(c, key, list)).ids.sort((a, b) => a - b); }
+    for (const [target, list] of Object.entries(rec.links || {})) {
+      if (!spec.rel || !spec.rel[target]) continue;
+      const held = await identOf(c, target), found = [];
+      for (const id of new Set((list || []).filter(Boolean).map(String))) { const h = held.map.get(blindOf(c, c.at.kind.get(target), id)); if (h) found.push(h.id); else if (target === born) waits = true; }
+      rel[target] = [...new Set(found)].sort((a, b) => a - b);
+    }
+    return { opt, rel, waits };
+  }
+  const customs = (c, rec) => c.left.has('ListingCustomFields') ? [] : (rec.custom || []);
+  const print = (c, rec, s) => hash(JSON.stringify([Object.entries(rec.fields || {}).map(([k, v]) => [k, say(v)]).filter(x => x[1] !== '').sort(), customs(c, rec).map(x => [String(x.id), say(x.value)]).filter(x => x[1] !== '').sort(), s.opt, s.rel]));
+
+  // The links a record asks for on its object: [{ a: user_in, b: user_out, v: text, n }] before sealing.
+  async function wanted(c, born, rec, s, obj) {
+    const out = [], spec = M.KINDS[born];
+    for (const [key, v] of Object.entries(rec.fields || {})) {
+      const f = c.at.field.get(key), text = say(v);
+      if (!f || text === '') continue;
+      const norm = key === 'Email' ? seal.email(text) : key === 'Phone' ? seal.phone(text) : null;
+      out.push({ a: f, b: obj, text, n: norm ? seal.blind(c.k, f, norm) : null });
+    }
+    if (customs(c, rec).length) { const cf = await customOf(c); for (const x of customs(c, rec)) { const f = cf.byId.get(String(x.id)), text = say(x.value); if (f && text !== '') out.push({ a: f, b: obj, text }); } }
+    for (const list of Object.values(s.opt)) for (const o of list) out.push({ a: o, b: obj });
+    for (const [target, list] of Object.entries(s.rel)) for (const t of list) out.push(spec.rel[target].over ? { a: obj, b: t } : { a: t, b: obj });
+    return out;
+  }
+  const sealed = (c, w) => link(w.a, w.b, w.text === undefined ? null : seal.seal(c.key, w.a, w.b, w.text), w.n);
+
+  // Someone already on the ledger with one of these emails or phones and a name that can be theirs, among the member's own
+  // connections. Looked up for a whole page at once, then kept for the run.
+  async function knownPeople(c, recs) {
+    const fe = c.at.field.get('Email'), fp = c.at.field.get('Phone'), fn = c.at.field.get('FullName'), asks = new Map();
+    const blinds = rec => [...new Set((rec.emails || []).map(e => seal.email(e)).filter(realEmail))].map(e => seal.blind(c.k, fe, e)).concat([...new Set((rec.phones || []).map(p => seal.phone(p)).filter(realPhone))].map(p => seal.blind(c.k, fp, p)));
+    for (const rec of recs) { rec.blinds = blinds(rec); for (const b of rec.blinds) if (!c.people.has(b)) asks.set(b, null); }
+    if (!asks.size) return;
+    const rows = await q(`SELECT l.user_out AS id, l.num FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.num = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id`, [[fe, fp], [...asks.keys()], c.mine, INCLUDE]);
+    const who = [...new Set(rows.map(r => N(r.id)))], called = new Map();
+    if (who.length) for (const r of await q(`SELECT l.user_out AS id, l.creator, l.value FROM mench.links l WHERE l.user_in = $1 AND l.user_out = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id DESC`, [fn, who, c.mine, INCLUDE])) {
+      if (called.has(N(r.id))) continue;
+      try { called.set(N(r.id), seal.open(await keyOf(q, N(r.creator)), fn, N(r.id), r.value) || ''); } catch (e) { /* a name that does not open is no name */ }
+    }
+    for (const r of rows) if (!c.people.has(String(r.num))) c.people.set(String(r.num), { id: N(r.id), name: called.get(N(r.id)) || '' });
+  }
+
+  /* ---------- the kinds, each written its own way ---------- */
+  async function objects(c, born, row, pages) {
+    const spec = M.KINDS[born], kindId = c.at.kind.get(born), held = await identOf(c, born), elder = await elderOf(c, born), seen = new Set(), again = [];
+    const value = '\n' + (c.covers.get(kindId) || '') + '\n' + spec.one + '\n' + spec.about;
+    for (const target of Object.keys(spec.rel || {})) await identOf(c, target);
+    const fieldIds = new Set(M.keysOf(born).map(k => c.at.field.get(k)).filter(Boolean));
+    const size = Math.max(1, batch);
+    const page = async (recs, second) => {
+      const todo = [];
+      for (const rec of recs) {
+        if (!rec || rec.id === undefined || rec.id === null || rec.id === '') { row.failed++; continue; }
+        const blind = blindOf(c, kindId, String(rec.id)), had = held.map.get(blind), s = await settle(c, born, rec), fp = print(c, rec, s);
+        seen.add(blind);
+        if (s.waits && !second) again.push(rec);
+        if (had && had.fp === fp) { if (!second) row.same++; continue; }
+        todo.push({ rec, blind, had, s, fp, same: had ? 0 : elder.get(blind) || 0 });      // what an earlier connection to this account brought in is taken up
+      }
+      if (spec.people) await knownPeople(c, todo.filter(t => !t.had).map(t => t.rec));
+      for (let i = 0; i < todo.length;) {
+        if (c.stop()) throw new Stop();
+        // a few at a time. Someone met before, in this run or on the ledger, with a name that can be theirs, is that person;
+        // two in the same few who may be one person are not decided together: the second waits for the first to be written
+        const part = [], pending = new Set();
+        while (i < todo.length && part.length < size) {
+          const t = todo[i];
+          if (!t.had && !t.same && spec.people) {
+            const mine = t.rec.blinds || [], m = mine.map(b => c.people.get(b)).find(p => p && sameName(p.name, t.rec.name));
+            if (m) t.same = m.id; else if (mine.some(b => pending.has(b))) break; else for (const b of mine) pending.add(b);
+          }
+          part.push(t); i++;
+        }
+        const wrote = await write(async run => {
+          const fresh = part.filter(t => !t.had && !t.same), made = await addMany(run, c.site, c.by, fresh.map(() => ({ t: USER, v: '@' + opaque() + value })));
+          fresh.forEach((t, n) => { t.obj = made[n]; });
+          const rows = [], marks = [];
+          for (const t of part) {
+            const obj = t.had ? t.had.id : t.same || t.obj, want = await wanted(c, born, t.rec, t.s, obj);
+            if (t.had || t.same) {
+              // what this connection holds on the object now: a value that reads the same is kept, the rest of this kind's is replaced or taken back
+              const now = await run(`SELECT l.id, l.user_in, l.user_out, l.value FROM mench.links l WHERE (l.user_out = $1 OR l.user_in = $1) AND l.creator = $2 AND l.type = $3 AND l.user_in IS NOT NULL AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [obj, c.by, INCLUDE]);
+              const cf = t.rec.custom ? await customOf(c) : null, keep = new Set(), kindIds = new Set(c.at.kind.values());
+              // one user under two records (a guest who is also an owner): what this record does not say is left to the other
+              const shared = !!t.same || now.filter(l => N(l.user_out) === obj && kindIds.has(N(l.user_in))).length > 1, says = new Set(want.filter(w => w.text !== undefined).map(w => w.a));
+              const mine = l => {                              // is this link one this kind's record speaks for?
+                const a = N(l.user_in), b = N(l.user_out);
+                if (b === obj && (fieldIds.has(a) || (cf && !c.left.has('ListingCustomFields') && cf.ids.has(a)))) return true;
+                if (b === obj) for (const key of Object.keys(t.rec.options || {})) { const o = c.left.has(key) ? null : c.opts.get(key); if (o && o.ids.has(a)) return true; }
+                for (const [target, r] of Object.entries(spec.rel || {})) { const all = c.ident.get(target).all; if (r.over ? (a === obj && all.has(b)) : (b === obj && all.has(a) && a !== kindId)) return true; }
+                return false;
+              };
+              for (const w of want) {
+                const same = now.find(l => !keep.has(N(l.id)) && N(l.user_in) === w.a && N(l.user_out) === w.b && (w.text === undefined ? !l.value : (() => { try { return seal.open(c.key, w.a, w.b, l.value) === w.text; } catch (e) { return false; } })()));
+                if (same) keep.add(N(same.id)); else rows.push(sealed(c, w));
+              }
+              for (const l of now) if (!keep.has(N(l.id)) && mine(l) && !(shared && l.value && !says.has(N(l.user_in)))) rows.push(gone(N(l.id)));
+            } else for (const w of want) rows.push(sealed(c, w));
+            if (t.had) rows.push(gone(t.had.link));
+            marks.push([t, rows.length]);
+            rows.push(link(kindId, obj, seal.seal(c.key, kindId, obj, String(t.rec.id) + '\n' + t.fp), t.blind));
+          }
+          const ids = await addMany(run, c.site, c.by, rows);
+          return { chains: made.length + rows.length, marks: marks.map(([t, at]) => [t, ids[at]]) };
+        });
+        c.chains += wrote.chains;
+        for (const [t, id] of wrote.marks) {
+          const obj = t.had ? t.had.id : t.same || t.obj;
+          held.map.set(t.blind, { id: obj, link: id, fp: t.fp }); held.all.add(obj);
+          if (spec.people) for (const b of t.rec.blinds || []) if (!c.people.has(b)) c.people.set(b, { id: obj, name: t.rec.name || '' });
+          if (second) continue;
+          if (t.had) row.changed++; else if (t.same) row.matched++; else row.made++;
+        }
+        row.chains = (row.chains || 0) + wrote.chains;
+        await breathe();
+      }
+    };
+    for await (const recs of pages) { row.read += recs.length; await page(recs, false); if (c.stop()) throw new Stop(); }
+    if (again.length) await page(again, true);                // what belongs to one of its own kind that came later (a sub-unit before its listing)
+    row.gone = [...held.map.keys()].filter(b => !seen.has(b)).length;
+  }
+
+  async function options(c, born, row, pages) {
+    const key = M.KINDS[born].choice;
+    for await (const recs of pages) {
+      row.read += recs.length;
+      const about = new Map(recs.filter(r => r && r.name && r.about).map(r => [low(String(r.name).replace(/\s+/g, ' ').trim()), whole(String(r.about).replace(/\s+/g, ' ').trim().slice(0, 300))]));
+      const before = c.chains, list = names(recs.map(r => r && r.name)), o = await optionsOf(c, key), had = list.filter(n => o.byName.has(low(n)) && o.mine.has(o.byName.get(low(n)))).length;
+      const done = await ensureOptions(c, key, list, about);
+      row.made += done.made; row.matched += done.marked; row.same += had + (recs.length - list.length > 0 ? recs.length - list.length : 0); row.chains = (row.chains || 0) + c.chains - before;
+      if (c.stop()) throw new Stop();
+    }
+  }
+  async function fields(c, born, row, pages) {
+    for await (const recs of pages) {
+      row.read += recs.length;
+      const before = c.chains, done = await ensureCustom(c, recs.filter(Boolean));
+      row.made += done.made; row.matched += done.marked; row.same += done.same; row.chains = (row.chains || 0) + c.chains - before;
+      if (c.stop()) throw new Stop();
+    }
+  }
+  // The account: its values are kept on the connection itself.
+  async function self(c, born, row, pages) {
+    for await (const recs of pages) for (const rec of recs) {
+      row.read++;
+      const want = await wanted(c, born, rec, { opt: {}, rel: {} }, c.by), mineIds = new Set(M.keysOf(born).map(k => c.at.field.get(k)));
+      const wrote = await write(async run => {
+        const now = (await run(`SELECT l.id, l.user_in, l.value FROM mench.links l WHERE l.user_out = $1 AND l.creator = $1 AND l.type = $2 AND l.user_in = ANY($3::bigint[]) AND ${LIVE('l')} ORDER BY l.id`, [c.by, INCLUDE, [...mineIds]]));
+        const rows = [], keep = new Set();
+        for (const w of want) { const same = now.find(l => N(l.user_in) === w.a && (() => { try { return seal.open(c.key, w.a, w.b, l.value) === w.text; } catch (e) { return false; } })()); if (same) keep.add(N(same.id)); else rows.push(sealed(c, w)); }
+        for (const l of now) if (!keep.has(N(l.id))) rows.push(gone(N(l.id)));
+        await addMany(run, c.site, c.by, rows);
+        return { chains: rows.length, first: !now.length };
+      });
+      c.chains += wrote.chains; row.chains = (row.chains || 0) + wrote.chains;
+      if (!wrote.chains) row.same++; else if (wrote.first) row.made++; else row.changed++;
+    }
+  }
+  const WAYS = { object: objects, option: options, field: fields, self };
+  // Write one kind: `pages` gives arrays of records. Counts go on `row`: read, made, matched, changed, same, failed, gone, chains.
+  const kind = (c, born, row, pages) => WAYS[M.KINDS[born].as](c, born, row, pages);
+
+  /* ---------- reading back, for the member the connection belongs to ---------- */
+  // How many of each kind a connection has brought in, counted on the ledger each time: { kinds: { born: n }, properties, people, reservations }.
+  async function totals(connId) {
+    const at = await ids(), out = { kinds: {}, properties: 0, people: 0, reservations: 0 };
+    if (!at.ready) return out;
+    const kindIds = [...at.kind].filter(([k]) => M.KINDS[k].as !== 'self'), rows = await q(`SELECT l.user_in AS kind, count(DISTINCT l.user_out) AS n FROM mench.links l WHERE l.creator = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = $3 AND l.user_out IS NOT NULL AND ${LIVE('l')} GROUP BY 1`, [connId, kindIds.map(x => x[1]), INCLUDE]);
+    for (const [k, id] of kindIds) { const r = rows.find(x => N(x.kind) === id); out.kinds[k] = r ? N(r.n) : 0; }
+    const [acct] = await q(`SELECT 1 FROM mench.links l WHERE l.creator = $1 AND l.user_out = $1 AND l.user_in = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [connId, at.field.get('AccountName'), INCLUDE]);
+    out.kinds.PMSAccount = acct ? 1 : 0;
+    const people = Object.keys(M.KINDS).filter(k => M.KINDS[k].people).map(k => at.kind.get(k));
+    const [p] = await q(`SELECT count(DISTINCT l.user_out) AS n FROM mench.links l WHERE l.creator = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = $3 AND ${LIVE('l')}`, [connId, people, INCLUDE]);
+    out.people = N(p.n); out.properties = out.kinds.Listings || 0; out.reservations = out.kinds.Reservations || 0;
+    return out;
+  }
+
+  // The objects of one kind a connection brought in, newest first, 30 at a time, each with what the member's connections
+  // hold on it, opened. `mine`: the ids of all the member's connections (a person met in two accounts has values from both).
+  async function browse(connId, mine, born, skip = 0) {
+    const at = await ids(), spec = M.KINDS[born], kindId = at.kind.get(born), PAGE = 30;
+    if (!spec || spec.as !== 'object' || !kindId) return { rows: [], more: false };
+    const got = await q(`SELECT l.user_out AS id, max(l.id) AS at FROM mench.links l WHERE l.user_in = $1 AND l.creator = $2 AND l.type = $3 AND l.user_out IS NOT NULL AND ${LIVE('l')} GROUP BY 1 ORDER BY 2 DESC LIMIT $4 OFFSET $5`, [kindId, connId, INCLUDE, PAGE + 1, Math.max(0, N(skip) || 0)]);
+    const ids$ = got.slice(0, PAGE).map(r => N(r.id));
+    if (!ids$.length) return { rows: [], more: false };
+    const holds = Object.values(spec.rel || {}).some(r => r.over);      // a listing's bookings are not listed under it here: there can be thousands
+    const links = await q(`SELECT l.id, l.user_in, l.user_out, l.creator, l.value FROM mench.links l WHERE (l.user_out = ANY($1::bigint[])${holds ? ' OR l.user_in = ANY($1::bigint[])' : ''}) AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND l.user_in IS NOT NULL AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [ids$, mine, INCLUDE]);
+    const mineSet = new Set(ids$), others = [...new Set(links.flatMap(l => [N(l.user_in), N(l.user_out)]).filter(id => !mineSet.has(id)))];
+    const users = new Map((others.length ? await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.creator FROM mench.users u WHERE u.id = ANY($1::bigint[])`, [others]) : []).map(u => [N(u.id), u]));
+    const fieldKey = new Map([...at.field].map(([k, id]) => [id, k])), kindOf = new Map([...at.kind].map(([k, id]) => [id, k]));
+    // what the objects at the other end are called: their own title fields, opened
+    const far = others.filter(id => { const u = users.get(id); return u && mine.includes(N(u.creator)) && /^S[0-9a-f]{14}$/.test(u.handle); });
+    const titles = new Map(), titleFields = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => at.field.get(k));
+    if (far.length) for (const l of await q(`SELECT l.user_in, l.user_out, l.creator, l.value FROM mench.links l WHERE l.user_out = ANY($1::bigint[]) AND l.user_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id DESC`, [far, titleFields, mine, INCLUDE])) {
+      const rank = titleFields.indexOf(N(l.user_in)), had = titles.get(N(l.user_out));
+      if (had && had.rank <= rank) continue;
+      try { const text = seal.open(await keyOf(q, N(l.creator)), N(l.user_in), N(l.user_out), l.value); if (text) titles.set(N(l.user_out), { rank, text }); } catch (e) { /* stays unnamed */ }
+    }
+    const handles = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [ids$])).map(u => [N(u.id), u.handle]));
+    const rows = [];
+    for (const id of ids$) {
+      const values = new Map(), chosen = [], tied = [];
+      for (const l of links) {
+        const a = N(l.user_in), b = N(l.user_out);
+        if (b === id && l.value && seal.isSealed(l.value)) {
+          if (kindOf.has(a)) continue;                         // its identity
+          let text = ''; try { text = seal.open(await keyOf(q, N(l.creator)), a, id, l.value) || ''; } catch (e) { text = ''; }
+          const u = users.get(a);
+          if (text && u) values.set(a, { key: fieldKey.get(a) || '', handle: u.handle, name: u.name || u.handle, cover: u.cover, value: text });      // the newest link of a field wins
+        } else if (b === id && !l.value && !kindOf.has(a)) {
+          const u = users.get(a); if (!u) continue;
+          if (titles.has(a) || /^S[0-9a-f]{14}$/.test(u.handle)) tied.push({ handle: u.handle, name: u.name || '', cover: u.cover, title: (titles.get(a) || {}).text || '' });
+          else chosen.push({ handle: u.handle, name: u.name || u.handle, cover: u.cover });
+        } else if (a === id && !l.value) { const u = users.get(b); if (u) tied.push({ handle: u.handle, name: u.name || '', cover: u.cover, title: (titles.get(b) || {}).text || '' }); }
+      }
+      const by = key => { const v = [...values.values()].find(x => x.key === key); return v ? v.value : ''; };
+      const order = M.keysOf(born), list = [...values.values()].sort((x, y) => (order.indexOf(x.key) < 0 ? 999 : order.indexOf(x.key)) - (order.indexOf(y.key) < 0 ? 999 : order.indexOf(y.key)));
+      rows.push({ handle: handles.get(id) || '', title: spec.title.map(by).find(Boolean) || '', sub: (spec.sub || []).map(by).filter(Boolean).join(' · ').slice(0, 160), values: list.map(v => ({ handle: v.handle, name: v.name, cover: v.cover, value: v.value })),
+        chosen: [...new Map(chosen.map(o => [o.handle, o])).values()], tied: [...new Map(tied.map(o => [o.handle, o])).values()] });
+    }
+    return { rows, more: got.length > PAGE };
+  }
+
+  /* ---------- what is kept on the connection: the import under way, and what each one brought ---------- */
+  const keptOf = async (connId, field) => {
+    const [l] = await q(`SELECT l.id, l.creator, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id DESC LIMIT 1`, [field, connId, INCLUDE]);
+    if (!l) return null;
+    try { return { link: N(l.id), by: N(l.creator), time: l.time, data: JSON.parse(seal.open(await keyOf(q, connId), field, connId, l.value)) }; } catch (e) { return { link: N(l.id), by: N(l.creator), time: l.time, data: null }; }
+  };
+  // The mark of an import under way: { site, kinds, tries, by }. Written by the member who started it, replaced as it is taken up again.
+  async function mark(site, by, connId, data) {
+    const at = await ids(), key = await keyOf(q, connId, true);
+    await write(async run => {
+      for (const l of await run(`SELECT id FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} ORDER BY id`, [at.running, connId, INCLUDE])) await addMany(run, site, by, [gone(N(l.id))]);
+      if (data) await addMany(run, site, by, [link(at.running, connId, seal.seal(key, at.running, connId, JSON.stringify(data)))]);
+    });
+  }
+  const marked = async connId => keptOf(connId, (await ids()).running);
+  async function marks() {
+    const at = await ids();
+    if (!at.running) return [];
+    return (await q(`SELECT DISTINCT l.user_out AS id FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')}`, [at.running, INCLUDE])).map(r => N(r.id));
+  }
+  // What an import brought, kept on the connection, written as the connection.
+  async function report(site, connId, data) {
+    const at = await ids(), key = await keyOf(q, connId, true);
+    await write(run => addMany(run, site, connId, [link(at.reports, connId, seal.seal(key, at.reports, connId, JSON.stringify(data).slice(0, MOST)))]));
+  }
+  const lastReport = async connId => { const at = await ids(); return at.reports ? keptOf(connId, at.reports) : null; };
+
+  return { ids, open, kind, totals, browse, mark, marked, marks, report, lastReport, weigh, Stop };
+};
+module.exports.weigh = weigh;
+module.exports.say = say;
+module.exports.sameName = sameName;
+module.exports.realEmail = realEmail;
+module.exports.realPhone = realPhone;
+module.exports.names = names;
