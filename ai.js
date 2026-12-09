@@ -466,7 +466,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
   // What the post shows, made into what this AI can take: photos as bytes (made smaller where they are too large, and
   // where ffmpeg is here), or by their address; a video as it is for a service that watches video, and otherwise as
   // frames of it. Whatever cannot be shown is said in words, so the AI knows it is there.
-  async function seeable(svc, key, files) {
+  async function seeable(svc, key, files, most = 12) {
     const parts = [], said = [];
     let spent = 0;
     const room = n => spent + n <= svc.total;
@@ -474,7 +474,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       if (bytes && bytes.length <= svc.inline && room(bytes.length) && (!svc.formats || svc.formats.includes(type))) { spent += bytes.length; parts.push({ image: true, type, b64: bytes.toString('base64') }); said.push('@' + f.handle + ': a photo, attached'); return true; }
       return false;
     };
-    for (const f of files.slice(0, 12)) {
+    for (const f of files.slice(0, most)) {
       if (f.kind === 'photo') {
         const got = await media.read(f.url, 25 * MB);
         if (got && got.bytes && photo(f, got, got.bytes, got.type)) continue;
@@ -729,6 +729,64 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       + (app.service.films ? ', "videos": [{"prompt": "everything that happens in the video, in detail", "caption": "a few words under it", "seconds": ' + SECONDS.usual + ', "idea": 0}]' : '') + '}';
   }
 
+  // The whole tree a post starts (Shervin, 9 December). An AI that is asked is shown not the post alone but every post it
+  // leads on to, and every post those lead on to, however deep: a tree of posts is a decision tree, and what its writer
+  // means is in the whole of it. The tree is read level by level, each post once; a post met again on another branch is
+  // named there and shown where it first stands. Each post comes with its words as written (its references to users and
+  // posts in them, with their marks) and with the photos and videos it shows. What the AI is shown, its answer may tell:
+  // so a limited post in the tree is shown only when the post that asks is limited too and the asker may open it;
+  // otherwise it is named by its hashtag alone. The words are trimmed only where a tree is larger than an AI can be sent.
+  const TREE_MOST = 600, TREE_CHARS = 120000, TREE_EACH = 4000, TREE_FILES = 18;
+  async function treeOf(me, p, limited) {
+    const kids = new Map(), rows = new Map(), seen = new Set([N(p.id)]);
+    let level = [N(p.id)], levels = 0, cut = false;
+    while (level.length) {
+      const got = await q(`SELECT l.post_in AS up, b.id, b.hashtag, b.body, b.creator, u.handle,
+          (${OPEN.replace('$L', '$2').replace(/p\.id/g, 'b.id')}) AS open,
+          (b.creator = $3 OR EXISTS (SELECT 1 FROM mench.links gr WHERE gr.post_in = b.id AND gr.type IN (${GRANT}, 27984) AND gr.user_in = $3 AND gr.user_out IS NULL AND gr.post_out IS NULL)) AS mine
+        FROM mench.links l JOIN mench.posts b ON b.id = l.post_out JOIN mench.users u ON u.id = b.creator
+        WHERE l.post_in = ANY($1::bigint[]) AND l.type = ${NEXT} AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.post_in, l.num NULLS LAST, l.id`, [level, LIMITS, me.id]);
+      const next = [];
+      for (const r of got) {
+        const up = N(r.up), id = N(r.id);
+        if (!seen.has(id)) { if (seen.size > TREE_MOST) { cut = true; continue; } seen.add(id); rows.set(id, r); next.push(id); }
+        if (!(kids.get(up) || []).includes(id)) kids.set(up, [...(kids.get(up) || []), id]);
+      }
+      if (next.length) levels++;
+      level = next;
+    }
+    if (!rows.size) return { text: '', files: [], ids: [], posts: 0, levels: 0 };
+    // the words of every post that may be shown, opened where sealed, with the names put back
+    const bodies = new Map();
+    for (const [id, r] of rows) if (r.open || (limited && r.mine)) { const b = await openBody({ id: r.id, body: r.body, creator: r.creator }, me); if (b !== null && b !== undefined) bodies.set(id, String(b)); }
+    const names = await pub.lookup(q, [...bodies.values()], []);
+    const lines = [], files = [], ids = [], placed = new Map();
+    let left = TREE_CHARS, short = 0;
+    const walk = async (id, place, depth) => {
+      const r = rows.get(id), pad = '  '.repeat(depth);
+      if (placed.has(id)) { lines.push(pad + place + ' #' + r.hashtag + ': the post at ' + placed.get(id) + ', met again on this branch'); return; }
+      placed.set(id, place);
+      if (!bodies.has(id)) { lines.push(pad + place + ' #' + r.hashtag + ' by @' + r.handle + ': limited to some readers, so its words are not shown to you'); }
+      else {
+        ids.push(id);
+        const words = pub.named(bodies.get(id), names).trim(), take = left > 0 ? words.slice(0, Math.min(TREE_EACH, left)) : words.split('\n')[0].slice(0, 160);
+        if (take.length < words.length) short++;
+        left -= take.length;
+        const shows = files.length < TREE_FILES ? await filesOf(id) : [];
+        for (const f of shows) if (files.length < TREE_FILES) files.push(f);
+        lines.push(pad + place + ' #' + r.hashtag + ' by @' + r.handle + ':', ...take.split('\n').map(l => pad + '  ' + l), ...(shows.length ? [pad + '  (it shows ' + shows.map(f => '@' + f.handle).join(', ') + ')'] : []));
+      }
+      const under = kids.get(id) || [];
+      for (let i = 0; i < under.length; i++) await walk(under[i], place + '.' + (i + 1), depth + 1);
+    };
+    const top = kids.get(N(p.id)) || [];
+    for (let i = 0; i < top.length; i++) await walk(top[i], String(i + 1), 0);
+    const text = 'The whole tree this post starts: every post it leads on to, and every post those lead on to, to the end. ' + rows.size + (rows.size === 1 ? ' post' : ' posts') + ', ' + levels + (levels === 1 ? ' level' : ' levels') + ' deep. '
+      + 'Each is numbered by its place: 1.2 is the second post that post 1 leads on to. Read it as a decision tree: the words of a post, the users and posts it references, and where it leads say what its writer intends.'
+      + (short ? ' The tree is larger than can be sent whole: ' + short + ' of its posts are cut short.' : '') + (cut ? ' Only its first ' + TREE_MOST + ' posts are here.' : '') + '\n\n' + lines.join('\n');
+    return { text, files, ids, posts: rows.size, levels };
+  }
+
   async function answer(site, me, p, app, h, { m, keep }) {
     const limited = keep.length > 0;
     // the question: the post as its reader sees it, the posts it answers (oldest first), what it shows, and what on Mench bears on it
@@ -744,11 +802,14 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       const nm = await pub.lookup(q, [up.body], []);
       thread.unshift('#' + up.hashtag + ' by @' + up.handle + ':\n' + pub.named(String(up.body || ''), nm).trim().slice(0, 3000)); at = up.id; threadIds.add(N(up.id));
     }
-    const files = await filesOf(p.id), shown = await seeable(app.service, h.key, files);
+    const tree = await treeOf(me, p, limited);                                         // every post this one leads on to, to the end
+    for (const id of tree.ids) threadIds.add(id);
+    const files = [...(await filesOf(p.id)).slice(0, 12), ...tree.files], shown = await seeable(app.service, h.key, files, 12 + TREE_FILES);
     const around = await context(site, me, say(p.body), p.id);
     const question = 'The post, #' + p.hashtag + ' by @' + me.handle + ':\n' + say(p.body).slice(0, 8000)
       + (thread.length ? '\n\nIt answers these posts, oldest first:\n\n' + thread.join('\n\n') : '')
-      + (shown.said.length ? '\n\nWhat the post shows, in order:\n' + shown.said.map(x => '- ' + x).join('\n') : '')
+      + (tree.text ? '\n\n' + tree.text : '')
+      + (shown.said.length ? '\n\nWhat the post' + (tree.files.length ? ' and the posts of its tree show' : ' shows') + ', in order:\n' + shown.said.map(x => '- ' + x).join('\n') : '')
       + '\n\nUsers on Mench you may refer to:\n' + (around.users.length ? around.users.map(u => '@' + u.handle + ' (' + u.name + ')' + (u.about ? ': ' + u.about : '')).join('\n') : '(none found)')
       + '\n\nPosts on Mench you may refer to:\n' + (around.posts.length ? around.posts.map(x => '#' + x.hashtag + ': ' + x.title).join('\n') : '(none found)')
       + '\n\nAnswer in the Mench protocol, as one JSON object.';
@@ -828,7 +889,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     const done = await writeOne(plan.title || plan.summary.split('\n')[0], leadText, tail, [picsOf(-1), ...took].filter(Boolean).join('\n'));
     last.set(me.id + ':' + app.id, { ok: true, at: Date.now(), post: done.hashtag, ideas: made.length, shaped: plan.shaped, used: got.used || undefined,
       pictures: drawn.filter(x => x.kind === 'image').length || undefined, videos: drawn.filter(x => x.kind === 'video').length || undefined, missed: [...new Set(missed)].join('. ') || undefined });
-    log('[ai] @' + by.handle + ' answered #' + p.hashtag + ' as #' + done.hashtag + ' with ' + made.length + ' idea posts' + (limited ? ', keeping its ' + keep.length + ' limits' : '') + (shown.parts.length ? ', having seen ' + shown.parts.length + ' pictures or videos' : '') + ', asked by member ' + me.id);
+    log('[ai] @' + by.handle + ' answered #' + p.hashtag + ' as #' + done.hashtag + ' with ' + made.length + ' idea posts' + (limited ? ', keeping its ' + keep.length + ' limits' : '') + (shown.parts.length ? ', having seen ' + shown.parts.length + ' pictures or videos' : '') + (tree.posts ? ', shown the ' + tree.posts + ' posts of its tree' : '') + ', asked by member ' + me.id);
     return done;
   }
 
@@ -844,12 +905,13 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     const names = await pub.lookup(q, [p.body], []);
     const words = pub.named(String(p.body || ''), names).replace(new RegExp('[^\\sA-Za-z0-9@#]{0,3}@' + agent.handle + '(?![A-Za-z0-9])', 'gi'), ' ').split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(l => l && !/^(?:[^\sA-Za-z0-9@#]{0,3}[@#][A-Za-z0-9]+\s*)+$/.test(l)).join('\n').slice(0, 3000).trim();
     if (!words) return fail('Say in the post what the ' + what + ' should show');
+    const tree = await treeOf(me, p, limited), prompt = (tree.text ? words.slice(0, 1500) + '\n\nFor context, ' + tree.text.replace(/^The whole tree this post starts/, 'the whole tree this post starts') : words).slice(0, 3000);      // the tree it starts goes with it, as far as a model that makes pictures takes words
     if (!keepFile) return fail(app.service.who + ' does not make ' + (kind === 'video' ? 'video' : 'pictures') + ' here');
     const list = await mediaOf(app, kind);
     let model = ''; try { model = await app.service.pickMedia(h.key, kind, list.map(v => v.model)); } catch (e) { model = ''; }
     if (!model) return fail('Your ' + app.service.who + ' key offers no model that makes ' + (kind === 'video' ? 'video' : 'pictures'));
     const user = list.find(v => v.model === model) || null, f = await fields(), price = user ? await priceOf(f, user.id) : null;
-    let r = null; try { r = kind === 'video' ? await app.service.film(h.key, words, model) : await app.service.draw(h.key, words, model); } catch (e) { r = null; }
+    let r = null; try { r = kind === 'video' ? await app.service.film(h.key, prompt, model) : await app.service.draw(h.key, prompt, model); } catch (e) { r = null; }
     if (!r || !r.bytes) return fail((r && r.error) || 'The ' + what + ' could not be made');
     // what it cost is counted once it is made, kept or not: the member's key paid for it
     const use = kind === 'video' ? { seconds: Math.round(N(r.seconds) * 10) / 10 } : r.used ? { ...r.used, images: 1 } : { images: 1 };
