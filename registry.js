@@ -266,7 +266,7 @@ const ICONS = [
   ['language', 'Language'],
   ['gauge-high', 'Gauge'],
   ['cube', 'Cube'],
-  ['code-branch', 'Branch'],
+  ['code-branch', 'Branch'], ['bars', 'Menu'], ['chevron-up', 'Fold'],
   ['face-smile', 'Smile'],
   ['unlock', 'Unlocked']
 ];
