@@ -1562,6 +1562,9 @@ const api = {
     const botIds = new Set((await ai.apps()).map(a => a.id));
     const people = [...pool, ...more].filter(r => Number(r.id) !== mine && !followed.has(Number(r.id)) && !botIds.has(Number(r.id)))
       .map((r, i) => ({ id: Number(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: r.about || '', followers: Number(r.followers), rate: (i < pool.length ? 1 - i / (pool.length + 1) : 0.05) + (near.get(Number(r.id)) || 0) / 10 }));
+    // a real photo as a profile picture counts heavily (Shervin, 8 December): an icon or an emoji in its place does not
+    const photo = c => /^https:\/\/\S+$/.test(String(c || '').trim()) || /^@[A-Za-z0-9]{1,55}$/.test(String(c || '').trim());
+    for (const x of people) if (photo(x.cover)) x.rate = x.rate * 3 + 1;
     const lean = ({ id, rate, round, lot, ...x }) => x;
     if (at !== undefined) {                                  // the page: best first, in pages
       const skip = Math.max(0, Math.min(MOST, Number(at) || 0)), all = [...bots, ...people.sort((a, b) => b.rate - a.rate || a.id - b.id)].slice(0, MOST);
@@ -2098,6 +2101,17 @@ const api = {
       return at < 0 ? '' : (at > 40 ? '…' : '') + body.slice(Math.max(0, at - 40), at + 90).replace(/\s+/g, ' ').trim() + (at + 90 < body.length ? '…' : ''); };
     out.posts = full ? cards : cards.map(c => ({ id: c.id, hashtag: c.hashtag, title: c.title, limited: c.limited, author: { handle: c.author.handle, name: c.author.name },
       snippet: lit.every(w => (c.title + ' ' + c.hashtag).toLowerCase().includes(w)) ? '' : snip(c.text) }));
+    // the apps whose name or handle holds every word (Shervin, 8 December): a third kind of result, which opens the app at
+    // its address (/handle). The same user is listed among the users too (@handle), for its profile.
+    const appWords = [...rest, ...phrases].map(w => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')).filter(Boolean);
+    out.apps = [];
+    if (only !== 'posts' && appWords.length && !named.length) {
+      const hid = await born.idOf(q, 'HiddenApp').catch(() => 0), hidden = new Set(hid ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL`, [hid, pub.INCLUDE])).map(x => Number(x.user_out)) : []);
+      const apps = await q(`SELECT u.id, u.handle, u.name, u.cover, u.bio FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL`, [APPS_HOME, pub.INCLUDE]);
+      out.apps = apps.filter(u => !hidden.has(Number(u.id)) && appWords.every(w => (u.handle + ' ' + (u.name || '')).toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, '').includes(w)))
+        .sort((x, y) => (x.handle.toLowerCase() === appWords.join('') ? 0 : 1) - (y.handle.toLowerCase() === appWords.join('') ? 0 : 1) || x.handle.length - y.handle.length).slice(0, 6)
+        .map(u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: String(u.bio || '').split('\n')[0].slice(0, 200), href: '/' + u.handle.toLowerCase() }));
+    }
     return out;
   }
 };

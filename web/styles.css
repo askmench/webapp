@@ -2068,3 +2068,8 @@ button.pmschip { cursor: pointer; }
 .sgrip:hover::after, .sgrip.on::after, .sgrip:focus-visible::after { background: var(--blue, #1d9bf0); }
 .sgrip:focus-visible { outline: 0; }
 body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }
+
+/* An app among the search results: at its address, with a slash (Shervin, 8 December) */
+.post.sapp .sappic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--soft); font-size: 19px; }
+.post.sapp .sappic img { width: 40px; height: 40px; border-radius: 12px; object-fit: cover; }
+.post.sapp .sappsl { font-family: var(--mono); font-size: 13px; }

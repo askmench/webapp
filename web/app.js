@@ -3057,10 +3057,13 @@
     const lost = tm.marks.find(x => !x.found || !x.type);
     return (chips ? '<div class="sread" aria-label="How this search was read">' + chips + '</div>' : '')
       + (r.fuzzy ? '<div class="sample">Nothing by that exact name. These are close.</div>' : '')
+      // apps first, each at its address with a slash; the same user follows among the users, with its @ (Shervin, 8 December)
+      + (r.apps || []).map(x => '<a class="post sapp" href="' + esc(x.href) + '"><span class="sappic">' + (coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name })) + '</span><div><div class="who"><b>' + mark(x.name, words) + '</b><span class="sappsl">/' + mark(x.handle.toLowerCase(), words) + ' · ' + esc(W('apps')) + '</span></div>'
+        + (x.about ? '<div class="dim clamp">' + esc(x.about) + '</div>' : '') + '</div></a>').join('')
       + r.users.map(u => beside('<a class="post" href="/@' + esc(u.handle) + '">' + avatar(u) + '<div><div class="who"><b>' + mark(u.name || u.handle, words) + '</b><span>@' + mark(u.handle, words) + (u.posts && !u.counts ? ' · ' + n(u.posts) + (u.posts === 1 ? ' post' : ' posts') : '') + '</span></div>'
         + (u.bio ? '<div class="dim clamp">' + mark(u.bio, words) + '</div>' : '') + userStats(u) + '</div></a>', dd('user', { user: u.handle, own: !!ME && ME.handle === u.handle }))).join('')
       + r.posts.map(p => card(p, false, 'post')).join('')
-      + (!r.users.length && !r.posts.length ? empty('No results', lost ? (lost.found ? esc(lost.mark) + ' is not a mark that narrows a search.' : esc(lost.mark + lost.name) + ' names nothing on the ledger, so there is nothing inside it.') : 'Nothing matches “' + t + '”. Try fewer or different words.') : '');
+      + (!r.users.length && !r.posts.length && !(r.apps || []).length ? empty('No results', lost ? (lost.found ? esc(lost.mark) + ' is not a mark that narrows a search.' : esc(lost.mark + lost.name) + ' names nothing on the ledger, so there is nothing inside it.') : 'Nothing matches “' + t + '”. Try fewer or different words.') : '');
   }
 
   /* ---------- photos and videos in a post ----------
