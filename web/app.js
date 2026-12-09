@@ -4627,8 +4627,11 @@
     // sheet takes the whole screen, over everything, with its back arrow to return; Focus is a window over the page.
     document.body.classList.remove('wide');
     document.body.classList.toggle('full', name === 'sheet');
-    $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + cur(e) + '>' + draw(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
-    $('tabbar').innerHTML = (ME ? [...menu.filter(x => x[0] !== 'saved').slice(0, 6), mine] : [...all, ['login', 'login', 'user']]).map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + '>' + draw(e) + '</a>').join('');
+    // the entry of the page open wears its icon solid: where its classes say "far " (regular), they say "fas " (solid)
+    // instead, and nothing changes for an icon that is not regular (Shervin, 8 December)
+    const drawn = e => { const h = draw(e); return e[0] === name ? h.replace(/(<i class="(?:[^"]*\s)?)far (?=[^"]*")/, '$1fas ') : h; };
+    $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + cur(e) + '>' + drawn(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
+    $('tabbar').innerHTML = (ME ? [...menu.filter(x => x[0] !== 'saved').slice(0, 6), mine] : [...all, ['login', 'login', 'user']]).map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + '>' + drawn(e) + '</a>').join('');
     if (!sug.all) sugLoad(); else sugDraw();
     bell();
     chromeAt = name; document.body.classList.toggle('folded', folded(name)); tools(); lookOwn();
