@@ -4570,8 +4570,21 @@
     async usage() {
       document.title = W('AIUsage') + ' | ' + SITE.name;
       if (!ME) return signInFirst();
-      const r = await get('/api/ai/usage');
-      if (!r || !r.ok) return appHead('AIUsage') + empty(Tx('SayYourUsageCouldNotBeRead', "Your usage could not be read"), (r && r.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
+      // Over what time (Shervin, 9 December): the choices are the ledger's (@TimeRange), in its order, and the one it marks
+      // is where the page opens. The address says which is on (?range=, or two dates for a custom one), so a range can be
+      // kept, sent and come back to. A day is the member's own day: the server is told their time zone.
+      const here = urlOf('usage'), at = new URLSearchParams(location.search), DAY = /^\d{4}-\d{2}-\d{2}$/, tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } })();
+      const dates = DAY.test(at.get('from') || '') && DAY.test(at.get('to') || ''), named = /^[A-Za-z0-9]{1,55}$/.test(at.get('range') || '') ? at.get('range') : '';
+      const r = await get('/api/ai/usage?' + new URLSearchParams({ ...(dates ? { from: at.get('from'), to: at.get('to') } : named ? { range: named } : {}), tz }));
+      const options = (r && r.ranges) || [], on = r && r.range ? r.range : null, said = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+      const first = options.find(o => o.first), open = dates || (!!r && !r.ok && !!at.get('from'));
+      const picker = !options.length ? '' : '<div class="urange"><div class="chips" role="group" aria-label="' + Hx('SayOverWhatTime', "Over what time") + '">' + options.map(o => o.kind === 'custom'
+            ? '<button type="button" class="uchip" data-ucustom aria-expanded="' + open + '"' + (dates ? ' aria-current="true"' : '') + (o.about ? ' title="' + esc(o.about) + '"' : '') + '>' + esc(o.name) + '</button>'
+            : '<a data-keep href="' + here + (first && first.handle === o.handle ? '' : '?range=' + encodeURIComponent(o.handle)) + '"' + (on && !dates && on.handle === o.handle ? ' aria-current="true"' : '') + (o.about ? ' title="' + esc(o.about) + '"' : '') + '>' + esc(o.name) + '</a>').join('') + '</div>'
+        + '<form class="udates" data-udates' + (open ? '' : ' hidden') + '><label><span>' + Hx('SayFrom', "From") + '</span><input class="field" type="date" name="from" value="' + esc(dates ? at.get('from') : (on && on.since) || '') + '" required></label>'
+          + '<label><span>' + Hx('SayTo', "To") + '</span><input class="field" type="date" name="to" value="' + esc(dates ? at.get('to') : (on && on.until) || '') + '" required></label><button class="btn small">' + Hx('SayShow', "Show") + '</button></form>'
+        + (on && on.since ? '<p class="uspan dim">' + icon('calendar') + ' <span>' + esc(on.since === on.until ? said(on.since) : said(on.since) + ' – ' + said(on.until)) + '</span></p>' : '') + '</div>';
+      if (!r || !r.ok) return appHead('AIUsage') + picker + empty(Tx('SayYourUsageCouldNotBeRead', "Your usage could not be read"), (r && r.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
       // a cost is kept in the currency it was priced in: one line for each currency, never added together
       const t = r.total, money = x => (r.currencies.length ? r.currencies : [{ cost: '', currency: { name: '', cover: '' } }]).filter(c => !c.cost || x.cost[c.cost] !== undefined || r.currencies.length === 1)
         .map(c => '<span class="um" title="' + esc(c.currency.name) + '">' + (c.currency.cover && r.currencies.length > 1 ? esc(c.currency.cover) + ' ' : '') + cash(x.cost[c.cost] || 0) + '</span>').join('')
@@ -4582,8 +4595,11 @@
       const head = first => '<thead><tr><th scope="col">' + first + '</th><th scope="col">' + Hx('SayAnswers', "Answers") + '</th><th scope="col">' + esc(W('InputTokens')) + '</th><th scope="col">' + esc(W('OutputTokens')) + '</th>'
         + (media ? '<th scope="col">' + esc(W('ImagesMade')) + '</th><th scope="col">' + esc(W('VideoSeconds')) + '</th>' : '') + '<th scope="col">' + esc(costName) + '</th></tr></thead>';
       const tile = (label, value) => '<div class="ut"><b>' + value + '</b><span>' + esc(label) + '</span></div>';
-      return appHead('AIUsage') + '<p class="note dim">' + esc((word('AIUsage') || {}).about || '') + '</p>'
-        + (!t.answers ? empty(Tx('SayNoAIAnswersYet7y9j', "No AI answers yet"), Tx('SayConnectAnAIAppWithYourOwnKeyReferenceItInAPo7hz0', "Connect an AI app with your own key, reference it in a post, and what its answer took is counted here."))
+      // a stretch of up to three months is laid out by its days, a longer one (and everything) by its months
+      const whole = !on || on.kind === 'all', span = on && on.since && on.until ? Math.round((new Date(on.until + 'T12:00:00') - new Date(on.since + 'T12:00:00')) / 86400000) + 1 : 0, byDay = !whole && span > 1 && span <= 92;
+      return appHead('AIUsage') + '<p class="note dim">' + esc((word('AIUsage') || {}).about || '') + '</p>' + picker
+        + (!t.answers ? (whole ? empty(Tx('SayNoAIAnswersYet7y9j', "No AI answers yet"), Tx('SayConnectAnAIAppWithYourOwnKeyReferenceItInAPo7hz0', "Connect an AI app with your own key, reference it in a post, and what its answer took is counted here."))
+            : empty(Tx('SayNoAIAnswersInThisTime9cc7', "No AI answers in this time"), Tx('SayNothingYourKeysPaidForWasWrittenInThisStretc4ct3', "Nothing your keys paid for was written in this stretch of time. Choose a longer one above.")))
         : '<div class="utiles">' + tile(Tx('SayAnswers', "Answers"), n(t.answers)) + tile(W('InputTokens'), num(t.input)) + tile(W('OutputTokens'), num(t.output))
             + (t.images ? tile(W('ImagesMade'), n(t.images)) : '') + (t.seconds ? tile(W('VideoSeconds'), secs(t.seconds)) : '')
             + (r.currencies.length ? r.currencies.map(c => tile(c.name, cash(t.cost[c.cost] || 0))).join('') : tile(Tx('SayCost', "Cost"), cash(0))) + '</div>'
@@ -4591,7 +4607,8 @@
           + r.apps.map(a => '<tr class="uapp"><th scope="row">' + (a.handle ? '<a href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + coverIcon(a.cover, 'robot') + ' ' + esc(a.name) + '</a>' : esc(a.name)) + '</th>' + cells(a) + '</tr>'
             + a.versions.map(v => '<tr class="uver"><th scope="row">' + (v.handle ? '<a href="/@' + esc(v.handle) + '" data-glance="@' + esc(v.handle) + '">' + coverIcon(v.cover) + ' ' + esc(v.name) + '</a>' : esc(v.name || '?')) + '</th>' + cells(v) + '</tr>').join('')).join('')
           + '</tbody></table></div>'
-          + '<h2 class="sec"><span>' + Hx('SayByMonth', "By month") + '</span></h2><div class="utw"><table class="utab">' + head(Tx('SayMonth', "Month")) + '<tbody>' + r.months.map(m => '<tr><th scope="row">' + esc(new Date(m.month + '-15').toLocaleDateString(undefined, { year: 'numeric', month: 'long' })) + '</th>' + cells(m) + '</tr>').join('') + '</tbody></table></div>'
+          + (byDay ? '<h2 class="sec"><span>' + Hx('SayByDay', "By day") + '</span></h2><div class="utw"><table class="utab">' + head(Tx('SayDay', "Day")) + '<tbody>' + (r.days || []).map(d => '<tr><th scope="row">' + esc(new Date(d.day + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })) + '</th>' + cells(d) + '</tr>').join('') + '</tbody></table></div>'
+            : whole || span > 92 ? '<h2 class="sec"><span>' + Hx('SayByMonth', "By month") + '</span></h2><div class="utw"><table class="utab">' + head(Tx('SayMonth', "Month")) + '<tbody>' + r.months.map(m => '<tr><th scope="row">' + esc(new Date(m.month + '-15').toLocaleDateString(undefined, { year: 'numeric', month: 'long' })) + '</th>' + cells(m) + '</tr>').join('') + '</tbody></table></div>' : '')
           + '<p class="hint pad">' + Hx('SayEveryAnswerSaysOnItsOwnPostWhatItTookItRefer1jht', "Every answer says on its own post what it took: it references {}@InputTokens{} and {}@OutputTokens{} with the counts its provider reported, {}@ImagesMade{} and {}@VideoSeconds{} for the pictures and video it made, and a cost user in the currency its models are priced in: one total for the words, pictures and video together. The cost is at list price on the day of the answer, from {}@InputPrice{}, {}@OutputPrice{}, {}@ImagePrice{} and {}@VideoPrice{}. Your provider's bill is the final word: caching, batch prices and taxes can change it.", '<a class="u" href="/@InputTokens">', '</a>', '<a class="u" href="/@OutputTokens">', '</a>', '<a class="u" href="/@ImagesMade">', '</a>', '<a class="u" href="/@VideoSeconds">', '</a>', '<a class="u" href="/@InputPrice">', '</a>', '<a class="u" href="/@OutputPrice">', '</a>', '<a class="u" href="/@ImagePrice">', '</a>', '<a class="u" href="/@VideoPrice">', '</a>') + '</p>');
     },
     // PMS Importer (Shervin, 8 December): the PMSs the ledger lists under @PMSApps, as a shelf like the apps', the member's
@@ -5229,6 +5246,22 @@
     const r = await post('/api/pms/company', { connection: f.dataset.pmscoform, company: f.company.value }).catch(() => null);
     if (!r || !r.ok) { sayIn(f, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); go.disabled = false; return; }
     $('dlg').close(); toast(Tx('SayImportsFor0flz', "@{} imports for @{}", f.dataset.pmscoform, r.company.handle)); render();
+  });
+  // AI Usage, a range of the member's own (Shervin, 9 December): the custom choice opens two dates, and showing them puts
+  // them in the address, where the page reads its range from
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-ucustom]'); if (!b) return;
+    const f = document.querySelector('form[data-udates]'); if (!f) return;
+    f.hidden = !f.hidden; b.setAttribute('aria-expanded', String(!f.hidden));
+    if (!f.hidden) f.querySelector('input').focus();
+  });
+  document.addEventListener('submit', e => {
+    const f = e.target; if (!f.matches || !f.matches('form[data-udates]')) return;
+    e.preventDefault();
+    const from = f.from.value, to = f.to.value;
+    if (!from || !to) return toast(Tx('SayChooseBothDates', "Choose both dates"));
+    if (from > to) return toast(Tx('SayTheFirstDateComesBeforeTheSecond', "The first date comes before the second"));
+    go(urlOf('usage') + '?from=' + from + '&to=' + to, true);
   });
   // The dropdown of a group (Shervin, 9 December): its apps as the ledger lists them, each with its picture and what
   // pressing it does. A long list has a box to find one by its name. One menu is open at a time, drawn over the page

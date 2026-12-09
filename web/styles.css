@@ -1077,6 +1077,17 @@ body.lit .rail .sugg { display: none; }
 .ut { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
 .ut b { font-size: 22px; font-variant-numeric: tabular-nums; }
 .ut span { color: var(--muted); font-size: 13px; }
+/* AI Usage over a stretch of time (Shervin, 9 December): the ledger's choices as chips, two dates for a custom one, and the days it comes to */
+.urange { margin: 0 0 6px; }
+.urange .chips { border-bottom: 0; padding-bottom: 6px; flex-wrap: wrap; }
+.urange .uchip { flex: none; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; white-space: nowrap; }
+.urange .uchip:hover { background: var(--hover); }
+.urange .uchip[aria-current], .urange .uchip[aria-expanded="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.udates { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding: 4px 16px 10px; }
+.udates[hidden] { display: none; }
+.udates label { display: grid; gap: 3px; font-size: 13px; color: var(--muted); }
+.udates .field { width: auto; padding: 7px 10px; }
+.uspan { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 16px 10px; font-size: 13px; }
 .utw { overflow-x: auto; padding: 0 6px; }
 .utab { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
 .utab th, .utab td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }

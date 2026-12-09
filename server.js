@@ -40,6 +40,7 @@ const wording = require('./words');                           // the texts the s
 const apiv1 = require('./apiv1');                           // the API: one table of endpoints, read by the gateway, the API app's page, /api.md and /openapi.json
 const oauth = require('./oauth');                           // signing an AI agent in to this site: OAuth 2.1, as the Model Context Protocol asks for it
 const mcp = require('./mcp');                               // /mcp: the same endpoints as tools inside an agent
+const ranges = require('./ranges');                          // "over what time": the choices the ledger lists under @TimeRange, and the stretch a page asks for
 const agentsOf = require('./agents');                       // All AI Agents: its users, the posts that say how to connect each agent, and what its page shows
 const pass = require('./pass');
 const PASS_HOSTS = pass.hostsIn(process.env.PASS_HOSTS);    // hosts a pass may be made out to, besides "app." in front of a site's own domain
@@ -3190,6 +3191,18 @@ const kindOfFile = k => Number(k) === FILE_KIND.video ? 'video' : Number(k) === 
 const IS_FILE = `EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.user_out = u.id AND k.type = ${pub.INCLUDE} AND k.post_in IS NULL AND k.post_out IS NULL)`;
 const discover = require('./discover')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE: () => IS_FILE, noise });      // walking a tree: start, next, skip, choose
 // the task manager: tasks are posts that reference @todo, their states links of the four types under @TaskStatus (tasks.js)
+// AI Usage over a stretch of time (Shervin, 9 December): a member's own numbers, added up over the range the page asks
+// for by their own clock. The choices are the ledger's (@TimeRange, ranges.js), and the page is answered with them, so
+// it writes none of them itself. Asked with nothing, as the window of an AI app asks: everything, without the choices.
+async function usageOf(me, asked) {
+  try {
+    if (!asked.range && !asked.from && !asked.to && !asked.tz) return await ai.spent(me);
+    const at = await ranges.resolve(q, born, asked);
+    if (!at.ok) return { ok: false, error: at.error, ranges: at.options };
+    const { from, to, tz, ...range } = at.range;
+    return { ...(await ai.spent(me, { from, to, tz })), ranges: at.options, range: { ...range, tz } };
+  } catch (e) { return { ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' }; }
+}
 const calendar = require('./calendar')({ q, LIMITS, OPEN, GRANTED, CARD, present, openSealed, seal, born });      // every date that bears on a member
 const notify = require('./notify')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, noise, messageSql: (...a) => api.messageSql(...a), messageUsers: (...a) => api.messageUsers(...a) });      // what others did that concerns a member
 const tasks = require('./tasks')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), openSealed, seal, freeHandle,
@@ -3465,6 +3478,9 @@ async function start() {
       const said = await registry.describe(pool, { domain: HOME.id, creator: HOME.id, said: connectors.DESCRIBE, log: line => console.log('[connectors] ' + line) });
       if (said.length) beat.at = 0;
     })().catch(e => console.error('[connectors] the groups were not written: ' + e.message));
+    // "over what time" (ranges.js; Shervin, 9 December): the choices AI Usage offers, a list on the ledger, written once as @Shervin
+    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: ranges.SPEC, log: line => console.log('[ranges] ' + line) })
+      .then(made => { if (made.users || made.links) { console.log('[ranges] the ranges of time: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[ranges] the ranges of time were not written: ' + e.message));
     await registry.retire(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a removal was not written: ' + e.message));
     await registry.rename(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a rename was not written: ' + e.message));
     await registry.describe(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a description was not written: ' + e.message));
@@ -4236,7 +4252,7 @@ http.createServer(async (req, res) => {
         : name === 'timeline' ? await api.timeline(site, me, arg)
         : name === 'order' ? await orderRead(me, decodeURIComponent(rest[0] || '')).catch(e => ({ error: e.message }))
         : name === 'handle' ? { handle: String(arg('name') || '').trim() ? await freeHandle(q, String(arg('name')).slice(0, 233)) : '' }      // a handle made from a name, free on the ledger: what a new user or workspace is offered
-        : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'ai' && rest[0] === 'usage' ? await ai.spent(me).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await homeFeed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
+        : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : 'That did not work. Try again in a moment' })) : name === 'ai' && rest[0] === 'usage' ? await usageOf(me, { range: arg('range'), from: arg('from'), to: arg('to'), tz: arg('tz') }) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await homeFeed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
         : name === 'messages' ? (me ? (rest[0] && /^ai:/i.test(decodeURIComponent(rest[0])) ? await api.aiThread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before')) : rest[0] ? await api.conversation(site, me, rest[0], arg('before')) : await api.conversations(site, me)) : { signin: true })

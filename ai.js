@@ -679,19 +679,22 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
   }
   // A member's own usage: every answer their keys paid for, by app, by version and by month, read back from the ledger:
   // the answers that name them as the one who asked, and what each references under @InputTokens, @OutputTokens and a cost user.
-  async function spent(me) {
+  // `range`: { from, to, tz } (ranges.js). The answers written from one instant up to another, either left open, and the
+  // time zone whose days and months they are counted by. Without one: everything, by the days of UTC.
+  async function spent(me, range = {}) {
     if (!me) throw new Refuse('Sign in first');
     const f = await fields(), all = await apps(), zero = () => ({ answers: 0, input: 0, output: 0, images: 0, seconds: 0, priced: 0, cost: {} });
-    if (!f.input || !f.output) return { ok: true, apps: [], months: [], total: zero(), currencies: [] };
+    if (!f.input || !f.output) return { ok: true, apps: [], months: [], days: [], total: zero(), currencies: [] };
     const rows = await q(`WITH versions AS (SELECT lu.user_out AS id, lv.user_in AS app FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out AND ${BORN('v')} LIKE '%versions'
           JOIN mench.links lu ON lu.user_in = v.id AND lu.type = $4 AND lu.post_in IS NULL AND lu.post_out IS NULL
           WHERE lv.user_in = ANY($5) AND lv.type = $4 AND lv.post_in IS NULL AND lv.post_out IS NULL)
-      SELECT a.creator AS version, (SELECT app FROM versions WHERE id = a.creator LIMIT 1) AS app, to_char(date_trunc('month', c.time), 'YYYY-MM') AS month, l.user_in AS field, count(*)::int AS n,
+      SELECT a.creator AS version, (SELECT app FROM versions WHERE id = a.creator LIMIT 1) AS app, to_char((c.time AT TIME ZONE $6)::date, 'YYYY-MM-DD') AS day, l.user_in AS field, count(*)::int AS n,
         sum(CASE WHEN l.value ~ '^[0-9]+(\.[0-9]+)?$' THEN l.value::numeric ELSE 0 END)::float8 AS total
       FROM mench.links k JOIN mench.posts a ON a.id = k.post_in JOIN mench.chains c ON c.id = a.id
         JOIN mench.links l ON l.post_in = a.id AND l.user_in = ANY($3) AND l.user_out IS NULL AND l.post_out IS NULL
       WHERE k.user_in = $1 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = $2 AND a.creator IN (SELECT id FROM versions)
-      GROUP BY 1, 2, 3, 4 ORDER BY 3 DESC`, [me.id, ASKED, [f.input.id, f.output.id, ...[f.image, f.video].filter(Boolean).map(x => x.id), ...f.costs.map(c => c.id)], INCLUDE, all.map(a => a.id)]);
+        AND ($7::timestamptz IS NULL OR c.time >= $7) AND ($8::timestamptz IS NULL OR c.time < $8)
+      GROUP BY 1, 2, 3, 4 ORDER BY 3 DESC`, [me.id, ASKED, [f.input.id, f.output.id, ...[f.image, f.video].filter(Boolean).map(x => x.id), ...f.costs.map(c => c.id)], INCLUDE, all.map(a => a.id), range.tz || 'UTC', range.from || null, range.to || null]);
     const ids = [...new Set(rows.map(r => N(r.version)))];
     const who = ids.length ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)`, [ids]) : [];
     const plus = (t, r) => {
@@ -700,20 +703,22 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       else if (f.image && field === N(f.image.id)) t.images += r.total; else if (f.video && field === N(f.video.id)) t.seconds = Math.round((t.seconds + r.total) * 10) / 10;
       else if (c) { t.priced += r.n; t.cost[c.handle] = Math.round(((t.cost[c.handle] || 0) + r.total) * 1e6) / 1e6; }
     };
-    const byApp = new Map(), months = new Map(), total = zero();
+    const byApp = new Map(), months = new Map(), days = new Map(), total = zero();
     for (const r of rows) {
+      r.month = String(r.day).slice(0, 7);
       const v = who.find(x => N(x.id) === N(r.version)) || { id: r.version, handle: '', name: '' }, app = all.find(a => a.id === N(r.app)) || { id: 0, handle: '', name: 'Other', cover: '' };
       if (!byApp.has(app.id)) byApp.set(app.id, { handle: app.handle, name: app.name, cover: app.cover, ...zero(), versions: new Map() });
       const A = byApp.get(app.id); plus(A, r);
       if (!A.versions.has(N(v.id))) A.versions.set(N(v.id), { handle: v.handle, name: v.name || v.handle, cover: v.cover || '', ...zero() });
       plus(A.versions.get(N(v.id)), r);
       if (!months.has(r.month)) months.set(r.month, zero()); plus(months.get(r.month), r);
+      if (!days.has(r.day)) days.set(r.day, zero()); plus(days.get(r.day), r);
       plus(total, r);
     }
     const weight = x => Object.values(x.cost).reduce((s, n) => s + n, 0);
     return { ok: true, total, currencies: f.costs.filter(c => total.cost[c.handle] !== undefined).map(c => ({ cost: c.handle, name: c.name, currency: c.currency })),
       apps: [...byApp.values()].map(a => ({ ...a, versions: [...a.versions.values()].sort((x, y) => weight(y) - weight(x) || y.input - x.input) })).sort((x, y) => weight(y) - weight(x) || y.input - x.input),
-      months: [...months.entries()].map(([month, m]) => ({ month, ...m })) };
+      months: [...months.entries()].map(([month, m]) => ({ month, ...m })), days: [...days.entries()].slice(0, 370).map(([day, d]) => ({ day, ...d })) };
   }
 
   // The protocol, as the AI is told it: live from the ledger's own names for each kind of link.
