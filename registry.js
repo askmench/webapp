@@ -276,7 +276,9 @@ const ICONS = [
   ['futbol', 'Activities'],
   ['lightbulb', 'Objects'],
   ['flag', 'Flags'],
-  ['unlock', 'Unlocked']
+  ['unlock', 'Unlocked'],
+  // the pictures of the copy, poll, quote and why-this-post buttons (8 December)
+  ['copy', 'Copy'], ['square-poll-horizontal', 'Poll'], ['quote-left', 'Quote'], ['circle-question', 'Question']
 ];
 // One icon's user has a handle of its own: @IconSearch was already an app on the ledger (User Cover Search), so the
 // magnifying glass is @IconMagnifier.
@@ -579,6 +581,57 @@ async function rename(pool, { domain, creator, names = RENAME, log = () => {} })
   return made;
 }
 
+// The review of 8 December (review.json). Shervin read a table of the users this code itself names: the handle, name, cover
+// and description of each as it stood, beside what each should be, and approved the table whole. Every row is written
+// once, as him, as a new version of that user: [the user (its id, or the handle it was born with), how it read when he
+// reviewed it (a short hash of its four lines), then its handle, name, cover and description as approved].
+// A user that no longer reads as it did at the review is left as it is and named in the log, so nothing he changed since
+// is written over. A handle is given to a user only once nobody else holds it, so the rows that pass a handle on to each
+// other are written in the order that frees them; where a handle is still held by a user outside the table, the rest of
+// that row is written and the handle stays.
+async function review(pool, { domain, creator, by = 'Shervin', rows, log = () => {} }) {
+  const crypto = require('crypto'), { idsOf } = require('./born');
+  const q = async (sql, args) => (await pool.query(sql, args)).rows, low = h => String(h).toLowerCase();
+  const sig = u => crypto.createHash('sha1').update([u.handle, u.name || '', u.cover || '', String(u.bio || '').slice(0, 500)].join('\n')).digest('hex').slice(0, 8);
+  const born = await idsOf(q, rows.filter(r => typeof r[0] === 'string').map(r => r[0]));
+  const want = rows.map(([key, was, handle, name, cover, bio]) => ({ key, id: typeof key === 'number' ? key : born[low(key)] || 0, was, handle, name: line(name), cover: line(cover), bio: String(bio).trim() }));
+  const read = async run => new Map((await run(`SELECT id, version, handle, name, cover, bio FROM mench.users WHERE id = ANY($1::bigint[])`, [want.filter(w => w.id).map(w => w.id)])).map(u => [Number(u.id), u]));
+  const same = (u, w) => u.handle === w.handle && (u.name || '') === w.name && (u.cover || '') === w.cover && String(u.bio || '').trim() === w.bio;
+  const out = { written: 0, handles: [], left: [], kept: [], missing: [] };
+  const before = await read(q);
+  if (want.every(w => { const u = before.get(w.id); return u && same(u, w); })) return out;      // the usual start: every row reads as approved
+  const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(64167)');
+    const now = await read(run), [who] = await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [by]), author = who ? Number(who.id) : creator;
+    if (!who) log('the review is written by the site: @' + by + ' was not found');
+    const pending = [];
+    for (const w of want) {
+      const u = now.get(w.id);
+      if (!u) { out.missing.push(String(w.key)); continue; }
+      if (same(u, w)) continue;
+      if (sig(u) !== w.was) { out.left.push(u.handle); continue; }
+      pending.push({ w, u });
+    }
+    const holder = new Map((await run(`SELECT id, lower(handle) AS h FROM mench.users WHERE lower(handle) = ANY($1)`, [pending.map(p => low(p.w.handle))])).map(r => [r.h, Number(r.id)]));
+    const write = async (p, handle) => {
+      await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [domain, author, USER, p.u.id, p.u.version, '@' + handle + '\n' + p.w.cover + '\n' + p.w.name + '\n' + p.w.bio]);
+      if (holder.get(low(p.u.handle)) === Number(p.u.id)) holder.delete(low(p.u.handle));
+      holder.set(low(handle), Number(p.u.id));
+      if (handle !== p.u.handle) out.handles.push(p.u.handle + '>' + handle);
+      out.written++; p.done = true;
+    };
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const p of pending) { if (p.done) continue; const h = holder.get(low(p.w.handle)); if (h && h !== Number(p.u.id)) continue; await write(p, p.w.handle); moved = true; }
+    }
+    for (const p of pending) if (!p.done) { out.kept.push(p.u.handle + ' (not ' + p.w.handle + ')'); await write(p, p.u.handle); }
+    await client.query('COMMIT');
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  return out;
+}
+
 // Give a user that has no description its description, as a new version of that user (the old one is voided, nothing is edited).
 async function describe(pool, { domain, creator, said = DESCRIBE, log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
@@ -775,4 +828,4 @@ async function model(pool, { domain, creator, by = 'Shervin', spec, log = () => 
   return { users, links };
 }
 
-module.exports = { ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, seed, place, rename, describe, order, arrange, unlist, model };
+module.exports = { ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, seed, place, rename, review, describe, order, arrange, unlist, model };
