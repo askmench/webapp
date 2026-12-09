@@ -18,6 +18,19 @@
   let LEDGER = window.MENCH_WORDS || { words: {} };
   const word = handle => (LEDGER.words || {})[String(handle).toLowerCase()] || null;
   const W = handle => (word(handle) || {}).name || handle;   // the name the ledger gives it; its handle when the ledger does not have it
+  // What the page says in its own words. Every such text is also a user on the ledger, born with the text as its name
+  // and listed under @Words (words.js; the server writes the users it finds in this file at its start). The page shows
+  // the name the ledger gives that user today, so renaming it there renames it here. {} is where a value goes. The calls
+  // are written by a tool: write the text plainly and run `node tools/words.js --write`. On a merge conflict in this
+  // file, keep your own line and run it again.
+  //   Tx: a place that takes plain text.   Hx: inside HTML, escaped.   Mx: inside HTML, escaped, with <b>, <i>, <code>… kept.
+  // They are plain functions on purpose: a text written before the ledger's words are read still gets its own.
+  const SAID = new Map();                                    // what has been shown: the handle of a text's user → what it says now
+  function saidAs(handle, text) { let now; try { now = LEDGER.said && LEDGER.said[handle]; } catch (e) { now = ((window.MENCH_WORDS || {}).said || {})[handle]; } const name = typeof now === 'string' && now ? now : text; try { SAID.set(handle, name); } catch (e) { /* before the page has begun */ } return name; }
+  function Tx(handle, text) { const a = arguments, name = saidAs(handle, text); let i = 2; return name.indexOf('{}') < 0 ? name : name.replace(/\{\}/g, () => i < a.length ? '' + a[i++] : ''); }
+  function saidSafe(s) { return s.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'); }
+  function Hx(handle, text) { const a = arguments, parts = saidAs(handle, text).split('{}'); let out = saidSafe(parts[0]); for (let k = 1; k < parts.length; k++) out += (k + 1 < a.length ? '' + a[k + 1] : '') + saidSafe(parts[k]); return out; }
+  function Mx(handle, text) { const a = arguments, parts = saidAs(handle, text).split('{}'), safe = s => saidSafe(s).replace(/&#60;(\/?)(b|i|em|strong|code|u|kbd|small|mark|sup|sub)&#62;/g, '<$1$2>'); let out = safe(parts[0]); for (let k = 1; k < parts.length; k++) out += (k + 1 < a.length ? '' + a[k + 1] : '') + safe(parts[k]); return out; }
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
@@ -100,7 +113,7 @@
     return sound + mediaGrid(items);
   }
   function mediaGrid(items) {
-    const cell = (f, i, extra) => '<button type="button" class="mcell' + (f.kind === 'video' ? ' vid' : '') + '" data-zoom="' + i + '" aria-label="Open ' + (f.kind === 'video' ? 'video' : 'photo') + ' ' + (i + 1) + ' of ' + items.length + (f.says ? ': ' + esc(f.says) : '') + '">'
+    const cell = (f, i, extra) => '<button type="button" class="mcell' + (f.kind === 'video' ? ' vid' : '') + '" data-zoom="' + i + '" aria-label="' + Hx('SayOpenOf29ba', "Open {} {} of {}", (f.kind === 'video' ? Hx('SayVideo4m90', "video") : Hx('SayPhoto793q', "photo")), (i + 1), '' + items.length + (f.says ? ': ' + esc(f.says) : '')) + '">'
       + (f.kind === 'video' ? '<video src="' + esc(f.url) + '#t=0.1" muted playsinline preload="metadata" tabindex="-1"></video><span class="mplay">' + icon('play') + '</span>' : '<img src="' + esc(f.url) + '" alt="' + esc(f.says) + '" loading="lazy">')
       + (extra ? '<span class="mmore">+' + extra + '</span>' : '') + '</button>';
     const data = ' data-media="' + esc(JSON.stringify(items)) + '"';
@@ -123,8 +136,8 @@
   function zoomOpen(items, at) {
     if (!zoom.box) {
       const d = document.createElement('dialog'); d.className = 'zoom'; d.setAttribute('aria-label', 'Photos and videos');
-      d.innerHTML = '<button type="button" class="zx" data-zclose aria-label="Close">' + icon('times') + '</button><button type="button" class="zprev" data-zstep="-1" aria-label="The one before">' + icon('chevron-left') + '</button>'
-        + '<div class="zstage"></div><button type="button" class="znext" data-zstep="1" aria-label="The next one">' + icon('chevron-right') + '</button><div class="zfoot"></div>';
+      d.innerHTML = '<button type="button" class="zx" data-zclose aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button><button type="button" class="zprev" data-zstep="-1" aria-label="' + Hx('SayTheOneBefore', "The one before") + '">' + icon('chevron-left') + '</button>'
+        + '<div class="zstage"></div><button type="button" class="znext" data-zstep="1" aria-label="' + Hx('SayTheNextOne', "The next one") + '">' + icon('chevron-right') + '</button><div class="zfoot"></div>';
       document.body.appendChild(d); zoom.box = d;
       d.addEventListener('click', e => {
         const step = e.target.closest('[data-zstep]');
@@ -152,12 +165,12 @@
     const sp = new URLSearchParams(location.search), post = arg || sp.get('post') || '', words = sp.get('q') || '';
     document.title = W(app) + ' | ' + SITE.name;
     const r = await get('/api/report/' + app.toLowerCase() + '?post=' + encodeURIComponent(post) + '&q=' + encodeURIComponent(words));
-    if (!r) return appHead(app) + empty('This app could not be read', 'Try again in a moment.');
+    if (!r) return appHead(app) + empty(Tx('SayThisAppCouldNotBeRead', "This app could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     const cell = c => Array.isArray(c) ? c.map(cell).join(' ') : c && typeof c === 'object' ? (c.icon !== undefined ? '<span class="ico">' + coverIcon(c.icon, 'circle') + '</span>' : '<a class="' + (String(c.t)[0] === '@' ? 'at' : 'tag') + '" href="' + esc(c.h) + '">' + esc(c.t) + '</a>') : esc(typeof c === 'number' ? n(c) : c);
-    const form = r.input ? '<form class="rpin" data-report="' + esc(app.toLowerCase()) + '" data-field="' + esc(r.input.name) + '"><input name="v" value="' + esc(r.input.value) + '" placeholder="' + esc(r.input.placeholder) + '" aria-label="' + esc(r.input.placeholder) + '" autocomplete="off"><button class="btn small">' + (r.input.name === 'q' ? 'Search' : 'Open') + '</button></form>' : '';
+    const form = r.input ? '<form class="rpin" data-report="' + esc(app.toLowerCase()) + '" data-field="' + esc(r.input.name) + '"><input name="v" value="' + esc(r.input.value) + '" placeholder="' + esc(r.input.placeholder) + '" aria-label="' + esc(r.input.placeholder) + '" autocomplete="off"><button class="btn small">' + (r.input.name === 'q' ? Hx('SaySearch', "Search") : Hx('SayOpen', "Open")) + '</button></form>' : '';
     return appHead(app) + ((word(app) || {}).about ? '<p class="note dim">' + esc(word(app).about) + '</p>' : '') + form + (r.note ? '<p class="hint pad">' + esc(r.note) + '</p>' : '')
       + (r.rows.length ? '<div class="utw"><table class="utab rtab">' + (r.cols.some(Boolean) ? '<thead><tr>' + r.cols.map(c => '<th scope="col">' + esc(c) + '</th>').join('') + '</tr></thead>' : '') + '<tbody>'
-        + r.rows.map(row => '<tr>' + row.map((c, i) => i === 0 ? '<th scope="row">' + cell(c) + '</th>' : '<td>' + cell(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' : (r.cols.length ? empty('Nothing here', 'The ledger holds nothing of this kind right now.') : ''));
+        + r.rows.map(row => '<tr>' + row.map((c, i) => i === 0 ? '<th scope="row">' + cell(c) + '</th>' : '<td>' + cell(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' : (r.cols.length ? empty(Tx('SayNothingHere', "Nothing here"), Tx('SayTheLedgerHoldsNothingOfThisKindRightNow3vgs', "The ledger holds nothing of this kind right now.")) : ''));
   }
   document.addEventListener('submit', e => {
     const f = e.target; if (!f.matches('[data-report]')) return;
@@ -174,28 +187,28 @@
   // The left column: every conversation, the latest first. A chat is a set of members; a conversation with an AI app is
   // everything the member asked it and everything it answered them, private or public (Shervin, 7 December).
   function chatList(r, at) {
-    const start = '<form class="chatnew" data-chatto hidden><label for="chatto">To</label><input id="chatto" name="to" list="chattolist" autocomplete="off" placeholder="@handle, @another for a group" aria-describedby="chattosay"><datalist id="chattolist"></datalist>'
-      + '<button class="btn small">Open the chat</button><p class="dim" id="chattosay" aria-live="polite"></p></form>';
-    if (!r || !r.chats) return start + empty('Your messages could not be read', 'Try again in a moment.');
+    const start = '<form class="chatnew" data-chatto hidden><label for="chatto">' + Hx('SayTo', "To") + '</label><input id="chatto" name="to" list="chattolist" autocomplete="off" placeholder="' + Hx('SayHandleAnotherForAGroup9rpu', "@handle, @another for a group") + '" aria-describedby="chattosay"><datalist id="chattolist"></datalist>'
+      + '<button class="btn small">' + Hx('SayOpenTheChat', "Open the chat") + '</button><p class="dim" id="chattosay" aria-live="polite"></p></form>';
+    if (!r || !r.chats) return start + empty(Tx('SayYourMessagesCouldNotBeRead', "Your messages could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     // requests wait apart (Shervin, 8 December): chats begun by people the member does not follow, until accepted or answered
     const asks = r.chats.filter(c => c.request), showAsks = chatState.requests && asks.length > 0;
     const rows = showAsks ? asks.map(c => ({ c, time: c.last ? c.last.time : '' }))
       : [...r.chats.filter(c => !c.request).map(c => ({ c, time: c.last ? c.last.time : '' })), ...(r.ai || []).map(a => ({ a, time: a.last ? a.last.time : '' }))].sort((x, y) => String(y.time).localeCompare(String(x.time)));
-    const asksBar = !asks.length ? '' : '<button type="button" class="chatasks" data-chatasks aria-pressed="' + !!showAsks + '">' + pic('MessageRequests', 'comment') + '<span>' + (showAsks ? 'Back to your messages' : esc(W('MessageRequests') || 'Requests')) + '</span>' + (showAsks ? '' : '<b>' + asks.length + '</b>') + '</button>';
-    const line = (href, av, many, name, last, group, ai) => '<li><a href="' + esc(href) + '"' + (at === href ? ' aria-current="page"' : '') + '><span class="chatav' + (many ? ' many' : '') + '">' + av + '</span><span class="chatmid"><b>' + name + (ai ? ' <i class="aitag">AI</i>' : '') + '</b><small>'
-      + (last ? (last.by === ME.handle ? 'You: ' : group ? '@' + esc(last.by) + ': ' : '') + esc((last.text || (last.files ? 'A photo or a video' : '')).replace(/\s+/g, ' ').slice(0, 90)) : '') + '</small></span><span class="dim chatwhen">' + (last ? ago(last.time) : '') + '</span></a></li>';
+    const asksBar = !asks.length ? '' : '<button type="button" class="chatasks" data-chatasks aria-pressed="' + !!showAsks + '">' + pic('MessageRequests', 'comment') + '<span>' + (showAsks ? Hx('SayBackToYourMessages', "Back to your messages") : esc(W('MessageRequests') || Tx('SayRequests', "Requests"))) + '</span>' + (showAsks ? '' : '<b>' + asks.length + '</b>') + '</button>';
+    const line = (href, av, many, name, last, group, ai) => '<li><a href="' + esc(href) + '"' + (at === href ? ' aria-current="page"' : '') + '><span class="chatav' + (many ? ' many' : '') + '">' + av + '</span><span class="chatmid"><b>' + name + (ai ? ' <i class="aitag">' + Hx('SayAI7ibg', "AI") + '</i>' : '') + '</b><small>'
+      + (last ? (last.by === ME.handle ? Hx('SayYou0yqt', "You:") + ' ' : group ? '@' + esc(last.by) + ': ' : '') + esc((last.text || (last.files ? 'A photo or a video' : '')).replace(/\s+/g, ' ').slice(0, 90)) : '') + '</small></span><span class="dim chatwhen">' + (last ? ago(last.time) : '') + '</span></a></li>';
     return start + asksBar + (rows.length ? '<ul class="chats">' + rows.map(x => x.a
         ? line(chatHref('ai:' + x.a.app.handle), avatar(x.a.app), false, esc(x.a.app.name), x.a.last, false, true)
         : (() => { const c = x.c, who = c.with.length ? c.with : [{ handle: ME.handle, name: ME.name }]; return line(chatHref(c.key), who.slice(0, 2).map(u => avatar(u)).join(''), who.length > 1, people(who), c.last, who.length > 1); })()).join('') + '</ul>'
-      : empty('No messages yet', 'Press New message, name one person or several, and write. Only the people you name will read it.'));
+      : empty(Tx('SayNoMessagesYet', "No messages yet"), Tx('SayPressNewMessageNameOnePersonOrSeveralAndWrit374e', "Press New message, name one person or several, and write. Only the people you name will read it.")));
   }
   // A conversation with an AI app: the member's questions on the right, its answers on the left, each marked private or
   // public; a public one is a post anyone can open. Writing here asks it in private, as a message to it alone.
   async function aiThreadPage(handle) {
     const before = new URLSearchParams(location.search).get('before') || '';
     const r = await get('/api/messages/' + encodeURIComponent('ai:' + handle) + (/^\d{1,18}$/.test(before) ? '?before=' + before : ''));
-    const back = '<a class="btn line small mback" href="' + urlOf('messages') + '" aria-label="All your conversations">' + icon('arrow-left') + '</a>';
-    if (!r || r.missing) return '<div class="chathead">' + back + '</div>' + empty('That conversation cannot be opened', 'No AI app is called @' + handle + '.');
+    const back = '<a class="btn line small mback" href="' + urlOf('messages') + '" aria-label="' + Hx('SayAllYourConversations', "All your conversations") + '">' + icon('arrow-left') + '</a>';
+    if (!r || r.missing) return '<div class="chathead">' + back + '</div>' + empty(Tx('SayThatConversationCannotBeOpened', "That conversation cannot be opened"), Tx('SayNoAIAppIsCalled8ekg', "No AI app is called @{}.", handle));
     document.title = r.app.name + ' | ' + W('Messages');
     const key = 'ai:' + r.app.handle;
     if (chatState.key !== key) { chatState.key = key; chatState.bottom = true; chatState.files = []; }
@@ -203,22 +216,22 @@
     const msg = m => { const body = rich((m.title ? m.title + '\n' : '') + String(m.text || ''), m.known, m.files, 'task');      // read as a conversation: the lines that only wire a post (its ideas, the post it answers) are left out; the post itself has them all
       return '<li class="msg' + (m.mine ? ' own' : '') + '" data-mid="' + esc(m.hashtag) + '">' + (!m.mine ? '<a class="msgav" href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + avatar(m.by) + '</a>' : '')
         + '<div class="bubble">' + (!m.mine ? '<b class="msgby">' + esc(m.by.name || m.by.handle) + '</b>' : '')
-        + (m.closed ? '<p class="dim">' + icon('lock') + ' Sealed</p>' : body.html + mediaOf({ files: body.media }, body.media))
-        + '<a class="msgwhen" href="/' + esc(m.hashtag) + '" title="' + esc(new Date(m.time).toLocaleString()) + '">' + (m.public ? icon('hashtag') + ' Public post · ' : icon('lock') + ' ') + ago(m.time) + '</a></div></li>'; };
-    return '<div class="chathead">' + back + '<a href="/@' + esc(r.app.handle) + '" data-glance="@' + esc(r.app.handle) + '">' + avatar(r.app) + '</a><div><b>' + esc(r.app.name) + ' <i class="aitag">AI</i></b><small class="dim">Your questions to @' + esc(r.app.handle) + ' and its answers, private and public</small></div></div>'
-      + (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '?before=' + esc(r.older) + '">Earlier</a></p>' : '')
-      + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '">The latest</a></p>' : '')
-      + (r.messages.length ? '<ol class="msgs">' + r.messages.map(msg).join('') + '</ol>' : '<p class="dim chatfirst">Nothing yet. Ask @' + esc(r.app.handle) + ' something.</p>')
-      + (r.connected ? '<form class="chatsend" data-chatsend="' + esc(r.app.handle) + '">' + voiceBar() + '<div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="A photo or a video" aria-label="Add a photo or a video">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>' + voiceBtn('data-chatvoice')
-          + '<textarea id="chatbox" rows="1" placeholder="Ask @' + esc(r.app.handle) + ', privately" aria-label="A private question to ' + esc(r.app.name) + '"></textarea><button class="btn small">Send</button></div><p class="dim" data-msg aria-live="polite"></p></form>'
-        : '<p class="note dim chatfirst">' + icon('lock') + ' Follow @' + esc(r.app.handle) + ' and connect your own key to ask it here. <a class="at" href="/@' + esc(r.app.handle) + '">@' + esc(r.app.handle) + '</a></p>');
+        + (m.closed ? '<p class="dim">' + icon('lock') + ' ' + Hx('SaySealed', "Sealed") + '</p>' : body.html + mediaOf({ files: body.media }, body.media))
+        + '<a class="msgwhen" href="/' + esc(m.hashtag) + '" title="' + esc(new Date(m.time).toLocaleString()) + '">' + (m.public ? icon('hashtag') + ' ' + Hx('SayPublicPost3nhr', "Public post ·") + ' ' : icon('lock') + ' ') + ago(m.time) + '</a></div></li>'; };
+    return '<div class="chathead">' + back + '<a href="/@' + esc(r.app.handle) + '" data-glance="@' + esc(r.app.handle) + '">' + avatar(r.app) + '</a><div><b>' + esc(r.app.name) + ' <i class="aitag">' + Hx('SayAI7ibg', "AI") + '</i></b><small class="dim">' + Hx('SayYourQuestionsToAndItsAnswersPrivateAndPublic3rkq', "Your questions to @{} and its answers, private and public", esc(r.app.handle)) + '</small></div></div>'
+      + (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '?before=' + esc(r.older) + '">' + Hx('SayEarlier', "Earlier") + '</a></p>' : '')
+      + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '">' + Hx('SayTheLatest', "The latest") + '</a></p>' : '')
+      + (r.messages.length ? '<ol class="msgs">' + r.messages.map(msg).join('') + '</ol>' : '<p class="dim chatfirst">' + Hx('SayNothingYetAskSomething398w', "Nothing yet. Ask @{} something.", esc(r.app.handle)) + '</p>')
+      + (r.connected ? '<form class="chatsend" data-chatsend="' + esc(r.app.handle) + '">' + voiceBar() + '<div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="' + Hx('SayAPhotoOrAVideo', "A photo or a video") + '" aria-label="' + Hx('SayAddAPhotoOrAVideo', "Add a photo or a video") + '">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>' + voiceBtn('data-chatvoice')
+          + '<textarea id="chatbox" rows="1" placeholder="' + Hx('SayAskPrivately2bo6', "Ask @{}, privately", esc(r.app.handle)) + '" aria-label="' + Hx('SayAPrivateQuestionTo2mdi', "A private question to {}", esc(r.app.name)) + '"></textarea><button class="btn small">' + Hx('SaySend', "Send") + '</button></div><p class="dim" data-msg aria-live="polite"></p></form>'
+        : '<p class="note dim chatfirst">' + icon('lock') + ' ' + Hx('SayFollowAndConnectYourOwnKeyToAskItHere0u96', "Follow @{} and connect your own key to ask it here.", esc(r.app.handle)) + ' <a class="at" href="/@' + esc(r.app.handle) + '">@' + esc(r.app.handle) + '</a></p>');
   }
   async function chatPage(key) {
     const before = new URLSearchParams(location.search).get('before') || '';
     const r = await get('/api/messages/' + key.split('+').map(encodeURIComponent).join('+') + (/^\d{1,18}$/.test(before) ? '?before=' + before : ''));
-    const back = '<a class="btn line small mback" href="' + urlOf('messages') + '" aria-label="All your conversations">' + icon('arrow-left') + '</a>';
+    const back = '<a class="btn line small mback" href="' + urlOf('messages') + '" aria-label="' + Hx('SayAllYourConversations', "All your conversations") + '">' + icon('arrow-left') + '</a>';
     if (r && r.aiThread) return aiThreadPage(r.aiThread);
-    if (!r || r.missing) return '<div class="chathead">' + back + '</div>' + empty('That chat cannot be opened', r && r.missing ? '@' + r.missing.join(', @') + ' is not on Mench.' : 'Try again in a moment.');
+    if (!r || r.missing) return '<div class="chathead">' + back + '</div>' + empty(Tx('SayThatChatCannotBeOpened', "That chat cannot be opened"), r && r.missing ? Tx('SayIsNotOnMench0yjo', "@{} is not on Mench.", (r.missing.join(', @'))) : Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     const others = r.members.filter(u => u.id !== ME.id), group = others.length > 1;
     document.title = (others.length ? others.map(u => u.name || u.handle).join(', ') : ME.name) + ' | ' + W('Messages');
     if (chatState.key !== r.key) { chatState.key = r.key; chatState.bottom = true; chatState.files = []; chatState.reply = null; }
@@ -231,34 +244,34 @@
       return '<li class="msg' + (m.mine ? ' own' : '') + '" data-mid="' + esc(m.hashtag) + '" data-mby="' + esc(m.by.name || m.by.handle) + '" data-msnip="' + esc(snip || 'A photo or a video') + '">' + (group && !m.mine ? '<a class="msgav" href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + avatar(m.by) + '</a>' : '')
         + '<div class="bubble">' + (group && !m.mine ? '<b class="msgby">' + esc(m.by.name || m.by.handle) + '</b>' : '')
         + (m.answers ? '<button type="button" class="msgq" data-mgo="' + esc(m.answers.hashtag) + '"><b>' + esc(m.answers.name) + '</b><span>' + esc(m.answers.text) + '</span></button>' : '')
-        + (m.closed ? '<p class="dim">' + icon('lock') + ' Sealed</p>' : (m.task ? '<a class="msgtask" href="' + esc(urlOf('tasks') + '?task=' + encodeURIComponent(m.hashtag)) + '">' + pic('tasks', 'list-check') + esc(W('todo')) + '</a>' : '') + body.html + mediaOf({ files: body.media }, body.media))
+        + (m.closed ? '<p class="dim">' + icon('lock') + ' ' + Hx('SaySealed', "Sealed") + '</p>' : (m.task ? '<a class="msgtask" href="' + esc(urlOf('tasks') + '?task=' + encodeURIComponent(m.hashtag)) + '">' + pic('tasks', 'list-check') + esc(W('todo')) + '</a>' : '') + body.html + mediaOf({ files: body.media }, body.media))
         + '<a class="msgwhen" href="/' + esc(m.hashtag) + '" title="' + esc(new Date(m.time).toLocaleString()) + '">' + ago(m.time) + '</a>'
         + reactsOf(m.reactions) + '</div>'
-        + (m.closed ? '' : '<span class="msgacts"><button type="button" data-mreply aria-label="Answer this message" title="Answer this message">' + icon('comment') + '</button><button type="button" data-mreact aria-haspopup="menu" aria-label="React with an emoji" title="React with an emoji">' + icon('face-smile') + '</button></span>')
+        + (m.closed ? '' : '<span class="msgacts"><button type="button" data-mreply aria-label="' + Hx('SayAnswerThisMessage', "Answer this message") + '" title="' + Hx('SayAnswerThisMessage', "Answer this message") + '">' + icon('comment') + '</button><button type="button" data-mreact aria-haspopup="menu" aria-label="' + Hx('SayReactWithAnEmoji', "React with an emoji") + '" title="' + Hx('SayReactWithAnEmoji', "React with an emoji") + '">' + icon('face-smile') + '</button></span>')
         + '</li>';
     };
     // a request: said above the chat, with the two answers to it
-    const asking = !r.request ? '' : '<div class="chatask" role="status">' + pic('MessageRequests', 'comment') + '<span><b>@' + esc(r.request.from) + '</b> is not someone you follow. Accept to keep this chat with your messages. Answering accepts it too.</span>'
-      + '<span class="row"><button type="button" class="btn small" data-maccept="' + esc(r.request.from) + '">Accept</button><button type="button" class="btn line small" data-mblock="' + esc(r.request.from) + '">Block</button></span></div>';
-    return '<div class="chathead">' + back + others.slice(0, 4).map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u) + '</a>').join('') + '<div><b>' + (others.length ? people(others) : 'Notes to yourself') + '</b><small class="dim">'
-        + icon('lock') + ' Sealed: only ' + (others.length ? 'you and ' + (group ? 'these ' + others.length + ' people' : '@' + esc(others[0].handle)) : 'you') + ' can read this chat</small></div></div>'
+    const asking = !r.request ? '' : '<div class="chatask" role="status">' + pic('MessageRequests', 'comment') + '<span><b>@' + esc(r.request.from) + '</b> ' + Hx('SayIsNotSomeoneYouFollowAcceptToKeepThisChatWit31v6', "is not someone you follow. Accept to keep this chat with your messages. Answering accepts it too.") + '</span>'
+      + '<span class="row"><button type="button" class="btn small" data-maccept="' + esc(r.request.from) + '">' + Hx('SayAccept', "Accept") + '</button><button type="button" class="btn line small" data-mblock="' + esc(r.request.from) + '">' + Hx('SayBlock', "Block") + '</button></span></div>';
+    return '<div class="chathead">' + back + others.slice(0, 4).map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u) + '</a>').join('') + '<div><b>' + (others.length ? people(others) : Hx('SayNotesToYourself', "Notes to yourself")) + '</b><small class="dim">'
+        + icon('lock') + ' ' + Hx('SaySealedOnlyCanReadThisChat7l27', "Sealed: only {} can read this chat", (others.length ? Hx('SayYouAnd3nfc', "you and {}", (group ? Hx('SayThesePeople3vyy', "these {} people", others.length) : '@' + esc(others[0].handle))) : Hx('SayYou8pmq', "you"))) + '</small></div></div>'
       + asking
-      + (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(r.key)) + '?before=' + esc(r.older) + '">Earlier messages</a></p>' : '')
-      + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(r.key)) + '">The latest messages</a></p>' : '')
-      + (r.messages.length ? '<ol class="msgs">' + r.messages.map(msg).join('') + '</ol>' : '<p class="dim chatfirst">Nothing here yet. Write the first message.</p>')
-      + (r.seen && r.seen.length ? '<p class="msgseen">' + icon('check') + (group ? 'Seen by ' + r.seen.map(h => '@' + esc(h)).join(', ') : 'Seen') + '</p>' : '')
-      + '<form class="chatsend" data-chatsend="' + esc(r.key) + '"><div id="chatre" class="chatre"' + (chatState.reply ? '' : ' hidden') + '>' + chatReHtml() + '</div>' + voiceBar() + '<div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="A photo or a video" aria-label="Add a photo or a video">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>' + voiceBtn('data-chatvoice')
-      + '<textarea id="chatbox" rows="1" placeholder="A message" aria-label="A message to ' + esc(others.length ? people(others) : 'yourself') + '"></textarea><button class="btn small">Send</button></div><p class="dim" data-msg aria-live="polite"></p></form>';
+      + (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(r.key)) + '?before=' + esc(r.older) + '">' + Hx('SayEarlierMessages', "Earlier messages") + '</a></p>' : '')
+      + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(r.key)) + '">' + Hx('SayTheLatestMessages', "The latest messages") + '</a></p>' : '')
+      + (r.messages.length ? '<ol class="msgs">' + r.messages.map(msg).join('') + '</ol>' : '<p class="dim chatfirst">' + Hx('SayNothingHereYetWriteTheFirstMessage54s0', "Nothing here yet. Write the first message.") + '</p>')
+      + (r.seen && r.seen.length ? '<p class="msgseen">' + icon('check') + (group ? Hx('SaySeenBy7kt7', "Seen by {}", (r.seen.map(h => '@' + esc(h)).join(', '))) : Hx('SaySeen', "Seen")) + '</p>' : '')
+      + '<form class="chatsend" data-chatsend="' + esc(r.key) + '"><div id="chatre" class="chatre"' + (chatState.reply ? '' : ' hidden') + '>' + chatReHtml() + '</div>' + voiceBar() + '<div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="' + Hx('SayAPhotoOrAVideo', "A photo or a video") + '" aria-label="' + Hx('SayAddAPhotoOrAVideo', "Add a photo or a video") + '">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>' + voiceBtn('data-chatvoice')
+      + '<textarea id="chatbox" rows="1" placeholder="' + Hx('SayAMessage', "A message") + '" aria-label="' + Hx('SayAMessageTo8mcq', "A message to {}", (esc(others.length ? people(others) : Tx('SayYourself60d3', "yourself")))) + '"></textarea><button class="btn small">' + Hx('SaySend', "Send") + '</button></div><p class="dim" data-msg aria-live="polite"></p></form>';
   }
   // The reactions under a message: each emoji with how many gave it; the reader's own is marked, and a press takes it back
-  const reactsOf = list => !list || !list.length ? '<span class="msgre" data-msgre hidden></span>' : '<span class="msgre" data-msgre>' + list.map(x => '<button type="button" data-mre="' + esc(x.emoji) + '" aria-pressed="' + !!x.mine + '" title="' + (x.mine ? 'Take your reaction back' : 'React with this too') + '">' + esc(x.emoji) + (x.count > 1 ? '<i>' + x.count + '</i>' : '') + '</button>').join('') + '</span>';
-  const chatReHtml = () => chatState.reply ? '<span>' + icon('comment') + ' Answering <b>' + esc(chatState.reply.by) + '</b>: ' + esc(chatState.reply.text) + '</span><button type="button" data-mreoff aria-label="Do not answer that message">' + icon('times') + '</button>' : '';
+  const reactsOf = list => !list || !list.length ? '<span class="msgre" data-msgre hidden></span>' : '<span class="msgre" data-msgre>' + list.map(x => '<button type="button" data-mre="' + esc(x.emoji) + '" aria-pressed="' + !!x.mine + '" title="' + (x.mine ? Hx('SayTakeYourReactionBack', "Take your reaction back") : Hx('SayReactWithThisToo', "React with this too")) + '">' + esc(x.emoji) + (x.count > 1 ? '<i>' + x.count + '</i>' : '') + '</button>').join('') + '</span>';
+  const chatReHtml = () => chatState.reply ? '<span>' + icon('comment') + ' ' + Hx('SayAnswering3rh9', "Answering {}: {}", '<b>' + esc(chatState.reply.by) + '</b>', esc(chatState.reply.text)) + '</span><button type="button" data-mreoff aria-label="' + Hx('SayDoNotAnswerThatMessage', "Do not answer that message") + '">' + icon('times') + '</button>' : '';
   const QUICK = ['\u{1F44D}', '\u2764\uFE0F', '\u{1F602}', '\u{1F62E}', '\u{1F622}', '\u{1F64F}'];
   let reMenu = null;
   const reClose = () => { if (reMenu) { reMenu.remove(); reMenu = null; } };
   async function reactTo(li, emoji) {
     const r = await post('/api/react', { post: li.dataset.mid, emoji }).catch(() => null);
-    if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again');
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     const at = li.querySelector('[data-msgre]'); if (at) at.outerHTML = reactsOf(r.reactions);
   }
   document.addEventListener('click', async e => {
@@ -278,15 +291,15 @@
     if (t.closest('[data-mreply]') && li) { chatState.reply = { tag: li.dataset.mid, by: li.dataset.mby, text: li.dataset.msnip }; const at = $('chatre'); if (at) { at.innerHTML = chatReHtml(); at.hidden = false; } const box = $('chatbox'); if (box) box.focus(); return; }
     if (t.closest('[data-mreoff]')) { chatState.reply = null; const at = $('chatre'); if (at) { at.innerHTML = ''; at.hidden = true; } return; }
     const goq = t.closest('[data-mgo]'); if (goq) { const to = document.querySelector('li.msg[data-mid="' + CSS.escape(goq.dataset.mgo) + '"]'); if (to) { to.scrollIntoView({ block: 'center', behavior: 'smooth' }); to.classList.add('flash'); setTimeout(() => to.classList.remove('flash'), 1400); } else go('/' + goq.dataset.mgo); return; }
-    const acc = t.closest('[data-maccept]'); if (acc) { const r = await post('/api/act', { verb: 'acceptMessages', user: acc.dataset.maccept, on: true }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again'); chatState.requests = false; toast('Accepted: it is with your messages now'); return render(); }
-    const blk = t.closest('[data-mblock]'); if (blk) { if (!(await sure('Block @' + blk.dataset.mblock + '?', 'Block', 'Neither of you will see or reach the other. You can unblock them from their profile.'))) return;
-      const r = await post('/api/act', { verb: 'block', user: blk.dataset.mblock, on: true }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again'); chatState.requests = false; go(urlOf('messages')); return; }
+    const acc = t.closest('[data-maccept]'); if (acc) { const r = await post('/api/act', { verb: 'acceptMessages', user: acc.dataset.maccept, on: true }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); chatState.requests = false; toast(Tx('SayAcceptedItIsWithYourMessagesNow6tok', "Accepted: it is with your messages now")); return render(); }
+    const blk = t.closest('[data-mblock]'); if (blk) { if (!(await sure(Tx('SayBlock5gbh', "Block @{}?", blk.dataset.mblock), Tx('SayBlock', "Block"), Tx('SayNeitherOfYouWillSeeOrReachTheOtherYouCanUnbl42zv', "Neither of you will see or reach the other. You can unblock them from their profile.")))) return;
+      const r = await post('/api/act', { verb: 'block', user: blk.dataset.mblock, on: true }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); chatState.requests = false; go(urlOf('messages')); return; }
   });
   window.addEventListener('scroll', reClose, { passive: true });
   const chatGrow = box => { box.style.height = 'auto'; box.style.height = Math.min(220, box.scrollHeight + 2) + 'px'; };
   function drawChatFiles() {
     const at = $('chatfiles'); if (!at) return;
-    at.innerHTML = chatState.files.map((f, i) => '<span class="chatf">' + (f.kind === 'video' ? icon('film') : f.kind === 'audio' ? icon('microphone') : '<img src="' + esc(f.url) + '" alt="">') + (f.busy ? '<i>' + Math.round(f.busy * 100) + '%</i>' : '') + '<button type="button" data-chatunf="' + i + '" aria-label="Take it out">' + icon('times') + '</button></span>').join('');
+    at.innerHTML = chatState.files.map((f, i) => '<span class="chatf">' + (f.kind === 'video' ? icon('film') : f.kind === 'audio' ? icon('microphone') : '<img src="' + esc(f.url) + '" alt="">') + (f.busy ? '<i>' + Math.round(f.busy * 100) + '%</i>' : '') + '<button type="button" data-chatunf="' + i + '" aria-label="' + Hx('SayTakeItOut', "Take it out") + '">' + icon('times') + '</button></span>').join('');
   }
   window.addEventListener('scroll', () => { if (route()[0] === 'messages') chatState.bottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 80; }, { passive: true });
   document.addEventListener('input', e => { if (e.target.id === 'chatbox') { chatDraft.set(chatState.key, e.target.value); chatGrow(e.target); } });
@@ -308,7 +321,7 @@
     const f = e.target; if (!f.matches('[data-chatto]')) return;
     e.preventDefault();
     const handles = [...new Set(f.to.value.split(/[\s,+]+/).map(h => h.replace(/^@/, '').trim()).filter(h => /^[A-Za-z0-9_]{1,80}$/.test(h)))];
-    if (!handles.length) { $('chattosay').textContent = 'Name one person, or several for a group: @handle, @another'; return; }
+    if (!handles.length) { $('chattosay').textContent = Tx('SayNameOnePersonOrSeveralForAGroupHandleAnother2hw1', "Name one person, or several for a group: @handle, @another"); return; }
     go(chatHref(handles.sort((a, b) => a.localeCompare(b)).join('+')));
   });
   document.addEventListener('change', async e => {
@@ -319,7 +332,7 @@
       chatState.files.push(item); drawChatFiles();
       const r = await sendFile(await smaller(file), part => { item.busy = Math.max(0.01, part); drawChatFiles(); }, true);
       item.busy = 0;
-      if (!r.ok) { chatState.files.splice(chatState.files.indexOf(item), 1); toast(r.error || 'That file could not be sent'); }
+      if (!r.ok) { chatState.files.splice(chatState.files.indexOf(item), 1); toast(r.error || Tx('SayThatFileCouldNotBeSent', "That file could not be sent")); }
       else { item.handle = r.handle; item.url = item.url || r.url; }
       drawChatFiles();
     }
@@ -329,16 +342,16 @@
     e.preventDefault();
     const box = $('chatbox'), btn = f.querySelector('button.btn:not(.chatadd)'), say = f.querySelector('[data-msg]');
     if (btn.disabled) return;
-    if (chatState.files.some(x => x.busy)) { say.textContent = 'Wait for the files to finish sending'; return; }
+    if (chatState.files.some(x => x.busy)) { say.textContent = Tx('SayWaitForTheFilesToFinishSending', "Wait for the files to finish sending"); return; }
     const text = box.value, files = chatState.files.filter(x => x.handle).map(x => x.handle);
     if (!text.trim() && !files.length) return;
     btn.disabled = true; say.textContent = '';
     try {
       const r = await post('/api/messages', { to: f.dataset.chatsend.split('+').filter(Boolean).length ? f.dataset.chatsend.split('+') : [ME.handle], text, files, reply: chatState.reply ? chatState.reply.tag : undefined });
-      if (!r.ok) { say.textContent = r.error || 'That did not go through'; return; }
+      if (!r.ok) { say.textContent = r.error || Tx('SayThatDidNotGoThrough', "That did not go through"); return; }
       box.value = ''; chatDraft.delete(chatState.key); chatState.files = []; chatState.bottom = true; chatState.reply = null;
       render();
-    } catch (err) { say.textContent = 'That did not reach the server. Try again'; } finally { btn.disabled = false; }
+    } catch (err) { say.textContent = Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); } finally { btn.disabled = false; }
   });
   /* ---------- tasks: the app @tasks ----------
      A task is a post that references @todo. This page lists the member's tasks (the ones they wrote, the ones that name
@@ -348,7 +361,7 @@
   const T_STATES = ['Pending', 'Working', 'Finished', 'Cancelled'];
   // TODO's groups, in this order (Shervin, 8 December): what is overdue, today, tomorrow, the rest of this week to Sunday,
   // next week (Monday to Sunday), anything later, and what has no due date
-  const T_GROUPS = [['past', 'Overdue'], ['today', 'Today'], ['tomorrow', 'Tomorrow'], ['week', 'This week'], ['next', 'Next week'], ['later', 'Later on'], ['none', 'Not assigned']];
+  const T_GROUPS = [['past', Tx('SayOverdue', "Overdue")], ['today', Tx('SayToday', "Today")], ['tomorrow', Tx('SayTomorrow', "Tomorrow")], ['week', Tx('SayThisWeek', "This week")], ['next', Tx('SayNextWeek', "Next week")], ['later', Tx('SayLaterOn', "Later on")], ['none', Tx('SayNotAssigned', "Not assigned")]];
   // first: whether each task was closed when the page first read it. A task closed since then stays in the list of what
   // is to do, checked and struck through, so a press takes the check back; one taken back stays among the done ones the
   // same way. Loading the page again is what lets them go.
@@ -370,12 +383,12 @@
     if (!due) return '';
     const [y, m, d] = due.slice(0, 10).split('-').map(Number), at = new Date(y, m - 1, d), now = new Date();
     const diff = Math.round((at - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000), time = due.length > 10 ? ' ' + due.slice(11) : '';
-    return (diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : diff > 1 && diff < 7 ? at.toLocaleDateString(undefined, { weekday: 'long' })
+    return (diff === 0 ? Tx('SayToday', "Today") : diff === 1 ? Tx('SayTomorrow', "Tomorrow") : diff === -1 ? Tx('SayYesterday', "Yesterday") : diff > 1 && diff < 7 ? at.toLocaleDateString(undefined, { weekday: 'long' })
       : at.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(y !== now.getFullYear() ? { year: 'numeric' } : {}) })) + time;
   }
   // a date in a row of the list, one shape for every row: the month in three letters and the day, and the year in two
   // digits only when it is not this one ("Dec 8", "Jan 12 '27"). No Today or Tomorrow (Shervin, 8 December)
-  const MONTHS3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const MONTHS3 = [Tx('SayJan', "Jan"), Tx('SayFeb', "Feb"), Tx('SayMar', "Mar"), Tx('SayApr', "Apr"), Tx('SayMay', "May"), Tx('SayJun', "Jun"), Tx('SayJul', "Jul"), Tx('SayAug', "Aug"), Tx('SaySep', "Sep"), Tx('SayOct', "Oct"), Tx('SayNov', "Nov"), Tx('SayDec', "Dec")];
   const rowDate = v => { const [y, m, d] = String(v).slice(0, 10).split('-').map(Number); return !m ? '' : MONTHS3[m - 1] + ' ' + d + (y !== new Date().getFullYear() ? " '" + String(y).slice(-2) : ''); };
   const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || String(b.time || '').localeCompare(String(a.time || ''));
   const stateIcon = s => pic(s, { Pending: 'circle', Working: 'circle-half-stroke', Finished: 'circle-check', Cancelled: 'circle-xmark' }[s] || 'circle');
@@ -385,7 +398,7 @@
   const spentNow = (base, since) => base + since.reduce((sum, s) => sum + Math.max(0, (Date.now() - Date.parse(s)) / 1000), 0);
   // the time on a task: what is closed, plus every clock running on it, counted on as the page stays open
   const timeChip = (t, cls = '') => { const k = t.tracked; if (!k) return ''; const since = k.live.map(x => x.since);
-    return '<span class="ttime' + (since.length ? ' live' : '') + (k.mine ? ' mine' : '') + (cls ? ' ' + cls : '') + '" data-tclock data-base="' + k.spent + '" data-since="' + esc(since.join(',')) + '" title="' + esc(W('TimeTracking') + (since.length ? ': ' + k.live.map(x => '@' + x.handle).join(', ') + ' on the clock' : '')) + '">'
+    return '<span class="ttime' + (since.length ? ' live' : '') + (k.mine ? ' mine' : '') + (cls ? ' ' + cls : '') + '" data-tclock data-base="' + k.spent + '" data-since="' + esc(since.join(',')) + '" title="' + esc(W('TimeTracking') + (since.length ? Tx('SayOnTheClock5q44', ": {} on the clock", (k.live.map(x => '@' + x.handle).join(', '))) : '')) + '">'
       + (since.length ? '<i class="tdot"></i>' : '') + '<b>' + (since.length ? clockOf(spentNow(k.spent, since)) : spanOf(k.spent)) + '</b></span>'; };
   setInterval(() => { if (document.hidden) return; for (const el of document.querySelectorAll('[data-tclock][data-since]:not([data-since=""])')) { const b = el.querySelector('b'); if (b) b.textContent = clockOf(spentNow(Number(el.dataset.base) || 0, el.dataset.since.split(','))); } }, 1000);
   const stateBtn = (t, tag) => '<button type="button" class="tstate s-' + t.state.toLowerCase() + (t.tracked && t.tracked.mine ? ' on' : '') + '" data-tstate="' + esc(tag) + '" data-now="' + esc(t.state) + '"' + (t.tracked && t.tracked.mine ? ' data-mine="1"' : '') + ' aria-haspopup="menu" aria-expanded="false"'
@@ -407,30 +420,30 @@
   // the eye with a slash: a post or a task kept to its author, and to whoever else it names with ;@
   // The lock (Shervin, 8 December): open by default; shut, it limits what is written to its writer with ;@ and their
   // handle, so it is sealed. It shuts by itself when what is written already carries a limit, and says on hover why and to whom.
-  const lockSay = on => on ? 'Locked: sealed, so only you and whoever it names with ;@ can read it. Press to unlock it.' : 'Unlocked: anyone can read it. Press to lock it to you' + (ME ? ' (;@' + ME.handle + ')' : '') + '.';
+  const lockSay = on => on ? Tx('SayLockedSealedSoOnlyYouAndWhoeverItNamesWithCa3ap1', "Locked: sealed, so only you and whoever it names with ;@ can read it. Press to unlock it.") : Tx('SayUnlockedAnyoneCanReadItPressToLockItToYou9lta', "Unlocked: anyone can read it. Press to lock it to you{}.", (ME ? ' (;@' + ME.handle + ')' : ''));
   const privBtn = (attr, on, why) => '<button type="button" class="ins priv" ' + attr + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(why || lockSay(on)) + '" title="' + esc(why || lockSay(on)) + '">' + icon(on ? 'lock' : 'unlock') + '</button>';
   // One field of a task, in the list and in its window alike: a press on it opens what changes it (a list of
   // workspaces, the people on it, a calendar). Whoever may not change the task sees the same thing, without the press.
-  const T_FIELD = { workspace: () => W('workspace'), people: () => 'People', start: () => W('StartAfter'), due: () => W('DueDate') };
+  const T_FIELD = { workspace: () => W('workspace'), people: () => Tx('SayPeople', "People"), start: () => W('StartAfter'), due: () => W('DueDate') };
   function fieldCell(t, what, late, wide) {
     const inner = what === 'workspace' ? (t.workspace ? wsIcon(t.workspace) + '<span>' + esc(t.workspace.name) + '</span>' : '')
       : what === 'people' ? (wide ? '<span class="tfolk">' + t.people.map(u => '<span>' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></span>').join('') + '</span>' : peopleOf(t.people))
       : t[what] ? '<time datetime="' + esc(t[what]) + '" title="' + esc(dueLabel(t[what]) + ' · ' + t[what]) + '">' + esc(wide ? dueLabel(t[what]) : rowDate(t[what])) + '</time>' + (wide ? '<small class="dim">' + esc(t[what]) + '</small>' : '') : '';
     const cls = 'tcell f-' + what + (late ? ' late' : '') + (inner ? '' : ' none') + (wide ? ' wide' : '');
-    const blank = (icon('plus') || '+') + (wide ? '<span>' + (what === 'workspace' ? 'Choose one' : what === 'people' ? 'Add people' : 'Set a date') + '</span>' : '<span class="tlab">' + esc(T_FIELD[what]()) + '</span>');
-    return t.edit ? '<button type="button" class="' + cls + '" data-tfield="' + what + '" data-task="' + esc(t.hashtag) + '" aria-haspopup="dialog" aria-expanded="false" aria-label="' + esc(T_FIELD[what]() + ': change') + '" title="' + esc(T_FIELD[what]()) + '">' + (inner || blank) + '</button>'
+    const blank = (icon('plus') || '+') + (wide ? '<span>' + (what === 'workspace' ? Hx('SayChooseOne', "Choose one") : what === 'people' ? Hx('SayAddPeople', "Add people") : Hx('SaySetADate', "Set a date")) + '</span>' : '<span class="tlab">' + esc(T_FIELD[what]()) + '</span>');
+    return t.edit ? '<button type="button" class="' + cls + '" data-tfield="' + what + '" data-task="' + esc(t.hashtag) + '" aria-haspopup="dialog" aria-expanded="false" aria-label="' + esc(Tx('SayChange1r2d', "{}: change", (T_FIELD[what]()))) + '" title="' + esc(T_FIELD[what]()) + '">' + (inner || blank) + '</button>'
       : '<span class="' + cls + '">' + inner + '</span>';
   }
   function taskRow(t) {
     const done = taskClosed(t), late = !done && taskGroup(t) === 'past';      // Finished and Cancelled are both done: checked
     return '<li class="trow' + (t.state === 'Finished' ? ' fin' : t.state === 'Cancelled' ? ' off' : '') + '" data-task="' + esc(t.hashtag) + '">'
-      + checkBtn(done, 'data-tcheck="' + esc(t.hashtag) + '"', (done ? 'Take back: ' : W('Finished') + ': ') + (t.title || '#' + t.hashtag), t.on)
+      + checkBtn(done, 'data-tcheck="' + esc(t.hashtag) + '"', (done ? Tx('SayTakeBack5r4m', "Take back:") + ' ' : W('Finished') + ': ') + (t.title || '#' + t.hashtag), t.on)
       + '<span class="tt"><a href="' + esc(taskHref(t.hashtag)) + '" data-topen="' + esc(t.hashtag) + '">' + esc(t.title || '#' + t.hashtag) + '</a>'
-        + (t.steps ? '<small class="tprog' + (t.steps[0] === t.steps[1] ? ' all' : '') + '" title="Steps checked off">' + icon('list-check') + t.steps[0] + '/' + t.steps[1] + '</small>' : '')
-        + (t.under ? '<small class="tpar" title="A step of this task">↳ <a href="' + esc(taskHref(t.under.hashtag)) + '" data-topen="' + esc(t.under.hashtag) + '">' + esc(t.under.title || '#' + t.under.hashtag) + '</a></small>' : '')
+        + (t.steps ? '<small class="tprog' + (t.steps[0] === t.steps[1] ? ' all' : '') + '" title="' + Hx('SayStepsCheckedOff', "Steps checked off") + '">' + icon('list-check') + t.steps[0] + '/' + t.steps[1] + '</small>' : '')
+        + (t.under ? '<small class="tpar" title="' + Hx('SayAStepOfThisTask', "A step of this task") + '">↳ <a href="' + esc(taskHref(t.under.hashtag)) + '" data-topen="' + esc(t.under.hashtag) + '">' + esc(t.under.title || '#' + t.under.hashtag) + '</a></small>' : '')
         + '</span>'
       // two lines (Shervin, 8 December): the check and the title across the whole first, everything else on the second
-      + '<button type="button" class="tdots trdots" data-trowmenu="' + esc(t.hashtag) + '" aria-haspopup="menu" aria-expanded="false" aria-label="More for ' + esc(t.title || '#' + t.hashtag) + '">' + icon('ellipsis-h') + '</button>'
+      + '<button type="button" class="tdots trdots" data-trowmenu="' + esc(t.hashtag) + '" aria-haspopup="menu" aria-expanded="false" aria-label="' + Hx('SayMoreFor5o70', "More for {}", (esc(t.title || '#' + t.hashtag))) + '">' + icon('ellipsis-h') + '</button>'
       // the second line in columns of one width on every row (Shervin, 8 December): the people (room for three), the
       // status, the due date, then the start and the time where there are any, and last the workspace
       + '<div class="tinfo">'
@@ -446,10 +459,10 @@
   function taskAdd() {
     const ws = W('workspace');
     return '<form class="tadd" data-tadd novalidate><div class="taddbox">' + checkBtn(false, '', '', false)
-      + '<div class="ta"><textarea class="tin" id="tadd" name="text" rows="1" maxlength="8000" placeholder="Add a task" aria-label="A new task: its title on the first line, then anything else about it. @ puts someone on it, # names a step" aria-autocomplete="list" aria-controls="tsug" autocomplete="off"></textarea>'
-      + '<ul class="sug" id="tsug" role="listbox" aria-label="Suggestions" hidden></ul></div></div>'
+      + '<div class="ta"><textarea class="tin" id="tadd" name="text" rows="1" maxlength="8000" placeholder="' + Hx('SayAddATask', "Add a task") + '" aria-label="' + Hx('SayANewTaskItsTitleOnTheFirstLineThenAnythingEl98mh', "A new task: its title on the first line, then anything else about it. @ puts someone on it, # names a step") + '" aria-autocomplete="list" aria-controls="tsug" autocomplete="off"></textarea>'
+      + '<ul class="sug" id="tsug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div></div>'
       + '<div class="taddrow" data-taddrow></div>'
-      + '<p class="hint tprivsay" data-tprivsay hidden>' + icon('lock') + ' Private: sealed on the ledger, read only by you, the people you put on it and the members of its ' + esc(ws.toLowerCase()) + '.</p>'
+      + '<p class="hint tprivsay" data-tprivsay hidden>' + icon('lock') + ' ' + Hx('SayPrivateSealedOnTheLedgerReadOnlyByYouThePeop1gn5', "Private: sealed on the ledger, read only by you, the people you put on it and the members of its {}.", (esc(ws.toLowerCase()))) + '</p>'
       + '<p class="err" data-msg role="alert"></p></form>';
   }
   function tasksHtml(r) {
@@ -469,29 +482,29 @@
     const side = '<nav class="tside" aria-label="' + esc(W('tasks')) + '">' + fold2Btn('tasks')
       + '<a href="' + urlOf('tasks') + '"' + (!ws && !closed && !shelf ? ' aria-current="page"' : '') + '>' + pic('PendingTasks', 'list-check') + '<span>' + esc(W('PendingTasks')) + '</span><b>' + openIn(myLive) + '</b></a>'
       + (doneIn(myLive) || closed ? '<a href="' + esc(listHref('', 'done')) + '"' + (!ws && closed ? ' aria-current="page"' : '') + '>' + pic('CompletedTasks', 'circle-check') + '<span>' + esc(W('CompletedTasks')) + '</span><b>' + doneIn(myLive) + '</b></a>' : '')
-      + (myStored.length || wsAway.size || shelf ? '<a href="' + esc(listHref('', 'archived')) + '"' + (!ws && shelf ? ' aria-current="page"' : '') + '>' + pic('ArchivedTasks', 'box-archive') + '<span>' + esc(W('ArchivedTasks') || 'Archived') + '</span><b>' + myStored.length + '</b></a>' : '')
-      + '<div class="twshd"><h2>' + esc(name) + '</h2><button type="button" class="twsplus" data-twsnew title="New ' + esc(name.toLowerCase()) + '" aria-label="New ' + esc(name.toLowerCase()) + '">' + icon('plus') + 'New</button></div>'
+      + (myStored.length || wsAway.size || shelf ? '<a href="' + esc(listHref('', 'archived')) + '"' + (!ws && shelf ? ' aria-current="page"' : '') + '>' + pic('ArchivedTasks', 'box-archive') + '<span>' + esc(W('ArchivedTasks') || Tx('SayArchived', "Archived")) + '</span><b>' + myStored.length + '</b></a>' : '')
+      + '<div class="twshd"><h2>' + esc(name) + '</h2><button type="button" class="twsplus" data-twsnew title="' + Hx('SayNew7rbo', "New {}", (esc(name.toLowerCase()))) + '" aria-label="' + Hx('SayNew7rbo', "New {}", (esc(name.toLowerCase()))) + '">' + icon('plus') + Hx('SayNew', "New") + '</button></div>'
       + r.workspaces.filter(w => shelf ? w.archived : !w.archived).map(w => '<div class="tsrow"><a href="' + esc(listHref(w.handle, shelf ? 'archived' : '')) + '" title="' + esc(w.name) + '"' + (ws === w.handle.toLowerCase() ? ' aria-current="page"' : '') + '>' + wsIcon(w)
         + '<span>' + esc(w.name) + '</span><b>' + (shelf ? storedAll : liveAll).filter(t => t.workspace && t.workspace.handle === w.handle && (shelf || !taskClosed(t))).length + '</b></a>'
-        + (w.mine || (ME && ME.admin) ? '<button type="button" class="tdots" data-twsmenu="' + esc(w.handle) + '" aria-haspopup="menu" aria-expanded="false" aria-label="More for ' + esc(w.name) + '">' + icon('ellipsis-h') + '</button>' : '') + '</div>').join('')
+        + (w.mine || (ME && ME.admin) ? '<button type="button" class="tdots" data-twsmenu="' + esc(w.handle) + '" aria-haspopup="menu" aria-expanded="false" aria-label="' + Hx('SayMoreFor5o70', "More for {}", esc(w.name)) + '">' + icon('ellipsis-h') + '</button>' : '') + '</div>').join('')
       + '</nav>';
     // a workspace is a user: its name and its picture (an emoji or a photo) are changed where any user's are
     const wsHead = cur ? '<div class="twshead">' + wsIcon(cur) + '<a href="/@' + esc(cur.handle) + '" data-glance="@' + esc(cur.handle) + '">' + esc(cur.name) + '</a>'
       + '<span class="twstabs"><a data-keep href="' + esc(listHref(cur.handle, '')) + '"' + (closed ? '' : ' aria-current="page"') + '>' + esc(W('PendingTasks')) + '</a><a data-keep href="' + esc(listHref(cur.handle, 'done')) + '"' + (closed ? ' aria-current="page"' : '') + '>' + esc(W('CompletedTasks')) + '</a></span>'
-      + (cur.mine || (ME && ME.admin) ? '<button type="button" class="btn line small" data-twsedit="' + esc(cur.handle) + '" title="Its name and its picture: an emoji or a photo">' + pic('SourceEditor', 'feather') + ' Edit</button>' : '')
-      + (cur.mine ? '<button type="button" class="btn line small" data-tmembers="' + esc(cur.handle) + '">' + icon('user') + ' Members <i>' + cur.members.length + '</i></button>' : '') + '</div>' : '';
+      + (cur.mine || (ME && ME.admin) ? '<button type="button" class="btn line small" data-twsedit="' + esc(cur.handle) + '" title="' + Hx('SayItsNameAndItsPictureAnEmojiOrAPhoto4qvy', "Its name and its picture: an emoji or a photo") + '">' + pic('SourceEditor', 'feather') + ' ' + Hx('SayEdit', "Edit") + '</button>' : '')
+      + (cur.mine ? '<button type="button" class="btn line small" data-tmembers="' + esc(cur.handle) + '">' + icon('user') + ' ' + Hx('SayMembers60oj', "Members {}", '<i>' + cur.members.length + '</i>') + '</button>' : '') + '</div>' : '';
     const mine = r.tasks.find(t => t.tracked && t.tracked.mine);
-    const now = mine ? '<div class="tnow" role="status"><i class="tdot"></i><span>Your clock is running on <a href="' + esc(taskHref(mine.hashtag)) + '" data-topen="' + esc(mine.hashtag) + '">' + esc(mine.title || '#' + mine.hashtag) + '</a></span>'
+    const now = mine ? '<div class="tnow" role="status"><i class="tdot"></i><span>' + Hx('SayYourClockIsRunningOn', "Your clock is running on") + ' <a href="' + esc(taskHref(mine.hashtag)) + '" data-topen="' + esc(mine.hashtag) + '">' + esc(mine.title || '#' + mine.hashtag) + '</a></span>'
       + '<span class="ttime live mine" data-tclock data-base="0" data-since="' + esc(mine.tracked.mine) + '"><b>' + clockOf(spentNow(0, [mine.tracked.mine])) + '</b></span>' + stateBtn(mine, mine.hashtag) + '</div>' : '';
     const section = (key, label, list) => list.length ? '<section class="tgroup g-' + key + '" aria-labelledby="tg-' + key + '"><h2 id="tg-' + key + '">' + esc(label) + ' <span>' + list.length + '</span></h2><ul class="tlist">' + list.map(taskRow).join('') + '</ul></section>' : '';
     const latest = (a, b) => String(b.stateAt || '').localeCompare(String(a.stateAt || ''));
-    const groups = shelf ? section('arc', W('ArchivedTasks') || 'Archived', shown.slice().sort(latest)) : closed ? section('back', 'Taken back', shown.filter(t => !taskClosed(t)).sort(latest)) + section('fin', W('Finished'), shown.filter(t => t.state === 'Finished').sort(latest)) + section('can', W('Cancelled'), shown.filter(t => t.state === 'Cancelled').sort(latest))
+    const groups = shelf ? section('arc', W('ArchivedTasks') || Tx('SayArchived', "Archived"), shown.slice().sort(latest)) : closed ? section('back', Tx('SayTakenBack', "Taken back"), shown.filter(t => !taskClosed(t)).sort(latest)) + section('fin', W('Finished'), shown.filter(t => t.state === 'Finished').sort(latest)) + section('can', W('Cancelled'), shown.filter(t => t.state === 'Cancelled').sort(latest))
       : T_GROUPS.map(([key, label]) => section(key, label, shown.filter(t => taskGroup(t) === key).sort(byDue))).join('');
-    const columns = '', columnsWere = '<div class="thead" aria-hidden="true"><span></span><span>Task</span><span class="tw">' + esc(name) + '</span><span class="tp">People</span><span class="tsa">' + esc(W('StartAfter')) + '</span><span class="td">' + esc(W('DueDate')) + '</span><span class="tti">' + esc(W('TimeTracking')) + '</span><span class="ts">' + esc(W('TaskStatus')) + '</span></div>';
-    const none = shelf ? empty('Nothing archived', 'A task or a workspace put away shows here, and can be brought back.') : closed ? empty('Nothing here yet', 'A task shows here once it is ' + W('Finished').toLowerCase() + ' or ' + W('Cancelled').toLowerCase() + ', the latest first.')
-      : all.length ? empty('Nothing left to do', 'Every task here is ' + W('Finished').toLowerCase() + ' or ' + W('Cancelled').toLowerCase() + '. They are under ' + W('CompletedTasks') + '.')
-      : empty(cur ? 'No tasks in ' + cur.name + ' yet' : 'No tasks yet', 'Write one above. A task is a post that references @' + H('todo') + ': it is listed here when you wrote it, when it names you, or when it is in one of your ' + name.toLowerCase() + 's.');
-    return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length ? columns + groups : none) + (r.more ? '<p class="hint pad">Your 500 newest tasks are shown.</p>' : '') + '</div></div>';
+    const columns = '', columnsWere = '<div class="thead" aria-hidden="true"><span></span><span>' + Hx('SayTask', "Task") + '</span><span class="tw">' + esc(name) + '</span><span class="tp">' + Hx('SayPeople', "People") + '</span><span class="tsa">' + esc(W('StartAfter')) + '</span><span class="td">' + esc(W('DueDate')) + '</span><span class="tti">' + esc(W('TimeTracking')) + '</span><span class="ts">' + esc(W('TaskStatus')) + '</span></div>';
+    const none = shelf ? empty(Tx('SayNothingArchived', "Nothing archived"), Tx('SayATaskOrAWorkspacePutAwayShowsHereAndCanBeBro75zt', "A task or a workspace put away shows here, and can be brought back.")) : closed ? empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayATaskShowsHereOnceItIsOrTheLatestFirst8ggo', "A task shows here once it is {} or {}, the latest first.", (W('Finished').toLowerCase()), (W('Cancelled').toLowerCase())))
+      : all.length ? empty(Tx('SayNothingLeftToDo', "Nothing left to do"), Tx('SayEveryTaskHereIsOrTheyAreUnder40m6', "Every task here is {} or {}. They are under {}.", (W('Finished').toLowerCase()), (W('Cancelled').toLowerCase()), W('CompletedTasks')))
+      : empty(cur ? Tx('SayNoTasksInYet9ood', "No tasks in {} yet", cur.name) : Tx('SayNoTasksYet', "No tasks yet"), Tx('SayWriteOneAboveATaskIsAPostThatReferencesItIsL2cvs', "Write one above. A task is a post that references @{}: it is listed here when you wrote it, when it names you, or when it is in one of your {}s.", H('todo'), name.toLowerCase()));
+    return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length ? columns + groups : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest tasks are shown.") + '</p>' : '') + '</div></div>';
   }
   async function tasksView() {
     if (!ME) return signInFirst();
@@ -501,7 +514,7 @@
     const sp = new URLSearchParams(location.search), open = sp.get('task');
     tk.ws = sp.get('ws') || ''; tk.view = sp.get('view') === 'done' ? 'done' : sp.get('view') === 'archived' ? 'archived' : '';
     const r = await get('/api/tasks');
-    if (!r || r.preparing) return appHead('tasks') + empty('Tasks are being prepared', 'Try again in a minute.');
+    if (!r || r.preparing) return appHead('tasks') + empty(Tx('SayTasksAreBeingPrepared', "Tasks are being prepared"), Tx('SayTryAgainInAMinute2ogv', "Try again in a minute."));
     for (const t of r.tasks) if (!tk.first.has(t.hashtag)) tk.first.set(t.hashtag, taskClosed(t));
     // a workspace that was renamed, or is no longer one of theirs: the whole list in its place
     if (tk.ws && !r.workspaces.some(w => w.handle.toLowerCase() === tk.ws.toLowerCase())) { tk.ws = ''; sp.delete('ws'); history.replaceState(null, '', urlOf('tasks') + (sp.toString() ? '?' + sp : '')); }
@@ -537,7 +550,7 @@
     tk.open = tag;
     if (!again) {
       taskMenuClose(); taskPopClose();
-      d.innerHTML = '<div class="wrhead"><h2>' + icon('list-check') + '<span>#' + esc(tag) + '</span></h2><button type="button" class="wrx" data-close aria-label="Close">' + icon('times') + '</button></div><p class="dim tload">Opening the task…</p>';
+      d.innerHTML = '<div class="wrhead"><h2>' + icon('list-check') + '<span>#' + esc(tag) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div><p class="dim tload">' + Hx('SayOpeningTheTask9v8z', "Opening the task…") + '</p>';
       if (!d.open) d.showModal();
     }
     const t = await ask('/api/tasks/' + encodeURIComponent(tag));
@@ -552,43 +565,43 @@
     if (nb) { nb.value = tk.draft.get(tag.toLowerCase()) || ''; if (typing) { nb.focus(); nb.setSelectionRange(nb.value.length, nb.value.length); } }
     d.scrollTop = again ? at : 0;
   }
-  const closeOnly = (tag, title, line) => '<div class="wrhead"><h2>' + icon('list-check') + '<span>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="Close">' + icon('times') + '</button></div><div class="tbody">' + empty(title, line) + '</div>';
+  const closeOnly = (tag, title, line) => '<div class="wrhead"><h2>' + icon('list-check') + '<span>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div><div class="tbody">' + empty(title, line) + '</div>';
   function taskPanel(t, tag) {
-    if (!t) return closeOnly(tag, '#' + tag + ' does not exist', 'The hashtag may have been renamed or removed.');
-    if (t.locked) return closeOnly(tag, '#' + t.hashtag + ' is private', 'Its author opened it only to certain people.');
-    if (t.preparing) return closeOnly(tag, 'Tasks are being prepared', 'Try again in a minute.');
-    const steps = t.steps || [], prog = t.progress, body = rich((t.title ? t.title + '\n' : '') + String(t.text || ''), t.known, t.files), none = '<span class="dim">None</span>', late = !taskClosed(t) && taskGroup(t) === 'past';
+    if (!t) return closeOnly(tag, '#' + tag + ' does not exist', Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The hashtag may have been renamed or removed."));
+    if (t.locked) return closeOnly(tag, '#' + t.hashtag + ' is private', Tx('SayItsAuthorOpenedItOnlyToCertainPeople8ojo', "Its author opened it only to certain people."));
+    if (t.preparing) return closeOnly(tag, Tx('SayTasksAreBeingPrepared', "Tasks are being prepared"), Tx('SayTryAgainInAMinute2ogv', "Try again in a minute."));
+    const steps = t.steps || [], prog = t.progress, body = rich((t.title ? t.title + '\n' : '') + String(t.text || ''), t.known, t.files), none = '<span class="dim">' + Hx('SayNone', "None") + '</span>', late = !taskClosed(t) && taskGroup(t) === 'past';
     const when = v => v ? '<time datetime="' + esc(v) + '">' + esc(dueLabel(v)) + '</time><small class="dim">' + esc(v) + '</small>' : none;
     // the same fields as its row in the list, each changed with a press, for whoever may change the task
     const meta = [
-      [W('TaskStatus'), stateBtn(t, t.hashtag) + (t.stateBy ? '<small class="dim">by @' + esc(t.stateBy.handle) + ' · ' + ago(t.stateAt) + '</small>' : '')],
+      [W('TaskStatus'), stateBtn(t, t.hashtag) + (t.stateBy ? '<small class="dim">' + Hx('SayBy9p9o', "by @{} · {}", esc(t.stateBy.handle), ago(t.stateAt)) + '</small>' : '')],
       [W('workspace'), t.edit ? fieldCell(t, 'workspace', false, true) : t.workspace ? '<a href="' + esc(listHref(t.workspace.handle, '')) + '">' + wsIcon(t.workspace) + esc(t.workspace.name) + '</a>' : none],
-      ['People', t.edit ? fieldCell(t, 'people', false, true) : '<span class="tfolk">' + t.people.map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></a>').join('') + '</span>'],
+      [Tx('SayPeople', "People"), t.edit ? fieldCell(t, 'people', false, true) : '<span class="tfolk">' + t.people.map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></a>').join('') + '</span>'],
       [W('StartAfter'), t.edit ? fieldCell(t, 'start', false, true) : when(t.start)],
       [W('DueDate'), t.edit ? fieldCell(t, 'due', late, true) : t.due ? '<span class="' + (late ? 'late' : '') + '">' + when(t.due) + '</span>' : none],
-      ...(t.parents ? [['A step of', t.parents.map(p => '<a href="' + esc(taskHref(p.hashtag)) + '" data-topen="' + esc(p.hashtag) + '">' + icon('list-check') + esc(p.title || '#' + p.hashtag) + '</a>').join('')]] : []),
-      ['Who reads it', t.private ? icon('lock') + ' Private: only its author and the people it names' : 'Everyone']];
+      ...(t.parents ? [[Tx('SayAStepOf', "A step of"), t.parents.map(p => '<a href="' + esc(taskHref(p.hashtag)) + '" data-topen="' + esc(p.hashtag) + '">' + icon('list-check') + esc(p.title || '#' + p.hashtag) + '</a>').join('')]] : []),
+      [Tx('SayWhoReadsIt', "Who reads it"), t.private ? icon('lock') + ' ' + Tx('SayPrivateOnlyItsAuthorAndThePeopleItNames7su4', "Private: only its author and the people it names") : Tx('SayEveryone', "Everyone")]];
     const comment = c => '<li class="tcom"><a href="/@' + esc(c.author.handle) + '" aria-label="' + esc(c.author.name) + '">' + avatar(c.author, 's') + '</a><div><div class="who"><b>' + esc(c.author.name || c.author.handle) + '</b><span>@' + esc(c.author.handle) + ' · <a href="/' + esc(c.hashtag) + '">' + ago(c.time) + '</a></span></div>'
       + '<div class="text">' + (() => { const b = rich((c.title ? c.title + '\n' : '') + (c.text || ''), c.known, c.files, 'task'); return b.html + mediaOf({ files: b.media }, b.media); })() + '</div></div></li>';
     // A step. A plain post is checked off here, in this task. A step that is a task is the task it is: it opens in this
     // window, shows how far its own steps are, and is finished only after them.
     const step = s => { const on = s.state === 'Finished' || s.state === 'Cancelled', left = s.task && s.steps ? s.steps[1] - s.steps[0] : 0, name = s.title || '#' + s.hashtag;
       return '<li class="tstep' + (on ? ' on' : s.state === 'Cancelled' ? ' off' : '') + (s.task ? ' sub' : '') + '" style="--d:' + Math.min(6, s.depth - 1) + '">'
-        + checkBtn(on, 'data-tstep="' + esc(s.hashtag) + '" data-tin="' + esc(s.in) + '"' + (s.task ? ' data-tsub="1"' : '') + (left > 0 ? ' data-tleft="' + left + '"' : ''), (on ? 'Take back: ' : W('Finished') + ': ') + name, s.may)
+        + checkBtn(on, 'data-tstep="' + esc(s.hashtag) + '" data-tin="' + esc(s.in) + '"' + (s.task ? ' data-tsub="1"' : '') + (left > 0 ? ' data-tleft="' + left + '"' : ''), (on ? Tx('SayTakeBack5r4m', "Take back:") + ' ' : W('Finished') + ': ') + name, s.may)
         + '<div>' + (s.task ? '<a href="' + esc(taskHref(s.hashtag)) + '" data-topen="' + esc(s.hashtag) + '">' : '<a href="/' + esc(s.hashtag) + '">') + esc(name) + '</a>'
-        + (s.task ? (s.steps ? '<small class="tprog' + (left ? '' : ' all') + '" title="Its own steps checked off">' + icon('list-check') + s.steps[0] + '/' + s.steps[1] + '</small>' : '')
+        + (s.task ? (s.steps ? '<small class="tprog' + (left ? '' : ' all') + '" title="' + Hx('SayItsOwnStepsCheckedOff', "Its own steps checked off") + '">' + icon('list-check') + s.steps[0] + '/' + s.steps[1] + '</small>' : '')
             + (s.due ? '<small class="' + (!on && s.state !== 'Cancelled' && taskGroup(s) === 'past' ? 'late' : 'dim') + '">' + esc(dueLabel(s.due)) + '</small>' : '') : '')
-        + (s.by && s.state !== 'Pending' ? '<small class="' + (s.state === 'Working' ? 'tworking' : 'dim') + '">' + (s.clock ? '<i class="tdot"></i>' : '') + esc(W(s.state)) + ' by @' + esc(s.by.handle) + ' · ' + ago(s.at) + '</small>' : '') + '</div></li>'; };
+        + (s.by && s.state !== 'Pending' ? '<small class="' + (s.state === 'Working' ? 'tworking' : 'dim') + '">' + Hx('SayBy91sr', "{} by @{} · {}", '' + (s.clock ? '<i class="tdot"></i>' : '') + (esc(W(s.state))), esc(s.by.handle), ago(s.at)) + '</small>' : '') + '</div></li>'; };
     const whenAgo = h => '<time class="dim" datetime="' + esc(h.time) + '" title="' + esc(new Date(h.time).toLocaleString()) + '">' + ago(h.time) + '</time>';
     const did = h => h.what === 'created' ? 'wrote the task' : h.what === 'edited' ? 'changed the task' : h.what === 'comment' ? 'commented'
-      : h.what === 'state' ? 'set it to <b>' + esc(W(h.state)) + '</b>'
-      : (h.state === 'Finished' ? 'checked off ' : h.state === 'Pending' ? 'took the check off ' : 'set ') + '<a href="/' + esc(h.step.hashtag) + '">' + esc(h.step.title || '#' + h.step.hashtag) + '</a>' + (h.state === 'Finished' || h.state === 'Pending' ? '' : ' to <b>' + esc(W(h.state)) + '</b>');
+      : h.what === 'state' ? Hx('SaySetItTo31po', "set it to {}", '<b>' + (esc(W(h.state))) + '</b>')
+      : (h.state === 'Finished' ? Hx('SayCheckedOff1p23', "checked off") + ' ' : h.state === 'Pending' ? Hx('SayTookTheCheckOff0p76', "took the check off") + ' ' : Hx('SaySet7fxi', "set") + ' ') + '<a href="/' + esc(h.step.hashtag) + '">' + esc(h.step.title || '#' + h.step.hashtag) + '</a>' + (h.state === 'Finished' || h.state === 'Pending' ? '' : ' ' + Hx('SayTo8yns', "to {}", '<b>' + (esc(W(h.state))) + '</b>'));
     // its steps: how far they are, each one, and a line that adds another
-    const stepsSec = steps.length || t.edit ? '<section class="tsec"><h3>Steps' + (prog ? ' <span>' + prog[0] + ' of ' + prog[1] + '</span>' : '') + '</h3>'
-      + (prog ? '<div class="tbar" role="progressbar" aria-valuemin="0" aria-valuemax="' + prog[1] + '" aria-valuenow="' + prog[0] + '" aria-label="Steps checked off"><i style="width:' + Math.round(100 * prog[0] / prog[1]) + '%"></i></div>' : '')
-      + (prog && !taskClosed(t) ? '<p class="hint">' + (prog[0] < prog[1] ? 'This task is finished after its steps: ' + (prog[1] - prog[0]) + ' still to do.' : 'Every step is done: the task can be finished now.') + '</p>' : '')
+    const stepsSec = steps.length || t.edit ? '<section class="tsec"><h3>' + Hx('SaySteps', "Steps") + (prog ? ' <span>' + Hx('SayOf0d97', "{} of {}", (prog[0]), (prog[1])) + '</span>' : '') + '</h3>'
+      + (prog ? '<div class="tbar" role="progressbar" aria-valuemin="0" aria-valuemax="' + prog[1] + '" aria-valuenow="' + prog[0] + '" aria-label="' + Hx('SayStepsCheckedOff', "Steps checked off") + '"><i style="width:' + Math.round(100 * prog[0] / prog[1]) + '%"></i></div>' : '')
+      + (prog && !taskClosed(t) ? '<p class="hint">' + (prog[0] < prog[1] ? Hx('SayThisTaskIsFinishedAfterItsStepsStillToDo1exs', "This task is finished after its steps: {} still to do.", (prog[1] - prog[0])) : Hx('SayEveryStepIsDoneTheTaskCanBeFinishedNow9ch9', "Every step is done: the task can be finished now.")) + '</p>' : '')
       + (steps.length ? '<ul class="tsteps">' + steps.map(step).join('') + '</ul>' : '')
-      + (t.edit ? '<form class="tstepform" data-tstepadd="' + esc(t.hashtag) + '"><input class="field" name="title" maxlength="200" placeholder="Add a step: what is to be done, or the #hashtag of a post or a task" aria-label="A new step of this task" autocomplete="off"><button class="btn line small">Add</button><p class="err" data-msg role="alert"></p></form>' : '')
+      + (t.edit ? '<form class="tstepform" data-tstepadd="' + esc(t.hashtag) + '"><input class="field" name="title" maxlength="200" placeholder="' + Hx('SayAddAStepWhatIsToBeDoneOrTheHashtagOfAPostOrA9omg', "Add a step: what is to be done, or the #hashtag of a post or a task") + '" aria-label="' + Hx('SayANewStepOfThisTask', "A new step of this task") + '" autocomplete="off"><button class="btn line small">' + Hx('SayAdd', "Add") + '</button><p class="err" data-msg role="alert"></p></form>' : '')
       + '</section>' : '';
     // its time: the total, who spent it, every stretch (taken away by whoever wrote it or an administrator), and one written by hand
     const entries = t.entries || [], people = new Map(), today = dayOf(new Date());
@@ -596,31 +609,31 @@
     const stamp = iso => { const d = new Date(iso), y = d.getFullYear() !== new Date().getFullYear(); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(y ? { year: 'numeric' } : {}) }) + ', ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
     const hour = iso => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
     const clock = (base, since, mine) => since.length ? '<span class="ttime live' + (mine ? ' mine' : '') + '" data-tclock data-base="' + base + '" data-since="' + esc(since.join(',')) + '"><i class="tdot"></i><b>' + clockOf(spentNow(base, since)) + '</b></span>' : '<span class="ttime"><b>' + spanOf(base) + '</b></span>';
-    const entry = e => '<li class="tentry' + (e.end ? '' : ' live') + '">' + avatar(e.by, 's') + '<span class="who"><b>' + esc(e.by.name || e.by.handle) + '</b><small class="dim">' + esc(stamp(e.start)) + ' to ' + (e.end ? esc(dayOf(new Date(e.end)) === dayOf(new Date(e.start)) ? hour(e.end) : stamp(e.end)) : 'now') + '</small></span>'
+    const entry = e => '<li class="tentry' + (e.end ? '' : ' live') + '">' + avatar(e.by, 's') + '<span class="who"><b>' + esc(e.by.name || e.by.handle) + '</b><small class="dim">' + Hx('SayTo22du', "{} to {}", (esc(stamp(e.start))), (e.end ? esc(dayOf(new Date(e.end)) === dayOf(new Date(e.start)) ? hour(e.end) : stamp(e.end)) : Hx('SayNow3bn6', "now"))) + '</small></span>'
       + clock(e.end ? e.seconds : 0, e.end ? [] : [e.start], e.mine)
-      + (e.may && e.end ? '<button type="button" class="ins" data-ttimerm="' + esc(e.entry) + '" aria-label="Remove this entry" title="Remove this entry">' + icon('times') + '</button>' : '<span></span>') + '</li>';
+      + (e.may && e.end ? '<button type="button" class="ins" data-ttimerm="' + esc(e.entry) + '" aria-label="' + Hx('SayRemoveThisEntry', "Remove this entry") + '" title="' + Hx('SayRemoveThisEntry', "Remove this entry") + '">' + icon('times') + '</button>' : '<span></span>') + '</li>';
     const total = t.tracked ? { spent: t.tracked.spent, since: t.tracked.live.map(x => x.since) } : { spent: 0, since: [] };
     const timeSec = entries.length || (t.may && t.may.time) || t.stepsTime ? '<section class="tsec ttrack"><h3>' + esc(W('TimeTracking')) + ' ' + clock(total.spent, total.since, !!(t.tracked && t.tracked.mine)) + '</h3>'
-      + (t.stepsTime ? '<p class="hint">With the tasks among its steps: ' + clock(total.spent + t.stepsTime.spent, [...total.since, ...t.stepsTime.since], false) + '</p>' : '')
+      + (t.stepsTime ? '<p class="hint">' + Hx('SayWithTheTasksAmongItsSteps32j8', "With the tasks among its steps: {}", (clock(total.spent + t.stepsTime.spent, [...total.since, ...t.stepsTime.since], false))) + '</p>' : '')
       + (people.size > 1 ? '<ul class="twho">' + [...people.values()].map(p => '<li>' + avatar(p.by, 's') + '<span>' + esc(p.by.name || p.by.handle) + '</span>' + clock(p.spent, p.since, false) + '</li>').join('') + '</ul>' : '')
-      + (entries.length ? '<ul class="tentries">' + entries.map(entry).join('') + '</ul>' : '<p class="dim">No time on this task yet.' + (t.may && t.may.time ? ' Setting it to ' + esc(W('Working')) + ' starts your clock, and any other state stops it. Or add the time by hand.' : '') + '</p>')
-      + (t.may && t.may.time ? '<form class="ttimeform" data-ttimeadd="' + esc(t.hashtag) + '"><label><span>Day</span><input class="field" type="date" name="day" value="' + today + '" max="' + today + '"></label><label><span>From</span><input class="field" type="time" name="from"></label>'
-        + '<label><span>To</span><input class="field" type="time" name="to"></label><button class="btn line small">Add time</button><p class="err" data-msg role="alert"></p></form>' : '')
+      + (entries.length ? '<ul class="tentries">' + entries.map(entry).join('') + '</ul>' : '<p class="dim">' + Hx('SayNoTimeOnThisTaskYet9gf9', "No time on this task yet.") + (t.may && t.may.time ? ' ' + Hx('SaySettingItToStartsYourClockAndAnyOtherStateSt7vpo', "Setting it to {} starts your clock, and any other state stops it. Or add the time by hand.", (esc(W('Working')))) : '') + '</p>')
+      + (t.may && t.may.time ? '<form class="ttimeform" data-ttimeadd="' + esc(t.hashtag) + '"><label><span>' + Hx('SayDay', "Day") + '</span><input class="field" type="date" name="day" value="' + today + '" max="' + today + '"></label><label><span>' + Hx('SayFrom', "From") + '</span><input class="field" type="time" name="from"></label>'
+        + '<label><span>' + Hx('SayTo', "To") + '</span><input class="field" type="time" name="to"></label><button class="btn line small">' + Hx('SayAddTime', "Add time") + '</button><p class="err" data-msg role="alert"></p></form>' : '')
       + '</section>' : '';
-    return '<div class="wrhead"><h2>' + stateIcon(t.state) + '<span>' + esc(t.title || '#' + t.hashtag) + '</span></h2><button type="button" class="wrx" data-close aria-label="Close">' + icon('times') + '</button></div>'
+    return '<div class="wrhead"><h2>' + stateIcon(t.state) + '<span>' + esc(t.title || '#' + t.hashtag) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
       + '<div class="tbody">'
-      + (t.isTask ? '' : '<p class="sample">' + icon('lock') + ' #' + esc(t.hashtag) + ' does not reference @' + esc(H('todo')) + ', so it is not a task.</p>')
+      + (t.isTask ? '' : '<p class="sample">' + icon('lock') + ' ' + Hx('SayDoesNotReferenceSoItIsNotATask5prk', "#{} does not reference @{}, so it is not a task.", esc(t.hashtag), (esc(H('todo')))) + '</p>')
       + '<dl class="tmeta">' + meta.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + v + '</dd>').join('') + '</dl>'
       // The task description is the post itself, title and all, read as written: every reference, limit and step is a line
       // of it, and it is changed in the same box as any post, where a new line adds whatever it names (Shervin, 7 December).
-      + '<section class="tsec tdescsec"><h3>Task description' + (t.may && t.may.edit ? '<button type="button" class="btn line small" data-tedit="' + esc(t.hashtag) + '">' + pic('IdeaEditor', 'feather') + ' Edit</button>' : '') + '</h3>'
+      + '<section class="tsec tdescsec"><h3>' + Hx('SayTaskDescription', "Task description") + (t.may && t.may.edit ? '<button type="button" class="btn line small" data-tedit="' + esc(t.hashtag) + '">' + pic('IdeaEditor', 'feather') + ' ' + Hx('SayEdit', "Edit") + '</button>' : '') + '</h3>'
       + '<div class="text tdesc">' + body.html + mediaOf({ files: body.media }, body.media) + '</div>'
-      + '<p class="tlinks"><a class="btn line small" href="/' + esc(t.hashtag) + '">' + icon('hashtag') + ' The post</a></p></section>'
+      + '<p class="tlinks"><a class="btn line small" href="/' + esc(t.hashtag) + '">' + icon('hashtag') + ' ' + Hx('SayThePost', "The post") + '</a></p></section>'
       + timeSec
-      + '<section class="tsec"><h3>Comments <span>' + t.comments.length + '</span></h3>' + (t.comments.length ? '<ul class="tcoms">' + t.comments.map(comment).join('') + '</ul>' : '')
-        + '<form class="tcomform" data-tcomment="' + esc(t.hashtag) + '"><textarea class="field" name="text" rows="2" maxlength="8000" placeholder="Write a comment" aria-label="A comment on this task"></textarea><button class="btn small">Comment</button>'
-        + (t.private ? '<p class="hint">' + icon('lock') + ' Comments keep this task\'s limits: only the people who read the task read them.</p>' : '') + '<p class="err" data-msg role="alert"></p></form></section>'
-      + '<section class="tsec"><h3>History</h3><ol class="thist">' + t.history.map(h => '<li>' + avatar(h.by, 's') + '<span><b>' + esc(h.by.name || h.by.handle) + '</b> ' + did(h) + ' ' + whenAgo(h) + '</span></li>').join('') + '</ol></section>'
+      + '<section class="tsec"><h3>' + Hx('SayComments', "Comments") + ' <span>' + t.comments.length + '</span></h3>' + (t.comments.length ? '<ul class="tcoms">' + t.comments.map(comment).join('') + '</ul>' : '')
+        + '<form class="tcomform" data-tcomment="' + esc(t.hashtag) + '"><textarea class="field" name="text" rows="2" maxlength="8000" placeholder="' + Hx('SayWriteAComment', "Write a comment") + '" aria-label="' + Hx('SayACommentOnThisTask', "A comment on this task") + '"></textarea><button class="btn small">' + Hx('SayComment', "Comment") + '</button>'
+        + (t.private ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayCommentsKeepThisTasksLimitsOnlyThePeopleWhoR18hp', "Comments keep this task's limits: only the people who read the task read them.") + '</p>' : '') + '<p class="err" data-msg role="alert"></p></form></section>'
+      + '<section class="tsec"><h3>' + Hx('SayHistory', "History") + '</h3><ol class="thist">' + t.history.map(h => '<li>' + avatar(h.by, 's') + '<span><b>' + esc(h.by.name || h.by.handle) + '</b> ' + did(h) + ' ' + whenAgo(h) + '</span></li>').join('') + '</ol></section>'
       + '</div>';
   }
 
@@ -631,7 +644,7 @@
     try { await render(); } finally { tk.noOpen = false; }
     if (tk.open && $('tdlg') && $('tdlg').open) await taskOpen(tk.open);
   }
-  const leftSay = n => (n === 1 ? 'One of its steps is still open' : n + ' of its steps are still open') + '. A task is finished after its steps';
+  const leftSay = n => (n === 1 ? Tx('SayOneOfItsStepsIsStillOpen', "One of its steps is still open") : n + ' of its steps are still open') + '. A task is finished after its steps';
   async function taskSet(body) {
     let r = await post('/api/tasks/state', body).catch(() => null);
     if (r && r.busy) {                                        // their clock runs on another task: one at a time, so they choose
@@ -643,7 +656,7 @@
       if (r.hashtag && !tk.open && route()[0] === 'tasks') { history.pushState(null, '', taskHref(r.hashtag)); taskOpen(r.hashtag); }
       return false;
     }
-    if (!r || !r.ok) { toast((r && r.error) || 'That did not reach the server. Try again'); await taskAfter(); return false; }
+    if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); await taskAfter(); return false; }
     await taskAfter();
     return true;
   }
@@ -653,8 +666,8 @@
     return new Promise(done => {
       const other = taskOf(busy.hashtag), name = other && other.title ? other.title : '#' + busy.hashtag, d = document.createElement('dialog');
       d.className = 'sheet tbusy'; d.setAttribute('aria-label', 'Your clock is already running');
-      d.innerHTML = '<p class="q">Your clock is already running</p><p class="dim">You are on <b>' + esc(name) + '</b>, for ' + esc(spanOf((Date.now() - Date.parse(busy.since)) / 1000)) + ' now. Time is tracked on one task at a time.</p>'
-        + '<div class="col"><button type="button" class="btn" data-tyes>Switch to this one, and set that one back to ' + esc(W('Pending')) + '</button><button type="button" class="btn line" data-tno>Stay on that one, and do not start this one</button></div>';
+      d.innerHTML = '<p class="q">' + Hx('SayYourClockIsAlreadyRunning', "Your clock is already running") + '</p><p class="dim">' + Hx('SayYouAreOnForNowTimeIsTrackedOnOneTaskAtATime8wuc', "You are on {}, for {} now. Time is tracked on one task at a time.", '<b>' + esc(name) + '</b>', (esc(spanOf((Date.now() - Date.parse(busy.since)) / 1000)))) + '</p>'
+        + '<div class="col"><button type="button" class="btn" data-tyes>' + Hx('SaySwitchToThisOneAndSetThatOneBackTo4cdo', "Switch to this one, and set that one back to {}", (esc(W('Pending')))) + '</button><button type="button" class="btn line" data-tno>' + Hx('SayStayOnThatOneAndDoNotStartThisOne5jav', "Stay on that one, and do not start this one") + '</button></div>';
       let said = false; const end = yes => { if (said) return; said = true; d.close(); d.remove(); done(yes); };
       d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-tno]')) end(false); else if (e.target.closest('[data-tyes]')) end(true); });
       d.addEventListener('cancel', e => { e.preventDefault(); end(false); });
@@ -683,11 +696,11 @@
       if (what === 'copyHashtag') return copyText('#' + tag);
       if (['workspace', 'people', 'due', 'start'].includes(what)) {            // a field with nothing in it is not shown on the row: it shows while it is being set
         const cell = document.querySelector('.trow[data-task="' + CSS.escape(tag) + '"] [data-tfield="' + what + '"]');
-        if (!cell) return toast('Only its author changes this task');
+        if (!cell) return toast(Tx('SayOnlyItsAuthorChangesThisTask', "Only its author changes this task"));
         cell.parentElement.classList.add('show'); return taskPop(cell);
       }
-      if (what === 'duplicate') { const r = await post('/api/tasks/duplicate', { task: tag }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again'); toast('Duplicated', taskHref(r.hashtag), '#' + r.hashtag); return taskAfter(); }
-      if (what === 'archive' || what === 'unarchive') { const r = await post('/api/tasks/archive', { task: tag, on: what === 'archive' }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again'); toast(what === 'archive' ? 'Archived' : 'Back in its list'); return taskAfter(); }
+      if (what === 'duplicate') { const r = await post('/api/tasks/duplicate', { task: tag }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); toast(Tx('SayDuplicated', "Duplicated"), taskHref(r.hashtag), '#' + r.hashtag); return taskAfter(); }
+      if (what === 'archive' || what === 'unarchive') { const r = await post('/api/tasks/archive', { task: tag, on: what === 'archive' }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); toast(what === 'archive' ? Tx('SayArchived', "Archived") : Tx('SayBackInItsList', "Back in its list")); return taskAfter(); }
       if (what === 'delete') return act('removePost', { k: 'post', post: tag, mine: !!(t && t.mine) });
     }
     if (m.ws) {
@@ -695,10 +708,10 @@
       if (what === 'edit') return act('editUser', { k: 'user', user: w.handle });
       if (what === 'copyHandle') return copyText('@' + w.handle);
       if (what === 'duplicate' || what === 'archive' || what === 'unarchive' || what === 'delete') {
-        if (what === 'delete' && !(await sure('Delete ' + w.name + '?', 'Delete', 'The workspace is taken off the ledger\'s lists and its members are let go. Its tasks stay, without it. The ledger keeps the record.'))) return;
+        if (what === 'delete' && !(await sure(Tx('SayDelete9whx', "Delete {}?", w.name), Tx('SayDelete', "Delete"), Tx('SayTheWorkspaceIsTakenOffTheLedgersListsAndItsM74da', "The workspace is taken off the ledger's lists and its members are let go. Its tasks stay, without it. The ledger keeps the record.")))) return;
         const r = await post('/api/tasks/workspace/' + what, { workspace: w.handle }).catch(() => null);
-        if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again');
-        toast(what === 'duplicate' ? 'Duplicated as @' + r.handle : what === 'archive' ? 'Archived' : what === 'unarchive' ? 'Back in your workspaces' : 'Deleted');
+        if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+        toast(what === 'duplicate' ? Tx('SayDuplicatedAs6t14', "Duplicated as @{}", r.handle) : what === 'archive' ? Tx('SayArchived', "Archived") : what === 'unarchive' ? Tx('SayBackInYourWorkspaces', "Back in your workspaces") : Tx('SayDeleted', "Deleted"));
         return go(what === 'duplicate' ? listHref(r.handle, '') : listHref('', what === 'unarchive' ? '' : tk.view));
       }
     }
@@ -708,12 +721,12 @@
     if (item && tk.menu) { e.preventDefault(); e.stopPropagation(); const m = tk.menu; taskMenuClose(); return dotsDo(item.dataset.tdo, m); }
     if (rb) { e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === rb) return taskMenuClose();
       const t = taskOf(rb.dataset.trowmenu); if (!t) return;
-      return dotsMenu(rb, [t.edit && ['edit', pic('IdeaEditor', 'feather'), 'Edit task'], ['duplicate', icon('plus'), 'Duplicate'], ['copyHashtag', pic('CopyHashtag', 'copy'), W('CopyHashtag') || 'Copy hashtag'], t.edit && ['workspace', wsIcon({ cover: 'far fa-folder-open', name: '' }), t.workspace ? 'Change ' + W('workspace').toLowerCase() : 'Set ' + W('workspace').toLowerCase()],
-        t.edit && ['people', icon('user'), 'People'], t.edit && ['due', pic('DueDate', 'calendar'), (t.due ? 'Change ' : 'Set ') + W('DueDate').toLowerCase()], t.edit && ['start', pic('StartAfter', 'clock'), (t.start ? 'Change ' : 'Set ') + W('StartAfter').toLowerCase()],
-        t.on && (t.archived ? ['unarchive', pic('ArchivedTasks', 'box-archive'), 'Bring back'] : ['archive', pic('ArchivedTasks', 'box-archive'), 'Archive']), (t.mine || (ME && ME.admin)) && ['delete', icon('times'), 'Delete', true]]); }
+      return dotsMenu(rb, [t.edit && ['edit', pic('IdeaEditor', 'feather'), Tx('SayEditTask', "Edit task")], ['duplicate', icon('plus'), Tx('SayDuplicate', "Duplicate")], ['copyHashtag', pic('CopyHashtag', 'copy'), W('CopyHashtag') || Tx('SayCopyHashtag', "Copy hashtag")], t.edit && ['workspace', wsIcon({ cover: 'far fa-folder-open', name: '' }), t.workspace ? Tx('SayChange963h', "Change {}", (W('workspace').toLowerCase())) : Tx('SaySet3cs3', "Set {}", (W('workspace').toLowerCase()))],
+        t.edit && ['people', icon('user'), Tx('SayPeople', "People")], t.edit && ['due', pic('DueDate', 'calendar'), (t.due ? Tx('SayChange', "Change") + ' ' : Tx('SaySet', "Set") + ' ') + W('DueDate').toLowerCase()], t.edit && ['start', pic('StartAfter', 'clock'), (t.start ? Tx('SayChange', "Change") + ' ' : Tx('SaySet', "Set") + ' ') + W('StartAfter').toLowerCase()],
+        t.on && (t.archived ? ['unarchive', pic('ArchivedTasks', 'box-archive'), Tx('SayBringBack', "Bring back")] : ['archive', pic('ArchivedTasks', 'box-archive'), Tx('SayArchive', "Archive")]), (t.mine || (ME && ME.admin)) && ['delete', icon('times'), Tx('SayDelete', "Delete"), true]]); }
     if (wb) { e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === wb) return taskMenuClose();
       const w = wsBy(wb.dataset.twsmenu); if (!w) return;
-      return dotsMenu(wb, [['edit', pic('SourceEditor', 'feather'), 'Edit ' + W('workspace').toLowerCase()], ['duplicate', icon('plus'), 'Duplicate'], ['copyHandle', pic('CopyHandle', 'copy'), W('CopyHandle') || 'Copy handle'], w.archived ? ['unarchive', pic('ArchivedTasks', 'box-archive'), 'Bring back'] : ['archive', pic('ArchivedTasks', 'box-archive'), 'Archive'], ['delete', icon('times'), 'Delete', true]]); }
+      return dotsMenu(wb, [['edit', pic('SourceEditor', 'feather'), Tx('SayEdit9u9z', "Edit {}", (W('workspace').toLowerCase()))], ['duplicate', icon('plus'), Tx('SayDuplicate', "Duplicate")], ['copyHandle', pic('CopyHandle', 'copy'), W('CopyHandle') || Tx('SayCopyHandle', "Copy handle")], w.archived ? ['unarchive', pic('ArchivedTasks', 'box-archive'), Tx('SayBringBack', "Bring back")] : ['archive', pic('ArchivedTasks', 'box-archive'), Tx('SayArchive', "Archive")], ['delete', icon('times'), Tx('SayDelete', "Delete"), true]]); }
   }, true);
   function taskMenuClose(back) { if (!tk.menu) return; tk.menu.menu.remove(); tk.menu.btn.setAttribute('aria-expanded', 'false'); if (back && tk.menu.btn.isConnected) tk.menu.btn.focus(); tk.menu = null; }
   function taskMenu(btn) {
@@ -789,33 +802,33 @@
       const cur = t.workspace ? t.workspace.handle.toLowerCase() : '', list = wsMine(), row = (w, on, off) => '<button type="button" role="menuitemradio" aria-checked="' + on + '"' + (off ? ' disabled' : ' data-tpws="' + esc(w.handle) + '"') + (on ? ' data-tfocus' : '') + '>' + wsIcon(w) + '<span>' + esc(w.name) + '</span>' + (on ? tick : '') + '</button>';
       p.el.innerHTML = '<p class="tpoph">' + esc(W('workspace')) + '</p>' + list.map(w => row(w, w.handle.toLowerCase() === cur)).join('')
         + (cur && !list.some(w => w.handle.toLowerCase() === cur) ? row(t.workspace, true, true) : '')
-        + '<button type="button" role="menuitemradio" aria-checked="' + !cur + '" data-tpws=""' + (cur ? '' : ' data-tfocus') + '><span class="wsi ic">' + x + '</span><span>None</span>' + (cur ? '' : tick) + '</button>'
-        + (list.length ? '' : '<p class="hint">You have no ' + esc(W('workspace').toLowerCase()) + ' yet. Make one with the button on the left.</p>');
+        + '<button type="button" role="menuitemradio" aria-checked="' + !cur + '" data-tpws=""' + (cur ? '' : ' data-tfocus') + '><span class="wsi ic">' + x + '</span><span>' + Hx('SayNone', "None") + '</span>' + (cur ? '' : tick) + '</button>'
+        + (list.length ? '' : '<p class="hint">' + Hx('SayYouHaveNoYetMakeOneWithTheButtonOnTheLeft30bo', "You have no {} yet. Make one with the button on the left.", (esc(W('workspace').toLowerCase()))) + '</p>');
       return;
     }
     if (p.what === 'people') {
-      if (!p.drawn) { p.drawn = true; p.el.innerHTML = '<input class="field" type="search" data-tpq data-tfocus placeholder="Search everyone on ' + esc(SITE.name) + '" aria-label="Search for a member to put on this task" autocomplete="off"><div data-tpbody></div>'; }
+      if (!p.drawn) { p.drawn = true; p.el.innerHTML = '<input class="field" type="search" data-tpq data-tfocus placeholder="' + Hx('SaySearchEveryoneOn1urg', "Search everyone on {}", esc(SITE.name)) + '" aria-label="' + Hx('SaySearchForAMemberToPutOnThisTask', "Search for a member to put on this task") + '" autocomplete="off"><div data-tpbody></div>'; }
       const has = new Set(t.people.map(u => u.handle.toLowerCase())), author = t.author && t.author.handle ? t.author.handle.toLowerCase() : '', typed = p.el.querySelector('[data-tpq]').value.trim();
       const near = t.workspace ? ((wsBy(t.workspace.handle) || {}).members || []) : [], offered = (p.found || near).filter(u => !has.has(u.handle.toLowerCase())).slice(0, 8);
-      p.el.querySelector('[data-tpbody]').innerHTML = '<p class="tpoph">On this task</p><ul class="tpl">' + t.people.map(u => '<li><span class="tpw">' + tpPerson(u) + '</span>'
-          + (u.handle.toLowerCase() === author && (t.people.length === 1 || t.private) ? '<small class="dim" title="' + (t.private ? 'A private task stays its author\'s' : 'A task given to nobody else is its author\'s') + '">wrote it</small>'
-            : '<button type="button" class="ins" data-tprm="' + esc(u.handle) + '" aria-label="Take @' + esc(u.handle) + ' off this task" title="Take off this task">' + x + '</button>') + '</li>').join('') + '</ul>'
-        + (offered.length ? '<p class="tpoph">' + (p.found ? 'Add' : 'In ' + esc(t.workspace.name)) + '</p><ul class="tpl">' + offered.map(u => '<li><button type="button" class="tpw" data-tpadd="' + esc(u.handle) + '" aria-label="Put @' + esc(u.handle) + ' on this task">' + tpPerson(u) + plus + '</button></li>').join('') + '</ul>'
-          : p.found && typed ? '<p class="hint">Nobody new by that name.</p>' : '');
+      p.el.querySelector('[data-tpbody]').innerHTML = '<p class="tpoph">' + Hx('SayOnThisTask', "On this task") + '</p><ul class="tpl">' + t.people.map(u => '<li><span class="tpw">' + tpPerson(u) + '</span>'
+          + (u.handle.toLowerCase() === author && (t.people.length === 1 || t.private) ? '<small class="dim" title="' + (t.private ? Hx('SayAPrivateTaskStaysItsAuthors12p6', "A private task stays its author's") : Hx('SayATaskGivenToNobodyElseIsItsAuthors29ci', "A task given to nobody else is its author's")) + '">' + Hx('SayWroteIt73gs', "wrote it") + '</small>'
+            : '<button type="button" class="ins" data-tprm="' + esc(u.handle) + '" aria-label="' + Hx('SayTakeOffThisTask4lzv', "Take @{} off this task", esc(u.handle)) + '" title="' + Hx('SayTakeOffThisTask', "Take off this task") + '">' + x + '</button>') + '</li>').join('') + '</ul>'
+        + (offered.length ? '<p class="tpoph">' + (p.found ? Hx('SayAdd', "Add") : Hx('SayIn6ubu', "In {}", esc(t.workspace.name))) + '</p><ul class="tpl">' + offered.map(u => '<li><button type="button" class="tpw" data-tpadd="' + esc(u.handle) + '" aria-label="' + Hx('SayPutOnThisTask6r9k', "Put @{} on this task", esc(u.handle)) + '">' + tpPerson(u) + plus + '</button></li>').join('') + '</ul>'
+          : p.found && typed ? '<p class="hint">' + Hx('SayNobodyNewByThatName7zn1', "Nobody new by that name.") + '</p>' : '');
       return;
     }
     // a calendar: the month, a week from Monday to Sunday, and an hour for whoever wants one
-    if (!p.drawn) { p.drawn = true; p.el.innerHTML = '<div data-tcalgrid></div><label class="tcalt"><span>Time</span><input class="field" type="time" data-ttimeof aria-label="The hour, for a date that has one" value="' + esc(p.time) + '"></label><div class="tcalb" data-tcalbtns></div>'; }
+    if (!p.drawn) { p.drawn = true; p.el.innerHTML = '<div data-tcalgrid></div><label class="tcalt"><span>' + Hx('SayTime', "Time") + '</span><input class="field" type="time" data-ttimeof aria-label="' + Hx('SayTheHourForADateThatHasOne51jj', "The hour, for a date that has one") + '" value="' + esc(p.time) + '"></label><div class="tcalb" data-tcalbtns></div>'; }
     const today = dayOf(new Date()), first = new Date(p.y, p.m, 1), lead = (first.getDay() + 6) % 7, days = new Date(p.y, p.m + 1, 0).getDate(), value = taskPopValue(p);
     let cells = '';
     for (let i = 0; i < lead; i++) cells += '<span></span>';
     for (let d = 1; d <= days; d++) { const v = p.y + '-' + String(p.m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
       cells += '<button type="button" data-tday="' + v + '"' + (v === p.sel ? ' aria-pressed="true" data-tfocus' : '') + (v === today ? ' aria-current="date"' : '') + '>' + d + '</button>'; }
-    p.el.querySelector('[data-tcalgrid]').innerHTML = '<div class="tcalh"><button type="button" class="ins" data-tcal="-1" aria-label="The month before">' + (icon('chevron-left') || '‹') + '</button><b aria-live="polite">' + esc(first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })) + '</b>'
-      + '<button type="button" class="ins" data-tcal="1" aria-label="The month after">' + (icon('chevron-right') || '›') + '</button></div>'
+    p.el.querySelector('[data-tcalgrid]').innerHTML = '<div class="tcalh"><button type="button" class="ins" data-tcal="-1" aria-label="' + Hx('SayTheMonthBefore', "The month before") + '">' + (icon('chevron-left') || '‹') + '</button><b aria-live="polite">' + esc(first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })) + '</b>'
+      + '<button type="button" class="ins" data-tcal="1" aria-label="' + Hx('SayTheMonthAfter', "The month after") + '">' + (icon('chevron-right') || '›') + '</button></div>'
       + '<div class="tcal">' + [...Array(7)].map((_, i) => '<i>' + esc(new Date(2024, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 2)) + '</i>').join('') + cells + '</div>';
-    p.el.querySelector('[data-tcalbtns]').innerHTML = '<button type="button" class="btn line small" data-tcalclear' + (p.saved ? '' : ' disabled') + '>Clear</button><button type="button" class="btn line small" data-tcaltoday>Today</button>'
-      + '<button type="button" class="btn small" data-tcaldone>' + (value && value !== p.saved ? 'Set' : 'Done') + '</button>';
+    p.el.querySelector('[data-tcalbtns]').innerHTML = '<button type="button" class="btn line small" data-tcalclear' + (p.saved ? '' : ' disabled') + '>' + Hx('SayClear', "Clear") + '</button><button type="button" class="btn line small" data-tcaltoday>' + Hx('SayToday', "Today") + '</button>'
+      + '<button type="button" class="btn small" data-tcaldone>' + (value && value !== p.saved ? Hx('SaySet', "Set") : Hx('SayDone', "Done")) + '</button>';
   }
   // the date as the calendar now has it, written: on the task, or into the words of the task being typed
   async function taskPopDate(close) {
@@ -872,7 +885,7 @@
     const p = keep ? tk.pop : null;
     if (p) p.busy = true;
     const r = await post('/api/tasks/edit', body).catch(() => null);
-    if (!r || !r.ok) { if (p) p.busy = false; toast((r && r.error) || 'That did not reach the server. Try again'); return false; }
+    if (!r || !r.ok) { if (p) p.busy = false; toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return false; }
     await taskAfter();
     if (p) {
       p.busy = false;
@@ -900,10 +913,10 @@
     // the workspace is asked for until the task names one: then the question has been answered, and it goes
     const html = (named ? '' : here ? '<span class="taddin" title="' + esc(W('workspace')) + '">' + wsIcon(here) + '<span>' + esc(here.name) + '</span></span>'
         : list.length ? '<select class="field taddws" data-taddws aria-label="' + esc(W('workspace')) + '"><option value="">' + esc(W('workspace')) + '</option>' + list.map(w => '<option value="' + esc(w.handle) + '">' + esc(w.name) + '</option>').join('') + '</select>' : '')
-      + (folk.length ? '<span class="taddppl" role="group" aria-label="The people of ' + esc(ws.name) + '">' + folk.map(u => '<button type="button" class="tchip" data-taddwho="' + esc(u.handle) + '" title="Put @' + esc(u.handle) + ' on the task">' + avatar(u, 'xs') + '<span>' + esc((u.name || u.handle).split(' ')[0]) + '</span></button>').join('') + '</span>' : '')
+      + (folk.length ? '<span class="taddppl" role="group" aria-label="' + Hx('SayThePeopleOf0gie', "The people of {}", esc(ws.name)) + '">' + folk.map(u => '<button type="button" class="tchip" data-taddwho="' + esc(u.handle) + '" title="' + Hx('SayPutOnTheTask1md6', "Put @{} on the task", esc(u.handle)) + '">' + avatar(u, 'xs') + '<span>' + esc((u.name || u.handle).split(' ')[0]) + '</span></button>').join('') + '</span>' : '')
       // when it is due, whether it is private, and the button that adds it come with the first words: an empty box asks for nothing
       + (text.trim() || tk.add.priv ? '<span class="taddend"><button type="button" class="tcell f-due tadddue' + (due ? '' : ' none') + '" data-tfield="due" data-task="" aria-haspopup="dialog" aria-label="' + esc(W('DueDate')) + '" title="' + esc(W('DueDate')) + '">' + pic('DueDate', 'calendar') + '<span>' + esc(due ? dueLabel(due) : W('DueDate')) + '</span></button>'
-        + privBtn('data-tpriv', tk.add.priv) + '<button class="btn small" title="Add the task (Ctrl or ⌘ and Enter)">Add</button></span>' : '');
+        + privBtn('data-tpriv', tk.add.priv) + '<button class="btn small" title="' + Hx('SayAddTheTaskCtrlOrAndEnter8dpb', "Add the task (Ctrl or ⌘ and Enter)") + '">' + Hx('SayAdd', "Add") + '</button></span>' : '');
     if (force || html !== tk.add.row) {
       row.innerHTML = html; tk.add.row = html;
       if (tk.pop && !tk.pop.tag) { const b = row.querySelector('[data-tfield]'); if (b) { tk.pop.btn = b; b.setAttribute('aria-expanded', 'true'); } }
@@ -948,13 +961,13 @@
     const near = t.sign === '@'
       ? (ws ? ws.members || [] : []).filter(u => u.handle !== ME.handle && hit(u.handle, u.name)).map(u => ({ sign: '@', name: u.handle, title: u.name, cover: u.cover, note: ws.name }))
       : (tk.data ? tk.data.tasks : []).filter(x => !taskClosed(x) && hit(x.hashtag, x.title)).slice(0, 6).map(x => ({ sign: '#', name: x.hashtag, title: x.title, task: true, note: 'a task of yours' }));
-    if (!t.q) return taskSugShow(near.slice(0, 8), near.length ? '' : t.sign === '@' ? 'Type a name to find anyone on ' + esc(SITE.name) + '.' : 'Type to find a post or a task: it becomes a step of this one. A hashtag nobody has yet starts a new task.');
+    if (!t.q) return taskSugShow(near.slice(0, 8), near.length ? '' : t.sign === '@' ? Tx('SayTypeANameToFindAnyoneOn0m8i', "Type a name to find anyone on {}.", esc(SITE.name)) : Tx('SayTypeToFindAPostOrATaskItBecomesAStepOfThisOn1a6m', "Type to find a post or a task: it becomes a step of this one. A hashtag nobody has yet starts a new task."));
     let items = []; try { items = await get('/api/suggest?sign=' + encodeURIComponent(t.sign) + '&q=' + encodeURIComponent(t.q)) || []; } catch (e) { /* what is close by, this time */ }
     const now = $('tadd') && trigger($('tadd'));
     if (mine !== tsg.seq || !now || now.q !== t.q || now.sign !== t.sign) return;      // a newer keystroke has taken over
     const seen = new Set(near.map(i => i.name.toLowerCase())), all = [...near, ...items.filter(i => !seen.has(i.name.toLowerCase()))].slice(0, 8);
     const free = t.sign === '#' && /^[A-Za-z0-9]+$/.test(t.q) && /[A-Za-z]/.test(t.q) && !all.some(i => i.name.toLowerCase() === q);
-    taskSugShow(all, free ? '<b>#' + esc(t.q) + '</b> is free. Adding the task starts it as a step: a task of its own.' : all.length ? '' : t.sign === '@' ? 'Nobody by that name. It will stay as plain text.' : 'No post by that name.');
+    taskSugShow(all, free ? Hx('SayIsFreeAddingTheTaskStartsItAsAStepATaskOfIts2b41', "{} is free. Adding the task starts it as a step: a task of its own.", '<b>#' + esc(t.q) + '</b>') : all.length ? '' : t.sign === '@' ? Tx('SayNobodyByThatNameItWillStayAsPlainText2z89', "Nobody by that name. It will stay as plain text.") : Tx('SayNoPostByThatName3kjx', "No post by that name."));
   }
   const taskSugSoon = ta => { clearTimeout(tsg.timer); tsg.timer = setTimeout(() => taskSug(ta), 110); };
   function taskSugPick(k) {
@@ -1041,9 +1054,9 @@
     const trm = e.target.closest('[data-ttimerm]');
     if (trm) {
       e.preventDefault();
-      if (!(await sure('Remove this entry?', 'Remove', 'Its time is taken off the task. The ledger keeps the record that it was there.'))) return;
+      if (!(await sure(Tx('SayRemoveThisEntry4ggw', "Remove this entry?"), Tx('SayRemove', "Remove"), Tx('SayItsTimeIsTakenOffTheTaskTheLedgerKeepsTheRec9m0o', "Its time is taken off the task. The ledger keeps the record that it was there.")))) return;
       const r = await post('/api/tasks/time', { remove: trm.dataset.ttimerm, confirm: true }).catch(() => null);
-      if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again');
+      if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
       return taskAfter();
     }
   });
@@ -1062,25 +1075,25 @@
     if (f.matches('[data-tadd]')) {
       e.preventDefault();
       const msg = f.querySelector('[data-msg]'), text = f.elements.text.value.replace(/\s+$/, ''), here = wsHere();
-      if (!text.trim()) { msg.textContent = 'Write what is to be done'; f.elements.text.focus(); return; }
+      if (!text.trim()) { msg.textContent = Tx('SayWriteWhatIsToBeDone', "Write what is to be done"); f.elements.text.focus(); return; }
       if (f.dataset.busy) return;
       f.dataset.busy = '1'; msg.textContent = ''; taskSugClose(); taskPopClose();
       const r = await post('/api/tasks', { text, workspace: here ? here.handle : '', private: tk.add.priv }).catch(() => null);
       delete f.dataset.busy;
-      if (!r || !r.ok) { msg.textContent = (r && r.error) || 'That did not reach the server. Your task is still here: try again'; return; }
+      if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerYourTaskIsStillHereT2646', "That did not reach the server. Your task is still here: try again"); return; }
       const title = (text.split('\n').find(l => l.trim()) || '').trim();
       tk.add = { text: '', priv: false, row: '' }; tk.focusAdd = true; await render();
-      toast('Added', taskHref(r.hashtag), title.length > 40 ? title.slice(0, 40) + '…' : title);
+      toast(Tx('SayAdded', "Added"), taskHref(r.hashtag), title.length > 40 ? title.slice(0, 40) + '…' : title);
       return;
     }
     if (f.matches('[data-tstepadd]')) {                        // a step: a new task under this one, or (#hashtag) a post or a task there already is
       e.preventDefault();
       const msg = f.querySelector('[data-msg]'), btn = f.querySelector('.btn'), v = f.elements.title.value.trim(), tag = f.dataset.tstepadd, link = /^#([A-Za-z0-9]+)$/.exec(v);
-      if (!v) { msg.textContent = 'Say what the step is'; return; }
+      if (!v) { msg.textContent = Tx('SaySayWhatTheStepIs', "Say what the step is"); return; }
       btn.disabled = true; msg.textContent = '';
       const r = await post(link ? '/api/tasks/edit' : '/api/tasks', link ? { task: tag, addStep: link[1] } : { text: v, under: tag }).catch(() => null);
       btn.disabled = false;
-      if (!r || !r.ok) { msg.textContent = (r && r.error) || 'That did not reach the server. Your step is still here: try again'; return; }
+      if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerYourStepIsStillHereT9w6z', "That did not reach the server. Your step is still here: try again"); return; }
       await taskAfter();
       const again = $('tdlg') && $('tdlg').querySelector('[data-tstepadd] input'); if (again) again.focus();
       return;
@@ -1088,40 +1101,40 @@
     if (f.matches('[data-ttimeadd]')) {                        // time written by hand: a day, and when it began and ended
       e.preventDefault();
       const msg = f.querySelector('[data-msg]'), btn = f.querySelector('.btn'), day = f.elements.day.value, from = f.elements.from.value, to = f.elements.to.value;
-      if (!day || !from || !to) { msg.textContent = 'Give the day, and when it began and ended'; return; }
+      if (!day || !from || !to) { msg.textContent = Tx('SayGiveTheDayAndWhenItBeganAndEnded77ew', "Give the day, and when it began and ended"); return; }
       const at = v => { const [y, m, d] = day.split('-').map(Number), [h, mi] = v.split(':').map(Number); return new Date(y, m - 1, d, h, mi); }, a = at(from), b = at(to);
-      if (!(b > a)) { msg.textContent = 'It has to end after it began'; return; }
+      if (!(b > a)) { msg.textContent = Tx('SayItHasToEndAfterItBegan', "It has to end after it began"); return; }
       btn.disabled = true; msg.textContent = '';
       const r = await post('/api/tasks/time', { task: f.dataset.ttimeadd, start: a.toISOString(), end: b.toISOString() }).catch(() => null);
       btn.disabled = false;
-      if (!r || !r.ok) { msg.textContent = (r && r.error) || 'That did not reach the server. Try again'; return; }
+      if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
       return taskAfter();
     }
     if (f.matches('[data-twsform]')) {
       e.preventDefault();
       const msg = f.querySelector('[data-msg]'), name = f.name.value.trim();
-      if (name.length < 2) { msg.textContent = 'Give it a name'; return; }
+      if (name.length < 2) { msg.textContent = Tx('SayGiveItAName', "Give it a name"); return; }
       const r = await post('/api/tasks/workspace', { name }).catch(() => null);
-      if (!r || !r.ok) { msg.textContent = (r && r.error) || 'That did not reach the server. Try again'; return; }
+      if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
       return go(urlOf('tasks') + '?ws=' + encodeURIComponent(r.handle));
     }
     if (f.matches('[data-tcomment]')) {
       e.preventDefault();
       const msg = f.querySelector('[data-msg]'), btn = f.querySelector('.btn'), text = f.text.value.trim(), tag = f.dataset.tcomment;
-      if (!text) { msg.textContent = 'Write a comment first'; return; }
+      if (!text) { msg.textContent = Tx('SayWriteACommentFirst', "Write a comment first"); return; }
       btn.disabled = true; msg.textContent = '';
       const r = await post('/api/tasks/comment', { task: tag, text }).catch(() => null);
       btn.disabled = false;
-      if (!r || !r.ok) { msg.textContent = (r && r.error) || 'That did not reach the server. Your comment is still here: try again'; return; }
+      if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerYourCommentIsStillHe2x5q', "That did not reach the server. Your comment is still here: try again"); return; }
       tk.draft.delete(tag.toLowerCase()); f.text.value = '';
       return taskOpen(tag);
     }
     if (f.matches('[data-tmemberform]')) {
       e.preventDefault();
       const msg = f.querySelector('[data-msg]'), who = f.who.value.trim();
-      if (!who) { msg.textContent = 'Type @handle'; return; }
+      if (!who) { msg.textContent = Tx('SayTypeHandle3e0g', "Type @handle"); return; }
       const r = await post('/api/tasks/member', { workspace: f.dataset.tmemberform, handle: who }).catch(() => null);
-      if (!r || !r.ok) { msg.textContent = (r && r.error) || 'That did not reach the server. Try again'; return; }
+      if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
       await render(); return taskMembers(f.dataset.tmemberform);
     }
   });
@@ -1137,14 +1150,14 @@
         if (e.target === d || e.target.closest('[data-close]')) return d.close();
         const rm = e.target.closest('[data-tmemberrm]');
         if (rm) { const r = await post('/api/tasks/member', { workspace: d.dataset.ws, handle: rm.dataset.tmemberrm, remove: true }).catch(() => null);
-          if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again');
+          if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
           await render(); taskMembers(d.dataset.ws); }
       }); }
     d.dataset.ws = handle;
-    d.innerHTML = '<div class="wrhead"><h2>' + coverIcon(w.cover, 'folder-open') + '<span>Members of ' + esc(w.name) + '</span></h2><button type="button" class="wrx" data-close aria-label="Close">' + icon('times') + '</button></div>'
-      + '<div class="tbody"><p class="hint">Its members read the tasks that are private to @' + esc(w.handle) + ' (written with ;@' + esc(w.handle) + '), and can change any task in it.</p>'
-      + '<ul class="tmembers">' + w.members.map(u => '<li>' + avatar(u, 's') + '<span>' + esc(u.name) + ' <small class="dim">@' + esc(u.handle) + '</small></span>' + (u.handle === ME.handle ? '<small class="dim">You made it</small>' : '<button type="button" class="btn line small" data-tmemberrm="' + esc(u.handle) + '">Remove</button>') + '</li>').join('') + '</ul>'
-      + '<form class="tmemberform" data-tmemberform="' + esc(w.handle) + '"><input class="field" name="who" list="tmbl" placeholder="@handle" aria-label="A member to add" autocomplete="off" data-tsug="@"><datalist id="tmbl"></datalist><button class="btn small">Add</button><p class="err" data-msg role="alert"></p></form></div>';
+    d.innerHTML = '<div class="wrhead"><h2>' + coverIcon(w.cover, 'folder-open') + '<span>' + Hx('SayMembersOf5vcx', "Members of {}", esc(w.name)) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
+      + '<div class="tbody"><p class="hint">' + Hx('SayItsMembersReadTheTasksThatArePrivateToWritte3xa0', "Its members read the tasks that are private to @{} (written with ;@{}), and can change any task in it.", esc(w.handle), esc(w.handle)) + '</p>'
+      + '<ul class="tmembers">' + w.members.map(u => '<li>' + avatar(u, 's') + '<span>' + esc(u.name) + ' <small class="dim">@' + esc(u.handle) + '</small></span>' + (u.handle === ME.handle ? '<small class="dim">' + Hx('SayYouMadeIt', "You made it") + '</small>' : '<button type="button" class="btn line small" data-tmemberrm="' + esc(u.handle) + '">' + Hx('SayRemove', "Remove") + '</button>') + '</li>').join('') + '</ul>'
+      + '<form class="tmemberform" data-tmemberform="' + esc(w.handle) + '"><input class="field" name="who" list="tmbl" placeholder="' + Hx('SayHandle1gjc', "@handle") + '" aria-label="' + Hx('SayAMemberToAdd', "A member to add") + '" autocomplete="off" data-tsug="@"><datalist id="tmbl"></datalist><button class="btn small">' + Hx('SayAdd', "Add") + '</button><p class="err" data-msg role="alert"></p></form></div>';
     if (!d.open) d.showModal();
   }
 
@@ -1152,14 +1165,14 @@
   // What each limiting mark asks of a reader, in words, for the reference it stands before. A post's author always reads it.
   function limitSay(mark, ref) {
     const you = !!ME && ref.toLowerCase() === '@' + ME.handle.toLowerCase(), who = you ? 'you (' + ref + ')' : ref;
-    const say = { ';@': 'Locked to ' + who + ': only ' + (you ? 'you' : ref) + ', and anyone placed under ' + (you ? 'you' : ref) + ', can read this post, with its author.',
-      ':@': 'Locked: only people placed under every user this post names with :@, ' + ref + ' among them, can read it, with its author.',
-      ',@': 'Locked against ' + who + ': nobody placed under ' + ref + ' can read this post.',
-      '.@': 'Locked: nobody placed under all the users this post names with .@, ' + ref + ' among them, can read it.',
-      ';#': 'Locked to readers of ' + ref + ': only people who have viewed ' + ref + ', or another post named with ;#, can read this post, with its author.',
-      ':#': 'Locked: only people who have viewed every post named with :#, ' + ref + ' among them, can read this post, with its author.',
-      ',#': 'Locked against readers of ' + ref + ': nobody who has viewed ' + ref + ' can read this post.',
-      '.#': 'Locked: nobody who has viewed all the posts named with .#, ' + ref + ' among them, can read this post.' };
+    const say = { ';@': Tx('SayLockedToOnlyAndAnyonePlacedUnderCanReadThisP1fhc', "Locked to {}: only {}, and anyone placed under {}, can read this post, with its author.", who, (you ? 'you' : ref), (you ? 'you' : ref)),
+      ':@': Tx('SayLockedOnlyPeoplePlacedUnderEveryUserThisPost948q', "Locked: only people placed under every user this post names with :@, {} among them, can read it, with its author.", ref),
+      ',@': Tx('SayLockedAgainstNobodyPlacedUnderCanReadThisPos4cg1', "Locked against {}: nobody placed under {} can read this post.", who, ref),
+      '.@': Tx('SayLockedNobodyPlacedUnderAllTheUsersThisPostNa81d3', "Locked: nobody placed under all the users this post names with .@, {} among them, can read it.", ref),
+      ';#': Tx('SayLockedToReadersOfOnlyPeopleWhoHaveViewedOrAn0fwv', "Locked to readers of {}: only people who have viewed {}, or another post named with ;#, can read this post, with its author.", ref, ref),
+      ':#': Tx('SayLockedOnlyPeopleWhoHaveViewedEveryPostNamedW2htf', "Locked: only people who have viewed every post named with :#, {} among them, can read this post, with its author.", ref),
+      ',#': Tx('SayLockedAgainstReadersOfNobodyWhoHasViewedCanR6in3', "Locked against readers of {}: nobody who has viewed {} can read this post.", ref, ref),
+      '.#': Tx('SayLockedNobodyWhoHasViewedAllThePostsNamedWith1639', "Locked: nobody who has viewed all the posts named with .#, {} among them, can read this post.", ref) };
     return say[mark] || '';
   }
   // A lock beside a restriction: hovering says what it asks, and a press (on a phone) shows it in a bubble beside it
@@ -1213,14 +1226,14 @@
   const pollOf = p => { const P = p.poll; if (!P) return '';
     const own = !!ME && !!p.author && ME.id === p.author.id;
     return '<div class="poll' + (own ? ' shown' : '') + '" data-poll="' + esc(p.hashtag) + '" data-pid="' + p.id + '"' + (P.multi ? ' data-multi="1"' : '') + ' data-voters="' + (P.voters || 0) + '" data-was="[]">'
-      + '<p class="pq">' + pic('Poll', 'square-poll-horizontal') + '<span>' + (P.multi ? 'Choose any that apply' : 'Choose one') + '</span></p>'
+      + '<p class="pq">' + pic('Poll', 'square-poll-horizontal') + '<span>' + (P.multi ? Hx('SayChooseAnyThatApply', "Choose any that apply") : Hx('SayChooseOne', "Choose one")) + '</span></p>'
       + P.options.map(o => '<button type="button" class="pch" data-pick="' + esc(o.hashtag) + '" data-votes="' + (o.votes || 0) + '" aria-pressed="false"><span class="pbar"></span><span class="pt">' + esc(o.title) + '</span><b class="pp"></b></button>').join('')
-      + '<div class="pfoot"><span class="pvoters"></span>' + (P.multi ? '<button type="button" class="btn small" data-pvote hidden>Vote</button>' : '') + '</div></div>'; };
+      + '<div class="pfoot"><span class="pvoters"></span>' + (P.multi ? '<button type="button" class="btn small" data-pvote hidden>' + Hx('SayVote', "Vote") + '</button>' : '') + '</div></div>'; };
   function pollPaint(el) {
     const opts = [...el.querySelectorAll('[data-pick]')], voters = Number(el.dataset.voters) || 0, total = opts.reduce((a, b) => a + (Number(b.dataset.votes) || 0), 0), shown = el.classList.contains('shown');
     for (const b of opts) { const v = Number(b.dataset.votes) || 0, pct = total ? Math.round(v * 100 / total) : 0;
-      b.querySelector('.pbar').style.width = shown ? pct + '%' : '0'; b.querySelector('.pp').textContent = shown ? pct + '%' : ''; b.title = shown ? v + (v === 1 ? ' vote' : ' votes') : ''; }
-    el.querySelector('.pvoters').textContent = voters + (voters === 1 ? ' person voted' : ' people voted') + (shown || !ME ? '' : ' · vote to see the results');
+      b.querySelector('.pbar').style.width = shown ? pct + '%' : '0'; b.querySelector('.pp').textContent = shown ? pct + '%' : ''; b.title = shown ? v + (v === 1 ? ' ' + Tx('SayVote3vzp', "vote") : ' ' + Tx('SayVotes0qb9', "votes")) : ''; }
+    el.querySelector('.pvoters').textContent = voters + (voters === 1 ? ' ' + Tx('SayPersonVoted61nl', "person voted") : ' ' + Tx('SayPeopleVoted8cpj', "people voted")) + (shown || !ME ? '' : ' ' + Tx('SayVoteToSeeTheResults5682', "· vote to see the results"));
   }
   function card(p, bare, menu) {                          // bare: without the row of counts under it, as on a home page; menu: which of the ledger's dropdowns it carries
     const body = rich(p.text.length > 420 ? p.text.slice(0, 420) + '…' : p.text, p.known, p.files, undefined, dropOf(p));
@@ -1228,9 +1241,9 @@
       + (bare === true || p.locked ? '' : dd(typeof menu === 'string' ? menu : 'post', { post: p.hashtag, mine: !!ME && ME.id === p.author.id, ...(p.link && p.of ? { user: p.of, own: !!ME && ME.handle === p.of, link: p.link, on: true } : {}) }))
       + (p.via ? '<div class="ctx">' + via(p.via) + '</div>' : '')
       + (p.why ? '<div class="ctx why">' + pic('WhyThisPost', 'circle-question') + '<span>' + esc(p.why) + '</span>' + (p.fewer ? '<button type="button" class="linkish" data-fewer="' + esc(p.hashtag) + '">' + esc(W('ShowFewer')) + '</button>' : '') + '</div>' : '')
-      + (p.sealed ? '<div class="val dim">' + icon('lock') + ' Sealed</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the user
-      + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p) + (p.pinned ? ' · Pinned' : '') + (p.limited ? ' · Limited' : '') + '</span></div>'
-      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + (p.closed ? '<p class="dim">Sealed: only its author and the people it names can read it.</p>' : body.html) + '</div>' + mediaOf(p, body.media) + pollOf(p) + quotesOf(p)
+      + (p.sealed ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SaySealed', "Sealed") + '</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the user
+      + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p) + (p.pinned ? ' ' + Hx('SayPinned6pov', "· Pinned") : '') + (p.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div>'
+      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SaySealedOnlyItsAuthorAndThePeopleItNamesCanRea3op8', "Sealed: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>' + mediaOf(p, body.media) + pollOf(p) + quotesOf(p)
       // what it leads on to, by title: an AI's answer shows the ideas it was divided into, each a post of its own
       + (p.leads && p.leads.length ? '<ol class="leads">' + p.leads.map(x => '<li><a class="tag" href="/' + esc(x.hashtag) + '">' + esc(x.title) + '</a></li>').join('') + '</ol>' : '')
       + (bare === true || p.locked ? '' : actsOf(p))
@@ -1242,7 +1255,7 @@
   function homeCard(p) {
     const body = rich(p.text, p.known, p.files, 'home'), walk = !!(p.starts && p.counts && p.counts.next), title = p.title || '#' + p.hashtag;
     return '<article class="post hpost" data-go="/' + esc(p.hashtag) + '"' + (walk ? ' data-start="' + esc(p.hashtag) + '"' : '') + ' tabindex="0" role="link" aria-label="' + esc((walk ? W('start') + ': ' : '') + title) + '">'
-      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(title) + '</p>' + (p.closed ? '<p class="dim">Sealed: only its author and the people it names can read it.</p>' : body.html) + '</div>'
+      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(title) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SaySealedOnlyItsAuthorAndThePeopleItNamesCanRea3op8', "Sealed: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>'
       + mediaOf(p, body.media) + (walk ? '<span class="hgo">' + icon('play') + '<span>' + esc(W('start')) + '</span></span>' : '') + '</article>';
   }
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('article.hpost')) { e.preventDefault(); e.target.click(); } });
@@ -1256,17 +1269,17 @@
   // their own connected, since the translation is made with their key.
   let transFor = null;
   const transBar = p => (!p.translations || !p.translations.length) && !(p.translators || []).length ? '' : '<div class="trn">' + icon('language')
-    + (p.translations.length ? '<span>' + (p.translations.length === 1 ? 'Translation' : 'Translations') + ': ' + p.translations.map(t => '<a href="/' + esc(t.hashtag) + '" lang="' + esc(t.lang.code || '') + '" title="By @' + esc(t.by.handle) + '">' + esc(t.lang.name) + '</a>').join(', ') + '</span>' : '')
-    + ((p.translators || []).length ? '<button type="button" class="btn line small" data-translate="' + esc(p.hashtag) + '">Translate</button>' : '') + '</div>';
+    + (p.translations.length ? '<span>' + (p.translations.length === 1 ? Hx('SayTranslation', "Translation") : Hx('SayTranslations', "Translations")) + ': ' + p.translations.map(t => '<a href="/' + esc(t.hashtag) + '" lang="' + esc(t.lang.code || '') + '" title="' + Hx('SayBy2a9v', "By @{}", esc(t.by.handle)) + '">' + esc(t.lang.name) + '</a>').join(', ') + '</span>' : '')
+    + ((p.translators || []).length ? '<button type="button" class="btn line small" data-translate="' + esc(p.hashtag) + '">' + Hx('SayTranslate', "Translate") + '</button>' : '') + '</div>';
   function translateAsk(p) {
     const d = document.createElement('dialog'); d.className = 'sheet trnd'; d.setAttribute('aria-label', 'Translate #' + p.hashtag);
     const have = new Set((p.translations || []).map(t => t.lang.handle)), own = p.lang ? p.lang.handle : 'English', nav = String(navigator.language || 'en').slice(0, 2).toLowerCase();
     const first = (p.tongues.find(x => x.code === nav && x.handle !== own) || p.tongues.find(x => x.handle === (own === 'English' ? 'French' : 'English')) || p.tongues[0]).handle;
-    d.innerHTML = '<form novalidate><p class="q">Translate #' + esc(p.hashtag) + '</p>'
-      + '<label class="trf"><span>Into</span><select name="to">' + p.tongues.filter(x => x.handle !== own).map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === first ? ' selected' : '') + '>' + esc(x.name) + (have.has(x.handle) ? ' (already translated)' : '') + '</option>').join('') + '</select></label>'
-      + (p.translators.length > 1 ? '<label class="trf"><span>With</span><select name="app">' + p.translators.map(a => '<option value="' + esc(a.handle) + '">' + esc(a.name) + '</option>').join('') + '</select></label>' : '<input type="hidden" name="app" value="' + esc(p.translators[0].handle) + '">')
-      + '<p class="dim">Made with your own ' + (p.translators.length > 1 ? 'key for the app you choose' : esc(p.translators[0].name) + ' key') + ', and published as a reply that everyone can read. A language it is already in opens that translation, at no cost.</p>'
-      + '<p class="dim" data-msg aria-live="polite"></p><div class="row"><button type="button" class="btn line" data-no>Cancel</button><button class="btn">Translate</button></div></form>';
+    d.innerHTML = '<form novalidate><p class="q">' + Hx('SayTranslate647l', "Translate #{}", esc(p.hashtag)) + '</p>'
+      + '<label class="trf"><span>' + Hx('SayInto', "Into") + '</span><select name="to">' + p.tongues.filter(x => x.handle !== own).map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === first ? ' selected' : '') + '>' + esc(x.name) + (have.has(x.handle) ? ' ' + Hx('SayAlreadyTranslated0xd6', "(already translated)") : '') + '</option>').join('') + '</select></label>'
+      + (p.translators.length > 1 ? '<label class="trf"><span>' + Hx('SayWith', "With") + '</span><select name="app">' + p.translators.map(a => '<option value="' + esc(a.handle) + '">' + esc(a.name) + '</option>').join('') + '</select></label>' : '<input type="hidden" name="app" value="' + esc(p.translators[0].handle) + '">')
+      + '<p class="dim">' + Hx('SayMadeWithYourOwnAndPublishedAsAReplyThatEvery0omm', "Made with your own {}, and published as a reply that everyone can read. A language it is already in opens that translation, at no cost.", (p.translators.length > 1 ? Hx('SayKeyForTheAppYouChoose1prw', "key for the app you choose") : Hx('SayKey68ds', "{} key", (esc(p.translators[0].name))))) + '</p>'
+      + '<p class="dim" data-msg aria-live="polite"></p><div class="row"><button type="button" class="btn line" data-no>' + Hx('SayCancel', "Cancel") + '</button><button class="btn">' + Hx('SayTranslate', "Translate") + '</button></div></form>';
     const end = () => { d.close(); d.remove(); };
     d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-no]')) end(); });
     d.addEventListener('cancel', e => { e.preventDefault(); end(); });
@@ -1274,23 +1287,23 @@
       e.preventDefault();
       const f = e.target, btn = f.querySelector('button:not([data-no])'), msg = f.querySelector('[data-msg]');
       if (btn.disabled) return;
-      btn.disabled = true; msg.textContent = 'Translating…';
+      btn.disabled = true; msg.textContent = Tx('SayTranslating85dr', "Translating…");
       try {
         const r = await post('/api/ai/translate', { post: p.hashtag, to: f.to.value, app: f.app.value });
-        if (!r.ok) { msg.textContent = r.error || 'That did not go through'; btn.disabled = false; return; }
+        if (!r.ok) { msg.textContent = r.error || Tx('SayThatDidNotGoThrough', "That did not go through"); btn.disabled = false; return; }
         end(); go('/' + r.hashtag);
-      } catch (err) { msg.textContent = 'That did not reach the server. Try again'; btn.disabled = false; }
+      } catch (err) { msg.textContent = Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); btn.disabled = false; }
     });
     document.body.appendChild(d); d.showModal(); d.querySelector('select').focus();
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-translate]'); if (b && transFor && transFor.hashtag === b.dataset.translate) translateAsk(transFor); });
-  const langOf = (p, link) => !p.lang ? '' : ' · ' + (link ? '<a class="lg" href="/@' + esc(p.lang.handle) + '" data-glance="@' + esc(p.lang.handle) + '" lang="en">' + esc(p.lang.name) + '</a>' : '<span class="lg" title="Written in ' + esc(p.lang.name) + '">' + esc(p.lang.name) + '</span>');
+  const langOf = (p, link) => !p.lang ? '' : ' · ' + (link ? '<a class="lg" href="/@' + esc(p.lang.handle) + '" data-glance="@' + esc(p.lang.handle) + '" lang="en">' + esc(p.lang.name) + '</a>' : '<span class="lg" title="' + Hx('SayWrittenIn5v44', "Written in {}", esc(p.lang.name)) + '">' + esc(p.lang.name) + '</span>');
   // the first item under a post: how many posts its tree takes to walk, the fewest to the most, which opens the tree's map
   const span = (a, b) => a === b ? num(a) : num(a) + '–' + num(b);
   const seqBtn = (tag, next, shape) => {
     if (!next) return '';
     const s = shape || { min: next + 1, max: next + 1, dmin: 0, dmax: 0 }, steps = s.min === s.max ? n(s.min) : n(s.min) + ' to ' + n(s.max), picks = s.dmax ? ', ' + (s.dmin === s.dmax ? n(s.dmin) : n(s.dmin) + ' to ' + n(s.dmax)) + (s.dmax === 1 ? ' choice' : ' choices') : '';
-    return '<button type="button" class="actb seq" data-seq="' + esc(tag) + '" aria-label="' + steps + (s.max === 1 ? ' idea' : ' ideas') + ' to discover' + picks + (s.more ? ', and more' : '') + '. See the tree" title="' + esc(W('TreeMap')) + ': ' + steps + ' ideas' + picks + '">' + icon('play') + '<b>' + span(s.min, s.max) + (s.more ? '+' : '') + '</b></button>';
+    return '<button type="button" class="actb seq" data-seq="' + esc(tag) + '" aria-label="' + Hx('SayToDiscoverSeeTheTree5gj3', "{} to discover{}. See the tree", '' + steps + (s.max === 1 ? ' ' + Hx('SayIdea6ole', "idea") : ' ' + Hx('SayIdeas3rh0', "ideas")), '' + picks + (s.more ? Hx('SayAndMore7uc4', ", and more") : '')) + '" title="' + Hx('SayIdeas3coe', "{}: {} ideas", (esc(W('TreeMap'))), steps) + picks + '">' + icon('play') + '<b>' + span(s.min, s.max) + (s.more ? '+' : '') + '</b></button>';
   };
   const seqOf = p => p.starts && p.counts.next ? '<span class="actg seqg">' + seqBtn(p.hashtag, p.counts.next, p.shape) + '</span>' : '<span class="actg seqg" aria-hidden="true"></span>';
   const actsOf = (p, keep) => '<div class="acts" data-pid="' + p.id + '">' + seqOf(p)
@@ -1336,14 +1349,14 @@
   function sure(question, doIt, note) {
     return new Promise(done => {
       const d = document.createElement('dialog'); d.className = 'sheet'; d.setAttribute('aria-label', question);
-      d.innerHTML = '<p class="q">' + esc(question) + '</p>' + (note ? '<p class="dim">' + esc(note) + '</p>' : '') + '<div class="row"><button type="button" class="btn line" data-no>Cancel</button><button type="button" class="btn danger" data-yes>' + esc(doIt) + '</button></div>';
+      d.innerHTML = '<p class="q">' + esc(question) + '</p>' + (note ? '<p class="dim">' + esc(note) + '</p>' : '') + '<div class="row"><button type="button" class="btn line" data-no>' + Hx('SayCancel', "Cancel") + '</button><button type="button" class="btn danger" data-yes>' + esc(doIt) + '</button></div>';
       let said = false; const end = yes => { if (said) return; said = true; d.close(); d.remove(); done(yes); };
       d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-no]')) end(false); else if (e.target.closest('[data-yes]')) end(true); });
       d.addEventListener('cancel', e => { e.preventDefault(); end(false); });
       document.body.appendChild(d); d.showModal(); d.querySelector('[data-no]').focus();
     });
   }
-  const UNDO = { follow: 'Unfollow', subscribe: 'Unsubscribe' };      // what stopping each is called
+  const UNDO = { follow: Tx('SayUnfollow', "Unfollow"), subscribe: Tx('SayUnsubscribe', "Unsubscribe") };      // what stopping each is called
   // Repost and quote (Shervin, 8 December): one button, two choices. Reposting shares the post with the people who follow
   // the member; quoting opens a new post that references it on a line of its own, beneath the member's words.
   let rpMenu = null;
@@ -1356,12 +1369,12 @@
       if (!ME) return go(loginFor());
       if (does === 'quote') return composer({ text: '\n#' + tag, atStart: true });
       const was = b.getAttribute('aria-pressed') === 'true';
-      if (was && !(await sure('Undo your repost of #' + tag + '?', 'Undo repost', 'It leaves the Following of the people who follow you. You can repost it again at any time.'))) return;
+      if (was && !(await sure(Tx('SayUndoYourRepostOf0gty', "Undo your repost of #{}?", tag), Tx('SayUndoRepost', "Undo repost"), Tx('SayItLeavesTheFollowingOfThePeopleWhoFollowYouY6cde', "It leaves the Following of the people who follow you. You can repost it again at any time.")))) return;
       const r = await post('/api/act', { verb: 'repost', post: tag, on: !was }).catch(() => null);
-      if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again');
+      if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
       b.setAttribute('aria-pressed', String(r.on));
       const n = b.parentElement && b.parentElement.querySelector('[data-n="reposts"]'); if (n) n.textContent = num(r.count + (Number(b.dataset.quotes) || 0));
-      return toast(r.on ? 'Reposted to the people who follow you' : 'Repost undone');
+      return toast(r.on ? Tx('SayRepostedToThePeopleWhoFollowYou', "Reposted to the people who follow you") : Tx('SayRepostUndone', "Repost undone"));
     }
     if (!btn) { if (rpMenu && !e.target.closest('.rpmenu')) rpClose(); return; }
     e.preventDefault(); e.stopPropagation();
@@ -1369,7 +1382,7 @@
     rpClose();
     const on = btn.getAttribute('aria-pressed') === 'true', menu = document.createElement('div');
     menu.className = 'ddmenu rpmenu'; menu.setAttribute('role', 'menu');
-    menu.innerHTML = '<button type="button" role="menuitem" data-rp="repost">' + pic('Reposted', 'retweet') + '<span>' + (on ? 'Undo repost' : esc(W('Reposted'))) + '</span></button>'
+    menu.innerHTML = '<button type="button" role="menuitem" data-rp="repost">' + pic('Reposted', 'retweet') + '<span>' + (on ? Hx('SayUndoRepost', "Undo repost") : esc(W('Reposted'))) + '</span></button>'
       + '<button type="button" role="menuitem" data-rp="quote">' + pic('QuotePost', 'quote-left') + '<span>' + esc(W('QuotePost')) + '</span></button>';
     document.body.appendChild(menu);
     const r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
@@ -1390,11 +1403,11 @@
     if (opt && multi) { opt.setAttribute('aria-pressed', String(opt.getAttribute('aria-pressed') !== 'true')); const v = el.querySelector('[data-pvote]'); if (v) v.hidden = false; return; }
     const picks = multi ? [...el.querySelectorAll('[data-pick][aria-pressed="true"]')].map(b => b.dataset.pick) : [opt.dataset.pick];
     if (!multi && was.length === 1 && was[0] === picks[0]) return;
-    if (!picks.length) return toast('Pick at least one');
+    if (!picks.length) return toast(Tx('SayPickAtLeastOne', "Pick at least one"));
     el.classList.add('busy');
     const r = await post('/api/step', { root: el.dataset.poll, post: el.dataset.poll, picks }).catch(() => null);
     el.classList.remove('busy');
-    if (!r || !r.ok) return toast((r && r.error) || 'That vote did not reach the server. Try again');
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatVoteDidNotReachTheServerTryAgain8rpr', "That vote did not reach the server. Try again"));
     for (const b of el.querySelectorAll('[data-pick]')) { const t = b.dataset.pick, v = Number(b.dataset.votes) || 0; b.dataset.votes = v + (picks.includes(t) ? 1 : 0) - (was.includes(t) ? 1 : 0); b.setAttribute('aria-pressed', String(picks.includes(t))); }
     if (!was.length) el.dataset.voters = (Number(el.dataset.voters) || 0) + 1;
     el.dataset.was = JSON.stringify(picks); el.classList.add('shown');
@@ -1408,14 +1421,14 @@
     e.preventDefault(); e.stopPropagation();
     if (!ME) return go(loginFor());
     const tag = (f || u).dataset.fewer || (f || u).dataset.unfewer;
-    if (u && !(await sure('Show posts like #' + tag + ' again?', 'Show again', 'It can come back into your For You, and its author counts as before.'))) return;
+    if (u && !(await sure(Tx('SayShowPostsLikeAgain2ru7', "Show posts like #{} again?", tag), Tx('SayShowAgain', "Show again"), Tx('SayItCanComeBackIntoYourForYouAndItsAuthorCount5uni', "It can come back into your For You, and its author counts as before.")))) return;
     const r = await post('/api/act', { verb: 'fewer', post: tag, on: !!f }).catch(() => null);
-    if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again');
-    if (f) { const art = f.closest('article.post'); if (art) art.outerHTML = '<div class="fewer" role="status">' + pic('ShowFewer', 'eye-slash') + '<span>Fewer posts like this from now on.</span><button type="button" class="linkish" data-unfewer="' + esc(tag) + '">Undo</button></div>'; }
-    else { const n = u.closest('.fewer'); if (n) n.innerHTML = '<span>It can show again.</span>'; }
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    if (f) { const art = f.closest('article.post'); if (art) art.outerHTML = '<div class="fewer" role="status">' + pic('ShowFewer', 'eye-slash') + '<span>' + Hx('SayFewerPostsLikeThisFromNowOn5g06', "Fewer posts like this from now on.") + '</span><button type="button" class="linkish" data-unfewer="' + esc(tag) + '">' + Hx('SayUndo', "Undo") + '</button></div>'; }
+    else { const n = u.closest('.fewer'); if (n) n.innerHTML = '<span>' + Hx('SayItCanShowAgain9wzn', "It can show again.") + '</span>'; }
   }, true);
-  const checkMark = ok => '<span class="fck' + (ok ? ' on' : '') + '" aria-label="' + (ok ? 'Done' : 'Not done yet') + '">' + icon(ok ? 'circle-check' : 'circle') + '</span>';
-  const tagFollowBtn = (tag, on, count) => '<button type="button" class="btn small tagf' + (on ? ' line' : '') + '" data-act="followPost" data-post="' + esc(tag) + '" aria-pressed="' + !!on + '" title="' + esc(count + (count === 1 ? ' follows' : ' follow') + ' #' + tag + '. Posts that reference it come into your Following') + '">'
+  const checkMark = ok => '<span class="fck' + (ok ? ' on' : '') + '" aria-label="' + (ok ? Hx('SayDone', "Done") : Hx('SayNotDoneYet', "Not done yet")) + '">' + icon(ok ? 'circle-check' : 'circle') + '</span>';
+  const tagFollowBtn = (tag, on, count) => '<button type="button" class="btn small tagf' + (on ? ' line' : '') + '" data-act="followPost" data-post="' + esc(tag) + '" aria-pressed="' + !!on + '" title="' + esc(count + (count === 1 ? ' ' + Tx('SayFollows3db3', "follows") : ' ' + Tx('SayFollow0ioo', "follow")) + ' ' + Tx('SayPostsThatReferenceItComeIntoYourFollowing2gtp', "#{}. Posts that reference it come into your Following", tag)) + '">'
     + (on ? icon('check') : '') + esc(W('Follow')) + (count ? ' <b data-n="followPost">' + num(count) + '</b>' : '') + '</button>';
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-act]');
@@ -1424,24 +1437,24 @@
     if (!ME) return go(loginFor());
     if (b.disabled) return;
     const verb = b.dataset.act, was = b.getAttribute('aria-pressed') === 'true';
-    if (was && UNDO[verb] && b.dataset.user && !(await sure(UNDO[verb] + ' @' + b.dataset.user + '?', UNDO[verb], 'You can follow again at any time.'))) return;
-    if (was && verb === 'followPost' && !(await sure('Unfollow #' + b.dataset.post + '?', 'Unfollow', 'The posts that reference it leave your Following. You can follow it again at any time.'))) return;
+    if (was && UNDO[verb] && b.dataset.user && !(await sure(UNDO[verb] + ' @' + b.dataset.user + '?', UNDO[verb], Tx('SayYouCanFollowAgainAtAnyTime32yg', "You can follow again at any time.")))) return;
+    if (was && verb === 'followPost' && !(await sure(Tx('SayUnfollow7t40', "Unfollow #{}?", b.dataset.post), Tx('SayUnfollow', "Unfollow"), Tx('SayThePostsThatReferenceItLeaveYourFollowingYou0rdt', "The posts that reference it leave your Following. You can follow it again at any time.")))) return;
     b.disabled = true;
     try {
       const r = await post('/api/act', { verb, post: b.dataset.post, user: b.dataset.user, on: !was });
-      if (!r.ok) return toast(r.error || 'That did not work. Try again');
+      if (!r.ok) return toast(r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
       if (verb === 'followPost') { b.outerHTML = tagFollowBtn(b.dataset.post, r.on, r.count); firstTick(); }
       else if (b.dataset.post) setPressed(b, r.on, r.count); else if (b.closest('.fsteps')) { b.setAttribute('aria-pressed', r.on ? 'true' : 'false'); b.innerHTML = r.on ? icon('check') : esc(W('Follow')); b.classList.toggle('line', !!r.on); firstTick(); sugRefresh(); } else { render(); sugRefresh(); }      // a press on a user redraws the profile: the count, the button, what the menu offers
       if (verb === 'follow' && r.on && b.hasAttribute('data-ai')) aiOpen(b.dataset.user, true);      // following an AI app is how it is connected: the window opens at once
-    } catch (err) { toast('That did not reach the server. Try again'); } finally { b.disabled = false; }
+    } catch (err) { toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } finally { b.disabled = false; }
   }, true);
   // The count of views. For an administrator, and for the post's author, it opens the list of every view with its type,
   // which is the entry the ledger's post menu calls @Views; a count of none has no list to open.
   const seesViews = p => !!ME && (ME.admin || ME.id === p.author.id);
-  const viewsOf = (p, keep) => seesViews(p) && p.counts.views > 0 ? '<a class="stat"' + (keep ? ' data-keep' : '') + ' href="/' + esc(p.hashtag) + '?links=' + encodeURIComponent(H('Views')) + '#links" title="See every view of this post" aria-label="' + num(p.counts.views) + ' views. See every view of this post">' + icon('chart-bar') + ' ' + num(p.counts.views) + '</a>'
+  const viewsOf = (p, keep) => seesViews(p) && p.counts.views > 0 ? '<a class="stat"' + (keep ? ' data-keep' : '') + ' href="/' + esc(p.hashtag) + '?links=' + encodeURIComponent(H('Views')) + '#links" title="' + Hx('SaySeeEveryViewOfThisPost', "See every view of this post") + '" aria-label="' + Hx('SayViewsSeeEveryViewOfThisPost72wc', "{} views. See every view of this post", num(p.counts.views)) + '">' + icon('chart-bar') + ' ' + num(p.counts.views) + '</a>'
     : '<span>' + icon('chart-bar') + ' ' + num(p.counts.views) + '</span>';
   const empty = (title, line) => '<div class="empty"><b>' + esc(title) + '</b>' + esc(line) + '</div>';
-  const head = (title, back, extra = '') => '<div class="head"><h1>' + (back ? '<a href="/" data-back aria-label="Back">' + icon('arrow-left') + '</a>' : '') + '<span>' + esc(title) + '</span>' + extra + '</h1></div>';
+  const head = (title, back, extra = '') => '<div class="head"><h1>' + (back ? '<a href="/" data-back aria-label="' + Hx('SayBack', "Back") + '">' + icon('arrow-left') + '</a>' : '') + '<span>' + esc(title) + '</span>' + extra + '</h1></div>';
   // The sign-in page, with the way back to where the reader was: once signed in, they are taken there.
   const loginFor = () => urlOf('login') + '?next=' + encodeURIComponent(location.pathname + location.search);
   // A page for members, opened by a visitor: they go straight to the sign-in page, which says why and brings them back after.
@@ -1455,7 +1468,7 @@
     document.querySelectorAll('.toast').forEach(x => { clearTimeout(x._t); x.remove(); });
     const t = document.createElement('div'); t.className = 'toast' + (href ? ' way' : ''); t.setAttribute('role', 'status');
     if (!href) { t.textContent = text; document.body.appendChild(t); t._t = setTimeout(() => t.remove(), 2600); return; }
-    t.innerHTML = '<span class="tick">' + icon('check') + '</span><span class="said"><b></b><a></a></span><button type="button" aria-label="Close">' + icon('times') + '</button>';
+    t.innerHTML = '<span class="tick">' + icon('check') + '</span><span class="said"><b></b><a></a></span><button type="button" aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button>';
     t.querySelector('b').textContent = text; const a = t.querySelector('a'); a.href = href; a.textContent = label;
     const leave = () => { clearTimeout(t._t); t._t = setTimeout(() => t.remove(), 12000); }, stay = () => clearTimeout(t._t);
     t.addEventListener('mouseenter', stay); t.addEventListener('mouseleave', leave); t.addEventListener('focusin', stay); t.addEventListener('focusout', leave);
@@ -1464,8 +1477,8 @@
   }
 
   /* ---------- a profile's lists: posts, the posts that mention it, what it did, and the users above and below it ---------- */
-  const storedAs = r => r.stored ? '<code class="dim" title="How the ledger stores it">' + esc(r.stored) + '</code>' : '';
-  const valOf = r => r.sealed ? '<div class="val dim">' + icon('lock') + ' Sealed</div>' : r.value ? '<div class="val">' + esc(r.value) + '</div>' : '';
+  const storedAs = r => r.stored ? '<code class="dim" title="' + Hx('SayHowTheLedgerStoresIt', "How the ledger stores it") + '">' + esc(r.stored) + '</code>' : '';
+  const valOf = r => r.sealed ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SaySealed', "Sealed") + '</div>' : r.value ? '<div class="val">' + esc(r.value) + '</div>' : '';
   // A row about a user, and a row about a post. `menu` is the dropdown the ledger gives a row of that kind and `c` what it
   // acts on; a row someone may change is wrapped so the dropdown sits beside the link, not inside it.
   const beside = (row, menu) => menu ? '<div class="row">' + row + menu + '</div>' : row;
@@ -1476,10 +1489,10 @@
   const relRow = (r, menu, c) => beside('<a class="rel" href="/@' + esc(r.handle) + '">' + avatar(r) + '<div><div class="who"><b>' + esc(r.name || r.handle) + '</b><span>@' + esc(r.handle) + ' · ' + ago(r.time) + '</span></div>'
     + '<div class="ctx">' + via(r.type) + (r.hashtag || r.other ? '<span class="dim">' + [r.hashtag ? '#' + esc(r.hashtag) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' · ') + '</span>' : '') + storedAs(r) + '</div>' + valOf(r) + userStats(r) + '</div></a>',
     typeof menu === 'string' ? dd(menu, { user: r.handle, own: !!ME && ME.handle === r.handle, ...c }) : '');
-  const actRow = (r, menu, c) => beside((r.hashtag ? '<a class="rel" href="/' + esc(r.hashtag) + '">' : '<div class="rel">') + '<span class="av sq">#</span><div><div class="who"><b>' + esc(r.title || (r.hashtag ? '#' + r.hashtag : 'A post that was removed')) + '</b><span>' + ago(r.time) + '</span></div>'
-    + '<div class="ctx">' + via(r.type) + '<span class="dim">' + [r.from ? '#' + esc(r.from) + ' \u2192' : '', r.hashtag ? '#' + esc(r.hashtag) : '', r.chose ? '#' + esc(r.chose) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' ').replace(/ (?=#|@)(?<!\u2192 )/g, ' · ') + '</span>' + (r.locked ? '<span class="dim">' + icon('lock') + ' Limited</span>' : '') + storedAs(r) + '</div>' + valOf(r) + '</div>' + (r.hashtag ? '</a>' : '</div>'),
+  const actRow = (r, menu, c) => beside((r.hashtag ? '<a class="rel" href="/' + esc(r.hashtag) + '">' : '<div class="rel">') + '<span class="av sq">#</span><div><div class="who"><b>' + esc(r.title || (r.hashtag ? '#' + r.hashtag : Tx('SayAPostThatWasRemoved', "A post that was removed"))) + '</b><span>' + ago(r.time) + '</span></div>'
+    + '<div class="ctx">' + via(r.type) + '<span class="dim">' + [r.from ? '#' + esc(r.from) + ' \u2192' : '', r.hashtag ? '#' + esc(r.hashtag) : '', r.chose ? '#' + esc(r.chose) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' ').replace(/ (?=#|@)(?<!\u2192 )/g, ' · ') + '</span>' + (r.locked ? '<span class="dim">' + icon('lock') + ' ' + Hx('SayLimited', "Limited") + '</span>' : '') + storedAs(r) + '</div>' + valOf(r) + '</div>' + (r.hashtag ? '</a>' : '</div>'),
     typeof menu === 'string' && r.hashtag && !r.locked ? dd(menu, { post: r.hashtag, ...c }) : '');
-  const chipsOf = (types, only, total, href, views) => types && types.length > 1 ? '<div class="chips"><a data-keep href="' + href + (views ? '&type=all' : '') + '"' + (only ? '' : ' aria-current="true"') + '>All <i>' + n(total) + '</i></a>'
+  const chipsOf = (types, only, total, href, views) => types && types.length > 1 ? '<div class="chips"><a data-keep href="' + href + (views ? '&type=all' : '') + '"' + (only ? '' : ' aria-current="true"') + '>' + Hx('SayAll2svz', "All {}", '<i>' + n(total) + '</i>') + '</a>'
     + types.map(t => '<a data-keep href="' + href + (href.includes('?') ? '&' : '?') + 'type=' + t.id + '"' + (only === t.id ? ' aria-current="true"' : '') + '>' + (t.mark ? '<code>' + esc(t.mark) + '</code>' : '') + esc(t.name) + ' <i>' + n(t.count) + '</i></a>').join('') + '</div>' : '';
   // A list is drawn by what it is made of: posts as cards, links to a post as rows about that post, links to a user as rows about that user.
   const POSTLIKE = new Set(['ideas', 'views', 'replies', 'references']);
@@ -1491,8 +1504,8 @@
     : u.shape === 'ideas' ? u.rows.map(r => actRow(r, 'postLink', { link: r.id })).join('') : u.shape === 'views' ? u.rows.map(r => actRow(r, 'postView', { link: r.id, view: true })).join('')
     : u.shape === 'users' ? u.rows.map(r => relRow(r, 'user', {})).join('') : u.rows.map(r => relRow(r, 'userLink', { link: r.id, between: true })).join('');
   // Under the menu: what the ledger says the chosen entry is, and, for an entry that is not everyone's to see, who sees it.
-  const noteOf = (entry, whose) => entry && entry.partly ? '<div class="sample">' + esc(entry.about ? entry.about + ' ' : '') + 'Everyone sees this list except the types under ' + '<a class="at" href="/@HiddenTransaction">' + esc(W('HiddenTransaction')) + '</a>. ' + icon('lock') + (whose ? ' Those only ' + esc(whose) + ' and administrators see.' : ' Those only you and administrators see.') + '</div>'
-    : !entry || (!entry.about && !entry.closed) ? '' : '<div class="sample">' + esc(entry.about || '') + (entry.closed ? (entry.about ? ' ' : '') + icon('lock') + (whose ? ' Only ' + esc(whose) + ' and administrators see this list.' : ' Only you and administrators see this list.') : '') + '</div>';
+  const noteOf = (entry, whose) => entry && entry.partly ? '<div class="sample">' + esc(entry.about ? entry.about + ' ' : '') + Hx('SayEveryoneSeesThisListExceptTheTypesUnder5kxs', "Everyone sees this list except the types under {}. {}", '<a class="at" href="/@HiddenTransaction">' + (esc(W('HiddenTransaction'))) + '</a>', '' + icon('lock') + (whose ? ' ' + Hx('SayThoseOnlyAndAdministratorsSee4ew0', "Those only {} and administrators see.", esc(whose)) : ' ' + Hx('SayThoseOnlyYouAndAdministratorsSee3zta', "Those only you and administrators see."))) + '</div>'
+    : !entry || (!entry.about && !entry.closed) ? '' : '<div class="sample">' + esc(entry.about || '') + (entry.closed ? (entry.about ? ' ' : '') + icon('lock') + (whose ? ' ' + Hx('SayOnlyAndAdministratorsSeeThisList3r3r', "Only {} and administrators see this list.", esc(whose)) : ' ' + Hx('SayOnlyYouAndAdministratorsSeeThisList86q0', "Only you and administrators see this list.")) : '') + '</div>';
   // The entries of a menu the ledger lays out (a user's, a post's): each under its own name and icon, with how many it holds.
   // The menu of a user or a post stays where the reader left it: pressing an entry redraws the page, and the strip of
   // entries comes back scrolled exactly as it was. Only an entry that would be out of sight is brought just into view.
@@ -1521,8 +1534,8 @@
      History, which the ledger lists in every one of them and keeps for administrators, opens the ledger page on what the
      dropdown is about: every chain that names that user or that post, or the chain of that link, shown whole. */
   const EXTRA = { post: ['reportPost', 'massEditor'], postLink: ['reportPost'], postUser: ['reportPost'], user: ['subscribe', 'mute', 'block', 'reportUser', 'sortFollowers', 'massEditor'], userLink: ['reportUser'] };      // not in the ledger's dropdown lists; each is a type of link the ledger has
-  const EXTRA_WORD = { reportPost: 'ReportPost', reportUser: 'ReportUser', subscribe: 'Subscribe', mute: 'Mute', block: 'Block' };
-  const SAYS = { sortFollowers: 'Sort followers', massEditor: 'Mass editor' };      // entries of the code's own, with no user on the ledger
+  const EXTRA_WORD = { reportPost: 'ReportPost', reportUser: 'ReportUser', subscribe: Tx('SaySubscribe', "Subscribe"), mute: Tx('SayMute', "Mute"), block: 'Block' };
+  const SAYS = { sortFollowers: Tx('SaySortFollowers', "Sort followers"), massEditor: Tx('SayMassEditor', "Mass editor") };      // entries of the code's own, with no user on the ledger
   const LACKS = { passkeys: 'key', verifyWebsite: 'check', inviteLink: 'user', downloadData: 'chevron-down', copyHandle: 'copy', copyHashtag: 'copy', sortFollowers: 'list-ul', massEditor: 'check', reportPost: 'eye', reportUser: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', duplicate: 'plus', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times', history: 'redo' };      // the picture to fall back on
   const mayDo = (does, c) => does === 'copyHandle' ? !!c.user : does === 'copyHashtag' ? !!c.post : !!ME && (
     does === 'inviteLink' || does === 'downloadData' || does === 'verifyWebsite' || does === 'passkeys' ? !!c.user && !!c.own && !!c.page :      // on a member's own profile: their invite link, and their data
@@ -1609,54 +1622,54 @@
   const b64uOf = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const bufOf = v => Uint8Array.from(atob(String(v).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
   const deviceSaid = () => { const ua = navigator.userAgent, d = (/iPhone|iPad|Android|Macintosh|Windows|CrOS|Linux/.exec(ua) || ['This device'])[0].replace('Macintosh', 'Mac').replace('CrOS', 'Chromebook'), b = (/Edg|Firefox|Chrome|Safari/.exec(ua) || [''])[0].replace('Edg', 'Edge'); return d + (b ? ', ' + b : ''); };
-  const passList = list => list.length ? '<ul class="pklist">' + list.map(k => '<li><span>' + icon('key') + '<b>' + esc(k.name) + '</b>' + (k.at ? '<small>Added ' + esc(new Date(k.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })) + '</small>' : '') + '</span><button type="button" class="btn small line" data-pkdel="' + esc(k.link) + '">Remove</button></li>').join('') + '</ul>'
-    : '<p class="dim">No passkeys yet. Add one on each device you sign in from.</p>';
+  const passList = list => list.length ? '<ul class="pklist">' + list.map(k => '<li><span>' + icon('key') + '<b>' + esc(k.name) + '</b>' + (k.at ? '<small>' + Hx('SayAdded15tp', "Added {}", (esc(new Date(k.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })))) + '</small>' : '') + '</span><button type="button" class="btn small line" data-pkdel="' + esc(k.link) + '">' + Hx('SayRemove', "Remove") + '</button></li>').join('') + '</ul>'
+    : '<p class="dim">' + Hx('SayNoPasskeysYetAddOneOnEachDeviceYouSignInFrom9kxv', "No passkeys yet. Add one on each device you sign in from.") + '</p>';
   async function passkeysOpen() {
     const o = await post('/api/passkey/options', { for: 'add' }).catch(() => null);
-    if (!o || !o.ok) return toast((o && o.error) || 'That did not reach the server. Try again');
+    if (!o || !o.ok) return toast((o && o.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     dialog(W('Passkeys'), pic('Passkeys', 'key'), '<p class="dim">' + esc((word('Passkeys') || {}).about || '') + '</p><div id="pklist">' + passList(o.passkeys) + '</div>'
-      + (passCan() ? '' : '<p class="err">This browser cannot make a passkey.</p>') + '<p class="err" id="pkmsg" role="alert" hidden></p>'
-      + '<div class="dlgbtns"><button type="button" class="btn line" data-close>' + esc(W('Back')) + '</button>' + (passCan() ? '<button type="button" class="btn" data-pkadd>' + icon('key') + '<span>Add a passkey</span></button>' : '') + '</div>');
+      + (passCan() ? '' : '<p class="err">' + Hx('SayThisBrowserCannotMakeAPasskey1cie', "This browser cannot make a passkey.") + '</p>') + '<p class="err" id="pkmsg" role="alert" hidden></p>'
+      + '<div class="dlgbtns"><button type="button" class="btn line" data-close>' + esc(W('Back')) + '</button>' + (passCan() ? '<button type="button" class="btn" data-pkadd>' + icon('key') + '<span>' + Hx('SayAddAPasskey', "Add a passkey") + '</span></button>' : '') + '</div>');
   }
   document.addEventListener('click', async e => {
     const add = e.target.closest('[data-pkadd]'), del = e.target.closest('[data-pkdel]'), into = e.target.closest('[data-pksignin]');
     if (!add && !del && !into) return;
     e.preventDefault();
     const msg = $('pkmsg'), say = t => { if (msg) { msg.hidden = !t; msg.textContent = t; } else if (t) toast(t); };
-    if (del) { if (!(await sure('Remove this passkey?', 'Remove', 'You will not be able to sign in with it any more. You can add it again from that device.'))) return;
-      const r = await post('/api/passkey/remove', { link: del.dataset.pkdel }).catch(() => null); if (!r || !r.ok) return say((r && r.error) || 'That did not reach the server. Try again');
+    if (del) { if (!(await sure(Tx('SayRemoveThisPasskey0cv8', "Remove this passkey?"), Tx('SayRemove', "Remove"), Tx('SayYouWillNotBeAbleToSignInWithItAnyMoreYouCanA7qlh', "You will not be able to sign in with it any more. You can add it again from that device.")))) return;
+      const r = await post('/api/passkey/remove', { link: del.dataset.pkdel }).catch(() => null); if (!r || !r.ok) return say((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
       if ($('pklist')) $('pklist').innerHTML = passList(r.passkeys); return; }
     if (add) {
       say(''); add.disabled = true;
       try {
-        const o = await post('/api/passkey/options', { for: 'add' }); if (!o.ok) return say(o.error || 'That did not work. Try again');
+        const o = await post('/api/passkey/options', { for: 'add' }); if (!o.ok) return say(o.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
         const c = o.create; c.challenge = bufOf(c.challenge); c.user.id = bufOf(c.user.id); c.excludeCredentials = c.excludeCredentials.map(x => ({ ...x, id: bufOf(x.id) }));
         let cred; try { cred = await navigator.credentials.create({ publicKey: c }); }
-        catch (err) { return say(err && err.name === 'InvalidStateError' ? 'This device already holds a passkey for your account' : err && err.name === 'NotAllowedError' ? '' : 'A passkey could not be made on this device'); }
+        catch (err) { return say(err && err.name === 'InvalidStateError' ? Tx('SayThisDeviceAlreadyHoldsAPasskeyForYourAccount', "This device already holds a passkey for your account") : err && err.name === 'NotAllowedError' ? '' : Tx('SayAPasskeyCouldNotBeMadeOnThisDevice', "A passkey could not be made on this device")); }
         const r = cred.response, pk = r.getPublicKey ? r.getPublicKey() : null;
-        if (!pk) return say('This browser does not hand over the passkey it made. Try another browser');
+        if (!pk) return say(Tx('SayThisBrowserDoesNotHandOverThePasskeyItMadeTr53re', "This browser does not hand over the passkey it made. Try another browser"));
         const done = await post('/api/passkey/add', { id: cred.id, clientDataJSON: b64uOf(r.clientDataJSON), publicKey: b64uOf(pk), alg: r.getPublicKeyAlgorithm(), name: deviceSaid() });
-        if (!done.ok) return say(done.error || 'That did not work. Try again');
-        if ($('pklist')) $('pklist').innerHTML = passList(done.passkeys); toast('Passkey added');
-      } catch (err) { say('That did not reach the server. Try again'); } finally { add.disabled = false; }
+        if (!done.ok) return say(done.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
+        if ($('pklist')) $('pklist').innerHTML = passList(done.passkeys); toast(Tx('SayPasskeyAdded', "Passkey added"));
+      } catch (err) { say(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } finally { add.disabled = false; }
       return;
     }
     const f = into.closest('form'), out = f && f.querySelector('[data-msg]'), tell = t => { if (out) out.textContent = t; };
     tell(''); into.disabled = true;
     try {
-      const o = await post('/api/passkey/options', { for: 'signin' }); if (!o.ok) return tell(o.error || 'That did not work. Try again');
+      const o = await post('/api/passkey/options', { for: 'signin' }); if (!o.ok) return tell(o.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
       const g = o.get; g.challenge = bufOf(g.challenge);
-      let cred; try { cred = await navigator.credentials.get({ publicKey: g }); } catch (err) { return tell(err && err.name === 'NotAllowedError' ? '' : 'No passkey for this site was found on this device'); }
+      let cred; try { cred = await navigator.credentials.get({ publicKey: g }); } catch (err) { return tell(err && err.name === 'NotAllowedError' ? '' : Tx('SayNoPasskeyForThisSiteWasFoundOnThisDevice', "No passkey for this site was found on this device")); }
       const r = cred.response;
       const done = await post('/api/passkey/signin', { id: cred.id, clientDataJSON: b64uOf(r.clientDataJSON), authenticatorData: b64uOf(r.authenticatorData), signature: b64uOf(r.signature), userHandle: r.userHandle ? b64uOf(r.userHandle) : '' });
-      if (!done.ok) return tell(done.error || 'That did not work. Sign in with a code instead');
+      if (!done.ok) return tell(done.error || Tx('SayThatDidNotWorkSignInWithACodeInstead95pt', "That did not work. Sign in with a code instead"));
       ME = (await get('/api/me')).user; arrived();
-    } catch (err) { tell('That did not reach the server. Try again'); } finally { into.disabled = false; }
+    } catch (err) { tell(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } finally { into.disabled = false; }
   });
   async function websiteAsk() {
-    const d = dialog(W('VerifyWebsite') || 'Verify my website', pic('VerifyWebsite', 'check'), '<div id="wsbody"><p class="dim">' + esc((word('VerifyWebsite') || {}).about || '') + '</p>'
-      + fl('wsdomain', 'Your domain', '<input class="field" id="wsdomain" name="domain" placeholder="example.com" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">')
-      + '<div id="wshow"></div></div>' + dlgEnd('Next'), { website: '1' });
+    const d = dialog(W('VerifyWebsite') || Tx('SayVerifyMyWebsite', "Verify my website"), pic('VerifyWebsite', 'check'), '<div id="wsbody"><p class="dim">' + esc((word('VerifyWebsite') || {}).about || '') + '</p>'
+      + fl('wsdomain', Tx('SayYourDomain', "Your domain"), '<input class="field" id="wsdomain" name="domain" placeholder="' + Hx('SayExampleCom8car', "example.com") + '" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">')
+      + '<div id="wshow"></div></div>' + dlgEnd(Tx('SayNext', "Next")), { website: '1' });
     return d;
   }
   document.addEventListener('submit', async e => {
@@ -1666,13 +1679,13 @@
     btn.disabled = true; sayIn(f, '');
     const r = await post('/api/website', { domain: f.domain.value, check }).catch(() => null);
     btn.disabled = false;
-    if (!r || (!r.ok && !r.token)) return sayIn(f, (r && r.error) || 'That did not reach the server. Try again');
-    if (r.website && r.website === r.domain && r.by) { $('dlg').close(); toast(r.domain + ' is verified'); return render(); }
-    f.dataset.step = 'check'; btn.textContent = 'Check now'; f.domain.readOnly = true;
-    how.innerHTML = '<p>Do one of these two on <b>' + esc(r.domain) + '</b>, then press Check now.</p>'
-      + '<p class="wsopt"><b>A DNS record</b><span class="dim">Add a TXT record to the domain with this value:</span><code class="wscode" data-copy="' + esc(r.token) + '">' + esc(r.token) + '</code></p>'
-      + '<p class="wsopt"><b>Or a file</b><span class="dim">Put a text file with that same line at:</span><code class="wscode" data-copy="' + esc(r.file) + '">' + esc(r.file) + '</code></p>';
-    if (check) sayIn(f, r.error || 'Not found yet');
+    if (!r || (!r.ok && !r.token)) return sayIn(f, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    if (r.website && r.website === r.domain && r.by) { $('dlg').close(); toast(Tx('SayIsVerified5qmm', "{} is verified", r.domain)); return render(); }
+    f.dataset.step = 'check'; btn.textContent = Tx('SayCheckNow', "Check now"); f.domain.readOnly = true;
+    how.innerHTML = '<p>' + Hx('SayDoOneOfTheseTwoOnThenPressCheckNow38dg', "Do one of these two on {}, then press Check now.", '<b>' + esc(r.domain) + '</b>') + '</p>'
+      + '<p class="wsopt"><b>' + Hx('SayADNSRecord4lzq', "A DNS record") + '</b><span class="dim">' + Hx('SayAddATXTRecordToTheDomainWithThisValue3t9w', "Add a TXT record to the domain with this value:") + '</span><code class="wscode" data-copy="' + esc(r.token) + '">' + esc(r.token) + '</code></p>'
+      + '<p class="wsopt"><b>' + Hx('SayOrAFile', "Or a file") + '</b><span class="dim">' + Hx('SayPutATextFileWithThatSameLineAt2lbk', "Put a text file with that same line at:") + '</span><code class="wscode" data-copy="' + esc(r.file) + '">' + esc(r.file) + '</code></p>';
+    if (check) sayIn(f, r.error || Tx('SayNotFoundYet', "Not found yet"));
   });
   document.addEventListener('click', e => { const c = e.target.closest('.wscode[data-copy]'); if (c) copyText(c.dataset.copy); });
   // Copy a handle with its @, or a hashtag with its #, to the clipboard (Shervin, 8 December)
@@ -1681,9 +1694,9 @@
     catch (e) {                                              // an older browser, or a page without clipboard access: the old way
       const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select();
       let ok = false; try { ok = document.execCommand('copy'); } catch (err) { ok = false; } t.remove();
-      if (!ok) return toast('Copying is blocked here. Select it instead: ' + text);
+      if (!ok) return toast(Tx('SayCopyingIsBlockedHereSelectItInstead5bxm', "Copying is blocked here. Select it instead: {}", text));
     }
-    toast('Copied ' + text);
+    toast(Tx('SayCopied9txl', "Copied {}", text));
   }
   async function act(does, c) {
     if (does === 'copyHandle') return copyText('@' + String(c.user).replace(/^@/, ''));
@@ -1692,58 +1705,58 @@
     if (does === 'passkeys') return passkeysOpen();
     if (does === 'inviteLink') return copyText(location.origin + urlOf('login') + '?invite=' + encodeURIComponent(ME.handle));
     if (does === 'downloadData') {
-      const d = dialog(W('DownloadMyData') || 'Download my data', pic('DownloadMyData', 'chevron-down'), '<p class="dim">' + esc((word('DownloadMyData') || {}).about || '') + '</p>'
-        + '<div class="dlrow"><a class="btn" href="/api/export.json" download>Everything, as JSON</a><a class="btn line" href="/api/export.md" download>My posts, as Markdown</a></div>'
-        + '<p class="dim small">Private posts are opened for you in the file, so keep it somewhere safe.</p>' + dlgEnd(''));
+      const d = dialog(W('DownloadMyData') || Tx('SayDownloadMyData', "Download my data"), pic('DownloadMyData', 'chevron-down'), '<p class="dim">' + esc((word('DownloadMyData') || {}).about || '') + '</p>'
+        + '<div class="dlrow"><a class="btn" href="/api/export.json" download>' + Hx('SayEverythingAsJSON8pl7', "Everything, as JSON") + '</a><a class="btn line" href="/api/export.md" download>' + Hx('SayMyPostsAsMarkdown7ryz', "My posts, as Markdown") + '</a></div>'
+        + '<p class="dim small">' + Hx('SayPrivatePostsAreOpenedForYouInTheFileSoKeepIt2rx6', "Private posts are opened for you in the file, so keep it somewhere safe.") + '</p>' + dlgEnd(''));
       return d;
     }
     if (does === 'editPost') return composer({ edit: c.post });
     if (does === 'duplicate' && c.post) {                    // the post as it was written, in the window a new post is written in: nothing is saved until it is published
       const s = await get('/api/source/' + encodeURIComponent(c.post)).catch(() => null);
-      if (!s) return toast('#' + c.post + ' cannot be read here: only its author can copy a post');
+      if (!s) return toast(Tx('SayCannotBeReadHereOnlyItsAuthorCanCopyAPost7cju', "#{} cannot be read here: only its author can copy a post", c.post));
       draft = BLANK();
       return composer({ text: s.text });
     }
     if (does === 'duplicate' && c.user) {                    // the user's name with "copy" after it, its picture and its description, in the window a new user is made in
       const ed = await get('/api/manage/user/' + encodeURIComponent(c.user)).catch(() => null);
-      if (!ed) return toast('@' + c.user + ' no longer exists');
+      if (!ed) return toast(Tx('SayNoLongerExists75oh', "@{} no longer exists", c.user));
       return newUser(null, ed.user);
     }
-    if (does === 'massEditor') { sel.on = true; sel.kind = ''; sel.items.clear(); selBar(); return toast('Pick rows, then choose what to do with them'); }
+    if (does === 'massEditor') { sel.on = true; sel.kind = ''; sel.items.clear(); selBar(); return toast(Tx('SayPickRowsThenChooseWhatToDoWithThem3xz4', "Pick rows, then choose what to do with them")); }
     if (does === 'sortFollowers') return sortFollowers(c.user);
     if (does === 'history') return go(c.link ? urlOf('ledger') + '/' + encodeURIComponent(c.link) : c.post ? urlOf('ledger') + '?post=' + encodeURIComponent(c.post) : urlOf('ledger') + '?user=' + encodeURIComponent(c.user));
     const entry = entryOf(c.k, does);
     try {
       if (does === 'subscribe' || does === 'mute' || does === 'block') {
-        if (does === 'subscribe' && c.rel && c.rel.subscribe && !(await sure('Unsubscribe from @' + c.user + '?', 'Unsubscribe'))) return;
+        if (does === 'subscribe' && c.rel && c.rel.subscribe && !(await sure(Tx('SayUnsubscribeFrom9boh', "Unsubscribe from @{}?", c.user), Tx('SayUnsubscribe', "Unsubscribe")))) return;
         const r = await post('/api/act', { verb: does, user: c.user, on: !(c.rel && c.rel[does]) });
-        if (!r.ok) return toast(r.error || 'That did not work. Try again');
-        toast(W(EXTRA_WORD[does]) + (r.on ? ': on' : ': off'));
+        if (!r.ok) return toast(r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
+        toast(W(EXTRA_WORD[does]) + (r.on ? Tx('SayOn2fag', ": on") : Tx('SayOff27kt', ": off")));
         return render();
       }
       if (does === 'reportPost' || does === 'reportUser') return dialog(W(EXTRA_WORD[does]), coverIcon('', LACKS[does]),
-        '<p class="say">This goes to the moderators of ' + esc(SITE.name) + ', as a post of yours that only they and you can open.</p>'
-        + fl('rr', 'What is wrong with ' + (c.post ? '#' + c.post : '@' + c.user), '<textarea class="field" id="rr" name="reason" rows="3" maxlength="500" autofocus></textarea>')
+        '<p class="say">' + Hx('SayThisGoesToTheModeratorsOfAsAPostOfYoursThatO3xey', "This goes to the moderators of {}, as a post of yours that only they and you can open.", esc(SITE.name)) + '</p>'
+        + fl('rr', Tx('SayWhatIsWrongWith0umy', "What is wrong with {}", (c.post ? '#' + c.post : '@' + c.user)), '<textarea class="field" id="rr" name="reason" rows="3" maxlength="500" autofocus></textarea>')
         + dlgEnd(W(EXTRA_WORD[does]), true), { save: 'report', post: c.post && does === 'reportPost' ? c.post : '', user: does === 'reportUser' ? c.user : '' });
       if (does === 'treeMap') return treeMap(entry, c.post);
       if (does === 'editUser') {
         const ed = await get('/api/manage/user/' + encodeURIComponent(c.user) + (c.link && (c.between || c.on) ? '?link=' + encodeURIComponent(c.link) : ''));
-        if (!ed) return toast('@' + c.user + ' no longer exists');
-        const u = ed.user, l = ed.link, types = l && l.types ? (l.types.some(t => t.id === l.type) ? l.types : [{ id: l.type, name: 'Type ' + l.type, mark: '' }, ...l.types]) : [];
+        if (!ed) return toast(Tx('SayNoLongerExists75oh', "@{} no longer exists", c.user));
+        const u = ed.user, l = ed.link, types = l && l.types ? (l.types.some(t => t.id === l.type) ? l.types : [{ id: l.type, name: Tx('SayType3jks', "Type {}", l.type), mark: '' }, ...l.types]) : [];
         const win = dialog(entry.name, coverIcon(entry.cover, LACKS.editUser),
           fl('eh', W('userhandle'), '<input class="field" id="eh" name="handle" data-handle data-was="' + esc(u.handle) + '" value="' + esc(u.handle) + '" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="hsay" role="status" aria-live="polite"></span>',
-            'Letters and digits. Posts keep pointing here when it changes.')
+            Tx('SayLettersAndDigitsPostsKeepPointingHereWhenItC98zm', "Letters and digits. Posts keep pointing here when it changes."))
           + fl('en', W('username'), '<input class="field" id="en" name="name" value="' + esc(u.name) + '" maxlength="' + (LEDGER.nameMax || 233) + '" autocomplete="off">')
           + coverField('ec', u, u.pictures)
           + fl('eb', W('UserBio'), '<textarea class="field" id="eb" name="bio" rows="4" maxlength="5000">' + esc(u.bio) + '</textarea>')
           + (l && l.post ? '<fieldset class="lk"><div class="lkhead"><span>' + esc(W('chainusertype')) + '</span><b>' + esc(l.typeName || String(l.type)) + '</b><span>#' + esc(l.post) + '</span><b>@' + esc(u.handle) + '</b></div>'
             + fl('lv', W('chainvalue'), l.kept ? '<input class="field" id="lv" value="Sealed" disabled>' : '<input class="field" id="lv" name="lvalue" maxlength="4000" autocomplete="off" value="' + esc(l.value) + '">',
-              l.kept ? 'A sealed value is opened only for its member.' : 'What #' + esc(l.post) + ' says after @' + esc(u.handle) + ' on the line that references it. Saving writes it into that post.') + '</fieldset>'
+              l.kept ? Tx('SayASealedValueIsOpenedOnlyForItsMember7nss', "A sealed value is opened only for its member.") : Tx('SayWhatSaysAfterOnTheLineThatReferencesItSaving8qtm', "What #{} says after @{} on the line that references it. Saving writes it into that post.", esc(l.post), esc(u.handle))) + '</fieldset>'
           : !l ? '' : '<fieldset class="lk"><div class="lkhead"><span>' + esc(W('chainuserinput')) + '</span><b>@' + esc(l.above.handle) + '</b><span>' + esc(W('chainuseroutput')) + '</span><b>@' + esc(l.below.handle) + '</b></div>'
             + fl('lt', W('chainusertype'), '<select class="field" id="lt" name="ltype"' + (l.fixed ? ' disabled' : '') + '>' + types.map(t => '<option value="' + t.id + '"' + (t.id === l.type ? ' selected' : '') + '>' + esc((t.mark ? t.mark + '  ' : '') + t.name) + '</option>').join('') + '</select>')
             + fl('lv', W('chainvalue'), l.kept ? '<input class="field" id="lv" value="' + (l.sealed ? 'Sealed' : '') + '" disabled>' : '<textarea class="field" id="lv" name="lvalue" rows="2" maxlength="4000">' + esc(l.value) + '</textarea>',
-              l.sealed ? 'A sealed value is opened only for its member.' : l.kept ? 'Kept in the server\'s settings, not on the ledger.' : '')
-            + fl('ln', W('chainkey'), '<input class="field" id="ln" name="lnum" inputmode="numeric" value="' + esc(l.num) + '"' + (l.fixed ? ' disabled' : '') + '>', l.fixed ? '' : 'A whole number. A list is kept in its order.') + '</fieldset>')
+              l.sealed ? Tx('SayASealedValueIsOpenedOnlyForItsMember7nss', "A sealed value is opened only for its member.") : l.kept ? Tx('SayKeptInTheServersSettingsNotOnTheLedger5q4s', "Kept in the server's settings, not on the ledger.") : '')
+            + fl('ln', W('chainkey'), '<input class="field" id="ln" name="lnum" inputmode="numeric" value="' + esc(l.num) + '"' + (l.fixed ? ' disabled' : '') + '>', l.fixed ? '' : Tx('SayAWholeNumberAListIsKeptInItsOrder4wyd', "A whole number. A list is kept in its order.")) + '</fieldset>')
           + dpHtml(ed.profile)
           + dlgEnd(W('ApplyChanges'), false, pic('ApplyChanges', 'check')),
           { save: 'user', id: u.id, link: l ? l.id : '', was: u.handle });
@@ -1751,44 +1764,42 @@
         return win;
       }
       if (does === 'unlink') return dialog(entry.name, coverIcon(entry.cover, LACKS.unlink),
-        '<p class="say">This voids the link' + (c.user ? ' with <b>@' + esc(c.user) + '</b>' : c.post ? ' with <b>#' + esc(c.post) + '</b>' : '') + '. What it joined stays, and the ledger keeps the record.</p>' + dlgEnd(entry.name, true),
+        '<p class="say">' + Hx('SayThisVoidsTheLinkWhatItJoinedStaysAndTheLedge6bqt', "This voids the link{}. What it joined stays, and the ledger keeps the record.", (c.user ? ' ' + Hx('SayWith1333', "with {}", '<b>@' + esc(c.user) + '</b>') : c.post ? ' ' + Hx('SayWith1333', "with {}", '<b>#' + esc(c.post) + '</b>') : '')) + '</p>' + dlgEnd(entry.name, true),
         { save: 'unlink', id: c.link });
       const user = does === 'removeUser', r = await get('/api/manage/removal?' + (user ? 'user=' + encodeURIComponent(c.user) : 'post=' + encodeURIComponent(c.post)));
-      if (!r) return toast((user ? '@' + c.user : '#' + c.post) + ' is already gone');
+      if (!r) return toast(Tx('SayIsAlreadyGone81f1', "{} is already gone", (user ? '@' + c.user : '#' + c.post)));
       if (!r.may) return dialog(entry.name, coverIcon(entry.cover, LACKS[does]), '<p class="say">' + esc(r.why) + '.</p>' + dlgEnd(''), {});
       return dialog(entry.name, coverIcon(entry.cover, LACKS[does]),
-        '<p class="say">This removes <b>' + esc(r.name) + '</b>' + (r.links ? ' and voids the ' + n(r.links) + (r.links === 1 ? ' link' : ' links') + ' it has' + (user ? ': its place above and under other users, and what ties it to posts' : ': what leads to it, what it leads to, and its views') : '')
-        + '. The site stops showing it. The ledger keeps the record, so nothing here can be taken back with a press.</p>'
-        + (r.typed ? fl('rc', 'Type ' + r.name + ' to go on', '<input class="field" id="rc" name="confirm" autocomplete="off" autocapitalize="off" spellcheck="false">') : '')
+        '<p class="say">' + Hx('SayThisRemovesTheSiteStopsShowingItTheLedgerKee5j9q', "This removes {}. The site stops showing it. The ledger keeps the record, so nothing here can be taken back with a press.", '<b>' + esc(r.name) + '</b>' + (r.links ? ' ' + Hx('SayAndVoidsTheItHas58m3', "and voids the {} it has", '' + n(r.links) + (r.links === 1 ? ' ' + Hx('SayLink38k7', "link") : ' ' + Hx('SayLinks2zy6', "links"))) + (user ? Hx('SayItsPlaceAboveAndUnderOtherUsersAndWhatTiesIt1thw', ": its place above and under other users, and what ties it to posts") : Hx('SayWhatLeadsToItWhatItLeadsToAndItsViews8v4n', ": what leads to it, what it leads to, and its views")) : '')) + '</p>'
+        + (r.typed ? fl('rc', Tx('SayTypeToGoOn7ja6', "Type {} to go on", r.name), '<input class="field" id="rc" name="confirm" autocomplete="off" autocapitalize="off" spellcheck="false">') : '')
         + dlgEnd(entry.name, true), { save: user ? 'removeUser' : 'removePost', id: r.id, name: r.name });
     } catch (e) { toast(e.message); }
   }
   // The whole tree of a post in one view: every post it leads to, nested as the author ordered them. A post reached from two
   // places sits under the first and is named again where it is reached once more. A press on a post opens it.
   async function treeMap(entry, tag) {
-    const d = dialog(entry.name, coverIcon(entry.cover, LACKS.treeMap), '<p class="say dim">Reading the tree…</p>' + dlgEnd(''), {});
+    const d = dialog(entry.name, coverIcon(entry.cover, LACKS.treeMap), '<p class="say dim">' + Hx('SayReadingTheTree0b5u', "Reading the tree…") + '</p>' + dlgEnd(''), {});
     d.classList.add('wide');
     const t = await get('/api/tree/' + encodeURIComponent(tag));
     if (!d.open) return;
-    if (!t) { d.querySelector('.say').textContent = '#' + tag + ' no longer exists.'; return; }
+    if (!t) { d.querySelector('.say').textContent = Tx('SayNoLongerExists83fo', "#{} no longer exists.", tag); return; }
     const kids = new Map(), deepest = Math.max(0, ...t.posts.map(p => p.depth));
     for (const p of t.posts) { const k = p.parent || ''; if (!kids.has(k)) kids.set(k, []); kids.get(k).push(p); }
     const node = p => {
       const under = kids.get(p.hashtag) || [], again = (p.next || []).filter(h => !under.some(u => u.hashtag === h));
       const ch = p.choose, st = p.steps, cs = p.choices;
       const row = '<span class="tn' + (ch ? ' choose' : '') + '"><a href="/' + esc(p.hashtag) + '" data-tree-go>' + (p.closed ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</a>'
-        + (ch ? '<span class="tchoose" title="' + esc(ch.kind === 'multi' ? 'The reader takes any or all of what follows' : 'The reader takes one of what follows') + '">' + coverIcon(ch.cover, 'code-branch') + ' ' + esc(ch.name || ch.handle) + '</span>' : '')
-        + '<span class="dim">#' + esc(p.hashtag) + (p.limited && !p.closed ? ' · Limited' : '')
-        + (under.length && st ? ' · ' + span(st[0], st[1]) + (st[1] === 1 ? ' idea' : ' ideas') + (cs && cs[1] ? ', ' + span(cs[0], cs[1]) + (cs[1] === 1 ? ' choice' : ' choices') : '') : '') + '</span></span>';
-      const rest = again.map(h => '<li class="again"><a href="/' + esc(h) + '" data-tree-go>' + icon('redo') + ' #' + esc(h) + '</a><span class="dim"> also reached from here</span></li>').join('');
+        + (ch ? '<span class="tchoose" title="' + esc(ch.kind === 'multi' ? Tx('SayTheReaderTakesAnyOrAllOfWhatFollows', "The reader takes any or all of what follows") : Tx('SayTheReaderTakesOneOfWhatFollows', "The reader takes one of what follows")) + '">' + coverIcon(ch.cover, 'code-branch') + ' ' + esc(ch.name || ch.handle) + '</span>' : '')
+        + '<span class="dim">#' + esc(p.hashtag) + (p.limited && !p.closed ? ' ' + Hx('SayLimited02lo', "· Limited") : '')
+        + (under.length && st ? ' · ' + span(st[0], st[1]) + (st[1] === 1 ? ' ' + Hx('SayIdea6ole', "idea") : ' ' + Hx('SayIdeas3rh0', "ideas")) + (cs && cs[1] ? ', ' + span(cs[0], cs[1]) + (cs[1] === 1 ? ' ' + Hx('SayChoice4ead', "choice") : ' ' + Hx('SayChoices7624', "choices")) : '') : '') + '</span></span>';
+      const rest = again.map(h => '<li class="again"><a href="/' + esc(h) + '" data-tree-go>' + icon('redo') + ' #' + esc(h) + '</a><span class="dim"> ' + Hx('SayAlsoReachedFromHere26lg', "also reached from here") + '</span></li>').join('');
       return '<li>' + (under.length || rest ? '<details open><summary>' + row + '</summary><ul>' + under.map(node).join('') + rest + '</ul></details>' : '<span class="leaf">' + row + '</span>') + '</li>';
     };
     const root = (kids.get('') || [])[0];
     d.querySelector('form').innerHTML = '<h2>' + coverIcon(entry.cover, LACKS.treeMap) + '<span>' + esc(entry.name) + '</span></h2>'
-      + '<p class="say">' + n(t.count) + (t.count === 1 ? ' post' : ' posts') + ', ' + (deepest + 1) + (deepest ? ' levels' : ' level') + ' deep, starting at <b>#' + esc(t.root) + '</b>.'
-      + (t.steps ? ' A reader goes through ' + (t.steps[0] === t.steps[1] ? n(t.steps[0]) : 'at least ' + n(t.steps[0]) + ' and at most ' + n(t.steps[1])) + (t.steps[1] === 1 ? ' post' : ' posts')
-        + (t.choices && t.choices[1] ? ' and makes ' + (t.choices[0] === t.choices[1] ? n(t.choices[0]) : n(t.choices[0]) + ' to ' + n(t.choices[1])) + (t.choices[1] === 1 ? ' choice' : ' choices') + ', at the posts marked with what they choose by' : '') + '.' : '') + (t.more ? ' Only the first ' + n(t.count) + ' are shown.' : '') + '</p>'
-      + '<p class="treebtns"><button type="button" class="btn line small" data-tree-all="1">Open all</button><button type="button" class="btn line small" data-tree-all="0">Close all</button></p>'
+      + '<p class="say">' + Hx('SayDeepStartingAt28xb', "{}, {} deep, starting at {}.", '' + n(t.count) + (t.count === 1 ? ' ' + Hx('SayPost90sz', "post") : ' ' + Hx('SayPosts0hxy', "posts")), '' + (deepest + 1) + (deepest ? ' ' + Hx('SayLevels8jb1', "levels") : ' ' + Hx('SayLevel5bp8', "level")), '<b>#' + esc(t.root) + '</b>')
+      + (t.steps ? ' ' + Hx('SayAReaderGoesThrough8ah2', "A reader goes through {}.", '' + (t.steps[0] === t.steps[1] ? n(t.steps[0]) : Hx('SayAtLeastAndAtMost8von', "at least {} and at most {}", (n(t.steps[0])), (n(t.steps[1])))) + (t.steps[1] === 1 ? ' ' + Hx('SayPost90sz', "post") : ' ' + Hx('SayPosts0hxy', "posts")) + (t.choices && t.choices[1] ? ' ' + Hx('SayAndMakesAtThePostsMarkedWithWhatTheyChooseBy2pob', "and makes {}, at the posts marked with what they choose by", '' + (t.choices[0] === t.choices[1] ? n(t.choices[0]) : Hx('SayTo22du', "{} to {}", (n(t.choices[0])), (n(t.choices[1])))) + (t.choices[1] === 1 ? ' ' + Hx('SayChoice4ead', "choice") : ' ' + Hx('SayChoices7624', "choices"))) : '')) : '') + (t.more ? ' ' + Hx('SayOnlyTheFirstAreShown13ki', "Only the first {} are shown.", n(t.count)) : '') + '</p>'
+      + '<p class="treebtns"><button type="button" class="btn line small" data-tree-all="1">' + Hx('SayOpenAll', "Open all") + '</button><button type="button" class="btn line small" data-tree-all="0">' + Hx('SayCloseAll', "Close all") + '</button></p>'
       + '<ul class="tree" role="tree">' + (root ? node(root) : '') + '</ul>' + dlgEnd('');
   }
   document.addEventListener('click', e => {
@@ -1811,12 +1822,12 @@
   function appAsk(x) {
     ain = { turn: 0, got: {} };
     const either = x.inputs === 'post|user', kinds = either ? ['any'] : [...new Set(x.inputs.split(' '))];
-    const label = k => k === 'any' ? 'A post or a user' : k === 'post' ? 'A post' : 'A user', hint = k => k === 'any' ? 'Type a title, a #hashtag, a name or an @handle' : k === 'post' ? 'Type its title or its #hashtag' : 'Type a name or an @handle';
+    const label = k => k === 'any' ? Tx('SayAPostOrAUser', "A post or a user") : k === 'post' ? Tx('SayAPost', "A post") : Tx('SayAUser', "A user"), hint = k => k === 'any' ? Tx('SayTypeATitleAHashtagANameOrAnHandle87j5', "Type a title, a #hashtag, a name or an @handle") : k === 'post' ? Tx('SayTypeItsTitleOrItsHashtag7pxs', "Type its title or its #hashtag") : Tx('SayTypeANameOrAnHandle5p3b', "Type a name or an @handle");
     const d = dialog(x.name, coverIcon(x.cover, 'cube'), '<p class="say">' + esc(x.about || '') + '</p>'
       + kinds.map(k => '<div class="ainf" data-aink="' + k + '">' + fl('ain_' + k, label(k), '<input class="field" id="ain_' + k + '" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + esc(hint(k)) + '" data-ainq="' + k + '">')
         + '<div class="ainres" role="listbox" aria-label="' + esc(label(k)) + '"></div></div>').join('')
-      + (x.ai ? '<p class="hint">Your question opens as a reply to that post, with @' + esc(x.handle) + ' referenced. <a class="u" href="/@' + esc(x.handle) + '" data-ainprofile>Connect or manage @' + esc(x.handle) + '</a></p>' : '')
-      + dlgEnd('Open ' + x.name), { appin: x.handle });
+      + (x.ai ? '<p class="hint">' + Hx('SayYourQuestionOpensAsAReplyToThatPostWithRefer9hoa', "Your question opens as a reply to that post, with @{} referenced.", esc(x.handle)) + ' <a class="u" href="/@' + esc(x.handle) + '" data-ainprofile>' + Hx('SayConnectOrManage17gi', "Connect or manage @{}", esc(x.handle)) + '</a></p>' : '')
+      + dlgEnd(Tx('SayOpen3uj6', "Open {}", x.name)), { appin: x.handle });
     d.querySelector('button[type=submit]').disabled = true;
   }
   const ainRow = (kind, x) => kind === 'user' ? '<button type="button" role="option" data-ainpick="user" data-v="' + esc(x.handle) + '" data-n="' + esc(x.name || x.handle) + '">' + avatar(x) + '<span><b>' + esc(x.name || x.handle) + '</b><small>@' + esc(x.handle) + '</small></span></button>'
@@ -1829,7 +1840,7 @@
     let r = null; try { r = await get('/api/search?q=' + encodeURIComponent(text)); } catch (err) { /* nothing found */ }
     if (mine !== ain.turn || !res.isConnected) return;
     const users = k === 'post' ? [] : ((r && r.users) || []).slice(0, 5), posts = k === 'user' ? [] : ((r && r.posts) || []).slice(0, 5);
-    res.innerHTML = users.map(u => ainRow('user', u)).join('') + posts.map(p => ainRow('post', p)).join('') || '<p class="dim">Nothing by that name.</p>';
+    res.innerHTML = users.map(u => ainRow('user', u)).join('') + posts.map(p => ainRow('post', p)).join('') || '<p class="dim">' + Hx('SayNothingByThatName5h6z', "Nothing by that name.") + '</p>';
   });
   function ainReady() {
     const f = document.querySelector('#dlg form[data-appin]'); if (!f) return;
@@ -1862,10 +1873,10 @@
      emoji from the full set, a sample icon to learn the form from, and a photo, which is sent, becomes a user of its own
      (or is found, if the ledger has that file already) and is referenced here as @thatUser. */
   const cvUrls = new Map();                                  // "@handle" → the picture it stands for, as far as this page has learned
-  const coverField = (id, u, pictures) => fl(id, W('usercover'), '<span class="coverin"><span class="cvp" id="' + id + '_p">' + avatar(u) + '</span><input class="field" id="' + id + '" name="cover" data-cover value="' + esc(u.coverRef || u.cover || '') + '" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="An emoji, an icon, a photo"></span>')
-    + '<div class="cvset" data-for="' + id + '"><div class="cvtools"><button type="button" class="btn line small" data-cv="emoji" aria-expanded="false">😀 Emoji</button><button type="button" class="btn line small" data-cv="icon">🦄 Icon</button>'
+  const coverField = (id, u, pictures) => fl(id, W('usercover'), '<span class="coverin"><span class="cvp" id="' + id + '_p">' + avatar(u) + '</span><input class="field" id="' + id + '" name="cover" data-cover value="' + esc(u.coverRef || u.cover || '') + '" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + Hx('SayAnEmojiAnIconAPhoto9zwx', "An emoji, an icon, a photo") + '"></span>')
+    + '<div class="cvset" data-for="' + id + '"><div class="cvtools"><button type="button" class="btn line small" data-cv="emoji" aria-expanded="false">' + Hx('SayEmoji6te8', "😀 Emoji") + '</button><button type="button" class="btn line small" data-cv="icon">' + Hx('SayIcon1b4t', "🦄 Icon") + '</button>'
     + (ME && SITE.uploads ? '<button type="button" class="btn line small" data-cv="upload">' + pic('FileUpload', 'image') + ' ' + esc(W('FileUpload')) + '</button><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden data-cvfile>' : '') + '</div>'
-    + '<p class="cvsay" role="status" aria-live="polite">' + (pictures ? 'Or type one: an emoji, icon classes, @ and the handle of a photo, or the https address of an image.' : 'Or type one: an emoji, icon classes, or @ and the handle of a photo.') + '</p><div class="cvemo" hidden></div></div>';
+    + '<p class="cvsay" role="status" aria-live="polite">' + (pictures ? Hx('SayOrTypeOneAnEmojiIconClassesAndTheHandleOfAPh8buu', "Or type one: an emoji, icon classes, @ and the handle of a photo, or the https address of an image.") : Hx('SayOrTypeOneAnEmojiIconClassesOrAndTheHandleOfA1bhg', "Or type one: an emoji, icon classes, or @ and the handle of a photo.")) + '</p><div class="cvemo" hidden></div></div>';
   async function coverShow(input) {                          // draw what the line stands for, beside it
     const box = $(input.id + '_p'); if (!box) return;
     const v = input.value.trim(), name = ((input.form && input.form.elements.name) || {}).value || '?', low = v.toLowerCase();
@@ -1879,23 +1890,23 @@
   function cvEmoList(box, query) {
     const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean), hits = [];
     for (const g of EMO.data) for (const e of g.e) { if (!words.length || words.every(w => (e[1] + ' ' + e[2]).includes(w))) hits.push(e); if (hits.length >= 240) break; }
-    box.querySelector('.cvgrid').innerHTML = hits.length ? hits.map(emoBtn).join('') : '<p class="dim">No emoji is called that.</p>';
+    box.querySelector('.cvgrid').innerHTML = hits.length ? hits.map(emoBtn).join('') : '<p class="dim">' + Hx('SayNoEmojiIsCalledThat066a', "No emoji is called that.") + '</p>';
   }
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-cv]'), set = e.target.closest('.cvset'); if (!set) return;
     const input = $(set.dataset.for), emo = set.querySelector('.cvemo'), say = t => { set.querySelector('.cvsay').innerHTML = t; };
     const pick = e.target.closest('.cvemo [data-e]');
-    if (pick) { e.preventDefault(); emo.hidden = true; set.querySelector('[data-cv=emoji]').setAttribute('aria-expanded', 'false'); coverSet(input, pick.dataset.e, 'An emoji is the picture as it is.'); return input.focus(); }
+    if (pick) { e.preventDefault(); emo.hidden = true; set.querySelector('[data-cv=emoji]').setAttribute('aria-expanded', 'false'); coverSet(input, pick.dataset.e, Tx('SayAnEmojiIsThePictureAsItIs8ncx', "An emoji is the picture as it is.")); return input.focus(); }
     if (!b) return;
     e.preventDefault();
     if (b.dataset.cv === 'emoji') {
       if (!emo.hidden) { emo.hidden = true; return b.setAttribute('aria-expanded', 'false'); }
       emo.hidden = false; b.setAttribute('aria-expanded', 'true');
-      if (!EMO.data) { emo.innerHTML = '<p class="dim">Loading…</p>'; try { EMO.data = await (await fetch('/emoji.json')).json(); } catch (err) { emo.innerHTML = '<p class="warn">The emojis did not load. Try again</p>'; return; } }
-      emo.innerHTML = '<input class="field" type="search" data-cvq placeholder="Search emojis" aria-label="Search emojis" autocomplete="off"><div class="emogrid cvgrid"></div>';
+      if (!EMO.data) { emo.innerHTML = '<p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p>'; try { EMO.data = await (await fetch('/emoji.json')).json(); } catch (err) { emo.innerHTML = '<p class="warn">' + Hx('SayTheEmojisDidNotLoadTryAgain8908', "The emojis did not load. Try again") + '</p>'; return; } }
+      emo.innerHTML = '<input class="field" type="search" data-cvq placeholder="' + Hx('SaySearchEmojis', "Search emojis") + '" aria-label="' + Hx('SaySearchEmojis', "Search emojis") + '" autocomplete="off"><div class="emogrid cvgrid"></div>';
       cvEmoList(emo, ''); emo.querySelector('[data-cvq]').focus();
     } else if (b.dataset.cv === 'icon') {
-      coverSet(input, 'far fa-unicorn', 'A Font Awesome icon is written as a style and a name: <code>far</code> (regular; also <code>fas</code> solid, <code>fal</code> light, <code>fad</code> duotone), then <code>fa-</code> and the icon. Change <code>unicorn</code> to any name from <a href="https://fontawesome.com/search" target="_blank" rel="noopener">fontawesome.com</a>.' + (kit ? '' : ' The icon set has not loaded here, so the preview shows a letter.'));
+      coverSet(input, 'far fa-unicorn', Mx('SayAFontAwesomeIconIsWrittenAsAStyleAndANameFar9l21', "A Font Awesome icon is written as a style and a name: <code>far</code> (regular; also <code>fas</code> solid, <code>fal</code> light, <code>fad</code> duotone), then <code>fa-</code> and the icon. Change <code>unicorn</code> to any name from {}fontawesome.com{}.", '<a href="https://fontawesome.com/search" target="_blank" rel="noopener">', '</a>') + (kit ? '' : ' ' + Hx('SayTheIconSetHasNotLoadedHereSoThePreviewShowsA5ayr', "The icon set has not loaded here, so the preview shows a letter.")));
       input.focus(); input.setSelectionRange(7, input.value.length);
     } else if (b.dataset.cv === 'upload') set.querySelector('[data-cvfile]').click();
   });
@@ -1903,13 +1914,13 @@
     if (!e.target.matches('[data-cvfile]') || !e.target.files.length) return;
     const set = e.target.closest('.cvset'), input = $(set.dataset.for), f = e.target.files[0], lim = SITE.uploads, say = t => { set.querySelector('.cvsay').textContent = t; };
     e.target.value = '';
-    if (!lim || !/^image\//.test(f.type)) return say('A cover is a photo: JPEG, PNG, WebP or GIF.');
+    if (!lim || !/^image\//.test(f.type)) return say(Tx('SayACoverIsAPhotoJPEGPNGWebPOrGIF6zwl', "A cover is a photo: JPEG, PNG, WebP or GIF."));
     say('Preparing…'); const blob = await smaller(f);
-    if (blob.size > lim.photo) return say('That photo is too large: up to ' + sizeOf(lim.photo));
-    const r = await sendFile(blob, part => say('Sending: ' + Math.round(part * 100) + '%'));
-    if (!r.ok) return say(r.error || 'That did not work. Try again');
+    if (blob.size > lim.photo) return say(Tx('SayThatPhotoIsTooLargeUpTo1c1e', "That photo is too large: up to {}", sizeOf(lim.photo)));
+    const r = await sendFile(blob, part => say(Tx('SaySending6948', "Sending: {}%", (Math.round(part * 100)))));
+    if (!r.ok) return say(r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
     cvUrls.set(('@' + r.handle).toLowerCase(), r.url);
-    coverSet(input, '@' + r.handle, (r.created ? 'The photo is now the user <b>@' + esc(r.handle) + '</b>' : 'The ledger had this photo already, as <b>@' + esc(r.handle) + '</b>') + ', and the cover references it.');
+    coverSet(input, '@' + r.handle, Tx('SayAndTheCoverReferencesIt1hoy', "{}, and the cover references it.", (r.created ? Hx('SayThePhotoIsNowTheUser08ol', "The photo is now the user {}", '<b>@' + esc(r.handle) + '</b>') : Hx('SayTheLedgerHadThisPhotoAlreadyAs6k9f', "The ledger had this photo already, as {}", '<b>@' + esc(r.handle) + '</b>'))));
   });
   document.addEventListener('input', e => {
     if (e.target.matches('[data-cvq]')) return cvEmoList(e.target.closest('.cvemo'), e.target.value);
@@ -1961,7 +1972,7 @@
     }
     if (cover && (!cover.value.trim() || cover.dataset.auto === '1' || cover.value === 'far fa-folder-open' && !cover.dataset.mine)) {
       const pic = await pictureFor(name);
-      if (pic && nameBox.value.trim() === name) { cover.dataset.auto = '1'; coverSet(cover, pic, 'Suggested from the name: ' + (pic.startsWith('far ') ? 'the icon <code>' + esc(pic) + '</code>' : 'the emoji ' + esc(pic)) + '. Choose another if you like.'); }
+      if (pic && nameBox.value.trim() === name) { cover.dataset.auto = '1'; coverSet(cover, pic, Tx('SaySuggestedFromTheNameChooseAnotherIfYouLike7ve4', "Suggested from the name: {}. Choose another if you like.", (pic.startsWith('far ') ? Hx('SayTheIcon10dx', "the icon {}", '<code>' + esc(pic) + '</code>') : 'the emoji ' + esc(pic)))); }
     }
   }
   document.addEventListener('change', e => { const t = e.target; if (t.form && (t.id === 'nu_name' || t.id === 'jname')) fromName(t); });
@@ -1984,7 +1995,7 @@
       let r = null; try { r = await get('/api/names?kind=users&q=' + encodeURIComponent(v)); } catch (err) { return; }
       if (mine !== hTurn || !r) return;
       out.className = 'hsay ' + (!r.valid ? 'no' : r.users.taken ? 'no' : 'yes');
-      out.textContent = !r.valid ? r.why : r.users.taken ? '@' + r.users.taken.handle + ' is taken' + (r.users.taken.name ? ', by ' + r.users.taken.name : '') : '@' + r.name + ' is available';
+      out.textContent = !r.valid ? r.why : r.users.taken ? Tx('SayIsTaken0p99', "@{} is taken", r.users.taken.handle) + (r.users.taken.name ? Tx('SayBy8cx2', ", by {}", r.users.taken.name) : '') : Tx('SayIsAvailable4inf', "@{} is available", r.name);
     }, 140);
   });
   document.addEventListener('submit', async e => {
@@ -1997,20 +2008,20 @@
     try {
       if (kind === 'newworkspace') {
         const r = await post('/api/tasks/workspace', { name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio') });
-        if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || 'That did not work. Try again'); }
-        $('dlg').close(); toast('New ' + W('workspace').toLowerCase(), '/@' + r.handle, '@' + r.handle); return go(urlOf('tasks') + '?ws=' + encodeURIComponent(r.handle));
+        if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
+        $('dlg').close(); toast(Tx('SayNew7rbo', "New {}", (W('workspace').toLowerCase())), '/@' + r.handle, '@' + r.handle); return go(urlOf('tasks') + '?ws=' + encodeURIComponent(r.handle));
       }
       if (kind === 'newuser') {
         const r = await post('/api/manage/user', { name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio'), under: form.dataset.of ? { of: form.dataset.of, side: form.dataset.side } : null });
-        if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || 'That did not work. Try again'); }
+        if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
         $('dlg').close(); render(); toast(W('NewSource'), '/@' + r.handle, '@' + r.handle); return;
       }
-      if (kind === 'bulk') { const r = await bulkSend(form, d); if (!r.ok) { btn.disabled = false; sayIn(form, r.error || 'That did not work. Try again'); } return; }
+      if (kind === 'bulk') { const r = await bulkSend(form, d); if (!r.ok) { btn.disabled = false; sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); } return; }
       if (kind === 'report') {
         const r = await post('/api/report', { post: form.dataset.post, user: form.dataset.user, reason: d.get('reason') });
-        if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || 'That did not work. Try again'); }
+        if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
         $('dlg').close();
-        return toast('Reported ' + r.reported + ' to the moderators');
+        return toast(Tx('SayReportedToTheModerators23f5', "Reported {} to the moderators", r.reported));
       }
       const body = kind === 'user' ? { handle: d.get('handle'), name: d.get('name'), cover: d.get('cover'), bio: d.get('bio'),
           ...(form.dataset.link ? { link: { id: form.dataset.link, type: d.get('ltype'), value: d.get('lvalue'), num: d.get('lnum') } } : {}) }
@@ -2023,20 +2034,20 @@
         if (!(await sure(r.ask.join(' · '), W('Unlink')))) { btn.disabled = false; return; }
         r = await post('/api/manage/user/' + form.dataset.id, { ...body, profile: { ...changed, sure: true } });
       }
-      if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || 'That did not work. Try again'); }
+      if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
       $('dlg').close();
       const [name, arg] = route();
       if (kind === 'user') {
-        toast(r.chains ? W('Updated') : 'Nothing was changed');
+        toast(r.chains ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed"));
         if (ME && ME.id === r.id) { const me = await ask('/api/me'); if (me) ME = me.user || null; chrome(name); }
         if (name === 'user' && String(arg).toLowerCase() === String(form.dataset.was).toLowerCase() && r.handle !== form.dataset.was) history.replaceState(null, '', '/@' + r.handle + location.search);
         return render();
       }
-      toast(kind === 'unlink' ? W('Updated') : r.name + ' was removed');
+      toast(kind === 'unlink' ? W('Updated') : Tx('SayWasRemoved6f33', "{} was removed", r.name));
       // the page of what was just removed has nothing left to show: go back to where the reader came from, or home
       if ((kind === 'removeUser' && name === 'user' && '@' + String(arg).toLowerCase() === String(r.name).toLowerCase()) || (kind === 'removePost' && name === 'post' && '#' + String(arg).toLowerCase() === String(r.name).toLowerCase())) return go(views.backHref || '/');
       render();
-    } catch (err) { btn.disabled = false; sayIn(form, 'That did not reach the server. Try again'); }
+    } catch (err) { btn.disabled = false; sayIn(form, Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
   });
 
   /* ---------- a user's dynamic profile, in the editor ----------
@@ -2107,11 +2118,11 @@
     document.body.classList.toggle('selecting', sel.on);
     for (const el of document.querySelectorAll(PICKABLE)) { const p = pickOf(el); el.classList.toggle('picked', sel.on && !!p && sel.items.has(p.key)); }
     const count = sel.items.size;
-    bar.innerHTML = !sel.on ? '<button type="button" class="btn line small" data-sel="on">' + icon('check') + 'Select</button>'
-      : '<b aria-live="polite">' + n(count) + ' selected</b><button type="button" class="btn line small" data-sel="all">All on this page</button>'
-        + '<select class="field" id="selact" aria-label="What to do with the selected"' + (count ? '' : ' disabled') + '><option value="">' + (count ? 'Choose what to do…' : 'Pick rows first') + '</option>'
+    bar.innerHTML = !sel.on ? '<button type="button" class="btn line small" data-sel="on">' + icon('check') + Hx('SaySelect', "Select") + '</button>'
+      : '<b aria-live="polite">' + Hx('SaySelected4dip', "{} selected", n(count)) + '</b><button type="button" class="btn line small" data-sel="all">' + Hx('SayAllOnThisPage', "All on this page") + '</button>'
+        + '<select class="field" id="selact" aria-label="' + Hx('SayWhatToDoWithTheSelected', "What to do with the selected") + '"' + (count ? '' : ' disabled') + '><option value="">' + (count ? Hx('SayChooseWhatToDo075y', "Choose what to do…") : Hx('SayPickRowsFirst', "Pick rows first")) + '</option>'
         + bulkOf().map(a => '<option value="' + a.id + '">' + esc(a.name) + '</option>').join('') + '</select>'
-        + '<button type="button" class="btn small" data-sel="off">Done</button>';
+        + '<button type="button" class="btn small" data-sel="off">' + Hx('SayDone', "Done") + '</button>';
   }
   const selStop = () => { sel.on = false; sel.kind = ''; sel.items.clear(); selBar(); };
   document.addEventListener('click', e => {
@@ -2128,12 +2139,12 @@
     if (!row) return;
     e.preventDefault(); e.stopPropagation();                // while picking, a press on a row picks it and goes nowhere
     if (!p) return;
-    if (sel.kind && sel.kind !== p.kind) return toast('Pick ' + sel.kind + ' only, or press Done and start again');
-    if (sel.items.has(p.key)) sel.items.delete(p.key); else { if (sel.items.size >= ((LEDGER.menus || {}).many || 200)) return toast('That is the most for one go'); sel.items.set(p.key, p); }
+    if (sel.kind && sel.kind !== p.kind) return toast(Tx('SayPickOnlyOrPressDoneAndStartAgain3bsd', "Pick {} only, or press Done and start again", sel.kind));
+    if (sel.items.has(p.key)) sel.items.delete(p.key); else { if (sel.items.size >= ((LEDGER.menus || {}).many || 200)) return toast(Tx('SayThatIsTheMostForOneGo', "That is the most for one go")); sel.items.set(p.key, p); }
     if (!sel.items.size) sel.kind = ''; else sel.kind = p.kind;
     selBar();
   }, true);
-  const ASK = { user: ['@handle', '@handle of the user'], text: ['Text', 'The text to add'], find: ['Find', 'The text to look for'], with: ['Replace with', 'What to put in its place'], cover: [W('usercover'), 'An emoji, an icon such as far fa-user, or the https address of an image'] };
+  const ASK = { user: ['@handle', '@handle of the user'], text: [Tx('SayText', "Text"), Tx('SayTheTextToAdd', "The text to add")], find: [Tx('SayFind', "Find"), Tx('SayTheTextToLookFor', "The text to look for")], with: [Tx('SayReplaceWith', "Replace with"), Tx('SayWhatToPutInItsPlace', "What to put in its place")], cover: [W('usercover'), 'An emoji, an icon such as far fa-user, or the https address of an image'] };
   document.addEventListener('change', e => {
     if (e.target.id !== 'selact' || !e.target.value) return;
     const a = bulkOf().find(x => String(x.id) === e.target.value), count = sel.items.size;
@@ -2141,9 +2152,9 @@
     if (!a || !count) return;
     const removes = /^remove/.test(a.does), what = a.does === 'unlink' ? 'links' : sel.kind;
     dialog(a.name, coverIcon('', removes ? 'times' : 'check'),
-      '<p class="say">' + esc(a.name) + ' on <b>' + n(count) + ' ' + (count === 1 ? what.slice(0, -1) : what) + '</b>.' + (removes ? ' Each is removed by the same rules as one at a time; the ledger keeps the record, and nothing here is taken back with a press.' : a.does === 'unlink' ? ' Each link is voided; what it joined stays.' : ' Each is changed by the same rules as one at a time.') + '</p>'
+      '<p class="say">' + Hx('SayOn412i', "{} on {}.", esc(a.name), '<b>' + n(count) + ' ' + (count === 1 ? what.slice(0, -1) : what) + '</b>') + (removes ? ' ' + Hx('SayEachIsRemovedByTheSameRulesAsOneAtATimeTheLe1pjf', "Each is removed by the same rules as one at a time; the ledger keeps the record, and nothing here is taken back with a press.") : a.does === 'unlink' ? ' ' + Hx('SayEachLinkIsVoidedWhatItJoinedStays0n7i', "Each link is voided; what it joined stays.") : ' ' + Hx('SayEachIsChangedByTheSameRulesAsOneAtATime6223', "Each is changed by the same rules as one at a time.")) + '</p>'
       + a.ask.map(k => fl('bk_' + k, ASK[k][0], '<input class="field" id="bk_' + k + '" name="' + k + '" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false">', esc(ASK[k][1]))).join('')
-      + (removes ? fl('bk_confirm', 'Type ' + count + ' to go on', '<input class="field" id="bk_confirm" name="confirm" inputmode="numeric" autocomplete="off">') : '')
+      + (removes ? fl('bk_confirm', Tx('SayTypeToGoOn7ja6', "Type {} to go on", count), '<input class="field" id="bk_confirm" name="confirm" inputmode="numeric" autocomplete="off">') : '')
       + dlgEnd(a.name, removes || a.does === 'unlink'), { save: 'bulk', action: a.id, links: a.does === 'unlink' ? '1' : '' });
   });
   async function bulkSend(form, d) {
@@ -2152,14 +2163,14 @@
     if (!r.ok) return r;
     const left = r.skipped.length + (r.more || 0);
     selStop();
-    dialog(r.action, coverIcon('', 'check'), '<p class="say"><b>' + n(r.done) + '</b> changed' + (r.same ? ', <b>' + n(r.same) + '</b> already so' : '') + (left ? ', <b>' + n(left) + '</b> left as ' + (left === 1 ? 'it was' : 'they were') : '') + '.</p>'
-      + (r.skipped.length ? '<ul class="left">' + r.skipped.map(x => '<li><b>' + esc(x.name) + '</b> ' + esc(x.why) + '</li>').join('') + (r.more ? '<li>and ' + n(r.more) + ' more</li>' : '') + '</ul>' : '') + dlgEnd(''), {});
+    dialog(r.action, coverIcon('', 'check'), '<p class="say">' + Hx('SayChanged7zwl', "{} changed{}.", '<b>' + n(r.done) + '</b>', '' + (r.same ? Hx('SayAlreadySo50r2', ", {} already so", '<b>' + n(r.same) + '</b>') : '') + (left ? Hx('SayLeftAs8dmf', ", {} left as {}", '<b>' + n(left) + '</b>', (left === 1 ? Hx('SayItWas9ex6', "it was") : Hx('SayTheyWere4xoo', "they were"))) : '')) + '</p>'
+      + (r.skipped.length ? '<ul class="left">' + r.skipped.map(x => '<li><b>' + esc(x.name) + '</b> ' + esc(x.why) + '</li>').join('') + (r.more ? '<li>' + Hx('SayAndMore9k2r', "and {} more", n(r.more)) + '</li>' : '') + '</ul>' : '') + dlgEnd(''), {});
     render();
     return r;
   }
   // Adding to the users above or under a profile (an administrator): "@handle" links a user that exists, a name makes a new one first.
   const adder = u => !u.adds || !ME || !ME.admin ? '' : '<form class="adder" data-adder data-of="' + u.adds.of + '" data-side="' + u.adds.side + '" novalidate>'
-    + '<input class="field" name="who" list="addsug" placeholder="' + esc(W('LinkSource') + ': @handle   ' + W('NewSource') + ': a name') + '" aria-label="' + esc(W('LinkSource') + ', or ' + W('NewSource')) + '" maxlength="233" autocomplete="off" autocapitalize="off" spellcheck="false"><datalist id="addsug"></datalist>'
+    + '<input class="field" name="who" list="addsug" placeholder="' + esc(Tx('SayHandleAName56ey', "{}: @handle   {}: a name", W('LinkSource'), W('NewSource'))) + '" aria-label="' + esc(Tx('SayOr2fex', "{}, or {}", W('LinkSource'), W('NewSource'))) + '" maxlength="233" autocomplete="off" autocapitalize="off" spellcheck="false"><datalist id="addsug"></datalist>'
     + '<select class="field" name="type" aria-label="' + esc(W('chainusertype')) + '">' + u.adds.types.map(t => '<option value="' + t.id + '"' + (t.id === 4230 ? ' selected' : '') + '>' + esc((t.mark ? t.mark + '  ' : '') + t.name) + '</option>').join('') + '</select>'
     + '<input class="field" name="value" placeholder="' + esc(W('chainvalue')) + '" aria-label="' + esc(W('chainvalue')) + '" maxlength="4000" autocomplete="off">'
     + '<button class="btn" type="submit">' + pic('SourceAdd', 'plus') + esc(W('SourceAdd')) + '</button>'
@@ -2179,18 +2190,18 @@
     e.preventDefault();
     const d = new FormData(form), btn = form.querySelector('[type=submit]');
     if (btn.disabled) return;
-    if (!String(d.get('who') || '').trim()) return sayIn(form, 'Type @handle for a user that exists, or a name for a new one');
+    if (!String(d.get('who') || '').trim()) return sayIn(form, Tx('SayTypeHandleForAUserThatExistsOrANameForANewOn2g3h', "Type @handle for a user that exists, or a name for a new one"));
     btn.disabled = true; sayIn(form, '');
     try {
       const r = await post('/api/manage/link', { of: form.dataset.of, side: form.dataset.side, who: d.get('who'), type: d.get('type'), value: d.get('value') });
-      if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || 'That did not work. Try again'); }
+      if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
       toast(r.created ? W('NewSource') + ': @' + r.handle : W('LinkSource') + ': @' + r.handle);
       render();
-    } catch (err) { btn.disabled = false; sayIn(form, 'That did not reach the server. Try again'); }
+    } catch (err) { btn.disabled = false; sayIn(form, Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
   });
 
   // A reply is a post like any other, whose text names the post it answers with the mark of Public Reply ("+#").
-  const replyBox = p => !ME ? '<p class="replyin" id="reply"><a class="at" href="' + urlOf('login') + '">' + esc(W('login')) + '</a> to reply.</p>'
+  const replyBox = p => !ME ? '<p class="replyin" id="reply"><a class="at" href="' + urlOf('login') + '">' + esc(W('login')) + '</a> ' + Hx('SayToReply4fb7', "to reply.") + '</p>'
     : '<form class="reply" id="reply" data-reply="' + esc(p.hashtag) + '">' + avatar(ME) + '<textarea class="field" name="text" rows="1" maxlength="5000" placeholder="' + esc(W('PublicReply')) + '" aria-label="' + esc(W('PublicReply')) + '"></textarea>'
       + '<button class="btn small" type="submit">' + esc(W('PublicReply')) + '</button><p class="err" role="alert" hidden></p></form>';
   document.addEventListener('input', e => { const t = e.target; if (t.matches && t.matches('.reply textarea')) { t.style.height = 'auto'; t.style.height = Math.min(240, t.scrollHeight + 2) + 'px'; } });
@@ -2204,11 +2215,11 @@
     try {
       const mark = ((word('PublicReply') || {}).cover || '').trim();
       const r = await post('/api/posts', { text: text + '\n' + (/^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : '+#') + form.dataset.reply });
-      if (!r.ok) { btn.disabled = false; return say(r.error || 'That did not go through'); }
+      if (!r.ok) { btn.disabled = false; return say(r.error || Tx('SayThatDidNotGoThrough', "That did not go through")); }
       toast(W('PublicReply') + ': #' + r.hashtag);
       history.replaceState(null, '', '/' + form.dataset.reply + '?links=' + encodeURIComponent(H('Quoted')) + '#links');
       render();
-    } catch (err) { btn.disabled = false; say('That did not reach the server. Try again'); }
+    } catch (err) { btn.disabled = false; say(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
   });
 
   /* ---------- the sheet of a post: its members down the side, its columns across the top ---------- */
@@ -2216,8 +2227,8 @@
   const isEmoji = c => !!c && c.length <= 16 && !/[\w<>&\s]/.test(c);
   const HOW = { all: ['went through', 'went through all of'], any: ['went through', 'went through any of'], notAll: ['did not go through', 'did not go through all of'], notAny: ['did not go through', 'went through none of'],
     allU: ['are under', 'are under all of'], anyU: ['are under', 'are under any of'], notAllU: ['are not under', 'are not under all of'], notAnyU: ['are not under', 'are under none of'] };
-  const ruleOf = s => !s.rule.length ? 'Members who went through this post.'
-    : 'Members who ' + s.rule.map(r => HOW[r.how][r.names.length > 1 ? 1 : 0] + ' ' + r.names.map(x => '<a class="at" href="/' + esc(x[0] === '#' ? x.slice(1) : x) + '">' + esc(x) + '</a>').join(', ')).join(', and ') + '.';
+  const ruleOf = s => !s.rule.length ? Tx('SayMembersWhoWentThroughThisPost99ws', "Members who went through this post.")
+    : Tx('SayMembersWho63f4', "Members who {}.", (s.rule.map(r => HOW[r.how][r.names.length > 1 ? 1 : 0] + ' ' + r.names.map(x => '<a class="at" href="/' + esc(x[0] === '#' ? x.slice(1) : x) + '">' + esc(x) + '</a>').join(', ')).join(', and ')));
   const cellText = c => c === undefined ? '' : c === 1 ? '✓' : c.s ? 'sealed' : c.u ? c.u : [c.t, ...(c.c || [])].filter(Boolean).join(' · ');
   function sheetRows(s) {
     if (!sheet.by) return s.rows;
@@ -2236,23 +2247,23 @@
     const th = c => {
       const label = c.kind === 'post' ? c.title : c.name, pic = c.kind === 'post' ? '<code>#</code>' : isEmoji(c.cover) ? esc(c.cover) : ICON_CLASS.test(c.cover || '') && kit ? '<i class="' + c.cover + '" aria-hidden="true"></i>' : '<code>@</code>';
       const total = c.sum !== undefined ? n(c.sum) : n(c.count);
-      return '<th scope="col" data-sort="' + c.key + '" title="' + esc(label) + (c.kind === 'post' ? ' (#' + esc(c.hashtag) + ')' : ' (@' + esc(c.handle) + ')') + ': ' + total + (c.sum !== undefined ? ' in all' : ' of ' + n(s.count)) + '"><span class="ci">' + pic + '</span><span class="cn">' + esc(label) + '</span><b>' + total + '</b>' + arrow(c.key) + '</th>';
+      return '<th scope="col" data-sort="' + c.key + '" title="' + esc(label) + (c.kind === 'post' ? ' (#' + esc(c.hashtag) + ')' : ' (@' + esc(c.handle) + ')') + ': ' + total + (c.sum !== undefined ? ' ' + Hx('SayInAll35n7', "in all") : ' ' + Hx('SayOf8utm', "of {}", n(s.count))) + '"><span class="ci">' + pic + '</span><span class="cn">' + esc(label) + '</span><b>' + total + '</b>' + arrow(c.key) + '</th>';
     };
     const td = (c, col) => {
       if (c === undefined) return '<td></td>';
       if (c === 1) return '<td class="on">' + (col.kind === 'user' && isEmoji(col.cover) ? esc(col.cover) : '✓') + '</td>';
-      if (c.s) return '<td class="dim" title="Sealed: kept on the ledger, and not shown here">' + icon('lock') + '</td>';
+      if (c.s) return '<td class="dim" title="' + Hx('SaySealedKeptOnTheLedgerAndNotShownHere5hos', "Sealed: kept on the ledger, and not shown here") + '">' + icon('lock') + '</td>';
       if (c.u) return '<td><a class="at" href="' + esc(c.u) + '" target="_blank" rel="noopener nofollow" title="' + esc(c.u) + '">' + icon('link') + '</a></td>';
       const text = cellText(c);
       return '<td><span class="tx" title="' + esc(text) + '">' + esc(text) + '</span></td>';
     };
-    return '<div class="sheetbox" id="sheetbox"><table class="sheet' + (sheet.full ? ' full' : '') + '"><thead><tr><th scope="col" class="mem" data-sort="name">' + n(s.count) + (s.count === 1 ? ' member' : ' members') + arrow('name') + '</th>' + s.columns.map(th).join('') + '</tr></thead><tbody>'
+    return '<div class="sheetbox" id="sheetbox"><table class="sheet' + (sheet.full ? ' full' : '') + '"><thead><tr><th scope="col" class="mem" data-sort="name">' + n(s.count) + (s.count === 1 ? ' ' + Hx('SayMember1l2l', "member") : ' ' + Hx('SayMembers4jv2', "members")) + arrow('name') + '</th>' + s.columns.map(th).join('') + '</tr></thead><tbody>'
       + sheetRows(s).map(r => '<tr><th scope="row" class="mem"><a href="/@' + esc(r.handle) + '">' + avatar(r, 's') + '<span>' + esc(r.name) + '</span></a></th>' + s.columns.map(c => td(r.c[c.key], c)).join('') + '</tr>').join('') + '</tbody></table></div>';
   }
   document.addEventListener('click', e => {
     const th = e.target.closest('th[data-sort]'), full = e.target.closest('[data-full]');
     if (!sheet.data || (!th && !full)) return;
-    if (full) { sheet.full = !sheet.full; full.setAttribute('aria-pressed', String(sheet.full)); full.textContent = sheet.full ? 'Shorten answers' : 'Show whole answers'; }
+    if (full) { sheet.full = !sheet.full; full.setAttribute('aria-pressed', String(sheet.full)); full.textContent = sheet.full ? Tx('SayShortenAnswers', "Shorten answers") : Tx('SayShowWholeAnswers', "Show whole answers"); }
     else if (sheet.by === th.dataset.sort) { if (sheet.down) { sheet.by = ''; sheet.down = false; } else sheet.down = true; }         // up, then down, then back to the order of arrival
     else { sheet.by = th.dataset.sort; sheet.down = false; }
     const box = $('sheetbox'), x = box.scrollLeft; box.outerHTML = sheetTable(sheet.data); $('sheetbox').scrollLeft = x;
@@ -2277,11 +2288,11 @@
   const shareOf = (a, of) => !of ? '' : a && a / of < 0.0005 ? '<0.1%' : (100 * (a || 0) / of).toFixed(1) + '%';
   function statsHtml(s) {
     const v = statValues(s), b = key => v[key] === undefined ? '' : '<b data-n="' + key + '">' + n(v[key]) + '</b>';
-    const pc = key => v[key] === undefined || !v.chains ? '' : '<i class="pc" data-pc="' + key + '|chains" title="Of all ' + n(v.chains) + ' ' + esc(W('ideachains')) + ', voids included">' + shareOf(v[key], v.chains) + '</i>';
+    const pc = key => v[key] === undefined || !v.chains ? '' : '<i class="pc" data-pc="' + key + '|chains" title="' + Hx('SayOfAllVoidsIncluded6f98', "Of all {} {}, voids included", n(v.chains), (esc(W('ideachains')))) + '">' + shareOf(v[key], v.chains) + '</i>';
     // a name in the tree opens and closes what it holds (its own page is a press on the number's row below, or in search)
     const named = u => '<span class="nmn"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '>' + esc(u.name) + '</span>';
     const row = (ic, u, key, type) => '<div class="leaf"><a class="st' + (v[key] ? '' : ' zero') + '" href="/@' + esc(u.handle) + '"' + (u.about ? ' title="' + esc(u.about) + '"' : '') + '><span class="ico">' + ic + '</span><span class="nm">' + esc(u.name) + '</span>' + pc(key) + b(key) + '</a>'
-      + (type && ME && ME.admin ? '<a class="stgo" href="' + urlOf('ledger') + '?type=' + type + '" title="Its chains, on ' + esc(W('history')) + '" aria-label="The chains of ' + esc(u.name) + '">' + icon('chevron-right') + '</a>' : '') + '</div>';
+      + (type && ME && ME.admin ? '<a class="stgo" href="' + urlOf('ledger') + '?type=' + type + '" title="' + Hx('SayItsChainsOn0mpi', "Its chains, on {}", (esc(W('history')))) + '" aria-label="' + Hx('SayTheChainsOf9rey', "The chains of {}", esc(u.name)) + '">' + icon('chevron-right') + '</a>' : '') + '</div>';
     const group = (title, key, of, rows) => '<details class="grp"><summary><h3><span>' + title + '</span>' + (key ? pc(key, of) + b(key) : '') + '</h3></summary><div class="kids">' + rows + '</div></details>';
     const kindOf = id => s.kinds.find(k => k.id === id);
     const part = sec => {
@@ -2292,11 +2303,11 @@
         : sec.is === 'links' ? sec.kinds.map(kindOf).map(k => '<details class="kind" data-h="' + esc(k.handle) + '" id="st-k' + k.id + '"><summary><span class="ico">' + coverIcon(k.cover) + '</span><span class="nm">' + named(k) + '</span>' + pc('k_' + k.key, 's_' + sec.id) + b('k_' + k.key) + '</summary>'
           + (k.about ? '<p class="hint pad">' + esc(k.about) + '</p>' : '')
           + '<div class="kids">' + groupsOf(k).map(([g, list], i) => { const rows = list.map(t => row(typeIcon(t), t, 't_' + t.id, t.id)).join(''); return g ? group(esc(g), 'g_' + k.key + '_' + i, 'k_' + k.key, rows) : rows; }).join('') + '</div></details>').join('') : '';
-      const other = sec.other ? '<div class="leaf"><span class="st"><span class="ico">' + icon('ellipsis') + '</span><span class="nm">Other link types</span>' + b('o_' + sec.id) + '</span></div>' : '';
+      const other = sec.other ? '<div class="leaf"><span class="st"><span class="ico">' + icon('ellipsis') + '</span><span class="nm">' + Hx('SayOtherLinkTypes', "Other link types") + '</span>' + b('o_' + sec.id) + '</span></div>' : '';
       return kids ? '<details class="part" data-h="' + esc(sec.handle) + '"' + (sec.is === 'nodes' || sec.is === 'links' ? ' open' : '') + ' id="st-s' + sec.id + '"><summary>' + top + '</summary>' + hint + '<div class="kids">' + kids + other + '</div></details>' : '<div class="part" id="st-s' + sec.id + '">' + top + hint + '</div>';
     };
     return '<div class="stats' + (ME && ME.admin ? ' stadm' : '') + '"><div class="total">' + b('chains') + (s.total ? '<span><span class="pulse"></span><a href="/@' + esc(s.total.handle) + '"' + (s.total.about ? ' title="' + esc(s.total.about) + '"' : '') + '>' + esc(s.total.name) + '</a></span>' : '') + '</div>'
-      + '<nav class="stmap" aria-label="Open or close the tree"><span class="stall"><button type="button" class="btn line small" data-stall="1">Open all</button><button type="button" class="btn line small" data-stall="0">Close all</button></span></nav>'
+      + '<nav class="stmap" aria-label="' + Hx('SayOpenOrCloseTheTree', "Open or close the tree") + '"><span class="stall"><button type="button" class="btn line small" data-stall="1">' + Hx('SayOpenAll', "Open all") + '</button><button type="button" class="btn line small" data-stall="0">' + Hx('SayCloseAll', "Close all") + '</button></span></nav>'
       + s.sections.map(part).join('') + '</div>';
   }
   document.addEventListener('click', e => {
@@ -2772,8 +2783,8 @@
   // A field of a chain as the ledger has it: its name, and its icon. A field the ledger does not list is not shown.
   const lgField = key => lg.fields.find(f => f.key === key), lgName = key => (lgField(key) || {}).name || key;
   const lgTime = us => new Date(Number(String(us).slice(0, -3) || 0));
-  const lgUser = id => { const u = lg.users[id]; return u ? '<a class="at" href="/@' + esc(u[0]) + '">@' + esc(u[0]) + '</a>' : '<span class="gone" title="This user is no longer on the ledger">@' + esc(id) + '</span>'; };
-  const lgPost = id => { const h = lg.posts[id]; return h ? '<a class="tag" href="/' + esc(h) + '">#' + esc(h) + '</a>' : '<span class="gone" title="This post was removed">#' + esc(id) + '</span>'; };
+  const lgUser = id => { const u = lg.users[id]; return u ? '<a class="at" href="/@' + esc(u[0]) + '">@' + esc(u[0]) + '</a>' : '<span class="gone" title="' + Hx('SayThisUserIsNoLongerOnTheLedger', "This user is no longer on the ledger") + '">@' + esc(id) + '</span>'; };
+  const lgPost = id => { const h = lg.posts[id]; return h ? '<a class="tag" href="/' + esc(h) + '">#' + esc(h) + '</a>' : '<span class="gone" title="' + Hx('SayThisPostWasRemoved', "This post was removed") + '">#' + esc(id) + '</span>'; };
   const lgChain = id => '<a class="cid" href="' + urlOf('ledger') + '/' + esc(id) + '">' + esc(id) + '</a>';
   // A user chain holds a handle, a picture, a name and a bio, one to a line.
   const lgProfile = r => { const l = String(r.value || '').split('\n'), u = lg.users[r.ui] || [];
@@ -2794,37 +2805,37 @@
       title = '<span class="tt">' + esc(r.title || String(r.value || '').split('\n')[0]) + '</span>' + lgPost(r.pi);
     } else if (r.is === 'void') {
       badge = '<span class="av sq dark">×</span>';
-      title = '<span class="tt">Voids ' + lgChain(r.voids) + '</span>';
+      title = '<span class="tt">' + Hx('SayVoids0du4', "Voids {}", lgChain(r.voids)) + '</span>';
     } else {
       badge = '<span class="av sq soft">' + (t.mark ? esc(t.mark) : typeIcon({ icon: t.icon }) || esc((t.name || '?').slice(0, 1))) + '</span>';
       sub = r.value || ''; title = lgSlots(r, t);
     }
     const site = (lg.users[r.site] || [])[1] || (lg.users[r.site] || [])[0] || '';
     const facts = [lgUser(r.by), esc(site), '<span title="' + esc(lgName('id')) + '">' + r.id + '</span>'].filter(Boolean).join(' · ');
-    const flags = (r.voidedBy !== null ? '<em class="out" title="Chain ' + esc(r.voidedBy) + ' replaced or removed it">voided</em>' : '')
-      + (r.voids !== null && r.is !== 'void' ? '<em title="It took the place of chain ' + esc(r.voids) + '">replaces ' + esc(r.voids) + '</em>' : '');
+    const flags = (r.voidedBy !== null ? '<em class="out" title="' + Hx('SayChainReplacedOrRemovedIt45p6', "Chain {} replaced or removed it", esc(r.voidedBy)) + '">' + Hx('SayVoided0cqr', "voided") + '</em>' : '')
+      + (r.voids !== null && r.is !== 'void' ? '<em title="' + Hx('SayItTookThePlaceOfChain5yrj', "It took the place of chain {}", esc(r.voids)) + '">' + Hx('SayReplaces69gj', "replaces {}", esc(r.voids)) + '</em>' : '');
     return '<details class="chain' + (alone ? ' one' : '') + '" data-chain="' + r.id + '"' + (opened ? ' open' : '') + '><summary>' + badge + '<div><div class="who"><b>' + title + '</b><span title="' + esc(when.toLocaleString()) + '">' + ago(when) + '</span></div>'
       + '<div class="ctx">' + via({ name: t.name || String(r.type), mark: r.is === 'link' ? t.mark : '' }) + '<span class="dim">' + facts + '</span>' + flags + '</div>'
-      + (r.sealed ? '<div class="val dim">' + icon('lock') + ' Sealed</div>' : r.empty ? '<div class="val dim">Its content was taken down</div>' : sub ? '<div class="val">' + esc(sub) + '</div>' : '')
+      + (r.sealed ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SaySealed', "Sealed") + '</div>' : r.empty ? '<div class="val dim">' + Hx('SayItsContentWasTakenDown', "Its content was taken down") + '</div>' : sub ? '<div class="val">' + esc(sub) + '</div>' : '')
       + '</div></summary><div class="cbody">' + (opened ? chainBody(r, alone) : '') + '</div></details>';
   }
   // Every field of one chain, each under the name the ledger gives it, in the ledger's order. Drawn when the chain is opened.
   function chainBody(r, alone) {
     const t = lg.types[r.type] || { name: '' }, when = lgTime(r.us), utc = when.toISOString().replace(/\.\d+Z$/, '.' + String(r.us).padStart(6, '0').slice(-6) + 'Z');
-    const stored = (sign, x) => ' <code class="dim" title="How the ledger stores it">' + sign + esc(x) + '</code>';
+    const stored = (sign, x) => ' <code class="dim" title="' + Hx('SayHowTheLedgerStoresIt', "How the ledger stores it") + '">' + sign + esc(x) + '</code>';
     const user = x => lgUser(x) + ((lg.users[x] || [])[1] ? ' <span class="dim">' + esc(lg.users[x][1]) + '</span>' : '') + stored('@', x), post = x => lgPost(x) + stored('#', x);
     const show = {
-      id: () => '<b>' + r.id + '</b>' + (alone ? '' : ' <a class="btn line small" href="' + urlOf('ledger') + '/' + r.id + '">Open on its own</a>'),
+      id: () => '<b>' + r.id + '</b>' + (alone ? '' : ' <a class="btn line small" href="' + urlOf('ledger') + '/' + r.id + '">' + Hx('SayOpenOnItsOwn', "Open on its own") + '</a>'),
       voids: () => [r.voids === null ? '' : 'Voids ' + lgChain(r.voids) + ' <span class="dim">which it ' + (r.is === 'void' ? 'removes' : 'replaces') + '</span>', r.voidedBy === null ? '' : 'Voided by ' + lgChain(r.voidedBy)].filter(Boolean).join('<br>'),
-      time: () => esc(when.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })) + ' <code class="dim" title="The time on the chain, in UTC, to the microsecond">' + esc(utc) + '</code>',
+      time: () => esc(when.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })) + ' <code class="dim" title="' + Hx('SayTheTimeOnTheChainInUTCToTheMicrosecond9dtr', "The time on the chain, in UTC, to the microsecond") + '">' + esc(utc) + '</code>',
       type: () => via({ name: t.name || '', mark: t.mark }) + stored('@', r.type) + (DIR[t.kind] ? ' <span class="dim">' + DIR[t.kind] + '</span>' : ''),
       site: () => user(r.site), by: () => user(r.by),
       ui: () => r.ui === null ? '' : user(r.ui), uo: () => r.uo === null ? '' : user(r.uo), pi: () => r.pi === null ? '' : post(r.pi), po: () => r.po === null ? '' : post(r.po),
       num: () => r.num === null ? '' : '<code>' + esc(r.num) + '</code>',
-      value: () => r.sealed ? '<span class="dim">' + icon('lock') + ' Sealed. It is kept on the ledger under its member\'s own key and is not shown here.</span>'
-        : r.value === undefined ? (r.empty ? '<span class="dim">Its content was taken down. The hash still covers what it was.</span>' : '')
-        : '<pre>' + esc(r.value) + '</pre>' + (r.cut ? '<a class="at" href="' + urlOf('ledger') + '/' + r.id + '">The value goes on. Open the chain on its own to read all of it.</a>' : '') + '<span class="sub">' + n(r.size) + (r.size === 1 ? ' byte' : ' bytes') + '</span>',
-      previous: () => '<code class="hash">' + esc(r.previous) + '</code><span class="sub">' + (r.before === null ? 'The first chain follows 64 zeros.' : 'The hash of chain ' + lgChain(r.before) + ', the one before it.') + '</span>',
+      value: () => r.sealed ? '<span class="dim">' + icon('lock') + ' ' + Hx('SaySealedItIsKeptOnTheLedgerUnderItsMembersOwnK9pml', "Sealed. It is kept on the ledger under its member's own key and is not shown here.") + '</span>'
+        : r.value === undefined ? (r.empty ? '<span class="dim">' + Hx('SayItsContentWasTakenDownTheHashStillCoversWhat5gi7', "Its content was taken down. The hash still covers what it was.") + '</span>' : '')
+        : '<pre>' + esc(r.value) + '</pre>' + (r.cut ? '<a class="at" href="' + urlOf('ledger') + '/' + r.id + '">' + Hx('SayTheValueGoesOnOpenTheChainOnItsOwnToReadAllO5mzf', "The value goes on. Open the chain on its own to read all of it.") + '</a>' : '') + '<span class="sub">' + n(r.size) + (r.size === 1 ? ' ' + Hx('SayByte3kza', "byte") : ' ' + Hx('SayBytes0viy', "bytes")) + '</span>',
+      previous: () => '<code class="hash">' + esc(r.previous) + '</code><span class="sub">' + (r.before === null ? Hx('SayTheFirstChainFollows64Zeros4v1e', "The first chain follows 64 zeros.") : Hx('SayTheHashOfChainTheOneBeforeIt77ru', "The hash of chain {}, the one before it.", lgChain(r.before))) + '</span>',
       hash: () => '<code class="hash">' + esc(r.hash) + '</code><span class="chk" data-chk></span>' };
     // the same chain, looked for from each of its fields: one press narrows the list to the chains that share it (what is left out stays left out)
     const stay = !alone && lgParams().not ? { not: lgParams().not } : {};
@@ -2865,20 +2876,20 @@
     let c = null; try { c = await chainCheck(r); } catch (e) { /* this browser cannot make the sum */ }
     if (!c) return;
     out.className = 'chk ' + (c.ok ? 'yes' : 'no');
-    out.innerHTML = c.ok ? icon('check') + ' Checked in your browser: it follows from the hash before it and this chain\'s own fields' + (c.whole ? ', and the value shown is the value it covers.' : '.')
-      : 'This hash does not follow from what is shown here.';
+    out.innerHTML = c.ok ? icon('check') + ' ' + Hx('SayCheckedInYourBrowserItFollowsFromTheHashBefo1vzm', "Checked in your browser: it follows from the hash before it and this chain's own fields") + (c.whole ? Hx('SayAndTheValueShownIsTheValueItCovers4hh8', ", and the value shown is the value it covers.") : '.')
+      : Hx('SayThisHashDoesNotFollowFromWhatIsShownHere9zyc', "This hash does not follow from what is shown here.");
   }
   document.addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('details.chain') && d.open) chainOpened(d); }, true);
 
   // The numbers at the top, each under the name the ledger gives what it counts, and the line under them.
   const since = t => { const a = ago(t); return a === 'now' ? 'just now' : a ? a + ' ago' : ''; };          // nothing is said of a time this clock has not reached
-  const lgLast = l => !l.last ? 'No chain has been written yet.' : 'The latest is chain <code>' + esc(l.last.id) + '</code>' + (since(l.last.time) ? ', written ' + since(l.last.time) : '') + '.';
+  const lgLast = l => !l.last ? Tx('SayNoChainHasBeenWrittenYet4c3y', "No chain has been written yet.") : Hx('SayTheLatestIsChain8qkl', "The latest is chain {}.", '<code>' + esc(l.last.id) + '</code>' + (since(l.last.time) ? Hx('SayWritten4v6e', ", written {}", since(l.last.time)) : ''));
   function lgSummary(l) {
     const tile = (key, handle) => '<a href="/@' + esc(H(handle)) + '"' + ((word(handle) || {}).about ? ' title="' + esc(word(handle).about) + '"' : '') + '><b data-n="' + key + '">' + n(l[key]) + '</b>' + esc(W(handle)) + '</a>';
     return '<div class="lsum"><div class="tiles">' + tile('chains', 'ideachains') + tile('users', 'users') + tile('posts', 'posts') + tile('links', 'links') + '</div>'
-      + '<p class="hint"><span class="pulse"></span>One chain of records, each carrying the hash of the one before it, so nothing can be changed without it showing. <span data-last>' + lgLast(l) + '</span>'
-      + (l.verified ? ' ' + (l.verified.bad ? n(l.verified.bad) + ' hashes do not follow' : 'All ' + n(l.verified.chains) + ' hashes follow') + (since(l.verified.at) ? ', checked ' + since(l.verified.at) : '') + '.' : '')
-      + (l.contacts ? ' ' + n(l.contacts.sealed) + ' emails and phone numbers are sealed, each under its member\'s own key' + (l.contacts.open ? ' (' + n(l.contacts.open) + ' not yet)' : '') + ', so a copy of the ledger says nothing about how to reach anyone.' : '') + '</p>'
+      + '<p class="hint"><span class="pulse"></span>' + Hx('SayOneChainOfRecordsEachCarryingTheHashOfTheOne4t8t', "One chain of records, each carrying the hash of the one before it, so nothing can be changed without it showing.") + ' <span data-last>' + lgLast(l) + '</span>'
+      + (l.verified ? ' ' + (l.verified.bad ? Hx('SayHashesDoNotFollow2jkc', "{} hashes do not follow", n(l.verified.bad)) : Hx('SayAllHashesFollow3bt7', "All {} hashes follow", n(l.verified.chains))) + (since(l.verified.at) ? Hx('SayChecked6v24', ", checked {}", since(l.verified.at)) : '') + '.' : '')
+      + (l.contacts ? ' ' + Hx('SayEmailsAndPhoneNumbersAreSealedEachUnderItsMe64tf', "{} emails and phone numbers are sealed, each under its member's own key{}, so a copy of the ledger says nothing about how to reach anyone.", n(l.contacts.sealed), (l.contacts.open ? ' ' + Hx('SayNotYet59ib', "({} not yet)", n(l.contacts.open)) : '')) : '') + '</p>'
       + (l.last ? '<p class="hint">' + esc(W('chainhash')) + ' <code class="hash" data-hash>' + esc(l.last.hash) + '</code></p>' : '') + '</div>';
   }
   // The bar over the list. First what a chain is: users, posts and the kinds of link, as chips. Then, behind one button, a
@@ -2904,25 +2915,25 @@
     const siteNow = (siteOf(p.site) || {}).handle || p.site || '';
     // the control each field is narrowed with; a field without one (a number, a hash) is not offered
     const control = {
-      id: f => [[f.name, '<input class="field" name="chain" inputmode="numeric" placeholder="its number" autocomplete="off">']],
-      voids: f => [[f.name, pick('state', opt('', 'Any', p.state) + opt('live', 'No: it still stands', p.state) + opt('voided', 'Yes: a later chain voided it', p.state))]],
+      id: f => [[f.name, '<input class="field" name="chain" inputmode="numeric" placeholder="' + Hx('SayItsNumber4hn3', "its number") + '" autocomplete="off">']],
+      voids: f => [[f.name, pick('state', opt('', Tx('SayAny', "Any"), p.state) + opt('live', Tx('SayNoItStillStands4avo', "No: it still stands"), p.state) + opt('voided', Tx('SayYesALaterChainVoidedIt4u5r', "Yes: a later chain voided it"), p.state))]],
       time: f => [[f.name + ', from', date('from')], [f.name + ', to', date('to')]],
-      type: f => [[f.name, pick('type', opt('', 'Any') + lg.nodes.map(x => opt(x.id, x.name, p.type)).join('') + lg.kinds.map(k => '<optgroup label="' + esc(k.name) + '">' + k.types.map(t => opt(t.id, (t.mark ? t.mark + '  ' : '') + t.name, p.type)).join('') + '</optgroup>').join(''))],
+      type: f => [[f.name, pick('type', opt('', Tx('SayAny', "Any")) + lg.nodes.map(x => opt(x.id, x.name, p.type)).join('') + lg.kinds.map(k => '<optgroup label="' + esc(k.name) + '">' + k.types.map(t => opt(t.id, (t.mark ? t.mark + '  ' : '') + t.name, p.type)).join('') + '</optgroup>').join(''))],
         // one more type to leave out each time one is chosen here; what is left out shows below, and comes back one at a time
-        [f.name + ', ' + W('ExcludesAny'), pick('out', opt('', 'None') + lg.lists.map(l => opt(l.id, l.name)).join('') + lg.nodes.map(x => opt(x.id, x.name)).join('') + lg.kinds.map(k => '<optgroup label="' + esc(k.name) + '">' + k.types.map(t => opt(t.id, (t.mark ? t.mark + '  ' : '') + t.name)).join('') + '</optgroup>').join(''))]],
-      site: f => [[f.name, pick('site', opt('', 'Any') + lg.sites.map(s => opt(s.handle, s.name, siteNow)).join('') + (siteNow && !siteOf(siteNow) ? opt(siteNow, siteNow, siteNow) : ''))]],
+        [f.name + ', ' + W('ExcludesAny'), pick('out', opt('', Tx('SayNone', "None")) + lg.lists.map(l => opt(l.id, l.name)).join('') + lg.nodes.map(x => opt(x.id, x.name)).join('') + lg.kinds.map(k => '<optgroup label="' + esc(k.name) + '">' + k.types.map(t => opt(t.id, (t.mark ? t.mark + '  ' : '') + t.name)).join('') + '</optgroup>').join(''))]],
+      site: f => [[f.name, pick('site', opt('', Tx('SayAny', "Any")) + lg.sites.map(s => opt(s.handle, s.name, siteNow)).join('') + (siteNow && !siteOf(siteNow) ? opt(siteNow, siteNow, siteNow) : ''))]],
       by: f => [[f.name, text('by', '@handle', 'lgusers')]], ui: f => [[f.name, text('up', '@handle', 'lgusers')]], uo: f => [[f.name, text('down', '@handle', 'lgusers')]],
       pi: f => [[f.name, text('left', '#hashtag', 'lgposts')]], po: f => [[f.name, text('right', '#hashtag', 'lgposts')]],
       value: f => [[f.name, text('q', 'words in it, three letters or more')]] };
     const panel = lg.fields.flatMap(f => control[f.key] ? control[f.key](f).map(([label, html]) => '<label' + (f.about ? ' title="' + esc(f.about) + '"' : '') + '><span>' + coverIcon(f.cover) + ' ' + esc(label) + '</span>' + html + '</label>') : []).join('');
     return '<form class="lgf" data-lgf>'
-      + '<div class="chips">' + chip({ name: 'All' }, drop('kind', 'type'), !p.kind && !p.type) + [...lg.nodes.filter(x => x.key !== 'void'), ...lg.kinds].map(x => chip(x, { ...drop('type'), kind: x.key }, p.kind === x.key)).join('') + whole + '</div>'
+      + '<div class="chips">' + chip({ name: Tx('SayAll', "All") }, drop('kind', 'type'), !p.kind && !p.type) + [...lg.nodes.filter(x => x.key !== 'void'), ...lg.kinds].map(x => chip(x, { ...drop('type'), kind: x.key }, p.kind === x.key)).join('') + whole + '</div>'
       + '<div class="lgbar"><button type="button" class="btn line small" data-lgopen aria-expanded="' + lg.open + '" aria-controls="lgpanel">' + pic('FilterBy') + esc(W('FilterBy')) + (on.length ? ' <b class="cnt">' + on.length + '</b>' : '') + '</button>'
       + '<label class="ord"><span>' + pic('SortBy') + esc(W('SortBy')) + '</span>' + pick('order', LG_ORDERS.map(([v, key, way]) => opt(v, lgName(key) + ', ' + way, p.order || 'new')).join('')) + '</label></div>'
       + '<div class="lgpanel" id="lgpanel"' + (lg.open ? '' : ' hidden') + '>' + panel
       + '<datalist id="lgusers"></datalist><datalist id="lgposts"></datalist>'
-      + '<div class="row"><button class="btn small">' + esc(W('Search')) + '</button>' + (on.length || p.kind || p.not ? '<a class="btn line small" data-keep href="' + urlOf('ledger') + '">Clear all</a>' : '') + '</div></div>'
-      + (on.length ? '<div class="chips on">' + on.map(([k, label, without]) => '<a data-keep href="' + esc(lgHref(without || drop(k))) + '" title="Take this filter off" aria-label="' + esc(label) + '. Take this filter off">' + esc(label) + ' <i>×</i></a>').join('') + '</div>' : '')
+      + '<div class="row"><button class="btn small">' + esc(W('Search')) + '</button>' + (on.length || p.kind || p.not ? '<a class="btn line small" data-keep href="' + urlOf('ledger') + '">' + Hx('SayClearAll', "Clear all") + '</a>' : '') + '</div></div>'
+      + (on.length ? '<div class="chips on">' + on.map(([k, label, without]) => '<a data-keep href="' + esc(lgHref(without || drop(k))) + '" title="' + Hx('SayTakeThisFilterOff', "Take this filter off") + '" aria-label="' + Hx('SayTakeThisFilterOff1n6v', "{}. Take this filter off", esc(label)) + '">' + esc(label) + ' <i>×</i></a>').join('') + '</div>' : '')
       + '</form>';
   }
   // How many chains the list holds in all, asked for apart so the list itself is not kept waiting.
@@ -2931,9 +2942,9 @@
     if (mine !== lg.seq || !out || !r || r.total === undefined) return;
     out.textContent = n(r.total) + ' ' + W('ideachains');
   }
-  const lgEmpty = (p, r) => r.missing && r.missing.length ? empty('Nothing by that name', r.missing.map(x => x[0] === '@' ? 'Nobody is called ' + x : 'No post is called ' + x).join('. ') + '.')
-    : empty('Nothing here', Object.keys(p).length ? 'No chain on the ledger matches this. Take a filter off to see more.' : 'The ledger holds no chain yet.');
-  const lgClosed = () => '<div class="empty">' + icon('lock') + '<b>' + esc(W('history')) + ' is for administrators</b>It shows the ledger chain by chain.' + (ME ? '' : '<br><br><a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>') + '</div>';
+  const lgEmpty = (p, r) => r.missing && r.missing.length ? empty(Tx('SayNothingByThatName', "Nothing by that name"), r.missing.map(x => x[0] === '@' ? Tx('SayNobodyIsCalled', "Nobody is called") + ' ' + x : Tx('SayNoPostIsCalled', "No post is called") + ' ' + x).join('. ') + '.')
+    : empty(Tx('SayNothingHere', "Nothing here"), Object.keys(p).length ? Tx('SayNoChainOnTheLedgerMatchesThisTakeAFilterOffT3png', "No chain on the ledger matches this. Take a filter off to see more.") : Tx('SayTheLedgerHoldsNoChainYet17je', "The ledger holds no chain yet."));
+  const lgClosed = () => '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsForAdministrators4zop', "{} is for administrators", (esc(W('history')))) + '</b>' + Hx('SayItShowsTheLedgerChainByChain95oe', "It shows the ledger chain by chain.") + (ME ? '' : '<br><br><a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>') + '</div>';
   async function ledgerPage() {
     const p = lgParams(), [l, r] = await Promise.all([get('/ledger.json'), get(lgQuery(p))]);      // the server says whether this reader gets the list
     const side = '<span class="btns"><a class="btn line small" href="' + urlOf('stats') + '">' + esc(W('stats')) + '</a><a class="btn line small" href="' + urlOf('apps') + '">' + esc(W('apps')) + '</a></span>';
@@ -2953,23 +2964,23 @@
     };
     const timed = (r.order === 'late' || r.order === 'early') && (p.from || p.to) && !['late', 'early'].includes(p.order || '');
     return appHead('history', side) + lgSummary(l) + lgFilters(p, r)
-      + '<div class="sample lgnote"><span>' + icon('lock') + ' Only administrators see this list. Emails and phone numbers stay sealed.' + (timed ? ' With dates set, the list follows the time each chain carries.' : '') + '</span><b id="lgtotal"></b></div>'
+      + '<div class="sample lgnote"><span>' + icon('lock') + ' ' + Hx('SayOnlyAdministratorsSeeThisListEmailsAndPhoneN5le7', "Only administrators see this list. Emails and phone numbers stay sealed.") + (timed ? ' ' + Hx('SayWithDatesSetTheListFollowsTheTimeEachChainCa2c9c', "With dates set, the list follows the time each chain carries.") : '') + '</span><b id="lgtotal"></b></div>'
       + '<div id="chains">' + (r.rows.length ? r.rows.map(x => chainRow(x)).join('') : lgEmpty(p, r)) + '</div>'
       + (r.more ? moreAt(lgQuery(p, { before: r.more }), 'chains') : '');
   }
   // One chain on its own, shown whole.
   async function chainPage(id) {
     const r = await get('/api/chains?id=' + id);
-    const top = (title, extra) => '<div class="head"><h1><a href="' + urlOf('ledger') + '" data-back aria-label="Back">' + icon('arrow-left') + '</a><span>' + esc(title) + '</span>' + (extra || '') + '</h1></div>';
+    const top = (title, extra) => '<div class="head"><h1><a href="' + urlOf('ledger') + '" data-back aria-label="' + Hx('SayBack', "Back") + '">' + icon('arrow-left') + '</a><span>' + esc(title) + '</span>' + (extra || '') + '</h1></div>';
     if (r.locked) { document.title = W('history') + ' | ' + SITE.name; return top(W('history')) + lgClosed(); }
     lgKeep(r, true);
     const c = r.rows[0], title = lgName('id') + ' ' + id;
     document.title = title + ' | ' + SITE.name;
-    if (!c) return top(title) + empty(title + ' does not exist', 'The ledger holds no chain with this number.');
+    if (!c) return top(title) + empty(Tx('SayDoesNotExist4ivq', "{} does not exist", title), Tx('SayTheLedgerHoldsNoChainWithThisNumber4l3v', "The ledger holds no chain with this number."));
     ready = () => { const d = document.querySelector('details.chain'); if (d) chainOpened(d); };
     const step = (to, label) => to === null || to === undefined ? '' : '<a class="btn line small" href="' + urlOf('ledger') + '/' + to + '">' + label + '</a>';
-    return top(title, '<span class="btns">' + step(c.before, 'Before') + step(c.next, 'After') + '</span>') + chainRow(c, true, true)
-      + '<div class="note"><a class="btn line small" href="' + esc(lgHref({ at: id })) + '">' + pic('history') + esc(W('history')) + '</a><span class="dim">The list, starting at this chain.</span></div>';
+    return top(title, '<span class="btns">' + step(c.before, Tx('SayBefore', "Before")) + step(c.next, Tx('SayAfter', "After")) + '</span>') + chainRow(c, true, true)
+      + '<div class="note"><a class="btn line small" href="' + esc(lgHref({ at: id })) + '">' + pic('history') + esc(W('history')) + '</a><span class="dim">' + Hx('SayTheListStartingAtThisChain0yuq', "The list, starting at this chain.") + '</span></div>';
   }
   // Staying current: when the ledger has moved, the numbers are read again and whatever was written since is asked for.
   // Read newest first and near the top, the new chains simply arrive; otherwise the reader is told and decides.
@@ -2996,7 +3007,7 @@
       lgCount(p);
     } else if (!document.querySelector('[data-fresh]')) {
       const b = document.createElement('button');
-      b.className = 'fresh'; b.type = 'button'; b.setAttribute('data-fresh', ''); b.textContent = 'New chains were written. Show the latest';
+      b.className = 'fresh'; b.type = 'button'; b.setAttribute('data-fresh', ''); b.textContent = Tx('SayNewChainsWereWrittenShowTheLatest6f1d', "New chains were written. Show the latest");
       $('main').prepend(b);
     }
   }
@@ -3048,7 +3059,7 @@
     if (!box) return;
     if (!t) return closeSug();
     sg.from = t.from;
-    if (!t.q) { sg.items = []; sg.open = true; sg.seq++; box.innerHTML = tip(t.sign === '@' ? 'Type a name to find a user.' : 'Type to find a post. A hashtag nobody has yet starts a new post.'); box.hidden = false; return; }
+    if (!t.q) { sg.items = []; sg.open = true; sg.seq++; box.innerHTML = tip(t.sign === '@' ? Tx('SayTypeANameToFindAUser1qz8', "Type a name to find a user.") : Tx('SayTypeToFindAPostAHashtagNobodyHasYetStartsANe41x9', "Type to find a post. A hashtag nobody has yet starts a new post.")); box.hidden = false; return; }
     const mine = ++sg.seq;
     let items = []; try { items = await get('/api/suggest?sign=' + encodeURIComponent(t.sign) + '&q=' + encodeURIComponent(t.q)) || []; } catch (e) { /* no suggestions this time */ }
     const now = $('ta') && trigger($('ta'));
@@ -3058,8 +3069,8 @@
     box.innerHTML = items.map((i, k) => '<li role="option" id="sug' + k + '" data-k="' + k + '"' + (k === 0 ? ' aria-selected="true"' : '') + '>'
         + (i.sign === '@' ? avatar({ cover: i.cover, name: i.title || i.name }, 's') : '<span class="av s sq">#</span>')
         + '<div><b>' + esc(i.sign === '@' ? i.title || i.name : '#' + i.name) + '</b><span>' + esc(i.sign === '@' ? '@' + i.name : i.title) + '</span></div></li>').join('')
-      + (free ? tip('<b>#' + esc(t.q) + '</b> is free. Publishing starts it as a new post.') : '')
-      + (!items.length && !free ? tip(t.sign === '@' ? 'Nobody by that name. It will stay as plain text.' : 'No post by that name.') : '');
+      + (free ? tip(Hx('SayIsFreePublishingStartsItAsANewPost7t5k', "{} is free. Publishing starts it as a new post.", '<b>#' + esc(t.q) + '</b>')) : '')
+      + (!items.length && !free ? tip(t.sign === '@' ? Tx('SayNobodyByThatNameItWillStayAsPlainText2z89', "Nobody by that name. It will stay as plain text.") : Tx('SayNoPostByThatName3kjx', "No post by that name.")) : '');
     box.hidden = false;
   }
   const suggestSoon = ta => { clearTimeout(sg.timer); sg.timer = setTimeout(() => suggest(ta), 110); };
@@ -3082,27 +3093,27 @@
     const box = $('plan'), ta = $('ta');
     if (!box || !ta) return;
     const c = $('count'); if (c) c.textContent = ta.value.length > 15000 ? n(ta.value.length) + ' / 20,000' : '';
-    if (!ta.value.trim()) { planSeq++; box.innerHTML = ''; upPreview([]); $('tag').placeholder = 'chosen from your first line'; lockSeen = []; lockSync(''); return; }
+    if (!ta.value.trim()) { planSeq++; box.innerHTML = ''; upPreview([]); $('tag').placeholder = Tx('SayChosenFromYourFirstLine0o38', "chosen from your first line"); lockSeen = []; lockSync(''); return; }
     const mine = ++planSeq;
     let r; try { r = await post('/api/preview', { text: fullText(ta.value), edit: draft.edit }); } catch (e) { return; }
     if (mine !== planSeq || !$('plan')) return;
-    if (!r.ok) { box.innerHTML = '<p class="warn">' + esc(r.error || 'The preview did not load') + '</p>'; return; }
-    $('tag').placeholder = r.hashtag || 'chosen from your first line';
+    if (!r.ok) { box.innerHTML = '<p class="warn">' + esc(r.error || Tx('SayThePreviewDidNotLoad', "The preview did not load")) + '</p>'; return; }
+    $('tag').placeholder = r.hashtag || Tx('SayChosenFromYourFirstLine0o38', "chosen from your first line");
     lockSeen = r.refs.filter(x => x.limit).map(x => ({ mark: x.prefix + x.sign + x.name, type: x.type })); lockSync(ta.value);
     upPreview(r.refs);
     const made = new Set(r.refs.filter(x => x.creates).map(x => x.name.toLowerCase())).size, links = r.refs.length;
     const added = r.refs.filter(x => x.state === 'new').length, s = (k, word) => '<b>' + k + ' ' + word + (k === 1 ? '' : 's') + '</b>';
-    const line = r.editing ? 'Saving writes a new version of the post' + (added || r.removes.length ? ', ' + [added ? 'adds ' + s(added, 'link') : '', r.removes.length ? 'removes ' + s(r.removes.length, 'link') : ''].filter(Boolean).join(' and ') : ' and leaves its ' + s(links, 'link') + ' as they are') + '.'
-      : 'Publishing writes <b>1 post</b>' + (links ? ' and ' + s(links, 'link') : '') + ' to the ledger' + (made ? ', and starts ' + s(made, 'new post') : '') + '.';
+    const line = r.editing ? Tx('SaySavingWritesANewVersionOfThePost29yk', "Saving writes a new version of the post{}.", (added || r.removes.length ? ', ' + [added ? 'adds ' + s(added, 'link') : '', r.removes.length ? 'removes ' + s(r.removes.length, 'link') : ''].filter(Boolean).join(' and ') : ' and leaves its ' + s(links, 'link') + ' as they are'))
+      : Mx('SayPublishingWrites1PostToTheLedger1ls0', "Publishing writes <b>1 post</b>{} to the ledger{}.", (links ? ' ' + Hx('SayAnd6w2e', "and {}", s(links, 'link')) : ''), (made ? Hx('SayAndStarts3ghx', ", and starts {}", s(made, 'new post')) : ''));
     const item = (x, gone) => '<li' + (gone ? ' class="gone"' : '') + '><code class="mk">' + esc(x.prefix + x.sign) + '</code><div>'
       + (x.creates || gone ? '<b>' + esc(x.sign + x.name) + '</b>' : '<a href="/' + (x.sign === '@' ? '@' : '') + esc(x.name) + '" target="_blank" rel="noopener"><b>' + esc(x.sign + x.name) + '</b></a>') + ' <span class="dim">' + esc(x.type) + '</span>'
-      + (gone ? '<em class="out">removed</em>' : x.creates ? '<em>new post</em>' : x.state === 'new' ? '<em>new link</em>' : '')
+      + (gone ? '<em class="out">' + Hx('SayRemoved99zp', "removed") + '</em>' : x.creates ? '<em>' + Hx('SayNewPost1gwa', "new post") + '</em>' : x.state === 'new' ? '<em>' + Hx('SayNewLink5kxp', "new link") + '</em>' : '')
       + (x.value ? '<br><span class="val">' + esc(x.value) + '</span>' : x.title && x.title !== x.name ? '<br><span class="dim">' + esc(x.title) + '</span>' : '') + '</div>'
-      + (x.id ? '<code class="dim" title="How the ledger stores it">' + esc(x.sign + x.id) + '</code>' : '') + '</li>';
+      + (x.id ? '<code class="dim" title="' + Hx('SayHowTheLedgerStoresIt', "How the ledger stores it") + '">' + esc(x.sign + x.id) + '</code>' : '') + '</li>';
     box.innerHTML = '<p class="sum">' + line + '</p>' + (links || r.removes.length ? '<ul class="refl">' + r.refs.map(x => item(x)).join('') + r.removes.map(x => item(x, true)).join('') + '</ul>' : '')
       + r.problems.map(p => '<p class="warn">' + esc(p) + '</p>').join('')
-      + (r.language ? '<p class="hint" data-lang>This reads as ' + esc(r.language.name) + ', so <b>@' + esc(r.language.handle) + '</b> is referenced when it is published. If that is wrong, reference the right language yourself, or @English.</p>' : '')
-      + (r.refs.some(x => x.sign === '@' && x.value) ? '<p class="hint">After an @ reference that opens a line, the rest of that line is kept with the link as well as shown in the post.</p>' : '');
+      + (r.language ? '<p class="hint" data-lang>' + Hx('SayThisReadsAsSoIsReferencedWhenItIsPublishedIf9tzn', "This reads as {}, so {} is referenced when it is published. If that is wrong, reference the right language yourself, or @English.", esc(r.language.name), '<b>@' + esc(r.language.handle) + '</b>') + '</p>' : '')
+      + (r.refs.some(x => x.sign === '@' && x.value) ? '<p class="hint">' + Hx('SayAfterAnReferenceThatOpensALineTheRestOfThatL99du', "After an @ reference that opens a line, the rest of that line is kept with the link as well as shown in the post.") + '</p>' : '');
   }
   async function guide(btn) {                               // the prefixes this ledger knows, read from its own type tree
     const box = $('guide'); if (!box) return;
@@ -3113,12 +3124,12 @@
       // An entry that holds more (an AI app its versions, a form its settings) says how many at the right of its line; that
       // opens them under it, one line each.
       const row = (ins, attr, inner, handle, more) => '<div class="gref' + (more ? ' gmore' : '') + '"><button type="button" ' + attr + '="' + esc(ins) + '" data-glance="@' + esc(handle) + '">' + inner + '</button>'
-        + (more || '') + '<button type="button" class="eye" data-eye aria-label="About @' + esc(handle) + '">' + icon('eye') + '</button></div>';
+        + (more || '') + '<button type="button" class="eye" data-eye aria-label="' + Hx('SayAbout45wl', "About @{}", esc(handle)) + '">' + icon('eye') + '</button></div>';
       const col = (key, title) => '<div><h3>' + title + '</h3>' + s.kinds.find(k => k.key === key).types.filter(t => t.mark).map(t => row(t.mark, 'data-ins', '<code>' + esc(t.mark) + '</code><span>' + esc(t.name) + '</span>', t.handle)).join('') + '</div>';
       let sub = 0;
       const opens = (count, word, id) => '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="false" aria-controls="' + id + '">' + n(count) + ' ' + word + (count === 1 ? '' : 's') + icon('chevron-down') + '</button>';
       // an AI app opens onto its versions, newest first: reference the app alone and its newest version answers, or pick versions, as many as you like
-      const vers = (u, id) => '<div class="gsub" id="' + id + '" hidden>' + u.versions.map((v, i) => row('@' + v.handle, 'data-insline', '<code class="h">@' + esc(v.handle) + '</code><span class="dim">' + esc(v.name) + (i ? '' : ' · newest') + '</span>', v.handle)).join('') + '</div>';
+      const vers = (u, id) => '<div class="gsub" id="' + id + '" hidden>' + u.versions.map((v, i) => row('@' + v.handle, 'data-insline', '<code class="h">@' + esc(v.handle) + '</code><span class="dim">' + esc(v.name) + (i ? '' : ' ' + Hx('SayNewest0naq', "· newest")) + '</span>', v.handle)).join('') + '</div>';
       // a form opens onto its settings: a switch goes on a line of its own; a setting that takes a value is followed by it
       const sets = (list, id) => '<div class="gsub" id="' + id + '" hidden>' + list.map(x => row('@' + x.handle + (x.kind ? ' ' : ''), 'data-insline', '<code class="h">@' + esc(x.handle) + '</code><span class="dim">' + esc(x.name)
         + (x.kind ? ' · ' + esc(x.kind.name.replace(/^Data\s+/i, '')) : '') + '</span>', x.handle)).join('') + '</div>';      // the data type it is placed under says what follows it: a date, a number, words
@@ -3128,9 +3139,9 @@
         + l.items.map(u => { const id = 'gsub' + (++sub), list = kind === 'ai' ? u.versions || [] : settingsOf(u);
           return row('@' + u.handle, 'data-insline', '<code class="h">@' + esc(u.handle) + '</code>', u.handle, list.length ? opens(list.length, kind === 'ai' ? 'version' : 'setting', id) : '')
             + (!list.length ? '' : kind === 'ai' ? vers(u, id) : sets(list, id)); }).join('') + '</div>';
-      box.innerHTML = '<p class="hint">A reference is @ or # followed by a name. One character in front says what kind of link it is. Choose one to insert it.</p><div class="gcols">' + col('mentions', 'To a user') + col('ideas', 'To a post')
-        + listCol(L.forms, 'Reference one on a line of its own and the post asks its reader for that.', 'Choose one and its settings open under it: add the ones you want, each on its own line.', 'form')
-        + listCol(L.ai, 'Reference one on a line of its own and it answers the post.', 'An app on its own answers with its newest version your key can use. Its versions open from the number beside it: choose others, as many as you like, each on its own line.', 'ai') + '</div>';
+      box.innerHTML = '<p class="hint">' + Hx('SayAReferenceIsOrFollowedByANameOneCharacterInF7rx2', "A reference is @ or # followed by a name. One character in front says what kind of link it is. Choose one to insert it.") + '</p><div class="gcols">' + col('mentions', Tx('SayToAUser', "To a user")) + col('ideas', Tx('SayToAPost', "To a post"))
+        + listCol(L.forms, Tx('SayReferenceOneOnALineOfItsOwnAndThePostAsksIts65am', "Reference one on a line of its own and the post asks its reader for that."), Tx('SayChooseOneAndItsSettingsOpenUnderItAddTheOnes7u27', "Choose one and its settings open under it: add the ones you want, each on its own line."), 'form')
+        + listCol(L.ai, Tx('SayReferenceOneOnALineOfItsOwnAndItAnswersThePo9xkg', "Reference one on a line of its own and it answers the post."), Tx('SayAnAppOnItsOwnAnswersWithItsNewestVersionYour3qw1', "An app on its own answers with its newest version your key can use. Its versions open from the number beside it: choose others, as many as you like, each on its own line."), 'ai') + '</div>';
       box.dataset.done = '1';
     }
     box.hidden = !box.hidden; btn.setAttribute('aria-expanded', String(!box.hidden));
@@ -3169,41 +3180,41 @@
     await guideRead;
     const site = SITE.handle || 'MENCH', other = ((LEDGER.lists || {}).ai || {}).handle || site, post = guideNames.post, nm = mk => guideNames[mk] ? ' <span class="dim">' + esc(guideNames[mk]) + '</span>' : '';
     const row = (q, says) => '<li><button type="button" class="sgq" data-try="' + esc(q) + '"><code>' + esc(q) + '</code></button><span>' + says + '</span></li>';
-    return '<section class="sguide" aria-label="How to search"><h2>' + icon('search') + '<span>How to search</span></h2>'
-      + '<p class="say">Type what you are looking for. People and sources come first, then posts. Press an example to try it.</p>'
-      + '<h3>Words</h3><ul>'
-      + row('social network', 'Every word must be there, in any order.')
-      + row('"social network"', 'In quotes: these exact words, side by side.')
-      + row('social -network', 'A minus leaves out whatever holds that word. It works on quotes too: <code>-"two words"</code>.')
-      + '</ul><h3>One kind only</h3><ul>'
-      + row('@' + site.toLowerCase(), 'Starts with @: people and sources only.')
-      + row('#' + (post || 'ledger').toLowerCase(), 'Starts with #: posts only.')
-      + '</ul><h3>Inside a part of ' + esc(SITE.name) + '</h3><p class="say">A post is limited to some readers with a mark in front of a name. The same marks narrow a search to what belongs to that name.</p><ul>'
-      + row(':@' + site, 'Only what belongs to this user: the people under it, and the posts that reference it or that they wrote. Name several and all must hold.' + nm(':@'))
-      + row(';@' + site + ' ;@' + other, 'What belongs to any of them.' + nm(';@'))
-      + row('ledger ,@' + site, 'Leave out what belongs to it.' + nm(',@'))
-      + row('.@' + site + ' .@' + other, 'Leave out only what belongs to all of them.' + nm('.@'))
-      + (post ? row(':#' + post, 'Only the posts joined to this post: the ones it leads to, and the ones that reply to it or reference it.' + nm(':#'))
-        + row('how ;#' + post, 'With <code>;#</code>, <code>,#</code> and <code>.#</code> a post narrows a search as a user does: any, none, not all.' + nm(';#')) : '')
-      + '</ul><p class="dim">Everything combines: <code>"exact words" -without :@' + esc(site) + '</code>. A search never shows a post you may not open.</p></section>';
+    return '<section class="sguide" aria-label="' + Hx('SayHowToSearch', "How to search") + '"><h2>' + icon('search') + '<span>' + Hx('SayHowToSearch', "How to search") + '</span></h2>'
+      + '<p class="say">' + Hx('SayTypeWhatYouAreLookingForPeopleAndSourcesCome3ro7', "Type what you are looking for. People and sources come first, then posts. Press an example to try it.") + '</p>'
+      + '<h3>' + Hx('SayWords', "Words") + '</h3><ul>'
+      + row('social network', Tx('SayEveryWordMustBeThereInAnyOrder5k9k', "Every word must be there, in any order."))
+      + row('"social network"', Tx('SayInQuotesTheseExactWordsSideBySide157i', "In quotes: these exact words, side by side."))
+      + row('social -network', Mx('SayAMinusLeavesOutWhateverHoldsThatWordItWorksO36rj', "A minus leaves out whatever holds that word. It works on quotes too: <code>-\"two words\"</code>."))
+      + '</ul><h3>' + Hx('SayOneKindOnly', "One kind only") + '</h3><ul>'
+      + row('@' + site.toLowerCase(), Tx('SayStartsWithPeopleAndSourcesOnly00wx', "Starts with @: people and sources only."))
+      + row('#' + (post || 'ledger').toLowerCase(), Tx('SayStartsWithPostsOnly6zw4', "Starts with #: posts only."))
+      + '</ul><h3>' + Hx('SayInsideAPartOf2vj9', "Inside a part of {}", esc(SITE.name)) + '</h3><p class="say">' + Hx('SayAPostIsLimitedToSomeReadersWithAMarkInFrontO3c0g', "A post is limited to some readers with a mark in front of a name. The same marks narrow a search to what belongs to that name.") + '</p><ul>'
+      + row(':@' + site, Tx('SayOnlyWhatBelongsToThisUserThePeopleUnderItAnd6dpz', "Only what belongs to this user: the people under it, and the posts that reference it or that they wrote. Name several and all must hold.") + nm(':@'))
+      + row(';@' + site + ' ;@' + other, Tx('SayWhatBelongsToAnyOfThem3n1o', "What belongs to any of them.") + nm(';@'))
+      + row('ledger ,@' + site, Tx('SayLeaveOutWhatBelongsToIt4z73', "Leave out what belongs to it.") + nm(',@'))
+      + row('.@' + site + ' .@' + other, Tx('SayLeaveOutOnlyWhatBelongsToAllOfThem34b2', "Leave out only what belongs to all of them.") + nm('.@'))
+      + (post ? row(':#' + post, Tx('SayOnlyThePostsJoinedToThisPostTheOnesItLeadsTo9o3o', "Only the posts joined to this post: the ones it leads to, and the ones that reply to it or reference it.") + nm(':#'))
+        + row('how ;#' + post, Hx('SayWithAndAPostNarrowsASearchAsAUserDoesAnyNone79x7', "With {}, {} and {} a post narrows a search as a user does: any, none, not all.", '<code>;#</code>', '<code>,#</code>', '<code>.#</code>') + nm(';#')) : '')
+      + '</ul><p class="dim">' + Mx('SayEverythingCombinesExactWordsWithoutASearchNe1q04', "Everything combines: <code>\"exact words\" -without :@{}</code>. A search never shows a post you may not open.", esc(site)) + '</p></section>';
   }
   async function exploreHtml(text) {
     const t = String(text || '').trim();
     if (t.replace(/^[@#]/, '').length < 2 && !/^[@#]?\d$/.test(t)) return searchGuide();
     const r = await get('/api/search?full=1&q=' + encodeURIComponent(t)), words = wordsOf(t), tm = r.terms || { phrases: [], minus: [], marks: [] };
     // how the search was read, when it was more than words
-    const chips = [...tm.phrases.map(x => '<span class="via">exactly “' + esc(x) + '”</span>'), ...tm.minus.map(x => '<span class="via">without ' + esc(x) + '</span>'),
-      ...tm.marks.map(x => '<span class="via' + (x.found && x.type ? '' : ' bad') + '"><code>' + esc(x.mark) + '</code>' + esc(x.name) + (x.type ? ' · ' + esc(x.type) : '') + (x.found ? '' : ' · not found') + '</span>')].join('');
+    const chips = [...tm.phrases.map(x => '<span class="via">' + Hx('SayExactly2z4e', "exactly “{}”", esc(x)) + '</span>'), ...tm.minus.map(x => '<span class="via">' + Hx('SayWithout9tkc', "without {}", esc(x)) + '</span>'),
+      ...tm.marks.map(x => '<span class="via' + (x.found && x.type ? '' : ' bad') + '"><code>' + esc(x.mark) + '</code>' + esc(x.name) + (x.type ? ' · ' + esc(x.type) : '') + (x.found ? '' : ' ' + Hx('SayNotFound3huq', "· not found")) + '</span>')].join('');
     const lost = tm.marks.find(x => !x.found || !x.type);
-    return (chips ? '<div class="sread" aria-label="How this search was read">' + chips + '</div>' : '')
-      + (r.fuzzy ? '<div class="sample">Nothing by that exact name. These are close.</div>' : '')
+    return (chips ? '<div class="sread" aria-label="' + Hx('SayHowThisSearchWasRead', "How this search was read") + '">' + chips + '</div>' : '')
+      + (r.fuzzy ? '<div class="sample">' + Hx('SayNothingByThatExactNameTheseAreClose95h0', "Nothing by that exact name. These are close.") + '</div>' : '')
       // apps first, each at its address with a slash; the same user follows among the users, with its @ (Shervin, 8 December)
       + (r.apps || []).map(x => '<a class="post sapp" href="' + esc(x.href) + '"><span class="sappic">' + (coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name })) + '</span><div><div class="who"><b>' + mark(x.name, words) + '</b><span class="sappsl">/' + mark(x.handle.toLowerCase(), words) + ' · ' + esc(W('apps')) + '</span></div>'
         + (x.about ? '<div class="dim clamp">' + esc(x.about) + '</div>' : '') + '</div></a>').join('')
-      + r.users.map(u => beside('<a class="post" href="/@' + esc(u.handle) + '">' + avatar(u) + '<div><div class="who"><b>' + mark(u.name || u.handle, words) + '</b><span>@' + mark(u.handle, words) + (u.posts && !u.counts ? ' · ' + n(u.posts) + (u.posts === 1 ? ' post' : ' posts') : '') + '</span></div>'
+      + r.users.map(u => beside('<a class="post" href="/@' + esc(u.handle) + '">' + avatar(u) + '<div><div class="who"><b>' + mark(u.name || u.handle, words) + '</b><span>@' + mark(u.handle, words) + (u.posts && !u.counts ? ' · ' + n(u.posts) + (u.posts === 1 ? ' ' + Hx('SayPost90sz', "post") : ' ' + Hx('SayPosts0hxy', "posts")) : '') + '</span></div>'
         + (u.bio ? '<div class="dim clamp">' + mark(u.bio, words) + '</div>' : '') + userStats(u) + '</div></a>', dd('user', { user: u.handle, own: !!ME && ME.handle === u.handle }))).join('')
       + r.posts.map(p => card(p, false, 'post')).join('')
-      + (!r.users.length && !r.posts.length && !(r.apps || []).length ? empty('No results', lost ? (lost.found ? esc(lost.mark) + ' is not a mark that narrows a search.' : esc(lost.mark + lost.name) + ' names nothing on the ledger, so there is nothing inside it.') : 'Nothing matches “' + t + '”. Try fewer or different words.') : '');
+      + (!r.users.length && !r.posts.length && !(r.apps || []).length ? empty(Tx('SayNoResults', "No results"), lost ? (lost.found ? Tx('SayIsNotAMarkThatNarrowsASearch2pl4', "{} is not a mark that narrows a search.", esc(lost.mark)) : Tx('SayNamesNothingOnTheLedgerSoThereIsNothingInsid1vzo', "{} names nothing on the ledger, so there is nothing inside it.", (esc(lost.mark + lost.name)))) : Tx('SayNothingMatchesTryFewerOrDifferentWords701d', "Nothing matches “{}”. Try fewer or different words.", t)) : '');
   }
 
   /* Voice notes (Shervin, 8 December). Sound is recorded in the page, five minutes at most, and sent like a photo: the
@@ -3213,7 +3224,7 @@
   const voiceCan = () => !!(SITE.uploads && window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   const voiceKind = () => ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t)) || '';
   const voiceBtn = attr => voiceCan() ? '<button type="button" class="' + (attr === 'data-chatvoice' ? 'btn line small chatadd' : 'ins') + '" ' + attr + ' aria-label="' + esc(W('VoiceNote')) + '" title="' + esc(W('VoiceNote')) + '">' + pic('VoiceNote', 'microphone') + '</button>' : '';
-  const voiceBar = () => '<div class="voicebar" data-voicebar hidden role="status"><span class="vdot" aria-hidden="true"></span><b data-vtime>0:00</b><span class="vsay">Recording</span><button type="button" class="btn small" data-voicestop>' + icon('stop') + '<span>Finish</span></button><button type="button" class="btn small line" data-voicecancel>Cancel</button></div>';
+  const voiceBar = () => '<div class="voicebar" data-voicebar hidden role="status"><span class="vdot" aria-hidden="true"></span><b data-vtime>0:00</b><span class="vsay">' + Hx('SayRecording', "Recording") + '</span><button type="button" class="btn small" data-voicestop>' + icon('stop') + '<span>' + Hx('SayFinish', "Finish") + '</span></button><button type="button" class="btn small line" data-voicecancel>' + Hx('SayCancel', "Cancel") + '</button></div>';
   function voiceEnd() {
     clearInterval(VOICE.tick); if (VOICE.stream) VOICE.stream.getTracks().forEach(t => t.stop());
     const bar = VOICE.at && VOICE.at.querySelector('[data-voicebar]'); if (bar) bar.hidden = true;
@@ -3223,7 +3234,7 @@
     if (VOICE.rec) return;
     const bar = form.querySelector('[data-voicebar]'); if (!bar) return;
     let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-    catch (e) { return toast(e && e.name === 'NotAllowedError' ? 'The microphone is switched off for this site. Allow it in your browser and try again' : 'No microphone was found'); }
+    catch (e) { return toast(e && e.name === 'NotAllowedError' ? Tx('SayTheMicrophoneIsSwitchedOffForThisSiteAllowIt6p2o', "The microphone is switched off for this site. Allow it in your browser and try again") : Tx('SayNoMicrophoneWasFound', "No microphone was found")); }
     const type = voiceKind(), rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
     Object.assign(VOICE, { rec, stream, chunks: [], t0: Date.now(), at: form });
     rec.ondataavailable = e => { if (e.data && e.data.size) VOICE.chunks.push(e.data); };
@@ -3239,20 +3250,20 @@
       const blob = new Blob(VOICE.chunks, { type: (rec.mimeType || 'audio/webm').split(';')[0] });
       voiceEnd();
       if (!keep || !form || !document.contains(form)) return;
-      if (took < 800 || !blob.size) return toast('That was too short to keep');
+      if (took < 800 || !blob.size) return toast(Tx('SayThatWasTooShortToKeep', "That was too short to keep"));
       if (form.matches('.chatsend')) {                       // a chat: it waits with the message's other files, sealed like them
         const item = { kind: 'audio', url: '', busy: 0.01 }; chatState.files.push(item); drawChatFiles();
         const r = await sendFile(blob, part => { item.busy = Math.max(0.01, part); drawChatFiles(); }, true, true);
         item.busy = 0;
-        if (!r.ok) { chatState.files.splice(chatState.files.indexOf(item), 1); toast(r.error || 'The voice note could not be sent'); } else { item.handle = r.handle; item.url = r.url; }
+        if (!r.ok) { chatState.files.splice(chatState.files.indexOf(item), 1); toast(r.error || Tx('SayTheVoiceNoteCouldNotBeSent', "The voice note could not be sent")); } else { item.handle = r.handle; item.url = r.url; }
         return drawChatFiles();
       }
       const ta = $('ta'), bar = $('upbar'); if (!ta || !bar) return;
       const say = (text, bad) => { bar.hidden = !text; bar.className = 'upbar' + (bad ? ' bad' : ''); bar.textContent = text; };
       UP.busy = 1; $('pub').disabled = true;
-      const r = await sendFile(blob, part => say('Sending the voice note: ' + Math.round(part * 100) + '% of ' + sizeOf(blob.size)), false, true);
+      const r = await sendFile(blob, part => say(Tx('SaySendingTheVoiceNoteOf0xan', "Sending the voice note: {}% of {}", (Math.round(part * 100)), sizeOf(blob.size))), false, true);
       UP.busy = 0; if ($('pub')) $('pub').disabled = false;
-      if (!r.ok) return say(r.error || 'The voice note could not be sent', true);
+      if (!r.ok) return say(r.error || Tx('SayTheVoiceNoteCouldNotBeSent', "The voice note could not be sent"), true);
       say('');
       if (!$('ta')) return;
       const at = ta.selectionStart, before = ta.value.slice(0, at), after = ta.value.slice(ta.selectionEnd);
@@ -3267,7 +3278,7 @@
     if (b.matches('[data-voicestop]')) return voiceFinish(true);
     if (b.matches('[data-voicecancel]')) return voiceFinish(false);
     if (VOICE.rec) return voiceFinish(true);                 // the microphone again: the recording is done
-    if (UP.busy) return toast('One at a time: wait for the upload to finish');
+    if (UP.busy) return toast(Tx('SayOneAtATimeWaitForTheUploadToFinish4f00', "One at a time: wait for the upload to finish"));
     voiceStart(b.closest('form'));
   });
   window.addEventListener('popstate', () => { if (VOICE.rec) voiceFinish(false); });
@@ -3294,8 +3305,8 @@
       const x = new XMLHttpRequest();
       x.open('POST', '/api/media' + (sealed || voice ? '?' + [sealed ? 'sealed=1' : '', voice ? 'voice=1' : ''].filter(Boolean).join('&') : '')); x.setRequestHeader('x-mench', 'upload'); x.setRequestHeader('content-type', blob.type || 'application/octet-stream');
       x.upload.onprogress = e => { if (e.lengthComputable) onPart(e.loaded / e.total); };
-      x.onload = () => { let r = null; try { r = JSON.parse(x.responseText); } catch (e) { /* not ours */ } resolve(r && typeof r === 'object' ? r : { ok: false, error: 'That did not work. Try again' }); };
-      x.onerror = x.onabort = () => resolve({ ok: false, error: 'The upload was interrupted. Check your connection and try again' });
+      x.onload = () => { let r = null; try { r = JSON.parse(x.responseText); } catch (e) { /* not ours */ } resolve(r && typeof r === 'object' ? r : { ok: false, error: Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again") }); };
+      x.onerror = x.onabort = () => resolve({ ok: false, error: Tx('SayTheUploadWasInterruptedCheckYourConnectionAn39wp', "The upload was interrupted. Check your connection and try again") });
       x.send(blob);
     });
   }
@@ -3303,18 +3314,18 @@
     const ta = $('ta'), bar = $('upbar'), lim = SITE.uploads;
     if (!ta || !bar || !lim || !files.length) return;
     const say = (text, bad) => { bar.hidden = !text; bar.className = 'upbar' + (bad ? ' bad' : ''); bar.textContent = text; };
-    if (UP.busy) return say('One at a time: wait for the upload to finish', true);
+    if (UP.busy) return say(Tx('SayOneAtATimeWaitForTheUploadToFinish4f00', "One at a time: wait for the upload to finish"), true);
     const list = [...files].slice(0, 10);
     UP.busy = 1; $('pub').disabled = true;
     let failed = '';
     for (let i = 0; i < list.length; i++) {
       const f = list[i], video = /^video\//.test(f.type), label = (list.length > 1 ? (i + 1) + ' of ' + list.length + ': ' : '') + (f.name || (video ? 'video' : 'photo'));
-      if (!/^(image|video)\//.test(f.type)) { failed = (f.name || 'That file') + ' is not a photo or a video'; continue; }
-      say('Preparing ' + label + '…');
+      if (!/^(image|video)\//.test(f.type)) { failed = (f.name || Tx('SayThatFile', "That file")) + ' is not a photo or a video'; continue; }
+      say(Tx('SayPreparing1gz1', "Preparing {}…", label));
       const blob = video ? f : await smaller(f);
-      if (blob.size > (video ? lim.video : lim.photo)) { failed = (f.name || 'That file') + ' is too large: a ' + (video ? 'video' : 'photo') + ' can be up to ' + sizeOf(video ? lim.video : lim.photo); continue; }
-      const r = await sendFile(blob, part => say('Sending ' + label + ': ' + Math.round(part * 100) + '% of ' + sizeOf(blob.size)));
-      if (!r.ok) { failed = r.error || 'That did not work. Try again'; continue; }
+      if (blob.size > (video ? lim.video : lim.photo)) { failed = (f.name || Tx('SayThatFile', "That file")) + ' is too large: a ' + (video ? 'video' : 'photo') + ' can be up to ' + sizeOf(video ? lim.video : lim.photo); continue; }
+      const r = await sendFile(blob, part => say(Tx('SaySendingOf3ese', "Sending {}: {}% of {}", label, (Math.round(part * 100)), sizeOf(blob.size))));
+      if (!r.ok) { failed = r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); continue; }
       if (!$('ta')) break;                                   // the reader left the page while it was on its way
       const at = ta.selectionStart, before = ta.value.slice(0, at), after = ta.value.slice(ta.selectionEnd);
       ta.setRangeText((before && !before.endsWith('\n') ? '\n' : '') + '@' + r.handle + (after.startsWith('\n') ? '' : '\n'), at, ta.selectionEnd, 'end');      // the post references the user that stands for the file, on a line of its own
@@ -3331,7 +3342,7 @@
     if (box.dataset.key === key) return;
     box.dataset.key = key;
     box.innerHTML = files.map(x => '<figure' + (x.file.kind === 'audio' ? ' class="voice"' : '') + '>' + (x.file.kind === 'audio' ? '<audio controls preload="metadata" src="' + esc(x.file.url) + '"></audio>' : x.file.kind === 'video' ? '<video src="' + esc(x.file.url) + '#t=0.1" muted playsinline preload="metadata"></video>' : '<img src="' + esc(x.file.url) + '" alt="" loading="lazy">')
-      + '<button type="button" data-unup="' + esc(x.name) + '" aria-label="Take this ' + (x.file.kind === 'audio' ? 'voice note' : x.file.kind === 'video' ? 'video' : 'photo') + ' out of the post">' + icon('times') + '</button></figure>').join('');
+      + '<button type="button" data-unup="' + esc(x.name) + '" aria-label="' + Hx('SayTakeThisOutOfThePost64lm', "Take this {} out of the post", (x.file.kind === 'audio' ? Hx('SayVoiceNote1rqx', "voice note") : x.file.kind === 'video' ? Hx('SayVideo4m90', "video") : Hx('SayPhoto793q', "photo"))) + '">' + icon('times') + '</button></figure>').join('');
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-unup]'), ta = $('ta');
@@ -3366,8 +3377,8 @@
     if (privOn(text) && !by.some(x => x.mark.toLowerCase() === mine)) by.unshift({ mark: privLine(), type: '' });
     const on = by.length > 0, others = by.filter(x => x.mark.toLowerCase() !== mine);
     const list = xs => xs.length < 2 ? xs[0] : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
-    const why = !on ? lockSay(false) : !others.length ? 'Locked to you (' + privLine() + '): it is sealed, so only you can read it. Press to unlock it.'
-      : 'Locked by ' + list(by.map(x => x.mark + (x.type ? ' (' + x.type + ')' : ''))) + ': it is sealed, so only you and whoever ' + (by.length === 1 ? 'it names' : 'these name') + ' can read it. Press to unlock it.';
+    const why = !on ? lockSay(false) : !others.length ? Tx('SayLockedToYouItIsSealedSoOnlyYouCanReadItPress6mgw', "Locked to you ({}): it is sealed, so only you can read it. Press to unlock it.", privLine())
+      : Tx('SayLockedByItIsSealedSoOnlyYouAndWhoeverCanRead9xw2', "Locked by {}: it is sealed, so only you and whoever {} can read it. Press to unlock it.", (list(by.map(x => x.mark + (x.type ? ' (' + x.type + ')' : '')))), (by.length === 1 ? 'it names' : 'these name'));
     b.setAttribute('aria-pressed', String(on)); b.title = why; b.setAttribute('aria-label', why);
     if (b.dataset.on !== String(on)) { b.dataset.on = String(on); b.innerHTML = icon(on ? 'lock' : 'unlock'); }
     return on;
@@ -3384,7 +3395,7 @@
     draft.text = ta.value; grow(ta); planSoon(); lockSync(ta.value); clearTimeout(sg.timer); closeSug(); if (ta.form.dataset.named === '1') { const f = ta.form, box = $('tag'); f.dataset.named = ''; $('naming').hidden = true; if (box.value === f.dataset.auto) { box.value = ''; draft.hashtag = ''; } const p = $('pub'); p.textContent = pubWord(); p.disabled = false; } ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);      // not an input event: no list of names opens over the bar
     if (lockSync(ta.value) && b.getAttribute('aria-pressed') === 'true' && !privOn(ta.value) && e.isTrusted !== false) {
       const left = lockSeen.filter(x => limitIn(ta.value, x.mark)).map(x => x.mark);
-      if (left.length) toast('Still locked: ' + left.join(', ') + ' ' + (left.length === 1 ? 'is' : 'are') + ' inside a line. Take ' + (left.length === 1 ? 'it' : 'them') + ' out to unlock it.');
+      if (left.length) toast(Tx('SayStillLockedInsideALineTakeOutToUnlockIt5q77', "Still locked: {} {} inside a line. Take {} out to unlock it.", left.join(', '), (left.length === 1 ? Tx('SayIs3rzp', "is") : Tx('SayAre90sa', "are")), (left.length === 1 ? Tx('SayIt0208', "it") : Tx('SayThem5n8j', "them"))));
     }
   });
   document.addEventListener('input', e => { if (e.target.id === 'ta') lockSync(e.target.value); });
@@ -3392,7 +3403,7 @@
   function composeForm() {
     return '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
       + (draft.reply ? '<p class="reto">' + icon('comment') + ' ' + esc(W('PublicReply')) + ' <a class="tag" href="/' + esc(draft.reply) + '">' + esc(draft.reply) + '</a></p>' : '')
-      + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="' + (draft.reply ? esc(W('PublicReply')) : 'What do you want to share?') + '" aria-label="Post text" aria-autocomplete="list" aria-controls="sug">' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="Suggestions" hidden></ul></div>'
+      + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="' + (draft.reply ? esc(W('PublicReply')) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayPostText', "Post text") + '" aria-autocomplete="list" aria-controls="sug">' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div>'
       + (draft.edit ? tagLine() : '')
       + '<div class="pollin" id="pollin">' + pollIn() + '</div><div class="thr" id="thr">' + threadIn() + '</div>'
       + voiceBar()
@@ -3403,15 +3414,15 @@
       + (SITE.uploads ? '<button type="button" class="ins up" data-upload aria-label="' + esc(W('FileUpload')) + ': ' + esc(W('Image')) + ', ' + esc(W('Video')) + '" title="' + esc(W('FileUpload')) + '">' + pic('FileUpload', 'image') + '</button>'
         + '<input type="file" id="upfile" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden>' : '')
       + voiceBtn('data-voice')
-      + '<button type="button" class="ins emob" data-emoji aria-expanded="false" aria-controls="emo" aria-label="Emoji" title="Emoji">' + icon('face-smile') + '</button>'
+      + '<button type="button" class="ins emob" data-emoji aria-expanded="false" aria-controls="emo" aria-label="' + Hx('SayEmoji', "Emoji") + '" title="' + Hx('SayEmoji', "Emoji") + '">' + icon('face-smile') + '</button>'
       + privBtn('data-private', privOn(draft.text))      // private: a ;@ line for the writer, so the post is sealed and only they (and whoever else it names with ;@) read it
       // a poll and a thread (Shervin, 8 December): only for a new post, not a reply or an edit
       + (draft.edit || draft.reply ? '' : '<button type="button" class="ins" data-pollbtn aria-pressed="' + !!draft.poll + '" aria-label="' + esc(W('Poll')) + '" title="' + esc(W('Poll')) + '">' + pic('Poll', 'square-poll-horizontal') + '</button>'
         + '<button type="button" class="ins" data-addpost aria-label="' + esc(W('AddToThread')) + '" title="' + esc(W('AddToThread')) + '">' + pic('AddToThread', 'plus') + '</button>'
         // drafts and scheduling (Shervin, 8 December): keep a new post for later, or set the time it is published
-        + '<button type="button" class="ins" data-later aria-expanded="false" aria-controls="later" aria-label="' + esc(W('Drafts')) + '" title="' + esc(W('Drafts')) + ' and ' + esc(W('SchedulePost')).toLowerCase() + '">' + pic('Drafts', 'clock') + '<b class="lnum" id="lnum" hidden></b></button>')
-      + '<button type="button" class="ins more" data-guide aria-expanded="false" aria-controls="guide" aria-label="All references: users, posts and the marks that link them" title="All references: @ users, # posts and the marks that link them">' + icon('ellipsis-h') + '</button><span class="count" id="count"></span>'
-      + '<button class="btn" id="pub">' + (draft.edit ? 'Save' : draft.reply ? esc(W('PublicReply')) : 'Publish') + '</button></div>'
+        + '<button type="button" class="ins" data-later aria-expanded="false" aria-controls="later" aria-label="' + esc(W('Drafts')) + '" title="' + Hx('SayAnd8uyy', "{} and {}", (esc(W('Drafts'))), (esc(W('SchedulePost')).toLowerCase())) + '">' + pic('Drafts', 'clock') + '<b class="lnum" id="lnum" hidden></b></button>')
+      + '<button type="button" class="ins more" data-guide aria-expanded="false" aria-controls="guide" aria-label="' + Hx('SayAllReferencesUsersPostsAndTheMarksThatLinkTh4ejv', "All references: users, posts and the marks that link them") + '" title="' + Hx('SayAllReferencesUsersPostsAndTheMarksThatLinkTh90to', "All references: @ users, # posts and the marks that link them") + '">' + icon('ellipsis-h') + '</button><span class="count" id="count"></span>'
+      + '<button class="btn" id="pub">' + (draft.edit ? Hx('SaySave', "Save") : draft.reply ? esc(W('PublicReply')) : Hx('SayPublish', "Publish")) + '</button></div>'
       // a new post is named when it is done: the hashtag and the posts that may say the same come up under this row at the first press of Publish
       + (draft.edit || draft.reply ? '' : '<div class="later" id="later" hidden></div>')
       + (draft.edit ? '' : '<div class="naming" id="naming" hidden>' + tagLine() + '<div class="similar" id="similar"></div></div>')
@@ -3419,15 +3430,15 @@
   }
   // The posts that follow the first in a thread: each a box of its own, numbered, removable
   const threadIn = () => (draft.thread || []).map((t, i) => '<div class="tnext"><span class="tnum">' + (i + 2) + '/' + ((draft.thread || []).length + 1) + '</span>'
-    + '<textarea data-tnext="' + i + '" rows="3" maxlength="20000" placeholder="Post ' + (i + 2) + ' of the thread" aria-label="Post ' + (i + 2) + ' of the thread">' + esc(t) + '</textarea>'
-    + '<button type="button" class="ins" data-tdrop="' + i + '" aria-label="Remove post ' + (i + 2) + '" title="Remove this post">' + icon('times') + '</button></div>').join('');
+    + '<textarea data-tnext="' + i + '" rows="3" maxlength="20000" placeholder="' + Hx('SayPostOfTheThread3ghu', "Post {} of the thread", (i + 2)) + '" aria-label="' + Hx('SayPostOfTheThread3ghu', "Post {} of the thread", (i + 2)) + '">' + esc(t) + '</textarea>'
+    + '<button type="button" class="ins" data-tdrop="' + i + '" aria-label="' + Hx('SayRemovePost197z', "Remove post {}", (i + 2)) + '" title="' + Hx('SayRemoveThisPost', "Remove this post") + '">' + icon('times') + '</button></div>').join('');
   // A poll's options, under the question: two to ten, one answer or several
   const pollIn = () => !draft.poll ? '' : '<fieldset class="pollset"><legend>' + pic('Poll', 'square-poll-horizontal') + ' ' + esc(W('Poll')) + '</legend>'
-    + draft.poll.options.map((o, i) => '<div class="popt"><input data-popt="' + i + '" maxlength="120" value="' + esc(o) + '" placeholder="Option ' + (i + 1) + '" aria-label="Option ' + (i + 1) + '">'
-      + (draft.poll.options.length > 2 ? '<button type="button" class="ins" data-pdrop="' + i + '" aria-label="Remove option ' + (i + 1) + '">' + icon('times') + '</button>' : '') + '</div>').join('')
-    + '<div class="pollrow">' + (draft.poll.options.length < 10 ? '<button type="button" class="linkish" data-padd>' + icon('plus') + ' Add an option</button>' : '<span></span>')
-    + '<label class="pmulti"><input type="checkbox" data-pmulti' + (draft.poll.multi ? ' checked' : '') + '> More than one answer</label>'
-    + '<button type="button" class="linkish" data-poff>Remove the poll</button></div></fieldset>';
+    + draft.poll.options.map((o, i) => '<div class="popt"><input data-popt="' + i + '" maxlength="120" value="' + esc(o) + '" placeholder="' + Hx('SayOption2xjr', "Option {}", (i + 1)) + '" aria-label="' + Hx('SayOption2xjr', "Option {}", (i + 1)) + '">'
+      + (draft.poll.options.length > 2 ? '<button type="button" class="ins" data-pdrop="' + i + '" aria-label="' + Hx('SayRemoveOption0i2r', "Remove option {}", (i + 1)) + '">' + icon('times') + '</button>' : '') + '</div>').join('')
+    + '<div class="pollrow">' + (draft.poll.options.length < 10 ? '<button type="button" class="linkish" data-padd>' + icon('plus') + ' ' + Hx('SayAddAnOption', "Add an option") + '</button>' : '<span></span>')
+    + '<label class="pmulti"><input type="checkbox" data-pmulti' + (draft.poll.multi ? ' checked' : '') + '> ' + Hx('SayMoreThanOneAnswer', "More than one answer") + '</label>'
+    + '<button type="button" class="linkish" data-poff>' + Hx('SayRemoveThePoll', "Remove the poll") + '</button></div></fieldset>';
   const redrawIns = () => { const a = $('thr'), b = $('pollin'), pb = document.querySelector('[data-pollbtn]'); if (a) a.innerHTML = threadIn(); if (b) b.innerHTML = pollIn(); if (pb) pb.setAttribute('aria-pressed', String(!!draft.poll)); };
   document.addEventListener('input', e => {
     const t = e.target;
@@ -3441,25 +3452,25 @@
     if (!b || !b.closest('[data-write]')) return;
     e.preventDefault();
     if (b.matches('[data-addpost]')) {
-      if (draft.poll) return toast('A poll is a post of its own: remove the poll to write a thread');
-      if ((draft.thread || []).length >= 24) return toast('A thread is 25 posts at most');
+      if (draft.poll) return toast(Tx('SayAPollIsAPostOfItsOwnRemoveThePollToWriteAThr24c0', "A poll is a post of its own: remove the poll to write a thread"));
+      if ((draft.thread || []).length >= 24) return toast(Tx('SayAThreadIs25PostsAtMost88kh', "A thread is 25 posts at most"));
       draft.thread = [...(draft.thread || []), '']; redrawIns();
       const boxes = document.querySelectorAll('[data-tnext]'); if (boxes.length) boxes[boxes.length - 1].focus();
     } else if (b.matches('[data-tdrop]')) {
       const i = Number(b.dataset.tdrop);
-      if ((draft.thread[i] || '').trim() && !(await sure('Remove post ' + (i + 2) + ' of the thread?', 'Remove', 'What you wrote in it goes.'))) return;
+      if ((draft.thread[i] || '').trim() && !(await sure(Tx('SayRemovePostOfTheThread8yq3', "Remove post {} of the thread?", (i + 2)), Tx('SayRemove', "Remove"), Tx('SayWhatYouWroteInItGoes3kgj', "What you wrote in it goes.")))) return;
       draft.thread.splice(i, 1); redrawIns();
     } else if (b.matches('[data-pollbtn]')) {
-      if (draft.poll) { if (draft.poll.options.some(o => o.trim()) && !(await sure('Remove the poll?', 'Remove', 'Its options go.'))) return; draft.poll = null; }
-      else if ((draft.thread || []).length) return toast('A poll is a post of its own: remove the other posts of the thread to add one');
+      if (draft.poll) { if (draft.poll.options.some(o => o.trim()) && !(await sure(Tx('SayRemoveThePoll6emd', "Remove the poll?"), Tx('SayRemove', "Remove"), Tx('SayItsOptionsGo7nbs', "Its options go.")))) return; draft.poll = null; }
+      else if ((draft.thread || []).length) return toast(Tx('SayAPollIsAPostOfItsOwnRemoveTheOtherPostsOfThe171v', "A poll is a post of its own: remove the other posts of the thread to add one"));
       else draft.poll = { options: ['', ''], multi: false };
       redrawIns(); const first = document.querySelector('[data-popt]'); if (first) first.focus();
     } else if (b.matches('[data-padd]') && draft.poll) { draft.poll.options.push(''); redrawIns(); const all = document.querySelectorAll('[data-popt]'); all[all.length - 1].focus(); }
     else if (b.matches('[data-pdrop]') && draft.poll) { draft.poll.options.splice(Number(b.dataset.pdrop), 1); redrawIns(); }
-    else if (b.matches('[data-poff]') && draft.poll) { if (draft.poll.options.some(o => o.trim()) && !(await sure('Remove the poll?', 'Remove', 'Its options go.'))) return; draft.poll = null; redrawIns(); }
+    else if (b.matches('[data-poff]') && draft.poll) { if (draft.poll.options.some(o => o.trim()) && !(await sure(Tx('SayRemoveThePoll6emd', "Remove the poll?"), Tx('SayRemove', "Remove"), Tx('SayItsOptionsGo7nbs', "Its options go.")))) return; draft.poll = null; redrawIns(); }
   });
-  const tagLine = () => '<label class="tagin"><span>#</span><input id="tag" name="hashtag" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Hashtag" value="' + esc(draft.hashtag) + '" placeholder="chosen from your first line"></label><p class="tagsay" id="tagsay" role="status" aria-live="polite"></p>';
-  const pubWord = () => draft.edit ? 'Save' : draft.reply ? W('PublicReply') : 'Publish';
+  const tagLine = () => '<label class="tagin"><span>#</span><input id="tag" name="hashtag" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + Hx('SayHashtag', "Hashtag") + '" value="' + esc(draft.hashtag) + '" placeholder="' + Hx('SayChosenFromYourFirstLine0o38', "chosen from your first line") + '"></label><p class="tagsay" id="tagsay" role="status" aria-live="polite"></p>';
+  const pubWord = () => draft.edit ? 'Save' : draft.reply ? W('PublicReply') : Tx('SayPublish', "Publish");
   // the hashtag in the box, checked against every hashtag on the ledger while it is typed
   let tagWait = 0, tagTurn = 0;
   function tagCheck(now) {
@@ -3467,37 +3478,37 @@
     const v = box.value.trim(), mine = ++tagTurn, named = !draft.edit && (box.form.dataset.named === '1');
     clearTimeout(tagWait); out.className = 'tagsay';
     if (btn && named) btn.textContent = pubWord() + (v ? ' #' + v : '');
-    if (!v || (draft.edit && v.toLowerCase() === (draft.tag || '').toLowerCase())) { out.textContent = !v && named ? 'Left empty, the hashtag is made from the post.' : ''; if (btn) btn.disabled = false; return; }
+    if (!v || (draft.edit && v.toLowerCase() === (draft.tag || '').toLowerCase())) { out.textContent = !v && named ? Tx('SayLeftEmptyTheHashtagIsMadeFromThePost2b7j', "Left empty, the hashtag is made from the post.") : ''; if (btn) btn.disabled = false; return; }
     tagWait = setTimeout(async () => {
       let r = null; try { r = await get('/api/names?kind=posts&q=' + encodeURIComponent(v)); } catch (e) { return; }
       if (mine !== tagTurn || !r || !$('tagsay')) return;
       const bad = !r.valid || !!r.posts.taken;
       out.className = 'tagsay ' + (bad ? 'no' : 'yes');
-      out.textContent = !r.valid ? r.why : r.posts.taken ? '#' + r.posts.taken.hashtag + ' is taken' + (r.posts.taken.title ? ': ' + r.posts.taken.title : '') + '. Choose another.' : '#' + r.name + ' is available';
+      out.textContent = !r.valid ? r.why : r.posts.taken ? Tx('SayIsTakenChooseAnother7tuj', "#{} is taken{}. Choose another.", r.posts.taken.hashtag, (r.posts.taken.title ? ': ' + r.posts.taken.title : '')) : Tx('SayIsAvailable5ey0', "#{} is available", r.name);
       if (btn) btn.disabled = bad;
     }, now ? 0 : 140);
   }
   // step one of publishing a new post: read it, name it, and show what the ledger already holds on the same thing
   async function nameIt(f) {
     const btn = $('pub'), msg = f.querySelector('[data-msg]');
-    btn.disabled = true; btn.textContent = 'Reading your post…';
+    btn.disabled = true; btn.textContent = Tx('SayReadingYourPost80yk', "Reading your post…");
     let r = null; try { r = await post('/api/naming', { text: fullText(f.text.value) }); } catch (e) { /* said below */ }
     btn.disabled = false; btn.textContent = pubWord();
-    if (!r || !r.ok) { msg.textContent = (r && r.error) || 'That did not go through. Your text is still here: try again in a moment.'; return; }
+    if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotGoThroughYourTextIsStillHereTryAga6oqy', "That did not go through. Your text is still here: try again in a moment."); return; }
     const box = $('tag'), typed = box.value.trim() && box.value.trim() !== f.dataset.auto;
     if (!typed) { box.value = r.hashtag; draft.hashtag = r.hashtag; f.dataset.auto = r.hashtag; }
-    $('similar').innerHTML = r.sealed ? '<p class="hint">' + icon('lock') + ' This post has a limit on it, so it is sealed: only its author and the people its limits name can read what it says, and its hashtag is made at random unless you give one. Who it names stays on the ledger.</p>'
+    $('similar').innerHTML = r.sealed ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayThisPostHasALimitOnItSoItIsSealedOnlyItsAuth4sx5', "This post has a limit on it, so it is sealed: only its author and the people its limits name can read what it says, and its hashtag is made at random unless you give one. Who it names stays on the ledger.") + '</p>'
       : r.similar.length
-      ? '<h3>' + (r.similar.length === 1 ? 'One post may say the same' : r.similar.length + ' posts may say the same') + '</h3><p class="hint">Rest on one to look at it' + (window.matchMedia('(hover: hover)').matches ? '' : ' (the eye)') + '. It opens in a new tab, so your post stays here.</p>'
-        + r.similar.map(x => '<div class="gref simr"><div class="simb" tabindex="0" data-glance="#' + esc(x.hashtag) + '"><b>#' + esc(x.hashtag) + '</b><span>' + esc(x.title) + '</span><small>@' + esc(x.by) + '</small></div><button type="button" class="eye" data-eye aria-label="About #' + esc(x.hashtag) + '">' + icon('eye') + '</button></div>').join('')
-      : '<p class="hint">Nothing on the ledger looks like this post yet.</p>';
+      ? '<h3>' + (r.similar.length === 1 ? Hx('SayOnePostMaySayTheSame', "One post may say the same") : Hx('SayPostsMaySayTheSame99kr', "{} posts may say the same", r.similar.length)) + '</h3><p class="hint">' + Hx('SayRestOnOneToLookAtItItOpensInANewTabSoYourPos85a9', "Rest on one to look at it{}. It opens in a new tab, so your post stays here.", (window.matchMedia('(hover: hover)').matches ? '' : ' ' + Hx('SayTheEye019h', "(the eye)"))) + '</p>'
+        + r.similar.map(x => '<div class="gref simr"><div class="simb" tabindex="0" data-glance="#' + esc(x.hashtag) + '"><b>#' + esc(x.hashtag) + '</b><span>' + esc(x.title) + '</span><small>@' + esc(x.by) + '</small></div><button type="button" class="eye" data-eye aria-label="' + Hx('SayAbout1mrr', "About #{}", esc(x.hashtag)) + '">' + icon('eye') + '</button></div>').join('')
+      : '<p class="hint">' + Hx('SayNothingOnTheLedgerLooksLikeThisPostYet45sp', "Nothing on the ledger looks like this post yet.") + '</p>';
     f.dataset.named = '1'; $('naming').hidden = false; tagCheck(true);
     msg.textContent = ''; btn.focus(); $('naming').scrollIntoView({ block: 'nearest' });
   }
   /* Drafts and scheduling (Shervin, 8 December). A new post can be kept for later or given a time to be published. Both
      are kept on the ledger, sealed for their writer; the list opens under the writing bar. */
   const laterDay = ms => new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  const laterNote = d => d.error ? 'Not published: ' + d.error : d.when ? 'Scheduled for ' + laterDay(d.when) : d.late ? 'Was due ' + laterDay(d.late) + ' and was not published' : 'Saved ' + laterDay(new Date(d.saved).getTime());
+  const laterNote = d => d.error ? Tx('SayNotPublished2llm', "Not published: {}", d.error) : d.when ? Tx('SayScheduledFor319x', "Scheduled for {}", laterDay(d.when)) : d.late ? Tx('SayWasDueAndWasNotPublished1wkn', "Was due {} and was not published", laterDay(d.late)) : Tx('SaySaved8zmg', "Saved {}", (laterDay(new Date(d.saved).getTime())));
   let laterList = [];
   const laterNow = () => { const f = document.querySelector('[data-write]'), ta = $('ta'), poll = draft.poll && draft.poll.options.some(o => o.trim()) ? draft.poll : null;
     return { id: draft.saved || undefined, text: ta ? ta.value : draft.text, hashtag: f && f.hashtag ? f.hashtag.value.trim() : draft.hashtag || '', thread: (draft.thread || []).filter(t => t.trim()), options: poll ? poll.options.filter(o => o.trim()) : [], multi: !!(poll && poll.multi) }; };
@@ -3505,12 +3516,12 @@
     const box = $('later'); if (!box) return;
     const soon = new Date(Date.now() + 3600000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16), least = new Date(Date.now() + 120000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     const set = draft.when ? new Date(draft.when - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : soon;
-    box.innerHTML = '<div class="lrow"><button type="button" class="btn small line" data-draftsave>' + pic('Drafts', 'clock') + '<span>Save draft</span></button>'
-      + '<span class="lwhen"><input type="datetime-local" class="field" id="lwhen" aria-label="When to publish" min="' + least + '" value="' + set + '"><button type="button" class="btn small" data-draftwhen>' + esc(W('SchedulePost')) + '</button></span></div>'
+    box.innerHTML = '<div class="lrow"><button type="button" class="btn small line" data-draftsave>' + pic('Drafts', 'clock') + '<span>' + Hx('SaySaveDraft', "Save draft") + '</span></button>'
+      + '<span class="lwhen"><input type="datetime-local" class="field" id="lwhen" aria-label="' + Hx('SayWhenToPublish', "When to publish") + '" min="' + least + '" value="' + set + '"><button type="button" class="btn small" data-draftwhen>' + esc(W('SchedulePost')) + '</button></span></div>'
       + '<p class="err" id="lmsg" role="alert"></p>'
-      + (laterList.length ? '<h3>' + esc(W('Drafts')) + ' <b>' + laterList.length + '</b></h3><ul class="llist">' + laterList.map(d => '<li' + (draft.saved === d.id ? ' class="cur"' : '') + '><button type="button" class="lopen" data-draftopen="' + esc(d.id) + '"><b>' + esc(d.text.split('\n')[0].slice(0, 120) || 'Untitled') + '</b><small' + (d.error || (d.late && !d.when) ? ' class="bad"' : '') + '>' + esc(laterNote(d)) + (d.thread.length ? ' · ' + (d.thread.length + 1) + ' posts' : '') + (d.options && d.options.length ? ' · poll' : '') + '</small></button>'
-        + '<button type="button" class="ins" data-draftdel="' + esc(d.id) + '" aria-label="Delete this draft" title="Delete">' + icon('times') + '</button></li>').join('') + '</ul>'
-        : '<p class="dim lnone">No drafts yet. A draft is sealed: only you read it.</p>');
+      + (laterList.length ? '<h3>' + esc(W('Drafts')) + ' <b>' + laterList.length + '</b></h3><ul class="llist">' + laterList.map(d => '<li' + (draft.saved === d.id ? ' class="cur"' : '') + '><button type="button" class="lopen" data-draftopen="' + esc(d.id) + '"><b>' + esc(d.text.split('\n')[0].slice(0, 120) || Tx('SayUntitled', "Untitled")) + '</b><small' + (d.error || (d.late && !d.when) ? ' class="bad"' : '') + '>' + esc(laterNote(d)) + (d.thread.length ? ' ' + Hx('SayPosts5tha', "· {} posts", (d.thread.length + 1)) : '') + (d.options && d.options.length ? ' ' + Hx('SayPoll1fop', "· poll") : '') + '</small></button>'
+        + '<button type="button" class="ins" data-draftdel="' + esc(d.id) + '" aria-label="' + Hx('SayDeleteThisDraft', "Delete this draft") + '" title="' + Hx('SayDelete', "Delete") + '">' + icon('times') + '</button></li>').join('') + '</ul>'
+        : '<p class="dim lnone">' + Hx('SayNoDraftsYetADraftIsSealedOnlyYouReadIt0f2v', "No drafts yet. A draft is sealed: only you read it.") + '</p>');
   }
   async function laterLoad() {
     const r = await get('/api/drafts').catch(() => null); laterList = (r && r.drafts) || [];
@@ -3519,11 +3530,11 @@
   }
   async function laterKeep(when) {
     const msg = $('lmsg'), now = laterNow(); if (msg) msg.textContent = '';
-    if (!now.text.trim()) { if (msg) msg.textContent = 'Write something first'; return; }
+    if (!now.text.trim()) { if (msg) msg.textContent = Tx('SayWriteSomethingFirst', "Write something first"); return; }
     const r = await post('/api/drafts', when ? { ...now, when } : now).catch(() => null);
-    if (!r || !r.ok) { if (msg) msg.textContent = (r && r.error) || 'That did not reach the server. Your text is still here'; return; }
+    if (!r || !r.ok) { if (msg) msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerYourTextIsStillHere1nko', "That did not reach the server. Your text is still here"); return; }
     draft = BLANK(); const win = $('wr'); if (win && win.open) win.close();
-    toast(when ? 'Scheduled for ' + laterDay(when) : 'Draft saved');
+    toast(when ? Tx('SayScheduledFor319x', "Scheduled for {}", laterDay(when)) : Tx('SayDraftSaved', "Draft saved"));
   }
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-later], [data-draftsave], [data-draftwhen], [data-draftopen], [data-draftdel]');
@@ -3531,15 +3542,15 @@
     e.preventDefault();
     if (b.matches('[data-later]')) { const box = $('later'), open = box.hidden; box.hidden = !open; b.setAttribute('aria-expanded', String(open)); if (open) { laterDraw(); laterLoad(); } return; }
     if (b.matches('[data-draftsave]')) return laterKeep(0);
-    if (b.matches('[data-draftwhen]')) { const v = $('lwhen').value, at = v ? new Date(v).getTime() : NaN; if (!Number.isFinite(at)) { $('lmsg').textContent = 'Choose a day and a time'; return; } return laterKeep(at); }
+    if (b.matches('[data-draftwhen]')) { const v = $('lwhen').value, at = v ? new Date(v).getTime() : NaN; if (!Number.isFinite(at)) { $('lmsg').textContent = Tx('SayChooseADayAndATime', "Choose a day and a time"); return; } return laterKeep(at); }
     if (b.matches('[data-draftopen]')) { const d = laterList.find(x => x.id === b.dataset.draftopen); if (!d) return;
       const typed = $('ta') && $('ta').value.trim();
-      if (typed && draft.saved !== d.id && !(await sure('Open this draft?', 'Open', 'What you have typed here is replaced by the draft.'))) return;
+      if (typed && draft.saved !== d.id && !(await sure(Tx('SayOpenThisDraft138m', "Open this draft?"), Tx('SayOpen', "Open"), Tx('SayWhatYouHaveTypedHereIsReplacedByTheDraft999o', "What you have typed here is replaced by the draft.")))) return;
       draft = { ...BLANK(), text: d.text, hashtag: d.hashtag || '', thread: [...(d.thread || [])], poll: d.options && d.options.length ? { options: [...d.options], multi: !!d.multi } : null, saved: d.id, when: d.when || null };
       await composer(); const box = $('later'), btn = document.querySelector('[data-later]'); if (box && d.when) { box.hidden = false; if (btn) btn.setAttribute('aria-expanded', 'true'); laterDraw(); } return; }
     if (b.matches('[data-draftdel]')) { const d = laterList.find(x => x.id === b.dataset.draftdel); if (!d) return;
-      if (!(await sure('Delete this draft?', 'Delete', (d.when ? 'It will not be published. ' : '') + 'It cannot be brought back.'))) return;
-      const r = await post('/api/drafts', { id: d.id, remove: true }).catch(() => null); if (!r || !r.ok) return toast('That did not reach the server. Try again');
+      if (!(await sure(Tx('SayDeleteThisDraft4t1j', "Delete this draft?"), Tx('SayDelete', "Delete"), (d.when ? Tx('SayItWillNotBePublished4hjb', "It will not be published.") + ' ' : '') + Tx('SayItCannotBeBroughtBack83wt', "It cannot be brought back.")))) return;
+      const r = await post('/api/drafts', { id: d.id, remove: true }).catch(() => null); if (!r || !r.ok) return toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
       if (draft.saved === d.id) { delete draft.saved; delete draft.when; } laterLoad(); }
   });
   async function composer(o = {}) {
@@ -3547,7 +3558,7 @@
     if (o.edit) {
       if (!(draft.edit && draft.tag.toLowerCase() === o.edit.toLowerCase())) {
         const s = await get('/api/source/' + encodeURIComponent(o.edit)).catch(() => null);
-        if (!s) return toast('#' + o.edit + ' cannot be changed here: only its author can change a post');
+        if (!s) return toast(Tx('SayCannotBeChangedHereOnlyItsAuthorCanChangeAPo8grg', "#{} cannot be changed here: only its author can change a post", o.edit));
         draft = { text: s.text, hashtag: s.hashtag, edit: s.id, tag: s.hashtag };
       }
     } else if (o.reply) { if (draft.reply !== o.reply) draft = { ...BLANK(), reply: o.reply }; }
@@ -3562,7 +3573,7 @@
     }
     const title = draft.edit ? W('IdeaEditor') + ' #' + draft.tag : draft.reply ? W('PublicReply') : W('NewIdea');
     d.setAttribute('aria-label', title);
-    d.innerHTML = '<div class="wrhead"><h2>' + (draft.reply ? icon('comment') : pic(draft.edit ? 'IdeaEditor' : 'NewIdea', 'feather')) + '<span>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="Close">' + icon('times') + '</button></div>' + composeForm();
+    d.innerHTML = '<div class="wrhead"><h2>' + (draft.reply ? icon('comment') : pic(draft.edit ? 'IdeaEditor' : 'NewIdea', 'feather')) + '<span>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>' + composeForm();
     if (!d.open) d.showModal();
     const ta = $('ta'); grow(ta); ta.focus(); const at = o.atStart ? 0 : ta.value.length; ta.setSelectionRange(at, at); plan();
     if (!draft.edit && !draft.reply) laterLoad();
@@ -3579,26 +3590,26 @@
      and every list of them reads that order. Reset order makes them unsorted again: the newest first. */
   async function sortFollowers(handle) {
     const r = await ask('/api/order/' + encodeURIComponent(handle)).catch(() => null);
-    if (!r || r.error) return toast((r && r.error) || 'That did not reach the server. Try again');
-    if (r.too) return toast('More than 34 follow @' + r.user.handle + ': too many to sort by hand');
-    if (r.sealed) return toast('Some of these follows hold private values, so this list is not sorted by hand');
+    if (!r || r.error) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    if (r.too) return toast(Tx('SayMoreThan34FollowTooManyToSortByHand3wa3', "More than 34 follow @{}: too many to sort by hand", r.user.handle));
+    if (r.sealed) return toast(Tx('SaySomeOfTheseFollowsHoldPrivateValuesSoThisLis9i1m', "Some of these follows hold private values, so this list is not sorted by hand"));
     let list = r.rows.slice();
     const d = document.createElement('dialog'); d.className = 'dlg wr sortdlg'; d.setAttribute('aria-label', 'Sort the followers of @' + r.user.handle);
     const draw = () => {
       d.querySelector('ol').innerHTML = list.map((x, i) => '<li draggable="true" data-link="' + esc(x.link) + '"><span class="sgrip" aria-hidden="true">' + icon('bars') + '</span><b class="snum">' + (i + 1) + '</b>' + avatar(x) + '<span class="sname"><b>' + esc(x.name) + '</b><small>@' + esc(x.handle) + (x.kind ? ' · ' + esc(x.kind) : '') + '</small></span>'
-        + '<button type="button" class="tdots" data-smove="-1" aria-label="Move ' + esc(x.name) + ' up"' + (i ? '' : ' disabled') + '>' + icon('chevron-up') + '</button><button type="button" class="tdots" data-smove="1" aria-label="Move ' + esc(x.name) + ' down"' + (i < list.length - 1 ? '' : ' disabled') + '>' + icon('chevron-down') + '</button></li>').join('');
+        + '<button type="button" class="tdots" data-smove="-1" aria-label="' + Hx('SayMoveUp9hqu', "Move {} up", esc(x.name)) + '"' + (i ? '' : ' disabled') + '>' + icon('chevron-up') + '</button><button type="button" class="tdots" data-smove="1" aria-label="' + Hx('SayMoveDown4jvk', "Move {} down", esc(x.name)) + '"' + (i < list.length - 1 ? '' : ' disabled') + '>' + icon('chevron-down') + '</button></li>').join('');
     };
-    d.innerHTML = '<form method="dialog" class="sortform"><div class="dhead"><b>Sort the followers of ' + esc(r.user.name) + '</b><button type="button" class="tdots" data-sclose aria-label="Close">' + icon('times') + '</button></div>'
-      + '<p class="dim">' + (r.sorted ? 'In the order you set. ' : 'Newest first, as they have always been. ') + 'Drag a row, or use its arrows; or put them all in one order:</p>'
-      + '<div class="sby" role="group" aria-label="Put them all in one order"><button type="button" class="btn line small" data-sby="recent">Most recent</button><button type="button" class="btn line small" data-sby="name">Name</button><button type="button" class="btn line small" data-sby="handle">Handle</button></div>'
+    d.innerHTML = '<form method="dialog" class="sortform"><div class="dhead"><b>' + Hx('SaySortTheFollowersOf8ec7', "Sort the followers of {}", esc(r.user.name)) + '</b><button type="button" class="tdots" data-sclose aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
+      + '<p class="dim">' + (r.sorted ? Hx('SayInTheOrderYouSet2fi9', "In the order you set.") + ' ' : Hx('SayNewestFirstAsTheyHaveAlwaysBeen4s91', "Newest first, as they have always been.") + ' ') + Hx('SayDragARowOrUseItsArrowsOrPutThemAllInOneOrder9pcg', "Drag a row, or use its arrows; or put them all in one order:") + '</p>'
+      + '<div class="sby" role="group" aria-label="' + Hx('SayPutThemAllInOneOrder', "Put them all in one order") + '"><button type="button" class="btn line small" data-sby="recent">' + Hx('SayMostRecent', "Most recent") + '</button><button type="button" class="btn line small" data-sby="name">' + Hx('SayName', "Name") + '</button><button type="button" class="btn line small" data-sby="handle">' + Hx('SayHandle', "Handle") + '</button></div>'
       + '<ol class="slist"></ol><p class="err" data-msg role="status"></p>'
-      + '<div class="dfoot">' + (r.sorted ? '<button type="button" class="btn line" data-sreset>Reset order</button>' : '<span></span>') + '<span><button type="button" class="btn line" data-sclose>Cancel</button> <button type="button" class="btn" data-ssave>Save order</button></span></div></form>';
+      + '<div class="dfoot">' + (r.sorted ? '<button type="button" class="btn line" data-sreset>' + Hx('SayResetOrder', "Reset order") + '</button>' : '<span></span>') + '<span><button type="button" class="btn line" data-sclose>' + Hx('SayCancel', "Cancel") + '</button> <button type="button" class="btn" data-ssave>' + Hx('SaySaveOrder', "Save order") + '</button></span></div></form>';
     document.body.appendChild(d); draw(); d.showModal();
     let dragged = null;
     const done = async (body) => { const b = d.querySelector('[data-ssave]'); b.disabled = true;
       const res = await post('/api/order', { user: r.user.handle, ...body }).catch(() => null);
-      if (!res || !res.ok) { b.disabled = false; d.querySelector('[data-msg]').textContent = (res && res.error) || 'That did not reach the server. Try again'; return; }
-      d.close(); d.remove(); toast(body.reset ? 'Order reset: the newest first' : 'Saved in this order'); render(); };
+      if (!res || !res.ok) { b.disabled = false; d.querySelector('[data-msg]').textContent = (res && res.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
+      d.close(); d.remove(); toast(body.reset ? Tx('SayOrderResetTheNewestFirst95op', "Order reset: the newest first") : Tx('SaySavedInThisOrder', "Saved in this order")); render(); };
     d.addEventListener('click', e => {
       if (e.target.closest('[data-sclose]')) { d.close(); d.remove(); return; }
       const by = e.target.closest('[data-sby]');
@@ -3622,19 +3633,19 @@
   function newWorkspace() {
     if (!ME) return go(loginFor());
     const ws = W('workspace');
-    dialog('New ' + ws.toLowerCase(), pic('workspace', 'folder-open'),
+    dialog(Tx('SayNew7rbo', "New {}", ws.toLowerCase()), pic('workspace', 'folder-open'),
       fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" maxlength="80" autocomplete="off" required>')
-      + fl('nu_handle', W('userhandle'), '<div class="tagin"><span>@</span><input id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"></div><span class="hsay" role="status" aria-live="polite"></span>', 'Letters and digits. Made from the name when you move on from it; change it if you like.')
+      + fl('nu_handle', W('userhandle'), '<div class="tagin"><span>@</span><input id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"></div><span class="hsay" role="status" aria-live="polite"></span>', Tx('SayLettersAndDigitsMadeFromTheNameWhenYouMoveOn3j0l', "Letters and digits. Made from the name when you move on from it; change it if you like."))
       + coverField('nu_cover', { cover: 'far fa-folder-open', name: '' }, true)
       + fl('nu_bio', W('UserBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="2000"></textarea>')
-      + dlgEnd('Make the ' + ws.toLowerCase()), { save: 'newworkspace' });
+      + dlgEnd(Tx('SayMakeThe4tsq', "Make the {}", ws.toLowerCase())), { save: 'newworkspace' });
   }
   // A new user, written by an administrator, in a window of its own. Opened from a list of users it is placed there too.
   function newUser(under, from) {
     if (!ME || !ME.admin) return;
     dialog(W('NewSource'), pic('NewSource', 'user'),
       fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" value="' + esc(from ? (from.name + ' copy').slice(0, 233) : '') + '" maxlength="233" autocomplete="off" required>')
-      + fl('nu_handle', W('userhandle'), '<div class="tagin"><span>@</span><input id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"></div><span class="hsay" role="status" aria-live="polite"></span>', 'Letters and digits. Made from the name when you move on from it; change it if you like.')
+      + fl('nu_handle', W('userhandle'), '<div class="tagin"><span>@</span><input id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"></div><span class="hsay" role="status" aria-live="polite"></span>', Tx('SayLettersAndDigitsMadeFromTheNameWhenYouMoveOn3j0l', "Letters and digits. Made from the name when you move on from it; change it if you like."))
       + coverField('nu_cover', from ? { cover: from.cover, coverRef: from.coverRef, name: from.name } : { cover: '', name: '' }, true)
       + fl('nu_bio', W('UserBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="5000">' + esc(from ? from.bio || '' : '') + '</textarea>')
       + dlgEnd(W('NewSource')), { save: 'newuser', of: under ? under.of : '', side: under ? under.side : '' });
@@ -3647,9 +3658,9 @@
     const box = $('emo'); if (!box) return;
     if (!box.hidden) { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); return; }
     box.hidden = false; btn.setAttribute('aria-expanded', 'true');
-    if (!EMO.data) { box.innerHTML = '<p class="dim">Loading…</p>'; try { EMO.data = await (await fetch('/emoji.json')).json(); } catch (e) { box.innerHTML = '<p class="warn">The emojis did not load. Try again</p>'; return; } }
-    box.innerHTML = '<input class="field" id="emoq" type="search" placeholder="Search emojis" aria-label="Search emojis" autocomplete="off">'
-      + '<div class="emotabs" id="emotabs" role="tablist" aria-label="Groups"></div>'
+    if (!EMO.data) { box.innerHTML = '<p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p>'; try { EMO.data = await (await fetch('/emoji.json')).json(); } catch (e) { box.innerHTML = '<p class="warn">' + Hx('SayTheEmojisDidNotLoadTryAgain8908', "The emojis did not load. Try again") + '</p>'; return; } }
+    box.innerHTML = '<input class="field" id="emoq" type="search" placeholder="' + Hx('SaySearchEmojis', "Search emojis") + '" aria-label="' + Hx('SaySearchEmojis', "Search emojis") + '" autocomplete="off">'
+      + '<div class="emotabs" id="emotabs" role="tablist" aria-label="' + Hx('SayGroups', "Groups") + '"></div>'
       + '<div class="emolist" id="emolist" tabindex="-1"></div>';
     emojiList(''); emoTabs(EMO.recent.length ? 'r' : '0'); $('emoq').focus();
     $('emolist').addEventListener('scroll', emoFollow, { passive: true });
@@ -3659,7 +3670,7 @@
   const EMO_ICON = { 'Smileys & Emotion': 'face-smile', 'People & Body': 'hand', 'Animals & Nature': 'paw', 'Food & Drink': 'burger', 'Travel & Places': 'plane', 'Activities': 'futbol', 'Objects': 'lightbulb', 'Symbols': 'heart', 'Flags': 'flag' };
   function emoTabs(on) {
     const bar = $('emotabs'); if (!bar || !EMO.data) return;
-    const tabs = [...(EMO.recent.length ? [['r', 'Recently used', 'clock']] : []), ...EMO.data.map((g, i) => [String(i), g.g, EMO_ICON[g.g] || 'face-smile'])];
+    const tabs = [...(EMO.recent.length ? [['r', Tx('SayRecentlyUsed', "Recently used"), 'clock']] : []), ...EMO.data.map((g, i) => [String(i), g.g, EMO_ICON[g.g] || 'face-smile'])];
     bar.dataset.on = on;
     bar.innerHTML = tabs.map(([k, name, ic]) => '<button type="button" role="tab" data-emog="' + k + '" aria-selected="' + (k === on) + '" title="' + esc(name) + '" aria-label="' + esc(name) + '">' + icon(ic + (k === on ? '-on' : '')) + '</button>').join('');
   }
@@ -3675,12 +3686,12 @@
     const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
     if (words.length) {
       const hits = []; for (const g of EMO.data) for (const e of g.e) { const hay = e[1] + ' ' + e[2]; if (words.every(w => hay.includes(w))) hits.push(e); }
-      list.innerHTML = hits.length ? '<div class="emogrid">' + hits.slice(0, 400).map(emoBtn).join('') + '</div>' : '<p class="dim">No emoji is called that.</p>';
+      list.innerHTML = hits.length ? '<div class="emogrid">' + hits.slice(0, 400).map(emoBtn).join('') + '</div>' : '<p class="dim">' + Hx('SayNoEmojiIsCalledThat066a', "No emoji is called that.") + '</p>';
       return;
     }
     const byChar = new Map(); for (const g of EMO.data) for (const e of g.e) byChar.set(e[0], e);
     const recent = EMO.recent.map(c => byChar.get(c)).filter(Boolean);
-    list.innerHTML = (recent.length ? '<h4 id="emogr">Recently used</h4><div class="emogrid">' + recent.map(emoBtn).join('') + '</div>' : '')
+    list.innerHTML = (recent.length ? '<h4 id="emogr">' + Hx('SayRecentlyUsed', "Recently used") + '</h4><div class="emogrid">' + recent.map(emoBtn).join('') + '</div>' : '')
       + EMO.data.map((g, i) => '<h4 id="emog' + i + '">' + esc(g.g) + '</h4><div class="emogrid">' + g.e.map(emoBtn).join('') + '</div>').join('');
   }
   document.addEventListener('click', e => {
@@ -3706,7 +3717,7 @@
     const was = btn.getAttribute('aria-expanded') === 'true'; peekClose(); if (was) return;
     const c = JSON.parse(btn.dataset.peek), box = document.createElement('div');
     box.className = 'peek'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', c.name);
-    box.innerHTML = '<h4>' + esc(c.name) + '</h4><p class="dim">Loading…</p>';
+    box.innerHTML = '<h4>' + esc(c.name) + '</h4><p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p>';
     // a number inside a window (a dialog is drawn above the whole page) opens inside that window, or it would open behind it
     const over = btn.closest('dialog[open]');
     (over || document.body).appendChild(box); peekBox = box; btn.setAttribute('aria-expanded', 'true');
@@ -3718,9 +3729,9 @@
     if (peekBox !== box) return;
     const all = c.href ? '<a class="all" href="' + esc(c.href) + '">' + esc(W('SeeMore')) + '</a>' : '';
     box.innerHTML = '<h4>' + esc(c.name) + (r ? ' <span class="dim">' + n(r.count) + '</span>' : '') + '</h4>'
-      + (!r ? '<p class="dim">That did not load. Try again</p>'
-        : r.closed ? '<p class="dim">' + icon('lock') + ' Who they are is shown to the author.</p>'
-        : !r.rows.length ? '<p class="dim">None yet.</p>'
+      + (!r ? '<p class="dim">' + Hx('SayThatDidNotLoadTryAgain55cf', "That did not load. Try again") + '</p>'
+        : r.closed ? '<p class="dim">' + icon('lock') + ' ' + Hx('SayWhoTheyAreIsShownToTheAuthor7x88', "Who they are is shown to the author.") + '</p>'
+        : !r.rows.length ? '<p class="dim">' + Hx('SayNoneYet39id', "None yet.") + '</p>'
         : '<ul>' + r.rows.map(x => x.post ? '<li><a href="/' + esc(x.post) + '">' + (x.by ? avatar({ cover: x.cover, name: x.name, handle: x.by }) : '<span class="av sq">#</span>') + '<span><b>' + esc(x.title) + '</b><small>' + (x.by ? '@' + esc(x.by) + ' · ' : '') + ago(x.time) + '</small></span></a></li>'
           : '<li><a href="/@' + esc(x.user) + '">' + avatar({ cover: x.cover, name: x.name, handle: x.user }) + '<span><b>' + esc(x.name) + '</b><small>@' + esc(x.user) + '</small></span></a></li>').join('') + '</ul>'
           + all);
@@ -3741,8 +3752,8 @@
   // every link group a user or a post has with anything in it, by the ledger's own names, each leading to that list
   const glGroups = (groups, hrefOf) => !groups || !groups.length ? '' : '<div class="glgroups">' + groups.map(g => '<a href="' + hrefOf(g.key) + '"><b>' + n(g.count) + '</b> ' + esc(g.name) + '</a>').join('') + '</div>';
   function glHtml(r) {
-    if (!r) return '<p class="dim">This is no longer on the ledger.</p>';
-    if (r.closed) return '<p class="dim">' + icon('lock') + ' #' + esc(r.post) + ' is open to some members only.</p>';
+    if (!r) return '<p class="dim">' + Hx('SayThisIsNoLongerOnTheLedger4zcr', "This is no longer on the ledger.") + '</p>';
+    if (r.closed) return '<p class="dim">' + icon('lock') + ' ' + Hx('SayIsOpenToSomeMembersOnly8bor', "#{} is open to some members only.", esc(r.post)) + '</p>';
     if (r.user) return '<a class="glhead" href="/@' + esc(r.user) + '">' + avatar({ cover: r.cover, name: r.name, handle: r.user }) + '<span><b>' + esc(r.name) + '</b><small>@' + esc(r.user) + '</small></span></a>'
       + (r.bio ? '<p class="glbio">' + rich(r.bio, []).html + '</p>' : '') + glGroups(r.groups, k => '/@' + esc(r.user) + '?tab=' + encodeURIComponent(k));
     const body = rich(r.text, r.known), pic = (r.files || [])[0];
@@ -3757,7 +3768,7 @@
     const href = glName(a), user = href.startsWith('/@'), name = href.slice(user ? 2 : 1), key = (user ? '@' : '#') + name.toLowerCase();
     if (!user && APP_HANDLES().has(name.toLowerCase())) return;                // a link to an app's page is not a post
     const box = document.createElement('div'); box.className = 'glance'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', (user ? '@' : '#') + name);
-    box.innerHTML = '<p class="dim">Loading…</p>';
+    box.innerHTML = '<p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p>';
     const over = a.closest('dialog[open]'); (over || document.body).appendChild(box); if (over) box.style.position = 'fixed';
     gl.box = box; gl.for = a;
     const place = () => { const r = a.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight; let x = Math.min(window.innerWidth - w - 8, Math.max(8, r.left)), y = r.bottom + 6; if (y + h > window.innerHeight - 8 && r.top - h - 6 > 8) y = r.top - h - 6;
@@ -3965,11 +3976,11 @@
   const fxAnswered = p => { const a = fxAns(p.hashtag); return fxChoice(p) ? a.picks.length > 0 : p.input === 'file' ? !!a.file : fxTyped(p) ? !!a.value.trim() : true; };
   // why the reader cannot go on from here, or '' when they can
   function fxHeld(p) {
-    if (p.pay) return 'This step takes a payment, and payments are not connected yet.';
+    if (p.pay) return Tx('SayThisStepTakesAPaymentAndPaymentsAreNotConnec8k98', "This step takes a payment, and payments are not connected yet.");
     if (fxAnswered(p)) return '';
-    if (p.input === 'single') return 'Pick one to go on';
+    if (p.input === 'single') return Tx('SayPickOneToGoOn', "Pick one to go on");
     if (!p.required) return '';
-    return !fx.data.signed && !fxChoice(p) ? 'Sign in to answer this step' : p.input === 'multi' ? 'Pick at least one to go on' : p.input === 'file' ? 'This step asks for a photo or a video' : 'This step asks for an answer';
+    return !fx.data.signed && !fxChoice(p) ? Tx('SaySignInToAnswerThisStep', "Sign in to answer this step") : p.input === 'multi' ? Tx('SayPickAtLeastOneToGoOn', "Pick at least one to go on") : p.input === 'file' ? Tx('SayThisStepAsksForAPhotoOrAVideo', "This step asks for a photo or a video") : Tx('SayThisStepAsksForAnAnswer', "This step asks for an answer");
   }
   // where the way leads from a step: what was picked (or everything it leads to), then what was waiting, each post once
   function fxAfter(c) {
@@ -3982,21 +3993,21 @@
   const fxEcho = tag => { const p = fxPost(tag); return !!p && !p.text.trim() && !(p.files || []).length && !p.input && !p.pay && !p.next.length && fx.path.some(x => fxChoice(fxPost(x.tag)) && fxAns(x.tag).picks.includes(tag)); };
   function fxSlide(p) {
     const body = rich(p.text, p.known, p.files, true), a = fxAns(p.hashtag), signed = fx.data.signed, must = p.required ? ' <span class="fxmust">' + esc(W('Required')) + '</span>' : '';
-    const login = '<p class="fxnote">' + icon('lock') + '<span><a href="' + urlOf('login') + '">' + esc(W('login')) + '</a> to answer this step.' + (p.required ? '' : ' You can pass it.') + '</span></p>';
+    const login = '<p class="fxnote">' + icon('lock') + '<span><a href="' + urlOf('login') + '">' + esc(W('login')) + '</a> ' + Hx('SayToAnswerThisStep68ko', "to answer this step.") + (p.required ? '' : ' ' + Hx('SayYouCanPassIt8zm3', "You can pass it.")) + '</span></p>';
     let ask = '';
-    if (p.pay) ask = '<p class="fxnote">' + icon('lock') + '<span>This step takes a payment, and payments are not connected yet.</span></p>';
-    else if (fxChoice(p)) ask = '<div class="fxopts" role="group" aria-label="' + (p.input === 'single' ? 'Pick one' : 'Pick any that apply') + '"><p class="fxhow">' + (p.input === 'single' ? 'Pick one' : 'Pick any that apply') + must + '</p>'
+    if (p.pay) ask = '<p class="fxnote">' + icon('lock') + '<span>' + Hx('SayThisStepTakesAPaymentAndPaymentsAreNotConnec8k98', "This step takes a payment, and payments are not connected yet.") + '</span></p>';
+    else if (fxChoice(p)) ask = '<div class="fxopts" role="group" aria-label="' + (p.input === 'single' ? Hx('SayPickOne', "Pick one") : Hx('SayPickAnyThatApply', "Pick any that apply")) + '"><p class="fxhow">' + (p.input === 'single' ? Hx('SayPickOne', "Pick one") : Hx('SayPickAnyThatApply', "Pick any that apply")) + must + '</p>'
       + p.options.map((o, i) => '<button type="button" class="fxopt" data-pick="' + esc(o.hashtag) + '" aria-pressed="' + a.picks.includes(o.hashtag) + '">' + (i < 9 ? '<kbd>' + (i + 1) + '</kbd>' : '<kbd></kbd>') + '<span>' + esc(o.title) + '</span>' + icon('check') + '</button>').join('') + '</div>';
-    else if (p.input === 'file') ask = !signed ? login : '<div class="fxfile"><p class="fxhow">' + esc(W('FileUpload')) + must + '</p><button type="button" class="btn line" data-fx="file">' + icon('image') + 'Choose a photo or a video</button><input type="file" id="fxup" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" hidden>'
-      + '<p class="fxfiled" id="fxfiled"' + (a.file ? '' : ' hidden') + '>' + icon('check') + '<span>' + (a.file ? 'Sent: @' + esc(a.file) : '') + '</span></p></div>';
-    else if (fxTyped(p)) ask = !signed ? login : '<label class="fxfield"><span class="fxhow">' + ({ text: 'Your answer', number: 'A number', date: 'A date', url: 'A web address' })[p.input] + must + '</span>'
+    else if (p.input === 'file') ask = !signed ? login : '<div class="fxfile"><p class="fxhow">' + esc(W('FileUpload')) + must + '</p><button type="button" class="btn line" data-fx="file">' + icon('image') + Hx('SayChooseAPhotoOrAVideo', "Choose a photo or a video") + '</button><input type="file" id="fxup" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" hidden>'
+      + '<p class="fxfiled" id="fxfiled"' + (a.file ? '' : ' hidden') + '>' + icon('check') + '<span>' + (a.file ? Hx('SaySent90d1', "Sent: @{}", esc(a.file)) : '') + '</span></p></div>';
+    else if (fxTyped(p)) ask = !signed ? login : '<label class="fxfield"><span class="fxhow">' + ({ text: Tx('SayYourAnswer', "Your answer"), number: Tx('SayANumber', "A number"), date: Tx('SayADate', "A date"), url: 'A web address' })[p.input] + must + '</span>'
       + (p.input === 'text' ? '<textarea id="fxv" rows="4" maxlength="5000">' + esc(a.value) + '</textarea>'
         : '<input id="fxv" ' + (p.input === 'number' ? 'type="text" inputmode="decimal"' : p.input === 'date' ? 'type="date"' : 'type="url" placeholder="https://"') + ' value="' + esc(a.value) + '">') + '</label>';
     return '<div class="fxin"><h2 class="fxt">' + esc(p.title || '#' + p.hashtag) + '</h2><div class="text">' + body.html + '</div>' + mediaOf(p, body.media) + ask + '</div>';
   }
   function fxFoot() {
     const box = fx.box, c = fxCur(), back = box.querySelector('[data-fx=back]'), next = box.querySelector('[data-fx=next]'), say = box.querySelector('.fxsay');
-    if (fx.done) { back.hidden = true; next.disabled = false; next.textContent = 'Done'; say.textContent = fx.failed || ''; say.classList.toggle('bad', !!fx.failed); box.querySelector('.fxbar i').style.width = '100%'; box.querySelector('.fxn').textContent = ''; return; }
+    if (fx.done) { back.hidden = true; next.disabled = false; next.textContent = Tx('SayDone', "Done"); say.textContent = fx.failed || ''; say.classList.toggle('bad', !!fx.failed); box.querySelector('.fxbar i').style.width = '100%'; box.querySelector('.fxn').textContent = ''; return; }
     const p = fxPost(c.tag), held = fxHeld(p), passing = !held && !!p.input && !fxAnswered(p);
     back.hidden = fx.path.length < 2; back.textContent = W('Back');
     next.disabled = !!held; next.textContent = passing ? W('Skip') : fx.path.length === 1 && !fx.data.started ? W('start') : W('NextStep');
@@ -4029,7 +4040,7 @@
     fx.sent[tag] = key;
     fx.saving = fx.saving.then(async () => {
       let r = null; try { r = await post('/api/step', body); } catch (e) { /* said below */ }
-      if (!r || !r.ok) { delete fx.sent[tag]; fx.failed = (r && r.error) || 'A step was not saved. Check your connection'; } else { fx.failed = ''; fx.data.started = true; }
+      if (!r || !r.ok) { delete fx.sent[tag]; fx.failed = (r && r.error) || Tx('SayAStepWasNotSavedCheckYourConnection0ozc', "A step was not saved. Check your connection"); } else { fx.failed = ''; fx.data.started = true; }
       if (fx.box && fx.box.open) fxFoot();
     });
   }
@@ -4040,7 +4051,7 @@
     const c = fxCur(), p = fxPost(c.tag), v = fx.box.querySelector('#fxv');
     if (v) fxAns(c.tag).value = v.value;
     if (fxHeld(p)) return fxFoot();
-    if (v && v.value.trim() && !v.checkValidity()) { fx.box.querySelector('.fxsay').textContent = p.input === 'url' ? 'That is not a web address' : 'That is not a ' + p.input; return; }
+    if (v && v.value.trim() && !v.checkValidity()) { fx.box.querySelector('.fxsay').textContent = p.input === 'url' ? Tx('SayThatIsNotAWebAddress', "That is not a web address") : Tx('SayThatIsNotA060n', "That is not a {}", p.input); return; }
     fxSave(c.tag);
     let to = fxAfter(c);
     while (to && fxEcho(to.tag)) { fx.path.push({ ...to, echo: true }); fxSave(to.tag); to = fxAfter(fxCur()); }
@@ -4056,9 +4067,9 @@
   function fxEnd() {
     fx.done = true;
     const count = fx.path.filter(x => !x.echo).length, signed = fx.data.signed;
-    fxShow('<div class="fxin fxdone"><span class="fxcheck">' + icon('check') + '</span><h2 class="fxt">' + esc(W('Youre100Done')) + '</h2><p class="dim">' + count + (count === 1 ? ' post' : ' posts') + ', start to end.</p>'
-      + '<p class="fxkept" id="fxkept">' + (signed ? 'Saving your steps…' : 'Nothing was kept: you are not signed in. <a href="' + urlOf('login') + '">' + esc(W('login')) + '</a> and your steps and answers stay with you.') + '</p></div>', 1);
-    if (signed) fx.saving.then(() => { const k = document.getElementById('fxkept'); if (k) k.textContent = fx.failed ? 'Not everything was saved: ' + fx.failed : 'Your steps and answers are on the ledger.'; if (fx.box && fx.box.open) fxFoot(); });
+    fxShow('<div class="fxin fxdone"><span class="fxcheck">' + icon('check') + '</span><h2 class="fxt">' + esc(W('Youre100Done')) + '</h2><p class="dim">' + Hx('SayStartToEnd9o0w', "{}, start to end.", '' + count + (count === 1 ? ' ' + Hx('SayPost90sz', "post") : ' ' + Hx('SayPosts0hxy', "posts"))) + '</p>'
+      + '<p class="fxkept" id="fxkept">' + (signed ? Hx('SaySavingYourSteps9vuj', "Saving your steps…") : Hx('SayNothingWasKeptYouAreNotSignedInAndYourStepsA5u5m', "Nothing was kept: you are not signed in. {} and your steps and answers stay with you.", '<a href="' + urlOf('login') + '">' + (esc(W('login'))) + '</a>')) + '</p></div>', 1);
+    if (signed) fx.saving.then(() => { const k = document.getElementById('fxkept'); if (k) k.textContent = fx.failed ? Tx('SayNotEverythingWasSaved35do', "Not everything was saved: {}", fx.failed) : Tx('SayYourStepsAndAnswersAreOnTheLedger26kl', "Your steps and answers are on the ledger."); if (fx.box && fx.box.open) fxFoot(); });
   }
   // leaving, at the end or before it: back on the page that was under it, read again so its numbers are current
   function fxLeave(href) {
@@ -4070,8 +4081,8 @@
   function fxBox() {
     if (fx.box) return fx.box;
     const d = document.createElement('dialog'); d.className = 'fx'; d.id = 'fx'; d.setAttribute('aria-label', 'One post at a time');
-    d.innerHTML = '<header class="fxtop"><button type="button" class="fxx" data-fx="leave" aria-label="Leave and go back to the page" title="Leave">' + icon('times') + '</button>'
-      + '<div class="fxbar" role="progressbar" aria-label="How far through" aria-valuemin="1"><i></i></div><span class="fxn" aria-hidden="true"></span></header>'
+    d.innerHTML = '<header class="fxtop"><button type="button" class="fxx" data-fx="leave" aria-label="' + Hx('SayLeaveAndGoBackToThePage', "Leave and go back to the page") + '" title="' + Hx('SayLeave', "Leave") + '">' + icon('times') + '</button>'
+      + '<div class="fxbar" role="progressbar" aria-label="' + Hx('SayHowFarThrough', "How far through") + '" aria-valuemin="1"><i></i></div><span class="fxn" aria-hidden="true"></span></header>'
       + '<div class="fxstage"></div>'
       + '<footer class="fxfoot"><button type="button" class="btn line" data-fx="back"></button><span class="fxsay" role="status" aria-live="polite"></span><button type="button" class="btn" data-fx="next"></button></footer>';
     document.body.appendChild(d); fx.box = d;
@@ -4088,12 +4099,12 @@
       if (e.target.id !== 'fxup' || !e.target.files.length || !fx.data) return;
       const f = e.target.files[0], tag = fxCur().tag, lim = SITE.uploads, out = d.querySelector('#fxfiled'), say = t => { out.hidden = false; out.querySelector('span').textContent = t; };
       const video = /^video\//.test(f.type);
-      if (!lim || !/^(image|video)\//.test(f.type)) return say('That is not a photo or a video');
+      if (!lim || !/^(image|video)\//.test(f.type)) return say(Tx('SayThatIsNotAPhotoOrAVideo', "That is not a photo or a video"));
       say('Preparing…'); const blob = video ? f : await smaller(f);
-      if (blob.size > (video ? lim.video : lim.photo)) return say('That file is too large: up to ' + sizeOf(video ? lim.video : lim.photo));
-      const r = await sendFile(blob, part => say('Sending: ' + Math.round(part * 100) + '%'));
-      if (!r.ok) return say(r.error || 'That did not work. Try again');
-      fxAns(tag).file = r.handle; if (fx.data && fxCur().tag === tag) { say('Sent: @' + r.handle); fxFoot(); }
+      if (blob.size > (video ? lim.video : lim.photo)) return say(Tx('SayThatFileIsTooLargeUpTo1uv5', "That file is too large: up to {}", (sizeOf(video ? lim.video : lim.photo))));
+      const r = await sendFile(blob, part => say(Tx('SaySending6948', "Sending: {}%", (Math.round(part * 100)))));
+      if (!r.ok) return say(r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
+      fxAns(tag).file = r.handle; if (fx.data && fxCur().tag === tag) { say(Tx('SaySent90d1', "Sent: @{}", r.handle)); fxFoot(); }
     });
     // a swipe: up goes on, down goes back, once the post itself has no further to scroll that way
     const edge = dir => { const s = d.querySelector('.fxslide:not(.out)'); return !s || (dir > 0 ? s.scrollTop + s.clientHeight >= s.scrollHeight - 4 : s.scrollTop <= 2); };
@@ -4130,12 +4141,12 @@
   async function focusOpen(tag, pick) {
     const d = fxBox();
     Object.assign(fx, { data: null, path: [], ans: {}, sent: {}, saving: Promise.resolve(), failed: '', moving: false, done: false });
-    d.querySelector('.fxstage').innerHTML = '<div class="fxslide"><div class="fxin"><p class="dim" role="status">Reading the tree…</p></div></div>';
+    d.querySelector('.fxstage').innerHTML = '<div class="fxslide"><div class="fxin"><p class="dim" role="status">' + Hx('SayReadingTheTree0b5u', "Reading the tree…") + '</p></div></div>';
     d.querySelector('[data-fx=back]').hidden = true; const nx = d.querySelector('[data-fx=next]'); nx.disabled = true; nx.textContent = W('NextStep'); d.querySelector('.fxsay').textContent = ''; d.querySelector('.fxn').textContent = ''; d.querySelector('.fxbar i').style.width = '0';
     if (!d.open) { d.showModal(); history.pushState({ fx: 1 }, '', location.href); }
     let data = null; try { data = await get('/api/discover/' + encodeURIComponent(tag)); } catch (e) { /* said below */ }
     if (!d.open) return;
-    if (!data) { d.querySelector('.fxstage').innerHTML = '<div class="fxslide"><div class="fxin"><p role="alert">That tree did not load. Leave and try again.</p></div></div>'; return; }
+    if (!data) { d.querySelector('.fxstage').innerHTML = '<div class="fxslide"><div class="fxin"><p role="alert">' + Hx('SayThatTreeDidNotLoadLeaveAndTryAgain5gzi', "That tree did not load. Leave and try again.") + '</p></div></div>'; return; }
     fx.data = data;
     for (const [t, was] of Object.entries(data.done || {})) { fx.ans[t] = { picks: (was.picks || []).filter(x => data.posts[x]), value: was.value || '', file: was.file || '' }; }
     if (pick && data.posts[data.root].next.includes(pick) && fxChoice(data.posts[data.root])) { const a = fxAns(data.root); a.picks = data.posts[data.root].input === 'single' ? [pick] : [...new Set([...a.picks, pick])]; }
@@ -4149,7 +4160,7 @@
       for (const x of fx.path.slice(0, -1)) { const p = fxPost(x.tag), a = fxAns(x.tag); fx.sent[x.tag] = JSON.stringify({ root: data.root, post: x.tag, picks: fxChoice(p) ? a.picks : undefined, value: fxTyped(p) ? a.value : undefined, file: p.input === 'file' ? a.file : undefined }); }
     }
     fxShow(fxSlide(fxPost(fxCur().tag)), 0);
-    if (fx.path.length > 1) d.querySelector('.fxsay').textContent = 'Picking up where you left off';
+    if (fx.path.length > 1) d.querySelector('.fxsay').textContent = Tx('SayPickingUpWhereYouLeftOff', "Picking up where you left off");
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-seq]'); if (b && !busy()) { e.preventDefault(); e.stopPropagation(); treeMap({ name: W('TreeMap'), cover: '' }, b.dataset.seq); } }, true);
   document.addEventListener('click', e => { const b = e.target.closest('[data-focus]'); if (b && !busy()) { e.preventDefault(); e.stopPropagation(); focusOpen(b.dataset.focus, b.dataset.pickFirst || ''); } }, true);
@@ -4161,53 +4172,52 @@
      from the app's profile, changes the model, replaces the key, or removes the connection (the follow stays). */
   async function aiOpen(handle, fresh) {
     let u = null; try { u = await get('/api/user/' + encodeURIComponent(handle)); } catch (e) { /* said below */ }
-    if (!u || !u.ai) return toast('@' + handle + ' is not an AI app');
+    if (!u || !u.ai) return toast(Tx('SayIsNotAnAIApp07k4', "@{} is not an AI app", handle));
     const ai = u.ai;
     let d = $('aid'); if (!d) { d = document.createElement('dialog'); d.id = 'aid'; d.className = 'dlg aid'; document.body.appendChild(d); d.addEventListener('close', () => { d.innerHTML = ''; render(); sugRefresh(); }); d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); }); }
-    const top = '<h2>' + avatar(u) + '<span>' + (ai.connected ? '@' + esc(u.handle) + ' is connected' : 'Connect @' + esc(u.handle)) + '</span></h2>';
-    const keyField = label => fl('aikey', label, '<input class="field" id="aikey" name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="400" placeholder="' + esc(ai.who) + ' API key">',
-      'Create one at ' + esc(ai.where) + '. It is tried with ' + esc(ai.who) + ' once, then sealed on the ledger with your own key: nobody can read it back, you included.');
-    if (!ai.connectable) d.innerHTML = '<form novalidate>' + top + '<p class="say">' + (fresh ? 'You now follow @' + esc(u.handle) + '. ' : '') + (ai.every ? 'It needs no key of its own: reference @' + esc(u.handle) + ' in a post and every version of every AI app you have connected answers it, each in a reply of its own.' : ai.all ? 'It needs no key of its own: reference @' + esc(u.handle) + ' in a post and the newest version of every AI app you have connected answers it.' : 'It cannot be connected with a key yet. When it can, this is where you will do it.') + '</p><div class="dlgbtns"><button type="button" class="btn" data-close>Done</button></div></form>';
+    const top = '<h2>' + avatar(u) + '<span>' + (ai.connected ? Hx('SayIsConnected20we', "@{} is connected", esc(u.handle)) : Hx('SayConnect7ijh', "Connect @{}", esc(u.handle))) + '</span></h2>';
+    const keyField = label => fl('aikey', label, '<input class="field" id="aikey" name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="400" placeholder="' + esc(ai.who) + ' ' + Hx('SayAPIKey67x3', "API key") + '">',
+      Tx('SayCreateOneAtItIsTriedWithOnceThenSealedOnTheL8frk', "Create one at {}. It is tried with {} once, then sealed on the ledger with your own key: nobody can read it back, you included.", esc(ai.where), esc(ai.who)));
+    if (!ai.connectable) d.innerHTML = '<form novalidate>' + top + '<p class="say">' + (fresh ? Hx('SayYouNowFollow33up', "You now follow @{}.", esc(u.handle)) + ' ' : '') + (ai.every ? Hx('SayItNeedsNoKeyOfItsOwnReferenceInAPostAndEvery8y0n', "It needs no key of its own: reference @{} in a post and every version of every AI app you have connected answers it, each in a reply of its own.", esc(u.handle)) : ai.all ? Hx('SayItNeedsNoKeyOfItsOwnReferenceInAPostAndTheNe2q4z', "It needs no key of its own: reference @{} in a post and the newest version of every AI app you have connected answers it.", esc(u.handle)) : Hx('SayItCannotBeConnectedWithAKeyYetWhenItCanThisI2d93', "It cannot be connected with a key yet. When it can, this is where you will do it.")) + '</p><div class="dlgbtns"><button type="button" class="btn" data-close>' + Hx('SayDone', "Done") + '</button></div></form>';
     else if (!ai.connected) d.innerHTML = '<form novalidate data-aiform="connect" data-app="' + esc(u.handle) + '">' + top
-      + '<p class="say">' + (fresh ? 'You now follow @' + esc(u.handle) + '. ' : '') + 'Connect it with your own ' + esc(ai.who) + ' key and it answers the posts where you reference <b>@' + esc(u.handle) + '</b>: in public, as a reply written by the model that answered, at your key\'s cost.</p>'
-      + keyField('Your ' + ai.who + ' API key') + '<p class="err" data-msg role="alert"></p>'
-      + '<div class="dlgbtns"><button type="button" class="btn line" data-close>' + (fresh ? 'Not now, just follow' : 'Cancel') + '</button><button class="btn" data-go>Verify and connect</button></div></form>';
+      + '<p class="say">' + (fresh ? Hx('SayYouNowFollow33up', "You now follow @{}.", esc(u.handle)) + ' ' : '') + Hx('SayConnectItWithYourOwnKeyAndItAnswersThePostsW9q03', "Connect it with your own {} key and it answers the posts where you reference {}: in public, as a reply written by the model that answered, at your key's cost.", esc(ai.who), '<b>@' + esc(u.handle) + '</b>') + '</p>'
+      + keyField(Tx('SayYourAPIKey11ic', "Your {} API key", ai.who)) + '<p class="err" data-msg role="alert"></p>'
+      + '<div class="dlgbtns"><button type="button" class="btn line" data-close>' + (fresh ? Hx('SayNotNowJustFollow1d7u', "Not now, just follow") : Hx('SayCancel', "Cancel")) + '</button><button class="btn" data-go>' + Hx('SayVerifyAndConnect', "Verify and connect") + '</button></div></form>';
     else {
       d.innerHTML = '<form novalidate data-aiform="edit" data-app="' + esc(u.handle) + '">' + top
-        + '<p class="aiok big">' + icon('check') + '<span>Your ' + esc(ai.who) + ' key is connected<small>Reference @' + esc(u.handle) + ' in a post and it replies in public.</small></span></p>'
-        + '<p class="aiuse" data-aiuse></p><div class="aivers" data-aivers><p class="dim">Reading the versions your key can use…</p></div>'
-        + '<details class="aimore"><summary>Replace the key</summary>' + keyField('A new ' + ai.who + ' API key') + '</details><p class="err" data-msg role="alert"></p>'
-        + '<div class="dlgbtns"><button type="button" class="btn line danger" data-airemove>Remove the connection</button><button class="btn" data-go>Save the new key</button></div></form>';
+        + '<p class="aiok big">' + icon('check') + '<span>' + Hx('SayYourKeyIsConnected6m9h', "Your {} key is connected", esc(ai.who)) + '<small>' + Hx('SayReferenceInAPostAndItRepliesInPublic2xif', "Reference @{} in a post and it replies in public.", esc(u.handle)) + '</small></span></p>'
+        + '<p class="aiuse" data-aiuse></p><div class="aivers" data-aivers><p class="dim">' + Hx('SayReadingTheVersionsYourKeyCanUse2gu8', "Reading the versions your key can use…") + '</p></div>'
+        + '<details class="aimore"><summary>' + Hx('SayReplaceTheKey', "Replace the key") + '</summary>' + keyField(Tx('SayANewAPIKey3a0j', "A new {} API key", ai.who)) + '</details><p class="err" data-msg role="alert"></p>'
+        + '<div class="dlgbtns"><button type="button" class="btn line danger" data-airemove>' + Hx('SayRemoveTheConnection', "Remove the connection") + '</button><button class="btn" data-go>' + Hx('SaySaveTheNewKey', "Save the new key") + '</button></div></form>';
       get('/api/ai/models?app=' + encodeURIComponent(u.handle)).then(r => {
         const box = d.querySelector('[data-aivers]'); if (!box) return;
-        if (!r || !r.ok) { box.innerHTML = '<p class="err">' + esc((r && r.error) || 'The versions could not be read') + '</p>'; return; }
+        if (!r || !r.ok) { box.innerHTML = '<p class="err">' + esc((r && r.error) || Tx('SayTheVersionsCouldNotBeRead', "The versions could not be read")) + '</p>'; return; }
         const vs = r.versions || [];
         get('/api/ai/usage').then(x => { const a = x && x.ok ? x.apps.find(y => y.handle.toLowerCase() === u.handle.toLowerCase()) : null, at = d.querySelector('[data-aiuse]');
-          if (at) at.innerHTML = a ? icon('gauge-high') + ' <span>' + n(a.answers) + (a.answers === 1 ? ' answer' : ' answers') + ' with your key: ' + n(a.input) + ' tokens in, ' + n(a.output) + ' out'
-            + x.currencies.filter(c => a.cost[c.cost] !== undefined).map(c => ', ' + cash(a.cost[c.cost]) + ' in ' + esc(c.currency.name)).join('') + '. <a class="u" href="' + urlOf('usage') + '">' + esc(W('AIUsage')) + '</a></span>' : ''; }).catch(() => {});
-        box.innerHTML = '<h3>' + n(vs.length) + (vs.length === 1 ? ' version' : ' versions') + '</h3><p class="hint">Reference <b>@' + esc(u.handle) + '</b> alone and the newest version your key can use answers' + (r.latest ? ': <b>@' + esc(r.latest) + '</b>' : '') + '. Reference a version to choose it, or several to compare them.</p>'
+          if (at) at.innerHTML = a ? icon('gauge-high') + ' <span>' + Hx('SayWithYourKeyTokensInOut4w6w', "{} with your key: {} tokens in, {} out{}.", '' + n(a.answers) + (a.answers === 1 ? ' ' + Hx('SayAnswer3mty', "answer") : ' ' + Hx('SayAnswers40m8', "answers")), n(a.input), n(a.output), (x.currencies.filter(c => a.cost[c.cost] !== undefined).map(c => ', ' + cash(a.cost[c.cost]) + ' in ' + esc(c.currency.name)).join(''))) + ' <a class="u" href="' + urlOf('usage') + '">' + esc(W('AIUsage')) + '</a></span>' : ''; }).catch(() => {});
+        box.innerHTML = '<h3>' + n(vs.length) + (vs.length === 1 ? ' ' + Hx('SayVersion34jm', "version") : ' ' + Hx('SayVersions2h81', "versions")) + '</h3><p class="hint">' + Hx('SayReferenceAloneAndTheNewestVersionYourKeyCanU1cns', "Reference {} alone and the newest version your key can use answers{}. Reference a version to choose it, or several to compare them.", '<b>@' + esc(u.handle) + '</b>', (r.latest ? ': <b>@' + esc(r.latest) + '</b>' : '')) + '</p>'
           + '<ul class="aivl">' + vs.map(v => '<li' + (v.can ? '' : ' class="off"') + '><a href="/@' + esc(v.handle) + '" data-glance="@' + esc(v.handle) + '">' + coverIcon(v.cover, 'robot') + '<span><b>' + esc(v.name) + '</b><small>@' + esc(v.handle) + ' · ' + esc(v.model) + '</small></span></a>'
-            + (v.handle === r.latest ? '<em class="on">answers @' + esc(u.handle) + '</em>' : v.can ? '<em>your key can use it</em>' : '<em class="no">not offered to your key</em>') + '</li>').join('') + '</ul>';
+            + (v.handle === r.latest ? '<em class="on">' + Hx('SayAnswers0v14', "answers @{}", esc(u.handle)) + '</em>' : v.can ? '<em>' + Hx('SayYourKeyCanUseIt9vcq', "your key can use it") + '</em>' : '<em class="no">' + Hx('SayNotOfferedToYourKey0lzf', "not offered to your key") + '</em>') + '</li>').join('') + '</ul>';
       }).catch(() => {});
     }
     if (!d.open) d.showModal();
     const first = d.querySelector('form[data-aiform=connect] #aikey, [data-close], [data-go]'); if (first) first.focus();
   }
-  const aiDone = (d, handle, model, changed) => { d.innerHTML = '<form novalidate><h2>' + icon('check') + '<span>@' + esc(handle) + ' is connected</span></h2><p class="say" data-aidone>' + (changed || 'Your key was accepted and sealed.') + ' Referenced alone, it answers with its newest version your key can use: <b>' + esc(model) + '</b>.</p><p class="say">Write a post, reference <b>@' + esc(handle) + '</b> in it, and its reply appears under your post.</p><div class="dlgbtns"><button type="button" class="btn" data-close>Done</button></div></form>'; d.querySelector('[data-close]').focus(); firstTick(); };
+  const aiDone = (d, handle, model, changed) => { d.innerHTML = '<form novalidate><h2>' + icon('check') + '<span>' + Hx('SayIsConnected20we', "@{} is connected", esc(handle)) + '</span></h2><p class="say" data-aidone>' + (changed || Hx('SayYourKeyWasAcceptedAndSealed4ar9', "Your key was accepted and sealed.")) + ' ' + Hx('SayReferencedAloneItAnswersWithItsNewestVersion4c3g', "Referenced alone, it answers with its newest version your key can use: {}.", '<b>' + esc(model) + '</b>') + '</p><p class="say">' + Hx('SayWriteAPostReferenceInItAndItsReplyAppearsUnd6cmo', "Write a post, reference {} in it, and its reply appears under your post.", '<b>@' + esc(handle) + '</b>') + '</p><div class="dlgbtns"><button type="button" class="btn" data-close>' + Hx('SayDone', "Done") + '</button></div></form>'; d.querySelector('[data-close]').focus(); firstTick(); };
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches('[data-aiform]')) return;
     e.preventDefault();
     const d = $('aid'), msg = f.querySelector('[data-msg]'), go = f.querySelector('[data-go]'), app = f.dataset.app, key = f.key ? f.key.value.trim() : '';
     if (go.disabled) return;
     msg.textContent = '';
-    if (!key) { msg.textContent = f.dataset.aiform === 'connect' ? 'Paste your key first' : 'Paste a new key to replace the one you have'; return; }
-    go.disabled = true; const was = go.textContent; go.textContent = key ? 'Checking the key…' : 'Saving…';
+    if (!key) { msg.textContent = f.dataset.aiform === 'connect' ? Tx('SayPasteYourKeyFirst', "Paste your key first") : Tx('SayPasteANewKeyToReplaceTheOneYouHave', "Paste a new key to replace the one you have"); return; }
+    go.disabled = true; const was = go.textContent; go.textContent = key ? Tx('SayCheckingTheKey1fh7', "Checking the key…") : Tx('SaySaving9f5e', "Saving…");
     try {
       const r = await post('/api/ai/connect', { app, key });
       if (f.key) f.key.value = '';                           // the key is not kept on the page a moment longer than it takes to send
-      if (!r.ok) { msg.textContent = r.error || 'That did not work. Try again'; go.disabled = false; go.textContent = was; return; }
+      if (!r.ok) { msg.textContent = r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); go.disabled = false; go.textContent = was; return; }
       aiDone(d, app, r.model, key ? '' : 'Saved.');
-    } catch (err) { msg.textContent = 'That did not reach the server. Try again'; go.disabled = false; go.textContent = was; }
+    } catch (err) { msg.textContent = Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); go.disabled = false; go.textContent = was; }
   });
   document.addEventListener('click', async e => {
     const open = e.target.closest('[data-aiopen]'), rm = e.target.closest('[data-airemove]');
@@ -4215,10 +4225,10 @@
     if (!rm) return;
     e.preventDefault();
     const f = rm.closest('form'), app = f.dataset.app;
-    if (!(await sure('Remove your connection to @' + app + '?', 'Remove', 'You keep following it. It stops answering your posts, and the key is voided on the ledger. Revoke the key with its service too if you no longer use it.'))) return;
+    if (!(await sure(Tx('SayRemoveYourConnectionTo6fzg', "Remove your connection to @{}?", app), Tx('SayRemove', "Remove"), Tx('SayYouKeepFollowingItItStopsAnsweringYourPostsA9440', "You keep following it. It stops answering your posts, and the key is voided on the ledger. Revoke the key with its service too if you no longer use it.")))) return;
     const r = await post('/api/ai/disconnect', { app }).catch(() => null);
-    if (!r || !r.ok) { f.querySelector('[data-msg]').textContent = (r && r.error) || 'That did not work. Try again'; return; }
-    $('aid').close(); toast('@' + app + ' is no longer connected');
+    if (!r || !r.ok) { f.querySelector('[data-msg]').textContent = (r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); return; }
+    $('aid').close(); toast(Tx('SayIsNoLongerConnected8kxr', "@{} is no longer connected", app));
   });
 
   /* ---------- who to follow: five at the foot of the menu ----------
@@ -4250,8 +4260,8 @@
     + '<button type="button" class="btn small' + (on ? ' line' : '') + '" data-sfollow="' + esc(x.handle) + '" data-spage' + (x.ai ? ' data-ai' : '') + (on ? ' disabled' : '') + ' aria-label="' + esc(W('Follow')) + ' @' + esc(x.handle) + '">' + (on ? icon('check') : esc(W('Follow'))) + '</button></li>'; };
   function sugPageDraw() {
     const page = $('suggpage'); if (!page) return;
-    page.innerHTML = sugp.list.length ? '<ul>' + sugp.list.map(sugPageRow).join('') + '</ul>' + (sugp.more ? '<p class="dim sugmore" id="sugmore">Loading more…</p>' : '<p class="dim sugmore">' + (sugp.list.length >= 250 ? 'That is the first 250. Follow a few and the list moves on.' : 'That is everyone to suggest for now.') + '</p>')
-      : sugp.busy ? '<p class="dim" style="padding:16px">Reading who to follow…</p>' : '<p class="dim" style="padding:16px">You follow everyone suggested here.</p>';
+    page.innerHTML = sugp.list.length ? '<ul>' + sugp.list.map(sugPageRow).join('') + '</ul>' + (sugp.more ? '<p class="dim sugmore" id="sugmore">' + Hx('SayLoadingMore4lxg', "Loading more…") + '</p>' : '<p class="dim sugmore">' + (sugp.list.length >= 250 ? Hx('SayThatIsTheFirst250FollowAFewAndTheListMovesOn1rog', "That is the first 250. Follow a few and the list moves on.") : Hx('SayThatIsEveryoneToSuggestForNow5gzl', "That is everyone to suggest for now.")) + '</p>')
+      : sugp.busy ? '<p class="dim" style="padding:16px">' + Hx('SayReadingWhoToFollow7ai2', "Reading who to follow…") + '</p>' : '<p class="dim" style="padding:16px">' + Hx('SayYouFollowEveryoneSuggestedHere1tto', "You follow everyone suggested here.") + '</p>';
     const end = $('sugmore'); if (end && sugSeen) sugSeen.observe(end);
   }
   async function sugPageMore(fresh) {
@@ -4275,7 +4285,7 @@
     if (b.disabled) return;
     b.disabled = true;
     const handle = b.dataset.sfollow, r = await post('/api/act', { verb: 'follow', user: handle, on: true }).catch(() => null);
-    if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || 'That did not work. Try again'); }
+    if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
     if (b.hasAttribute('data-spage')) { sugp.done.add(handle); sugPageDraw(); sugLoad(); }
     else { sug.done.add(handle); sug.shown = Math.min(12, sug.all.length, sug.shown + 1); sugDraw(); }
     if (b.hasAttribute('data-ai')) aiOpen(handle, true);
@@ -4287,16 +4297,16 @@
   function namesHtml(r) {
     const side = (key, sign, word, s) => {
       const headline = '<h2>' + pic(key, key === 'users' ? 'at' : 'hashtag') + '<span>' + esc(W(key)) + '</span>' + (s ? '<b>' + n(s.count) + '</b>' : r.totals ? '<b>' + n(r.totals[key]) + '</b>' : '') + '</h2>';
-      if (!r.name) return headline + '<p class="nsnote">' + (r.totals ? n(r.totals[key]) + ' ' + word + ' are taken. Type a name to see whether yours is.' : '') + '</p>';
-      if (!s) return headline + '<p class="nsnote">Not looked up: the search is set to ' + esc(W(key === 'users' ? 'posts' : 'users')) + ' only.</p>';
+      if (!r.name) return headline + '<p class="nsnote">' + (r.totals ? n(r.totals[key]) + ' ' + Hx('SayAreTakenTypeANameToSeeWhetherYoursIs5wqi', "{} are taken. Type a name to see whether yours is.", word) : '') + '</p>';
+      if (!s) return headline + '<p class="nsnote">' + Hx('SayNotLookedUpTheSearchIsSetToOnly9g0a', "Not looked up: the search is set to {} only.", (esc(W(key === 'users' ? 'posts' : 'users')))) + '</p>';
       const name = sign + r.name, there = s.taken;
-      const verdict = !r.valid ? '<div class="nsv no">' + icon('times') + '<span><b>' + esc(sign + r.q) + '</b> cannot be a ' + (key === 'users' ? 'handle' : 'hashtag') + '<small>' + esc(r.why) + '</small></span></div>'
-        : there ? '<div class="nsv taken">' + icon('lock') + '<span><b>' + esc(sign + (there.handle || there.hashtag)) + '</b> is taken<small>' + (key === 'users' ? (there.app ? 'An app: its page is /' + esc(there.handle.toLowerCase()) : esc(there.name)) : there.limited && !there.title ? 'A post open to some members only' : esc(there.title || '') + ' · @' + esc(there.by)) + '</small></span></div>'
-        : '<div class="nsv free">' + icon('check') + '<span><b>' + esc(name) + '</b> is available<small>No ' + (key === 'users' ? 'user holds this handle' : 'post holds this hashtag') + '.</small></span></div>';
+      const verdict = !r.valid ? '<div class="nsv no">' + icon('times') + '<span>' + Hx('SayCannotBeA4lqj', "{} cannot be a", '<b>' + (esc(sign + r.q)) + '</b>') + ' ' + (key === 'users' ? Hx('SayHandle72zy', "handle") : Hx('SayHashtag97gj', "hashtag")) + '<small>' + esc(r.why) + '</small></span></div>'
+        : there ? '<div class="nsv taken">' + icon('lock') + '<span>' + Hx('SayIsTaken2cfl', "{} is taken", '<b>' + (esc(sign + (there.handle || there.hashtag))) + '</b>') + '<small>' + (key === 'users' ? (there.app ? Hx('SayAnAppItsPageIs3pto', "An app: its page is /{}", (esc(there.handle.toLowerCase()))) : esc(there.name)) : there.limited && !there.title ? Hx('SayAPostOpenToSomeMembersOnly', "A post open to some members only") : esc(there.title || '') + ' · @' + esc(there.by)) + '</small></span></div>'
+        : '<div class="nsv free">' + icon('check') + '<span>' + Hx('SayIsAvailable48fk', "{} is available", '<b>' + esc(name) + '</b>') + '<small>' + Hx('SayNo2ct3', "No {}.", (key === 'users' ? Hx('SayUserHoldsThisHandle2ac2', "user holds this handle") : Hx('SayPostHoldsThisHashtag3m5g', "post holds this hashtag"))) + '</small></span></div>';
       const rows = s.rows.map(x => key === 'users'
-        ? '<a class="nsr" href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '">' + avatar({ cover: x.cover, name: x.name, handle: x.handle }) + '<span><b>@' + markIn(x.handle, r.name) + '</b><small>' + esc(x.name) + (x.app ? ' · app' : '') + '</small></span></a>'
-        : '<a class="nsr" href="/' + esc(x.hashtag) + '"' + (x.limited && !x.title ? '' : ' data-glance="#' + esc(x.hashtag) + '"') + '><span class="av sq">' + (x.limited ? icon('lock') : '#') + '</span><span><b>#' + markIn(x.hashtag, r.name) + '</b><small>' + esc(x.title || (x.limited ? 'Open to some members only' : '')) + '</small></span></a>').join('');
-      return headline + verdict + (s.rows.length ? '<p class="nsnote">' + (s.count > s.rows.length ? 'The nearest ' + s.rows.length + ' of ' + n(s.count) : n(s.count)) + ' taken ' + (s.count === 1 ? 'name contains' : 'names contain') + ' “' + esc(r.name) + '”</p><div class="nsl">' + rows + '</div>' : '');
+        ? '<a class="nsr" href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '">' + avatar({ cover: x.cover, name: x.name, handle: x.handle }) + '<span><b>@' + markIn(x.handle, r.name) + '</b><small>' + esc(x.name) + (x.app ? ' ' + Hx('SayApp3mab', "· app") : '') + '</small></span></a>'
+        : '<a class="nsr" href="/' + esc(x.hashtag) + '"' + (x.limited && !x.title ? '' : ' data-glance="#' + esc(x.hashtag) + '"') + '><span class="av sq">' + (x.limited ? icon('lock') : '#') + '</span><span><b>#' + markIn(x.hashtag, r.name) + '</b><small>' + esc(x.title || (x.limited ? Tx('SayOpenToSomeMembersOnly', "Open to some members only") : '')) + '</small></span></a>').join('');
+      return headline + verdict + (s.rows.length ? '<p class="nsnote">' + Hx('SayTaken97zk', "{} taken {} “{}”", (s.count > s.rows.length ? Hx('SayTheNearestOf32lt', "The nearest {} of {}", s.rows.length, n(s.count)) : n(s.count)), (s.count === 1 ? Hx('SayNameContains9sfr', "name contains") : Hx('SayNamesContain3jtc', "names contain")), esc(r.name)) + '</p><div class="nsl">' + rows + '</div>' : '');
     };
     return '<section class="nsside" aria-label="' + esc(W('users')) + '">' + side('users', '@', 'handles', r.users) + '</section><section class="nsside" aria-label="' + esc(W('posts')) + '">' + side('posts', '#', 'hashtags', r.posts) + '</section>';
   }
@@ -4315,12 +4325,12 @@
   // First steps: the words of each step, and its ticks redrawn in place after a press so the lists under them never jump
   function firstSay(d) {
     const all = [d.people >= 3, d.tags >= 1, d.ai >= 1, !!d.photo, d.posts >= 1], left = all.filter(x => !x).length;
-    return { all, left, say: left ? 'Welcome, ' + (ME.name || ME.handle) + '. ' + left + (left === 1 ? ' step' : ' steps') + ' to go, in any order.' : 'All done. Your feed is ready.',
-      steps: [['Follow three people', d.people + ' followed so far. Their posts come into your Following.'],
-        ['Follow a hashtag', 'A #hashtag is one post. Follow it and every post that references it comes into your Following.'],
-        ['Connect an AI app', d.ai ? 'Connected. It answers the posts where you reference it, in public, on your key.' : 'Follow one and add your own key. It then answers the posts where you reference it, in public, on your key.'],
-        ['Add your photo', 'A real photo gets you followed far more often than an icon.'],
-        ['Write your first post', 'Say who you are or what you are working on. Reference @handles and #hashtags as you write.']] };
+    return { all, left, say: left ? Tx('SayWelcomeToGoInAnyOrder9c1y', "Welcome, {}. {} to go, in any order.", (ME.name || ME.handle), '' + left + (left === 1 ? ' step' : ' steps')) : Tx('SayAllDoneYourFeedIsReady88la', "All done. Your feed is ready."),
+      steps: [[Tx('SayFollowThreePeople', "Follow three people"), Tx('SayFollowedSoFarTheirPostsComeIntoYourFollowing9yd9', "{} followed so far. Their posts come into your Following.", d.people)],
+        [Tx('SayFollowAHashtag', "Follow a hashtag"), Tx('SayAHashtagIsOnePostFollowItAndEveryPostThatRef8p0m', "A #hashtag is one post. Follow it and every post that references it comes into your Following.")],
+        [Tx('SayConnectAnAIApp7t6t', "Connect an AI app"), d.ai ? Tx('SayConnectedItAnswersThePostsWhereYouReferenceI197m', "Connected. It answers the posts where you reference it, in public, on your key.") : Tx('SayFollowOneAndAddYourOwnKeyItThenAnswersThePos6d5i', "Follow one and add your own key. It then answers the posts where you reference it, in public, on your key.")],
+        [Tx('SayAddYourPhoto', "Add your photo"), Tx('SayARealPhotoGetsYouFollowedFarMoreOftenThanAnI17ed', "A real photo gets you followed far more often than an icon.")],
+        [Tx('SayWriteYourFirstPost', "Write your first post"), Tx('SaySayWhoYouAreOrWhatYouAreWorkingOnReferenceHa0nrd', "Say who you are or what you are working on. Reference @handles and #hashtags as you write.")]] };
   }
   async function firstTick() {
     if (route()[0] !== 'firststeps' || !document.querySelector('.fsteps')) return;
@@ -4328,7 +4338,7 @@
     const s = firstSay(r.done);
     document.querySelectorAll('.fstep[data-fstep]').forEach(sec => { const i = +sec.dataset.fstep; sec.classList.toggle('ok', s.all[i]); const m = sec.querySelector('h2 > :first-child'); if (m) m.outerHTML = checkMark(s.all[i]); const l = sec.querySelector('.fline'); if (l) l.textContent = s.steps[i][1]; });
     const say = document.querySelector('.fsay'); if (say) say.textContent = s.say;
-    const end = document.querySelector('.fend a'); if (end) { end.classList.toggle('line', !!s.left); end.textContent = s.left ? 'Skip to the feed' : 'Open the feed'; }
+    const end = document.querySelector('.fend a'); if (end) { end.classList.toggle('line', !!s.left); end.textContent = s.left ? Tx('SaySkipToTheFeed', "Skip to the feed") : Tx('SayOpenTheFeed', "Open the feed"); }
   }
   /* ---------- the API app: making a key, copying it once, revoking one ---------- */
   let apiFresh = null;                                       // a key just made: on the page until its member says it is copied, ten minutes at most, and never kept anywhere else
@@ -4368,7 +4378,7 @@
       const [feed, forest] = await Promise.all([get('/api/feed'), SITE.homeKind === 'tree' ? get('/api/forest').catch(() => null) : null]);
       const walk = !!forest && !!forest.roots && forest.roots.length > 0;
       if (walk) ready = () => groveStart(forest, $('grove'), grove);
-      return (walk ? groveHtml(forest) : hero) + '<div class="sheet" id="feed">' + (feed.posts.length ? feed.posts.map(homeCard).join('') : empty('Nothing here yet', 'Posts that start a sequence on ' + SITE.name + ' will appear here.')) + '</div>'
+      return (walk ? groveHtml(forest) : hero) + '<div class="sheet" id="feed">' + (feed.posts.length ? feed.posts.map(homeCard).join('') : empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayPostsThatStartASequenceOnWillAppearHere1o0g', "Posts that start a sequence on {} will appear here.", SITE.name))) + '</div>'
         + (feed.more ? moreAt('/api/feed?before=' + feed.more, 'feed', true) : '');
     },
     async post(tag) {
@@ -4376,9 +4386,9 @@
       const p = await get('/api/post/' + encodeURIComponent(tag) + (lk ? '?links=' + lk + (/^(\d+|all)$/.test(sp.get('type') || '') ? '&type=' + sp.get('type') : '') : ''));
       if (p && p.moved) { history.replaceState(null, '', '/' + p.moved + location.search + location.hash); return views.post(p.moved); }      // an old hashtag leads to the one it has now
       if (p && p.movedApp) { history.replaceState(null, '', '/' + p.movedApp.toLowerCase() + location.search); render(); return ''; }      // an app's old address leads to the one it has now
-      if (!p) return head('#' + tag, true) + empty('#' + tag + ' does not exist', 'The hashtag may have been renamed or removed.');
+      if (!p) return head('#' + tag, true) + empty(Tx('SayDoesNotExist966y', "#{} does not exist", tag), Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The hashtag may have been renamed or removed."));
       if (p.hashtag && p.hashtag !== tag && p.hashtag.toLowerCase() === tag.toLowerCase()) history.replaceState(null, '', '/' + p.hashtag + location.search + location.hash);      // the address is spelled as the ledger spells the hashtag
-      if (p.locked) return head('#' + p.hashtag, true) + '<div class="empty">' + icon('lock') + '<b>#' + esc(p.hashtag) + ' is limited</b>' + (ME ? 'Its author opened it only to certain people.' : 'Sign in to see whether it is open to you.<br><br><a class="btn" href="' + urlOf('login') + '">Sign in</a>') + '</div>';
+      if (p.locked) return head('#' + p.hashtag, true) + '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsLimited6huj', "#{} is limited", esc(p.hashtag)) + '</b>' + (ME ? Hx('SayItsAuthorOpenedItOnlyToCertainPeople8ojo', "Its author opened it only to certain people.") : Hx('SaySignInToSeeWhetherItIsOpenToYou7t2k', "Sign in to see whether it is open to you.") + '<br><br><a class="btn" href="' + urlOf('login') + '">' + Hx('SaySignIn', "Sign in") + '</a>') + '</div>';
       const body = rich(p.text, p.known, p.files, undefined, dropOf(p)), choice = !p.poll && (p.input === 'single' || p.input === 'multi');
       transFor = p;
       const next = p.nexts[0];
@@ -4393,9 +4403,9 @@
       views.backHref = p.previous ? '/' + p.previous : '/';
       // the conversation above it, oldest first, joined by a line down the side as on X; the page opens on the post itself
       const up = p.above || [], upRow = x => x.locked
-        ? '<div class="upc locked"><span class="uav">' + icon('lock') + '</span><div class="dim">#' + esc(x.hashtag) + ' is open to some members only.</div></div>'
+        ? '<div class="upc locked"><span class="uav">' + icon('lock') + '</span><div class="dim">' + Hx('SayIsOpenToSomeMembersOnly8bor', "#{} is open to some members only.", esc(x.hashtag)) + '</div></div>'
         : '<article class="upc" data-go="/' + esc(x.hashtag) + '"><a class="uav" href="/@' + esc(x.author.handle) + '" aria-label="' + esc(x.author.name || x.author.handle) + '">' + avatar(x.author) + '</a><div>'
-          + '<div class="who"><b>' + esc(x.author.name || x.author.handle) + '</b><span>@' + esc(x.author.handle) + ' · ' + ago(x.time) + langOf(x) + (x.limited ? ' · Limited' : '') + '</span></div>'
+          + '<div class="who"><b>' + esc(x.author.name || x.author.handle) + '</b><span>@' + esc(x.author.handle) + ' · ' + ago(x.time) + langOf(x) + (x.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div>'
           + (() => { const b = rich(x.text.length > 600 ? x.text.slice(0, 600) + '…' : x.text, x.known, x.files); return '<div class="text"><p class="t">' + esc(x.title || '#' + x.hashtag) + '</p>' + b.html + '</div>' + mediaOf(x, b.media); })()
           + actsOf(x) + '</div></article>';
       // room enough under a short reply for it to reach the top of the window, as X leaves it
@@ -4408,15 +4418,15 @@
           window.scrollTo(0, at); mine = window.scrollY; };
         place(); for (const t of [120, 400, 1000, 2000]) setTimeout(place, t); })(ready);
       return head('#' + p.hashtag, true, tools ? '<span class="btns">' + tools + '</span>' : '')
-        + (up.length ? '<div class="thread" aria-label="The conversation above this post">' + (p.aboveMore ? '<a class="upmore" href="/' + esc((up[0] || {}).hashtag || '') + '">' + icon('ellipsis') + ' More of the conversation above</a>' : '') + up.map(upRow).join('') + '</div>' : '')
-        + (p.previous ? '<div class="prog">' + icon('link') + '<span>Follows <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
-        + '<div class="now' + (up.length ? ' replied' : '') + '" data-view="' + esc(p.hashtag) + '"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p, true) + (p.limited ? ' · Limited' : '') + '</span></div></div>'
+        + (up.length ? '<div class="thread" aria-label="' + Hx('SayTheConversationAboveThisPost', "The conversation above this post") + '">' + (p.aboveMore ? '<a class="upmore" href="/' + esc((up[0] || {}).hashtag || '') + '">' + icon('ellipsis') + ' ' + Hx('SayMoreOfTheConversationAbove', "More of the conversation above") + '</a>' : '') + up.map(upRow).join('') + '</div>' : '')
+        + (p.previous ? '<div class="prog">' + icon('link') + '<span>' + Hx('SayFollows', "Follows") + ' <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
+        + '<div class="now' + (up.length ? ' replied' : '') + '" data-view="' + esc(p.hashtag) + '"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p, true) + (p.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div></div>'
         + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + mediaOf(p, body.media) + pollOf(p) + quotesOf(p) + transBar(p)
         + (choice ? '<div class="opts">' + p.nexts.map(x => '<a class="opt" href="/' + esc(x.hashtag) + '" data-focus="' + esc(p.hashtag) + '" data-pick-first="' + esc(x.hashtag) + '">' + esc(x.title || x.hashtag) + '</a>').join('') + '</div>' : '')
         + '<div class="go">' + (views.focusTag ? '<button type="button" class="btn" data-focus="' + esc(p.hashtag) + '">' + esc(p.start || !p.previous ? W('start') : W('NextStep')) + '</button>' : '')
-        + '<span class="hint">' + (p.tree > 1 ? 'A sequence of ' + p.tree + ' posts by @' + esc(p.author.handle) + '. <a class="at" href="' + urlOf('doc') + '/' + esc(p.hashtag) + '">Read it as one document.</a>' : '') + (views.focusTag ? ' Swipe up or press ↓ to go through it one post at a time.' : '') + (p.closedNexts ? ' ' + p.closedNexts + ' further ' + (p.closedNexts === 1 ? 'step is' : 'steps are') + ' limited.' : '') + '</span></div>'
+        + '<span class="hint">' + (p.tree > 1 ? Hx('SayASequenceOfPostsBy4m3a', "A sequence of {} posts by @{}.", p.tree, esc(p.author.handle)) + ' <a class="at" href="' + urlOf('doc') + '/' + esc(p.hashtag) + '">' + Hx('SayReadItAsOneDocument1ltl', "Read it as one document.") + '</a>' : '') + (views.focusTag ? ' ' + Hx('SaySwipeUpOrPressToGoThroughItOnePostAtATime9f1f', "Swipe up or press ↓ to go through it one post at a time.") : '') + (p.closedNexts ? ' ' + Hx('SayFurtherLimited9oup', "{} further {} limited.", p.closedNexts, (p.closedNexts === 1 ? Hx('SayStepIs3l9l', "step is") : Hx('SayStepsAre41t5', "steps are"))) : '') + '</span></div>'
         + actsOf(p, true) + '</div>' + replyBox(p)
-        + (!choice && p.nexts.length > 1 ? '<div class="card" style="margin:14px 16px"><h2>Also leads to</h2>' + p.nexts.slice(1).map(x => '<a class="li" href="/' + esc(x.hashtag) + '"><div><b>' + esc(x.title || x.hashtag) + '</b><br><span class="dim">#' + esc(x.hashtag) + '</span></div>' + icon('chevron-right') + '</a>').join('') + '</div>' : '')
+        + (!choice && p.nexts.length > 1 ? '<div class="card" style="margin:14px 16px"><h2>' + Hx('SayAlsoLeadsTo', "Also leads to") + '</h2>' + p.nexts.slice(1).map(x => '<a class="li" href="/' + esc(x.hashtag) + '"><div><b>' + esc(x.title || x.hashtag) + '</b><br><span class="dim">#' + esc(x.hashtag) + '</span></div>' + icon('chevron-right') + '</a>').join('') + '</div>' : '')
         + (!p.nexts.length && !p.closedNexts ? '<div class="done"><b>' + esc(W('Youre100Done')) + '</b></div>' : '')
         + refs + (up.length ? '<div id="uproom" aria-hidden="true"></div>' : '');
     },
@@ -4424,7 +4434,7 @@
       const sp = new URLSearchParams(location.search), type = sp.get('type') || '';
       const u = await get('/api/user/' + encodeURIComponent(handle) + '?tab=' + encodeURIComponent(sp.get('tab') || '') + (/^(\d+|all)$/.test(type) ? '&type=' + type : ''));
       if (u && u.moved) { history.replaceState(null, '', '/@' + u.moved + location.search + location.hash); return views.user(u.moved); }      // an old handle leads to the one it has now
-      if (!u) return head('@' + handle, true) + empty('@' + handle + ' does not exist', 'The handle may have changed.');
+      if (!u) return head('@' + handle, true) + empty(Tx('SayDoesNotExist6qwo', "@{} does not exist", handle), Tx('SayTheHandleMayHaveChanged5ded', "The handle may have changed."));
       if (u.handle !== handle && u.handle.toLowerCase() === handle.toLowerCase()) history.replaceState(null, '', '/@' + u.handle + location.search + location.hash);      // the address is spelled as the ledger spells the handle
       document.title = (u.name || u.handle) + ' (@' + u.handle + ') | ' + SITE.name;
       const at = '/@' + esc(u.handle), who = '@' + esc(u.handle), cur = u.tabs.find(t => t.key === u.tab);
@@ -4436,16 +4446,16 @@
       const follow = !ME ? (u.own ? '' : '<a class="btn small" href="' + urlOf('login') + '">' + esc(W('Follow')) + '</a>') : u.own || !rel || rel.blockedBy ? ''
         : '<button type="button" class="btn small' + (rel.follow ? ' line' : '') + '" data-act="follow" data-user="' + esc(u.handle) + '"' + (u.ai ? ' data-ai' : '') + ' aria-pressed="' + rel.follow + '">' + (rel.follow ? icon('check') : '') + esc(W('Follow')) + '</button>';
       // an AI app: beside the follow, whether this member's own key is connected to it, and the way to connect, change or remove it
-      const ai = u.ai, aiLine = !ai ? '' : '<div class="ailine">' + (!ME ? '<span class="dim">' + icon('lock') + ' <a class="at" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>, follow @' + esc(u.handle) + ' and connect your own ' + esc(ai.who || 'API') + ' key: it then answers the posts where you reference it.</span>'
-        : ai.connected ? '<span class="aiok">' + icon('check') + '<span>Connected with your key<small>' + esc(ai.version ? ai.version.name + ' answers' : ai.model) + '</small></span></span><button type="button" class="btn line small" data-aiopen="' + esc(u.handle) + '">Edit</button>'
-        : !ai.connectable ? '<span class="dim">' + (ai.all ? 'Reference @' + esc(u.handle) + ' in a post and every AI app you have connected answers it.' : '@' + esc(u.handle) + ' cannot be connected yet.') + '</span>'
-        : ai.following ? '<span class="dim">Following. Connect your own ' + esc(ai.who) + ' key and @' + esc(u.handle) + ' answers the posts where you reference it.</span><button type="button" class="btn small" data-aiopen="' + esc(u.handle) + '">Connect</button>'
-        : '<span class="dim">Follow @' + esc(u.handle) + ' to connect it with your own ' + esc(ai.who) + ' key.</span>')
-        + (ai.last && !ai.last.ok ? '<p class="warn">The last answer did not arrive: ' + esc(ai.last.error) + '.</p>' : '') + '</div>';
+      const ai = u.ai, aiLine = !ai ? '' : '<div class="ailine">' + (!ME ? '<span class="dim">' + icon('lock') + ' <a class="at" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>' + Hx('SayFollowAndConnectYourOwnKeyItThenAnswersThePo45kx', ", follow @{} and connect your own {} key: it then answers the posts where you reference it.", esc(u.handle), (esc(ai.who || Tx('SayAPI9hur', "API")))) + '</span>'
+        : ai.connected ? '<span class="aiok">' + icon('check') + '<span>' + Hx('SayConnectedWithYourKey', "Connected with your key") + '<small>' + esc(ai.version ? Tx('SayAnswers0bff', "{} answers", ai.version.name) : ai.model) + '</small></span></span><button type="button" class="btn line small" data-aiopen="' + esc(u.handle) + '">' + Hx('SayEdit', "Edit") + '</button>'
+        : !ai.connectable ? '<span class="dim">' + (ai.all ? Hx('SayReferenceInAPostAndEveryAIAppYouHaveConnecte7gxa', "Reference @{} in a post and every AI app you have connected answers it.", esc(u.handle)) : Hx('SayCannotBeConnectedYet41w4', "@{} cannot be connected yet.", esc(u.handle))) + '</span>'
+        : ai.following ? '<span class="dim">' + Hx('SayFollowingConnectYourOwnKeyAndAnswersThePosts89d8', "Following. Connect your own {} key and @{} answers the posts where you reference it.", esc(ai.who), esc(u.handle)) + '</span><button type="button" class="btn small" data-aiopen="' + esc(u.handle) + '">' + Hx('SayConnect', "Connect") + '</button>'
+        : '<span class="dim">' + Hx('SayFollowToConnectItWithYourOwnKey45aa', "Follow @{} to connect it with your own {} key.", esc(u.handle), esc(ai.who)) + '</span>')
+        + (ai.last && !ai.last.ok ? '<p class="warn">' + Hx('SayTheLastAnswerDidNotArrive9zjd', "The last answer did not arrive: {}.", esc(ai.last.error)) + '</p>' : '') + '</div>';
       return head(u.name || u.handle, true) + '<div class="prof"><div class="top">' + avatar(u, 'l') + '<span class="btns">' + dd('user', { user: u.handle, own: u.own, made: !!u.made, page: true, sortable: u.sortable || undefined, rel: rel ? { subscribe: rel.subscribe, mute: rel.mute, block: rel.block } : null })
         + (u.own ? '<button type="button" class="btn small line" data-editme="' + esc(u.handle) + '">' + pic('EditProfile', 'feather') + '<span>' + esc(W('EditProfile')) + '</span></button>' : '') + follow + (u.own ? leave() : '') + '</span></div>'
         + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span>'
-        + (u.website ? '<a class="vsite" href="https://' + esc(u.website) + '" target="_blank" rel="noopener nofollow" title="' + esc((word('VerifiedWebsite') || {}).name || 'Verified website') + ': @' + esc(u.handle) + ' proved that ' + esc(u.website) + ' is theirs">' + pic('VerifiedWebsite', 'circle-check') + '<span>' + esc(u.website) + '</span></a>' : '') + '<span hidden></span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + (u.file ? '<div class="media filebig">' + (u.file.kind === 'video' ? '<video src="' + esc(u.file.url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u.file.url) + '" alt="">') + '</div>' : '') + aiLine + '</div>'
+        + (u.website ? '<a class="vsite" href="https://' + esc(u.website) + '" target="_blank" rel="noopener nofollow" title="' + Hx('SayProvedThatIsTheirs17j7', "{}: @{} proved that {} is theirs", (esc((word('VerifiedWebsite') || {}).name || Tx('SayVerifiedWebsite', "Verified website"))), esc(u.handle), esc(u.website)) + '">' + pic('VerifiedWebsite', 'circle-check') + '<span>' + esc(u.website) + '</span></a>' : '') + '<span hidden></span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + (u.file ? '<div class="media filebig">' + (u.file.kind === 'video' ? '<video src="' + esc(u.file.url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u.file.url) + '" alt="">') + '</div>' : '') + aiLine + '</div>'
         + menuOf(u.tabs, u.tab, u.first, key => at + (key ? '?tab=' + encodeURIComponent(key) : ''))
         + noteOf(cur, u.own ? '' : '@' + u.handle) + chips + adder(u)
         + list + moreOf(u);
@@ -4455,7 +4465,7 @@
       ready = () => { const box = $('xq'); if (box && window.matchMedia('(pointer: fine)').matches) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } };
       document.title = W('Search') + ' | ' + SITE.name;
       return appHead('Search') + '<form class="note" data-search role="search"><input class="field" id="xq" name="q" type="search" value="' + esc(text) + '" placeholder="' + esc(W('Search')) + '" aria-label="' + esc(W('Search')) + '" autocomplete="off" autocapitalize="off" spellcheck="false">'
-        + '<button type="button" class="sgbtn" data-sguide aria-expanded="false" aria-controls="xguide" aria-label="How to search" title="How to search">?</button></form>'
+        + '<button type="button" class="sgbtn" data-sguide aria-expanded="false" aria-controls="xguide" aria-label="' + Hx('SayHowToSearch', "How to search") + '" title="' + Hx('SayHowToSearch', "How to search") + '">?</button></form>'
         + '<div id="xguide" hidden></div><div id="xres" aria-live="polite">' + await exploreHtml(text) + '</div>';
     },
     // Name Search: Mench as a name server. One box, three ways to ask (all, users, posts), and the screen in two halves
@@ -4466,8 +4476,8 @@
       ready = () => { const box = $('nsq'); if (box && window.matchMedia('(pointer: fine)').matches) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } };
       const k = (key, label, pict) => '<button type="button" data-nsk="' + key + '" aria-pressed="' + (kind === key) + '">' + pict + '<span>' + esc(label) + '</span></button>';
       return appHead('NameSearch') + '<div class="ns"><form class="nsbar" data-names role="search" onsubmit="return false">'
-        + '<input class="field" id="nsq" type="search" value="' + esc(text) + '" placeholder="Type a name" aria-label="A name to look up" maxlength="80" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">'
-        + '<div class="nsk" role="group" aria-label="Look among">' + k('all', 'All', icon('search')) + k('users', W('users'), pic('users', 'at')) + k('posts', W('posts'), pic('posts', 'hashtag')) + '</div></form>'
+        + '<input class="field" id="nsq" type="search" value="' + esc(text) + '" placeholder="' + Hx('SayTypeAName', "Type a name") + '" aria-label="' + Hx('SayANameToLookUp', "A name to look up") + '" maxlength="80" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">'
+        + '<div class="nsk" role="group" aria-label="' + Hx('SayLookAmong', "Look among") + '">' + k('all', Tx('SayAll', "All"), icon('search')) + k('users', W('users'), pic('users', 'at')) + k('posts', W('posts'), pic('posts', 'hashtag')) + '</div></form>'
         + '<div class="nscols" id="nsres" aria-live="polite">' + namesHtml(await get('/api/names?q=' + encodeURIComponent(text) + '&kind=' + kind)) + '</div></div>';
     },
     async suggest() { document.title = W('WhoToFollow') + ' | ' + SITE.name; ready = () => { if (sug.all) sugDraw(); else sugLoad(); sugPageMore(true); }; return appHead('WhoToFollow') + '<p class="note dim">' + esc((word('WhoToFollow') || {}).about || '') + '</p><section class="sugg page" id="suggpage"></section>'; },
@@ -4477,28 +4487,28 @@
       document.title = W('AIUsage') + ' | ' + SITE.name;
       if (!ME) return signInFirst();
       const r = await get('/api/ai/usage');
-      if (!r || !r.ok) return appHead('AIUsage') + empty('Your usage could not be read', (r && r.error) || 'Try again in a moment.');
+      if (!r || !r.ok) return appHead('AIUsage') + empty(Tx('SayYourUsageCouldNotBeRead', "Your usage could not be read"), (r && r.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
       // a cost is kept in the currency it was priced in: one line for each currency, never added together
       const t = r.total, money = x => (r.currencies.length ? r.currencies : [{ cost: '', currency: { name: '', cover: '' } }]).filter(c => !c.cost || x.cost[c.cost] !== undefined || r.currencies.length === 1)
         .map(c => '<span class="um" title="' + esc(c.currency.name) + '">' + (c.currency.cover && r.currencies.length > 1 ? esc(c.currency.cover) + ' ' : '') + cash(x.cost[c.cost] || 0) + '</span>').join('')
-        + (x.answers > x.priced ? '<small title="Answers by versions the ledger has no price for">+' + n(x.answers - x.priced) + ' unpriced</small>' : '');
+        + (x.answers > x.priced ? '<small title="' + Hx('SayAnswersByVersionsTheLedgerHasNoPriceFor', "Answers by versions the ledger has no price for") + '">' + Hx('SayUnpriced6ib2', "+{} unpriced", (n(x.answers - x.priced))) + '</small>' : '');
       const media = t.images > 0 || t.seconds > 0;      // the columns for pictures and video show once an answer has made one
       const cells = x => '<td>' + n(x.answers) + '</td><td>' + n(x.input) + '</td><td>' + n(x.output) + '</td>' + (media ? '<td>' + n(x.images || 0) + '</td><td>' + secs(x.seconds || 0) + '</td>' : '') + '<td>' + money(x) + '</td>';
-      const costName = r.currencies.length === 1 ? r.currencies[0].name : 'Cost';
-      const head = first => '<thead><tr><th scope="col">' + first + '</th><th scope="col">Answers</th><th scope="col">' + esc(W('InputTokens')) + '</th><th scope="col">' + esc(W('OutputTokens')) + '</th>'
+      const costName = r.currencies.length === 1 ? r.currencies[0].name : Tx('SayCost', "Cost");
+      const head = first => '<thead><tr><th scope="col">' + first + '</th><th scope="col">' + Hx('SayAnswers', "Answers") + '</th><th scope="col">' + esc(W('InputTokens')) + '</th><th scope="col">' + esc(W('OutputTokens')) + '</th>'
         + (media ? '<th scope="col">' + esc(W('ImagesMade')) + '</th><th scope="col">' + esc(W('VideoSeconds')) + '</th>' : '') + '<th scope="col">' + esc(costName) + '</th></tr></thead>';
       const tile = (label, value) => '<div class="ut"><b>' + value + '</b><span>' + esc(label) + '</span></div>';
       return appHead('AIUsage') + '<p class="note dim">' + esc((word('AIUsage') || {}).about || '') + '</p>'
-        + (!t.answers ? empty('No AI answers yet', 'Connect an AI app with your own key, reference it in a post, and what its answer took is counted here.')
-        : '<div class="utiles">' + tile('Answers', n(t.answers)) + tile(W('InputTokens'), num(t.input)) + tile(W('OutputTokens'), num(t.output))
+        + (!t.answers ? empty(Tx('SayNoAIAnswersYet7y9j', "No AI answers yet"), Tx('SayConnectAnAIAppWithYourOwnKeyReferenceItInAPo7hz0', "Connect an AI app with your own key, reference it in a post, and what its answer took is counted here."))
+        : '<div class="utiles">' + tile(Tx('SayAnswers', "Answers"), n(t.answers)) + tile(W('InputTokens'), num(t.input)) + tile(W('OutputTokens'), num(t.output))
             + (t.images ? tile(W('ImagesMade'), n(t.images)) : '') + (t.seconds ? tile(W('VideoSeconds'), secs(t.seconds)) : '')
-            + (r.currencies.length ? r.currencies.map(c => tile(c.name, cash(t.cost[c.cost] || 0))).join('') : tile('Cost', cash(0))) + '</div>'
-          + '<h2 class="sec"><span>By app and version</span></h2><div class="utw"><table class="utab">' + head('App') + '<tbody>'
+            + (r.currencies.length ? r.currencies.map(c => tile(c.name, cash(t.cost[c.cost] || 0))).join('') : tile(Tx('SayCost', "Cost"), cash(0))) + '</div>'
+          + '<h2 class="sec"><span>' + Hx('SayByAppAndVersion', "By app and version") + '</span></h2><div class="utw"><table class="utab">' + head(Tx('SayApp', "App")) + '<tbody>'
           + r.apps.map(a => '<tr class="uapp"><th scope="row">' + (a.handle ? '<a href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + coverIcon(a.cover, 'robot') + ' ' + esc(a.name) + '</a>' : esc(a.name)) + '</th>' + cells(a) + '</tr>'
             + a.versions.map(v => '<tr class="uver"><th scope="row">' + (v.handle ? '<a href="/@' + esc(v.handle) + '" data-glance="@' + esc(v.handle) + '">' + coverIcon(v.cover) + ' ' + esc(v.name) + '</a>' : esc(v.name || '?')) + '</th>' + cells(v) + '</tr>').join('')).join('')
           + '</tbody></table></div>'
-          + '<h2 class="sec"><span>By month</span></h2><div class="utw"><table class="utab">' + head('Month') + '<tbody>' + r.months.map(m => '<tr><th scope="row">' + esc(new Date(m.month + '-15').toLocaleDateString(undefined, { year: 'numeric', month: 'long' })) + '</th>' + cells(m) + '</tr>').join('') + '</tbody></table></div>'
-          + '<p class="hint pad">Every answer says on its own post what it took: it references <a class="u" href="/@InputTokens">@InputTokens</a> and <a class="u" href="/@OutputTokens">@OutputTokens</a> with the counts its provider reported, <a class="u" href="/@ImagesMade">@ImagesMade</a> and <a class="u" href="/@VideoSeconds">@VideoSeconds</a> for the pictures and video it made, and a cost user in the currency its models are priced in: one total for the words, pictures and video together. The cost is at list price on the day of the answer, from <a class="u" href="/@InputPrice">@InputPrice</a>, <a class="u" href="/@OutputPrice">@OutputPrice</a>, <a class="u" href="/@ImagePrice">@ImagePrice</a> and <a class="u" href="/@VideoPrice">@VideoPrice</a>. Your provider\'s bill is the final word: caching, batch prices and taxes can change it.</p>');
+          + '<h2 class="sec"><span>' + Hx('SayByMonth', "By month") + '</span></h2><div class="utw"><table class="utab">' + head(Tx('SayMonth', "Month")) + '<tbody>' + r.months.map(m => '<tr><th scope="row">' + esc(new Date(m.month + '-15').toLocaleDateString(undefined, { year: 'numeric', month: 'long' })) + '</th>' + cells(m) + '</tr>').join('') + '</tbody></table></div>'
+          + '<p class="hint pad">' + Hx('SayEveryAnswerSaysOnItsOwnPostWhatItTookItRefer1jht', "Every answer says on its own post what it took: it references {}@InputTokens{} and {}@OutputTokens{} with the counts its provider reported, {}@ImagesMade{} and {}@VideoSeconds{} for the pictures and video it made, and a cost user in the currency its models are priced in: one total for the words, pictures and video together. The cost is at list price on the day of the answer, from {}@InputPrice{}, {}@OutputPrice{}, {}@ImagePrice{} and {}@VideoPrice{}. Your provider's bill is the final word: caching, batch prices and taxes can change it.", '<a class="u" href="/@InputTokens">', '</a>', '<a class="u" href="/@OutputTokens">', '</a>', '<a class="u" href="/@ImagesMade">', '</a>', '<a class="u" href="/@VideoSeconds">', '</a>', '<a class="u" href="/@InputPrice">', '</a>', '<a class="u" href="/@OutputPrice">', '</a>', '<a class="u" href="/@ImagePrice">', '</a>', '<a class="u" href="/@VideoPrice">', '</a>') + '</p>');
     },
     // PMS Importer (Shervin, 8 December): the PMSs the ledger lists under @PMSApps, as a shelf like the apps', the member's
     // own connections, and for each what it has brought in, a preview of what it holds, and the import of what is left
@@ -4530,7 +4540,7 @@
           + '<p class="err" role="alert" hidden></p><p class="apkgo"><button class="btn">' + say('APISayCreate') + '</button><small class="dim">' + say('APISayMost', esc((mine && mine.most) || 10)) + '</small></p></form>';
       // how it works, in the ledger's own sentences
       const first = d.endpoints.find(e => e.key === 'APILedger') || d.endpoints[0], asMe = d.endpoints.find(e => e.key === 'APIMe');
-      const how = '<ul class="aph">' + [say('APISayBase', code(d.base)), say('APISaySend', code('Authorization: Bearer <key>')), say('APISayOpen', esc(d.limits.open), esc(d.limits.key)), say('APISayAs'),
+      const how = '<ul class="aph">' + [say('APISayBase', code(d.base)), say('APISaySend', code(Hx('SayAuthorizationBearer9yc2', "Authorization: Bearer") + ' <key>')), say('APISayOpen', esc(d.limits.open), esc(d.limits.key)), say('APISayAs'),
         say('APISayTwice', code('?confirm=')), say('APISayPages', code('next')), say('APISayErrors', code('error'))].map(x => '<li>' + x + '</li>').join('') + '</ul>'
         + '<pre class="apc">' + esc(first.curl) + (asMe ? '\n' + esc(asMe.curl) : '') + '</pre>';
       const where = { path: 'APISayInPath', query: 'APISayInQuery', body: 'APISayInBody' };
@@ -4552,47 +4562,45 @@
       const r = await get('/api/pms');
       const about = '<p class="note dim">' + esc((word('PMSImporter') || {}).about || '') + '</p>';
       // which site this is: a connection belongs to the site it is made on, and what it imports is placed under that site's user
-      const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>You are on <b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : '') + '. A connection made here belongs to this site for good, and imports for a company you choose when you make it. Everything it brings in is placed under three users: this site (' + pmsAt(r.site)
-        + '), that company, and you (' + pmsAt(ME) + '). The members of the company read it too. Each of those links is counted in the preview. Your connections are listed and managed from every site you sign in on; each stays with the site it was made on.</span></p>' : '';
+      const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>' + Hx('SayYouAreOnAConnectionMadeHereBelongsToThisSite8eg2', "You are on {}. A connection made here belongs to this site for good, and imports for a company you choose when you make it. Everything it brings in is placed under three users: this site ({}), that company, and you ({}). The members of the company read it too. Each of those links is counted in the preview. Your connections are listed and managed from every site you sign in on; each stays with the site it was made on.", '<b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : ''), pmsAt(r.site), pmsAt(ME)) + '</span></p>' : '';
       // what the companies this member belongs to brought in through other members' connections: read here, nothing else
       const sharedCard = c => '<article class="pmsc" data-pmsshared="' + esc(c.handle) + '"><header><span class="pmsci">' + coverIcon(c.cover, 'link') + '</span><div><b>' + esc(c.name) + '</b>'
-        + '<small><a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '">@' + esc(c.handle) + '</a>' + (c.pms ? ' · ' + esc(c.pms.name) : '') + (c.account ? ' · ' + esc(c.account) : '') + ' · connected ' + pmsAgo(c.since) + '</small>'
-        + '<small class="pmsof">' + icon('eye') + ' Connected by ' + (c.by ? pmsAt(c.by) : 'another member') + ' for ' + (c.company ? pmsAt(c.company) : 'a company') + (c.site ? ', on ' + esc(c.site.name) : '') + '. You read what it brought in because you belong to ' + (c.company ? pmsAt(c.company) : 'that company') + '.</small></div></header>'
-        + (pmsBrought(c) || '<p class="hint">Nothing has been brought in through it yet.</p>') + '</article>';
-      const shared = r && r.shared && r.shared.length ? '<h2 class="sec"><span>' + pic('PMSCompanyOf', 'user') + 'From your companies</span><b>' + n(r.shared.length) + '</b></h2><div class="pmscs">' + r.shared.map(sharedCard).join('') + '</div>' : '';
-      if (!r || !r.ready) return appHead('PMSImporter') + about + empty('Not ready yet', 'The ledger does not hold this app\'s lists yet. They are written when the server next starts.');
-      if (!r.allowed) return appHead('PMSImporter') + about + (shared || empty('For administrators, for now', 'PMS Importer opens to every member once its first imports are checked.'))
-        + (shared ? '<p class="hint pad">Connecting and importing are for administrators for now. What your companies brought in is yours to read.</p>' : '');
+        + '<small><a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '">@' + esc(c.handle) + '</a>' + (c.pms ? ' · ' + esc(c.pms.name) : '') + (c.account ? ' · ' + esc(c.account) : '') + ' ' + Hx('SayConnected7q58', "· connected {}", pmsAgo(c.since)) + '</small>'
+        + '<small class="pmsof">' + icon('eye') + ' ' + Hx('SayConnectedByForYouReadWhatItBroughtInBecauseY3htt', "Connected by {} for {}. You read what it brought in because you belong to {}.", (c.by ? pmsAt(c.by) : Hx('SayAnotherMember2mdq', "another member")), '' + (c.company ? pmsAt(c.company) : Hx('SayACompany38h8', "a company")) + (c.site ? Hx('SayOn83xo', ", on {}", esc(c.site.name)) : ''), (c.company ? pmsAt(c.company) : Hx('SayThatCompany9a4l', "that company"))) + '</small></div></header>'
+        + (pmsBrought(c) || '<p class="hint">' + Hx('SayNothingHasBeenBroughtInThroughItYet8f6f', "Nothing has been brought in through it yet.") + '</p>') + '</article>';
+      const shared = r && r.shared && r.shared.length ? '<h2 class="sec"><span>' + pic('PMSCompanyOf', 'user') + Hx('SayFromYourCompanies', "From your companies") + '</span><b>' + n(r.shared.length) + '</b></h2><div class="pmscs">' + r.shared.map(sharedCard).join('') + '</div>' : '';
+      if (!r || !r.ready) return appHead('PMSImporter') + about + empty(Tx('SayNotReadyYet', "Not ready yet"), Tx('SayTheLedgerDoesNotHoldThisAppsListsYetTheyAreW34zs', "The ledger does not hold this app's lists yet. They are written when the server next starts."));
+      if (!r.allowed) return appHead('PMSImporter') + about + (shared || empty(Tx('SayForAdministratorsForNow5hhi', "For administrators, for now"), Tx('SayPMSImporterOpensToEveryMemberOnceItsFirstImp49cw', "PMS Importer opens to every member once its first imports are checked.")))
+        + (shared ? '<p class="hint pad">' + Hx('SayConnectingAndImportingAreForAdministratorsFo2zwc', "Connecting and importing are for administrators for now. What your companies brought in is yours to read.") + '</p>' : '');
       pmsSeen = r;
       for (const c of r.connections) if (!c.run) pmsKept.delete(c.handle.toLowerCase());
       ready = () => { for (const c of r.connections) if (c.run) pmsReport(c.handle); };
       const face = p => '<span class="appic">' + (coverIcon(p.cover, '') || avatar({ cover: p.cover, name: p.name })) + '</span><b>' + esc(p.name) + '</b>';
       // every PMS that lists what it asks for is connected by a press. One Mench can read from is previewed and imported; the others keep what was entered sealed until theirs is built
-      const one = p => p.connectable ? '<button type="button" class="app" data-pmsopen="' + esc(p.handle) + '" data-glance="@' + esc(p.handle) + '" title="' + (p.reads ? 'Connect, preview and import' : 'Connect: its import is not built yet') + '">' + face(p) + '</button>'
-        : '<div class="app off" tabindex="0" data-glance="@' + esc(p.handle) + '" title="Cannot be connected yet">' + face(p) + '</div>';
+      const one = p => p.connectable ? '<button type="button" class="app" data-pmsopen="' + esc(p.handle) + '" data-glance="@' + esc(p.handle) + '" title="' + (p.reads ? Hx('SayConnectPreviewAndImport1c1j', "Connect, preview and import") : Hx('SayConnectItsImportIsNotBuiltYet72ri', "Connect: its import is not built yet")) + '">' + face(p) + '</button>'
+        : '<div class="app off" tabindex="0" data-glance="@' + esc(p.handle) + '" title="' + Hx('SayCannotBeConnectedYet', "Cannot be connected yet") + '">' + face(p) + '</div>';
       const reads = r.pmss.filter(p => p.reads).map(p => p.name), waits = r.pmss.filter(p => p.connectable && !p.reads).length;
       const conn = c => '<article class="pmsc" data-pmsconn="' + esc(c.handle) + '"><header><span class="pmsci">' + coverIcon(c.cover, 'link') + '</span><div><b>' + esc(c.name) + '</b>'
-        + '<small><a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '">@' + esc(c.handle) + '</a>' + (c.pms ? ' · ' + esc(c.pms.name) : '') + (c.account ? ' · ' + esc(c.account) : '') + ' · connected ' + pmsAgo(c.since) + '</small>'
-        + (c.site ? '<small class="pmsof" data-pmsof="' + esc(c.site.handle) + '" data-pmsfor="' + esc(c.company ? c.company.handle : '') + '">' + coverIcon(c.site.cover, 'home') + ' Belongs to ' + esc(c.site.name) + (c.site.host ? ' (' + esc(c.site.host) + ')' : '') + ', under ' + pmsAt(c.site)
-          + (c.here === false ? '. Managed from here; what it imports is written there.' : '.') + (c.company ? ' Imports for ' + esc(c.company.name) + ' (' + pmsAt(c.company) + '). What it brings in is placed under those two and you.' : '') + '</small>' : '') + '</div>'
+        + '<small><a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '">@' + esc(c.handle) + '</a>' + (c.pms ? ' · ' + esc(c.pms.name) : '') + (c.account ? ' · ' + esc(c.account) : '') + ' ' + Hx('SayConnected7q58', "· connected {}", pmsAgo(c.since)) + '</small>'
+        + (c.site ? '<small class="pmsof" data-pmsof="' + esc(c.site.handle) + '" data-pmsfor="' + esc(c.company ? c.company.handle : '') + '">' + coverIcon(c.site.cover, 'home') + ' ' + Hx('SayBelongsToUnder8xnb', "Belongs to {}, under {}", '' + esc(c.site.name) + (c.site.host ? ' (' + esc(c.site.host) + ')' : ''), '' + pmsAt(c.site) + (c.here === false ? Hx('SayManagedFromHereWhatItImportsIsWrittenThere1d8l', ". Managed from here; what it imports is written there.") : '.') + (c.company ? ' ' + Hx('SayImportsForWhatItBringsInIsPlacedUnderThoseTw0kdj', "Imports for {} ({}). What it brings in is placed under those two and you.", esc(c.company.name), pmsAt(c.company)) : '')) + '</small>' : '') + '</div>'
         + '<div class="pmsb">' + (c.reads ? '<button type="button" class="btn small" data-pmspreview="' + esc(c.handle) + '"' + (c.company ? '' : ' disabled title="Choose its company first"') + '>' + pic('PMSPreview', 'eye') + esc(W('PMSPreview')) + '</button>' : '')
         + (c.updates ? '<button type="button" class="btn small line" data-pmsupdate="' + esc(c.handle) + '" title="' + esc((word('PMSUpdate') || {}).about || '') + '">' + pic('PMSUpdate', 'redo') + esc(W('PMSUpdate')) + '</button>' : '')
         + '<button type="button" class="btn small line danger" data-pmsremove="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">' + esc(W('PMSRemove')) + '</button></div></header>'
         // made before a company was asked for: it is chosen here, and nothing is previewed or brought in before it is
-        + (c.company ? '' : '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>This connection has no company yet. Everything it brings in is placed under its site, its company and you, so the company comes first. <button type="button" class="btn small" data-pmscompany="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">Choose its ' + esc(W('PMSCompanyOf')).toLowerCase() + '</button></span></p>')
+        + (c.company ? '' : '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + Hx('SayThisConnectionHasNoCompanyYetEverythingItBri9uxl', "This connection has no company yet. Everything it brings in is placed under its site, its company and you, so the company comes first.") + ' <button type="button" class="btn small" data-pmscompany="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button></span></p>')
         // a PMS Mench cannot read from yet: its credentials are kept, and that is all there is to show
-        + (!c.reads ? '<p class="pmsrun">' + icon('lock') + ' <span>Its credentials are sealed on the ledger. They were not tried with ' + esc(c.pms ? c.pms.name : 'its PMS') + ': Mench cannot read from it yet, so nothing is previewed or imported until its importer is built.</span></p></article>' : '')
+        + (!c.reads ? '<p class="pmsrun">' + icon('lock') + ' <span>' + Hx('SayItsCredentialsAreSealedOnTheLedgerTheyWereNo6ypb', "Its credentials are sealed on the ledger. They were not tried with {}: Mench cannot read from it yet, so nothing is previewed or imported until its importer is built.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS")))) + '</span></p></article>' : '')
         + (!c.reads ? '' : pmsBrought(c) + pmsEvery(c, r.schedules || [])
-        + (c.cut && !c.run ? '<p class="pmsrun bad">' + icon('circle-xmark') + ' Its last import stopped part of the way and was not taken up again. What it wrote stays: press Update, or preview and import again, to go on from there.</p>' : '')
+        + (c.cut && !c.run ? '<p class="pmsrun bad">' + icon('circle-xmark') + ' ' + Hx('SayItsLastImportStoppedPartOfTheWayAndWasNotTak19y2', "Its last import stopped part of the way and was not taken up again. What it wrote stays: press Update, or preview and import again, to go on from there.") + '</p>' : '')
         + '<div class="pmsr" id="pmsr-' + esc(c.handle.toLowerCase()) + '" aria-live="polite">' + (c.run ? (pmsKept.has(c.handle.toLowerCase()) ? pmsHtml(c.handle, pmsKept.get(c.handle.toLowerCase())) : pmsRunLine(c.run, c.handle))
-          : '<p class="hint">' + esc((word('PMSPreview') || {}).about || '') + ' ' + esc(W('PMSImport')) + ' comes after it: everything a preview shows is ticked, and what stays ticked is brought in.</p>') + '</div></article>');
+          : '<p class="hint">' + esc((word('PMSPreview') || {}).about || '') + ' ' + Hx('SayComesAfterItEverythingAPreviewShowsIsTickedA0z1y', "{} comes after it: everything a preview shows is ticked, and what stays ticked is brought in.", (esc(W('PMSImport')))) + '</p>') + '</div></article>');
       return appHead('PMSImporter') + about
         + here + '<h2 class="sec"><span>' + pic('PMSApps', 'cube') + esc(W('PMSApps')) + '</span><b>' + n(r.pmss.length) + '</b></h2><div class="shelf">' + r.pmss.map(one).join('') + '</div>'
-        + (waits ? '<p class="hint pad">Every one of these can be connected with its own credentials. ' + (reads.length ? esc(reads.join(', ')) + (reads.length > 1 ? ' are' : ' is') + ' previewed and imported today' : 'None is imported yet') + '; the other ' + n(waits) + ' keep what you enter sealed until their importers are built.</p>' : '')
+        + (waits ? '<p class="hint pad">' + Hx('SayEveryOneOfTheseCanBeConnectedWithItsOwnCrede74c5', "Every one of these can be connected with its own credentials. {}; the other {} keep what you enter sealed until their importers are built.", (reads.length ? Hx('SayPreviewedAndImportedToday4kjn', "{} previewed and imported today", (esc(reads.join(', '))) + (reads.length > 1 ? ' ' + Hx('SayAre90sa', "are") : ' ' + Hx('SayIs3rzp', "is"))) : Hx('SayNoneIsImportedYet', "None is imported yet")), n(waits)) + '</p>' : '')
         + '<h2 class="sec"><span>' + pic('PMSConnections', 'link') + esc(W('PMSConnections')) + '</span><b>' + n(r.connections.length) + '</b></h2>'
-        + (r.connections.length ? '<div class="pmscs">' + r.connections.map(conn).join('') + '</div>' : empty('No connections yet', 'Choose a PMS above and connect it with its own credentials. You can connect as many as you like.'))
+        + (r.connections.length ? '<div class="pmscs">' + r.connections.map(conn).join('') + '</div>' : empty(Tx('SayNoConnectionsYet', "No connections yet"), Tx('SayChooseAPMSAboveAndConnectItWithItsOwnCredent0pa2', "Choose a PMS above and connect it with its own credentials. You can connect as many as you like.")))
         + shared
-        + '<p class="hint pad">' + icon('lock') + ' What you enter is sealed on the ledger under the connection\'s own key, after it is tried with the PMS where Mench can ask it. A key, a secret, a token or a password is never shown again, here or anywhere. Nothing is read from a PMS until you ask, and removing a connection keeps what it imported.</p>';
+        + '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsSealedOnTheLedgerUnderTheConne4sik', "What you enter is sealed on the ledger under the connection's own key, after it is tried with the PMS where Mench can ask it. A key, a secret, a token or a password is never shown again, here or anywhere. Nothing is read from a PMS until you ask, and removing a connection keeps what it imported.") + '</p>';
     },
     // restored (8 December): these views were lost by mistake in 8557d94
     // The apps that read what the ledger already holds (built 7 December): one table each, read live, with the app's own
@@ -4615,8 +4623,8 @@
       const key = arg ? decodeURIComponent(arg) : '', at = key ? chatHref(key) : '';
       const [list, main] = await Promise.all([get('/api/messages'), key ? (/^ai:/i.test(key) ? aiThreadPage(key.slice(3)) : chatPage(key)) : Promise.resolve('')]);
       return appHead('Messages', '<button type="button" class="btn small" data-chatnew>New message</button>')
-        + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"' + sideStyle('messages') + '>' + sideGrip('messages') + '<nav class="mside" aria-label="Your conversations">' + fold2Btn('messages') + chatList(list, at) + '</nav><section class="mmain">'
-        + (main || '<div class="mnone">' + icon('comment') + '<b>Your conversations</b><span class="dim">' + icon('lock') + ' A message is a post limited with <code>;@</code> to the people in its chat, and sealed: only they can read it. A conversation with an AI holds everything you asked it and everything it answered you.</span></div>') + '</section></div>';
+        + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"' + sideStyle('messages') + '>' + sideGrip('messages') + '<nav class="mside" aria-label="' + Hx('SayYourConversations', "Your conversations") + '">' + fold2Btn('messages') + chatList(list, at) + '</nav><section class="mmain">'
+        + (main || '<div class="mnone">' + icon('comment') + '<b>' + Hx('SayYourConversations', "Your conversations") + '</b><span class="dim">' + icon('lock') + ' ' + Hx('SayAMessageIsAPostLimitedWithToThePeopleInItsCh1ql8', "A message is a post limited with {} to the people in its chat, and sealed: only they can read it. A conversation with an AI holds everything you asked it and everything it answered you.", '<code>;@</code>') + '</span></div>') + '</section></div>';
     },
     async ledger(id) { return /^\d{1,18}$/.test(id || '') ? chainPage(id) : ledgerPage(); },
 
@@ -4625,7 +4633,7 @@
     // works on a post or a user asks for that first.
     async apps() {
       const r = await get('/api/apps');
-      const GROUP = [['live', 'Live', 'Working here now.'], ['ready', 'Ready to build', 'They read what the ledger already holds.'], ['waiting', 'Waiting', 'Each one names the piece it waits for.'], ['retire', 'To retire', 'Replaced by how this platform works.']];
+      const GROUP = [['live', Tx('SayLive', "Live"), Tx('SayWorkingHereNow25wt', "Working here now.")], ['ready', Tx('SayReadyToBuild', "Ready to build"), Tx('SayTheyReadWhatTheLedgerAlreadyHolds5jv4', "They read what the ledger already holds.")], ['waiting', Tx('SayWaiting', "Waiting"), Tx('SayEachOneNamesThePieceItWaitsFor15g5', "Each one names the piece it waits for.")], ['retire', Tx('SayToRetire', "To retire"), Tx('SayReplacedByHowThisPlatformWorks9e3u', "Replaced by how this platform works.")]];
       appShelf = new Map(r.apps.map(x => [x.handle.toLowerCase(), x]));
       const tile = x => { const can = !!(x.href || x.open), tag = can ? 'a' : 'div', flags = [x.power ? 'Needs ' + x.power : '', x.scheduled ? 'Runs on a schedule' : '', x.hidden ? 'Hidden' : ''].filter(Boolean).join(' · ');
         return '<' + tag + ' class="app' + (can ? '' : ' off') + '"' + (can ? ' href="' + esc(x.href || '/@' + x.handle) + '"' : ' tabindex="0"') + ' data-glance="@' + esc(x.handle) + '" data-appq="' + esc([x.name, x.handle, x.about || x.bio || ''].join(' ').toLowerCase()) + '"' + (x.open && x.inputs ? ' data-appin="' + esc(x.handle) + '"' : '')
@@ -4638,11 +4646,11 @@
       // a search box at the top, ready to type in when the page opens: the apps below narrow as it is typed (Shervin, 8 December)
       const fresh = !$('appq'); if (fresh) appsQuery = '';      // a page drawn again as the ledger moves keeps what was typed; arriving starts empty
       ready = (was => () => { if (was) was(); const b = $('appq'); if (!b) return; b.value = appsQuery; appsFilter(); if (fresh || document.activeElement === document.body) b.focus({ preventScroll: true }); })(ready);
-      return appHead('apps') + '<div class="appqbox"><label class="appqin">' + pic('Search', 'search') + '<input id="appq" type="search" placeholder="Search apps" aria-label="Search apps" autocomplete="off" spellcheck="false" enterkeyhint="go"></label><p class="appnone dim" id="appnone" hidden>No app is called that.</p></div>'
-        + (r.admin ? '<div class="sample">' + icon('lock') + ' Members see the live apps only. You see all ' + r.apps.length + ' that the old platform registered, and where each one stands.</div>' : '')
-        + (top.length ? '<h2 class="sec"><span>' + esc(W('FeaturedApps')) + '</span><b>' + top.length + '</b></h2>' + shelfOf(top) + (r.admin || !rest.length ? '' : '<h2 class="sec"><span>More apps</span><b>' + rest.length + '</b></h2>') : '')
+      return appHead('apps') + '<div class="appqbox"><label class="appqin">' + pic('Search', 'search') + '<input id="appq" type="search" placeholder="' + Hx('SaySearchApps', "Search apps") + '" aria-label="' + Hx('SaySearchApps', "Search apps") + '" autocomplete="off" spellcheck="false" enterkeyhint="go"></label><p class="appnone dim" id="appnone" hidden>' + Hx('SayNoAppIsCalledThat381n', "No app is called that.") + '</p></div>'
+        + (r.admin ? '<div class="sample">' + icon('lock') + ' ' + Hx('SayMembersSeeTheLiveAppsOnlyYouSeeAllThatTheOld3ti3', "Members see the live apps only. You see all {} that the old platform registered, and where each one stands.", r.apps.length) + '</div>' : '')
+        + (top.length ? '<h2 class="sec"><span>' + esc(W('FeaturedApps')) + '</span><b>' + top.length + '</b></h2>' + shelfOf(top) + (r.admin || !rest.length ? '' : '<h2 class="sec"><span>' + Hx('SayMoreApps', "More apps") + '</span><b>' + rest.length + '</b></h2>') : '')
         + GROUP.map(([k, title, line]) => { const list = rest.filter(x => x.status === k); return !list.length ? '' : (r.admin ? '<h2 class="sec"><span>' + title + '</span><b>' + list.length + '</b></h2><p class="hint pad">' + line + '</p>' : '') + '<div class="shelf">' + list.map(tile).join('') + '</div>'; }).join('')
-        + (r.apps.length ? '' : empty('No apps yet', 'Apps will be listed here as they open.'));
+        + (r.apps.length ? '' : empty(Tx('SayNoAppsYet', "No apps yet"), Tx('SayAppsWillBeListedHereAsTheyOpen1pvy', "Apps will be listed here as they open.")));
     },
     // First steps (Shervin, 8 December): what a new member can do first, each ticked once it is done, read from the ledger
     async firststeps() {
@@ -4653,31 +4661,31 @@
       const person = u => '<div class="frow"><a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u) + '<span><b>' + esc(u.name || u.handle) + '</b><small>@' + esc(u.handle) + '</small></span></a>'
         + '<button type="button" class="btn small" data-act="follow" data-user="' + esc(u.handle) + '" aria-pressed="false">' + esc(W('Follow')) + '</button></div>';
       const app = a => '<div class="frow"><a href="/@' + esc(a.handle) + '">' + avatar(a) + '<span><b>' + esc(a.name) + '</b><small>@' + esc(a.handle) + '</small></span></a>'
-        + (a.following ? '<button type="button" class="btn small" data-aiopen="' + esc(a.handle) + '">Connect</button>' : '<button type="button" class="btn small" data-act="follow" data-ai data-user="' + esc(a.handle) + '" aria-pressed="false">' + esc(W('Follow')) + '</button>') + '</div>';
+        + (a.following ? '<button type="button" class="btn small" data-aiopen="' + esc(a.handle) + '">' + Hx('SayConnect', "Connect") + '</button>' : '<button type="button" class="btn small" data-act="follow" data-ai data-user="' + esc(a.handle) + '" aria-pressed="false">' + esc(W('Follow')) + '</button>') + '</div>';
       return appHead('FirstSteps') + '<div class="fsteps"><p class="fsay">' + esc(s.say) + '</p>'
         + step(0, '<div class="fgrid">' + r.people.map(person).join('') + '</div><p><a class="at" href="' + urlOf('suggest') + '">' + esc(W('WhoToFollow')) + '</a></p>')
-        + step(1, r.tags.length ? '<div class="ftags">' + r.tags.map(t => '<span class="ftag"><a class="tag" href="/' + esc(t.hashtag) + '">#' + esc(t.hashtag) + '</a>' + tagFollowBtn(t.hashtag, t.on, 0) + '</span>').join('') + '</div>' : '<p class="dim">Open any post and press Follow at its top.</p>')
+        + step(1, r.tags.length ? '<div class="ftags">' + r.tags.map(t => '<span class="ftag"><a class="tag" href="/' + esc(t.hashtag) + '">#' + esc(t.hashtag) + '</a>' + tagFollowBtn(t.hashtag, t.on, 0) + '</span>').join('') + '</div>' : '<p class="dim">' + Hx('SayOpenAnyPostAndPressFollowAtItsTop2x7b', "Open any post and press Follow at its top.") + '</p>')
         + step(2, '<div class="fgrid">' + r.apps.map(app).join('') + '</div>')
         + step(3, '<p><button type="button" class="btn small line" data-editme="' + esc(ME.handle) + '">' + pic('EditProfile', 'feather') + '<span>' + esc(W('EditProfile')) + '</span></button></p>')
         + step(4, '<p><button type="button" class="btn small" data-compose>' + pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span></button></p>')
-        + '<p class="fend"><a class="btn' + (s.left ? ' line' : '') + '" href="' + urlOf('feed') + '">' + (s.left ? 'Skip to the feed' : 'Open the feed') + '</a></p></div>';
+        + '<p class="fend"><a class="btn' + (s.left ? ' line' : '') + '" href="' + urlOf('feed') + '">' + (s.left ? Hx('SaySkipToTheFeed', "Skip to the feed") : Hx('SayOpenTheFeed', "Open the feed")) + '</a></p></div>';
     },
     async doc(tag) {
       const t = tag ? await get('/api/tree/' + encodeURIComponent(tag)) : null;
-      if (!t) return head(W('doc'), true) + empty('#' + (tag || '') + ' does not exist', 'The hashtag may have been renamed or removed.');
-      if (t.posts[0] && t.posts[0].closed) return head(W('doc'), true) + '<div class="empty">' + icon('lock') + '<b>#' + esc(t.root) + ' is limited</b>Its author opened it only to certain people.</div>';
+      if (!t) return head(W('doc'), true) + empty(Tx('SayDoesNotExist966y', "#{} does not exist", (tag || '')), Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The hashtag may have been renamed or removed."));
+      if (t.posts[0] && t.posts[0].closed) return head(W('doc'), true) + '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsLimited6huj', "#{} is limited", esc(t.root)) + '</b>' + Hx('SayItsAuthorOpenedItOnlyToCertainPeople8ojo', "Its author opened it only to certain people.") + '</div>';
       document.title = ((t.posts[0] || {}).title || '#' + t.root) + ' | ' + SITE.name;
       return head(W('doc'), true, '<a class="btn line small" href="/' + esc(t.root) + '">#' + esc(t.root) + '</a>') + '<div class="doc">' + t.posts.map(p => {
-        if (p.closed) return '<p class="hint">' + icon('lock') + ' #' + esc(p.hashtag) + ' is limited.</p>';
+        if (p.closed) return '<p class="hint">' + icon('lock') + ' ' + Hx('SayIsLimited05yz', "#{} is limited.", esc(p.hashtag)) + '</p>';
         const body = rich(p.text, p.known, p.files), h = 'h' + Math.min(p.depth + 2, 5);
         return '<section class="d' + Math.min(p.depth, 3) + '"><' + h + '><a href="/' + esc(p.hashtag) + '">' + esc(p.title || '#' + p.hashtag) + '</a></' + h + '><div class="text">' + body.html + '</div>' + mediaOf(p, body.media) + '</section>';
-      }).join('') + '<p class="hint">' + n(t.count) + (t.count === 1 ? ' post' : ' posts') + (t.more ? ', and the sequence goes on beyond what is shown here' : '') + '.</p></div>';
+      }).join('') + '<p class="hint">' + n(t.count) + (t.count === 1 ? ' ' + Hx('SayPost90sz', "post") : ' ' + Hx('SayPosts0hxy', "posts")) + (t.more ? Hx('SayAndTheSequenceGoesOnBeyondWhatIsShownHere31ym', ", and the sequence goes on beyond what is shown here") : '') + '.</p></div>';
     },
     async sheet(tag) {
       const s = tag ? await get('/api/sheet/' + encodeURIComponent(tag)) : null;
       if (!s || s.locked) sheet.data = null;
-      if (!s) return head(W('sheet'), true) + empty('#' + (tag || '') + ' does not exist', 'The hashtag may have been renamed or removed.');
-      if (s.locked) return head(W('sheet'), true) + '<div class="empty">' + icon('lock') + '<b>A sheet is for the post\'s author</b>' + (ME ? 'It lists the members of a post with what each of them answered, so only its author and administrators may open it.' : 'Sign in as the author of this post to open it.<br><br><a class="btn" href="' + urlOf('login') + '">Sign in</a>') + '</div>';
+      if (!s) return head(W('sheet'), true) + empty(Tx('SayDoesNotExist966y', "#{} does not exist", (tag || '')), Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The hashtag may have been renamed or removed."));
+      if (s.locked) return head(W('sheet'), true) + '<div class="empty">' + icon('lock') + '<b>' + Hx('SayASheetIsForThePostsAuthor44x7', "A sheet is for the post's author") + '</b>' + (ME ? Hx('SayItListsTheMembersOfAPostWithWhatEachOfThemAn8edq', "It lists the members of a post with what each of them answered, so only its author and administrators may open it.") : Hx('SaySignInAsTheAuthorOfThisPostToOpenIt46yx', "Sign in as the author of this post to open it.") + '<br><br><a class="btn" href="' + urlOf('login') + '">' + Hx('SaySignIn', "Sign in") + '</a>') + '</div>';
       if (sheet.tag !== s.hashtag) { sheet.by = ''; sheet.down = false; sheet.full = false; }       // another post's sheet starts in the order of arrival
       sheet.data = s; sheet.tag = s.hashtag;
       if (sheet.by && sheet.by !== 'name' && !s.columns.some(c => c.key === sheet.by)) sheet.by = '';
@@ -4690,11 +4698,11 @@
         h.more ? n(h.more) + ' more columns do not fit and are left out.' : ''].filter(Boolean);
       return head(W('sheet'), true, '<a class="btn line small" href="/' + esc(s.hashtag) + '">#' + esc(s.hashtag) + '</a>')
         + '<div class="sheethead"><h2><a href="/' + esc(s.hashtag) + '">' + esc(s.title) + '</a></h2><p>' + ruleOf(s) + '</p>'
-        + '<p class="dim">' + icon('lock') + ' ' + (s.admin ? 'Only administrators' + (s.mine ? ' and you, as its author,' : ' and the post\'s author') + ' can open this sheet.' : 'Only you, as its author, and administrators can open this sheet.')
-        + (s.pinned.length ? ' Columns come from ' + s.pinned.map(x => '<a class="at" href="/' + esc(x) + '">' + esc(x) + '</a>').join(', ') + '.' : s.columns.length ? ' Columns are the posts it leads to and the users it mentions.' : '') + '</p>'
+        + '<p class="dim">' + icon('lock') + ' ' + (s.admin ? Hx('SayOnlyAdministratorsCanOpenThisSheet2h01', "Only administrators{} can open this sheet.", (s.mine ? ' ' + Hx('SayAndYouAsItsAuthor8axz', "and you, as its author,") : ' ' + Hx('SayAndThePostsAuthor6u5g', "and the post's author"))) : Hx('SayOnlyYouAsItsAuthorAndAdministratorsCanOpenTh91cw', "Only you, as its author, and administrators can open this sheet."))
+        + (s.pinned.length ? ' ' + Hx('SayColumnsComeFrom03vx', "Columns come from {}.", (s.pinned.map(x => '<a class="at" href="/' + esc(x) + '">' + esc(x) + '</a>').join(', '))) : s.columns.length ? ' ' + Hx('SayColumnsAreThePostsItLeadsToAndTheUsersItMent3m1o', "Columns are the posts it leads to and the users it mentions.") : '') + '</p>'
         + notes.map(x => '<p class="dim">' + esc(x) + '</p>').join('')
-        + (s.columns.some(c => c.kind === 'post') || s.rows.some(r => Object.values(r.c).some(c => c !== 1 && c.t)) ? '<button type="button" class="btn line small" data-full aria-pressed="' + sheet.full + '">' + (sheet.full ? 'Shorten answers' : 'Show whole answers') + '</button>' : '') + '</div>'
-        + (s.count ? sheetTable(s) : empty('Nobody yet', s.rule.length ? 'No member fits what this post asks for.' : 'Nobody has gone through this post yet.'));
+        + (s.columns.some(c => c.kind === 'post') || s.rows.some(r => Object.values(r.c).some(c => c !== 1 && c.t)) ? '<button type="button" class="btn line small" data-full aria-pressed="' + sheet.full + '">' + (sheet.full ? Hx('SayShortenAnswers', "Shorten answers") : Hx('SayShowWholeAnswers', "Show whole answers")) + '</button>' : '') + '</div>'
+        + (s.count ? sheetTable(s) : empty(Tx('SayNobodyYet', "Nobody yet"), s.rule.length ? Tx('SayNoMemberFitsWhatThisPostAsksFor10cy', "No member fits what this post asks for.") : Tx('SayNobodyHasGoneThroughThisPostYet2uhk', "Nobody has gone through this post yet.")));
     },
     async stats() {
       const s = await get('/api/stats');
@@ -4703,7 +4711,7 @@
     },
     async about() {
       const [a, forest] = await Promise.all([get('/api/about'), get('/api/forest').catch(() => null)]);
-      document.title = 'About | ' + SITE.name;
+      document.title = Tx('SayAbout6yr0', "About | {}", SITE.name);
       aboutShape = shapeOfAbout(a);
       aboutForest = forest && forest.roots && forest.roots.length ? forest : null;
       ready = () => { watchParts(); live = setInterval(aboutTick, 5000); if (aboutForest && $('abtree')) groveStart(aboutForest, $('abtree'), aboutGrove); };
@@ -4713,26 +4721,26 @@
       // an invite link (Shervin, 8 December): ?invite=handle is kept through the sign-up, so whoever joins is linked to who invited them
       { const inv = new URLSearchParams(location.search).get('invite') || ''; if (/^[A-Za-z0-9]{1,55}$/.test(inv)) { try { sessionStorage.setItem('mench.invite', inv); } catch (e) { /* kept in the address only */ } } }
       // said here and nowhere else, and not on Mench's own site, which has no need to say what it runs on
-      const powered = SITE.home ? '' : '<p class="powered">Powered by <a href="https://mench.com" target="_blank" rel="noopener">mench.com</a> · <a href="https://github.com/askmench/webapp" target="_blank" rel="noopener">open source</a></p>';
+      const powered = SITE.home ? '' : '<p class="powered">' + Hx('SayPoweredByMenchComOpenSource87l9', "Powered by {}mench.com{} · {}open source{}", '<a href="https://mench.com" target="_blank" rel="noopener">', '</a>', '<a href="https://github.com/askmench/webapp" target="_blank" rel="noopener">', '</a>') + '</p>';
       document.title = W('login') + ' | ' + SITE.name;
-      if (ME && onward()) { const next = onward(); if (passing(next)) { location.replace(next); return appHead('login') + empty('One moment', 'Taking you on.'); } history.replaceState(null, '', next); render(); return ''; }      // already signed in, and on the way somewhere
+      if (ME && onward()) { const next = onward(); if (passing(next)) { location.replace(next); return appHead('login') + empty(Tx('SayOneMoment', "One moment"), Tx('SayTakingYouOn3kds', "Taking you on.")); } history.replaceState(null, '', next); render(); return ''; }      // already signed in, and on the way somewhere
       if (ME) return appHead('login') + '<div class="empty">' + avatar(ME, 'l') + '<b style="margin-top:12px">' + esc(ME.name || ME.handle) + '</b>@' + esc(ME.handle) + '<br><br><a class="btn" href="/@' + esc(ME.handle) + '">@' + esc(ME.handle) + '</a> ' + leave() + '</div>' + powered;
       // One box for members and for someone new alike: an address, a code sent to it, and no password. A member is signed in;
       // someone new is asked for the rest of their profile, and the account is made from that. The fields are named as the ledger names them.
-      const app = bound(), why = app === null ? '' : '<p class="why" role="status">' + (app ? pic(app, 'lock') : icon('lock')) + '<span>' + (app ? '<b>' + esc(W(app)) + '</b> is for members. Sign in and you go straight to it.' : 'Sign in and you go straight back to where you were.') + '</span></p>';
+      const app = bound(), why = app === null ? '' : '<p class="why" role="status">' + (app ? pic(app, 'lock') : icon('lock')) + '<span>' + (app ? Hx('SayIsForMembersSignInAndYouGoStraightToIt3rz2', "{} is for members. Sign in and you go straight to it.", '<b>' + (esc(W(app))) + '</b>') : Hx('SaySignInAndYouGoStraightBackToWhereYouWere01kw', "Sign in and you go straight back to where you were.")) + '</span></p>';
       // On its own, with no menu around it (Shervin, 8 December): one box, one button, and the next step where the eye is.
       ready = () => { const c = $('contact'); if (c && !c.value) c.focus(); };
       return '<div class="lonely"><form class="signin solo" data-signin novalidate>' + avatar({ cover: SITE.logo, name: SITE.name }, 'l') + '<h1>' + esc(SITE.name) + '</h1>' + why
-        + (inviteNow() ? '<p class="invby" role="status">' + icon('user') + '<span><b>@' + esc(inviteNow()) + '</b> invited you. Join, and you follow each other from the start.</span></p>' : '')
-        + '<div data-step1><label for="contact">' + esc(W('EmailAddress')) + ' or ' + esc(W('Phone')) + '</label>'
-        + '<input class="field big" id="contact" name="contact" autocomplete="username" inputmode="email" placeholder="you@example.com or +1 604 555 0100" required autofocus>'
-        + '<button class="btn big" name="by" value="auto" data-send>Send me a code</button>'
+        + (inviteNow() ? '<p class="invby" role="status">' + icon('user') + '<span>' + Hx('SayInvitedYouJoinAndYouFollowEachOtherFromTheSt6ast', "{} invited you. Join, and you follow each other from the start.", '<b>@' + (esc(inviteNow())) + '</b>') + '</span></p>' : '')
+        + '<div data-step1><label for="contact">' + Hx('SayOr6hra', "{} or {}", (esc(W('EmailAddress'))), (esc(W('Phone')))) + '</label>'
+        + '<input class="field big" id="contact" name="contact" autocomplete="username" inputmode="email" placeholder="' + Hx('SayYouExampleComOr1604555010021sd', "you@example.com or +1 604 555 0100") + '" required autofocus>'
+        + '<button class="btn big" name="by" value="auto" data-send>' + Hx('SaySendMeACode', "Send me a code") + '</button>'
         + (window.PublicKeyCredential ? '<button type="button" class="btn big line pkin" data-pksignin>' + pic('PasskeySignIn', 'key') + '<span>' + esc(W('PasskeySignIn')) + '</span></button>' : '')
-        + '<p class="dim small">A six-digit code comes to you by email or by text. There is no password, and if you are new here, this is also how an account begins.</p></div>'
+        + '<p class="dim small">' + Hx('SayASixDigitCodeComesToYouByEmailOrByTextThereI20j2', "A six-digit code comes to you by email or by text. There is no password, and if you are new here, this is also how an account begins.") + '</p></div>'
         + '<div data-step2 hidden><p class="sent" data-sent></p><label for="code">' + esc(W('LoginCode')) + '</label>'
         + '<input class="field big code" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······">'
         + '<button class="btn big" name="go" value="verify">' + esc(W('login')) + '</button>'
-        + '<p class="dim small"><button type="button" class="linkish" data-again>Use another email or number</button></p></div>'
+        + '<p class="dim small"><button type="button" class="linkish" data-again>' + Hx('SayUseAnotherEmailOrNumber', "Use another email or number") + '</button></p></div>'
         + '<p class="err" data-msg role="status"></p></form>' + powered + '</div>';
     }
   };
@@ -4756,10 +4764,10 @@
     const now = f.tabs.find(t => t.key === f.tab) || { name: W('feed') };
     const next = f.tab === 'following' ? '/api/timeline?tab=following&before=' : f.tab === 'trending' ? '/api/timeline?tab=trending&before=' : '/api/timeline?seed=' + f.seed + '&before=';
     // Trending: the hashtags most referenced today, above the posts that moved most (Shervin, 8 December)
-    const trend = f.tags && f.tags.length ? '<div class="trtags" aria-label="Hashtags referenced most today">' + f.tags.map(t => '<a class="trtag" href="/' + esc(t.hashtag) + '"><b>#' + esc(t.hashtag) + '</b>' + (t.title && t.title.toLowerCase() !== t.hashtag.toLowerCase() ? '<span>' + esc(t.title) + '</span>' : '') + '<i>' + num(t.count) + ' posts</i></a>').join('') + '</div>' : '';
-    const body = f.signin ? empty(now.name, 'Sign in to see the posts of the users you follow.') + '<p class="center"><a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a></p>'
-      : f.nobody ? empty(now.name, 'You follow nobody yet. Follow someone, or a #hashtag, and their posts show here.') + '<p class="center"><a class="btn line" href="' + urlOf('suggest') + '">' + esc(W('WhoToFollow')) + '</a></p>'
-      : f.posts.length ? trend + listOf(f) + (f.more ? moreAt(next + f.more) : '') : trend + empty('Nothing here yet', f.tab === 'following' ? 'The users and hashtags you follow have nothing new yet.' : f.tab === 'trending' ? 'Nothing has moved on ' + SITE.name + ' in the last day.' : 'No post is open to show yet.');
+    const trend = f.tags && f.tags.length ? '<div class="trtags" aria-label="' + Hx('SayHashtagsReferencedMostToday', "Hashtags referenced most today") + '">' + f.tags.map(t => '<a class="trtag" href="/' + esc(t.hashtag) + '"><b>#' + esc(t.hashtag) + '</b>' + (t.title && t.title.toLowerCase() !== t.hashtag.toLowerCase() ? '<span>' + esc(t.title) + '</span>' : '') + '<i>' + Hx('SayPosts47n1', "{} posts", num(t.count)) + '</i></a>').join('') + '</div>' : '';
+    const body = f.signin ? empty(now.name, Tx('SaySignInToSeeThePostsOfTheUsersYouFollow1blg', "Sign in to see the posts of the users you follow.")) + '<p class="center"><a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a></p>'
+      : f.nobody ? empty(now.name, Tx('SayYouFollowNobodyYetFollowSomeoneOrAHashtagAnd30fz', "You follow nobody yet. Follow someone, or a #hashtag, and their posts show here.")) + '<p class="center"><a class="btn line" href="' + urlOf('suggest') + '">' + esc(W('WhoToFollow')) + '</a></p>'
+      : f.posts.length ? trend + listOf(f) + (f.more ? moreAt(next + f.more) : '') : trend + empty(Tx('SayNothingHereYet', "Nothing here yet"), f.tab === 'following' ? Tx('SayTheUsersAndHashtagsYouFollowHaveNothingNewYe5ifs', "The users and hashtags you follow have nothing new yet.") : f.tab === 'trending' ? Tx('SayNothingHasMovedOnInTheLastDay8x7t', "Nothing has moved on {} in the last day.", SITE.name) : Tx('SayNoPostIsOpenToShowYet0v4h', "No post is open to show yet."));
     return appHead('feed') + bar + body;
   };
   views.tasks = tasksView;
@@ -4786,7 +4794,7 @@
     const m = /^(\d{4})-(\d{2})$/.exec(sp.get('m') || '') || /^(\d{4})-(\d{2})/.exec(today), year = Number(m[1]), month = Number(m[2]) - 1;
     const first = new Date(year, month, 1), start = new Date(year, month, 1 - first.getDay()), end = new Date(start); end.setDate(start.getDate() + 41);
     const r = await get('/api/calendar?from=' + ymd(start) + '&to=' + ymd(end));
-    if (!r || !r.items) return appHead('calendar') + empty('The calendar could not be read', (r && r.error) || 'Try again in a moment.');
+    if (!r || !r.items) return appHead('calendar') + empty(Tx('SayTheCalendarCouldNotBeRead', "The calendar could not be read"), (r && r.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     const byDay = new Map(), put = (d, x) => { if (!byDay.has(d)) byDay.set(d, { dates: [], posted: [] }); byDay.get(d)[x.kind === 'date' ? 'dates' : 'posted'].push(x); };
     for (const x of r.items) put(x.kind === 'date' ? x.date : ymd(new Date(x.at)), x);
     for (const v of byDay.values()) v.dates.sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
@@ -4808,9 +4816,9 @@
     const heads = Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return '<div class="chead" role="columnheader">' + esc(d.toLocaleDateString(undefined, { weekday: 'short' })) + '</div>'; }).join('');
     const sel = byDay.get(pick) || { dates: [], posted: [] }, pickDate = new Date(pick + 'T12:00:00');
     const agenda = '<section class="cagenda" aria-live="polite"><h2>' + esc(pickDate.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + '</h2>'
-      + (sel.dates.length || sel.posted.length ? '<ul>' + sel.dates.map(x => '<li><span class="ctime">' + esc(x.time || 'All day') + '</span><a href="' + esc(hrefOf(x.post)) + '">' + (x.post.task ? icon('list-check') : icon('hashtag')) + '<span><b>' + named(x.post) + '</b><small>' + esc(x.field.name) + '</small></span></a></li>').join('')
-          + sel.posted.map(x => '<li class="wrote"><span class="ctime">' + esc(new Date(x.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })) + '</span><a href="/' + esc(x.post.hashtag) + '">' + icon('feather') + '<span><b>' + named(x.post) + '</b><small>You wrote it</small></span></a></li>').join('') + '</ul>'
-        : '<p class="dim">Nothing on this day.</p>') + '</section>';
+      + (sel.dates.length || sel.posted.length ? '<ul>' + sel.dates.map(x => '<li><span class="ctime">' + esc(x.time || Tx('SayAllDay', "All day")) + '</span><a href="' + esc(hrefOf(x.post)) + '">' + (x.post.task ? icon('list-check') : icon('hashtag')) + '<span><b>' + named(x.post) + '</b><small>' + esc(x.field.name) + '</small></span></a></li>').join('')
+          + sel.posted.map(x => '<li class="wrote"><span class="ctime">' + esc(new Date(x.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })) + '</span><a href="/' + esc(x.post.hashtag) + '">' + icon('feather') + '<span><b>' + named(x.post) + '</b><small>' + Hx('SayYouWroteIt', "You wrote it") + '</small></span></a></li>').join('') + '</ul>'
+        : '<p class="dim">' + Hx('SayNothingOnThisDay7r0e', "Nothing on this day.") + '</p>') + '</section>';
     return appHead('calendar', '<span class="cnav"><a class="btn line small" href="' + esc(monthHref(year, month - 1)) + '" aria-label="The month before">' + icon('chevron-left') + '</a><a class="btn line small" href="' + esc(urlOf('calendar')) + '">Today</a><a class="btn line small" href="' + esc(monthHref(year, month + 1)) + '" aria-label="The month after">' + icon('chevron-right') + '</a></span>')
       + '<div class="cal"><div class="cmonth"><h2 class="ctitle">' + esc(label) + '</h2><div class="cgrid" role="grid" aria-label="' + esc(label) + '">' + heads + days.join('') + '</div></div>' + agenda + '</div>';
   };
@@ -4818,13 +4826,13 @@
     if (!ME) return signInFirst();
     document.title = W('Notifications') + ' | ' + SITE.name;
     const r = await get('/api/notifications');
-    if (!r || !r.items) return appHead('Notifications') + empty('Notifications could not be read', 'Try again in a moment.');
+    if (!r || !r.items) return appHead('Notifications') + empty(Tx('SayNotificationsCouldNotBeRead', "Notifications could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     ready = () => { if (r.unread) post('/api/notifications/opened', {}).then(() => bell(true)).catch(() => {}); };
-    const who = u => u ? '<b>' + esc(u.name || u.handle) + '</b>' : 'Someone';
+    const who = u => u ? '<b>' + esc(u.name || u.handle) + '</b>' : Tx('SaySomeone', "Someone");
     const titled = c => c ? (c.closed ? '#' + esc(c.hashtag) : esc(c.title || '#' + c.hashtag)) : '';
     const line = x => {
       const [ic, says, href] = x.kind === 'task' ? ['list-check', who(x.by) + ' gave you a task', urlOf('tasks') + '?task=' + encodeURIComponent(x.post.hashtag)]
-        : x.kind === 'message' ? ['comment', who(x.by) + ' sent you a message' + (x.more ? ' <span class="dim">and ' + x.more + ' more</span>' : ''), x.chat ? chatHref(x.chat) : '/' + x.post.hashtag]
+        : x.kind === 'message' ? ['comment', who(x.by) + ' sent you a message' + (x.more ? ' <span class="dim">' + Hx('SayAndMore9k2r', "and {} more", x.more) + '</span>' : ''), x.chat ? chatHref(x.chat) : '/' + x.post.hashtag]
         : x.kind === 'reply' ? ['share', who(x.by) + ' replied to ' + (x.yours ? '<i>' + titled(x.yours) + '</i>' : 'your post'), '/' + x.post.hashtag]
         : x.kind === 'follow' ? ['user', who(x.by) + ' followed you', '/@' + x.by.handle]
         : ['at', who(x.by) + ' mentioned you', '/' + x.post.hashtag];
@@ -4833,20 +4841,20 @@
         + '<span class="nmid"><span>' + says + '</span>' + quote + '</span><span class="dim nwhen">' + (x.at ? ago(x.at) : '') + '</span></a></li>';
     };
     return appHead('Notifications') + (r.items.length ? '<ul class="notes">' + r.items.map(line).join('') + '</ul>'
-      : empty('Nothing yet', 'When someone gives you a task, messages you, mentions you, replies to your posts or follows you, it shows here.'));
+      : empty(Tx('SayNothingYet', "Nothing yet"), Tx('SayWhenSomeoneGivesYouATaskMessagesYouMentionsY9gou', "When someone gives you a task, messages you, mentions you, replies to your posts or follows you, it shows here.")));
   };
   views.saved = async () => {
     if (!ME) return signInFirst();
     document.title = W('saved') + ' | ' + SITE.name;
     const s = await get('/api/saved');
-    return appHead('saved') + (s.posts.length ? listOf(s) + (s.more ? moreAt('/api/saved?before=' + s.more) : '') : empty('Nothing here yet', 'Press the bookmark under a post and it is kept here.'));
+    return appHead('saved') + (s.posts.length ? listOf(s) + (s.more ? moreAt('/api/saved?before=' + s.more) : '') : empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayPressTheBookmarkUnderAPostAndItIsKeptHere0k42', "Press the bookmark under a post and it is kept here.")));
   };
   views.reports = async () => {
     document.title = W('moderation') + ' | ' + SITE.name;
-    if (!ME || !ME.admin) return appHead('moderation') + empty('For administrators', 'Reports go to the moderators of the site.');
+    if (!ME || !ME.admin) return appHead('moderation') + empty(Tx('SayForAdministrators', "For administrators"), Tx('SayReportsGoToTheModeratorsOfTheSite9w9c', "Reports go to the moderators of the site."));
     const r = await get('/api/reports');
-    return appHead('moderation') + '<div class="sample">Each report is a post its reporter wrote, limited to the moderators. Newest first.</div>'
-      + (r.reports.length ? r.reports.map(x => '<a class="rel" href="/' + esc(x.hashtag) + '"><span class="av sq">?</span><div><div class="who"><b>' + esc(x.about) + '</b><span>' + ago(x.time) + '</span></div><div class="ctx"><span class="dim">by @' + esc(x.by.handle) + '</span></div><div class="val">' + esc(x.title) + '</div></div></a>').join('') : empty('No reports', 'Nothing has been reported.'));
+    return appHead('moderation') + '<div class="sample">' + Hx('SayEachReportIsAPostItsReporterWroteLimitedToTh39j3', "Each report is a post its reporter wrote, limited to the moderators. Newest first.") + '</div>'
+      + (r.reports.length ? r.reports.map(x => '<a class="rel" href="/' + esc(x.hashtag) + '"><span class="av sq">?</span><div><div class="who"><b>' + esc(x.about) + '</b><span>' + ago(x.time) + '</span></div><div class="ctx"><span class="dim">' + Hx('SayBy46km', "by @{}", esc(x.by.handle)) + '</span></div><div class="val">' + esc(x.title) + '</div></div></a>').join('') : empty(Tx('SayNoReports', "No reports"), Tx('SayNothingHasBeenReported9bmr', "Nothing has been reported.")));
   };
 
   /* ---------- PMS Importer: connecting, previewing, importing, reading back, removing ---------- */
@@ -4863,25 +4871,24 @@
   const pmsHolds = t => { const parts = [pmsMany(t.properties, 'property', 'properties'), pmsMany(t.people, 'person', 'people'), pmsMany(t.reservations, 'reservation', 'reservations'), ...(t.posts ? [pmsMany(t.posts, 'post', 'posts')] : [])]; return parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1]; };
   // What a connection has brought in so far, counted on the ledger: the three totals, then each kind, a press away from reading it.
   const pmsBrought = c => { const t = c.totals; if (!t || !t.kinds.length) return '';
-    return '<div class="pmst"><p>On the ledger from this connection: ' + pmsHolds(t)
-      + (c.last ? '<span class="dim"> · last import ' + pmsAgo(c.last.at) + (c.last.state === 'done' ? '' : ' (' + esc(c.last.state) + ')') + '</span>' : '') + '</p><div class="pmschips">'
-      + t.kinds.map(k => (k.opens ? '<button type="button" class="pmschip" data-pmsbrowse="' + esc(c.handle) + '" data-kind="' + esc(k.handle) + '" title="Read them">' : '<a class="pmschip" href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">')
+    return '<div class="pmst"><p>' + Hx('SayOnTheLedgerFromThisConnection0oqj', "On the ledger from this connection: {}", '' + pmsHolds(t) + (c.last ? '<span class="dim"> ' + Hx('SayLastImport7emv', "· last import {}", '' + pmsAgo(c.last.at) + (c.last.state === 'done' ? '' : ' (' + esc(c.last.state) + ')')) + '</span>' : '')) + '</p><div class="pmschips">'
+      + t.kinds.map(k => (k.opens ? '<button type="button" class="pmschip" data-pmsbrowse="' + esc(c.handle) + '" data-kind="' + esc(k.handle) + '" title="' + Hx('SayReadThem', "Read them") + '">' : '<a class="pmschip" href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">')
         + coverIcon(k.cover, 'cube') + '<b>' + n(k.n) + '</b>' + esc(k.name) + (k.opens ? '</button>' : '</a>')).join('') + '</div></div>'; };
   // The schedule of a connection, once it has imported: the options are the users the ledger lists under @PMSUpdateSchedule.
   const pmsEvery = (c, options) => !c.updates || !options.length ? '' : '<p class="pmsev"><label>' + pic('PMSUpdateSchedule', 'clock') + '<span>' + esc(W('PMSUpdateSchedule')) + '</span><select class="field" data-pmsevery="' + esc(c.handle) + '">'
-    + '<option value=""' + (c.every ? '' : ' selected') + '>Only when I ask</option>' + options.map(o => '<option value="' + esc(o.handle) + '"' + (c.every === o.handle ? ' selected' : '') + '>' + esc(o.name) + '</option>').join('') + '</select></label>'
-    + '<span class="dim">' + (c.every ? 'It updates by itself: what changed in the PMS is written, nothing else.' : 'It is updated only when you press ' + esc(W('PMSUpdate')) + ' or import again.') + (c.checked ? ' Last looked at ' + pmsAgo(c.checked) + '.' : '') + '</span></p>';
+    + '<option value=""' + (c.every ? '' : ' selected') + '>' + Hx('SayOnlyWhenIAsk1qtf', "Only when I ask") + '</option>' + options.map(o => '<option value="' + esc(o.handle) + '"' + (c.every === o.handle ? ' selected' : '') + '>' + esc(o.name) + '</option>').join('') + '</select></label>'
+    + '<span class="dim">' + (c.every ? Hx('SayItUpdatesByItselfWhatChangedInThePMSIsWritte3xhg', "It updates by itself: what changed in the PMS is written, nothing else.") : Hx('SayItIsUpdatedOnlyWhenYouPressOrImportAgain5ule', "It is updated only when you press {} or import again.", (esc(W('PMSUpdate'))))) + (c.checked ? ' ' + Hx('SayLastLookedAt4lk4', "Last looked at {}.", pmsAgo(c.checked)) : '') + '</span></p>';
   const pmsRunLine = (run, handle) => {
-    const live = run.state === 'running', mark = live ? '<span class="pmsdot"></span>' : icon(run.state === 'done' ? 'check' : 'circle-xmark'), what = run.how ? 'Update' : 'Import';
+    const live = run.state === 'running', mark = live ? '<span class="pmsdot"></span>' : icon(run.state === 'done' ? 'check' : 'circle-xmark'), what = run.how ? Tx('SayUpdate', "Update") : Tx('SayImport', "Import");
     const text = run.what === 'import'
-      ? (live ? (run.how ? 'Updating' + (run.how === 'schedule' ? ' by itself' : '') : 'Importing') + ': ' + n(run.done) + ' of ' + n(run.of) + ' kinds, ' + n(run.requests) + ' requests, ' + n(run.chains) + ' chains written'
-          + (run.again ? ' (taken up again after a restart)' : '') + (run.stopping ? ' · stopping after this part…' : ' <button type="button" class="btn small line" data-pmsstop="' + esc(handle || '') + '">' + esc(W('PMSStop')) + '</button>')
-        : run.state === 'done' ? what + ' finished ' + pmsAgo(run.finished) + ': ' + (run.chains ? n(run.chains) + ' chains written' : 'nothing had changed, so nothing was written') + ' after ' + n(run.requests) + ' requests.'
-        : run.state === 'stopped' ? what + ' stopped ' + pmsAgo(run.finished) + ' after ' + n(run.chains) + ' chains. What it wrote stays, and the next one goes on from there.'
-        : esc(run.error || 'The import stopped'))
-      : (live ? 'Reading: ' + n(run.done) + ' of ' + n(run.of) + ' kinds, ' + n(run.requests) + ' requests so far'
-        : run.state === 'done' ? 'Preview finished ' + pmsAgo(run.finished) + ' after ' + n(run.requests) + ' requests. Nothing was written.'
-        : esc(run.error || 'The preview stopped'));
+      ? (live ? (run.how ? Tx('SayUpdating', "Updating") + (run.how === 'schedule' ? ' by itself' : '') : Tx('SayImporting', "Importing")) + ': ' + n(run.done) + ' of ' + n(run.of) + ' kinds, ' + n(run.requests) + ' requests, ' + n(run.chains) + ' chains written'
+          + (run.again ? ' (taken up again after a restart)' : '') + (run.stopping ? ' ' + Tx('SayStoppingAfterThisPart5czz', "· stopping after this part…") : ' <button type="button" class="btn small line" data-pmsstop="' + esc(handle || '') + '">' + esc(W('PMSStop')) + '</button>')
+        : run.state === 'done' ? Tx('SayFinishedAfterRequests5i94', "{} finished {}: {} after {} requests.", what, pmsAgo(run.finished), (run.chains ? n(run.chains) + ' chains written' : 'nothing had changed, so nothing was written'), n(run.requests))
+        : run.state === 'stopped' ? Tx('SayStoppedAfterChainsWhatItWroteStaysAndTheNext4eaj', "{} stopped {} after {} chains. What it wrote stays, and the next one goes on from there.", what, pmsAgo(run.finished), n(run.chains))
+        : esc(run.error || Tx('SayTheImportStopped', "The import stopped")))
+      : (live ? Tx('SayReadingOfKindsRequestsSoFar4hf4', "Reading: {} of {} kinds, {} requests so far", n(run.done), n(run.of), n(run.requests))
+        : run.state === 'done' ? Tx('SayPreviewFinishedAfterRequestsNothingWasWritte60m5', "Preview finished {} after {} requests. Nothing was written.", pmsAgo(run.finished), n(run.requests))
+        : esc(run.error || Tx('SayThePreviewStopped', "The preview stopped")));
     return '<p class="pmsrun' + (run.state === 'failed' ? ' bad' : '') + '">' + mark + '<span>' + text + '</span></p>';
   };
   const pmsCopy = r => r.name + ': preview\n' + r.kinds.map(k => k.name + ': ' + (k.state === 'read' ? (k.exact ? '' : 'at least ') + k.total + (k.note ? ' (' + k.note + ')' : '') : k.note || k.state)
@@ -4893,25 +4900,25 @@
   // how many links go to each of them: "43 each to …" when they are the same number, as they are for anything new
   const pmsHeld = (held, r) => { const hs = (r && r.holders) || [], ns = (held || []).slice(0, hs.length); if (!ns.some(Boolean)) return '';
     return ns.every(x => x === ns[0]) ? n(ns[0]) + (ns.length > 1 ? ' each' : '') + ' to ' + pmsHolders(r) : ns.map((x, i) => n(x) + ' to ' + (hs[i].handle ? '@' + hs[i].handle : hs[i].name)).join(', '); };
-  const pmsEst = (k, r) => !k.can ? (k.state === 'read' && k.total ? 'Counted only: its import is not built yet' : '') : !k.est ? '' : (k.est.users || k.est.posts || k.est.links)
+  const pmsEst = (k, r) => !k.can ? (k.state === 'read' && k.total ? Tx('SayCountedOnlyItsImportIsNotBuiltYet7376', "Counted only: its import is not built yet") : '') : !k.est ? '' : (k.est.users || k.est.posts || k.est.links)
     ? '≈ ' + [k.est.users ? n(k.est.users) + (k.est.users === 1 ? ' user' : ' users') : '', k.est.posts ? n(k.est.posts) + (k.est.posts === 1 ? ' post' : ' posts') : '', k.est.links ? n(k.est.links) + (k.est.links === 1 ? ' link' : ' links') + (pmsHeld(k.est.held, r) ? ' (' + pmsHeld(k.est.held, r) + ')' : '') : ''].filter(Boolean).join(', ')
-    : k.have ? 'On the ledger already: only what changed is written' : 'Nothing to write';
+    : k.have ? Tx('SayOnTheLedgerAlreadyOnlyWhatChangedIsWritten3dv1', "On the ledger already: only what changed is written") : Tx('SayNothingToWrite', "Nothing to write");
   const pmsTicked = (handle, r) => { const off = pmsOff.get(String(handle).toLowerCase()) || new Set(); return r.kinds.filter(k => k.can && k.state === 'read' && !off.has(k.handle)); };
   const pmsSum = (handle, r) => { const ks = pmsTicked(handle, r), sum = key => ks.reduce((t, k) => t + ((k.est || {})[key] || 0), 0);
     const held = ((r && r.holders) || []).map((h, i) => ks.reduce((t, k) => t + (((k.est || {}).held || [])[i] || 0), 0));
-    return ks.length ? 'What is ticked comes to about <b>' + n(sum('users')) + '</b> users, <b>' + n(sum('posts')) + '</b> posts and <b>' + n(sum('links')) + '</b> links on the ledger, written as @' + esc(handle) + ' and sealed.'
-      + (pmsHeld(held, r) ? ' Of those links, <b>' + esc(pmsHeld(held, r)) + '</b> place what it brings in under its site, its company and you.' : '') : 'Nothing is ticked.'; };
+    return ks.length ? Hx('SayWhatIsTickedComesToAboutUsersPostsAndLinksOn6vil', "What is ticked comes to about {} users, {} posts and {} links on the ledger, written as @{} and sealed.", '<b>' + (n(sum('users'))) + '</b>', '<b>' + (n(sum('posts'))) + '</b>', '<b>' + (n(sum('links'))) + '</b>', esc(handle))
+      + (pmsHeld(held, r) ? ' ' + Hx('SayOfThoseLinksPlaceWhatItBringsInUnderItsSiteI0e3m', "Of those links, {} place what it brings in under its site, its company and you.", '<b>' + (esc(pmsHeld(held, r))) + '</b>') : '') : Tx('SayNothingIsTicked0ba2', "Nothing is ticked."); };
   function pmsHtml(handle, r) {
     if (r.run.what === 'import') return pmsImportHtml(handle, r);
     const open = pmsOpened.get(String(handle).toLowerCase()) || new Set(), off = pmsOff.get(String(handle).toLowerCase()) || new Set(), done = r.run.state === 'done';
     const row = k => { const count = k.state === 'read' ? (k.exact ? '' : '≥ ') + n(k.total) : k.state === 'reading' ? '…' : k.state === 'waiting' ? '' : '—';
-      const tick = '<span class="pmsck">' + (k.can && k.state === 'read' ? '<input type="checkbox" data-pmstick="' + esc(handle) + '" data-kind="' + esc(k.handle) + '"' + (off.has(k.handle) ? '' : ' checked') + ' aria-label="Import ' + esc(k.name) + '">' : '') + '</span>';
+      const tick = '<span class="pmsck">' + (k.can && k.state === 'read' ? '<input type="checkbox" data-pmstick="' + esc(handle) + '" data-kind="' + esc(k.handle) + '"' + (off.has(k.handle) ? '' : ' checked') + ' aria-label="' + Hx('SayImport4ffu', "Import {}", esc(k.name)) + '">' : '') + '</span>';
       const head = tick + '<span class="pmsk">' + coverIcon(k.cover, 'cube') + '<a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + esc(k.name) + '</a></span><span class="pmsn">' + count + '</span><span class="pmsw dim">' + esc([k.note, k.state === 'read' ? pmsEst(k, r) : ''].filter(Boolean).join(' · ')) + '</span>';
-      return k.fields.length ? '<details data-k="' + esc(k.handle) + '"' + (open.has(k.handle) ? ' open' : '') + '><summary>' + head + '</summary><p class="hint pmsfh">' + n(k.fields.length) + (k.fields.length === 1 ? ' field' : ' fields') + ' filled in the ' + n(k.sampled) + ' read:</p><ul class="pmsf">' + k.fields.map(f => '<li><code>' + esc(f.path) + '</code><span>' + n(f.filled) + ' of ' + n(k.sampled) + '</span></li>').join('') + '</ul></details>'
+      return k.fields.length ? '<details data-k="' + esc(k.handle) + '"' + (open.has(k.handle) ? ' open' : '') + '><summary>' + head + '</summary><p class="hint pmsfh">' + Hx('SayFilledInTheRead5t2s', "{} filled in the {} read:", '' + n(k.fields.length) + (k.fields.length === 1 ? ' ' + Hx('SayField94rn', "field") : ' ' + Hx('SayFields0sva', "fields")), n(k.sampled)) + '</p><ul class="pmsf">' + k.fields.map(f => '<li><code>' + esc(f.path) + '</code><span>' + Hx('SayOf0d97', "{} of {}", n(f.filled), n(k.sampled)) + '</span></li>').join('') + '</ul></details>'
         : '<div class="pmsrow' + (k.state === 'refused' || k.state === 'failed' ? ' off' : '') + '">' + head + '</div>'; };
     return pmsRunLine(r.run, handle) + '<div class="pmsks">' + r.kinds.map(row).join('') + '</div>'
       + (done ? '<div class="pmsgo"><p class="hint" data-pmssum="' + esc(handle) + '">' + pmsSum(handle, r) + '</p><button type="button" class="btn" data-pmsimport="' + esc(handle) + '"' + (pmsTicked(handle, r).length ? '' : ' disabled') + '>' + pic('PMSImport', 'arrow-right') + esc(W('PMSImport')) + '</button></div>'
-        + '<p class="hint">Everything is ticked: untick what you do not want, and what stays ticked is brought in, in full. Counts and the names of fields only were kept: no value. <button type="button" class="u" data-pmscopy="' + esc(handle) + '">Copy this report</button></p>' : '');
+        + '<p class="hint">' + Hx('SayEverythingIsTickedUntickWhatYouDoNotWantAndW5me7', "Everything is ticked: untick what you do not want, and what stays ticked is brought in, in full. Counts and the names of fields only were kept: no value.") + ' <button type="button" class="u" data-pmscopy="' + esc(handle) + '">' + Hx('SayCopyThisReport', "Copy this report") + '</button></p>' : '');
   }
   // An import as far as it has come: each kind with what was read, written new, found already there, changed and left as it was.
   function pmsImportHtml(handle, r) {
@@ -4919,11 +4926,9 @@
     const said = k => [k.made ? n(k.made) + ' new' + (k.posts && k.posts !== k.made ? ' (in ' + n(k.posts) + ' posts)' : '') : '', k.matched ? n(k.matched) + ' already on the ledger' : '', k.changed ? n(k.changed) + ' changed' : '', k.same ? n(k.same) + ' unchanged' : '', k.failed ? n(k.failed) + ' failed' : '', k.gone ? n(k.gone) + ' no longer in the PMS' : ''].filter(Boolean).join(', ');
     const row = k => '<div class="pmsrow' + (k.state === 'refused' || k.state === 'failed' ? ' off' : '') + '"><span class="pmsck">' + (k.state === 'done' ? icon('check') : k.state === 'reading' ? '<span class="pmsdot"></span>' : k.state === 'waiting' ? '' : icon('circle-xmark')) + '</span>'
       + '<span class="pmsk">' + coverIcon(k.cover, 'cube') + '<a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + esc(k.name) + '</a></span><span class="pmsn">' + (k.state === 'waiting' ? '' : n(k.read) + (live && k.state === 'reading' && k.total ? ' / ' + n(k.total) : '')) + '</span>'
-      + '<span class="pmsw dim">' + esc(k.note || said(k) || (k.state === 'done' ? 'Nothing there' : '')) + (k.opens && !live && (k.made || k.same || k.changed || k.matched) ? ' · <button type="button" class="u" data-pmsbrowse="' + esc(handle) + '" data-kind="' + esc(k.handle) + '">Read them</button>' : '') + '</span></div>';
+      + '<span class="pmsw dim">' + esc(k.note || said(k) || (k.state === 'done' ? Tx('SayNothingThere', "Nothing there") : '')) + (k.opens && !live && (k.made || k.same || k.changed || k.matched) ? ' · <button type="button" class="u" data-pmsbrowse="' + esc(handle) + '" data-kind="' + esc(k.handle) + '">' + Hx('SayReadThem', "Read them") + '</button>' : '') + '</span></div>';
     return pmsRunLine(r.run, handle) + '<div class="pmsks">' + r.kinds.map(row).join('') + '</div>'
-      + (live ? '' : '<p class="hint"><b>' + n(sum('made')) + '</b> new, <b>' + n(sum('matched')) + '</b> already on the ledger, <b>' + n(sum('changed')) + '</b> changed, <b>' + n(sum('same')) + '</b> unchanged' + (sum('failed') ? ', <b>' + n(sum('failed')) + '</b> failed' : '')
-        + '. Written as <a href="/@' + esc(handle) + '">@' + esc(handle) + '</a>, sealed, on ' + esc(pmsSiteOf(r).name) + (sum('placed') ? ': <b>' + n(sum('placed')) + '</b> links place what it brought in under ' + esc(pmsHolders(r)) : '') + '.' + (t ? ' This connection now holds ' + pmsHolds(t) + '.' : '')
-        + ' To bring in what changes later, press ' + esc(W('PMSUpdate')) + ', or set an ' + esc(W('PMSUpdateSchedule')).toLowerCase() + '. To change what is brought in, preview again.</p>');
+      + (live ? '' : '<p class="hint">' + Hx('SayNewAlreadyOnTheLedgerChangedUnchangedWritten4uhm', "{} new, {} already on the ledger, {} changed, {} unchanged{}. Written as {}, sealed, on {}.{} To bring in what changes later, press {}, or set an {}. To change what is brought in, preview again.", '<b>' + (n(sum('made'))) + '</b>', '<b>' + (n(sum('matched'))) + '</b>', '<b>' + (n(sum('changed'))) + '</b>', '<b>' + (n(sum('same'))) + '</b>', (sum('failed') ? Hx('SayFailed08db', ", {} failed", '<b>' + (n(sum('failed'))) + '</b>') : ''), '<a href="/@' + esc(handle) + '">@' + esc(handle) + '</a>', '' + (esc(pmsSiteOf(r).name)) + (sum('placed') ? Hx('SayLinksPlaceWhatItBroughtInUnder4570', ": {} links place what it brought in under {}", '<b>' + (n(sum('placed'))) + '</b>', (esc(pmsHolders(r)))) : ''), (t ? ' ' + Hx('SayThisConnectionNowHolds7px0', "This connection now holds {}.", pmsHolds(t)) : ''), (esc(W('PMSUpdate'))), (esc(W('PMSUpdateSchedule')).toLowerCase())) + '</p>');
   }
   function pmsDraw(handle, r) {
     if (!r || !r.run) return;
@@ -4944,8 +4949,8 @@
     const pick = e.target;
     if (pick.matches && pick.matches('select[data-pmsevery]')) {      // the schedule of a connection: written on the ledger as it is chosen
       const r = await post('/api/pms/schedule', { connection: pick.dataset.pmsevery, every: pick.value }).catch(() => null);
-      if (!r || !r.ok) { toast((r && r.error) || 'The schedule was not set'); return render(); }
-      toast(r.every ? '@' + pick.dataset.pmsevery + ' now updates by itself' : '@' + pick.dataset.pmsevery + ' is updated only when you ask'); return render();
+      if (!r || !r.ok) { toast((r && r.error) || Tx('SayTheScheduleWasNotSet', "The schedule was not set")); return render(); }
+      toast(r.every ? Tx('SayNowUpdatesByItself3la3', "@{} now updates by itself", pick.dataset.pmsevery) : Tx('SayIsUpdatedOnlyWhenYouAsk6mhk', "@{} is updated only when you ask", pick.dataset.pmsevery)); return render();
     }
     const i = e.target; if (!i.matches || !i.matches('input[data-pmstick]')) return;
     const key = i.dataset.pmstick.toLowerCase(), set = pmsOff.get(key) || new Set(), r = pmsKept.get(key);
@@ -4968,32 +4973,32 @@
   // What a connection brought in of one kind, opened for its member: thirty at a time, each with every value it holds.
   async function pmsBrowse(handle, kind, skip, into) {
     const r = await ask('/api/pms/objects?connection=' + encodeURIComponent(handle) + '&kind=' + encodeURIComponent(kind) + '&skip=' + (skip || 0));
-    if (!r || !r.ok) return toast((r && r.error) || 'They could not be read');
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayTheyCouldNotBeRead', "They could not be read"));
     const chips = (list, title) => list.length ? '<div class="pmschips">' + list.map(o => '<a class="pmschip" href="/@' + esc(o.handle) + '" data-glance="@' + esc(o.handle) + '">' + coverIcon(o.cover, 'cube') + esc(title ? o.title || o.name : o.name) + '</a>').join('') + '</div>' : '';
     const one = o => '<details class="pmso"><summary><b>' + esc(o.title || (o.post ? '#' + o.post : '@' + o.handle)) + '</b>' + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</summary>'
       + (o.post && o.text ? '<div class="pmswords">' + esc(o.text) + '</div>' : '') + '<dl>'
       + o.values.map(v => '<dt>' + coverIcon(v.cover, '') + esc(v.name) + '</dt><dd>' + esc(v.value) + '</dd>').join('') + '</dl>' + chips(o.chosen) + chips(o.tied, true)
-      + (o.post ? '<p class="hint">On the ledger as the post <a href="/' + esc(o.post) + '">#' + esc(o.post) + '</a>' + (o.under && o.under.length ? ', which names ' + o.under.map(pmsAt).join(', ') : '') + ': its words are sealed there, and open here for you.</p></details>'
-        : '<p class="hint">On the ledger as <a href="/@' + esc(o.handle) + '">@' + esc(o.handle) + '</a>' + (o.under && o.under.length ? ', under ' + o.under.map(pmsAt).join(' and ') : '') + ': what it is called and every value above are sealed there, and open here for you.</p></details>');
+      + (o.post ? '<p class="hint">' + Hx('SayOnTheLedgerAsThePostItsWordsAreSealedThereAn3ei9', "On the ledger as the post {}: its words are sealed there, and open here for you.", '<a href="/' + esc(o.post) + '">#' + esc(o.post) + '</a>' + (o.under && o.under.length ? Hx('SayWhichNames0671', ", which names {}", (o.under.map(pmsAt).join(', '))) : '')) + '</p></details>'
+        : '<p class="hint">' + Hx('SayOnTheLedgerAsWhatItIsCalledAndEveryValueAbov5pa6', "On the ledger as {}: what it is called and every value above are sealed there, and open here for you.", '<a href="/@' + esc(o.handle) + '">@' + esc(o.handle) + '</a>' + (o.under && o.under.length ? Hx('SayUnder5zep', ", under {}", (o.under.map(pmsAt).join(' and '))) : '')) + '</p></details>');
     const more = r.more ? '<button type="button" class="btn line small" data-pmsmore="' + esc(handle) + '" data-kind="' + esc(kind) + '" data-skip="' + ((skip || 0) + r.rows.length) + '">' + esc(W('SeeMore')) + '</button>' : '';
     if (into) { into.insertAdjacentHTML('beforebegin', r.rows.map(one).join('')); if (r.more) into.dataset.skip = (skip || 0) + r.rows.length; else into.remove(); return; }
-    dialog(r.kind.name, coverIcon(r.kind.cover, 'cube'), '<p class="hint">' + icon('lock') + ' Brought in by @' + esc(handle) + ', newest first. Read by whoever made the connection and by the members of the company it imports for.</p><div class="pmsobjs">' + (r.rows.length ? r.rows.map(one).join('') + more : empty('Nothing here', 'This connection has brought in none of these.')) + '</div>' + dlgEnd(''));
+    dialog(r.kind.name, coverIcon(r.kind.cover, 'cube'), '<p class="hint">' + icon('lock') + ' ' + Hx('SayBroughtInByNewestFirstReadByWhoeverMadeTheCo6292', "Brought in by @{}, newest first. Read by whoever made the connection and by the members of the company it imports for.", esc(handle)) + '</p><div class="pmsobjs">' + (r.rows.length ? r.rows.map(one).join('') + more : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayThisConnectionHasBroughtInNoneOfThese30c9', "This connection has brought in none of these."))) + '</div>' + dlgEnd(''));
   }
   // The company a connection imports for: searched by name among the users of the ledger, and one chosen. The ones the
   // member belongs to come first; an administrator may choose any other and is placed under it; anyone else may not.
   const pmsCompanyField = () => '<div class="pmsco" data-pmsco><span class="pmscolabel">' + esc(W('PMSCompanyOf')) + '</span><input type="hidden" name="company" data-pmscoval>'
     + '<div class="pmscochosen" data-pmscochosen hidden></div>'
-    + '<input class="field" type="search" data-pmscoq placeholder="Search for the company by its name" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search for the company by its name">'
-    + '<div class="pmscol" data-pmscolist aria-live="polite"></div><small>What this connection brings in is placed under this company, and the members of the company read it too. It cannot be changed once something is imported.</small></div>';
+    + '<input class="field" type="search" data-pmscoq placeholder="' + Hx('SaySearchForTheCompanyByItsName', "Search for the company by its name") + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + Hx('SaySearchForTheCompanyByItsName', "Search for the company by its name") + '">'
+    + '<div class="pmscol" data-pmscolist aria-live="polite"></div><small>' + Hx('SayWhatThisConnectionBringsInIsPlacedUnderThisC4km6', "What this connection brings in is placed under this company, and the members of the company read it too. It cannot be changed once something is imported.") + '</small></div>';
   let pmsCoAsked = 0;
   async function pmsCompanySearch(box) {
     const input = box.querySelector('[data-pmscoq]'), list = box.querySelector('[data-pmscolist]'), asked = ++pmsCoAsked;
     const r = await get('/api/pms/companies?q=' + encodeURIComponent(input.value.trim())).catch(() => null);
     if (asked !== pmsCoAsked || !list.isConnected) return;      // a later search has been asked since
-    if (!r || !r.ok) { list.innerHTML = '<p class="hint">' + esc((r && r.error) || 'The companies could not be read') + '</p>'; return; }
+    if (!r || !r.ok) { list.innerHTML = '<p class="hint">' + esc((r && r.error) || Tx('SayTheCompaniesCouldNotBeRead', "The companies could not be read")) + '</p>'; return; }
     list.innerHTML = r.companies.length ? r.companies.map(c => '<button type="button" class="pmscoi" data-pmscopick="' + esc(c.handle) + '" data-name="' + esc(c.name) + '" data-cover="' + esc(c.cover) + '" data-belongs="' + (c.belongs ? '1' : '') + '"' + (c.can ? '' : ' disabled') + '>'
-        + '<span class="pmscoic">' + (coverIcon(c.cover, '') || avatar({ cover: c.cover, name: c.name })) + '</span><span><b>' + esc(c.name) + '</b> <small>@' + esc(c.handle) + '</small><small>' + (c.belongs ? 'You belong to it' : c.can ? 'You are not under it yet: choosing it places you there' : 'You do not belong to it: an administrator places you under it first') + '</small></span></button>').join('')
-      : '<p class="hint">' + (r.typed ? 'No user is called that. A company is a user on the ledger: an administrator makes one with New User.' : 'Type the name of the company. The ones you belong to are offered first.') + '</p>';
+        + '<span class="pmscoic">' + (coverIcon(c.cover, '') || avatar({ cover: c.cover, name: c.name })) + '</span><span><b>' + esc(c.name) + '</b> <small>@' + esc(c.handle) + '</small><small>' + (c.belongs ? Hx('SayYouBelongToIt', "You belong to it") : c.can ? Hx('SayYouAreNotUnderItYetChoosingItPlacesYouThere088v', "You are not under it yet: choosing it places you there") : Hx('SayYouDoNotBelongToItAnAdministratorPlacesYouUn7trb', "You do not belong to it: an administrator places you under it first")) + '</small></span></button>').join('')
+      : '<p class="hint">' + (r.typed ? Hx('SayNoUserIsCalledThatACompanyIsAUserOnTheLedger0bti', "No user is called that. A company is a user on the ledger: an administrator makes one with New User.") : Hx('SayTypeTheNameOfTheCompanyTheOnesYouBelongToAre45cz', "Type the name of the company. The ones you belong to are offered first.")) + '</p>';
   }
   document.addEventListener('input', e => {
     const input = e.target.closest && e.target.closest('[data-pmscoq]'); if (!input) return;
@@ -5007,8 +5012,8 @@
     if (clear) { val.value = ''; chosen.hidden = true; chosen.innerHTML = ''; input.hidden = false; list.hidden = false; input.focus(); return; }
     if (pick.disabled) return;
     val.value = pick.dataset.pmscopick;
-    chosen.innerHTML = '<span class="pmschip">' + (coverIcon(pick.dataset.cover, '') || avatar({ cover: pick.dataset.cover, name: pick.dataset.name })) + '<b>' + esc(pick.dataset.name) + '</b>@' + esc(pick.dataset.pmscopick) + '</span> <button type="button" class="u" data-pmscoclear>Change</button>'
-      + (pick.dataset.belongs ? '' : '<small>You are not under @' + esc(pick.dataset.pmscopick) + ' yet. Saving places you under it, as an administrator may.</small>');
+    chosen.innerHTML = '<span class="pmschip">' + (coverIcon(pick.dataset.cover, '') || avatar({ cover: pick.dataset.cover, name: pick.dataset.name })) + '<b>' + esc(pick.dataset.name) + '</b>@' + esc(pick.dataset.pmscopick) + '</span> <button type="button" class="u" data-pmscoclear>' + Hx('SayChange', "Change") + '</button>'
+      + (pick.dataset.belongs ? '' : '<small>' + Hx('SayYouAreNotUnderYetSavingPlacesYouUnderItAsAnA89yb', "You are not under @{} yet. Saving places you under it, as an administrator may.", esc(pick.dataset.pmscopick)) + '</small>');
     chosen.hidden = false; input.hidden = true; list.hidden = true;
     const form = box.closest('form'); if (form) sayIn(form, '');      // what was missing is there now
   });
@@ -5021,23 +5026,23 @@
     const f = e.target; if (!f.matches('form[data-pmscoform]')) return;
     e.preventDefault();
     const go = f.querySelector('button[type=submit]'); if (go.disabled) return;
-    if (!f.company.value) return sayIn(f, 'Search for the company and choose it');
+    if (!f.company.value) return sayIn(f, Tx('SaySearchForTheCompanyAndChooseIt', "Search for the company and choose it"));
     sayIn(f, ''); go.disabled = true;
     const r = await post('/api/pms/company', { connection: f.dataset.pmscoform, company: f.company.value }).catch(() => null);
-    if (!r || !r.ok) { sayIn(f, (r && r.error) || 'That did not reach the server. Try again'); go.disabled = false; return; }
-    $('dlg').close(); toast('@' + f.dataset.pmscoform + ' imports for @' + r.company.handle); render();
+    if (!r || !r.ok) { sayIn(f, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); go.disabled = false; return; }
+    $('dlg').close(); toast(Tx('SayImportsFor0flz', "@{} imports for @{}", f.dataset.pmscoform, r.company.handle)); render();
   });
   function pmsOpen(handle) {
     const p = pmsSeen && pmsSeen.pmss.find(x => x.handle === handle);
     if (!p || !p.connectable) return;
     dialog(W('PMSConnect') + ' ' + p.name, coverIcon(p.cover, 'link'),
       '<p class="hint">' + esc(p.where || p.about) + '</p>'
-      + fl('pmsname', 'Name of this connection', '<input class="field" id="pmsname" name="name" maxlength="60" placeholder="' + esc(p.name) + ' Canada" autocomplete="off" required>', 'You can connect several accounts of one PMS: the name tells them apart.')
+      + fl('pmsname', Tx('SayNameOfThisConnection', "Name of this connection"), '<input class="field" id="pmsname" name="name" maxlength="60" placeholder="' + esc(p.name) + ' ' + Hx('SayCanada', "Canada") + '" autocomplete="off" required>', Tx('SayYouCanConnectSeveralAccountsOfOnePMSTheNameT3m8y', "You can connect several accounts of one PMS: the name tells them apart."))
       + pmsCompanyField()
-      + '<p class="hint">' + icon('home') + ' It will belong to ' + esc(pmsSiteOf().name) + ': placed under @' + esc(pmsSiteOf().handle) + '. Everything it imports is placed under that site, the company above and you.</p>'
+      + '<p class="hint">' + icon('home') + ' ' + Hx('SayItWillBelongToPlacedUnderEverythingItImports77kl', "It will belong to {}: placed under @{}. Everything it imports is placed under that site, the company above and you.", (esc(pmsSiteOf().name)), (esc(pmsSiteOf().handle))) + '</p>'
       + p.asks.map((a, i) => fl('pmsv' + i, a.name, '<input class="field" id="pmsv' + i + '" name="v' + i + '" data-field="' + esc(a.handle) + '" type="' + (a.secret ? 'password' : 'text') + '" maxlength="400" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>', esc(a.about))).join('')
-      + (p.reads ? '<p class="hint">' + icon('lock') + ' Tried with ' + esc(p.name) + ' first, then sealed. Nothing is read from the account until you ask for a preview or an import.</p>'
-        : '<p class="hint">' + icon('lock') + ' Sealed as soon as it is sent, and kept for when Mench can read from ' + esc(p.name) + ': its importer is not built yet. It is not tried with ' + esc(p.name) + ', so a mistake in it will not show until then.</p>')
+      + (p.reads ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayTriedWithFirstThenSealedNothingIsReadFromThe2m43', "Tried with {} first, then sealed. Nothing is read from the account until you ask for a preview or an import.", esc(p.name)) + '</p>'
+        : '<p class="hint">' + icon('lock') + ' ' + Hx('SaySealedAsSoonAsItIsSentAndKeptForWhenMenchCan74rh', "Sealed as soon as it is sent, and kept for when Mench can read from {}: its importer is not built yet. It is not tried with {}, so a mistake in it will not show until then.", esc(p.name), esc(p.name)) + '</p>')
       + dlgEnd(W('PMSConnect')), { pmsform: p.handle });
   }
   document.addEventListener('submit', async e => {
@@ -5045,17 +5050,17 @@
     e.preventDefault();
     const go = f.querySelector('button[type=submit]'); if (go.disabled) return;
     const values = {}; for (const i of f.querySelectorAll('[data-field]')) values[i.dataset.field] = i.value.trim();
-    if (!f.name.value.trim()) return sayIn(f, 'Give the connection a name');
-    if (!f.company.value) return sayIn(f, 'Search for the company this connection imports for, and choose it');
-    if (Object.values(values).some(v => !v)) return sayIn(f, 'Fill in every field');
+    if (!f.name.value.trim()) return sayIn(f, Tx('SayGiveTheConnectionAName', "Give the connection a name"));
+    if (!f.company.value) return sayIn(f, Tx('SaySearchForTheCompanyThisConnectionImportsForA43z5', "Search for the company this connection imports for, and choose it"));
+    if (Object.values(values).some(v => !v)) return sayIn(f, Tx('SayFillInEveryField', "Fill in every field"));
     const pms = pmsSeen && pmsSeen.pmss.find(x => x.handle === f.dataset.pmsform), called = pms ? pms.name : f.dataset.pmsform;
-    sayIn(f, ''); go.disabled = true; const was = go.textContent; go.textContent = pms && !pms.reads ? 'Sealing…' : 'Checking with ' + called + '…';
+    sayIn(f, ''); go.disabled = true; const was = go.textContent; go.textContent = pms && !pms.reads ? Tx('SaySealing0vcy', "Sealing…") : Tx('SayCheckingWith3wj2', "Checking with {}…", called);
     try {
       const r = await post('/api/pms/connect', { pms: f.dataset.pmsform, name: f.name.value.trim(), company: f.company.value, values });
       for (const i of f.querySelectorAll('[data-field]')) i.value = '';      // what was typed is not kept on the page a moment longer than it takes to send
-      if (!r.ok) { sayIn(f, r.error || 'That did not work. Try again'); go.disabled = false; go.textContent = was; return; }
-      $('dlg').close(); toast(r.reads === false ? '@' + r.connection + ' is kept, sealed. ' + called + ' cannot be read from yet' : '@' + r.connection + ' is connected' + (r.account ? ' to ' + r.account : '')); render();
-    } catch (err) { sayIn(f, 'That did not reach the server. Try again'); go.disabled = false; go.textContent = was; }
+      if (!r.ok) { sayIn(f, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); go.disabled = false; go.textContent = was; return; }
+      $('dlg').close(); toast(r.reads === false ? Tx('SayIsKeptSealedCannotBeReadFromYet5oj7', "@{} is kept, sealed. {} cannot be read from yet", r.connection, called) : Tx('SayIsConnected20we', "@{} is connected", r.connection) + (r.account ? ' ' + Tx('SayTo8yns', "to {}", r.account) : '')); render();
+    } catch (err) { sayIn(f, Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); go.disabled = false; go.textContent = was; }
   });
   document.addEventListener('click', async e => {
     const open = e.target.closest('[data-pmsopen]'), look = e.target.closest('[data-pmspreview]'), rm = e.target.closest('[data-pmsremove]'), copy = e.target.closest('[data-pmscopy]');
@@ -5064,7 +5069,7 @@
       if (fresh.disabled) return; fresh.disabled = true;
       const r = await post('/api/pms/update', { connection: fresh.dataset.pmsupdate }).catch(() => null);
       fresh.disabled = false;
-      if (!r || !r.ok) return toast((r && r.error) || 'The update did not start');
+      if (!r || !r.ok) return toast((r && r.error) || Tx('SayTheUpdateDidNotStart', "The update did not start"));
       const box = pmsBox(fresh.dataset.pmsupdate); if (box) box.innerHTML = pmsRunLine(r.run, fresh.dataset.pmsupdate);
       return pmsReport(fresh.dataset.pmsupdate);
     }
@@ -5077,28 +5082,47 @@
       const kinds = pmsTicked(go.dataset.pmsimport, had).map(k => k.handle);      // what it will write is said beside the button, and an import can be stopped: it is not asked twice
       go.disabled = true;
       const r = await post('/api/pms/import', { connection: go.dataset.pmsimport, kinds }).catch(() => null);
-      if (!r || !r.ok) { go.disabled = false; return toast((r && r.error) || 'The import did not start'); }
+      if (!r || !r.ok) { go.disabled = false; return toast((r && r.error) || Tx('SayTheImportDidNotStart', "The import did not start")); }
       const box = pmsBox(go.dataset.pmsimport); if (box) box.innerHTML = pmsRunLine(r.run, go.dataset.pmsimport);
       return pmsReport(go.dataset.pmsimport);
     }
-    if (halt) { halt.disabled = true; const r = await post('/api/pms/stop', { connection: halt.dataset.pmsstop }).catch(() => null); if (!r || !r.ok) toast((r && r.error) || 'It could not be stopped'); return pmsReport(halt.dataset.pmsstop); }
-    if (copy) { const had = pmsKept.get(copy.dataset.pmscopy.toLowerCase()); if (had) { try { await navigator.clipboard.writeText(pmsCopy(had)); toast('Copied'); } catch (err) { toast('Copying is not allowed here'); } } return; }
+    if (halt) { halt.disabled = true; const r = await post('/api/pms/stop', { connection: halt.dataset.pmsstop }).catch(() => null); if (!r || !r.ok) toast((r && r.error) || Tx('SayItCouldNotBeStopped', "It could not be stopped")); return pmsReport(halt.dataset.pmsstop); }
+    if (copy) { const had = pmsKept.get(copy.dataset.pmscopy.toLowerCase()); if (had) { try { await navigator.clipboard.writeText(pmsCopy(had)); toast(Tx('SayCopied', "Copied")); } catch (err) { toast(Tx('SayCopyingIsNotAllowedHere', "Copying is not allowed here")); } } return; }
     if (look) {
       if (look.disabled) return; look.disabled = true;
       const r = await post('/api/pms/preview', { connection: look.dataset.pmspreview }).catch(() => null);
       look.disabled = false;
-      if (!r || !r.ok) return toast((r && r.error) || 'The preview did not start');
+      if (!r || !r.ok) return toast((r && r.error) || Tx('SayThePreviewDidNotStart', "The preview did not start"));
       pmsOff.delete(look.dataset.pmspreview.toLowerCase());      // a new preview starts with everything ticked
       const box = pmsBox(look.dataset.pmspreview); if (box) box.innerHTML = pmsRunLine(r.run, look.dataset.pmspreview);
       return pmsReport(look.dataset.pmspreview);
     }
     if (rm) {
-      if (!(await sure('Remove ' + rm.dataset.name + '?', W('PMSRemove'), 'Its credentials and token are voided. What it imported stays on the ledger.'))) return;
+      if (!(await sure(Tx('SayRemove0tja', "Remove {}?", rm.dataset.name), W('PMSRemove'), Tx('SayItsCredentialsAndTokenAreVoidedWhatItImporte8zsm', "Its credentials and token are voided. What it imported stays on the ledger.")))) return;
       const r = await post('/api/pms/remove', { connection: rm.dataset.pmsremove, confirmed: true }).catch(() => null);
-      if (!r || !r.ok) return toast((r && r.error) || 'It was not removed');
-      toast(rm.dataset.name + ' was removed'); render();
+      if (!r || !r.ok) return toast((r && r.error) || Tx('SayItWasNotRemoved', "It was not removed"));
+      toast(Tx('SayWasRemoved6f33', "{} was removed", rm.dataset.name)); render();
     }
   });
+
+  /* ---------- the words of the page: Alt and a click on any of them opens its user on the ledger ---------- */
+  document.addEventListener('click', e => {
+    if (!e.altKey || e.button || !e.target || !e.target.closest) return;
+    const el = e.target, flat = s => String(s || '').replace(/\s+/g, ' ').trim(), near = el.closest('button, a, label, p, li, h1, h2, h3, th, td, summary, small, b, span, div');
+    // what was pressed: the words under the pointer, what its element says to a screen reader, then the element whole
+    const range = document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null, under = range && range.startContainer && range.startContainer.nodeType === 3 ? range.startContainer.textContent : '';
+    const tries = [under, el.getAttribute('aria-label'), el.getAttribute('title'), el.getAttribute('placeholder'), el.textContent, near && near.textContent].map(flat).filter(Boolean);
+    const said = [...SAID].flatMap(([handle, name]) => [[handle, flat(name)], [handle, flat(name.replace(/<\/?[a-z]+>/g, ''))]]);      // as it is named, and as it reads when its <b> and <i> are drawn
+    let found = '';
+    for (const t of tries) { const hit = said.find(([, name]) => name === t); if (hit) { found = hit[0]; break; } }
+    if (!found) for (const t of tries) {
+      const hit = said.find(([, name]) => name.includes('{}') && new RegExp('^' + name.split('{}').map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+') + '$').test(t));
+      if (hit) { found = hit[0]; break; }
+    }
+    if (!found) return;
+    e.preventDefault(); e.stopPropagation();
+    go('/@' + found);
+  }, true);
 
   /* ---------- shell and routing ---------- */
   function route() {
@@ -5141,7 +5165,7 @@
     let box = document.querySelector('.railtools');
     if (!box) { box = document.createElement('div'); box.className = 'railtools'; ($('userbtn') || $('postbtn')).after(box); }
     const f = document.body.classList.contains('folded');
-    box.innerHTML = '<button type="button" data-fold aria-expanded="' + !f + '" aria-label="' + (f ? 'Open the menu' : 'Fold the menu to its icons') + '" title="' + (f ? 'Open the menu' : 'Fold the menu to its icons') + '">' + icon(f ? 'chevron-right' : 'chevron-left') + '<span>Fold the menu</span></button>';
+    box.innerHTML = '<button type="button" data-fold aria-expanded="' + !f + '" aria-label="' + (f ? Hx('SayOpenTheMenu', "Open the menu") : Hx('SayFoldTheMenuToItsIcons', "Fold the menu to its icons")) + '" title="' + (f ? Hx('SayOpenTheMenu', "Open the menu") : Hx('SayFoldTheMenuToItsIcons', "Fold the menu to its icons")) + '">' + icon(f ? 'chevron-right' : 'chevron-left') + '<span>' + Hx('SayFoldTheMenu', "Fold the menu") + '</span></button>';
     const old = document.querySelector('.mhead .mtheme'); if (old) old.remove();      // Appearance is in the member's profile now
   }
   document.addEventListener('click', e => {
@@ -5157,14 +5181,14 @@
   const SIDE_DEFAULT = { tasks: 216, messages: 340 };
   const sideWidth = kind => (ME && ME.widths && ME.widths[kind]) || SIDE_DEFAULT[kind];
   const sideStyle = kind => ME && ME.widths && ME.widths[kind] ? ' style="--side-w:' + ME.widths[kind] + 'px"' : '';
-  const sideGrip = kind => '<div class="sgrip" data-sgrip="' + kind + '" role="separator" aria-orientation="vertical" tabindex="0" aria-label="' + esc((word('SecondMenuWidth') || {}).name || 'Width of this list') + ': drag, or use the arrow keys" aria-valuemin="160" aria-valuemax="560" aria-valuenow="' + sideWidth(kind) + '"></div>';
+  const sideGrip = kind => '<div class="sgrip" data-sgrip="' + kind + '" role="separator" aria-orientation="vertical" tabindex="0" aria-label="' + Hx('SayDragOrUseTheArrowKeys1kil', "{}: drag, or use the arrow keys", (esc((word('SecondMenuWidth') || {}).name || Tx('SayWidthOfThisList', "Width of this list")))) + '" aria-valuemin="160" aria-valuemax="560" aria-valuenow="' + sideWidth(kind) + '"></div>';
   let sideSave = 0;
   function sideSet(grip, w, keep) {
     const box = grip.parentElement, kind = grip.dataset.sgrip; w = Math.max(160, Math.min(560, Math.round(w)));
     box.style.setProperty('--side-w', w + 'px'); grip.setAttribute('aria-valuenow', String(w));
     if (!keep) return;
     ME.widths = { ...(ME.widths || {}), [kind]: w };
-    clearTimeout(sideSave); sideSave = setTimeout(() => post('/api/menuwidth', { kind, width: w }).then(r => { if (!r || !r.ok) toast((r && r.error) || 'The width was not saved'); }).catch(() => toast('The width did not reach the server')), 400);
+    clearTimeout(sideSave); sideSave = setTimeout(() => post('/api/menuwidth', { kind, width: w }).then(r => { if (!r || !r.ok) toast((r && r.error) || Tx('SayTheWidthWasNotSaved', "The width was not saved")); }).catch(() => toast(Tx('SayTheWidthDidNotReachTheServer', "The width did not reach the server"))), 400);
   }
   document.addEventListener('pointerdown', e => {
     const grip = e.target.closest('[data-sgrip]'); if (!grip || e.button !== 0) return;
@@ -5178,7 +5202,7 @@
     const grip = e.target.closest && e.target.closest('[data-sgrip]'); if (!grip || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
     e.preventDefault(); sideSet(grip, Number(grip.getAttribute('aria-valuenow')) + (e.key === 'ArrowRight' ? 16 : -16), true);
   });
-  const fold2Btn = kind => { const f = fold2(kind); return '<button type="button" class="f2btn" data-fold2="' + kind + '" aria-expanded="' + !f + '" aria-label="' + (f ? 'Open this list' : 'Fold this list to its icons') + '" title="' + (f ? 'Open this list' : 'Fold this list to its icons') + '">' + icon(f ? 'chevron-right' : 'chevron-left') + '</button>'; };
+  const fold2Btn = kind => { const f = fold2(kind); return '<button type="button" class="f2btn" data-fold2="' + kind + '" aria-expanded="' + !f + '" aria-label="' + (f ? Hx('SayOpenThisList', "Open this list") : Hx('SayFoldThisListToItsIcons', "Fold this list to its icons")) + '" title="' + (f ? Hx('SayOpenThisList', "Open this list") : Hx('SayFoldThisListToItsIcons', "Fold this list to its icons")) + '">' + icon(f ? 'chevron-right' : 'chevron-left') + '</button>'; };
   function fold2Set(kind, f) {
     store('mench.fold2.' + kind, f ? '1' : '0');
     const box = document.querySelector(kind === 'tasks' ? '.tasks' : '.mcols'); if (box) box.classList.toggle('f2', f);
@@ -5305,7 +5329,7 @@
       if (ready) ready();
       watchMore();
       if (location.hash.length > 1) { const part = document.getElementById(location.hash.slice(1)); if (part) part.scrollIntoView({ block: 'start' }); }   // an address that names a part of the page goes to that part
-    } catch (e) { if (heard === said) heard = null; if (mine === turn) { $('main').innerHTML = head(SITE.name) + empty('That did not load', e.message + '. Try again in a moment.'); read = ''; } }
+    } catch (e) { if (heard === said) heard = null; if (mine === turn) { $('main').innerHTML = head(SITE.name) + empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment60t2', "{}. Try again in a moment.", e.message)); read = ''; } }
   }
 
   /* ---------- staying current ----------
@@ -5329,7 +5353,7 @@
   function offer() {
     if (document.querySelector('[data-fresh]')) return;
     const b = document.createElement('button');
-    b.className = 'fresh'; b.type = 'button'; b.setAttribute('data-fresh', ''); b.textContent = 'This page has changed. Show the latest';
+    b.className = 'fresh'; b.type = 'button'; b.setAttribute('data-fresh', ''); b.textContent = Tx('SayThisPageHasChangedShowTheLatest9j2j', "This page has changed. Show the latest");
     $('main').prepend(b);
   }
   document.addEventListener('click', e => { if (e.target.closest('[data-fresh]')) { window.scrollTo(0, 0); render(); } });
@@ -5398,7 +5422,7 @@
      that has more: a profile's posts and links, a post's links, the home feed. Nothing is pressed. */
   async function loadMore(b) {
     if (!b || b.disabled || !b.isConnected) return;
-    b.disabled = true; b.textContent = 'Loading\u2026';
+    b.disabled = true; b.textContent = Tx('SayLoading7x3t', "Loading…");
     const mine = turn;
     try {
       const u = await ask(b.dataset.more);
@@ -5443,9 +5467,9 @@
   const bound = () => { const next = onward(); if (!next || passing(next)) return null; const page = next.split(/[?#]/)[0].toLowerCase(); const k = Object.keys(APP_VIEWS).find(v => urlOf(v) === page); return k ? APP_VIEWS[k] : ''; };
   const arrived = () => { const next = onward(); if (next && passing(next)) location.assign(next); else go(next || (ME ? '/@' + ME.handle : '/')); };
   const joinForm = (contact, ticket, suggest) => '<form class="signin" data-join data-ticket="' + esc(ticket) + '"><h2>' + pic('NewSource') + ' ' + esc(W('NewSource')) + '</h2>'
-    + '<p class="dim">' + esc(contact) + ' is confirmed. Tell us who you are and your account is ready.</p>'
+    + '<p class="dim">' + Hx('SayIsConfirmedTellUsWhoYouAreAndYourAccountIsRe42j6', "{} is confirmed. Tell us who you are and your account is ready.", esc(contact)) + '</p>'
     + '<label for="jname">' + esc(W('username')) + '</label><input class="field" id="jname" name="name" required maxlength="233" autocomplete="name" value="' + esc(suggest || '') + '">'
-    + '<label for="jhandle">' + esc(W('userhandle')) + '</label><div class="tagin"><span>@</span><input id="jhandle" name="handle" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="made from your name if left empty"></div>'
+    + '<label for="jhandle">' + esc(W('userhandle')) + '</label><div class="tagin"><span>@</span><input id="jhandle" name="handle" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + Hx('SayMadeFromYourNameIfLeftEmpty9q61', "made from your name if left empty") + '"></div>'
     + '<label for="jbio">' + esc(W('UserBio')) + '</label><textarea class="field" id="jbio" name="bio" rows="3" maxlength="2000"></textarea>'
     + '<div class="row"><button class="btn">' + esc(W('login')) + '</button></div><p class="err" data-msg role="alert"></p></form>';
   document.addEventListener('input', e => { if (e.target.id === 'jhandle') { const clean = e.target.value.replace(/[^A-Za-z0-9]/g, ''); if (clean !== e.target.value) e.target.value = clean; } });
@@ -5458,16 +5482,16 @@
     try {
       const r = await post('/api/signup', { ticket: f.dataset.ticket, name: f.name.value, handle: f.handle.value, bio: f.bio.value, invite: inviteNow() || undefined });
       if (r.ok) { try { sessionStorage.removeItem('mench.invite'); } catch (e) { /* nothing kept */ } }
-      if (!r.ok) { msg.textContent = r.error || 'That did not go through'; btn.disabled = false; return; }
+      if (!r.ok) { msg.textContent = r.error || Tx('SayThatDidNotGoThrough', "That did not go through"); btn.disabled = false; return; }
       ME = (await get('/api/me')).user;
       if (onward()) arrived(); else go(urlOf('firststeps'));      // someone new starts at their first steps, unless they were on their way somewhere
-    } catch (err) { msg.textContent = 'That did not go through. Try again in a moment.'; btn.disabled = false; }
+    } catch (err) { msg.textContent = Tx('SayThatDidNotGoThroughTryAgainInAMoment6o3t', "That did not go through. Try again in a moment."); btn.disabled = false; }
   });
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches('[data-signin]')) return;
     e.preventDefault();
     const step2 = f.querySelector('[data-step2]'), msg = f.querySelector('[data-msg]'), verifying = e.submitter ? e.submitter.name === 'go' : !step2.hidden, contact = f.contact.value.trim();
-    if (!verifying && !contact) { msg.className = 'err'; msg.textContent = 'Type your email or mobile number'; f.contact.focus(); return; }
+    if (!verifying && !contact) { msg.className = 'err'; msg.textContent = Tx('SayTypeYourEmailOrMobileNumber', "Type your email or mobile number"); f.contact.focus(); return; }
     msg.textContent = ''; msg.className = 'err';
     try {
       if (verifying) {
@@ -5480,10 +5504,10 @@
         const r = await post('/api/login/start', { contact, by });
         if (!r.ok) { msg.textContent = r.error; return; }
         f.querySelector('[data-step1]').hidden = true; step2.hidden = false;
-        const sent = f.querySelector('[data-sent]'); if (sent) sent.innerHTML = 'A code is on its way to <b>' + esc(contact) + '</b>. It expires in 10 minutes.';
+        const sent = f.querySelector('[data-sent]'); if (sent) sent.innerHTML = Hx('SayACodeIsOnItsWayToItExpiresIn10Minutes8wqd', "A code is on its way to {}. It expires in 10 minutes.", '<b>' + esc(contact) + '</b>');
         f.code.value = ''; f.code.focus();
       }
-    } catch (err) { msg.textContent = 'That did not go through. Try again in a moment.'; }
+    } catch (err) { msg.textContent = Tx('SayThatDidNotGoThroughTryAgainInAMoment6o3t', "That did not go through. Try again in a moment."); }
   });
   // the code: six digits are enough, so it goes as soon as they are typed; another address starts again
   document.addEventListener('input', e => { const t = e.target; if (t.id !== 'code' || !t.form || !t.form.matches('[data-signin]')) return; const d = t.value.replace(/\D/g, '').slice(0, 6); if (d !== t.value) t.value = d; if (d.length === 6) t.form.requestSubmit(t.form.querySelector('[name=go]')); });
@@ -5564,16 +5588,16 @@
     btn.disabled = true;
     try {
       const more = draft.edit ? [] : (draft.thread || []).filter(t => t.trim()), options = !draft.edit && draft.poll ? draft.poll.options.filter(o => o.trim()) : null;
-      if (options && options.length < 2) { msg.textContent = 'A poll needs two options at least'; btn.disabled = false; return; }
+      if (options && options.length < 2) { msg.textContent = Tx('SayAPollNeedsTwoOptionsAtLeast', "A poll needs two options at least"); btn.disabled = false; return; }
       const r = await post('/api/posts', { text: fullText(f.text.value), hashtag: f.hashtag.value.trim(), edit: draft.edit, ...(more.length ? { thread: more } : {}), ...(options ? { options, multi: !!draft.poll.multi } : {}) });
-      if (!r.ok) { msg.textContent = r.error || 'That was not published'; btn.disabled = false; return; }
+      if (!r.ok) { msg.textContent = r.error || Tx('SayThatWasNotPublished', "That was not published"); btn.disabled = false; return; }
       if (draft.saved) post('/api/drafts', { id: draft.saved, remove: true }).catch(() => {});      // it was a draft: published, it leaves the drafts
       const saved = !!draft.edit, replied = draft.reply, was = draft.tag || '', win = $('wr'); draft = BLANK();
       if (win && win.open) { win.close();
         if (saved && was && decodeURIComponent(location.pathname.slice(1)).toLowerCase() === was.toLowerCase() && was.toLowerCase() !== r.hashtag.toLowerCase()) history.replaceState(null, '', '/' + r.hashtag + location.search);      // the page underneath is this post, under the hashtag it had
-        render(); toast((saved ? 'Saved' : replied ? W('PublicReply') : 'Published') + (r.asks && r.asks.length ? '. ' + r.asks.map(a => '@' + a).join(' and ') + (r.asks.length > 1 ? ' are' : ' is') + ' answering' : ''), '/' + r.hashtag, '#' + r.hashtag); }      // written over a page: the page stays, with the way to the post
-      else { go('/' + r.hashtag); toast(saved ? 'Saved' : 'Published', '/' + r.hashtag, '#' + r.hashtag); }
-    } catch (err) { msg.textContent = 'That did not go through. Your text is still here: try again in a moment.'; btn.disabled = false; }
+        render(); toast((saved ? Tx('SaySaved', "Saved") : replied ? W('PublicReply') : Tx('SayPublished', "Published")) + (r.asks && r.asks.length ? Tx('SayAnswering7aht', ". {} answering", '' + (r.asks.map(a => '@' + a).join(' and ')) + (r.asks.length > 1 ? ' ' + Tx('SayAre90sa', "are") : ' ' + Tx('SayIs3rzp', "is"))) : ''), '/' + r.hashtag, '#' + r.hashtag); }      // written over a page: the page stays, with the way to the post
+      else { go('/' + r.hashtag); toast(saved ? Tx('SaySaved', "Saved") : Tx('SayPublished', "Published"), '/' + r.hashtag, '#' + r.hashtag); }
+    } catch (err) { msg.textContent = Tx('SayThatDidNotGoThroughYourTextIsStillHereTryAga6oqy', "That did not go through. Your text is still here: try again in a moment."); btn.disabled = false; }
   });
 
   const busy = () => !!document.querySelector('dialog[open]');

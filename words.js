@@ -1,0 +1,96 @@
+// What the site says in its own words, as users on the ledger.
+//
+// The rule (Shervin, 3 and 8 December): the site invents no names. A text the page writes itself (a label, a heading, a
+// sentence, a message) is therefore also a user on the ledger, born with that text as its name, written as @Shervin and
+// listed under @Words. The page shows the name the ledger gives that user today: rename it there and the page follows.
+//
+// In the source such a text is written through one of a few small functions, always in the same shape:
+//
+//     Hx('SayOpenTheChat', "Open the chat")                       inside HTML: escaped
+//     Mx('SayPressNewMessag1k2j', "Press <b>New message</b>.")   inside HTML: escaped, with <b>, <i>, <code>… kept
+//     Tx('SaySavedItemsq0f3', "Saved {} items", n)                a place that takes plain text; {} is where a value goes
+//     Sx('SayEnterAName', "Enter a name")                         what the server answers (say.js)
+//
+// The first argument is the handle the text's user is born with, made from the text by handleOf() below, so the same
+// text is the same user wherever it is written. Nobody writes these calls by hand: write the text plainly and run
+// `node tools/words.js --write`, which wraps every text it finds. This file is the part that needs no parser: it finds
+// the calls, says which users they ask for, and checks that each handle matches its text. The server reads it at its
+// start (registry.js writes the users that are missing) and whenever the ledger moves (the names that were changed).
+'use strict';
+
+const NAME_MAX = 233;                                        // a name on the ledger is this long at most; a longer text keeps its whole self in the description
+const oneLine = t => String(t).replace(/[ \t\r\n\f]+/g, ' ').trim();
+// four characters that tell one text from another with the same words in it (FNV-1a over the text): a digit first, so a
+// marked handle is never the plain handle of another text, which holds letters alone
+const mark = text => { let h = 0x811c9dc5; for (const b of Buffer.from(text, 'utf8')) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return (h % 10) + Math.floor(h / 10).toString(36).padStart(6, '0').slice(-3); };
+
+// The handle a text's user is born with: "Say" and the text's words run together. A text in plain sentence case
+// ("Open the chat") is that alone; any other (punctuation, capitals inside, a value, a long one) also carries its mark,
+// so no two texts share a handle and a text's handle never depends on what else the page says.
+function handleOf(text) {
+  const name = oneLine(text), words = name.replace(/<\/?[a-z]+>/g, ' ').replace(/[’']/g, '').match(/[A-Za-z0-9]+/g) || [];
+  const camel = words.map(w => w[0].toUpperCase() + w.slice(1)).join('');
+  const simple = /^[A-Z][a-z]*( [a-z]+)*$/.test(name) && camel.length <= 44;
+  return 'Say' + camel.slice(0, 44) + (simple ? '' : mark(name));
+}
+
+// Every call in a source, in the order they are written: { fn, handle, text, at } (at: where it starts).
+const CALL = /\b(Tx|Hx|Mx|Sx)\('([A-Za-z0-9]*)', ("(?:[^"\\\n]|\\.)*")/g;
+function calls(src) {
+  const out = [];
+  for (const m of src.matchAll(CALL)) { let text; try { text = JSON.parse(m[3]); } catch (e) { continue; } out.push({ fn: m[1], handle: m[2], text, at: m.index }); }
+  return out;
+}
+// The calls whose handle is not the one their text makes: a text edited by hand, or a call written with no handle yet.
+const wrong = src => calls(src).filter(c => c.handle !== handleOf(c.text));
+// The same source with every such handle put right.
+const fix = src => src.replace(CALL, (all, fn, handle, text) => { let t; try { t = JSON.parse(text); } catch (e) { return all; } return fn + "('" + handleOf(t) + "', " + text; });
+
+// The part of a source a position is in, as the source itself names its parts: the last heading comment above it
+// ("/* ---------- tasks: the app @tasks ----------"), and inside the page's table of screens the screen's own name.
+function parts(src) {
+  const heads = [], views = [];
+  let pos = 0, inViews = false;
+  for (const line of src.split('\n')) {
+    const h = /^\s*\/\* -{10} (.+?)(?: -{10}.*)?$/.exec(line);
+    if (h) { heads.push([pos, h[1].replace(/\s*[:(].*$/, '').replace(/\s+-+$/, '').trim()]); inViews = false; }
+    if (/^  const views = \{/.test(line)) inViews = true; else if (inViews && /^  \};/.test(line)) { inViews = false; views.push([pos, '']); }
+    const v = inViews && /^    (?:async )?([A-Za-z]+)\(/.exec(line);
+    if (v) views.push([pos, v[1]]);
+    pos += line.length + 1;
+  }
+  const last = (list, at) => { let out = ''; for (const [p, name] of list) { if (p > at) break; out = name; } return out; };
+  return at => { const view = last(views, at); return view ? 'the page ' + view : last(heads, at) || 'the page'; };
+}
+
+// What the ledger is asked to hold for these sources: @Words, a list under it for each part of the site, and under each
+// list its texts in the order they are written. `sources` is [{ file, src }]; a text written in several parts is listed
+// under the first. Each entry is in the shape registry.seed() takes.
+const ROOT = { handle: 'Words', name: 'Words', cover: 'far fa-quote-left', by: 'Shervin', under: ['Interface'],
+  bio: 'Every text the site writes in its own words: labels, headings, sentences and messages. Each is a user, listed under the part of the site it is written in. Rename one here and the site says the new words; {} in a name is where a value goes.' };
+const capital = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+function want(sources) {
+  const lists = new Map(), words = new Map();
+  for (const { file, src } of sources) {
+    const partOf = parts(src), server = !/(^|\/)web\//.test(file);
+    for (const c of calls(src)) {
+      if (!c.handle || c.handle !== handleOf(c.text) || words.has(c.handle.toLowerCase())) continue;
+      const part = server ? 'what the server answers' : partOf(c.at), key = part.toLowerCase();
+      if (!lists.has(key)) { const camel = (part.replace(/[’']/g, '').match(/[A-Za-z0-9]+/g) || []).map(capital).join('').slice(0, 44);
+        lists.set(key, { handle: 'Words' + camel, name: ('Words: ' + capital(part)).slice(0, NAME_MAX), cover: 'far fa-quote-left', by: 'Shervin', under: [['Words', lists.size + 1]], bio: 'The texts of this part of the site, in the order it writes them.', n: 0 }); }
+      const list = lists.get(key), name = oneLine(c.text), long = name.length > NAME_MAX;
+      words.set(c.handle.toLowerCase(), { handle: c.handle, name: long ? name.slice(0, NAME_MAX - 1) + '…' : name, cover: 'far fa-quote-left', by: 'Shervin', under: [[list.handle, ++list.n]], bio: long ? name : '', text: c.text });
+    }
+  }
+  return { root: ROOT, lists: [...lists.values()].map(({ n, ...l }) => l), words: [...words.values()] };
+}
+
+// What a text's user says today, when that is no longer what the source says: null while it is unchanged. `user` is its
+// row on the ledger ({ name, bio }); a long text lives in the description, its name being only its beginning.
+function saidNow(word, user) {
+  const born = oneLine(word.text), long = born.length > NAME_MAX;
+  const now = long ? oneLine(user.bio || '') : oneLine(user.name || '');
+  return now && now !== born ? now : null;
+}
+
+module.exports = { NAME_MAX, oneLine, handleOf, calls, wrong, fix, parts, want, saidNow, ROOT };

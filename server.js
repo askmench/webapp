@@ -36,6 +36,7 @@ const lq = async (sql, args = []) => {
 const pub = require('./publish');
 const registry = require('./registry');
 const born = require('./born');                              // a user the code knows by name is found by the handle it was born with: every handle can change
+const wording = require('./words');                           // the texts the site writes in its own words, each a user on the ledger
 const apiv1 = require('./apiv1');                           // the API: one table of endpoints, read by the gateway, the API app's page, /api.md and /openapi.json
 const pass = require('./pass');
 const PASS_HOSTS = pass.hostsIn(process.env.PASS_HOSTS);    // hosts a pass may be made out to, besides "app." in front of a site's own domain
@@ -687,6 +688,38 @@ async function pathOf(key) {
   const w = pool ? (await legend().catch(() => null)) : null, word = w && w.words[key.toLowerCase()];
   return '/' + String(word ? word.handle : key).toLowerCase();
 }
+// What the site says in its own words (words.js). Each text the page writes itself is a user on the ledger, born with
+// the text as its name, written as @Shervin and listed under @Words by the part of the site it stands in. They are
+// written once, at the start, from the calls found in the source. The page is then told only what has changed: the
+// texts whose user says something else today.
+const SAYS = { want: null, ids: new Map(), under: [] };
+// The users of the site's own texts are kept out of what people search and choose from: a search for "task" is for the
+// task app and for people, not for forty sentences that mention a task. They are found when what is typed asks for them
+// by their own handles (@Say…, @Words…), and they stay open at their addresses, under @Words, and behind Alt and a click.
+const quietUsers = (alias, typed) => !SAYS.under.length || /^@?\s*(say|words)/i.test(String(typed || '').trim()) ? ''
+  : ` AND NOT EXISTS (SELECT 1 FROM mench.links wl WHERE wl.user_out = ${alias}.id AND wl.user_in IN (${SAYS.under.join(',')}))`;
+const saySources = () => [{ file: 'web/app.js', src: fs.readFileSync(path.join(WEB, 'app.js'), 'utf8') }];
+async function seedWords() {
+  const want = wording.want(saySources()), all = [want.root, ...want.lists, ...want.words];
+  let made = 0;
+  for (let i = 0; i < all.length; i += 100)                        // a hundred at a time, so the ledger's one writer is never held for long
+    made += (await registry.seed(pool, { domain: HOME.id, creator: HOME.id, want: all.slice(i, i + 100), log: line => console.log('[words] ' + line) })).length;
+  if (made) { console.log('[words] ' + made + ' users written for the texts of the site'); beat.at = 0; }
+  // the users of the texts, found once by the handles they were born with. A user the ledger held under such a handle
+  // before @Words itself was written is somebody else's, and is left alone.
+  const ids = await born.idsOf(q, all.map(w => w.handle)), root = ids[want.root.handle.toLowerCase()] || 0;
+  SAYS.ids = new Map(root ? want.words.map(w => [w.handle, ids[w.handle.toLowerCase()] || 0]).filter(([, id]) => id > root) : []);
+  SAYS.under = root ? [want.root, ...want.lists].map(w => ids[w.handle.toLowerCase()] || 0).filter(id => id >= root) : [];
+  SAYS.want = want;
+  console.log('[words] ' + SAYS.ids.size + ' of ' + want.words.length + ' texts of the site are users on the ledger, in ' + want.lists.length + ' lists under @' + want.root.handle);
+}
+async function saidNow() {
+  if (!SAYS.want || !SAYS.ids.size) return {};
+  const byId = new Map((await q(`SELECT id, name, bio FROM mench.users WHERE id = ANY($1)`, [[...SAYS.ids.values()]])).map(r => [Number(r.id), r])), out = {};
+  for (const w of SAYS.want.words) { const u = byId.get(SAYS.ids.get(w.handle)), now = u && wording.saidNow(w, u); if (now) out[w.handle] = now; }
+  return out;
+}
+
 async function legend() {
   const key = await pulse();
   if (legendMemo.data && legendMemo.key === key) return legendMemo.data;
@@ -699,7 +732,7 @@ async function legend() {
   const found = await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE id = ANY($1)`, [keys.map(idOfWord).filter(Boolean)]);
   for (const k of keys) { const r = found.find(x => Number(x.id) === idOfWord(k)); if (r) words[k.toLowerCase()] = asWord(r); }
   const set = await under(LEDGER.defaults), num = (id, low, high, or) => { const v = Number((set.find(x => x.id === id) || {}).value); return v >= low && v <= high ? v : or; };
-  const data = { words, statsEvery: num(LEDGER.stats, 2000, 600000, 8000), perPage: num(LEDGER.perPage, 5, 200, 34),
+  const data = { words, said: await saidNow().catch(e => { console.error('[words] ' + e.message); return {}; }), statsEvery: num(LEDGER.stats, 2000, 600000, 8000), perPage: num(LEDGER.perPage, 5, 200, 34),
     codeSeconds: num(LEDGER.codeSeconds, 60, 3600, 600), nameMax: num(LEDGER.nameMax, 20, 400, 233), nameMin: num(LEDGER.nameMin, 1, 20, 2),
     menus: await manage.menus(),
     // what a post can reference to become something more: the forms of @PostType, and the AI apps of @AIApps, as the ledger lists them
@@ -2076,9 +2109,9 @@ const api = {
       const [{ n }] = await q(`SELECT count(*)::int AS n FROM mench.posts p WHERE ${OPENP} AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.post_out = p.id) AND NOT EXISTS (SELECT 1 FROM mench.links b WHERE b.post_in = p.id AND b.post_out IS NOT NULL)`, [LIMITS]);
       data = { cols: ['Post', 'Author', 'Written'], rows: rows.map(r => [tag(r.hashtag, r.title || '#' + r.hashtag), at(r.handle), new Date(r.time).toISOString().slice(0, 10)]), note: n.toLocaleString('en-US') + ' posts open to everyone are linked to no other post either way: no post leads to, replies to or references them, and they lead to none. The newest 300.' };
     } else if (key === 'sourceduplicates') {                 // users with the same name
-      const rows = await q(`SELECT lower(name) AS k, min(name) AS name, count(*)::int AS n, array_agg(handle ORDER BY id) AS handles FROM mench.users
-        WHERE length(coalesce(name, '')) >= 3 AND handle !~ '^(Image|Video)[0-9a-f]{12}$' GROUP BY 1 HAVING count(*) > 1 ORDER BY 3 DESC, 2 LIMIT 300`);
-      data = { cols: ['Name', 'Users', 'Handles'], rows: rows.map(r => [r.name, r.n, r.handles.slice(0, 12).map(h => at(h))]), note: 'Users that share a name, letter for letter (case aside): the 300 most repeated. Photos and videos are left out.' };
+      const rows = await q(`SELECT lower(name) AS k, min(name) AS name, count(*)::int AS n, array_agg(handle ORDER BY id) AS handles FROM mench.users u
+        WHERE length(coalesce(name, '')) >= 3 AND handle !~ '^(Image|Video)[0-9a-f]{12}$'${quietUsers('u', '')} GROUP BY 1 HAVING count(*) > 1 ORDER BY 3 DESC, 2 LIMIT 300`);
+      data = { cols: ['Name', 'Users', 'Handles'], rows: rows.map(r => [r.name, r.n, r.handles.slice(0, 12).map(h => at(h))]), note: 'Users that share a name, letter for letter (case aside): the 300 most repeated. Photos, videos and the site\'s own texts (@Words) are left out.' };
     } else if (key === 'sourceorphaned') {                   // users with no link and no post
       const where = `NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.user_in = u.id OR a.user_out = u.id) AND NOT EXISTS (SELECT 1 FROM mench.posts p WHERE p.creator = u.id)`;
       const rows = await q(`SELECT u.handle, u.name, c.time FROM mench.users u JOIN mench.chains c ON c.id = u.id WHERE ${where} ORDER BY u.id DESC LIMIT 300`);
@@ -2454,7 +2487,7 @@ const api = {
     const tq = words.map(w => w + ':*').join(' & '), id = /^\d{1,15}$/.test(s) ? s : null, long = compact.length >= 3;
     const U = `u.id, u.handle, u.name, u.cover, left(coalesce(u.bio, ''), 160) AS bio, (SELECT count(*) FROM mench.posts c WHERE c.creator = u.id) AS posts`;
     const VIEWS = `coalesce((p.stats->>'${T.start}')::bigint, 0) + coalesce((p.stats->>'${T.cont}')::bigint, 0) + coalesce((p.stats->>'${T.seen}')::bigint, 0)`;
-    const users = (where, tier, order, limit, args) => { const n = narrow('u', args.length + 1); return q(`SELECT ${U}, ${tier} AS tier FROM mench.users u WHERE (${where})${n.sql} ORDER BY ${order} LIMIT ${limit}`, [...args, ...n.args]); };
+    const users = (where, tier, order, limit, args) => { const n = narrow('u', args.length + 1); return q(`SELECT ${U}, ${tier} AS tier FROM mench.users u WHERE (${where})${n.sql}${quietUsers('u', raw)} ORDER BY ${order} LIMIT ${limit}`, [...args, ...n.args]); };
     const posts = (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60) => { const n = narrow('p', 4 + args.length);
       return q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, lower(${TITLE('p.body')}) AS low
       FROM (SELECT p.id, ${tier} AS tier FROM mench.posts p WHERE (${where})${n.sql} ORDER BY ${order} LIMIT ${limit}) x JOIN mench.posts p ON p.id = x.id
@@ -2480,7 +2513,7 @@ const api = {
       if (searching.fuzzy && !named.length && !phrases.length && !minus.length && out.users.length + out.posts.length < 3 && compact.length >= 4) {      // almost nothing: names spelled nearly the same
         const G = searching.trgm, NEAR = `OPERATOR(${G}.%)`;
         const [fu, fp] = await Promise.all([
-          only === 'posts' ? [] : q(`SELECT ${U}, 20 AS tier FROM mench.users u WHERE lower(u.handle) ${NEAR} $1 OR lower(coalesce(u.name, '')) ${NEAR} $2
+          only === 'posts' ? [] : q(`SELECT ${U}, 20 AS tier FROM mench.users u WHERE (lower(u.handle) ${NEAR} $1 OR lower(coalesce(u.name, '')) ${NEAR} $2)${quietUsers('u', raw)}
             ORDER BY greatest(${G}.similarity(lower(u.handle), $1), ${G}.similarity(lower(coalesce(u.name, '')), $2)) DESC, u.id LIMIT 5`, [compact, s]),
           only === 'users' ? [] : posts(`lower(p.hashtag) ${NEAR} $4`, '20', [compact], `${G}.similarity(lower(p.hashtag), $4) DESC, p.id DESC`, 8)]);
         out.fuzzy = fu.length + fp.length > 0 && out.users.length + out.posts.length === 0;
@@ -3313,6 +3346,8 @@ async function start() {
     await registry.seed(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { for (const m of made) console.log('[registry] wrote @' + m.handle + ' as user ' + m.id + (m.under.length ? ', under ' + m.under.map(g => '@' + g).join(', ') : '') + (m.holds && m.holds.length ? ', holding ' + m.holds.map(g => '@' + g).join(', ') : '')); if (made.length) beat.at = 0; },
         e => console.error('[registry] nothing was written: ' + e.message));
+    // every text the site writes in its own words (words.js): a user for each, written once like the rest
+    await seedWords().catch(e => console.error('[words] nothing was written: ' + e.message));
     // what a PMS import writes into (pmsmodel.js): its profiles, fields and options, written once like the rest
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./pmsmodel').ledger(), log: line => console.log('[registry] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[registry] the PMS model: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[registry] the PMS model was not written: ' + e.message));
@@ -3946,7 +3981,7 @@ http.createServer(async (req, res) => {
         : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'report' ? await api.report(site, rest[0], { post: arg('post'), q: arg('q') }, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me) : name === 'discover' ? await api.discover(site, rest.join('/'), me)
         : name === 'chains' ? await api.chains(site, me, arg)
         : name === 'sheet' ? await api.sheet(site, rest.join('/'), me)
-        : name === 'suggest' ? await pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS)
+        : name === 'suggest' ? await pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS, quietUsers('u', arg('q')))
         : name === 'keys' ? (me && !me.viaKey ? await keyList(me) : { ok: true, keys: [], most: KEY_MAX, signin: true })
         : name === 'apidocs' ? await (async () => { const d = await apiDocs(req, site), n = d.named, user = k => { const x = n(k); return { key: k, handle: x.handle, name: x.name, about: x.about, cover: x.cover }; };
             return { base: d.where + apiv1.BASE, md: d.where + '/api.md', openapi: d.where + '/openapi.json', limits: d.limits, words: Object.fromEntries(apiv1.WORDS.map(([k]) => [k, n(k).name])),

@@ -337,12 +337,12 @@ async function publish(pool, q, { site, me, text, hashtag, edit, language, optio
 }
 
 /* ---------- suggestions while typing @ or # ---------- */
-async function suggest(q, sign, text, me, openSql, limits) {
+async function suggest(q, sign, text, me, openSql, limits, skip = '') {      // skip: more SQL on the users offered (the server keeps the site's own texts out)
   const s = String(text || '').toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 40);
   if (!s) return [];
   const like = s.replace(/[_]/g, '\\_');
   // an exact handle first, then handles that start with what was typed, the busiest authors ahead of the rest
-  if (sign === '@') return (await q(`SELECT u.handle, u.name, u.cover FROM mench.users u WHERE lower(u.handle) LIKE $1 OR lower(u.name) LIKE $2
+  if (sign === '@') return (await q(`SELECT u.handle, u.name, u.cover FROM mench.users u WHERE (lower(u.handle) LIKE $1 OR lower(u.name) LIKE $2)${skip}
       ORDER BY (lower(u.handle) = $3) DESC, (lower(u.handle) LIKE $1) DESC, (SELECT count(*) FROM mench.posts p WHERE p.creator = u.id) DESC, length(u.handle), u.handle LIMIT 8`, [like + '%', '%' + like + '%', s]))
     .map(u => ({ sign: '@', name: u.handle, title: u.name || '', cover: u.cover || '' }));
   // posts: the best sixty by name first, then only the ones this reader may see (checking every match would be slow)

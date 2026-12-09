@@ -27,6 +27,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `pmsmodel.js` | The one shape every PMS is brought into: the kinds, their profiles, the fields and the choices, each a user on the ledger. Pure data, and what `registry.js` writes of it. |
 | `pmsimport.js` | What an import writes: objects as users with sealed values under their kind's profiles, and conversations, reviews and saved replies as sealed posts, all written as the connection, each found again by a blind index so nothing is written twice; and how the member reads them back. |
 | `guesty.js` | Guesty, the first PMS the importer speaks to: the exchange of a pair for a token, the pacing under Guesty's limits, the paging, how each kind of thing is counted, read whole, and brought into the one shape. It never touches the ledger. |
+| `words.js`, `tools/words.js` | The texts the site writes in its own words, each a user on the ledger: finding them in the source, the users they ask for, and the tool that wraps a bare text. |
 | `apiv1.js` | The API, version 1, as one table: every endpoint, what it takes, and how it is carried out through the site's own addresses. The gateway, the API app's page, `/api.md` and `/openapi.json` are all made from it. |
 | `publish.js` | Writing a post on the real ledger: reads what a member typed, turns every name into an id, and appends one post chain and one link chain per reference. What each prefix means is read from the ledger's own type tree. |
 | `server.js` | The web server, with no framework: one process answers for many domains, serves the app, signs members in, publishes posts and reads the ledger's caches. |
@@ -181,6 +182,23 @@ A new post, a reply and a change to a post are written in a window that opens ov
 | `POST /api/pms/remove` `{ connection, confirmed }` | removes the connection; what it imported stays |
 
 On a developer's machine `PMS_BASE_GUESTY`, `PMS_TOKEN_GUESTY` and `PMS_PER_MINUTE` point the adapter at a stand-in and change its pace, and `PMS_SCHEDULE_MS` and `PMS_SCHEDULE_SPEED` make the schedule's clock run fast for a check. They are ignored on Render, where Guesty's own addresses are the only ones used.
+
+## The words of the site
+
+The site invents no names, and that holds for its own sentences too. Every text the page writes itself (a label, a heading, a sentence, a message) is a user on the ledger, born with that text as its name, written as `@Shervin` and listed under `@Words` (itself under `@Interface`): one list for each part of the page (`@WordsTasks`, `@WordsMessages`, `@WordsThePageLogin`, …), each holding its texts in the order the page writes them. The page shows the name the ledger gives that user today. Rename one on the ledger and every open page says the new words within seconds; `{}` in a name is where a value goes, so a renamed sentence can put its values elsewhere. Hold Alt and click any text on the page to open its user.
+
+| In the source | Where it is used |
+|---|---|
+| `Hx('SayOpenTheChat', "Open the chat")` | Inside HTML. The words are made safe, a value is put in as it is |
+| `Mx('SayPress…609e', "Press <b>New message</b>, then write.")` | Inside HTML, with plain `<b>`, `<i>`, `<code>` and the like kept as tags |
+| `Tx('SaySavedItems8liy', "Saved {} items", n)` | A place that takes plain text: a toast, `textContent`, a title |
+
+- **Nobody writes these calls by hand.** Write the text plainly and run `node tools/words.js --write`: it reads `web/app.js` with a parser, reads each joined chain of strings as HTML, and wraps what a reader is shown (the words between tags, `aria-label`, `title`, `placeholder` and `alt`, and strings handed to something that shows them). A sentence that runs across a `<b>` or a link stays one text. Run twice, it changes nothing the second time. On a merge conflict in `web/app.js`, keep your own line and run it again. The parser (acorn) is not one of this project's packages: the tool looks for it where it is installed, or where `ACORN` says.
+- **A text's handle is made from the text** (`handleOf` in `words.js`): `Say` and its words run together, plus four characters when the text is anything but plain sentence case. The same text is the same user wherever it is written. Edit a text in the source and `node tools/words.js --fix` gives it the handle of its new words, which is a new user; the old one stays on the ledger.
+- **The server needs no parser.** At its start it finds the calls in the source, and `registry.seed` writes the users the ledger has never held, a hundred at a time. Whenever the ledger moves it reads those users' names and tells the page only what changed (`said`, beside the other names the page is given).
+- **A long text** (over 233 characters, the longest a name may be) is named by its beginning and keeps its whole self in the user's description, which is then what is shown and what to edit.
+- **Not wrapped yet:** the prose of About, and what the server answers when it refuses.
+- **Tests.** `node words.test.js`: handles, the calls, the three functions of the page (a name from the ledger is never read as HTML), and, where a parser is at hand, that no text of the page is written bare.
 
 ## The API
 
