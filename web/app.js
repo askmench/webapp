@@ -5569,14 +5569,15 @@
     // and an administrator's alone while it sits under a superpower (Shervin, 8 December: PMS Importer on Talk To Genie)
     const sites = ((SITE.menu && SITE.menu.add) || []).filter(a => (ME || !a.members) && (!a.gated || (ME && ME.admin)));
     const follows = new Set([...sites, ...((ME && ME.menu && ME.menu.add) || [])].map(a => a.born));
-    const may = e => (!!ME || !e.members) && (!e.gated || (!!ME && !!ME.admin));      // who can open it, as the ledger marks the app: for members, for administrators
     // an entry as it is drawn: where it leads, no name of this code's (the ledger's own is shown), an icon to fall back on, its name, its picture, what the open page is matched by, the entry itself
     const spare = Object.fromEntries(NAV.map(x => [String(x[1]).toLowerCase(), x[2]]));      // the picture drawn where an entry's own cover cannot be: the one this page drew for it before the list was the ledger's
     const entry = e => [e.href, '', 'grid', e.name, coverIcon(e.cover, spare[e.key] || 'grid'), e.key || e.born, e];
     const profile = role('profile')[0], mine = ME ? ['/@' + ME.handle, '', 'user', ME.name || ME.handle, profile ? coverIcon(profile.cover, 'user') : '', '', profile || null] : null;
     let menu, all;
     if (ledgers) {
-      const shown = e => opens(e) && may(e) && !hide.has(e.born) && (!e.says.follow || follows.has(e.born));
+      // an entry of everyone's menu is offered to whoever can open it: a visitor is not offered one the ledger keeps for members. An entry had by
+      // following is in the menu of whoever follows it (a site's follows are already held to who may open the app, above)
+      const shown = e => opens(e) && !hide.has(e.born) && (e.says.follow ? follows.has(e.born) : (!!ME || !e.members));
       menu = listed.filter(e => plain(e) && shown(e)).map(entry);
       // the member's own profile stands where the ledger places it among the entries
       all = listed.flatMap(e => e.says.profile ? (mine ? [mine] : []) : plain(e) && shown(e) ? [entry(e)] : []);

@@ -19,9 +19,12 @@
 //     fold       it is the control that folds the menu to its icons
 //     foot       it is listed at the foot of the menu (Who to Follow)
 //
-// Who can open an entry is the ledger's to say as well, as for every app: one placed under @RequireMemberApps is for
-// signed-in members, one placed under a superpower for administrators. A site or a member that blocks an app leaves it
-// out of their menu, as before.
+// Who is offered an entry is the ledger's to say as well. An entry of everyone's menu is not offered to a visitor when
+// the ledger keeps the app for members (@RequireMemberApps). An entry had by following is in the menu of the member who
+// follows it, and on a site that follows it of everyone there who may open the app: members where it is under
+// @RequireMemberApps, administrators alone where it is under a superpower. (Being under a superpower does not take an
+// entry out of everyone's menu: @apps itself sits under one on the ledger.) A site or a member that blocks an app
+// leaves it out of their menu, as before.
 'use strict';
 const born = require('./born');
 const N = Number, INCLUDE = 4230;
