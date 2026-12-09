@@ -5363,11 +5363,12 @@
     $('postbtn').innerHTML = ME ? pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span>' : pic('login', 'user') + '<span>' + esc(W('login')) + '</span>';      // the one big button: write when signed in, sign in when not
     $('postbtn').href = ME ? '#' : urlOf('login'); $('postbtn').toggleAttribute('data-compose', !!ME);      // signed in, it opens the composer over the page; it has no page of its own
     $('postbtn').setAttribute('aria-label', ME ? W('NewIdea') : W('login'));
+    $('postbtn').title = ME ? W('NewIdea') + ' (N)' : '';      // the key that does the same
     $('postbtn').hidden = !ME && name === 'login';
     document.body.classList.toggle('bare', name === 'login' && !ME);      // the sign-in page stands alone: no menu, no tabs
     let ub = $('userbtn');                                   // an administrator's second button: a new user, in a window
     if (ME && ME.admin && !ub) { ub = document.createElement('button'); ub.type = 'button'; ub.id = 'userbtn'; ub.className = 'btn line big'; ub.setAttribute('data-newuser', ''); $('postbtn').after(ub); }
-    if (ub) { ub.hidden = !(ME && ME.admin); ub.innerHTML = pic('NewSource', 'user') + '<span>' + esc(W('NewSource')) + '</span>'; ub.setAttribute('aria-label', W('NewSource')); }          // on the sign-in page itself the button would lead nowhere new
+    if (ub) { ub.hidden = !(ME && ME.admin); ub.innerHTML = pic('NewSource', 'user') + '<span>' + esc(W('NewSource')) + '</span>'; ub.setAttribute('aria-label', W('NewSource')); ub.title = W('NewSource') + ' (U)'; }          // on the sign-in page itself the button would lead nowhere new
     $('fab').innerHTML = icon('plus');
     $('fab').href = '#'; $('fab').setAttribute('data-compose', '');
     $('fab').hidden = !ME || name === 'messages' || name === 'tasks';               // the floating button writes a post, so it shows only to someone signed in (and not over a chat's own box)
@@ -5661,6 +5662,9 @@
       const box = $('xq');
       if (box) { box.focus(); box.select(); } else go(urlOf('explore'));
     } else if (bare && e.key === '/') { e.preventDefault(); if (route()[0] !== 'apps') go(urlOf('apps')); }
+    // N: a new post, for anyone signed in. U: a new user, for an administrator. Each does what its button in the menu does (Shervin, 9 December)
+    else if (bare && !e.repeat && !document.activeElement.isContentEditable && ME && e.key.toLowerCase() === 'n') { e.preventDefault(); composer(); }
+    else if (bare && !e.repeat && !document.activeElement.isContentEditable && ME && ME.admin && e.key.toLowerCase() === 'u') { e.preventDefault(); newUser(null); }
   });
   /* writing: typing, the list of names, the keyboard, and publishing */
   document.addEventListener('input', e => {
