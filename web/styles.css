@@ -1923,15 +1923,39 @@ body.full .main { border: 0; max-width: none; }
 @container (max-width: 420px) { .tmain .trow > .tinfo { gap: 6px 8px; --tcol-p: 80px; --tcol-s: 104px; --tcol-d: 100px; } }
 
 /* PMS Importer: the PMSs as a shelf, the member's connections as cards, a preview as rows that open onto their fields */
-.pmscs { display: grid; gap: 12px; padding: 4px 16px 12px; }
-.pmsc { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; min-width: 0; }
-.pmsc header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.pmsc header > div:not(.pmsb) { flex: 1 1 220px; min-width: 0; display: grid; gap: 2px; }
-.pmsc header b { font-size: 17px; }
-.pmsc header small { color: var(--muted); font-size: 13px; overflow-wrap: break-word; }
-.pmsc header small a { color: inherit; }
-.pmsci { font-size: 24px; width: 34px; text-align: center; flex: none; }
-.pmsb { display: flex; gap: 8px; flex-wrap: wrap; }
+/* a connection is one line: its name, how it stands, a button for each thing done with it; the rest opens under the line */
+.pmscs { display: grid; gap: 6px; padding: 4px 16px 12px; }
+.pmsc { border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.pmsl { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 5px 6px 5px 12px; }
+.pmsln { display: inline-flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; max-width: 46%; font-weight: 700; }
+.pmsln b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pmsln:hover b { text-decoration: underline; }
+.pmsci { font-size: 18px; width: 24px; text-align: center; flex: none; display: inline-grid; place-items: center; }
+.pmsci img.cvi { width: 22px; height: 22px; object-fit: cover; border-radius: 5px; }
+.pmsls { flex: 1 1 0; min-width: 0; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pmsls b { font-weight: 600; }
+.pmsls .bad, .pmsls button.bad { color: var(--red); }
+.pmsls button.u { text-decoration: underline; font-size: inherit; }
+.pmsls svg.ic { width: 13px; height: 13px; vertical-align: -2px; }
+.pmsls .pmsdot { display: inline-block; margin-right: 3px; }
+.pmsb { display: flex; align-items: center; gap: 2px; flex: none; }
+.pmsib { position: relative; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--muted); font-size: 15px; cursor: pointer; flex: none; }
+.pmsib svg.ic { width: 16px; height: 16px; }
+.pmsib .cve { font-size: 15px; line-height: 1; }
+.pmsib:hover, .pmsib:focus-within { background: var(--hover); color: var(--ink); }
+.pmsib[disabled] { opacity: .35; cursor: default; background: none; }
+.pmsib.on { color: var(--blue); }
+.pmsib.danger:hover { color: var(--red); }
+.pmsib sup { position: absolute; top: 2px; right: 1px; font-size: 10px; font-weight: 700; line-height: 1; }
+.pmstg > * { transition: transform .15s; }
+.pmsc.open .pmstg > * { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .pmstg > * { transition: none; } }
+.pmsd { border-top: 1px solid var(--line); padding: 10px 14px 12px; min-width: 0; }
+.pmsd[hidden] { display: none; }
+.pmsm { margin: 0 0 8px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.pmsm a { color: inherit; }
+.pmsd .pmst, .pmsd .pmsev { padding-left: 0; padding-right: 0; }
+@media (max-width: 560px) { .pmsl { gap: 6px; padding-left: 8px; } .pmsln { max-width: none; flex: 1 1 0; } .pmsls { display: none; } .pmsc.open .pmsl { flex-wrap: wrap; } .pmsc.open .pmsls { display: block; flex: 1 1 100%; order: 3; white-space: normal; padding: 0 4px 4px; } .pmsib { width: 30px; height: 30px; } }
 .pmsr { margin-top: 10px; min-width: 0; }
 .pmsr .hint { margin: 0; }
 .pmsr .hint button { color: var(--blue); text-decoration: underline; cursor: pointer; font: inherit; padding: 0; }
@@ -2103,8 +2127,6 @@ button.pmschip { cursor: pointer; }
 .appqin input { flex: 1; min-width: 0; height: 42px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; outline: 0; }
 .appqbox .appnone { margin: 14px 0 0; }
 .shelf [hidden], .shelf[hidden], h2.sec[hidden], .hint[hidden] { display: none !important; }
-.pmsof{display:block;margin-top:2px}
-.pmsof>i,.pmsof>img,.pmsof>.emo{margin-right:2px}
 .pmsco{display:grid;gap:6px;margin:14px 0}
 .pmscolabel{font-weight:600;font-size:14px}
 .pmsco>small{color:var(--muted);font-size:13px}
