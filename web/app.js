@@ -627,6 +627,7 @@
     if (m.tag) {
       const t = taskOf(m.tag), tag = m.tag;
       if (what === 'edit') return composer({ edit: tag });
+      if (what === 'copyHashtag') return copyText('#' + tag);
       if (['workspace', 'people', 'due', 'start'].includes(what)) {            // a field with nothing in it is not shown on the row: it shows while it is being set
         const cell = document.querySelector('.trow[data-task="' + CSS.escape(tag) + '"] [data-tfield="' + what + '"]');
         if (!cell) return toast('Only its author changes this task');
@@ -639,6 +640,7 @@
     if (m.ws) {
       const w = wsBy(m.ws); if (!w) return;
       if (what === 'edit') return act('editUser', { k: 'user', user: w.handle });
+      if (what === 'copyHandle') return copyText('@' + w.handle);
       if (what === 'duplicate' || what === 'archive' || what === 'unarchive' || what === 'delete') {
         if (what === 'delete' && !(await sure('Delete ' + w.name + '?', 'Delete', 'The workspace is taken off the ledger\'s lists and its members are let go. Its tasks stay, without it. The ledger keeps the record.'))) return;
         const r = await post('/api/tasks/workspace/' + what, { workspace: w.handle }).catch(() => null);
@@ -653,12 +655,12 @@
     if (item && tk.menu) { e.preventDefault(); e.stopPropagation(); const m = tk.menu; taskMenuClose(); return dotsDo(item.dataset.tdo, m); }
     if (rb) { e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === rb) return taskMenuClose();
       const t = taskOf(rb.dataset.trowmenu); if (!t) return;
-      return dotsMenu(rb, [t.edit && ['edit', pic('IdeaEditor', 'feather'), 'Edit task'], ['duplicate', icon('plus'), 'Duplicate'], t.edit && ['workspace', wsIcon({ cover: 'far fa-folder-open', name: '' }), t.workspace ? 'Change ' + W('workspace').toLowerCase() : 'Set ' + W('workspace').toLowerCase()],
+      return dotsMenu(rb, [t.edit && ['edit', pic('IdeaEditor', 'feather'), 'Edit task'], ['duplicate', icon('plus'), 'Duplicate'], ['copyHashtag', pic('CopyHashtag', 'copy'), W('CopyHashtag') || 'Copy hashtag'], t.edit && ['workspace', wsIcon({ cover: 'far fa-folder-open', name: '' }), t.workspace ? 'Change ' + W('workspace').toLowerCase() : 'Set ' + W('workspace').toLowerCase()],
         t.edit && ['people', icon('user'), 'People'], t.edit && ['due', pic('DueDate', 'calendar'), (t.due ? 'Change ' : 'Set ') + W('DueDate').toLowerCase()], t.edit && ['start', pic('StartAfter', 'clock'), (t.start ? 'Change ' : 'Set ') + W('StartAfter').toLowerCase()],
         t.on && (t.archived ? ['unarchive', pic('ArchivedTasks', 'box-archive'), 'Bring back'] : ['archive', pic('ArchivedTasks', 'box-archive'), 'Archive']), (t.mine || (ME && ME.admin)) && ['delete', icon('times'), 'Delete', true]]); }
     if (wb) { e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === wb) return taskMenuClose();
       const w = wsBy(wb.dataset.twsmenu); if (!w) return;
-      return dotsMenu(wb, [['edit', pic('SourceEditor', 'feather'), 'Edit ' + W('workspace').toLowerCase()], ['duplicate', icon('plus'), 'Duplicate'], w.archived ? ['unarchive', pic('ArchivedTasks', 'box-archive'), 'Bring back'] : ['archive', pic('ArchivedTasks', 'box-archive'), 'Archive'], ['delete', icon('times'), 'Delete', true]]); }
+      return dotsMenu(wb, [['edit', pic('SourceEditor', 'feather'), 'Edit ' + W('workspace').toLowerCase()], ['duplicate', icon('plus'), 'Duplicate'], ['copyHandle', pic('CopyHandle', 'copy'), W('CopyHandle') || 'Copy handle'], w.archived ? ['unarchive', pic('ArchivedTasks', 'box-archive'), 'Bring back'] : ['archive', pic('ArchivedTasks', 'box-archive'), 'Archive'], ['delete', icon('times'), 'Delete', true]]); }
   }, true);
   function taskMenuClose(back) { if (!tk.menu) return; tk.menu.menu.remove(); tk.menu.btn.setAttribute('aria-expanded', 'false'); if (back && tk.menu.btn.isConnected) tk.menu.btn.focus(); tk.menu = null; }
   function taskMenu(btn) {
@@ -1439,8 +1441,8 @@
   const EXTRA = { post: ['reportPost', 'massEditor'], postLink: ['reportPost'], postUser: ['reportPost'], user: ['subscribe', 'mute', 'block', 'reportUser', 'sortFollowers', 'massEditor'], userLink: ['reportUser'] };      // not in the ledger's dropdown lists; each is a type of link the ledger has
   const EXTRA_WORD = { reportPost: 'ReportPost', reportUser: 'ReportUser', subscribe: 'Subscribe', mute: 'Mute', block: 'Block' };
   const SAYS = { sortFollowers: 'Sort followers', massEditor: 'Mass editor' };      // entries of the code's own, with no user on the ledger
-  const LACKS = { sortFollowers: 'list-ul', massEditor: 'check', reportPost: 'eye', reportUser: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', duplicate: 'plus', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times', history: 'redo' };      // the picture to fall back on
-  const mayDo = (does, c) => !!ME && (
+  const LACKS = { copyHandle: 'copy', copyHashtag: 'copy', sortFollowers: 'list-ul', massEditor: 'check', reportPost: 'eye', reportUser: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', duplicate: 'plus', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times', history: 'redo' };      // the picture to fall back on
+  const mayDo = (does, c) => does === 'copyHandle' ? !!c.user : does === 'copyHashtag' ? !!c.post : !!ME && (
     does === 'sortFollowers' ? !!c.user && !!c.sortable                            // the server says so on the profile: 2 to 34 follow it, and this member may
     : does === 'massEditor' ? !!ME.admin && (!!c.user || !!c.post) && !!c.page        // on the page of a user or a post, whose lists can then be picked from
     : 
@@ -1516,7 +1518,19 @@
     + (button ? '<button type="submit" class="btn' + (bad ? ' bad' : '') + '">' + (plain || '') + esc(button) + '</button>' : '') + '</div>';
   const sayIn = (form, text) => { const p = form.querySelector('.err'); if (p) { p.textContent = text; p.hidden = !text; } };
 
+  // Copy a handle with its @, or a hashtag with its #, to the clipboard (Shervin, 8 December)
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) {                                              // an older browser, or a page without clipboard access: the old way
+      const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (err) { ok = false; } t.remove();
+      if (!ok) return toast('Copying is blocked here. Select it instead: ' + text);
+    }
+    toast('Copied ' + text);
+  }
   async function act(does, c) {
+    if (does === 'copyHandle') return copyText('@' + String(c.user).replace(/^@/, ''));
+    if (does === 'copyHashtag') return copyText('#' + String(c.post).replace(/^#/, ''));
     if (does === 'editPost') return composer({ edit: c.post });
     if (does === 'duplicate' && c.post) {                    // the post as it was written, in the window a new post is written in: nothing is saved until it is published
       const s = await get('/api/source/' + encodeURIComponent(c.post)).catch(() => null);

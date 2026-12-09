@@ -284,6 +284,10 @@ const ICON_HANDLE = { search: 'IconMagnifier' };
 const iconHandle = name => ICON_HANDLE[name] || 'Icon' + String(name).split(/[^a-z0-9]+/i).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join('');
 // Duplicate (Shervin, 8 December): an entry of the dropdowns on a user and on a post (@SourceDropdown 12887, @IdeaDropdown
 // 11047). It opens a copy in a window, to change before it is saved as a new user or a new post.
+// Copy (Shervin, 8 December): a standard entry of the dropdowns of a user and of a post, and of a workspace's and a task's
+// ⋯ in Tasks. It puts the handle with its @, or the hashtag with its #, on the clipboard to paste anywhere.
+WANT.push({ handle: 'CopyHandle', name: 'Copy handle', cover: 'far fa-at', by: 'Shervin', bio: 'Puts the handle of this user, with its @, on your clipboard, to paste anywhere.', under: [12887, 14956] },
+  { handle: 'CopyHashtag', name: 'Copy hashtag', cover: 'far fa-hashtag', by: 'Shervin', bio: 'Puts the hashtag of this post, with its #, on your clipboard, to paste anywhere.', under: [11047, 14955, 28787] });
 WANT.push({ handle: 'DuplicateCopy', name: 'Duplicate', cover: 'far fa-copy', by: 'Shervin', bio: 'Opens a copy of a user or a post in a window, to change before it is saved as a new one.', under: [12887, 11047] });
 WANT.push({ handle: 'Interface', name: 'Interface', cover: 'far fa-icons', by: 'Shervin',
   bio: 'What the site shows that is not a post or a user of its own: every icon it draws is a user listed here. Change a cover here and the icon changes on every page.', under: ['Legend'] },

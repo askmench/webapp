@@ -74,11 +74,14 @@ module.exports = ({ idsOf = null, pool, q, pub, seal, under, legend, freeHandle,
   // Each is a user under @Dropdowns that lists its entries. The page shows a dropdown under that user's name and
   // picture, and in it the entries it has a use for, in the ledger's order. Names only: nothing here is private.
   async function menus() {
-    const out = {}, dup = idsOf ? (await idsOf(q, ['duplicatecopy']).catch(() => ({}))).duplicatecopy || 0 : 0;      // Duplicate: a user this code wrote, found by the handle it was born with
+    // entries this code wrote itself (Duplicate, Copy handle, Copy hashtag), found by the handles they were born with
+    const out = {};
+    const BORN_DOES = { duplicatecopy: 'duplicate', copyhandle: 'copyHandle', copyhashtag: 'copyHashtag' };
+    const born = idsOf ? await idsOf(q, Object.keys(BORN_DOES)).catch(() => ({})) : {}, doesOf = new Map(Object.entries(born).map(([h, id]) => [Number(id), BORN_DOES[h]]));
     for (const d of await under(DROPDOWNS)) {
       const key = WHERE[d.id];
       if (!key) continue;
-      out[key] = { id: d.id, name: d.name, cover: d.cover, items: (await under(d.id)).filter(e => DOES[e.id] || e.id === dup).map(e => ({ id: e.id, name: e.name, cover: e.cover, does: DOES[e.id] || 'duplicate' })) };
+      out[key] = { id: d.id, name: d.name, cover: d.cover, items: (await under(d.id)).filter(e => DOES[e.id] || doesOf.has(Number(e.id))).map(e => ({ id: e.id, name: e.name, cover: e.cover, does: DOES[e.id] || doesOf.get(Number(e.id)) })) };
     }
     // what can be done to many at once, for the bar that appears when rows are selected
     const named = new Map((await q(`SELECT id, name, cover FROM mench.users WHERE id = ANY($1)`, [Object.values(BULK_ALSO).flat().map(x => x[0])])).map(r => [N(r.id), r]));
