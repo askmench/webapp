@@ -226,7 +226,7 @@
       + (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '?before=' + esc(r.older) + '">' + Hx('SayEarlier', "Earlier") + '</a></p>' : '')
       + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '">' + Hx('SayTheLatest', "The latest") + '</a></p>' : '')
       + (r.messages.length ? '<ol class="msgs">' + r.messages.map(msg).join('') + '</ol>' : '<p class="dim chatfirst">' + Hx('SayNothingYetAskSomething398w', "Nothing yet. Ask @{} something.", esc(r.app.handle)) + '</p>')
-      + (r.connected ? '<form class="chatsend" data-chatsend="' + esc(r.app.handle) + '">' + voiceBar() + '<div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="' + Hx('SayAPhotoOrAVideo', "A photo or a video") + '" aria-label="' + Hx('SayAddAPhotoOrAVideo', "Add a photo or a video") + '">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>' + voiceBtn('data-chatvoice')
+      + (r.connected ? '<form class="chatsend" data-chatsend="' + esc(r.app.handle) + '"><div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="' + Hx('SayAPhotoOrAVideo', "A photo or a video") + '" aria-label="' + Hx('SayAddAPhotoOrAVideo', "Add a photo or a video") + '">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>'
           + '<textarea id="chatbox" rows="1" placeholder="' + Hx('SayAskPrivately2bo6', "Ask @{}, privately", esc(r.app.handle)) + '" aria-label="' + Hx('SayAPrivateQuestionTo2mdi', "A private question to {}", esc(r.app.name)) + '"></textarea><button class="btn small">' + Hx('SaySend', "Send") + '</button></div><p class="dim" data-msg aria-live="polite"></p></form>'
         : '<p class="note dim chatfirst">' + icon('lock') + ' ' + Hx('SayFollowAndConnectYourOwnKeyToAskItHere0u96', "Follow @{} and connect your own key to ask it here.", esc(r.app.handle)) + ' <a class="at" href="/@' + esc(r.app.handle) + '">@' + esc(r.app.handle) + '</a></p>');
   }
@@ -264,7 +264,7 @@
       + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(r.key)) + '">' + Hx('SayTheLatestMessages', "The latest messages") + '</a></p>' : '')
       + (r.messages.length ? '<ol class="msgs">' + r.messages.map(msg).join('') + '</ol>' : '<p class="dim chatfirst">' + Hx('SayNothingHereYetWriteTheFirstMessage54s0', "Nothing here yet. Write the first message.") + '</p>')
       + (r.seen && r.seen.length ? '<p class="msgseen">' + icon('check') + (group ? Hx('SaySeenBy7kt7', "Seen by {}", (r.seen.map(h => '@' + esc(h)).join(', '))) : Hx('SaySeen', "Seen")) + '</p>' : '')
-      + '<form class="chatsend" data-chatsend="' + esc(r.key) + '"><div id="chatre" class="chatre"' + (chatState.reply ? '' : ' hidden') + '>' + chatReHtml() + '</div>' + voiceBar() + '<div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="' + Hx('SayAPhotoOrAVideo', "A photo or a video") + '" aria-label="' + Hx('SayAddAPhotoOrAVideo', "Add a photo or a video") + '">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>' + voiceBtn('data-chatvoice')
+      + '<form class="chatsend" data-chatsend="' + esc(r.key) + '"><div id="chatre" class="chatre"' + (chatState.reply ? '' : ' hidden') + '>' + chatReHtml() + '</div><div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="' + Hx('SayAPhotoOrAVideo', "A photo or a video") + '" aria-label="' + Hx('SayAddAPhotoOrAVideo', "Add a photo or a video") + '">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>'
       + '<textarea id="chatbox" rows="1" placeholder="' + Hx('SayAMessage', "A message") + '" aria-label="' + Hx('SayAMessageTo8mcq', "A message to {}", (esc(others.length ? people(others) : Tx('SayYourself60d3', "yourself")))) + '"></textarea><button class="btn small">' + Hx('SaySend', "Send") + '</button></div><p class="dim" data-msg aria-live="polite"></p></form>';
   }
   // The reactions under a message: each emoji with how many gave it; the reader's own is marked, and a press takes it back
@@ -3268,72 +3268,6 @@
       + (!r.users.length && !r.posts.length && !(r.apps || []).length ? empty(Tx('SayNoResults', "No results"), lost ? (lost.found ? Tx('SayIsNotAMarkThatNarrowsASearch2pl4', "{} is not a mark that narrows a search.", esc(lost.mark)) : Tx('SayNamesNothingOnTheLedgerSoThereIsNothingInsid1vzo', "{} names nothing on the ledger, so there is nothing inside it.", (esc(lost.mark + lost.name)))) : Tx('SayNothingMatchesTryFewerOrDifferentWords701d', "Nothing matches “{}”. Try fewer or different words.", t)) : '');
   }
 
-  /* Voice notes (Shervin, 8 December). Sound is recorded in the page, five minutes at most, and sent like a photo: the
-     server keeps it as a file, a user under @Audio, and the post or the message references that user. One bar serves the
-     writing window and a chat; where it stands says where the recording goes. */
-  const VOICE = { rec: null, chunks: [], t0: 0, tick: 0, stream: null, at: null, MOST: 300 };
-  const voiceCan = () => !!(SITE.uploads && window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-  const voiceKind = () => ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t)) || '';
-  const voiceBtn = attr => voiceCan() ? '<button type="button" class="' + (attr === 'data-chatvoice' ? 'btn line small chatadd' : 'ins') + '" ' + attr + ' aria-label="' + esc(W('VoiceNote')) + '" title="' + esc(W('VoiceNote')) + '">' + pic('VoiceNote', 'microphone') + '</button>' : '';
-  const voiceBar = () => '<div class="voicebar" data-voicebar hidden role="status"><span class="vdot" aria-hidden="true"></span><b data-vtime>0:00</b><span class="vsay">' + Hx('SayRecording', "Recording") + '</span><button type="button" class="btn small" data-voicestop>' + icon('stop') + '<span>' + Hx('SayFinish', "Finish") + '</span></button><button type="button" class="btn small line" data-voicecancel>' + Hx('SayCancel', "Cancel") + '</button></div>';
-  function voiceEnd() {
-    clearInterval(VOICE.tick); if (VOICE.stream) VOICE.stream.getTracks().forEach(t => t.stop());
-    const bar = VOICE.at && VOICE.at.querySelector('[data-voicebar]'); if (bar) bar.hidden = true;
-    VOICE.rec = null; VOICE.stream = null; VOICE.chunks = [];
-  }
-  async function voiceStart(form) {
-    if (VOICE.rec) return;
-    const bar = form.querySelector('[data-voicebar]'); if (!bar) return;
-    let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-    catch (e) { return toast(e && e.name === 'NotAllowedError' ? Tx('SayTheMicrophoneIsSwitchedOffForThisSiteAllowIt6p2o', "The microphone is switched off for this site. Allow it in your browser and try again") : Tx('SayNoMicrophoneWasFound', "No microphone was found")); }
-    const type = voiceKind(), rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
-    Object.assign(VOICE, { rec, stream, chunks: [], t0: Date.now(), at: form });
-    rec.ondataavailable = e => { if (e.data && e.data.size) VOICE.chunks.push(e.data); };
-    rec.start(1000);
-    bar.hidden = false; const time = bar.querySelector('[data-vtime]');
-    const show = () => { const s = Math.floor((Date.now() - VOICE.t0) / 1000); time.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if (s >= VOICE.MOST) voiceFinish(true); };
-    show(); VOICE.tick = setInterval(show, 500);
-  }
-  function voiceFinish(keep) {
-    const rec = VOICE.rec, form = VOICE.at; if (!rec) return;
-    const took = Date.now() - VOICE.t0;
-    rec.onstop = async () => {
-      const blob = new Blob(VOICE.chunks, { type: (rec.mimeType || 'audio/webm').split(';')[0] });
-      voiceEnd();
-      if (!keep || !form || !document.contains(form)) return;
-      if (took < 800 || !blob.size) return toast(Tx('SayThatWasTooShortToKeep', "That was too short to keep"));
-      if (form.matches('.chatsend')) {                       // a chat: it waits with the message's other files, sealed like them
-        const item = { kind: 'audio', url: '', busy: 0.01 }; chatState.files.push(item); drawChatFiles();
-        const r = await sendFile(blob, part => { item.busy = Math.max(0.01, part); drawChatFiles(); }, true, true);
-        item.busy = 0;
-        if (!r.ok) { chatState.files.splice(chatState.files.indexOf(item), 1); toast(r.error || Tx('SayTheVoiceNoteCouldNotBeSent', "The voice note could not be sent")); } else { item.handle = r.handle; item.url = r.url; }
-        return drawChatFiles();
-      }
-      const ta = $('ta'), bar = $('upbar'); if (!ta || !bar) return;
-      const say = (text, bad) => { bar.hidden = !text; bar.className = 'upbar' + (bad ? ' bad' : ''); bar.textContent = text; };
-      UP.busy = 1; $('pub').disabled = true;
-      const r = await sendFile(blob, part => say(Tx('SaySendingTheVoiceNoteOf0xan', "Sending the voice note: {}% of {}", (Math.round(part * 100)), sizeOf(blob.size))), false, true);
-      UP.busy = 0; if ($('pub')) $('pub').disabled = false;
-      if (!r.ok) return say(r.error || Tx('SayTheVoiceNoteCouldNotBeSent', "The voice note could not be sent"), true);
-      say('');
-      if (!$('ta')) return;
-      const at = ta.selectionStart, before = ta.value.slice(0, at), after = ta.value.slice(ta.selectionEnd);
-      ta.setRangeText((before && !before.endsWith('\n') ? '\n' : '') + '@' + r.handle + (after.startsWith('\n') ? '' : '\n'), at, ta.selectionEnd, 'end');
-      ta.dispatchEvent(new Event('input', { bubbles: true })); plan();
-    };
-    try { rec.stop(); } catch (e) { voiceEnd(); }
-  }
-  document.addEventListener('click', e => {
-    const b = e.target.closest('[data-voice], [data-chatvoice], [data-voicestop], [data-voicecancel]'); if (!b) return;
-    e.preventDefault();
-    if (b.matches('[data-voicestop]')) return voiceFinish(true);
-    if (b.matches('[data-voicecancel]')) return voiceFinish(false);
-    if (VOICE.rec) return voiceFinish(true);                 // the microphone again: the recording is done
-    if (UP.busy) return toast(Tx('SayOneAtATimeWaitForTheUploadToFinish4f00', "One at a time: wait for the upload to finish"));
-    voiceStart(b.closest('form'));
-  });
-  window.addEventListener('popstate', () => { if (VOICE.rec) voiceFinish(false); });
-
   /* ---------- photos and videos in a post ----------
      A file is sent to the server by itself, which answers its address; the address goes into the post on a line of its
      own, where a card shows it as a picture or a video. A photo is made smaller here first (at most 2560 points on its
@@ -3457,7 +3391,6 @@
       + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="' + (draft.reply ? esc(W('PublicReply')) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayPostText', "Post text") + '" aria-autocomplete="list" aria-controls="sug">' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div>'
       + (draft.edit ? tagLine() : '')
       + '<div class="pollin" id="pollin">' + pollIn() + '</div>'
-      + voiceBar()
       + '<div class="upbar" id="upbar" role="status" aria-live="polite" hidden></div><div class="uppre" id="uppre"></div>'
       + '<div class="plan" id="plan" aria-live="polite"></div><p class="err" data-msg role="alert"></p>'
       + '<div class="row">'
@@ -3465,11 +3398,10 @@
       + (SITE.uploads ? '<button type="button" class="ins up" data-upload aria-label="' + esc(W('FileUpload')) + ': ' + esc(W('Image')) + ', ' + esc(W('Video')) + '" title="' + esc(W('FileUpload')) + '">' + pic('FileUpload', 'image') + '</button>'
         + '<input type="file" id="upfile" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden>' : '')
       + refBtns()      // @, #, the form builder and the AI apps: each opens its own short menu under itself (Shervin, 9 December)
-      + voiceBtn('data-voice')
       + '<button type="button" class="ins emob" data-emoji aria-expanded="false" aria-controls="emo" aria-label="' + Hx('SayEmoji', "Emoji") + '" title="' + Hx('SayEmoji', "Emoji") + '">' + icon('face-smile') + '</button>'
       + privBtn('data-private', privOn(draft.text))      // private: a ;@ line for the writer, so the post is sealed and only they (and whoever else it names with ;@) read it
       // drafts and scheduling (Shervin, 8 December), only for a new post: keep it for later, or set the time it is published
-      + (draft.edit || draft.reply ? '' : '<button type="button" class="ins" data-later aria-expanded="false" aria-controls="later" aria-label="' + esc(W('Drafts')) + '" title="' + Hx('SayAnd8uyy', "{} and {}", (esc(W('Drafts'))), (esc(W('SchedulePost')).toLowerCase())) + '">' + pic('Drafts', 'clock') + '<b class="lnum" id="lnum" hidden></b></button>')
+      + (draft.edit || draft.reply ? '' : '<button type="button" class="ins" data-later aria-expanded="false" aria-controls="later" aria-label="' + esc(W('Drafts')) + '" title="' + esc(W('Drafts')) + '">' + pic('Drafts', 'clock') + '<b class="lnum" id="lnum" hidden></b></button>')
       + '<button class="btn" id="pub">' + (draft.edit ? Hx('SaySave', "Save") : draft.reply ? esc(W('PublicReply')) : Hx('SayPublish', "Publish")) + '</button></div>'
       + '<div class="wdrop" id="wdrop" role="menu" hidden></div><div class="wsets" id="wsets" hidden></div>'
       // a new post is named when it is done: the hashtag and the posts that may say the same come up under this row at the first press of Publish
@@ -3551,7 +3483,7 @@
     const soon = new Date(Date.now() + 3600000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16), least = new Date(Date.now() + 120000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     const set = draft.when ? new Date(draft.when - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : soon;
     box.innerHTML = '<div class="lrow"><button type="button" class="btn small line" data-draftsave>' + pic('Drafts', 'clock') + '<span>' + Hx('SaySaveDraft', "Save draft") + '</span></button>'
-      + '<span class="lwhen"><input type="datetime-local" class="field" id="lwhen" aria-label="' + Hx('SayWhenToPublish', "When to publish") + '" min="' + least + '" value="' + set + '"><button type="button" class="btn small" data-draftwhen>' + esc(W('SchedulePost')) + '</button></span></div>'
+      + '</div>'
       + '<p class="err" id="lmsg" role="alert"></p>'
       + (laterList.length ? '<h3>' + esc(W('Drafts')) + ' <b>' + laterList.length + '</b></h3><ul class="llist">' + laterList.map(d => '<li' + (draft.saved === d.id ? ' class="cur"' : '') + '><button type="button" class="lopen" data-draftopen="' + esc(d.id) + '"><b>' + esc(d.text.split('\n')[0].slice(0, 120) || Tx('SayUntitled', "Untitled")) + '</b><small' + (d.error || (d.late && !d.when) ? ' class="bad"' : '') + '>' + esc(laterNote(d)) + (d.options && d.options.length ? ' ' + Hx('SayPoll1fop', "· poll") : '') + '</small></button>'
         + '<button type="button" class="ins" data-draftdel="' + esc(d.id) + '" aria-label="' + Hx('SayDeleteThisDraft', "Delete this draft") + '" title="' + Hx('SayDelete', "Delete") + '">' + icon('times') + '</button></li>').join('') + '</ul>'
@@ -3571,12 +3503,11 @@
     toast(when ? Tx('SayScheduledFor319x', "Scheduled for {}", laterDay(when)) : Tx('SayDraftSaved', "Draft saved"));
   }
   document.addEventListener('click', async e => {
-    const b = e.target.closest('[data-later], [data-draftsave], [data-draftwhen], [data-draftopen], [data-draftdel]');
+    const b = e.target.closest('[data-later], [data-draftsave], [data-draftopen], [data-draftdel]');
     if (!b || !b.closest('[data-write]')) return;
     e.preventDefault();
     if (b.matches('[data-later]')) { const box = $('later'), open = box.hidden; box.hidden = !open; b.setAttribute('aria-expanded', String(open)); if (open) { laterDraw(); laterLoad(); } return; }
     if (b.matches('[data-draftsave]')) return laterKeep(0);
-    if (b.matches('[data-draftwhen]')) { const v = $('lwhen').value, at = v ? new Date(v).getTime() : NaN; if (!Number.isFinite(at)) { $('lmsg').textContent = Tx('SayChooseADayAndATime', "Choose a day and a time"); return; } return laterKeep(at); }
     if (b.matches('[data-draftopen]')) { const d = laterList.find(x => x.id === b.dataset.draftopen); if (!d) return;
       const typed = $('ta') && $('ta').value.trim();
       if (typed && draft.saved !== d.id && !(await sure(Tx('SayOpenThisDraft138m', "Open this draft?"), Tx('SayOpen', "Open"), Tx('SayWhatYouHaveTypedHereIsReplacedByTheDraft999o', "What you have typed here is replaced by the draft.")))) return;

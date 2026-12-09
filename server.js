@@ -358,7 +358,7 @@ async function drafts(me) {
   const rows = await q(`SELECT l.id, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE ${DRAFT_ROWS} AND l.user_out = $2 ORDER BY l.id DESC LIMIT ${DRAFT_MOST}`, [t, me.id]);
   const out = [];
   for (const r of rows) { const j = await draftRead(me.id, r.value); if (!j) continue;
-    out.push({ id: String(r.id), text: String(j.text || ''), hashtag: j.hashtag || '', options: j.options || null, multi: !!j.multi, when: r.num ? Number(r.num) * 1000 : null, late: j.late || null, error: j.error || '', saved: r.time }); }
+    out.push({ id: String(r.id), text: String(j.text || ''), hashtag: j.hashtag || '', options: j.options || null, multi: !!j.multi, when: null, late: j.late || null, error: j.error || '', saved: r.time }); }
   return { ok: true, drafts: out };
 }
 async function draftSave(site, me, body) {
@@ -369,13 +369,7 @@ async function draftSave(site, me, body) {
     const text = lines(body.text);
     const options = (Array.isArray(body.options) ? body.options : []).slice(0, 12).map(o => String(o).replace(/\s+/g, ' ').trim().slice(0, 200)).filter(Boolean);
     if (!text.trim()) throw new pub.Say('Write something first');
-    if (body.when !== undefined && body.when !== null && body.when !== '') {
-      when = Number(body.when);
-      if (!Number.isFinite(when) || when < Date.now() + 60000) throw new pub.Say('Choose a time at least a minute from now');
-      if (when > Date.now() + DRAFT_AHEAD) throw new pub.Say('Choose a time within a year from now');
-      if (options.length === 1) throw new pub.Say('A poll needs two options at least');
-      await social.guard(me, text);
-    }
+    // (Scheduling a draft was taken out on 9 December, at Shervin's word: a draft is kept, and published by its writer.)
     const hashtag = /^[A-Za-z0-9]{1,55}$/.test(String(body.hashtag || '').replace(/^#/, '')) ? String(body.hashtag).replace(/^#/, '') : '';
     sealed = await draftKey(me.id, { text, hashtag, options, multi: !!body.multi, host: site.host });
   }
@@ -393,39 +387,6 @@ async function draftSave(site, me, body) {
     await client.query('COMMIT'); beat.at = 0;
     return { ok: true, id: made ? String(made) : null, when };
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
-}
-// The scheduled drafts whose time has come, looked at twice a minute. Each is first taken out of the schedule and kept
-// as a plain draft marked late, under the writer lock, so it is published once whatever happens; published, that draft
-// is voided; refused, it stays among the member's drafts with the reason.
-async function draftsDue() {
-  const t = await born.idOf(q, 'Draft').catch(() => 0); if (!t || !state.ready) return;
-  const due = await q(`SELECT l.id, l.user_out AS member, l.num, l.value FROM mench.links l WHERE ${DRAFT_ROWS} AND l.user_out IS NOT NULL AND l.num IS NOT NULL AND l.num <= $2 ORDER BY l.num LIMIT 20`, [t, Math.floor(Date.now() / 1000)]);
-  for (const d of due) await draftPublish(t, d).catch(e => console.error('[drafts] ' + quiet(e)));
-}
-async function draftPublish(t, d) {
-  const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [d.member]); if (!u) return;
-  const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) }, j = await draftRead(me.id, d.value);
-  const site = await siteFor({ headers: { host: (j && j.host) || 'mench.com' } }), late = Number(d.num) * 1000;
-  const write = async work => { const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
-    catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); } };
-  const keep = async (run, more) => (await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6) AS id`, [site.id, me.id, t, t, me.id, await draftKey(me.id, { ...(j || {}), late, ...more })]))[0].id;
-  if (!j) return write(async run => { if ((await run(`SELECT 1 FROM mench.links WHERE id = $1`, [d.id])).length) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, d.id]); });      // it cannot be opened: out of the schedule, nothing to publish
-  const held = await write(async run => {
-    if (!(await run(`SELECT 1 FROM mench.links WHERE id = $1`, [d.id])).length) return null;      // changed or taken back meanwhile
-    await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, d.id]);
-    return keep(run, {});
-  });
-  if (!held) return;
-  let error = '', done = null;
-  try {
-    const options = (j.options || []).filter(Boolean);
-    await social.guard(me, j.text);
-    done = await pub.publish(pool, q, { site, me, text: j.text, hashtag: j.hashtag || undefined, options: options.length ? options : undefined, multi: !!j.multi });
-  } catch (e) { const said = e instanceof pub.Say || (e && e.name === 'Say'); error = said ? e.message : 'It could not be published. Open it and publish it yourself'; if (!said) console.error('[drafts] a scheduled post of member ' + me.id + ' was not published: ' + quiet(e)); }
-  await write(async run => { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, held]); if (error) await keep(run, { error }); });
-  beat.at = 0;
-  if (done) { console.log('[drafts] member ' + me.id + ' published #' + done.hashtag + ' on schedule, in ' + done.chains + ' chains'); try { await ai.wake(site, me, done); } catch (e) { console.error('[ai] ' + quiet(e)); } }
 }
 // Loops (Shervin, 9 December). A loop is a post that references @Loops on a line of its own, followed by when to run as
 // the five fields of a cron expression, read in UTC ("@Loops 0 9 * * *"). That line is an ordinary reference: the rest of
@@ -3556,7 +3517,6 @@ async function start() {
     social.TYPE.reaction = (await born.idOf(q, 'MessageReaction').catch(() => 0)) || 0;
     pms.resume().catch(e => console.error('[pms] imports were not taken up again: ' + e.message));      // an import a restart cut short goes on; not awaited: the site opens meanwhile
     setInterval(() => { loopsDue().catch(e => console.error('[loops] ' + quiet(e))); }, 20000).unref();          // loops run when their minute comes
-    setInterval(() => { draftsDue().catch(e => console.error('[drafts] ' + quiet(e))); }, 30000).unref();      // scheduled posts are published when their time comes
     pms.watch();                                                                                    // and the connections a member set to update by themselves are looked at every few minutes
     if (process.env.IMPORT_MEMBERS) await importMembers().catch(e => console.error('[import] ' + e.message));
     trimImportedNames().catch(e => console.error('[monday] ' + quiet(e)));
