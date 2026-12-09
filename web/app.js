@@ -6008,6 +6008,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (live) { tick(); lgTick(); } sync(); });
   window.addEventListener('popstate', () => { const d = $('dlg'); if (d && d.open) d.close(); if (fx.box && fx.box.open) { fx.box.close(); fx.data = null; } render(); });
 
-  get('/api/me').then(r => { ME = (r && r.user) || null; render(); }).catch(() => {});
-  render();
+  // The page is drawn once it knows who is reading (Shervin, 9 December). Drawn before, a member-only page showed the
+  // sign-in screen for a moment to someone who was signed in. If the answer does not come, it is drawn for a visitor.
+  get('/api/me').then(r => { ME = (r && r.user) || null; }, () => {}).then(render);
 })();
