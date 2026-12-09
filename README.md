@@ -344,6 +344,8 @@ A user's picture is one line on the ledger: an emoji, icon classes (`far fa-unic
 
 A handle is checked against every handle on the ledger while it is typed, in the new-user window and in the editor.
 
+**Organisations are square.** A user placed under one of the kinds `@OrganizationType` lists (For-Profit Incorporations, Limited Liability Company LLCs, Partnerships, Sole Proprietorships, Non-Profit Organizations, Government Organization) is drawn with a square picture; every other user, a person above all, keeps a round one. The profile, the lists and the cards are the same for both: only the shape of the picture says which it is. To make a user an organisation, place it under one of those kinds (it then takes on the Organization Profile too); a kind placed under `@OrganizationType` counts at once. The server sends the organisations' handles with the ledger's words (`orgs` in `/api/legend`), so a change shows on the next beat of the pulse.
+
 ## Dynamic profiles
 
 A user is asked more than its handle, name, picture and description when the ledger says so. Nothing in the code names a profile or a field: `profiles.js` reads the ledger's lists each time the editor opens.

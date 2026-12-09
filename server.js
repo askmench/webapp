@@ -110,6 +110,7 @@ async function fresh() {
 const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains: 4341, users: 12274, posts: 12273,
   forms: 4737, groups: 3465306, byMembers: 3469913,          // what the stats page lists under posts and under users, and the groups counted through their members
   mentionOf: 42252, placedBy: 13548,                          // the types that count as "a post of this form" and "a user of this group"
+  orgTypes: 7315,                                             // @OrganizationType: the kinds of organisation (For-Profit Incorporations, LLCs, Non-Profit Organizations and so on)
   defaults: 6404, perPage: 11064, codeSeconds: 11065, nameMax: 6197, nameMin: 12232,   // @PlatformDefault holds settings as the values of its links: items a page, how long a code lasts, how long and short a name may be
   emailUs: 28614,                                             // each site's own address is the value of the link that places it under @EmailUs
   userMenu: 31916, postMenu: 31890, userOrder: 32596, postOrder: 26005,      // the two menus, and which of their entries opens first
@@ -720,6 +721,15 @@ async function saidNow() {
   return out;
 }
 
+// The organisations: every user placed under one of the kinds @OrganizationType lists (a company, an LLC, a partnership,
+// a non-profit, a government body...). The page draws their pictures square and everyone else's round, so the same
+// profile and the same lists serve both. A kind placed under @OrganizationType counts at once; placing a user under a
+// kind makes it one. Lower-case handles, so the page can tell any user it is handed by its handle.
+async function orgHandles() {
+  return (await q(`SELECT DISTINCT lower(u.handle) AS h FROM mench.links k JOIN mench.links m ON m.user_in = k.user_out JOIN mench.users u ON u.id = m.user_out
+    WHERE k.user_in = $1 AND k.type = ANY($2) AND k.user_out IS NOT NULL AND k.post_in IS NULL AND k.post_out IS NULL
+      AND m.type = ANY($2) AND m.post_in IS NULL AND m.post_out IS NULL ORDER BY 1`, [LEDGER.orgTypes, [4230, 41011]])).map(r => r.h);      // placed: Include or Pin
+}
 async function legend() {
   const key = await pulse();
   if (legendMemo.data && legendMemo.key === key) return legendMemo.data;
@@ -736,7 +746,8 @@ async function legend() {
     codeSeconds: num(LEDGER.codeSeconds, 60, 3600, 600), nameMax: num(LEDGER.nameMax, 20, 400, 233), nameMin: num(LEDGER.nameMin, 1, 20, 2),
     menus: await manage.menus(),
     // what a post can reference to become something more: the forms of @PostType, and the AI apps of @AIApps, as the ledger lists them
-    lists: { forms: await ledgerList(4737), ai: await aiList() } };                           // the dropdowns on users, posts and links (manage.js)
+    lists: { forms: await ledgerList(4737), ai: await aiList() },
+    orgs: await orgHandles() };                                                       // the organisations, drawn square (see orgHandles)
   legendMemo = { key, data };
   return data;
 }
