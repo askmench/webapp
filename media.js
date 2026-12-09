@@ -208,8 +208,20 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
     return store(await receive(req, voice), base, sealing);
   }
   const ivAt = block => { const iv = Buffer.alloc(16); iv.writeBigUInt64BE(BigInt(block), 8); return iv; };      // AES-CTR's counter at a 16-byte block
+  // A voice note as sound alone, with its length written in (a recording made in a page carries none, so a player cannot
+  // show how long it is) and nothing else the recorder wrote into it. Where the server has no ffmpeg it is kept as it came.
+  const SOUND_AS = { weba: 'webm', m4a: 'ipod', ogg: 'ogg' };
+  async function soundOnly(tmp, ext, size) {
+    if (!(await hasFfmpeg())) return { tmp, size };
+    const out = tmp + '.snd', r = await run(['-hide_banner', '-loglevel', 'error', '-y', '-i', tmp, '-vn', '-map_metadata', '-1', '-c:a', 'copy', '-f', SOUND_AS[ext], out], 60000);
+    const st = r.ok ? await fs.promises.stat(out).catch(() => null) : null;
+    if (!st || !st.size) { fs.unlink(out, () => {}); return { tmp, size }; }
+    fs.unlink(tmp, () => {});
+    return { tmp: out, size: st.size };
+  }
   async function store(got, base, sealing) {
     let { tmp, ext, size } = got;
+    if (KINDS[ext][0] === 'audio') ({ tmp, size } = await soundOnly(tmp, ext, size));
     if (sealing) {
       let sealedTmp = '';
       try {
