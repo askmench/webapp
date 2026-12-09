@@ -68,11 +68,11 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     assert.deepStrictEqual(names(['Wifi', ' wifi ', '', null, 'Hot  tub', 'x'.repeat(100)]).map(n => n.length > 20 ? n.length : n), ['wifi', 'Hot tub', 80]);
   });
 
-  await test('what a record would write is counted as the import writes it', () => {
-    assert.deepStrictEqual(weigh('Guests', { id: 'g', fields: { FullName: 'A B', Email: 'a@b.co', Phone: '', Notes: null, ReturningGuest: false } }), { users: 1, links: 4 });      // its place under the kind and three values
-    assert.deepStrictEqual(weigh('Listings', { id: 'l', fields: { Title: 'T' }, options: { ListingTags: ['a', 'A', 'b'], Amenities: [] }, links: { HomeOwners: ['o1', 'o1', 'o2'], Listings: [undefined] }, custom: [{ id: 'f', value: 'v' }, { id: 'g', value: '' }] }), { users: 1, links: 7 });
-    assert.deepStrictEqual([weigh('ListingTags', { id: 't', name: 't' }), weigh('ListingCustomFields', { id: 'f', name: 'f' }), weigh('PMSAccount', { id: 'a', fields: { AccountName: 'x', AccountCurrency: 'CAD' } })], [{ users: 1, links: 1 }, { users: 1, links: 3 }, { users: 0, links: 2 }]);
-    assert.deepStrictEqual(weigh('Nope', {}), { users: 0, links: 0 });
+  await test('what a record would write is counted as the import writes it, the link to its site included', () => {
+    assert.deepStrictEqual(weigh('Guests', { id: 'g', fields: { FullName: 'A B', Email: 'a@b.co', Phone: '', Notes: null, ReturningGuest: false } }), { users: 1, links: 5, site: 1 });      // its place under the kind, its place under the site, and three values
+    assert.deepStrictEqual(weigh('Listings', { id: 'l', fields: { Title: 'T' }, options: { ListingTags: ['a', 'A', 'b'], Amenities: [] }, links: { HomeOwners: ['o1', 'o1', 'o2'], Listings: [undefined] }, custom: [{ id: 'f', value: 'v' }, { id: 'g', value: '' }] }), { users: 1, links: 8, site: 1 });
+    assert.deepStrictEqual([weigh('ListingTags', { id: 't', name: 't' }), weigh('ListingCustomFields', { id: 'f', name: 'f' }), weigh('PMSAccount', { id: 'a', fields: { AccountName: 'x', AccountCurrency: 'CAD' } })], [{ users: 1, links: 2, site: 1 }, { users: 1, links: 4, site: 1 }, { users: 0, links: 2, site: 0 }]);      // the account's values sit on the connection, which is under its site already
+    assert.deepStrictEqual(weigh('Nope', {}), { users: 0, links: 0, site: 0 });
   });
 
   await test('two records are one person only on a real address or number and a name that can be theirs', () => {

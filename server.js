@@ -211,17 +211,22 @@ const settingsMemo = { key: '', data: null };
 // here, by the address each has today, with the address of the sign-in page. Read again only when the ledger moves.
 // The left menu, as a site or a member shapes it (Shervin, 7 December): the menu's own apps show unless the site or the
 // member blocks them; an app the member follows is added. A site follows or blocks as any user does: its own user.
+// An app a site follows is in the menu of everyone there who can open it (Shervin, 8 December: PMS Importer on Talk To
+// Genie): `members` says it asks for a sign-in, `gated` that it sits under a superpower, so is for administrators for now.
 const menuMemo = new Map();
 async function menuOf(uid) {
   if (!uid) return { hide: [], add: [] };
   const key = await pulse(), m = menuMemo.get(uid);
   if (m && m.key === key) return m.data;
-  const rows = await q(`SELECT l.type, u.handle, u.name, coalesce(u.cover, '') AS cover, ${born.BORN('u')} AS born FROM mench.links l JOIN mench.users u ON u.id = l.user_in
+  const rows = await q(`SELECT l.type, u.handle, u.name, coalesce(u.cover, '') AS cover, ${born.BORN('u')} AS born,
+      EXISTS (SELECT 1 FROM mench.links m WHERE m.user_in = $5 AND m.user_out = u.id AND m.type = $4 AND m.post_in IS NULL AND m.post_out IS NULL) AS members,
+      EXISTS (SELECT 1 FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.type = $4 AND x.post_in IS NULL AND x.post_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated
+    FROM mench.links l JOIN mench.users u ON u.id = l.user_in
     WHERE l.user_out = $1 AND l.type = ANY($2) AND l.post_in IS NULL AND l.post_out IS NULL
-      AND EXISTS (SELECT 1 FROM mench.links a WHERE a.user_in = $3 AND a.user_out = u.id AND a.type = $4 AND a.post_in IS NULL AND a.post_out IS NULL) ORDER BY l.id`, [uid, [social.TYPE.follow, social.TYPE.block], APPS_HOME, pub.INCLUDE]);
+      AND EXISTS (SELECT 1 FROM mench.links a WHERE a.user_in = $3 AND a.user_out = u.id AND a.type = $4 AND a.post_in IS NULL AND a.post_out IS NULL) ORDER BY l.id`, [uid, [social.TYPE.follow, social.TYPE.block], APPS_HOME, pub.INCLUDE, Number(await born.idOf(q, 'RequireMemberApps').catch(() => 0)) || 0]);
   const page = r => { const st = APP_STATE[r.born]; return st && st[0] === 'live' && st[1] === 'self'; };
   const data = { hide: [...new Set(rows.filter(r => Number(r.type) === social.TYPE.block).map(r => r.born))],
-    add: rows.filter(r => Number(r.type) === social.TYPE.follow && page(r)).map(r => ({ born: r.born, handle: r.handle, name: r.name || r.handle, cover: r.cover, href: '/' + String(r.handle).toLowerCase() })) };
+    add: rows.filter(r => Number(r.type) === social.TYPE.follow && page(r)).map(r => ({ born: r.born, handle: r.handle, name: r.name || r.handle, cover: r.cover, href: '/' + String(r.handle).toLowerCase(), members: !!r.members, gated: !!r.gated })) };
   if (menuMemo.size > 2000) menuMemo.clear();
   menuMemo.set(uid, { key, data });
   return data;
@@ -2829,6 +2834,8 @@ const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, noise 
 // PMS Importer: a member's connections to the property management systems they use (pms.js), and the one it speaks to so far (guesty.js)
 const standIn = name => process.env.RENDER ? undefined : process.env[name] || undefined;      // a test points Guesty's addresses at a stand-in; on Render they are never anything but Guesty's own
 const pms = require('./pms')({ pool, q, pub, seal, keys, freeHandle, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
+  // a site by its user's id, as the ledger names it, with the address it answers at: PMS Importer says which site a connection belongs to
+  siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s ? { id: Number(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', host: String(s.hosts || '').split(/[^a-z0-9.-]+/).filter(h => h.includes('.'))[0] || '' } : Number(id) === HOME.id ? { id: HOME.id, handle: HOME.handle, name: HOME.name, cover: '', host: 'mench.com' } : null; },
   adapters: [require('./guesty')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined })] });
 const ai = require('./ai')({ pool, q, pub, seal, keys, LIMITS, OPEN, log: m => console.log(m),
   media: { read: (...a) => media.read(...a), shrink: (...a) => media.shrink(...a), frames: (...a) => media.frames(...a) },      // made further down: asked for when an answer is written
@@ -3139,6 +3146,9 @@ async function start() {
     // what a PMS import writes into (pmsmodel.js): its profiles, fields and options, written once like the rest
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./pmsmodel').ledger(), log: line => console.log('[registry] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[registry] the PMS model: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[registry] the PMS model was not written: ' + e.message));
+    // what each PMS asks for when it is connected: the fields they share, and each PMS's own questions (registry.js)
+    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: registry.pmsAsks(), log: line => console.log('[registry] ' + line) })
+      .then(made => { if (made.users || made.links) { console.log('[registry] what the PMSs ask: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[registry] what the PMSs ask was not written: ' + e.message));
     await registry.retire(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a removal was not written: ' + e.message));
     await registry.rename(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a rename was not written: ' + e.message));
     await registry.describe(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a description was not written: ' + e.message));

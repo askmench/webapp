@@ -384,6 +384,58 @@ const PMS_KINDS = [                                          // what a PMS holds
   ['GuestReviews', 'Guest Reviews', '⭐', 'The reviews guests left on the booking channels, and the replies to them.'],
   ['PMSTasks', 'PMS Tasks', '✅', 'The cleaning, maintenance and other tasks kept in a PMS.'],
   ['SavedReplies', 'Saved Replies', '📝', 'The answers an operator saved in the PMS to use again in messages.']];
+// What each PMS asks for when it is connected (Shervin, 8 December: "allow a user to connect all of the PMSs, and for each
+// PMS, ask the appropriate questions to collect the credentials"). The questions are a few users under @PMSCredentials
+// that the PMSs share. A PMS lists the ones it asks for under itself, in the order they are asked, and the value of that
+// link is the question as that PMS words it, with where the answer is found on a second line. So Hostaway's "Account ID"
+// and Hostfully's "Agency UID" are one field on the ledger, asked in each PMS's own words. Which questions a PMS asks
+// was read from its own API documentation and its partners' setup guides in December 2026; it is corrected on the ledger,
+// where a field is unlinked from a PMS or linked to it like any other user.
+// A field whose handle ends in ID, Username, Domain or Scope is typed in the open; every other one is typed as a password.
+// All of them are sealed alike once they are sent.
+const PMS_FIELDS = [                                         // [handle, name, cover, what it is]: placed under @PMSCredentials after the three it held
+  ['PMSAPIKey', 'API Key', 'far fa-key', 'A key a PMS gives an account for its API. It is sealed before it is written and never shown again.'],
+  ['PMSAPISecret', 'API Secret', 'far fa-lock-keyhole', 'The private half that goes with an API key. It is sealed before it is written and never shown again.'],
+  ['PMSAccountID', 'Account ID', 'far fa-building', 'The number or code that names an account in a PMS. Sealed on the ledger like every other answer.'],
+  ['PMSPersonalToken', 'Access Token', 'far fa-ticket', 'A token made inside a PMS that lets another application read that account. It is sealed before it is written and never shown again.'],
+  ['PMSUsername', 'Username', 'far fa-user', 'The name or email an account signs in to a PMS with. Sealed on the ledger like every other answer.'],
+  ['PMSPassword', 'Password', 'far fa-lock', 'The password that goes with a username, for the PMSs whose API takes nothing else. It is sealed before it is written and never shown again.'],
+  ['PMSDomain', 'Domain', 'far fa-globe', 'The address an account of a PMS is reached at, for the PMSs that give each customer its own.'],
+  ['PMSTokenKey', 'Token Key', 'far fa-key', 'The first half of a token pair a PMS gives for a connection. It is sealed before it is written and never shown again.'],
+  ['PMSTokenSecret', 'Token Secret', 'far fa-lock-keyhole', 'The second half of a token pair. It is sealed before it is written and never shown again.'],
+  ['PMSClientToken', 'Client Token', 'far fa-ticket', 'A token that names the application asking a PMS. It is sealed before it is written and never shown again.'],
+  ['PMSPropertyID', 'Property ID', 'far fa-hotel', 'The code that names one property inside an account of a PMS.'],
+  ['PMSScope', 'Scope', 'far fa-bullseye', 'What a connection is allowed to read, for the PMSs that ask for it by name.']];
+const PMS_ASKS = {                                           // a PMS → what it asks, in order: [the field, the question in that PMS's words, where the answer is found]
+  Hostaway: [['PMSAccountID', 'Account ID', 'In Hostaway, under Settings, Hostaway API.'], ['PMSAPIKey', 'API Key', 'Made on the same page with Create. Hostaway shows it once.']],
+  Hospitable: [['PMSPersonalToken', 'Personal Access Token', 'In Hospitable, under Apps, API access, Access tokens.']],
+  OwnerRez: [['PMSUsername', 'Account Email', 'The email you sign in to OwnerRez with.'], ['PMSPersonalToken', 'Personal Access Token', 'In OwnerRez, under Settings, Advanced Tools, Developer/API Settings. It starts with pt_.']],
+  Lodgify: [['PMSAPIKey', 'API Key', 'In Lodgify, under Settings, Public API.']],
+  Hostfully: [['PMSAPIKey', 'API Key', 'In Hostfully, on the Agency Settings page.'], ['PMSAccountID', 'Agency UID', 'On the same Agency Settings page.']],
+  Smoobu: [['PMSAPIKey', 'API Key', 'In Smoobu, among the settings for developers, under API Keys.']],
+  StreamlineVRS: [['PMSTokenKey', 'Token Key', 'Given by Streamline for a partner connection: ask your Streamline representative, or look under Third Party Integrations.'], ['PMSTokenSecret', 'Token Secret', 'Given together with the token key.']],
+  Escapia: [['PMSAccountID', 'PMC ID', 'Your Escapia account number, also called the agency ID. Escapia opens an account only to the partners it has approved, through EscapiaNET.']],
+  TrackPMS: [['PMSDomain', 'Track Domain', 'The address you sign in at, such as yourcompany.trackhs.com.'], ['PMSAPIKey', 'Server Key', 'In Track, under Configuration, Company Setup, API Keys: add a server key.'], ['PMSAPISecret', 'Server Secret', 'Shown with the server key when it is made.']],
+  LiveRez: [['PMSAccountID', 'Partner ID', 'Sent by LiveRez when a connection is turned on in its Integration Marketplace.'], ['PMSAPIKey', 'API Key', 'Sent together with the partner ID.']],
+  Barefoot: [['PMSAccountID', 'Company Code', 'Your Barefoot account code. Barefoot gives API access on request: ask your account manager.'], ['PMSUsername', 'API Username', 'Given by Barefoot with the API access.'], ['PMSPassword', 'API Password', 'Given together with the API username.']],
+  Avantio: [['PMSAPIKey', 'API Key', 'Given by Avantio on request: ask Avantio support or your account manager.']],
+  RentalsUnited: [['PMSUsername', 'Username', 'The email you sign in to Rentals United with.'], ['PMSPassword', 'Password', 'The password of that account: the Rentals United API takes nothing else.']],
+  Beds24: [['PMSPersonalToken', 'Long Life Token', 'In Beds24, under Settings, Apps & Integrations, API. A long life token reads only.']],
+  Hostify: [['PMSAPIKey', 'API Key', 'In Hostify, under Settings, API Key.']],
+  Uplisting: [['PMSAPIKey', 'API Key', 'In Uplisting, under Connect, API.']],
+  iGMS: [['PMSPersonalToken', 'Access Token', 'From an application of your own in the iGMS Developer Program, once you have allowed it on your account.']],
+  Tokeet: [['PMSAccountID', 'Account ID', 'In Tokeet, on the Account Info page.'], ['PMSAPIKey', 'API Key', 'On the same page, under API Keys: create one and copy it.']],
+  Cloudbeds: [['PMSAPIKey', 'API Key', 'In Cloudbeds, where API credentials are made: a key for your property.']],
+  Mews: [['PMSClientToken', 'Client Token', 'Names the application that asks. Mews gives it for the integration.'], ['PMSPersonalToken', 'Access Token', 'Names your property. In Mews, on the integration, among your property\'s settings.']],
+  OperaCloud: [['PMSDomain', 'Gateway URL', 'From your environment in the Oracle Hospitality Developer Portal.'], ['PMSAPIKey', 'Application Key', 'From your application in the Developer Portal.'], ['ClientID', 'Client ID', 'From the same environment.'],
+    ['ClientSecret', 'Client Secret', 'Shown with the client ID.'], ['PMSAccountID', 'Enterprise ID', 'From the same environment.'], ['PMSScope', 'Scope', 'The scope shown with the environment.'], ['PMSPropertyID', 'Hotel ID', 'The OPERA Cloud hotel to read.']],
+  eviivo: [['ClientID', 'Client ID', 'Given by eviivo to an approved integration: ask eviivo for API access.'], ['ClientSecret', 'Client Secret', 'Given together with the client ID.']],
+  ResNexus: [['PMSAPIKey', 'API Key', 'Given by ResNexus to an approved integration: ask ResNexus support.']],
+  Zeevou: [['ClientID', 'Client ID', 'In Zeevou, where OAuth credentials for a custom application are made.'], ['ClientSecret', 'Client Secret', 'Shown with the client ID.']] };
+// The same as a model for `model` below: the fields, each under @PMSCredentials, and each PMS's questions as placements
+// that carry the question and where its answer is found.
+const pmsAsks = () => ({ users: PMS_FIELDS.map(([handle, name, cover, bio], i) => ({ handle, name, cover, bio, under: [['PMSCredentials', i + 4]] })),
+  place: Object.entries(PMS_ASKS).flatMap(([pms, asks]) => asks.map(([field, label, where], i) => [pms, field, i + 1, label + '\n' + where])) });
 WANT.push(
   // the app: for members, and for administrators only while it sits under a superpower. Unlink it there to open it to every member
   { handle: 'PMSImporter', name: 'PMS Importer', cover: 'far fa-cloud-arrow-down', by: 'Shervin',
@@ -542,7 +594,9 @@ async function place(pool, { domain, creator, pairs = PLACE, log = () => {} }) {
 // Links of other types, written once (a link the ledger ever held is not written again, so a removal stands).
 // [the user the link is to, the user it is from, the type's born handle, who asked]. Shervin, 7 December: Superhost
 // Management's site leaves Saved, Feed and Apps out of its menu, by blocking them as its own user.
-const LINK = [['saved', 'SuperhostManagement', 'Block', 'Shervin'], ['feed', 'SuperhostManagement', 'Block', 'Shervin'], ['apps', 'SuperhostManagement', 'Block', 'Shervin']];
+// Shervin, 8 December: Talk To Genie's site keeps PMS Importer in its menu, by following it as its own user. What is
+// brought in through PMS Importer there is placed under @TalkToGenieAI (pms.js).
+const LINK = [['saved', 'SuperhostManagement', 'Block', 'Shervin'], ['feed', 'SuperhostManagement', 'Block', 'Shervin'], ['apps', 'SuperhostManagement', 'Block', 'Shervin'], ['PMSImporter', 'TalkToGenieAI', 'Follow', 'Shervin']];
 const TYPES = { Block: 3484679, Follow: 3453406 };
 async function link(pool, { domain, creator, links = LINK, log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
@@ -780,7 +834,7 @@ async function unlist(pool, { domain, creator, lists = UNLIST, log = () => {} })
 }
 
 // The users of a whole model at once (pmsmodel.js: every profile, field and option a PMS import writes into): { users:
-// [{ handle, name, cover, bio, under: [[parent, place]] }], place: [[parent, child, place]] }, a parent or child being a
+// [{ handle, name, cover, bio, under: [[parent, place]] }], place: [[parent, child, place, the link's value]] }, a parent or child being a
 // handle as it was born, or an id. Each is written once, as `by`: a handle the ledger ever held is not written again, and
 // a placement the ledger ever held, even one unlinked since, is not made again. Everything is looked up before the
 // ledger's writer is locked, and nothing is locked when nothing is missing.
@@ -797,7 +851,7 @@ async function model(pool, { domain, creator, by = 'Shervin', spec, log = () => 
   const known = await idsOf(q, [...names]), idOf = r => typeof r === 'number' ? r : known[low(r)] || null;
   const EVER = `SELECT DISTINCT user_in || ':' || user_out AS k FROM mench.chains WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`;
   const everOf = async (run, pairs) => pairs.length ? new Set((await run(EVER, [INCLUDE, [...new Set(pairs.map(x => x[0]))], [...new Set(pairs.map(x => x[1]))]])).map(r => r.k)) : new Set();
-  const placed = (spec.place || []).map(([p, c, num]) => [idOf(p), idOf(c), num, p, c]);
+  const placed = (spec.place || []).map(([p, c, num, value]) => [idOf(p), idOf(c), num, p, c, value]);
   const there = await everOf(q, placed.filter(x => x[0] && x[1]));
   const waiting = placed.filter(x => !(x[0] && x[1] && there.has(x[0] + ':' + x[1])));
   if (!missing.length && !waiting.some(x => x[0] && x[1])) return { users: 0, links: 0 };      // the usual start
@@ -808,7 +862,7 @@ async function model(pool, { domain, creator, by = 'Shervin', spec, log = () => 
     await client.query('SELECT pg_advisory_xact_lock(64167)');
     const have = await heldNow(run), [who] = await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [by]), author = who ? Number(who.id) : creator;
     if (!who) log('the model is written by the site: @' + by + ' was not found');
-    const link = async (parent, child, num) => { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6)`, [domain, author, INCLUDE, parent, child, num ?? null]); links++; };
+    const link = async (parent, child, num, value) => { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7)`, [domain, author, INCLUDE, parent, child, num ?? null, value ?? null]); links++; };
     const later = [];                                        // a parent that is itself written further down the list
     for (const u of spec.users) {
       if (have.has(low(u.handle))) continue;
@@ -817,15 +871,15 @@ async function model(pool, { domain, creator, by = 'Shervin', spec, log = () => 
       for (const [p, num] of u.under || []) { if (idOf(p)) await link(idOf(p), Number(id), num); else later.push([p, Number(id), num, u.handle]); }
     }
     for (const [p, child, num, handle] of later) { if (idOf(p)) await link(idOf(p), child, num); else log('@' + handle + ' was not placed under ' + (typeof p === 'number' ? 'user ' + p : '@' + p) + ': no such user'); }
-    const pairs = placed.map(x => [idOf(x[3]), idOf(x[4]), x[2], x[3], x[4]]), ever = await everOf(run, pairs.filter(x => x[0] && x[1]));
-    for (const [p, c, num, pn, cn] of pairs) {
+    const pairs = placed.map(x => [idOf(x[3]), idOf(x[4]), x[2], x[3], x[4], x[5]]), ever = await everOf(run, pairs.filter(x => x[0] && x[1]));
+    for (const [p, c, num, pn, cn, value] of pairs) {
       if (!p || !c) { log((typeof cn === 'number' ? 'user ' + cn : '@' + cn) + ' was not placed under ' + (typeof pn === 'number' ? 'user ' + pn : '@' + pn) + ': ' + (!p ? 'no such list' : 'no such user')); continue; }
       if (ever.has(p + ':' + c)) continue;
-      await link(p, c, num); ever.add(p + ':' + c);
+      await link(p, c, num, value); ever.add(p + ':' + c);
     }
     await client.query('COMMIT');
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   return { users, links };
 }
 
-module.exports = { ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, seed, place, rename, review, describe, order, arrange, unlist, model };
+module.exports = { ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, PMS_FIELDS, PMS_ASKS, pmsAsks, seed, place, rename, review, describe, order, arrange, unlist, model };
