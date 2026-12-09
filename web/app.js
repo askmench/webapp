@@ -3052,7 +3052,7 @@
   });
 
   /* ---------- writing a post ---------- */
-  const BLANK = () => ({ text: '', hashtag: '', edit: null, tag: '', thread: [], poll: null });
+  const BLANK = () => ({ text: '', hashtag: '', edit: null, tag: '', poll: null });
   let draft = BLANK();                                      // kept while you move around the site, so a half-written post is not lost
   const TRIGGER = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9._]{0,40})$/;
   const sg = { open: false, items: [], at: 0, from: 0, seq: 0, timer: 0 };
@@ -3411,7 +3411,7 @@
       + (draft.reply ? '<p class="reto">' + icon('comment') + ' ' + esc(W('PublicReply')) + ' <a class="tag" href="/' + esc(draft.reply) + '">' + esc(draft.reply) + '</a></p>' : '')
       + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="' + (draft.reply ? esc(W('PublicReply')) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayPostText', "Post text") + '" aria-autocomplete="list" aria-controls="sug">' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div>'
       + (draft.edit ? tagLine() : '')
-      + '<div class="pollin" id="pollin">' + pollIn() + '</div><div class="thr" id="thr">' + threadIn() + '</div>'
+      + '<div class="pollin" id="pollin">' + pollIn() + '</div>'
       + voiceBar()
       + '<div class="upbar" id="upbar" role="status" aria-live="polite" hidden></div><div class="uppre" id="uppre"></div>'
       + '<div class="plan" id="plan" aria-live="polite"></div><p class="err" data-msg role="alert"></p>'
@@ -3422,9 +3422,8 @@
       + voiceBtn('data-voice')
       + '<button type="button" class="ins emob" data-emoji aria-expanded="false" aria-controls="emo" aria-label="' + Hx('SayEmoji', "Emoji") + '" title="' + Hx('SayEmoji', "Emoji") + '">' + icon('face-smile') + '</button>'
       + privBtn('data-private', privOn(draft.text))      // private: a ;@ line for the writer, so the post is sealed and only they (and whoever else it names with ;@) read it
-      // a poll and a thread (Shervin, 8 December): only for a new post, not a reply or an edit
+      // a poll (Shervin, 8 December): only for a new post, not a reply or an edit
       + (draft.edit || draft.reply ? '' : '<button type="button" class="ins" data-pollbtn aria-pressed="' + !!draft.poll + '" aria-label="' + esc(W('Poll')) + '" title="' + esc(W('Poll')) + '">' + pic('Poll', 'square-poll-horizontal') + '</button>'
-        + '<button type="button" class="ins" data-addpost aria-label="' + esc(W('AddToThread')) + '" title="' + esc(W('AddToThread')) + '">' + pic('AddToThread', 'plus') + '</button>'
         // drafts and scheduling (Shervin, 8 December): keep a new post for later, or set the time it is published
         + '<button type="button" class="ins" data-later aria-expanded="false" aria-controls="later" aria-label="' + esc(W('Drafts')) + '" title="' + Hx('SayAnd8uyy', "{} and {}", (esc(W('Drafts'))), (esc(W('SchedulePost')).toLowerCase())) + '">' + pic('Drafts', 'clock') + '<b class="lnum" id="lnum" hidden></b></button>')
       + '<button type="button" class="ins more" data-guide aria-expanded="false" aria-controls="guide" aria-label="' + Hx('SayAllReferencesUsersPostsAndTheMarksThatLinkTh4ejv', "All references: users, posts and the marks that link them") + '" title="' + Hx('SayAllReferencesUsersPostsAndTheMarksThatLinkTh90to', "All references: @ users, # posts and the marks that link them") + '">' + icon('ellipsis-h') + '</button><span class="count" id="count"></span>'
@@ -3434,10 +3433,6 @@
       + (draft.edit ? '' : '<div class="naming" id="naming" hidden>' + tagLine() + '<div class="similar" id="similar"></div></div>')
       + '<div class="emo" id="emo" hidden></div></div></div><div class="guide" id="guide" hidden></div></form>';
   }
-  // The posts that follow the first in a thread: each a box of its own, numbered, removable
-  const threadIn = () => (draft.thread || []).map((t, i) => '<div class="tnext"><span class="tnum">' + (i + 2) + '/' + ((draft.thread || []).length + 1) + '</span>'
-    + '<textarea data-tnext="' + i + '" rows="3" maxlength="20000" placeholder="' + Hx('SayPostOfTheThread3ghu', "Post {} of the thread", (i + 2)) + '" aria-label="' + Hx('SayPostOfTheThread3ghu', "Post {} of the thread", (i + 2)) + '">' + esc(t) + '</textarea>'
-    + '<button type="button" class="ins" data-tdrop="' + i + '" aria-label="' + Hx('SayRemovePost197z', "Remove post {}", (i + 2)) + '" title="' + Hx('SayRemoveThisPost', "Remove this post") + '">' + icon('times') + '</button></div>').join('');
   // A poll's options, under the question: two to ten, one answer or several
   const pollIn = () => !draft.poll ? '' : '<fieldset class="pollset"><legend>' + pic('Poll', 'square-poll-horizontal') + ' ' + esc(W('Poll')) + '</legend>'
     + draft.poll.options.map((o, i) => '<div class="popt"><input data-popt="' + i + '" maxlength="120" value="' + esc(o) + '" placeholder="' + Hx('SayOption2xjr', "Option {}", (i + 1)) + '" aria-label="' + Hx('SayOption2xjr', "Option {}", (i + 1)) + '">'
@@ -3445,30 +3440,19 @@
     + '<div class="pollrow">' + (draft.poll.options.length < 10 ? '<button type="button" class="linkish" data-padd>' + icon('plus') + ' ' + Hx('SayAddAnOption', "Add an option") + '</button>' : '<span></span>')
     + '<label class="pmulti"><input type="checkbox" data-pmulti' + (draft.poll.multi ? ' checked' : '') + '> ' + Hx('SayMoreThanOneAnswer', "More than one answer") + '</label>'
     + '<button type="button" class="linkish" data-poff>' + Hx('SayRemoveThePoll', "Remove the poll") + '</button></div></fieldset>';
-  const redrawIns = () => { const a = $('thr'), b = $('pollin'), pb = document.querySelector('[data-pollbtn]'); if (a) a.innerHTML = threadIn(); if (b) b.innerHTML = pollIn(); if (pb) pb.setAttribute('aria-pressed', String(!!draft.poll)); };
+  const redrawIns = () => { const b = $('pollin'), pb = document.querySelector('[data-pollbtn]'); if (b) b.innerHTML = pollIn(); if (pb) pb.setAttribute('aria-pressed', String(!!draft.poll)); };
   document.addEventListener('input', e => {
     const t = e.target;
-    if (t.dataset && t.dataset.tnext !== undefined) draft.thread[Number(t.dataset.tnext)] = t.value;
-    else if (t.dataset && t.dataset.popt !== undefined && draft.poll) draft.poll.options[Number(t.dataset.popt)] = t.value;
+    if (t.dataset && t.dataset.popt !== undefined && draft.poll) draft.poll.options[Number(t.dataset.popt)] = t.value;
     else if (t.dataset && t.dataset.pmulti !== undefined && draft.poll) draft.poll.multi = t.checked;
   });
   document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.pmulti !== undefined && draft.poll) draft.poll.multi = e.target.checked; });
   document.addEventListener('click', async e => {
-    const b = e.target.closest('[data-addpost], [data-tdrop], [data-pollbtn], [data-padd], [data-pdrop], [data-poff]');
+    const b = e.target.closest('[data-pollbtn], [data-padd], [data-pdrop], [data-poff]');
     if (!b || !b.closest('[data-write]')) return;
     e.preventDefault();
-    if (b.matches('[data-addpost]')) {
-      if (draft.poll) return toast(Tx('SayAPollIsAPostOfItsOwnRemoveThePollToWriteAThr24c0', "A poll is a post of its own: remove the poll to write a thread"));
-      if ((draft.thread || []).length >= 24) return toast(Tx('SayAThreadIs25PostsAtMost88kh', "A thread is 25 posts at most"));
-      draft.thread = [...(draft.thread || []), '']; redrawIns();
-      const boxes = document.querySelectorAll('[data-tnext]'); if (boxes.length) boxes[boxes.length - 1].focus();
-    } else if (b.matches('[data-tdrop]')) {
-      const i = Number(b.dataset.tdrop);
-      if ((draft.thread[i] || '').trim() && !(await sure(Tx('SayRemovePostOfTheThread8yq3', "Remove post {} of the thread?", (i + 2)), Tx('SayRemove', "Remove"), Tx('SayWhatYouWroteInItGoes3kgj', "What you wrote in it goes.")))) return;
-      draft.thread.splice(i, 1); redrawIns();
-    } else if (b.matches('[data-pollbtn]')) {
+    if (b.matches('[data-pollbtn]')) {
       if (draft.poll) { if (draft.poll.options.some(o => o.trim()) && !(await sure(Tx('SayRemoveThePoll6emd', "Remove the poll?"), Tx('SayRemove', "Remove"), Tx('SayItsOptionsGo7nbs', "Its options go.")))) return; draft.poll = null; }
-      else if ((draft.thread || []).length) return toast(Tx('SayAPollIsAPostOfItsOwnRemoveTheOtherPostsOfThe171v', "A poll is a post of its own: remove the other posts of the thread to add one"));
       else draft.poll = { options: ['', ''], multi: false };
       redrawIns(); const first = document.querySelector('[data-popt]'); if (first) first.focus();
     } else if (b.matches('[data-padd]') && draft.poll) { draft.poll.options.push(''); redrawIns(); const all = document.querySelectorAll('[data-popt]'); all[all.length - 1].focus(); }
@@ -3517,7 +3501,7 @@
   const laterNote = d => d.error ? Tx('SayNotPublished2llm', "Not published: {}", d.error) : d.when ? Tx('SayScheduledFor319x', "Scheduled for {}", laterDay(d.when)) : d.late ? Tx('SayWasDueAndWasNotPublished1wkn', "Was due {} and was not published", laterDay(d.late)) : Tx('SaySaved8zmg', "Saved {}", (laterDay(new Date(d.saved).getTime())));
   let laterList = [];
   const laterNow = () => { const f = document.querySelector('[data-write]'), ta = $('ta'), poll = draft.poll && draft.poll.options.some(o => o.trim()) ? draft.poll : null;
-    return { id: draft.saved || undefined, text: ta ? ta.value : draft.text, hashtag: f && f.hashtag ? f.hashtag.value.trim() : draft.hashtag || '', thread: (draft.thread || []).filter(t => t.trim()), options: poll ? poll.options.filter(o => o.trim()) : [], multi: !!(poll && poll.multi) }; };
+    return { id: draft.saved || undefined, text: ta ? ta.value : draft.text, hashtag: f && f.hashtag ? f.hashtag.value.trim() : draft.hashtag || '', options: poll ? poll.options.filter(o => o.trim()) : [], multi: !!(poll && poll.multi) }; };
   function laterDraw() {
     const box = $('later'); if (!box) return;
     const soon = new Date(Date.now() + 3600000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16), least = new Date(Date.now() + 120000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -3525,7 +3509,7 @@
     box.innerHTML = '<div class="lrow"><button type="button" class="btn small line" data-draftsave>' + pic('Drafts', 'clock') + '<span>' + Hx('SaySaveDraft', "Save draft") + '</span></button>'
       + '<span class="lwhen"><input type="datetime-local" class="field" id="lwhen" aria-label="' + Hx('SayWhenToPublish', "When to publish") + '" min="' + least + '" value="' + set + '"><button type="button" class="btn small" data-draftwhen>' + esc(W('SchedulePost')) + '</button></span></div>'
       + '<p class="err" id="lmsg" role="alert"></p>'
-      + (laterList.length ? '<h3>' + esc(W('Drafts')) + ' <b>' + laterList.length + '</b></h3><ul class="llist">' + laterList.map(d => '<li' + (draft.saved === d.id ? ' class="cur"' : '') + '><button type="button" class="lopen" data-draftopen="' + esc(d.id) + '"><b>' + esc(d.text.split('\n')[0].slice(0, 120) || Tx('SayUntitled', "Untitled")) + '</b><small' + (d.error || (d.late && !d.when) ? ' class="bad"' : '') + '>' + esc(laterNote(d)) + (d.thread.length ? ' ' + Hx('SayPosts5tha', "· {} posts", (d.thread.length + 1)) : '') + (d.options && d.options.length ? ' ' + Hx('SayPoll1fop', "· poll") : '') + '</small></button>'
+      + (laterList.length ? '<h3>' + esc(W('Drafts')) + ' <b>' + laterList.length + '</b></h3><ul class="llist">' + laterList.map(d => '<li' + (draft.saved === d.id ? ' class="cur"' : '') + '><button type="button" class="lopen" data-draftopen="' + esc(d.id) + '"><b>' + esc(d.text.split('\n')[0].slice(0, 120) || Tx('SayUntitled', "Untitled")) + '</b><small' + (d.error || (d.late && !d.when) ? ' class="bad"' : '') + '>' + esc(laterNote(d)) + (d.options && d.options.length ? ' ' + Hx('SayPoll1fop', "· poll") : '') + '</small></button>'
         + '<button type="button" class="ins" data-draftdel="' + esc(d.id) + '" aria-label="' + Hx('SayDeleteThisDraft', "Delete this draft") + '" title="' + Hx('SayDelete', "Delete") + '">' + icon('times') + '</button></li>').join('') + '</ul>'
         : '<p class="dim lnone">' + Hx('SayNoDraftsYetADraftIsSealedOnlyYouReadIt0f2v', "No drafts yet. A draft is sealed: only you read it.") + '</p>');
   }
@@ -3552,7 +3536,7 @@
     if (b.matches('[data-draftopen]')) { const d = laterList.find(x => x.id === b.dataset.draftopen); if (!d) return;
       const typed = $('ta') && $('ta').value.trim();
       if (typed && draft.saved !== d.id && !(await sure(Tx('SayOpenThisDraft138m', "Open this draft?"), Tx('SayOpen', "Open"), Tx('SayWhatYouHaveTypedHereIsReplacedByTheDraft999o', "What you have typed here is replaced by the draft.")))) return;
-      draft = { ...BLANK(), text: d.text, hashtag: d.hashtag || '', thread: [...(d.thread || [])], poll: d.options && d.options.length ? { options: [...d.options], multi: !!d.multi } : null, saved: d.id, when: d.when || null };
+      draft = { ...BLANK(), text: d.text, hashtag: d.hashtag || '', poll: d.options && d.options.length ? { options: [...d.options], multi: !!d.multi } : null, saved: d.id, when: d.when || null };
       await composer(); const box = $('later'), btn = document.querySelector('[data-later]'); if (box && d.when) { box.hidden = false; if (btn) btn.setAttribute('aria-expanded', 'true'); laterDraw(); } return; }
     if (b.matches('[data-draftdel]')) { const d = laterList.find(x => x.id === b.dataset.draftdel); if (!d) return;
       if (!(await sure(Tx('SayDeleteThisDraft4t1j', "Delete this draft?"), Tx('SayDelete', "Delete"), (d.when ? Tx('SayItWillNotBePublished4hjb', "It will not be published.") + ' ' : '') + Tx('SayItCannotBeBroughtBack83wt', "It cannot be brought back.")))) return;
@@ -5708,9 +5692,9 @@
     if (!draft.edit && f.dataset.named !== '1') return nameIt(f);      // the first press names the post; the second publishes it
     btn.disabled = true;
     try {
-      const more = draft.edit ? [] : (draft.thread || []).filter(t => t.trim()), options = !draft.edit && draft.poll ? draft.poll.options.filter(o => o.trim()) : null;
+      const options = !draft.edit && draft.poll ? draft.poll.options.filter(o => o.trim()) : null;
       if (options && options.length < 2) { msg.textContent = Tx('SayAPollNeedsTwoOptionsAtLeast', "A poll needs two options at least"); btn.disabled = false; return; }
-      const r = await post('/api/posts', { text: fullText(f.text.value), hashtag: f.hashtag.value.trim(), edit: draft.edit, ...(more.length ? { thread: more } : {}), ...(options ? { options, multi: !!draft.poll.multi } : {}) });
+      const r = await post('/api/posts', { text: fullText(f.text.value), hashtag: f.hashtag.value.trim(), edit: draft.edit, ...(options ? { options, multi: !!draft.poll.multi } : {}) });
       if (!r.ok) { msg.textContent = r.error || Tx('SayThatWasNotPublished', "That was not published"); btn.disabled = false; return; }
       if (draft.saved) post('/api/drafts', { id: draft.saved, remove: true }).catch(() => {});      // it was a draft: published, it leaves the drafts
       const saved = !!draft.edit, replied = draft.reply, was = draft.tag || '', win = $('wr'); draft = BLANK();

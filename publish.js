@@ -220,7 +220,7 @@ const isLimited = parsed => !!sealer && parsed.refs.some(r => !r.creates && r.as
 
 /* ---------- publishing: one post chain, one link chain for every reference ---------- */
 // One post, written inside a transaction already open (run is its connection, the writer lock already taken), so a
-// thread of posts and a poll's options go onto the ledger together or not at all. Names are read through the same
+// poll and its options go onto the ledger together or not at all. Names are read through the same
 // connection, so a post written a moment before in this transaction is found when the next one references it.
 async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi }) {
   text = clean(text);
@@ -301,33 +301,16 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     return { id: post, hashtag: tag, chains: written, sealed: sealed || undefined, created: [...made.values()].map(m => m.hashtag), language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined };
   }
 }
-// A post, or a thread of them (Shervin, 8 December: several posts written at once). The posts of a thread are written
-// last first, each leading on to the next with its hashtag on a line of its own, and the first references @start, so
-// readers walk through them one at a time. All of it in one transaction.
-async function publish(pool, q, { site, me, text, hashtag, edit, language, options, multi, thread }) {
-  const rest = (Array.isArray(thread) ? thread : []).map(x => clean(String(x || ''))).filter(x => x.trim());
-  if (rest.length > 24) throw new Say('A thread is 25 posts at most');
-  if (rest.length && edit) throw new Say('A thread is written as new posts');
-  if (rest.length && Array.isArray(options) && options.length) throw new Say('A poll is a post of its own: publish it apart from the thread');
+// A post, written in one transaction. (For a day, 8 December, several posts could be written here at once as a thread;
+// Shervin retired that on 9 December: posts are joined by referencing each other with hashtags, as the protocol has it.)
+async function publish(pool, q, { site, me, text, hashtag, edit, language, options, multi }) {
   const client = await pool.connect();
   const run = async (sql, args) => (await client.query(sql, args)).rows;
   try {
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock(64167)');                       // the ledger's writer lock, taken first so the checks stay true
-    let next = null, chains = 0;
-    const done = [];
-    for (let i = rest.length - 1; i >= 0; i--) {
-      const d = await writeOne(run, { site, me, text: rest[i].replace(/\s+$/, '') + (next ? '\n#' + next : ''), language });
-      done.unshift(d.hashtag); next = d.hashtag; chains += d.chains;
-    }
-    let head = clean(String(text || ''));
-    if (next) {
-      const [st] = await run(`SELECT handle FROM mench.users WHERE id = 4235`);      // @start: the walk begins here
-      head = head.replace(/\s+$/, '') + (st && !new RegExp('(^|\\s)@' + st.handle + '(?![A-Za-z0-9])', 'i').test(head) ? '\n@' + st.handle : '') + '\n#' + next;
-    }
-    const out = await writeOne(run, { site, me, text: head, hashtag, edit, language, options, multi });
+    const out = await writeOne(run, { site, me, text: clean(String(text || '')), hashtag, edit, language, options, multi });
     await client.query('COMMIT');
-    if (done.length) { out.thread = done; out.chains += chains; }
     return out;
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});

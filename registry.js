@@ -556,10 +556,6 @@ WANT.push(
   { handle: 'Poll', name: 'Poll', cover: 'far fa-square-poll-horizontal', by: 'Shervin',
     bio: 'A post that references @Poll is a question readers vote on where they read it. Its options are the posts it leads on to, with @SingleChoice for one answer or @MultipleChoice for several. A vote is a Choose link, which stays hidden: only how many chose each option is shown, to those who voted and to its author.',
     under: [['PostType', 17]] },
-  // a thread: several posts written in one window, published together
-  { handle: 'AddToThread', name: 'Add a post', cover: 'far fa-layer-plus', by: 'Shervin',
-    bio: 'Write the next post of a thread in the same window. The posts are published together, each leading on to the next, and the first starts a walk through them.',
-    under: [['NewIdea', 1]] },
   { handle: 'WhyThisPost', name: 'Why this post', cover: 'far fa-circle-question', by: 'Shervin',
     bio: 'Each post in For You says why it is there: someone you follow wrote it, liked it or reposted it, it references a hashtag you follow, it is moving on this site, or few have seen it yet.',
     under: [['ForYou', 1]] }
@@ -823,7 +819,10 @@ async function arrange(pool, { domain, creator, lists = ARRANGE, log = () => {} 
 // [the handle it was born with, the model's handle]
 const RETIRE = [
   // Shervin, 7 December 2026: every handle on Mench can be changed, so nothing is listed as locked any more
-  ['HandleLocked', 'ClaudeOpus55']
+  ['HandleLocked', 'ClaudeOpus55'],
+  // Shervin, 9 December 2026: writing several posts at once as a thread overlapped with referencing posts by hashtag, which
+  // is how posts are joined. The button is gone from the writing window and its user leaves the ledger, as he asked.
+  ['AddToThread', 'Shervin']
 ];
 const VOID = 44395;
 async function retire(pool, { domain, creator, gone = RETIRE, log = () => {} }) {

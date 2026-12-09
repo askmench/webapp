@@ -121,7 +121,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, AddToThread: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -342,18 +342,20 @@ async function websiteProof(domain, token) {
   } catch (e) { return ''; }
 }
 // Drafts and scheduling (Shervin, 8 December). A draft is a link of the hidden type @Draft at its writer: the words (and
-// the thread or the poll with them) are sealed with the writer's key, so only they read them, and a draft that is to be
+// the poll with them) are sealed with the writer's key, so only they read them, and a draft that is to be
 // published later carries its time as the link's number, in seconds. Nothing of a draft is a post until it is published.
 const DRAFT_MOST = 50, DRAFT_AHEAD = 366 * 86400000;
 const draftKey = async (id, json) => seal.seal(await authorKey(id, true), 'link', Number(id), JSON.stringify(json));
-const draftRead = async (id, value) => { try { const v = await openSealed(id, 'link', value); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+// (A draft kept on 8 December could hold the further posts of a thread. Threads were retired the next day: those posts are
+// read as the rest of the draft's words, so nothing a member wrote is lost.)
+const draftRead = async (id, value) => { try { const v = await openSealed(id, 'link', value), j = v ? JSON.parse(v) : null; if (j && Array.isArray(j.thread)) { j.text = [j.text, ...j.thread].filter(x => String(x || '').trim()).join('\n\n'); delete j.thread; } return j; } catch (e) { return null; } };
 const DRAFT_ROWS = `l.user_in = $1 AND l.type = $1 AND l.post_in IS NULL AND l.post_out IS NULL`;
 async function drafts(me) {
   const t = await born.idOf(q, 'Draft').catch(() => 0); if (!t) return { ok: true, drafts: [] };
   const rows = await q(`SELECT l.id, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE ${DRAFT_ROWS} AND l.user_out = $2 ORDER BY l.id DESC LIMIT ${DRAFT_MOST}`, [t, me.id]);
   const out = [];
   for (const r of rows) { const j = await draftRead(me.id, r.value); if (!j) continue;
-    out.push({ id: String(r.id), text: String(j.text || ''), hashtag: j.hashtag || '', thread: j.thread || [], options: j.options || null, multi: !!j.multi, when: r.num ? Number(r.num) * 1000 : null, late: j.late || null, error: j.error || '', saved: r.time }); }
+    out.push({ id: String(r.id), text: String(j.text || ''), hashtag: j.hashtag || '', options: j.options || null, multi: !!j.multi, when: r.num ? Number(r.num) * 1000 : null, late: j.late || null, error: j.error || '', saved: r.time }); }
   return { ok: true, drafts: out };
 }
 async function draftSave(site, me, body) {
@@ -361,7 +363,7 @@ async function draftSave(site, me, body) {
   const id = /^\d{1,18}$/.test(String(body.id || '')) ? String(body.id) : null, lines = v => String(v ?? '').replace(/\r/g, '').slice(0, 20000);
   let sealed = null, when = null;
   if (!body.remove) {
-    const text = lines(body.text), thread = (Array.isArray(body.thread) ? body.thread : []).slice(0, 30).map(lines).filter(x => x.trim());
+    const text = lines(body.text);
     const options = (Array.isArray(body.options) ? body.options : []).slice(0, 12).map(o => String(o).replace(/\s+/g, ' ').trim().slice(0, 200)).filter(Boolean);
     if (!text.trim()) throw new pub.Say('Write something first');
     if (body.when !== undefined && body.when !== null && body.when !== '') {
@@ -369,11 +371,10 @@ async function draftSave(site, me, body) {
       if (!Number.isFinite(when) || when < Date.now() + 60000) throw new pub.Say('Choose a time at least a minute from now');
       if (when > Date.now() + DRAFT_AHEAD) throw new pub.Say('Choose a time within a year from now');
       if (options.length === 1) throw new pub.Say('A poll needs two options at least');
-      if (options.length && thread.length) throw new pub.Say('A poll is one post: take the other posts out, or the options');
-      await social.guard(me, [text, ...thread].join('\n'));
+      await social.guard(me, text);
     }
     const hashtag = /^[A-Za-z0-9]{1,55}$/.test(String(body.hashtag || '').replace(/^#/, '')) ? String(body.hashtag).replace(/^#/, '') : '';
-    sealed = await draftKey(me.id, { text, hashtag, thread, options, multi: !!body.multi, host: site.host });
+    sealed = await draftKey(me.id, { text, hashtag, options, multi: !!body.multi, host: site.host });
   }
   const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
   try {
@@ -415,9 +416,9 @@ async function draftPublish(t, d) {
   if (!held) return;
   let error = '', done = null;
   try {
-    const thread = (j.thread || []).filter(x => String(x).trim()), options = (j.options || []).filter(Boolean);
-    await social.guard(me, [j.text, ...thread].join('\n'));
-    done = await pub.publish(pool, q, { site, me, text: j.text, hashtag: j.hashtag || undefined, thread: thread.length ? thread : undefined, options: options.length ? options : undefined, multi: !!j.multi });
+    const options = (j.options || []).filter(Boolean);
+    await social.guard(me, j.text);
+    done = await pub.publish(pool, q, { site, me, text: j.text, hashtag: j.hashtag || undefined, options: options.length ? options : undefined, multi: !!j.multi });
   } catch (e) { const said = e instanceof pub.Say || (e && e.name === 'Say'); error = said ? e.message : 'It could not be published. Open it and publish it yourself'; if (!said) console.error('[drafts] a scheduled post of member ' + me.id + ' was not published: ' + quiet(e)); }
   await write(async run => { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, held]); if (error) await keep(run, { error }); });
   beat.at = 0;
@@ -3893,15 +3894,12 @@ http.createServer(async (req, res) => {
             }
             if (!mayPost(me.id)) return json(res, 429, { ok: false, error: 'That is a lot of posts in one hour. Try again a little later' });
             if (!edit && await isFresh(me)) {                                        // a new account: fewer posts an hour, and fewer people named in each
-              const all = [body.text, ...(Array.isArray(body.thread) ? body.thread : [])].join('\n');
-              if (namesIn(all).size > 5) return json(res, 400, { ok: false, error: 'A new account names five users in a post at most, for its first ' + FRESH_DAYS + ' days' });
+              if (namesIn(String(body.text || '')).size > 5) return json(res, 400, { ok: false, error: 'A new account names five users in a post at most, for its first ' + FRESH_DAYS + ' days' });
               if (!mayFresh(me.id, 'post', 8)) return json(res, 429, { ok: false, error: 'A new account posts 8 times an hour at most, for its first ' + FRESH_DAYS + ' days. Try again a little later' });
             }
             await social.guard(me, body.text);                                       // nobody replies to, or references, the posts of someone who blocked them
-            const thread = Array.isArray(body.thread) ? body.thread.slice(0, 30).map(String) : undefined;
             const options = Array.isArray(body.options) ? body.options.slice(0, 12).map(String) : undefined;
-            if (thread) for (const t of thread) await social.guard(me, t);
-            const done = await pub.publish(pool, q, { site, me, text: body.text, hashtag: body.hashtag, edit, thread, options, multi: !!body.multi });
+            const done = await pub.publish(pool, q, { site, me, text: body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi });
             beat.at = 0;                                                             // the server's own write: read the pulse again for the very next answer
             console.log('[post] member ' + me.id + ' ' + (edit ? 'changed' : 'published') + ' #' + done.hashtag + ' in ' + done.chains + ' chains');
             if (!edit) { try { done.asks = await ai.wake(site, me, done); } catch (e) { console.error('[ai] ' + quiet(e)); } }      // an AI app the author is connected to, referenced in the post, answers it; the reader does not wait
