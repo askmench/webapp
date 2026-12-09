@@ -20,6 +20,7 @@
 // names the member who asked with an "Admin User" link, so they can read what was answered for them. The key is used
 // for nothing else, is never sent to a browser, and is never logged.
 'use strict';
+const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const { BORN, idsOf } = require('./born');                      // users this file knows by name are found by the handles they were born with
 
 const ASKED = 'asked, with their own key';                  // what the line that names the asker says, on every post of an answer
@@ -131,8 +132,8 @@ const openaiLike = (who, env, url, keep, order, tokens, draws, films) => ({
   },
   // one picture: { bytes, model, used } (used: the tokens, from a model priced by the token) or { error }
   async draw(key, prompt, model) {
-    if (!draws) return { error: who + ' does not make pictures here' };
-    if (!model) return { error: 'Your ' + who + ' key offers no model that makes pictures' };
+    if (!draws) return { error: Sx('SayDoesNotMakePicturesHere033w', "{} does not make pictures here", who) };
+    if (!model) return { error: Sx('SayYourKeyOffersNoModelThatMakesPictures3tf0', "Your {} key offers no model that makes pictures", who) };
     const body = { model, prompt: String(prompt).slice(0, 3000), n: 1, ...(/^dall-e|^grok/.test(model) ? { response_format: 'b64_json' } : {}) };
     const r = await call(base(env, url) + '/images/generations', { method: 'POST', ms: 240000, headers: { authorization: 'Bearer ' + key }, body });
     const one = r.status === 200 && r.data && Array.isArray(r.data.data) ? r.data.data[0] : null, bytes = await bytesOf(one && { b64: one.b64_json, url: one.url });
@@ -141,8 +142,8 @@ const openaiLike = (who, env, url, keep, order, tokens, draws, films) => ({
   },
   // one video (xAI): asked for, then waited on, up to ten minutes. { bytes, model, seconds } or { error }
   async film(key, prompt, model, seconds) {
-    if (!films) return { error: who + ' does not make video here' };
-    if (!model) return { error: 'Your ' + who + ' key offers no model that makes video' };
+    if (!films) return { error: Sx('SayDoesNotMakeVideoHere8tgv', "{} does not make video here", who) };
+    if (!model) return { error: Sx('SayYourKeyOffersNoModelThatMakesVideo9wf9', "Your {} key offers no model that makes video", who) };
     const auth = { authorization: 'Bearer ' + key }, want = clip(seconds);
     const r = await call(base(env, url) + '/videos/generations', { method: 'POST', ms: 60000, headers: auth, body: { model, prompt: String(prompt).slice(0, 3000), duration: want, aspect_ratio: '16:9', resolution: '720p' } });
     const id = r.status === 200 && r.data ? String(r.data.request_id || r.data.id || '') : '';
@@ -153,12 +154,12 @@ const openaiLike = (who, env, url, keep, order, tokens, draws, films) => ({
       const st = g.status === 200 && g.data ? String(g.data.status || '') : g.status === 202 ? 'pending' : 'failed';
       if (st === 'done' || (g.data && g.data.video && g.data.video.url)) {
         const v = (g.data && g.data.video) || {}, at = String(v.url || ''), bytes = /^https:\/\//.test(at) || at.startsWith(base(env, url) + '/') ? await fetchBig(at) : null;      // its own address, or (in a test) the stand-in's
-        if (!bytes) return { error: 'The video was made but could not be fetched from ' + who };
+        if (!bytes) return { error: Sx('SayTheVideoWasMadeButCouldNotBeFetchedFrom0weg', "The video was made but could not be fetched from {}", who) };
         return { bytes, model, seconds: N(v.duration) > 0 ? N(v.duration) : (await secondsOf(bytes)) || want };
       }
-      if (st === 'failed' || st === 'expired' || g.status === 401 || g.status === 403 || g.status === 404) return { error: who + ' could not make the video' };
+      if (st === 'failed' || st === 'expired' || g.status === 401 || g.status === 403 || g.status === 404) return { error: Sx('SayCouldNotMakeTheVideo7kib', "{} could not make the video", who) };
     }
-    return { error: who + ' took too long to make the video' };
+    return { error: Sx('SayTookTooLongToMakeTheVideo502k', "{} took too long to make the video", who) };
   },
   async models(key) {
     const r = await call(base(env, url) + '/models', { headers: { authorization: 'Bearer ' + key } });
@@ -220,7 +221,7 @@ const SERVICES = {
     },
     async draw(key, prompt, model) {
       const root = base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta');
-      if (!model) return { error: 'Your Google key offers no model that makes pictures' };
+      if (!model) return { error: Sx('SayYourGoogleKeyOffersNoModelThatMakesPictures0o0e', "Your Google key offers no model that makes pictures") };
       const r = await call(root + '/models/' + encodeURIComponent(model) + ':generateContent', { method: 'POST', ms: 240000, headers: { 'x-goog-api-key': key },
         body: { contents: [{ role: 'user', parts: [{ text: String(prompt).slice(0, 3000) }] }], generationConfig: { responseModalities: ['IMAGE'] } } });
       const parts = r.status === 200 && r.data && r.data.candidates && r.data.candidates[0] && r.data.candidates[0].content ? r.data.candidates[0].content.parts || [] : [];
@@ -231,7 +232,7 @@ const SERVICES = {
     // as its bytes or as a file in Google's store that is fetched once it is ready. { bytes, model, seconds } or { error }
     async film(key, prompt, model, seconds) {
       const root = base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta'), auth = { 'x-goog-api-key': key }, want = clip(seconds);
-      if (!model) return { error: 'Your Google key offers no model that makes video' };
+      if (!model) return { error: Sx('SayYourGoogleKeyOffersNoModelThatMakesVideo2kcg', "Your Google key offers no model that makes video") };
       const r = await call(root + '/interactions', { method: 'POST', ms: 600000, headers: auth,
         body: { model, input: String(prompt).slice(0, 3000) + '\n\nLength: about ' + want + ' seconds.', response_format: { type: 'video', aspect_ratio: '16:9', resolution: '720p' } } });
       const steps = r.status === 200 && r.data ? (Array.isArray(r.data.steps) ? r.data.steps : Array.isArray(r.data.outputs) ? [{ type: 'model_output', content: r.data.outputs }] : []) : [];
@@ -247,7 +248,7 @@ const SERVICES = {
           await wait(3000);
         }
       }
-      if (!bytes) return { error: 'The video was made but could not be fetched from Google' };
+      if (!bytes) return { error: Sx('SayTheVideoWasMadeButCouldNotBeFetchedFromGoogl77nq', "The video was made but could not be fetched from Google") };
       const said = N(out.duration_seconds || out.duration || (out.video_metadata && out.video_metadata.duration_seconds));
       return { bytes, model, seconds: said > 0 ? said : (await secondsOf(bytes)) || want };
     },
@@ -372,7 +373,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     return out;
   }
   async function stateOf(me, userId) { const app = (await apps()).find(a => a.id === N(userId)); return app ? state(me, app) : null; }
-  const appFor = async name => { const h = String(name || '').replace(/^@/, '').toLowerCase(); const app = (await apps()).find(a => a.handle.toLowerCase() === h); if (!app) throw new Say('That is not one of the AI apps'); return app; };
+  const appFor = async name => { const h = String(name || '').replace(/^@/, '').toLowerCase(); const app = (await apps()).find(a => a.handle.toLowerCase() === h); if (!app) throw new Say(Sx('SayThatIsNotOneOfTheAIApps3n4y', "That is not one of the AI apps")); return app; };
 
   async function write(work) {
     const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
@@ -390,15 +391,15 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
 
   // Connect: try the key with the service, and only when it is accepted keep it, sealed, on the member's Follow link.
   async function connect(site, me, body) {
-    if (!me) throw new Refuse('Sign in first');
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const app = await appFor(body.app);
-    if (!app.service) throw new Say('@' + app.handle + ' cannot be connected yet');
+    if (!app.service) throw new Say(Sx('SayCannotBeConnectedYet2t1g', "@{} cannot be connected yet", app.handle));
     const key = String(body.key || '').trim();
-    if (key.length < 12 || key.length > 400 || /\s/.test(key)) throw new Say('That does not look like an API key');
-    if (!within(tries, me.id, 12)) throw new Say('That is a lot of keys in one hour. Try again a little later');
+    if (key.length < 12 || key.length > 400 || /\s/.test(key)) throw new Say(Sx('SayThatDoesNotLookLikeAnAPIKey0i93', "That does not look like an API key"));
+    if (!within(tries, me.id, 12)) throw new Say(Sx('SayThatIsALotOfKeysInOneHourTryAgainALittleLate4lsj', "That is a lot of keys in one hour. Try again a little later"));
     const got = await app.service.models(key);
     if (got.error) throw new Say(got.error);
-    if (!got.models.length) throw new Say(app.service.who + ' accepted the key but offers it no model that answers in text');
+    if (!got.models.length) throw new Say(Sx('SayAcceptedTheKeyButOffersItNoModelThatAnswersI11c5', "{} accepted the key but offers it no model that answers in text", app.service.who));
     offers.set(me.id + ':' + app.id, { at: Date.now(), key, models: got.models });
     const top = (await versions(app)).find(v => has(got.models, v.model));                 // what the app alone answers with: its latest version this key can use
     const model = got.models.includes(String(body.model || '')) ? String(body.model) : top ? top.model : got.first;
@@ -409,9 +410,9 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
   }
   // The models the member's stored key can use, for choosing another.
   async function models(me, name) {
-    if (!me) throw new Refuse('Sign in first');
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const app = await appFor(name), h = app.service ? await held(q, me, app.id) : null;
-    if (!h) throw new Say('@' + app.handle + ' is not connected');
+    if (!h) throw new Say(Sx('SayIsNotConnected3uws', "@{} is not connected", app.handle));
     const got = await app.service.models(h.key);
     if (got.error) throw new Say(got.error);
     offers.set(me.id + ':' + app.id, { at: Date.now(), key: h.key, models: got.models });
@@ -419,19 +420,19 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     return { ok: true, app: app.handle, model: top ? top.model : h.model, latest: top ? top.handle : undefined, versions: vs, models: got.models.slice(0, 60) };
   }
   async function setModel(site, me, body) {
-    if (!me) throw new Refuse('Sign in first');
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const app = await appFor(body.app), h = app.service ? await held(q, me, app.id) : null;
-    if (!h) throw new Say('@' + app.handle + ' is not connected');
+    if (!h) throw new Say(Sx('SayIsNotConnected3uws', "@{} is not connected", app.handle));
     const got = await app.service.models(h.key);
     if (got.error) throw new Say(got.error);
     const model = String(body.model || '');
-    if (!got.models.includes(model)) throw new Say(app.service.who + ' does not offer that model to your key');
+    if (!got.models.includes(model)) throw new Say(Sx('SayDoesNotOfferThatModelToYourKey4r9y', "{} does not offer that model to your key", app.service.who));
     if (model !== h.model) await relink(site, me, app.id, await sealed(me, app.id, h.key, model));
     return { ok: true, app: app.handle, connected: true, model };
   }
   // Remove the connection: the key leaves the ledger's live links and the follow stays, plain.
   async function disconnect(site, me, body) {
-    if (!me) throw new Refuse('Sign in first');
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const app = await appFor(body.app);
     if (!(await follows(q, me, app.id)).some(r => seal.isSealed(r.value))) return { ok: true, app: app.handle, connected: false };
     await relink(site, me, app.id, null);
@@ -567,7 +568,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       const agent = all.find(a => a.makes === kind && refs.includes(a.id)); if (!agent) continue;
       let any = false;
       for (const a of all) if (a.service && (kind === 'video' ? a.service.films : a.service.draws)) { const h = await held(q, me, a.id); if (h) { makers.push({ app: a, h, kind, agent }); any = true; } }
-      last.set(me.id + ':' + agent.id, any ? { ok: true, at: Date.now(), post: p.hashtag } : { ok: false, at: Date.now(), error: 'None of the AI apps you have connected makes ' + (kind === 'video' ? 'video' : 'pictures') });
+      last.set(me.id + ':' + agent.id, any ? { ok: true, at: Date.now(), post: p.hashtag } : { ok: false, at: Date.now(), error: kind === 'video' ? Sx('SayNoneOfTheAIAppsYouHaveConnectedMakesVideo3hu0', "None of the AI apps you have connected makes video") : Sx('SayNoneOfTheAIAppsYouHaveConnectedMakesPictures3m20', "None of the AI apps you have connected makes pictures") });
     }
     const ready = [];
     for (const [appId, asks] of want) {
@@ -577,7 +578,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       for (const m of asks) {
         if (m === LATEST) list.add(await latest(me, app, h));
         else if (m === EACH) { const vs = (await versions(app)).map(v => v.model).filter(x => !can || has(can, x)); (vs.length ? vs : [await latest(me, app, h)]).forEach(x => list.add(x)); }
-        else if (can && !has(can, m)) last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: 'Your ' + app.service.who + ' key cannot use ' + m + ', so it was not asked' });
+        else if (can && !has(can, m)) last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: Sx('SayYourKeyCannotUseSoItWasNotAsked6895', "Your {} key cannot use {}, so it was not asked", app.service.who, m) });
         else list.add(m);
       }
       for (const model of list) ready.push({ app, h: { key: h.key, model } });
@@ -589,16 +590,16 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       WHERE l.post_in = $1 AND l.type = ANY($2) ORDER BY l.id`, [p.id, LIMITS]);
     const keep = limits.map(l => { const mark = m.mark(N(l.type)), name = l.handle || l.hashtag; return mark && name && mark.endsWith(l.handle ? '@' : '#') ? mark + name + (l.value && !seal.isSealed(l.value) ? ' ' + String(l.value).replace(/\s+/g, ' ').slice(0, 400) : '') : null; });
     if (keep.includes(null) || (keep.length && !m.mark(GRANT))) {     // a limit this code cannot write again is not dropped: nothing is answered rather than more than the post allows
-      for (const r of [...ready, ...makers]) last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: 'This post carries a limit an answer could not keep, so nothing was asked' });
+      for (const r of [...ready, ...makers]) last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayThisPostCarriesALimitAnAnswerCouldNotKeepSoN85ri', "This post carries a limit an answer could not keep, so nothing was asked") });
       return [];
     }
     for (const r of ready) {
-      if (!within(asked, me.id, 60)) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: 'That is a lot of questions in one hour. Try again a little later' }); continue; }
-      answer(site, me, p, r.app, r.h, { m, keep }).catch(e => { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: 'The answer could not be written' }); log('[ai] answering #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
+      if (!within(asked, me.id, 60)) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later") }); continue; }
+      answer(site, me, p, r.app, r.h, { m, keep }).catch(e => { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayTheAnswerCouldNotBeWritten', "The answer could not be written") }); log('[ai] answering #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
     }
     for (const r of makers) {
-      if (!within(asked, me.id, 60)) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: 'That is a lot of questions in one hour. Try again a little later' }); continue; }
-      make(site, me, p, r.app, r.h, r.kind, { m, keep, agent: r.agent }).catch(e => { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: 'The ' + (r.kind === 'video' ? 'video' : 'picture') + ' could not be written' }); log('[ai] making a ' + r.kind + ' for #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
+      if (!within(asked, me.id, 60)) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later") }); continue; }
+      make(site, me, p, r.app, r.h, r.kind, { m, keep, agent: r.agent }).catch(e => { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: r.kind === 'video' ? Sx('SayTheVideoCouldNotBeWritten', "The video could not be written") : Sx('SayThePictureCouldNotBeWritten', "The picture could not be written") }); log('[ai] making a ' + r.kind + ' for #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
     }
     return [...new Set([...ready, ...makers].map(r => r.app.handle))];
   }
@@ -682,7 +683,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
   // `range`: { from, to, tz } (ranges.js). The answers written from one instant up to another, either left open, and the
   // time zone whose days and months they are counted by. Without one: everything, by the days of UTC.
   async function spent(me, range = {}) {
-    if (!me) throw new Refuse('Sign in first');
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const f = await fields(), all = await apps(), zero = () => ({ answers: 0, input: 0, output: 0, images: 0, seconds: 0, priced: 0, cost: {} });
     if (!f.input || !f.output) return { ok: true, apps: [], months: [], days: [], total: zero(), currencies: [] };
     const rows = await q(`WITH versions AS (SELECT lu.user_out AS id, lv.user_in AS app FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out AND ${BORN('v')} LIKE '%versions'
@@ -833,7 +834,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     const got = await app.service.ask(h.key, h.model, rules(app, h.model, me, m), [{ text: question }, ...shown.parts]);
     if (got.error) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: got.error }); log('[ai] @' + app.handle + ' did not answer #' + p.hashtag + ' for member ' + me.id); return; }
     const plan = planOf(got.text);
-    if (!plan.title && !plan.summary) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: app.service.who + ' sent back an empty answer' }); return; }
+    if (!plan.title && !plan.summary) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: Sx('SaySentBackAnEmptyAnswer6ylp', "{} sent back an empty answer", app.service.who) }); return; }
 
     // what the answer may point to: the users and posts it was shown, and those that are open to everyone
     // (the users an answer is measured by are the platform's to reference, not the AI's: in its own words they stay words)
@@ -853,7 +854,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       const base = pub.intentTag(head + '\n' + body, head).base;
       for (let turn = 0; ; turn++) {
         try { return await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text: full, hashtag: limited ? undefined : await pub.freeTag(q, base), language: plan.language || undefined }); }      // a limited answer is named at random, as a limited post is: a hashtag made from its title would tell what was asked      // its language is referenced when it is not English
-        catch (e) { if (!(e instanceof Say) || !/ is taken\b/.test(e.message) || turn >= 5) throw e; }
+        catch (e) { if (!(e instanceof Say) || !e.taken || turn >= 5) throw e; }
       }
     };
     // The pictures and video it asked for: made with the member's own key by the service's own models (the first on the
@@ -882,11 +883,11 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     const results = await Promise.all(go.map(async x => {
       let r = null;
       try { r = x.kind === 'video' ? await app.service.film(h.key, x.prompt, x.model, x.seconds) : await app.service.draw(h.key, x.prompt, x.model); } catch (e) { r = null; }
-      if (!r || !r.bytes) return { ...x, error: (r && r.error) || 'The ' + (x.kind === 'video' ? 'video' : 'picture') + ' could not be made' };
+      if (!r || !r.bytes) return { ...x, error: (r && r.error) || (x.kind === 'video' ? Sx('SayTheVideoCouldNotBeMade', "The video could not be made") : Sx('SayThePictureCouldNotBeMade', "The picture could not be made")) };
       // what it cost is counted once it is made, kept or not: the member's key paid for it
       const use = x.kind === 'video' ? { seconds: Math.round(N(r.seconds) * 10) / 10 } : r.used ? { ...r.used, images: 1 } : { images: 1 };
       spentOn.push({ kind: x.kind, use, price: r.model === x.model ? x.price : null });
-      try { return { ...x, file: await keepFile(site, by, r.bytes, limited) }; } catch (e) { return { ...x, error: 'The ' + (x.kind === 'video' ? 'video' : 'picture') + ' was made but could not be kept' }; }
+      try { return { ...x, file: await keepFile(site, by, r.bytes, limited) }; } catch (e) { return { ...x, error: x.kind === 'video' ? Sx('SayTheVideoWasMadeButCouldNotBeKept', "The video was made but could not be kept") : Sx('SayThePictureWasMadeButCouldNotBeKept', "The picture was made but could not be kept") }; }
     }));
     for (const x of results) {
       if (!x.file) { missed.push(x.error); log('[ai] a ' + x.kind + ' for an answer to #' + p.hashtag + ' was not made: ' + x.error); continue; }
@@ -921,20 +922,20 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     const fail = error => { last.set(k, { ok: false, at: Date.now(), error }); log('[ai] @' + app.handle + ' made no ' + what + ' for #' + p.hashtag + ', asked by member ' + me.id + ': ' + error); };
     const names = await pub.lookup(q, [p.body], []);
     const words = pub.named(String(p.body || ''), names).replace(new RegExp('[^\\sA-Za-z0-9@#]{0,3}@' + agent.handle + '(?![A-Za-z0-9])', 'gi'), ' ').split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(l => l && !/^(?:[^\sA-Za-z0-9@#]{0,3}[@#][A-Za-z0-9]+\s*)+$/.test(l)).join('\n').slice(0, 3000).trim();
-    if (!words) return fail('Say in the post what the ' + what + ' should show');
+    if (!words) return fail(kind === 'video' ? Sx('SaySayInThePostWhatTheVideoShouldShow', "Say in the post what the video should show") : Sx('SaySayInThePostWhatThePictureShouldShow', "Say in the post what the picture should show"));
     const tree = await treeOf(me, p, limited), prompt = (tree.text ? words.slice(0, 1500) + '\n\nFor context, ' + tree.text.replace(/^The whole tree this post starts/, 'the whole tree this post starts') : words).slice(0, 3000);      // the tree it starts goes with it, as far as a model that makes pictures takes words
-    if (!keepFile) return fail(app.service.who + ' does not make ' + (kind === 'video' ? 'video' : 'pictures') + ' here');
+    if (!keepFile) return fail(kind === 'video' ? Sx('SayDoesNotMakeVideoHere8tgv', "{} does not make video here", app.service.who) : Sx('SayDoesNotMakePicturesHere033w', "{} does not make pictures here", app.service.who));
     const list = await mediaOf(app, kind);
     let model = ''; try { model = await app.service.pickMedia(h.key, kind, list.map(v => v.model)); } catch (e) { model = ''; }
-    if (!model) return fail('Your ' + app.service.who + ' key offers no model that makes ' + (kind === 'video' ? 'video' : 'pictures'));
+    if (!model) return fail(kind === 'video' ? Sx('SayYourKeyOffersNoModelThatMakesVideo9wf9', "Your {} key offers no model that makes video", app.service.who) : Sx('SayYourKeyOffersNoModelThatMakesPictures3tf0', "Your {} key offers no model that makes pictures", app.service.who));
     const user = list.find(v => v.model === model) || null, f = await fields(), price = user ? await priceOf(f, user.id) : null;
     let r = null; try { r = kind === 'video' ? await app.service.film(h.key, prompt, model) : await app.service.draw(h.key, prompt, model); } catch (e) { r = null; }
-    if (!r || !r.bytes) return fail((r && r.error) || 'The ' + what + ' could not be made');
+    if (!r || !r.bytes) return fail((r && r.error) || (kind === 'video' ? Sx('SayTheVideoCouldNotBeMade', "The video could not be made") : Sx('SayThePictureCouldNotBeMade', "The picture could not be made")));
     // what it cost is counted once it is made, kept or not: the member's key paid for it
     const use = kind === 'video' ? { seconds: Math.round(N(r.seconds) * 10) / 10 } : r.used ? { ...r.used, images: 1 } : { images: 1 };
     const by = user ? { id: user.id, handle: user.handle } : { id: app.id, handle: app.handle };
     let file = null; try { file = await keepFile(site, by, r.bytes, limited); } catch (e) { file = null; }
-    if (!file) return fail('The ' + what + ' was made but could not be kept');
+    if (!file) return fail(kind === 'video' ? Sx('SayTheVideoWasMadeButCouldNotBeKept', "The video was made but could not be kept") : Sx('SayThePictureWasMadeButCouldNotBeKept', "The picture was made but could not be kept"));
     let took = []; try { took = tally(f, { used: null, price: null }, [{ kind, use, price: r.model === model ? price : null }]); } catch (e) { log('[ai] what a ' + what + ' for #' + p.hashtag + ' took could not be worked out: ' + e.message); }
     // the title is the member's own words, written by the model's user: a reference in them stays words
     const ok = { marks: new Set(), settings: new Set(), posts: new Set() };
@@ -945,7 +946,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     let done = null;
     for (let turn = 0; !done; turn++) {
       try { done = await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text: full, hashtag: limited ? undefined : await pub.freeTag(q, base) }); }      // a limited reply is named at random, as a limited post is: its hashtag tells nothing of its words
-      catch (e) { if (!(e instanceof Say) || !/ is taken\b/.test(e.message) || turn >= 5) throw e; }
+      catch (e) { if (!(e instanceof Say) || !e.taken || turn >= 5) throw e; }
     }
     last.set(k, { ok: true, at: Date.now(), post: done.hashtag, ideas: 0, shaped: true, pictures: kind === 'image' ? 1 : undefined, videos: kind === 'video' ? 1 : undefined });
     log('[ai] @' + by.handle + ' made a ' + what + ' for #' + p.hashtag + ' as #' + done.hashtag + (limited ? ', keeping its ' + keep.length + ' limits' : '') + ', asked by member ' + me.id);
@@ -974,23 +975,23 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     return rows.map(r => { const lang = (r.refs || []).map(N).map(id => L.byId.get(id)).find(Boolean); return { hashtag: r.hashtag, by: { handle: r.by, name: r.byname || r.by }, lang: lang ? { handle: lang.handle, name: lang.name, code: lang.code } : { handle: 'English', name: 'English', code: 'en' } }; });
   }
   async function translate(site, me, body) {
-    if (!me) throw new Refuse('Sign in first');
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const L = await pub.languages(q), want = String(body.to || '').replace(/^@/, '').toLowerCase();
     const to = [...L.byId.values()].find(x => x.handle.toLowerCase() === want || x.code === want);
-    if (!to) throw new Say('Choose a language to translate into');
+    if (!to) throw new Say(Sx('SayChooseALanguageToTranslateInto', "Choose a language to translate into"));
     const [p] = await q(`SELECT p.id, p.hashtag, p.body, p.creator, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(body.post || '').replace(/^#/, ''), LIMITS]);
-    if (!p || (!p.open && N(p.creator) !== me.id)) throw new Say('That post does not exist');
-    if (!p.open) throw new Say('A limited post is not translated: its translation would be open to everyone');
+    if (!p || (!p.open && N(p.creator) !== me.id)) throw new Say(Sx('SayThatPostDoesNotExist', "That post does not exist"));
+    if (!p.open) throw new Say(Sx('SayALimitedPostIsNotTranslatedItsTranslationWou08ye', "A limited post is not translated: its translation would be open to everyone"));
     const had = (await translationsOf(p.id)).find(t => t.lang.handle.toLowerCase() === to.handle.toLowerCase());
     if (had) return { ok: true, hashtag: had.hashtag, existing: true };
     const own = (await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL`, [p.id])).map(r => N(r.user_in)).filter(id => L.ids.has(id));
-    if ((own.length ? own.includes(to.id) : to.code === 'en')) throw new Say('#' + p.hashtag + ' is already in ' + to.name);
+    if ((own.length ? own.includes(to.id) : to.code === 'en')) throw new Say(Sx('SayIsAlreadyIn7zx0', "#{} is already in {}", p.hashtag, to.name));
     const connected = await mine(me);
-    if (!connected.length) throw new Say('Connect an AI app with your own key first: translations are made with it');
+    if (!connected.length) throw new Say(Sx('SayConnectAnAIAppWithYourOwnKeyFirstTranslation5tye', "Connect an AI app with your own key first: translations are made with it"));
     const app = connected.find(a => a.handle.toLowerCase() === String(body.app || '').replace(/^@/, '').toLowerCase()) || connected[0];
     const h = await held(q, me, app.id);
-    if (!h) throw new Say('Connect @' + app.handle + ' with your own key first');
-    if (!within(asked, me.id, 60)) throw new Say('That is a lot of questions in one hour. Try again a little later');
+    if (!h) throw new Say(Sx('SayConnectWithYourOwnKeyFirst1k31', "Connect @{} with your own key first", app.handle));
+    if (!within(asked, me.id, 60)) throw new Say(Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later"));
     const model = await latest(me, app, h), m = await marks();
     const names = await pub.lookup(q, [p.body], []), langLines = new Set([...L.byId.values()].map(x => '@' + x.handle.toLowerCase()));
     const source = pub.named(String(p.body || ''), names).split('\n').filter(line => !langLines.has(line.trim().toLowerCase())).join('\n').trim().slice(0, 12000);
@@ -998,10 +999,10 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       + 'The post is a title line followed by its text. Translate both faithfully: the same meaning, tone and line breaks, nothing added, nothing left out, no notes. '
       + 'Keep every @handle and #hashtag exactly as written, with the one character in front of it, and do not translate them. Plain text only, no markdown.\n'
       + 'Reply with one JSON object and nothing else: {"title": "the title line, translated", "text": "the rest of the post, translated"}';
-    let got = null; try { got = await app.service.ask(h.key, model, system, [{ text: 'Translate this post, #' + p.hashtag + ', into ' + to.name + ':\n\n' + source }]); } catch (e) { got = { error: app.service.who + ' could not be reached. Try again in a moment' }; }
+    let got = null; try { got = await app.service.ask(h.key, model, system, [{ text: 'Translate this post, #' + p.hashtag + ', into ' + to.name + ':\n\n' + source }]); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
     if (got.error) throw new Say(got.error);
     const plan = planOf(got.text);
-    if (!plan.title) throw new Say(app.service.who + ' sent back an empty translation');
+    if (!plan.title) throw new Say(Sx('SaySentBackAnEmptyTranslation7ku1', "{} sent back an empty translation", app.service.who));
     let text = '';
     try { const j = JSON.parse(String(got.text).slice(String(got.text).indexOf('{'), String(got.text).lastIndexOf('}') + 1)); text = String(j.text || '').replace(/\r/g, '').trim().slice(0, 15000); } catch (e) { text = plan.summary; }
     // what it may point to: what the post itself points to (its references are its own, carried into the translation)
@@ -1019,7 +1020,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     let done = null;
     for (let turn = 0; !done; turn++) {
       try { done = await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text: full, hashtag: await pub.freeTag(q, tagBase), language: to.code }); }      // the language it was asked for, not read from the words
-      catch (e) { if (!(e instanceof Say) || !/ is taken\b/.test(e.message) || turn >= 5) throw e; }
+      catch (e) { if (!(e instanceof Say) || !e.taken || turn >= 5) throw e; }
     }
     log('[ai] @' + by.handle + ' translated #' + p.hashtag + ' into ' + to.name + ' as #' + done.hashtag + ', asked by member ' + me.id);
     return { ok: true, hashtag: done.hashtag, by: by.handle, existing: false };

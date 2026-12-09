@@ -3,6 +3,7 @@
 // A field is * (every), a number, a range (1-5), a list (1,15) or a step (*/5, 10-40/10). When both the day of the
 // month and the day of the week are set, a day that fits either one fits, as cron has always had it.
 'use strict';
+const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const SPAN = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 7]];
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const numberOf = (i, v) => /^\d{1,2}$/.test(v) ? Number(v) : i === 3 && MONTHS.includes(v) ? MONTHS.indexOf(v) + 1 : i === 4 && DAYS.includes(v) ? DAYS.indexOf(v) : NaN;
@@ -46,14 +47,14 @@ function say(c) {
   const [mi, h, dom, mo, dow] = c.text.split(' '), two = v => String(v).padStart(2, '0'), at = /^\d+$/.test(mi) && /^\d+$/.test(h) ? two(h) + ':' + two(mi) + ' UTC' : '';
   if (mo !== '*') return '';
   if (dom === '*' && dow === '*') {
-    if (mi === '*' && h === '*') return 'Every minute';
-    if (/^\*\/\d+$/.test(mi) && h === '*') return 'Every ' + mi.slice(2) + ' minutes';
-    if (/^\d+$/.test(mi) && h === '*') return 'Every hour, at ' + two(mi) + ' past';
-    if (/^\d+$/.test(mi) && /^\*\/\d+$/.test(h)) return 'Every ' + h.slice(2) + ' hours, at ' + two(mi) + ' past';
-    if (at) return 'Every day at ' + at;
+    if (mi === '*' && h === '*') return Sx('SayEveryMinute', "Every minute");
+    if (/^\*\/\d+$/.test(mi) && h === '*') return Sx('SayEveryMinutes7jqt', "Every {} minutes", mi.slice(2));
+    if (/^\d+$/.test(mi) && h === '*') return Sx('SayEveryHourAtPast9ikj', "Every hour, at {} past", two(mi));
+    if (/^\d+$/.test(mi) && /^\*\/\d+$/.test(h)) return Sx('SayEveryHoursAtPast8m6n', "Every {} hours, at {} past", h.slice(2), two(mi));
+    if (at) return Sx('SayEveryDayAt7amr', "Every day at {}", at);
   }
-  if (at && dom === '*' && /^[a-z0-9,-]+$/.test(dow)) { const days = [...c.sets[4]].sort((a, b) => a - b).map(d => DAYS[d][0].toUpperCase() + DAYS[d].slice(1)); return 'Every ' + days.join(', ') + ' at ' + at; }
-  if (at && dow === '*' && /^\d+$/.test(dom)) return 'On day ' + Number(dom) + ' of every month at ' + at;
+  if (at && dom === '*' && /^[a-z0-9,-]+$/.test(dow)) { const days = [...c.sets[4]].sort((a, b) => a - b).map(d => DAYS[d][0].toUpperCase() + DAYS[d].slice(1)); return Sx('SayEveryAt374s', "Every {} at {}", days.join(', '), at); }
+  if (at && dow === '*' && /^\d+$/.test(dom)) return Sx('SayOnDayOfEveryMonthAt1ce2', "On day {} of every month at {}", Number(dom), at);
   return '';
 }
 module.exports = { parse, matches, next, say };

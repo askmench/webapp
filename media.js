@@ -9,6 +9,7 @@
 //   MEDIA_REGION   its region (default us-west-2)
 //   MEDIA_PREFIX   the folder inside it (default "m/")
 //   MEDIA_DIR      development only: keep files in this local folder instead, served at the address of the app @Media
+const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const crypto = require('crypto'), fs = require('fs'), os = require('os'), path = require('path');
 
 const MB = 1024 * 1024;
@@ -52,7 +53,7 @@ function cleanJpeg(buf) {
     if (m === 0xFF) { i++; continue; }
     if (m === 0x01 || (m >= 0xD0 && m <= 0xD7)) { out.push(buf.subarray(i, i + 2)); i += 2; continue; }
     const len = buf.readUInt16BE(i + 2), seg = buf.subarray(i, i + 2 + len);
-    if (len < 2 || i + 2 + len > buf.length) throw new Refuse('That picture could not be read');
+    if (len < 2 || i + 2 + len > buf.length) throw new Refuse(Sx('SayThatPictureCouldNotBeRead', "That picture could not be read"));
     if (m === 0xE1 && seg.toString('latin1', 4, 10) === 'Exif\0\0' && !turn) turn = orientationOf(seg.subarray(10));
     const drop = m === 0xE1 || m === 0xFE || (m >= 0xE3 && m <= 0xED) || m === 0xEF;      // Exif and XMP, comments, makers' blocks; JFIF, the colour profile and Adobe's stay
     if (!drop) out.push(seg);
@@ -81,7 +82,7 @@ function cleanPng(buf) {
   let i = 8;
   while (i + 12 <= buf.length) {
     const len = buf.readUInt32BE(i), type = buf.toString('latin1', i + 4, i + 8), end = i + 12 + len;
-    if (end > buf.length) throw new Refuse('That picture could not be read');
+    if (end > buf.length) throw new Refuse(Sx('SayThatPictureCouldNotBeRead', "That picture could not be read"));
     if (!/^(tEXt|zTXt|iTXt|eXIf|tIME)$/.test(type)) out.push(buf.subarray(i, end));
     i = end;
     if (type === 'IEND') break;
@@ -144,7 +145,7 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
       let size = 0, ext = null, limit = LIMIT.video, head = Buffer.alloc(0), done = false;
       const fail = e => { if (done) return; done = true; file.once('close', () => fs.unlink(tmp, () => {})); file.destroy(); req.resume(); reject(e); };      // the rest of the body is read and dropped, so the answer still reaches the sender
       const said = Number(req.headers['content-length'] || 0);
-      if (said > LIMIT.video) return fail(new Refuse('That file is too large: a video can be up to ' + LIMIT.video / MB + ' MB', 413));
+      if (said > LIMIT.video) return fail(new Refuse(Sx('SayThatFileIsTooLargeAVideoCanBeUpToMB7q2e', "That file is too large: a video can be up to {} MB", (LIMIT.video / MB)), 413));
       req.on('data', d => {
         if (done) return;
         size += d.length;
@@ -152,18 +153,18 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
           head = Buffer.concat([head, d]);
           if (head.length >= 12) {
             ext = sniff(head);
-            if (voice) { ext = VOICE[ext] || ext; if (!ext || !KINDS[ext] || KINDS[ext][0] !== 'audio') return fail(new Refuse('That is not a voice note this site takes')); }
-            if (ext === 'heic') return fail(new Refuse('That is a HEIC or AVIF picture, which browsers do not show. Send it as a JPEG'));
-            if (!ext) return fail(new Refuse('That is not a photo or a video this site takes: JPEG, PNG, GIF, WebP, MP4, MOV or WebM'));
+            if (voice) { ext = VOICE[ext] || ext; if (!ext || !KINDS[ext] || KINDS[ext][0] !== 'audio') return fail(new Refuse(Sx('SayThatIsNotAVoiceNoteThisSiteTakes', "That is not a voice note this site takes"))); }
+            if (ext === 'heic') return fail(new Refuse(Sx('SayThatIsAHEICOrAVIFPictureWhichBrowsersDoNotSh02r9', "That is a HEIC or AVIF picture, which browsers do not show. Send it as a JPEG")));
+            if (!ext) return fail(new Refuse(Sx('SayThatIsNotAPhotoOrAVideoThisSiteTakesJPEGPNGG4ff2', "That is not a photo or a video this site takes: JPEG, PNG, GIF, WebP, MP4, MOV or WebM")));
             limit = LIMIT[KINDS[ext][0]];
           }
         }
-        if (size > limit) return fail(new Refuse('That file is too large: a ' + KINDS[ext || 'mp4'][0] + ' can be up to ' + limit / MB + ' MB', 413));
+        if (size > limit) return fail(new Refuse(Sx('SayThatFileIsTooLargeACanBeUpToMB09tj', "That file is too large: a {} can be up to {} MB", (KINDS[ext || 'mp4'][0]), (limit / MB)), 413));
         if (!file.write(d)) { req.pause(); file.once('drain', () => req.resume()); }
       });
       req.on('error', fail); file.on('error', fail);
-      req.on('aborted', () => fail(new Refuse('The upload was interrupted')));
-      req.on('end', () => { if (done) return; if (!ext) return fail(new Refuse('That file is empty')); file.end(() => { if (done) return; done = true; resolve({ tmp, ext, size }); }); });
+      req.on('aborted', () => fail(new Refuse(Sx('SayTheUploadWasInterrupted', "The upload was interrupted"))));
+      req.on('end', () => { if (done) return; if (!ext) return fail(new Refuse(Sx('SayThatFileIsEmpty', "That file is empty"))); file.end(() => { if (done) return; done = true; resolve({ tmp, ext, size }); }); });
     });
   }
   const hashOf = file => new Promise((resolve, reject) => { const h = crypto.createHash('sha256'); fs.createReadStream(file).on('data', d => h.update(d)).on('error', reject).on('end', () => resolve(h.digest('hex'))); });
@@ -187,15 +188,15 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
 
   // POST /api/media: one file as the body of the request. Answers its address.
   async function take(req, base, voice) {                           // base: where this site reads its files from when the bucket is closed, e.g. https://mench.com/media
-    if (!on) throw new Refuse('Uploads are not set up on this server', 503);
+    if (!on) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
     return store(await receive(req, voice), base);
   }
   // A file the server holds already, as bytes: a picture an AI made. Kept the same way as one a member sends.
   async function takeBytes(bytes, base, sealing) {
-    if (!on) throw new Refuse('Uploads are not set up on this server', 503);
+    if (!on) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
     const ext = sniff(bytes.subarray(0, 16));
-    if (!ext || ext === 'heic') throw new Refuse('That is not a photo or a video this site takes');
-    if (bytes.length > LIMIT[KINDS[ext][0]]) throw new Refuse('That file is too large', 413);
+    if (!ext || ext === 'heic') throw new Refuse(Sx('SayThatIsNotAPhotoOrAVideoThisSiteTakes', "That is not a photo or a video this site takes"));
+    if (bytes.length > LIMIT[KINDS[ext][0]]) throw new Refuse(Sx('SayThatFileIsTooLarge', "That file is too large"), 413);
     const tmp = path.join(os.tmpdir(), 'mench-up-' + crypto.randomBytes(12).toString('hex'));
     await fs.promises.writeFile(tmp, bytes, { mode: 0o600 });
     return store({ tmp, ext, size: bytes.length }, base, sealing);
@@ -204,7 +205,7 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
   // fingerprint that says nothing about it (seal.js, fileName and fileKey). Only the server opens it, for a member who may
   // read a post that shows it.
   async function takeSealed(req, base, sealing, voice) {
-    if (!on) throw new Refuse('Uploads are not set up on this server', 503);
+    if (!on) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
     return store(await receive(req, voice), base, sealing);
   }
   const ivAt = block => { const iv = Buffer.alloc(16); iv.writeBigUInt64BE(BigInt(block), 8); return iv; };      // AES-CTR's counter at a 16-byte block
@@ -235,7 +236,7 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
       } catch (e) {
         if (e instanceof Refuse) throw e;
         log('[media] a sealed file was not kept: ' + (e.name || 'Error'));
-        throw new Refuse('The file could not be kept. Try again', 502);
+        throw new Refuse(Sx('SayTheFileCouldNotBeKeptTryAgain61r9', "The file could not be kept. Try again"), 502);
       } finally { fs.unlink(tmp, () => {}); if (sealedTmp) fs.unlink(sealedTmp, () => {}); }
     }
     try {
@@ -249,7 +250,7 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
     } catch (e) {
       if (e instanceof Refuse) throw e;
       log('[media] not kept: ' + (e.name || 'Error') + (e.$metadata ? ' (' + e.$metadata.httpStatusCode + ')' : ''));
-      throw new Refuse(/AccessDenied|Forbidden/.test(e.name) ? 'The file store refused the upload. The server\'s AWS key is not allowed to write to the bucket' : 'The file could not be kept. Try again', 502);
+      throw new Refuse(/AccessDenied|Forbidden/.test(e.name) ? Sx('SayTheFileStoreRefusedTheUploadTheServersAWSKey0owk', "The file store refused the upload. The server's AWS key is not allowed to write to the bucket") : Sx('SayTheFileCouldNotBeKeptTryAgain61r9', "The file could not be kept. Try again"), 502);
     } finally { fs.unlink(tmp, () => {}); }
   }
 

@@ -3,6 +3,7 @@
 // The grammar is the engine's. What each prefix means (":@" opens a post only to people under that user,
 // "+#" is a public reply, and so on) is not written here: it is read from the ledger's own type tree.
 'use strict';
+const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const Mench = require('./engine/mench.js');
 const lang = require('./lang.js');
 const born = require('./born');
@@ -10,6 +11,9 @@ const born = require('./born');
 const KIND = { follows: 32292, views: 31777, mentions: 13550, ideas: 4486 };   // the four kinds of link: each is a user that lists its types
 const GROUPS = 3470452, INCLUDE = 4230, POST = 12273, VOID = 44395, LINKS = 31770;           // LINKS: @links, the user that lists the four kinds in their order
 class Say extends Error {}                                  // something to tell the member, not a fault
+// A hashtag somebody already holds: said to the member like any refusal, and marked, so that code which can choose another
+// hashtag (an AI's answer does) knows to, whatever words the ledger gives the refusal today.
+const taken = say => Object.assign(new Say(say), { taken: true });
 
 /* ---------- names: the ledger stores references as ids, these put the names back ---------- */
 const REF = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])(\d+)(?![A-Za-z0-9])/g;
@@ -231,8 +235,8 @@ const isLimited = parsed => !!sealer && parsed.refs.some(r => !r.creates && r.as
 // connection, so a post written a moment before in this transaction is found when the next one references it.
 async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi }) {
   text = clean(text);
-  if (!text.trim()) throw new Say('Write something first');
-  if (text.length > 20000) throw new Say('That is too long: 20,000 characters at most');
+  if (!text.trim()) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
+  if (text.length > 20000) throw new Say(Sx('SayThatIsTooLong20000CharactersAtMost0rbs', "That is too long: 20,000 characters at most"));
   const t = await types(run);
   const add = async c => Number((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_post_out => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`,
     [site.id, me.id, c.type, c.user_in ?? null, c.post_in ?? null, c.post_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
@@ -240,17 +244,17 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
   // own @SingleChoice or @MultipleChoice, and each option on a line of its own, so it leads on to them in their order.
   // A vote is a Choose link, as an answer in a walk is.
   if (Array.isArray(options) && options.length) {
-    if (edit) throw new Say('The options of a poll are set when it is published');
+    if (edit) throw new Say(Sx('SayTheOptionsOfAPollAreSetWhenItIsPublished', "The options of a poll are set when it is published"));
     const opts = options.map(o => clean(String(o || '')).replace(/[@#\r\n]+/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
-    if (opts.length < 2) throw new Say('A poll needs two options at least');
-    if (opts.length > 10) throw new Say('A poll has ten options at most');
-    if (opts.some(o => o.length > 120)) throw new Say('An option is 120 characters at most');
-    if (new Set(opts.map(o => o.toLowerCase())).size !== opts.length) throw new Say('Two of the options say the same thing');
+    if (opts.length < 2) throw new Say(Sx('SayAPollNeedsTwoOptionsAtLeast', "A poll needs two options at least"));
+    if (opts.length > 10) throw new Say(Sx('SayAPollHasTenOptionsAtMost', "A poll has ten options at most"));
+    if (opts.some(o => o.length > 120)) throw new Say(Sx('SayAnOptionIs120CharactersAtMost8oho', "An option is 120 characters at most"));
+    if (new Set(opts.map(o => o.toLowerCase())).size !== opts.length) throw new Say(Sx('SayTwoOfTheOptionsSayTheSameThing', "Two of the options say the same thing"));
     const pre = await parse(run, text);
-    if (isLimited(pre)) throw new Say('A poll is open to everyone: unlock the post to add one');
+    if (isLimited(pre)) throw new Say(Sx('SayAPollIsOpenToEveryoneUnlockThePostToAddOne0jyn', "A poll is open to everyone: unlock the post to add one"));
     const pollId = await born.idOf(run, 'Poll'), [poll] = pollId ? await run(`SELECT handle FROM mench.users WHERE id = $1`, [pollId]) : [];
     const [choice] = await run(`SELECT handle FROM mench.users WHERE id = $1`, [multi ? 7231 : 6684]);
-    if (!poll || !choice) throw new Say('Polls are not set up on this ledger yet');
+    if (!poll || !choice) throw new Say(Sx('SayPollsAreNotSetUpOnThisLedgerYet', "Polls are not set up on this ledger yet"));
     const lines = [];
     // each option's hashtag starts with the question's first words, so a poll's options do not take the hashtags of plain words
     const lead = String(pre.title || '').replace(/[^A-Za-z0-9 ]+/g, ' ').trim().split(/\s+/).filter(w => w.length > 2).slice(0, 3).join(' ');
@@ -260,28 +264,28 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
   let parsed = await parse(run, text);
   const said = await spoken(run, text, parsed, language);                               // its language, referenced before it is written, when it is not English and names none
   if (said.added) { text = said.text; parsed = await parse(run, text); }
-  if (parsed.refs.length > 500) throw new Say('That has too many references: 500 at most');
+  if (parsed.refs.length > 500) throw new Say(Sx('SayThatHasTooManyReferences500AtMost2we8', "That has too many references: 500 at most"));
   let tag = String(hashtag || '').trim().replace(/^#/, '');
-  if (tag && (!/^[A-Za-z0-9]{1,55}$/.test(tag) || !/[A-Za-z]/.test(tag))) throw new Say('A hashtag is letters and digits only, with at least one letter, 55 at most');
+  if (tag && (!/^[A-Za-z0-9]{1,55}$/.test(tag) || !/[A-Za-z]/.test(tag))) throw new Say(Sx('SayAHashtagIsLettersAndDigitsOnlyWithAtLeastOne62po', "A hashtag is letters and digits only, with at least one letter, 55 at most"));
 
   {
     let current = null;
     if (edit) {
       [current] = await run(`SELECT id, version, hashtag, creator FROM mench.posts WHERE id = $1`, [edit]);
-      if (!current) throw new Say('That post no longer exists');
-      if (Number(current.creator) !== me.id && !me.admin) throw new Say('Only its author or an administrator can change a post');
+      if (!current) throw new Say(Sx('SayThatPostNoLongerExists', "That post no longer exists"));
+      if (Number(current.creator) !== me.id && !me.admin) throw new Say(Sx('SayOnlyItsAuthorOrAnAdministratorCanChangeAPost', "Only its author or an administrator can change a post"));
     }
     const sealed = isLimited(parsed), author = current ? Number(current.creator) : me.id;
     if (!tag) tag = current ? current.hashtag : sealed ? randomTag() : await freeTag(run, baseTag(parsed.title));
     const holder = (await run(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]))[0];
-    if (holder && (!current || Number(holder.id) !== Number(current.id))) throw new Say('#' + tag + ' is taken. Choose another hashtag');
-    if ((!current || String(current.hashtag).toLowerCase() !== tag.toLowerCase()) && await appNamed(run, tag)) throw new Say('#' + tag + ' is the address of an app. Choose another hashtag');
+    if (holder && (!current || Number(holder.id) !== Number(current.id))) throw taken(Sx('SayIsTakenChooseAnotherHashtag9lms', "#{} is taken. Choose another hashtag", tag));
+    if ((!current || String(current.hashtag).toLowerCase() !== tag.toLowerCase()) && await appNamed(run, tag)) throw new Say(Sx('SayIsTheAddressOfAnAppChooseAnotherHashtag4fqb', "#{} is the address of an app. Choose another hashtag", tag));
 
     const made = new Map();                                                           // a #hashtag nobody has yet becomes a new post of its own
     for (const r of parsed.refs) {
       if (!r.creates) continue;
       const key = r.name.toLowerCase();
-      if (key === tag.toLowerCase()) throw new Say('A post cannot reference itself');
+      if (key === tag.toLowerCase()) throw new Say(Sx('SayAPostCannotReferenceItself', "A post cannot reference itself"));
       if (!made.has(key)) made.set(key, { id: await add({ type: POST, value: '#' + r.name + '\n' + r.name.replace(/([a-z0-9])([A-Z])/g, '$1 $2') }), hashtag: r.name });
       r.node = made.get(key);
     }
@@ -297,7 +301,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     let n = 0, written = 1 + made.size;
     for (const r of parsed.refs) {
       const want = { ...wantOf(r, post), num: ++n };
-      if (want.post_out === post) throw new Say('A post cannot reference itself');
+      if (want.post_out === post) throw new Say(Sx('SayAPostCannotReferenceItself', "A post cannot reference itself"));
       const same = before.find(l => !kept.has(l.id) && keyOf(l) === keyOf(want));
       const write = async w => add(sealed && sealable(w.value) ? { ...w, value: await sealer.value(author, w.value) } : w);
       if (same) { kept.add(same.id); if (same.num !== n || (sealed && sealable(want.value) && !sealer.isSealed((before.find(x => x.id === same.id) || {}).raw))) { await write({ ...want, voids: same.id }); written++; } }
@@ -305,7 +309,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     }
     for (const l of before) if (!kept.has(l.id)) { await add({ type: VOID, voids: l.id }); written++; }
     const holderOf = await run(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) AND id <> $2 LIMIT 1`, [tag, post]);
-    if (holderOf.length) throw new Say('#' + tag + ' is taken. Choose another hashtag');
+    if (holderOf.length) throw taken(Sx('SayIsTakenChooseAnotherHashtag9lms', "#{} is taken. Choose another hashtag", tag));
     return { id: post, hashtag: tag, chains: written, sealed: sealed || undefined, created: [...made.values()].map(m => m.hashtag), language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined };
   }
 }
@@ -322,7 +326,7 @@ async function publish(pool, q, { site, me, text, hashtag, edit, language, optio
     return out;
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
-    if (e.code === '23505') throw new Say('That hashtag is taken. Choose another');
+    if (e.code === '23505') throw taken(Sx('SayThatHashtagIsTakenChooseAnother7yzm', "That hashtag is taken. Choose another"));
     throw e;
   } finally { client.release(); }
 }

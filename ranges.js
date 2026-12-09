@@ -16,6 +16,7 @@
 // with no change to the code. A day is the member's own day: the page works out where it begins and ends by their
 // clock, and asks the server for that stretch of time.
 'use strict';
+const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 
 const LIST = { handle: 'TimeRange', name: 'Time Range', cover: 'far fa-calendar-range',
   bio: 'The stretches of time a page offers to add its numbers up over, in order. What each means is the value of the link that places it here: today, yesterday, last 7 (any number of days), all, custom; the one marked default is where a page opens.' };
@@ -53,11 +54,11 @@ async function zoneOf(q, tz) {
 async function resolve(q, born, asked = {}) {
   const options = await list(q, born), tz = await zoneOf(q, asked.tz);
   const custom = asked.from || asked.to, want = String(asked.range || '').replace(/^@/, '').toLowerCase();
-  if (custom && !(DAY.test(String(asked.from || '')) && DAY.test(String(asked.to || '')) && asked.from <= asked.to)) return { ok: false, options, error: 'A range is two dates, the first not after the second' };
+  if (custom && !(DAY.test(String(asked.from || '')) && DAY.test(String(asked.to || '')) && asked.from <= asked.to)) return { ok: false, options, error: Sx('SayARangeIsTwoDatesTheFirstNotAfterTheSecond3mga', "A range is two dates, the first not after the second") };
   const chosen = custom ? options.find(o => o.kind === 'custom') || { handle: '', kind: 'custom', days: 0 }
     : want ? options.find(o => o.handle.toLowerCase() === want) : options.find(o => o.first) || options.find(o => o.kind === 'last') || options[0] || { handle: '', kind: 'all', days: 0 };
-  if (!chosen) return { ok: false, options, error: 'That is not one of the ranges of time' };
-  if (chosen.kind === 'custom' && !custom) return { ok: false, options, error: 'Choose the two dates of the range' };
+  if (!chosen) return { ok: false, options, error: Sx('SayThatIsNotOneOfTheRangesOfTime', "That is not one of the ranges of time") };
+  if (chosen.kind === 'custom' && !custom) return { ok: false, options, error: Sx('SayChooseTheTwoDatesOfTheRange', "Choose the two dates of the range") };
   let r;
   try {
     [r] = await q(`WITH t AS (SELECT date_trunc('day', now() AT TIME ZONE $1) AS d0)
@@ -65,13 +66,13 @@ async function resolve(q, born, asked = {}) {
         (($3::date)::timestamp AT TIME ZONE $1) AS cfrom, ((($4::date) + 1)::timestamp AT TIME ZONE $1) AS cto,
         to_char(d0, 'YYYY-MM-DD') AS d_today, to_char(d0 - interval '1 day', 'YYYY-MM-DD') AS d_yesterday, to_char(d0 - make_interval(days => $2::int), 'YYYY-MM-DD') AS d_back FROM t`,
       [tz, chosen.kind === 'last' ? chosen.days - 1 : 0, custom ? asked.from : null, custom ? asked.to : null]);
-  } catch (e) { return { ok: false, options, error: 'A range is two dates, the first not after the second' }; }      // a day the calendar does not have (2026-02-30)
+  } catch (e) { return { ok: false, options, error: Sx('SayARangeIsTwoDatesTheFirstNotAfterTheSecond3mga', "A range is two dates, the first not after the second") }; }      // a day the calendar does not have (2026-02-30)
   const range = chosen.kind === 'today' ? { from: r.today, to: null, since: r.d_today, until: r.d_today }
     : chosen.kind === 'yesterday' ? { from: r.yesterday, to: r.today, since: r.d_yesterday, until: r.d_yesterday }
     : chosen.kind === 'last' ? { from: r.back, to: null, since: r.d_back, until: r.d_today }
     : chosen.kind === 'custom' ? { from: r.cfrom, to: r.cto, since: asked.from, until: asked.to }
     : { from: null, to: null, since: '', until: '' };
-  if (range.from && range.to && range.to - range.from > MOST_DAYS * 86400000) return { ok: false, options, error: 'That is a longer stretch than a page adds up: ten years at most' };
+  if (range.from && range.to && range.to - range.from > MOST_DAYS * 86400000) return { ok: false, options, error: Sx('SayThatIsALongerStretchThanAPageAddsUpTenYearsA8u65', "That is a longer stretch than a page adds up: ten years at most") };
   return { ok: true, options, range: { handle: chosen.handle, kind: chosen.kind, ...range, tz } };
 }
 // The choices as the ledger lists them: [{ handle, name, cover, about, kind, days, first }], in its order. One whose

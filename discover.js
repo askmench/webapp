@@ -11,6 +11,7 @@
 // Going back and answering differently voids the old link and writes the new one: nothing is edited. The sheet of a post
 // reads these same links, which is how an author sees who went through and what each answered.
 'use strict';
+const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 
 const TYPE = { next: 4228, mention: 31835, start: 4235, went: 4559, skip: 31022, choose: 7712 };
 // What a post asks of whoever walks through it: each is a user the post mentions, as the ledger lists them under @PostType.
@@ -35,10 +36,10 @@ async function marksOf(q, ids) {
 const clean = (input, raw) => {
   const v = String(raw ?? '').replace(/\r\n?/g, '\n').trim();
   if (!v) return { v: '' };
-  if (v.length > MOST) return { bad: 'That answer is too long: ' + MOST.toLocaleString() + ' characters at most' };
-  if (input === 'number' && !/^-?\d{1,15}([.,]\d{1,6})?$/.test(v)) return { bad: 'This step asks for a number' };
-  if (input === 'date' && !(/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2})?$/.test(v) && !isNaN(Date.parse(v.replace(' ', 'T'))))) return { bad: 'This step asks for a date' };
-  if (input === 'url' && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(v)) return { bad: 'This step asks for a web address that starts with https://' };
+  if (v.length > MOST) return { bad: Sx('SayThatAnswerIsTooLongCharactersAtMost8u4c', "That answer is too long: {} characters at most", MOST.toLocaleString()) };
+  if (input === 'number' && !/^-?\d{1,15}([.,]\d{1,6})?$/.test(v)) return { bad: Sx('SayThisStepAsksForANumber', "This step asks for a number") };
+  if (input === 'date' && !(/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2})?$/.test(v) && !isNaN(Date.parse(v.replace(' ', 'T'))))) return { bad: Sx('SayThisStepAsksForADate', "This step asks for a date") };
+  if (input === 'url' && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(v)) return { bad: Sx('SayThisStepAsksForAWebAddressThatStartsWithHttp2lye', "This step asks for a web address that starts with https://") };
   return { v };
 };
 
@@ -82,8 +83,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
   //   value   what was written, where it asks for words, a number, a date or an address
   //   file    the handle of the user that stands for a file the member sent, where it asks for one
   async function step(site, me, body) {
-    if (!me) throw new Refuse('Sign in first');
-    if (!mayStep(me.id)) throw new Say('That is a lot in one hour. Try again a little later');
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    if (!mayStep(me.id)) throw new Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
     const tag = s => String(s || '').replace(/^#/, '').toLowerCase();
     const client = await pool.connect();
     const run = async (sql, args) => (await client.query(sql, args)).rows;
@@ -92,12 +93,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       await client.query('SELECT pg_advisory_xact_lock(64167)');
       const posts = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = ANY($1)`, [[...new Set([tag(body.root), tag(body.post)])], LIMITS]);
       const root = posts.find(p => p.hashtag.toLowerCase() === tag(body.root)), post = posts.find(p => p.hashtag.toLowerCase() === tag(body.post));
-      if (!root || !post) throw new Say('That post no longer exists');
-      for (const p of [root, post]) if (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin) throw new Refuse('That post is not open to you');
+      if (!root || !post) throw new Say(Sx('SayThatPostNoLongerExists', "That post no longer exists"));
+      for (const p of [root, post]) if (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin) throw new Refuse(Sx('SayThatPostIsNotOpenToYou', "That post is not open to you"));
       const isRoot = String(root.id) === String(post.id);
-      if (!isRoot && !(await run(`WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.post_out FROM t JOIN mench.links l ON l.post_in = t.id AND l.type = $2 AND l.post_out IS NOT NULL) SELECT 1 FROM t WHERE t.id = $3 LIMIT 1`, [root.id, TYPE.next, post.id])).length) throw new Say('That post is not part of this tree');
+      if (!isRoot && !(await run(`WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.post_out FROM t JOIN mench.links l ON l.post_in = t.id AND l.type = $2 AND l.post_out IS NOT NULL) SELECT 1 FROM t WHERE t.id = $3 LIMIT 1`, [root.id, TYPE.next, post.id])).length) throw new Say(Sx('SayThatPostIsNotPartOfThisTree', "That post is not part of this tree"));
       const m = (await marksOf(run, [String(post.id)])).get(String(post.id)) || { input: null, required: false, pay: false };
-      if (m.pay) throw new Say('This step takes a payment, and payments are not connected yet');
+      if (m.pay) throw new Say(Sx('SayThisStepTakesAPaymentAndPaymentsAreNotConnec4qvl', "This step takes a payment, and payments are not connected yet"));
       const kids = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $3 AND l.post_in = $1 AND l.user_in IS NULL AND l.user_out IS NULL`, [post.id, LIMITS, TYPE.next]);
       const open = kids.filter(k => k.open || k.granted || N(k.creator) === me.id || me.admin);
       let chains = 0;
@@ -110,17 +111,17 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       if (choice && open.length) {
         const want = [...new Set((Array.isArray(body.picks) ? body.picks : []).slice(0, 200).map(tag))];
         picks = open.filter(k => want.includes(k.hashtag.toLowerCase()));
-        if (picks.length !== want.length) throw new Say('One of those answers is no longer there. Open the tree again');
-        if (m.input === 'single' && picks.length !== 1) throw new Say('Pick one to go on');
-        if (m.input === 'multi' && !picks.length && m.required) throw new Say('Pick at least one to go on');
+        if (picks.length !== want.length) throw new Say(Sx('SayOneOfThoseAnswersIsNoLongerThereOpenTheTreeA7t3w', "One of those answers is no longer there. Open the tree again"));
+        if (m.input === 'single' && picks.length !== 1) throw new Say(Sx('SayPickOneToGoOn', "Pick one to go on"));
+        if (m.input === 'multi' && !picks.length && m.required) throw new Say(Sx('SayPickAtLeastOneToGoOn', "Pick at least one to go on"));
       } else if (m.input === 'file') {
         const h = String(body.file || '').replace(/^@/, '');
-        if (h) { [file] = await run(`SELECT u.id FROM mench.users u WHERE lower(u.handle) = lower($1) AND ${IS_FILE('u')}`, [h]); if (!file) throw new Say('That file is not on the ledger. Send it again'); }
-        else if (m.required) throw new Say('This step asks for a photo or a video');
+        if (h) { [file] = await run(`SELECT u.id FROM mench.users u WHERE lower(u.handle) = lower($1) AND ${IS_FILE('u')}`, [h]); if (!file) throw new Say(Sx('SayThatFileIsNotOnTheLedgerSendItAgain104a', "That file is not on the ledger. Send it again")); }
+        else if (m.required) throw new Say(Sx('SayThisStepAsksForAPhotoOrAVideo', "This step asks for a photo or a video"));
       } else if (m.input && !choice) {
         const c = clean(m.input, body.value);
         if (c.bad) throw new Say(c.bad);
-        if (!c.v && m.required) throw new Say('This step asks for an answer');
+        if (!c.v && m.required) throw new Say(Sx('SayThisStepAsksForAnAnswer', "This step asks for an answer"));
         value = c.v;
       }
       const skipped = !!m.input && (choice ? open.length > 0 && !picks.length : m.input === 'file' ? !file : !value);

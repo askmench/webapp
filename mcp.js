@@ -15,6 +15,7 @@
 // `initialize`. Which one a request is in is read from the request itself, so nothing is remembered between requests
 // and no session is ever given out.
 'use strict';
+const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const apiv1 = require('./apiv1');
 
 const MODERN = ['2026-07-28'], LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'], SUPPORTED = [...MODERN, ...LEGACY];
@@ -41,7 +42,7 @@ function toolOf(e, named) {
   for (const p of e.params) { props[p.name] = { type: 'string', description: p.about }; if (p.required) required.push(p.name); }
   if (toggles(e)) props.on = { type: 'boolean', description: 'true to do it, which is what happens when this is left out; false to take it back' };
   const write = e.group !== 'read';
-  return { name: TOOLS[e.key], title: u.name || e.name, description: (u.about || e.about) + (toggles(e) ? ' As a tool: call it to do it, and with on set to false to take it back.' : ''),
+  return { name: TOOLS[e.key], title: u.name || e.name, description: (u.about || e.about) + (toggles(e) ? ' ' + Sx('SayAsAToolCallItToDoItAndWithOnSetToFalseToTake6bjg', "As a tool: call it to do it, and with on set to false to take it back.") : ''),
     inputSchema: { type: 'object', properties: props, ...(required.length ? { required } : {}), additionalProperties: false },
     annotations: { title: u.name || e.name, readOnlyHint: !write, destructiveHint: write && removes(e), idempotentHint: !write || toggles(e) || e.method === 'PATCH', openWorldHint: write && !QUIET.has(e.key) } };
 }
@@ -53,8 +54,8 @@ function argsFor(e, given) {
   const a = given && typeof given === 'object' && !Array.isArray(given) ? given : {}, params = {}, query = new URLSearchParams(), body = {};
   for (const p of e.params) {
     const v = a[p.name], text = v === undefined || v === null ? '' : typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : null;
-    if (text === null) throw new apiv1.Fail(400, '"' + p.name + '" is text');
-    if (!text.trim()) { if (p.required) throw new apiv1.Fail(400, '"' + p.name + '" is needed: ' + p.about); continue; }
+    if (text === null) throw new apiv1.Fail(400, Sx('SayIsText6rg2', "\"{}\" is text", p.name));
+    if (!text.trim()) { if (p.required) throw new apiv1.Fail(400, Sx('SayIsNeeded6rgu', "\"{}\" is needed: {}", p.name, p.about)); continue; }
     if (p.in === 'path') params[p.name] = text; else if (p.in === 'query') query.set(p.name, text); else body[p.name] = text;
   }
   return { params, query, body, method: toggles(e) ? (a.on === false || a.on === 'false' ? 'DELETE' : 'PUT') : e.method };
@@ -79,23 +80,23 @@ const fail = (status, id, code, message, data) => ({ status, body: { jsonrpc: '2
 // One message from an agent. headers: the request's, lower-cased. ctx: { me, info, named, run(endpoint, { method, params, query, body }) }.
 // Answers { status, body } to send as JSON, or { status: 202 } with nothing to say.
 async function handle(msg, headers, ctx) {
-  if (Array.isArray(msg)) return fail(400, undefined, CODE.request, 'Send one message in a request, not a list');
-  if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0') return fail(400, undefined, CODE.request, 'This address speaks JSON-RPC 2.0: {"jsonrpc":"2.0","id":1,"method":"tools/list"}');
+  if (Array.isArray(msg)) return fail(400, undefined, CODE.request, Sx('SaySendOneMessageInARequestNotAList3gki', "Send one message in a request, not a list"));
+  if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0') return fail(400, undefined, CODE.request, Sx('SayThisAddressSpeaksJSONRPC20Jsonrpc20Id1Method4fws', "This address speaks JSON-RPC 2.0: {\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"));
   const id = msg.id, params = msg.params && typeof msg.params === 'object' && !Array.isArray(msg.params) ? msg.params : {};
   if (typeof msg.method !== 'string') return { status: 202 };                    // an answer to something this server never asks: taken, and that is all
   const meta = params._meta && typeof params._meta === 'object' && !Array.isArray(params._meta) ? params._meta : null;
   const said = meta && typeof meta[META.version] === 'string' ? meta[META.version] : '', head = String(headers['mcp-protocol-version'] || '');
   const modern = !!said || (!!head && !LEGACY.includes(head));
   if (id === undefined) return { status: 202 };                                  // a notification: nothing is answered
-  if (id === null || (typeof id !== 'string' && !Number.isInteger(id))) return fail(400, undefined, CODE.request, 'The id of a request is text or a whole number');
+  if (id === null || (typeof id !== 'string' && !Number.isInteger(id))) return fail(400, undefined, CODE.request, Sx('SayTheIdOfARequestIsTextOrAWholeNumber', "The id of a request is text or a whole number"));
   const info = ctx.info, named = ctx.named;
 
   const list = () => ({ tools: toolsFor(named, ctx.me) });
   const call = async () => {
     const e = typeof params.name === 'string' ? byTool.get(params.name) : null;
-    if (!e) return { error: [CODE.params, 'Unknown tool: ' + String(params.name).slice(0, 80)] };
+    if (!e) return { error: [CODE.params, Sx('SayUnknownTool3vo4', "Unknown tool: {}", (String(params.name).slice(0, 80)))] };
     const text = (out, bad) => ({ content: [{ type: 'text', text: typeof out === 'string' ? out : JSON.stringify(out) }], ...(typeof out === 'string' ? {} : { structuredContent: out }), isError: !!bad });
-    if (!allowed(e, ctx.me)) return { result: { ...text(e.needs === 'admin' ? 'This is for administrators, with a key made as Administrator.' : 'This connection may read and nothing else. To let it write, end it at ' + info.where + info.agents + ' and connect again, choosing to read and write.', true),
+    if (!allowed(e, ctx.me)) return { result: { ...text(e.needs === 'admin' ? Sx('SayThisIsForAdministratorsWithAKeyMadeAsAdminis4cih', "This is for administrators, with a key made as Administrator.") : Sx('SayThisConnectionMayReadAndNothingElseToLetItWr0tln', "This connection may read and nothing else. To let it write, end it at {} and connect again, choosing to read and write.", info.where + info.agents), true),
       _meta: { 'mcp/www_authenticate': ['Bearer resource_metadata="' + info.where + '/.well-known/oauth-protected-resource/mcp", error="insufficient_scope", error_description="This connection may read and nothing else"'] } } };
     try { return { result: text(await ctx.run(e, argsFor(e, params.arguments))) }; }
     catch (err) {
@@ -106,18 +107,18 @@ async function handle(msg, headers, ctx) {
 
   if (modern) {
     const done = (result, more) => ({ status: 200, body: { jsonrpc: '2.0', id, result: { resultType: 'complete', ...result, ...(more || {}), _meta: { ...(result._meta || {}), [META.server]: serverInfo(info) } } } });
-    if (!said || !meta[META.caps] || typeof meta[META.caps] !== 'object') return fail(400, id, CODE.params, 'Every request carries its protocol version and the client\'s capabilities in params._meta: "' + META.version + '" and "' + META.caps + '"');
-    if (!MODERN.includes(said)) return fail(400, id, CODE.version, 'Unsupported protocol version', { supported: SUPPORTED, requested: said });
-    if (head !== said) return fail(400, id, CODE.header, 'Header mismatch: the MCP-Protocol-Version header ' + (head ? 'says ' + head.slice(0, 40) : 'is missing') + ' and the request says ' + said);
-    if (String(headers['mcp-method'] || '') !== msg.method) return fail(400, id, CODE.header, 'Header mismatch: the Mcp-Method header ' + (headers['mcp-method'] ? 'does not match' : 'is missing') + ' for the method ' + msg.method.slice(0, 60));
-    if (msg.method === 'tools/call' && decoded(headers['mcp-name'] ?? '') !== String(params.name ?? '')) return fail(400, id, CODE.header, 'Header mismatch: the Mcp-Name header ' + (headers['mcp-name'] ? 'does not match' : 'is missing') + ' for the tool called');
+    if (!said || !meta[META.caps] || typeof meta[META.caps] !== 'object') return fail(400, id, CODE.params, Sx('SayEveryRequestCarriesItsProtocolVersionAndTheC9163', "Every request carries its protocol version and the client's capabilities in params._meta: \"{}\" and \"{}\"", META.version, META.caps));
+    if (!MODERN.includes(said)) return fail(400, id, CODE.version, Sx('SayUnsupportedProtocolVersion', "Unsupported protocol version"), { supported: SUPPORTED, requested: said });
+    if (head !== said) return fail(400, id, CODE.header, head ? Sx('SayHeaderMismatchTheMCPProtocolVersionHeaderSay5pu8', "Header mismatch: the MCP-Protocol-Version header says {} and the request says {}", head.slice(0, 40), said) : Sx('SayHeaderMismatchTheMCPProtocolVersionHeaderIsM9i3q', "Header mismatch: the MCP-Protocol-Version header is missing and the request says {}", said));
+    if (String(headers['mcp-method'] || '') !== msg.method) return fail(400, id, CODE.header, headers['mcp-method'] ? Sx('SayHeaderMismatchTheMcpMethodHeaderDoesNotMatch1rj7', "Header mismatch: the Mcp-Method header does not match the method {}", msg.method.slice(0, 60)) : Sx('SayHeaderMismatchTheMcpMethodHeaderIsMissingFor75a9', "Header mismatch: the Mcp-Method header is missing for the method {}", msg.method.slice(0, 60)));
+    if (msg.method === 'tools/call' && decoded(headers['mcp-name'] ?? '') !== String(params.name ?? '')) return fail(400, id, CODE.header, headers['mcp-name'] ? Sx('SayHeaderMismatchTheMcpNameHeaderDoesNotMatchTh3isz', "Header mismatch: the Mcp-Name header does not match the tool called") : Sx('SayHeaderMismatchTheMcpNameHeaderIsMissingForTh5q97', "Header mismatch: the Mcp-Name header is missing for the tool called"));
     if (msg.method === 'server/discover') return done({ supportedVersions: SUPPORTED, capabilities: { tools: {} }, instructions: instructions(info) }, { ttlMs: 3600000, cacheScope: 'private' });
     if (msg.method === 'tools/list') return done(list(), { ttlMs: 300000, cacheScope: 'private' });      // private: the tools are the ones this key may use
     if (msg.method === 'tools/call') { const r = await call(); return r.error ? fail(200, id, r.error[0], r.error[1]) : done(r.result); }
-    return fail(404, id, CODE.method, 'Method not found: ' + msg.method.slice(0, 60));
+    return fail(404, id, CODE.method, Sx('SayMethodNotFound30p0', "Method not found: {}", msg.method.slice(0, 60)));
   }
 
-  if (head && !LEGACY.includes(head)) return fail(400, id, CODE.request, 'Unsupported protocol version', { supported: SUPPORTED, requested: head.slice(0, 40) });
+  if (head && !LEGACY.includes(head)) return fail(400, id, CODE.request, Sx('SayUnsupportedProtocolVersion', "Unsupported protocol version"), { supported: SUPPORTED, requested: head.slice(0, 40) });
   const done = result => ({ status: 200, body: { jsonrpc: '2.0', id, result } });
   if (msg.method === 'initialize') { const want = String(params.protocolVersion || '');
     return done({ protocolVersion: LEGACY.includes(want) ? want : LEGACY[0], capabilities: { tools: { listChanged: false } }, serverInfo: serverInfo(info), instructions: instructions(info) }); }
@@ -127,7 +128,7 @@ async function handle(msg, headers, ctx) {
   if (msg.method === 'resources/list') return done({ resources: [] });           // asked by some clients whatever a server says it has: there are none
   if (msg.method === 'resources/templates/list') return done({ resourceTemplates: [] });
   if (msg.method === 'prompts/list') return done({ prompts: [] });
-  return fail(200, id, CODE.method, 'Method not found: ' + msg.method.slice(0, 60));
+  return fail(200, id, CODE.method, Sx('SayMethodNotFound30p0', "Method not found: {}", msg.method.slice(0, 60)));
 }
 
 module.exports = { MODERN, LEGACY, SUPPORTED, META, CODE, TOOLS, toolsFor, toolOf, argsFor, allowed, instructions, serverInfo, handle };

@@ -24,6 +24,7 @@
 // the earlier platform kept it, on the link, where the site shows it to the member and to administrators only. A choice
 // is a link like any other, so it is read as the ledger's links are read.
 'use strict';
+const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const N = Number;
 const INCLUDE = 4230, PIN = 41011, VOID = 44395;
 const DYNAMIC_USERS = 42178, PROFILES = 42145, FIELDS = 42179, DATA_TYPES = 4592, ALL_TYPES = 3455311, CHOICE_TYPES = 42188, SINGLE = 33331, MULTI = 33332;
@@ -189,9 +190,9 @@ module.exports = ({ q, pub, seal, under, contact = [], kept = [], reveal = async
       if (!f || f.locked || !got || typeof got !== 'object') continue;
       if (f.kind === 'choice') {
         const want = new Set((Array.isArray(got.options) ? got.options : []).map(N).filter(o => f.options.some(x => x.id === o)));
-        if (!f.multi && want.size > 1) throw new Say(f.name + ' takes one answer');
+        if (!f.multi && want.size > 1) throw new Say(Sx('SayTakesOneAnswer984o', "{} takes one answer", f.name));
         const has = f.options.filter(o => o.on);
-        if (!want.size && has.length && f.required) throw new Say(f.name + ' needs an answer');
+        if (!want.size && has.length && f.required) throw new Say(Sx('SayNeedsAnAnswer19wr', "{} needs an answer", f.name));
         for (const o of f.options) {
           if (want.has(o.id) && !o.on) add.push({ user_in: o.id, value: null });
           if (!want.has(o.id) && o.on) { gone.push(...o.links); if (f.multi || !want.size) lost.push(f.name + ': ' + o.name); }      // one answer replaced by another is a change, not something taken back
@@ -216,10 +217,10 @@ module.exports = ({ q, pub, seal, under, contact = [], kept = [], reveal = async
           else if (was) { add.push({ user_in: f.id, value: v.value, voids: was.link }); left.delete(was.value); left.add(v.value); }
           else if (v.value && !left.has(v.value)) { add.push({ user_in: f.id, value: v.value }); left.add(v.value); }
         }
-        if (f.required && !left.size && (f.values.length || typed.length)) throw new Say(f.name + ' needs an answer');
+        if (f.required && !left.size && (f.values.length || typed.length)) throw new Say(Sx('SayNeedsAnAnswer19wr', "{} needs an answer", f.name));
       }
     }
-    if (add.length + gone.length > 300) throw new Say('That is a lot to change at once. Save it in parts');
+    if (add.length + gone.length > 300) throw new Say(Sx('SayThatIsALotToChangeAtOnceSaveItInParts69w3', "That is a lot to change at once. Save it in parts"));
     if (lost.length && body.sure !== true) throw new Ask(lost.slice(0, 40));
     for (const a of add) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6, p_voids => $7)`, [site.id, me.id, INCLUDE, a.user_in, id, a.value, a.voids || null]);
     if (gone.length) await run(`SELECT count(mench.append($1, $2, $3, p_voids => x.id)) FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x`, [site.id, me.id, VOID, [...new Set(gone)]]);

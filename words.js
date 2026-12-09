@@ -69,13 +69,26 @@ function parts(src) {
 const ROOT = { handle: 'Words', name: 'Words', cover: 'far fa-quote-left', by: 'Shervin', under: ['Interface'],
   bio: 'Every text the site writes in its own words: labels, headings, sentences and messages. Each is a user, listed under the part of the site it is written in. Rename one here and the site says the new words; {} in a name is where a value goes.' };
 const capital = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+// The sources the site writes its own texts in: the page first, then every source of the server, by name. Each is
+// { file, src, server }. Tests and this file's own kind (the two that define the calls) are not among them.
+function sources(root) {
+  const fs = require('fs'), path = require('path'), read = file => fs.readFileSync(path.join(root, file), 'utf8');
+  const server = fs.readdirSync(root).filter(f => /^[a-z0-9]+\.js$/.test(f) && !/^(words|say)\.js$/.test(f)).sort((a, b) => (b === 'server.js') - (a === 'server.js') || (a < b ? -1 : 1));
+  return [{ file: 'web/app.js', src: read('web/app.js'), server: false }, ...server.map(file => ({ file, src: read(file), server: true }))];
+}
+// The part of the site a source of the server answers for. Its texts are listed under "what the server answers", those
+// of a file with a subject of its own under that subject.
+const SERVER_ABOUT = { publish: 'writing a post', manage: 'managing', tasks: 'tasks', social: 'likes, saves and follows', ai: 'AI apps', discover: 'focus', media: 'photos and videos', profiles: 'profiles',
+  pms: 'connectors', pmsimport: 'connectors', guesty: 'connectors', pricelabs: 'connectors', pmsmodel: 'connectors', connectors: 'connectors', apiv1: 'the API', mcp: 'AI agents', oauth: 'AI agents', agents: 'AI agents',
+  notify: 'notifications', calendar: 'the calendar', health: 'test cases', cron: 'loops', fonts: 'fonts and sizes', ranges: 'ranges of time', mail: 'email', leftmenu: 'the left menu' };
+const serverPart = file => { const about = SERVER_ABOUT[String(file).replace(/^.*\//, '').replace(/\.js$/, '')]; return 'what the server answers' + (about ? ' about ' + about : ''); };
 function want(sources) {
   const lists = new Map(), words = new Map();
   for (const { file, src } of sources) {
     const partOf = parts(src), server = !/(^|\/)web\//.test(file);
     for (const c of calls(src)) {
       if (!c.handle || c.handle !== handleOf(c.text) || words.has(c.handle.toLowerCase())) continue;
-      const part = server ? 'what the server answers' : partOf(c.at), key = part.toLowerCase();
+      const part = server ? serverPart(file) : partOf(c.at), key = part.toLowerCase();
       if (!lists.has(key)) { const camel = (part.replace(/[’']/g, '').match(/[A-Za-z0-9]+/g) || []).map(capital).join('').slice(0, 44);
         lists.set(key, { handle: 'Words' + camel, name: ('Words: ' + capital(part)).slice(0, NAME_MAX), cover: 'far fa-quote-left', by: 'Shervin', under: [['Words', lists.size + 1]], bio: 'The texts of this part of the site, in the order it writes them.', n: 0 }); }
       const list = lists.get(key), name = oneLine(c.text), long = name.length > NAME_MAX;
@@ -93,4 +106,4 @@ function saidNow(word, user) {
   return now && now !== born ? now : null;
 }
 
-module.exports = { NAME_MAX, oneLine, handleOf, calls, wrong, fix, parts, want, saidNow, ROOT };
+module.exports = { NAME_MAX, oneLine, handleOf, calls, wrong, fix, parts, sources, serverPart, want, saidNow, ROOT };

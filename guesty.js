@@ -13,6 +13,7 @@
 //                at most, slower when Guesty says little is left, and still for as long as Guesty says after a 429.
 'use strict';
 const crypto = require('crypto');
+const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 
 const BASE = 'https://open-api.guesty.com/v1', TOKEN_URL = 'https://open-api.guesty.com/oauth2/token';
 const waitAtMost = ms => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;
@@ -46,8 +47,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
 
   // What a member is asked for, by the handles the fields were born with on the ledger.
   const asks = [{ key: 'clientId', born: 'ClientID' }, { key: 'clientSecret', born: 'ClientSecret', secret: true }];
-  const looksRight = c => !/^[A-Za-z0-9]{8,80}$/.test(String(c.clientId || '')) ? 'That does not look like a Guesty client ID'
-    : !/^[A-Za-z0-9_\-.~+/=]{20,300}$/.test(String(c.clientSecret || '')) ? 'That does not look like a Guesty client secret' : '';
+  const looksRight = c => !/^[A-Za-z0-9]{8,80}$/.test(String(c.clientId || '')) ? Sx('SayThatDoesNotLookLikeAGuestyClientID87gm', "That does not look like a Guesty client ID")
+    : !/^[A-Za-z0-9_\-.~+/=]{20,300}$/.test(String(c.clientSecret || '')) ? Sx('SayThatDoesNotLookLikeAGuestyClientSecret9t1a', "That does not look like a Guesty client secret") : '';
 
   // The pair for a token. { token, until }: `until` is when to stop using it, an hour before Guesty ends it.
   async function issue(c) {
@@ -56,15 +57,17 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       res = await ask(tokenUrl, { method: 'POST', signal: waitAtMost(30000), headers: { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ grant_type: 'client_credentials', scope: 'open-api', client_id: String(c.clientId), client_secret: String(c.clientSecret) }).toString() });
       text = await res.text();
-    } catch (e) { throw new PmsError('Guesty did not answer. Try again in a moment', { kind: 'network' }); }
+    } catch (e) { throw new PmsError(Sx('SayGuestyDidNotAnswerTryAgainInAMoment9vy1', "Guesty did not answer. Try again in a moment"), { kind: 'network' }); }
     if (res.status === 429) {
       const s = N(res.headers.get('ratelimit-reset')) || N(res.headers.get('retry-after')) || 0, hours = Math.ceil(s / 3600);
-      throw new PmsError('Guesty gives one pair five tokens a day, and this pair has had them' + (s > 0 ? '. The next one comes in about ' + (hours > 1 ? hours + ' hours' : 'an hour') : '') + '. A pair made only for Mench has five of its own', { kind: 'tokens', status: 429 });
+      throw new PmsError(s <= 0 ? Sx('SayGuestyGivesOnePairFiveTokensADayAndThisPairH2dvp', "Guesty gives one pair five tokens a day, and this pair has had them. A pair made only for Mench has five of its own")
+        : hours > 1 ? Sx('SayGuestyGivesOnePairFiveTokensADayAndThisPairH40rl', "Guesty gives one pair five tokens a day, and this pair has had them. The next one comes in about {} hours. A pair made only for Mench has five of its own", hours)
+        : Sx('SayGuestyGivesOnePairFiveTokensADayAndThisPairH0e9d', "Guesty gives one pair five tokens a day, and this pair has had them. The next one comes in about an hour. A pair made only for Mench has five of its own"), { kind: 'tokens', status: 429 });
     }
-    if (res.status === 400 || res.status === 401 || res.status === 403) throw new PmsError('Guesty did not accept this client ID and secret', { kind: 'pair', status: res.status });
-    if (res.status < 200 || res.status >= 300) throw new PmsError('Guesty answered ' + res.status + ' when asked for a token. Try again in a moment', { kind: 'error', status: res.status });
+    if (res.status === 400 || res.status === 401 || res.status === 403) throw new PmsError(Sx('SayGuestyDidNotAcceptThisClientIDAndSecret3n2j', "Guesty did not accept this client ID and secret"), { kind: 'pair', status: res.status });
+    if (res.status < 200 || res.status >= 300) throw new PmsError(Sx('SayGuestyAnsweredWhenAskedForATokenTryAgainInAM9cl1', "Guesty answered {} when asked for a token. Try again in a moment", res.status), { kind: 'error', status: res.status });
     let got = null; try { got = JSON.parse(text); } catch (e) { /* said below */ }
-    if (!got || !got.access_token) throw new PmsError('Guesty gave no token. Try again in a moment', { kind: 'error' });
+    if (!got || !got.access_token) throw new PmsError(Sx('SayGuestyGaveNoTokenTryAgainInAMoment810l', "Guesty gave no token. Try again in a moment"), { kind: 'error' });
     const life = Math.max(600, (N(got.expires_in) || 86400) - 3600);
     return { token: String(got.access_token), until: now() + life * 1000 };
   }
@@ -89,18 +92,18 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
         try { await lane.enter(); res = await ask(url, { headers: { authorization: 'Bearer ' + token, accept: 'application/json' }, signal: waitAtMost(90000) }); text = await res.text(); }      // an answer that never comes is given up on, and asked for again
         catch (e) { res = null; }
         finally { lane.give(); }
-        if (!res) { if (attempt >= 4) throw new PmsError('Guesty did not answer', { kind: 'network', path }); await sleep(800 * attempt); continue; }
+        if (!res) { if (attempt >= 4) throw new PmsError(Sx('SayGuestyDidNotAnswer', "Guesty did not answer"), { kind: 'network', path }); await sleep(800 * attempt); continue; }
         note(res);
-        if (res.status >= 200 && res.status < 300) { if (!text) return null; try { return parse(text); } catch (e) { throw new PmsError('Guesty answered with something that is not JSON', { kind: 'error', path, status: res.status }); } }
+        if (res.status >= 200 && res.status < 300) { if (!text) return null; try { return parse(text); } catch (e) { throw new PmsError(Sx('SayGuestyAnsweredWithSomethingThatIsNotJSON36vj', "Guesty answered with something that is not JSON"), { kind: 'error', path, status: res.status }); } }
         if (res.status === 429) {                              // the whole lane stands still for as long as Guesty asks
           const s = N(res.headers.get('retry-after'));
           lane.limited++; lane.until = Math.max(lane.until, now() + Math.min(120, s > 0 ? s : 2 * attempt) * 1000 + 250);
-          if (attempt >= 8) throw new PmsError('Guesty kept refusing for being asked too often', { kind: 'busy', path, status: 429 });
+          if (attempt >= 8) throw new PmsError(Sx('SayGuestyKeptRefusingForBeingAskedTooOften', "Guesty kept refusing for being asked too often"), { kind: 'busy', path, status: 429 });
           continue;
         }
         if (res.status === 401 && renew && !renewed) { renewed = true; token = await renew(); continue; }
         if (res.status >= 500 && attempt < 4) { await sleep(900 * attempt); continue; }
-        throw new PmsError('Guesty answered ' + res.status, { kind: res.status === 401 ? 'pair' : res.status === 403 ? 'refused' : res.status === 404 ? 'missing' : 'error', path, status: res.status });
+        throw new PmsError(Sx('SayGuestyAnswered36cc', "Guesty answered {}", res.status), { kind: res.status === 401 ? 'pair' : res.status === 403 ? 'refused' : res.status === 404 ? 'missing' : 'error', path, status: res.status });
       }
     }
     // Every page of a list that pages by skip and limit. `list` finds the rows in an answer.
@@ -147,7 +150,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   async function account(client) {
     const me = await client.get('/accounts/me');
     const id = me && (me._id || me.id || (me.account && me.account._id));
-    if (!id) throw new PmsError('Guesty did not say which account this is', { kind: 'error' });
+    if (!id) throw new PmsError(Sx('SayGuestyDidNotSayWhichAccountThisIs', "Guesty did not say which account this is"), { kind: 'error' });
     return { id: String(id), name: String((me && (me.name || me.title || me.companyName)) || '').slice(0, 120), raw: me };
   }
 
@@ -505,7 +508,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       // Guesty leaves inactive listings out unless asked: all of them are counted, the active ones and the others
       const all = await counted('/listings', {})(c), on = await counted('/listings', { active: true })(c), off = await counted('/listings', { active: false })(c);
       const total = Math.max(all.total, on.total + off.total);
-      return { total, exact: all.exact && on.exact && off.exact, sample: all.sample.length >= on.sample.length ? all.sample : [...on.sample, ...off.sample].slice(0, 100), note: on.total + ' active, ' + Math.max(0, total - on.total) + ' not' };
+      return { total, exact: all.exact && on.exact && off.exact, sample: all.sample.length >= on.sample.length ? all.sample : [...on.sample, ...off.sample].slice(0, 100), note: Sx('SayActiveNot8fvw', "{} active, {} not", on.total, (Math.max(0, total - on.total))) };
     }, pull: allListings, shape: listing },
     { born: 'ListingCustomFields', read: (c, ctx) => whole('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields')(c), pull: (c, ctx) => once('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields')(c), shape: customField },
     { born: 'ListingTags', read: whole('/listings/tags'), pull: once('/listings/tags'), shape: t => (typeof t === 'string' && t.trim() ? { id: t.trim(), name: t.trim() } : null) },
@@ -540,20 +543,20 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       // counted on the plain list; what one holds is read from the list that carries its money, where the account is given it
       const n = await walked('/reservations-v3/search', { sort: '_id' }, { most: 400 })(c);
       try { const rich = (await c.get('/reservations-reports/reservations/search', { limit: 100, skip: 0, sort: 'createdAt' })) || {}; if (Array.isArray(rich.results) && rich.results.length) n.sample = rich.results; }
-      catch (e) { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; n.note = 'Without what each booking is worth: this account is not given that list'; }
+      catch (e) { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; n.note = Sx('SayWithoutWhatEachBookingIsWorthThisAccountIsNo31hy', "Without what each booking is worth: this account is not given that list"); }
       return n;
     }, pull: allReservations, shape: reservation },
     // a preview reads the messages of a few conversations too, so it can say about how many posts their words come to
     { born: 'Conversations', read: async c => { const r = await c.get('/communication/conversations', { limit: 100 }), d = (r && r.data) || {}, rows = d.conversations || [], weigh = [];
       for (const cv of rows.slice(0, 6)) { try { weigh.push({ ...cv, posts: await messagesOf(c, cv._id) }); } catch (e) { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; } }
       return { total: N(d.count) >= rows.length ? N(d.count) : rows.length, exact: N(d.count) >= 0, sample: [...weigh, ...rows.slice(weigh.length)], weigh: weigh.length ? weigh : undefined,
-        note: 'Each with its messages: one more request to Guesty for every conversation, so the first import of these takes about an hour for every 3,000' }; }, pull: allConversations, shape: conversation },
+        note: Sx('SayEachWithItsMessagesOneMoreRequestToGuestyFor03v9', "Each with its messages: one more request to Guesty for every conversation, so the first import of these takes about an hour for every 3,000") }; }, pull: allConversations, shape: conversation },
     { born: 'GuestReviews', read: walked('/reviews', {}, { list: reviews, most: 300 }), ...shaped('/reviews', {}, { list: reviews }), shape: review },
     { born: 'PMSTasks', read: walked('/tasks-open-api/tasks', { columns: TASK_COLUMNS }, { list: arr, most: 200 }), ...shaped('/tasks-open-api/tasks', { columns: TASK_COLUMNS }, { list: arr }), shape: task },
     { born: 'SavedReplies', read: counted('/saved-replies', {}), ...shaped('/saved-replies', {}), shape: savedReply }
   ];
 
-  return { born: 'Guesty', who: 'Guesty', asks, looksRight, issue, open, account, kinds, writes, one, hooks, where: 'In Guesty: Integrations, then OAuth Applications. Make a new application for Mench and copy its client ID and client secret. The secret is shown once.' };
+  return { born: 'Guesty', who: 'Guesty', asks, looksRight, issue, open, account, kinds, writes, one, hooks, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In Guesty: Integrations, then OAuth Applications. Make a new application for Mench and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.PmsError = PmsError;
 module.exports.parse = parse;

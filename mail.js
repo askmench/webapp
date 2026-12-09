@@ -4,6 +4,7 @@
 // goes out from the default instead (the home site's own address on the ledger, or EMAIL_FROM), and that site's address
 // is not tried again for an hour. Verify an address in SES and it is used from the next message on: nothing to configure.
 'use strict';
+const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 
 const ADDRESS = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 const refused = new Map();                                   // address -> when SES last said it is not verified
@@ -39,10 +40,10 @@ async function send(deliver, from, now = Date.now()) {
 function notice({ site, by, words, files, origin, messages }) {
   const line = t => String(t || '').replace(/[\r\n\t]+/g, ' ').trim(), handle = line(by.handle), name = line(by.name).slice(0, 80), who = name && name.toLowerCase() !== handle.toLowerCase() ? name + ' (@' + handle + ')' : '@' + handle;
   const n = Number(files) || 0, sent = String(words || '').trim(), where = line(site) || 'Mench';
-  const body = [who + ' sent you a message on ' + where + ':', sent, n ? '[' + n + (n === 1 ? ' photo or video' : ' photos or videos') + ': open the chat to see ' + (n === 1 ? 'it' : 'them') + ']' : '',
-    'Reply here: ' + origin + messages + '/' + encodeURIComponent(handle),
-    'You get this email because a member wrote to you on ' + where + '. To stop messages from @' + handle + ', mute them on their profile: ' + origin + '/@' + encodeURIComponent(handle)];
-  return { subject: (who + ' sent you a message on ' + where).slice(0, 200), text: body.filter(Boolean).join('\n\n') };
+  const body = [Sx('SaySentYouAMessageOn32s7', "{} sent you a message on {}:", who, where), sent, n === 1 ? Sx('Say1PhotoOrVideoOpenTheChatToSeeIt885m', "[1 photo or video: open the chat to see it]") : n ? Sx('SayPhotosOrVideosOpenTheChatToSeeThem6cl3', "[{} photos or videos: open the chat to see them]", n) : '',
+    Sx('SayReplyHere3s1v', "Reply here: {}", origin + messages + '/' + encodeURIComponent(handle)),
+    Sx('SayYouGetThisEmailBecauseAMemberWroteToYouOnToS554o', "You get this email because a member wrote to you on {}. To stop messages from @{}, mute them on their profile: {}", where, handle, origin + '/@' + encodeURIComponent(handle))];
+  return { subject: Sx('SaySentYouAMessageOn1lvo', "{} sent you a message on {}", who, where).slice(0, 200), text: body.filter(Boolean).join('\n\n') };
 }
 
 module.exports = { sender, send, written, refused, notice };

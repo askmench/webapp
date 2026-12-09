@@ -18,6 +18,7 @@
 // What is handed to the agent in the end is not made here: it is a Mench API key (server.js, keyMake), written as the
 // member who allowed it, so every connection is a link on the ledger the member can see and end.
 'use strict';
+const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const crypto = require('crypto'), dns = require('dns').promises, net = require('net'), https = require('https');
 
 class Refuse extends Error { constructor(code, say, status = 400) { super(say); this.code = code; this.say = say; this.status = status; } }
@@ -83,14 +84,14 @@ const cleanName = v => { let s = String(v ?? '').replace(/[\u0000-\u001f\u007f<>
 // The id it is given holds what it registered: when, its name, and a fingerprint of each return address. Small enough
 // for any client to keep (about 60 characters for one address), and it opens only here.
 function register(box, body) {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Refuse('invalid_client_metadata', 'Send the registration as a JSON object');
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Refuse('invalid_client_metadata', Sx('SaySendTheRegistrationAsAJSONObject5zss', "Send the registration as a JSON object"));
   const uris = Array.isArray(body.redirect_uris) ? body.redirect_uris : null;
-  if (!uris || !uris.length || uris.length > 12) throw new Refuse('invalid_redirect_uri', 'redirect_uris lists the addresses a member is sent back to: one at least, twelve at most');
+  if (!uris || !uris.length || uris.length > 12) throw new Refuse('invalid_redirect_uri', Sx('SayRedirectUrisListsTheAddressesAMemberIsSentBa789k', "redirect_uris lists the addresses a member is sent back to: one at least, twelve at most"));
   const backs = uris.map(parseBack);
-  if (backs.some(b => !b)) throw new Refuse('invalid_redirect_uri', 'Each redirect address is an https address, or an http address on the device itself (localhost or 127.0.0.1), with no fragment');
+  if (backs.some(b => !b)) throw new Refuse('invalid_redirect_uri', Sx('SayEachRedirectAddressIsAnHttpsAddressOrAnHttpA8ikc', "Each redirect address is an https address, or an http address on the device itself (localhost or 127.0.0.1), with no fragment"));
   const grants = Array.isArray(body.grant_types) ? body.grant_types.map(String) : ['authorization_code'];
-  if (!grants.includes('authorization_code')) throw new Refuse('invalid_client_metadata', 'This site signs agents in with authorization_code and nothing else');
-  if (Array.isArray(body.response_types) && !body.response_types.map(String).includes('code')) throw new Refuse('invalid_client_metadata', 'This site answers with a code and nothing else');
+  if (!grants.includes('authorization_code')) throw new Refuse('invalid_client_metadata', Sx('SayThisSiteSignsAgentsInWithAuthorizationCodeAn9wto', "This site signs agents in with authorization_code and nothing else"));
+  if (Array.isArray(body.response_types) && !body.response_types.map(String).includes('code')) throw new Refuse('invalid_client_metadata', Sx('SayThisSiteAnswersWithACodeAndNothingElse', "This site answers with a code and nothing else"));
   const name = cleanName(body.client_name) || 'An app', at = now();
   const head = Buffer.alloc(6); head[0] = 1; head.writeUInt32BE(at, 1); head[5] = backs.length;
   const id = 'mc_' + box.sealBytes('client', Buffer.concat([head, ...backs.map(b => digest8(b.norm)), Buffer.from(name, 'utf8')]));
@@ -101,7 +102,7 @@ function registered(box, id) {
   const raw = /^mc_/.test(String(id)) ? box.openBytes('client', String(id).slice(3)) : null;
   if (!raw || raw.length < 14 || raw[0] !== 1 || raw.length < 6 + raw[5] * 8) return null;
   const n = raw[5], marks = []; for (let i = 0; i < n; i++) marks.push(raw.subarray(6 + i * 8, 14 + i * 8).toString('hex'));
-  return { id: String(id), name: raw.subarray(6 + n * 8).toString('utf8') || 'An app', kind: 'registered', may: back => { const b = parseBack(back); return !!b && marks.includes(digest8(b.norm).toString('hex')); } };
+  return { id: String(id), name: raw.subarray(6 + n * 8).toString('utf8') || Sx('SayAnApp', "An app"), kind: 'registered', may: back => { const b = parseBack(back); return !!b && marks.includes(digest8(b.norm).toString('hex')); } };
 }
 
 /* ---------- an agent known by a document at its own address ---------- */
@@ -177,17 +178,17 @@ const backWith = (back, where, fields) => { const u = new URL(back); for (const 
 async function ask(box, params, where, deps) {
   const get = k => { const v = params.get(k); return typeof v === 'string' ? v : ''; };
   const id = get('client_id'), back = get('redirect_uri');
-  if (!id) throw new Refuse('invalid_request', 'This sign-in names no app: client_id is missing');
+  if (!id) throw new Refuse('invalid_request', Sx('SayThisSignInNamesNoAppClientIdIsMissing96i5', "This sign-in names no app: client_id is missing"));
   const client = await clientOf(box, id, deps);
-  if (!client) throw new Refuse('invalid_client', 'Mench does not know the app that sent you here. It may need to be added again where you came from');
-  if (!back || !client.may(back)) throw new Refuse('invalid_request', 'The app that sent you here asked to be answered at an address it did not register');
+  if (!client) throw new Refuse('invalid_client', Sx('SayMenchDoesNotKnowTheAppThatSentYouHereItMayNe9thb', "Mench does not know the app that sent you here. It may need to be added again where you came from"));
+  if (!back || !client.may(back)) throw new Refuse('invalid_request', Sx('SayTheAppThatSentYouHereAskedToBeAnsweredAtAnAd6nd3', "The app that sent you here asked to be answered at an address it did not register"));
   const state = get('state');
   const wrong = (error, error_description) => ({ back: backWith(back, where, { error, error_description, state: state.slice(0, STATE_MOST) }) });
-  if (state.length > STATE_MOST) return wrong('invalid_request', 'state is too long');
-  if (get('response_type') !== 'code') return wrong('unsupported_response_type', 'This site answers with a code and nothing else');
-  if (!/^[A-Za-z0-9_-]{43}$/.test(get('code_challenge')) || get('code_challenge_method') !== 'S256') return wrong('invalid_request', 'A code_challenge made with S256 is needed (PKCE)');
+  if (state.length > STATE_MOST) return wrong('invalid_request', Sx('SayStateIsTooLong4d2t', "state is too long"));
+  if (get('response_type') !== 'code') return wrong('unsupported_response_type', Sx('SayThisSiteAnswersWithACodeAndNothingElse', "This site answers with a code and nothing else"));
+  if (!/^[A-Za-z0-9_-]{43}$/.test(get('code_challenge')) || get('code_challenge_method') !== 'S256') return wrong('invalid_request', Sx('SayACodeChallengeMadeWithS256IsNeededPKCE16ug', "A code_challenge made with S256 is needed (PKCE)"));
   const asked = get('resource');
-  if (asked && canon(asked).toLowerCase() !== resourceOf(where).toLowerCase()) return wrong('invalid_target', 'The resource this site signs in for is ' + resourceOf(where));
+  if (asked && canon(asked).toLowerCase() !== resourceOf(where).toLowerCase()) return wrong('invalid_target', Sx('SayTheResourceThisSiteSignsInForIs3u3a', "The resource this site signs in for is {}", resourceOf(where)));
   const p = parseBack(back);
   return { ask: box.seal('ask', { c: sha(client.id).subarray(0, 16).toString('base64url'), n: client.name, d: client.kind === 'document' ? client.host : '', r: back, s: state, k: get('code_challenge'), a: where, p: scopesOf(get('scope')).join(' '), x: now() + ASK_SECONDS }),
     client: { name: client.name, kind: client.kind, host: client.host || '' }, returns: { host: p.host, loop: p.loop, shown: p.shown } };
@@ -204,10 +205,10 @@ function asked(box, word, where) {
 // that opens once, or with the refusal.
 function answer(box, word, where, member, may) {
   const a = asked(box, word, where);
-  if (!a) throw new Refuse('invalid_request', 'This request to connect has run out. Start again from the app that sent you here');
+  if (!a) throw new Refuse('invalid_request', Sx('SayThisRequestToConnectHasRunOutStartAgainFromT0i0s', "This request to connect has run out. Start again from the app that sent you here"));
   const r = a.raw;
-  if (!may) return backWith(r.r, where, { error: 'access_denied', error_description: 'The member did not allow it', state: r.s });
-  if (!(Number(member) > 0)) throw new Refuse('invalid_request', 'Sign in first');
+  if (!may) return backWith(r.r, where, { error: 'access_denied', error_description: Sx('SayTheMemberDidNotAllowIt', "The member did not allow it"), state: r.s });
+  if (!(Number(member) > 0)) throw new Refuse('invalid_request', Sx('SaySignInFirst', "Sign in first"));
   const scope = may === 'write' && a.scopes.includes('write') ? 'read write' : 'read';      // to write is to read as well; an app that did not ask to write is not given it
   const code = box.seal('code', { m: Number(member), c: r.c, n: r.n, r: r.r, k: r.k, a: where, p: scope, x: now() + CODE_SECONDS, j: crypto.randomBytes(9).toString('base64url') });
   return backWith(r.r, where, { code, state: r.s });
@@ -219,20 +220,20 @@ const spent = new Map();                                     // codes opened in 
 // `again` (when set) is what a second use of the same code has to undo.
 function redeem(box, form, where) {
   const get = k => { const v = form.get(k); return typeof v === 'string' ? v : ''; };
-  if (get('grant_type') !== 'authorization_code') throw new Refuse('unsupported_grant_type', 'This site exchanges a code and nothing else: grant_type=authorization_code');
+  if (get('grant_type') !== 'authorization_code') throw new Refuse('unsupported_grant_type', Sx('SayThisSiteExchangesACodeAndNothingElseGrantTyp6x0w', "This site exchanges a code and nothing else: grant_type=authorization_code"));
   const c = box.open('code', get('code'));
-  if (!c || c.x < now() || c.a !== where) throw new Refuse('invalid_grant', 'That code is not known here, or its minute has passed');
+  if (!c || c.x < now() || c.a !== where) throw new Refuse('invalid_grant', Sx('SayThatCodeIsNotKnownHereOrItsMinuteHasPassed64g0', "That code is not known here, or its minute has passed"));
   for (const [k, v] of spent) if (v.until < Date.now()) spent.delete(k);
-  if (spent.has(c.j)) { const made = spent.get(c.j).made; throw Object.assign(new Refuse('invalid_grant', 'That code was used already'), { undo: made || null }); }
+  if (spent.has(c.j)) { const made = spent.get(c.j).made; throw Object.assign(new Refuse('invalid_grant', Sx('SayThatCodeWasUsedAlready', "That code was used already")), { undo: made || null }); }
   // an agent may name itself in a signed assertion and send no client_id beside it. The name is read from there; what
   // keeps the code safe is the verifier, which only the agent that began the sign-in holds
   let id = get('client_id');
   if (!id && get('client_assertion')) { try { const j = JSON.parse(Buffer.from(get('client_assertion').split('.')[1] || '', 'base64url').toString('utf8')); id = typeof j.sub === 'string' ? j.sub : typeof j.iss === 'string' ? j.iss : ''; } catch (e) { id = ''; } }
-  if (!id || sha(id).subarray(0, 16).toString('base64url') !== c.c) throw new Refuse('invalid_client', 'The code was given to another app', 401);
-  if (get('redirect_uri') && get('redirect_uri') !== c.r) throw new Refuse('invalid_grant', 'redirect_uri is not the one the code was sent to');
+  if (!id || sha(id).subarray(0, 16).toString('base64url') !== c.c) throw new Refuse('invalid_client', Sx('SayTheCodeWasGivenToAnotherApp', "The code was given to another app"), 401);
+  if (get('redirect_uri') && get('redirect_uri') !== c.r) throw new Refuse('invalid_grant', Sx('SayRedirectUriIsNotTheOneTheCodeWasSentTo6fw7', "redirect_uri is not the one the code was sent to"));
   const verifier = get('code_verifier');
-  if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) || String(c.k).length !== 43 || !crypto.timingSafeEqual(Buffer.from(b64u(sha(verifier))), Buffer.from(String(c.k)))) throw new Refuse('invalid_grant', 'code_verifier does not match the challenge the sign-in began with');
-  if (get('resource') && canon(get('resource')).toLowerCase() !== resourceOf(where).toLowerCase()) throw new Refuse('invalid_target', 'The resource this site signs in for is ' + resourceOf(where));
+  if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) || String(c.k).length !== 43 || !crypto.timingSafeEqual(Buffer.from(b64u(sha(verifier))), Buffer.from(String(c.k)))) throw new Refuse('invalid_grant', Sx('SayCodeVerifierDoesNotMatchTheChallengeTheSignI718f', "code_verifier does not match the challenge the sign-in began with"));
+  if (get('resource') && canon(get('resource')).toLowerCase() !== resourceOf(where).toLowerCase()) throw new Refuse('invalid_target', Sx('SayTheResourceThisSiteSignsInForIs3u3a', "The resource this site signs in for is {}", resourceOf(where)));
   const entry = { until: Date.now() + (CODE_SECONDS + 30) * 1000, made: null };
   spent.set(c.j, entry);
   return { member: Number(c.m), scope: c.p, may: c.p === 'read write' ? 'write' : 'read', name: String(c.n || 'An app'), back: c.r, resource: resourceOf(where), mark: made => { entry.made = made; } };

@@ -2398,83 +2398,84 @@
   /* ---------- Mench on one page (/about) ----------
      The words are written here. Every number, the name of each kind and type, the newest chains and the sequence offered
      as an example are read from the ledger, and the numbers keep themselves current like the ones on /stats. */
-  const PARTS = [['overview', 'Overview'], ['harness', 'AI harness'], ['uses', 'Uses'], ['signs', 'Posts and users'], ['links', 'Links'], ['sequences', 'Sequences'], ['writing', 'Writing'], ['forms', 'Forms'], ['tasks', 'Tasks'], ['media', 'Photos and video'],
-    ['ai', 'AI'], ['costs', 'AI costs'], ['privacy', 'Who reads what'], ['people', 'Following'], ['search', 'Search'], ['languages', 'Languages'], ['ledger', 'Ledger'], ['keys', 'Key users'], ['sites', 'Sites'], ['apps', 'Apps'],
-    ['machines', 'For machines'], ['words', 'Glossary'], ['faq', 'Questions'], ['source', 'No owner'], ['status', 'Status']];
+  const PARTS = [['overview', Tx('SayOverview', "Overview")], ['harness', Tx('SayAIHarness9lih', "AI harness")], ['uses', Tx('SayUses', "Uses")], ['signs', Tx('SayPostsAndUsers', "Posts and users")], ['links', Tx('SayLinks', "Links")], ['sequences', Tx('SaySequences', "Sequences")], ['writing', Tx('SayWriting', "Writing")], ['forms', Tx('SayForms', "Forms")], ['tasks', Tx('SayTasks', "Tasks")], ['media', Tx('SayPhotosAndVideo', "Photos and video")],
+    ['ai', 'AI'], ['costs', Tx('SayAICosts7tnp', "AI costs")], ['privacy', Tx('SayWhoReadsWhat', "Who reads what")], ['people', Tx('SayFollowing', "Following")], ['search', 'Search'], ['languages', Tx('SayLanguages', "Languages")], ['ledger', Tx('SayLedger', "Ledger")], ['keys', Tx('SayKeyUsers', "Key users")], ['sites', Tx('SaySites', "Sites")], ['apps', Tx('SayApps', "Apps")],
+    ['machines', Tx('SayForMachines', "For machines")], ['words', Tx('SayGlossary', "Glossary")], ['faq', Tx('SayQuestions', "Questions")], ['source', Tx('SayNoOwner', "No owner")], ['status', Tx('SayStatus', "Status")]];
+  const EG = { club: '@CoffeeClub', step: '#GrindTheBeans', group: '@Members' };      // the names in the example post: names, not words of the site
   // What each of the users that hold Mench together does, by the handle it was born with. The ledger's own description,
   // where it has one, is shown first; this says what the code does with it.
   const KEY_SAYS = {
-    ideachains: 'The ledger itself: every chain ever written, in order, each hashed over the one before. Its count is the total every share on Interactions is taken of.',
-    stats: 'The Interactions app. Its three parts are the users listed under it, in its order, by their own names.',
-    nodes: 'The first part of every chain count: the chains that write a user or a post, each version included.',
-    links: 'The second part: the chains that write a link. It lists the four kinds of link, in its order.',
-    chainvoid: 'The third part: the chains that void an earlier chain. Nothing is erased; a removal is a chain of its own.',
-    chainusertype: 'Every type of chain. A type is a user, so a new kind of link is added on the ledger, not in the code.',
-    users: 'The type of a chain that writes a user: a person, a group, a source, a field, a model, a file.',
-    posts: 'The type of a chain that writes a post: a title line and its text, named by one hashtag.',
-    usertype: 'The groups users are counted under on Interactions.',
-    hiddentransaction: 'The link types that stay private. Every other link is public.',
-    aiapps: 'The AI apps, in order. An app here that the code can speak to is answered with the member\'s own key.',
-    allaiagents: 'Referenced in a post, the newest version of every AI app the member has connected answers.',
-    allmodels: 'Referenced in a post, every version of every connected app answers, each in a reply of its own.',
-    allphotoagents: 'Referenced in a post, every connected app that makes pictures makes one from the post, each in a reply of its own.',
-    allvideoagents: 'Referenced in a post, every connected app that makes video makes one from the post, each in a reply of its own.',
-    aiusage: 'The measures an AI answer is kept by: tokens, pictures, seconds of video and cost, each a user the answer references with a number.',
-    inputtokens: 'The tokens an AI was sent for an answer, as its maker counted them.',
-    outputtokens: 'The tokens an AI wrote for an answer, its reasoning included.',
-    imagesmade: 'The pictures an AI made for an answer.',
-    videoseconds: 'The seconds of video an AI made for an answer.',
-    aicostusd: 'What an answer cost in US dollars: its words, pictures and video together, at list price.',
-    aicostcad: 'The same in Canadian dollars, for models priced in them. Currencies are never added together.',
-    inputprice: 'Each version\'s price per million input tokens, as the value of the link that lists it.',
-    outputprice: 'Each version\'s price per million output tokens.',
-    imageprice: 'Each picture model\'s price per picture.',
-    videoprice: 'Each video model\'s price per second of video.',
-    paymentcurrency: 'The currencies. A cost user and a price list belong to the currency that lists them.',
-    translation: 'A post put into another language by a member\'s own AI references it, and replies to the post it translates.',
-    posttype: 'The forms: what a step of a sequence asks of its reader. A post takes a form by referencing it.',
-    start: 'The first step of a walk. Pressing it is written as a link, and so is every step after.',
-    singlechoice: 'The reader picks one of the posts this one leads to.',
-    multiplechoice: 'The reader picks any of them, or all.',
-    longtext: 'The reader answers in words; the answer is the value of their link.',
-    fileupload: 'The reader answers with a photo or a video, which becomes a user of its own.',
-    required: 'The reader cannot go on without answering.',
-    todo: 'A post that references it is a task that must be completed.',
-    image: 'Every photo is a user under it, named by the start of its SHA-256.',
-    video: 'Every video is a user under it, the same way.',
-    languages: 'The languages, each with its two-letter code as the link\'s value. A post that is not in English references one.',
-    whotofollow: 'Who to follow: the AI apps first, until one is followed, then people, drawn by lot from how well they are followed and how close they are to you.',
-    sourceloadingorder: 'The order a profile tries its tabs in: the first with anything in it opens.',
-    sourcemenu: 'The tabs on a profile, in order, by their own names.',
-    ideationmenu: 'The tabs under a post, in order.',
-    hometree: 'The sites whose home page is a tree to walk.',
-    emailus: 'Each site\'s address for email, as the value of its link.',
-    sourcesettings: 'The settings a user can carry.',
-    apps: 'Every app, live or not. An app is a page that reads the ledger in its own way.',
-    appinputs: 'What an app asks for before it opens: nothing, a post, a user, or two.',
-    dropdowns: 'The menus on users, posts and links, and what each holds.',
-    search: 'The search app: words, exact words, and the ledger\'s restrictors.',
-    saved: 'The posts a member saved.',
-    moderation: 'What members reported, for the moderators.' };
-  const KEY_GROUP = { ledger: 'The ledger', ai: 'AI', forms: 'Forms and files', people: 'People, profiles and sites', apps: 'Apps and menus' };
+    ideachains: Tx('SayTheLedgerItselfEveryChainEverWrittenInOrderE2kzi', "The ledger itself: every chain ever written, in order, each hashed over the one before. Its count is the total every share on Interactions is taken of."),
+    stats: Tx('SayTheInteractionsAppItsThreePartsAreTheUsersLi97xi', "The Interactions app. Its three parts are the users listed under it, in its order, by their own names."),
+    nodes: Tx('SayTheFirstPartOfEveryChainCountTheChainsThatWr5vcj', "The first part of every chain count: the chains that write a user or a post, each version included."),
+    links: Tx('SayTheSecondPartTheChainsThatWriteALinkItListsT3lwa', "The second part: the chains that write a link. It lists the four kinds of link, in its order."),
+    chainvoid: Tx('SayTheThirdPartTheChainsThatVoidAnEarlierChainN22cu', "The third part: the chains that void an earlier chain. Nothing is erased; a removal is a chain of its own."),
+    chainusertype: Tx('SayEveryTypeOfChainATypeIsAUserSoANewKindOfLink0zer', "Every type of chain. A type is a user, so a new kind of link is added on the ledger, not in the code."),
+    users: Tx('SayTheTypeOfAChainThatWritesAUserAPersonAGroupA8q8v', "The type of a chain that writes a user: a person, a group, a source, a field, a model, a file."),
+    posts: Tx('SayTheTypeOfAChainThatWritesAPostATitleLineAndI8y8n', "The type of a chain that writes a post: a title line and its text, named by one hashtag."),
+    usertype: Tx('SayTheGroupsUsersAreCountedUnderOnInteractions2lsm', "The groups users are counted under on Interactions."),
+    hiddentransaction: Tx('SayTheLinkTypesThatStayPrivateEveryOtherLinkIsP0ezt', "The link types that stay private. Every other link is public."),
+    aiapps: Tx('SayTheAIAppsInOrderAnAppHereThatTheCodeCanSpeak0z63', "The AI apps, in order. An app here that the code can speak to is answered with the member's own key."),
+    allaiagents: Tx('SayReferencedInAPostTheNewestVersionOfEveryAIAp1omt', "Referenced in a post, the newest version of every AI app the member has connected answers."),
+    allmodels: Tx('SayReferencedInAPostEveryVersionOfEveryConnecte27gj', "Referenced in a post, every version of every connected app answers, each in a reply of its own."),
+    allphotoagents: Tx('SayReferencedInAPostEveryConnectedAppThatMakesP47m7', "Referenced in a post, every connected app that makes pictures makes one from the post, each in a reply of its own."),
+    allvideoagents: Tx('SayReferencedInAPostEveryConnectedAppThatMakesV47se', "Referenced in a post, every connected app that makes video makes one from the post, each in a reply of its own."),
+    aiusage: Tx('SayTheMeasuresAnAIAnswerIsKeptByTokensPicturesS9xsp', "The measures an AI answer is kept by: tokens, pictures, seconds of video and cost, each a user the answer references with a number."),
+    inputtokens: Tx('SayTheTokensAnAIWasSentForAnAnswerAsItsMakerCou4pjz', "The tokens an AI was sent for an answer, as its maker counted them."),
+    outputtokens: Tx('SayTheTokensAnAIWroteForAnAnswerItsReasoningInc6idt', "The tokens an AI wrote for an answer, its reasoning included."),
+    imagesmade: Tx('SayThePicturesAnAIMadeForAnAnswer7m3d', "The pictures an AI made for an answer."),
+    videoseconds: Tx('SayTheSecondsOfVideoAnAIMadeForAnAnswer7voi', "The seconds of video an AI made for an answer."),
+    aicostusd: Tx('SayWhatAnAnswerCostInUSDollarsItsWordsPicturesA1t1c', "What an answer cost in US dollars: its words, pictures and video together, at list price."),
+    aicostcad: Tx('SayTheSameInCanadianDollarsForModelsPricedInThe14vs', "The same in Canadian dollars, for models priced in them. Currencies are never added together."),
+    inputprice: Tx('SayEachVersionsPricePerMillionInputTokensAsTheV75bw', "Each version's price per million input tokens, as the value of the link that lists it."),
+    outputprice: Tx('SayEachVersionsPricePerMillionOutputTokens1oea', "Each version's price per million output tokens."),
+    imageprice: Tx('SayEachPictureModelsPricePerPicture5ahg', "Each picture model's price per picture."),
+    videoprice: Tx('SayEachVideoModelsPricePerSecondOfVideo0lvl', "Each video model's price per second of video."),
+    paymentcurrency: Tx('SayTheCurrenciesACostUserAndAPriceListBelongToT3s7u', "The currencies. A cost user and a price list belong to the currency that lists them."),
+    translation: Tx('SayAPostPutIntoAnotherLanguageByAMembersOwnAIRe4zxw', "A post put into another language by a member's own AI references it, and replies to the post it translates."),
+    posttype: Tx('SayTheFormsWhatAStepOfASequenceAsksOfItsReaderA1280', "The forms: what a step of a sequence asks of its reader. A post takes a form by referencing it."),
+    start: Tx('SayTheFirstStepOfAWalkPressingItIsWrittenAsALin3ldx', "The first step of a walk. Pressing it is written as a link, and so is every step after."),
+    singlechoice: Tx('SayTheReaderPicksOneOfThePostsThisOneLeadsTo0xyu', "The reader picks one of the posts this one leads to."),
+    multiplechoice: Tx('SayTheReaderPicksAnyOfThemOrAll0kdv', "The reader picks any of them, or all."),
+    longtext: Tx('SayTheReaderAnswersInWordsTheAnswerIsTheValueOf1uwj', "The reader answers in words; the answer is the value of their link."),
+    fileupload: Tx('SayTheReaderAnswersWithAPhotoOrAVideoWhichBecom8p40', "The reader answers with a photo or a video, which becomes a user of its own."),
+    required: Tx('SayTheReaderCannotGoOnWithoutAnswering5hrx', "The reader cannot go on without answering."),
+    todo: Tx('SayAPostThatReferencesItIsATaskThatMustBeComple00kc', "A post that references it is a task that must be completed."),
+    image: Tx('SayEveryPhotoIsAUserUnderItNamedByTheStartOfIts5tgg', "Every photo is a user under it, named by the start of its SHA-256."),
+    video: Tx('SayEveryVideoIsAUserUnderItTheSameWay84bt', "Every video is a user under it, the same way."),
+    languages: Tx('SayTheLanguagesEachWithItsTwoLetterCodeAsTheLin6lp6', "The languages, each with its two-letter code as the link's value. A post that is not in English references one."),
+    whotofollow: Tx('SayWhoToFollowTheAIAppsFirstUntilOneIsFollowedT981q', "Who to follow: the AI apps first, until one is followed, then people, drawn by lot from how well they are followed and how close they are to you."),
+    sourceloadingorder: Tx('SayTheOrderAProfileTriesItsTabsInTheFirstWithAn2sux', "The order a profile tries its tabs in: the first with anything in it opens."),
+    sourcemenu: Tx('SayTheTabsOnAProfileInOrderByTheirOwnNames14ua', "The tabs on a profile, in order, by their own names."),
+    ideationmenu: Tx('SayTheTabsUnderAPostInOrder6xyl', "The tabs under a post, in order."),
+    hometree: Tx('SayTheSitesWhoseHomePageIsATreeToWalk99jo', "The sites whose home page is a tree to walk."),
+    emailus: Tx('SayEachSitesAddressForEmailAsTheValueOfItsLink9c2w', "Each site's address for email, as the value of its link."),
+    sourcesettings: Tx('SayTheSettingsAUserCanCarry0qf7', "The settings a user can carry."),
+    apps: Tx('SayEveryAppLiveOrNotAnAppIsAPageThatReadsTheLed93o1', "Every app, live or not. An app is a page that reads the ledger in its own way."),
+    appinputs: Tx('SayWhatAnAppAsksForBeforeItOpensNothingAPostAUs2vz0', "What an app asks for before it opens: nothing, a post, a user, or two."),
+    dropdowns: Tx('SayTheMenusOnUsersPostsAndLinksAndWhatEachHolds0ir1', "The menus on users, posts and links, and what each holds."),
+    search: Tx('SayTheSearchAppWordsExactWordsAndTheLedgersRest91y7', "The search app: words, exact words, and the ledger's restrictors."),
+    saved: Tx('SayThePostsAMemberSaved33x5', "The posts a member saved."),
+    moderation: Tx('SayWhatMembersReportedForTheModerators5nct', "What members reported, for the moderators.") };
+  const KEY_GROUP = { ledger: Tx('SayTheLedger', "The ledger"), ai: 'AI', forms: Tx('SayFormsAndFiles', "Forms and files"), people: Tx('SayPeopleProfilesAndSites5ws4', "People, profiles and sites"), apps: Tx('SayAppsAndMenus', "Apps and menus") };
   const KIND_SHOWS = { views: ['start', 'continue', 'reply'] };   // the types named first as examples of a kind (by handle); the rest follow by how often they are used
   const DIR = { follows: '@ \u2192 @', views: '@ \u2192 #', mentions: '# \u2192 @', ideas: '# \u2192 #' };
   const KIND_FROM = { ideas: 'from a post to a post', mentions: 'from a post to a user', views: 'from a user to a post', follows: 'from a user to a user' };
   const aboutValues = a => { const v = { chains: a.chains, users: a.users, posts: a.posts, links: a.links, voided: a.voided, sites: a.sites, apps: a.apps, sealed: a.sealed }; for (const k of a.kinds) v['k_' + k.key] = k.count; return v; };
   const shortHash = h => String(h || '').slice(0, 6) + '…' + String(h || '').slice(-4);
   // The newest chains, each showing the hash it follows and its own. A hash wears the same colour where it is made and where the next chain repeats it.
-  const chainFig = a => '<ol class="chainfig" id="chainfig" data-at="' + esc(a.last.id) + '" aria-label="The three newest chains on the ledger">' + a.tail.slice(1).map((c, i) =>
-    '<li><code class="id">' + esc(c.id) + '</code><span>follows <code class="h' + (i ? ' p' + ((i - 1) % 3) : '') + '">' + esc(shortHash(a.tail[i].hash)) + '</code></span><span>hash <code class="h p' + (i % 3) + '">' + esc(shortHash(c.hash)) + '</code></span></li>').join('') + '</ol>';
-  const checkedLine = a => !a.verified ? 'Every hash is recomputed when the server starts.' : a.verified.bad ? n(a.verified.bad) + ' hashes did not follow at the last check.'
-    : 'At the last check, ' + (ago(a.verified.at) === 'now' ? 'just now' : ago(a.verified.at) + ' ago') + ', all ' + n(a.verified.chains) + ' hashes followed.';
+  const chainFig = a => '<ol class="chainfig" id="chainfig" data-at="' + esc(a.last.id) + '" aria-label="' + Hx('SayTheThreeNewestChainsOnTheLedger', "The three newest chains on the ledger") + '">' + a.tail.slice(1).map((c, i) =>
+    '<li><code class="id">' + esc(c.id) + '</code><span>' + Hx('SayFollows3db3', "follows") + ' <code class="h' + (i ? ' p' + ((i - 1) % 3) : '') + '">' + esc(shortHash(a.tail[i].hash)) + '</code></span><span>' + Hx('SayHash1dfs', "hash") + ' <code class="h p' + (i % 3) + '">' + esc(shortHash(c.hash)) + '</code></span></li>').join('') + '</ol>';
+  const checkedLine = a => !a.verified ? Tx('SayEveryHashIsRecomputedWhenTheServerStarts9xj8', "Every hash is recomputed when the server starts.") : a.verified.bad ? Tx('SayHashesDidNotFollowAtTheLastCheck025o', "{} hashes did not follow at the last check.", n(a.verified.bad))
+    : Tx('SayAtTheLastCheckAllHashesFollowed4obx', "At the last check, {}, all {} hashes followed.", (ago(a.verified.at) === 'now' ? 'just now' : ago(a.verified.at) + ' ago'), n(a.verified.chains));
   const SEQ_FIG = (() => {                                  // a sequence drawn: three posts in a row, then a choice between two ways on
     const node = (x, y, label) => '<rect class="nd" x="' + x + '" y="' + y + '" width="36" height="36" rx="10"/><text class="ng" x="' + (x + 18) + '" y="' + (y + 24) + '">#</text><text class="nl" x="' + (x + 18) + '" y="' + (y + 54) + '">' + label + '</text>';
     const arrow = (x, y) => '<path class="e" d="M' + (x - 7) + ' ' + (y - 4.5) + 'L' + x + ' ' + y + 'L' + (x - 7) + ' ' + (y + 4.5) + '"/>';
     const line = (x1, x2, y) => '<path class="e" d="M' + x1 + ' ' + y + 'H' + x2 + '"/>' + arrow(x2, y);
     const bend = (y2) => '<path class="e" d="M320 68C362 68 352 ' + y2 + ' 400 ' + y2 + '"/>' + arrow(400, y2);
-    return '<svg class="seqfig" viewBox="0 0 600 152" role="img" aria-label="A sequence: three posts in a row, then a choice between two ways on"><title>A sequence of posts with one choice</title>'
+    return '<svg class="seqfig" viewBox="0 0 600 152" role="img" aria-label="' + Hx('SayASequenceThreePostsInARowThenAChoiceBetweenT2m4y', "A sequence: three posts in a row, then a choice between two ways on") + '"><title>' + Hx('SayASequenceOfPostsWithOneChoice', "A sequence of posts with one choice") + '</title>'
       + line(60, 136, 68) + line(180, 256, 68) + bend(28) + bend(108) + line(444, 520, 28) + line(444, 520, 108)
-      + node(20, 50, 'Start') + node(140, 50, 'Next') + node(260, 50, 'A choice') + node(404, 10, 'One way') + node(404, 90, 'Another') + node(524, 10, 'Goes on') + node(524, 90, 'Ends') + '</svg>';
+      + node(20, 50, Tx('SayStart', "Start")) + node(140, 50, 'Next') + node(260, 50, Tx('SayAChoice', "A choice")) + node(404, 10, Tx('SayOneWay', "One way")) + node(404, 90, Tx('SayAnother', "Another")) + node(524, 10, Tx('SayGoesOn', "Goes on")) + node(524, 90, Tx('SayEnds', "Ends")) + '</svg>';
   })();
   function aboutHtml(a) {
     const v = aboutValues(a), b = key => '<b data-n="' + key + '">' + n(v[key]) + '</b>', c = text => '<code class="c">' + esc(text) + '</code>';
@@ -2484,7 +2485,7 @@
     const typeName = (mark, fallback) => byMark.get(mark) || fallback;
     const cell = key => { const k = kind(key), used = k.types.filter(t => t.count > 0).sort((x, y) => y.count - x.count), first = (KIND_SHOWS[key] || []).map(h => used.find(t => t.handle.toLowerCase() === h)).filter(Boolean);
       const top = [...first, ...used.filter(t => !first.includes(t))].slice(0, 3);
-      return '<a class="kcell" href="' + urlOf('stats') + '" aria-label="' + esc(k.name) + ': ' + KIND_FROM[key] + ', ' + n(k.count) + ' links"><span class="kd"><code>' + DIR[key] + '</code>' + b('k_' + key) + '</span><b class="kn">' + esc(k.name) + '</b><span class="ks">' + esc(k.about || '') + '</span>'
+      return '<a class="kcell" href="' + urlOf('stats') + '" aria-label="' + Hx('SayLinks0u0x', "{}: {}, {} links", esc(k.name), (KIND_FROM[key]), n(k.count)) + '"><span class="kd"><code>' + DIR[key] + '</code>' + b('k_' + key) + '</span><b class="kn">' + esc(k.name) + '</b><span class="ks">' + esc(k.about || '') + '</span>'
         + '<span class="km">' + top.map(t => '<i>' + (t.mark ? '<code>' + esc(t.mark) + '</code>' : '') + esc(t.name) + '</i>').join('') + '</span></a>'; };
     const refs = key => kind(key).types.filter(t => t.mark).map(t => '<li' + (t.about ? ' title="' + esc(t.about) + '"' : '') + '><code class="mk">' + esc(t.mark) + '</code><span>' + esc(t.name) + '</span></li>').join('');
     const marks = kind('mentions').types.filter(t => t.mark).length + kind('ideas').types.filter(t => t.mark).length;
@@ -2496,239 +2497,238 @@
     const keyAt = h => { const u = keyOf(h); return u ? '<a class="u" href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + esc(u.name) + '</a>' : c('@' + h); };
     const keyList = (group, only) => { const g = (a.keys || []).find(x => x.group === group); if (!g) return ''; const list = only ? only.map(h => g.users.find(u => u.born === h)).filter(Boolean) : g.users;
       return '<ul class="refl keys">' + list.map(u => '<li><span class="ico">' + coverIcon(u.cover, 'at') + '</span><div><a class="u" href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + esc(u.name) + '</a> <code class="dim">@' + esc(u.handle) + '</code>'
-        + (u.holds ? ' <span class="dim">lists ' + n(u.holds) + '</span>' : '') + (u.posts ? ' <span class="dim">· in ' + n(u.posts) + (u.posts === 1 ? ' post' : ' posts') + '</span>' : '')
+        + (u.holds ? ' <span class="dim">' + Hx('SayLists049h', "lists {}", n(u.holds)) + '</span>' : '') + (u.posts ? ' <span class="dim">' + Hx('SayIn7d36', "· in {}", '' + n(u.posts) + (u.posts === 1 ? ' ' + Hx('SayPost90sz', "post") : ' ' + Hx('SayPosts0hxy', "posts"))) + '</span>' : '')
         + '<br><span class="dim">' + esc([u.about, KEY_SAYS[u.born]].filter(Boolean).filter((x, i, all) => all.indexOf(x) === i).join(' ')) + '</span></div></li>').join('') + '</ul>'; };
     const A = a.ai || { handle: '', apps: [], took: null }, bots = A.apps.filter(x => x.answers), one = bots[0], two = bots.find(x => x !== one && x.newest) || one, allA = A.apps.find(x => x.all), allM = A.apps.find(x => x.every), T = A.took;
     const LIM = a.limits || [], G = a.languages || { handle: '', count: 0, used: [] };
-    const MEANS = { ':@': 'Only people under every user named this way.', ';@': 'Only people under at least one of them.', ',@': 'Nobody under any of them.', '.@': 'Nobody who is under all of them.',
-      ':#': 'Only people who have viewed every post named this way.', ';#': 'Only people who have viewed at least one of them.', ',#': 'Nobody who has viewed any of them.', '.#': 'Nobody who has viewed all of them.' };
+    const MEANS = { ':@': Tx('SayOnlyPeopleUnderEveryUserNamedThisWay6kt5', "Only people under every user named this way."), ';@': Tx('SayOnlyPeopleUnderAtLeastOneOfThem3j15', "Only people under at least one of them."), ',@': Tx('SayNobodyUnderAnyOfThem3qkc', "Nobody under any of them."), '.@': Tx('SayNobodyWhoIsUnderAllOfThem4ipo', "Nobody who is under all of them."),
+      ':#': Tx('SayOnlyPeopleWhoHaveViewedEveryPostNamedThisWay9gjw', "Only people who have viewed every post named this way."), ';#': Tx('SayOnlyPeopleWhoHaveViewedAtLeastOneOfThem10qa', "Only people who have viewed at least one of them."), ',#': Tx('SayNobodyWhoHasViewedAnyOfThem921g', "Nobody who has viewed any of them."), '.#': Tx('SayNobodyWhoHasViewedAllOfThem8bb3', "Nobody who has viewed all of them.") };
     const lims = on => LIM.filter(x => x.on === on).map(x => '<li><code class="mk">' + esc(x.mark) + '</code><div>' + at(x) + ' <span class="dim">' + n(x.count) + '</span><br><span class="dim">' + (MEANS[x.mark] || esc(x.about || '')) + '</span></div></li>').join('');
     const sec = (id, title, body) => '<section id="' + id + '"><h2>' + title + '</h2>' + body + '</section>';
     const start = ME ? '<button type="button" class="btn" data-compose>' + esc(W('NewIdea')) + '</button><a class="btn line" href="' + urlOf('explore') + '">' + esc(W('Search')) + '</a>' : '<a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a><a class="btn line" href="' + urlOf('explore') + '">' + esc(W('Search')) + '</a>';
-    return '<div class="head"><h1><span class="apn">' + pic('about') + esc(W('about')) + '</span></h1><nav class="chips jump" aria-label="On this page">' + PARTS.map(([id, label], i) => '<a href="#' + id + '" data-jump="' + id + '"' + (i ? '' : ' aria-current="true"') + '>' + esc(id === 'signs' ? W('posts') + ' and ' + W('users') : id === 'apps' ? W('apps') : label) + '</a>').join('') + '</nav></div>'
+    return '<div class="head"><h1><span class="apn">' + pic('about') + esc(W('about')) + '</span></h1><nav class="chips jump" aria-label="' + Hx('SayOnThisPage', "On this page") + '">' + PARTS.map(([id, label], i) => '<a href="#' + id + '" data-jump="' + id + '"' + (i ? '' : ' aria-current="true"') + '>' + esc(id === 'signs' ? Tx('SayAnd8uyy', "{} and {}", W('posts'), W('users')) : id === 'apps' ? W('apps') : label) + '</a>').join('') + '</nav></div>'
       + '<article class="about">'
-      + '<section class="lede" id="overview"><h2>One ledger. Two signs. Four links.</h2>'
-        + '<p class="big">Mench is an open-source social network made of very few parts. Every ' + c('#hashtag') + ' is one post. Every ' + c('@handle') + ' is one person, group or source. Whatever happens between them is a link. All of it is written, in order, on a single ledger that anyone can check.</p>'
+      + '<section class="lede" id="overview"><h2>' + Hx('SayOneLedgerTwoSignsFourLinks519a', "One ledger. Two signs. Four links.") + '</h2>'
+        + '<p class="big">' + Hx('SayMenchIsAnOpenSourceSocialNetworkMadeOfVeryFe5pcs', "Mench is an open-source social network made of very few parts. Every {} is one post. Every {} is one person, group or source. Whatever happens between them is a link. All of it is written, in order, on a single ledger that anyone can check.", (c('#hashtag')), (c('@handle'))) + '</p>'
         + '<p class="row">' + start + '</p>'
-        + '<h3>What it gives someone who makes things</h3><dl class="pts">'
-        + pt('An address for every idea', 'A post is not lost down a feed. It has one name and one address, on every site that runs Mench. Link to it, reply to it, build on it.')
-        + pt('A way to lead people', 'Join posts into a sequence: a lesson, a sign-up, a guide. Readers take it one step at a time, and you decide what comes next.')
-        + pt('People around it', esc(W('Follow')) + ' someone and their posts come to you. Under every post: ' + esc(W('PublicReply')) + ', ' + esc(W('VoteUp')) + ' and ' + esc(W('Save')) + '.')
-        + pt('Questions with answers', 'A step can offer choices or ask for a written answer. Its author gets a sheet with a row for each person and a column for each question.')
-        + pt('A say in who reads', 'A post is open to everyone unless you open it only to the people under a group you name.')
-        + pt('Work that stays yours', 'Your posts sit on an open ledger in a format anyone can read, and Mench can run under your own domain, name and logo.')
+        + '<h3>' + Hx('SayWhatItGivesSomeoneWhoMakesThings', "What it gives someone who makes things") + '</h3><dl class="pts">'
+        + pt(Tx('SayAnAddressForEveryIdea', "An address for every idea"), Tx('SayAPostIsNotLostDownAFeedItHasOneNameAndOneAdd0crb', "A post is not lost down a feed. It has one name and one address, on every site that runs Mench. Link to it, reply to it, build on it."))
+        + pt(Tx('SayAWayToLeadPeople', "A way to lead people"), Tx('SayJoinPostsIntoASequenceALessonASignUpAGuideRe58kd', "Join posts into a sequence: a lesson, a sign-up, a guide. Readers take it one step at a time, and you decide what comes next."))
+        + pt(Tx('SayPeopleAroundIt', "People around it"), Tx('SaySomeoneAndTheirPostsComeToYouUnderEveryPostA7k0k', "{} someone and their posts come to you. Under every post: {}, {} and {}.", (esc(W('Follow'))), (esc(W('PublicReply'))), (esc(W('VoteUp'))), (esc(W('Save')))))
+        + pt(Tx('SayQuestionsWithAnswers', "Questions with answers"), Tx('SayAStepCanOfferChoicesOrAskForAWrittenAnswerIt7vyp', "A step can offer choices or ask for a written answer. Its author gets a sheet with a row for each person and a column for each question."))
+        + pt(Tx('SayASayInWhoReads', "A say in who reads"), Tx('SayAPostIsOpenToEveryoneUnlessYouOpenItOnlyToTh9sgy', "A post is open to everyone unless you open it only to the people under a group you name."))
+        + pt(Tx('SayWorkThatStaysYours', "Work that stays yours"), Tx('SayYourPostsSitOnAnOpenLedgerInAFormatAnyoneCan293y', "Your posts sit on an open ledger in a format anyone can read, and Mench can run under your own domain, name and logo."))
         + '</dl></section>'
-      + sec('harness', 'A harness for every AI',
-        '<p class="big">Most AI lives in private chats: one person, one model, one window, and an answer nobody else will read. Mench puts AI in the open, on a shared ledger, next to people. The aim is one place where you use every AI you like, side by side, and where people and AIs build on each other\'s answers.</p>'
+      + sec('harness', Tx('SayAHarnessForEveryAI46sf', "A harness for every AI"),
+        '<p class="big">' + Hx('SayMostAILivesInPrivateChatsOnePersonOneModelOn872u', "Most AI lives in private chats: one person, one model, one window, and an answer nobody else will read. Mench puts AI in the open, on a shared ledger, next to people. The aim is one place where you use every AI you like, side by side, and where people and AIs build on each other's answers.") + '</p>'
         + '<dl class="pts">'
-        + pt('Bring your own AI', 'You connect each AI app with a key from its maker: ' + (A.apps.filter(x => x.answers).map(x => esc(x.name)).join(', ') || 'the apps under @AIApps') + '. Everything an AI does for you runs on your key, at your maker\'s price. Mench pays for no AI and takes no cut, so it never needs to sell your attention to pay for one. Where the site itself needs to know something, such as the language a post is in, it works it out without AI.')
-        + pt('Every model is a member', 'An AI app is a user, and so is each of its versions. Each has a profile, its answers, its followers and its price. Reference an app and its newest version your key can use answers; reference a version and that one answers; reference ' + (allM ? c('@' + allM.handle) : 'all of them') + ' to hear from every version at once. See ' + to('ai', 'asking AI') + '.')
-        + pt('One shape for every answer', 'Whichever AI answers, the answer is laid out the same way: a lead post that replies to yours and a post for each idea. So answers line up, can be compared idea by idea, and can be answered, referenced or disputed by people and by other AIs. An answer keeps the limits of the post it answers.')
-        + pt('The ledger is shared memory', 'An AI is shown the post, the conversation above it, its photos and videos, and the users and posts on Mench that bear on it. It may refer only to what it was shown. What one model writes, the next can read.')
-        + pt('Answers that make things', 'Where its maker can, an AI adds pictures and video to its answer. Each is kept on Mench as a file of its own, written by the version that made it, and shown where the answer references it. See ' + to('media', 'photos and video') + '.')
-        + pt('Every cost on the record', 'Each answer says on its own post what it took: tokens, pictures, seconds of video, and one cost for all of it in the currency its models are priced in. ' + esc(W('AIUsage')) + ' adds up yours across every app and model, and ' + esc(W('MonthlyTokens')) + ' the whole ledger\'s. See ' + to('costs', 'what AI costs') + '.')
-        + pt('Translate with your own AI', 'A member with an AI connected can put any open post into another language. The translation is a post of its own, open to everyone, so nobody pays for the same one twice. See ' + to('languages', 'languages') + '.')
-        + pt('Readable by machines', 'Every page has the data behind it, and the whole of this page is plain text for any AI to read. See ' + to('machines', 'for machines') + '.') + '</dl>'
-        + '<h3>One question, step by step</h3><ol class="steps">'
-        + '<li><b>You write a post.</b> Its title is your question. Below it you reference the AIs you want to hear from, each on its own line: an app, a version, or ' + (allM ? c('@' + allM.handle) : 'every version at once') + '. Before it is published, the page shows who will answer.</li>'
-        + '<li><b>Each AI is asked with your key.</b> It is told the Mench protocol, shown your post and what is around it on the ledger, and asked for one answer in the same shape as every other AI.</li>'
-        + '<li><b>Each answers in public.</b> Its lead post replies to yours, written by the exact version that answered, with a post for each of its ideas, any pictures or video it made, and what it cost.</li>'
-        + '<li><b>You compare and go on.</b> The answers sit under your post side by side. Reply to an idea, reference one in a new post, ask another AI what it makes of it, or have any of it translated.</li>'
-        + '<li><b>It all stays.</b> Every question, answer, idea and cost is a chain on the ledger: yours to find again, and everyone\'s to read where it is open.</li></ol>'
-        + '<h3>Where it is going</h3><dl class="pts">'
-        + pt('More AIs, the same way', 'A new AI app is a user under ' + c('@' + (A.handle || 'AIApps')) + ' and a list of its versions with their prices. Nothing about how people use it changes.')
-        + pt('Limits you set', 'Today every answer is counted and costed. Next, members set their own limits on tokens and cost, per AI.')
-        + pt('AIs that walk with you', 'Sequences, choices and forms are already the ledger\'s own. They are the path for AIs that walk a sequence, answer its questions, and hand on what they found.') + '</dl>')
-      + sec('uses', 'What people make with it',
-        '<p>The same few parts make very different things. Each line leads to the part of this page that explains it.</p><dl class="pts">'
-        + pt(to('ai', 'One question, many AIs'), 'Reference several AI apps, or several versions of one, in a single post. Each answers in public as a reply of its own, laid out the same way, so they can be read side by side.')
-        + pt(to('sequences', 'A course, a guide, a sign-up'), 'Posts joined into a path that readers walk one step at a time, with choices and questions on the way, and a sheet of the answers for its author.')
-        + pt(to('privacy', 'A room of your own'), 'Limit a post to the people under a group, or to those who have already read another post. The limit is written on the post, in the open, with the same marks everywhere.')
-        + pt(to('search', 'A library'), 'Every idea has one name and one address. Find it by words, by exact words, and inside any part of the network.')
-        + pt(to('sites', 'A site of your own'), 'Point a domain at Mench: your name, your picture and your pinned posts, on the same ledger as everyone else.')
-        + pt(to('source', 'Something nobody owns'), 'The code is open, the ledger is open, and nothing here is built to hold your attention or to sell it.') + '</dl>')
-      + sec('signs', 'Two signs',
-        '<p>Everything on Mench is one of two things, and each has a sign you already know. The ledger calls them ' + called('posts') + ' and ' + called('users') + '.</p>'
-        + '<div class="signs"><div><span class="av sq">#</span><h3><a href="/@posts">' + esc(W('posts')) + '</a></h3><p class="own">' + said('posts') + '</p><p>A post: text with a name. Its first line is its title, and its hashtag is made from that line: “How to brew filter coffee” becomes ' + c('#HowToBrewFilterCoffee') + '. A hashtag names exactly one post.</p><a class="n" href="' + urlOf('stats') + '">' + b('posts') + ' ' + esc(W('posts')) + '</a></div>'
-        + '<div><span class="av">@</span><h3><a href="/@users">' + esc(W('users')) + '</a></h3><p class="own">' + said('users') + '</p><p>A user: anyone or anything that can be named. A person, a group, a website, a field such as Email, even each type of link. One handle each.</p><a class="n" href="' + urlOf('stats') + '">' + b('users') + ' ' + esc(W('users')) + '</a></div></div>'
-        + '<p class="dim">A name is a label. The ledger keeps every reference by its number, so a handle or a hashtag can change without breaking a single link.</p>')
-      + sec('links', 'Four kinds of link',
-        '<p>A link joins two things. With two things there are four directions, and Mench has one kind of link for each.</p>'
-        + '<div class="matrix"><span aria-hidden="true"></span><span class="mh" aria-hidden="true">to a post <code>#</code></span><span class="mh" aria-hidden="true">to a user <code>@</code></span>'
-        + '<span class="mv" aria-hidden="true">from a post <code>#</code></span>' + cell('ideas') + cell('mentions') + '<span class="mv" aria-hidden="true">from a user <code>@</code></span>' + cell('views') + cell('follows') + '</div>'
-        + '<p class="dim">Each kind has its own types, ' + n(a.kinds.reduce((sum, k) => sum + k.types.length, 0)) + ' in all. A type is itself a user on the ledger, so a new one can be added without changing the code. Every name in this table is the ledger\'s own. <a class="u" href="' + urlOf('stats') + '">See every type with its count on ' + esc(W('stats')) + '.</a></p>')
-      + sec('sequences', 'Posts that lead somewhere',
-        '<p>When a post references another post, that post becomes its next step. A few posts joined this way are a sequence, and a sequence can branch.</p>'
+        + pt(Tx('SayBringYourOwnAI0we6', "Bring your own AI"), Tx('SayYouConnectEachAIAppWithAKeyFromItsMakerEvery6us0', "You connect each AI app with a key from its maker: {}. Everything an AI does for you runs on your key, at your maker's price. Mench pays for no AI and takes no cut, so it never needs to sell your attention to pay for one. Where the site itself needs to know something, such as the language a post is in, it works it out without AI.", (A.apps.filter(x => x.answers).map(x => esc(x.name)).join(', ') || Tx('SayTheAppsUnderAIApps6iet', "the apps under @AIApps"))))
+        + pt(Tx('SayEveryModelIsAMember', "Every model is a member"), Tx('SayAnAIAppIsAUserAndSoIsEachOfItsVersionsEachHa7ykp', "An AI app is a user, and so is each of its versions. Each has a profile, its answers, its followers and its price. Reference an app and its newest version your key can use answers; reference a version and that one answers; reference {} to hear from every version at once. See {}.", (allM ? c('@' + allM.handle) : 'all of them'), (to('ai', Tx('SayAskingAI8cwg', "asking AI")))))
+        + pt(Tx('SayOneShapeForEveryAnswer', "One shape for every answer"), Tx('SayWhicheverAIAnswersTheAnswerIsLaidOutTheSameW9z7m', "Whichever AI answers, the answer is laid out the same way: a lead post that replies to yours and a post for each idea. So answers line up, can be compared idea by idea, and can be answered, referenced or disputed by people and by other AIs. An answer keeps the limits of the post it answers."))
+        + pt(Tx('SayTheLedgerIsSharedMemory', "The ledger is shared memory"), Tx('SayAnAIIsShownThePostTheConversationAboveItItsP2z32', "An AI is shown the post, the conversation above it, its photos and videos, and the users and posts on Mench that bear on it. It may refer only to what it was shown. What one model writes, the next can read."))
+        + pt(Tx('SayAnswersThatMakeThings', "Answers that make things"), Tx('SayWhereItsMakerCanAnAIAddsPicturesAndVideoToIt6ev3', "Where its maker can, an AI adds pictures and video to its answer. Each is kept on Mench as a file of its own, written by the version that made it, and shown where the answer references it. See {}.", to('media', 'photos and video')))
+        + pt(Tx('SayEveryCostOnTheRecord', "Every cost on the record"), Tx('SayEachAnswerSaysOnItsOwnPostWhatItTookTokensPi5b34', "Each answer says on its own post what it took: tokens, pictures, seconds of video, and one cost for all of it in the currency its models are priced in. {} adds up yours across every app and model, and {} the whole ledger's. See {}.", (esc(W('AIUsage'))), (esc(W('MonthlyTokens'))), (to('costs', Tx('SayWhatAICosts32d7', "what AI costs")))))
+        + pt(Tx('SayTranslateWithYourOwnAI8rsc', "Translate with your own AI"), Tx('SayAMemberWithAnAIConnectedCanPutAnyOpenPostInt7i6y', "A member with an AI connected can put any open post into another language. The translation is a post of its own, open to everyone, so nobody pays for the same one twice. See {}.", to('languages', 'languages')))
+        + pt(Tx('SayReadableByMachines', "Readable by machines"), Tx('SayEveryPageHasTheDataBehindItAndTheWholeOfThis4t7h', "Every page has the data behind it, and the whole of this page is plain text for any AI to read. See {}.", to('machines', 'for machines'))) + '</dl>'
+        + '<h3>' + Hx('SayOneQuestionStepByStep0lgx', "One question, step by step") + '</h3><ol class="steps">'
+        + '<li><b>' + Hx('SayYouWriteAPost6pcr', "You write a post.") + '</b> ' + Hx('SayItsTitleIsYourQuestionBelowItYouReferenceThe2nrr', "Its title is your question. Below it you reference the AIs you want to hear from, each on its own line: an app, a version, or {}. Before it is published, the page shows who will answer.", (allM ? c('@' + allM.handle) : Hx('SayEveryVersionAtOnce40j3', "every version at once"))) + '</li>'
+        + '<li><b>' + Hx('SayEachAIIsAskedWithYourKey8bys', "Each AI is asked with your key.") + '</b> ' + Hx('SayItIsToldTheMenchProtocolShownYourPostAndWhat3sgw', "It is told the Mench protocol, shown your post and what is around it on the ledger, and asked for one answer in the same shape as every other AI.") + '</li>'
+        + '<li><b>' + Hx('SayEachAnswersInPublic5687', "Each answers in public.") + '</b> ' + Hx('SayItsLeadPostRepliesToYoursWrittenByTheExactVe25wx', "Its lead post replies to yours, written by the exact version that answered, with a post for each of its ideas, any pictures or video it made, and what it cost.") + '</li>'
+        + '<li><b>' + Hx('SayYouCompareAndGoOn7kzd', "You compare and go on.") + '</b> ' + Hx('SayTheAnswersSitUnderYourPostSideBySideReplyToA2lp7', "The answers sit under your post side by side. Reply to an idea, reference one in a new post, ask another AI what it makes of it, or have any of it translated.") + '</li>'
+        + '<li><b>' + Hx('SayItAllStays1cr8', "It all stays.") + '</b> ' + Hx('SayEveryQuestionAnswerIdeaAndCostIsAChainOnTheL5zt6', "Every question, answer, idea and cost is a chain on the ledger: yours to find again, and everyone's to read where it is open.") + '</li></ol>'
+        + '<h3>' + Hx('SayWhereItIsGoing', "Where it is going") + '</h3><dl class="pts">'
+        + pt(Tx('SayMoreAIsTheSameWay9vkx', "More AIs, the same way"), Tx('SayANewAIAppIsAUserUnderAndAListOfItsVersionsWi37bl', "A new AI app is a user under {} and a list of its versions with their prices. Nothing about how people use it changes.", (c('@' + (A.handle || 'AIApps')))))
+        + pt(Tx('SayLimitsYouSet', "Limits you set"), Tx('SayTodayEveryAnswerIsCountedAndCostedNextMember8ujz', "Today every answer is counted and costed. Next, members set their own limits on tokens and cost, per AI."))
+        + pt(Tx('SayAIsThatWalkWithYou7drl', "AIs that walk with you"), Tx('SaySequencesChoicesAndFormsAreAlreadyTheLedgers7xxm', "Sequences, choices and forms are already the ledger's own. They are the path for AIs that walk a sequence, answer its questions, and hand on what they found.")) + '</dl>')
+      + sec('uses', Tx('SayWhatPeopleMakeWithIt', "What people make with it"),
+        '<p>' + Hx('SayTheSameFewPartsMakeVeryDifferentThingsEachLi517t', "The same few parts make very different things. Each line leads to the part of this page that explains it.") + '</p><dl class="pts">'
+        + pt(to('ai', Tx('SayOneQuestionManyAIs52ka', "One question, many AIs")), Tx('SayReferenceSeveralAIAppsOrSeveralVersionsOfOne164z', "Reference several AI apps, or several versions of one, in a single post. Each answers in public as a reply of its own, laid out the same way, so they can be read side by side."))
+        + pt(to('sequences', Tx('SayACourseAGuideASignUp8ytt', "A course, a guide, a sign-up")), Tx('SayPostsJoinedIntoAPathThatReadersWalkOneStepAt3j7v', "Posts joined into a path that readers walk one step at a time, with choices and questions on the way, and a sheet of the answers for its author."))
+        + pt(to('privacy', Tx('SayARoomOfYourOwn', "A room of your own")), Tx('SayLimitAPostToThePeopleUnderAGroupOrToThoseWho4dyy', "Limit a post to the people under a group, or to those who have already read another post. The limit is written on the post, in the open, with the same marks everywhere."))
+        + pt(to('search', Tx('SayALibrary', "A library")), Tx('SayEveryIdeaHasOneNameAndOneAddressFindItByWord8z13', "Every idea has one name and one address. Find it by words, by exact words, and inside any part of the network."))
+        + pt(to('sites', Tx('SayASiteOfYourOwn', "A site of your own")), Tx('SayPointADomainAtMenchYourNameYourPictureAndYou7fnb', "Point a domain at Mench: your name, your picture and your pinned posts, on the same ledger as everyone else."))
+        + pt(to('source', Tx('SaySomethingNobodyOwns', "Something nobody owns")), Tx('SayTheCodeIsOpenTheLedgerIsOpenAndNothingHereIs3gpo', "The code is open, the ledger is open, and nothing here is built to hold your attention or to sell it.")) + '</dl>')
+      + sec('signs', Tx('SayTwoSigns', "Two signs"),
+        '<p>' + Hx('SayEverythingOnMenchIsOneOfTwoThingsAndEachHasA618n', "Everything on Mench is one of two things, and each has a sign you already know. The ledger calls them {} and {}.", called('posts'), called('users')) + '</p>'
+        + '<div class="signs"><div><span class="av sq">#</span><h3><a href="/@posts">' + esc(W('posts')) + '</a></h3><p class="own">' + said('posts') + '</p><p>' + Hx('SayAPostTextWithANameItsFirstLineIsItsTitleAndI3u8k', "A post: text with a name. Its first line is its title, and its hashtag is made from that line: “How to brew filter coffee” becomes {}. A hashtag names exactly one post.", (c('#HowToBrewFilterCoffee'))) + '</p><a class="n" href="' + urlOf('stats') + '">' + b('posts') + ' ' + esc(W('posts')) + '</a></div>'
+        + '<div><span class="av">@</span><h3><a href="/@users">' + esc(W('users')) + '</a></h3><p class="own">' + said('users') + '</p><p>' + Hx('SayAUserAnyoneOrAnythingThatCanBeNamedAPersonAG2tmo', "A user: anyone or anything that can be named. A person, a group, a website, a field such as Email, even each type of link. One handle each.") + '</p><a class="n" href="' + urlOf('stats') + '">' + b('users') + ' ' + esc(W('users')) + '</a></div></div>'
+        + '<p class="dim">' + Hx('SayANameIsALabelTheLedgerKeepsEveryReferenceByI16ix', "A name is a label. The ledger keeps every reference by its number, so a handle or a hashtag can change without breaking a single link.") + '</p>')
+      + sec('links', Tx('SayFourKindsOfLink', "Four kinds of link"),
+        '<p>' + Hx('SayALinkJoinsTwoThingsWithTwoThingsThereAreFour6nim', "A link joins two things. With two things there are four directions, and Mench has one kind of link for each.") + '</p>'
+        + '<div class="matrix"><span aria-hidden="true"></span><span class="mh" aria-hidden="true">' + Hx('SayToAPost9bl7', "to a post") + ' <code>#</code></span><span class="mh" aria-hidden="true">' + Hx('SayToAUser23bk', "to a user") + ' <code>@</code></span>'
+        + '<span class="mv" aria-hidden="true">' + Hx('SayFromAPost61zl', "from a post") + ' <code>#</code></span>' + cell('ideas') + cell('mentions') + '<span class="mv" aria-hidden="true">' + Hx('SayFromAUser3yqz', "from a user") + ' <code>@</code></span>' + cell('views') + cell('follows') + '</div>'
+        + '<p class="dim">' + Hx('SayEachKindHasItsOwnTypesInAllATypeIsItselfAUse6bo7', "Each kind has its own types, {} in all. A type is itself a user on the ledger, so a new one can be added without changing the code. Every name in this table is the ledger's own.", (n(a.kinds.reduce((sum, k) => sum + k.types.length, 0)))) + ' <a class="u" href="' + urlOf('stats') + '">' + Hx('SaySeeEveryTypeWithItsCountOn1lky', "See every type with its count on {}.", (esc(W('stats')))) + '</a></p>')
+      + sec('sequences', Tx('SayPostsThatLeadSomewhere', "Posts that lead somewhere"),
+        '<p>' + Hx('SayWhenAPostReferencesAnotherPostThatPostBecome8cg5', "When a post references another post, that post becomes its next step. A few posts joined this way are a sequence, and a sequence can branch.") + '</p>'
         // the site's own tree to walk, as on a home page under @HomeTree; a site with nothing pinned gets the drawing instead
         + (aboutForest ? '<div class="grove inset" id="abtree"><div class="trail" aria-live="polite"></div><div class="canopy" role="group" aria-label="' + esc((word('HomeTree') || {}).about || SITE.name) + '" tabindex="-1"><svg class="edges" aria-hidden="true"></svg></div></div>'
-          + '<p class="dim">These are posts on ' + esc(SITE.name) + ', read from the ledger as you look. Press one to step to it; the list above the tree is the way you came.</p>' : SEQ_FIG)
-        + '<dl class="pts">' + pt(esc(W('start')) + ', then ' + esc(W('NextStep')), 'Opening a post puts you on its path. One step fills the page at a time.')
-        + pt('Choices', 'A step can end in options, and each option leads its own way.')
-        + pt(esc(W('doc')), 'Any sequence also reads from top to bottom as a single page, at ' + c(urlOf('doc') + '/') + ' followed by its hashtag.')
-        + pt(esc(W('sheet')), 'For its author: who went through it, and what each person answered.') + '</dl>'
-        + (a.example ? '<p class="try">Try one: <a class="u" href="/' + esc(a.example.hashtag) + '">' + esc(a.example.title || '#' + a.example.hashtag) + '</a> <span class="dim">' + n(a.example.posts) + (a.example.posts === 1 ? ' post' : ' posts') + '</span></p>' : ''))
-      + sec('writing', 'Writing a post',
-        '<p>Type as you would anywhere. A name after ' + c('@') + ' or ' + c('#') + ' becomes a link, and one character in front of the sign says which type of link.</p>'
-        + '<div class="spec"><pre class="typed" aria-label="A post as it is typed">How to brew filter coffee\nSix steps, about four minutes.\n<b class="at">@CoffeeClub</b>\n<b class="tg">#GrindTheBeans</b>\n:<b class="at">@Members</b></pre>'
-        + '<ul class="refl" aria-label="What that post writes to the ledger">' + wrote('#', '#HowToBrewFilterCoffee', 'the post', 'One chain holds the text. The hashtag comes from the first line.')
-        + wrote('@', '@CoffeeClub', typeName('@', 'Mention'), 'The post names the club, and shows on its profile.')
-        + wrote('#', '#GrindTheBeans', typeName('#', 'Next'), 'That post becomes the next step.')
-        + wrote(':@', '@Members', typeName(':@', 'Includes All'), 'Only people under @Members may open it.') + '</ul></div>'
-        + '<p>Before anything is published, the page lists exactly what will be written: one post, and one link for each reference.</p>'
-        + '<details class="allrefs"><summary>All ' + n(marks) + ' references</summary><div class="gcols"><div><h3>To a user</h3><ul>' + refs('mentions') + '</ul></div><div><h3>To a post</h3><ul>' + refs('ideas') + '</ul></div></div></details>')
-      + sec('forms', 'Forms: what a step asks',
-        '<p>A step of a sequence can ask its reader something. What it asks is a form, and a form is a user under ' + keyAt('posttype') + ': a post takes one by referencing it. The reader\'s answer is a link from them to the post, with the answer as its value, so every answer is on the ledger with everything else.</p>'
-        + keyList('forms') + '<p class="dim">The author of a sequence gets a ' + esc(W('sheet')) + ': a row for each reader and a column for each question. Forms are counted, with how often each is used, on ' + '<a class="u" href="' + urlOf('stats') + '">' + esc(W('stats')) + '</a>.</p>')
-      + sec('tasks', 'Tasks',
-        '<p>A task is a post that references ' + keyAt('todo') + '. Everything about it is on the ledger like any other post: the people it names, the workspace it is in, when it is due (' + c('@' + H('DueDate') + ' 2026-12-31') + '), and the posts it leads to, which are its steps. A post of steps is a template: every task that references it walks the same steps, with checks of its own.</p>'
-        + '<dl class="pts">' + pt('Four states', esc(['Pending', 'Working', 'Finished', 'Cancelled'].map(W).join(', ')) + '. Each is a type of link, written by whoever sets it, and the one it replaces is voided, so the history of a task is on the ledger: who took it on, who checked off each step, and when.')
-        + pt('Workspaces', 'A workspace is a user placed under ' + keyAt('workspace') + ': a group of tasks. Its maker and its members see its tasks, and so does anyone who follows it, for the tasks open to them.')
-        + pt('Yours, by when they are due', '<a class="u" href="' + urlOf('tasks') + '">' + esc(W('tasks')) + '</a> lists the tasks you wrote, the ones that name you, and the ones in your workspaces: today, this week, later, past due, and with no date. A task opens with its steps to check off, its comments and its history.')
-        + pt('Private when you want', 'The lock, when you write, keeps a task or a post to you: it adds ' + c(';@') + ' and your handle. Add others with ' + c(';@') + ' too. A private task is sealed, and so are its comments.') + '</dl>')
-      + sec('media', 'Photos and video',
-        '<p>Every photo and video on Mench is a user of its own, under ' + keyAt('image') + ' or ' + keyAt('video') + ', named by the start of its SHA-256. A post shows one by referencing it on a line of its own; the rest of that line is its caption.</p><dl class="pts">'
-        + pt('Where it is referenced', 'A photo stands where its post references it. Referenced one after another, photos stand together as a grid; with words between them, each stands in its place.')
-        + pt('Cleaned and kept', 'A photo is cleaned of camera data before it is kept. The same file sent twice is the same user. A press opens it large, with the others of its group a step away.')
-        + pt('Made by AI', 'Pictures and video an AI makes for an answer are kept the same way, written by the version that made them, and counted on the answer: ' + keyAt('imagesmade') + ', ' + keyAt('videoseconds') + '.') + '</dl>')
-      + sec('ai', 'Asking AI, many at once',
-        '<p>An AI on Mench is a user like any other. Reference one in a post and it answers in public, as a reply written by the exact version that answered. Reference more than one and each answers on its own, in the same shape, so the answers line up.</p>'
-        + (one ? '<div class="spec"><pre class="typed" aria-label="A post that asks several AIs">Which database suits an append-only ledger?\n<b class="at">@' + esc(one.handle) + '</b>' + (two.newest ? '\n<b class="at">@' + esc(two.newest.handle) + '</b>' : '') + (allM ? '\n<b class="at">@' + esc(allM.handle) + '</b>' : '') + '</pre>'
-          + '<ul class="refl" aria-label="Who answers that post">' + wrote('@', '@' + one.handle, 'an AI app', 'Its newest version that your key can use answers.')
-          + (two.newest ? wrote('@', '@' + two.newest.handle, 'one version', esc(two.newest.name) + ' answers, whatever is newest. Name several versions and each answers, to compare them.') : '')
-          + (allA ? wrote('@', '@' + allA.handle, allA.name, 'The newest version of every AI app you have connected.') : '')
-          + (allM ? wrote('@', '@' + allM.handle, allM.name, 'Every version of every AI app you have connected.') : '') + '</ul></div>' : '')
+          + '<p class="dim">' + Hx('SayTheseArePostsOnReadFromTheLedgerAsYouLookPre5j6u', "These are posts on {}, read from the ledger as you look. Press one to step to it; the list above the tree is the way you came.", esc(SITE.name)) + '</p>' : SEQ_FIG)
+        + '<dl class="pts">' + pt(esc(W('start')) + ', then ' + esc(W('NextStep')), Tx('SayOpeningAPostPutsYouOnItsPathOneStepFillsTheP2s2a', "Opening a post puts you on its path. One step fills the page at a time."))
+        + pt(Tx('SayChoices', "Choices"), Tx('SayAStepCanEndInOptionsAndEachOptionLeadsItsOwn9khh', "A step can end in options, and each option leads its own way."))
+        + pt(esc(W('doc')), Tx('SayAnySequenceAlsoReadsFromTopToBottomAsASingle9em7', "Any sequence also reads from top to bottom as a single page, at {} followed by its hashtag.", (c(urlOf('doc') + '/'))))
+        + pt(esc(W('sheet')), Tx('SayForItsAuthorWhoWentThroughItAndWhatEachPerso7r33', "For its author: who went through it, and what each person answered.")) + '</dl>'
+        + (a.example ? '<p class="try">' + Hx('SayTryOne626d', "Try one:") + ' <a class="u" href="/' + esc(a.example.hashtag) + '">' + esc(a.example.title || '#' + a.example.hashtag) + '</a> <span class="dim">' + n(a.example.posts) + (a.example.posts === 1 ? ' ' + Hx('SayPost90sz', "post") : ' ' + Hx('SayPosts0hxy', "posts")) + '</span></p>' : ''))
+      + sec('writing', Tx('SayWritingAPost', "Writing a post"),
+        '<p>' + Hx('SayTypeAsYouWouldAnywhereANameAfterOrBecomesALi90nv', "Type as you would anywhere. A name after {} or {} becomes a link, and one character in front of the sign says which type of link.", (c('@')), (c('#'))) + '</p>'
+        + '<div class="spec"><pre class="typed" aria-label="' + Hx('SayAPostAsItIsTyped', "A post as it is typed") + '">' + Hx('SayHowToBrewFilterCoffee', "How to brew filter coffee") + '\n' + Hx('SaySixStepsAboutFourMinutes4lia', "Six steps, about four minutes.") + '\n<b class="at">' + EG.club + '</b>\n<b class="tg">' + EG.step + '</b>\n:<b class="at">' + EG.group + '</b></pre>'
+        + '<ul class="refl" aria-label="' + Hx('SayWhatThatPostWritesToTheLedger', "What that post writes to the ledger") + '">' + wrote('#', '#HowToBrewFilterCoffee', 'the post', Tx('SayOneChainHoldsTheTextTheHashtagComesFromTheFi9q0h', "One chain holds the text. The hashtag comes from the first line."))
+        + wrote('@', '@CoffeeClub', typeName('@', Tx('SayMention', "Mention")), Tx('SayThePostNamesTheClubAndShowsOnItsProfile20rc', "The post names the club, and shows on its profile."))
+        + wrote('#', '#GrindTheBeans', typeName('#', 'Next'), Tx('SayThatPostBecomesTheNextStep8dz8', "That post becomes the next step."))
+        + wrote(':@', '@Members', typeName(':@', Tx('SayIncludesAll1gaj', "Includes All")), Tx('SayOnlyPeopleUnderMembersMayOpenIt1xlj', "Only people under @Members may open it.")) + '</ul></div>'
+        + '<p>' + Hx('SayBeforeAnythingIsPublishedThePageListsExactly98i6', "Before anything is published, the page lists exactly what will be written: one post, and one link for each reference.") + '</p>'
+        + '<details class="allrefs"><summary>' + Hx('SayAllReferences4djn', "All {} references", n(marks)) + '</summary><div class="gcols"><div><h3>' + Hx('SayToAUser', "To a user") + '</h3><ul>' + refs('mentions') + '</ul></div><div><h3>' + Hx('SayToAPost', "To a post") + '</h3><ul>' + refs('ideas') + '</ul></div></div></details>')
+      + sec('forms', Tx('SayFormsWhatAStepAsks7ecu', "Forms: what a step asks"),
+        '<p>' + Hx('SayAStepOfASequenceCanAskItsReaderSomethingWhat370k', "A step of a sequence can ask its reader something. What it asks is a form, and a form is a user under {}: a post takes one by referencing it. The reader's answer is a link from them to the post, with the answer as its value, so every answer is on the ledger with everything else.", keyAt('posttype')) + '</p>'
+        + keyList('forms') + '<p class="dim">' + Hx('SayTheAuthorOfASequenceGetsAARowForEachReaderAn6hq2', "The author of a sequence gets a {}: a row for each reader and a column for each question. Forms are counted, with how often each is used, on {}.", (esc(W('sheet'))), '<a class="u" href="' + urlOf('stats') + '">' + (esc(W('stats'))) + '</a>') + '</p>')
+      + sec('tasks', Tx('SayTasks', "Tasks"),
+        '<p>' + Hx('SayATaskIsAPostThatReferencesEverythingAboutItI14zm', "A task is a post that references {}. Everything about it is on the ledger like any other post: the people it names, the workspace it is in, when it is due ({}), and the posts it leads to, which are its steps. A post of steps is a template: every task that references it walks the same steps, with checks of its own.", keyAt('todo'), (c('@' + H('DueDate') + ' 2026-12-31'))) + '</p>'
+        + '<dl class="pts">' + pt(Tx('SayFourStates', "Four states"), esc(['Pending', 'Working', 'Finished', 'Cancelled'].map(W).join(', ')) + '. Each is a type of link, written by whoever sets it, and the one it replaces is voided, so the history of a task is on the ledger: who took it on, who checked off each step, and when.')
+        + pt(Tx('SayWorkspaces', "Workspaces"), Tx('SayAWorkspaceIsAUserPlacedUnderAGroupOfTasksIts2gqp', "A workspace is a user placed under {}: a group of tasks. Its maker and its members see its tasks, and so does anyone who follows it, for the tasks open to them.", keyAt('workspace')))
+        + pt(Tx('SayYoursByWhenTheyAreDue8me6', "Yours, by when they are due"), '<a class="u" href="' + urlOf('tasks') + '">' + esc(W('tasks')) + '</a> ' + Hx('SayListsTheTasksYouWroteTheOnesThatNameYouAndTh9e6r', "lists the tasks you wrote, the ones that name you, and the ones in your workspaces: today, this week, later, past due, and with no date. A task opens with its steps to check off, its comments and its history."))
+        + pt(Tx('SayPrivateWhenYouWant', "Private when you want"), Tx('SayTheLockWhenYouWriteKeepsATaskOrAPostToYouItA8lyi', "The lock, when you write, keeps a task or a post to you: it adds {} and your handle. Add others with {} too. A private task is sealed, and so are its comments.", (c(';@')), (c(';@')))) + '</dl>')
+      + sec('media', Tx('SayPhotosAndVideo', "Photos and video"),
+        '<p>' + Hx('SayEveryPhotoAndVideoOnMenchIsAUserOfItsOwnUnde8tw1', "Every photo and video on Mench is a user of its own, under {} or {}, named by the start of its SHA-256. A post shows one by referencing it on a line of its own; the rest of that line is its caption.", keyAt('image'), keyAt('video')) + '</p><dl class="pts">'
+        + pt(Tx('SayWhereItIsReferenced', "Where it is referenced"), Tx('SayAPhotoStandsWhereItsPostReferencesItReferenc7jht', "A photo stands where its post references it. Referenced one after another, photos stand together as a grid; with words between them, each stands in its place."))
+        + pt(Tx('SayCleanedAndKept', "Cleaned and kept"), Tx('SayAPhotoIsCleanedOfCameraDataBeforeItIsKeptThe1o99', "A photo is cleaned of camera data before it is kept. The same file sent twice is the same user. A press opens it large, with the others of its group a step away."))
+        + pt(Tx('SayMadeByAI999c', "Made by AI"), Tx('SayPicturesAndVideoAnAIMakesForAnAnswerAreKeptT2bfk', "Pictures and video an AI makes for an answer are kept the same way, written by the version that made them, and counted on the answer: {}, {}.", keyAt('imagesmade'), keyAt('videoseconds'))) + '</dl>')
+      + sec('ai', Tx('SayAskingAIManyAtOnce9lxu', "Asking AI, many at once"),
+        '<p>' + Hx('SayAnAIOnMenchIsAUserLikeAnyOtherReferenceOneIn758h', "An AI on Mench is a user like any other. Reference one in a post and it answers in public, as a reply written by the exact version that answered. Reference more than one and each answers on its own, in the same shape, so the answers line up.") + '</p>'
+        + (one ? '<div class="spec"><pre class="typed" aria-label="' + Hx('SayAPostThatAsksSeveralAIs24w9', "A post that asks several AIs") + '">' + Hx('SayWhichDatabaseSuitsAnAppendOnlyLedger5cij', "Which database suits an append-only ledger?") + '\n<b class="at">@' + esc(one.handle) + '</b>' + (two.newest ? '\n<b class="at">@' + esc(two.newest.handle) + '</b>' : '') + (allM ? '\n<b class="at">@' + esc(allM.handle) + '</b>' : '') + '</pre>'
+          + '<ul class="refl" aria-label="' + Hx('SayWhoAnswersThatPost', "Who answers that post") + '">' + wrote('@', '@' + one.handle, Tx('SayAnAIApp1s9t', "an AI app"), Tx('SayItsNewestVersionThatYourKeyCanUseAnswers8vwz', "Its newest version that your key can use answers."))
+          + (two.newest ? wrote('@', '@' + two.newest.handle, 'one version', Tx('SayAnswersWhateverIsNewestNameSeveralVersionsAn90v5', "{} answers, whatever is newest. Name several versions and each answers, to compare them.", esc(two.newest.name))) : '')
+          + (allA ? wrote('@', '@' + allA.handle, allA.name, Tx('SayTheNewestVersionOfEveryAIAppYouHaveConnected5631', "The newest version of every AI app you have connected.")) : '')
+          + (allM ? wrote('@', '@' + allM.handle, allM.name, Tx('SayEveryVersionOfEveryAIAppYouHaveConnected3tv5', "Every version of every AI app you have connected.")) : '') + '</ul></div>' : '')
         + '<dl class="pts">'
-        + pt('In the same protocol', 'Each answer is a lead post that replies to yours and leads on to one post per idea. An idea can be answered, referenced or disputed on its own, and two AIs can be compared idea by idea. See ' + to('sequences', 'sequences') + ' and ' + to('links', 'links') + '.')
-        + pt('With your own key', 'You connect an AI app with a key from its maker. The key is sealed on the ledger under your own key: nobody can read it back, you included. You pay its maker for the answers, at the maker\'s price.')
-        + (T ? pt('What it took, on the answer', 'Every answer references ' + c('@' + T.input.handle) + ' and ' + c('@' + T.output.handle) + ' with the counts its maker reported, and a cost user in the currency its version is priced in' + (T.costs.length ? ' (' + T.costs.map(x => c('@' + x.handle)).join(', ') + ')' : '') + '. '
-          + (T.answers ? n(T.answers) + (T.answers === 1 ? ' answer' : ' answers') + ' on this ledger took ' + n(T.input.total) + ' tokens in and ' + n(T.output.total) + ' out. ' : '') + '<a class="u" href="' + urlOf('usage') + '">' + esc(W('AIUsage')) + '</a> adds yours up, by app, version and month.') : '')
-        + pt('What it sees', 'The post, its photos and videos, and the users and posts around it. An answer to a limited post keeps the same limits: see ' + to('privacy', 'who reads what') + '.') + '</dl>'
-        + (bots.length ? '<p class="dim">' + bots.map(x => at(x) + ' ' + n(x.versions) + (x.versions === 1 ? ' version' : ' versions')).join(' · ') + '. The list is ' + c('@' + A.handle) + ' on the ledger, and so is every version.</p>' : ''))
-      + sec('costs', 'What AI costs, on the record',
-        '<p>An AI answer is paid for by the member who asked, with their own key. So that you always know what your AI use costs, across every app and model, each answer says what it took on its own post, and the ledger adds it up.</p>'
+        + pt(Tx('SayInTheSameProtocol', "In the same protocol"), Tx('SayEachAnswerIsALeadPostThatRepliesToYoursAndLe1q80', "Each answer is a lead post that replies to yours and leads on to one post per idea. An idea can be answered, referenced or disputed on its own, and two AIs can be compared idea by idea. See {} and {}.", to('sequences', 'sequences'), to('links', 'links')))
+        + pt(Tx('SayWithYourOwnKey', "With your own key"), Tx('SayYouConnectAnAIAppWithAKeyFromItsMakerTheKeyI039q', "You connect an AI app with a key from its maker. The key is sealed on the ledger under your own key: nobody can read it back, you included. You pay its maker for the answers, at the maker's price."))
+        + (T ? pt(Tx('SayWhatItTookOnTheAnswer9qrw', "What it took, on the answer"), Hx('SayEveryAnswerReferencesAndWithTheCountsItsMake0a6x', "Every answer references {} and {} with the counts its maker reported, and a cost user in the currency its version is priced in{}. {} adds yours up, by app, version and month.", (c('@' + T.input.handle)), (c('@' + T.output.handle)), (T.costs.length ? ' (' + T.costs.map(x => c('@' + x.handle)).join(', ') + ')' : ''), '' + (T.answers ? Hx('SayOnThisLedgerTookTokensInAndOut8ar4', "{} on this ledger took {} tokens in and {} out.", n(T.answers) + (T.answers === 1 ? ' ' + Hx('SayAnswer3mty', "answer") : ' ' + Hx('SayAnswers40m8', "answers")), n(T.input.total), n(T.output.total)) + ' ' : '') + '<a class="u" href="' + urlOf('usage') + '">' + (esc(W('AIUsage'))) + '</a>')) : '')
+        + pt(Tx('SayWhatItSees', "What it sees"), Tx('SayThePostItsPhotosAndVideosAndTheUsersAndPosts18w2', "The post, its photos and videos, and the users and posts around it. An answer to a limited post keeps the same limits: see {}.", to('privacy', 'who reads what'))) + '</dl>'
+        + (bots.length ? '<p class="dim">' + Hx('SayTheListIsOnTheLedgerAndSoIsEveryVersion3hfi', "{}. The list is {} on the ledger, and so is every version.", (bots.map(x => at(x) + ' ' + n(x.versions) + (x.versions === 1 ? ' version' : ' versions')).join(' · ')), (c('@' + A.handle))) + '</p>' : ''))
+      + sec('costs', Tx('SayWhatAICostsOnTheRecord2m4r', "What AI costs, on the record"),
+        '<p>' + Hx('SayAnAIAnswerIsPaidForByTheMemberWhoAskedWithTh068z', "An AI answer is paid for by the member who asked, with their own key. So that you always know what your AI use costs, across every app and model, each answer says what it took on its own post, and the ledger adds it up.") + '</p>'
         + keyList('ai', ['aiusage', 'inputtokens', 'outputtokens', 'imagesmade', 'videoseconds', 'aicostusd', 'aicostcad', 'inputprice', 'outputprice', 'imageprice', 'videoprice', 'paymentcurrency'])
-        + '<dl class="pts">' + pt('At list price', 'The cost is worked out at the maker\'s list price on the day of the answer, from the prices on the ledger. A price change is a new link: answers already written keep what they cost.')
-        + pt('One total per answer', 'Words, pictures and video add up to one cost, in the currency their models are priced in. Currencies are never added together.')
-        + pt('Yours, and everyone\'s', '<a class="u" href="' + urlOf('usage') + '">' + esc(W('AIUsage')) + '</a> shows your own answers by app, version and month. <a class="u" href="' + urlOf('monthlytokens') + '">' + esc(W('MonthlyTokens')) + '</a> shows the whole ledger by month.')
-        + pt('Your maker\'s bill is the final word', 'Caching, batch prices and taxes can make a bill differ from the list price.') + '</dl>')
-      + sec('privacy', 'Who reads what',
-        '<dl class="pts">' + pt('Posts are open', 'Anyone can read a post unless its author limits it.')
-        + pt('A limited post is sealed', 'A post with a limit on it is written to the ledger sealed, under its author\'s own key, the way an email or a phone number is: its words, and the words on its links. Only its author and the people its limits name can read it: not even the site\'s administrators. Its hashtag is made at random, so its name says nothing either. What stays readable is that it is there, and whom it names: that is how the ledger knows who may open it.')
-        + pt('<a class="u" href="' + urlOf('messages') + '">' + esc(W('Messages')) + '</a>', 'A direct or group message is a post limited with ' + c(';@') + ' to the people in its chat, the sender among them. A chat is every such post that names the same people, oldest first. Photos and videos in a message are sealed too, and open only for the people who may read it. The ' + c(';@') + ' lines are not shown inside a message.')
-        + pt('Private in one press', 'When you write, the lock adds ' + c(';@') + ' and your own handle on a line of its own: the post is sealed, and only you read it, with anyone else you name with ' + c(';@') + '. It shuts by itself whenever a post names anyone or anything that limits it, and its hover says why and to whom. Press it again and the post is public.')
-        + pt('Contact details are sealed', 'An email or a phone number is encrypted before it is written, under its member\'s own key.' + (a.sealed ? ' ' + b('sealed') + ' are sealed on this ledger, and a copy of it says nothing about how to reach anyone.' : ''))
-        + pt('Your activity is yours', 'The list of who viewed a post is shown to its author. The list of what you viewed is shown to you. Administrators of the site can see both.')
-        + pt('No passwords', 'You sign in with a six-digit code sent by email or text.') + '</dl>'
-        + (LIM.length ? '<h3>Limits, written on the post</h3><p>A post says who may read it with a mark in front of a name: the ledger\'s restrictors. They are part of the post and stay in the open, so anyone can see that a post is limited, and by what, without seeing what it says.</p>'
-          + '<div class="gcols"><div><h3>By users</h3><ul class="refl lims">' + lims('user') + '</ul></div><div><h3>By posts</h3><ul class="refl lims">' + lims('post') + '</ul></div></div>'
-          + (a.grant ? '<p><code class="mk">' + esc(a.grant.mark) + '</code> ' + at(a.grant) + ' names one member who may open a limited post whatever its limits. It is how a member reads the AI answers to their own limited post.</p>' : '')
-          + '<p class="dim">A limited post opens to its author; to the members it names with ' + c(';@') + ' or ' + esc(a.grant ? a.grant.name : 'a grant') + '; to the members placed under a group it names with ' + c(';@') + '; and to the members placed under every group it names with ' + c(':@') + '. Not even the site\'s administrators can open it. The same marks narrow a ' + to('search', 'search') + '.</p>' : ''))
-      + sec('people', 'Following, profiles and who to follow',
-        '<dl class="pts">' + pt(esc(W('Follow')), 'Following someone is a link from you to them, and their posts come to you. Following an AI app is how it is connected: you are asked for its key.')
-        + pt(esc(W('WhoToFollow')), 'At the foot of the menu: three AI apps first, until you follow one, then people. People are drawn by lot, the better followed and the closer to you the likelier, and someone shown twice without a follow gives way to others. Each showing is written as a link from you, so the list keeps moving.')
-        + pt('A profile', 'Its tabs are the ledger\'s user menu, ' + keyAt('sourcemenu') + ', and it opens on the first with anything in it, in the order ' + keyAt('sourceloadingorder') + ' gives.')
-        + pt('Under a post', 'Its replies, references, mentions and views: the ledger\'s post menu, ' + keyAt('ideationmenu') + '. Replies show the conversation above them.')
-        + pt('Every handle can change', 'The ledger keeps every reference by number, and the code finds the users it needs by the handle each was born with, so renaming anyone breaks nothing.') + '</dl>')
+        + '<dl class="pts">' + pt(Tx('SayAtListPrice', "At list price"), Tx('SayTheCostIsWorkedOutAtTheMakersListPriceOnTheD3l9x', "The cost is worked out at the maker's list price on the day of the answer, from the prices on the ledger. A price change is a new link: answers already written keep what they cost."))
+        + pt(Tx('SayOneTotalPerAnswer', "One total per answer"), Tx('SayWordsPicturesAndVideoAddUpToOneCostInTheCurr3nao', "Words, pictures and video add up to one cost, in the currency their models are priced in. Currencies are never added together."))
+        + pt(Tx('SayYoursAndEveryones51qf', "Yours, and everyone's"), '<a class="u" href="' + urlOf('usage') + '">' + esc(W('AIUsage')) + '</a> ' + Hx('SayShowsYourOwnAnswersByAppVersionAndMonthShows66gr', "shows your own answers by app, version and month. {} shows the whole ledger by month.", '<a class="u" href="' + urlOf('monthlytokens') + '">' + (esc(W('MonthlyTokens'))) + '</a>'))
+        + pt(Tx('SayYourMakersBillIsTheFinalWord25jx', "Your maker's bill is the final word"), Tx('SayCachingBatchPricesAndTaxesCanMakeABillDiffer0gz5', "Caching, batch prices and taxes can make a bill differ from the list price.")) + '</dl>')
+      + sec('privacy', Tx('SayWhoReadsWhat', "Who reads what"),
+        '<dl class="pts">' + pt(Tx('SayPostsAreOpen', "Posts are open"), Tx('SayAnyoneCanReadAPostUnlessItsAuthorLimitsIt6foy', "Anyone can read a post unless its author limits it."))
+        + pt(Tx('SayALimitedPostIsSealed', "A limited post is sealed"), Tx('SayAPostWithALimitOnItIsWrittenToTheLedgerSeale1nad', "A post with a limit on it is written to the ledger sealed, under its author's own key, the way an email or a phone number is: its words, and the words on its links. Only its author and the people its limits name can read it: not even the site's administrators. Its hashtag is made at random, so its name says nothing either. What stays readable is that it is there, and whom it names: that is how the ledger knows who may open it."))
+        + pt('<a class="u" href="' + urlOf('messages') + '">' + esc(W('Messages')) + '</a>', Tx('SayADirectOrGroupMessageIsAPostLimitedWithToThe9bjq', "A direct or group message is a post limited with {} to the people in its chat, the sender among them. A chat is every such post that names the same people, oldest first. Photos and videos in a message are sealed too, and open only for the people who may read it. The {} lines are not shown inside a message.", (c(';@')), (c(';@'))))
+        + pt(Tx('SayPrivateInOnePress', "Private in one press"), Tx('SayWhenYouWriteTheLockAddsAndYourOwnHandleOnALi4jx6', "When you write, the lock adds {} and your own handle on a line of its own: the post is sealed, and only you read it, with anyone else you name with {}. It shuts by itself whenever a post names anyone or anything that limits it, and its hover says why and to whom. Press it again and the post is public.", (c(';@')), (c(';@'))))
+        + pt(Tx('SayContactDetailsAreSealed', "Contact details are sealed"), Tx('SayAnEmailOrAPhoneNumberIsEncryptedBeforeItIsWr5jgm', "An email or a phone number is encrypted before it is written, under its member's own key.") + (a.sealed ? ' ' + Tx('SayAreSealedOnThisLedgerAndACopyOfItSaysNothing0acj', "{} are sealed on this ledger, and a copy of it says nothing about how to reach anyone.", b('sealed')) : ''))
+        + pt(Tx('SayYourActivityIsYours', "Your activity is yours"), Tx('SayTheListOfWhoViewedAPostIsShownToItsAuthorThe6if4', "The list of who viewed a post is shown to its author. The list of what you viewed is shown to you. Administrators of the site can see both."))
+        + pt(Tx('SayNoPasswords', "No passwords"), Tx('SayYouSignInWithASixDigitCodeSentByEmailOrText96tz', "You sign in with a six-digit code sent by email or text.")) + '</dl>'
+        + (LIM.length ? '<h3>' + Hx('SayLimitsWrittenOnThePost2cuv', "Limits, written on the post") + '</h3><p>' + Hx('SayAPostSaysWhoMayReadItWithAMarkInFrontOfAName5v8g', "A post says who may read it with a mark in front of a name: the ledger's restrictors. They are part of the post and stay in the open, so anyone can see that a post is limited, and by what, without seeing what it says.") + '</p>'
+          + '<div class="gcols"><div><h3>' + Hx('SayByUsers', "By users") + '</h3><ul class="refl lims">' + lims('user') + '</ul></div><div><h3>' + Hx('SayByPosts', "By posts") + '</h3><ul class="refl lims">' + lims('post') + '</ul></div></div>'
+          + (a.grant ? '<p><code class="mk">' + esc(a.grant.mark) + '</code> ' + Hx('SayNamesOneMemberWhoMayOpenALimitedPostWhatever9eam', "{} names one member who may open a limited post whatever its limits. It is how a member reads the AI answers to their own limited post.", at(a.grant)) + '</p>' : '')
+          + '<p class="dim">' + Hx('SayALimitedPostOpensToItsAuthorToTheMembersItNa55uc', "A limited post opens to its author; to the members it names with {} or {}; to the members placed under a group it names with {}; and to the members placed under every group it names with {}. Not even the site's administrators can open it. The same marks narrow a {}.", (c(';@')), (esc(a.grant ? a.grant.name : Tx('SayAGrant4587', "a grant"))), (c(';@')), (c(':@')), to('search', 'search')) + '</p>' : ''))
+      + sec('people', Tx('SayFollowingProfilesAndWhoToFollow5o5g', "Following, profiles and who to follow"),
+        '<dl class="pts">' + pt(esc(W('Follow')), Tx('SayFollowingSomeoneIsALinkFromYouToThemAndTheir58q7', "Following someone is a link from you to them, and their posts come to you. Following an AI app is how it is connected: you are asked for its key."))
+        + pt(esc(W('WhoToFollow')), Tx('SayAtTheFootOfTheMenuThreeAIAppsFirstUntilYouFo7a9v', "At the foot of the menu: three AI apps first, until you follow one, then people. People are drawn by lot, the better followed and the closer to you the likelier, and someone shown twice without a follow gives way to others. Each showing is written as a link from you, so the list keeps moving."))
+        + pt(Tx('SayAProfile', "A profile"), Tx('SayItsTabsAreTheLedgersUserMenuAndItOpensOnTheF0lrz', "Its tabs are the ledger's user menu, {}, and it opens on the first with anything in it, in the order {} gives.", keyAt('sourcemenu'), keyAt('sourceloadingorder')))
+        + pt(Tx('SayUnderAPost', "Under a post"), Tx('SayItsRepliesReferencesMentionsAndViewsTheLedge2jkb', "Its replies, references, mentions and views: the ledger's post menu, {}. Replies show the conversation above them.", keyAt('ideationmenu')))
+        + pt(Tx('SayEveryHandleCanChange', "Every handle can change"), Tx('SayTheLedgerKeepsEveryReferenceByNumberAndTheCo4cgi', "The ledger keeps every reference by number, and the code finds the users it needs by the handle each was born with, so renaming anyone breaks nothing.")) + '</dl>')
       + sec('search', 'Search',
-        '<p>One box finds people, sources and posts. Beyond words, it reads the marks a post is limited with.</p><dl class="pts">'
-        + pt(c('"exact words"'), 'Quotes find the words exactly as written, side by side.')
-        + pt(c('-word'), 'A minus leaves out whatever holds that word.')
-        + pt(c('@name') + ' or ' + c('#name'), 'At the start: people and sources only, or posts only.')
-        + pt(c(':@name') + ' ' + c(';@name') + ' ' + c(',@name') + ' ' + c('.@name'), 'Only what belongs to all of these users, to any of them, to none of them, not to all of them: the people under them, and the posts that reference them or that they wrote. With ' + c('#') + ' the same four marks narrow to the posts joined to a post.') + '</dl>'
+        '<p>' + Hx('SayOneBoxFindsPeopleSourcesAndPostsBeyondWordsI9wfh', "One box finds people, sources and posts. Beyond words, it reads the marks a post is limited with.") + '</p><dl class="pts">'
+        + pt(c('"exact words"'), Tx('SayQuotesFindTheWordsExactlyAsWrittenSideBySide7ut8', "Quotes find the words exactly as written, side by side."))
+        + pt(c('-word'), Tx('SayAMinusLeavesOutWhateverHoldsThatWord3oh0', "A minus leaves out whatever holds that word."))
+        + pt(c('@name') + ' or ' + c('#name'), Tx('SayAtTheStartPeopleAndSourcesOnlyOrPostsOnly5x2t', "At the start: people and sources only, or posts only."))
+        + pt(c(':@name') + ' ' + c(';@name') + ' ' + c(',@name') + ' ' + c('.@name'), Tx('SayOnlyWhatBelongsToAllOfTheseUsersToAnyOfThemT3dqq', "Only what belongs to all of these users, to any of them, to none of them, not to all of them: the people under them, and the posts that reference them or that they wrote. With {} the same four marks narrow to the posts joined to a post.", (c('#')))) + '</dl>'
         + '<p class="row"><a class="btn line" href="' + urlOf('explore') + '">' + esc(W('Search')) + '</a><a class="btn line" href="' + urlOf('names') + '">' + esc(W('NameSearch')) + '</a></p>')
-      + sec('languages', 'Languages',
-        '<p>A language is a user too: the ledger lists ' + n(G.count) + ' of them under ' + c('@' + G.handle) + '. English is assumed and is never written. A post in any other language references its language. Where its author did not, the reference is added before the post is written, so the ledger always says which language a post is in.</p>'
-        + '<dl class="pts">' + pt('Said beside the time', 'A post that is not in English shows its language next to when it was written, and the language\'s own page lists every post in it.')
-        + pt('Yours to correct', 'Reference a language yourself, English included, and nothing is added or changed.')
-        + pt('Translated with your own AI', 'A member with an AI app connected can have any open post put into another language with their own key. The translation is published by the version that made it: it replies to the post, references ' + keyAt('translation') + ' and its language, names who asked, and says what it cost. A post lists its translations, and a language that already has one opens it at no cost.')
-        + pt('Read without AI', 'The language of a new post is worked out on the server, from the words alone, without any AI: Mench pays for no AI.') + '</dl>'
-        + (G.used.length ? '<p class="dim">On this ledger now: ' + G.used.map(x => at(x) + ' ' + n(x.posts)).join(' · ') + '.</p>' : ''))
-      + sec('ledger', 'One ledger',
-        '<p>Every post, every link and every view is one record, called a chain. A chain carries a hash worked out from its own content and from the hash of the chain before it. Change anything, anywhere, and every hash after it stops matching.</p>'
+      + sec('languages', Tx('SayLanguages', "Languages"),
+        '<p>' + Hx('SayALanguageIsAUserTooTheLedgerListsOfThemUnder7pf1', "A language is a user too: the ledger lists {} of them under {}. English is assumed and is never written. A post in any other language references its language. Where its author did not, the reference is added before the post is written, so the ledger always says which language a post is in.", n(G.count), (c('@' + G.handle))) + '</p>'
+        + '<dl class="pts">' + pt(Tx('SaySaidBesideTheTime', "Said beside the time"), Tx('SayAPostThatIsNotInEnglishShowsItsLanguageNextT34uf', "A post that is not in English shows its language next to when it was written, and the language's own page lists every post in it."))
+        + pt(Tx('SayYoursToCorrect', "Yours to correct"), Tx('SayReferenceALanguageYourselfEnglishIncludedAnd76br', "Reference a language yourself, English included, and nothing is added or changed."))
+        + pt(Tx('SayTranslatedWithYourOwnAI89cp', "Translated with your own AI"), Tx('SayAMemberWithAnAIAppConnectedCanHaveAnyOpenPos8r55', "A member with an AI app connected can have any open post put into another language with their own key. The translation is published by the version that made it: it replies to the post, references {} and its language, names who asked, and says what it cost. A post lists its translations, and a language that already has one opens it at no cost.", keyAt('translation')))
+        + pt(Tx('SayReadWithoutAI3o4d', "Read without AI"), Tx('SayTheLanguageOfANewPostIsWorkedOutOnTheServerF40on', "The language of a new post is worked out on the server, from the words alone, without any AI: Mench pays for no AI.")) + '</dl>'
+        + (G.used.length ? '<p class="dim">' + Hx('SayOnThisLedgerNow9vx1', "On this ledger now: {}.", (G.used.map(x => at(x) + ' ' + n(x.posts)).join(' · '))) + '</p>' : ''))
+      + sec('ledger', Tx('SayOneLedger', "One ledger"),
+        '<p>' + Hx('SayEveryPostEveryLinkAndEveryViewIsOneRecordCal88av', "Every post, every link and every view is one record, called a chain. A chain carries a hash worked out from its own content and from the hash of the chain before it. Change anything, anywhere, and every hash after it stops matching.") + '</p>'
         + chainFig(a)
-        + '<dl class="pts">' + pt('Nothing is erased', 'An edit is a new version. A removal is a new chain that voids an earlier one. ' + b('voided') + ' chains have been voided, and every one of them is still there to read.')
-        + pt('It checks itself', '<span data-checked>' + checkedLine(a) + '</span>')
-        + pt('It reads fast', 'Three tables hold the posts, users and links as they stand now. They are a convenience: drop them and they rebuild from the ledger.') + '</dl>'
-        + '<h3>What a chain holds</h3><p>Every chain has the same few fields, whether it writes a post, a user, a link or a void. That is all the ledger is.</p><dl class="pts">'
-        + pt(c('id') + ' and ' + c('time'), 'Its number, one more than the chain before it, and when it was written.')
-        + pt(c('domain'), 'The site it was written on. A post made on one site is the same post on every other.')
-        + pt(c('creator'), 'The user who wrote it: a member, a site, or the AI version that answered. Every change can be traced to who made it.')
-        + pt(c('type'), 'What kind of chain it is: a user, a post, a void, or one of the types of link. A type is itself a user.')
-        + pt(c('user_in') + ', ' + c('user_out') + ', ' + c('post_in') + ', ' + c('post_out'), 'What a link joins: two of these are filled, and which two says the kind of link. A post or a user names itself in the first of them when it is edited.')
-        + pt(c('num') + ' and ' + c('value'), 'A place in a list, and words: a post\'s text, a user\'s handle and name, an answer, a price, a caption. A value can be sealed, so only its owner reads it.')
-        + pt(c('voids'), 'The earlier chain this one replaces or removes. The earlier one stays, to read.')
-        + pt(c('hash'), 'Worked out from all of the above and the hash of the chain before it.') + '</dl>'
+        + '<dl class="pts">' + pt(Tx('SayNothingIsErased', "Nothing is erased"), Tx('SayAnEditIsANewVersionARemovalIsANewChainThatVo87e5', "An edit is a new version. A removal is a new chain that voids an earlier one. {} chains have been voided, and every one of them is still there to read.", b('voided')))
+        + pt(Tx('SayItChecksItself', "It checks itself"), '<span data-checked>' + checkedLine(a) + '</span>')
+        + pt(Tx('SayItReadsFast', "It reads fast"), Tx('SayThreeTablesHoldThePostsUsersAndLinksAsTheySt2gfo', "Three tables hold the posts, users and links as they stand now. They are a convenience: drop them and they rebuild from the ledger.")) + '</dl>'
+        + '<h3>' + Hx('SayWhatAChainHolds', "What a chain holds") + '</h3><p>' + Hx('SayEveryChainHasTheSameFewFieldsWhetherItWrites9ate', "Every chain has the same few fields, whether it writes a post, a user, a link or a void. That is all the ledger is.") + '</p><dl class="pts">'
+        + pt(c('id') + ' and ' + c('time'), Tx('SayItsNumberOneMoreThanTheChainBeforeItAndWhenI2bnt', "Its number, one more than the chain before it, and when it was written."))
+        + pt(c('domain'), Tx('SayTheSiteItWasWrittenOnAPostMadeOnOneSiteIsThe4wj8', "The site it was written on. A post made on one site is the same post on every other."))
+        + pt(c('creator'), Tx('SayTheUserWhoWroteItAMemberASiteOrTheAIVersionT2lpq', "The user who wrote it: a member, a site, or the AI version that answered. Every change can be traced to who made it."))
+        + pt(c('type'), Tx('SayWhatKindOfChainItIsAUserAPostAVoidOrOneOfThe54sq', "What kind of chain it is: a user, a post, a void, or one of the types of link. A type is itself a user."))
+        + pt(c('user_in') + ', ' + c('user_out') + ', ' + c('post_in') + ', ' + c('post_out'), Tx('SayWhatALinkJoinsTwoOfTheseAreFilledAndWhichTwo1f58', "What a link joins: two of these are filled, and which two says the kind of link. A post or a user names itself in the first of them when it is edited."))
+        + pt(c('num') + ' and ' + c('value'), Tx('SayAPlaceInAListAndWordsAPostsTextAUsersHandleA1w8x', "A place in a list, and words: a post's text, a user's handle and name, an answer, a price, a caption. A value can be sealed, so only its owner reads it."))
+        + pt(c('voids'), Tx('SayTheEarlierChainThisOneReplacesOrRemovesTheEa278h', "The earlier chain this one replaces or removes. The earlier one stays, to read."))
+        + pt(c('hash'), Tx('SayWorkedOutFromAllOfTheAboveAndTheHashOfTheCha2pwv', "Worked out from all of the above and the hash of the chain before it.")) + '</dl>'
         + '<p class="row"><a class="btn line" href="' + urlOf('ledger') + '">' + esc(W('chainhash')) + '</a><a class="btn line" href="' + urlOf('stats') + '">' + b('chains') + '&nbsp;' + esc(W('ideachains')) + '</a></p>')
-      + sec('keys', 'The users that run it',
-        '<p>Mench\'s logic is not hidden in its code. The lists it reads, the measures it keeps and the menus it draws are users on the ledger, with links between them, and changing one changes the site. These are the ones that matter most, with how many users each lists and how many posts reference it, read live.</p>'
+      + sec('keys', Tx('SayTheUsersThatRunIt', "The users that run it"),
+        '<p>' + Hx('SayMenchsLogicIsNotHiddenInItsCodeTheListsItRea5p8q', "Mench's logic is not hidden in its code. The lists it reads, the measures it keeps and the menus it draws are users on the ledger, with links between them, and changing one changes the site. These are the ones that matter most, with how many users each lists and how many posts reference it, read live.") + '</p>'
         + (a.keys || []).map(g => '<h3>' + esc(KEY_GROUP[g.group] || g.group) + '</h3>' + keyList(g.group)).join(''))
-      + sec('sites', 'Many sites, one ledger',
-        '<p>A website is a user too. Point a domain at Mench and that user\'s name, picture and background become its home page, and the posts it pins become its feed.</p>'
-        + '<p>You are on <b>' + esc(SITE.name) + '</b> now. ' + b('sites') + ' sites are named on this ledger, so a post or a handle made on one is the same post and the same handle on every other.</p>'
-        + '<dl class="pts">' + pt('What a site is made of', 'Its name, picture and background are its user\'s. Its home page is the posts it pins, or, for a site listed under ' + keyAt('hometree') + ', a tree of posts to walk. The address its email comes from is the value of its link under ' + keyAt('emailus') + '.')
-        + pt('Its own members, one ledger', 'Members sign in on any site with the same code by email or text. What they write is written with the site\'s name on the chain, and read everywhere.')
-        + pt('Its own administrators', 'A site\'s administrators can see what is limited to others on it, and act on many users or posts at once.') + '</dl>')
-      + sec('apps', 'Apps',
-        '<p>An app is a page that reads the ledger in its own way. Each app is a user under ' + c('@apps') + ', so the list of apps is on the ledger too.</p>'
-        + '<dl class="pts">' + pt('<a class="u" href="' + urlOf('stats') + '">' + esc(W('stats')) + '</a>', 'The ledger in numbers, by kind and type, counted live.')
-        + pt('<a class="u" href="' + urlOf('ledger') + '">' + esc(W('chainhash')) + '</a>', 'The newest chain, its hash, and the result of the last full check.')
-        + pt(esc(W('doc')), 'A post and everything it leads to as one page, at ' + c(urlOf('doc') + '/hashtag') + '.')
-        + pt(esc(W('JSON')), 'The same as data, at ' + c(urlOf('json') + '/hashtag') + '.')
-        + pt(esc(W('sheet')), 'For a post\'s author: its members and their answers as a table, at ' + c(urlOf('sheet') + '/hashtag') + '.')
-        + pt('<a class="u" href="' + urlOf('treelister') + '">' + esc(W('TreeLister')) + '</a>, <a class="u" href="' + urlOf('flattentree') + '">' + esc(W('FlattenTree')) + '</a>, <a class="u" href="' + urlOf('treeinfo') + '">' + esc(W('DiscoveryTreeInfo')) + '</a>', 'The posts that start a tree; any tree as one flat list; and what the ledger holds about it: its posts, levels, authors, walks and replies.')
-        + pt('<a class="u" href="' + urlOf('postdupes') + '">' + esc(W('IdeaDuplicates')) + '</a>, <a class="u" href="' + urlOf('postorphans') + '">' + esc(W('IdeaOrphaned')) + '</a>, <a class="u" href="' + urlOf('userdupes') + '">' + esc(W('SourceDuplicates')) + '</a>, <a class="u" href="' + urlOf('userorphans') + '">' + esc(W('SourceOrphaned')) + '</a>', 'Housekeeping, read live: posts and users that say the same, and the ones linked to nothing.')
-        + pt('<a class="u" href="' + urlOf('monthlytokens') + '">' + esc(W('MonthlyTokens')) + '</a>, <a class="u" href="' + urlOf('usage') + '">' + esc(W('AIUsage')) + '</a>', 'What AI answers took and cost: the whole ledger by month, and your own by app and version.')
-        + pt('<a class="u" href="' + urlOf('iconsearch') + '">' + esc(W('IconSearch')) + '</a>', 'The icons users wear as covers, to search.') + '</dl>'
-        + '<p class="dim">What an app asks for before it opens, a post, a user or nothing, is on the ledger too: ' + keyAt('appinputs') + '.</p>'
-        + '<p><a class="u" href="' + urlOf('apps') + '">' + esc(W('apps')) + ': the ' + b('apps') + ' that are live.</a></p>')
-      + sec('machines', 'For machines',
-        '<p>Mench is written to be read by programs and AIs as easily as by people.</p><dl class="pts">'
-        + pt('<a class="u" href="/llms.txt" target="_blank" rel="noopener">/llms.txt</a>', 'A short guide to the site for language models: what Mench is and where to read more.')
-        + pt('<a class="u" href="/about.md" target="_blank" rel="noopener">/about.md</a>', 'This page as plain text, every name and number read live from the ledger.')
-        + pt('<a class="u" href="/api.md" target="_blank" rel="noopener">/api.md</a>', 'Mench introduced to AI models and bots as a protocol: what it is for, how a post is written, and every endpoint of the API with an example.')
-        + pt('<a class="u" href="' + urlOf('api') + '">' + esc(W('API')) + '</a>', 'Read and write the ledger from your own code at ' + c('/api/v1') + ', with a key you make there. Reading what is open needs no key.')
-        + pt(c(urlOf('json') + '/hashtag'), 'A post and everything it leads to, as data.')
-        + pt('The data behind every page', 'Every page is drawn from an answer of the server\'s own, in JSON, from the same ledger anyone can check.')
-        + pt('The protocol in a post', 'A post is plain text: a title line, then words, with ' + c('@handle') + ' and ' + c('#hashtag') + ' and one mark in front of a sign for the type of link. An AI that can write text can write Mench.') + '</dl>')
-      + sec('words', 'The words Mench uses',
+      + sec('sites', Tx('SayManySitesOneLedger5rij', "Many sites, one ledger"),
+        '<p>' + Hx('SayAWebsiteIsAUserTooPointADomainAtMenchAndThat704x', "A website is a user too. Point a domain at Mench and that user's name, picture and background become its home page, and the posts it pins become its feed.") + '</p>'
+        + '<p>' + Hx('SayYouAreOnNowSitesAreNamedOnThisLedgerSoAPostO8w3x', "You are on {} now. {} sites are named on this ledger, so a post or a handle made on one is the same post and the same handle on every other.", '<b>' + esc(SITE.name) + '</b>', b('sites')) + '</p>'
+        + '<dl class="pts">' + pt(Tx('SayWhatASiteIsMadeOf', "What a site is made of"), Tx('SayItsNamePictureAndBackgroundAreItsUsersItsHom4j9o', "Its name, picture and background are its user's. Its home page is the posts it pins, or, for a site listed under {}, a tree of posts to walk. The address its email comes from is the value of its link under {}.", keyAt('hometree'), keyAt('emailus')))
+        + pt(Tx('SayItsOwnMembersOneLedger5jkb', "Its own members, one ledger"), Tx('SayMembersSignInOnAnySiteWithTheSameCodeByEmail06sx', "Members sign in on any site with the same code by email or text. What they write is written with the site's name on the chain, and read everywhere."))
+        + pt(Tx('SayItsOwnAdministrators', "Its own administrators"), Tx('SayASitesAdministratorsCanSeeWhatIsLimitedToOth1m44', "A site's administrators can see what is limited to others on it, and act on many users or posts at once.")) + '</dl>')
+      + sec('apps', Tx('SayApps', "Apps"),
+        '<p>' + Hx('SayAnAppIsAPageThatReadsTheLedgerInItsOwnWayEac68vy', "An app is a page that reads the ledger in its own way. Each app is a user under {}, so the list of apps is on the ledger too.", (c('@apps'))) + '</p>'
+        + '<dl class="pts">' + pt('<a class="u" href="' + urlOf('stats') + '">' + esc(W('stats')) + '</a>', Tx('SayTheLedgerInNumbersByKindAndTypeCountedLive8vyy', "The ledger in numbers, by kind and type, counted live."))
+        + pt('<a class="u" href="' + urlOf('ledger') + '">' + esc(W('chainhash')) + '</a>', Tx('SayTheNewestChainItsHashAndTheResultOfTheLastFu7ezz', "The newest chain, its hash, and the result of the last full check."))
+        + pt(esc(W('doc')), Tx('SayAPostAndEverythingItLeadsToAsOnePageAt34d8', "A post and everything it leads to as one page, at {}.", (c(urlOf('doc') + '/hashtag'))))
+        + pt(esc(W('JSON')), Tx('SayTheSameAsDataAt35qf', "The same as data, at {}.", (c(urlOf('json') + '/hashtag'))))
+        + pt(esc(W('sheet')), Tx('SayForAPostsAuthorItsMembersAndTheirAnswersAsAT5ze9', "For a post's author: its members and their answers as a table, at {}.", (c(urlOf('sheet') + '/hashtag'))))
+        + pt('<a class="u" href="' + urlOf('treelister') + '">' + esc(W('TreeLister')) + '</a>, <a class="u" href="' + urlOf('flattentree') + '">' + esc(W('FlattenTree')) + '</a>, <a class="u" href="' + urlOf('treeinfo') + '">' + esc(W('DiscoveryTreeInfo')) + '</a>', Tx('SayThePostsThatStartATreeAnyTreeAsOneFlatListAn0pfc', "The posts that start a tree; any tree as one flat list; and what the ledger holds about it: its posts, levels, authors, walks and replies."))
+        + pt('<a class="u" href="' + urlOf('postdupes') + '">' + esc(W('IdeaDuplicates')) + '</a>, <a class="u" href="' + urlOf('postorphans') + '">' + esc(W('IdeaOrphaned')) + '</a>, <a class="u" href="' + urlOf('userdupes') + '">' + esc(W('SourceDuplicates')) + '</a>, <a class="u" href="' + urlOf('userorphans') + '">' + esc(W('SourceOrphaned')) + '</a>', Tx('SayHousekeepingReadLivePostsAndUsersThatSayTheS5mue', "Housekeeping, read live: posts and users that say the same, and the ones linked to nothing."))
+        + pt('<a class="u" href="' + urlOf('monthlytokens') + '">' + esc(W('MonthlyTokens')) + '</a>, <a class="u" href="' + urlOf('usage') + '">' + esc(W('AIUsage')) + '</a>', Tx('SayWhatAIAnswersTookAndCostTheWholeLedgerByMont4310', "What AI answers took and cost: the whole ledger by month, and your own by app and version."))
+        + pt('<a class="u" href="' + urlOf('iconsearch') + '">' + esc(W('IconSearch')) + '</a>', Tx('SayTheIconsUsersWearAsCoversToSearch28g6', "The icons users wear as covers, to search.")) + '</dl>'
+        + '<p class="dim">' + Hx('SayWhatAnAppAsksForBeforeItOpensAPostAUserOrNot9hu2', "What an app asks for before it opens, a post, a user or nothing, is on the ledger too: {}.", keyAt('appinputs')) + '</p>'
+        + '<p><a class="u" href="' + urlOf('apps') + '">' + Hx('SayTheThatAreLive3s6x', "{}: the {} that are live.", (esc(W('apps'))), b('apps')) + '</a></p>')
+      + sec('machines', Tx('SayForMachines', "For machines"),
+        '<p>' + Hx('SayMenchIsWrittenToBeReadByProgramsAndAIsAsEasi22tn', "Mench is written to be read by programs and AIs as easily as by people.") + '</p><dl class="pts">'
+        + pt('<a class="u" href="/llms.txt" target="_blank" rel="noopener">' + Hx('SayLlmsTxt6wsl', "/llms.txt") + '</a>', Tx('SayAShortGuideToTheSiteForLanguageModelsWhatMen3l6z', "A short guide to the site for language models: what Mench is and where to read more."))
+        + pt('<a class="u" href="/about.md" target="_blank" rel="noopener">' + Hx('SayAboutMd44u3', "/about.md") + '</a>', Tx('SayThisPageAsPlainTextEveryNameAndNumberReadLiv7zmu', "This page as plain text, every name and number read live from the ledger."))
+        + pt('<a class="u" href="/api.md" target="_blank" rel="noopener">' + Hx('SayApiMd9ytq', "/api.md") + '</a>', Tx('SayMenchIntroducedToAIModelsAndBotsAsAProtocolW0shc', "Mench introduced to AI models and bots as a protocol: what it is for, how a post is written, and every endpoint of the API with an example."))
+        + pt('<a class="u" href="' + urlOf('api') + '">' + esc(W('API')) + '</a>', Tx('SayReadAndWriteTheLedgerFromYourOwnCodeAtWithAK2cr4', "Read and write the ledger from your own code at {}, with a key you make there. Reading what is open needs no key.", (c('/api/v1'))))
+        + pt(c(urlOf('json') + '/hashtag'), Tx('SayAPostAndEverythingItLeadsToAsData10gu', "A post and everything it leads to, as data."))
+        + pt(Tx('SayTheDataBehindEveryPage', "The data behind every page"), Tx('SayEveryPageIsDrawnFromAnAnswerOfTheServersOwnI47sm', "Every page is drawn from an answer of the server's own, in JSON, from the same ledger anyone can check."))
+        + pt(Tx('SayTheProtocolInAPost', "The protocol in a post"), Tx('SayAPostIsPlainTextATitleLineThenWordsWithAndAn9wbp', "A post is plain text: a title line, then words, with {} and {} and one mark in front of a sign for the type of link. An AI that can write text can write Mench.", (c('@handle')), (c('#hashtag')))) + '</dl>')
+      + sec('words', Tx('SayTheWordsMenchUses23x4', "The words Mench uses"),
         '<dl class="pts gloss">'
-        + pt('Chain', 'One record on the ledger: a user, a post, a link or a void, hashed over the one before it.')
-        + pt('Node', 'A user or a post: what links join. A node is written by one chain, and each edit is one more.')
-        + pt('Link', 'A chain that joins two nodes: a user to a user, a user to a post, a post to a user, or a post to a post.')
-        + pt('Void', 'A chain that replaces or removes an earlier one. Nothing on the ledger is ever erased.')
-        + pt('Handle', 'A user\'s name after ' + c('@') + '. It can change; the ledger keeps every reference by number.')
-        + pt('Hashtag', 'A post\'s name after ' + c('#') + ', made from what it is about. It names exactly one post.')
-        + pt('Mark', 'One character in front of ' + c('@') + ' or ' + c('#') + ' that says which type of link a reference writes, such as ' + c(':@') + ' for a limit.')
-        + pt('Kind and type', 'The four directions a link can run are its kinds; each kind has its types, and each type is a user.')
-        + pt('Value', 'The words a link carries: the rest of the line after a reference, an answer, a price, a caption.')
-        + pt('Sequence', 'Posts that lead on to one another. Walked one step at a time, read as one document, or listed flat.')
-        + pt('Form', 'What a step asks of its reader: a choice, words, a number, a date, a file, a task.')
-        + pt('Restrictor', 'A mark that limits who may read a post, or narrows a search, by the users or posts it names.')
-        + pt('Site', 'A user that a domain points at. Many sites share one ledger.')
-        + pt('App', 'A page that reads the ledger in its own way. Each is a user under ' + keyAt('apps') + '.')
-        + pt('AI app and version', 'A maker\'s AI, and each of its models, as users. A member connects an app with their own key.')
-        + pt('Key', 'An AI maker\'s key a member connects with. It is sealed under the member\'s own key and never shown again.')
-        + pt('Sealed', 'Encrypted under a member\'s own key before it is written: contact details, AI keys, private values.')
-        + pt('Pulse', 'The newest chain\'s number. Every open page listens to it and redraws what changed.') + '</dl>')
-      + sec('faq', 'Questions people ask',
+        + pt(Tx('SayChain', "Chain"), Tx('SayOneRecordOnTheLedgerAUserAPostALinkOrAVoidHa95ne', "One record on the ledger: a user, a post, a link or a void, hashed over the one before it."))
+        + pt(Tx('SayNode', "Node"), Tx('SayAUserOrAPostWhatLinksJoinANodeIsWrittenByOne7s3s', "A user or a post: what links join. A node is written by one chain, and each edit is one more."))
+        + pt(Tx('SayLink', "Link"), Tx('SayAChainThatJoinsTwoNodesAUserToAUserAUserToAP1yhr', "A chain that joins two nodes: a user to a user, a user to a post, a post to a user, or a post to a post."))
+        + pt(Tx('SayVoid', "Void"), Tx('SayAChainThatReplacesOrRemovesAnEarlierOneNothi4zpi', "A chain that replaces or removes an earlier one. Nothing on the ledger is ever erased."))
+        + pt('Handle', Tx('SayAUsersNameAfterItCanChangeTheLedgerKeepsEver4ig1', "A user's name after {}. It can change; the ledger keeps every reference by number.", (c('@'))))
+        + pt('Hashtag', Tx('SayAPostsNameAfterMadeFromWhatItIsAboutItNamesE55ng', "A post's name after {}, made from what it is about. It names exactly one post.", (c('#'))))
+        + pt(Tx('SayMark', "Mark"), Tx('SayOneCharacterInFrontOfOrThatSaysWhichTypeOfLi1wdw', "One character in front of {} or {} that says which type of link a reference writes, such as {} for a limit.", (c('@')), (c('#')), (c(':@'))))
+        + pt(Tx('SayKindAndType', "Kind and type"), Tx('SayTheFourDirectionsALinkCanRunAreItsKindsEachK6585', "The four directions a link can run are its kinds; each kind has its types, and each type is a user."))
+        + pt(Tx('SayValue', "Value"), Tx('SayTheWordsALinkCarriesTheRestOfTheLineAfterARe096v', "The words a link carries: the rest of the line after a reference, an answer, a price, a caption."))
+        + pt(Tx('SaySequence', "Sequence"), Tx('SayPostsThatLeadOnToOneAnotherWalkedOneStepAtAT9thn', "Posts that lead on to one another. Walked one step at a time, read as one document, or listed flat."))
+        + pt(Tx('SayForm', "Form"), Tx('SayWhatAStepAsksOfItsReaderAChoiceWordsANumberA3ta9', "What a step asks of its reader: a choice, words, a number, a date, a file, a task."))
+        + pt(Tx('SayRestrictor', "Restrictor"), Tx('SayAMarkThatLimitsWhoMayReadAPostOrNarrowsASear97rx', "A mark that limits who may read a post, or narrows a search, by the users or posts it names."))
+        + pt(Tx('SaySite', "Site"), Tx('SayAUserThatADomainPointsAtManySitesShareOneLed03y3', "A user that a domain points at. Many sites share one ledger."))
+        + pt('App', Tx('SayAPageThatReadsTheLedgerInItsOwnWayEachIsAUse6ufc', "A page that reads the ledger in its own way. Each is a user under {}.", keyAt('apps')))
+        + pt(Tx('SayAIAppAndVersion7zo5', "AI app and version"), Tx('SayAMakersAIAndEachOfItsModelsAsUsersAMemberCon46in', "A maker's AI, and each of its models, as users. A member connects an app with their own key."))
+        + pt(Tx('SayKey', "Key"), Tx('SayAnAIMakersKeyAMemberConnectsWithItIsSealedUn4lar', "An AI maker's key a member connects with. It is sealed under the member's own key and never shown again."))
+        + pt('Sealed', Tx('SayEncryptedUnderAMembersOwnKeyBeforeItIsWritte9rk8', "Encrypted under a member's own key before it is written: contact details, AI keys, private values."))
+        + pt(Tx('SayPulse', "Pulse"), Tx('SayTheNewestChainsNumberEveryOpenPageListensToI9ob5', "The newest chain's number. Every open page listens to it and redraws what changed.")) + '</dl>')
+      + sec('faq', Tx('SayQuestionsPeopleAsk', "Questions people ask"),
         '<dl class="pts">'
-        + pt('Do I need an AI key to use Mench?', 'No. Reading, writing, following, sequences, forms and search need nothing but an account. A key is only for asking an AI, translating with one, or having one make pictures and video, and then it is your own key, paid to its maker.')
-        + pt('Why does Mench not pay for AI itself?', 'So that nothing on Mench has to be paid for by selling attention, data or advertising. Each member decides which AIs to use and what to spend, and every cost is written where they can see it.')
-        + pt('Can anyone read my AI key?', 'No. It is tried with its maker, then sealed on the ledger under your own key. The page that connected it never sees it again, and it is never sent to a browser or written to a log. You can change or remove it at any time.')
-        + pt('Who can see what an AI answered me?', 'The same people who can read your post. An answer to an open post is open; an answer to a limited post keeps its limits and names you, so you can read it.')
-        + pt('Can I compare two versions of the same AI?', 'Yes. Reference each version\'s user in one post, or ' + (allM ? c('@' + allM.handle) : 'all of them') + ', and each answers in a reply of its own, in the same shape, with what it cost.')
-        + pt('What happens when I edit or remove something?', 'A new chain is written that replaces or voids the old one. The old one stays on the ledger, so the history of anything can be read, and its hashes still check.')
-        + pt('Can I take my posts elsewhere?', 'Your posts are on an open ledger in a plain format, and every sequence is available as data. Mench can run under your own domain, and a copy of the code reads any other copy\'s ledger.')
-        + pt('How do I add something new to Mench?', 'Much of it is data, not code: a new type of link, a new form, a new AI version and its price, a new app, a new language, are users and links on the ledger. Anything else is in the open-source code.') + '</dl>')
-      + sec('source', 'No owner',
-        '<p>Mench has no central owner and no profit motive. Nothing here is tuned to keep you scrolling, nothing is advertised to you, and nothing about you is sold. The code that sent you this page is public under the AGPL-3.0 licence, and the ledger is open to read and to check.</p>'
-        + '<dl class="pts">' + pt('Run your own', 'Read the code, run a copy, or fork it and make it yours. A copy that keeps the ledger\'s format can read any other copy\'s ledger.')
-        + pt('Check it yourself', 'Every chain carries the hash of the one before it, so anyone can walk the ' + to('ledger', 'ledger') + ' and see that nothing was changed.')
-        + pt('Pay only for what you use', 'An ' + to('ai', 'AI') + ' answers with your own key, at its maker\'s price. Mench adds nothing to it and keeps no key it can read.') + '</dl>'
-        + '<p class="row"><a class="btn line" href="https://github.com/askmench/webapp" target="_blank" rel="noopener">Source code on GitHub</a><a class="btn line" href="/about.md" target="_blank" rel="noopener">This page as plain text</a></p>')
-      + sec('status', 'Where things stand',
-        '<p>Mench has run since 2017. In December 2026 it moved to new code on the same ledger, and the pieces are being connected one at a time.</p>'
-        + '<dl class="pts">' + pt('Working now', esc(a.works.join(', ')) + '.') + pt('Coming back next', esc(a.soon.join(', ')) + '.') + '</dl>'
+        + pt(Tx('SayDoINeedAnAIKeyToUseMench5flh', "Do I need an AI key to use Mench?"), Tx('SayNoReadingWritingFollowingSequencesFormsAndSe8wbx', "No. Reading, writing, following, sequences, forms and search need nothing but an account. A key is only for asking an AI, translating with one, or having one make pictures and video, and then it is your own key, paid to its maker."))
+        + pt(Tx('SayWhyDoesMenchNotPayForAIItself9noq', "Why does Mench not pay for AI itself?"), Tx('SaySoThatNothingOnMenchHasToBePaidForBySellingA5jah', "So that nothing on Mench has to be paid for by selling attention, data or advertising. Each member decides which AIs to use and what to spend, and every cost is written where they can see it."))
+        + pt(Tx('SayCanAnyoneReadMyAIKey7b89', "Can anyone read my AI key?"), Tx('SayNoItIsTriedWithItsMakerThenSealedOnTheLedger24op', "No. It is tried with its maker, then sealed on the ledger under your own key. The page that connected it never sees it again, and it is never sent to a browser or written to a log. You can change or remove it at any time."))
+        + pt(Tx('SayWhoCanSeeWhatAnAIAnsweredMe7s0l', "Who can see what an AI answered me?"), Tx('SayTheSamePeopleWhoCanReadYourPostAnAnswerToAnO5vh8', "The same people who can read your post. An answer to an open post is open; an answer to a limited post keeps its limits and names you, so you can read it."))
+        + pt(Tx('SayCanICompareTwoVersionsOfTheSameAI3i40', "Can I compare two versions of the same AI?"), Tx('SayYesReferenceEachVersionsUserInOnePostOrAndEa8cxw', "Yes. Reference each version's user in one post, or {}, and each answers in a reply of its own, in the same shape, with what it cost.", (allM ? c('@' + allM.handle) : 'all of them')))
+        + pt(Tx('SayWhatHappensWhenIEditOrRemoveSomething5p52', "What happens when I edit or remove something?"), Tx('SayANewChainIsWrittenThatReplacesOrVoidsTheOldO7tja', "A new chain is written that replaces or voids the old one. The old one stays on the ledger, so the history of anything can be read, and its hashes still check."))
+        + pt(Tx('SayCanITakeMyPostsElsewhere5cyz', "Can I take my posts elsewhere?"), Tx('SayYourPostsAreOnAnOpenLedgerInAPlainFormatAndE36ee', "Your posts are on an open ledger in a plain format, and every sequence is available as data. Mench can run under your own domain, and a copy of the code reads any other copy's ledger."))
+        + pt(Tx('SayHowDoIAddSomethingNewToMench5dzz', "How do I add something new to Mench?"), Tx('SayMuchOfItIsDataNotCodeANewTypeOfLinkANewFormA2wok', "Much of it is data, not code: a new type of link, a new form, a new AI version and its price, a new app, a new language, are users and links on the ledger. Anything else is in the open-source code.")) + '</dl>')
+      + sec('source', Tx('SayNoOwner', "No owner"),
+        '<p>' + Hx('SayMenchHasNoCentralOwnerAndNoProfitMotiveNothi0o1s', "Mench has no central owner and no profit motive. Nothing here is tuned to keep you scrolling, nothing is advertised to you, and nothing about you is sold. The code that sent you this page is public under the AGPL-3.0 licence, and the ledger is open to read and to check.") + '</p>'
+        + '<dl class="pts">' + pt(Tx('SayRunYourOwn', "Run your own"), Tx('SayReadTheCodeRunACopyOrForkItAndMakeItYoursACo08sp', "Read the code, run a copy, or fork it and make it yours. A copy that keeps the ledger's format can read any other copy's ledger."))
+        + pt(Tx('SayCheckItYourself', "Check it yourself"), Tx('SayEveryChainCarriesTheHashOfTheOneBeforeItSoAn48gb', "Every chain carries the hash of the one before it, so anyone can walk the {} and see that nothing was changed.", to('ledger', 'ledger')))
+        + pt(Tx('SayPayOnlyForWhatYouUse', "Pay only for what you use"), Tx('SayAnAnswersWithYourOwnKeyAtItsMakersPriceMench3rra', "An {} answers with your own key, at its maker's price. Mench adds nothing to it and keeps no key it can read.", to('ai', 'AI'))) + '</dl>'
+        + '<p class="row"><a class="btn line" href="https://github.com/askmench/webapp" target="_blank" rel="noopener">' + Hx('SaySourceCodeOnGitHub59g8', "Source code on GitHub") + '</a><a class="btn line" href="/about.md" target="_blank" rel="noopener">' + Hx('SayThisPageAsPlainText', "This page as plain text") + '</a></p>')
+      + sec('status', Tx('SayWhereThingsStand', "Where things stand"),
+        '<p>' + Hx('SayMenchHasRunSince2017InDecember2026ItMovedToN2llh', "Mench has run since 2017. In December 2026 it moved to new code on the same ledger, and the pieces are being connected one at a time.") + '</p>'
+        + '<dl class="pts">' + pt(Tx('SayWorkingNow', "Working now"), esc(a.works.join(', ')) + '.') + pt(Tx('SayComingBackNext', "Coming back next"), esc(a.soon.join(', ')) + '.') + '</dl>'
         + '<p class="row">' + start + '</p>')
       + '</article>';
   }

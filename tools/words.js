@@ -1,9 +1,10 @@
 // Wraps every text the page writes itself in a call that names its user on the ledger (see ../words.js).
 //
 //   node tools/words.js              what would change: how many texts are still written bare, and where
-//   node tools/words.js --write      wrap them in place (web/app.js)
+//   node tools/words.js --write      wrap them in place (web/app.js, and the server's sources)
 //   node tools/words.js --fix        only put right the handles of calls whose text was edited by hand (needs no parser)
 //   node tools/words.js --list       the texts it would wrap, one a line
+//   node tools/words.js --loose      what the server writes that reads like words for a person and is not wrapped, to look over
 //
 // It reads the source with a parser (acorn, which is not one of this project's packages: it is looked for where it is
 // installed, or where ACORN says). The page builds its HTML by joining strings, so each joined chain is read as HTML:
@@ -12,6 +13,12 @@
 // <b>, <i>, <code>, a link or a span stays one text. A string that is not HTML is wrapped when it is handed to something
 // that shows it. Run twice, it changes nothing the second time. On a merge conflict in web/app.js keep your own line
 // and run this again.
+//
+// The server's sources are read another way, since most of their strings are not for a reader (SQL, keys, lines of the
+// log): a text is wrapped, in Sx(), only where it is handed to something that answers a person. That is a refusal
+// (new Say("…"), new Refuse("…"), new Fail(404, "…"), say("…"), and the few helpers SAYAT names) or a property or a
+// name a reader is shown ({ error: "…" }, { note: "…" }, why = "…"). Anything else a person reads is wrapped by hand,
+// as Sx('', "…"), and --fix gives it its handle.
 'use strict';
 const fs = require('fs'), path = require('path');
 const words = require('../words.js');
@@ -39,10 +46,21 @@ const SHOWFN = new Set(['empty', 'toast', 'sure', 'alert', 'confirm', 'prompt', 
 const SHOWTO = /^(textContent|innerText|title|placeholder|alt|ariaLabel)$/;
 // a value that draws a picture or a block stands at the edge of a text like a tag does
 const PICTURE = /^\(*\s*(icon|pic|coverIcon|avatar|wsIcon|chkIcon|appHead|head|empty|mediaOf|logo|mark|tick|x|plus|spin)\b\s*\(|^\(*\s*(x|plus|tick|ic|ico|av|img|svg)\s*\)*$/;
+// the server: what a text is handed to when it answers a person
+// (which of its arguments are words: new Fail(404, "…"), new Refuse("a_code", "…"), fail(400, id, code, "…"), and what a
+// test case found: pass("…"), fail("…"))
+const SAYAT = { Say: [0], Refuse: [0, 1], Fail: [1], PmsError: [0], say: [0], taken: [0], fail: [0, 3], pass: [0], wrong: [1], skip: [1], wall: [1], no: [1], refuse: [1] };
+const SAYTO = /^(error|say|error_description|note|why|message|bad|cols|rows|placeholder)$/;
+const ONEWORD = /^(error|cols|rows|placeholder)$/;       // ...and where one word alone is words too
+// ...and what reads like words but is a line of the log, a query or a key, for --loose
+const QUIETFN = new Set(['log', 'error', 'warn', 'info', 'debug', 'line', 'q', 'lq', 'run', 'query', 'Error', 'TypeError', 'RegExp', 'require', 'Sx', 'ok', 'test', 'strictEqual', 'writeHead', 'setHeader', 'createHash', 'createHmac', 'update', 'digest',
+  'replace', 'split', 'join', 'startsWith', 'endsWith', 'includes', 'indexOf', 'get', 'set', 'has', 'idOf', 'idsOf', 'pathOf', 'exec', 'match', 'padStart', 'padEnd', 'from', 'toString', 'quiet']);
+// a code, a key or an address is not words: words have a space in them, or a value among them, or are one capitalized word
+const reads = t => { const s = t.replace(/\{\}/g, ' ').trim(); return /[A-Za-z]{2}/.test(s) && !/^[a-z0-9_.:\/-]+$/.test(s) && (/\s/.test(s) || /\{\}/.test(t) || /^[A-Z][a-z]+[.!?]?$/.test(s)); };
 // a default the code falls back on, not words for a reader
 const NEVER = new Set(['Mench', 'MENCH']);
-// parts of the page whose text is not wrapped here: About's prose is kept another way
-const LATER = [/^Mench on one page/i];
+// parts of the page whose text is not wrapped here (none today: About's prose is texts like the rest)
+const LATER = [];
 
 const calleeName = n => !n ? '' : n.type === 'Identifier' ? n.name : n.type === 'MemberExpression' && !n.computed ? n.property.name : '';
 const isHtml = t => /<\/?[a-zA-Z][^<>]*>/.test(t) || /<[a-zA-Z][a-zA-Z0-9]*[\s\u0000]/.test(t) || /^[^<>"]*"[\s\u0000]*[a-z-]+="/.test(t) || /^[^<>]*"?\s*>/.test(t) && /[a-z"\u0000]\s*>/.test(t.slice(0, t.indexOf('>') + 1)) && /^["\s\u0000]/.test(t) || /(^|\s)[a-z-]+="[^"]*$/.test(t) || /^"[\s>]/.test(t) || /^"$/.test(t.trim());
@@ -54,7 +72,7 @@ const looks = t => { const s = t.replace(/\{\}/g, '').trim(); return hasWords(s)
 function plan(src, acorn, opt = {}) {
   const ast = acorn.parse(src, { ecmaVersion: 'latest', preserveParens: true });
   const partOf = words.parts(src), later = at => LATER.some(re => re.test(partOf(at)));
-  const edits = [], holeState = new Map(), logic = new Set(), report = { html: 0, attr: 0, plain: 0, skipped: [], compared: [] };
+  const edits = [], holeState = new Map(), logic = new Set(), report = { html: 0, attr: 0, plain: 0, skipped: [], compared: [], loose: [], early: [] };
 
   const pieces = (n, acc) => {
     if (n.type === 'BinaryExpression' && n.operator === '+') { pieces(n.left, acc); pieces(n.right, acc); }
@@ -133,9 +151,10 @@ function plan(src, acorn, opt = {}) {
       return parts;
     }
     // ---- one text: where it stands in the source, and what takes its place
-    function emit(parts, mode, kind) {
+    function emit(parts, mode, kind, call) {
       parts = trim(parts);
       if (!parts.length) return;
+      if (call && !(parts[0].s === 0 && parts[parts.length - 1].e === text.length)) return report.skipped.push([top.start, 'marked by hand, with a value at its edge that is not part of the words: write it as Sx(\'\', "…", value)', text.replace(/\u0000/g, '{}')]);
       const said = textOf(parts, mode), lits = parts.filter(p => p.t === 'lit').map(p => text.slice(p.s, p.e)).join(' ');
       if (!hasWords(said.replace(/\{\}/g, '').replace(/<\/?[a-z]+>/g, ''))) return;
       if (/\{\}/.test(lits)) return report.skipped.push([top.start, 'the text itself holds {}', said]);
@@ -148,8 +167,10 @@ function plan(src, acorn, opt = {}) {
       let right = pL.kind === 'str' ? ' + ' + pL.quote : pL.kind === 'hole' ? '' : same ? '}' : ' + `';
       if (p0.kind === 'str' && R0 === p0.a) { R0--; left = ''; }                       // the text opens its string: the string's own quote goes with it
       if (pL.kind === 'str' && R1 === pL.b) { R1++; right = ''; }
-      const fn = mode === 't' ? 'Tx' : markup ? 'Mx' : 'Hx', name = mode === 't' ? said : words.oneLine(said);
+      const fn = opt.server ? 'Sx' : mode === 't' ? 'Tx' : markup ? 'Mx' : 'Hx', name = mode === 't' ? said : words.oneLine(said);
+      if (opt.server && !anc.some(n => /Function/.test(n.type))) report.early.push([top.start, name]);      // read once, when the file is loaded: it would never follow the ledger
       const vals = parts.filter(p => p.t === 'val');
+      if (call) { R0 = call.start; R1 = call.end; left = right = ''; }      // Sx('', 'Saved ' + n + ' items') becomes Sx('Say…', "Saved {} items", n)
       edits.push({ R0, R1, kind, fn, text: name, at: top.start, sink: sink.kind + (sink.fn ? ':' + sink.fn : '') + (sink.to ? ':' + sink.to : '') + (sink.name ? ':' + sink.name : '') + (sink.state ? ':' + sink.state : ''), build: render => left + fn + "('" + words.handleOf(name) + "', " + JSON.stringify(name) + vals.map(v => ', ' + exprOf(v.s, v.e, render)).join('') + ')' + right });
       report[kind]++;
     }
@@ -166,6 +187,23 @@ function plan(src, acorn, opt = {}) {
       return lead + segs.map(x => x.code).join(' + ');
     }
 
+    if (opt.server) {
+      // every value is plain, so a text inside a value is read for where the whole chain goes
+      const says = (sink.kind === 'arg' && Object.hasOwn(SAYAT, sink.fn) && SAYAT[sink.fn].includes(sink.idx)) || ((sink.kind === 'prop' || sink.kind === 'var') && SAYTO.test(sink.name)) || (sink.kind === 'assign' && SAYTO.test(sink.to));
+      ps.forEach(p => { if (p.hole) holeState.set(p.node, says ? 'PLAIN' : 'DEAD'); });
+      const whole = unescape(text.replace(/\u0000/g, '{}')), oneWord = !/\s/.test(whole.trim()) && !/\{\}/.test(whole);
+      // a text marked by hand: Sx('', 'Saved ' + n + ' items'), whatever it is handed to. One already in its final shape, Sx('', "Saved"), is left to --fix
+      const parent = anc[anc.length - 1], marked = parent && parent.type === 'CallExpression' && calleeName(parent.callee) === 'Sx' && parent.arguments.length === 2 && parent.arguments[1] === top
+        && parent.arguments[0].type === 'Literal' && parent.arguments[0].value === '' && !(top.type === 'Literal' && src[top.start] === '"' && src.slice(top.start, top.end) === JSON.stringify(top.value));
+      if (marked) { ps.forEach(p => { if (p.hole) holeState.set(p.node, 'DEAD'); }); return emit(flat(0, text.length), 't', 'plain', parent); }
+      // one word alone is a refusal's words ("Error"), a heading of a table ({ cols: ['Month'] }), and otherwise a key ({ note: 'Note' })
+      if (says && reads(whole) && !(oneWord && !(sink.kind === 'arg' || ONEWORD.test(sink.name || sink.to || '')))) return emit(flat(0, text.length), 't', 'plain');
+      // what is left, for someone to look over: it reads like a sentence and goes somewhere that is not the log, a query or a key
+      const quiet = /^(compare|case|index|stmt|callee|key|tagged|unary|member|top)$/.test(sink.kind) || (sink.kind === 'arg' && (QUIETFN.has(sink.fn) || KEYFN.has(sink.fn))) || sink.kind === 'html';
+      if (!says && !quiet && reads(whole) && /^[A-Z“"'(@#]/.test(whole.trim()) && !/^\s*(SELECT|INSERT|UPDATE|DELETE|WITH|CREATE|ALTER|DROP)\b/.test(whole) && !/\b(mench\.|WHERE|JOIN|IS NOT NULL|IS NULL)\b/.test(whole))
+        report.loose.push([top.start, sink.kind + (sink.fn ? ':' + sink.fn : '') + (sink.to ? ':' + sink.to : '') + (sink.name ? ':' + sink.name : ''), whole]);
+      return;
+    }
     if (!html) {
       for (let i = 0; i < text.length; i++) if (text[i] === HOLE) mark(i, 'PLAIN');
       if (off) return;
@@ -328,24 +366,38 @@ function findAcorn() {
   for (const where of [process.env.ACORN, 'acorn', '/opt/npm-tools/node_modules/acorn']) { if (!where) continue; try { return require(where); } catch (e) { /* not here */ } }
   return null;
 }
-// The page's source with every bare text wrapped, and what was found. Throws when the result is not a program.
-function wrap(src, acorn = findAcorn()) {
+// A source with every bare text wrapped, and what was found. Throws when the result is not a program. `server`: the
+// source is one of the server's, read by where a text goes (see the top of this file).
+function wrap(src, acorn = findAcorn(), opt = {}) {
   if (!acorn) throw new Error('the acorn parser is not installed here (set ACORN to where it is)');
-  const { edits, report } = plan(src, acorn), code = words.fix(apply(src, edits));
+  const { edits, report } = plan(src, acorn, opt), code = words.fix(apply(src, edits));
   acorn.parse(code, { ecmaVersion: 'latest' });
   return { code, edits, report };
 }
-module.exports = { plan, apply, wrap, findAcorn, looks };
+module.exports = { plan, apply, wrap, findAcorn, looks, reads };
 
 if (require.main === module) {
-  const file = path.join(__dirname, '..', 'web', 'app.js'), src = fs.readFileSync(file, 'utf8'), arg = process.argv[2] || '';
-  if (arg === '--fix') { const out = words.fix(src); if (out !== src) fs.writeFileSync(file, out); console.log(out === src ? 'every handle matches its text' : 'handles put right'); process.exit(0); }
+  const root = path.join(__dirname, '..'), arg = process.argv[2] || '', only = process.argv[3] || '';
+  const sources = words.sources(root).filter(x => !only || x.file === only), lineOf = (src, at) => src.slice(0, at).split('\n').length;
+  if (arg === '--fix') {
+    let put = 0;
+    for (const { file, src } of sources) { const out = words.fix(src); if (out !== src) { fs.writeFileSync(path.join(root, file), out); put++; } }
+    console.log(put ? 'handles put right in ' + put + ' files' : 'every handle matches its text'); process.exit(0);
+  }
   const acorn = findAcorn();
-  if (!acorn) { console.error('This tool reads the page with the acorn parser, which is not installed here. Set ACORN to where it is.'); process.exit(2); }
-  const { code, edits, report } = wrap(src, acorn);
-  if (arg === '--list') { for (const e of edits) console.log([src.slice(0, e.at).split('\n').length, e.kind, e.fn, e.sink, e.text].join('\t')); process.exit(0); }
-  console.log(edits.length + ' texts written bare: ' + report.html + ' between tags, ' + report.attr + ' in attributes, ' + report.plain + ' handed to something that shows them; ' + new Set(edits.map(e => e.text)).size + ' different');
-  for (const [at, why, said] of report.skipped) console.log('  left as it is, line ' + src.slice(0, at).split('\n').length + ': ' + why + ' — ' + String(said).slice(0, 80));
-  if (arg === '--write') { if (code !== src) fs.writeFileSync(file, code); console.log(code === src ? 'nothing to change' : 'wrapped, ' + words.calls(code).length + ' calls now'); process.exit(0); }
-  process.exit(edits.length ? 1 : 0);
+  if (!acorn) { console.error('This tool reads the sources with the acorn parser, which is not installed here. Set ACORN to where it is.'); process.exit(2); }
+  let bare = 0;
+  for (const { file, src, server } of sources) {
+    const { code, edits, report } = wrap(src, acorn, { server });
+    if (arg === '--list') { for (const e of edits) console.log([file, lineOf(src, e.at), e.kind, e.fn, e.sink, e.text].join('\t')); continue; }
+    if (arg === '--loose') { for (const [at, sink, said] of report.loose) console.log([file, lineOf(src, at), sink, said.replace(/\s+/g, ' ').slice(0, 160)].join('\t')); continue; }
+    bare += edits.length;
+    if (edits.length || !server) console.log(file + ': ' + edits.length + ' texts written bare' + (server ? '' : ': ' + report.html + ' between tags, ' + report.attr + ' in attributes, ' + report.plain + ' handed to something that shows them') + '; ' + new Set(edits.map(e => e.text)).size + ' different');
+    for (const [at, why, said] of report.skipped) console.log('  left as it is, line ' + lineOf(src, at) + ': ' + why + ' — ' + String(said).slice(0, 80));
+    for (const [at, said] of report.early) console.log('  ' + file + ' line ' + lineOf(src, at) + ' is read once, when the file is loaded, and would never follow the ledger: ' + String(said).slice(0, 80));
+    if (server && words.calls(code).length && !/require\('\.\/say'\)/.test(code)) console.log('  ' + file + ' calls Sx and does not require ./say yet');
+    if (arg === '--write') { if (code !== src) fs.writeFileSync(path.join(root, file), code); if (code !== src) console.log('  wrapped, ' + words.calls(code).length + ' calls now'); }
+  }
+  if (arg === '--list' || arg === '--loose' || arg === '--write') process.exit(0);
+  process.exit(bare ? 1 : 0);
 }

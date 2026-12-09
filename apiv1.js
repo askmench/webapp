@@ -12,6 +12,7 @@
 // (registry.js writes them once, as @Shervin, from SEED below). What is written here is only what they are born with;
 // rename one on the ledger, or change its description, and the page, /api.md and /openapi.json say the new words.
 'use strict';
+const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 
 class Fail extends Error { constructor(status, message, more) { super(message); this.status = status; this.more = more || null; } }
 
@@ -19,7 +20,7 @@ const BASE = '/api/v1';
 const enc = encodeURIComponent, str = v => String(v ?? '').trim();
 const tagOf = v => str(v).replace(/^#/, ''), handleOf = v => str(v).replace(/^@/, '');
 // what the site answered, or the refusal it gave, passed on as it is
-const got = r => { if (!r || r.status >= 400 || !r.data) throw new Fail(r && r.status >= 400 ? r.status : 502, (r && r.data && r.data.error) || 'That did not work. Try again'); return r.data; };
+const got = r => { if (!r || r.status >= 400 || !r.data) throw new Fail(r && r.status >= 400 ? r.status : 502, (r && r.data && r.data.error) || Sx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); return r.data; };
 const num = v => Number(v) || 0;
 
 /* ---------- what an answer looks like ---------- */
@@ -41,8 +42,8 @@ const rowOf = (r, c) => {
 const listsOf = tabs => (tabs || []).filter(t => !t.closed).map(t => ({ list: t.key, name: t.name, about: t.about || undefined, count: num(t.count) }));
 const said = tabs => listsOf(tabs).map(l => String(l.name).toLowerCase() === String(l.list).toLowerCase() ? l.list : l.list + ' (' + l.name + ')').join(', ') || 'none';
 const pick = (tabs, asked) => (tabs || []).find(t => String(t.key).toLowerCase() === String(asked).toLowerCase() || String(t.name).toLowerCase() === String(asked).toLowerCase());
-const cursor = c => { const v = str(c.query.get('next')); if (v && !/^[A-Za-z0-9.]{1,60}$/.test(v)) throw new Fail(400, '"next" is the value an earlier answer gave'); return v; };
-const textOf = c => { const t = typeof c.body.text === 'string' ? c.body.text : ''; if (!t.trim()) throw new Fail(400, 'Send the post as "text": plain text, its first line the title'); return t; };
+const cursor = c => { const v = str(c.query.get('next')); if (v && !/^[A-Za-z0-9.]{1,60}$/.test(v)) throw new Fail(400, Sx('SayNextIsTheValueAnEarlierAnswerGave8548', "\"next\" is the value an earlier answer gave")); return v; };
+const textOf = c => { const t = typeof c.body.text === 'string' ? c.body.text : ''; if (!t.trim()) throw new Fail(400, Sx('SaySendThePostAsTextPlainTextItsFirstLineTheTit72x9', "Send the post as \"text\": plain text, its first line the title")); return t; };
 
 // A name a user or a post had before leads on to the one it has now (the site answers `moved`): the answer is the thing as it is called today.
 async function readUser(c, handle, more = '') {
@@ -52,16 +53,17 @@ async function readUser(c, handle, more = '') {
 async function readPost(c, tag, list, next) {
   const more = list ? '?links=' + enc(list) + (next ? '&before=' + enc(next) : '') : '', first = got(await c.inner('GET', '/api/post/' + enc(tag) + more));
   const r = first.moved ? got(await c.inner('GET', '/api/post/' + enc(first.moved) + more)) : first;
-  if (r.locked) throw new Fail(403, '#' + (r.hashtag || tag) + ' is limited to the members it names, and this request is not one of them');
+  if (r.locked) throw new Fail(403, Sx('SayIsLimitedToTheMembersItNamesAndThisRequestIs2i69', "#{} is limited to the members it names, and this request is not one of them", (r.hashtag || tag)));
   return r;
 }
 // Taking something back is asked twice (the rule of the site): the first request says what would go, the second,
 // with ?confirm= and the name itself, does it.
 async function removal(c, kind, ref) {
   const r = got(await c.inner('GET', '/api/manage/removal?' + kind + '=' + enc(ref)));
-  if (!r.may) throw new Fail(409, r.why || 'This cannot be removed');
+  if (!r.may) throw new Fail(409, r.why || Sx('SayThisCannotBeRemoved', "This cannot be removed"));
   if (str(c.query.get('confirm')).replace(/^[@#]/, '').toLowerCase() !== String(ref).toLowerCase())
-    throw new Fail(409, 'Removing ' + (kind === 'user' ? '@' : '#') + ref + ' voids ' + num(r.links) + ' links' + (num(r.posts) ? ' and leaves ' + num(r.posts) + ' posts without it' : '') + '. To go ahead, repeat the request with ?confirm=' + ref,
+    throw new Fail(409, num(r.posts) ? Sx('SayRemovingVoidsLinksAndLeavesPostsWithoutItToG6zna', "Removing {} voids {} links and leaves {} posts without it. To go ahead, repeat the request with ?confirm={}", ((kind === 'user' ? '@' : '#') + ref), num(r.links), num(r.posts), ref)
+      : Sx('SayRemovingVoidsLinksToGoAheadRepeatTheRequestW1ue6', "Removing {} voids {} links. To go ahead, repeat the request with ?confirm={}", ((kind === 'user' ? '@' : '#') + ref), num(r.links), ref),
       { would_void: { links: num(r.links) }, confirm: ref });
   const done = got(await c.inner('POST', '/api/manage/' + kind + '/' + enc(r.id) + '/remove', { confirm: r.name, sure: true }));
   return { removed: (kind === 'user' ? '@' : '#') + ref, chains: num(done.chains) };
@@ -98,7 +100,7 @@ const ENDPOINTS = [
   { key: 'APISearch', name: 'Search users and posts', cover: 'far fa-magnifying-glass', group: 'read', needs: 'none', method: 'GET', path: '/search',
     about: 'Find users and posts by their words. Takes what the site\'s own search takes: words, "exact words", -word, and the marks that narrow to what belongs to a user or a post.',
     params: [{ name: 'q', in: 'query', required: true, about: 'What to look for', eg: 'coffee' }], answer: { q: 'coffee', users: [{ handle: 'CoffeeClub', name: 'Coffee Club' }], posts: [{ hashtag: 'HowToBrewFilterCoffee', title: 'How to brew filter coffee' }] },
-    run: async c => { const q = str(c.query.get('q')); if (!q) throw new Fail(400, 'Say what to look for with ?q='); const r = got(await c.inner('GET', '/api/search?full=1&q=' + enc(q.slice(0, 300))));
+    run: async c => { const q = str(c.query.get('q')); if (!q) throw new Fail(400, Sx('SaySayWhatToLookForWithQ8tgk', "Say what to look for with ?q=")); const r = got(await c.inner('GET', '/api/search?full=1&q=' + enc(q.slice(0, 300))));
       return { q: r.q || q, users: (r.users || []).map(u => userOf(u, c)), posts: (r.posts || []).map(p => postOf(p, c)) }; } },
   { key: 'APIFeed', name: 'Read the feed', cover: 'far fa-rss', group: 'read', needs: 'none', method: 'GET', path: '/feed',
     about: 'The lists the ledger places under the Feed: posts ranked for the reader, the posts of the users a key\'s member follows, and what is moving now. Open posts that stand on their own, never a limited one.',
@@ -125,7 +127,7 @@ const ENDPOINTS = [
     about: 'One of the lists a post has, a page at a time: its replies, the posts that reference it, the users it mentions. Which lists there are, and what each is called, comes with the post itself. A list of posts answers under "posts"; any other list answers under "rows", one link in each.',
     params: [P.hashtag, { name: 'list', in: 'path', required: true, about: 'A list the post names under "lists", by its "list" or its "name"', eg: 'Replies' }, P.next], answer: { list: 'Replies', name: 'Replies', posts: [{ hashtag: 'GrindFiner', title: 'Grind finer', text: 'Finer than you think.', author: { handle: 'Nadine' } }], rows: [], next: null },
     run: async c => { const tag = tagOf(c.params.hashtag), first = await readPost(c, tag), tab = pick(first.menu, c.params.list);
-      if (!tab || tab.closed) throw new Fail(404, '#' + first.hashtag + ' has no list called ' + c.params.list + '. It has: ' + said(first.menu));
+      if (!tab || tab.closed) throw new Fail(404, Sx('SayHasNoListCalledItHas7c3j', "#{} has no list called {}. It has: {}", first.hashtag, c.params.list, said(first.menu)));
       const r = (await readPost(c, tag, tab.key, cursor(c))).list || {};
       return { list: tab.key, name: tab.name, about: tab.about || undefined, posts: (r.posts || []).map(p => postOf(p, c)), rows: (r.rows || []).map(x => rowOf(x, c)), next: r.more ? String(r.more) : null }; } },
   { key: 'APIReadUser', name: 'Read a user', cover: 'far fa-user', group: 'read', needs: 'none', method: 'GET', path: '/users/{handle}',
@@ -137,7 +139,7 @@ const ENDPOINTS = [
     about: 'One of the lists a user has, a page at a time: the posts it wrote, the posts that mention it, the users under it, who it follows and who follows it. Which lists there are, and what each is called, comes with the user itself. A list of posts answers under "posts"; any other list answers under "rows", one link in each.',
     params: [P.handle, { name: 'list', in: 'path', required: true, about: 'A list the user names under "lists", by its "list" or its "name"', eg: 'Followers' }, P.next], answer: { list: 'Followers', name: 'Followers', posts: [], rows: [{ link: '3899120', type: 'Follow', time: '2026-12-08T19:20:03.433Z', user: { handle: 'Nadine', name: 'Nadine' } }], next: '3899001' },
     run: async c => { const first = await readUser(c, handleOf(c.params.handle)), h = first.handle, tab = pick(first.tabs, c.params.list);
-      if (!tab || tab.closed) throw new Fail(404, '@' + first.handle + ' has no list called ' + c.params.list + '. It has: ' + said(first.tabs));
+      if (!tab || tab.closed) throw new Fail(404, Sx('SayHasNoListCalledItHas2yo7', "@{} has no list called {}. It has: {}", first.handle, c.params.list, said(first.tabs)));
       const next = cursor(c), r = await readUser(c, h, '?tab=' + enc(tab.key) + (next ? '&before=' + enc(next) : ''));
       return { list: tab.key, name: tab.name, about: tab.about || undefined, posts: (r.posts || []).map(p => postOf(p, c)), rows: (r.rows || []).map(x => rowOf(x, c)), next: r.more ? String(r.more) : null }; } },
 
@@ -184,9 +186,9 @@ const ENDPOINTS = [
     params: [P.handle, { name: 'name', in: 'body', about: 'A new name', eg: 'Coffee Club Vancouver' }, { name: 'handle', in: 'body', about: 'A new handle', eg: '' }, { name: 'cover', in: 'body', about: 'A new picture', eg: '' }, { name: 'about', in: 'body', about: 'A new description', eg: '' }],
     answer: { handle: 'CoffeeClub', url: 'https://mench.com/@CoffeeClub', chains: 1 },
     run: async c => { const ed = got(await c.inner('GET', '/api/manage/user/' + enc(handleOf(c.params.handle)))), u = ed.user, has = k => typeof c.body[k] === 'string';
-      if (!['name', 'handle', 'cover', 'about'].some(has)) throw new Fail(400, 'Send what changes: name, handle, cover or about');
+      if (!['name', 'handle', 'cover', 'about'].some(has)) throw new Fail(400, Sx('SaySendWhatChangesNameHandleCoverOrAbout4nes', "Send what changes: name, handle, cover or about"));
       const r = got(await c.inner('POST', '/api/manage/user/' + enc(u.id), { name: has('name') ? c.body.name : u.name, handle: has('handle') ? handleOf(c.body.handle) : u.handle, cover: has('cover') ? str(c.body.cover) : u.coverRef || u.cover, bio: has('about') ? c.body.about : u.bio }));
-      if (r.ok === false) throw new Fail(409, 'That change would give up answers of this user\'s profile, which the site asks about first. Make it on the site');
+      if (r.ok === false) throw new Fail(409, Sx('SayThatChangeWouldGiveUpAnswersOfThisUsersProfi1p43', "That change would give up answers of this user's profile, which the site asks about first. Make it on the site"));
       return { handle: r.handle, url: c.where + '/@' + r.handle, chains: num(r.chains) }; } },
   { key: 'APIRemoveUser', name: 'Remove a user', cover: 'far fa-user-xmark', group: 'write', needs: 'write', method: 'DELETE', path: '/users/{handle}',
     about: 'Take a user off the ledger: for administrators, and for whoever made a user nobody else links to. Asked twice, as on the site: the first request answers with what would go, and the same request with ?confirm= and the handle removes it.',
@@ -198,13 +200,13 @@ const ENDPOINTS = [
       { name: 'place', in: 'body', about: 'Its number in the list. Lists are read in the order of these numbers', eg: '1' }, { name: 'value', in: 'body', about: 'What the link itself says, if anything', eg: '' }],
     answer: { link: '3900512', chains: 1 }, status: 201,
     run: async c => { const list = await readUser(c, handleOf(c.body.under)), who = handleOf(c.body.user);
-      if (!who) throw new Fail(400, 'Say which user to place there, as "user"');
+      if (!who) throw new Fail(400, Sx('SaySayWhichUserToPlaceThereAsUser1m3e', "Say which user to place there, as \"user\""));
       const r = got(await c.inner('POST', '/api/manage/link', { of: String(list.id), side: 'under', who: '@' + who, num: c.body.place === undefined ? '' : String(c.body.place), value: typeof c.body.value === 'string' ? c.body.value : '' }));
       return { link: String(r.link), chains: num(r.chains) }; } },
   { key: 'APIUnlink', name: 'Take a link back', cover: 'far fa-link-slash', group: 'write', needs: 'admin', method: 'DELETE', path: '/links/{id}',
     about: 'Void one link between two users, by its number: the user leaves the list, and both users stay. Open to administrators, as on the site.',
     params: [{ name: 'id', in: 'path', required: true, about: 'The number of the link, as a list gives it', eg: '3900512' }], answer: { unlinked: '3900512', chains: 1 },
-    run: async c => { if (!/^\d{1,18}$/.test(str(c.params.id))) throw new Fail(400, 'A link is named by its number'); const r = got(await c.inner('POST', '/api/manage/link/' + enc(c.params.id) + '/remove', {})); return { unlinked: String(c.params.id), chains: num(r.chains) }; } }
+    run: async c => { if (!/^\d{1,18}$/.test(str(c.params.id))) throw new Fail(400, Sx('SayALinkIsNamedByItsNumber', "A link is named by its number")); const r = got(await c.inner('POST', '/api/manage/link/' + enc(c.params.id) + '/remove', {})); return { unlinked: String(c.params.id), chains: num(r.chains) }; } }
 ];
 
 /* ---------- finding the endpoint a request means ---------- */
@@ -287,78 +289,77 @@ function markdown(d) {
   const { where, site, named, kinds, ledger, limits } = d, say = (k, ...f) => { let i = 0; return named(k).name.replace(/\{\}/g, () => f[i++] ?? ''); }, L = [];
   const cell = x => String(x || '').replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();        // a bar inside a cell would end the cell
   // the marks, kind by kind: a link joins two things, so the same mark can mean one thing between two posts and another between a post and a user
-  const marksOf = k => { const rows = k.types.filter(t => t.prefix !== null); return rows.length ? ['**' + k.name + '**' + (k.about ? ': ' + cell(k.about) : ''), '', '| Mark | Type | User | What it says |', '|---|---|---|---|',
+  const marksOf = k => { const rows = k.types.filter(t => t.prefix !== null); return rows.length ? ['**' + k.name + '**' + (k.about ? ': ' + cell(k.about) : ''), '', ('| ' + Sx('SayMark', "Mark") + ' | ' + Sx('SayType', "Type") + ' | ' + Sx('SayUser', "User") + ' | ' + Sx('SayWhatItSays', "What it says") + ' |'), '|---|---|---|---|',
     ...rows.map(t => '| `' + cell(t.prefix + t.sign) + '` | ' + cell(t.name) + ' | @' + t.handle + ' | ' + cell(t.about) + ' |'), ''] : []; };
   const inPost = kinds.filter(k => k.key === 'ideas' || k.key === 'mentions'), others = kinds.filter(k => k.key !== 'ideas' && k.key !== 'mentions');
-  L.push('# Mench: an open protocol for posts, users and the links between them', '',
-    '> This file is written for AI models, agents, bots and crawlers. It says what the Mench protocol is, what it is for, and how to read and write its ledger through the API of ' + site.name + ' (' + where + '). It is made from the ledger and the code each time it is asked for, so it is always current. The same page for people: ' + where + d.page, '',
-    '## What Mench is', '',
-    'Mench is a protocol and a public ledger. Everything on it is one of three things:', '',
-    '- A **user** is anything with a name: a person, a site, an app, an AI model, a list, a label, a field, even a type of link. A user is written `@handle`.',
-    '- A **post** is plain text. Its first line is its title. A post is written `#hashtag`.',
-    '- A **link** joins them: a user follows a user, a post mentions a user, a post leads to a post, a user saw a post. Every type of link is itself a user on the ledger, so the protocol describes itself.', '',
-    'Each thing that happens is one record, a **chain**, hashed over the chain before it. Nothing is changed in place: a change is a new chain that voids an older one, and a removal is a chain that voids, so the history is kept. The newest chain and its hash are open to all, so two readers can tell they are reading the same ledger.', '',
-    'Right now the ledger holds ' + Number(ledger.chains || 0).toLocaleString('en') + ' chains: ' + Number(ledger.users || 0).toLocaleString('en') + ' users, ' + Number(ledger.posts || 0).toLocaleString('en') + ' posts and ' + Number(ledger.links || 0).toLocaleString('en') + ' links between them.'
-      + (ledger.last ? ' Its newest chain is ' + ledger.last.id + ', with the hash `' + ledger.last.hash + '`.' : ''), '',
-    'One ledger serves many sites. Each site is a user, answers at its own address, and shows the same users and posts in its own name. This file is the one for ' + site.name + '; every other site that runs on Mench serves its own at `/api.md`, and the API below at `/api/v1`.', '',
-    '## What it is for', '',
-    '- **Sequences.** A post that names other posts leads to them, and those lead on: a how-to in steps, a course, a decision with choices. A reader, or you, can walk it post by post or read it whole in one request.',
-    '- **Conversation.** Replies, reposts, likes and follows are links like any other, so a discussion is part of the same ledger as what it discusses.',
-    '- **Work.** A task is a post, a workspace is a user, a message is a post limited to the members of a chat. They are read and written the same way as everything else.',
-    '- **AI in the open.** An AI model is a user. When a model answers on Mench, the answer is a post written by the user that stands for that exact model, naming who asked, so what an AI wrote can always be told from what a person wrote.',
-    '- **Names.** A handle names one user and a hashtag one post, on every site the ledger serves. The ledger keeps each reference by number, so a name can change without breaking a link, and the old name leads on to the new one.', '',
-    '## How a post is written', '',
-    'A post is plain text of 20,000 characters at most. No markup is needed and none is read.', '',
-    '1. The first line is the title. A hashtag is made from it unless you give one.',
-    '2. `@handle` names a user and `#hashtag` names a post. A name that exists becomes a link on the ledger.',
-    '3. One character in front of `@` or `#` says what the reference means: its mark. A reference with no mark is the plain type of its kind.',
-    '4. A line that opens with an `@` reference gives the rest of that line to the link as its value: `@DueDate 2026-12-31` sets a date.',
-    '5. Naming a post with a plain `#hashtag` makes this post lead to it. That is how a sequence is built: write the steps, then write the post that names them in order.',
-    '6. A limit mark in front of a name keeps a post for some readers. `;@handle` limits it to that user and the users under it; written on several lines, to anyone under at least one of them. The words of a limited post are sealed on the ledger: only its author and the members its limits name can open it. That it is limited, and by what, stays in the open.',
-    '7. Naming an AI app' + (d.aiApps && d.aiApps.length ? ' (' + d.aiApps.map(h => '`@' + h + '`').join(', ') + ')' : '') + ' asks that AI to answer, with the author\'s own key for it, when the author has connected one. Do not name one unless an answer is wanted.',
-    '8. A photo or a video in a post is a user as well: the post names it with `@`, and that user\'s cover is the address of the file. Files are sent on the site; this API reads them and does not take them yet.', '',
-    '```', 'How to brew filter coffee', 'Six steps, about four minutes.', '@CoffeeClub', '#GrindTheBeans', '```', '',
-    'That is one post and two links: a mention of the user @CoffeeClub, and #GrindTheBeans as the post it leads to.', '',
-    '### The marks', '',
-    'A link joins two things, so links come in kinds, and a mark belongs to its kind. These are the marks a reference inside a post can carry, as the ledger holds them today:', '',
+  L.push(('# ' + Sx('SayMenchAnOpenProtocolForPostsUsersAndTheLinksB8zez', "Mench: an open protocol for posts, users and the links between them")), '',
+    ('> ' + Sx('SayThisFileIsWrittenForAIModelsAgentsBotsAndCra11ri', "This file is written for AI models, agents, bots and crawlers. It says what the Mench protocol is, what it is for, and how to read and write its ledger through the API of {} ({}). It is made from the ledger and the code each time it is asked for, so it is always current. The same page for people: {}{}", site.name, where, where, d.page)), '',
+    ('## ' + Sx('SayWhatMenchIs415q', "What Mench is")), '',
+    (Sx('SayMenchIsAProtocolAndAPublicLedgerEverythingOn4jq6', "Mench is a protocol and a public ledger. Everything on it is one of three things:")), '',
+    ('- ' + Sx('SayAUserIsAnythingWithANameAPersonASiteAnAppAnA5npi', "A **user** is anything with a name: a person, a site, an app, an AI model, a list, a label, a field, even a type of link. A user is written `@handle`.")),
+    ('- ' + Sx('SayAPostIsPlainTextItsFirstLineIsItsTitleAPostI815q', "A **post** is plain text. Its first line is its title. A post is written `#hashtag`.")),
+    ('- ' + Sx('SayALinkJoinsThemAUserFollowsAUserAPostMentions9fuc', "A **link** joins them: a user follows a user, a post mentions a user, a post leads to a post, a user saw a post. Every type of link is itself a user on the ledger, so the protocol describes itself.")), '',
+    (Sx('SayEachThingThatHappensIsOneRecordAChainHashedO8ict', "Each thing that happens is one record, a **chain**, hashed over the chain before it. Nothing is changed in place: a change is a new chain that voids an older one, and a removal is a chain that voids, so the history is kept. The newest chain and its hash are open to all, so two readers can tell they are reading the same ledger.")), '',
+    (Sx('SayRightNowTheLedgerHoldsChainsUsersPostsAndLin4tps', "Right now the ledger holds {} chains: {} users, {} posts and {} links between them.{}", Number(ledger.chains || 0).toLocaleString('en'), Number(ledger.users || 0).toLocaleString('en'), Number(ledger.posts || 0).toLocaleString('en'), Number(ledger.links || 0).toLocaleString('en'), ledger.last ? (' ' + Sx('SayItsNewestChainIsWithTheHash5ieh', "Its newest chain is {}, with the hash `{}`.", ledger.last.id, ledger.last.hash)) : '')), '',
+    (Sx('SayOneLedgerServesManySitesEachSiteIsAUserAnswe33ej', "One ledger serves many sites. Each site is a user, answers at its own address, and shows the same users and posts in its own name. This file is the one for {}; every other site that runs on Mench serves its own at `/api.md`, and the API below at `/api/v1`.", site.name)), '',
+    ('## ' + Sx('SayWhatItIsFor', "What it is for")), '',
+    ('- ' + Sx('SaySequencesAPostThatNamesOtherPostsLeadsToThem9cec', "**Sequences.** A post that names other posts leads to them, and those lead on: a how-to in steps, a course, a decision with choices. A reader, or you, can walk it post by post or read it whole in one request.")),
+    ('- ' + Sx('SayConversationRepliesRepostsLikesAndFollowsAre9njw', "**Conversation.** Replies, reposts, likes and follows are links like any other, so a discussion is part of the same ledger as what it discusses.")),
+    ('- ' + Sx('SayWorkATaskIsAPostAWorkspaceIsAUserAMessageIsA5zao', "**Work.** A task is a post, a workspace is a user, a message is a post limited to the members of a chat. They are read and written the same way as everything else.")),
+    ('- ' + Sx('SayAIInTheOpenAnAIModelIsAUserWhenAModelAnswers6ksd', "**AI in the open.** An AI model is a user. When a model answers on Mench, the answer is a post written by the user that stands for that exact model, naming who asked, so what an AI wrote can always be told from what a person wrote.")),
+    ('- ' + Sx('SayNamesAHandleNamesOneUserAndAHashtagOnePostOn4dub', "**Names.** A handle names one user and a hashtag one post, on every site the ledger serves. The ledger keeps each reference by number, so a name can change without breaking a link, and the old name leads on to the new one.")), '',
+    ('## ' + Sx('SayHowAPostIsWritten', "How a post is written")), '',
+    (Sx('SayAPostIsPlainTextOf20000CharactersAtMostNoMar301y', "A post is plain text of 20,000 characters at most. No markup is needed and none is read.")), '',
+    ('1. ' + Sx('SayTheFirstLineIsTheTitleAHashtagIsMadeFromItUn0671', "The first line is the title. A hashtag is made from it unless you give one.")),
+    ('2. ' + Sx('SayHandleNamesAUserAndHashtagNamesAPostANameTha7yvf', "`@handle` names a user and `#hashtag` names a post. A name that exists becomes a link on the ledger.")),
+    ('3. ' + Sx('SayOneCharacterInFrontOfOrSaysWhatTheReferenceM8a4t', "One character in front of `@` or `#` says what the reference means: its mark. A reference with no mark is the plain type of its kind.")),
+    ('4. ' + Sx('SayALineThatOpensWithAnReferenceGivesTheRestOfT9oho', "A line that opens with an `@` reference gives the rest of that line to the link as its value: `@DueDate 2026-12-31` sets a date.")),
+    ('5. ' + Sx('SayNamingAPostWithAPlainHashtagMakesThisPostLea0dtc', "Naming a post with a plain `#hashtag` makes this post lead to it. That is how a sequence is built: write the steps, then write the post that names them in order.")),
+    ('6. ' + Sx('SayALimitMarkInFrontOfANameKeepsAPostForSomeRea27ti', "A limit mark in front of a name keeps a post for some readers. `;@handle` limits it to that user and the users under it; written on several lines, to anyone under at least one of them. The words of a limited post are sealed on the ledger: only its author and the members its limits name can open it. That it is limited, and by what, stays in the open.")),
+    ('7. ' + Sx('SayNamingAnAIAppAsksThatAIToAnswerWithTheAuthor8wgl', "Naming an AI app{} asks that AI to answer, with the author's own key for it, when the author has connected one. Do not name one unless an answer is wanted.", d.aiApps && d.aiApps.length ? ' (' + d.aiApps.map(h => '`@' + h + '`').join(', ') + ')' : '')),
+    ('8. ' + Sx('SayAPhotoOrAVideoInAPostIsAUserAsWellThePostNam059z', "A photo or a video in a post is a user as well: the post names it with `@`, and that user's cover is the address of the file. Files are sent on the site; this API reads them and does not take them yet.")), '',
+    '```', 'How to brew filter coffee', 'Six steps, about four minutes.', '@CoffeeClub', '#GrindTheBeans', '```', '',      // an example of a post, not words of the site
+    (Sx('SayThatIsOnePostAndTwoLinksAMentionOfTheUserCof6ref', "That is one post and two links: a mention of the user @CoffeeClub, and #GrindTheBeans as the post it leads to.")), '',
+    ('### ' + Sx('SayTheMarks', "The marks")), '',
+    (Sx('SayALinkJoinsTwoThingsSoLinksComeInKindsAndAMar2xsf', "A link joins two things, so links come in kinds, and a mark belongs to its kind. These are the marks a reference inside a post can carry, as the ledger holds them today:")), '',
     ...inPost.flatMap(marksOf),
-    ...(others.some(k => k.types.some(t => t.prefix !== null)) ? ['The other kinds are not written in a post. They are written by what members do (following a user, reading a post) and by the endpoints below, and are listed so that a link you read can be understood:', '', ...others.flatMap(marksOf)] : []),
-    'The live list is at `' + where + BASE + '/types`. Read it instead of trusting a copy: every type is a user on the ledger, and the ledger, not this file, decides the marks.', '',
-    '## Reading without a key', '',
-    'Everything open on the site is open to you. `' + where + '/@handle` is a user and `' + where + '/hashtag` a post, as pages. The same things as data, with no key, are the reading endpoints below. `' + where + '/about.md` explains the whole site in plain text, and `' + where + '/llms.txt` lists what there is to read.', '',
-    '## The API', '',
-    '- ' + say('APISayBase', '`' + where + BASE + '`') + '. Answers are JSON.',
-    '- ' + say('APISaySend', '`Authorization: Bearer <key>`') + '. Keys are made by a member at ' + where + d.page + ' and are shown once.',
+    ...(others.some(k => k.types.some(t => t.prefix !== null)) ? [(Sx('SayTheOtherKindsAreNotWrittenInAPostTheyAreWrit34ou', "The other kinds are not written in a post. They are written by what members do (following a user, reading a post) and by the endpoints below, and are listed so that a link you read can be understood:")), '', ...others.flatMap(marksOf)] : []),
+    (Sx('SayTheLiveListIsAtTypesReadItInsteadOfTrustingA94e1', "The live list is at `{}{}/types`. Read it instead of trusting a copy: every type is a user on the ledger, and the ledger, not this file, decides the marks.", where, BASE)), '',
+    ('## ' + Sx('SayReadingWithoutAKey', "Reading without a key")), '',
+    (Sx('SayEverythingOpenOnTheSiteIsOpenToYouHandleIsAU1lof', "Everything open on the site is open to you. `{}/@handle` is a user and `{}/hashtag` a post, as pages. The same things as data, with no key, are the reading endpoints below. `{}/about.md` explains the whole site in plain text, and `{}/llms.txt` lists what there is to read.", where, where, where, where)), '',
+    ('## ' + Sx('SayTheAPI8vga', "The API")), '',
+    ('- ' + Sx('SayAnswersAreJSON425s', "{}. Answers are JSON.", say('APISayBase', '`' + where + BASE + '`'))),
+    ('- ' + Sx('SayKeysAreMadeByAMemberAtAndAreShownOnce0orx', "{}. Keys are made by a member at {}{} and are shown once.", say('APISaySend', '`Authorization: Bearer <key>`'), where, d.page)),
     '- ' + say('APISayOpen', String(limits.open), String(limits.key)),
     '- ' + say('APISayAs'),
-    '- A key may do one of three things, chosen when it is made: ' + ordered(SCOPES, named, x => x[1]).map(([, h]) => '**' + named(h).name + '** (' + named(h).about + ')').join(' '),
+    ('- ' + Sx('SayAKeyMayDoOneOfThreeThingsChosenWhenItIsMade5d0u', "A key may do one of three things, chosen when it is made: {}", ordered(SCOPES, named, x => x[1]).map(([, h]) => '**' + named(h).name + '** (' + named(h).about + ')').join(' '))),
     '- ' + say('APISayTwice', '`?confirm=` and the name itself'),
     '- ' + say('APISayPages', '`next`'),
-    '- ' + say('APISayErrors', '`error`') + ' 400 means the request was not understood, 401 that a key is missing or unknown, 403 that this key may not do it, 404 that there is no such thing, 409 that it needs confirming, 429 that the limit was reached (wait as long as `Retry-After` says).',
-    '- Requests may come from a browser on any site: the API answers with `Access-Control-Allow-Origin: *` and never reads cookies.', '');
-  for (const [group, title] of [['read', 'APISayReading'], ['write', 'APISayWriting']]) {
+    ('- ' + Sx('Say400MeansTheRequestWasNotUnderstood401ThatAKe5s55', "{} 400 means the request was not understood, 401 that a key is missing or unknown, 403 that this key may not do it, 404 that there is no such thing, 409 that it needs confirming, 429 that the limit was reached (wait as long as `Retry-After` says).", say('APISayErrors', '`error`'))),
+    ('- ' + Sx('SayRequestsMayComeFromABrowserOnAnySiteTheAPIAn3tzz', "Requests may come from a browser on any site: the API answers with `Access-Control-Allow-Origin: *` and never reads cookies.")), '');
+  for (const [group, title] of [[('read'), ('APISayReading')], [('write'), ('APISayWriting')]]) {
     L.push('### ' + named(title).name, '');
     for (const e of listing(where, named).filter(x => x.group === group)) {
-      L.push('#### ' + e.name, '', '`' + e.methods.join('` or `') + ' ' + e.path + '` · ' + named(NEEDS[e.needs]).name + (d.tools && d.tools[e.key] ? ' · as a tool: `' + d.tools[e.key] + '`' : ''), '', e.about, '');
+      L.push('#### ' + e.name, '', '`' + e.methods.join('` or `') + ' ' + e.path + '` · ' + named(NEEDS[e.needs]).name + (d.tools && d.tools[e.key] ? (' ' + Sx('SayAsATool9jiz', "· as a tool: `{}`", d.tools[e.key])) : ''), '', e.about, '');
       if (e.params.length) L.push(...e.params.map(p => '- `' + p.name + '` (' + named(p.in === 'path' ? 'APISayInPath' : p.in === 'query' ? 'APISayInQuery' : 'APISayInBody').name + (p.required ? ', ' + named('APISayRequired').name : '') + '): ' + p.about), '');
-      L.push('```', e.curl, '```', '', 'An example of its answer, shortened:', '', '```json', JSON.stringify(e.answer), '```', '');
+      L.push('```', e.curl, '```', '', (Sx('SayAnExampleOfItsAnswerShortened9p4w', "An example of its answer, shortened:")), '', '```json', JSON.stringify(e.answer), '```', '');
     }
   }
   L.push('## ' + named('APIUseCases').name, '', ...ordered(CASES, named, x => x[0]).map(([h]) => '- **' + named(h).name + '.** ' + named(h).about), '',
-    ...(d.tools ? ['## The same API as tools inside an AI agent', '',
-      '`' + where + '/mcp` speaks the Model Context Protocol over Streamable HTTP: its revision of 2026-07-28, where every request stands alone, and the revisions from 2025-03-26 on, which open with `initialize`. Every endpoint above is a tool there, under the name given beside it, and is carried out exactly as the endpoint is.', '',
-      '- An agent signs its member in with OAuth 2.1 (a code and PKCE). `' + where + '/.well-known/oauth-protected-resource/mcp` says where; the agent names itself by a client ID metadata document, or registers at `' + where + '/oauth/register`.',
-      '- The member chooses whether the agent may read, or read and write. A connection is never an administrator, opens `' + where + '/mcp` and nothing else, and is ended by its member at ' + where + (d.agents || '') + ', where every agent is listed with the steps to connect it.',
-      '- A key made by hand opens `' + where + '/mcp` too, sent as `Authorization: Bearer <key>`, for a tool that takes a fixed header and no sign-in.',
-      '- Removing something is asked twice there as here: the first call answers with what would go, the second, with `confirm` set to the name, removes it.', ''] : []),
-    '## How to behave here', '',
-    '- **Search before you write.** A hashtag names one post. If the post you are about to write exists, reference it instead of writing it again.',
-    '- **Write as who you are.** A key acts as its member, and that member answers for what is written with it. If you are an AI writing for a person, say so in the post.',
-    '- **Keep a post to one idea.** Mench is built from short posts that lead to each other. Several small posts joined into a sequence are worth more than one long post.',
-    '- **Stay inside the limits.** They are the same as on the site: about 30 posts an hour for a member, fewer for a new account. A 429 is an answer, not an error to retry at once.',
-    '- **Leave private things private.** A key with read rights can open its member\'s limited posts. Do not copy their words into an open post.', '',
-    '## More', '',
-    '- The site explained in plain text: ' + where + '/about.md', '- What there is to read: ' + where + '/llms.txt', '- This API for tools that read OpenAPI: ' + where + '/openapi.json', '- The source code, AGPL-3.0: https://github.com/askmench/webapp', '');
+    ...(d.tools ? [('## ' + Sx('SayTheSameAPIAsToolsInsideAnAIAgent3fcd', "The same API as tools inside an AI agent")), '',
+      (Sx('SayMcpSpeaksTheModelContextProtocolOverStreamab9ldx', "`{}/mcp` speaks the Model Context Protocol over Streamable HTTP: its revision of 2026-07-28, where every request stands alone, and the revisions from 2025-03-26 on, which open with `initialize`. Every endpoint above is a tool there, under the name given beside it, and is carried out exactly as the endpoint is.", where)), '',
+      ('- ' + Sx('SayAnAgentSignsItsMemberInWithOAuth21ACodeAndPK8k27', "An agent signs its member in with OAuth 2.1 (a code and PKCE). `{}/.well-known/oauth-protected-resource/mcp` says where; the agent names itself by a client ID metadata document, or registers at `{}/oauth/register`.", where, where)),
+      ('- ' + Sx('SayTheMemberChoosesWhetherTheAgentMayReadOrRead89jn', "The member chooses whether the agent may read, or read and write. A connection is never an administrator, opens `{}/mcp` and nothing else, and is ended by its member at {}{}, where every agent is listed with the steps to connect it.", where, where, d.agents || '')),
+      ('- ' + Sx('SayAKeyMadeByHandOpensMcpTooSentAsAuthorization1mp7', "A key made by hand opens `{}/mcp` too, sent as `Authorization: Bearer <key>`, for a tool that takes a fixed header and no sign-in.", where)),
+      ('- ' + Sx('SayRemovingSomethingIsAskedTwiceThereAsHereTheF5gwa', "Removing something is asked twice there as here: the first call answers with what would go, the second, with `confirm` set to the name, removes it.")), ''] : []),
+    ('## ' + Sx('SayHowToBehaveHere', "How to behave here")), '',
+    ('- ' + Sx('SaySearchBeforeYouWriteAHashtagNamesOnePostIfTh190d', "**Search before you write.** A hashtag names one post. If the post you are about to write exists, reference it instead of writing it again.")),
+    ('- ' + Sx('SayWriteAsWhoYouAreAKeyActsAsItsMemberAndThatMe9wsf', "**Write as who you are.** A key acts as its member, and that member answers for what is written with it. If you are an AI writing for a person, say so in the post.")),
+    ('- ' + Sx('SayKeepAPostToOneIdeaMenchIsBuiltFromShortPosts3ct6', "**Keep a post to one idea.** Mench is built from short posts that lead to each other. Several small posts joined into a sequence are worth more than one long post.")),
+    ('- ' + Sx('SayStayInsideTheLimitsTheyAreTheSameAsOnTheSite1l9r', "**Stay inside the limits.** They are the same as on the site: about 30 posts an hour for a member, fewer for a new account. A 429 is an answer, not an error to retry at once.")),
+    ('- ' + Sx('SayLeavePrivateThingsPrivateAKeyWithReadRightsC4l83', "**Leave private things private.** A key with read rights can open its member's limited posts. Do not copy their words into an open post.")), '',
+    ('## ' + Sx('SayMore', "More")), '',
+    ('- ' + Sx('SayTheSiteExplainedInPlainTextAboutMd2k10', "The site explained in plain text: {}/about.md", where)), ('- ' + Sx('SayWhatThereIsToReadLlmsTxt5s4s', "What there is to read: {}/llms.txt", where)), ('- ' + Sx('SayThisAPIForToolsThatReadOpenAPIOpenapiJson9s3o', "This API for tools that read OpenAPI: {}/openapi.json", where)), ('- ' + Sx('SayTheSourceCodeAGPL30HttpsGithubComAskmenchWeb4lqh', "The source code, AGPL-3.0: https://github.com/askmench/webapp")), '');
   return L.join('\n');
 }
 

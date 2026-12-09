@@ -28,6 +28,7 @@
 //   POST /v1/listings              { listings: [{ id, pms, base, min, max, push_enabled: "true" | "false" }] }, answered
 //                                  with what each listing now holds and, where a part was refused, `errors`
 'use strict';
+const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const crypto = require('crypto');
 const { PmsError } = require('./guesty');
 
@@ -73,7 +74,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 1000, slee
 
   // What a member is asked for, by the handle the field was born with on the ledger.
   const asks = [{ key: 'apiKey', born: 'PMSAPIKey', secret: true }];
-  const looksRight = c => /^[\x21-\x7e]{12,300}$/.test(String(c.apiKey || '')) ? '' : 'That does not look like a PriceLabs API key';
+  const looksRight = c => /^[\x21-\x7e]{12,300}$/.test(String(c.apiKey || '')) ? '' : Sx('SayThatDoesNotLookLikeAPriceLabsAPIKey9657', "That does not look like a PriceLabs API key");
   // The key is what PriceLabs takes on every request: nothing is exchanged for it, and it does not run out.
   const issue = async c => ({ token: String(c.apiKey), until: now() + 3650 * 86400000 });
 
@@ -91,24 +92,24 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 1000, slee
         try { await lane.enter(); res = await ask(base + path, { method, headers: { 'x-api-key': key, accept: 'application/json', ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: waitAtMost(60000) }); got = await res.text(); }
         catch (e) { res = null; }
         // a change that got no answer is not sent a second time: PriceLabs may have taken it
-        if (!res) { if (method !== 'GET' || attempt >= 3) throw new PmsError('PriceLabs did not answer', { kind: 'network', path }); await sleep(800 * attempt); continue; }
-        if (res.status >= 200 && res.status < 300) { if (!got) return null; try { return JSON.parse(got); } catch (e) { throw new PmsError('PriceLabs answered with something that is not JSON', { kind: 'error', path, status: res.status }); } }
+        if (!res) { if (method !== 'GET' || attempt >= 3) throw new PmsError(Sx('SayPriceLabsDidNotAnswer4aim', "PriceLabs did not answer"), { kind: 'network', path }); await sleep(800 * attempt); continue; }
+        if (res.status >= 200 && res.status < 300) { if (!got) return null; try { return JSON.parse(got); } catch (e) { throw new PmsError(Sx('SayPriceLabsAnsweredWithSomethingThatIsNotJSON3xjn', "PriceLabs answered with something that is not JSON"), { kind: 'error', path, status: res.status }); } }
         if (res.status === 429) {
           const s = N(res.headers.get('retry-after'));
           lane.limited++; lane.until = Math.max(lane.until, now() + Math.min(120, s > 0 ? s : 5 * attempt) * 1000);
-          if (attempt >= 5) throw new PmsError('PriceLabs kept refusing for being asked too often', { kind: 'busy', path, status: 429 });
+          if (attempt >= 5) throw new PmsError(Sx('SayPriceLabsKeptRefusingForBeingAskedTooOften95ct', "PriceLabs kept refusing for being asked too often"), { kind: 'busy', path, status: 429 });
           continue;
         }
         if (res.status >= 500 && method === 'GET' && attempt < 3) { await sleep(900 * attempt); continue; }
-        if (res.status === 401 || res.status === 403) throw new PmsError('PriceLabs did not accept this API key. It is under Account Settings, API Details, where the API is also switched on', { kind: 'pair', path, status: res.status });
-        throw new PmsError('PriceLabs answered ' + res.status, { kind: res.status === 404 ? 'missing' : 'error', path, status: res.status, said: key ? saidBy(got).split(key).join('…') : saidBy(got) });      // its own words, and never the key, should it ever repeat it
+        if (res.status === 401 || res.status === 403) throw new PmsError(Sx('SayPriceLabsDidNotAcceptThisAPIKeyItIsUnderAcco52f9', "PriceLabs did not accept this API key. It is under Account Settings, API Details, where the API is also switched on"), { kind: 'pair', path, status: res.status });
+        throw new PmsError(Sx('SayPriceLabsAnswered55or', "PriceLabs answered {}", res.status), { kind: res.status === 404 ? 'missing' : 'error', path, status: res.status, said: key ? saidBy(got).split(key).join('…') : saidBy(got) });      // its own words, and never the key, should it ever repeat it
       }
     }
     // Every listing of the account. PriceLabs gives them all at once, the hidden ones among them.
     async function listings(fresh = false) {
       if (kept && !fresh) return kept;
       const r = await call('GET', '/v1/listings');
-      if (!r || !Array.isArray(r.listings)) throw new PmsError('PriceLabs did not list its listings', { kind: 'error', path: '/v1/listings' });
+      if (!r || !Array.isArray(r.listings)) throw new PmsError(Sx('SayPriceLabsDidNotListItsListings5k5i', "PriceLabs did not list its listings"), { kind: 'error', path: '/v1/listings' });
       kept = r.listings.filter(l => l && typeof l === 'object');
       return kept;
     }
@@ -149,15 +150,15 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 1000, slee
     // the listing as PriceLabs holds it right now, in the one shape, or null when it no longer has it
     read: async (client, id) => { const at = whereOf(id); if (!at) return null; const raw = await client.one(at); return raw ? listing(raw) : null; },
     // `what`: { base, min, max, push_enabled }, only the ones that change
-    write: async (client, id, what) => { const at = whereOf(id); if (!at) throw new PmsError('This listing cannot be found at PriceLabs', { kind: 'missing' }); return client.change(at, what); },
+    write: async (client, id, what) => { const at = whereOf(id); if (!at) throw new PmsError(Sx('SayThisListingCannotBeFoundAtPriceLabs7wta', "This listing cannot be found at PriceLabs"), { kind: 'missing' }); return client.change(at, what); },
     // the three prices have to stand in order: PriceLabs prices between the lowest and the highest
-    wrong: f => f.MinPrice !== undefined && f.MaxPrice !== undefined && f.MinPrice > f.MaxPrice ? 'The minimum price is above the maximum price'
-      : f.MinPrice !== undefined && f.BasePrice !== undefined && f.BasePrice < f.MinPrice ? 'The base price is below the minimum price'
-      : f.MaxPrice !== undefined && f.BasePrice !== undefined && f.BasePrice > f.MaxPrice ? 'The base price is above the maximum price' : ''
+    wrong: f => f.MinPrice !== undefined && f.MaxPrice !== undefined && f.MinPrice > f.MaxPrice ? Sx('SayTheMinimumPriceIsAboveTheMaximumPrice', "The minimum price is above the maximum price")
+      : f.MinPrice !== undefined && f.BasePrice !== undefined && f.BasePrice < f.MinPrice ? Sx('SayTheBasePriceIsBelowTheMinimumPrice', "The base price is below the minimum price")
+      : f.MaxPrice !== undefined && f.BasePrice !== undefined && f.BasePrice > f.MaxPrice ? Sx('SayTheBasePriceIsAboveTheMaximumPrice', "The base price is above the maximum price") : ''
   };
 
   return { born: 'PriceLabs', who: 'PriceLabs', asks, looksRight, issue, keyed: true, adopts: true, open, account, kinds, settings,
-    where: 'In PriceLabs: Account Settings, then API Details. Switch the API on there and copy the key. Import the PMS first: PriceLabs is read onto the listings the PMS brought in, and makes none of its own.' };
+    get where() { return Sx('SayInPriceLabsAccountSettingsThenAPIDetailsSwit9611', "In PriceLabs: Account Settings, then API Details. Switch the API on there and copy the key. Import the PMS first: PriceLabs is read onto the listings the PMS brought in, and makes none of its own."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.listing = listing;
 module.exports.whereOf = whereOf;

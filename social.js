@@ -11,6 +11,7 @@
 //
 // A reply is not here: it is a post like any other, whose text names the post it answers with "+#" (Public Reply).
 'use strict';
+const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 
 const TYPE = { like: 42292, save: 12896, follow: 3453406, subscribe: 32486, mute: 42580, block: 3484679,
   reportUser: 3464720, reportPost: 3464734, reply: 31834, privateReply: 1734047, notes: 42337, seenUser: 44176, seenPost: 1309378, listedUser: 3459270 };      // @UserSeen "View User" and @CreatorView "View Post"
@@ -67,7 +68,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
   // written (no such page, a post behind a limit, too many in an hour) is simply not written.
   const looked = new Map();
   async function seen(site, me, body) {
-    if (!me) throw new Refuse('Sign in first');
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const now = Date.now(), log = (looked.get(me.id) || []).filter(t => now - t < 3600000);
     if (log.length >= 2000) return { ok: true, chains: 0 };          // posts are seen as they scroll by, so a reader of a long list asks often
     if (looked.size > 5000) looked.clear();
@@ -94,7 +95,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
   // (Shervin, 7 December: once a day, not every few minutes), so the ledger holds one a day for each person suggested.
   // The suggestions read these back: a user shown on two days and not followed gives way to another.
   async function listed(site, me, body) {
-    if (!me) throw new Refuse('Sign in first');
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const handles = [...new Set((Array.isArray(body.users) ? body.users : []).slice(0, 12).map(h => String(h).replace(/^@/, '').toLowerCase()).filter(h => /^[a-z0-9]{1,55}$/.test(h)))];
     const now = Date.now(), log = (looked.get(me.id) || []).filter(t => now - t < 3600000);
     if (!handles.length || log.length >= 600) return { ok: true, chains: 0 };
@@ -112,15 +113,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
 
   // Press, or press again. `on` says which, when the page knows; without it the press flips what is there.
   async function act(site, me, body) {
-    if (!me) throw new Refuse('Sign in first');
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const verb = String(body.verb || ''), want = body.on === undefined ? null : !!body.on;
-    if (!ON_POST[verb] && !ON_USER[verb]) throw new Say('No such action');
-    if (!mayPress(me.id)) throw new Say('That is a lot in one hour. Try again a little later');
+    if (!ON_POST[verb] && !ON_USER[verb]) throw new Say(Sx('SayNoSuchAction', "No such action"));
+    if (!mayPress(me.id)) throw new Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
     hiddenMemo.delete(me.id);
     if (ON_POST[verb]) return write(async run => {
       const [p] = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(body.post || '').replace(/^#/, ''), LIMITS]);
-      if (!p) throw new Say('That post no longer exists');
-      if (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin) throw new Refuse('That post is not open to you');
+      if (!p) throw new Say(Sx('SayThatPostNoLongerExists', "That post no longer exists"));
+      if (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin) throw new Refuse(Sx('SayThatPostIsNotOpenToYou', "That post is not open to you"));
       const type = ON_POST[verb], save = verb === 'save';
       const has = (await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out IS NULL AND ${save ? 'post_in = $3' : 'post_out = $3 AND post_in IS NULL'}`, [type, me.id, p.id])).map(x => x.id);
       const turnOn = want === null ? !has.length : want;
@@ -131,14 +132,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
     });
     return write(async run => {
       const [u] = await run(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [String(body.user || '').replace(/^@/, '')]);
-      if (!u) throw new Say('That user no longer exists');
-      if (N(u.id) === me.id) throw new Say('That is you');
+      if (!u) throw new Say(Sx('SayThatUserNoLongerExists', "That user no longer exists"));
+      if (N(u.id) === me.id) throw new Say(Sx('SayThatIsYou', "That is you"));
       const type = ON_USER[verb], between = `post_in IS NULL AND post_out IS NULL`;
       const has = (await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND ${between}`, [type, u.id, me.id])).map(x => x.id);
       const turnOn = want === null ? !has.length : want;
       if (turnOn && !has.length) {
         if ((verb === 'follow' || verb === 'subscribe') && (await run(`SELECT 1 FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND ${between} LIMIT 1`, [TYPE.block, me.id, u.id])).length)
-          throw new Refuse('@' + u.handle + ' is not open to you');
+          throw new Refuse(Sx('SayIsNotOpenToYou00wn', "@{} is not open to you", u.handle));
         await add(run, site, me, type, { user_in: u.id, user_out: me.id });
         if (verb === 'block')                               // blocking ends the following, both ways
           await voidAll(run, site, me, (await run(`SELECT id FROM mench.links WHERE type = ANY($1) AND ((user_in = $2 AND user_out = $3) OR (user_in = $3 AND user_out = $2)) AND ${between}`, [[TYPE.follow, TYPE.subscribe], u.id, me.id])).map(x => x.id));
@@ -188,27 +189,27 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
     if (!me || me.admin || !tags.length) return;
     const [b] = await q(`SELECT u.handle FROM mench.posts p JOIN mench.links l ON l.type = $3 AND l.user_in = $1 AND l.user_out = p.creator AND l.post_in IS NULL AND l.post_out IS NULL
       JOIN mench.users u ON u.id = p.creator WHERE lower(p.hashtag) = ANY($2) LIMIT 1`, [me.id, tags, TYPE.block]);
-    if (b) throw new Say('@' + b.handle + ' has blocked you, so their posts cannot be replied to or referenced');
+    if (b) throw new Say(Sx('SayHasBlockedYouSoTheirPostsCannotBeRepliedToOr9tiy', "@{} has blocked you, so their posts cannot be replied to or referenced", b.handle));
   }
 
   // A report is a post: its first line says why, a line "?@handle" or "?#hashtag" names what is reported, and a line
   // ":@moderators" limits it to the users under @SuperpowerOfModeration. It is the reporter's own post, on the ledger.
   async function report(site, me, body) {
-    if (!me) throw new Refuse('Sign in first');
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const now = Date.now(), log = (reported.get(me.id) || []).filter(t => now - t < 3600000);
-    if (log.length >= 10) throw new Say('That is a lot of reports in one hour. Try again a little later');
+    if (log.length >= 10) throw new Say(Sx('SayThatIsALotOfReportsInOneHourTryAgainALittleL1l1p', "That is a lot of reports in one hour. Try again a little later"));
     const why = String(body.reason || '').replace(/[@#\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500);
     const [mods] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [MODERATORS]);
-    if (!mods) throw new Say('Reports are not set up on this ledger');
+    if (!mods) throw new Say(Sx('SayReportsAreNotSetUpOnThisLedger', "Reports are not set up on this ledger"));
     let target, line;
     if (body.user) {
       const [u] = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [String(body.user).replace(/^@/, '')]);
-      if (!u) throw new Say('That user no longer exists');
-      if (N(u.id) === me.id) throw new Say('That is you');
+      if (!u) throw new Say(Sx('SayThatUserNoLongerExists', "That user no longer exists"));
+      if (N(u.id) === me.id) throw new Say(Sx('SayThatIsYou', "That is you"));
       target = '@' + u.handle; line = '?@' + u.handle + (why ? ' ' + why : '');
     } else {
       const [p] = await q(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(body.post || '').replace(/^#/, ''), LIMITS]);
-      if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin)) throw new Say('That post no longer exists');
+      if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin)) throw new Say(Sx('SayThatPostNoLongerExists', "That post no longer exists"));
       target = '#' + p.hashtag; line = '?#' + p.hashtag;
     }
     reported.set(me.id, [...log, now]);
@@ -217,7 +218,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
   }
   // The reports, newest first, for administrators: who reported what, and why.
   async function reports(me, lookup, named, TITLE, bodies = null) {
-    if (!me || !me.admin) throw new Refuse('Only an administrator can read reports');
+    if (!me || !me.admin) throw new Refuse(Sx('SayOnlyAnAdministratorCanReadReports', "Only an administrator can read reports"));
     const rows = await q(`SELECT l.id, l.type, l.value, p.id AS pid, p.body, p.creator, p.hashtag, ${TITLE('p.body')} AS title, a.handle AS by_handle, a.name AS by_name, u.handle AS about_user, x.hashtag AS about_post,
         (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time
       FROM mench.links l JOIN mench.posts p ON p.id = l.post_in JOIN mench.users a ON a.id = p.creator LEFT JOIN mench.users u ON u.id = l.user_in LEFT JOIN mench.posts x ON x.id = l.post_out

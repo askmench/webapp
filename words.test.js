@@ -1,4 +1,4 @@
-// Tests for words.js and for the texts of the page. Run: node words.test.js
+// Tests for words.js and say.js, and for the texts of the page and of the server. Run: node words.test.js
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const words = require('./words');
@@ -102,6 +102,68 @@ test('no text of the page is written bare', () => {
   if (!acorn) return console.log('words: the page was not read for bare texts (no parser here)');
   const { edits } = tool.wrap(page, acorn);
   assert.strictEqual(edits.length, 0, edits.length + ' texts in web/app.js are written bare: run `node tools/words.js --write`. The first: ' + (edits[0] ? JSON.stringify(edits[0].text.slice(0, 80)) + ' on line ' + page.slice(0, edits[0].at).split('\n').length : ''));
+});
+
+// ---- what the server says in its own words (say.js)
+const Sx = require('./say'), sources = words.sources(__dirname), server = sources.filter(s => !/(^|\/)web\//.test(s.file));
+test('the server says a text as the source has it, until the ledger renames it', () => {
+  Sx.told({});
+  assert.strictEqual(Sx('SayA', 'Saved {} of {}', 3, 0), 'Saved 3 of 0');
+  assert.strictEqual(Sx('SayA', 'No value here'), 'No value here');
+  assert.strictEqual(Sx('SayA', 'One {} two {} three', 1), 'One 1 two  three', 'a value that is missing leaves its place empty');
+  Sx.told({ SayA: 'Kept: {} / {}', SayB: '', SayC: 7 });
+  assert.strictEqual(Sx('SayA', 'Saved {} of {}', 3, 0), 'Kept: 3 / 0', 'a renamed text is said, its values where its new name puts them');
+  assert.strictEqual(Sx('SayB', 'Still this'), 'Still this', 'a user with no name says what the source says');
+  assert.strictEqual(Sx('SayC', 'And this'), 'And this', 'only words are taken from the ledger');
+  assert.strictEqual(Sx.changed(), 1);
+  Sx.told({ SayA: 'Fewer places' });
+  assert.strictEqual(Sx('SayA', 'Saved {} of {}', 3, 0), 'Fewer places', 'a value with no place left is left out');
+  Sx.told(null); assert.strictEqual(Sx('SayA', 'Saved {} of {}', 3, 0), 'Saved 3 of 0'); assert.strictEqual(Sx.changed(), 0);
+});
+
+test('a text that must carry a code is never said without it', () => {
+  Sx.told({ SayCode: 'Your code: {}', SayLost: 'Use the code we sent you' });
+  const written = '482913 is your sign-in code for Mench';
+  assert.strictEqual(Sx.carrying(Sx('SayCode', '{} is your {} for {}', '482913', 'sign-in code', 'Mench'), written, '482913'), 'Your code: 482913', 'renamed with a place for the code: said as renamed');
+  assert.strictEqual(Sx.carrying(Sx('SayLost', '{} is your {} for {}', '482913', 'sign-in code', 'Mench'), written, '482913'), written, 'renamed with no place for it: said as it is written');
+  Sx.told({});
+});
+
+test('every text of the server names the user its text makes, and is read when it is said', () => {
+  let calls = 0;
+  for (const { file, src } of server) {
+    const found = words.calls(src), bad = words.wrong(src);
+    calls += found.length;
+    assert.strictEqual(bad.length, 0, bad.length + ' texts in ' + file + ' were edited by hand, or written with no handle yet: run `node tools/words.js --fix`. The first: ' + (bad[0] ? JSON.stringify(bad[0].text.slice(0, 80)) : ''));
+    assert.ok(found.every(c => c.fn === 'Sx'), file + ' writes its texts through Sx alone');
+    assert.ok(!found.length || /^const Sx = require\('\.\/say'\);/m.test(src), file + ' calls Sx and does not require ./say');
+    for (const c of found) assert.ok(!/[\r\n]/.test(c.text), 'a text of ' + file + ' runs over several lines, and would lose them once renamed: ' + JSON.stringify(c.text.slice(0, 60)));
+  }
+  assert.ok(calls > 800, 'the server writes its texts through Sx: ' + calls);
+  for (const { file, src } of sources) for (const c of words.calls(src)) assert.ok(!/[\r\n]/.test(c.text), 'a text of ' + file + ' runs over several lines: ' + JSON.stringify(c.text.slice(0, 60)));
+});
+
+test('the texts of the server are listed under what the server answers, by subject', () => {
+  const want = words.want(sources), lists = new Map(want.lists.map(l => [l.handle, l])), handles = [want.root, ...want.lists, ...want.words].map(w => w.handle.toLowerCase());
+  assert.strictEqual(new Set(handles).size, handles.length, 'no handle twice, across the page and the server');
+  for (const l of want.lists) assert.ok(/^[A-Za-z0-9]{1,55}$/.test(l.handle), l.handle + ' is a handle the ledger takes');
+  assert.ok(lists.has('WordsWhatTheServerAnswers') && lists.has('WordsWhatTheServerAnswersAboutTasks') && lists.has('WordsWhatTheServerAnswersAboutConnectors') && lists.has('WordsWhatTheServerAnswersAboutTestCases'));
+  assert.strictEqual(words.serverPart('pricelabs.js'), words.serverPart('guesty.js'), 'the sources of one app are one list');
+  // a text the page and the server both write is one user, listed where it is written first
+  const both = words.want([{ file: 'web/app.js', src: `Tx('SaySignInFirst', "Sign in first")` }, { file: 'tasks.js', src: `Sx('SaySignInFirst', "Sign in first")` }]);
+  assert.strictEqual(both.words.length, 1); assert.ok(!/Server/.test(both.words[0].under[0][0]));
+});
+
+// With a parser at hand, read the server's sources for refusals still written bare, and for a text kept in a table from
+// the start, which would never follow the ledger.
+test('no refusal of the server is written bare, and none is read before it is said', () => {
+  const tool = require('./tools/words.js'), acorn = tool.findAcorn();
+  if (!acorn) return console.log('words: the server was not read for bare texts (no parser here)');
+  for (const { file, src } of server) {
+    const { edits, report } = tool.wrap(src, acorn, { server: true });
+    assert.strictEqual(edits.length, 0, edits.length + ' texts in ' + file + ' are written bare: run `node tools/words.js --write`. The first: ' + (edits[0] ? JSON.stringify(String(edits[0].text).slice(0, 80)) : ''));
+    assert.strictEqual(report.early.length, 0, file + ' reads a text once, when it is loaded: ' + (report.early[0] ? JSON.stringify(String(report.early[0][1]).slice(0, 80)) : ''));
+  }
 });
 
 console.log(process.exitCode ? 'words: some tests failed' : 'words: ' + passed + ' tests passed');

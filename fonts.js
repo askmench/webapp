@@ -22,6 +22,7 @@
 // Everything read from the ledger is checked before it reaches a page: a family is letters, digits and spaces, a size
 // is a number between 0.7 and 1.6, and a value that is anything else is not used.
 'use strict';
+const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const born = require('./born');
 const N = Number;
 const INCLUDE = 4230, PIN = 41011, PLACED = [INCLUDE, PIN];
@@ -148,11 +149,11 @@ module.exports = ({ q, pulse = async () => '', log = () => {} }) => {
       if (data.by.has(id) || data.left.some(x => x.id === id)) continue;             // offered once, where it first comes
       if (kind === 'size') {
         const scale = scaleOf(r.scale);
-        if (scale === null) { data.left.push({ ...base, kind, why: r.scale ? 'its size is not a number from 0.7 to 1.6' : 'no size under @' + SIZES.handle }); continue; }
+        if (scale === null) { data.left.push({ ...base, kind, why: r.scale ? Sx('SayItsSizeIsNotANumberFrom07To166vzs', "its size is not a number from 0.7 to 1.6") : Sx('SayNoSizeUnder3bgh', "no size under @{}", SIZES.handle) }); continue; }
         data.size.push({ ...base, scale }); data.by.set(id, { kind, ...base, scale });
       } else {
         const named = families(r.google), css = cssFamily(r.css) || (named.length ? named.map(f => '"' + f.name + '"').join(', ') : '');
-        if (!css) { data.left.push({ ...base, kind, why: r.css || r.google ? 'its family is not a list of names' : 'no family under @CSSFontFamily or @GoogleFontFamily' }); continue; }
+        if (!css) { data.left.push({ ...base, kind, why: r.css || r.google ? Sx('SayItsFamilyIsNotAListOfNames0l4b', "its family is not a list of names") : Sx('SayNoFamilyUnderCSSFontFamilyOrGoogleFontFamily3oex', "no family under @CSSFontFamily or @GoogleFontFamily") }); continue; }
         const font = { ...base, css, href: googleHref(r.google) };
         data[kind].push(font); data.by.set(id, { kind, ...font });
       }
