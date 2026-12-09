@@ -427,8 +427,8 @@ async function loopRun(loop, minute, byHand) {
   if (!byHand && was && Number(was.num) === minute) return null;
   let asked = [], why = '';
   // a new account's loops wait, as its own posts are held back for its first days
-  if (!byHand && await isFresh(me)) why = 'a new account\'s loops start after its first ' + FRESH_DAYS + ' days';
-  else try { asked = await ai.wake(site, me, { id: loop.post, hashtag: loop.hashtag }); } catch (e) { why = 'it could not be run'; console.error('[loops] #' + loop.hashtag + ' was not run: ' + quiet(e)); }
+  if (!byHand && await isFresh(me)) why = Sx('SayANewAccountsLoopsStartAfterItsFirstDays98nu', "a new account's loops start after its first {} days", FRESH_DAYS);
+  else try { asked = await ai.wake(site, me, { id: loop.post, hashtag: loop.hashtag }); } catch (e) { why = Sx('SayItCouldNotBeRun0nh6', "it could not be run"); console.error('[loops] #' + loop.hashtag + ' was not run: ' + quiet(e)); }
   // a loop that names connections of its writer (Connectors) updates each: what a run came to is written on the loop when it ends, a line of its own
   let synced = [];
   if (!why || asked.length) try { synced = await pms.loop(site, me, await loopRefs(loop.post), (handle, result) => type ? q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, loop.post, minute, result]).then(() => { beat.at = 0; }) : null); }
@@ -4230,7 +4230,7 @@ http.createServer(async (req, res) => {
           }
         }
         if (url === '/api/pms/connect' || url === '/api/pms/preview' || url === '/api/pms/remove' || url === '/api/pms/import' || url === '/api/pms/stop' || url === '/api/pms/update' || url === '/api/pms/schedule' || url === '/api/pms/company' || url === '/api/pms/settings' || url === '/api/pms/live') {      // a member's connection to a PMS: its pair tried and sealed, what it holds counted, brought in, the connection removed
-          if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
+          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try { return json(res, 200, url === '/api/pms/connect' ? await pms.connect(site, me, body) : url === '/api/pms/preview' ? await pms.preview(site, me, body) : url === '/api/pms/import' ? await pms.importNow(site, me, body)
             : url === '/api/pms/stop' ? await pms.stop(site, me, body) : url === '/api/pms/update' ? await pms.update(site, me, body) : url === '/api/pms/schedule' ? await pms.schedule(site, me, body) : url === '/api/pms/company' ? await pms.setCompany(site, me, body)
             : url === '/api/pms/live' ? await pms.live(site, me, body)      // the PMS calls when something changes there: switched on and off by the connection's member

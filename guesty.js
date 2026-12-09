@@ -134,13 +134,13 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
         try { await lane.enter(); res = await ask(url, { method, headers: { authorization: 'Bearer ' + token, accept: 'application/json', ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: waitAtMost(60000) }); text = await res.text(); }
         catch (e) { res = null; }
         finally { lane.give(); }
-        if (!res) { if (method === 'PUT' && attempt < 3) { await sleep(800 * attempt); continue; } throw new PmsError('Guesty did not answer', { kind: 'network', path }); }
+        if (!res) { if (method === 'PUT' && attempt < 3) { await sleep(800 * attempt); continue; } throw new PmsError(Sx('SayGuestyDidNotAnswer', "Guesty did not answer"), { kind: 'network', path }); }
         note(res);
         if (res.status >= 200 && res.status < 300) { if (!text) return null; try { return parse(text); } catch (e) { return null; } }
         if (res.status === 429 && attempt < 6) { const w = N(res.headers.get('retry-after')); lane.limited++; lane.until = Math.max(lane.until, now() + Math.min(120, w > 0 ? w : 2 * attempt) * 1000 + 250); continue; }
         if (res.status === 401 && renew && !renewed) { renewed = true; token = await renew(); continue; }
         let said = ''; try { const j = JSON.parse(text), m = j && (j.message || (j.error && (j.error.message || j.error))); said = typeof m === 'string' ? m.replace(/\s+/g, ' ').trim().slice(0, 200) : ''; } catch (e) { said = ''; }
-        throw new PmsError('Guesty answered ' + res.status, { kind: res.status === 401 ? 'pair' : res.status === 403 ? 'refused' : res.status === 404 ? 'missing' : res.status === 429 ? 'busy' : 'error', path, status: res.status, said });
+        throw new PmsError(Sx('SayGuestyAnswered36cc', "Guesty answered {}", res.status), { kind: res.status === 401 ? 'pair' : res.status === 403 ? 'refused' : res.status === 404 ? 'missing' : res.status === 429 ? 'busy' : 'error', path, status: res.status, said });
       }
     }
     return { get, send, pages, cursor, spent: () => ({ requests: lane.made, limited: lane.limited }) };
@@ -476,7 +476,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       const got = had ? await c.send('PUT', '/webhooks/' + encodeURIComponent(first(had._id, had.id)), { url, events: HOOK_EVENTS }) : await c.send('POST', '/webhooks', { url, events: HOOK_EVENTS });
       const id = first(got && got._id, got && got.id, had && had._id, had && had.id), k = await c.get('/webhooks-v2/secret', { url });
       const secret = text(typeof k === 'string' ? k : first(k && k.secret, k && k.key, k && k.signingSecret, k && k.data && k.data.secret, k && k.data && k.data.key));
-      if (!id || !secret) throw new PmsError('Guesty did not give the key its calls are signed with', { kind: 'error' });
+      if (!id || !secret) throw new PmsError(Sx('SayGuestyDidNotGiveTheKeyItsCallsAreSignedWith', "Guesty did not give the key its calls are signed with"), { kind: 'error' });
       return { id: String(id), secret };
     },
     off: async (c, id) => { try { await c.send('DELETE', '/webhooks/' + encodeURIComponent(id)); } catch (e) { if (!(e instanceof PmsError) || e.kind !== 'missing') throw e; } },

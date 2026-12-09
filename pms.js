@@ -604,13 +604,13 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     for (const conn of mine$) {
       let why = '';
       const had = runs.get(conn.id);
-      if (!conn.pms || !conn.pms.adapter) why = 'it cannot be read from yet';
-      else if (had && had.state === 'running') why = had.what === 'import' ? 'it is being brought in right now' : 'its preview is under way';
-      else if (changing.has(conn.id)) why = 'a change is being sent through it right now';
-      else if (!conn.company) why = 'it has no company yet';
+      if (!conn.pms || !conn.pms.adapter) why = Sx('SayItCannotBeReadFromYet2lj6', "it cannot be read from yet");
+      else if (had && had.state === 'running') why = had.what === 'import' ? Sx('SayItIsBeingBroughtInRightNow3un0', "it is being brought in right now") : Sx('SayItsPreviewIsUnderWay40q7', "its preview is under way");
+      else if (changing.has(conn.id)) why = Sx('SayAChangeIsBeingSentThroughItRightNow90oo', "a change is being sent through it right now");
+      else if (!conn.company) why = Sx('SayItHasNoCompanyYet8jm3', "it has no company yet");
       const kinds = why ? [] : (await lastKinds(at, conn)).kinds;
-      if (!why && !kinds.length) why = 'nothing was imported through it yet';
-      if (!why && !within(starts, me.id, 60)) why = 'that is a lot of runs in one hour';
+      if (!why && !kinds.length) why = Sx('SayNothingWasImportedThroughItYet1jxf', "nothing was imported through it yet");
+      if (!why && !within(starts, me.id, 60)) why = Sx('SayThatIsALotOfRunsInOneHour8kxf', "that is a lot of runs in one hour");
       if (why) { out.push({ handle: conn.handle, started: false, said: '@' + conn.handle + ' was not updated: ' + why }); continue; }
       let sentFirst = { sent: 0, waiting: 0 }; try { sentFirst = await sendWaiting(conn.id); } catch (e) { /* said by the clock's own try */ }
       begin({ id: conn.site }, me, at, conn, kinds, 0, 'loop', null, async told => {
@@ -943,12 +943,12 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   };
   // Inside the transaction that saves the user (profiles.js save): list = [{ field: a field's id, name, to }]. Gives the chains written.
   async function record(run, site, me, objId, list) {
-    if (!me || me.viaKey) throw new Refuse('What a PMS keeps is changed by a member signed in on the site, not through a key');
+    if (!me || me.viaKey) throw new Refuse(Sx('SayWhatAPMSKeepsIsChangedByAMemberSignedInOnThe0e6q', "What a PMS keeps is changed by a member signed in on the site, not through a key"));
     const at = await ids(), born = await engine.bornOf(objId);
-    if (!born || !at.pmschanges || !(await allowed(me, at))) throw new Say('This cannot be changed from here');
+    if (!born || !at.pmschanges || !(await allowed(me, at))) throw new Say(Sx('SayThisCannotBeChangedFromHere', "This cannot be changed from here"));
     const all = await pmss(at), keep = await engine.keepers(objId, born), conn = (await connectionsOf(me, at, all)).find(c => keep.includes(c.id) && c.company);
     const can = conn ? await writable(conn, born) : new Map();
-    if (!conn || !can.size) throw new Say('Only the member who made its connection changes this');
+    if (!conn || !can.size) throw new Say(Sx('SayOnlyTheMemberWhoMadeItsConnectionChangesThis', "Only the member who made its connection changes this"));
     const was = await engine.valuesOf(conn.id, objId, [...can.keys()]), set = {}, from = {};
     for (const it of list.slice(0, 40)) {
       const f = can.get(N(it.field)); if (!f) continue;
@@ -957,7 +957,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       set[f.key] = to; from[f.key] = was.get(N(it.field)) || '';
     }
     if (!Object.keys(set).length) return 0;
-    if (!within(sends, me.id, 300)) throw new Say('That is a lot of changes in one hour. Try again a little later');
+    if (!within(sends, me.id, 300)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     const own = { id: conn.site }, key = await seal.memberKey(run, await keys(), conn.id, true);
     let chains = 0;
     // one change waits for a thing at a time: a newer one takes in what an older one set and this one does not, and what was there before either
@@ -978,7 +978,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   // One record, read on its own, written as a whole run would write it. Gives the counts of that.
   async function writeOne(at, conn, me, born, recs, kinds) {
     const own = { id: conn.site }, all = await pmss(at), acct = await openOf(q, conn, at.pmsaccount);
-    if (!acct) throw new Say('This connection\'s account can no longer be opened');
+    if (!acct) throw new Say(Sx('SayThisConnectionsAccountCanNoLongerBeOpened6ota', "This connection's account can no longer be opened"));
     const c = await engine.open({ site: own, me, conn, company: conn.company, pmsId: conn.pms.id, account: acct.text.split('\n')[0], others: (await connectionsOf(me, at, all)).map(x => x.id), kin: await kinOf(me, at, conn), state: null, wanted: new Set([...kinds.map(k => k.born), born]) });
     const row = { read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, placed: 0, posts: 0, chains: 0 };
     await engine.kind(c, born, row, (async function* () { yield recs; })());
@@ -1049,10 +1049,10 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   // body: { connection, on }. Switched on and off by the member who made the connection.
   async function live(site, me, body) {
     const { at, conn, own } = await mine(me, body.connection), hk = conn.pms && conn.pms.adapter && conn.pms.adapter.hooks;
-    if (!hk) throw new Say((conn.pms ? conn.pms.name : 'This app') + ' cannot call Mench yet');
-    if (!at.pmswebhook) throw new Say('This app is not ready on this ledger yet');
+    if (!hk) throw new Say(conn.pms ? Sx('SayCannotCallMenchYet3xht', "{} cannot call Mench yet", conn.pms.name) : Sx('SayThisAppCannotCallMenchYet6n1c', "This app cannot call Mench yet"));
+    if (!at.pmswebhook) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
     if (!conn.company) throw new Say(NEEDS);
-    if (me.viaKey) throw new Refuse('Live updates are switched by a member signed in on the site');
+    if (me.viaKey) throw new Refuse(Sx('SayLiveUpdatesAreSwitchedByAMemberSignedInOnThe4vdz', "Live updates are switched by a member signed in on the site"));
     const had = await openOf(q, conn, at.pmswebhook), said = e => new Say(e.message + (e.said ? ': ' + e.said : ''));
     let client; try { client = await clientOf(own, me, at, conn); } catch (e) { if (e instanceof PmsError) throw said(e); throw e; }
     if (body.on === false) {

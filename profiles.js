@@ -26,6 +26,9 @@
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const N = Number;
+// Several names said as one: "A", "A and B", "A, B and C". The word that joins the last two is a text like any other, so
+// nothing said here is put together from words that are not on the ledger.
+const named = names => { const n = (names || []).map(String).filter(Boolean); return n.length < 2 ? (n[0] || '') : Sx('SayAnd8uyy', "{} and {}", n.slice(0, -1).join(', '), n[n.length - 1]); };
 const INCLUDE = 4230, PIN = 41011, VOID = 44395;
 const DYNAMIC_USERS = 42178, PROFILES = 42145, FIELDS = 42179, DATA_TYPES = 4592, ALL_TYPES = 3455311, CHOICE_TYPES = 42188, SINGLE = 33331, MULTI = 33332;
 const UNIVERSAL = 42776, REQUIRED = 28239, UNEDITABLE = 32145, HTML_TYPES = 42291, MAX_FIELDS = 42206, DEFAULTS = 6404, SUPERPOWERS = 10957;
@@ -148,10 +151,10 @@ module.exports = ({ q, pub, seal, under, contact = [], kept = [], reveal = async
         if (p) f.about = [f.about, p.state === 'refused' ? 'Not taken by ' + k.pms + (p.error ? ': ' + p.error : '') + '. It still holds: ' + short(f.held) + '.'
           : p.sent ? 'Sent to ' + k.pms + '. The ledger takes it when what is under way on its connection ends.' : 'Waiting to be sent to ' + k.pms + (p.error ? ' (' + p.error + ')' : '') + '. It holds: ' + short(f.held) + '.'].filter(Boolean).join(' ');
       }
-      const by = fromPms.kept.by, pms = [...new Set(by.map(c => c.pms).filter(Boolean))].join(' and ') || 'its PMS';
-      const note = by.length ? 'Kept by ' + by.map(c => '@' + c.handle).join(' and ') + ': what it holds is opened here for you.' + (writes.size ? ' A field that is open is changed here: saving sends it to ' + pms + ', and the ledger takes what ' + pms + ' then holds. The others are changed in ' + pms + '.'
-          : ' It is changed in ' + pms + ', and the next update brings the change here.')
-        : 'Kept by a connection you do not read: its values stay sealed.';
+      const by = fromPms.kept.by, pms = named([...new Set(by.map(c => c.pms).filter(Boolean))]) || Sx('SayItsPMS1vmy', "its PMS");
+      const note = by.length ? Sx('SayKeptByWhatItHoldsIsOpenedHereForYou8hj0', "Kept by {}: what it holds is opened here for you.", named(by.map(c => '@' + c.handle))) + (writes.size ? ' ' + Sx('SayAFieldThatIsOpenIsChangedHereSavingSendsItTo1sih', "A field that is open is changed here: saving sends it to {}, and the ledger takes what {} then holds. The others are changed in {}.", pms, pms, pms)
+          : ' ' + Sx('SayItIsChangedInAndTheNextUpdateBringsTheChange5a5u', "It is changed in {}, and the next update brings the change here.", pms))
+        : Sx('SayKeptByAConnectionYouDoNotReadItsValuesStaySe1978', "Kept by a connection you do not read: its values stay sealed.");
       for (const p of list) if (!p.universal) p.about = [p.about, note].filter(Boolean).join(' ');
       out.kept = fromPms.kept;
     }
