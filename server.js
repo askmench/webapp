@@ -3437,6 +3437,9 @@ async function start() {
     if (state.contacts.open) throw new Error(state.contacts.open + ' contact values are still readable');
     state.ready = true; state.trouble = '';
     console.log('[start] sign-in is open');
+    // one name, one thing after the slash: the posts that share theirs with an app cannot be opened at their address, and are named here until they are renamed
+    q(`SELECT p.hashtag FROM mench.posts p JOIN mench.users u ON lower(u.handle) = lower(p.hashtag) WHERE EXISTS (SELECT 1 FROM mench.links l WHERE l.user_in = $1 AND l.user_out = u.id AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL) ORDER BY p.id LIMIT 50`, [T.apps, pub.INCLUDE])
+      .then(rows => console.log(rows.length ? '[names] ' + rows.length + ' posts have the name of an app, which opens in their place: ' + rows.map(r => '#' + r.hashtag).join(', ') : '[names] no post has the name of an app')).catch(e => console.error('[names] ' + e.message));
     await prepareSearch();
     await prepareLedger();
     api.timeline(HOME, null, () => null).catch(e => console.error('[feed] ' + e.message));      // read the feed's posts once now, so its first reader does not wait for it

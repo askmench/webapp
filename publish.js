@@ -132,8 +132,15 @@ const intentTag = (text, title) => {
   let tag = ''; for (const w of words) { const next = tag + w[0].toUpperCase() + w.slice(1); if (next.length > 40) break; tag = next; }
   return { words, base: tag.length >= 3 ? tag : baseTag(title) };
 };
+// The names of posts and of apps are one space (Shervin, 9 December): /name opens the app whose handle it is, or else the
+// post whose hashtag it is. So no post takes the handle of an app (a user placed under @apps), and no app the hashtag of a post.
+const APPS = 6287;
+const APP_NAMED = `SELECT lower(u.handle) AS h FROM mench.users u WHERE (lower(u.handle) = lower($1) OR lower(u.handle) ~ ('^' || lower($1) || '[0-9]{1,5}$'))
+  AND EXISTS (SELECT 1 FROM mench.links al WHERE al.user_in = ${APPS} AND al.user_out = u.id AND al.type = ${INCLUDE} AND al.post_in IS NULL AND al.post_out IS NULL)`;
+const appNamed = async (q, name) => (await q(APP_NAMED.replace(" OR lower(u.handle) ~ ('^' || lower($1) || '[0-9]{1,5}$')", ''), [name])).length > 0;
 async function freeTag(q, base) {                           // the hashtag itself if nobody has it, otherwise with the next number
   const taken = new Set((await q(`SELECT lower(hashtag) AS h FROM mench.posts WHERE lower(hashtag) = lower($1) OR lower(hashtag) ~ ('^' || lower($1) || '[0-9]{1,5}$')`, [base])).map(r => r.h));
+  for (const r of await q(APP_NAMED, [base])) taken.add(r.h);      // an app's address is its handle, right after the slash where a post's hashtag opens: one name, one of the two
   let name = base, n = 1;
   while (taken.has(name.toLowerCase())) name = base + (++n);
   return name;
@@ -268,6 +275,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     if (!tag) tag = current ? current.hashtag : sealed ? randomTag() : await freeTag(run, baseTag(parsed.title));
     const holder = (await run(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]))[0];
     if (holder && (!current || Number(holder.id) !== Number(current.id))) throw new Say('#' + tag + ' is taken. Choose another hashtag');
+    if ((!current || String(current.hashtag).toLowerCase() !== tag.toLowerCase()) && await appNamed(run, tag)) throw new Say('#' + tag + ' is the address of an app. Choose another hashtag');
 
     const made = new Map();                                                           // a #hashtag nobody has yet becomes a new post of its own
     for (const r of parsed.refs) {
@@ -339,4 +347,4 @@ async function suggest(q, sign, text, me, openSql, limits, skip = '') {      // 
   return rows.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
 }
 
-module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_INDEXED, LANGUAGES, intentTag, freeTag, clean, lookup, named, types, forget, parse, preview, publish, writeOne, suggest, languages, sealWith, isLimited: parsed => isLimited(parsed) };
+module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_INDEXED, LANGUAGES, intentTag, freeTag, clean, lookup, named, types, forget, parse, preview, publish, writeOne, appNamed, suggest, languages, sealWith, isLimited: parsed => isLimited(parsed) };

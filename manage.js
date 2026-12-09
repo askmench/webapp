@@ -215,6 +215,9 @@ module.exports = ({ idsOf = null, pool, q, pub, seal, under, legend, freeHandle,
       if (!(await coverOk(typed.cover, me, was.cover))) throw new Say(me.admin ? 'A picture is an emoji, an icon such as "far fa-user", a photo you send, or the https address of an image' : 'A picture is an emoji or an icon such as "far fa-user"');
       if (typed.handle !== was.handle) {
         if (typed.handle.toLowerCase() !== was.handle.toLowerCase() && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1) AND id <> $2`, [typed.handle, u.id])).length) throw new Say('@' + typed.handle + ' is taken. Choose another handle');
+        // an app is opened at /handle, where a post is opened by its hashtag: an app does not take the name of a post
+        if (typed.handle.toLowerCase() !== was.handle.toLowerCase() && (await run(`SELECT 1 FROM mench.links WHERE user_in = 6287 AND user_out = $1 AND type = 4230 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [u.id])).length
+          && (await run(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) LIMIT 1`, [typed.handle])).length) throw new Say('#' + typed.handle + ' is a post, and an app is opened at the same address. Choose another handle');
       }
       let chains = 0;
       if (typed.handle !== was.handle || typed.name !== was.name || typed.cover !== was.cover || typed.bio !== was.bio) {
@@ -262,6 +265,8 @@ module.exports = ({ idsOf = null, pool, q, pub, seal, under, legend, freeHandle,
       if (SECRET.includes(N(upper.id)) && value) throw new Say('Service secrets are kept in the server\'s settings, not on the ledger');
       if ((await run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [upper.id, lower.id, type])).length)
         throw new Say('@' + lower.handle + ' is already under @' + upper.handle + ' with that type');
+      // placed under @apps a user becomes an app, opened at /handle: not while a post has that name
+      if (N(upper.id) === 6287 && N(type) === 4230 && (await run(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) LIMIT 1`, [lower.handle])).length) throw new Say('#' + lower.handle + ' is a post, and an app is opened at the same address. Rename one of the two first');
       const [{ id: link }] = await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`, [site.id, me.id, type, upper.id, lower.id, typedNum === '' ? null : typedNum, value]);
       return { ok: true, created, handle: other.handle, link: String(link), chains: created ? 2 : 1 };
     });
