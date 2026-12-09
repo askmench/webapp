@@ -189,7 +189,19 @@ const FIELDS = [
   ['RatingFacilities', 'PMSRatingFacilities', 'Facilities', '🏊', 'decimal', 'What a guest rated the facilities, from 1 to 10.'],
   ['RatingStaff', 'PMSRatingStaff', 'Staff', '🤝', 'decimal', 'What a guest rated the staff, from 1 to 10.'],
   ['ReplyFolder', 'PMSReplyFolder', 'Folder', '📁', 'text', 'The folder a saved reply is filed in.'],
-  ['ReplyType', 'PMSReplyType', 'Reply Type', '🧾', 'text', 'What a saved reply is for in the PMS inbox.']
+  ['ReplyType', 'PMSReplyType', 'Reply Type', '🧾', 'text', 'What a saved reply is for in the PMS inbox.'],
+  // a phone number of a messaging account (Shervin, 9 December: messaging apps, Twilio and WhatsApp first). The number itself is
+  // kept under @PMSPhone, as a person's is, and what an operator calls it under @PMSNickname
+  ['NumberType', 'PMSNumberType', 'Number Type', '🔢', 'text', 'What kind of phone number it is: local, toll-free or mobile at a phone service, or a business number on WhatsApp.'],
+  ['NumberCan', 'PMSNumberCan', 'Can Do', '🧰', 'text', 'What a phone number can be used for, separated by commas: texts, picture messages, calls, WhatsApp.'],
+  ['NumberStatus', 'PMSNumberStatus', 'Number Status', '🚥', 'text', 'Where a phone number stands with its service: in use, connected, pending and so on, in the service\'s own word.'],
+  ['TextsGoTo', 'PMSTextsGoTo', 'Texts Go To', '📨', 'text', 'Where a phone number sends a message it receives: Mench, or the name of the server of another service. Only the server\'s name is kept, never the whole address.'],
+  ['CallsGoTo', 'PMSCallsGoTo', 'Calls Go To', '📲', 'text', 'Where a phone number sends a call it receives: Mench, or the name of the server of another service. Only the server\'s name is kept, never the whole address.'],
+  ['VerifiedName', 'PMSVerifiedName', 'Verified Name', '☑️', 'text', 'The business name WhatsApp shows for a number, as Meta approved it.'],
+  ['QualityRating', 'PMSQualityRating', 'Quality Rating', '🚦', 'text', 'How WhatsApp rates what a number sends, from what the people who receive it do with it: green, yellow or red.'],
+  // a thread of texts, calls or chat messages: who it is with and which of the account\'s numbers it runs through
+  ['ViaNumber', 'PMSViaNumber', 'Through Number', '☎️', 'text', 'The number of the business itself that a conversation runs through. A text, a call or a chat message of that conversation leaves from it and arrives at it.'],
+  ['WhatsAppUser', 'PMSWhatsAppUser', 'WhatsApp User ID', '🪪', 'text', 'The id WhatsApp gives a person for one business. A chat is kept by it, so it is found again when the person\'s number is not shared with the business.']
 ];
 
 // A choice: [key, handle, name, cover, one or many, what it is, { prefix of a new option's handle, its cover, what a new option is, the options it starts with }].
@@ -256,7 +268,12 @@ const PROFILE_LIST = [
   ['PMSReviewProfile', 'PMS Review Profile', '⭐', 'What a PMS holds about a guest\'s review besides its words.',
     ['ReviewRating', 'RatingOutOf', 'ReviewedAt', 'RatingCleanliness', 'RatingAccuracy', 'RatingCheckIn', 'RatingCommunication', 'RatingLocation', 'RatingValue', 'RatingComfort', 'RatingFacilities', 'RatingStaff', 'Language', 'MessageAt', 'RecordPrint']],
   ['PMSSavedReplyProfile', 'PMS Saved Reply Profile', '📝', 'What a PMS holds about a saved reply besides its words.', ['ReplyFolder', 'ReplyType', 'Language', 'RecordPrint']],
-  ['PMSEmailProfile', 'PMS Email Profile', '✉️', 'What a connected mailbox keeps on an email besides its words.', ['MessageAt', 'RecordPrint']]
+  ['PMSEmailProfile', 'PMS Email Profile', '✉️', 'What a connected mailbox keeps on an email besides its words.', ['MessageAt', 'RecordPrint']],
+  // messaging apps (Shervin, 9 December): a number of the account, and a thread of what is said through it
+  ['PMSPhoneNumberProfile', 'Phone Number Profile', '☎️', 'What a messaging account holds about one of its phone numbers: the number, what it is called, what it can do and where what it receives goes.',
+    ['Phone', 'Nickname', 'NumberType', 'NumberCan', 'Country', 'NumberStatus', 'TextsGoTo', 'CallsGoTo', 'VerifiedName', 'QualityRating', 'CreatedAt']],
+  ['PMSMessageProfile', 'Message Thread Profile', '💬', 'What a messaging connection keeps on a thread of texts, calls or chat messages besides its words: who it is with and the number it runs through.',
+    ['Phone', 'ViaNumber', 'WhatsAppUser', 'MessageAt', 'RecordPrint']]
 ];
 
 // What each kind is on the ledger. `as`: an object (an opaque user), an option (a named user under a choice), a field
@@ -312,12 +329,23 @@ const KINDS = {
   // an email thread of a connected mailbox (Shervin, 9 December): each email a post of its own, in the name of whoever sent it,
   // found on the ledger by their address; what the mailbox sent is the connection's own, and names whom it was sent to
   PMSEmails: { as: 'post', one: 'Email', group: 'posts', thread: true, profiles: ['PMSEmailProfile'], rel: {} },
+  // messaging apps (Shervin, 9 December). A number of the account is an object like any other: what it is and where it answers
+  // are sealed values on it. What is said through it is a thread for each person it talks with, every text, call or chat
+  // message a post in the name of whoever sent it: someone one of the member's connections already holds under that
+  // number (a guest a PMS brought in), or a contact of the connection; and, for what was sent from Mench, the member or
+  // the AI model that sent it. A thread names the number it runs through
+  PhoneNumbers: { as: 'object', one: 'Phone Number', profiles: ['PMSPhoneNumberProfile'], title: ['Nickname', 'VerifiedName', 'Phone'], sub: ['Phone', 'NumberType'],
+    about: 'A phone number of a messaging account. The number itself and where what it receives goes are sealed: they open for the connection that brought it in.' },
+  PMSTexts: { as: 'post', one: 'Text Thread', group: 'posts', thread: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
+  // (`arrives`: its service keeps no list of them to ask for. A chat is written as it arrives, so none is ever counted as gone from the service)
+  PMSWhatsApp: { as: 'post', one: 'WhatsApp Chat', group: 'posts', thread: true, arrives: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
   // a saved reply is a skill (Shervin, 8 December, 11:06 pm): it references the ledger's own skill user, so Genie knows it for one
   // and it names the listings it is kept for, where the PMS says which (Shervin, 9 December: what is brought in is tied together, not only brought in)
   SavedReplies: { as: 'post', one: 'Saved Reply', group: 'posts', names: ['skill', 'Skills'], profiles: ['PMSSavedReplyProfile'], rel: { Listings: {} }, most: 400 }
 };
 // the order kinds are written in: what others point at comes first
-const ORDER = ['PMSAccount', 'ListingCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'Complexes', 'Guests', 'Reservations', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails'];
+const ORDER = ['PMSAccount', 'ListingCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'Complexes', 'Guests', 'Reservations', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',
+  'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp'];
 // what a task is on the ledger, by the handles the task engine's users were born with
 const TASK = { todo: 'todo', workspace: 'workspace', due: 'DueDate', start: 'StartAfter', states: ['Pending', 'Working', 'Finished', 'Cancelled'] };
 // lists and buttons the import itself needs: [handle, name, cover, what it is, its place under @PMSImporter]
@@ -340,7 +368,13 @@ const OWN = [
   ['PMSHowFarBack', 'How Far Back', 'far fa-clock-rotate-left', 'How far back a mailbox was read from when it was connected, said by the member who connected it: the number of the link that places the connection here is that many days (1, 7 or 30).', 19],
   ['PMSWebhook', 'Live Updates', 'far fa-bolt', 'The address a PMS calls the moment something changes there, so the change is read and written here at once. Kept on the connection, sealed, with the key its calls are signed with. Its member switches it on and off.', 17],
   // Shervin, 9 December, 12:46 pm: the listings of a tag that are syncing, from the least booked over the next 30 days, across every pricing tool connection
-  ['PMSOccupancy', 'Occupancy', 'far fa-chart-line', 'The listings your pricing tools price, read from them as they stand: how booked the next 30 days are beside their market, whether each is syncing, its tags and when it was last booked, from the least booked up, each beside the listing its PMS brought in. Read when it is opened, and never written on the ledger.', 20]
+  ['PMSOccupancy', 'Occupancy', 'far fa-chart-line', 'The listings your pricing tools price, read from them as they stand: how booked the next 30 days are beside their market, whether each is syncing, its tags and when it was last booked, from the least booked up, each beside the listing its PMS brought in. Read when it is opened, and never written on the ledger.', 20],
+  // Shervin, 9 December, 3:30 pm: messaging apps. A number answers on Mench only once its member switches it over, and is given back the same way
+  ['PMSLines', 'Answered on Mench', 'far fa-phone-volume', 'Which numbers of a messaging connection are answered on Mench: its texts, its calls or its chat messages come here the moment they arrive, and not to the service that took them before. Kept on the connection, sealed, with the address its service calls and what each number answered at before, so that it can be given back. Its member switches each number over and back.', 30],
+  ['PMSAssistant', 'AI Assistant', 'far fa-robot', 'An AI app that answers what people write to a number of a messaging connection. It is asked with the AI key of the member who switched it on, is told who is writing when their number is theirs on Mench, and every answer it gives is a post of the thread, written by the model that gave it with what it took. Its member switches it on and off for each number and says what it is there for.', 31],
+  ['PMSSendMessage', 'Send', 'far fa-paper-plane', 'Answer a thread of a messaging connection from Messages: a text through the number the thread runs through, or a chat message. Only a person signed in on the site sends one; it is written as their post, and the thread says whether its service took it.', 32],
+  ['PMSCall', 'Call', 'far fa-phone', 'Call the person of a thread. The phone service rings your own phone first, then theirs, and shows them the number the thread runs through, never yours. The call is written in the thread when it ends.', 33],
+  ['PMSNewThread', 'New Text', 'far fa-comment-plus', 'Write to a phone number through a number of a messaging connection. A thread with that number starts, or the one there is goes on.', 34]
 ];
 
 // What a field said it was when the ledger was first given it, and what it says now (Shervin, 9 December: every rating of a

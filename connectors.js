@@ -6,8 +6,8 @@
 // group and every app is a user on the ledger, written once as @Shervin, and the page reads the ledger.
 //
 //   @ConnectorGroups   the groups, in order. A group is a list of apps: @PMSApps (which the ledger held already),
-//                      @EmailApps, @FinanceApps. Place another list under it on the ledger and the page shows another
-//                      dropdown, with no change here
+//                      @EmailApps, @FinanceApps, @MessagingApps. Place another list under it on the ledger and the page
+//                      shows another dropdown, with no change here
 //   an app             a user under a group. It is connected as a PMS is (pms.js): by answering the questions it lists
 //                      under itself, among the fields of @PMSCredentials. An app that lists none cannot be connected yet
 //                      and says so; its description on the ledger says what it waits for
@@ -15,6 +15,12 @@
 //   @ConnectorPermissions  what a connection does with each kind of thing its app holds (Shervin, 9 December, 3:35 pm):
 //                      its three options, in order. A connection is placed under one of them for each kind, by its
 //                      member, when it is made and whenever they change it (pms.js)
+//
+// Messaging apps (Shervin, 9 December, 3:30 pm): the fourth group, Twilio and WhatsApp first. Both were users on the
+// ledger already (@twilio, @Whatsapp) and are placed as they are. Twilio asks for the two answers the ledger already
+// had users for (@TwilioAccountSID, @TwilioAuthToken): its numbers are brought in, and texts and calls go through them
+// (twilio.js). WhatsApp is Meta's WhatsApp Business Platform: a business number that an AI assistant answers
+// (whatsapp.js). What both write and how a number is answered on Mench is messaging.js.
 //
 // What each app would do once connected is in the project doc "Connectors email and finance apps proposal". Of the
 // apps below, PriceLabs alone lists a question (its API key) and is read from (pricelabs.js): onto the listings a PMS
@@ -26,7 +32,8 @@ const GROUPS = { handle: 'ConnectorGroups', name: 'Connector Groups', cover: 'fa
 // [handle, name, cover, what it is]: the lists that are groups, beside @PMSApps, which comes first
 const LISTS = [
   ['EmailApps', 'Email Apps', 'far fa-envelope', 'The email services Connectors lists, in order: Google Workspace and Gmail, Microsoft 365 and Outlook.com, and any mailbox reached by IMAP and SMTP. A connected mailbox brings its email onto Mench as posts.'],
-  ['FinanceApps', 'Hospitality Finance Apps', 'far fa-coins', 'The pricing, accounting and payment services Connectors lists, in order.']];
+  ['FinanceApps', 'Hospitality Finance Apps', 'far fa-coins', 'The pricing, accounting and payment services Connectors lists, in order.'],
+  ['MessagingApps', 'Messaging Apps', 'far fa-comments', 'The texting, calling and chat services Connectors lists, in order: Twilio for texts and calls through its phone numbers, and WhatsApp for a business number an AI assistant answers. What is said through a connected number is read and answered in Messages.']];
 // The apps of each group, in order: [handle, name, cover, what it is]. One the ledger holds already under that handle
 // (@Gmail, @Quickbooks) is placed as it is, with its own name and picture; DESCRIBE says what it is where it says nothing.
 const APPS = {
@@ -43,7 +50,11 @@ const APPS = {
   FinanceApps: [
     ['PriceLabs', 'PriceLabs', '📈', 'Dynamic pricing and revenue management for short-term rentals. Connectors reads the base, minimum and maximum price PriceLabs holds for each listing onto the listing a PMS brought in, and makes no listing of its own. A change of those prices is sent to PriceLabs from here once an administrator has confirmed it.'],
     ['Quickbooks', 'QuickBooks', '📒', 'Accounting by Intuit (QuickBooks Online). Not connectable yet: it will connect with a sign-in at Intuit.'],
-    ['Xero', 'Xero', '📒', 'Accounting. Not connectable yet: it will connect with a sign-in at Xero.']] };
+    ['Xero', 'Xero', '📒', 'Accounting. Not connectable yet: it will connect with a sign-in at Xero.']],
+  // both were on the ledger before this (@twilio among the partners, @Whatsapp among the companies), so each is placed as it is
+  MessagingApps: [
+    ['twilio', 'Twilio', '☎️', 'Phone numbers for texts and calls. A Twilio account connects with its Account SID and Auth Token: its numbers are brought in, texts and calls through them are read as threads in Messages, and a text or a call is sent from there. A number answers on Mench only once its member switches it over, and is given back the same way.'],
+    ['WhatsApp', 'WhatsApp', '🟢', 'WhatsApp for a business (Meta\'s WhatsApp Business Platform). An account connects with its WhatsApp Business Account ID, an access token and its app secret: its numbers are brought in, what people write to a number comes in as it arrives and is read in Messages, and an AI assistant can answer for it with its member\'s own AI key, knowing who on Mench is writing by their number.']] };
 // What a connection may do with one kind of thing its app holds: [handle, name, cover, what it means]
 const PERMISSIONS = { handle: 'ConnectorPermissions', name: 'Connector Permissions', cover: 'far fa-shield-check',
   bio: 'What a connection does with each kind of thing its app holds, said by the member who made it. The connection is placed under one of these options once for each kind; the number of that link is the kind. Changed at any time from the connection in Connectors.' };
@@ -57,7 +68,17 @@ const ASKS = {
   PriceLabs: [['PMSAPIKey', 'API Key', 'In PriceLabs, under Account Settings, API Details: press Get PriceLabs API Key.']],
   // a mailbox of a company's own Google Workspace (gmail.js): the client of an application the company makes in its own Google Cloud
   GoogleWorkspace: [['ClientID', 'Client ID', 'In Google Cloud, under APIs & Services, Credentials: the OAuth client of the type Web application you made for Mench. It ends in .apps.googleusercontent.com.'],
-    ['ClientSecret', 'Client Secret', 'Shown with the client ID.']] };
+    ['ClientSecret', 'Client Secret', 'Shown with the client ID.']],
+  // Twilio (twilio.js): the two answers are the users the ledger already kept for them, asked in Twilio's own words
+  twilio: [['TwilioAccountSID', 'Account SID', 'In the Twilio Console, on the account\'s dashboard under Account Info. It starts with AC.'],
+    ['TwilioAuthToken', 'Auth Token', 'Beside the Account SID: press Show. It is also what proves that a call to Mench really comes from Twilio.']],
+  // WhatsApp (whatsapp.js): the account, a token that reads and sends for it, and the secret its calls are signed with
+  WhatsApp: [['PMSAccountID', 'WhatsApp Business Account ID', 'In Meta Business Suite, under Settings, Accounts, WhatsApp accounts. It is a number, also shown in WhatsApp Manager.'],
+    ['PMSPersonalToken', 'Access Token', 'A permanent token of a system user in your Meta business, allowed whatsapp_business_messaging and whatsapp_business_management for your Meta app.'],
+    ['PMSAPISecret', 'App Secret', 'In Meta for Developers, in your app under App settings, Basic. It proves that a call to Mench really comes from Meta.']] };
+// A field an app asks for that the ledger held before Connectors did: placed under @PMSCredentials too, where every
+// question an app asks is listed. [the handle it was born with, its place there]
+const FIELDS = [['TwilioAccountSID', 16], ['TwilioAuthToken', 17]];
 // What the apps the ledger held already are, where they say nothing of themselves: [handle, description, written as]
 const DESCRIBE = Object.values(APPS).flat().map(([handle, , , bio]) => [handle, bio, 'Shervin']);
 
@@ -75,6 +96,7 @@ async function spec(held = async () => 0) {
       if (id) { place.push([list, id, n]); known.set(handle, id); } else users.push({ handle, name, cover, bio, under: [[list, n]] });
     }
   }
+  for (const [field, n] of FIELDS) place.push(['PMSCredentials', field, n]);
   for (const [app, asks] of Object.entries(ASKS)) asks.forEach(([field, label, where], i) => place.push([known.get(app) || app, field, i + 1, label + '\n' + where]));
   return { users, place };
 }
@@ -85,4 +107,4 @@ const REWORD = [['PMSImporter', 'Connect the property management systems you use
   ['GoogleWorkspace', 'Gmail for a company on its own domain, business and enterprise editions. Not connectable yet: a mailbox will connect through the company\'s own Google application and a Google sign-in, and each email will come in as a post its team can read.', 'Gmail for a company on its own domain, business and enterprise editions. A mailbox connects through the company\'s own Google application (a client ID and secret) and a Google sign-in as the mailbox. Each email comes in as a post, a thread at a time, and is read in Messages.'],
   ['PriceLabs', 'Dynamic pricing and revenue management for short-term rentals. Connectors keeps a PriceLabs API key sealed; its importer is not built yet.', 'Dynamic pricing and revenue management for short-term rentals. Connectors reads the base, minimum and maximum price PriceLabs holds for each listing onto the listing a PMS brought in, and makes no listing of its own. A change of those prices is sent to PriceLabs from here once an administrator has confirmed it.']];
 
-module.exports = { GROUPS, LISTS, APPS, ASKS, PERMISSIONS, PERMITS, DESCRIBE, REWORD, spec };
+module.exports = { GROUPS, LISTS, APPS, ASKS, FIELDS, PERMISSIONS, PERMITS, DESCRIBE, REWORD, spec };

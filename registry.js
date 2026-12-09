@@ -450,7 +450,11 @@ const PMS_KINDS = [                                          // what a PMS holds
   ['GuestReviews', 'Guest Reviews', '⭐', 'The reviews guests left on the booking channels, and the replies to them.'],
   ['PMSTasks', 'PMS Tasks', '✅', 'The cleaning, maintenance and other tasks kept in a PMS.'],
   ['SavedReplies', 'Saved Replies', '📝', 'The answers an operator saved in the PMS to use again in messages.'],
-  ['PMSEmails', 'Emails', '✉️', 'The email of a connected mailbox, a thread at a time: each email a post that answers the one before it.']];
+  ['PMSEmails', 'Emails', '✉️', 'The email of a connected mailbox, a thread at a time: each email a post that answers the one before it.'],
+  // messaging apps (Shervin, 9 December): the numbers of an account, and what is said through them
+  ['PhoneNumbers', 'Phone Numbers', '☎️', 'The phone numbers a messaging account holds. Read brings them in. Read and write also lets you switch a number over, so that it is answered on Mench, and back.'],
+  ['PMSTexts', 'Texts & Calls', '💬', 'The texts and calls of a phone account, a thread for each person a number talks with. Read and write also sends: a text or a call from Messages.'],
+  ['PMSWhatsApp', 'WhatsApp Chats', '🟢', 'What people write to a WhatsApp business number, a thread for each person, from the moment the number is answered on Mench. Read and write also answers: from Messages, and by its AI assistant.']];
 // What each PMS asks for when it is connected (Shervin, 8 December: "allow a user to connect all of the PMSs, and for each
 // PMS, ask the appropriate questions to collect the credentials"). The questions are a few users under @PMSCredentials
 // that the PMSs share. A PMS lists the ones it asks for under itself, in the order they are asked, and the value of that

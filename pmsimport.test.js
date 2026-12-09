@@ -190,8 +190,10 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
   });
 
   await test('what comes in as a post: the kinds, and words that name nobody', () => {
-    assert.deepStrictEqual(Object.keys(M.KINDS).filter(k => M.KINDS[k].as === 'post').sort(), ['Conversations', 'GuestReviews', 'PMSEmails', 'PMSTasks', 'SavedReplies']);
+    assert.deepStrictEqual(Object.keys(M.KINDS).filter(k => M.KINDS[k].as === 'post').sort(), ['Conversations', 'GuestReviews', 'PMSEmails', 'PMSTasks', 'PMSTexts', 'PMSWhatsApp', 'SavedReplies']);
     assert.ok(M.KINDS.PMSTasks.task && M.KINDS.SavedReplies.names.includes('skill'));
+    // the threads of a messaging connection name the number they run through, which is written before them
+    for (const k of ['PMSTexts', 'PMSWhatsApp']) { assert.ok(M.KINDS[k].thread && M.KINDS[k].rel.PhoneNumbers && M.keysOf(k).includes('ViaNumber'), k); assert.ok(M.ORDER.indexOf(k) > M.ORDER.indexOf('PhoneNumbers'), k + ' after the numbers'); }
     for (const k of ['Conversations', 'GuestReviews', 'SavedReplies']) { assert.ok(M.keysOf(k).includes('RecordPrint'), k); assert.ok(M.ORDER.indexOf(k) > M.ORDER.indexOf('Reservations'), k + ' after what it names'); }
     // an @ or a # a guest typed is kept and can no longer be read as a name: nothing the post grammar takes for a reference is left
     const REF = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9])/;

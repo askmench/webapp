@@ -14,7 +14,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.deepStrictEqual(users[0].under, [['PMSImporter', 20]]);
     assert.strictEqual(users[0].handle, 'ConnectorGroups');
     assert.deepStrictEqual(place[0], ['ConnectorGroups', 'PMSApps', 1]);
-    assert.deepStrictEqual(users.filter(u => u.under[0][0] === 'ConnectorGroups').map(u => [u.handle, u.under[0][1]]), [['EmailApps', 2], ['FinanceApps', 3]]);
+    assert.deepStrictEqual(users.filter(u => u.under[0][0] === 'ConnectorGroups').map(u => [u.handle, u.under[0][1]]), [['EmailApps', 2], ['FinanceApps', 3], ['MessagingApps', 4]]);      // messaging apps are the fourth group (Shervin, 9 December)
     assert.deepStrictEqual(users.filter(u => u.under[0][0] === 'ConnectorPermissions').map(u => [u.handle, u.name, u.under[0][1]]), [['ConnectorNone', 'None', 1], ['ConnectorRead', 'Read', 2], ['ConnectorReadWrite', 'Read and write', 3]]);      // what a connection may do with a kind (Shervin, 9 December)
     assert.deepStrictEqual(users.find(u => u.handle === 'ConnectorPermissions').under, [['PMSImporter', 21]]);
   });
@@ -47,13 +47,14 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.ok(place.some(p => p[0] === 'FinanceApps' && p[1] === 43026 && p[2] === 2));
     // and when every app is held, nothing but the lists is asked for
     const all = await connectors.spec(async () => 7);
-    assert.deepStrictEqual(all.users.map(u => u.handle), ['ConnectorGroups', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'EmailApps', 'FinanceApps']);
+    assert.deepStrictEqual(all.users.map(u => u.handle), ['ConnectorGroups', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'EmailApps', 'FinanceApps', 'MessagingApps']);
   });
 
   await test('what an app asks for is a field the PMSs share, with the question in the app\'s own words', async () => {
-    const { place } = await connectors.spec(), fields = new Set(['clientid', 'clientsecret', ...registry.PMS_FIELDS.map(f => f[0].toLowerCase())]);
+    const { place } = await connectors.spec(), fields = new Set(['clientid', 'clientsecret', ...registry.PMS_FIELDS.map(f => f[0].toLowerCase()), ...connectors.FIELDS.map(f => f[0].toLowerCase())]);
     const asks = place.filter(p => Object.keys(connectors.ASKS).includes(p[0]));
-    assert.deepStrictEqual(asks.map(p => [p[0], p[1], p[2]]), [['PriceLabs', 'PMSAPIKey', 1], ['GoogleWorkspace', 'ClientID', 1], ['GoogleWorkspace', 'ClientSecret', 2]]);      // a mailbox of a company's own Google Workspace connects (gmail.js)
+    assert.deepStrictEqual(asks.map(p => [p[0], p[1], p[2]]), [['PriceLabs', 'PMSAPIKey', 1], ['GoogleWorkspace', 'ClientID', 1], ['GoogleWorkspace', 'ClientSecret', 2],      // a mailbox of a company's own Google Workspace connects (gmail.js)
+      ['twilio', 'TwilioAccountSID', 1], ['twilio', 'TwilioAuthToken', 2], ['WhatsApp', 'PMSAccountID', 1], ['WhatsApp', 'PMSPersonalToken', 2], ['WhatsApp', 'PMSAPISecret', 3]]);      // the messaging apps (twilio.js, whatsapp.js)
     for (const [, field, , says] of asks) { assert.ok(fields.has(field.toLowerCase()), field); assert.ok(/^[^\n]+\n[^\n]+$/.test(says), 'a question, then where its answer is found'); }
     // an app held under another handle is asked through its id
     const held = await connectors.spec(async h => h === 'PriceLabs' ? 99 : 0);
@@ -66,6 +67,18 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     // an app that cannot be connected yet says so, since the page shows these words when it is chosen
     const asked = new Set(Object.keys(connectors.ASKS));
     for (const [handle, , , bio] of Object.values(connectors.APPS).flat()) if (!asked.has(handle)) assert.ok(/Not connectable yet/.test(bio), handle + ' says it cannot be connected yet');
+  });
+
+  await test('the messaging apps: Twilio then WhatsApp, each one the ledger held already and placed as it is, with the fields Twilio asks listed among the credentials', async () => {
+    const fresh = await connectors.spec(), under = fresh.users.filter(u => u.under[0][0] === 'MessagingApps').sort((a, b) => a.under[0][1] - b.under[0][1]).map(u => u.handle);
+    assert.deepStrictEqual(under, ['twilio', 'WhatsApp']);
+    const held = await connectors.spec(async h => ({ twilio: 42935, whatsapp: 20382 })[h.toLowerCase()] || 0);
+    assert.ok(!held.users.some(u => /^(twilio|whatsapp)$/i.test(u.handle)), 'neither is written again');
+    assert.ok(held.place.some(p => p[0] === 'MessagingApps' && p[1] === 42935 && p[2] === 1) && held.place.some(p => p[0] === 'MessagingApps' && p[1] === 20382 && p[2] === 2));
+    assert.ok(held.place.some(p => p[0] === 42935 && p[1] === 'TwilioAccountSID' && p[2] === 1) && held.place.some(p => p[0] === 20382 && p[1] === 'PMSAPISecret' && p[2] === 3), 'asked through the ids of the users the ledger holds');
+    for (const [field, n] of connectors.FIELDS) assert.ok(held.place.some(p => p[0] === 'PMSCredentials' && p[1] === field && p[2] === n), field + ' is listed among the credentials');
+    // the account's number is typed in the open and its token is not: by the ending of the handle each field was born with (pms.js)
+    assert.ok(/(id|username|domain|scope)$/.test('twilioaccountsid') && !/(id|username|domain|scope)$/.test('twilioauthtoken'));
   });
 
   console.log(process.exitCode ? 'connectors: some tests failed' : 'connectors: ' + passed + ' tests passed');

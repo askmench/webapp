@@ -246,18 +246,87 @@
     document.title = r.title + ' | ' + W('Messages');
     const key = 'in:' + r.tag;
     if (chatState.key !== key) { chatState.key = key; chatState.bottom = true; chatState.files = []; chatState.reply = null; }
+    // a thread of texts, calls or chat messages is answered from here, through the number it runs through (Shervin, 9 December)
+    const a = r.kind === 'PMSTexts' || r.kind === 'PMSWhatsApp' ? await get('/api/msg/thread?thread=' + encodeURIComponent(r.tag)).catch(() => null) : null, can = (a && a.ok && a.can) || {};
+    if (inDraft.key !== key) { inDraft.key = key; inDraft.text = ''; }
     ready = () => { if (chatState.bottom) window.scrollTo(0, document.documentElement.scrollHeight); };
     // (a message here is not reported as seen, as one of a chat is: nobody waits for a receipt, and every one would be a chain)
     const msg = m => '<li class="msg' + (m.way === 'out' ? ' own' : m.way === 'note' ? ' note' : '') + '" data-inmid="' + esc(m.tag) + '"><div class="bubble"><b class="msgby">' + (m.by ? '<a href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + esc(m.who || m.by.name) + '</a>' : esc(m.who || r.source.name)) + '</b>'
       + '<p class="intext">' + esc(m.text) + '</p><a class="msgwhen" href="/' + esc(m.tag) + '" title="' + esc(m.time ? new Date(m.time).toLocaleString() : '') + '">' + esc(m.via ? m.via + ' · ' : '') + (m.time ? ago(m.time) : '') + '</a></div></li>';
     return '<div class="chathead inhead">' + back + '<a class="chatav insrc" href="/@' + esc(r.source.handle) + '" data-glance="@' + esc(r.source.handle) + '">' + coverIcon(r.source.cover, 'comment') + '</a><div><b>' + esc(r.title) + '</b><small class="dim">' + esc(r.source.name) + ' · ' + (r.count === 1 ? Hx('Say1Message5257', "1 message") : Hx('SayMessages9zej', "{} messages", n(r.count))) + '</small></div>'
       + inDoneBtn(r.tag, r.done) + '</div>'
-      + (r.about.length ? '<p class="inabout">' + r.about.map(a => '<a class="pmschip" href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + coverIcon(a.cover, 'cube') + esc(a.name) + '</a>').join('') + '</p>' : '')
+      + (r.about.length || (a && a.member) ? '<p class="inabout">' + r.about.map(a => '<a class="pmschip" href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + coverIcon(a.cover, 'cube') + esc(a.name) + '</a>').join('')
+        // whoever wrote in from a number a member of Mench signs in with: said here, looked up now and kept nowhere
+        + (a && a.member ? '<a class="pmschip" href="/@' + esc(a.member.handle) + '" data-glance="@' + esc(a.member.handle) + '">' + coverIcon(a.member.cover, 'user') + Hx('SayOnMench55dy', "On Mench: {}", '<b>' + esc(a.member.name) + '</b>') + '</a>' : '') + '</p>' : '')
       + (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '?before=' + esc(r.older) + '">' + Hx('SayEarlierMessages', "Earlier messages") + '</a></p>' : '')
       + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '">' + Hx('SayTheLatestMessages', "The latest messages") + '</a></p>' : '')
       + (r.messages.length ? '<ol class="msgs">' + r.messages.map(msg).join('') + '</ol>' : '<p class="dim chatfirst">' + Hx('SayNothingHasBeenSaidInItYet59wn', "Nothing has been said in it yet.") + '</p>')
-      + '<div class="inreply"><p class="dim">' + icon('lock') + ' ' + Hx('SaySealedReadByWhoeverMadeThisConnectionAndTheM8r8t', "Sealed: read by whoever made this connection and the members of its company. It is answered where it came from for now: answering from here is not built yet.") + '</p>' + inDoneBtn(r.tag, r.done) + '</div>';
+      + (can.text ? '<form class="insend" data-insend="' + esc(r.tag) + '"><textarea class="field" name="text" rows="2" maxlength="' + esc(a.most || 1600) + '" placeholder="' + (r.kind === 'PMSWhatsApp' ? Hx('SayWriteAWhatsAppMessage2249', "Write a WhatsApp message") : Hx('SayWriteAText', "Write a text")) + '" aria-label="' + Hx('SayYourAnswer', "Your answer") + '" required>' + esc(inDraft.text) + '</textarea>'
+          + '<div class="insendrow"><span class="dim">' + icon('lock') + ' ' + Hx('SaySentThroughAndWrittenHereAsYourPostSealed71cd', "Sent through {} and written here as your post, sealed.", '<b>' + esc(a.through || r.source.name) + '</b>') + (a.assistant ? ' ' + icon('robot') + ' ' + Hx('SayAnAIAssistantAnswersThisNumberToo253o', "An AI assistant answers this number too.") : '') + '</span>'
+          + (can.call ? '<button type="button" class="btn small line" data-incall="' + esc(r.tag) + '" data-with="' + esc(a.with || '') + '">' + pic('PMSCall', 'microphone') + '<span>' + esc(W('PMSCall')) + '</span></button>' : '')
+          + '<button type="submit" class="btn small">' + pic('PMSSendMessage', 'arrow-right') + '<span>' + esc(W('PMSSendMessage')) + '</span></button></div></form>'
+        : '<div class="inreply"><p class="dim">' + icon('lock') + ' ' + (a ? Hx('SaySealedReadByWhoeverMadeThisConnectionAndTheM013p', "Sealed: read by whoever made this connection and the members of its company.") + (a.why ? ' ' + esc(a.why) + '.' : '') : Hx('SaySealedReadByWhoeverMadeThisConnectionAndTheM8r8t', "Sealed: read by whoever made this connection and the members of its company. It is answered where it came from for now: answering from here is not built yet.")) + '</p>' + inDoneBtn(r.tag, r.done) + '</div>');
   }
+  // what is being written in answer to a thread, kept while the page is open: drawing the page again does not lose it
+  const inDraft = { key: '', text: '' };
+  document.addEventListener('input', e => { const box = e.target; if (box && box.matches && box.matches('form[data-insend] textarea')) inDraft.text = box.value; });
+  document.addEventListener('keydown', e => { const box = e.target; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && box && box.matches && box.matches('form[data-insend] textarea')) { e.preventDefault(); box.form.requestSubmit(); } });
+  document.addEventListener('submit', async e => {
+    const f = e.target; if (!f.matches) return;
+    if (f.matches('form[data-insend]')) {                    // an answer: sent through the thread's own number, then the thread is read again
+      e.preventDefault();
+      const btn = f.querySelector('button[type=submit]'), text = f.text.value.trim(); if (btn.disabled || !text) return;
+      btn.disabled = true;
+      const r = await post('/api/msg/send', { thread: f.dataset.insend, text }).catch(() => null);
+      btn.disabled = false;
+      if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+      inDraft.text = ''; f.text.value = ''; chatState.bottom = true; if (document.activeElement) document.activeElement.blur();
+      return render();
+    }
+    if (f.matches('form[data-innew]')) {                     // a new text: through one of the numbers of a phone connection
+      e.preventDefault();
+      const btn = f.querySelector('button[type=submit]'); if (btn.disabled) return;
+      const cut = f.from.value.indexOf(' '), to = f.to.value.trim(), text = f.text.value.trim();
+      if (!to || !text) return sayIn(f, Tx('SayFillInEveryField', "Fill in every field"));
+      sayIn(f, ''); btn.disabled = true;
+      const r = await post('/api/msg/send', { connection: f.from.value.slice(0, cut), from: f.from.value.slice(cut + 1), to, text }).catch(() => null);
+      btn.disabled = false;
+      if (!r || !r.ok) return sayIn(f, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+      $('dlg').close(); toast(Tx('SaySent', "Sent"));
+      return r.thread ? go(chatHref('in:' + r.thread)) : render();
+    }
+    if (f.matches('form[data-incallform]')) {                // a call: the member's own phone rings first, then theirs
+      e.preventDefault();
+      const btn = f.querySelector('button[type=submit]'), my = f.my.value.trim(); if (btn.disabled) return;
+      if (!my) return sayIn(f, Tx('SayEnterYourOwnPhoneNumber', "Enter your own phone number"));
+      sayIn(f, ''); btn.disabled = true;
+      const r = await post('/api/msg/call', { thread: f.dataset.incallform, my }).catch(() => null);
+      btn.disabled = false;
+      if (!r || !r.ok) return sayIn(f, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+      try { localStorage.setItem('menchMyPhone', my); } catch (err) { /* asked for again next time */ }
+      $('dlg').close(); toast(Tx('SayYourPhoneRingsFirstAnswerItAndTheCallGoesOnT8tvc', "Your phone rings first. Answer it, and the call goes on to them"));
+    }
+  });
+  document.addEventListener('click', async e => {
+    const ring = e.target.closest('[data-incall]'), fresh = e.target.closest('[data-innewtext]');
+    if (ring) {
+      let mine = ''; try { mine = localStorage.getItem('menchMyPhone') || ''; } catch (err) { mine = ''; }
+      return dialog(W('PMSCall') + (ring.dataset.with ? ' ' + ring.dataset.with : ''), pic('PMSCall', 'microphone'), '<p class="hint">' + esc((word('PMSCall') || {}).about || '') + '</p>'
+        + fl('incallmy', Tx('SayYourOwnPhoneNumber', "Your own phone number"), '<input class="field" id="incallmy" name="my" type="tel" inputmode="tel" autocomplete="tel" placeholder="+1 604 555 0123" value="' + esc(mine) + '" required>', Hx('SayWithItsCountryCodeItIsKeptInThisBrowserAlone8gmw', "With its country code. It is kept in this browser alone, and never shown to them."))
+        + dlgEnd(W('PMSCall')), { incallform: ring.dataset.incall });
+    }
+    if (fresh) {
+      if (fresh.disabled) return; fresh.disabled = true;
+      const r = await get('/api/msg/froms').catch(() => null), srcs = (r && r.sources) || [];
+      fresh.disabled = false;
+      if (!srcs.length) return toast(Tx('SayNoneOfYourPhoneConnectionsMaySendATextYetInC8oxb', "None of your phone connections may send a text yet. In Connectors, give one Read and write for {}", W('PMSTexts')));
+      return dialog(W('PMSNewThread'), pic('PMSNewThread', 'comment'), '<p class="hint">' + esc((word('PMSNewThread') || {}).about || '') + '</p>'
+        + fl('intfrom', Tx('SayFrom', "From"), '<select class="field" id="intfrom" name="from">' + srcs.map(x => x.numbers.map(nu => '<option value="' + esc(x.connection + ' ' + nu.number) + '">' + esc(nu.number + (nu.name && nu.name !== nu.number ? ' · ' + nu.name : '') + ' · ' + x.name) + '</option>').join('')).join('') + '</select>')
+        + fl('intto', Tx('SayTo', "To"), '<input class="field" id="intto" name="to" type="tel" inputmode="tel" autocomplete="off" placeholder="+1 604 555 0123" required>', Hx('SayAPhoneNumberWithItsCountryCode0bey', "A phone number, with its country code."))
+        + fl('inttext', Tx('SayText', "Text"), '<textarea class="field" id="inttext" name="text" rows="4" maxlength="1600" required></textarea>')
+        + dlgEnd(W('PMSSendMessage')), { innew: '1' });
+    }
+  });
   // which source, pending or done, a conversation marked, an older page asked for
   document.addEventListener('change', e => { const pick = e.target; if (!pick.matches || !pick.matches('select[data-insrc]')) return; chatState.source = pick.value; chatState.requests = false; inboxKeep(); pick.blur(); render(); });      // (left, so the list goes on following the ledger: a page is not drawn again under a box somebody is in)
   document.addEventListener('click', async e => {
@@ -4742,7 +4811,7 @@
       // what the member's connections brought in is asked for too (Shervin, 9 December): one inbox for every source
       const src = chatState.source && chatState.source !== 'dm' ? chatState.source : '';
       const [list, box, main] = await Promise.all([get('/api/messages'), get('/api/inbox?source=' + encodeURIComponent(src) + '&state=' + (chatState.done ? 'done' : '')).catch(() => null), key ? (/^ai:/i.test(key) ? aiThreadPage(key.slice(3)) : /^in:/i.test(key) ? inThreadPage(key.slice(3)) : chatPage(key)) : Promise.resolve('')]);
-      return appHead('Messages', '<button type="button" class="btn small" data-chatnew>New message</button>')
+      return appHead('Messages', (box && (box.sources || []).some(x => x.lines === 'twilio') ? '<button type="button" class="btn small line" data-innewtext>' + pic('PMSNewThread', 'comment') + '<span>' + esc(W('PMSNewThread')) + '</span></button>' : '') + '<button type="button" class="btn small" data-chatnew>New message</button>')
         + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"' + sideStyle('messages') + '>' + sideGrip('messages') + '<nav class="mside" aria-label="' + Hx('SayYourConversations', "Your conversations") + '">' + fold2Btn('messages') + chatList(list, at, box) + '</nav><section class="mmain">'
         + (main || '<div class="mnone">' + icon('comment') + '<b>' + Hx('SayYourConversations', "Your conversations") + '</b><span class="dim">' + icon('lock') + ' ' + Hx('SayAMessageIsAPostLimitedWithToThePeopleInItsCh1ql8', "A message is a post limited with {} to the people in its chat, and sealed: only they can read it. A conversation with an AI holds everything you asked it and everything it answered you.", '<code>;@</code>') + '</span></div>') + '</section></div>';
     },
@@ -5051,7 +5120,7 @@
   const pmsPermPick = (k, perm, attrs) => '<select class="field pmsps" ' + attrs + ' aria-label="' + esc(k.name) + '">'
     + [['none', 'ConnectorNone'], ['read', 'ConnectorRead'], ...(k.sends ? [['write', 'ConnectorReadWrite']] : [])].map(([v, h]) => '<option value="' + v + '"' + (v === perm ? ' selected' : '') + '>' + esc(W(h)) + '</option>').join('') + '</select>';
   const pmsEveryWords = m => m % 60 ? Hx('SayEveryMinutes3667', "every {} minutes", n(m)) : m === 60 ? Hx('SayEveryHour29og', "every hour") : Hx('SayEveryHours5bdh', "every {} hours", n(m / 60));
-  const pmsPace = (k, on) => k.calls && on ? Hx('SayTheMomentItChangesAndChecked09gq', "The moment it changes, and checked {}", pmsEveryWords(k.every)) : Hx('SayChecked67ue', "Checked {}", pmsEveryWords(k.every));
+  const pmsPace = (k, on) => k.arrives ? Hx('SayWrittenAsItArrivesOnceItsNumberIsAnsweredOnM0rxz', "Written as it arrives, once its number is answered on Mench") : k.calls && on ? Hx('SayTheMomentItChangesAndChecked09gq', "The moment it changes, and checked {}", pmsEveryWords(k.every)) : Hx('SayChecked67ue', "Checked {}", pmsEveryWords(k.every));
   const pmsElements = c => !c.elements || !c.elements.length ? '' : '<div class="pmsel" data-pmsperms="' + esc(c.handle) + '"><p class="pmselh"><b>' + Hx('SayWhatItSyncs', "What it syncs") + '</b><span class="dim">' + Hx('SayChooseForEachWhatMenchMayDoItIsKeptInStepByI3fve', "Choose for each what Mench may do. It is kept in step by itself: how often is not a setting.") + '</span></p>'
     + c.elements.map(k => '<div class="pmselr' + (k.perm === 'none' ? ' off' : '') + '"><span class="pmseli">' + coverIcon(k.cover, 'cube') + '</span><span class="pmseln"><b>' + esc(k.name) + '</b><small>'
       + (k.perm === 'none' ? Hx('SayNotSynced', "Not synced") : pmsPace(k, c.calls && c.calls.on))
@@ -5072,6 +5141,7 @@
       + (!c.reads ? '<p class="pmsrun">' + icon('lock') + ' <span>' + Hx('SayItsCredentialsAreSealedOnTheLedgerTheyWereNo6ypb', "Its credentials are sealed on the ledger. They were not tried with {}: Mench cannot read from it yet, so nothing is previewed or imported until its importer is built.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS")))) + '</span></p>'
         : pmsElements(c)
         + (c.changes && (c.changes.waiting || c.changes.refused) ? '<p class="pmsev"><span>' + pic('PMSChanges', 'right-left') + ' ' + Hx('SayChangedHereWaitingToBeSentNotTaken0565', "Changed here: {} waiting to be sent, {} not taken.", String(c.changes.waiting), String(c.changes.refused)) + '</span></p>' : '')
+        + (c.lines ? pmsLines(c) : '')
         // an app signed in to at its maker: when its maker stops taking the sign-in, it is signed in to again from here
         + (c.signs && !c.signin ? '<p class="pmsev">' + icon('right-to-bracket') + '<span class="dim">' + Hx('SaySignedInAtAs92dr', "Signed in at {} as {}.", esc(c.pms ? c.pms.name : ''), esc(c.account || '')) + ' <button type="button" class="u" data-pmssignin="' + h + '">' + Hx('SaySignInAgain', "Sign in again") + '</button></span></p>' : '')
         // what is being brought in for the first time is shown as it goes; a reading the clock started is not
@@ -5165,11 +5235,96 @@
   // member; and what was changed on Mench that the PMS has not taken yet.
   const pmsBoth = c => !c.updates || (!c.calls && !c.changes) ? '' : '<p class="pmsev">'
     + (c.calls ? pic('PMSWebhook', 'lightbulb') + '<b>' + esc(W('PMSWebhook')) + '</b><span class="dim">'
-      + (c.calls.asks ? (!c.calls.on ? Hx('SayOffNewMailComesWhenYouPress8up9', "Off: new mail comes when you press {}.", esc(W('PMSUpdate'))) : c.calls.last ? Hx('SayOnAskedForNewMailEveryMinuteTheLastTimeThrea2pvo', "On: asked for new mail every minute, the last time {}. {} threads with new mail since the server started.", pmsAgo(c.calls.last), String(c.calls.read)) : Hx('SayOnAskedForNewMailEveryMinute7amm', "On: asked for new mail every minute."))
+      + (c.calls.asks && c.lines ? (!c.calls.on ? Hx('SayOffNewTextsAndCallsComeWhenYouPress6vch', "Off: new texts and calls come when you press {}.", esc(W('PMSUpdate'))) : c.calls.last ? Hx('SayOnAskedForNewTextsAndCallsEveryMinuteTheLast0g2g', "On: asked for new texts and calls every minute, the last time {}. {} threads with something new since the server started.", pmsAgo(c.calls.last), String(c.calls.read)) : Hx('SayOnAskedForNewTextsAndCallsEveryMinute4r6f', "On: asked for new texts and calls every minute."))
+        : c.calls.asks ? (!c.calls.on ? Hx('SayOffNewMailComesWhenYouPress8up9', "Off: new mail comes when you press {}.", esc(W('PMSUpdate'))) : c.calls.last ? Hx('SayOnAskedForNewMailEveryMinuteTheLastTimeThrea2pvo', "On: asked for new mail every minute, the last time {}. {} threads with new mail since the server started.", pmsAgo(c.calls.last), String(c.calls.read)) : Hx('SayOnAskedForNewMailEveryMinute7amm', "On: asked for new mail every minute."))
         : !c.calls.on ? Hx('SayOffChangesComeWithItsLoopOrWhenYouPress6rot', "Off: changes come with its loop, or when you press {}.", esc(W('PMSUpdate')))
         : c.calls.last ? Hx('SayCallsSinceTheServerStartedTheLast2ob2', "{} calls since the server started, the last {}.", String(c.calls.count), pmsAgo(c.calls.last))
         : Hx('SayOnCallsTheMomentSomethingChangesThere1y6n', "On: {} calls the moment something changes there.", esc(c.pms ? c.pms.name : ''))) + '</span>' : '')
     + (c.changes && (c.changes.waiting || c.changes.refused) ? '<span>' + pic('PMSChanges', 'right-left') + ' ' + Hx('SayChangedHereWaitingToBeSentNotTaken0565', "Changed here: {} waiting to be sent, {} not taken.", String(c.changes.waiting), String(c.changes.refused)) + '</span>' : '') + '</p>';
+  // The numbers of a messaging connection (Shervin, 9 December): each as its service holds it now, where what it receives
+  // goes, and what of it is answered on Mench. Asked for when its member opens them, since that asks the service itself,
+  // and kept while the page is open. Nothing at the service changes before a switch here is pressed and confirmed.
+  const pmsNums = new Map();
+  const pmsSwitch = (c, nu, what, x, label, note, may = true) => !x || !x.can ? '' : '<label class="pmsnsw' + (!may && !x.on ? ' off' : '') + '"><input type="checkbox" data-pmsline="' + esc(c.handle) + '" data-number="' + esc(nu.number) + '" data-what="' + what + '" data-goes="' + esc(x.goes || '') + '"' + (x.on ? ' checked' : '') + (!may && !x.on ? ' disabled' : '') + '><span>' + label + '</span>' + (note ? '<small class="dim">' + note + '</small>' : '') + '</label>';
+  const pmsLines = c => {
+    const r = pmsNums.get(c.handle.toLowerCase()), h = esc(c.handle);
+    const head = '<p class="pmsev">' + pic('PMSLines', 'comment') + '<b>' + esc(W('PMSLines')) + '</b><span class="dim">' + (r ? (r.numbers.length === 1 ? Hx('Say1Number5b74', "1 number") : Hx('SayNumbers3wde', "{} numbers", n(r.numbers.length))) : esc((word('PMSLines') || {}).about || '').split('. ')[0] + '.') + '</span>'
+      + '<button type="button" class="u" data-pmsnums="' + h + '">' + (r ? Hx('SayReadAgain', "Read again") : Hx('SayShowItsNumbers', "Show its numbers")) + '</button></p>';
+    if (!r) return '<div class="pmsnum">' + head + '</div>';
+    const wa = r.app === 'whatsapp', may = r.may || {}, sw = !!may.switch && !!may.read;
+    return '<div class="pmsnum">' + head
+      // what its member gave it decides: its numbers at read and write to switch one over, its texts or chats at read for what arrives to be written, at read and write to send
+      + (!may.switch ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayToSwitchANumberOverGiveReadAndWriteAboveThat8hwp', "To switch a number over, give {} Read and write above: that is what lets Mench change where a number answers.", '<b>' + esc(W('PhoneNumbers')) + '</b>') + '</p>'
+        : !may.read ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayGiveReadAboveFirstWhatANumberReceivesWouldNo5egd', "Give {} Read above first: what a number receives would not be written here otherwise.", '<b>' + esc(r.kind || '') + '</b>') + '</p>' : '')
+      + (wa && r.subscribed === false ? '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + Hx('SayMetaDoesNotCallYourAppForThisWhatsAppAccount835a', "Meta does not call your app{} for this WhatsApp account yet. In Meta for Developers, subscribe the app to this account with the messages field switched on. Until then nothing a number receives is passed on.", r.metaApp ? ' (' + esc(r.metaApp) + ')' : '') + '</span></p>' : '')
+      + (r.numbers.length ? '<ul class="pmsnl">' + r.numbers.map(nu => '<li><span class="pmsnn"><b>' + esc(nu.number) + '</b>' + (nu.name && nu.name !== nu.number ? '<small class="dim">' + esc(nu.name) + '</small>' : '') + (wa && (nu.quality || nu.status) ? '<small class="dim">' + esc([nu.status, nu.quality ? Tx('SayQuality81qh', "quality {}", nu.quality) : ''].filter(Boolean).join(' · ')) + '</small>' : '') + '</span>'
+          + (wa ? pmsSwitch(c, nu, 'chats', nu.chats, Hx('SayAnsweredOnMench05cy', "Answered on Mench"), nu.chats.on ? Hx('SayItsMessagesComeHereAsTheyArrive6o7w', "its messages come here as they arrive") : nu.chats.goes ? Hx('SayItsMessagesNowGoTo0j64', "its messages now go to {}", '<b>' + esc(nu.chats.goes) + '</b>') : '', sw)
+              + pmsSwitch(c, nu, 'assistant', { can: true, on: nu.assistant.on }, pic('PMSAssistant', 'robot') + esc(W('PMSAssistant')), nu.assistant.on ? Hx('SayAnswersWith49le', "answers with {}", '<b>@' + esc(nu.assistant.app) + '</b>') + ' <button type="button" class="u" data-pmsaiset="' + h + '" data-number="' + esc(nu.number) + '">' + Hx('SayChange', "Change") + '</button>' : '', !!may.send)
+            : pmsSwitch(c, nu, 'texts', nu.texts, Hx('SayTextsAnsweredOnMench632r', "Texts answered on Mench"), nu.texts.on ? Hx('SayTheyComeHereTheMomentTheyArrive7bt6', "they come here the moment they arrive") : nu.texts.goes ? Hx('SayTheyNowGoTo0jty', "they now go to {}", '<b>' + esc(nu.texts.goes) + '</b>') : Hx('SayTheyAnswerNowhereYet5v55', "they answer nowhere yet"), sw)
+              + pmsSwitch(c, nu, 'calls', nu.calls, Hx('SayCallsAnsweredOnMench3jt9', "Calls answered on Mench"), nu.calls.on ? Hx('SayPassedOnTo1zf6', "passed on to {}", '<b>' + esc(nu.calls.to) + '</b>') : nu.calls.goes ? Hx('SayTheyNowGoTo0jty', "they now go to {}", '<b>' + esc(nu.calls.goes) + '</b>') : Hx('SayTheyAnswerNowhereYet5v55', "they answer nowhere yet"), sw))
+          + '</li>').join('') + '</ul>' : '<p class="hint">' + Hx('SayThisAccountHoldsNoNumber8hp9', "This account holds no number.") + '</p>')
+      + (!wa ? '<p class="hint">' + Hx('SayTextsAndCallsAreReadFromTwilioWhetherANumber0db8', "Texts and calls are read from Twilio whether a number is answered here or not: they follow within a minute. Answering a number on Mench brings them the moment they arrive, and lets it pass calls on to a phone.") + '</p>' : '') + '</div>';
+  };
+  async function pmsReadNums(handle, quiet) {
+    const r = await get('/api/msg/lines?connection=' + encodeURIComponent(handle)).catch(() => null);
+    if (!r || !r.ok) { if (!quiet) toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return false; }
+    pmsNums.set(handle.toLowerCase(), r); return true;
+  }
+  const pmsLineOf = (handle, number) => ((pmsNums.get(handle.toLowerCase()) || {}).numbers || []).find(x => x.number === number) || null;
+  async function pmsLineSet(body, done) {
+    const r = await post('/api/msg/line', body).catch(() => null);
+    if (!r || !r.ok) return (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again");
+    toast(done); await pmsReadNums(body.connection, true); render();
+    return '';
+  }
+  // the window that sets what the assistant of a number is there for, and which of the member's AI apps answers
+  function pmsAiOpen(handle, number) {
+    const r = pmsNums.get(handle.toLowerCase()) || {}, nu = pmsLineOf(handle, number), apps = r.assistants || [];
+    if (!nu) return;
+    if (!apps.length) return toast(Tx('SayConnectAnAIAppWithYourOwnKeyFirstUnderTheAss0ri4', "Connect an AI app with your own key first, under {}: the assistant answers with it", W('AIApps')));
+    dialog(W('PMSAssistant') + ': ' + number, pic('PMSAssistant', 'robot'), '<p class="hint">' + esc((word('PMSAssistant') || {}).about || '') + '</p>'
+      + fl('pmsaiapp', Tx('SayAnsweredBy', "Answered by"), '<select class="field" id="pmsaiapp" name="app">' + apps.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === nu.assistant.app ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>', Hx('SayWithYourOwnKeyForItEveryAnswerIsCountedInYou9ixi', "With your own key for it: every answer is counted in your AI usage."))
+      + fl('pmsaiabout', Tx('SayWhatItIsThereFor', "What it is there for"), '<textarea class="field" id="pmsaiabout" name="about" rows="8" maxlength="4000" required>' + esc(nu.assistant.about || '') + '</textarea>', Hx('SayWhatTheBusinessIsWhatTheAssistantMayAnswerAn79am', "What the business is, what the assistant may answer, and when a person takes over. It answers for the business alone: WhatsApp does not allow a general-purpose AI."))
+      + dlgEnd(W('Save')), { pmsaiform: handle, number });
+  }
+  document.addEventListener('submit', async e => {
+    const f = e.target; if (!f.matches || !(f.matches('form[data-pmsaiform]') || f.matches('form[data-pmscallsto]'))) return;
+    e.preventDefault();
+    const btn = f.querySelector('button[type=submit]'); if (btn.disabled) return;
+    sayIn(f, ''); btn.disabled = true;
+    const bad = f.matches('form[data-pmsaiform]')
+      ? await pmsLineSet({ connection: f.dataset.pmsaiform, number: f.dataset.number, what: 'assistant', on: true, app: f.app.value, about: f.about.value }, Tx('SayTheAssistantAnswers3rj9', "The assistant answers {}", f.dataset.number))
+      : await pmsLineSet({ connection: f.dataset.pmscallsto, number: f.dataset.number, what: 'calls', on: true, to: f.to.value.trim(), confirmed: true }, Tx('SayCallsToAreAnsweredOnMench00am', "Calls to {} are answered on Mench", f.dataset.number));
+    btn.disabled = false;
+    if (bad) return sayIn(f, bad);
+    $('dlg').close();
+  });
+  document.addEventListener('click', async e => {
+    const show = e.target.closest('[data-pmsnums]'), set = e.target.closest('[data-pmsaiset]');
+    if (set) return pmsAiOpen(set.dataset.pmsaiset, set.dataset.number);
+    if (!show || show.disabled) return;
+    show.disabled = true; const ok = await pmsReadNums(show.dataset.pmsnums); show.disabled = false;
+    if (ok) render();
+  });
+  // a switch of one number: asked about first, since it changes where the number answers at its service
+  document.addEventListener('change', async e => {
+    const box = e.target; if (!box.matches || !box.matches('input[data-pmsline]')) return;
+    const on = box.checked, what = box.dataset.what, number = box.dataset.number, h = box.dataset.pmsline, goes = box.dataset.goes || '';
+    box.checked = !on;                                       // it shows what is so: turned once the service has taken the change
+    if (what === 'assistant' && on) return pmsAiOpen(h, number);
+    if (what === 'calls' && on) return dialog(Tx('SayCallsTo798v', "Calls to {}", number), pic('PMSCall', 'microphone'), '<p class="hint">' + (goes ? Hx('SayItsCallsNowGoToTheyStopGoingThereUntilYouSwi19nl', "Its calls now go to {}. They stop going there until you switch this back; what it answered at is kept, and put back then.", '<b>' + esc(goes) + '</b>') + ' ' : '') + Hx('SayACallToThisNumberIsPassedOnToThePhoneYouGive4doq', "A call to this number is passed on to the phone you give here, which sees who is calling. When nobody answers, the caller is told to send a text.") + '</p>'
+      + fl('pmscallto', Tx('SayPassItsCallsOnTo', "Pass its calls on to"), '<input class="field" id="pmscallto" name="to" type="tel" inputmode="tel" autocomplete="tel" placeholder="+1 604 555 0123" required>', Hx('SayAPhoneNumberWithItsCountryCode0bey', "A phone number, with its country code."))
+      + dlgEnd(Tx('SayAnswerOnMench1igd', "Answer on Mench")), { pmscallsto: h, number });
+    const things = what === 'texts' ? Tx('SayTexts5bph', "texts") : what === 'calls' ? Tx('SayCalls42c1', "calls") : Tx('SayMessages9p5q', "messages");
+    const yes = on ? (!goes || await sure(Tx('SayAnswerTheOfOnMench6qsf', "Answer the {} of {} on Mench?", things, number), Tx('SaySwitchOver', "Switch over"), Tx('SayTheyNowGoToThatStopsUntilYouSwitchThisBack47rr', "They now go to {}. That stops until you switch this back.", goes)))
+      : await sure(what === 'assistant' ? Tx('SayStopTheAssistantOf8u4r', "Stop the assistant of {}?", number) : Tx('SayGiveTheOfBack43pn', "Give the {} of {} back?", things, number), what === 'assistant' ? Tx('SayStopIt', "Stop it") : Tx('SaySwitchBack', "Switch back"),
+        what === 'assistant' ? Tx('SayPeopleWhoWriteToItAreAnsweredByAPersonAgain75s6', "People who write to it are answered by a person again.") : what === 'chats' ? Tx('SayItsMessagesGoWhereTheyWentBeforeItWasAnswere3sha', "Its messages go where they went before it was answered on Mench. Its assistant stops.") : Tx('SayTheyGoWhereTheyWentBeforeTheyWereAnsweredOnM3a8c', "They go where they went before they were answered on Mench."));
+    if (!yes) return;
+    box.disabled = true;
+    const bad = await pmsLineSet({ connection: h, number, what, on, confirmed: true }, on ? Tx('SayIsAnsweredOnMench61k1', "{} is answered on Mench", number) : what === 'assistant' ? Tx('SayTheAssistantHasStopped', "The assistant has stopped") : Tx('SayIsSwitchedBack704k', "{} is switched back", number));
+    box.disabled = false;
+    if (bad) toast(bad);
+  });
   const pmsEvery = (c, options) => !c.updates || !options.length ? '' : '<p class="pmsev"><label>' + pic('PMSUpdateSchedule', 'clock') + '<span>' + esc(W('PMSUpdateSchedule')) + '</span><select class="field" data-pmsevery="' + esc(c.handle) + '">'
     + '<option value=""' + (c.every ? '' : ' selected') + '>' + Hx('SayOnlyWhenIAsk1qtf', "Only when I ask") + '</option>' + options.map(o => '<option value="' + esc(o.handle) + '"' + (c.every === o.handle ? ' selected' : '') + '>' + esc(o.name) + '</option>').join('') + '</select></label>'
     + '<span class="dim">' + (c.every ? Hx('SayItUpdatesByItselfWhatChangedInThePMSIsWritte3xhg', "It updates by itself: what changed in the PMS is written, nothing else.") : Hx('SayItIsUpdatedOnlyWhenYouPressOrImportAgain5ule', "It is updated only when you press {} or import again.", (esc(W('PMSUpdate'))))) + (c.checked ? ' ' + Hx('SayLastLookedAt4lk4', "Last looked at {}.", pmsAgo(c.checked)) : '') + '</span></p>';
@@ -5590,7 +5745,7 @@
       + (p.signs ? '<p class="hint pmsret">' + icon('link') + ' <span>' + Hx('SayReturnAddressToListInItsApplicationAuthorize5jmg', "Return address to list in its application (authorized redirect URI): {}", '<code>' + (esc(((pmsSeen && pmsSeen.where) || location.origin) + p.returns)) + '</code>') + '</span></p>' : '')
       + p.asks.map((a, i) => fl('pmsv' + i, a.name, '<input class="field" id="pmsv' + i + '" name="v' + i + '" data-field="' + esc(a.handle) + '" type="' + (a.secret ? 'password' : 'text') + '" maxlength="400" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>', esc(a.about))).join('')
       // a mailbox asks how far back to go (Shervin, 9 December): a day, a week, or a month at the most
-      + (p.back ? '<fieldset class="pmsback"><legend>' + Hx('SayHowFarBackShouldIGo8g2b', "How far back should I go?") + '</legend>' + p.back.map(d => '<label><input type="radio" name="back" value="' + d + '" required><span>' + (d === 1 ? Hx('Say1Day0k2j', "1 day") : d === 7 ? Hx('Say1Week8i14', "1 week") : d === 30 ? Hx('Say1Month20j8', "1 month") : Hx('SayDays8xns', "{} days", esc(d))) + '</span></label>').join('') + '<small>' + Hx('SayMailSinceThenIsBroughtInOnceYouHaveSignedInN0ga1', "Mail since then is brought in once you have signed in. New mail then follows by itself.") + '</small></fieldset>' : '')
+      + (p.back ? '<fieldset class="pmsback"><legend>' + Hx('SayHowFarBackShouldIGo8g2b', "How far back should I go?") + '</legend>' + p.back.map(d => '<label><input type="radio" name="back" value="' + d + '" required><span>' + (d === 1 ? Hx('Say1Day0k2j', "1 day") : d === 7 ? Hx('Say1Week8i14', "1 week") : d === 30 ? Hx('Say1Month20j8', "1 month") : Hx('SayDays8xns', "{} days", esc(d))) + '</span></label>').join('') + '<small>' + (p.lines ? Hx('SayTextsAndCallsSinceThenAreBroughtInWhenItIsCo5pif', "Texts and calls since then are brought in when it is connected. What comes after follows by itself.") : Hx('SayMailSinceThenIsBroughtInOnceYouHaveSignedInN0ga1', "Mail since then is brought in once you have signed in. New mail then follows by itself.")) + '</small></fieldset>' : '')
       + (p.reads && p.kinds && p.kinds.length ? '<fieldset class="pmsel pmself"><legend>' + Hx('SayWhatShouldItSync552j', "What should it sync?") + '</legend><small class="dim">' + Hx('SayChooseForEachWhatMenchMayDoWithItYouCanChang07rq', "Choose for each what Mench may do with it. You can change this at any time. Once connected, it is brought in and kept in step by itself.") + '</small>'
         + p.kinds.map(k => '<label class="pmselr"><span class="pmseli">' + coverIcon(k.cover, 'cube') + '</span><span class="pmseln"><b>' + esc(k.name) + '</b><small>' + esc(k.about || '') + '</small></span>' + pmsPermPick(k, 'read', 'name="perm" data-kind="' + esc(k.handle) + '"') + '</label>').join('') + '</fieldset>' : '')
       + (p.signs ? '<p class="hint">' + icon('lock') + ' ' + Hx('SaySealedAsSoonAsItIsSentYouAreThenTakenToToSig1btf', "Sealed as soon as it is sent. You are then taken to {} to sign in as the mailbox: no password of it is ever seen here, and it is read only, never sent from or changed.", esc(p.name)) + '</p>' : p.reads ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayTriedWithFirstThenSealedWhatYouGaveItToReadI4p3m', "Tried with {} first, then sealed. What you gave it to read is then brought in, and kept in step from there on.", esc(p.name)) + '</p>'

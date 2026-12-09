@@ -1026,7 +1026,30 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     return { ok: true, hashtag: done.hashtag, by: by.handle, existing: false };
   }
 
-  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, wake, planOf, SERVICES };
+  // One answer in a conversation a messaging connection carries on (messaging.js; Shervin, 9 December: an AI assistant
+  // answers a WhatsApp number). Asked of the AI app its member chose, with that member's own key: Mench pays for none.
+  // Nothing is published here: the answer is handed back with the model's own user and the lines that say who asked and
+  // what it took, and whoever sends it writes it as a post of the thread it answers. `app` is the app's handle.
+  //   { text, by: { id, handle, name }, model, app: { handle, name }, lines } or { error }
+  const talked = new Map();                                  // answers an hour for one member's assistant: a loop, or a flood, does not run a key dry
+  async function converse(site, me, { app: name, system, text }) {
+    if (!me || !me.id) return { error: Sx('SayNoMemberToAskFor', "No member to ask for") };
+    const want = String(name || '').replace(/^@/, '').toLowerCase(), connected = await mine(me), app = connected.find(a => a.handle.toLowerCase() === want) || (want ? null : connected[0]);
+    if (!app) return { error: Sx('SayTheAIAppTheAssistantAnswersWithIsNotConnecte7egn', "The AI app the assistant answers with is not connected with its member's own key any more"), gone: true };
+    const h = await held(q, me, app.id);
+    if (!h) return { error: Sx('SayTheAIAppTheAssistantAnswersWithIsNotConnecte7egn', "The AI app the assistant answers with is not connected with its member's own key any more"), gone: true };
+    if (!within(talked, me.id, 400)) return { error: Sx('SayTheAssistantHasAnswered400TimesInTheLastHour62d0', "The assistant has answered 400 times in the last hour: it rests until the hour is over"), rest: true };
+    const model = await latest(me, app, h);
+    let got = null; try { got = await app.service.ask(h.key, model, String(system || ''), [{ text: String(text || '') }]); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
+    if (!got || got.error || !String(got.text || '').trim()) return { error: (got && got.error) || Sx('SaySentBackNothing9ia0', "{} sent back nothing", app.service.who) };
+    const by = await modelUser(site, app, model), f = await fields(), price = await priceOf(f, by.id);
+    const [asker] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [me.id]);
+    const lines = [...(asker ? ['@' + asker.handle + ' ' + ASKED] : []), ...(got.used ? tally(f, { used: got.used, price }, []) : [])];
+    log('[ai] @' + by.handle + ' answered in a conversation of member ' + me.id + "'s assistant" + (got.used ? ': ' + got.used.input + ' tokens in, ' + got.used.output + ' out' : ''));
+    return { text: String(got.text).trim(), by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines };
+  }
+
+  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, SERVICES };
 };
 module.exports.call = call;
 module.exports.drawModel = drawModel;

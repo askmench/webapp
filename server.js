@@ -128,7 +128,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -3164,7 +3164,9 @@ const pms = require('./pms')({ pool, q, pub, seal, keys, freeHandle, admins: ADM
     // a pricing tool: it is read onto the listings a PMS brought in, and makes none of its own (pricelabs.js; Shervin, 9 December)
     // a mailbox of a company's own Google Workspace: read as threads, a post an email (gmail.js; Shervin, 9 December)
     require('./gmail')({ base: standIn('PMS_BASE_GMAIL'), tokenUrl: standIn('PMS_TOKEN_GMAIL'), authUrl: standIn('PMS_AUTH_GMAIL') }),
-    require('./pricelabs')({ base: standIn('PMS_BASE_PRICELABS'), gap: standIn('PMS_GAP_PRICELABS') === undefined ? undefined : Number(standIn('PMS_GAP_PRICELABS')) })] });
+    require('./pricelabs')({ base: standIn('PMS_BASE_PRICELABS'), gap: standIn('PMS_GAP_PRICELABS') === undefined ? undefined : Number(standIn('PMS_GAP_PRICELABS')) }),
+    // messaging apps: the numbers of a phone account and what is said through them, and a business's number on WhatsApp (twilio.js, whatsapp.js; Shervin, 9 December)
+    require('./twilio')({ base: standIn('PMS_BASE_TWILIO') }), require('./whatsapp')({ base: standIn('PMS_BASE_WHATSAPP') })] });
 // The inbox (Shervin, 9 December): every conversation a connection brought in, read in Messages, pending until a person says it is done.
 const inbox = require('./inbox')({ q, pool, pub, seal, keys, engine: pms.engine, pms, log: m => console.log(m), moved: () => { beat.at = 0; } });
 // a conversation is done when a person says so: no post gains a reference to that tag through an API key
@@ -3289,6 +3291,9 @@ const ai = require('./ai')({ pool, q, pub, seal, keys, LIMITS, OPEN, log: m => c
   },
   context: (site, me, text, postId) => aiContext(site, me, text, postId),
   settings: () => quietIds(), openBody: (row, me) => bodyFor(row, me) });      // a member's own connection to an AI app, and its answers
+// Messaging apps (Shervin, 9 December): what is sent through a connected number, the calls its service makes to Mench, which
+// numbers are answered here, and the AI assistant of a WhatsApp number, asked with its member's own key.
+const messaging = require('./messaging')({ q, pool, pub, seal, keys, pms, inbox, ai, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; }, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', wait: Number(standIn('MSG_WAIT_MS')) || undefined, pace: Number(standIn('MSG_PACE')) || undefined });
 for (const id of [...Object.values(social.TYPE), 12700]) HELD.add(id);     // the types those presses write are users the site reads by id, so they stay
 const looked = new Map();                                  // searches and suggestions: 240 a minute from one address
 function mayLook(ip, now = Date.now()) {
@@ -4183,6 +4188,13 @@ http.createServer(async (req, res) => {
         let status = 500; try { status = await pms.hook(url.slice('/api/pms/hook/'.length), req.headers, raw); } catch (e) { console.error('[pms] a call was not taken: ' + quiet(e)); }
         return json(res, status, { ok: status === 200 });
       }
+      if (req.method === 'POST' && url.startsWith('/api/msg/hook/')) {              // a call from a messaging service (Twilio, Meta for WhatsApp): its own address for one connection, signed by the service. Nobody is signed in
+        let raw = ''; try { raw = await readRaw(req); } catch (e) { res.writeHead(e.status || 400, { 'cache-control': 'no-store' }); return res.end(); }
+        const [token, part = ''] = url.slice('/api/msg/hook/'.length).split('/');
+        let out = { status: 500, type: 'text/plain; charset=utf-8', body: '' };
+        try { out = await messaging.hooked(token, part, 'POST', req.headers, raw, {}); } catch (e) { console.error('[msg] a call was not taken: ' + quiet(e)); }
+        res.writeHead(out.status, { 'content-type': out.type, 'cache-control': 'no-store' }); return res.end(out.body);
+      }
       if (req.method === 'POST') {
         if (!/application\/json/.test(req.headers['content-type'] || '')) return json(res, 415, { error: Sx('SaySendJSON175d', "Send JSON") });
         const body = await readJson(req), from = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
@@ -4243,6 +4255,15 @@ http.createServer(async (req, res) => {
           try { return json(res, 200, await inbox.mark(site, me, body)); }
           catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); console.error('[inbox] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") }); }
         }
+        if (url === '/api/msg/send' || url === '/api/msg/call' || url === '/api/msg/line') {      // a thread answered, a call placed, a number switched over or back: by a person signed in, never through a key
+          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
+          try { return json(res, 200, url === '/api/msg/send' ? await messaging.send(site, me, body) : url === '/api/msg/call' ? await messaging.call(site, me, body) : await messaging.line(site, me, body)); }
+          catch (e) {
+            if (e instanceof messaging.Refuse || e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
+            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
+            console.error('[msg] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
+          }
+        }
         if (url === '/api/pms/connect' || url === '/api/pms/preview' || url === '/api/pms/remove' || url === '/api/pms/import' || url === '/api/pms/stop' || url === '/api/pms/update' || url === '/api/pms/schedule' || url === '/api/pms/company' || url === '/api/pms/settings' || url === '/api/pms/live' || url === '/api/pms/signin' || url === '/api/pms/permit') {      // a member's connection to a PMS: its pair tried and sealed, what it holds counted, brought in, the connection removed
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try { return json(res, 200, url === '/api/pms/connect' ? await pms.connect(site, me, { ...body, origin: cameAt(req) })      // (the address an app's maker sends the member back to is this site's own, never one the page names)
@@ -4252,7 +4273,7 @@ http.createServer(async (req, res) => {
             : url === '/api/pms/permit' ? await pms.permit(site, me, body)      // what a connection does with each kind its app holds: none, read, or read and write (Shervin, 9 December)
             : url === '/api/pms/live' ? await pms.live(site, me, body)      // the PMS calls when something changes there: switched on and off by the connection's member
             : url === '/api/pms/settings' ? await pms.settings(site, me, body)      // a pricing tool's settings for one listing: asked for, shown old beside new, and sent once an administrator confirms
-            : await pms.remove(site, me, body)); }
+            : (await messaging.leaving(site, me, body.connection), await pms.remove(site, me, body))); }      // (a number still answered on Mench is given back first)
           catch (e) {
             if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
             if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
@@ -4441,6 +4462,21 @@ http.createServer(async (req, res) => {
         }
       }
       if (name === 'inbox') return json(res, 200, me ? await inbox.list(site, me, { source: arg('source'), state: arg('state'), before: arg('before') }) : { signin: true });      // the conversations the member's connections brought in, newest first
+      if (name === 'msg' && rest[0] === 'hook') {                                     // Meta checks the address of a WhatsApp number before it calls it: answered with what it sent, when it names the word kept for it
+        let out = { status: 404, type: 'text/plain; charset=utf-8', body: '' };
+        try { out = await messaging.hooked(rest[1] || '', rest[2] || '', 'GET', req.headers, '', Object.fromEntries(u.searchParams)); } catch (e) { console.error('[msg] a call was not taken: ' + quiet(e)); }
+        res.writeHead(out.status, { 'content-type': out.type, 'cache-control': 'no-store' }); return res.end(out.body);
+      }
+      if (name === 'msg') {                                                           // a messaging connection's numbers, what a thread can be answered with, and the numbers a new text can leave from
+        if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
+        try { const got = rest[0] === 'lines' ? await messaging.lines(site, me, arg('connection')) : rest[0] === 'thread' ? await messaging.about(site, me, arg('thread')) : rest[0] === 'froms' ? await messaging.froms(site, me) : undefined;
+          return got === undefined ? json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") }) : json(res, 200, got); }
+        catch (e) {
+          if (e instanceof messaging.Refuse || e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
+          if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
+          throw e;
+        }
+      }
       if (name === 'pms' && rest[0] === 'oauth') {                                    // the member is back from signing in at an app's maker (a mailbox at Google): the code is exchanged, and they are sent on to Connectors
         const back = await pms.oauthBack(site, me, { code: arg('code'), state: arg('state'), error: arg('error') }).catch(e => { console.error('[pms] ' + quiet(e)); return { ok: false, say: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment"), connection: '' }; });
         res.writeHead(302, { location: (await pathOf('PMSImporter')) + '?signed=' + encodeURIComponent(String(back.connection || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 80)), 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });      // what came of it is said with the list of connections, not in the address

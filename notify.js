@@ -2,7 +2,9 @@
 // is written to make a notification. The ledger already holds each of them as a link:
 //   a task that names the member         a post that references @todo and names them (any mark), by someone else
 //   a message                            a sealed post limited with ;@ to a chat they are in, by someone else (the newest per chat)
-//   a mention                            any other post that references them, by someone else
+//   a mention                            any other post that references them, by someone else (not a message of a
+//                                        conversation a connection carries: that is read in Messages, and an AI assistant's
+//                                        answer there names the member whose key it was asked with, every time)
 //   a reply                              a public reply, community note or private reply to one of their posts
 //   a follow                             a Follow link to them
 // When the member opens @Notifications, a View User link to it is written (hidden, from them): what came after the newest
@@ -23,13 +25,14 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
 
   // every notification as a row: the chain that made it, its kind, who, and the post it is about
   async function rows(me, since = 0, most = MOST) {
-    const todo = await born.idOf(q, 'todo'), m = await messageSql(me);
+    const todo = await born.idOf(q, 'todo'), said = await born.idOf(q, 'PMSMessageAt'), m = await messageSql(me);
     const base = m.args.length;                            // messageSql takes $1..$3; what follows here is numbered after them
     const P = i => '$' + (base + i);
     const sql = `${m.sql},
       named AS (SELECT DISTINCT ON (l.post_in) l.id, l.post_in AS post, p.creator AS by FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
         WHERE l.user_in = $1 AND l.type = ANY(${P(1)}::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL AND p.creator <> $1 AND l.id > ${P(5)}
-          AND ((${isOpen(P(2))}) OR ${GRANTED('p', '$1')}) ORDER BY l.post_in, l.id),
+          AND ((${isOpen(P(2))}) OR ${GRANTED('p', '$1')})
+          AND (${P(8)}::bigint IS NULL OR NOT EXISTS (SELECT 1 FROM mench.links cm WHERE cm.post_in = l.post_in AND cm.user_in = ${P(8)} AND cm.user_out IS NULL AND cm.post_out IS NULL)) ORDER BY l.post_in, l.id),
       answered AS (SELECT l.id, l.post_in AS post, r.creator AS by, l.post_out AS mine FROM mench.links l JOIN mench.posts o ON o.id = l.post_out AND o.creator = $1 JOIN mench.posts r ON r.id = l.post_in
         WHERE l.type = ANY(${P(3)}::bigint[]) AND l.user_in IS NULL AND l.user_out IS NULL AND r.creator <> $1 AND l.id > ${P(5)}
           AND ((${isOpen(P(2)).replace(/\bp\./g, 'r.')}) OR ${GRANTED('r', '$1')})),
@@ -41,7 +44,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
         UNION ALL SELECT a.id, 'reply', a.by, a.post, a.mine, NULL FROM answered a WHERE NOT EXISTS (SELECT 1 FROM msgs WHERE msgs.id = a.post)      -- an answer inside a chat is told as the message it is, once
         UNION ALL SELECT f.id, 'follow', f.by, NULL, NULL, NULL FROM followed f
       ) x ORDER BY x.id DESC LIMIT ${P(7)}`;
-    return q(sql, [...m.args, MARKS, LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3]);
+    return q(sql, [...m.args, MARKS, LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3, said || null]);
   }
 
   async function list(site, me) {

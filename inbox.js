@@ -84,7 +84,7 @@ module.exports = ({ q, pool, pub, seal, keys, engine, pms, moved = () => {}, log
     return out;
   }
   const forget = me => { if (me) kept.delete(me.id); else kept.clear(); };
-  const sourceSaid = s => ({ handle: s.handle, name: s.name, cover: s.cover || '', app: s.app ? s.app.name : '', own: !!s.own });
+  const sourceSaid = s => ({ handle: s.handle, name: s.name, cover: s.cover || '', app: s.app ? s.app.name : '', own: !!s.own, lines: (s.app && s.app.lines) || undefined });      // (lines: a messaging connection, whose threads are answered from here)
 
   // A page of the inbox. `source`: a connection's handle, or nothing for all of them; `state`: 'done' or pending;
   // `before`: where the page above ended ("last.post"). Fifty at a time, each with its title and its newest message as it reads.
@@ -184,6 +184,7 @@ module.exports = ({ q, pool, pub, seal, keys, engine, pms, moved = () => {}, log
     return out;
   }
 
-  return { list, thread, mark, index, forget, read };
+  // (`found` and `opened`: for messaging.js, which answers a thread through the number it runs through)
+  return { list, thread, mark, index, forget, read, found, opened: open };
 };
 module.exports.read = read;

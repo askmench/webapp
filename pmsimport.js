@@ -823,7 +823,8 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     if (body.length > PART) body = whole(body.slice(0, PART)).trimEnd() + '\n(the message goes on: it is longer than a post holds)';
     const key = m.id !== undefined && m.id !== null && m.id !== '' ? String(m.id) : 'h' + hash(String(m.at ?? '') + '\n' + body);
     body = /^\[[^\]\n]*\]/.test(body) ? '[' + WAY[side] + ' ' + body.slice(1) : '[' + WAY[side] + ']\n' + body;
-    return { key, at: secondOf(m.at), side, from: m.from || null, to: Array.isArray(m.to) ? m.to : [], body };
+    // (`lines`: what the post of this one message references besides, each "@handle words": who asked an AI for it and what the answer took. Given by this server's own code alone)
+    return { key, at: secondOf(m.at), side, from: m.from || null, to: Array.isArray(m.to) ? m.to : [], body, lines: (Array.isArray(m.lines) ? m.lines : []).map(String).filter(l => /^@[A-Za-z0-9]{1,55} [^\n@#]{1,80}$/.test(l)).slice(0, 8) };
   }).filter(Boolean).map((m, i) => ({ ...m, i })).sort((a, b) => a.at - b.at || a.i - b.i);
   // Whoever a message names, as a user on the ledger: something this connection (or an earlier one to the same account)
   // brought in, by its kind and its id at the service; or a user given outright. 0 when the ledger does not hold them.
@@ -831,6 +832,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     if (!ref) return 0;
     if (N(ref.user)) return N(ref.user);
     if (ref.email) return mailed(c, ref);
+    if (ref.phone || ref.wa) return phoned(c, ref);
     const kindId = ref.kind && M.KINDS[ref.kind] && M.KINDS[ref.kind].as === 'object' ? c.at.kind.get(ref.kind) : 0;
     if (!kindId || ref.id === undefined || ref.id === null || ref.id === '') return 0;
     const b = blindOf(c, kindId, String(ref.id)), h = (await identOf(c, ref.kind)).map.get(b);
@@ -855,6 +857,37 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     }
     c.mailed.set(email, r ? N(r.id) : 0);
     return r ? N(r.id) : 0;
+  }
+  // Whoever a text, a call or a chat message names, by their number (Shervin, 9 December: Twilio and WhatsApp). As with an
+  // email: someone one of the member's connections already holds under that number (a guest a PMS brought in, a contact)
+  // is that same user, and nobody is made twice. Someone the ledger does not hold becomes a contact of this connection's
+  // own, the number sealed as a guest's is. Where WhatsApp does not share a person's number, the contact is kept by the
+  // id WhatsApp gives that person for this business (`wa`), so their chat stays one person's.
+  // A number is never matched to a member of Mench here: who signs in with a number is not something an import may learn
+  // from writing to it. Whether whoever wrote in is a member is looked up when it is asked (messaging.js), and kept nowhere.
+  async function phoned(c, ref) {
+    const phone = seal.phone(ref.phone), real = !!phone && realPhone(phone), wa = String(ref.wa || '').trim().slice(0, 160), key = real ? phone : wa ? 'wa:' + wa : '';
+    if (!key) return 0;
+    if (!c.phoned) c.phoned = new Map();
+    if (c.phoned.has(key)) return c.phoned.get(key);
+    const fp = c.at.field.get('Phone'), kindId = c.at.kind.get('PhoneBook');
+    let id = 0;
+    if (real && fp) { const [r] = await q(`SELECT l.user_out AS id FROM mench.links l WHERE l.user_in = $1 AND l.num = $2 AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id LIMIT 1`, [fp, seal.blind(c.k, fp, phone), c.mine, INCLUDE]); id = r ? N(r.id) : 0; }
+    if (!id && kindId) {
+      const rec = real ? 'tel:' + phone : 'wa:' + wa, b = blindOf(c, kindId, rec), name = whole(String(ref.name || '').replace(/\s+/g, ' ').trim().slice(0, 80));
+      // one the connection made before, by the same id, is found again and left as it is: a name is not written over by a later message
+      const had = (await identOf(c, 'PhoneBook')).map.get(b), elder = had ? 0 : (await elderOf(c, 'PhoneBook')).get(b) || 0;
+      if (had) id = N(had.id) || 0;
+      else if (elder) id = N(elder) || 0;
+      else {
+        const row = { read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, placed: 0, chains: 0 };
+        await objects(c, 'PhoneBook', row, (async function* () { yield [{ id: rec, name, emails: [], phones: real ? [phone] : [], fields: { FullName: name || undefined, Phone: real ? phone : undefined }, options: {}, links: {} }]; })());
+        const h = (await identOf(c, 'PhoneBook')).map.get(b);
+        id = h ? N(h.id) : 0;
+      }
+    }
+    c.phoned.set(key, id);
+    return id;
   }
   // The posts of a thread that are a connection's own, from its first post on: who answers whom is followed, through the
   // posts whose message line one of these connections wrote and no others. [{ id, parent, depth, at, blind, own }], the first
@@ -908,6 +941,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     lines.push('@' + c.at.field.get('MessageAt') + ' ' + m.at + '.' + m.blind);
     const named = new Set(first ? Object.values(s.rel).flat() : []);
     for (const t of to) if (t && t !== c.by && !named.has(t)) { named.add(t); lines.push('@' + t); }
+    for (const l of m.lines || []) lines.push(l);
     if (first) {
       for (const list of Object.values(s.rel)) for (const t of list) lines.push('@' + t);
       for (const list of Object.values(s.opt)) for (const o of list) lines.push('@' + o);
@@ -1017,7 +1051,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     }
     if (told('in') + told('team') + told('own') + told('lost')) log('[pms] ' + spec.one + ' messages written for connection ' + c.by + ': ' + tally());
     // the ones the ledger holds that the service no longer gave: counted by their first post
-    if (!c.few) {
+    if (!c.few && !spec.arrives) {
       const all = await postsOf(c, born), parts = new Set((await q(`SELECT x.post_in FROM mench.links x WHERE x.user_in = $1 AND x.type = $2 AND x.post_in = ANY($3::bigint[]) AND x.user_out IS NULL AND x.post_out IS NULL`, [c.at.field.get('PartNumber') || 0, MENTION, [...all.values()].map(h => h.post)])).map(r => N(r.post_in)));
       row.gone = [...all].filter(([blind, h]) => !parts.has(h.post) && !seen.has(blind)).length;
     }
