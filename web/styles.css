@@ -2138,3 +2138,30 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
 .vsite .ic, .vsite i { width: 14px; height: 14px; font-size: 14px; }
 .wsopt { display: flex; flex-direction: column; gap: 3px; margin: 10px 0; }
 .wscode { display: block; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); font-family: var(--mono); font-size: 13px; word-break: break-all; cursor: copy; }
+
+/* Drafts and scheduling in the writing window (8 December) */
+.write .ins[data-later] { position: relative; }
+.write .lnum { position: absolute; top: -3px; right: -5px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--ink); color: var(--bg); font: 600 10px/15px var(--sans, inherit); text-align: center; }
+.later { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
+.later .lrow { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
+.later .lrow .btn { display: inline-flex; align-items: center; gap: 6px; }
+.later .lrow .btn svg, .later .lrow .btn i { width: 14px; height: 14px; font-size: 14px; }
+.later .lwhen { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.later .lwhen .field { width: auto; min-width: 0; padding: 6px 10px; font-size: 14px; }
+.later h3 { margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.later h3 b { font-weight: 500; }
+.later .err { margin: 6px 0 0; }
+.later .err:empty { display: none; }
+.later .lnone { margin: 10px 0 0; font-size: 13px; }
+.llist { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; }
+.llist li { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); }
+.llist li:first-child { border-top: 0; }
+.llist li.cur .lopen b::after { content: ' (open)'; font-weight: 400; color: var(--muted); }
+.llist .lopen { flex: 1; min-width: 0; display: block; padding: 8px 2px; background: none; border: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.llist .lopen b { display: block; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.llist .lopen small { display: block; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.llist .lopen small.bad { color: var(--danger, #c0392b); }
+.llist .lopen:hover b { text-decoration: underline; }
+.llist .ins { flex: none; width: 30px; height: 30px; display: inline-grid; place-items: center; background: none; border: 0; border-radius: 50%; color: var(--muted); cursor: pointer; }
+.llist .ins:hover { background: var(--line); color: var(--ink); }
+.llist .ins svg, .llist .ins i { width: 14px; height: 14px; font-size: 14px; }

@@ -316,6 +316,17 @@ WANT.push(
   { handle: 'MessageReaction', name: 'Reaction', cover: 'far fa-face-smile-plus', by: 'Shervin',
     bio: 'An emoji a member put on a message in a chat. A link from the member at the message, with the emoji as its value; one of the hidden types.',
     under: [['Views', 28], 'HiddenTransaction'] });
+// Drafts and scheduling (Shervin, 8 December, from the thirty ideas he checked).
+WANT.push(
+  { handle: 'Draft', name: 'Draft', cover: 'far fa-file-pen', by: 'Shervin',
+    bio: 'A post a member is still writing, or one set to be published later. A link at the member, with its words sealed so only they read them and, for a scheduled post, its time as the number; one of the hidden types.',
+    under: ['HiddenTransaction'] },
+  { handle: 'Drafts', name: 'Drafts', cover: 'far fa-clock', by: 'Shervin',
+    bio: 'Keep a post to finish later, or set the time it is published. Your drafts are sealed: only you read them.',
+    under: [['NewIdea', 2]] },
+  { handle: 'SchedulePost', name: 'Schedule', cover: 'far fa-calendar-clock', by: 'Shervin',
+    bio: 'Publishes a post at the time you set. Until then it waits among your drafts, where you can change it or take it back.',
+    under: [['NewIdea', 3]] });
 // First steps and a verified website (Shervin, 8 December, from the thirty ideas he checked).
 WANT.push(
   { handle: 'FirstSteps', name: 'First Steps', cover: 'far fa-shoe-prints', by: 'Shervin',

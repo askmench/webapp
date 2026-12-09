@@ -112,7 +112,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, AddToThread: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, AddToThread: 0, Draft: 0, Drafts: 0, SchedulePost: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -331,6 +331,88 @@ async function websiteProof(domain, token) {
     });
     return String(text).includes(token) ? 'file' : '';
   } catch (e) { return ''; }
+}
+// Drafts and scheduling (Shervin, 8 December). A draft is a link of the hidden type @Draft at its writer: the words (and
+// the thread or the poll with them) are sealed with the writer's key, so only they read them, and a draft that is to be
+// published later carries its time as the link's number, in seconds. Nothing of a draft is a post until it is published.
+const DRAFT_MOST = 50, DRAFT_AHEAD = 366 * 86400000;
+const draftKey = async (id, json) => seal.seal(await authorKey(id, true), 'link', Number(id), JSON.stringify(json));
+const draftRead = async (id, value) => { try { const v = await openSealed(id, 'link', value); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+const DRAFT_ROWS = `l.user_in = $1 AND l.type = $1 AND l.post_in IS NULL AND l.post_out IS NULL`;
+async function drafts(me) {
+  const t = await born.idOf(q, 'Draft').catch(() => 0); if (!t) return { ok: true, drafts: [] };
+  const rows = await q(`SELECT l.id, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE ${DRAFT_ROWS} AND l.user_out = $2 ORDER BY l.id DESC LIMIT ${DRAFT_MOST}`, [t, me.id]);
+  const out = [];
+  for (const r of rows) { const j = await draftRead(me.id, r.value); if (!j) continue;
+    out.push({ id: String(r.id), text: String(j.text || ''), hashtag: j.hashtag || '', thread: j.thread || [], options: j.options || null, multi: !!j.multi, when: r.num ? Number(r.num) * 1000 : null, late: j.late || null, error: j.error || '', saved: r.time }); }
+  return { ok: true, drafts: out };
+}
+async function draftSave(site, me, body) {
+  const t = await born.idOf(q, 'Draft').catch(() => 0); if (!t) throw new pub.Say('Drafts are not set up on this ledger yet');
+  const id = /^\d{1,18}$/.test(String(body.id || '')) ? String(body.id) : null, lines = v => String(v ?? '').replace(/\r/g, '').slice(0, 20000);
+  let sealed = null, when = null;
+  if (!body.remove) {
+    const text = lines(body.text), thread = (Array.isArray(body.thread) ? body.thread : []).slice(0, 30).map(lines).filter(x => x.trim());
+    const options = (Array.isArray(body.options) ? body.options : []).slice(0, 12).map(o => String(o).replace(/\s+/g, ' ').trim().slice(0, 200)).filter(Boolean);
+    if (!text.trim()) throw new pub.Say('Write something first');
+    if (body.when !== undefined && body.when !== null && body.when !== '') {
+      when = Number(body.when);
+      if (!Number.isFinite(when) || when < Date.now() + 60000) throw new pub.Say('Choose a time at least a minute from now');
+      if (when > Date.now() + DRAFT_AHEAD) throw new pub.Say('Choose a time within a year from now');
+      if (options.length === 1) throw new pub.Say('A poll needs two options at least');
+      if (options.length && thread.length) throw new pub.Say('A poll is one post: take the other posts out, or the options');
+      await social.guard(me, [text, ...thread].join('\n'));
+    }
+    const hashtag = /^[A-Za-z0-9]{1,55}$/.test(String(body.hashtag || '').replace(/^#/, '')) ? String(body.hashtag).replace(/^#/, '') : '';
+    sealed = await draftKey(me.id, { text, hashtag, thread, options, multi: !!body.multi, host: site.host });
+  }
+  const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+  try {
+    await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+    const have = await run(`SELECT l.id FROM mench.links l WHERE ${DRAFT_ROWS} AND l.user_out = $2`, [t, me.id]);
+    if (id && !have.some(h => String(h.id) === id)) { if (body.remove) { await client.query('COMMIT'); return { ok: true, chains: 0 }; } }
+    else if (id) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, id]);
+    let made = null;
+    if (sealed) {
+      if (have.length - (id && have.some(h => String(h.id) === id) ? 1 : 0) >= DRAFT_MOST) throw new pub.Say('You have ' + DRAFT_MOST + ' drafts. Publish or delete one first');
+      [{ id: made }] = await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`, [site.id, me.id, t, t, me.id, when ? Math.floor(when / 1000) : null, sealed]);
+    }
+    await client.query('COMMIT'); beat.at = 0;
+    return { ok: true, id: made ? String(made) : null, when };
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+}
+// The scheduled drafts whose time has come, looked at twice a minute. Each is first taken out of the schedule and kept
+// as a plain draft marked late, under the writer lock, so it is published once whatever happens; published, that draft
+// is voided; refused, it stays among the member's drafts with the reason.
+async function draftsDue() {
+  const t = await born.idOf(q, 'Draft').catch(() => 0); if (!t || !state.ready) return;
+  const due = await q(`SELECT l.id, l.user_out AS member, l.num, l.value FROM mench.links l WHERE ${DRAFT_ROWS} AND l.user_out IS NOT NULL AND l.num IS NOT NULL AND l.num <= $2 ORDER BY l.num LIMIT 20`, [t, Math.floor(Date.now() / 1000)]);
+  for (const d of due) await draftPublish(t, d).catch(e => console.error('[drafts] ' + quiet(e)));
+}
+async function draftPublish(t, d) {
+  const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [d.member]); if (!u) return;
+  const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) }, j = await draftRead(me.id, d.value);
+  const site = await siteFor({ headers: { host: (j && j.host) || 'mench.com' } }), late = Number(d.num) * 1000;
+  const write = async work => { const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
+    catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); } };
+  const keep = async (run, more) => (await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6) AS id`, [site.id, me.id, t, t, me.id, await draftKey(me.id, { ...(j || {}), late, ...more })]))[0].id;
+  if (!j) return write(async run => { if ((await run(`SELECT 1 FROM mench.links WHERE id = $1`, [d.id])).length) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, d.id]); });      // it cannot be opened: out of the schedule, nothing to publish
+  const held = await write(async run => {
+    if (!(await run(`SELECT 1 FROM mench.links WHERE id = $1`, [d.id])).length) return null;      // changed or taken back meanwhile
+    await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, d.id]);
+    return keep(run, {});
+  });
+  if (!held) return;
+  let error = '', done = null;
+  try {
+    const thread = (j.thread || []).filter(x => String(x).trim()), options = (j.options || []).filter(Boolean);
+    await social.guard(me, [j.text, ...thread].join('\n'));
+    done = await pub.publish(pool, q, { site, me, text: j.text, hashtag: j.hashtag || undefined, thread: thread.length ? thread : undefined, options: options.length ? options : undefined, multi: !!j.multi });
+  } catch (e) { const said = e instanceof pub.Say || (e && e.name === 'Say'); error = said ? e.message : 'It could not be published. Open it and publish it yourself'; if (!said) console.error('[drafts] a scheduled post of member ' + me.id + ' was not published: ' + quiet(e)); }
+  await write(async run => { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, held]); if (error) await keep(run, { error }); });
+  beat.at = 0;
+  if (done) { console.log('[drafts] member ' + me.id + ' published #' + done.hashtag + ' on schedule, in ' + done.chains + ' chains'); try { await ai.wake(site, me, done); } catch (e) { console.error('[ai] ' + quiet(e)); } }
 }
 async function websiteOf(uid) {
   const f = await born.idOf(q, 'VerifiedWebsite').catch(() => 0); if (!f) return '';
@@ -3164,6 +3246,7 @@ async function start() {
       { acceptMessages: await born.idOf(q, 'MessageAccepted').catch(() => 0) });
     social.TYPE.reaction = (await born.idOf(q, 'MessageReaction').catch(() => 0)) || 0;
     pms.resume().catch(e => console.error('[pms] imports were not taken up again: ' + e.message));      // an import a restart cut short goes on; not awaited: the site opens meanwhile
+    setInterval(() => { draftsDue().catch(e => console.error('[drafts] ' + quiet(e))); }, 30000).unref();      // scheduled posts are published when their time comes
     pms.watch();                                                                                    // and the connections a member set to update by themselves are looked at every few minutes
     if (process.env.IMPORT_MEMBERS) await importMembers().catch(e => console.error('[import] ' + e.message));
     trimImportedNames().catch(e => console.error('[monday] ' + quiet(e)));
@@ -3437,6 +3520,11 @@ http.createServer(async (req, res) => {
           try { return json(res, 200, await website(site, me, body)); }
           catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
         }
+        if (url === '/api/drafts') {                                                  // keeping a post for later, setting its time, or taking a draft back
+          if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
+          try { return json(res, 200, await draftSave(site, me, body)); }
+          catch (e) { if (e instanceof pub.Say || (e && e.name === 'Say')) return json(res, 400, { ok: false, error: e.message }); throw e; }
+        }
         if (url === '/api/react') {                                                   // an emoji on a message of a chat
           if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
           try { return json(res, 200, await api.react(site, me, body)); }
@@ -3567,6 +3655,7 @@ http.createServer(async (req, res) => {
         : name === 'messages' ? (me ? (rest[0] && /^ai:/i.test(decodeURIComponent(rest[0])) ? await api.aiThread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before')) : rest[0] ? await api.conversation(site, me, rest[0], arg('before')) : await api.conversations(site, me)) : { signin: true })
         : name === 'tasks' ? (rest[0] ? await tasks.one(site, me, decodeURIComponent(rest[0])) : await tasks.list(site, me))
         : name === 'firststeps' ? (me ? await firstSteps(site, me) : { signin: true })
+        : name === 'drafts' ? (me ? await drafts(me) : { signin: true })
         : name === 'calendar' ? (me ? await calendar.range(site, me, arg('from'), arg('to')).catch(e => ({ error: e.message })) : { signin: true })
         : name === 'notifications' ? (me ? (rest[0] === 'count' ? await notify.count(me) : await notify.list(site, me)) : { signin: true })
         : name === 'formsettings' ? await formSettings()

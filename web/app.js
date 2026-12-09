@@ -3280,10 +3280,13 @@
       + privBtn('data-private', privOn(draft.text))      // private: a ;@ line for the writer, so the post is sealed and only they (and whoever else it names with ;@) read it
       // a poll and a thread (Shervin, 8 December): only for a new post, not a reply or an edit
       + (draft.edit || draft.reply ? '' : '<button type="button" class="ins" data-pollbtn aria-pressed="' + !!draft.poll + '" aria-label="' + esc(W('Poll')) + '" title="' + esc(W('Poll')) + '">' + pic('Poll', 'square-poll-horizontal') + '</button>'
-        + '<button type="button" class="ins" data-addpost aria-label="' + esc(W('AddToThread')) + '" title="' + esc(W('AddToThread')) + '">' + pic('AddToThread', 'plus') + '</button>')
+        + '<button type="button" class="ins" data-addpost aria-label="' + esc(W('AddToThread')) + '" title="' + esc(W('AddToThread')) + '">' + pic('AddToThread', 'plus') + '</button>'
+        // drafts and scheduling (Shervin, 8 December): keep a new post for later, or set the time it is published
+        + '<button type="button" class="ins" data-later aria-expanded="false" aria-controls="later" aria-label="' + esc(W('Drafts')) + '" title="' + esc(W('Drafts')) + ' and ' + esc(W('SchedulePost')).toLowerCase() + '">' + pic('Drafts', 'clock') + '<b class="lnum" id="lnum" hidden></b></button>')
       + '<button type="button" class="ins more" data-guide aria-expanded="false" aria-controls="guide" aria-label="All references: users, posts and the marks that link them" title="All references: @ users, # posts and the marks that link them">' + icon('ellipsis-h') + '</button><span class="count" id="count"></span>'
       + '<button class="btn" id="pub">' + (draft.edit ? 'Save' : draft.reply ? esc(W('PublicReply')) : 'Publish') + '</button></div>'
       // a new post is named when it is done: the hashtag and the posts that may say the same come up under this row at the first press of Publish
+      + (draft.edit || draft.reply ? '' : '<div class="later" id="later" hidden></div>')
       + (draft.edit ? '' : '<div class="naming" id="naming" hidden>' + tagLine() + '<div class="similar" id="similar"></div></div>')
       + '<div class="emo" id="emo" hidden></div></div></div><div class="guide" id="guide" hidden></div></form>';
   }
@@ -3364,6 +3367,54 @@
     f.dataset.named = '1'; $('naming').hidden = false; tagCheck(true);
     msg.textContent = ''; btn.focus(); $('naming').scrollIntoView({ block: 'nearest' });
   }
+  /* Drafts and scheduling (Shervin, 8 December). A new post can be kept for later or given a time to be published. Both
+     are kept on the ledger, sealed for their writer; the list opens under the writing bar. */
+  const laterDay = ms => new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const laterNote = d => d.error ? 'Not published: ' + d.error : d.when ? 'Scheduled for ' + laterDay(d.when) : d.late ? 'Was due ' + laterDay(d.late) + ' and was not published' : 'Saved ' + laterDay(new Date(d.saved).getTime());
+  let laterList = [];
+  const laterNow = () => { const f = document.querySelector('[data-write]'), ta = $('ta'), poll = draft.poll && draft.poll.options.some(o => o.trim()) ? draft.poll : null;
+    return { id: draft.saved || undefined, text: ta ? ta.value : draft.text, hashtag: f && f.hashtag ? f.hashtag.value.trim() : draft.hashtag || '', thread: (draft.thread || []).filter(t => t.trim()), options: poll ? poll.options.filter(o => o.trim()) : [], multi: !!(poll && poll.multi) }; };
+  function laterDraw() {
+    const box = $('later'); if (!box) return;
+    const soon = new Date(Date.now() + 3600000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16), least = new Date(Date.now() + 120000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    const set = draft.when ? new Date(draft.when - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : soon;
+    box.innerHTML = '<div class="lrow"><button type="button" class="btn small line" data-draftsave>' + pic('Drafts', 'clock') + '<span>Save draft</span></button>'
+      + '<span class="lwhen"><input type="datetime-local" class="field" id="lwhen" aria-label="When to publish" min="' + least + '" value="' + set + '"><button type="button" class="btn small" data-draftwhen>' + esc(W('SchedulePost')) + '</button></span></div>'
+      + '<p class="err" id="lmsg" role="alert"></p>'
+      + (laterList.length ? '<h3>' + esc(W('Drafts')) + ' <b>' + laterList.length + '</b></h3><ul class="llist">' + laterList.map(d => '<li' + (draft.saved === d.id ? ' class="cur"' : '') + '><button type="button" class="lopen" data-draftopen="' + esc(d.id) + '"><b>' + esc(d.text.split('\n')[0].slice(0, 120) || 'Untitled') + '</b><small' + (d.error || (d.late && !d.when) ? ' class="bad"' : '') + '>' + esc(laterNote(d)) + (d.thread.length ? ' · ' + (d.thread.length + 1) + ' posts' : '') + (d.options && d.options.length ? ' · poll' : '') + '</small></button>'
+        + '<button type="button" class="ins" data-draftdel="' + esc(d.id) + '" aria-label="Delete this draft" title="Delete">' + icon('times') + '</button></li>').join('') + '</ul>'
+        : '<p class="dim lnone">No drafts yet. A draft is sealed: only you read it.</p>');
+  }
+  async function laterLoad() {
+    const r = await get('/api/drafts').catch(() => null); laterList = (r && r.drafts) || [];
+    const n = $('lnum'); if (n) { n.hidden = !laterList.length; n.textContent = laterList.length > 9 ? '9+' : String(laterList.length); }
+    if ($('later') && !$('later').hidden) laterDraw();
+  }
+  async function laterKeep(when) {
+    const msg = $('lmsg'), now = laterNow(); if (msg) msg.textContent = '';
+    if (!now.text.trim()) { if (msg) msg.textContent = 'Write something first'; return; }
+    const r = await post('/api/drafts', when ? { ...now, when } : now).catch(() => null);
+    if (!r || !r.ok) { if (msg) msg.textContent = (r && r.error) || 'That did not reach the server. Your text is still here'; return; }
+    draft = BLANK(); const win = $('wr'); if (win && win.open) win.close();
+    toast(when ? 'Scheduled for ' + laterDay(when) : 'Draft saved');
+  }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-later], [data-draftsave], [data-draftwhen], [data-draftopen], [data-draftdel]');
+    if (!b || !b.closest('[data-write]')) return;
+    e.preventDefault();
+    if (b.matches('[data-later]')) { const box = $('later'), open = box.hidden; box.hidden = !open; b.setAttribute('aria-expanded', String(open)); if (open) { laterDraw(); laterLoad(); } return; }
+    if (b.matches('[data-draftsave]')) return laterKeep(0);
+    if (b.matches('[data-draftwhen]')) { const v = $('lwhen').value, at = v ? new Date(v).getTime() : NaN; if (!Number.isFinite(at)) { $('lmsg').textContent = 'Choose a day and a time'; return; } return laterKeep(at); }
+    if (b.matches('[data-draftopen]')) { const d = laterList.find(x => x.id === b.dataset.draftopen); if (!d) return;
+      const typed = $('ta') && $('ta').value.trim();
+      if (typed && draft.saved !== d.id && !(await sure('Open this draft?', 'Open', 'What you have typed here is replaced by the draft.'))) return;
+      draft = { ...BLANK(), text: d.text, hashtag: d.hashtag || '', thread: [...(d.thread || [])], poll: d.options && d.options.length ? { options: [...d.options], multi: !!d.multi } : null, saved: d.id, when: d.when || null };
+      await composer(); const box = $('later'), btn = document.querySelector('[data-later]'); if (box && d.when) { box.hidden = false; if (btn) btn.setAttribute('aria-expanded', 'true'); laterDraw(); } return; }
+    if (b.matches('[data-draftdel]')) { const d = laterList.find(x => x.id === b.dataset.draftdel); if (!d) return;
+      if (!(await sure('Delete this draft?', 'Delete', (d.when ? 'It will not be published. ' : '') + 'It cannot be brought back.'))) return;
+      const r = await post('/api/drafts', { id: d.id, remove: true }).catch(() => null); if (!r || !r.ok) return toast('That did not reach the server. Try again');
+      if (draft.saved === d.id) { delete draft.saved; delete draft.when; } laterLoad(); }
+  });
   async function composer(o = {}) {
     if (!ME) return go(loginFor());
     if (o.edit) {
@@ -3387,6 +3438,7 @@
     d.innerHTML = '<div class="wrhead"><h2>' + (draft.reply ? icon('comment') : pic(draft.edit ? 'IdeaEditor' : 'NewIdea', 'feather')) + '<span>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="Close">' + icon('times') + '</button></div>' + composeForm();
     if (!d.open) d.showModal();
     const ta = $('ta'); grow(ta); ta.focus(); const at = o.atStart ? 0 : ta.value.length; ta.setSelectionRange(at, at); plan();
+    if (!draft.edit && !draft.reply) laterLoad();
   }
   document.addEventListener('click', e => {
     const r = e.target.closest('[data-reply-to]'), nu = e.target.closest('[data-newuser]');
@@ -5244,6 +5296,7 @@
       if (options && options.length < 2) { msg.textContent = 'A poll needs two options at least'; btn.disabled = false; return; }
       const r = await post('/api/posts', { text: fullText(f.text.value), hashtag: f.hashtag.value.trim(), edit: draft.edit, ...(more.length ? { thread: more } : {}), ...(options ? { options, multi: !!draft.poll.multi } : {}) });
       if (!r.ok) { msg.textContent = r.error || 'That was not published'; btn.disabled = false; return; }
+      if (draft.saved) post('/api/drafts', { id: draft.saved, remove: true }).catch(() => {});      // it was a draft: published, it leaves the drafts
       const saved = !!draft.edit, replied = draft.reply, was = draft.tag || '', win = $('wr'); draft = BLANK();
       if (win && win.open) { win.close();
         if (saved && was && decodeURIComponent(location.pathname.slice(1)).toLowerCase() === was.toLowerCase() && was.toLowerCase() !== r.hashtag.toLowerCase()) history.replaceState(null, '', '/' + r.hashtag + location.search);      // the page underneath is this post, under the hashtag it had
