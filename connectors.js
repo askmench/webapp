@@ -13,8 +13,8 @@
 //                      and says so; its description on the ledger says what it waits for
 //
 // What each app would do once connected is in the project doc "Connectors email and finance apps proposal". Of the
-// apps below, PriceLabs alone lists a question tonight (its API key), so it is kept sealed like the PMSs whose importer
-// is not built; the email apps, QuickBooks and Xero sign a member in at their makers, which this code cannot do yet.
+// apps below, PriceLabs alone lists a question (its API key) and is read from (pricelabs.js): onto the listings a PMS
+// brought in. The email apps, QuickBooks and Xero sign a member in at their makers, which this code cannot do yet.
 'use strict';
 
 const GROUPS = { handle: 'ConnectorGroups', name: 'Connector Groups', cover: 'far fa-layer-group',
@@ -37,7 +37,7 @@ const APPS = {
     ['Fastmail', 'Fastmail', '✉️', 'A Fastmail mailbox. Not connectable yet: it will connect over IMAP and SMTP with an app password made in Fastmail.'],
     ['IMAPSMTP', 'IMAP & SMTP', '📬', 'Any other mailbox, such as a web host\'s or a company\'s own mail server. Not connectable yet: it will connect with the server names, the address and a password made for applications.']],
   FinanceApps: [
-    ['PriceLabs', 'PriceLabs', '📈', 'Dynamic pricing and revenue management for short-term rentals. Connectors keeps a PriceLabs API key sealed; its importer is not built yet.'],
+    ['PriceLabs', 'PriceLabs', '📈', 'Dynamic pricing and revenue management for short-term rentals. Connectors reads the base, minimum and maximum price PriceLabs holds for each listing onto the listing a PMS brought in, and makes no listing of its own. A change of those prices is sent to PriceLabs from here once an administrator has confirmed it.'],
     ['Quickbooks', 'QuickBooks', '📒', 'Accounting by Intuit (QuickBooks Online). Not connectable yet: it will connect with a sign-in at Intuit.'],
     ['Xero', 'Xero', '📒', 'Accounting. Not connectable yet: it will connect with a sign-in at Xero.']] };
 // What an app asks for when it is connected, in order: [the field under @PMSCredentials, the question in the app's own
@@ -64,4 +64,8 @@ async function spec(held = async () => 0) {
   return { users, place };
 }
 
-module.exports = { GROUPS, LISTS, APPS, ASKS, DESCRIBE, spec };
+// What an app said it was when the ledger was first given it, and what it says now that it is read from: brought up to
+// date only where the ledger still reads as it was written then (registry.js, reword). [handle, as it read, as it reads]
+const REWORD = [['PriceLabs', 'Dynamic pricing and revenue management for short-term rentals. Connectors keeps a PriceLabs API key sealed; its importer is not built yet.', 'Dynamic pricing and revenue management for short-term rentals. Connectors reads the base, minimum and maximum price PriceLabs holds for each listing onto the listing a PMS brought in, and makes no listing of its own. A change of those prices is sent to PriceLabs from here once an administrator has confirmed it.']];
+
+module.exports = { GROUPS, LISTS, APPS, ASKS, DESCRIBE, REWORD, spec };

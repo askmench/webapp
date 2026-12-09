@@ -48,6 +48,16 @@
 //                     when the member placed the connection under an option of @PMSUpdateSchedule (every hour, every day).
 //                     A run with nothing changed writes nothing
 //
+//   a pricing tool    prices the listings of a PMS and has none of its own (PriceLabs, pricelabs.js; Shervin, 9 December).
+//                     Its connection is made, previewed, imported and updated like any other, but it makes no user: each
+//                     listing it holds is written on the listing a PMS connection of the same company already brought
+//                     in, found by the PMS's own id for it. One that no such connection holds is left out, and named
+//   its settings      the few things such a tool is steered by (a listing's base, minimum and maximum price, and whether
+//                     it sends prices to the PMS) are asked for when they are needed, and changed from here: the change
+//                     is shown old beside new, and sent only when an administrator confirms it there. Then the tool is
+//                     read again and the ledger takes what it holds; and the administrator's approval is a link of their
+//                     own, from @PMSPriceChanges to the listing, whose sealed value says what changed
+//
 // Who: the member who made a connection. While @PMSImporter sits under a superpower, only administrators; unlink it there
 // and every member may connect their own.
 'use strict';
@@ -57,7 +67,8 @@ const M = require('./pmsmodel');
 const N = Number;
 const INCLUDE = 4230, VOID = 44395, USER = 12274, FOLLOW = 3453406;
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
-const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups'];
+const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges'];
+const plain = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');      // a name a PMS goes by, brought to its letters: how a pricing tool's word for a PMS meets the ledger's
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const PLAIN = /(id|username|domain|scope)$/;                 // a field born with such a handle is typed in the open (an account's number, a sign-in name, an address); every other one as a password. All are sealed alike
 
@@ -163,6 +174,19 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     if (!me || !at.pmsconnections || !at.pmscompanyof || !all.length) return [];
     const rows = await q(`SELECT x.* FROM (${CONNS} AND c.creator <> $4) x WHERE x.company IS NOT NULL AND ${BELONGS('x.company', '$4', '$6')} ORDER BY x.id`, [at.pmsconnections, INCLUDE, all.map(p => p.id), me.id, at.pmscompanyof, [...admins]]);
     return rows.map(r => connOf(r, all));
+  }
+  // The PMS connections a pricing tool's connection writes on: every connection still on the list that imports for the
+  // same company through an adapter that makes its own objects, whoever in the company made it. Each with its PMS, the
+  // names that PMS goes by, and the account it signs in to there. One whose account cannot be opened is passed over.
+  async function sourcesOf(at, all, conn) {
+    if (!conn.company || !at.pmsconnections || !at.pmscompanyof || !at.pmsaccount) return [];
+    const rows = await q(`SELECT x.* FROM (${CONNS}) x WHERE x.company = $4 AND x.id <> $6 ORDER BY x.id`, [at.pmsconnections, INCLUDE, all.map(p => p.id), conn.company, at.pmscompanyof, conn.id]), out = [];
+    for (const c of rows.map(r => connOf(r, all))) {
+      if (!c.pms || !c.pms.adapter || c.pms.adapter.adopts) continue;
+      const acct = await openOf(q, c, at.pmsaccount), account = acct ? acct.text.split('\n')[0] : '';
+      if (account) out.push({ id: c.id, handle: c.handle, name: c.name, pmsId: c.pms.id, account, names: [...new Set([c.pms.adapter.born, c.pms.handle, c.pms.name].map(plain).filter(Boolean))] });
+    }
+    return out;
   }
   // Users as the page names them: { id → { handle, name, cover } }.
   const usersSaid = async list => { const ids = [...new Set(list.map(N).filter(Boolean))]; return new Map((ids.length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [ids]) : []).map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }])); };
@@ -326,7 +350,8 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       await companyLinks(run, site, me, at, id, company);                            // and under the company it imports for
       const key = await seal.memberKey(run, k, id, true);
       for (const a of pms.asks) await add(run, site, me.id, INCLUDE, { user_in: a.id, user_out: id, value: seal.seal(key, a.id, id, creds[a.key]) });
-      await add(run, site, me.id, INCLUDE, { user_in: at.pmsaccesstoken, user_out: id, value: seal.seal(key, at.pmsaccesstoken, id, JSON.stringify({ t: token.token, u: token.until })) });
+      // a service that takes the key itself on every request gives no token: its key is not kept a second time
+      if (!pms.adapter.keyed) await add(run, site, me.id, INCLUDE, { user_in: at.pmsaccesstoken, user_out: id, value: seal.seal(key, at.pmsaccesstoken, id, JSON.stringify({ t: token.token, u: token.until })) });
       await add(run, site, me.id, INCLUDE, { user_in: at.pmsaccount, user_out: id, num: blind, value: seal.seal(key, at.pmsaccount, id, account.id + '\n' + oneLine(account.name, 120)) });
       return { id, handle };
     });
@@ -379,6 +404,11 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   async function tokenOf(site, me, at, conn, fresh = false) {
     if (asking.has(conn.id)) return asking.get(conn.id);
     const work = (async () => {
+      if (conn.pms.adapter.keyed) {                            // the key itself is what the service takes: read from where it is sealed each time, and kept nowhere else
+        const creds = {};
+        for (const a of conn.pms.asks) { const v = await openOf(q, conn, a.id); if (!v) throw new Say('This connection\'s credentials can no longer be opened. Remove it and connect again'); creds[a.key] = v.text; }
+        return (await conn.pms.adapter.issue(creds)).token;
+      }
       const kept = await openOf(q, conn, at.pmsaccesstoken);
       let had = null; try { had = kept ? JSON.parse(kept.text) : null; } catch (e) { had = null; }
       if (!fresh && had && had.t && N(had.u) > now()) return String(had.t);
@@ -465,8 +495,24 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
           try {
             const got = await k.read(client, { account });
             Object.assign(k, { state: 'read', total: N(got.total) || 0, exact: got.exact !== false, sampled: (got.sample || []).length, note: got.note || '', fields: coverage(got.sample) });
+            // a pricing tool makes no user: what it would write is links on the listings a PMS connection of its company brought in. How many of
+            // its listings are among those is counted here, and the ones that are not are named, since they will be left out
+            if (k.can && conn.pms.adapter.adopts) {
+              const recs = (got.weigh || got.sample || []).map(raw => { try { return k.shape(raw, { account }); } catch (e) { return null; } }).filter(Boolean), from = await sourcesOf(at, await pmss(at), conn), fit = await engine.fits(from, k.born, recs);
+              const w = recs.filter((rec, i) => fit.met[i]).map(rec => engine.weigh(k.born, rec)), per = w.length ? w.reduce((n, x) => n + (x.links || 0), 0) / w.length : 0;      // what the ones that are met would write: the rest write nothing
+              k.have = N(have.kinds[k.born]) || 0;
+              // the links that place a listing under a holder of the run that the member's connections have not placed it under yet
+              const mineAll = [conn.id, ...(await connectionsOf(me, at, await pmss(at))).map(x => x.id)], objs = [...new Set(fit.objects)];
+              const under = objs.length ? await q(`SELECT l.user_in AS h, count(DISTINCT l.user_out) AS n FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.user_out = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} GROUP BY 1`, [holders, objs, mineAll, INCLUDE]) : [];
+              const held = holders.map(h => Math.max(0, objs.length - (N((under.find(r => N(r.h) === h) || {}).n) || 0)));
+              k.est = { users: 0, posts: 0, links: Math.round(per * Math.max(0, fit.matched - k.have)) + held.reduce((a, b) => a + b, 0), held };
+              k.matched = fit.matched; k.left = fit.missing.length; k.missing = fit.missing.slice(0, 60);
+              const through = from.filter(x => fit.through[x.id]).map(x => '@' + x.handle);
+              k.note = !from.length ? 'No PMS connection of this company can be matched yet: import its PMS first, then preview again'
+                : fit.matched + ' of ' + k.total + (fit.matched === 1 ? ' is a listing' : ' are listings') + ' already on the ledger' + (through.length ? ', through ' + through.join(' and ') : '') + (k.left ? '; ' + k.left + (k.left === 1 ? ' is' : ' are') + ' not, and ' + (k.left === 1 ? 'is' : 'are') + ' left out' : '');
+            }
             // about what bringing this kind in would write: what the ones read come to, each weighed as the import writes it, for as many as are not there yet
-            if (k.can) {
+            else if (k.can) {
               const w = (got.weigh || got.sample || []).map(raw => { try { return engine.weigh(k.born, k.shape(raw, { account })); } catch (e) { return null; } }).filter(x => x && (x.users || x.links)), left = Math.max(0, k.total - (N(have.kinds[k.born]) || 0));
               k.have = N(have.kinds[k.born]) || 0;
               const avg = key => w.length ? w.reduce((n, x) => n + (x[key] || 0), 0) / w.length : 0, fresh = Math.max(0, k.total - Math.max(k.have, elder[k.born] || 0));
@@ -503,6 +549,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     if (!conn.pms || !conn.pms.adapter) throw new Say(conn.pms ? conn.pms.name + ' cannot be read from yet: its credentials are kept sealed until it can' : 'This connection\'s PMS cannot be asked yet');
     const had = runs.get(conn.id);
     if (had && had.state === 'running') throw new Say(had.what === 'import' ? 'An import is already under way' : 'Wait for the preview to finish first');
+    if (changing.has(conn.id)) throw new Say('A change of its settings is being sent right now. Try again in a moment');
     if (!conn.company) throw new Say(NEEDS);
     if (!had || had.what !== 'preview' || had.state !== 'done') throw new Say('Preview first: an import brings in what its preview shows');
     const ticked = new Set((Array.isArray(body.kinds) ? body.kinds : []).slice(0, 60).map(h => String(h).replace(/^@/, '').toLowerCase()));
@@ -526,6 +573,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     if (!conn.pms || !conn.pms.adapter) throw new Say(conn.pms ? conn.pms.name + ' cannot be read from yet: its credentials are kept sealed until it can' : 'This connection\'s PMS cannot be asked yet');
     const had = runs.get(conn.id);
     if (had && had.state === 'running') throw new Say(had.what === 'import' ? 'It is being brought in right now' : 'Wait for the preview to finish first');
+    if (changing.has(conn.id)) throw new Say('A change of its settings is being sent right now. Try again in a moment');
     if (!conn.company) throw new Say(NEEDS);
     const { kinds } = await lastKinds(at, conn);
     if (!kinds.length) throw new Say('Import first: an update brings in what changed since');
@@ -550,7 +598,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     let n = 0;
     for (const s of await engine.scheduled()) {
       try {
-        if (runs.has(s.conn) && runs.get(s.conn).state === 'running') continue;
+        if ((runs.has(s.conn) && runs.get(s.conn).state === 'running') || changing.has(s.conn)) continue;
         const last = checked.get(s.conn) || Date.parse(((await engine.lastReport(s.conn)) || {}).time || '') || 0;
         if (!last || now() - last < s.option.every / (speed > 0 ? speed : 1)) continue;      // `speed` is 1 but in a check, where an hour passes in seconds
         const me = { id: s.by }, all = await pmss(at), conn = (await connectionsOf(me, at, all)).find(c => c.id === s.conn);
@@ -566,12 +614,12 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   // Start an import, or take one up again after a restart. The mark of it is kept on the connection until it ends.
   // `how`: '' for an import after a preview, 'update' when its member pressed Update, 'schedule' when it started by itself.
   // `before`: the kinds this same import finished before a restart cut it short, each with what it counted: they are not read again.
-  const COUNTS = ['read', 'made', 'matched', 'changed', 'same', 'failed', 'gone', 'placed', 'posts', 'chains'];
+  const COUNTS = ['read', 'made', 'matched', 'changed', 'same', 'failed', 'gone', 'placed', 'posts', 'chains', 'left'];
   function begin(site, me, at, conn, kinds, tries, how = '', before = null) {
     site = { id: conn.site || site.id };                      // every run of a connection is written on the site it belongs to, whoever starts it and however
     const order = M.ORDER.filter(b => kinds.some(k => k.born === b)), quiet = how === 'schedule';
     const run = { what: 'import', how, state: 'running', started: new Date(now()).toISOString(), finished: null, by: me.id, connection: conn.handle, requests: 0, limited: 0, chains: 0, error: '', stop: false, again: tries || 0,
-      kinds: order.map(b => ({ ...kinds.find(k => k.born === b), state: 'waiting', read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, placed: 0, chains: 0, note: '' })) };
+      kinds: order.map(b => ({ ...kinds.find(k => k.born === b), state: 'waiting', read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, placed: 0, left: 0, chains: 0, note: '' })) };
     runs.set(conn.id, run);
     (async () => {
       let c = null;
@@ -583,7 +631,8 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
         const all = await pmss(at), client = await clientOf(site, me, at, conn), spent = client.spent(), account = await conn.pms.adapter.account(client), acct = await openOf(q, conn, at.pmsaccount);
         const wanted = new Set(run.kinds.map(k => k.born));
         { const hs = holdersOf(conn), who = await usersSaid(hs); run.holders = hs.map(h => ({ ...(who.get(h) || { handle: '', name: '', cover: '' }), as: 'connection' })); }
-        c = await engine.open({ site, me, conn, company: conn.company, pmsId: conn.pms.id, account: acct ? acct.text.split('\n')[0] : account.id, others: (await connectionsOf(me, at, all)).map(x => x.id), kin: await kinOf(me, at, conn), state: run, wanted });
+        c = await engine.open({ site, me, conn, company: conn.company, pmsId: conn.pms.id, account: acct ? acct.text.split('\n')[0] : account.id, others: (await connectionsOf(me, at, all)).map(x => x.id), kin: await kinOf(me, at, conn), state: run, wanted,
+          adopt: conn.pms.adapter.adopts ? await sourcesOf(at, all, conn) : null });      // a pricing tool writes on the listings its company's PMS connections brought in, and makes none
         // `known` and `held`: what the ledger already holds of a record, so an adapter need not ask the PMS again for what takes a request of its own
         // (a conversation's messages; and, in a run taken up after a restart, a listing's custom fields)
         const ctx = { account, custom: wanted.has('ListingCustomFields'), resumed: (tries || 0) > 0 || Object.keys(done).length > 0, known: (born, id, stamp) => engine.known(c, born, id, stamp), held: (born, id) => engine.has(c, born, id) };
@@ -596,6 +645,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
           try {
             const pages = (async function* () { for await (const raws of kind.pull(client, ctx)) yield (raws || []).map(raw => { try { return kind.shape(raw, ctx); } catch (e) { row.failed++; return null; } }).filter(Boolean); })(), from = now();
             await engine.kind(c, row.born, row, pages);
+            if (c.unmet.length) row.missing = c.unmet.splice(0);      // what a pricing tool holds that no PMS connection of its company brought in: left out, and named to its member
             row.state = 'done';
             // kept on the connection with the mark, so a restart does not read this kind again. A kind that wrote nothing and was read in a moment is not worth two chains: it is simply read again
             if (!quiet && (row.chains > 0 || now() - from > 15000)) { done[row.born] = Object.fromEntries(COUNTS.map(key => [key, row[key] || 0])); await engine.mark(site.id, me.id, conn.id, { ...kept, done }).catch(e => log('[pms] the mark of connection ' + conn.id + ' was not kept: ' + String(e && e.message).slice(0, 120))); }
@@ -617,13 +667,13 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       run.finished = new Date(now()).toISOString(); if (c) run.chains = c.chains;
       const sum = key => run.kinds.reduce((n, k) => n + (k[key] || 0), 0);
       const told = { state: run.state, by: me.id, site: site.id, company: conn.company, how: how || undefined, started: run.started, finished: run.finished, requests: run.requests, chains: run.chains, made: sum('made'), matched: sum('matched'), changed: sum('changed'), same: sum('same'), failed: sum('failed'), gone: sum('gone'), placed: sum('placed'), posts: sum('posts') || undefined,
-        kinds: run.kinds.map(k => ({ born: k.born, state: k.state, read: k.read, made: k.made, matched: k.matched, changed: k.changed, same: k.same, failed: k.failed, gone: k.gone, placed: k.placed || undefined, posts: k.posts || undefined, chains: k.chains, note: k.note || undefined })) };
+        kinds: run.kinds.map(k => ({ born: k.born, state: k.state, read: k.read, made: k.made, matched: k.matched, changed: k.changed, same: k.same, failed: k.failed, gone: k.gone, placed: k.placed || undefined, posts: k.posts || undefined, left: k.left || undefined, chains: k.chains, note: k.note || undefined })) };
       totalsMemo.delete(conn.id); checked.set(conn.id, now());
       // a run by the schedule that changed nothing and went well writes nothing at all, not even its report
       try { if (!quiet) await engine.mark(site.id, me.id, conn.id, null); if (!quiet || run.chains || run.state !== 'done' || run.kinds.some(k => k.state !== 'done')) await engine.report(site.id, conn.id, told); } catch (e) { log('[pms] the report of an import of connection ' + conn.id + ' was not written: ' + String(e && e.message).slice(0, 160)); }
       try { run.totals = await totalsOf(conn.id); } catch (e) { run.totals = null; }
       moved();
-      log('[pms] ' + (how === 'schedule' ? 'scheduled update' : how === 'update' ? 'update' : 'import') + ' of connection ' + conn.id + ' by member ' + me.id + ' on site ' + site.id + ' for company ' + conn.company + ' ' + run.state + ' after ' + run.requests + ' requests and ' + run.chains + ' chains, ' + sum('placed') + ' links to its holders: ' + run.kinds.map(k => k.born + ' ' + k.state + ' read ' + k.read + ', new ' + k.made + ', matched ' + k.matched + ', changed ' + k.changed + ', same ' + k.same + (k.failed ? ', failed ' + k.failed : '')).join('; '));
+      log('[pms] ' + (how === 'schedule' ? 'scheduled update' : how === 'update' ? 'update' : 'import') + ' of connection ' + conn.id + ' by member ' + me.id + ' on site ' + site.id + ' for company ' + conn.company + ' ' + run.state + ' after ' + run.requests + ' requests and ' + run.chains + ' chains, ' + sum('placed') + ' links to its holders: ' + run.kinds.map(k => k.born + ' ' + k.state + ' read ' + k.read + ', new ' + k.made + ', matched ' + k.matched + ', changed ' + k.changed + ', same ' + k.same + (k.failed ? ', failed ' + k.failed : '') + (k.left ? ', left out ' + k.left : '')).join('; '));
     })();
     return run;
   }
@@ -672,7 +722,103 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     const u = named.find(k => k.handle.toLowerCase() === String(kind || '').replace(/^@/, '').toLowerCase());
     if (!u) throw new Say('No such kind');
     const got = await engine.browse(conn.id, readable.map(c => c.id), kindBorn(u), N(skip) || 0, []);
-    return { ok: true, connection: conn.handle, site: await siteSaid(conn.site, site), kind: { handle: u.handle, name: u.name || u.handle, cover: u.cover || '' }, ...got };
+    // the listings of a pricing tool's connection can have their settings asked for and changed, by the member who made the connection
+    const sets = !!(conn.creator === me.id && conn.pms && conn.pms.adapter && conn.pms.adapter.settings && kindBorn(u) === 'Listings' && (await allowed(me, at)));
+    return { ok: true, connection: conn.handle, site: await siteSaid(conn.site, site), kind: { handle: u.handle, name: u.name || u.handle, cover: u.cover || '' }, ...got, sets: sets || undefined };
+  }
+
+  /* ---------- a pricing tool's settings: asked for when they are needed, changed once an administrator approves ---------- */
+  // Shervin, 9 December: each night's price stays in the pricing tool. What it is steered by (a listing's base, minimum and
+  // maximum price, and whether it sends prices to the PMS) is read when it is needed and changed from here.
+  //   body: { connection, listing }                     what the tool holds for this listing right now. Nothing is written
+  //         { ..., set: { BasePrice, MinPrice, ... } }   the change, old beside new. Nothing is sent and nothing is written
+  //         { ..., set, seen, confirmed: true }          sent, by an administrator who is signed in on the site, and only when
+  //                                                      the tool still holds what the change was shown against (`seen`).
+  //                                                      Then the tool is read again, the ledger takes what it holds through
+  //                                                      the path an update takes, and the approval is written as a link of
+  //                                                      the administrator's own from @PMSPriceChanges to the listing
+  const sends = new Map(), asked = new Map();                 // changes sent, and listings asked about, an hour by one member: each costs the tool a request
+  const changing = new Set();                                 // the connections a change is being sent through right now: no import or update of one starts until it is written
+  const shown = v => v === undefined || v === null ? '' : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v);
+  // The changes an administrator approved for a listing through this connection, newest first: who, when, and what changed.
+  async function changesOf(at, conn, obj) {
+    if (!at.pmspricechanges) return [];
+    const rows = await q(`SELECT l.id, l.value, l.creator, (SELECT bc.time FROM mench.chains bc WHERE bc.id = l.id) AS at FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id DESC LIMIT 40`, [at.pmspricechanges, obj, INCLUDE]);
+    if (!rows.length) return [];
+    const key = await seal.memberKey(q, await keys(), conn.id), who = await usersSaid(rows.map(r => r.creator)), out = [];
+    // one written through another connection does not open with this one's key, and is not this one's to show
+    for (const r of rows) { let text = ''; try { text = key ? seal.open(key, at.pmspricechanges, obj, r.value) || '' : ''; } catch (e) { text = ''; } if (text && out.length < 12) out.push({ at: r.at, by: who.get(N(r.creator)) || null, lines: text.split('\n').slice(0, 8) }); }
+    return out;
+  }
+  async function settings(site, me, body) {
+    const { at, conn, own } = await mine(me, body.connection), tool = conn.pms && conn.pms.adapter && conn.pms.adapter.settings;
+    if (!tool) throw new Say((conn.pms ? conn.pms.name : 'This app') + ' has nothing that is changed from here');
+    if (!conn.company) throw new Say(NEEDS);
+    const E = await engine.ids();
+    if (!E.ready || !at.pmspricechanges) throw new Say('This app is not ready on this ledger yet');
+    const held = await engine.holds(conn.id, 'Listings', String(body.listing || '').replace(/^@/, '').slice(0, 80));
+    if (!held) throw new Say('That is not a listing this connection has brought in');
+    if (!within(asked, me.id, 300)) throw new Say('That is a lot of asking in one hour. Try again a little later');
+    const said = e => e.message + (e.said ? ': ' + e.said : ''), client = await clientOf(own, me, at, conn);
+    const ask = async () => { try { return await tool.read(client, held.id); } catch (e) { if (e instanceof PmsError) throw new Say(said(e)); throw e; } };
+    const rec = await ask();
+    if (!rec) throw new Say(conn.pms.name + ' no longer holds this listing');
+    // every field the tool holds for the listing, as the ledger names it; the ones it lets be changed say what they are
+    const named = await usersSaid([...E.field.values()]), word$ = k => { const u = named.get(E.field.get(k)) || {}; return { key: k, handle: u.handle || '', name: u.name || k, cover: u.cover || '' }; };
+    const holding = r => [...new Set([...tool.fields.map(f => f.key), ...Object.keys(r.fields || {})])].filter(k => E.field.get(k) && (tool.fields.some(f => f.key === k) || shown(r.fields[k]) !== ''))
+      .map(k => ({ ...word$(k), value: shown(r.fields[k]), sets: (tool.fields.find(f => f.key === k) || {}).is || undefined }));
+    const admin = admins.has(me.id) && !me.viaKey;            // who may send a change: an administrator signed in on the site. A key prepares one, and no more
+    const base = { ok: true, connection: conn.handle, app: conn.pms.name, listing: held.handle, may: admin, holds: holding(rec) };
+    if (!body.set || typeof body.set !== 'object') return { ...base, changes: await changesOf(at, conn, held.obj) };
+    // what is asked for: only what this tool lets be changed, each read as what it is
+    const want = {};
+    for (const f of tool.fields) {
+      const v = body.set[f.key];
+      if (v === undefined || v === null || v === '') continue;
+      if (f.is === 'flag') { if (![true, false, 'Yes', 'No'].includes(v)) throw new Say(word$(f.key).name + ' is Yes or No'); want[f.key] = v === true || v === 'Yes'; }
+      else { const n = typeof v === 'number' ? v : /^\d{1,7}(\.\d{1,2})?$/.test(String(v).trim()) ? N(String(v).trim()) : NaN; if (!Number.isFinite(n) || n <= 0 || n > 9999999) throw new Say(word$(f.key).name + ' is a price above zero, such as 180 or 179.50'); want[f.key] = Math.round(n * 100) / 100; }
+    }
+    const review = tool.fields.filter(f => want[f.key] !== undefined && shown(want[f.key]) !== shown(rec.fields[f.key])).map(f => ({ ...word$(f.key), from: shown(rec.fields[f.key]), to: shown(want[f.key]) }));
+    const wrong = review.length ? tool.wrong({ ...rec.fields, ...want }) : '';
+    if (wrong) throw new Say(wrong);
+    if (body.confirmed !== true) return { ...base, review };
+    // sending it: an administrator, on the site, to what was shown
+    if (me.viaKey) throw new Refuse('A change is confirmed by an administrator signed in on the site, not through a key');
+    if (!admin) throw new Refuse('Only an administrator sends a change to ' + conn.pms.name);
+    if (!review.length) throw new Say('Nothing would change: ' + conn.pms.name + ' already holds this');
+    const r = runs.get(conn.id);
+    if (r && r.state === 'running') throw new Say('Wait for what is under way on this connection to finish first');
+    const seen = body.seen && typeof body.seen === 'object' ? body.seen : null;
+    if (!seen || review.some(c => String(seen[c.key] ?? '') !== c.from)) throw new Say(conn.pms.name + ' holds something else now than what was shown. Look at the change again');
+    if (!within(sends, me.id, 120)) throw new Say('That is a lot of changes in one hour. Try again a little later');
+    const what = {}; for (const f of tool.fields) if (review.some(c => c.key === f.key)) what[f.as] = want[f.key];
+    if (changing.has(conn.id)) throw new Say('A change is already being sent through this connection. Try again in a moment');
+    changing.add(conn.id);
+    try {
+      // said before it is sent, so that the log holds it even where the server stops before the ledger does: who, how many settings, and never a value
+      log('[pms] member ' + me.id + ' is sending a change of ' + review.length + ' settings of one listing to @' + conn.pms.handle + ' through connection ' + conn.id);
+      let sent;
+      try { sent = await tool.write(client, held.id, what); }
+      catch (e) { if (e instanceof PmsError) throw new Say(e.kind === 'network' ? conn.pms.name + ' did not answer. It may or may not have taken the change: open this again to see what it holds now' : said(e)); throw e; }
+      // read again: the ledger takes what the tool holds, not what was asked for
+      let after = null; try { after = await tool.read(client, held.id); } catch (e) { if (!(e instanceof PmsError)) throw e; }
+      const took = [], kept = [];
+      for (const c of review) { const has = after ? shown(after.fields[c.key]) : ''; (after && has === c.to ? took : kept).push({ ...c, holds: has }); }
+      // the approval, on the ledger as the administrator's own link: what changed, and what was asked for and not taken
+      const lines = [...took.map(c => c.name + ': ' + (c.from || 'nothing') + ' → ' + c.to), ...kept.map(c => c.name + ': ' + c.to + ' was asked for' + (after ? ', and ' + conn.pms.name + ' holds ' + (c.holds || 'nothing') : ', and ' + conn.pms.name + ' could not be read afterwards'))];
+      await write(async run => { const key = await seal.memberKey(run, await keys(), conn.id, true); await add(run, own, me.id, INCLUDE, { user_in: at.pmspricechanges, user_out: held.obj, value: seal.seal(key, at.pmspricechanges, held.obj, lines.join('\n')) }); });
+      let chains = 0;
+      if (after) {
+        const all = await pmss(at), acct = await openOf(q, conn, at.pmsaccount), account = acct ? acct.text.split('\n')[0] : (await conn.pms.adapter.account(client)).id;
+        const c = await engine.open({ site: own, me, conn, company: conn.company, pmsId: conn.pms.id, account, others: (await connectionsOf(me, at, all)).map(x => x.id), kin: await kinOf(me, at, conn), state: null, wanted: new Set(['Listings']),
+          adopt: conn.pms.adapter.adopts ? await sourcesOf(at, all, conn) : null });
+        await engine.kind(c, 'Listings', { read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, placed: 0, chains: 0 }, (async function* () { yield [after]; })());
+        chains = c.chains;
+      }
+      totalsMemo.delete(conn.id);
+      log('[pms] member ' + me.id + ' sent a change of ' + review.length + ' settings of one listing to @' + conn.pms.handle + ' through connection ' + conn.id + ': ' + took.length + ' taken, ' + kept.length + ' not' + (sent.errors.length ? ', ' + sent.errors.length + ' refused in words' : '') + ', ' + (chains + 1) + ' chains');
+      return { ...base, holds: after ? holding(after) : base.holds, sent: true, took, kept, errors: sent.errors, unread: !after || undefined, changes: await changesOf(at, conn, held.obj) };
+    } finally { changing.delete(conn.id); }
   }
   // The preview as far as it has come, for the member who owns the connection.
   async function report(site, me, handle) {
@@ -682,12 +828,12 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     const held = r.what === 'import' && r.state !== 'running' ? r.totals || await engine.totals(conn.id).catch(() => null) : null;
     const t = held ? { properties: held.properties, people: held.people, reservations: held.reservations, posts: held.posts || 0 } : undefined;
     return { ok: true, connection: conn.handle, name: conn.name, run: brief(r), totals: t, site: await siteSaid(conn.site, site), holders: r.holders || [],
-      kinds: r.what === 'import' ? r.kinds.map(k => ({ handle: k.handle, name: k.name, cover: k.cover, about: k.about, state: k.state, total: k.total, exact: k.exact, read: k.read, made: k.made, matched: k.matched, changed: k.changed, same: k.same, failed: k.failed, gone: k.gone, placed: k.placed || 0, posts: k.posts || 0, chains: k.chains, note: k.note,
+      kinds: r.what === 'import' ? r.kinds.map(k => ({ handle: k.handle, name: k.name, cover: k.cover, about: k.about, state: k.state, total: k.total, exact: k.exact, read: k.read, made: k.made, matched: k.matched, changed: k.changed, same: k.same, failed: k.failed, gone: k.gone, placed: k.placed || 0, posts: k.posts || 0, left: k.left || 0, missing: k.missing || undefined, chains: k.chains, note: k.note,
           opens: ['object', 'post'].includes((M.KINDS[k.born] || {}).as) }))
-        : r.kinds.map(k => ({ handle: k.handle, name: k.name, cover: k.cover, about: k.about, state: k.state, total: k.total, exact: k.exact, sampled: k.sampled, note: k.note, fields: k.fields, can: k.can, have: k.have, est: k.est, required: k.required })) };
+        : r.kinds.map(k => ({ handle: k.handle, name: k.name, cover: k.cover, about: k.about, state: k.state, total: k.total, exact: k.exact, sampled: k.sampled, note: k.note, fields: k.fields, can: k.can, have: k.have, est: k.est, required: k.required, matched: k.matched, left: k.left || undefined, missing: k.missing || undefined })) };
   }
 
-  return { Refuse, state, connect, remove, preview, report, coverage, importNow, stop, resume, objects, update, schedule, tick, watch, companies, setCompany };
+  return { Refuse, state, connect, remove, preview, report, coverage, importNow, stop, resume, objects, update, schedule, tick, watch, companies, setCompany, settings };
 };
 module.exports.coverage = coverage;
 module.exports.LISTS = LISTS;

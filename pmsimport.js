@@ -178,7 +178,9 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
 
   /* ---------- what one run of an import knows ---------- */
   // conn: { id, handle }; pmsId: the PMS's user; account: its account's id at the PMS; others: the member's other connections.
-  async function open({ site, me, conn, company = 0, pmsId, account, others = [], kin = [], state, wanted: picked = null }) {
+  // adopt: for a connection that makes nothing of its own (a pricing tool), the PMS connections of the same company whose objects
+  // its records stand for: [{ id, pmsId, account, names }]. Its records are written on those objects, and never as new ones.
+  async function open({ site, me, conn, company = 0, pmsId, account, others = [], kin = [], state, wanted: picked = null, adopt = null }) {
     const at = await ids();
     if (!at.ready) throw new Error('The ledger does not hold the PMS model yet: ' + at.lacks.slice(0, 5).join(', '));
     const k = await keys(), key = await keyOf(q, conn.id, true);
@@ -200,6 +202,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     // `others`: the member's other connections, whose people may be the same people. `kin`: the member's earlier connections to this same account, removed since: what they brought in is taken up, not written again
     return { site: site.id, company: N(company) || 0, me, conn, by: conn.id, pmsId, account: String(account), mine: mineAll, kin: [...new Set(kin)].filter(id => id !== conn.id), at, k, key, covers, state,
       ident: new Map(), elder: new Map(), opts: new Map(), cf: null, people: new Map(), posts: new Map(), space: 0, chains: 0, placed: 0, holders, under, stop: () => !!(state && state.stop),
+      adopt: Array.isArray(adopt) ? adopt : null, unmet: [],
       // a kind left unticked is not brought in through another: no tags on a listing when tags were left out
       left: new Set(picked ? Object.keys(M.KINDS).filter(k => !picked.has(k)) : []) };
   }
@@ -237,6 +240,37 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     if (c.kin.length) for (const r of await q(`SELECT l.user_out, l.num FROM mench.links l WHERE l.user_in = $1 AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND l.user_out IS NOT NULL AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [c.at.kind.get(born), c.kin, INCLUDE])) map.set(String(r.num), N(r.user_out));
     c.elder.set(born, map);
     return map;
+  }
+
+  /* ---------- a connection that makes nothing of its own ---------- */
+  // A pricing tool prices the listings of a PMS (Shervin, 9 December): what it holds is written on the listing a PMS
+  // connection of the same company already brought in, and never as a new one. A record of it says which PMS its listing is
+  // of and the id that PMS gave it (`rec.at`); the listing is found by the blind index the PMS connection wrote for it.
+  // What each of these connections holds of a kind: { connection → { blind → the object } }.
+  async function heldBy(kindId, conns) {
+    const by = new Map(conns.map(id => [N(id), new Map()]));
+    if (by.size && kindId) for (const r of await q(`SELECT l.user_out, l.num, l.creator FROM mench.links l WHERE l.user_in = $1 AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND l.user_out IS NOT NULL AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [kindId, [...by.keys()], INCLUDE]))
+      by.get(N(r.creator)).set(String(r.num), N(r.user_out));
+    return by;
+  }
+  const plain = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  // The object a record stands for, and through which connection it was found: { obj, source }, or null. The connections
+  // whose PMS goes by the name the record gives are asked; where none does, all of them, since the index holds the PMS,
+  // the account and the id together and so cannot meet another PMS's listing by chance.
+  function metIn(k, kindId, sources, by, rec) {
+    const at = rec && rec.at;
+    if (!at || at.id === undefined || at.id === null || at.id === '') return null;
+    const named = at.pms ? sources.filter(s => (s.names || []).includes(plain(at.pms))) : [];
+    for (const s of named.length ? named : sources) { const obj = (by.get(N(s.id)) || new Map()).get(String(seal.blind(k, kindId, s.pmsId + ':' + s.account + ':' + at.id))); if (obj) return { obj, source: N(s.id) }; }
+    return null;
+  }
+  const adoptOf = async (c, born) => { if (!c.adopted) c.adopted = new Map(); if (!c.adopted.has(born)) c.adopted.set(born, await heldBy(c.at.kind.get(born), c.adopt.map(s => s.id))); return c.adopted.get(born); };
+  const leftOut = rec => ({ name: whole(String((rec && rec.name) || '').replace(/\s+/g, ' ').trim().slice(0, 80)), pms: String((rec && rec.at && rec.at.pms) || '').slice(0, 40), where: whole(String((rec && rec.where) || '').replace(/\s+/g, ' ').trim().slice(0, 60)) });
+  // For a preview: how many of these records stand for an object the sources hold, through which of them, and which do not.
+  async function fits(sources, born, recs) {
+    const at = await ids(), k = await keys(), kindId = at.kind.get(born), by = await heldBy(kindId, sources.map(s => s.id)), out = { matched: 0, through: {}, missing: [], objects: [], met: [] };
+    for (const rec of recs || []) { const m = metIn(k, kindId, sources, by, rec); out.met.push(m ? m.obj : 0); if (m) { out.matched++; out.through[m.source] = (out.through[m.source] || 0) + 1; out.objects.push(m.obj); } else out.missing.push(leftOut(rec)); }
+    return out;
   }
 
   /* ---------- options: the users a choice offers ---------- */
@@ -404,6 +438,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
   /* ---------- the kinds, each written its own way ---------- */
   async function objects(c, born, row, pages) {
     const spec = M.KINDS[born], kindId = c.at.kind.get(born), held = await identOf(c, born), elder = await elderOf(c, born), seen = new Set(), again = [];
+    const theirs = c.adopt ? await adoptOf(c, born) : null;      // a connection that makes nothing of its own: what the PMS connections of its company hold of this kind
     const value = '\n' + (c.covers.get(kindId) || '') + '\n' + spec.one + '\n' + spec.about;
     for (const target of Object.keys(spec.rel || {})) await identOf(c, target);
     const fieldIds = new Set(M.keysOf(born).map(k => c.at.field.get(k)).filter(Boolean));
@@ -413,11 +448,15 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
       for (const rec of recs) {
         if (!rec || rec.id === undefined || rec.id === null || rec.id === '') { row.failed++; continue; }
         if (rec.unchanged) { const b = blindOf(c, kindId, String(rec.id)); seen.add(b); if (!second) row.same++; const h = held.map.get(b); if (h && lacks(c, h.id)) unplaced.push(h.id); continue; }      // not read again: this same import wrote it before a restart
-        const blind = blindOf(c, kindId, String(rec.id)), had = held.map.get(blind), s = await settle(c, born, rec), fp = print(c, rec, s);
+        const blind = blindOf(c, kindId, String(rec.id)), had = held.map.get(blind);
         seen.add(blind);
+        // its record stands for an object a PMS connection brought in, or one an earlier connection of its own account wrote on; one that stands for neither is left out, and said
+        let met = 0;
+        if (theirs && !had) { const m = metIn(c.k, kindId, c.adopt, theirs, rec); met = m ? m.obj : elder.get(blind) || 0; if (!met) { if (!second) { row.left = (row.left || 0) + 1; if (c.unmet.length < 60) c.unmet.push(leftOut(rec)); } continue; } }
+        const s = await settle(c, born, rec), fp = print(c, rec, s);
         if (s.waits && !second) again.push(rec);
         if (had && had.fp === fp) { if (!second) row.same++; if (lacks(c, had.id)) unplaced.push(had.id); continue; }      // nothing changed: all it may still lack is its place under a holder
-        todo.push({ rec, blind, had, s, fp, same: had ? 0 : elder.get(blind) || 0 });      // what an earlier connection to this account brought in is taken up
+        todo.push({ rec, blind, had, s, fp, same: had ? 0 : met || elder.get(blind) || 0 });      // what an earlier connection to this account brought in is taken up
       }
       if (unplaced.length) { const before = c.placed, n = await place(c, unplaced); row.placed = (row.placed || 0) + c.placed - before; row.chains = (row.chains || 0) + n; }
       if (spec.people) await knownPeople(c, todo.filter(t => !t.had).map(t => t.rec));
@@ -435,7 +474,9 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
           part.push(t); i++;
         }
         const wrote = await write(async run => {
-          const fresh = part.filter(t => !t.had && !t.same), made = await addMany(run, c.site, c.by, fresh.map(() => ({ t: USER, v: '@' + opaque() + value })));
+          const fresh = part.filter(t => !t.had && !t.same);
+          if (theirs && fresh.length) throw new Error('A connection that makes nothing of its own was about to write a new ' + spec.one);      // never: such a record is left out above
+          const made = await addMany(run, c.site, c.by, fresh.map(() => ({ t: USER, v: '@' + opaque() + value })));
           fresh.forEach((t, n) => { t.obj = made[n]; });
           const rows = [], marks = [], before = c.placed;
           for (const t of part) {
@@ -541,6 +582,16 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
   async function has(c, born, id) {
     const spec = M.KINDS[born], kindId = c.at.kind.get(born);
     return !!(spec && spec.as === 'object' && kindId && (await identOf(c, born)).map.has(blindOf(c, kindId, String(id))));
+  }
+  // One object a connection holds of a kind, by the handle it has on the ledger: { obj, handle, id }, where `id` is the
+  // record's id at the service, opened from the identity the connection wrote. Null when the connection does not hold it.
+  async function holds(connId, born, handle) {
+    const at = await ids(), kindId = at.kind.get(born), spec = M.KINDS[born];
+    if (!spec || spec.as !== 'object' || !kindId || !handle) return null;
+    const [r] = await q(`SELECT l.user_out AS obj, l.value, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.creator = $2 AND l.type = $3 AND lower(u.handle) = lower($4) AND ${LIVE('l')} ORDER BY l.id DESC LIMIT 1`, [kindId, connId, INCLUDE, String(handle)]);
+    if (!r) return null;
+    let id = ''; try { id = String(seal.open(await keyOf(q, N(connId)), kindId, N(r.obj), r.value) || '').split('\n')[0]; } catch (e) { id = ''; }
+    return id ? { obj: N(r.obj), handle: r.handle, id } : null;
   }
   // What the PMS's own list says of a record, as twelve digits kept after the print: when it reads the same on a later
   // run, the record is not asked for again (a conversation's messages take a request of their own).
@@ -746,7 +797,9 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
           if (kindOf.has(a)) continue;                         // its identity
           let text = ''; try { text = seal.open(await keyOf(q, N(l.creator)), a, id, l.value) || ''; } catch (e) { text = ''; }
           const u = users.get(a);
-          if (text && u) values.set(a, { key: fieldKey.get(a) || '', handle: u.handle, name: u.name || u.handle, cover: u.cover, value: text });      // the newest link of a field wins
+          // the newest link of a field wins, but what the connection being read wrote itself is not replaced by another's: a PMS and a pricing tool each hold a base price of the same listing
+          const own = N(l.creator) === N(connId), had = values.get(a);
+          if (text && u && (own || !had || !had.own)) values.set(a, { key: fieldKey.get(a) || '', handle: u.handle, name: u.name || u.handle, cover: u.cover, value: text, own });
         } else if (b === id && !l.value && !kindOf.has(a)) {
           const u = users.get(a); if (!u) continue;
           if (titles.has(a) || /^S[0-9a-f]{14}$/.test(u.handle)) tied.push({ handle: u.handle, name: u.name || '', cover: u.cover, title: (titles.get(a) || {}).text || '' });
@@ -861,7 +914,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     return option;
   }
 
-  return { ids, open, kind, known, has, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, Stop };
+  return { ids, open, kind, known, has, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, Stop };
 };
 module.exports.weigh = weigh;
 module.exports.say = say;

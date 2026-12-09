@@ -5022,6 +5022,9 @@
   const pmsEst = (k, r) => !k.can ? (k.state === 'read' && k.total ? Tx('SayCountedOnlyItsImportIsNotBuiltYet7376', "Counted only: its import is not built yet") : '') : !k.est ? '' : (k.est.users || k.est.posts || k.est.links)
     ? '≈ ' + [k.est.users ? n(k.est.users) + (k.est.users === 1 ? ' user' : ' users') : '', k.est.posts ? n(k.est.posts) + (k.est.posts === 1 ? ' post' : ' posts') : '', k.est.links ? n(k.est.links) + (k.est.links === 1 ? ' link' : ' links') + (pmsHeld(k.est.held, r) ? ' (' + pmsHeld(k.est.held, r) + ')' : '') : ''].filter(Boolean).join(', ')
     : k.have ? Tx('SayOnTheLedgerAlreadyOnlyWhatChangedIsWritten3dv1', "On the ledger already: only what changed is written") : Tx('SayNothingToWrite', "Nothing to write");
+  // What a pricing tool holds that no PMS connection of its company has brought in: it is left out, and named here so it can be looked into.
+  const pmsLeft = k => !k.missing || !k.missing.length ? '' : '<p class="hint pmsfh">' + Hx('SayLeftOutNoPMSConnectionOfThisCompanyHasBrough7mh3', "{} left out: no PMS connection of this company has brought them in.", (n(k.left || k.missing.length))) + '</p><ul class="pmsf">'
+    + k.missing.map(m => '<li><b>' + esc(m.name || '—') + '</b><span>' + esc([m.where, m.pms].filter(Boolean).join(' · ')) + '</span></li>').join('') + ((k.left || 0) > k.missing.length ? '<li><span>' + Hx('SayAndMore9k2r', "and {} more", (n(k.left - k.missing.length))) + '</span></li>' : '') + '</ul>';
   const pmsTicked = (handle, r) => { const off = pmsOff.get(String(handle).toLowerCase()) || new Set(); return r.kinds.filter(k => k.can && k.state === 'read' && !off.has(k.handle)); };
   const pmsSum = (handle, r) => { const ks = pmsTicked(handle, r), sum = key => ks.reduce((t, k) => t + ((k.est || {})[key] || 0), 0);
     const held = ((r && r.holders) || []).map((h, i) => ks.reduce((t, k) => t + (((k.est || {}).held || [])[i] || 0), 0));
@@ -5033,7 +5036,7 @@
     const row = k => { const count = k.state === 'read' ? (k.exact ? '' : '≥ ') + n(k.total) : k.state === 'reading' ? '…' : k.state === 'waiting' ? '' : '—';
       const tick = '<span class="pmsck">' + (k.can && k.state === 'read' ? '<input type="checkbox" data-pmstick="' + esc(handle) + '" data-kind="' + esc(k.handle) + '"' + (off.has(k.handle) ? '' : ' checked') + ' aria-label="' + Hx('SayImport4ffu', "Import {}", esc(k.name)) + '">' : '') + '</span>';
       const head = tick + '<span class="pmsk">' + coverIcon(k.cover, 'cube') + '<a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + esc(k.name) + '</a></span><span class="pmsn">' + count + '</span><span class="pmsw dim">' + esc([k.note, k.state === 'read' ? pmsEst(k, r) : ''].filter(Boolean).join(' · ')) + '</span>';
-      return k.fields.length ? '<details data-k="' + esc(k.handle) + '"' + (open.has(k.handle) ? ' open' : '') + '><summary>' + head + '</summary><p class="hint pmsfh">' + Hx('SayFilledInTheRead5t2s', "{} filled in the {} read:", '' + n(k.fields.length) + (k.fields.length === 1 ? ' ' + Hx('SayField94rn', "field") : ' ' + Hx('SayFields0sva', "fields")), n(k.sampled)) + '</p><ul class="pmsf">' + k.fields.map(f => '<li><code>' + esc(f.path) + '</code><span>' + Hx('SayOf0d97', "{} of {}", n(f.filled), n(k.sampled)) + '</span></li>').join('') + '</ul></details>'
+      return k.fields.length ? '<details data-k="' + esc(k.handle) + '"' + (open.has(k.handle) ? ' open' : '') + '><summary>' + head + '</summary><p class="hint pmsfh">' + Hx('SayFilledInTheRead5t2s', "{} filled in the {} read:", '' + n(k.fields.length) + (k.fields.length === 1 ? ' ' + Hx('SayField94rn', "field") : ' ' + Hx('SayFields0sva', "fields")), n(k.sampled)) + '</p><ul class="pmsf">' + k.fields.map(f => '<li><code>' + esc(f.path) + '</code><span>' + Hx('SayOf0d97', "{} of {}", n(f.filled), n(k.sampled)) + '</span></li>').join('') + '</ul>' + pmsLeft(k) + '</details>'
         : '<div class="pmsrow' + (k.state === 'refused' || k.state === 'failed' ? ' off' : '') + '">' + head + '</div>'; };
     return pmsRunLine(r.run, handle) + '<div class="pmsks">' + r.kinds.filter(k => !k.required).map(row).join('') + '</div>'
       + (done ? '<div class="pmsgo"><p class="hint" data-pmssum="' + esc(handle) + '">' + pmsSum(handle, r) + '</p><button type="button" class="btn" data-pmsimport="' + esc(handle) + '"' + (pmsTicked(handle, r).some(k => !k.required) ? '' : ' disabled') + '>' + pic('PMSImport', 'arrow-right') + esc(W('PMSImport')) + '</button></div>'
@@ -5042,10 +5045,10 @@
   // An import as far as it has come: each kind with what was read, written new, found already there, changed and left as it was.
   function pmsImportHtml(handle, r) {
     const live = r.run.state === 'running', sum = key => r.kinds.reduce((t, k) => t + (k[key] || 0), 0), t = r.totals;
-    const said = k => [k.made ? n(k.made) + ' new' + (k.posts && k.posts !== k.made ? ' (in ' + n(k.posts) + ' posts)' : '') : '', k.matched ? n(k.matched) + ' already on the ledger' : '', k.changed ? n(k.changed) + ' changed' : '', k.same ? n(k.same) + ' unchanged' : '', k.failed ? n(k.failed) + ' failed' : '', k.gone ? n(k.gone) + ' no longer in the PMS' : ''].filter(Boolean).join(', ');
+    const said = k => [k.made ? n(k.made) + ' new' + (k.posts && k.posts !== k.made ? ' (in ' + n(k.posts) + ' posts)' : '') : '', k.matched ? n(k.matched) + ' already on the ledger' : '', k.changed ? n(k.changed) + ' changed' : '', k.same ? n(k.same) + ' unchanged' : '', k.failed ? n(k.failed) + ' failed' : '', k.gone ? n(k.gone) + ' no longer in the PMS' : '', k.left ? n(k.left) + ' left out' : ''].filter(Boolean).join(', ');
     const row = k => '<div class="pmsrow' + (k.state === 'refused' || k.state === 'failed' ? ' off' : '') + '"><span class="pmsck">' + (k.state === 'done' ? icon('check') : k.state === 'reading' ? '<span class="pmsdot"></span>' : k.state === 'waiting' ? '' : icon('circle-xmark')) + '</span>'
       + '<span class="pmsk">' + coverIcon(k.cover, 'cube') + '<a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + esc(k.name) + '</a></span><span class="pmsn">' + (k.state === 'waiting' ? '' : n(k.read) + (live && k.state === 'reading' && k.total ? ' / ' + n(k.total) : '')) + '</span>'
-      + '<span class="pmsw dim">' + esc(k.note || said(k) || (k.state === 'done' ? Tx('SayNothingThere', "Nothing there") : '')) + (k.opens && !live && (k.made || k.same || k.changed || k.matched) ? ' · <button type="button" class="u" data-pmsbrowse="' + esc(handle) + '" data-kind="' + esc(k.handle) + '">' + Hx('SayReadThem', "Read them") + '</button>' : '') + '</span></div>';
+      + '<span class="pmsw dim">' + esc(k.note || said(k) || (k.state === 'done' ? Tx('SayNothingThere', "Nothing there") : '')) + (k.opens && !live && (k.made || k.same || k.changed || k.matched) ? ' · <button type="button" class="u" data-pmsbrowse="' + esc(handle) + '" data-kind="' + esc(k.handle) + '">' + Hx('SayReadThem', "Read them") + '</button>' : '') + '</span></div>' + pmsLeft(k);
     return pmsRunLine(r.run, handle) + '<div class="pmsks">' + r.kinds.map(row).join('') + '</div>'
       + (live ? '' : '<p class="hint">' + Hx('SayNewAlreadyOnTheLedgerChangedUnchangedWritten4uhm', "{} new, {} already on the ledger, {} changed, {} unchanged{}. Written as {}, sealed, on {}.{} To bring in what changes later, press {}, or set an {}. To change what is brought in, preview again.", '<b>' + (n(sum('made'))) + '</b>', '<b>' + (n(sum('matched'))) + '</b>', '<b>' + (n(sum('changed'))) + '</b>', '<b>' + (n(sum('same'))) + '</b>', (sum('failed') ? Hx('SayFailed08db', ", {} failed", '<b>' + (n(sum('failed'))) + '</b>') : ''), '<a href="/@' + esc(handle) + '">@' + esc(handle) + '</a>', '' + (esc(pmsSiteOf(r).name)) + (sum('placed') ? Hx('SayLinksPlaceWhatItBroughtInUnder4570', ": {} links place what it brought in under {}", '<b>' + (n(sum('placed'))) + '</b>', (esc(pmsHolders(r)))) : ''), (t ? ' ' + Hx('SayThisConnectionNowHolds7px0', "This connection now holds {}.", pmsHolds(t)) : ''), (esc(W('PMSUpdate'))), (esc(W('PMSUpdateSchedule')).toLowerCase())) + '</p>');
   }
@@ -5097,12 +5100,81 @@
     const one = o => '<details class="pmso"><summary><b>' + esc(o.title || (o.post ? '#' + o.post : '@' + o.handle)) + '</b>' + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</summary>'
       + (o.post && o.text ? '<div class="pmswords">' + esc(o.text) + '</div>' : '') + '<dl>'
       + o.values.map(v => '<dt>' + coverIcon(v.cover, '') + esc(v.name) + '</dt><dd>' + esc(v.value) + '</dd>').join('') + '</dl>' + chips(o.chosen) + chips(o.tied, true)
+      + (r.sets && !o.post ? '<p class="pmsset"><button type="button" class="btn small" data-pmsset="' + esc(handle) + '" data-listing="' + esc(o.handle) + '" data-title="' + esc(o.title || '@' + o.handle) + '" data-kind="' + esc(kind) + '">' + pic('PMSChangePrices', 'chart-bar') + esc(W('PMSChangePrices')) + '</button></p>' : '')
       + (o.post ? '<p class="hint">' + Hx('SayOnTheLedgerAsThePostItsWordsAreSealedThereAn3ei9', "On the ledger as the post {}: its words are sealed there, and open here for you.", '<a href="/' + esc(o.post) + '">#' + esc(o.post) + '</a>' + (o.under && o.under.length ? Hx('SayWhichNames0671', ", which names {}", (o.under.map(pmsAt).join(', '))) : '')) + '</p></details>'
         : '<p class="hint">' + Hx('SayOnTheLedgerAsWhatItIsCalledAndEveryValueAbov5pa6', "On the ledger as {}: what it is called and every value above are sealed there, and open here for you.", '<a href="/@' + esc(o.handle) + '">@' + esc(o.handle) + '</a>' + (o.under && o.under.length ? Hx('SayUnder5zep', ", under {}", (o.under.map(pmsAt).join(' and '))) : '')) + '</p></details>');
     const more = r.more ? '<button type="button" class="btn line small" data-pmsmore="' + esc(handle) + '" data-kind="' + esc(kind) + '" data-skip="' + ((skip || 0) + r.rows.length) + '">' + esc(W('SeeMore')) + '</button>' : '';
     if (into) { into.insertAdjacentHTML('beforebegin', r.rows.map(one).join('')); if (r.more) into.dataset.skip = (skip || 0) + r.rows.length; else into.remove(); return; }
     dialog(r.kind.name, coverIcon(r.kind.cover, 'cube'), '<p class="hint">' + icon('lock') + ' ' + Hx('SayBroughtInByNewestFirstReadByWhoeverMadeTheCo6292', "Brought in by @{}, newest first. Read by whoever made the connection and by the members of the company it imports for.", esc(handle)) + '</p><div class="pmsobjs">' + (r.rows.length ? r.rows.map(one).join('') + more : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayThisConnectionHasBroughtInNoneOfThese30c9', "This connection has brought in none of these."))) + '</div>' + dlgEnd(''));
   }
+  // A pricing tool's settings for one listing (Shervin, 9 December): asked for when the window opens, and changed in two
+  // steps. The first shows what the tool holds right now; the second shows the change, old beside new, and only there, by
+  // an administrator, is it sent. Then the tool is read again and the window says what it took.
+  let pmsSet = null;                                          // the listing whose settings are open: { conn, listing, title, kind, set, typed, seen }
+  const pmsSaid = v => /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(v) ? new Date(v).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : v;
+  const pmsSetHead = () => [W('PMSChangePrices') + ': ' + pmsSet.title, pic('PMSChangePrices', 'chart-bar')];
+  // the changes an administrator approved for it before, as the ledger keeps them: who, when and what
+  const pmsChanged = list => !list || !list.length ? '' : '<details class="pmsph"><summary>' + pic('PMSPriceChanges', 'list-check') + '<span>' + esc(W('PMSPriceChanges')) + '</span><b>' + n(list.length) + '</b></summary>'
+    + list.map(c => '<div class="pmsphi"><small>' + (c.by && c.by.handle ? '<a class="u" href="/@' + esc(c.by.handle) + '" data-glance="@' + esc(c.by.handle) + '">@' + esc(c.by.handle) + '</a> · ' : '') + pmsAgo(c.at) + '</small>' + c.lines.map(l => '<p>' + esc(l) + '</p>').join('') + '</div>').join('') + '</details>';
+  async function pmsSetOpen(conn, listing, title, kind, typed) {
+    const r = await post('/api/pms/settings', { connection: conn, listing }).catch(() => null);
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayItsSettingsCouldNotBeAskedFor', "Its settings could not be asked for"));
+    pmsSet = { conn, listing, title, kind, typed: typed || {} };
+    const was = h => (typed && typed[h.key] !== undefined ? typed[h.key] : h.value);
+    const field = (h, i) => h.sets === 'flag'
+      ? fl('pmsp' + i, h.name, '<select class="field" id="pmsp' + i + '" name="' + esc(h.key) + '" data-was="' + esc(h.value) + '">' + (h.value ? '' : '<option value=""></option>') + ['Yes', 'No'].map(o => '<option' + (was(h) === o ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>')
+      : fl('pmsp' + i, h.name, '<input class="field" id="pmsp' + i + '" name="' + esc(h.key) + '" inputmode="decimal" autocomplete="off" maxlength="12" value="' + esc(was(h)) + '" data-was="' + esc(h.value) + '">');
+    const rest = r.holds.filter(h => !h.sets && h.value);
+    dialog(...pmsSetHead(), '<p class="hint">' + Hx('SayThisIsWhatHoldsForThisListingRightNowChangeW43iz', "This is what {} holds for this listing right now. Change what you want, then review it. Nothing is sent until an administrator confirms the change.", esc(r.app)) + '</p>'
+      + r.holds.filter(h => h.sets).map(field).join('')
+      + (rest.length ? '<dl class="pmspdl">' + rest.map(h => '<dt>' + coverIcon(h.cover, '') + esc(h.name) + '</dt><dd>' + esc(pmsSaid(h.value)) + '</dd>').join('') + '</dl>' : '')
+      + pmsChanged(r.changes) + dlgEnd(Tx('SayReviewTheChange', "Review the change")), { pmssetform: conn });
+  }
+  // the change, old beside new: nothing has been sent, and only an administrator is offered the button that sends it
+  function pmsSetReview(r) {
+    pmsSet.seen = Object.fromEntries(r.review.map(c => [c.key, c.from]));
+    dialog(...pmsSetHead(), '<p class="hint">' + Hx('SayThisIsTheChangeAsItWouldBeSentToNothingHasBe9css', "This is the change as it would be sent to {}. Nothing has been sent.", esc(r.app)) + '</p>'
+      + '<table class="pmspt"><thead><tr><td></td><th>' + Hx('SayNow', "Now") + '</th><th>' + Hx('SayAfter', "After") + '</th></tr></thead><tbody>' + r.review.map(c => '<tr><th>' + coverIcon(c.cover, '') + esc(c.name) + '</th><td>' + esc(c.from || '—') + '</td><td><b>' + esc(c.to) + '</b></td></tr>').join('') + '</tbody></table>'
+      + (r.may ? '<p class="hint">' + icon('arrow-right') + ' ' + Hx('SaySendingItChangesItselfForThisListingAtOnceMe611w', "Sending it changes {} itself, for this listing, at once. Mench then reads the listing again, and the ledger takes what {} holds.", esc(r.app), esc(r.app)) + '</p>'
+        : '<p class="hint">' + icon('lock') + ' ' + Hx('SayOnlyAnAdministratorSendsAChangeAskOneToOpenT1m76', "Only an administrator sends a change. Ask one to open this listing here and confirm it.") + '</p>')
+      + '<p class="err" role="alert" hidden></p><div class="dlgbtns"><button type="button" class="btn line" data-pmssetback>' + Hx('SayChangeIt', "Change it") + '</button>' + (r.may ? '<button type="button" class="btn" data-pmssetsend>' + Hx('SaySendTo0w8o', "Send to {}", esc(r.app)) + '</button>' : '') + '</div>', {});
+  }
+  // what the tool took, read back from it, and what it did not
+  function pmsSetSent(r) {
+    const p = pmsSet;
+    dialog(...pmsSetHead(), (r.took.length ? '<p class="pmsrun">' + icon('check') + '<span>' + Hx('SayTookTheChangeAndTheLedgerHoldsItNow9gje', "{} took the change, and the ledger holds it now.", esc(r.app)) + '</span></p><ul class="pmspl">' + r.took.map(c => '<li>' + esc(c.name) + ': ' + esc(c.from || '—') + ' → <b>' + esc(c.to) + '</b></li>').join('') + '</ul>' : '')
+      + (r.kept.length ? '<p class="pmsrun bad">' + icon('circle-xmark') + '<span>' + (r.unread ? Hx('SayItWasSentButCouldNotBeReadAfterwardsPressUpd3r3b', "It was sent, but {} could not be read afterwards. Press Update on the connection to bring in what it holds.", esc(r.app)) : Hx('SayDidNotTakeThis835n', "{} did not take this:", esc(r.app))) + '</span></p><ul class="pmspl">'
+        + r.kept.map(c => r.unread ? '<li>' + Hx('SayWasAskedFor339f', "{}: {} was asked for", esc(c.name), esc(c.to)) + '</li>' : '<li>' + Hx('SayWasAskedForAndItHolds5w8d', "{}: {} was asked for, and it holds {}", esc(c.name), esc(c.to), (esc(c.holds || '—'))) + '</li>').join('') + '</ul>' : '')
+      + (r.errors && r.errors.length ? '<p class="hint">' + Hx('SaySaid29zt', "{} said: {}", esc(r.app), (esc(r.errors.join(' · ')))) + '</p>' : '') + pmsChanged(r.changes)
+      + '<div class="dlgbtns"><button type="button" class="btn line" data-pmsbrowse="' + esc(p.conn) + '" data-kind="' + esc(p.kind) + '">' + Hx('SayBackToTheListings', "Back to the listings") + '</button></div>', {});
+  }
+  document.addEventListener('submit', async e => {
+    const f = e.target; if (!f.matches('form[data-pmssetform]') || !pmsSet) return;
+    e.preventDefault();
+    const go = f.querySelector('button[type=submit]'); if (go.disabled) return;
+    const set = {}, typed = {};
+    for (const i of f.querySelectorAll('[data-was]')) { const v = i.value.trim(); typed[i.name] = v; if (v !== i.dataset.was) set[i.name] = v; }
+    if (!Object.keys(set).length) return sayIn(f, Tx('SayNothingIsChangedYet', "Nothing is changed yet"));
+    if (Object.values(set).some(v => !v)) return sayIn(f, Tx('SayAPriceCannotBeLeftEmpty', "A price cannot be left empty"));
+    sayIn(f, ''); go.disabled = true;
+    const r = await post('/api/pms/settings', { connection: pmsSet.conn, listing: pmsSet.listing, set }).catch(() => null);
+    go.disabled = false;
+    if (!r || !r.ok) return sayIn(f, (r && r.error) || 'That did not reach the server. Try again');
+    if (!r.review.length) return sayIn(f, Tx('SayNothingWouldChangeItAlreadyHoldsThis6v6z', "Nothing would change: it already holds this"));
+    pmsSet.set = set; pmsSet.typed = typed;
+    pmsSetReview(r);
+  });
+  document.addEventListener('click', async e => {
+    const open = e.target.closest('[data-pmsset]'), back = e.target.closest('[data-pmssetback]'), send = e.target.closest('[data-pmssetsend]');
+    if (open) { if (open.disabled) return; open.disabled = true; await pmsSetOpen(open.dataset.pmsset, open.dataset.listing, open.dataset.title, open.dataset.kind); open.disabled = false; return; }
+    if (back && pmsSet) return pmsSetOpen(pmsSet.conn, pmsSet.listing, pmsSet.title, pmsSet.kind, pmsSet.typed);
+    if (send && pmsSet) {
+      if (send.disabled) return; send.disabled = true;
+      const f = send.closest('form'), p = pmsSet, r = await post('/api/pms/settings', { connection: p.conn, listing: p.listing, set: p.set, seen: p.seen, confirmed: true }).catch(() => null);
+      if (!r || !r.ok) { send.disabled = false; return sayIn(f, (r && r.error) || Tx('SayThatDidNotReachTheServerOpenThisListingAgain0y3h', "That did not reach the server. Open this listing again to see what it holds now")); }
+      pmsSetSent(r);
+    }
+  });
   // The company a connection imports for: searched by name among the users of the ledger, and one chosen. The ones the
   // member belongs to come first; an administrator may choose any other and is placed under it; anyone else may not.
   const pmsCompanyField = () => '<div class="pmsco" data-pmsco><span class="pmscolabel">' + esc(W('PMSCompanyOf')) + '</span><input type="hidden" name="company" data-pmscoval>'
@@ -5141,7 +5213,7 @@
   // Only what stays ticked is previewed, and then imported. The account itself is not listed: it is always brought in.
   function pmsChoose(handle) {
     const c = ((pmsSeen && pmsSeen.connections) || []).find(x => x.handle.toLowerCase() === String(handle).toLowerCase()), p = c && c.pms ? ((pmsSeen.pmss || []).find(x => x.handle === c.pms.handle) || {}) : {}, kinds = p.kinds || [];
-    if (!kinds.length) return pmsPreview(handle, null);
+    if (kinds.length < 2) return pmsPreview(handle, null);      // nothing to choose between: a pricing tool is read for its listings alone
     dialog(W('PMSPreview') + ': ' + (c.name || handle), pic('PMSPreview', 'eye'), '<p class="hint">' + Hx('SayTickWhatToPreviewAndImportFromItsAccountDeta1upe', "Tick what to preview and import from {}. Its account details are always brought in.", esc(c.pms.name)) + '</p>'
       + '<p class="pmspickall"><button type="button" class="btn line small" data-pmsall="1">' + Hx('SaySelectAll', "Select all") + '</button><button type="button" class="btn line small" data-pmsall="0">' + Hx('SayNone', "None") + '</button><span class="dim" data-pmscount></span></p>'
       + '<div class="pmspick">' + kinds.map(k => '<label class="pmspk"><input type="checkbox" name="kind" value="' + esc(k.handle) + '" checked>' + coverIcon(k.cover, 'cube') + '<span><b>' + esc(k.name) + '</b>' + (k.about ? '<small>' + esc(k.about) + '</small>' : '') + '</span></label>').join('') + '</div>'

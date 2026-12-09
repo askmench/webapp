@@ -1,0 +1,153 @@
+// Tests for pricelabs.js. Run: node pricelabs.test.js
+// PriceLabs is stood in for by a function that answers as its Customer API does, and time by a clock that only moves
+// when the code under test sleeps.
+'use strict';
+const assert = require('assert');
+const pricelabs = require('./pricelabs');
+const { PmsError } = require('./guesty');
+const M = require('./pmsmodel');
+
+let passed = 0;
+const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
+function clock() { let t = 1700000000000; return { now: () => t, sleep: async ms => { t += Math.max(0, Math.ceil(ms)); } }; }
+const answer = (status, body, headers = {}) => ({ status, headers: { get: k => headers[String(k).toLowerCase()] ?? null }, text: async () => typeof body === 'string' ? body : JSON.stringify(body) });
+function stub(c, routes) {
+  const calls = [];
+  const fetch = async (url, init = {}) => {
+    const u = new URL(url), call = { at: c.now(), path: u.pathname, method: init.method || 'GET', key: (init.headers || {})['x-api-key'] || '', body: init.body ? JSON.parse(init.body) : undefined };
+    calls.push(call);
+    const r = await routes(call, calls.length);
+    if (r === 'silent') throw new Error('no answer');
+    return r || answer(404, { error: 'Not found', status: 404 });
+  };
+  return { fetch, calls };
+}
+const KEY = 'k'.repeat(40);
+const ONE = { id: '5f0a1b2c3d4e5f6a7b8c9d0e', pms: 'guesty', name: 'Sunset Villa', city_name: 'Vancouver', state: 'BC', currency: 'cad', min: 120, base: '180', max: 400, recommended_base_price: 195, group: 'Downtown', subgroup: '', tags: 'a,b', notes: 'not kept',
+  isHidden: false, push_enabled: true, last_date_pushed: '2026-12-08T08:31:25.000Z', last_refreshed_at: '2026-12-08 07:02:11' };
+
+(async () => {
+  await test('it is a pricing tool: it makes nothing of its own, keeps no token, and is read for listings alone', async () => {
+    const p = pricelabs();
+    assert.strictEqual(p.born, 'PriceLabs'); assert.strictEqual(p.adopts, true); assert.strictEqual(p.keyed, true);
+    assert.deepStrictEqual(p.kinds.map(k => k.born), ['Listings']);
+    assert.deepStrictEqual(p.asks, [{ key: 'apiKey', born: 'PMSAPIKey', secret: true }]);
+    assert.ok(p.kinds.every(k => M.KINDS[k.born] && typeof k.read === 'function' && typeof k.pull === 'function' && typeof k.shape === 'function'));
+    assert.strictEqual((await p.issue({ apiKey: KEY })).token, KEY);
+    assert.strictEqual(p.looksRight({ apiKey: KEY }), ''); assert.ok(p.looksRight({ apiKey: 'short' })); assert.ok(p.looksRight({ apiKey: 'has a space in the middle of it' }));
+  });
+
+  await test('a listing is read for its key settings, each under a field the model holds', async () => {
+    const l = pricelabs.listing(ONE);
+    assert.strictEqual(l.id, 'guesty 5f0a1b2c3d4e5f6a7b8c9d0e'); assert.deepStrictEqual(l.at, { pms: 'guesty', id: '5f0a1b2c3d4e5f6a7b8c9d0e' });
+    assert.strictEqual(l.name, 'Sunset Villa'); assert.strictEqual(l.where, 'Vancouver, BC');
+    assert.deepStrictEqual(l.fields, { BasePrice: 180, MinPrice: 120, MaxPrice: 400, Currency: 'CAD', RecommendedBasePrice: 195, PriceSync: true, PricesPushedAt: '2026-12-08T08:31:25.000Z', PricesRefreshedAt: '2026-12-08T07:02:11.000Z', PricingGroup: 'Downtown', PricingSubgroup: undefined });
+    for (const key of Object.keys(l.fields)) assert.ok(M.fieldOf.has(key), key + ' is a field of the model');
+    assert.ok(M.keysOf('Listings').includes('MinPrice') && M.keysOf('Listings').includes('PricingSubgroup'), 'the listing profile lists them');
+    assert.ok(!JSON.stringify(l).includes('not kept') && !JSON.stringify(l.fields).includes('a,b'), 'notes and tags are not read');
+  });
+
+  await test('what PriceLabs does not hold is left empty, and a record without an id is no record', async () => {
+    const l = pricelabs.listing({ id: 'X1', pms: 'hostaway', base: 0, min: null, max: '', push_enabled: 'false', currency: 'dollars' });
+    assert.deepStrictEqual(Object.fromEntries(Object.entries(l.fields).filter(([, v]) => v !== undefined)), { PriceSync: false });
+    assert.strictEqual(pricelabs.listing({ pms: 'guesty' }), null); assert.strictEqual(pricelabs.listing(null), null); assert.strictEqual(pricelabs.listing({ id: 'a\nb', pms: 'guesty' }), null);
+    assert.strictEqual(pricelabs.listing({ id: 12345, pms: 'guesty' }).id, 'guesty 12345');
+    assert.strictEqual(pricelabs.listing({ id: 'Z9' }).id, '- Z9');
+  });
+
+  await test('a record\'s id gives back the PMS and the PMS\'s own id, whatever the id holds', async () => {
+    assert.deepStrictEqual(pricelabs.whereOf('guesty 5f0a'), { pms: 'guesty', id: '5f0a' });
+    assert.deepStrictEqual(pricelabs.whereOf('smartbnb SUNSET PROPERTIES___123'), { pms: 'smartbnb', id: 'SUNSET PROPERTIES___123' });
+    assert.deepStrictEqual(pricelabs.whereOf('- Z9'), { pms: '', id: 'Z9' });
+    assert.strictEqual(pricelabs.whereOf('nospace'), null);
+    assert.strictEqual(pricelabs.plain('Guesty'), 'guesty'); assert.strictEqual(pricelabs.plain('Owner Rez'), 'ownerrez');
+  });
+
+  await test('every request carries the key, and the listings are asked for once for a run', async () => {
+    const c = clock(), s = stub(c, call => call.path === '/v1/listings' ? answer(200, { listings: [ONE, null, 'x'] }) : null);
+    const p = pricelabs({ fetch: s.fetch, ...c }), client = p.open({ lane: 'a', token: KEY });
+    const acct = await p.account(client), read = await p.kinds[0].read(client);
+    assert.strictEqual(read.total, 1); assert.strictEqual(read.exact, true); assert.strictEqual(read.sample.length, 1);
+    assert.strictEqual(s.calls.length, 1); assert.strictEqual(s.calls[0].key, KEY);
+    assert.strictEqual(acct.name, ''); assert.strictEqual(acct.id.length, 32); assert.ok(!acct.id.includes(KEY.slice(0, 8)));
+    assert.strictEqual((await p.account(p.open({ lane: 'b', token: KEY }))).id, acct.id, 'the same key is the same account');
+    assert.notStrictEqual((await p.account(p.open({ lane: 'c', token: KEY + 'x' }))).id, acct.id);
+    const pages = []; for await (const page of p.kinds[0].pull(client)) pages.push(page);
+    assert.strictEqual(pages.length, 1); assert.strictEqual(s.calls.filter(x => x.path === '/v1/listings').length, 4, 'an import reads them afresh');
+  });
+
+  await test('requests to one account start a second apart', async () => {
+    const c = clock(), s = stub(c, () => answer(200, { listings: [] }));
+    const p = pricelabs({ fetch: s.fetch, ...c }), client = p.open({ lane: 'pace', token: KEY });
+    await client.listings(true); await client.listings(true); await client.listings(true);
+    assert.deepStrictEqual(s.calls.map(x => x.at - s.calls[0].at), [0, 1000, 2000]);
+    assert.deepStrictEqual(client.spent(), { requests: 3, limited: 0 });
+  });
+
+  await test('a key PriceLabs does not take says so, in words that do not hold it', async () => {
+    const c = clock(), s = stub(c, () => answer(403, { error: { code: 'FORBIDDEN', message: 'Missing or invalid API key' } }));
+    const p = pricelabs({ fetch: s.fetch, ...c });
+    await assert.rejects(p.account(p.open({ lane: 'x', token: KEY })), e => e instanceof PmsError && e.kind === 'pair' && /did not accept this API key/.test(e.message) && !e.message.includes(KEY));
+    assert.strictEqual(s.calls.length, 1, 'it is not asked again');
+  });
+
+  await test('being asked too often is waited out, and given up on after five tries', async () => {
+    const c = clock(); let n = 0;
+    const s = stub(c, () => ++n < 3 ? answer(429, { message: 'slow down' }, { 'retry-after': '7' }) : answer(200, { listings: [ONE] }));
+    const p = pricelabs({ fetch: s.fetch, ...c }), client = p.open({ lane: 'r', token: KEY });
+    assert.strictEqual((await client.listings()).length, 1);
+    assert.ok(s.calls[1].at - s.calls[0].at >= 7000 && s.calls[2].at - s.calls[1].at >= 7000); assert.strictEqual(client.spent().limited, 2);
+    const s2 = stub(c, () => answer(429, {})), p2 = pricelabs({ fetch: s2.fetch, ...c });
+    await assert.rejects(p2.open({ lane: 'r2', token: KEY }).listings(), e => e instanceof PmsError && e.kind === 'busy');
+    assert.strictEqual(s2.calls.length, 5);
+  });
+
+  await test('one listing is asked for by itself, and found in the whole list where PriceLabs will not give it so', async () => {
+    const c = clock(), other = { ...ONE, id: 'OTHER' };
+    const s = stub(c, call => call.path === '/v1/listings/' + ONE.id ? answer(200, { listings: [ONE] }) : call.path === '/v1/listings' ? answer(200, { listings: [other, ONE] }) : null);
+    const p = pricelabs({ fetch: s.fetch, ...c }), client = p.open({ lane: 'o', token: KEY });
+    assert.strictEqual((await p.settings.read(client, 'guesty ' + ONE.id)).fields.BasePrice, 180);
+    assert.deepStrictEqual(s.calls.map(x => x.path), ['/v1/listings/' + ONE.id]);
+    const s2 = stub(c, call => call.path === '/v1/listings' ? answer(200, { listings: [other, ONE] }) : answer(400, { error: 'Bad request', desc: 'pms is required' }));
+    const p2 = pricelabs({ fetch: s2.fetch, ...c }), c2 = p2.open({ lane: 'o2', token: KEY });
+    assert.strictEqual((await p2.settings.read(c2, 'guesty ' + ONE.id)).name, 'Sunset Villa');
+    assert.deepStrictEqual(s2.calls.map(x => x.path), ['/v1/listings/' + ONE.id, '/v1/listings']);
+    assert.strictEqual(await p2.settings.read(c2, 'guesty GONE'), null, 'one PriceLabs no longer has');
+    assert.strictEqual(await p2.settings.read(c2, 'hostaway ' + ONE.id), null, 'the same id under another PMS is another listing');
+  });
+
+  await test('a change sends only what changes, the sync as a word, and says what PriceLabs refused', async () => {
+    const c = clock();
+    const s = stub(c, call => call.method === 'POST' ? answer(200, { listings: [{ id: ONE.id, base: 195, min: 120, max: 400, push_enabled: false, errors: ['max is out of range and was not changed'] }] }) : null);
+    const p = pricelabs({ fetch: s.fetch, ...c }), client = p.open({ lane: 'w', token: KEY });
+    const got = await p.settings.write(client, 'guesty ' + ONE.id, { base: 195, max: 9000, push_enabled: false });
+    assert.deepStrictEqual(s.calls[0].body, { listings: [{ id: ONE.id, pms: 'guesty', base: 195, max: 9000, push_enabled: 'false' }] });
+    assert.strictEqual(s.calls[0].path, '/v1/listings'); assert.strictEqual(s.calls[0].key, KEY);
+    assert.deepStrictEqual(got, { answered: true, errors: ['max is out of range and was not changed'] });
+  });
+
+  await test('a change that got no answer is not sent a second time', async () => {
+    const c = clock(), s = stub(c, () => 'silent'), p = pricelabs({ fetch: s.fetch, ...c });
+    await assert.rejects(p.settings.write(p.open({ lane: 'n', token: KEY }), 'guesty ' + ONE.id, { base: 195 }), e => e instanceof PmsError && e.kind === 'network');
+    assert.strictEqual(s.calls.length, 1);
+    const s2 = stub(c, () => 'silent'), p2 = pricelabs({ fetch: s2.fetch, ...c });
+    await assert.rejects(p2.open({ lane: 'n2', token: KEY }).listings(), e => e.kind === 'network');
+    assert.strictEqual(s2.calls.length, 3, 'reading is tried three times');
+  });
+
+  await test('what PriceLabs says of a request it refuses is passed on in its own words', async () => {
+    const c = clock(), s = stub(c, () => answer(400, { error: 'Bad request', desc: 'Missing listings, or id/pms is blank or not a string' })), p = pricelabs({ fetch: s.fetch, ...c });
+    await assert.rejects(p.settings.write(p.open({ lane: 'b', token: KEY }), 'guesty ' + ONE.id, { base: 195 }), e => e instanceof PmsError && e.kind === 'error' && e.status === 400 && /Missing listings/.test(e.said));
+  });
+
+  await test('the three prices have to stand in order', async () => {
+    const w = pricelabs().settings.wrong;
+    assert.strictEqual(w({ BasePrice: 180, MinPrice: 120, MaxPrice: 400 }), ''); assert.strictEqual(w({ BasePrice: 180 }), ''); assert.strictEqual(w({ MinPrice: 120, MaxPrice: 120, BasePrice: 120 }), '');
+    assert.ok(/minimum price is above the maximum/.test(w({ BasePrice: 180, MinPrice: 500, MaxPrice: 400 })));
+    assert.ok(/below the minimum/.test(w({ BasePrice: 90, MinPrice: 120, MaxPrice: 400 })));
+    assert.ok(/above the maximum/.test(w({ BasePrice: 450, MinPrice: 120, MaxPrice: 400 })));
+    assert.deepStrictEqual(pricelabs().settings.fields.map(f => [f.key, f.as, f.is]), [['BasePrice', 'base', 'price'], ['MinPrice', 'min', 'price'], ['MaxPrice', 'max', 'price'], ['PriceSync', 'push_enabled', 'flag']]);
+  });
+
+  console.log('pricelabs: ' + passed + ' tests passed' + (process.exitCode ? ', some failed' : ''));
+})();

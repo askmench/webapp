@@ -93,7 +93,7 @@ const FIELDS = [
   ['GuestInteraction', 'PMSGuestInteraction', 'Interaction with Guests', '🤝', 'text', 'How much the host is around during a stay.'],
   ['CheckInInstructions', 'PMSCheckInInstructions', 'Check-in Instructions', '🗝️', 'text', 'How a guest gets into a listing.'],
   ['CleaningInstructions', 'PMSCleaningInstructions', 'Cleaning Instructions', '🧹', 'text', 'What the cleaners of a listing are told.'],
-  ['BasePrice', 'PMSBasePrice', 'Base Price', '💵', 'decimal', 'The nightly price a listing starts from, before any pricing tool changes it.'],
+  ['BasePrice', 'PMSBasePrice', 'Base Price', '💵', 'decimal', 'The nightly price a listing starts from. A PMS holds the one it charges before any pricing tool changes it; a pricing tool holds the one it prices around. Each is written by its own connection.'],
   ['WeekendPrice', 'PMSWeekendPrice', 'Weekend Base Price', '💵', 'decimal', 'The nightly price a listing starts from on weekends.'],
   ['CleaningFee', 'PMSCleaningFee', 'Cleaning Fee', '🧼', 'decimal', 'The cleaning fee a listing charges a stay.'],
   ['SecurityDeposit', 'PMSSecurityDeposit', 'Security Deposit', '🔒', 'decimal', 'The security deposit a listing asks for.'],
@@ -108,6 +108,16 @@ const FIELDS = [
   ['AirbnbLink', 'PMSAirbnbLink', 'Airbnb Link', '🔗', 'url', 'A listing\'s page on Airbnb.'],
   ['BookingLink', 'PMSBookingLink', 'Booking.com Link', '🔗', 'text', 'A listing\'s page on Booking.com, or its id there.'],
   ['VrboLink', 'PMSVrboLink', 'Vrbo Link', '🔗', 'url', 'A listing\'s page on Vrbo.'],
+  // what a pricing tool holds on a listing (Shervin, 9 December: its key settings, not each night's price). It prices a
+  // PMS's listings, so these are written on the listing the PMS brought in, by the pricing tool's own connection
+  ['MinPrice', 'PMSMinPrice', 'Minimum Price', '🔽', 'decimal', 'The lowest nightly price a pricing tool may set for a listing.'],
+  ['MaxPrice', 'PMSMaxPrice', 'Maximum Price', '🔼', 'decimal', 'The highest nightly price a pricing tool may set for a listing.'],
+  ['RecommendedBasePrice', 'PMSRecommendedBasePrice', 'Recommended Base Price', '🧮', 'decimal', 'The base price a pricing tool recommends for a listing, from its own reading of the market.'],
+  ['PriceSync', 'PMSPriceSync', 'Price Sync', '🔄', 'text', 'Whether a pricing tool is sending its prices for a listing to the PMS: Yes or No.'],
+  ['PricesPushedAt', 'PMSPricesPushedAt', 'Prices Last Sent', '📤', 'time', 'When a pricing tool last sent its prices for a listing to the PMS.'],
+  ['PricesRefreshedAt', 'PMSPricesRefreshedAt', 'Prices Last Refreshed', '♻️', 'time', 'When a pricing tool last worked out its prices for a listing.'],
+  ['PricingGroup', 'PMSPricingGroup', 'Pricing Group', '🗂️', 'text', 'The group a pricing tool keeps a listing in: the listings of a group share its settings.'],
+  ['PricingSubgroup', 'PMSPricingSubgroup', 'Pricing Subgroup', '📂', 'text', 'The subgroup a pricing tool keeps a listing in, inside its group.'],
   // a reservation
   ['ConfirmationCode', 'PMSConfirmationCode', 'Confirmation Code', '🎫', 'text', 'The code a booking is known by to the guest and the channel.'],
   ['Source', 'PMSSource', 'Source', '🧭', 'text', 'Where a booking came from, in the PMS\'s own words.'],
@@ -230,7 +240,9 @@ const PROFILE_LIST = [
     ['Title', 'Nickname', 'ListingType', 'PropertyType', 'RoomType', 'Active', 'Listed', 'Address', 'Street', 'City', 'State', 'PostalCode', 'Country', 'Latitude', 'Longitude', 'Timezone', 'Accommodates', 'Bedrooms', 'Beds', 'Bathrooms', 'Area',
       'CheckInTime', 'CheckOutTime', 'Summary', 'Space', 'GuestAccess', 'Neighborhood', 'Transit', 'ListingNotes', 'HouseRules', 'GuestInteraction', 'CheckInInstructions', 'CleaningInstructions', 'BasePrice', 'WeekendPrice', 'Currency',
       'CleaningFee', 'SecurityDeposit', 'ExtraPersonFee', 'GuestsIncluded', 'WeeklyFactor', 'MonthlyFactor', 'MinNights', 'MaxNights', 'CancellationPolicy', 'Picture', 'Pictures', 'AirbnbLink', 'BookingLink', 'VrboLink',
-      'ListingTags', 'Amenities', 'Channels', 'CreatedAt']],
+      'ListingTags', 'Amenities', 'Channels', 'CreatedAt',
+      // a pricing tool's settings come last: a place the ledger gave a field is never changed, so new ones are added at the end
+      'MinPrice', 'MaxPrice', 'RecommendedBasePrice', 'PriceSync', 'PricesPushedAt', 'PricesRefreshedAt', 'PricingGroup', 'PricingSubgroup']],
   ['PMSComplexProfile', 'PMS Complex Profile', '🏬', 'What a PMS holds about a building or a group of listings.', ['Title', 'Nickname', 'Tags']],
   ['PMSReservationProfile', 'PMS Reservation Profile', '🗓️', 'What a PMS holds about a booking: when, for whom, where it stands and what it is worth.',
     ['ConfirmationCode', 'ReservationStatus', 'Channels', 'Source', 'GuestName', 'CheckInDate', 'CheckOutDate', 'CheckIn', 'CheckOut', 'Nights', 'GuestsCount', 'Adults', 'Children', 'Infants', 'Pets', 'BookedAt', 'ConfirmedAt',
@@ -307,7 +319,10 @@ const OWN = [
   ['PMSRunning', 'PMS Running', 'far fa-spinner', 'An import that is under way: kept on the connection until it ends, so a server that restarts goes on with it.', 10],
   ['PMSImportReports', 'PMS Import Reports', 'far fa-clipboard-list', 'What each import of a connection brought in: kept on the connection, sealed, newest last.', 11],
   // Shervin, 8 December, 8:35 pm: a connection imports for a company, chosen before anything is brought in
-  ['PMSCompanyOf', 'Company', 'far fa-building', 'The company a PMS connection imports for. The connection is placed under that company, and so is everything it brings in, so the members of the company read it too. It is chosen before the first import and kept.', 13]
+  ['PMSCompanyOf', 'Company', 'far fa-building', 'The company a PMS connection imports for. The connection is placed under that company, and so is everything it brings in, so the members of the company read it too. It is chosen before the first import and kept.', 13],
+  // Shervin, 9 December: a pricing tool's key settings are changed from here, once an administrator has approved the change
+  ['PMSChangePrices', 'Change Prices', 'far fa-sliders', 'Ask a pricing tool what it holds for a listing right now, and change its base, minimum and maximum price there. Nothing is sent until an administrator has read the change, old beside new, and confirmed it.', 14],
+  ['PMSPriceChanges', 'Price Changes', 'far fa-clipboard-check', 'Every change to a listing\'s prices that an administrator approved and Mench sent to its pricing tool. Each is a link from here to the listing, written by the administrator who approved it; its value, sealed, says what changed.', 15]
 ];
 
 // What a field said it was when the ledger was first given it, and what it says now (Shervin, 9 December: every rating of a
@@ -324,7 +339,9 @@ const REWORD = [
   ['PMSRatingValue', 'What a guest rated the stay for its price.', 'What a guest rated the stay for its price, from 1 to 10.'],
   ['PMSRatingComfort', 'What a guest rated the comfort of the place.', 'What a guest rated the comfort of the place, from 1 to 10.'],
   ['PMSRatingFacilities', 'What a guest rated the facilities.', 'What a guest rated the facilities, from 1 to 10.'],
-  ['PMSRatingStaff', 'What a guest rated the staff.', 'What a guest rated the staff, from 1 to 10.']
+  ['PMSRatingStaff', 'What a guest rated the staff.', 'What a guest rated the staff, from 1 to 10.'],
+  // Shervin, 9 December: a pricing tool writes its own base price on the same listing, under the same field
+  ['PMSBasePrice', 'The nightly price a listing starts from, before any pricing tool changes it.', 'The nightly price a listing starts from. A PMS holds the one it charges before any pricing tool changes it; a pricing tool holds the one it prices around. Each is written by its own connection.']
 ];
 
 const fieldOf = new Map(FIELDS.map(f => [f[0], { key: f[0], handle: f[1], name: f[2], cover: f[3], type: f[4], about: f[5] }]));

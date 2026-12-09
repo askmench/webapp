@@ -2002,6 +2002,26 @@ button.pmschip { cursor: pointer; }
 .pmso dt { color: var(--muted); display: flex; gap: 6px; align-items: baseline; }
 .pmso dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; }
 .pmso .pmschips, .pmso .hint { margin: 4px; }
+/* a pricing tool's settings for one listing: what it holds now, the change old beside new, and the changes approved before */
+.pmsset { margin: 6px 4px 8px; }
+.pmspdl { display: grid; grid-template-columns: minmax(120px, 40%) 1fr; gap: 4px 12px; margin: 12px 0 4px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; }
+.pmspdl dt { color: var(--muted); display: flex; gap: 6px; align-items: baseline; }
+.pmspdl dd { margin: 0; overflow-wrap: anywhere; }
+.pmspt { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 15px; }
+.pmspt th, .pmspt td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); font-weight: 400; }
+.pmspt thead th { color: var(--muted); font-size: 13px; }
+.pmspt tbody th .cve, .pmspt tbody th .cvi, .pmspt tbody th svg.ic, .pmspt tbody th i { margin-right: 6px; }
+.pmspt td { font-variant-numeric: tabular-nums; }
+.pmspl { margin: 0 0 12px; padding-left: 28px; font-size: 14px; }
+.pmspl li { margin: 2px 0; }
+.pmsph { margin: 12px 0 4px; border-top: 1px solid var(--line); padding-top: 8px; font-size: 14px; }
+.pmsph summary { display: flex; gap: 8px; align-items: center; cursor: pointer; color: var(--muted); }
+.pmsph summary b { font-weight: 600; }
+.pmsphi { padding: 6px 0 6px 2px; border-bottom: 1px solid var(--line); }
+.pmsphi:last-child { border-bottom: 0; }
+.pmsphi small { color: var(--muted); }
+.pmsphi p { margin: 2px 0 0; overflow-wrap: anywhere; }
+.pmsf li b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 560px) { .pmst { padding-left: 14px; } .pmso dl { grid-template-columns: 1fr; gap: 0 0; } .pmso dd { margin-bottom: 6px; } }
 .pmsks summary, .pmsrow { grid-template-columns: 22px minmax(0, 1fr) 84px minmax(0, 1.4fr); }
 .pmsw { white-space: normal; }
