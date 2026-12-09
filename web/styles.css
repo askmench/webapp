@@ -2183,3 +2183,15 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
 .uppre figure.voice button { position: static; flex: none; }
 .chatsend .voicebar { margin: 0 0 8px; }
 .chatf svg, .chatf > i:first-child { width: 20px; height: 20px; }
+
+/* Passkeys (8 December) */
+.signin .pkin { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
+.signin .pkin svg, .signin .pkin i { width: 16px; height: 16px; font-size: 16px; }
+.pklist { list-style: none; margin: 10px 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; }
+.pklist li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); }
+.pklist li:first-child { border-top: 0; }
+.pklist li > span { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.pklist li svg, .pklist li i { width: 15px; height: 15px; font-size: 15px; flex: none; }
+.pklist small { color: var(--muted); font-size: 12.5px; }
+.dlgbtns .btn[data-pkadd] { display: inline-flex; align-items: center; gap: 6px; }
+.dlgbtns .btn[data-pkadd] svg, .dlgbtns .btn[data-pkadd] i { width: 14px; height: 14px; font-size: 14px; }

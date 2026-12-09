@@ -112,7 +112,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, AddToThread: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, AddToThread: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -413,6 +413,88 @@ async function draftPublish(t, d) {
   await write(async run => { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, held]); if (error) await keep(run, { error }); });
   beat.at = 0;
   if (done) { console.log('[drafts] member ' + me.id + ' published #' + done.hashtag + ' on schedule, in ' + done.chains + ' chains'); try { await ai.wake(site, me, done); } catch (e) { console.error('[ai] ' + quiet(e)); } }
+}
+// Passkeys (Shervin, 8 December). A member adds a passkey of their own device while signed in, and from then on can sign
+// in with it: the device signs a one-time challenge with a key that never leaves it, and the server checks the signature
+// against the public half it kept. That half is kept on a link of the hidden type @Passkey at the member, sealed with
+// the member's key. A passkey is made for one site (its domain) and signs in there. No attestation is asked for: the
+// member is signed in when they add it, and the browser hands over the public key it made.
+const PASS_ALGS = [-7, -257, -8], passAsks = new Map(), passTries = new Map();      // ES256, RS256, EdDSA; the challenges handed out, each good once for five minutes
+const b64u = b => Buffer.from(b).toString('base64url'), unb64u = v => Buffer.from(String(v || ''), 'base64url');
+const PASS_ROWS = `l.user_in = $1 AND l.type = $1 AND l.post_in IS NULL AND l.post_out IS NULL`;
+async function passkeysOf(uid) {
+  const t = await born.idOf(q, 'Passkey').catch(() => 0); if (!t || !(uid > 0)) return [];
+  const out = [];
+  for (const r of await q(`SELECT l.id, l.value FROM mench.links l WHERE ${PASS_ROWS} AND l.user_out = $2 ORDER BY l.id`, [t, uid])) { const j = await draftRead(uid, r.value); if (j && j.id && j.pk) out.push({ link: String(r.id), ...j }); }
+  return out;
+}
+const passShown = list => list.map(k => ({ link: k.link, name: k.name || 'Passkey', at: k.at || null }));
+function passAsk(member) {
+  const now = Date.now(); if (passAsks.size > 5000) for (const [k, v] of passAsks) if (now - v.at > 300000) passAsks.delete(k);
+  const challenge = b64u(crypto.randomBytes(32)); passAsks.set(challenge, { at: now, member: member || 0 }); return challenge;
+}
+// what the browser says it signed: the kind of act, the one-time challenge this server handed out, and the site it was done on
+function passClient(raw, type, site) {
+  let c = null; try { c = JSON.parse(unb64u(raw).toString('utf8')); } catch (e) { /* not what a browser sends */ }
+  const ask = c && passAsks.get(String(c.challenge));
+  if (!c || c.type !== type || !ask || Date.now() - ask.at > 300000) throw new pub.Say('That took too long. Try again');
+  passAsks.delete(String(c.challenge));
+  let o = null; try { o = new URL(c.origin); } catch (e) { /* no origin */ }
+  const here = h => h === site.host || h === 'www.' + site.host;
+  if (!o || !here(o.hostname) || (o.protocol !== 'https:' && !(DEV && o.hostname === 'localhost'))) throw new pub.Say('That passkey is for another site');
+  return ask;
+}
+async function passkeyOptions(site, me, body) {
+  if (body.for === 'add') {
+    if (!me) throw new pub.Say('Sign in first');
+    const have = await passkeysOf(me.id);
+    return { ok: true, passkeys: passShown(have), create: { challenge: passAsk(me.id), rp: { id: site.host, name: site.name }, user: { id: b64u(String(me.id)), name: me.handle, displayName: me.name || me.handle },
+      pubKeyCredParams: PASS_ALGS.map(alg => ({ type: 'public-key', alg })), authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }, excludeCredentials: have.map(k => ({ type: 'public-key', id: k.id })), attestation: 'none', timeout: 120000 } };
+  }
+  return { ok: true, get: { challenge: passAsk(0), rpId: site.host, userVerification: 'preferred', timeout: 120000 } };
+}
+async function passkeyAdd(site, me, body) {
+  const t = await born.idOf(q, 'Passkey').catch(() => 0); if (!t) throw new pub.Say('Passkeys are not set up on this ledger yet');
+  if (passClient(body.clientDataJSON, 'webauthn.create', site).member !== me.id) throw new pub.Say('That took too long. Try again');
+  const id = String(body.id || ''), alg = Number(body.alg), pk = unb64u(body.publicKey);
+  let good = /^[A-Za-z0-9_-]{16,1400}$/.test(id) && PASS_ALGS.includes(alg) && pk.length >= 32 && pk.length <= 2048;
+  if (good) try { const k = crypto.createPublicKey({ key: pk, format: 'der', type: 'spki' }); good = k.asymmetricKeyType === (alg === -7 ? 'ec' : alg === -257 ? 'rsa' : 'ed25519'); } catch (e) { good = false; }
+  if (!good) throw new pub.Say('That passkey could not be read. Try another browser or device');
+  const have = await passkeysOf(me.id);
+  if (!have.some(k => k.id === id)) {
+    if (have.length >= 10) throw new pub.Say('Ten passkeys at most. Remove one first');
+    const sealed = await draftKey(me.id, { id, pk: b64u(pk), alg, name: String(body.name || '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Passkey', at: Date.now() });
+    const client = await pool.connect();
+    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+      await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, t, t, me.id, sealed]);
+      await client.query('COMMIT'); beat.at = 0; console.log('[passkey] member ' + me.id + ' added a passkey');
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+  return { ok: true, passkeys: passShown(await passkeysOf(me.id)) };
+}
+async function passkeyRemove(site, me, body) {
+  const mine = (await passkeysOf(me.id)).find(k => k.link === String(body.link || ''));
+  if (mine) { await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, mine.link]); beat.at = 0; console.log('[passkey] member ' + me.id + ' removed a passkey'); }
+  return { ok: true, passkeys: passShown(await passkeysOf(me.id)) };
+}
+async function passkeySignin(site, body, from) {
+  const now = Date.now(), tries = (passTries.get(from) || []).filter(t => now - t < 3600000);
+  if (tries.length >= 30) throw new pub.Say('That is a lot of tries. Wait a while, or sign in with a code');
+  if (passTries.size > 5000) passTries.clear(); passTries.set(from, [...tries, now]);
+  passClient(body.clientDataJSON, 'webauthn.get', site);
+  const no = new pub.Say('That passkey is not known here. Sign in with a code instead'), uid = Number(unb64u(body.userHandle).toString('utf8'));
+  const key = uid > 0 && Number.isSafeInteger(uid) ? (await passkeysOf(uid)).find(k => k.id === String(body.id || '')) : null;
+  if (!key) throw no;
+  const auth = unb64u(body.authenticatorData), sig = unb64u(body.signature), client = unb64u(body.clientDataJSON);
+  const site32 = crypto.createHash('sha256').update(site.host).digest();
+  if (auth.length < 37 || !crypto.timingSafeEqual(auth.subarray(0, 32), site32) || !(auth[32] & 1)) throw no;      // made for this site, with the person there
+  let ok = false;
+  try { ok = crypto.verify(key.alg === -8 ? null : 'sha256', Buffer.concat([auth, crypto.createHash('sha256').update(client).digest()]), crypto.createPublicKey({ key: unb64u(key.pk), format: 'der', type: 'spki' }), sig); } catch (e) { ok = false; }
+  const [u] = ok ? await q(`SELECT id, handle FROM mench.users WHERE id = $1`, [uid]) : [];
+  if (!u) throw no;
+  await backAgain(uid).catch(() => {});
+  console.log('[passkey] member ' + uid + ' signed in with a passkey');
+  return { ok: true, handle: u.handle, cookie: await sessionCookie(uid) };
 }
 async function websiteOf(uid) {
   const f = await born.idOf(q, 'VerifiedWebsite').catch(() => 0); if (!f) return '';
@@ -3524,6 +3606,18 @@ http.createServer(async (req, res) => {
           if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
           try { return json(res, 200, await website(site, me, body)); }
           catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
+        }
+        if (url.startsWith('/api/passkey/')) {                                        // passkeys: adding one, removing one, and signing in with one
+          const what = url.slice(13);
+          try {
+            if (what === 'options') return json(res, 200, await passkeyOptions(site, me, body));
+            if (what === 'signin') { if (!state.ready) return json(res, 503, { ok: false, error: 'Sign-in is being prepared. Try again in a few minutes' });
+              const r = await passkeySignin(site, body, String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim()); res.setHeader('set-cookie', r.cookie); return json(res, 200, { ok: true, handle: r.handle }); }
+            if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
+            if (what === 'add') return json(res, 200, await passkeyAdd(site, me, body));
+            if (what === 'remove') return json(res, 200, await passkeyRemove(site, me, body));
+            return json(res, 404, { error: 'No such address' });
+          } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
         }
         if (url === '/api/drafts') {                                                  // keeping a post for later, setting its time, or taking a draft back
           if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });

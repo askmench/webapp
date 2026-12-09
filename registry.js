@@ -279,7 +279,7 @@ const ICONS = [
   ['unlock', 'Unlocked'],
   // the pictures of the copy, poll, quote and why-this-post buttons (8 December)
   ['copy', 'Copy'], ['square-poll-horizontal', 'Poll'], ['quote-left', 'Quote'], ['circle-question', 'Question'],
-  ['microphone', 'Microphone'], ['stop', 'Stop']
+  ['microphone', 'Microphone'], ['stop', 'Stop'], ['key', 'Key']
 ];
 // One icon's user has a handle of its own: @IconSearch was already an app on the ledger (User Cover Search), so the
 // magnifying glass is @IconMagnifier.
@@ -333,6 +333,17 @@ WANT.push(
   { handle: 'VoiceNote', name: 'Voice Note', cover: 'far fa-microphone', by: 'Shervin',
     bio: 'Record up to five minutes of sound where you write a post or a message. It is kept as a file, a user under @Audio, and plays where the post or the message shows it.',
     under: [['NewIdea', 4]] });
+// Passkeys (Shervin, 8 December, from the thirty ideas he checked).
+WANT.push(
+  { handle: 'Passkey', name: 'Passkey', cover: 'far fa-key', by: 'Shervin',
+    bio: 'A member can sign in with a passkey of their own device. A link at the member that holds the public half of the passkey, sealed; the private half never leaves the device. One of the hidden types.',
+    under: ['HiddenTransaction'] },
+  { handle: 'Passkeys', name: 'Passkeys', cover: 'far fa-key', by: 'Shervin',
+    bio: 'Sign in with the fingerprint, face or PIN of your own device instead of a code. A passkey never leaves your device: Mench keeps only its public half.',
+    under: [12887] },
+  { handle: 'PasskeySignIn', name: 'Sign in with a passkey', cover: 'far fa-key', by: 'Shervin',
+    bio: 'Signs you in with a passkey you added to your account, with no code to wait for.',
+    under: [['login', 1]] });
 // First steps and a verified website (Shervin, 8 December, from the thirty ideas he checked).
 WANT.push(
   { handle: 'FirstSteps', name: 'First Steps', cover: 'far fa-shoe-prints', by: 'Shervin',

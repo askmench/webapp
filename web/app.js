@@ -1523,9 +1523,9 @@
   const EXTRA = { post: ['reportPost', 'massEditor'], postLink: ['reportPost'], postUser: ['reportPost'], user: ['subscribe', 'mute', 'block', 'reportUser', 'sortFollowers', 'massEditor'], userLink: ['reportUser'] };      // not in the ledger's dropdown lists; each is a type of link the ledger has
   const EXTRA_WORD = { reportPost: 'ReportPost', reportUser: 'ReportUser', subscribe: 'Subscribe', mute: 'Mute', block: 'Block' };
   const SAYS = { sortFollowers: 'Sort followers', massEditor: 'Mass editor' };      // entries of the code's own, with no user on the ledger
-  const LACKS = { verifyWebsite: 'check', inviteLink: 'user', downloadData: 'chevron-down', copyHandle: 'copy', copyHashtag: 'copy', sortFollowers: 'list-ul', massEditor: 'check', reportPost: 'eye', reportUser: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', duplicate: 'plus', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times', history: 'redo' };      // the picture to fall back on
+  const LACKS = { passkeys: 'key', verifyWebsite: 'check', inviteLink: 'user', downloadData: 'chevron-down', copyHandle: 'copy', copyHashtag: 'copy', sortFollowers: 'list-ul', massEditor: 'check', reportPost: 'eye', reportUser: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', duplicate: 'plus', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times', history: 'redo' };      // the picture to fall back on
   const mayDo = (does, c) => does === 'copyHandle' ? !!c.user : does === 'copyHashtag' ? !!c.post : !!ME && (
-    does === 'inviteLink' || does === 'downloadData' || does === 'verifyWebsite' ? !!c.user && !!c.own && !!c.page :      // on a member's own profile: their invite link, and their data
+    does === 'inviteLink' || does === 'downloadData' || does === 'verifyWebsite' || does === 'passkeys' ? !!c.user && !!c.own && !!c.page :      // on a member's own profile: their invite link, and their data
 
     does === 'sortFollowers' ? !!c.user && !!c.sortable                            // the server says so on the profile: 2 to 34 follow it, and this member may
     : does === 'massEditor' ? !!ME.admin && (!!c.user || !!c.post) && !!c.page        // on the page of a user or a post, whose lists can then be picked from
@@ -1603,6 +1603,56 @@
   const sayIn = (form, text) => { const p = form.querySelector('.err'); if (p) { p.textContent = text; p.hidden = !text; } };
 
   // Proving a website (Shervin, 8 December): name the domain, get the record to add, press Check
+  /* Passkeys (Shervin, 8 December): a member adds a passkey of their device from their own profile, and signs in with it
+     from the sign-in page. The device keeps the key; the server is sent the public half and, at sign-in, a signature. */
+  const passCan = () => !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create);
+  const b64uOf = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const bufOf = v => Uint8Array.from(atob(String(v).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const deviceSaid = () => { const ua = navigator.userAgent, d = (/iPhone|iPad|Android|Macintosh|Windows|CrOS|Linux/.exec(ua) || ['This device'])[0].replace('Macintosh', 'Mac').replace('CrOS', 'Chromebook'), b = (/Edg|Firefox|Chrome|Safari/.exec(ua) || [''])[0].replace('Edg', 'Edge'); return d + (b ? ', ' + b : ''); };
+  const passList = list => list.length ? '<ul class="pklist">' + list.map(k => '<li><span>' + icon('key') + '<b>' + esc(k.name) + '</b>' + (k.at ? '<small>Added ' + esc(new Date(k.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })) + '</small>' : '') + '</span><button type="button" class="btn small line" data-pkdel="' + esc(k.link) + '">Remove</button></li>').join('') + '</ul>'
+    : '<p class="dim">No passkeys yet. Add one on each device you sign in from.</p>';
+  async function passkeysOpen() {
+    const o = await post('/api/passkey/options', { for: 'add' }).catch(() => null);
+    if (!o || !o.ok) return toast((o && o.error) || 'That did not reach the server. Try again');
+    dialog(W('Passkeys'), pic('Passkeys', 'key'), '<p class="dim">' + esc((word('Passkeys') || {}).about || '') + '</p><div id="pklist">' + passList(o.passkeys) + '</div>'
+      + (passCan() ? '' : '<p class="err">This browser cannot make a passkey.</p>') + '<p class="err" id="pkmsg" role="alert" hidden></p>'
+      + '<div class="dlgbtns"><button type="button" class="btn line" data-close>' + esc(W('Back')) + '</button>' + (passCan() ? '<button type="button" class="btn" data-pkadd>' + icon('key') + '<span>Add a passkey</span></button>' : '') + '</div>');
+  }
+  document.addEventListener('click', async e => {
+    const add = e.target.closest('[data-pkadd]'), del = e.target.closest('[data-pkdel]'), into = e.target.closest('[data-pksignin]');
+    if (!add && !del && !into) return;
+    e.preventDefault();
+    const msg = $('pkmsg'), say = t => { if (msg) { msg.hidden = !t; msg.textContent = t; } else if (t) toast(t); };
+    if (del) { if (!(await sure('Remove this passkey?', 'Remove', 'You will not be able to sign in with it any more. You can add it again from that device.'))) return;
+      const r = await post('/api/passkey/remove', { link: del.dataset.pkdel }).catch(() => null); if (!r || !r.ok) return say((r && r.error) || 'That did not reach the server. Try again');
+      if ($('pklist')) $('pklist').innerHTML = passList(r.passkeys); return; }
+    if (add) {
+      say(''); add.disabled = true;
+      try {
+        const o = await post('/api/passkey/options', { for: 'add' }); if (!o.ok) return say(o.error || 'That did not work. Try again');
+        const c = o.create; c.challenge = bufOf(c.challenge); c.user.id = bufOf(c.user.id); c.excludeCredentials = c.excludeCredentials.map(x => ({ ...x, id: bufOf(x.id) }));
+        let cred; try { cred = await navigator.credentials.create({ publicKey: c }); }
+        catch (err) { return say(err && err.name === 'InvalidStateError' ? 'This device already holds a passkey for your account' : err && err.name === 'NotAllowedError' ? '' : 'A passkey could not be made on this device'); }
+        const r = cred.response, pk = r.getPublicKey ? r.getPublicKey() : null;
+        if (!pk) return say('This browser does not hand over the passkey it made. Try another browser');
+        const done = await post('/api/passkey/add', { id: cred.id, clientDataJSON: b64uOf(r.clientDataJSON), publicKey: b64uOf(pk), alg: r.getPublicKeyAlgorithm(), name: deviceSaid() });
+        if (!done.ok) return say(done.error || 'That did not work. Try again');
+        if ($('pklist')) $('pklist').innerHTML = passList(done.passkeys); toast('Passkey added');
+      } catch (err) { say('That did not reach the server. Try again'); } finally { add.disabled = false; }
+      return;
+    }
+    const f = into.closest('form'), out = f && f.querySelector('[data-msg]'), tell = t => { if (out) out.textContent = t; };
+    tell(''); into.disabled = true;
+    try {
+      const o = await post('/api/passkey/options', { for: 'signin' }); if (!o.ok) return tell(o.error || 'That did not work. Try again');
+      const g = o.get; g.challenge = bufOf(g.challenge);
+      let cred; try { cred = await navigator.credentials.get({ publicKey: g }); } catch (err) { return tell(err && err.name === 'NotAllowedError' ? '' : 'No passkey for this site was found on this device'); }
+      const r = cred.response;
+      const done = await post('/api/passkey/signin', { id: cred.id, clientDataJSON: b64uOf(r.clientDataJSON), authenticatorData: b64uOf(r.authenticatorData), signature: b64uOf(r.signature), userHandle: r.userHandle ? b64uOf(r.userHandle) : '' });
+      if (!done.ok) return tell(done.error || 'That did not work. Sign in with a code instead');
+      ME = (await get('/api/me')).user; arrived();
+    } catch (err) { tell('That did not reach the server. Try again'); } finally { into.disabled = false; }
+  });
   async function websiteAsk() {
     const d = dialog(W('VerifyWebsite') || 'Verify my website', pic('VerifyWebsite', 'check'), '<div id="wsbody"><p class="dim">' + esc((word('VerifyWebsite') || {}).about || '') + '</p>'
       + fl('wsdomain', 'Your domain', '<input class="field" id="wsdomain" name="domain" placeholder="example.com" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">')
@@ -1639,6 +1689,7 @@
     if (does === 'copyHandle') return copyText('@' + String(c.user).replace(/^@/, ''));
     if (does === 'copyHashtag') return copyText('#' + String(c.post).replace(/^#/, ''));
     if (does === 'verifyWebsite') return websiteAsk();
+    if (does === 'passkeys') return passkeysOpen();
     if (does === 'inviteLink') return copyText(location.origin + urlOf('login') + '?invite=' + encodeURIComponent(ME.handle));
     if (does === 'downloadData') {
       const d = dialog(W('DownloadMyData') || 'Download my data', pic('DownloadMyData', 'chevron-down'), '<p class="dim">' + esc((word('DownloadMyData') || {}).about || '') + '</p>'
@@ -4592,6 +4643,7 @@
         + '<div data-step1><label for="contact">' + esc(W('EmailAddress')) + ' or ' + esc(W('Phone')) + '</label>'
         + '<input class="field big" id="contact" name="contact" autocomplete="username" inputmode="email" placeholder="you@example.com or +1 604 555 0100" required autofocus>'
         + '<button class="btn big" name="by" value="auto" data-send>Send me a code</button>'
+        + (window.PublicKeyCredential ? '<button type="button" class="btn big line pkin" data-pksignin>' + pic('PasskeySignIn', 'key') + '<span>' + esc(W('PasskeySignIn')) + '</span></button>' : '')
         + '<p class="dim small">A six-digit code comes to you by email or by text. There is no password, and if you are new here, this is also how an account begins.</p></div>'
         + '<div data-step2 hidden><p class="sent" data-sent></p><label for="code">' + esc(W('LoginCode')) + '</label>'
         + '<input class="field big code" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="······">'
