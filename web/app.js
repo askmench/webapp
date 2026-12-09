@@ -3121,45 +3121,61 @@
       + (r.language ? '<p class="hint" data-lang>' + Hx('SayThisReadsAsSoIsReferencedWhenItIsPublishedIf9tzn', "This reads as {}, so {} is referenced when it is published. If that is wrong, reference the right language yourself, or @English.", esc(r.language.name), '<b>@' + esc(r.language.handle) + '</b>') + '</p>' : '')
       + (r.refs.some(x => x.sign === '@' && x.value) ? '<p class="hint">' + Hx('SayAfterAnReferenceThatOpensALineTheRestOfThatL99du', "After an @ reference that opens a line, the rest of that line is kept with the link as well as shown in the post.") + '</p>' : '');
   }
-  async function guide(btn) {                               // the prefixes this ledger knows, read from its own type tree
-    const box = $('guide'); if (!box) return;
-    if (!box.dataset.done) {
-      let s, fs = null; try { [s, fs] = await Promise.all([get('/api/stats'), ask('/api/formsettings')]); } catch (e) { return; }
-      // One line each: the mark and the type's name for a kind of link, the @handle alone for an entry of a list. What a
-      // row is about opens as a glance: on hover or with the keyboard, and from the eye at the end of the row where there is no hover.
-      // An entry that holds more (an AI app its versions, a form its settings) says how many at the right of its line; that
-      // opens them under it, one line each.
-      const row = (ins, attr, inner, handle, more) => '<div class="gref' + (more ? ' gmore' : '') + '"><button type="button" ' + attr + '="' + esc(ins) + '" data-glance="@' + esc(handle) + '">' + inner + '</button>'
-        + (more || '') + '<button type="button" class="eye" data-eye aria-label="' + Hx('SayAbout45wl', "About @{}", esc(handle)) + '">' + icon('eye') + '</button></div>';
-      const col = (key, title) => '<div><h3>' + title + '</h3>' + s.kinds.find(k => k.key === key).types.filter(t => t.mark).map(t => row(t.mark, 'data-ins', '<code>' + esc(t.mark) + '</code><span>' + esc(t.name) + '</span>', t.handle)).join('') + '</div>';
-      let sub = 0;
-      const opens = (count, word, id) => '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="false" aria-controls="' + id + '">' + n(count) + ' ' + word + (count === 1 ? '' : 's') + icon('chevron-down') + '</button>';
-      // an AI app opens onto its versions, newest first: reference the app alone and its newest version answers, or pick versions, as many as you like
-      const vers = (u, id) => '<div class="gsub" id="' + id + '" hidden>' + u.versions.map((v, i) => row('@' + v.handle, 'data-insline', '<code class="h">@' + esc(v.handle) + '</code><span class="dim">' + esc(v.name) + (i ? '' : ' ' + Hx('SayNewest0naq', "· newest")) + '</span>', v.handle)).join('') + '</div>';
-      // a form opens onto its settings: a switch goes on a line of its own; a setting that takes a value is followed by it
-      const sets = (list, id) => '<div class="gsub" id="' + id + '" hidden>' + list.map(x => row('@' + x.handle + (x.kind ? ' ' : ''), 'data-insline', '<code class="h">@' + esc(x.handle) + '</code><span class="dim">' + esc(x.name)
-        + (x.kind ? ' · ' + esc(x.kind.name.replace(/^Data\s+/i, '')) : '') + '</span>', x.handle)).join('') + '</div>';      // the data type it is placed under says what follows it: a date, a number, words
-      const settingsOf = u => ((fs && fs.forms) || {})[String(u.id)] || [];
-      const L = LEDGER.lists || {}, listCol = (l, note, more, kind) => !l || !l.items.length ? '' : '<div><h3>' + coverIcon(l.cover, 'at') + ' ' + esc(l.name) + '</h3><p class="hint">' + esc(l.about || note) + '</p>'
-        + (more ? '<p class="hint">' + more + '</p>' : '')
-        + l.items.map(u => { const id = 'gsub' + (++sub), list = kind === 'ai' ? u.versions || [] : settingsOf(u);
-          return row('@' + u.handle, 'data-insline', '<code class="h">@' + esc(u.handle) + '</code>', u.handle, list.length ? opens(list.length, kind === 'ai' ? 'version' : 'setting', id) : '')
-            + (!list.length ? '' : kind === 'ai' ? vers(u, id) : sets(list, id)); }).join('') + '</div>';
-      box.innerHTML = '<p class="hint">' + Hx('SayAReferenceIsOrFollowedByANameOneCharacterInF7rx2', "A reference is @ or # followed by a name. One character in front says what kind of link it is. Choose one to insert it.") + '</p><div class="gcols">' + col('mentions', Tx('SayToAUser', "To a user")) + col('ideas', Tx('SayToAPost', "To a post"))
-        + listCol(L.forms, Tx('SayReferenceOneOnALineOfItsOwnAndThePostAsksIts65am', "Reference one on a line of its own and the post asks its reader for that."), Tx('SayChooseOneAndItsSettingsOpenUnderItAddTheOnes7u27', "Choose one and its settings open under it: add the ones you want, each on its own line."), 'form')
-        + listCol(L.ai, Tx('SayReferenceOneOnALineOfItsOwnAndItAnswersThePo9xkg', "Reference one on a line of its own and it answers the post."), Tx('SayAnAppOnItsOwnAnswersWithItsNewestVersionYour3qw1', "An app on its own answers with its newest version your key can use. Its versions open from the number beside it: choose others, as many as you like, each on its own line."), 'ai') + '</div>';
-      box.dataset.done = '1';
-    }
-    box.hidden = !box.hidden; btn.setAttribute('aria-expanded', String(!box.hidden));
+  /* References from the writing bar (Shervin, 9 December). Four buttons beside the upload, each opening one short menu right
+     under itself: the links to a user (@), the links to a post (#), the form builder (the poll among its entries) and the
+     AI apps with their versions. They replace the one panel that held all four behind three dots. A form's settings are
+     not in its menu: they open under the bar once the form is in the text. Every entry is read from the ledger: the marks
+     from its type tree, the forms and the AI apps from its own lists. */
+  let refRead = null, refHeld = null;
+  const refData = () => refRead || (refRead = Promise.all([get('/api/stats'), ask('/api/formsettings')]).then(([s, fs]) => (refHeld = { s, fs }), () => { refRead = null; return null; }));
+  const WREF = { user: () => [icon('at'), Tx('SayToAUser', "To a user")], post: () => [icon('hashtag'), Tx('SayToAPost', "To a post")],
+    form: () => { const l = (LEDGER.lists || {}).forms; return l && l.items.length ? [coverIcon(l.cover, 'input-text'), l.name] : null; },
+    ai: () => { const l = (LEDGER.lists || {}).ai; return l && l.items.length ? [coverIcon(l.cover, 'robot'), l.name] : null; } };
+  const refBtns = () => Object.keys(WREF).map(k => { const b = WREF[k](); return !b ? '' : '<button type="button" class="ins wref" data-wdrop="' + k + '" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" aria-label="' + esc(b[1]) + '" title="' + esc(b[1]) + '">' + b[0] + '</button>'; }).join('');
+  const wic = cover => '<span class="wic">' + coverIcon(cover, '') + '</span>';       // an entry's own picture where it can be drawn, in a place of its own so the names line up
+  const wrow = (attr, inner, handle) => '<button type="button" role="menuitem" ' + attr + (handle ? ' data-glance="@' + esc(handle) + '"' : '') + '>' + inner + '</button>';
+  const refShut = () => { const box = $('wdrop'); if (box) box.hidden = true; document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', 'false')); };
+  async function refDrop(btn) {
+    const box = $('wdrop'), kind = btn.dataset.wdrop; if (!box) return;
+    if (!box.hidden && box.dataset.kind === kind) return refShut();
+    const d = await refData(); if (!d || !$('wdrop') || !document.contains(btn)) return;
+    const L = LEDGER.lists || {}, pollH = H('Poll');
+    let html = '';
+    if (kind === 'user' || kind === 'post') html = ((d.s.kinds.find(k => k.key === (kind === 'user' ? 'mentions' : 'ideas')) || {}).types || []).filter(t => t.mark)
+      .map(t => wrow('data-ins="' + esc(t.mark) + '"', '<code>' + esc(t.mark) + '</code><span>' + esc(t.name) + '</span>', t.handle)).join('');
+    else if (kind === 'form') html = L.forms.items.filter(u => u.handle !== pollH || !(draft.edit || draft.reply))      // a poll is only for a new post
+      .map(u => u.handle === pollH ? wrow('data-pollbtn', wic(u.cover) + '<span>' + esc(u.name) + '</span>', u.handle)
+        : wrow('data-wform="' + u.id + '" data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>', u.handle)).join('');
+    else html = L.ai.items.map((u, i) => { const vs = u.versions || [], id = 'wsub' + i;
+      return '<div class="wai">' + wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>', u.handle)
+        + (vs.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="false" aria-controls="' + id + '" aria-label="' + Hx('SayTheVersionsOf6i7y', "The versions of {}", esc(u.name)) + '">' + n(vs.length) + icon('chevron-down') + '</button>' : '') + '</div>'
+        + (vs.length ? '<div class="gsub" id="' + id + '" hidden>' + vs.map((v, j) => wrow('data-insline="@' + esc(v.handle) + '"', '<span>' + esc(v.name) + '</span>' + (j ? '' : '<small>' + Hx('SayNewest39yc', "newest") + '</small>'), v.handle)).join('') + '</div>' : ''); }).join('');
+    box.innerHTML = html; box.dataset.kind = kind; box.hidden = false;
+    document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', String(b === btn)));
+    const row = btn.closest('.row'); box.style.marginLeft = Math.max(0, Math.min(btn.offsetLeft - row.offsetLeft, row.clientWidth - box.offsetWidth)) + 'px';      // right under its button
   }
-  // what an entry of the guide holds (an app's versions, a form's settings), opened under it from the number at its right,
-  // and a form's settings opened too when the form is chosen
+  // a form is in the text: its settings open under the bar, each one line to add (a setting that takes a value waits for it)
+  function refSets(id) {
+    const box = $('wsets'), u = (((LEDGER.lists || {}).forms || {}).items || []).find(x => String(x.id) === String(id)), list = u && refHeld && refHeld.fs ? (refHeld.fs.forms || {})[String(id)] || [] : [];
+    if (!box) return;
+    if (!u || !list.length) { box.hidden = true; return; }
+    box.innerHTML = '<div class="wshead">' + coverIcon(u.cover, '') + '<b>' + esc(u.name) + '</b><span class="dim">' + Hx('SayItsSettingsAddTheOnesYouWant4i55', "Its settings: add the ones you want.") + '</span><button type="button" class="ins" data-wsetsx aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div><div class="wslist">'
+      + list.map(x => wrow('data-insline="@' + esc(x.handle) + (x.kind ? ' ' : '') + '"', '<span>' + esc(x.name) + '</span>' + (x.kind ? '<small>' + esc(x.kind.name.replace(/^Data\s+/i, '')) + '</small>' : ''), x.handle)).join('') + '</div>';
+    box.hidden = false;
+  }
+  // an AI app's versions open under it, from the number at its right
   const gOpen = (b, open) => { const list = $(b.getAttribute('aria-controls')); if (!list) return; list.hidden = !open; b.setAttribute('aria-expanded', String(open)); };
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-gopen]');
     if (b) { e.preventDefault(); return gOpen(b, b.getAttribute('aria-expanded') !== 'true'); }
-    const chosen = e.target.closest('.gmore > [data-insline]');
-    if (chosen) { const c = chosen.parentElement.querySelector('[data-gopen]'); if (c && /setting/.test(c.textContent)) gOpen(c, true); }
+    const drop = e.target.closest('[data-wdrop]');
+    if (drop && drop.closest('[data-write]')) { e.preventDefault(); return refDrop(drop); }
+    if (e.target.closest('[data-wsetsx]')) { const s = $('wsets'); if (s) s.hidden = true; return; }
+    const box = $('wdrop'); if (!box || box.hidden) return;
+    const item = e.target.closest('#wdrop [role="menuitem"]');
+    if (!item) { if (!e.target.closest('#wdrop')) refShut(); return; }        // a press anywhere else closes the menu
+    if (item.dataset.wform) refSets(item.dataset.wform);
+    if (box.dataset.kind !== 'ai') refShut();                                 // the AI apps stay open: several can be chosen, one after another
   });
 
   /* ---------- search: results while typing, under the search box and on Explore ---------- */
@@ -3419,19 +3435,18 @@
       // a photo or a video: the button carries the ledger's name and picture for an upload
       + (SITE.uploads ? '<button type="button" class="ins up" data-upload aria-label="' + esc(W('FileUpload')) + ': ' + esc(W('Image')) + ', ' + esc(W('Video')) + '" title="' + esc(W('FileUpload')) + '">' + pic('FileUpload', 'image') + '</button>'
         + '<input type="file" id="upfile" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden>' : '')
+      + refBtns()      // @, #, the form builder and the AI apps: each opens its own short menu under itself (Shervin, 9 December)
       + voiceBtn('data-voice')
       + '<button type="button" class="ins emob" data-emoji aria-expanded="false" aria-controls="emo" aria-label="' + Hx('SayEmoji', "Emoji") + '" title="' + Hx('SayEmoji', "Emoji") + '">' + icon('face-smile') + '</button>'
       + privBtn('data-private', privOn(draft.text))      // private: a ;@ line for the writer, so the post is sealed and only they (and whoever else it names with ;@) read it
-      // a poll (Shervin, 8 December): only for a new post, not a reply or an edit
-      + (draft.edit || draft.reply ? '' : '<button type="button" class="ins" data-pollbtn aria-pressed="' + !!draft.poll + '" aria-label="' + esc(W('Poll')) + '" title="' + esc(W('Poll')) + '">' + pic('Poll', 'square-poll-horizontal') + '</button>'
-        // drafts and scheduling (Shervin, 8 December): keep a new post for later, or set the time it is published
-        + '<button type="button" class="ins" data-later aria-expanded="false" aria-controls="later" aria-label="' + esc(W('Drafts')) + '" title="' + Hx('SayAnd8uyy', "{} and {}", (esc(W('Drafts'))), (esc(W('SchedulePost')).toLowerCase())) + '">' + pic('Drafts', 'clock') + '<b class="lnum" id="lnum" hidden></b></button>')
-      + '<button type="button" class="ins more" data-guide aria-expanded="false" aria-controls="guide" aria-label="' + Hx('SayAllReferencesUsersPostsAndTheMarksThatLinkTh4ejv', "All references: users, posts and the marks that link them") + '" title="' + Hx('SayAllReferencesUsersPostsAndTheMarksThatLinkTh90to', "All references: @ users, # posts and the marks that link them") + '">' + icon('ellipsis-h') + '</button><span class="count" id="count"></span>'
+      // drafts and scheduling (Shervin, 8 December), only for a new post: keep it for later, or set the time it is published
+      + (draft.edit || draft.reply ? '' : '<button type="button" class="ins" data-later aria-expanded="false" aria-controls="later" aria-label="' + esc(W('Drafts')) + '" title="' + Hx('SayAnd8uyy', "{} and {}", (esc(W('Drafts'))), (esc(W('SchedulePost')).toLowerCase())) + '">' + pic('Drafts', 'clock') + '<b class="lnum" id="lnum" hidden></b></button>')
       + '<button class="btn" id="pub">' + (draft.edit ? Hx('SaySave', "Save") : draft.reply ? esc(W('PublicReply')) : Hx('SayPublish', "Publish")) + '</button></div>'
+      + '<div class="wdrop" id="wdrop" role="menu" hidden></div><div class="wsets" id="wsets" hidden></div>'
       // a new post is named when it is done: the hashtag and the posts that may say the same come up under this row at the first press of Publish
       + (draft.edit || draft.reply ? '' : '<div class="later" id="later" hidden></div>')
       + (draft.edit ? '' : '<div class="naming" id="naming" hidden>' + tagLine() + '<div class="similar" id="similar"></div></div>')
-      + '<div class="emo" id="emo" hidden></div></div></div><div class="guide" id="guide" hidden></div></form>';
+      + '<div class="emo" id="emo" hidden></div></div></div></form>';
   }
   // A poll's options, under the question: two to ten, one answer or several
   const pollIn = () => !draft.poll ? '' : '<fieldset class="pollset"><legend>' + pic('Poll', 'square-poll-horizontal') + ' ' + esc(W('Poll')) + '</legend>'
@@ -5680,8 +5695,8 @@
       ta.setRangeText(lead + line + (after.startsWith('\n') ? '' : '\n'), at, ta.selectionEnd, 'end');
       if (/ $/.test(line)) { const caret = at + lead.length + line.length; ta.setSelectionRange(caret, caret); }      // a setting that takes a value: the caret waits after it, on its line
       ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); } return; }
-    const ins = e.target.closest('[data-ins]'), g = e.target.closest('[data-guide]');
-    if (ins) insert(ins.dataset.ins); else if (g) guide(g); else if (sg.open && !e.target.closest('#sug')) closeSug();
+    const ins = e.target.closest('[data-ins]');
+    if (ins) insert(ins.dataset.ins); else if (sg.open && !e.target.closest('#sug')) closeSug();
   });
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches('[data-write]')) return;
