@@ -45,6 +45,14 @@ const WANT = [
   { handle: 'AllModels', name: 'All Models', cover: 'far fa-layer-group fa-sharp',
     bio: 'Reference it in a post and every version of every AI app you have connected answers, each as a reply of its own, so you can compare them. @AllAIAgents asks only the latest version of each.',
     under: [['AIApps', 9]] },
+  // Shervin, 9 December: two more that need no key of their own. The post says what to make, and every AI app the member
+  // has connected that makes pictures (or video) makes one from it, each in a reply of its own.
+  { handle: 'AllPhotoAgents', name: 'All Photo Agents', cover: 'far fa-images fa-sharp', by: 'Shervin',
+    bio: 'Reference it in a post that says what to show, and every AI app you have connected that makes pictures makes one, each as a reply of its own, with your own key.',
+    under: [['AIApps', 10]] },
+  { handle: 'AllVideoAgents', name: 'All Video Agents', cover: 'far fa-clapperboard-play fa-sharp', by: 'Shervin',
+    bio: 'Reference it in a post that says what to show, and every AI app you have connected that makes video makes one, each as a reply of its own, with your own key. A video takes a few minutes and costs more than a picture.',
+    under: [['AIApps', 11]] },
   // Every link on the ledger is public, unless its type is placed under this user. A hidden link is read only by the member
   // who wrote it, the user or post on its other end, and administrators. To hide a type, place it here; to make one public,
   // unlink it. Nothing in the code says which types are hidden: this list does. Chosen by Shervin on 7 December 2026, and

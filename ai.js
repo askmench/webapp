@@ -23,6 +23,7 @@
 const { BORN, idsOf } = require('./born');                      // users this file knows by name are found by the handles they were born with
 
 const ASKED = 'asked, with their own key';                  // what the line that names the asker says, on every post of an answer
+const MAKES = { allphotoagents: 'image', allvideoagents: 'video' };      // the two agents that make instead of answering (Shervin, 9 December), by the handles they were born with
 const AI_APPS = 3467924, ALL = 3467947, EVERY = 'allmodels', FOLLOW = 3453406, MENTION_KIND = 'mentions', INCLUDE = 4230, USER = 12274, VOID = 44395, N = Number;
 // the kinds of link an AI may write in its answer, by their ids on the ledger: Mention, Repost (leads to), Public Reply,
 // Community Notes. Restrictions, automations and reports are for members to write, not for an answer.
@@ -299,7 +300,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
   // The AI apps as the ledger lists them, in its order, with whether this code can speak to each.
   async function apps() {
     return (await q(`SELECT u.id, u.handle, ${BORN('u')} AS born, u.name, u.cover, u.bio FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.type = $2 AND l.user_in = $1 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [AI_APPS, INCLUDE]))
-      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, born: u.born, service: SERVICES[N(u.id)] || SERVICES[u.born] || null }));
+      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, makes: MAKES[u.born] || undefined, born: u.born, service: SERVICES[N(u.id)] || SERVICES[u.born] || null }));
   }
   // The versions of an app, as the ledger lists them: the users under its list of versions (the user under the app whose
   // handle ends in "Versions"), in the list's order, newest first. Each answers as one model: the model id is the value of
@@ -346,7 +347,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
   }
   // What a member sees of an app: do they follow it, is it connected, with which model, and how the last answer went. Never the key.
   async function state(me, app) {
-    const out = { ai: true, connectable: !!app.service, all: app.all || undefined, every: app.every || undefined, who: app.service ? app.service.who : '', where: app.service ? app.service.where : '', following: false, connected: false, model: '' };
+    const out = { ai: true, connectable: !!app.service, all: app.all || undefined, every: app.every || undefined, makes: app.makes || undefined, who: app.service ? app.service.who : '', where: app.service ? app.service.where : '', following: false, connected: false, model: '' };
     if (!me) return out;
     const rows = await follows(q, me, app.id);
     out.following = rows.length > 0;
@@ -548,6 +549,14 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       if (each) add(a.id, EACH);
     }
     for (const v of named) add(N(v.app), String(v.name));
+    // @AllPhotoAgents and @AllVideoAgents: every connected app that makes pictures (or video) makes one from the post
+    const makers = [];
+    for (const kind of ['image', 'video']) {
+      const agent = all.find(a => a.makes === kind && refs.includes(a.id)); if (!agent) continue;
+      let any = false;
+      for (const a of all) if (a.service && (kind === 'video' ? a.service.films : a.service.draws)) { const h = await held(q, me, a.id); if (h) { makers.push({ app: a, h, kind, agent }); any = true; } }
+      last.set(me.id + ':' + agent.id, any ? { ok: true, at: Date.now(), post: p.hashtag } : { ok: false, at: Date.now(), error: 'None of the AI apps you have connected makes ' + (kind === 'video' ? 'video' : 'pictures') });
+    }
     const ready = [];
     for (const [appId, asks] of want) {
       const app = all.find(a => a.id === appId), h = app && app.service ? await held(q, me, appId) : null;
@@ -561,21 +570,25 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       }
       for (const model of list) ready.push({ app, h: { key: h.key, model } });
     }
-    if (!ready.length) return [];
+    if (!ready.length && !makers.length) return [];
     // the limits the answer must keep: every restriction on the post that asked, written as the post writes it
     const m = await marks();
     const limits = await q(`SELECT l.type, l.value, u.handle, b.hashtag FROM mench.links l LEFT JOIN mench.users u ON u.id = l.user_in LEFT JOIN mench.posts b ON b.id = l.post_out
       WHERE l.post_in = $1 AND l.type = ANY($2) ORDER BY l.id`, [p.id, LIMITS]);
     const keep = limits.map(l => { const mark = m.mark(N(l.type)), name = l.handle || l.hashtag; return mark && name && mark.endsWith(l.handle ? '@' : '#') ? mark + name + (l.value && !seal.isSealed(l.value) ? ' ' + String(l.value).replace(/\s+/g, ' ').slice(0, 400) : '') : null; });
     if (keep.includes(null) || (keep.length && !m.mark(GRANT))) {     // a limit this code cannot write again is not dropped: nothing is answered rather than more than the post allows
-      for (const r of ready) last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: 'This post carries a limit an answer could not keep, so nothing was asked' });
+      for (const r of [...ready, ...makers]) last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: 'This post carries a limit an answer could not keep, so nothing was asked' });
       return [];
     }
     for (const r of ready) {
       if (!within(asked, me.id, 60)) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: 'That is a lot of questions in one hour. Try again a little later' }); continue; }
       answer(site, me, p, r.app, r.h, { m, keep }).catch(e => { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: 'The answer could not be written' }); log('[ai] answering #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
     }
-    return [...new Set(ready.map(r => r.app.handle))];
+    for (const r of makers) {
+      if (!within(asked, me.id, 60)) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: 'That is a lot of questions in one hour. Try again a little later' }); continue; }
+      make(site, me, p, r.app, r.h, r.kind, { m, keep, agent: r.agent }).catch(e => { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: 'The ' + (r.kind === 'video' ? 'video' : 'picture') + ' could not be written' }); log('[ai] making a ' + r.kind + ' for #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
+    }
+    return [...new Set([...ready, ...makers].map(r => r.app.handle))];
   }
 
   // What an answer took, kept on the ledger by the answer itself: its lead post references the user that stands for each
@@ -761,7 +774,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       // the one that finds it taken by the time it writes looks again.
       const base = pub.intentTag(head + '\n' + body, head).base;
       for (let turn = 0; ; turn++) {
-        try { return await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text: full, hashtag: await pub.freeTag(q, base), language: plan.language || undefined }); }      // its language is referenced when it is not English
+        try { return await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text: full, hashtag: limited ? undefined : await pub.freeTag(q, base), language: plan.language || undefined }); }      // a limited answer is named at random, as a limited post is: a hashtag made from its title would tell what was asked      // its language is referenced when it is not English
         catch (e) { if (!(e instanceof Say) || !/ is taken\b/.test(e.message) || turn >= 5) throw e; }
       }
     };
@@ -816,6 +829,47 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     last.set(me.id + ':' + app.id, { ok: true, at: Date.now(), post: done.hashtag, ideas: made.length, shaped: plan.shaped, used: got.used || undefined,
       pictures: drawn.filter(x => x.kind === 'image').length || undefined, videos: drawn.filter(x => x.kind === 'video').length || undefined, missed: [...new Set(missed)].join('. ') || undefined });
     log('[ai] @' + by.handle + ' answered #' + p.hashtag + ' as #' + done.hashtag + ' with ' + made.length + ' idea posts' + (limited ? ', keeping its ' + keep.length + ' limits' : '') + (shown.parts.length ? ', having seen ' + shown.parts.length + ' pictures or videos' : '') + ', asked by member ' + me.id);
+    return done;
+  }
+
+  // @AllPhotoAgents and @AllVideoAgents (Shervin, 9 December). The post itself says what to make: its words, without the
+  // lines that only reference users or posts. Each connected app that makes pictures (or video) makes one with the
+  // member's own key, by the first model on the app's list of image (or video) models on the ledger that the key can
+  // use, as an answer's own pictures are made. Each writes one reply, by the user that stands for that model (by the app
+  // itself when the ledger does not list the model): the words it was made from as its title, the picture or video on
+  // a line of its own, the member who asked, the limits of the post that asked, and what it took.
+  async function make(site, me, p, app, h, kind, { m, keep, agent }) {
+    const limited = keep.length > 0, what = kind === 'video' ? 'video' : 'picture', k = me.id + ':' + app.id;
+    const fail = error => { last.set(k, { ok: false, at: Date.now(), error }); log('[ai] @' + app.handle + ' made no ' + what + ' for #' + p.hashtag + ', asked by member ' + me.id + ': ' + error); };
+    const names = await pub.lookup(q, [p.body], []);
+    const words = pub.named(String(p.body || ''), names).replace(new RegExp('[^\\sA-Za-z0-9@#]{0,3}@' + agent.handle + '(?![A-Za-z0-9])', 'gi'), ' ').split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(l => l && !/^(?:[^\sA-Za-z0-9@#]{0,3}[@#][A-Za-z0-9]+\s*)+$/.test(l)).join('\n').slice(0, 3000).trim();
+    if (!words) return fail('Say in the post what the ' + what + ' should show');
+    if (!keepFile) return fail(app.service.who + ' does not make ' + (kind === 'video' ? 'video' : 'pictures') + ' here');
+    const list = await mediaOf(app, kind);
+    let model = ''; try { model = await app.service.pickMedia(h.key, kind, list.map(v => v.model)); } catch (e) { model = ''; }
+    if (!model) return fail('Your ' + app.service.who + ' key offers no model that makes ' + (kind === 'video' ? 'video' : 'pictures'));
+    const user = list.find(v => v.model === model) || null, f = await fields(), price = user ? await priceOf(f, user.id) : null;
+    let r = null; try { r = kind === 'video' ? await app.service.film(h.key, words, model) : await app.service.draw(h.key, words, model); } catch (e) { r = null; }
+    if (!r || !r.bytes) return fail((r && r.error) || 'The ' + what + ' could not be made');
+    // what it cost is counted once it is made, kept or not: the member's key paid for it
+    const use = kind === 'video' ? { seconds: Math.round(N(r.seconds) * 10) / 10 } : r.used ? { ...r.used, images: 1 } : { images: 1 };
+    const by = user ? { id: user.id, handle: user.handle } : { id: app.id, handle: app.handle };
+    let file = null; try { file = await keepFile(site, by, r.bytes, limited); } catch (e) { file = null; }
+    if (!file) return fail('The ' + what + ' was made but could not be kept');
+    let took = []; try { took = tally(f, { used: null, price: null }, [{ kind, use, price: r.model === model ? price : null }]); } catch (e) { log('[ai] what a ' + what + ' for #' + p.hashtag + ' took could not be worked out: ' + e.message); }
+    // the title is the member's own words, written by the model's user: a reference in them stays words
+    const ok = { marks: new Set(), settings: new Set(), posts: new Set() };
+    const head = (await protocol(words.split('\n')[0].slice(0, 140), ok, { left: 0 })).replace(/\n/g, ' ').trim() || (kind === 'video' ? 'A video' : 'A picture');
+    const ask = (limited ? m.mark(GRANT) : m.mark(AI_LINKS[0])) + me.handle + ' ' + ASKED;
+    const full = [head, '@' + file.handle, m.mark(REPLY) + p.hashtag, ask, keep.join('\n'), ...took].filter(x => x && x.trim()).join('\n');
+    const base = pub.intentTag(head, head).base;
+    let done = null;
+    for (let turn = 0; !done; turn++) {
+      try { done = await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text: full, hashtag: limited ? undefined : await pub.freeTag(q, base) }); }      // a limited reply is named at random, as a limited post is: its hashtag tells nothing of its words
+      catch (e) { if (!(e instanceof Say) || !/ is taken\b/.test(e.message) || turn >= 5) throw e; }
+    }
+    last.set(k, { ok: true, at: Date.now(), post: done.hashtag, ideas: 0, shaped: true, pictures: kind === 'image' ? 1 : undefined, videos: kind === 'video' ? 1 : undefined });
+    log('[ai] @' + by.handle + ' made a ' + what + ' for #' + p.hashtag + ' as #' + done.hashtag + (limited ? ', keeping its ' + keep.length + ' limits' : '') + ', asked by member ' + me.id);
     return done;
   }
 
