@@ -40,6 +40,7 @@ const wording = require('./words');                           // the texts the s
 const apiv1 = require('./apiv1');                           // the API: one table of endpoints, read by the gateway, the API app's page, /api.md and /openapi.json
 const oauth = require('./oauth');                           // signing an AI agent in to this site: OAuth 2.1, as the Model Context Protocol asks for it
 const mcp = require('./mcp');                               // /mcp: the same endpoints as tools inside an agent
+const fontsOf = require('./fonts');                          // the header font, the body font and the size of the text, as the ledger says
 const ranges = require('./ranges');                          // "over what time": the choices the ledger lists under @TimeRange, and the stretch a page asks for
 const agentsOf = require('./agents');                       // All AI Agents: its users, the posts that say how to connect each agent, and what its page shows
 const pass = require('./pass');
@@ -3128,6 +3129,7 @@ async function signup(site, body, ip) {
 }
 // Managing users, posts and links by hand (manage.js). The users this code finds by id are kept from being removed there.
 const HELD = new Set([...Object.values(LEDGER), ...Object.values(WORDS), ...CHAIN_FIELD.keys(), ...Object.values(pub.KIND), ...Object.values(T), ...LIMITS, HOME.id, GUEST, ACTIVE, ANIMALS, EMAIL, PHONE, NOTIFY, UNTIL_BACK, ...Object.keys(SNOOZE).map(Number), ...require('./profiles').IDS, APPS_HOME, pub.POST, pub.VOID, pub.INCLUDE].filter(Boolean));
+const fonts = fontsOf({ q, pulse, log: line => console.log('[fonts] ' + line.slice(0, 1800)) });      // what each font and size draws, and what a member or a site chose
 const profiles = require('./profiles')({ q, pub, seal, under, contact: [EMAIL, PHONE], kept: [30860, 30859, 44355, 44354],
   reveal: async (id, field) => [...new Set((await seal.readOf(q, await keys(), field, id)).map(field === EMAIL ? seal.email : seal.phone).filter(Boolean))] });      // dynamic profiles: the fields the ledger asks of a user (a member's sealed contact and the old service secrets are shown, never changed)
 const manage = require('./manage')({ idsOf: born.idsOf, pool, q, pub, seal, under, legend, freeHandle, holds: id => HELD.has(id), owns: (me, u) => tasks.ownsWorkspace(me, u), profiles,
@@ -3481,6 +3483,13 @@ async function start() {
     // "over what time" (ranges.js; Shervin, 9 December): the choices AI Usage offers, a list on the ledger, written once as @Shervin
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: ranges.SPEC, log: line => console.log('[ranges] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[ranges] the ranges of time: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[ranges] the ranges of time were not written: ' + e.message));
+    // How large each size of @FontSize draws the text (Shervin, 9 December): the earlier platform kept that in its stylesheet, so the list is written here once
+    await (async () => {
+      const spec = await fontsOf.spec(q);
+      const made = spec ? await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec, log: line => console.log('[fonts] ' + line) }) : { users: 0, links: 0 };
+      if (made.users || made.links) { console.log('[fonts] the sizes of text: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; }
+      await fonts.survey();
+    })().catch(e => console.error('[fonts] the fonts were not read: ' + e.message));
     await registry.retire(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a removal was not written: ' + e.message));
     await registry.rename(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a rename was not written: ' + e.message));
     await registry.describe(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a description was not written: ' + e.message));
@@ -3531,6 +3540,13 @@ const PLATFORM = 'Mench (https://mench.com)';
 // The page names its stylesheet and scripts with the version that is running, so a new deploy shows at the next page load
 // and nobody keeps looking at the files of the one before. Render names the commit; elsewhere the start time stands in.
 const packed = new Map();                                    // static files, compressed once per way of compressing
+// The stylesheet is sent with every size of text multiplied by --fs (fonts.js, scaled), worked out once for each version of the file
+const SHEET = path.join(WEB, 'styles.css'), sheets = new Map();
+function sheetOf(data, stat) {
+  const key = stat ? stat.size + ':' + stat.mtimeMs : String(data.length);
+  if (!sheets.has(key)) { if (sheets.size > 8) sheets.clear(); sheets.set(key, Buffer.from(fontsOf.scaled(data.toString('utf8')))); }
+  return sheets.get(key);
+}
 const BUILD = String(process.env.RENDER_GIT_COMMIT || Date.now().toString(36)).replace(/[^A-Za-z0-9]/g, '').slice(0, 12);
 // A cover may be a reference to a user that stands for a photo ("@Image0ba0…"). Wherever an answer carries such a cover,
 // it leaves with the picture's address in its place and the reference beside it (coverRef), so every page draws it as it
@@ -3879,6 +3895,7 @@ http.createServer(async (req, res) => {
     if (url === '/api/pulse') return json(res, 200, { v: beat.v });                // what an open page asks every few seconds
     const site = await siteFor(req);
     if (site && pool && state.ledger && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.menu = await menuOf(site.id).catch(() => site.menu || { hide: [], add: [] });      // what this site leaves out of the menu
+    if (site && pool && state.ledger && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.design = await fonts.pieces(site.id).catch(() => null);                                 // the fonts and the size this site chose in its own profile
     if (url === '/robots.txt') {                                                   // open to every crawler, and it says what the site runs on
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-powered-by': PLATFORM });
       return res.end('# ' + String(site.name).replace(/\s+/g, ' ') + ' runs on Mench (https://mench.com), an open-source ledger for posts and the links between them.\n'
@@ -4220,7 +4237,7 @@ http.createServer(async (req, res) => {
         if (!me) return json(res, 401, { error: 'Sign in first' });
         return exportData(res, site, me, url.endsWith('.md') ? 'md' : 'json');
       }
-      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, menu: await menuOf(me.id).catch(() => ({ hide: [], add: [] })), appearance: await appearanceOf(me.id).catch(() => ''), widths: await widthsOf(me.id).catch(() => ({})) } : me });
+      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, menu: await menuOf(me.id).catch(() => ({ hide: [], add: [] })), appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), widths: await widthsOf(me.id).catch(() => ({})) } : me });
       if (url === '/api/legend') return json(res, 200, await legend());
       if ((url === '/api/search' || url === '/api/suggest') && !mayLook(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim())) return json(res, 429, { error: 'Too many searches. Try again in a minute' });
       const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);
@@ -4263,6 +4280,7 @@ http.createServer(async (req, res) => {
         : name === 'calendar' ? (me ? await calendar.range(site, me, arg('from'), arg('to')).catch(e => ({ error: e.message })) : { signin: true })
         : name === 'notifications' ? (me ? (rest[0] === 'count' ? await notify.count(me) : await notify.list(site, me)) : { signin: true })
         : name === 'formsettings' ? await formSettings()
+        : name === 'fonts' ? await fonts.offered()
         : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'report' ? await api.report(site, rest[0], { post: arg('post'), q: arg('q') }, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me) : name === 'discover' ? await api.discover(site, rest.join('/'), me)
         : name === 'chains' ? await api.chains(site, me, arg)
         : name === 'sheet' ? await api.sheet(site, rest.join('/'), me)
@@ -4295,6 +4313,7 @@ http.createServer(async (req, res) => {
         const head = { 'content-type': type, 'cache-control': html ? 'no-cache' : u.searchParams.get('v') === BUILD ? 'public, max-age=31536000, immutable' : 'public, max-age=300', vary: 'Accept-Encoding', ...(html ? { 'x-powered-by': PLATFORM } : {}),
           // where a member answers an agent that asks to connect, the page is never drawn inside another page (the page itself refuses as well: web/app.js, agentAsk)
           ...(html && u.searchParams.has('connect') ? { 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' } : {}) };
+        if (file === SHEET) data = sheetOf(data, stat);                              // the stylesheet as it is sent: every size of text it sets follows the size a reader chose
         if (!html && wordy) {                                                         // the same bytes for everyone: compressed once, at the best quality, and kept
           const enc = /\bbr\b/.test(req.headers['accept-encoding'] || '') ? 'br' : /\bgzip\b/.test(req.headers['accept-encoding'] || '') ? 'gzip' : '', key = file + '|' + enc + '|' + data.length;
           let out = packed.get(key);
@@ -4305,9 +4324,12 @@ http.createServer(async (req, res) => {
           res.writeHead(200, head); return res.end(out);
         }
         if (html) {                                                                   // the page itself: filled for this site, then compressed
+          // the fonts and the size the reader chose, or the site's own, are in the page from its first moment (Shervin, 9 December)
+          const reader = pool && state.ledger && /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req).catch(() => null) : null;
+          const worn = fontsOf.head(fontsOf.resolve(site.design, reader ? await fonts.pieces(reader.id).catch(() => null) : null));
           const fillIn = { name: esc(site.name), tagline: esc(site.tagline || site.name), icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? site.logo : '/apple-touch-icon.png'),
-            site: JSON.stringify(site).replace(/</g, '\\u003c'), words: JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD };
-          const [out, enc] = await squeeze(req, Buffer.from(data.toString('utf8').replace(/\{\{(name|tagline|icon|touch|site|words|v)\}\}/g, (all, key) => fillIn[key])), 5);
+            site: JSON.stringify(site).replace(/</g, '\\u003c'), words: JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD, design: worn };
+          const [out, enc] = await squeeze(req, Buffer.from(data.toString('utf8').replace(/\{\{(name|tagline|icon|touch|site|words|v|design)\}\}/g, (all, key) => fillIn[key])), 5);
           if (enc) head['content-encoding'] = enc;
           head['content-length'] = out.length; res.writeHead(200, head); return res.end(out);
         }

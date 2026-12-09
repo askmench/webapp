@@ -26,6 +26,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `pms.js` | PMS Importer: a member's connections to the property management systems they use, each a user with its credentials sealed on the ledger; the preview of what a connection holds; and the import of what the member leaves ticked there. |
 | `connectors.js` | Connectors beyond PMSs: the groups of apps (`@ConnectorGroups`), the email apps and the hospitality finance apps, and what each asks for, as the ledger is asked to hold them. |
 | `ranges.js` | Ranges of time: the choices a page offers to add its numbers up over (`@TimeRange`), read from the ledger, and the stretch each comes to by a member's own clock. |
+| `fonts.js` | The header font, the body font and the size of the text: what each option of `@HeaderFontStyle`, `@BodyFontStyle` and `@FontSize` draws, as the ledger says, whose choice a page wears, and the stylesheet as it is sent. |
 | `pmsmodel.js` | The one shape every PMS is brought into: the kinds, their profiles, the fields and the choices, each a user on the ledger. Pure data, and what `registry.js` writes of it. |
 | `pmsimport.js` | What an import writes: objects as users with sealed values under their kind's profiles, and conversations, reviews and saved replies as sealed posts, all written as the connection, each found again by a blind index so nothing is written twice; and how the member reads them back. |
 | `guesty.js` | Guesty, the first PMS the importer speaks to: the exchange of a pair for a token, the pacing under Guesty's limits, the paging, how each kind of thing is counted, read whole, and brought into the one shape. It never touches the ledger. |
@@ -404,6 +405,24 @@ The User Editor shows them under the standard fields, each profile a part that o
 `@NotificationLevel` is one of those fields, and the server honours it: a member is a user placed under any of its options, not only `@ActiveUsers`; a member who snoozed (1, 3 or 6 months) or unsubscribed is not emailed a direct message; signing in again ends "Unsubscribe (until I log back in)".
 
 When the server starts it says in its log what the ledger holds: each profile, who it is for, its fields and their data types, and any field it does not show because the ledger gives it no data type the code asks for yet.
+
+### Fonts and the size of the text
+
+Three of those fields change how the site looks: `@HeaderFontStyle`, `@BodyFontStyle` and `@FontSize`, asked of a member in Discovery Design and of a site in Website Settings. What each option draws is on the ledger as well (`fonts.js`), where the earlier platform kept it:
+
+- **`@GoogleFontFamily`** lists every font; the value of the link that lists one is what Google Fonts is asked for (`DM+Serif+Display`, `Montserrat:400,700`, `Inter:wght@400;700`).
+- **`@CSSFontFamily`** lists every font; the value of that link is its CSS font-family (`'DM Serif Display', serif`). A font with no Google family is drawn from this alone.
+- **`@CSSFontSize`** lists the sizes; the value of that link is how large the size draws the text, as a multiple of the usual size (`0.9`, `1`, `1.15`; a number from 0.7 to 1.6). The server writes this list once, as `@Shervin`: the earlier platform kept its three sizes in a stylesheet.
+
+So another font is a user placed under one of the two fields and listed under the two families, and a size is changed by changing the value of its link: no change to the code.
+
+- **Whose choice a page wears.** The signed-in member's, on every site. Where the member chose none, the site's own. Where neither did, the stylesheet's. Each of the three is decided by itself.
+- **From the first moment.** The server puts the reader's design in the head of the page as it sends it (the fonts' stylesheets and a few rules), so a page never opens in one font and changes to another. `GET /api/me` and `/site.json` carry the same choices (`design`), and the page follows them when a member signs in or out or a choice is saved anywhere.
+- **Tried before it is saved.** Choosing a font or a size in the User Editor shows it at once (`GET /api/fonts` says what each option draws). Save keeps it; closing without saving puts the page back.
+- **The header font** is worn by headings (`h1` to `h4`) and the titles of posts; a font that has one weight is drawn in it, not thickened. **The body font** is worn by everything else except code, numbers set in the monospaced font, and the site's own name.
+- **The size** multiplies every size of text. `web/styles.css` writes its sizes plainly, in pixels (`font-size: 14px`); the server sends the file with each one multiplied by `--fs`, so nothing written there has to remember the size. Sizes that follow the window (`clamp`, `min`) are left as they are. On a phone, a size under the usual one never takes a box someone types in below 16px.
+- **Checked before it reaches a page.** A family is letters, digits and spaces; a size is a number in its range. A value that is anything else is not used, and the server says so in its log at the start, where it lists every font and size the ledger offers and how many chose each.
+
 
 ## Asking first
 

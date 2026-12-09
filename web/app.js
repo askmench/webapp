@@ -5446,6 +5446,41 @@
   }
   document.addEventListener('change', e => { const r = e.target; if (!r.matches || !r.matches('[data-dph="Appearance"] input[data-look]') || !r.checked) return; lookTry = r.dataset.look; lookSet(lookTry); });
   document.addEventListener('close', e => { if (lookTry === null || !e.target.matches || !e.target.matches('dialog')) return; lookTry = null; setTimeout(async () => { const r = await get('/api/me').catch(() => null); if (r) ME = r.user; lookOwn(); }, 300); }, true);
+  /* The header font, the body font and the size of the text (Shervin, 9 December): a member's choices in their profile,
+     and where they made none the site's own, each an option the ledger says how to draw (fonts.js). The server puts the
+     reader's design in the page as it sends it; this keeps the page in step when the member signs in or out, when a
+     choice is saved here or anywhere else, and while one is tried in the editor before it is saved. */
+  let designTry = null, designSeen = null, designAll = null;
+  // the rules a design comes to: the same text the server writes (fonts.js, rules)
+  const designRules = d => { const root = (d.head ? '--head:' + d.head.css + ';' : '') + (d.body ? '--font:' + d.body.css + ', system-ui, -apple-system, "Segoe UI", sans-serif;' : '') + (d.size && d.size.scale !== 1 ? '--fs:' + d.size.scale + ';' : '');
+    return (root ? ':root{' + root + '}' : '') + (d.head ? 'h1,h2,h3,h4,.text .t{font-synthesis-weight:none}.hero h2,.about h2{font-family:var(--head)}' : '')
+      + (d.size && d.size.scale < 1 ? '@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select{font-size:16px!important}}' : ''); };
+  function designSet(d) {
+    const key = JSON.stringify(d);
+    if (key === designSeen) return;
+    designSeen = key;
+    const sheet = (id, f) => { let l = document.getElementById(id);
+      if (!f || !f.href) { if (l) l.remove(); return; }
+      if (!l) { l = document.createElement('link'); l.rel = 'stylesheet'; l.id = id; document.head.appendChild(l); }
+      if (l.getAttribute('href') !== f.href) l.setAttribute('href', f.href); };
+    sheet('design-head', d.head); sheet('design-body', d.body);
+    const css = designRules(d); let st = document.getElementById('design');
+    if (!css) { if (st) st.remove(); return; }
+    if (!st) { st = document.createElement('style'); st.id = 'design'; document.head.appendChild(st); }
+    if (st.textContent !== css) st.textContent = css;
+  }
+  function designOwn() {
+    const pick = k => (designTry && designTry[k]) || (ME && ME.design && ME.design[k]) || (SITE.design && SITE.design[k]) || null;
+    designSet({ head: pick('head'), body: pick('body'), size: pick('size') });
+  }
+  // choosing a font or a size in the editor shows it at once; Save keeps it, and closing without saving puts the page back
+  document.addEventListener('change', async e => { const r = e.target; if (!r.matches || !r.matches('.dpf input[type="radio"]') || !r.checked) return;
+    designAll = designAll || get('/api/fonts').catch(() => null);
+    const all = await designAll, o = all && all.options && all.options[r.value];
+    if (!o || !r.checked) return;
+    designTry = { ...(designTry || {}), [o.kind]: o }; designOwn(); });
+  document.addEventListener('close', e => { if (!designTry || e.target.id !== 'dlg') return; designTry = null;      // the editor itself, not a question asked over it
+    setTimeout(async () => { const [me, site] = await Promise.all([get('/api/me').catch(() => null), get('/site.json').catch(() => null)]); if (me) ME = me.user; if (site && site.design !== undefined) SITE.design = site.design; designOwn(); }, 300); }, true);
   function tools() {
     let box = document.querySelector('.railtools');
     if (!box) { box = document.createElement('div'); box.className = 'railtools'; ($('userbtn') || $('postbtn')).after(box); }
@@ -5531,7 +5566,7 @@
     $('tabbar').innerHTML = (ME ? [...menu.filter(x => x[0] !== 'saved').slice(0, 6), mine] : [...all, ['login', 'login', 'user']]).map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + '>' + drawn(e) + '</a>').join('');
     if (!sug.all) sugLoad(); else sugDraw();
     bell();
-    chromeAt = name; document.body.classList.toggle('folded', folded(name)); tools(); lookOwn();
+    chromeAt = name; document.body.classList.toggle('folded', folded(name)); tools(); lookOwn(); designOwn();
     $('postbtn').innerHTML = ME ? pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span>' : pic('login', 'user') + '<span>' + esc(W('login')) + '</span>';      // the one big button: write when signed in, sign in when not
     $('postbtn').href = ME ? '#' : urlOf('login'); $('postbtn').toggleAttribute('data-compose', !!ME);      // signed in, it opens the composer over the page; it has no page of its own
     $('postbtn').setAttribute('aria-label', ME ? W('NewIdea') : W('login'));

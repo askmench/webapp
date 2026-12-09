@@ -3,7 +3,12 @@
   --bg: #fff; --ink: #000; --muted: #5d6673; --line: #e7e9ec; --soft: #f5f6f7; --hover: #f0f1f3;
   --blue: #1f6bff; --red: #e5383b; --green: #0f9d63; --yellow: #ffc21a;
   --font: "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif; --mono: "Roboto Mono", ui-monospace, Menlo, monospace;
+  /* The header font, the body font and the size of the text are a member's choice, or the site's (fonts.js): --head is
+     the body's font until one is chosen, --font is set over, and every size of text in this file is sent multiplied by
+     --fs. Sizes are written here plainly, in pixels: the server does the multiplying. */
+  --head: var(--font); --fs: 1;
 }
+h1, h2, h3, h4, .text .t { font-family: var(--head); }
 /* Light, dark, or as the device is set (the default): a choice the reader makes from the menu, kept in this browser */
 :root { color-scheme: light dark; }
 :root[data-theme="light"] { color-scheme: light; }
