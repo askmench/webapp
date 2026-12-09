@@ -299,26 +299,6 @@ async function widthSave(site, me, body) {
     return { ok: true, widths: now, chains: had.length + 1 };
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
 }
-// One-off (8 December): Shervin asked for a table of the users the code names, as they read today and as they should.
-// The table was made from a copy of the ledger; this says, once at the start, which of those users read differently here
-// (handle, name, cover or description), so the table shows this ledger's own. Removed once the table is done.
-async function keyUsersSay() {
-  let want; try { want = require('./keyusers.json'); } catch (e) { return; }
-  const crypto = require('crypto'), QUIET_IDS = new Set([30859, 30860, 44354, 44355]);
-  const rows = await q(`SELECT u.id, u.handle, u.name, u.cover, u.bio, ${born.BORN('u')} AS born FROM mench.users u WHERE u.id = ANY($1) OR ${born.BORN('u')} = ANY($2)`, [Object.keys(want.ids).map(Number), Object.keys(want.born)]);
-  const seen = new Set(), differ = [];
-  for (const r of rows) {
-    const byId = want.ids[String(r.id)], key = byId ? String(r.id) : r.born, expect = byId || want.born[r.born];
-    if (!expect || seen.has(key)) continue; seen.add(key);
-    const hash = crypto.createHash('sha1').update([r.handle, r.name || '', r.cover || '', r.bio || ''].join('\n')).digest('hex').slice(0, 8);
-    if (hash !== expect) differ.push(QUIET_IDS.has(Number(r.id)) ? { k: key, quiet: true } : { k: key, h: r.handle, n: r.name || '', c: r.cover || '', b: String(r.bio || '').slice(0, 500) });
-  }
-  const missing = [...Object.keys(want.ids), ...Object.keys(want.born)].filter(k => !seen.has(k));
-  console.log('[keyusers] ' + seen.size + ' read, ' + differ.length + ' differ, ' + missing.length + ' not here' + (missing.length ? ': ' + missing.join(' ').slice(0, 1500) : ''));
-  let line = '';
-  for (const d of differ) { const one = JSON.stringify(d); if (line && line.length + one.length > 1600) { console.log('[keyusers] ' + line); line = ''; } line += (line ? '\u001e' : '') + one; }
-  if (line) console.log('[keyusers] ' + line);
-}
 async function appearanceOf(uid) {
   const [r] = await q(`SELECT ${born.BORN('o')} AS b FROM mench.links l JOIN mench.users o ON o.id = l.user_in WHERE l.user_out = $1 AND l.type = ANY($2::bigint[]) AND l.post_in IS NULL AND l.post_out IS NULL
     AND ${born.BORN('o')} IN ('appearancelight', 'appearancedark', 'appearancedevice') ORDER BY l.id DESC LIMIT 1`, [uid, [pub.INCLUDE, 41011]]);
@@ -2920,7 +2900,6 @@ async function start() {
     social.extend(Object.fromEntries(await Promise.all(Object.entries({ fewer: 'ShowFewer', repost: 'Reposted' }).map(async ([verb, h]) => [verb, await born.idOf(q, h).catch(() => 0)]))));
     pms.resume().catch(e => console.error('[pms] imports were not taken up again: ' + e.message));      // an import a restart cut short goes on; not awaited: the site opens meanwhile
     pms.watch();                                                                                    // and the connections a member set to update by themselves are looked at every few minutes
-    keyUsersSay().catch(e => console.error('[keyusers] ' + e.message));
     if (process.env.IMPORT_MEMBERS) await importMembers().catch(e => console.error('[import] ' + e.message));
     trimImportedNames().catch(e => console.error('[monday] ' + quiet(e)));
     if (process.env.IMPORT_MONDAY) importMonday().catch(e => console.error('[monday] ' + quiet(e)));      // not awaited: the site opens while a long import goes on
