@@ -2040,6 +2040,8 @@ button.pmschip { cursor: pointer; }
 .appqin input { flex: 1; min-width: 0; height: 42px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; outline: 0; }
 .appqbox .appnone { margin: 14px 0 0; }
 .shelf [hidden], .shelf[hidden], h2.sec[hidden], .hint[hidden] { display: none !important; }
+.pmsof{display:block;margin-top:2px}
+.pmsof>i,.pmsof>img,.pmsof>.emo{margin-right:2px}
 .pmssite{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:14px;line-height:1.45}
 .pmssite>i,.pmssite>img,.pmssite>.emo{flex:0 0 auto;margin-top:2px}
 .pmsev { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 14px 10px 62px; margin: 0; font-size: 13px; }

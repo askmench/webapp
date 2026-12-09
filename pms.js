@@ -25,11 +25,12 @@
 //   an import         always after a preview: it brings in the kinds left ticked there, in full (pmsimport.js writes them,
 //                     as the connection). Only when a member starts one; one a server restart cut short is gone on with
 //   what it brought   counted on the ledger each time it is shown, and each import's own report is kept on the connection
-//   its site          a connection belongs to the site it was made on (the domain of its own first chain), and is placed
-//                     under that site's user, as a member who signs up there is. PMS Importer on a site lists that site's
-//                     connections; every import, update and scheduled run of a connection is written on its site, and
-//                     what it creates is placed under the site's user too (pmsimport.js), so the site shares authority
-//                     over it. A preview counts those links with the rest (Shervin, 8 December)
+//   its site          a connection belongs to the site it was made on (the domain of its own first chain), for good, and
+//                     is placed under that site's user, as a member who signs up there is. Its member sees and manages
+//                     it from every site they sign in on (Shervin, 8 December, 8:21 pm): wherever a preview, an import,
+//                     an update, a schedule or a removal is asked for, it is written on the connection's own site, and
+//                     what an import creates is placed under that site's user (pmsimport.js), so that site shares
+//                     authority over it. A preview counts those links with the rest
 //   an update         the same kinds as the last import, without a preview: when the member presses Update, or by itself
 //                     when the member placed the connection under an option of @PMSUpdateSchedule (every hour, every day).
 //                     A run with nothing changed writes nothing
@@ -123,7 +124,8 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     return rows.map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, creator: N(r.creator), since: r.since, site: N(r.site) || home, pms: all.find(p => p.id === N(r.pms)) }));
   }
   // A site as the page names it: its user's handle, name and cover, and the address it answers at.
-  const siteSaid = async (id, known) => { const s = known && N(known.id) === id ? known : await siteOf(id).catch(() => null); return s ? { handle: s.handle || '', name: s.name || s.handle || '', cover: s.cover || '', host: s.host || '' } : { handle: '', name: 'another site', cover: '', host: '' }; };
+  // As the ledger names it, with the address the ledger gives it; the site a request came in on stands in when the ledger has no such site.
+  const siteSaid = async (id, known) => { const s = (await siteOf(id).catch(() => null)) || (known && N(known.id) === id ? known : null); return s ? { handle: s.handle || '', name: s.name || s.handle || '', cover: s.cover || '', host: s.host || '' } : { handle: '', name: 'another site', cover: '', host: '' }; };
   const openOf = async (run, conn, field) => {                // the latest sealed value a connection holds under a field, opened. Null when there is none, or it does not open here
     const [l] = await run(`SELECT id, value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND ${LIVE('mench.links')} AND value ~ $4 ORDER BY id DESC LIMIT 1`, [field, conn.id, INCLUDE, seal.SEALED_SQL]);
     if (!l) return null;
@@ -143,9 +145,9 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     const at = await ids();
     if (!at.pmsimporter || !at.pmsapps) return { ok: true, ready: false, allowed: false, pmss: [], connections: [] };
     const all = await pmss(at), may = await allowed(me, at), every$ = may ? await connectionsOf(me, at, all) : [];
-    // the connections made on this site. The member's others are counted, site by site, with where to find them
-    const mine = every$.filter(c => c.site === site.id), elsewhere = [];
-    for (const id of new Set(every$.filter(c => c.site !== site.id).map(c => c.site))) elsewhere.push({ ...(await siteSaid(id)), connections: every$.filter(c => c.site === id).length });
+    // every connection the member made, on whichever site this is asked: the ones that belong to this site first. Each says the site it belongs to
+    const mine = [...every$.filter(c => c.site === site.id), ...every$.filter(c => c.site !== site.id)], sited = new Map();
+    for (const id of new Set(mine.map(c => c.site))) sited.set(id, await siteSaid(id, site));
     const accounts = new Map(), brought = new Map(), named = mine.length ? await kindsNamed(at) : [];
     for (const c of mine) {
       // what tells it apart: the account's name as its PMS gave it, or, where the PMS cannot be asked yet, the first answer that was typed in the open
@@ -159,9 +161,9 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     }
     const plan = mine.length ? await engine.schedules().catch(() => ({ options: [] })) : { options: [] }, set = mine.length && plan.options.length ? await engine.scheduled(mine.map(c => c.id)).catch(() => []) : [];
     for (const c of mine) { const on = set.find(x => x.conn === c.id); brought.get(c.id).every = on ? on.option.handle : ''; }
-    return { ok: true, ready: true, allowed: may, signedIn: !!me, gated: await gated(at.pmsimporter), site: await siteSaid(site.id, site), elsewhere, schedules: plan.options.map(o => ({ handle: o.handle, name: o.name, cover: o.cover })),
+    return { ok: true, ready: true, allowed: may, signedIn: !!me, gated: await gated(at.pmsimporter), site: await siteSaid(site.id, site), schedules: plan.options.map(o => ({ handle: o.handle, name: o.name, cover: o.cover })),
       pmss: all.map(p => ({ handle: p.handle, name: p.name, cover: p.cover, about: p.about, connectable: p.asks.length > 0, reads: !!p.adapter, where: p.where, asks: p.asks.map(a => ({ handle: a.handle, name: a.name, cover: a.cover, about: a.about, secret: a.secret })) })),
-      connections: mine.map(c => ({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: accounts.get(c.id) || '', reads: !!(c.pms && c.pms.adapter), pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, run: brief(runs.get(c.id)), ...brought.get(c.id) })) };
+      connections: mine.map(c => ({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: accounts.get(c.id) || '', reads: !!(c.pms && c.pms.adapter), site: sited.get(c.site), here: c.site === site.id, pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, run: brief(runs.get(c.id)), ...brought.get(c.id) })) };
   }
 
   // Connect: the pair is tried with the PMS, and only when it is accepted is the connection written, with the pair sealed.
@@ -232,15 +234,14 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   }
 
   // One of the member's own connections, by its handle, with its PMS. Refused for anyone else.
-  // A connection is worked on from the site it belongs to, so what it writes is that site's and nobody mistakes which.
-  async function mine(me, handle, site) {
+  // Its member reaches it from any site. `own` is the site it belongs to: whatever is written for it is written there.
+  async function mine(me, handle) {
     if (!me) throw new Refuse('Sign in first');
     const at = await ids();
     if (!(await allowed(me, at))) throw new Refuse('PMS Importer is open to administrators for now');
     const all = await pmss(at), want = String(handle || '').replace(/^@/, '').toLowerCase(), conn = (await connectionsOf(me, at, all)).find(c => c.handle.toLowerCase() === want);
     if (!conn) throw new Say('That is not one of your connections');
-    if (site && conn.site !== site.id) { const s = await siteSaid(conn.site); throw new Say('@' + conn.handle + ' was connected on ' + s.name + (s.host ? ' (' + s.host + ')' : '') + '. Open PMS Importer there'); }
-    return { at, conn };
+    return { at, conn, own: { id: conn.site } };
   }
 
   // The connection's token: the one kept on the ledger while it lasts, otherwise a new one for its sealed credentials,
@@ -276,7 +277,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   // Remove a connection: off the lists, its credentials and token voided. What it imported stays, and so does the user
   // that wrote it. Asked once more before it is done, as every removal is.
   async function remove(site, me, body) {
-    const { at, conn } = await mine(me, body.connection, site);
+    const { at, conn, own } = await mine(me, body.connection);
     const r = runs.get(conn.id);
     if (r && r.state === 'running') throw new Say(r.what === 'import' ? 'Stop its import first' : 'Wait for its preview to finish first');
     if (body.confirmed !== true) throw new Say('Removing a connection has to be confirmed');
@@ -285,7 +286,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       // its place on the two lists and under its site, its token, and whatever it holds under a field @PMSCredentials lists
       const links = await run(`SELECT l.id FROM mench.links l WHERE l.user_out = $1 AND l.type = $3 AND ${LIVE('l')} AND (l.user_in = ANY($2::bigint[])
         OR EXISTS (SELECT 1 FROM mench.links s WHERE s.user_in = $4 AND s.user_out = l.user_in AND s.type = $3 AND ${LIVE('s')})) ORDER BY l.id`, [conn.id, places, INCLUDE, at.pmscredentials || 0]);
-      for (const l of links) await add(run, site, me.id, VOID, { voids: N(l.id) });
+      for (const l of links) await add(run, own, me.id, VOID, { voids: N(l.id) });
       return links.length;
     });
     runs.delete(conn.id);
@@ -298,7 +299,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     stopping: !!r.stop && r.state === 'running' || undefined, again: r.again || undefined, error: r.error || '' } : null;
   const NOT = { refused: 'Not offered to this account', missing: 'This account has no such list', busy: 'The PMS kept refusing for being asked too often', network: 'The PMS did not answer', pair: 'The PMS no longer accepts this connection' };
   async function preview(site, me, body) {
-    const { at, conn } = await mine(me, body.connection, site);
+    const { at, conn, own } = await mine(me, body.connection);
     if (!conn.pms || !conn.pms.adapter) throw new Say(conn.pms ? conn.pms.name + ' cannot be read from yet: its credentials are kept sealed until it can' : 'This connection\'s PMS cannot be asked yet');
     const had = runs.get(conn.id);
     if (had && had.state === 'running') { if (had.what === 'import') throw new Say('An import is under way. A preview can follow it'); return { ok: true, connection: conn.handle, run: brief(had) }; }
@@ -312,7 +313,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     runs.set(conn.id, run);
     (async () => {
       try {
-        const client = await clientOf(site, me, at, conn), spent = client.spent(), account = await conn.pms.adapter.account(client), have = await engine.totals(conn.id).catch(() => ({ kinds: {} }));
+        const client = await clientOf(own, me, at, conn), spent = client.spent(), account = await conn.pms.adapter.account(client), have = await engine.totals(conn.id).catch(() => ({ kinds: {} }));
         // what this connection brought in before its site was kept on each object: the next run places those under the site, one link each
         const late = await engine.unplaced(conn.id, conn.site).catch(() => ({}));
         // what an earlier connection to this same account brought in is taken up, not written again: its objects are not new users
@@ -356,7 +357,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   // Always after a preview (Shervin, 8 December): what the preview read and the member left ticked is brought in, in full.
   // body: { connection, kinds: [the handles left ticked] }
   async function importNow(site, me, body) {
-    const { at, conn } = await mine(me, body.connection, site);
+    const { at, conn } = await mine(me, body.connection);
     if (!conn.pms || !conn.pms.adapter) throw new Say(conn.pms ? conn.pms.name + ' cannot be read from yet: its credentials are kept sealed until it can' : 'This connection\'s PMS cannot be asked yet');
     const had = runs.get(conn.id);
     if (had && had.state === 'running') throw new Say(had.what === 'import' ? 'An import is already under way' : 'Wait for the preview to finish first');
@@ -378,7 +379,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   }
   // Update (Shervin, 8 December): what changed in the PMS since the last import, for the same kinds, without a preview.
   async function update(site, me, body) {
-    const { at, conn } = await mine(me, body.connection, site);
+    const { at, conn } = await mine(me, body.connection);
     if (!conn.pms || !conn.pms.adapter) throw new Say(conn.pms ? conn.pms.name + ' cannot be read from yet: its credentials are kept sealed until it can' : 'This connection\'s PMS cannot be asked yet');
     const had = runs.get(conn.id);
     if (had && had.state === 'running') throw new Say(had.what === 'import' ? 'It is being brought in right now' : 'Wait for the preview to finish first');
@@ -389,10 +390,10 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   }
   // The schedule of a connection: its member places it under an option of @PMSUpdateSchedule, or takes it back. body: { connection, every: an option's handle, or nothing }
   async function schedule(site, me, body) {
-    const { conn } = await mine(me, body.connection, site), plan = await engine.schedules(), want = String(body.every || '').replace(/^@/, '').toLowerCase();
+    const { conn, own } = await mine(me, body.connection), plan = await engine.schedules(), want = String(body.every || '').replace(/^@/, '').toLowerCase();
     const option = want ? plan.options.find(o => o.handle.toLowerCase() === want) : null;
     if (want && !option) throw new Say('That is not one of the schedules');
-    await engine.setSchedule(site.id, me.id, conn.id, option ? option.id : 0);
+    await engine.setSchedule(own.id, me.id, conn.id, option ? option.id : 0);
     moved();
     log('[pms] member ' + me.id + ' set connection ' + conn.id + ' to update ' + (option ? option.born.replace('pmsupdate', '') : 'only when asked'));
     return { ok: true, connection: conn.handle, every: option ? option.handle : '' };
@@ -473,7 +474,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   }
   // Stop an import where it stands: it ends after the part it is writing.
   async function stop(site, me, body) {
-    const { conn } = await mine(me, body.connection, site), r = runs.get(conn.id);
+    const { conn } = await mine(me, body.connection), r = runs.get(conn.id);
     if (!r || r.what !== 'import' || r.state !== 'running') throw new Say('No import is under way');
     r.stop = true;
     return { ok: true, connection: conn.handle, run: brief(r) };
@@ -507,7 +508,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   function watch() { if (clock || !(every > 0)) return; clock = setInterval(() => { tick().catch(e => log('[pms] the schedule was not looked at: ' + String(e && e.message).slice(0, 160))); }, every); if (clock.unref) clock.unref(); }
   // What a connection brought in of one kind, opened for the member it belongs to, thirty at a time.
   async function objects(site, me, handle, kind, skip) {
-    const { at, conn } = await mine(me, handle, site), all = await pmss(at), named = await kindsNamed(at);
+    const { at, conn } = await mine(me, handle), all = await pmss(at), named = await kindsNamed(at);
     const u = named.find(k => k.handle.toLowerCase() === String(kind || '').replace(/^@/, '').toLowerCase());
     if (!u) throw new Say('No such kind');
     const got = await engine.browse(conn.id, (await connectionsOf(me, at, all)).map(c => c.id), kindBorn(u), N(skip) || 0);
@@ -515,7 +516,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   }
   // The preview as far as it has come, for the member who owns the connection.
   async function report(site, me, handle) {
-    const { conn } = await mine(me, handle, site), r = runs.get(conn.id);
+    const { conn } = await mine(me, handle), r = runs.get(conn.id);
     if (!r) return { ok: true, connection: conn.handle, run: null, kinds: [] };
     const t = r.what === 'import' && r.totals ? { properties: r.totals.properties, people: r.totals.people, reservations: r.totals.reservations } : undefined;
     return { ok: true, connection: conn.handle, name: conn.name, run: brief(r), totals: t, site: await siteSaid(conn.site, site),

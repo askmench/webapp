@@ -4478,9 +4478,8 @@
       const r = await get('/api/pms');
       const about = '<p class="note dim">' + esc((word('PMSImporter') || {}).about || '') + '</p>';
       // which site this is: a connection belongs to the site it is made on, and what it imports is placed under that site's user
-      const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>You are on <b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : '') + '. A connection made here belongs to this site: it is placed under ' + pmsAt(r.site)
-        + ', and so is every user it imports, so ' + esc(r.site.name) + ' shares authority over them. Each of those links is counted in the preview.</span></p>' : '';
-      const away = r && r.elsewhere && r.elsewhere.length ? '<p class="hint pad">' + r.elsewhere.map(s => 'You have ' + n(s.connections) + (s.connections === 1 ? ' connection' : ' connections') + ' on ' + (s.host ? '<a class="u" href="https://' + esc(s.host) + '/' + esc(String(H('PMSImporter')).toLowerCase()) + '">' + esc(s.name) + '</a>' : esc(s.name))).join('. ') + '. A connection is worked on from its own site.</p>' : '';
+      const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>You are on <b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : '') + '. A connection made here belongs to this site for good: it is placed under ' + pmsAt(r.site)
+        + ', and so is every user it imports, so ' + esc(r.site.name) + ' shares authority over them. Each of those links is counted in the preview. Your connections are listed and managed from every site you sign in on; each stays with the site it was made on.</span></p>' : '';
       if (!r || !r.ready) return appHead('PMSImporter') + about + empty('Not ready yet', 'The ledger does not hold this app\'s lists yet. They are written when the server next starts.');
       if (!r.allowed) return appHead('PMSImporter') + about + empty('For administrators, for now', 'PMS Importer opens to every member once its first imports are checked.');
       pmsSeen = r;
@@ -4492,7 +4491,9 @@
         : '<div class="app off" tabindex="0" data-glance="@' + esc(p.handle) + '" title="Cannot be connected yet">' + face(p) + '</div>';
       const reads = r.pmss.filter(p => p.reads).map(p => p.name), waits = r.pmss.filter(p => p.connectable && !p.reads).length;
       const conn = c => '<article class="pmsc" data-pmsconn="' + esc(c.handle) + '"><header><span class="pmsci">' + coverIcon(c.cover, 'link') + '</span><div><b>' + esc(c.name) + '</b>'
-        + '<small><a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '">@' + esc(c.handle) + '</a>' + (c.pms ? ' · ' + esc(c.pms.name) : '') + (c.account ? ' · ' + esc(c.account) : '') + ' · connected ' + pmsAgo(c.since) + '</small></div>'
+        + '<small><a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '">@' + esc(c.handle) + '</a>' + (c.pms ? ' · ' + esc(c.pms.name) : '') + (c.account ? ' · ' + esc(c.account) : '') + ' · connected ' + pmsAgo(c.since) + '</small>'
+        + (c.site ? '<small class="pmsof" data-pmsof="' + esc(c.site.handle) + '">' + coverIcon(c.site.cover, 'home') + ' Belongs to ' + esc(c.site.name) + (c.site.host ? ' (' + esc(c.site.host) + ')' : '') + ', under ' + pmsAt(c.site)
+          + (c.here === false ? '. Managed from here; what it imports is written there.' : '') + '</small>' : '') + '</div>'
         + '<div class="pmsb">' + (c.reads ? '<button type="button" class="btn small" data-pmspreview="' + esc(c.handle) + '">' + pic('PMSPreview', 'eye') + esc(W('PMSPreview')) + '</button>' : '')
         + (c.updates ? '<button type="button" class="btn small line" data-pmsupdate="' + esc(c.handle) + '" title="' + esc((word('PMSUpdate') || {}).about || '') + '">' + pic('PMSUpdate', 'redo') + esc(W('PMSUpdate')) + '</button>' : '')
         + '<button type="button" class="btn small line danger" data-pmsremove="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">' + esc(W('PMSRemove')) + '</button></div></header>'
@@ -4506,8 +4507,7 @@
         + here + '<h2 class="sec"><span>' + pic('PMSApps', 'cube') + esc(W('PMSApps')) + '</span><b>' + n(r.pmss.length) + '</b></h2><div class="shelf">' + r.pmss.map(one).join('') + '</div>'
         + (waits ? '<p class="hint pad">Every one of these can be connected with its own credentials. ' + (reads.length ? esc(reads.join(', ')) + (reads.length > 1 ? ' are' : ' is') + ' previewed and imported today' : 'None is imported yet') + '; the other ' + n(waits) + ' keep what you enter sealed until their importers are built.</p>' : '')
         + '<h2 class="sec"><span>' + pic('PMSConnections', 'link') + esc(W('PMSConnections')) + '</span><b>' + n(r.connections.length) + '</b></h2>'
-        + (r.connections.length ? '<div class="pmscs">' + r.connections.map(conn).join('') + '</div>' : empty('No connections ' + (r.elsewhere && r.elsewhere.length ? 'on this site' : 'yet'), 'Choose a PMS above and connect it with its own credentials. You can connect as many as you like.'))
-        + away
+        + (r.connections.length ? '<div class="pmscs">' + r.connections.map(conn).join('') + '</div>' : empty('No connections yet', 'Choose a PMS above and connect it with its own credentials. You can connect as many as you like.'))
         + '<p class="hint pad">' + icon('lock') + ' What you enter is sealed on the ledger under the connection\'s own key, after it is tried with the PMS where Mench can ask it. A key, a secret, a token or a password is never shown again, here or anywhere. Nothing is read from a PMS until you ask, and removing a connection keeps what it imported.</p>';
     },
     // restored (8 December): these views were lost by mistake in 8557d94
@@ -4772,6 +4772,7 @@
   const pmsBox = handle => $('pmsr-' + String(handle).toLowerCase());
   const pmsAgo = t => ago(t) === 'now' ? 'just now' : esc(ago(t)) + ' ago';
   // the site PMS Importer is open on, as the ledger names it: what is connected and imported here is placed under its user
+  // a report names the site its connection belongs to; with none, the site the page is open on
   const pmsSiteOf = r => (r && r.site) || (pmsSeen && pmsSeen.site) || { handle: SITE.handle, name: SITE.name, cover: '', host: '' };
   const pmsAt = s => s.handle ? '<a class="u" href="/@' + esc(s.handle) + '" data-glance="@' + esc(s.handle) + '">@' + esc(s.handle) + '</a>' : esc(s.name || 'this site');
   const pmsMany = (count, one, many) => '<b>' + n(count) + '</b> ' + (count === 1 ? one : many);
@@ -4802,8 +4803,8 @@
     + (k.est ? ' · would write about ' + k.est.users + ' users, ' + k.est.posts + ' posts, ' + k.est.links + ' links' + (k.est.site ? ' (' + k.est.site + ' of them to the site, @' + pmsSiteOf(r).handle + ')' : '') : '')
     + (k.fields.length ? '\n  fields (of ' + k.sampled + ' read): ' + k.fields.map(f => f.path + ' ' + f.filled).join(', ') : '')).join('\n');
   // about what a kind would write: users, posts and links, as the import counts them
-  const pmsEst = k => !k.can ? (k.state === 'read' && k.total ? 'Counted only: its import is not built yet' : '') : !k.est ? '' : (k.est.users || k.est.posts || k.est.links)
-    ? '≈ ' + [k.est.users ? n(k.est.users) + (k.est.users === 1 ? ' user' : ' users') : '', k.est.posts ? n(k.est.posts) + (k.est.posts === 1 ? ' post' : ' posts') : '', k.est.links ? n(k.est.links) + (k.est.links === 1 ? ' link' : ' links') + (k.est.site ? ' (' + n(k.est.site) + ' to @' + pmsSiteOf().handle + ')' : '') : ''].filter(Boolean).join(', ')
+  const pmsEst = (k, r) => !k.can ? (k.state === 'read' && k.total ? 'Counted only: its import is not built yet' : '') : !k.est ? '' : (k.est.users || k.est.posts || k.est.links)
+    ? '≈ ' + [k.est.users ? n(k.est.users) + (k.est.users === 1 ? ' user' : ' users') : '', k.est.posts ? n(k.est.posts) + (k.est.posts === 1 ? ' post' : ' posts') : '', k.est.links ? n(k.est.links) + (k.est.links === 1 ? ' link' : ' links') + (k.est.site ? ' (' + n(k.est.site) + ' to @' + pmsSiteOf(r).handle + ')' : '') : ''].filter(Boolean).join(', ')
     : k.have ? 'On the ledger already: only what changed is written' : 'Nothing to write';
   const pmsTicked = (handle, r) => { const off = pmsOff.get(String(handle).toLowerCase()) || new Set(); return r.kinds.filter(k => k.can && k.state === 'read' && !off.has(k.handle)); };
   const pmsSum = (handle, r) => { const ks = pmsTicked(handle, r), sum = key => ks.reduce((t, k) => t + ((k.est || {})[key] || 0), 0);
@@ -4814,7 +4815,7 @@
     const open = pmsOpened.get(String(handle).toLowerCase()) || new Set(), off = pmsOff.get(String(handle).toLowerCase()) || new Set(), done = r.run.state === 'done';
     const row = k => { const count = k.state === 'read' ? (k.exact ? '' : '≥ ') + n(k.total) : k.state === 'reading' ? '…' : k.state === 'waiting' ? '' : '—';
       const tick = '<span class="pmsck">' + (k.can && k.state === 'read' ? '<input type="checkbox" data-pmstick="' + esc(handle) + '" data-kind="' + esc(k.handle) + '"' + (off.has(k.handle) ? '' : ' checked') + ' aria-label="Import ' + esc(k.name) + '">' : '') + '</span>';
-      const head = tick + '<span class="pmsk">' + coverIcon(k.cover, 'cube') + '<a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + esc(k.name) + '</a></span><span class="pmsn">' + count + '</span><span class="pmsw dim">' + esc([k.note, k.state === 'read' ? pmsEst(k) : ''].filter(Boolean).join(' · ')) + '</span>';
+      const head = tick + '<span class="pmsk">' + coverIcon(k.cover, 'cube') + '<a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + esc(k.name) + '</a></span><span class="pmsn">' + count + '</span><span class="pmsw dim">' + esc([k.note, k.state === 'read' ? pmsEst(k, r) : ''].filter(Boolean).join(' · ')) + '</span>';
       return k.fields.length ? '<details data-k="' + esc(k.handle) + '"' + (open.has(k.handle) ? ' open' : '') + '><summary>' + head + '</summary><p class="hint pmsfh">' + n(k.fields.length) + (k.fields.length === 1 ? ' field' : ' fields') + ' filled in the ' + n(k.sampled) + ' read:</p><ul class="pmsf">' + k.fields.map(f => '<li><code>' + esc(f.path) + '</code><span>' + n(f.filled) + ' of ' + n(k.sampled) + '</span></li>').join('') + '</ul></details>'
         : '<div class="pmsrow' + (k.state === 'refused' || k.state === 'failed' ? ' off' : '') + '">' + head + '</div>'; };
     return pmsRunLine(r.run, handle) + '<div class="pmsks">' + r.kinds.map(row).join('') + '</div>'
