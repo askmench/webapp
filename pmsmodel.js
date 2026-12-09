@@ -344,6 +344,8 @@ function ledger() {
     keys.forEach((key, n) => { const list = seenField.get(key) || []; list.push([handle, n + 1]); seenField.set(key, list); });
   });
   for (const f of fieldOf.values()) users.push({ handle: f.handle, name: f.name, cover: f.cover, bio: f.about, under: [...(seenField.get(f.key) || []), [FORM], [TYPE[f.type]]] });
+  // a field that was on the ledger before a profile came to list it (Language, when reviews and saved replies were added) is placed under that profile too: a placement is written once, whoever asks for it
+  for (const f of fieldOf.values()) for (const [profile, n] of seenField.get(f.key) || []) place.push([profile, f.handle, n]);
   for (const c of choiceOf.values()) {
     const spots = seenField.get(c.key) || [];
     if (c.born) { for (const [p, n] of spots) place.push([p, c.handle, n]); place.push([FORM, c.handle], [c.many ? TYPE.many : TYPE.one, c.handle]); }
