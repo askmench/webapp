@@ -38,7 +38,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
         SELECT n.id, CASE WHEN EXISTS (SELECT 1 FROM msgs WHERE msgs.id = n.post) THEN 'message'
           WHEN ${P(6)}::bigint IS NOT NULL AND EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = n.post AND t.user_in = ${P(6)} AND t.user_out IS NULL AND t.post_out IS NULL) THEN 'task' ELSE 'mention' END AS kind,
           n.by, n.post, NULL::bigint AS mine, (SELECT who FROM msgs WHERE msgs.id = n.post) AS who FROM named n
-        UNION ALL SELECT a.id, 'reply', a.by, a.post, a.mine, NULL FROM answered a
+        UNION ALL SELECT a.id, 'reply', a.by, a.post, a.mine, NULL FROM answered a WHERE NOT EXISTS (SELECT 1 FROM msgs WHERE msgs.id = a.post)      -- an answer inside a chat is told as the message it is, once
         UNION ALL SELECT f.id, 'follow', f.by, NULL, NULL, NULL FROM followed f
       ) x ORDER BY x.id DESC LIMIT ${P(7)}`;
     return q(sql, [...m.args, MARKS, LIMITS, ANSWERS, FOLLOW, since, todo || null, most * 3]);

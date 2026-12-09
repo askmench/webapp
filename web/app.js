@@ -162,7 +162,7 @@
   // minimal (Focus, one post at a time): only what the reader reads. A line that only wires the post (a reference with a
   // mark in front of it, such as +@Name, or a reference standing alone) is left out; its photos and videos still show.
   /* ---------- messages ---------- */
-  const chatDraft = new Map(), chatState = { key: '', bottom: true, files: [] };
+  const chatDraft = new Map(), chatState = { key: '', bottom: true, files: [], requests: false, reply: null };
   const people = list => list.map(u => esc(u.name || u.handle)).join(', ');
   const chatHref = key => urlOf('messages') + '/' + key.split('+').map(encodeURIComponent).join('+');
   // The left column: every conversation, the latest first. A chat is a set of members; a conversation with an AI app is
@@ -171,10 +171,14 @@
     const start = '<form class="chatnew" data-chatto hidden><label for="chatto">To</label><input id="chatto" name="to" list="chattolist" autocomplete="off" placeholder="@handle, @another for a group" aria-describedby="chattosay"><datalist id="chattolist"></datalist>'
       + '<button class="btn small">Open the chat</button><p class="dim" id="chattosay" aria-live="polite"></p></form>';
     if (!r || !r.chats) return start + empty('Your messages could not be read', 'Try again in a moment.');
-    const rows = [...r.chats.map(c => ({ c, time: c.last ? c.last.time : '' })), ...(r.ai || []).map(a => ({ a, time: a.last ? a.last.time : '' }))].sort((x, y) => String(y.time).localeCompare(String(x.time)));
+    // requests wait apart (Shervin, 8 December): chats begun by people the member does not follow, until accepted or answered
+    const asks = r.chats.filter(c => c.request), showAsks = chatState.requests && asks.length > 0;
+    const rows = showAsks ? asks.map(c => ({ c, time: c.last ? c.last.time : '' }))
+      : [...r.chats.filter(c => !c.request).map(c => ({ c, time: c.last ? c.last.time : '' })), ...(r.ai || []).map(a => ({ a, time: a.last ? a.last.time : '' }))].sort((x, y) => String(y.time).localeCompare(String(x.time)));
+    const asksBar = !asks.length ? '' : '<button type="button" class="chatasks" data-chatasks aria-pressed="' + !!showAsks + '">' + pic('MessageRequests', 'comment') + '<span>' + (showAsks ? 'Back to your messages' : esc(W('MessageRequests') || 'Requests')) + '</span>' + (showAsks ? '' : '<b>' + asks.length + '</b>') + '</button>';
     const line = (href, av, many, name, last, group, ai) => '<li><a href="' + esc(href) + '"' + (at === href ? ' aria-current="page"' : '') + '><span class="chatav' + (many ? ' many' : '') + '">' + av + '</span><span class="chatmid"><b>' + name + (ai ? ' <i class="aitag">AI</i>' : '') + '</b><small>'
       + (last ? (last.by === ME.handle ? 'You: ' : group ? '@' + esc(last.by) + ': ' : '') + esc((last.text || (last.files ? 'A photo or a video' : '')).replace(/\s+/g, ' ').slice(0, 90)) : '') + '</small></span><span class="dim chatwhen">' + (last ? ago(last.time) : '') + '</span></a></li>';
-    return start + (rows.length ? '<ul class="chats">' + rows.map(x => x.a
+    return start + asksBar + (rows.length ? '<ul class="chats">' + rows.map(x => x.a
         ? line(chatHref('ai:' + x.a.app.handle), avatar(x.a.app), false, esc(x.a.app.name), x.a.last, false, true)
         : (() => { const c = x.c, who = c.with.length ? c.with : [{ handle: ME.handle, name: ME.name }]; return line(chatHref(c.key), who.slice(0, 2).map(u => avatar(u)).join(''), who.length > 1, people(who), c.last, who.length > 1); })()).join('') + '</ul>'
       : empty('No messages yet', 'Press New message, name one person or several, and write. Only the people you name will read it.'));
@@ -211,25 +215,68 @@
     if (!r || r.missing) return '<div class="chathead">' + back + '</div>' + empty('That chat cannot be opened', r && r.missing ? '@' + r.missing.join(', @') + ' is not on Mench.' : 'Try again in a moment.');
     const others = r.members.filter(u => u.id !== ME.id), group = others.length > 1;
     document.title = (others.length ? others.map(u => u.name || u.handle).join(', ') : ME.name) + ' | ' + W('Messages');
-    if (chatState.key !== r.key) { chatState.key = r.key; chatState.bottom = true; chatState.files = []; }
+    if (chatState.key !== r.key) { chatState.key = r.key; chatState.bottom = true; chatState.files = []; chatState.reply = null; }
     if (r.key !== key && location.pathname !== chatHref(r.key)) history.replaceState(null, '', chatHref(r.key) + location.search);
     ready = () => { const box = $('chatbox'); if (box) { box.value = chatDraft.get(r.key) || ''; chatGrow(box); } drawChatFiles(); if (chatState.bottom) window.scrollTo(0, document.documentElement.scrollHeight); };
     const msg = m => {
-      const body = rich((m.title ? m.title + '\n' : '') + String(m.text || ''), m.known, m.files, m.task ? 'task' : 'chat');      // a task in a chat reads as it does in the task app, which it opens in
-      return '<li class="msg' + (m.mine ? ' own' : '') + '" data-mid="' + esc(m.hashtag) + '">' + (group && !m.mine ? '<a class="msgav" href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + avatar(m.by) + '</a>' : '')
+      const drop = m.answers ? new Set(['+#' + m.answers.hashtag.toLowerCase()]) : null;      // the line that names the message it answers is shown as the quote above it
+      const body = rich((m.title && !(drop && drop.has(m.title.toLowerCase())) ? m.title + '\n' : '') + String(m.text || ''), m.known, m.files, m.task ? 'task' : 'chat', drop);      // a task in a chat reads as it does in the task app, which it opens in
+      const snip = [m.title || '', ...String(m.text || '').split('\n')].filter(l => !/^\s*[;+][@#]/.test(l)).join(' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+      return '<li class="msg' + (m.mine ? ' own' : '') + '" data-mid="' + esc(m.hashtag) + '" data-mby="' + esc(m.by.name || m.by.handle) + '" data-msnip="' + esc(snip || 'A photo or a video') + '">' + (group && !m.mine ? '<a class="msgav" href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + avatar(m.by) + '</a>' : '')
         + '<div class="bubble">' + (group && !m.mine ? '<b class="msgby">' + esc(m.by.name || m.by.handle) + '</b>' : '')
+        + (m.answers ? '<button type="button" class="msgq" data-mgo="' + esc(m.answers.hashtag) + '"><b>' + esc(m.answers.name) + '</b><span>' + esc(m.answers.text) + '</span></button>' : '')
         + (m.closed ? '<p class="dim">' + icon('lock') + ' Sealed</p>' : (m.task ? '<a class="msgtask" href="' + esc(urlOf('tasks') + '?task=' + encodeURIComponent(m.hashtag)) + '">' + pic('tasks', 'list-check') + esc(W('todo')) + '</a>' : '') + body.html + mediaOf({ files: body.media }, body.media))
-        + '<a class="msgwhen" href="/' + esc(m.hashtag) + '" title="' + esc(new Date(m.time).toLocaleString()) + '">' + ago(m.time) + '</a></div></li>';
+        + '<a class="msgwhen" href="/' + esc(m.hashtag) + '" title="' + esc(new Date(m.time).toLocaleString()) + '">' + ago(m.time) + '</a>'
+        + reactsOf(m.reactions) + '</div>'
+        + (m.closed ? '' : '<span class="msgacts"><button type="button" data-mreply aria-label="Answer this message" title="Answer this message">' + icon('comment') + '</button><button type="button" data-mreact aria-haspopup="menu" aria-label="React with an emoji" title="React with an emoji">' + icon('face-smile') + '</button></span>')
+        + '</li>';
     };
+    // a request: said above the chat, with the two answers to it
+    const asking = !r.request ? '' : '<div class="chatask" role="status">' + pic('MessageRequests', 'comment') + '<span><b>@' + esc(r.request.from) + '</b> is not someone you follow. Accept to keep this chat with your messages. Answering accepts it too.</span>'
+      + '<span class="row"><button type="button" class="btn small" data-maccept="' + esc(r.request.from) + '">Accept</button><button type="button" class="btn line small" data-mblock="' + esc(r.request.from) + '">Block</button></span></div>';
     return '<div class="chathead">' + back + others.slice(0, 4).map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u) + '</a>').join('') + '<div><b>' + (others.length ? people(others) : 'Notes to yourself') + '</b><small class="dim">'
         + icon('lock') + ' Sealed: only ' + (others.length ? 'you and ' + (group ? 'these ' + others.length + ' people' : '@' + esc(others[0].handle)) : 'you') + ' can read this chat</small></div></div>'
+      + asking
       + (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(r.key)) + '?before=' + esc(r.older) + '">Earlier messages</a></p>' : '')
       + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(r.key)) + '">The latest messages</a></p>' : '')
       + (r.messages.length ? '<ol class="msgs">' + r.messages.map(msg).join('') + '</ol>' : '<p class="dim chatfirst">Nothing here yet. Write the first message.</p>')
       + (r.seen && r.seen.length ? '<p class="msgseen">' + icon('check') + (group ? 'Seen by ' + r.seen.map(h => '@' + esc(h)).join(', ') : 'Seen') + '</p>' : '')
-      + '<form class="chatsend" data-chatsend="' + esc(r.key) + '"><div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="A photo or a video" aria-label="Add a photo or a video">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>'
+      + '<form class="chatsend" data-chatsend="' + esc(r.key) + '"><div id="chatre" class="chatre"' + (chatState.reply ? '' : ' hidden') + '>' + chatReHtml() + '</div><div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="A photo or a video" aria-label="Add a photo or a video">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>'
       + '<textarea id="chatbox" rows="1" placeholder="A message" aria-label="A message to ' + esc(others.length ? people(others) : 'yourself') + '"></textarea><button class="btn small">Send</button></div><p class="dim" data-msg aria-live="polite"></p></form>';
   }
+  // The reactions under a message: each emoji with how many gave it; the reader's own is marked, and a press takes it back
+  const reactsOf = list => !list || !list.length ? '<span class="msgre" data-msgre hidden></span>' : '<span class="msgre" data-msgre>' + list.map(x => '<button type="button" data-mre="' + esc(x.emoji) + '" aria-pressed="' + !!x.mine + '" title="' + (x.mine ? 'Take your reaction back' : 'React with this too') + '">' + esc(x.emoji) + (x.count > 1 ? '<i>' + x.count + '</i>' : '') + '</button>').join('') + '</span>';
+  const chatReHtml = () => chatState.reply ? '<span>' + icon('comment') + ' Answering <b>' + esc(chatState.reply.by) + '</b>: ' + esc(chatState.reply.text) + '</span><button type="button" data-mreoff aria-label="Do not answer that message">' + icon('times') + '</button>' : '';
+  const QUICK = ['\u{1F44D}', '\u2764\uFE0F', '\u{1F602}', '\u{1F62E}', '\u{1F622}', '\u{1F64F}'];
+  let reMenu = null;
+  const reClose = () => { if (reMenu) { reMenu.remove(); reMenu = null; } };
+  async function reactTo(li, emoji) {
+    const r = await post('/api/react', { post: li.dataset.mid, emoji }).catch(() => null);
+    if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again');
+    const at = li.querySelector('[data-msgre]'); if (at) at.outerHTML = reactsOf(r.reactions);
+  }
+  document.addEventListener('click', async e => {
+    const t = e.target;
+    const asks = t.closest('[data-chatasks]'); if (asks) { chatState.requests = !chatState.requests; return render(); }
+    const pick = t.closest('.remenu [data-e]'); if (pick && reMenu) { const li = reMenu.li; reClose(); return reactTo(li, pick.dataset.e); }
+    if (reMenu && !t.closest('.remenu')) reClose();
+    const li = t.closest('li.msg');
+    if (t.closest('[data-mre]') && li) return reactTo(li, t.closest('[data-mre]').dataset.mre);
+    if (t.closest('[data-mreact]') && li) {
+      const b = t.closest('[data-mreact]'), menu = document.createElement('div'); menu.className = 'remenu'; menu.setAttribute('role', 'menu'); menu.li = li;
+      menu.innerHTML = QUICK.map(x => '<button type="button" role="menuitem" data-e="' + x + '">' + x + '</button>').join('');
+      document.body.appendChild(menu);
+      const r = b.getBoundingClientRect(), w = menu.offsetWidth; menu.style.left = Math.max(8, Math.min(r.left - w / 2, innerWidth - w - 8)) + 'px'; menu.style.top = Math.max(8, r.top - menu.offsetHeight - 6) + 'px';
+      reMenu = menu; return;
+    }
+    if (t.closest('[data-mreply]') && li) { chatState.reply = { tag: li.dataset.mid, by: li.dataset.mby, text: li.dataset.msnip }; const at = $('chatre'); if (at) { at.innerHTML = chatReHtml(); at.hidden = false; } const box = $('chatbox'); if (box) box.focus(); return; }
+    if (t.closest('[data-mreoff]')) { chatState.reply = null; const at = $('chatre'); if (at) { at.innerHTML = ''; at.hidden = true; } return; }
+    const goq = t.closest('[data-mgo]'); if (goq) { const to = document.querySelector('li.msg[data-mid="' + CSS.escape(goq.dataset.mgo) + '"]'); if (to) { to.scrollIntoView({ block: 'center', behavior: 'smooth' }); to.classList.add('flash'); setTimeout(() => to.classList.remove('flash'), 1400); } else go('/' + goq.dataset.mgo); return; }
+    const acc = t.closest('[data-maccept]'); if (acc) { const r = await post('/api/act', { verb: 'acceptMessages', user: acc.dataset.maccept, on: true }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again'); chatState.requests = false; toast('Accepted: it is with your messages now'); return render(); }
+    const blk = t.closest('[data-mblock]'); if (blk) { if (!(await sure('Block @' + blk.dataset.mblock + '?', 'Block', 'Neither of you will see or reach the other. You can unblock them from their profile.'))) return;
+      const r = await post('/api/act', { verb: 'block', user: blk.dataset.mblock, on: true }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again'); chatState.requests = false; go(urlOf('messages')); return; }
+  });
+  window.addEventListener('scroll', reClose, { passive: true });
   const chatGrow = box => { box.style.height = 'auto'; box.style.height = Math.min(220, box.scrollHeight + 2) + 'px'; };
   function drawChatFiles() {
     const at = $('chatfiles'); if (!at) return;
@@ -281,9 +328,9 @@
     if (!text.trim() && !files.length) return;
     btn.disabled = true; say.textContent = '';
     try {
-      const r = await post('/api/messages', { to: f.dataset.chatsend.split('+').filter(Boolean).length ? f.dataset.chatsend.split('+') : [ME.handle], text, files });
+      const r = await post('/api/messages', { to: f.dataset.chatsend.split('+').filter(Boolean).length ? f.dataset.chatsend.split('+') : [ME.handle], text, files, reply: chatState.reply ? chatState.reply.tag : undefined });
       if (!r.ok) { say.textContent = r.error || 'That did not go through'; return; }
-      box.value = ''; chatDraft.delete(chatState.key); chatState.files = []; chatState.bottom = true;
+      box.value = ''; chatDraft.delete(chatState.key); chatState.files = []; chatState.bottom = true; chatState.reply = null;
       render();
     } catch (err) { say.textContent = 'That did not reach the server. Try again'; } finally { btn.disabled = false; }
   });

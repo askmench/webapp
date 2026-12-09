@@ -303,6 +303,17 @@ WANT.push(
   { handle: 'MutedWords', name: 'Muted words', cover: 'far fa-volume-xmark', by: 'Shervin',
     bio: 'Words, #hashtags and @handles you do not want in your feeds, separated by commas. Posts that hold one are left out of For You, Following and Trending. Nobody is blocked, and only you see this list.',
     under: ['UniversalDynamicInputs', 'DynamicInputField', 4255] });
+// Messages (Shervin, 8 December): requests from people a member does not follow, and reactions inside a chat.
+WANT.push(
+  { handle: 'MessageRequests', name: 'Requests', cover: 'far fa-envelope-dot', by: 'Shervin',
+    bio: 'Messages from people you do not follow wait here until you accept them or answer. Accepting someone moves their chats to your messages.',
+    under: [['Messages', 1]] },
+  { handle: 'MessageAccepted', name: 'Accept Messages', cover: 'far fa-envelope-circle-check', by: 'Shervin',
+    bio: 'A member accepted messages from a user they do not follow: their chats leave Requests. A link from the member to that user; one of the hidden types.',
+    under: [['Follows', 20], 'HiddenTransaction'] },
+  { handle: 'MessageReaction', name: 'Reaction', cover: 'far fa-face-smile-plus', by: 'Shervin',
+    bio: 'An emoji a member put on a message in a chat. A link from the member at the message, with the emoji as its value; one of the hidden types.',
+    under: [['Views', 28], 'HiddenTransaction'] });
 WANT.push({ handle: 'CopyHandle', name: 'Copy handle', cover: 'far fa-at', by: 'Shervin', bio: 'Puts the handle of this user, with its @, on your clipboard, to paste anywhere.', under: [12887, 14956] },
   { handle: 'CopyHashtag', name: 'Copy hashtag', cover: 'far fa-hashtag', by: 'Shervin', bio: 'Puts the hashtag of this post, with its #, on your clipboard, to paste anywhere.', under: [11047, 14955, 28787] });
 WANT.push({ handle: 'DuplicateCopy', name: 'Duplicate', cover: 'far fa-copy', by: 'Shervin', bio: 'Opens a copy of a user or a post in a window, to change before it is saved as a new one.', under: [12887, 11047] });

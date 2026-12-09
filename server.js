@@ -112,7 +112,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, AddToThread: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, AddToThread: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -1887,17 +1887,57 @@ const api = {
   async messageUsers(ids) {
     return new Map((ids.length ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)`, [ids]) : []).map(u => [Number(u.id), { id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '' }]));
   },
+  // who a member takes messages from without being asked: the users they follow, and the ones they accepted
+  async welcomeFrom(me) {
+    const types = [social.TYPE.follow, ...(social.TYPE.acceptMessages ? [social.TYPE.acceptMessages] : [])];
+    return new Set((await q(`SELECT user_in FROM mench.links WHERE type = ANY($1::bigint[]) AND user_out = $2 AND user_in IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [types, me.id])).map(r => Number(r.user_in)));
+  },
+  // A reaction in a chat (Shervin, 8 December): one emoji from a member on a message they can read. The same emoji again
+  // takes it back; another replaces it. Its value is the emoji, then the random part a hidden link carries.
+  async react(site, me, body) {
+    const type = social.TYPE.reaction; if (!type) throw new pub.Say('Reactions are not set up on this ledger yet');
+    const emoji = String(body.emoji || '').trim();
+    if (emoji && (emoji.length > 16 || !/\p{Extended_Pictographic}/u.test(emoji) || /[\u2063\s<>&"']/.test(emoji))) throw new pub.Say('A reaction is one emoji');
+    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try {
+      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+      const [p] = await run(`SELECT p.id, p.creator, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(body.post || '').replace(/^#/, ''), LIMITS]);
+      if (!p || (!p.open && !p.granted && Number(p.creator) !== me.id)) throw new pub.Say('That message is not open to you');
+      const had = await run(`SELECT id, value FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = $3 AND user_out IS NULL AND post_in IS NULL`, [type, me.id, p.id]);
+      const same = emoji && had.some(h => String(h.value || '').split('\u2063')[0] === emoji);
+      for (const h of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, h.id]);
+      if (emoji && !same) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_value => $6)`, [site.id, me.id, type, me.id, p.id, emoji + '\u2063' + crypto.randomBytes(16).toString('hex')]);
+      await client.query('COMMIT'); beat.at = 0;
+      return { ok: true, reactions: (await api.reactionsOf([p.id], me)).get(String(p.id)) || [] };
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  },
+  async reactionsOf(ids, me) {
+    const out = new Map(), type = social.TYPE.reaction;
+    if (!type || !ids.length) return out;
+    for (const r of await q(`SELECT post_out, user_in, value FROM mench.links WHERE type = $1 AND post_out = ANY($2::bigint[]) AND user_out IS NULL AND post_in IS NULL ORDER BY id`, [type, ids])) {
+      const emoji = String(r.value || '').split('\u2063')[0]; if (!emoji) continue;
+      const list = out.get(String(r.post_out)) || [], at = list.find(x => x.emoji === emoji) || (list.push({ emoji, count: 0, mine: false }), list[list.length - 1]);
+      at.count++; if (Number(r.user_in) === me.id) at.mine = true;
+      out.set(String(r.post_out), list);
+    }
+    return out;
+  },
   // the member's chats, the latest first, each with its members and its latest message as it reads
   async conversations(site, me) {
     if (!me) return null;
     const m = await api.messageSql(me);
-    const chats = await q(`${m.sql} SELECT who, max(id) AS last, count(*)::int AS n FROM msgs GROUP BY who ORDER BY max(id) DESC LIMIT 200`, m.args);
+    const chats = await q(`${m.sql} SELECT s.who, max(s.id) AS last, count(*)::int AS n, bool_or(p.creator = $1) AS wrote, (array_agg(p.creator ORDER BY p.id))[1] AS starter
+      FROM msgs s JOIN mench.posts p ON p.id = s.id GROUP BY s.who ORDER BY max(s.id) DESC LIMIT 200`, m.args);
+    // a request (Shervin, 8 December): a chat someone the member does not follow began, that the member has not answered
+    // and whose starter they have not accepted. It waits apart from the rest until they accept, answer, or follow.
+    const welcome = await api.welcomeFrom(me);
+    const asked = c => !c.wrote && Number(c.starter) !== me.id && !welcome.has(Number(c.starter));
     const people = await api.messageUsers([...new Set(chats.flatMap(c => c.who.map(Number)))]);
     const lasts = chats.length ? await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($1)`, [chats.map(c => c.last)]) : [];
     const cards = new Map((await present(lasts)).map(c => [String(c.id), c]));
     const aiApps = new Set((await api.aiSets()).map(x => x.app.id));
     return { ai: await api.aiThreads(me), chats: chats.filter(c => !(c.who.length === 2 && c.who.map(Number).some(id => aiApps.has(id)))).map(c => { const who = c.who.map(Number), last = cards.get(String(c.last)), others = who.filter(id => id !== me.id).map(id => people.get(id)).filter(Boolean);
-      return { key: others.map(x => x.handle).sort((a, b) => a.localeCompare(b)).join('+'), with: others, count: c.n,
+      return { key: others.map(x => x.handle).sort((a, b) => a.localeCompare(b)).join('+'), with: others, count: c.n, request: asked(c) || undefined,
         last: last ? { hashtag: last.hashtag, by: last.author.handle, time: last.time, text: messageText(last), files: (last.files || []).length } : null }; }) };
   },
   // A member's conversation with an AI app (Shervin, 7 December): every post of theirs that asks it (references the app or
@@ -1967,8 +2007,23 @@ const api = {
     const last = !at && cards.length ? cards[cards.length - 1] : null;
     const seen = last && last.author.id === me.id ? (await q(`SELECT DISTINCT l.user_in FROM mench.links l WHERE l.type = $1 AND l.post_in = $2 AND l.user_in = ANY($3) AND l.user_out IS NULL AND l.post_out IS NULL`, [social.TYPE.seenPost, last.id, who.filter(id => id !== me.id)]))
       .map(r => people.get(Number(r.user_in))).filter(Boolean).map(u => u.handle).sort((a, b) => a.localeCompare(b)) : [];
-    return { key: who.filter(id => id !== me.id).map(id => people.get(id).handle).sort((a, b) => a.localeCompare(b)).join('+'), members: who.map(id => people.get(id)), me: me.id, seen,
-      messages: cards.map(c => ({ id: c.id, hashtag: c.hashtag, time: c.time, by: c.author, title: c.title, text: c.text, known: c.known, files: c.files, closed: c.closed, mine: c.author.id === me.id, task: tasky.has(String(c.id)) || undefined })),
+    // is it a request? nothing of the member's in it, begun by someone they neither follow nor accepted
+    const [edge] = await q(`${m.sql} SELECT bool_or(p.creator = $1) AS wrote, (array_agg(p.creator ORDER BY p.id))[1] AS starter FROM msgs s JOIN mench.posts p ON p.id = s.id WHERE s.who = $4::bigint[]`, [...m.args, who]);
+    const starter = edge && edge.starter ? Number(edge.starter) : 0;
+    const request = edge && !edge.wrote && starter && starter !== me.id && !(await api.welcomeFrom(me)).has(starter) ? { from: (people.get(starter) || {}).handle || '' } : undefined;
+    const reacts = await api.reactionsOf(page.map(r => r.id), me);
+    // what each message answers: a +# line that names another message of the chat, shown above it as a quote
+    const answers = new Map();
+    if (page.length) {
+      const links = await q(`SELECT l.post_in, l.post_out FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.post_out IS NOT NULL AND l.user_in IS NULL`, [page.map(r => r.id), T.reply]);
+      const inPage = new Map(cards.map(c => [String(c.id), c])), need = [...new Set(links.map(l => String(l.post_out)).filter(id => !inPage.has(id)))];
+      const more = need.length ? await present(await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($1::bigint[]) AND ${GRANTED('p', me.id)}`, [need])) : [];
+      for (const c of more) inPage.set(String(c.id), c);
+      for (const l of links) { const c = inPage.get(String(l.post_out)); if (c && !c.closed) answers.set(String(l.post_in), { hashtag: c.hashtag, by: c.author.handle, name: c.author.name || c.author.handle, text: messageText(c).replace(/^[+]#[A-Za-z0-9]+\s*$/gm, '').replace(/\s+/g, ' ').trim().slice(0, 140) || ((c.files || []).length ? 'A photo or a video' : '') }); }
+    }
+    return { key: who.filter(id => id !== me.id).map(id => people.get(id).handle).sort((a, b) => a.localeCompare(b)).join('+'), members: who.map(id => people.get(id)), me: me.id, seen, request,
+      messages: cards.map(c => ({ id: c.id, hashtag: c.hashtag, time: c.time, by: c.author, title: c.title, text: c.text, known: c.known, files: c.files, closed: c.closed, mine: c.author.id === me.id, task: tasky.has(String(c.id)) || undefined,
+        reactions: reacts.get(String(c.id)), answers: answers.get(String(c.id)) })),
       older: rows.length > PER ? String(page[page.length - 1].id) : null };
   },
   // a message: the words and files as typed, then a ;@ line for every member of the chat, the sender first. Published as
@@ -1988,7 +2043,11 @@ const api = {
     if (!words.trim() && !files.length) throw new pub.Say('Write something, or add a photo or a video');
     if (words.length > 8000) throw new pub.Say('That is too long for one message: 8,000 characters at most');
     const members = [me.handle, ...found.filter(f => Number(f.id) !== me.id).map(f => f.handle)];
-    const text = [words.trim() ? words : '', ...files.map(h => '@' + h), ...members.map(h => ';@' + h)].filter(Boolean).join('\n');
+    // an answer to one message of this chat: a +# line naming it, which the chat shows as a quote above the answer
+    let answer = '';
+    const re = String(body.reply || '').replace(/^#/, '');
+    if (/^[A-Za-z0-9]{1,55}$/.test(re)) { const [t] = await q(`SELECT p.hashtag FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND (p.creator = $2 OR ${GRANTED('p', me.id)})`, [re, me.id]); if (t) answer = '+#' + t.hashtag; }
+    const text = [words.trim() ? words : '', ...files.map(h => '@' + h), answer, ...members.map(h => ';@' + h)].filter(Boolean).join('\n');
     await social.guard(me, text);
     const done = await pub.publish(pool, q, { site, me, text, language: 'en' });
     const others = found.filter(f => Number(f.id) !== me.id);
@@ -3019,7 +3078,9 @@ async function start() {
     await registry.unlist(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not cleared: ' + e.message));
     await registry.order(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] the versions were not put in order: ' + e.message));
     // the types of link the presses of the thirty ideas write (Shervin, 8 December), found by the handles they were born with
-    social.extend(Object.fromEntries(await Promise.all(Object.entries({ fewer: 'ShowFewer', repost: 'Reposted' }).map(async ([verb, h]) => [verb, await born.idOf(q, h).catch(() => 0)]))));
+    social.extend(Object.fromEntries(await Promise.all(Object.entries({ fewer: 'ShowFewer', repost: 'Reposted' }).map(async ([verb, h]) => [verb, await born.idOf(q, h).catch(() => 0)]))),
+      { acceptMessages: await born.idOf(q, 'MessageAccepted').catch(() => 0) });
+    social.TYPE.reaction = (await born.idOf(q, 'MessageReaction').catch(() => 0)) || 0;
     pms.resume().catch(e => console.error('[pms] imports were not taken up again: ' + e.message));      // an import a restart cut short goes on; not awaited: the site opens meanwhile
     pms.watch();                                                                                    // and the connections a member set to update by themselves are looked at every few minutes
     if (process.env.IMPORT_MEMBERS) await importMembers().catch(e => console.error('[import] ' + e.message));
@@ -3288,6 +3349,11 @@ http.createServer(async (req, res) => {
           if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
           const done = await social.seen(site, me, body); if (done.chains) beat.at = 0;
           return json(res, 200, done);
+        }
+        if (url === '/api/react') {                                                   // an emoji on a message of a chat
+          if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
+          try { return json(res, 200, await api.react(site, me, body)); }
+          catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
         }
         if (url === '/api/menuwidth') {                                               // how wide the member keeps a second menu, kept on their profile
           if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });

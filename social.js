@@ -230,6 +230,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
 
   // Types of link the server finds on the ledger once it starts (registry.js writes them): a press of that name writes one,
   // shaped as a like is, from the member at the post.
-  function extend(verbs) { for (const [verb, id] of Object.entries(verbs)) if (id) { ON_POST[verb] = Number(id); TYPE[verb] = Number(id); } }
+  function extend(verbs, onUsers = {}) { for (const [verb, id] of Object.entries(verbs)) if (id) { ON_POST[verb] = Number(id); TYPE[verb] = Number(id); }
+    for (const [verb, id] of Object.entries(onUsers)) if (id) { ON_USER[verb] = Number(id); TYPE[verb] = Number(id); } }
   return { TYPE, extend, ON_POST, nextNum, seen, listed, SELF, PUBLIC_REPLIES, Refuse, act, mine, around, hidden, guard, report, reports };
 };
