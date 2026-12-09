@@ -28,10 +28,12 @@ const SEED = [
   { handle: 'AgentReturns', name: 'Where an agent returns', cover: 'far fa-arrow-turn-down-left', under: [['FullAccess', 1]],
     bio: 'The addresses each AI agent sends a member back to once they allow it to connect. An agent is placed here with its addresses as the value of the link, a space between them; an address that ends in / stands for every address that begins with it. A connection that returns to one of them is shown as that agent\'s.' }
 ].map(w => ({ ...w, by: 'Shervin' }));
-// where the agents that take a connector send a member back to, read from each maker's own documentation in December 2026
-const RETURNS = [['Claude', 'https://claude.ai/api/mcp/auth_callback https://claude.com/api/mcp/auth_callback'],
-  ['ChatGPT', 'https://chatgpt.com/connector_platform_oauth_redirect https://chatgpt.com/connector/oauth/'],
-  ['GeminiAI', 'https://oauth-redirect.googleusercontent.com/r/ https://oauth-redirect.googleusercontent.com/a/']];
+// Where the agents that take a connector send a member back to, read from each maker's own documentation in December
+// 2026. The agents are known by their ids on the ledger, as ai.js knows them: one of them was born under another handle.
+const CLAUDE = 3467909, CHATGPT = 42858, GROK = 3423948, GEMINI = 3455007;
+const RETURNS = [[CLAUDE, 'https://claude.ai/api/mcp/auth_callback https://claude.com/api/mcp/auth_callback'],
+  [CHATGPT, 'https://chatgpt.com/connector_platform_oauth_redirect https://chatgpt.com/connector/oauth/'],
+  [GEMINI, 'https://oauth-redirect.googleusercontent.com/r/ https://oauth-redirect.googleusercontent.com/a/']];
 const MODEL = { users: [], place: RETURNS.map(([agent, value], i) => ['AgentReturns', agent, i + 1, value]) };
 const PLACE = [['RequireMemberApps', 'AllAIAgents', 'Shervin']];      // a page for members: a visitor is sent to sign in, and brought back
 // What the app says of itself now that it is a page (Shervin, 8 December: it no longer asks for a post). Written where
@@ -48,6 +50,7 @@ const ALLOW = who => 'sign in, choose whether ' + who + ' may read, or read and 
 const THEN = who => 'Then ask ' + who + ', in any chat, to search Mench, to read a post or a whole sequence, or to publish for you. What it writes on Mench is written as you.';
 const FULL = who => 'This is full access. You talk to ' + who + ' in its own app, where it knows you from every chat you had with it, and Mench is one of the things it can reach.';
 const END = who => 'To end it, press End beside the connection on {app}, or remove Mench in ' + who + '.';
+const KNOWN = { [CLAUDE]: 'claude', [CHATGPT]: 'chatgpt', [GROK]: 'grok', [GEMINI]: 'geminiai' };      // an agent → whose steps below are its own
 const HOW = {
   claude: a => ['Bring Mench into ' + a.name,
     '1. In Claude, open Customize, then Connectors, and choose Add custom connector.',
@@ -102,7 +105,7 @@ function posts(apps, w, mark = '+#') {
   for (const a of apps) {
     if (a.all || a.every) continue;
     if (a.service) out.push(['GiveAKeyTo' + tag(a), [...partial(a, a.service), ...tail(a.handle, w.partial)]]);
-    const how = HOW[String(a.born || a.handle).toLowerCase()];
+    const how = HOW[KNOWN[a.id] || String(a.born || a.handle).toLowerCase()];
     if (how) out.push(['BringMenchInto' + tag(a), [...how(a), ...tail(a.handle, w.full)]]);
   }
   if (w.app) out.push(['BringMenchIntoAnyAgent', [...OTHER, ...tail(w.app, w.full)]]);
