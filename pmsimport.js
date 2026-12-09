@@ -19,7 +19,11 @@
 //                    brought in: the same objects, now also under the new connection, with its own values. Nothing twice
 //   a second run     a record whose fingerprint has not changed writes nothing. One that changed writes only the
 //                    values that changed: the new link, and a void of the old one
-//   who holds it     every run has three holders (Shervin, 8 December): the site its connection was made on, which is a
+//   who holds it     (Shervin, 9 December, 2:44 am: this replaces the three holders below.) Every user an import makes is
+//                    placed under its connection, and under nothing else: one link. The connection itself is placed
+//                    under its site, its company and the member who made it. So whose a thing is reads through its
+//                    connection, and a post names its connection alone.
+//   (before)         every run had three holders (Shervin, 8 December): the site its connection was made on, which is a
 //                    user (@TalkToGenieAI for talktogenie.ai); the company the connection imports for; and the member the
 //                    run is made for. Each chain of the run carries the site as its domain, and every user the import
 //                    makes (an object, an option, a field) is placed under each of the three, the way a member who signs
@@ -98,17 +102,17 @@ function cut(rec) {
   return out;
 }
 
-// What one record would write: users and links, and `held`: how many users it makes that each holder of the run (its
-// site, its company, its member) is then placed over, one link apiece. Those links are not in `links`: how many holders
-// there are is the run's to say. Counted the way the import writes it, so a preview can say it beforehand.
+// What one record would write: users and links, and `held`: how many users it makes that the run's connection is then
+// placed over, one link apiece. Those links are not in `links`. Counted the way the import writes it, so a preview can
+// say it beforehand.
 function weigh(born, rec) {
   const k = M.KINDS[born];
   if (!k || !rec || rec.unchanged) return { users: 0, links: 0, held: 0 };
   if (k.as === 'post') {
-    // each post names its site, its company, its connection and its member, its kind and its print; the first also what it is about and what it carries; a later part its number and the first
+    // each post names its connection, its kind and its print; the first also what it is about and what it carries; a later part its number and the first
     const filled = Object.values(rec.fields || {}).filter(v => say(v) !== '').length, chosen = Object.values(rec.options || {}).reduce((n, list) => n + names(list).length, 0);
     const tied = Object.values(rec.links || {}).reduce((n, list) => n + new Set((list || []).filter(Boolean).map(String)).size, 0), n = cut(rec).length;
-    return { users: 0, posts: n, links: 6 + filled + chosen + tied + (n - 1) * 8, held: 0 };
+    return { users: 0, posts: n, links: 3 + filled + chosen + tied + (n - 1) * 5, held: 0 };
   }
   if (k.as === 'option') return { users: 1, links: 1, held: 1 };
   if (k.as === 'field') return { users: 1, links: 3, held: 1 };
@@ -179,8 +183,11 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     if (!at.ready) throw new Error('The ledger does not hold the PMS model yet: ' + at.lacks.slice(0, 5).join(', '));
     const k = await keys(), key = await keyOf(q, conn.id, true);
     const covers = new Map((await q(`SELECT id, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...at.kind.values()]])).map(r => [N(r.id), r.cover]));
-    // the holders of what this run brings in: its site, its company and the member it is made for, each once
-    const mineAll = [...new Set([conn.id, ...others, ...kin])], holders = [...new Set([N(site.id), N(company) || 0, N(me && me.id) || 0].filter(Boolean))];
+    // what this run brings in is placed under its connection, and under nothing else (Shervin, 9 December): the connection
+    // is what sits under its site, its company and its member
+    const mineAll = [...new Set([conn.id, ...others, ...kin])], holders = [N(conn.id)];
+    if (N(me && me.id) && !(await q(`SELECT 1 FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [N(me.id), conn.id, INCLUDE])).length)
+      await write(run => addMany(run, site.id, N(me.id), [link(N(me.id), conn.id)]));      // a connection made before this was so: placed under its member, by the member
     // what the member's connections have placed under each of them so far: nothing is placed there twice
     const under = new Map(holders.map(h => [h, new Set()]));
     for (const r of await q(`SELECT l.user_in, l.user_out FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND l.user_out IS NOT NULL AND ${LIVE('l')}`, [holders, mineAll, INCLUDE])) under.get(N(r.user_in)).add(N(r.user_out));
@@ -551,10 +558,9 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
   function postLines(c, born, rec, s, k, body, blind, head) {
     const spec = M.KINDS[born], kindId = c.at.kind.get(born), lines = [];
     lines.push((oneLine(rec.title, 160) || spec.one) + (k > 1 ? ', part ' + k : ''));
-    lines.push('@' + c.site);                                 // the site it belongs to
-    if (c.company && c.company !== c.site) lines.push('@' + c.company);      // the company it is imported for
-    lines.push(';@' + c.by);                                  // limited to the connection's own user: that is what seals it, and who is under that user reads it
-    if (c.me && c.me.id && !spec.task) lines.push('+@' + c.me.id);      // the member the run is made for is added to it. Not to a task: that would give them every task of the PMS
+    // it names its connection, and nothing else of whose it is: the connection is what sits under its site, its company and
+    // its member. Limited to the connection's own user, which is what seals it, and who is under that user reads it
+    lines.push(';@' + c.by);
     const X = c.at.extra;
     for (const id of new Set((spec.names || []).map(h => X[low(h)]).filter(Boolean).slice(0, 1))) lines.push('@' + id);      // what it is known for: a saved reply is a skill
     if (spec.task && k === 1) {

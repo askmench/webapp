@@ -269,6 +269,8 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     if (company.place) await add(run, site, me.id, INCLUDE, { user_in: company.id, user_out: me.id });      // an administrator who did not belong yet: placed under it by their own hand, which is what counts for anyone
     if (!(await run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND ${LIVE('mench.links')} LIMIT 1`, [company.id, conn, INCLUDE])).length) await add(run, site, me.id, INCLUDE, { user_in: company.id, user_out: conn });
     await add(run, site, me.id, INCLUDE, { user_in: at.pmscompanyof, user_out: conn, num: company.id });
+    // and under the member who made it: with its site and its company, the three a connection is linked to
+    if (!(await run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND ${LIVE('mench.links')} LIMIT 1`, [me.id, conn, INCLUDE])).length) await add(run, site, me.id, INCLUDE, { user_in: me.id, user_out: conn });
   }
   // Choose the company of a connection made before one was asked for, or change it while the connection has brought nothing in.
   async function setCompany(site, me, body) {
@@ -408,7 +410,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     const r = runs.get(conn.id);
     if (r && r.state === 'running') throw new Say(r.what === 'import' ? 'Stop its import first' : 'Wait for its preview to finish first');
     if (body.confirmed !== true) throw new Say('Removing a connection has to be confirmed');
-    const places = [at.pmsaccesstoken, at.pmsconnections, conn.site, ...(at.pmscompanyof ? [at.pmscompanyof] : []), ...(conn.company ? [conn.company] : []), ...(conn.pms ? [conn.pms.id] : [])];      // what it brought in stays under its site and its company; the connection itself leaves them
+    const places = [at.pmsaccesstoken, at.pmsconnections, conn.site, ...(at.pmscompanyof ? [at.pmscompanyof] : []), ...(conn.company ? [conn.company] : []), ...(conn.pms ? [conn.pms.id] : []), me.id];      // what it brought in stays under its site and its company; the connection itself leaves them
     const voided = await write(async run => {
       // its place on the two lists and under its site, its token, and whatever it holds under a field @PMSCredentials lists
       const links = await run(`SELECT l.id FROM mench.links l WHERE l.user_out = $1 AND l.type = $3 AND ${LIVE('l')} AND (l.user_in = ANY($2::bigint[])
@@ -429,7 +431,8 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     stopping: !!r.stop && r.state === 'running' || undefined, again: r.again || undefined, error: r.error || '' } : null;
   const NOT = { refused: 'Not offered to this account', missing: 'This account has no such list', busy: 'The PMS kept refusing for being asked too often', network: 'The PMS did not answer', pair: 'The PMS no longer accepts this connection' };
   // Who holds what a connection brings in: its site, its company and the member a run is made for, each once.
-  const holdersOf = (conn, me) => [...new Set([conn.site, conn.company, me.id].filter(Boolean))];
+  // what an import creates is placed under its connection alone (Shervin, 9 December, 2:44 am); the connection is under its site, its company and its member
+  const holdersOf = conn => [conn.id];
   const NEEDS = 'Choose the company this connection imports for first';
   async function preview(site, me, body) {
     const { at, conn, own } = await mine(me, body.connection);
@@ -453,8 +456,8 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       try {
         const client = await clientOf(own, me, at, conn), spent = client.spent(), account = await conn.pms.adapter.account(client), have = await engine.totals(conn.id).catch(() => ({ kinds: {} }));
         // what this connection brought in that one of its three holders does not hold yet: the next run places those under it, one link each
-        const holders = holdersOf(conn, me), late = await engine.unplaced(conn.id, holders).catch(() => ({})), who = await usersSaid(holders);
-        run.holders = holders.map(h => ({ ...(who.get(h) || { handle: '', name: '', cover: '' }), as: h === conn.site ? 'site' : h === conn.company ? 'company' : 'member' }));
+        const holders = holdersOf(conn), late = await engine.unplaced(conn.id, holders).catch(() => ({})), who = await usersSaid(holders);
+        run.holders = holders.map(h => ({ ...(who.get(h) || { handle: '', name: '', cover: '' }), as: 'connection' }));
         // what an earlier connection to this same account brought in is taken up, not written again: its objects are not new users
         const elder = {}; for (const id of await kinOf(me, at, conn).catch(() => [])) { const t = await engine.totals(id).catch(() => ({ kinds: {} })); for (const [b, n] of Object.entries(t.kinds)) elder[b] = Math.max(elder[b] || 0, N(n) || 0); }
         for (const k of kinds) {
@@ -579,7 +582,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
         if (!quiet) await engine.mark(site.id, me.id, conn.id, { ...kept, done });
         const all = await pmss(at), client = await clientOf(site, me, at, conn), spent = client.spent(), account = await conn.pms.adapter.account(client), acct = await openOf(q, conn, at.pmsaccount);
         const wanted = new Set(run.kinds.map(k => k.born));
-        { const hs = holdersOf(conn, me), who = await usersSaid(hs); run.holders = hs.map(h => ({ ...(who.get(h) || { handle: '', name: '', cover: '' }), as: h === conn.site ? 'site' : h === conn.company ? 'company' : 'member' })); }
+        { const hs = holdersOf(conn), who = await usersSaid(hs); run.holders = hs.map(h => ({ ...(who.get(h) || { handle: '', name: '', cover: '' }), as: 'connection' })); }
         c = await engine.open({ site, me, conn, company: conn.company, pmsId: conn.pms.id, account: acct ? acct.text.split('\n')[0] : account.id, others: (await connectionsOf(me, at, all)).map(x => x.id), kin: await kinOf(me, at, conn), state: run, wanted });
         // `known` and `held`: what the ledger already holds of a record, so an adapter need not ask the PMS again for what takes a request of its own
         // (a conversation's messages; and, in a run taken up after a restart, a listing's custom fields)
@@ -668,7 +671,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     if (!conn) throw new Refuse('That is not a connection you can read');
     const u = named.find(k => k.handle.toLowerCase() === String(kind || '').replace(/^@/, '').toLowerCase());
     if (!u) throw new Say('No such kind');
-    const got = await engine.browse(conn.id, readable.map(c => c.id), kindBorn(u), N(skip) || 0, readable.flatMap(c => [c.site, c.company, c.creator]));
+    const got = await engine.browse(conn.id, readable.map(c => c.id), kindBorn(u), N(skip) || 0, []);
     return { ok: true, connection: conn.handle, site: await siteSaid(conn.site, site), kind: { handle: u.handle, name: u.name || u.handle, cover: u.cover || '' }, ...got };
   }
   // The preview as far as it has come, for the member who owns the connection.

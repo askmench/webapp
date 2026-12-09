@@ -209,8 +209,8 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     const long = cut({ parts: ['before', 'y'.repeat(PART * 2 + 5), 'after'] });
     assert.deepStrictEqual(long.map(p => p.length), [6, PART, PART, 5 + 2 + 5]);
     // what a post weighs: no user; a post for each part; a line for its site, company, connection, member, kind and print, and for what it names and carries
-    assert.deepStrictEqual(weigh('SavedReplies', { id: 1, title: 't', text: 'a', fields: { ReplyFolder: 'General', ReplyType: '' } }), { users: 0, posts: 1, links: 7, held: 0 });
-    assert.deepStrictEqual(weigh('Conversations', { id: 1, parts: msgs, fields: { MessageCount: 10 }, options: { Channels: ['Airbnb'] }, links: { Guests: ['g'], Reservations: ['r', 'r'], Listings: [null] } }), { users: 0, posts: 3, links: 6 + 1 + 1 + 2 + 2 * 8, held: 0 });
+    assert.deepStrictEqual(weigh('SavedReplies', { id: 1, title: 't', text: 'a', fields: { ReplyFolder: 'General', ReplyType: '' } }), { users: 0, posts: 1, links: 4, held: 0 });
+    assert.deepStrictEqual(weigh('Conversations', { id: 1, parts: msgs, fields: { MessageCount: 10 }, options: { Channels: ['Airbnb'] }, links: { Guests: ['g'], Reservations: ['r', 'r'], Listings: [null] } }), { users: 0, posts: 3, links: 3 + 1 + 1 + 2 + 2 * 5, held: 0 });
     assert.deepStrictEqual(weigh('Conversations', { id: 1, unchanged: true }), { users: 0, links: 0, held: 0 });
   });
 
