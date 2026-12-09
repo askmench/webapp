@@ -40,6 +40,7 @@ const wording = require('./words');                           // the texts the s
 const apiv1 = require('./apiv1');                           // the API: one table of endpoints, read by the gateway, the API app's page, /api.md and /openapi.json
 const oauth = require('./oauth');                           // signing an AI agent in to this site: OAuth 2.1, as the Model Context Protocol asks for it
 const mcp = require('./mcp');                               // /mcp: the same endpoints as tools inside an agent
+const leftmenu = require('./leftmenu');                    // the left menu: the users the ledger places under @LeftMenu, in its order
 const fontsOf = require('./fonts');                          // the header font, the body font and the size of the text, as the ledger says
 const ranges = require('./ranges');                          // "over what time": the choices the ledger lists under @TimeRange, and the stretch a page asks for
 const agentsOf = require('./agents');                       // All AI Agents: its users, the posts that say how to connect each agent, and what its page shows
@@ -829,10 +830,14 @@ async function legend() {
   if (unborn.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.users WHERE lower(handle) = ANY($1) GROUP BY 1`, [unborn])) bornIds[r.h] = Number(r.id);
   const found = await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE id = ANY($1)`, [keys.map(idOfWord).filter(Boolean)]);
   for (const k of keys) { const r = found.find(x => Number(x.id) === idOfWord(k)); if (r) words[k.toLowerCase()] = asWord(r); }
+  const keyById = new Map(keys.filter(k => idOfWord(k)).map(k => [idOfWord(k), k.toLowerCase()]));      // a user by the name this code has for it
   const set = await under(LEDGER.defaults), num = (id, low, high, or) => { const v = Number((set.find(x => x.id === id) || {}).value); return v >= low && v <= high ? v : or; };
   const data = { words, said: await saidNow().catch(e => { console.error('[words] ' + e.message); return {}; }), statsEvery: num(LEDGER.stats, 2000, 600000, 8000), perPage: num(LEDGER.perPage, 5, 200, 34),
     codeSeconds: num(LEDGER.codeSeconds, 60, 3600, 600), nameMax: num(LEDGER.nameMax, 20, 400, 233), nameMin: num(LEDGER.nameMin, 1, 20, 2),
     menus: await manage.menus(),
+    // the left menu, as the ledger lists it under @LeftMenu (leftmenu.js). `key`: what this code calls the entry, where it has a name for it; `page`: it is a page of its own that a menu can lead to
+    leftMenu: (await leftmenu.list(q).catch(e => { console.error('[menu] ' + e.message); return []; })).map(e => ({ born: e.born, key: keyById.get(e.id) || '', handle: e.handle, name: e.name, cover: e.cover, about: e.about, href: '/' + String(e.handle).toLowerCase(),
+      says: e.says, members: e.members || undefined, gated: e.gated || undefined, page: !!(APP_STATE[e.born] && APP_STATE[e.born][0] === 'live' && APP_STATE[e.born][1] === 'self') || undefined })),
     // what a post can reference to become something more: the forms of @PostType, and the AI apps of @AIApps, as the ledger lists them
     lists: { forms: await ledgerList(4737), ai: await aiList() },
     orgs: await orgHandles() };                                                       // the organisations, drawn square (see orgHandles)
@@ -878,6 +883,20 @@ function tabIcon(site) {
   return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' + (emoji
     ? '<text x="50" y="78" font-size="78" text-anchor="middle">' + c + '</text>'
     : '<circle cx="50" cy="50" r="50"/><text x="50" y="70" font-size="58" font-weight="700" font-family="Georgia,serif" text-anchor="middle" fill="#fff">' + letter + '</text>') + '</svg>');
+}
+
+// Which of these users are real people, and which of them the reader follows already (Shervin, 9 December: a list of users
+// offers Follow beside each real person the reader does not follow yet). A real person is a member of the group the
+// ledger calls @ActiveSubscriber ("Active Humans"): placed under one of the lists it holds (@ActiveUsers,
+// @EmailOnlyNoSMS). The lists themselves are not people. On a ledger without that group, a user placed under @ActiveUsers.
+async function realPeople(ids, reader) {
+  const list = [...new Set(ids.map(Number).filter(Boolean))], out = { human: new Set(), followed: new Set() };
+  if (!list.length) return out;
+  const group = HUMANS, placed = [pub.INCLUDE, 41011];
+  for (const r of await q(`SELECT DISTINCT m.user_out AS id FROM mench.links m WHERE m.user_out = ANY($1::bigint[]) AND m.type = ANY($2) AND m.post_in IS NULL AND m.post_out IS NULL
+      AND (m.user_in = $3 OR EXISTS (SELECT 1 FROM mench.links g WHERE g.user_in = $4 AND g.user_out = m.user_in AND g.type = ANY($2) AND g.post_in IS NULL AND g.post_out IS NULL))`, [list, placed, ACTIVE, group])) out.human.add(Number(r.id));
+  if (reader) for (const r of await q(`SELECT l.user_in AS id FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL`, [reader, list, social.TYPE.follow])) out.followed.add(Number(r.id));
+  return out;
 }
 
 /* ---------- reading posts ---------- */
@@ -1905,7 +1924,11 @@ const api = {
       const rows = await q(`SELECT l.id, l.type, l.value, l.num, ${SINCE}, o.id AS uid, o.handle, o.name, o.cover FROM ${k.from}${cut} ${ORDER}`, e.args);
       out.rows = page(rows, 'id').map(r => ({ id: String(r.id), uid: Number(r.uid), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', sealed: every && seal.isSealed(r.value), value: every ? shown(r.value) : '' }));
     }
-    if (['users', 'up', 'down', 'between'].includes(k.shape)) { const cs = await countsOf(out.rows.map(r => r.uid), admin); out.rows = out.rows.map(r => ({ ...r, counts: cs.get(r.uid) })); }
+    if (['users', 'up', 'down', 'between'].includes(k.shape)) {
+      const cs = await countsOf(out.rows.map(r => r.uid), admin), people = await realPeople(out.rows.map(r => r.uid), mine);
+      // a real person the reader does not follow yet is offered to be followed right in the list (Shervin, 9 December)
+      out.rows = out.rows.map(r => ({ ...r, counts: cs.get(r.uid), human: people.human.has(r.uid) || undefined, followed: people.followed.has(r.uid) || undefined }));
+    }
     if (!paging && e.types.length) out.types = (await q(`SELECT l.type, count(*) AS n FROM ${k.from} GROUP BY 1 ORDER BY (l.type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, e.args)).map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) }));
     return out;
   },
@@ -3030,7 +3053,7 @@ async function loginVerify(body) {
 // ledger's own @AnimalIcons and a handle made from the name; the address they proved, sealed, under @EmailAddress or
 // @Phone; their place under @ActiveUsers; and their place under the site they joined on. The user is created by @Guest,
 // as before, and the links are the member's own.
-const GUEST = 14068, ACTIVE = 4430, ANIMALS = 12279, USER_CHAIN = 12274;
+const GUEST = 14068, ACTIVE = 4430, ANIMALS = 12279, USER_CHAIN = 12274, HUMANS = 30820;      // HUMANS: @ActiveSubscriber ("Active Humans"), the group that holds @ActiveUsers and @EmailOnlyNoSMS
 // A member's notifications are in one of the states the ledger lists under @NotificationLevel: @ActiveUsers, where every
 // member starts, or one they chose in their profile (email only, snoozed for some months, unsubscribed until they sign in
 // again). So a member is a user placed under any of them, not only under @ActiveUsers.
@@ -3499,6 +3522,15 @@ async function start() {
       if (made.users || made.links) { console.log('[fonts] the sizes of text: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; }
       await fonts.survey();
     })().catch(e => console.error('[fonts] the fonts were not read: ' + e.message));
+    // The left menu (Shervin, 9 December): every entry and button of it is placed under @LeftMenu, once, as him. After that the list is the ledger's:
+    // what he takes away stays away, and an app that becomes a page of its own later is added as an entry to follow
+    await (async () => {
+      const pages = Object.entries(APP_STATE).filter(([, st]) => st[0] === 'live' && st[1] === 'self').map(([b]) => b).filter(b => !['login', 'logout', 'home'].includes(b));
+      const made = await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: await leftmenu.spec(q, pages), log: line => console.log('[menu] ' + line) });
+      if (made.users || made.links) { console.log('[menu] the left menu: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; }
+      const now = await leftmenu.list(q);
+      console.log('[menu] @LeftMenu holds ' + now.length + ' entries: ' + now.map(e => '@' + e.handle + (Object.keys(e.says).filter(k => e.says[k]).length ? ' (' + Object.keys(e.says).filter(k => e.says[k]).join(', ') + ')' : '')).join(', ').slice(0, 1500));
+    })().catch(e => console.error('[menu] the left menu was not written: ' + e.message));
     await registry.retire(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a removal was not written: ' + e.message));
     await registry.rename(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a rename was not written: ' + e.message));
     await registry.describe(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a description was not written: ' + e.message));

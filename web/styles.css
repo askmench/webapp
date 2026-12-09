@@ -27,19 +27,24 @@ i.far, i.fas { width: 1.25em; text-align: center; }
 
 /* ---------- shell ---------- */
 .shell { display: grid; grid-template-columns: 250px minmax(0, 660px); justify-content: center; min-height: 100vh; }
-.rail { position: sticky; top: 0; height: 100vh; padding: 10px 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.rail { position: sticky; top: 0; height: 100vh; padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 1px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; padding: 10px 12px; font: 700 26px/1 "Bodoni Moda", Georgia, serif; }
 .brand svg { width: 30px; height: 30px; }
-.nav a { display: flex; align-items: center; gap: 16px; padding: 11px 14px; border-radius: 999px; font-size: 19px; width: fit-content; }
+/* The left menu is a menu, not a headline (Shervin, 9 December): lighter and closer together. An entry is 16px with an
+   18px icon, eight pixels of air above and below, and the open page is told by a medium weight and its solid icon. */
+.nav a { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 999px; font-size: 16px; width: fit-content; max-width: 100%; }
+.nav a > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav a:hover { background: var(--hover); }
-.nav a[aria-current="page"] { font-weight: 700; }
-.nav .ic, .nav i { font-size: 22px; }
+.nav a[aria-current="page"] { font-weight: 600; }
+.nav .ic, .nav i { font-size: 18px; flex: none; }
+.nav i:not(.nbadge) { width: 20px; text-align: center; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 0 18px; border-radius: 999px; font-weight: 700; background: var(--ink); color: var(--bg); }
 .btn:hover { opacity: .88; }
 .btn[disabled] { opacity: .4; cursor: default; }
 .btn.line { background: none; color: var(--ink); border: 1px solid var(--line); }
 .btn.line:hover { background: var(--hover); opacity: 1; }
 .btn.big { min-height: 50px; font-size: 17px; margin-top: 12px; width: 100%; }
+.rail .btn.big { min-height: 42px; font-size: 15px; font-weight: 600; margin-top: 10px; }      /* the menu's own button, sized to the menu */
 .me { margin-top: auto; display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 999px; }
 .me:hover { background: var(--hover); }
 .main { border-inline: 1px solid var(--line); min-height: 100vh; padding-bottom: 80px; }
@@ -141,7 +146,7 @@ i.far, i.fas { width: 1.25em; text-align: center; }
 .toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 999px; font-weight: 500; z-index: 30; }
 .tabbar, .fab, .mhead { display: none; }
 
-@media (max-width: 960px) { .shell { grid-template-columns: 76px minmax(0, 660px); } .rail { align-items: center; padding-inline: 6px; } .nav a span, .rail .brand > span:not(.av), .me div, .btn.big span { display: none; } .nav a { padding: 12px; } .btn.big { width: 50px; padding: 0; } }
+@media (max-width: 960px) { .shell { grid-template-columns: 76px minmax(0, 660px); } .rail { align-items: center; padding-inline: 6px; } .nav a > span:last-child, .rail .brand > span:not(.av), .me div, .btn.big span { display: none; } .nav a { padding: 12px; } .btn.big { width: 50px; padding: 0; } }
 @media (max-width: 690px) {
   .shell { display: block; } .rail { display: none; } .main { border: 0; padding-bottom: 120px; }
   .mhead { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 6; height: 50px; padding: 0 14px; background: var(--bg); }
@@ -504,6 +509,11 @@ body.wide .shell { grid-template-columns: 250px minmax(0, 1fr); justify-content:
 .row { position: relative; }
 .row > .dd { position: absolute; top: 8px; right: 8px; }
 .row > .rel, .row > .post { padding-right: 52px; }
+/* Follow, beside a real person in a list of users: just left of the row's menu */
+.row > .rfol { position: absolute; top: 12px; right: 52px; z-index: 1; }
+.row > .rfol:last-child { right: 14px; }
+.row.hasfol > .rel { padding-right: 152px; }
+body.selecting #main .row > .rfol { visibility: hidden; }
 .prof .top .btns { display: inline-flex; align-items: center; gap: 8px; }
 .head .btns { align-items: center; }
 .ddmenu { position: fixed; z-index: 40; min-width: 216px; max-width: calc(100vw - 16px); padding: 6px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 34px rgba(0, 0, 0, .16), 0 1px 3px rgba(0, 0, 0, .08); }
@@ -1631,14 +1641,16 @@ dialog.wr.tdlg { width: min(760px, calc(100vw - 16px)); }
 .notes .nwhen { padding-top: 2px; font-size: 13px; }
 
 /* ---------- the menu folded to its icons, and the reader's own choices at its foot ---------- */
-.railtools { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; }
-.railtools button { display: flex; align-items: center; gap: 14px; padding: 9px 14px; border-radius: 999px; color: var(--muted); font-size: 15px; width: fit-content; }
+.railtools { display: flex; flex-direction: column; gap: 1px; margin-top: 8px; }
+.railtools button { display: flex; align-items: center; gap: 12px; padding: 7px 12px; border-radius: 999px; color: var(--muted); font-size: 14px; width: fit-content; }
+.railtools .foldic { display: inline-flex; width: 22px; justify-content: center; font-weight: 400; }
+body.folded .railtools .foldic { transform: scaleX(-1); }      /* the fold's picture points the other way when the menu is folded */
 .railtools button:hover { background: var(--hover); color: var(--ink); }
 .railtools .ic { width: 20px; height: 20px; }
 body.folded .shell { grid-template-columns: 76px minmax(0, 660px); }
 body.folded.wide .shell { grid-template-columns: 76px minmax(0, 1fr); }
 body.folded .rail { align-items: center; padding-inline: 6px; }
-body.folded .nav a span, body.folded .rail .brand > span:not(.av), body.folded .me div, body.folded .btn.big span, body.folded .rail .sugg, body.folded .railtools span { display: none; }
+body.folded .nav a > span:last-child, body.folded .rail .brand > span:not(.av), body.folded .me div, body.folded .btn.big span, body.folded .rail .sugg, body.folded .railtools span { display: none; }
 body.folded .nav a { padding: 12px; }
 body.folded .btn.big { width: 50px; padding: 0; }
 body.folded .railtools button { padding: 12px; }

@@ -1448,7 +1448,7 @@
       const r = await post('/api/act', { verb, post: b.dataset.post, user: b.dataset.user, on: !was });
       if (!r.ok) return toast(r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
       if (verb === 'followPost') { b.outerHTML = tagFollowBtn(b.dataset.post, r.on, r.count); firstTick(); }
-      else if (b.dataset.post) setPressed(b, r.on, r.count); else if (b.closest('.fsteps')) { b.setAttribute('aria-pressed', r.on ? 'true' : 'false'); b.innerHTML = r.on ? icon('check') : esc(W('Follow')); b.classList.toggle('line', !!r.on); firstTick(); sugRefresh(); } else { render(); sugRefresh(); }      // a press on a user redraws the profile: the count, the button, what the menu offers
+      else if (b.dataset.post) setPressed(b, r.on, r.count); else if (b.closest('.fsteps') || b.hasAttribute('data-inrow')) { b.setAttribute('aria-pressed', r.on ? 'true' : 'false'); b.innerHTML = r.on ? icon('check') : esc(W('Follow')); b.classList.toggle('line', !!r.on); firstTick(); sugRefresh(); } else { render(); sugRefresh(); }      // a press on a user redraws the profile: the count, the button, what the menu offers
       if (verb === 'follow' && r.on && b.hasAttribute('data-ai')) aiOpen(b.dataset.user, true);      // following an AI app is how it is connected: the window opens at once
     } catch (err) { toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } finally { b.disabled = false; }
   }, true);
@@ -1485,14 +1485,18 @@
   const valOf = r => r.sealed ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SaySealed', "Sealed") + '</div>' : r.value ? '<div class="val">' + esc(r.value) + '</div>' : '';
   // A row about a user, and a row about a post. `menu` is the dropdown the ledger gives a row of that kind and `c` what it
   // acts on; a row someone may change is wrapped so the dropdown sits beside the link, not inside it.
-  const beside = (row, menu) => menu ? '<div class="row">' + row + menu + '</div>' : row;
+  const beside = (row, menu) => menu ? '<div class="row' + (menu.includes(' rfol"') ? ' hasfol' : '') + '">' + row + menu + '</div>' : row;
+  // A real person the reader does not follow yet is followed right where they are listed (Shervin, 9 December): the
+  // button sits just left of the row's menu. Who is a real person is the ledger's to say (the group @ActiveSubscriber).
+  const followIn = r => r.human && !r.followed && !(ME && ME.handle === r.handle)
+    ? '<button type="button" class="btn small rfol" data-act="follow" data-user="' + esc(r.handle) + '" data-inrow aria-pressed="false" aria-label="' + esc(W('Follow')) + ' @' + esc(r.handle) + '">' + esc(W('Follow')) + '</button>' : '';
   // What a user's row shows under the name, as a post's card shows its counts: followers, followings and posts, each
   // under the picture and the name the ledger gives that entry of the user menu.
   const statOf = (r, key, what, count, or, tab) => peekBtn({ user: r.handle, what, name: W(key), href: '/@' + r.handle + '?tab=' + encodeURIComponent(tab) }, pic(key, or) + ' ' + num(count), n(count) + ' ' + W(key) + '. See them', true);
   const userStats = r => !r.counts ? '' : '<div class="acts u">' + statOf(r, 'Followers', 'followers', r.counts.followers, 'user', H('Followers')) + statOf(r, 'Followings', 'following', r.counts.following, 'at', H('Followings')) + statOf(r, 'posts', 'posts', r.counts.posts, 'hashtag', 'posts') + '</div>';
   const relRow = (r, menu, c) => beside('<a class="rel" href="/@' + esc(r.handle) + '">' + avatar(r) + '<div><div class="who"><b>' + esc(r.name || r.handle) + '</b><span>@' + esc(r.handle) + ' · ' + ago(r.time) + '</span></div>'
     + '<div class="ctx">' + via(r.type) + (r.hashtag || r.other ? '<span class="dim">' + [r.hashtag ? '#' + esc(r.hashtag) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' · ') + '</span>' : '') + storedAs(r) + '</div>' + valOf(r) + userStats(r) + '</div></a>',
-    typeof menu === 'string' ? dd(menu, { user: r.handle, own: !!ME && ME.handle === r.handle, ...c }) : '');
+    followIn(r) + (typeof menu === 'string' ? dd(menu, { user: r.handle, own: !!ME && ME.handle === r.handle, ...c }) : ''));
   const actRow = (r, menu, c) => beside((r.hashtag ? '<a class="rel" href="/' + esc(r.hashtag) + '">' : '<div class="rel">') + '<span class="av sq">#</span><div><div class="who"><b>' + esc(r.title || (r.hashtag ? '#' + r.hashtag : Tx('SayAPostThatWasRemoved', "A post that was removed"))) + '</b><span>' + ago(r.time) + '</span></div>'
     + '<div class="ctx">' + via(r.type) + '<span class="dim">' + [r.from ? '#' + esc(r.from) + ' \u2192' : '', r.hashtag ? '#' + esc(r.hashtag) : '', r.chose ? '#' + esc(r.chose) : '', r.other ? '@' + esc(r.other) : ''].filter(Boolean).join(' ').replace(/ (?=#|@)(?<!\u2192 )/g, ' · ') + '</span>' + (r.locked ? '<span class="dim">' + icon('lock') + ' ' + Hx('SayLimited', "Limited") + '</span>' : '') + storedAs(r) + '</div>' + valOf(r) + '</div>' + (r.hashtag ? '</a>' : '</div>'),
     typeof menu === 'string' && r.hashtag && !r.locked ? dd(menu, { post: r.hashtag, ...c }) : '');
@@ -4287,10 +4291,12 @@
   }
   const sugRow = x => { const on = sug.done.has(x.handle); return '<li><a href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '">' + avatar(x) + '<span><b>' + esc(x.name) + '</b><small>@' + esc(x.handle) + '</small></span></a>'
     + '<button type="button" class="btn small' + (on ? ' line' : '') + '" data-sfollow="' + esc(x.handle) + '"' + (x.ai ? ' data-ai' : '') + (on ? ' disabled' : '') + ' aria-label="' + esc(W('Follow')) + ' @' + esc(x.handle) + '">' + (on ? icon('check') : esc(W('Follow'))) + '</button></li>'; };
-  const sugHtml = () => !sug.all || !sug.all.length ? '' : '<h2><a href="' + urlOf('suggest') + '">' + pic('WhoToFollow', 'user') + '<span>' + esc(W('WhoToFollow')) + '</span></a></h2><ul>' + sug.all.slice(0, sug.shown).map(sugRow).join('') + '</ul>';
+  // the list at the foot of the menu is an entry of the ledger's list of the menu too (marked foot): named and pictured by that user, and gone where the list has no such entry
+  const sugHtml = () => { const foot = chromeMenu.foot; if (!sug.all || !sug.all.length || (chromeMenu.ledgers && !foot)) return '';
+    return '<h2><a href="' + (foot ? esc(foot.href) : urlOf('suggest')) + '">' + (foot ? coverIcon(foot.cover, 'user') : pic('WhoToFollow', 'user')) + '<span>' + esc(foot ? foot.name : W('WhoToFollow')) + '</span></a></h2><ul>' + sug.all.slice(0, sug.shown).map(sugRow).join('') + '</ul>'; };
   function sugDraw() {
     let box = $('sugg'); if (!box) { const rail = document.querySelector('.rail'); if (!rail) return; box = document.createElement('section'); box.id = 'sugg'; box.className = 'sugg'; rail.appendChild(box); }
-    box.setAttribute('aria-label', W('WhoToFollow')); box.innerHTML = sugHtml(); box.hidden = !box.innerHTML;
+    box.setAttribute('aria-label', chromeMenu.foot ? chromeMenu.foot.name : W('WhoToFollow')); box.innerHTML = sugHtml(); box.hidden = !box.innerHTML;
     if (!box.hidden && box.offsetParent !== null) sugTell();      // only what is on screen: on a narrow screen the menu, and the list in it, are hidden
   }
   async function sugLoad() { if (sug.busy) return; sug.busy = true; try { const r = await get('/api/tofollow'); sug.all = r.users; sug.shown = 6; sug.done = new Set(); } catch (e) { /* the menu simply has no such list */ } sug.busy = false; sugDraw(); }
@@ -5426,7 +5432,7 @@
   /* The menu folds to its icons, and a page with a menu of its own (Tasks) opens with it folded; each way is remembered for
      pages of either kind. Light, dark, or as the device is set (the default), kept in this browser. */
   const OWN_MENU = new Set(['tasks', 'messages']);
-  let chromeAt = '';
+  let chromeAt = '', chromeMenu = { ledgers: false, fold: null, foot: null };      // what the ledger's list of the menu says of its fold and its foot, as last drawn
   const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* a browser that keeps nothing: the choice lasts the visit */ } };
   const stored = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const foldKey = name => 'mench.fold.' + (OWN_MENU.has(name) ? 'apps' : 'pages');
@@ -5484,8 +5490,12 @@
   function tools() {
     let box = document.querySelector('.railtools');
     if (!box) { box = document.createElement('div'); box.className = 'railtools'; ($('userbtn') || $('postbtn')).after(box); }
+    // the control that folds the menu is an entry of the ledger's list too: its name and its picture are that user's. A list without it has no fold, and the menu stays open
+    const fe = chromeMenu.fold, none = chromeMenu.ledgers && !fe;
+    if (none) document.body.classList.remove('folded');
     const f = document.body.classList.contains('folded');
-    box.innerHTML = '<button type="button" data-fold aria-expanded="' + !f + '" aria-label="' + (f ? Hx('SayOpenTheMenu', "Open the menu") : Hx('SayFoldTheMenuToItsIcons', "Fold the menu to its icons")) + '" title="' + (f ? Hx('SayOpenTheMenu', "Open the menu") : Hx('SayFoldTheMenuToItsIcons', "Fold the menu to its icons")) + '">' + icon(f ? 'chevron-right' : 'chevron-left') + '<span>' + Hx('SayFoldTheMenu', "Fold the menu") + '</span></button>';
+    box.innerHTML = none ? '' : '<button type="button" data-fold aria-expanded="' + !f + '" aria-label="' + (f ? Hx('SayOpenTheMenu', "Open the menu") : Hx('SayFoldTheMenuToItsIcons', "Fold the menu to its icons")) + '" title="' + (f ? Hx('SayOpenTheMenu', "Open the menu") : Hx('SayFoldTheMenuToItsIcons', "Fold the menu to its icons")) + '">'
+      + (fe ? '<b class="foldic">' + coverIcon(fe.cover, 'chevron-left') + '</b><span>' + esc(fe.name) + '</span>' : icon(f ? 'chevron-right' : 'chevron-left') + '<span>' + Hx('SayFoldTheMenu', "Fold the menu") + '</span>') + '</button>';
     const old = document.querySelector('.mhead .mtheme'); if (old) old.remove();      // Appearance is in the member's profile now
   }
   document.addEventListener('click', e => {
@@ -5538,22 +5548,45 @@
     }
   }, true);
   function chrome(name) {
+    /* The left menu is the ledger's (Shervin, 9 December): every entry and every button of it is a user placed under
+       @LeftMenu, in its order, and what the link that places one says decides whose menu it is in (leftmenu.js). So the
+       menu is changed on the ledger: its entries, their order, their names and their covers. The page holds no list of
+       its own; NAV is what it falls back on only where a ledger has no such list. */
+    const listed = LEDGER.leftMenu || [], role = k => listed.filter(e => e.says && e.says[k]);
+    const plain = e => !e.says.profile && !e.says.button && !e.says.fold && !e.says.foot;
+    const opens = e => !!e.page || Object.values(APP_VIEWS).some(v => String(v).toLowerCase() === e.key);      // a page of its own that a menu can lead to
+    const ledgers = listed.some(e => plain(e) && !e.says.follow && opens(e));
     const hrefOf = e => e[0].startsWith('/') ? e[0] : urlOf(e[0]);
     // the open page: its own entry, or the member's own profile when that is what is open
     const isCur = e => e[0] === name || (!!e[5] && !!APP_VIEWS[name] && String(APP_VIEWS[name]).toLowerCase() === e[5]) || (!!ME && e[0] === '/@' + ME.handle && name === 'user' && decodeURIComponent(location.pathname).toLowerCase() === ('/@' + ME.handle).toLowerCase());
     const cur = e => isCur(e) ? ' aria-current="page"' : '';
-    const label = e => e[1] ? W(e[1]) : e[3], draw = e => (e[4] || (e[1] ? pic(e[1], e[2]) : icon(e[2]))) + (e[0] === 'notifications' ? '<i class="nbadge" data-nbadge hidden></i>' : '');
-    // a visitor is offered only what a visitor can use: Search, the stats and the apps. The rest, and the way out, come with signing in.
-    const mine = ME ? ['/@' + ME.handle, '', 'user', ME.name || ME.handle] : null;
-    // The menu as the site and the member shape it on the ledger: an app of the menu that either blocks is left out, and
-    // an app the member follows is added (Shervin, 7 December). Without either, the menu is as it always was.
+    const label = e => e[1] ? W(e[1]) : e[3], draw = e => (e[4] || (e[1] ? pic(e[1], e[2]) : icon(e[2]))) + (e[0] === 'notifications' || e[5] === 'notifications' ? '<i class="nbadge" data-nbadge hidden></i>' : '');
+    // The menu as the site and the member shape it on the ledger: an app either of them blocks is left out, and an entry
+    // that is had by following is in the menu of a member who follows it and of everyone on a site that follows it
+    // (Shervin, 7 December).
     const hide = new Set([...((SITE.menu && SITE.menu.hide) || []), ...((ME && ME.menu && ME.menu.hide) || [])]), bornOf = e => String(e[1]).toLowerCase();
     // an app the site follows is in the menu of everyone there who can open it: not a visitor's when it asks for a sign-in,
     // and an administrator's alone while it sits under a superpower (Shervin, 8 December: PMS Importer on Talk To Genie)
     const sites = ((SITE.menu && SITE.menu.add) || []).filter(a => (ME || !a.members) && (!a.gated || (ME && ME.admin)));
-    const seen = new Set(), added = [...sites, ...((ME && ME.menu && ME.menu.add) || [])].filter(a => !hide.has(a.born) && !NAV.some(e => bornOf(e) === a.born) && !seen.has(a.born) && seen.add(a.born)).map(a => [a.href, '', 'grid', a.name, coverIcon(a.cover, 'grid'), a.born]);
-    const menu = [...NAV.filter(e => !hide.has(bornOf(e))), ...added];
-    const all = ME ? [...menu, mine] : menu.filter(x => x[0] !== 'saved' && x[0] !== 'messages' && x[0] !== 'tasks' && x[0] !== 'notifications');
+    const follows = new Set([...sites, ...((ME && ME.menu && ME.menu.add) || [])].map(a => a.born));
+    const may = e => (!!ME || !e.members) && (!e.gated || (!!ME && !!ME.admin));      // who can open it, as the ledger marks the app: for members, for administrators
+    // an entry as it is drawn: where it leads, no name of this code's (the ledger's own is shown), an icon to fall back on, its name, its picture, what the open page is matched by, the entry itself
+    const spare = Object.fromEntries(NAV.map(x => [String(x[1]).toLowerCase(), x[2]]));      // the picture drawn where an entry's own cover cannot be: the one this page drew for it before the list was the ledger's
+    const entry = e => [e.href, '', 'grid', e.name, coverIcon(e.cover, spare[e.key] || 'grid'), e.key || e.born, e];
+    const profile = role('profile')[0], mine = ME ? ['/@' + ME.handle, '', 'user', ME.name || ME.handle, profile ? coverIcon(profile.cover, 'user') : '', '', profile || null] : null;
+    let menu, all;
+    if (ledgers) {
+      const shown = e => opens(e) && may(e) && !hide.has(e.born) && (!e.says.follow || follows.has(e.born));
+      menu = listed.filter(e => plain(e) && shown(e)).map(entry);
+      // the member's own profile stands where the ledger places it among the entries
+      all = listed.flatMap(e => e.says.profile ? (mine ? [mine] : []) : plain(e) && shown(e) ? [entry(e)] : []);
+    } else {
+      const seen = new Set(), added = [...sites, ...((ME && ME.menu && ME.menu.add) || [])].filter(a => !hide.has(a.born) && !NAV.some(e => bornOf(e) === a.born) && !seen.has(a.born) && seen.add(a.born)).map(a => [a.href, '', 'grid', a.name, coverIcon(a.cover, 'grid'), a.born]);
+      menu = [...NAV.filter(e => !hide.has(bornOf(e))), ...added];
+      all = ME ? [...menu, mine] : menu.filter(x => x[0] !== 'saved' && x[0] !== 'messages' && x[0] !== 'tasks' && x[0] !== 'notifications');
+    }
+    const button = k => role('button').find(e => (k === 'member' ? !e.says.visitor && !e.says.admin : e.says[k])) || null;      // the big button under the menu: a member's, a visitor's, an administrator's second one
+    chromeMenu = { ledgers, fold: role('fold')[0] || null, foot: role('foot')[0] || null };
     document.body.classList.toggle('at-home', name === 'home');
     // Every page keeps the site's one width, so nothing moves left or right from page to page (Shervin, 8 December). Only a
     // sheet takes the whole screen, over everything, with its back arrow to return; Focus is a window over the page.
@@ -5563,19 +5596,24 @@
     // instead, and nothing changes for an icon that is not regular (Shervin, 8 December)
     const drawn = e => { const h = draw(e); return isCur(e) ? h.replace(/(<i class="(?:[^"]*\s)?)far (?=[^"]*")/, '$1fas ') : h; };
     $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + cur(e) + '>' + drawn(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
-    $('tabbar').innerHTML = (ME ? [...menu.filter(x => x[0] !== 'saved').slice(0, 6), mine] : [...all, ['login', 'login', 'user']]).map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + '>' + drawn(e) + '</a>').join('');
+    const sign = button('visitor'), bar = ledgers ? (ME ? [...menu.filter(x => !x[6].says.nobar).slice(0, 6), mine] : [...all, ...(sign ? [[sign.href, '', 'user', sign.name, coverIcon(sign.cover, 'user'), sign.key || sign.born, sign]] : [])])
+      : (ME ? [...menu.filter(x => x[0] !== 'saved').slice(0, 6), mine] : [...all, ['login', 'login', 'user']]);
+    $('tabbar').innerHTML = bar.map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + '>' + drawn(e) + '</a>').join('');
     if (!sug.all) sugLoad(); else sugDraw();
     bell();
     chromeAt = name; document.body.classList.toggle('folded', folded(name)); tools(); lookOwn(); designOwn();
-    $('postbtn').innerHTML = ME ? pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span>' : pic('login', 'user') + '<span>' + esc(W('login')) + '</span>';      // the one big button: write when signed in, sign in when not
-    $('postbtn').href = ME ? '#' : urlOf('login'); $('postbtn').toggleAttribute('data-compose', !!ME);      // signed in, it opens the composer over the page; it has no page of its own
-    $('postbtn').setAttribute('aria-label', ME ? W('NewIdea') : W('login'));
-    $('postbtn').title = ME ? W('NewIdea') + ' (N)' : '';      // the key that does the same
-    $('postbtn').hidden = !ME && name === 'login';
+    // the one big button: write when signed in, sign in when not. On a ledger that lists the menu, it is the entry the list marks as the button
+    const big = ledgers ? button(ME ? 'member' : 'visitor') : null, bigName = big ? big.name : ME ? W('NewIdea') : W('login');
+    $('postbtn').innerHTML = big ? coverIcon(big.cover, ME ? 'feather' : 'user') + '<span>' + esc(big.name) + '</span>' : ME ? pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span>' : pic('login', 'user') + '<span>' + esc(W('login')) + '</span>';
+    $('postbtn').href = ME ? '#' : big ? big.href : urlOf('login'); $('postbtn').toggleAttribute('data-compose', !!ME);      // signed in, it opens the composer over the page; it has no page of its own
+    $('postbtn').setAttribute('aria-label', bigName);
+    $('postbtn').title = ME ? bigName + ' (N)' : '';      // the key that does the same
+    $('postbtn').hidden = (!ME && name === 'login') || (ledgers && !big);      // a ledger that lists the menu and no button has none
     document.body.classList.toggle('bare', name === 'login' && !ME);      // the sign-in page stands alone: no menu, no tabs
     let ub = $('userbtn');                                   // an administrator's second button: a new user, in a window
     if (ME && ME.admin && !ub) { ub = document.createElement('button'); ub.type = 'button'; ub.id = 'userbtn'; ub.className = 'btn line big'; ub.setAttribute('data-newuser', ''); $('postbtn').after(ub); }
-    if (ub) { ub.hidden = !(ME && ME.admin); ub.innerHTML = pic('NewSource', 'user') + '<span>' + esc(W('NewSource')) + '</span>'; ub.setAttribute('aria-label', W('NewSource')); ub.title = W('NewSource') + ' (U)'; }          // on the sign-in page itself the button would lead nowhere new
+    const second = ledgers ? button('admin') : null, secondName = second ? second.name : W('NewSource');
+    if (ub) { ub.hidden = !(ME && ME.admin) || (ledgers && !second); ub.innerHTML = (second ? coverIcon(second.cover, 'user') : pic('NewSource', 'user')) + '<span>' + esc(secondName) + '</span>'; ub.setAttribute('aria-label', secondName); ub.title = secondName + ' (U)'; }          // on the sign-in page itself the button would lead nowhere new
     $('fab').innerHTML = icon('plus');
     $('fab').href = '#'; $('fab').setAttribute('data-compose', '');
     $('fab').hidden = !ME || name === 'messages' || name === 'tasks';               // the floating button writes a post, so it shows only to someone signed in (and not over a chat's own box)

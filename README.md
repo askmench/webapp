@@ -27,6 +27,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `connectors.js` | Connectors beyond PMSs: the groups of apps (`@ConnectorGroups`), the email apps and the hospitality finance apps, and what each asks for, as the ledger is asked to hold them. |
 | `ranges.js` | Ranges of time: the choices a page offers to add its numbers up over (`@TimeRange`), read from the ledger, and the stretch each comes to by a member's own clock. |
 | `fonts.js` | The header font, the body font and the size of the text: what each option of `@HeaderFontStyle`, `@BodyFontStyle` and `@FontSize` draws, as the ledger says, whose choice a page wears, and the stylesheet as it is sent. |
+| `leftmenu.js` | The left menu: the users the ledger places under `@LeftMenu`, in its order, and what the link that places each says about whose menu it is in. |
 | `pmsmodel.js` | The one shape every PMS is brought into: the kinds, their profiles, the fields and the choices, each a user on the ledger. Pure data, and what `registry.js` writes of it. |
 | `pmsimport.js` | What an import writes: objects as users with sealed values under their kind's profiles, and conversations, reviews and saved replies as sealed posts, all written as the connection, each found again by a blind index so nothing is written twice; and how the member reads them back. |
 | `guesty.js` | Guesty, the first PMS the importer speaks to: the exchange of a pair for a token, the pacing under Guesty's limits, the paging, how each kind of thing is counted, read whole, and brought into the one shape. It never touches the ledger. |
@@ -473,6 +474,27 @@ A page has an address only if the ledger holds something by that name. There are
 | `/handle` of an app | a user listed under `@apps`, such as `@stats`, `@history`, `@Search`, `@login` |
 
 The code knows each app by its id and reads the handle when it builds a link, so renaming `@history` on the ledger moves the page with it, and the menu on the left is those users under their own names and covers. Nothing in the menu, and no page, is named by this code.
+
+### The left menu
+
+**The left menu is the users the ledger places under `@LeftMenu`, in the order of the numbers on those links** (`leftmenu.js`; 9 December). The page holds no list of its own. Open `@LeftMenu` and every entry and button of the menu is there; open any of them (All Agents, say) and `@LeftMenu` is among the users it is placed under. So the menu is changed on the ledger: place an app under `@LeftMenu` and it is offered, take it away and it is gone from every menu (its page still opens by its address), change the number on its link and it moves, rename it or change its cover and the menu follows.
+
+What the link that places an entry says (its value) decides whose menu it is in and which part of the menu it is. Words are separated by commas; with none, the entry is in the menu of everyone who can open it.
+
+| The link says | The entry |
+| --- | --- |
+| nothing | is in the menu of everyone who can open it: Search, Notifications, Messages, Saved, Tasks, Apps |
+| `follow` | is in the menu of a member who follows it, and of everyone on a site that follows it. Every other app that is a page of its own is listed this way (All Agents, Connectors, Feed, AI Usage and the rest), so the list holds every entry a menu can have |
+| `no bar` | is left out of the short bar at the bottom of a phone (Saved) |
+| `profile` | stands for the member's own profile (`@MyProfile`): shown under their own name, leading to their own page |
+| `button` | is the big button under the menu, for a member (`@NewIdea`); with `visitor`, the one a visitor sees (`@login`); with `admin`, an administrator's second one (`@NewSource`) |
+| `fold` | is the control that folds the menu to its icons (`@FoldMenu`) |
+| `foot` | is listed at the foot of the menu (`@WhoToFollow`) |
+
+Who can open an entry is the ledger's to say too, as for every app: one placed under `@RequireMemberApps` is for signed-in members, one placed under a superpower for administrators. A site or a member that blocks an app leaves it out of their menu. The server writes the list once, as `@Shervin`, and afterwards only adds an app that becomes a page of its own: what is taken away stays away. A ledger without the list falls back on the six entries the page used to hold.
+
+The other menus were on the ledger already: the entries of a profile and of a post (`@SourceMenu` and `@IdeationMenu`), every three-dot menu (the lists under the ledger's dropdowns), the lists of Tasks (`@PendingTasks`, `@CompletedTasks`, `@ArchivedTasks` under `@tasks`), the groups of Connectors (`@ConnectorGroups`) and the ranges of AI Usage (`@TimeRange`).
+
 
 Five pages this code needed had no user. Three were written as users of the platform (`registry.js`): `@saved`, `@moderation`, `@pass`. Two existed and were only placed under `@apps`: `@Search` and `@Media`. A page that has no user is not built: writing a post is a window over the page you are on, not an address.
 
