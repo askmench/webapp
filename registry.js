@@ -508,7 +508,10 @@ const RENAME = [['WhoToFollow', 'Suggested Users to Follow', 'Who to Follow']];
 // It is changed only while the list still holds exactly the entries it held then, in that order: once anyone has
 // reordered it on the ledger, the ledger's order stands. Entries are placed by the number on the links that list them.
 //   Shervin, 7 December: a profile opens on Prompts, then Ideas, Mentions, Followings, Followers, the first that has anything.
-const ARRANGE = [['SourceLoadingOrder', ['Followers', 'Followings'], ['posts', 'Ideas', 'Mentions', 'Followings', 'Followers']]];
+const ARRANGE = [['SourceLoadingOrder', ['Followers', 'Followings'], ['posts', 'Ideas', 'Mentions', 'Followings', 'Followers']],
+  // Shervin, 9 December: a user with no posts and no mentions opens on its followers, before its followings. Written as him.
+  // (Each user is named by the handle it was born with, so a list reads the same after its users are renamed.)
+  ['SourceLoadingOrder', ['posts', 'Ideas', 'Mentions', 'Followings', 'Followers'], ['posts', 'Ideas', 'Mentions', 'Followers', 'Followings'], 'Shervin']];
 // Users the ledger held already that the site serves a page or an address for: each is listed under @apps, once, so the
 // page it stands for is an app like the others. [the list, the user to place under it]
 // A third name is who asked for it: the link is then written as that user (Shervin, 7 December: Tasks among the featured apps).
@@ -782,21 +785,23 @@ async function order(pool, { domain, creator, lists = VERSIONS, log = () => {} }
 
 async function arrange(pool, { domain, creator, lists = ARRANGE, log = () => {} }) {
   const made = [];
-  for (const [list, was, now] of lists) {
+  for (const [list, was, now, by] of lists) {
     const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
     try {
       await client.query('BEGIN');
       await client.query('SELECT pg_advisory_xact_lock(64167)');
+      const idOf = async h => { const [u] = await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [h]); return u ? Number(u.id) : 0; };      // by the handle it was born with, else the one it has
       const [g] = await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [list]);
       const rows = g ? await run(`SELECT l.id, l.num, u.id AS uid, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_out
         WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id DESC`, [g.id, INCLUDE]) : [];
-      if (!g || rows.map(r => r.handle.toLowerCase()).join() !== was.map(h => h.toLowerCase()).join()) { await client.query('ROLLBACK'); continue; }
+      const wasIds = []; for (const h of was) wasIds.push(await idOf(h));
+      if (!g || rows.map(r => Number(r.uid)).join() !== wasIds.join()) { await client.query('ROLLBACK'); continue; }
+      const author = by ? (await idOf(by)) || creator : creator;                       // whoever asked for the order writes it
       for (const [i, h] of now.entries()) {
-        const have = rows.find(r => r.handle.toLowerCase() === h.toLowerCase());
+        const uid = await idOf(h), have = rows.find(r => Number(r.uid) === uid);
         if (have && Number(have.num) === i + 1) continue;
-        const [u] = have ? [{ id: have.uid }] : await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [h]);
-        if (!u) { log('@' + h + ' was not placed under @' + list + ': no such user'); continue; }
-        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_voids => $7)`, [domain, creator, INCLUDE, g.id, u.id, i + 1, have ? have.id : null]);
+        if (!uid) { log('@' + h + ' was not placed under @' + list + ': no such user'); continue; }
+        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_voids => $7)`, [domain, author, INCLUDE, g.id, uid, i + 1, have ? have.id : null]);
       }
       await client.query('COMMIT');
       made.push(list); log('@' + list + ' now lists ' + now.map(h => '@' + h).join(', ') + ', in that order');
