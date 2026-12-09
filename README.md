@@ -154,6 +154,7 @@ A new post, a reply and a change to a post are written in a window that opens ov
 - **One person.** Someone met again with the same email or phone and a name that can be theirs is the same user, whatever account or part (guest, owner, team user, contact, vendor) they are met in, among the member's own connections. Each connection keeps its own values on that user. The stand-in addresses of booking sites do not count.
 - **Not read at all**: a guest's passport and identity numbers, an owner's tax number, a vendor's bank account, payment methods.
 - **A run** writes a few records at a time, under the ledger's one writer lock, and rests between them so the site's own writes get through. It can be stopped. Its mark is kept on the connection (`@PMSRunning`) until it ends, so an import a restart cut short goes on by itself, twice at the most. What each run brought in is kept on the connection as well, sealed (`@PMSImportReports`).
+- **Updating.** Once a connection has imported, **Update** (`@PMSUpdate`) brings in what changed since, for the same kinds, without a preview. A member can also have it done by itself: the connection is placed under an option of `@PMSUpdateSchedule` (`@PMSUpdateHourly`, `@PMSUpdateDaily`), a link the member writes. The server looks at those links every five minutes and starts an update, as that member, when the last run ended longer ago than the option says. A run by the schedule that changed nothing writes nothing at all. Nothing else ever starts on its own.
 - **Reading back.** The member a connection belongs to reads what it brought in, thirty objects at a time, each with its values opened under the names of the ledger's fields. Nobody else does.
 - **Pacing.** Guesty allows an account 15 requests a second, 120 a minute and 5,000 an hour, whatever asks, and refuses more than 15 at once. Every request to one account goes through one lane: one a second, two at once at most, slower when Guesty's own headers say little is left, and still for as long as `Retry-After` says after a 429.
 - **Who.** The member who made a connection, and nobody else. While `@PMSImporter` sits under a superpower (`@SuperpowerOfAdministration`, where it starts), only the members in `ADMINS` may use it; unlink it there and every member may connect their own.
@@ -165,11 +166,13 @@ A new post, a reply and a change to a post are written in a window that opens ov
 | `POST /api/pms/preview` `{ connection }` | starts a preview, one at a time for a connection |
 | `POST /api/pms/import` `{ connection, kinds }` | brings in the kinds left ticked in the connection's finished preview |
 | `POST /api/pms/stop` `{ connection }` | stops an import after the part it is writing |
+| `POST /api/pms/update` `{ connection }` | brings in what changed since the last import, for the same kinds |
+| `POST /api/pms/schedule` `{ connection, every }` | places the connection under an option of `@PMSUpdateSchedule`, or takes it off with no `every` |
 | `GET /api/pms/report?connection=` | the preview or the import as far as it has come |
 | `GET /api/pms/objects?connection=&kind=&skip=` | what the connection brought in of one kind, opened for its member |
 | `POST /api/pms/remove` `{ connection, confirmed }` | removes the connection; what it imported stays |
 
-On a developer's machine `PMS_BASE_GUESTY`, `PMS_TOKEN_GUESTY` and `PMS_PER_MINUTE` point the adapter at a stand-in and change its pace. They are ignored on Render, where Guesty's own addresses are the only ones used.
+On a developer's machine `PMS_BASE_GUESTY`, `PMS_TOKEN_GUESTY` and `PMS_PER_MINUTE` point the adapter at a stand-in and change its pace, and `PMS_SCHEDULE_MS` and `PMS_SCHEDULE_SPEED` make the schedule's clock run fast for a check. They are ignored on Render, where Guesty's own addresses are the only ones used.
 
 ## The ledger page
 

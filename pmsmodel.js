@@ -185,6 +185,10 @@ const CHOICES = [
       ['Expired', 'PMSReservationExpired', '⌛', 'The request ran out before it was answered or paid.'],
       ['Closed', 'PMSReservationClosed', '📁', 'The inquiry was closed without a booking.'],
       ['Alteration', 'PMSReservationAlteration', '✏️', 'A change to the booking has been asked for.']] }],
+  ['UpdateSchedule', 'PMSUpdateSchedule', 'Update Schedule', '⏱️', 'one', 'How often a PMS connection is updated by itself. With none chosen it is updated only when its member asks.',
+    { prefix: 'PMSUpdate', cover: '⏱️', about: 'How often a PMS connection is updated by itself.', options: [
+      ['Every Hour', 'PMSUpdateHourly', '🕐', 'The connection is updated by itself once an hour: what changed in the PMS is written, and nothing else.'],
+      ['Every Day', 'PMSUpdateDaily', '📅', 'The connection is updated by itself once a day: what changed in the PMS is written, and nothing else.']] }],
   ['ListingTags', 'ListingTags', '', '', 'many', '', { born: true, prefix: 'Tag', cover: '🏷️', about: 'A tag an operator groups listings by in their PMS.', options: [] }],
   ['Amenities', 'Amenities', '', '', 'many', '', { born: true, prefix: 'Amenity', cover: '🛁', about: 'Something a listing offers its guests.', options: [] }],
   ['Channels', 'Channels', '', '', 'many', '', { born: true, prefix: 'Channel', cover: '🔀', about: 'A way bookings reach a PMS.', holds: [19976, 30372, 30373, 34152], options: [
@@ -196,7 +200,7 @@ const PERSON = ['FullName', 'FirstName', 'LastName', 'Nickname', 'Email', 'Other
   'Picture', 'Birthday', 'Nationality', 'PreferredContact', 'Tags', 'Notes', 'Active', 'CreatedAt'];
 // [the handle it is born with, name, cover, what it is, its fields in order]
 const PROFILE_LIST = [
-  ['PMSAccountProfile', 'PMS Account Profile', '🏢', 'What a PMS connection holds about the account it signs in to.', ['AccountName', 'AccountEmail', 'AccountCurrency', 'AccountTimezone', 'AccountCountry']],
+  ['PMSAccountProfile', 'PMS Account Profile', '🏢', 'What a PMS connection holds about the account it signs in to.', ['AccountName', 'AccountEmail', 'AccountCurrency', 'AccountTimezone', 'AccountCountry', 'UpdateSchedule']],
   ['PMSPersonProfile', 'PMS Person Profile', '🪪', 'What a PMS holds about a person, whatever their part: guest, owner, team member, contact or vendor.', PERSON],
   ['PMSGuestProfile', 'PMS Guest Profile', '🧳', 'What a PMS holds about a guest besides who they are.',
     ['Hometown', 'Gender', 'MaritalStatus', 'Kids', 'GoodToKnow', 'Allergies', 'DietaryPreferences', 'Interests', 'ReturningGuest', 'MarketingConsent', 'LastCommunication', 'ChannelProfile']],
@@ -251,6 +255,7 @@ const ORDER = ['PMSAccount', 'ListingCustomFields', 'ListingTags', 'Amenities', 
 // lists and buttons the import itself needs: [handle, name, cover, what it is, its place under @PMSImporter]
 const OWN = [
   ['PMSImport', 'Import', 'far fa-cloud-arrow-down', 'Bring in what is ticked in a preview, in full. What is there already is left as it is, and only what changed is written.', 8],
+  ['PMSUpdate', 'Update', 'far fa-rotate', 'Bring in what changed in the PMS since the last import, for the same kinds, without a preview. A run with nothing changed writes nothing.', 12],
   ['PMSStop', 'Stop Import', 'far fa-circle-stop', 'Stop an import where it stands. What it wrote stays, and the next import goes on from there.', 9],
   ['PMSRunning', 'PMS Running', 'far fa-spinner', 'An import that is under way: kept on the connection until it ends, so a server that restarts goes on with it.', 10],
   ['PMSImportReports', 'PMS Import Reports', 'far fa-clipboard-list', 'What each import of a connection brought in: kept on the connection, sealed, newest last.', 11]

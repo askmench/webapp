@@ -365,7 +365,7 @@ module.exports = ({ pool, q, seal, keys, freeHandle, log = () => {}, moved = () 
   async function self(c, born, row, pages) {
     for await (const recs of pages) for (const rec of recs) {
       row.read++;
-      const want = await wanted(c, born, rec, { opt: {}, rel: {} }, c.by), mineIds = new Set(M.keysOf(born).map(k => c.at.field.get(k)));
+      const want = await wanted(c, born, rec, { opt: {}, rel: {} }, c.by), mineIds = new Set(M.keysOf(born).map(k => c.at.field.get(k)).filter(Boolean));
       const wrote = await write(async run => {
         const now = (await run(`SELECT l.id, l.user_in, l.value FROM mench.links l WHERE l.user_out = $1 AND l.creator = $1 AND l.type = $2 AND l.user_in = ANY($3::bigint[]) AND ${LIVE('l')} ORDER BY l.id`, [c.by, INCLUDE, [...mineIds]]));
         const rows = [], keep = new Set();
@@ -469,8 +469,31 @@ module.exports = ({ pool, q, seal, keys, freeHandle, log = () => {}, moved = () 
     await write(run => addMany(run, site, connId, [link(at.reports, connId, seal.seal(key, at.reports, connId, JSON.stringify(data).slice(0, MOST)))]));
   }
   const lastReport = async connId => { const at = await ids(); return at.reports ? keptOf(connId, at.reports) : null; };
+  // The options of the update schedule, as the ledger names them: [{ id, born, handle, name, cover, every: milliseconds }].
+  const EVERY = { pmsupdatehourly: 3600000, pmsupdatedaily: 86400000 };
+  async function schedules() {
+    const at = await ids(), field = at.choice.get('UpdateSchedule');
+    if (!field) return { field: 0, options: [] };
+    const rows = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, lower(substr(split_part((SELECT bc.value FROM mench.chains bc WHERE bc.id = u.id), E'\n', 1), 2)) AS born
+      FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY l.num NULLS LAST, l.id`, [field, INCLUDE]);
+    return { field, options: rows.filter(r => EVERY[r.born]).map(r => ({ id: N(r.id), born: r.born, handle: r.handle, name: r.name || r.handle, cover: r.cover, every: EVERY[r.born] })) };
+  }
+  // Which option each connection is placed under, and by whom: [{ conn, option, by }].
+  async function scheduled(connIds = null) {
+    const s = await schedules();
+    if (!s.options.length) return [];
+    return (await q(`SELECT l.id, l.user_in AS option, l.user_out AS conn, l.creator AS by FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.type = $2 AND ${LIVE('l')}${connIds ? ' AND l.user_out = ANY($3::bigint[])' : ''} ORDER BY l.id`,
+      connIds ? [s.options.map(o => o.id), INCLUDE, connIds] : [s.options.map(o => o.id), INCLUDE])).map(r => ({ link: N(r.id), conn: N(r.conn), by: N(r.by), option: s.options.find(o => o.id === N(r.option)) }));
+  }
+  // Set a connection's schedule: what it was placed under before is taken back, and it is placed under the new option, as its member.
+  async function setSchedule(site, by, connId, optionId) {
+    const s = await schedules(), option = optionId ? s.options.find(o => o.id === optionId) : null, had = await scheduled([connId]);
+    if (had.length === 1 && option && had[0].option.id === option.id) return option;
+    await write(async run => { await addMany(run, site, by, [...had.map(h => gone(h.link)), ...(option ? [link(option.id, connId)] : [])]); });
+    return option;
+  }
 
-  return { ids, open, kind, totals, browse, mark, marked, marks, report, lastReport, weigh, Stop };
+  return { ids, open, kind, totals, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, Stop };
 };
 module.exports.weigh = weigh;
 module.exports.say = say;

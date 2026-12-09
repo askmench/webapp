@@ -4163,8 +4163,9 @@
       const conn = c => '<article class="pmsc" data-pmsconn="' + esc(c.handle) + '"><header><span class="pmsci">' + coverIcon(c.cover, 'link') + '</span><div><b>' + esc(c.name) + '</b>'
         + '<small><a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '">@' + esc(c.handle) + '</a>' + (c.pms ? ' · ' + esc(c.pms.name) : '') + (c.account ? ' · ' + esc(c.account) : '') + ' · connected ' + pmsAgo(c.since) + '</small></div>'
         + '<div class="pmsb"><button type="button" class="btn small" data-pmspreview="' + esc(c.handle) + '">' + pic('PMSPreview', 'eye') + esc(W('PMSPreview')) + '</button>'
+        + (c.updates ? '<button type="button" class="btn small line" data-pmsupdate="' + esc(c.handle) + '" title="' + esc((word('PMSUpdate') || {}).about || '') + '">' + pic('PMSUpdate', 'redo') + esc(W('PMSUpdate')) + '</button>' : '')
         + '<button type="button" class="btn small line danger" data-pmsremove="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">' + esc(W('PMSRemove')) + '</button></div></header>'
-        + pmsBrought(c)
+        + pmsBrought(c) + pmsEvery(c, r.schedules || [])
         + (c.cut && !c.run ? '<p class="pmsrun bad">' + icon('circle-xmark') + ' Its last import was cut short by restarts. What it wrote stays: preview and import again to go on from there.</p>' : '')
         + '<div class="pmsr" id="pmsr-' + esc(c.handle.toLowerCase()) + '" aria-live="polite">' + (c.run ? (pmsKept.has(c.handle.toLowerCase()) ? pmsHtml(c.handle, pmsKept.get(c.handle.toLowerCase())) : pmsRunLine(c.run, c.handle))
           : '<p class="hint">' + esc((word('PMSPreview') || {}).about || '') + ' ' + esc(W('PMSImport')) + ' comes after it: everything a preview shows is ticked, and what stays ticked is brought in.</p>') + '</div></article>';
@@ -4395,15 +4396,23 @@
       + (c.last ? '<span class="dim"> · last import ' + pmsAgo(c.last.at) + (c.last.state === 'done' ? '' : ' (' + esc(c.last.state) + ')') + '</span>' : '') + '</p><div class="pmschips">'
       + t.kinds.map(k => (k.opens ? '<button type="button" class="pmschip" data-pmsbrowse="' + esc(c.handle) + '" data-kind="' + esc(k.handle) + '" title="Read them">' : '<a class="pmschip" href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">')
         + coverIcon(k.cover, 'cube') + '<b>' + n(k.n) + '</b>' + esc(k.name) + (k.opens ? '</button>' : '</a>')).join('') + '</div></div>'; };
-  const pmsRunLine = (run, handle) => run.what === 'import'
-    ? '<p class="pmsrun' + (run.state === 'failed' ? ' bad' : '') + '">' + (run.state === 'running' ? '<span class="pmsdot"></span>Importing: ' + n(run.done) + ' of ' + n(run.of) + ' kinds, ' + n(run.requests) + ' requests, ' + n(run.chains) + ' chains written'
-        + (run.again ? ' (taken up again after a restart)' : '') + (run.stopping ? ' · stopping after this part…' : ' <button type="button" class="btn small line" data-pmsstop="' + esc(handle || '') + '">' + esc(W('PMSStop')) + '</button>')
-      : run.state === 'done' ? icon('check') + ' Import finished ' + pmsAgo(run.finished) + ': ' + n(run.chains) + ' chains written after ' + n(run.requests) + ' requests.'
-      : run.state === 'stopped' ? icon('circle-xmark') + ' Import stopped ' + pmsAgo(run.finished) + ' after ' + n(run.chains) + ' chains. What it wrote stays, and the next import goes on from there.'
-      : icon('circle-xmark') + ' ' + esc(run.error || 'The import stopped')) + '</p>'
-    : '<p class="pmsrun' + (run.state === 'failed' ? ' bad' : '') + '">' + (run.state === 'running' ? '<span class="pmsdot"></span>Reading: ' + n(run.done) + ' of ' + n(run.of) + ' kinds, ' + n(run.requests) + ' requests so far'
-      : run.state === 'done' ? icon('check') + ' Preview finished ' + pmsAgo(run.finished) + ' after ' + n(run.requests) + ' requests. Nothing was written.'
-      : icon('circle-xmark') + ' ' + esc(run.error || 'The preview stopped')) + '</p>';
+  // The schedule of a connection, once it has imported: the options are the users the ledger lists under @PMSUpdateSchedule.
+  const pmsEvery = (c, options) => !c.updates || !options.length ? '' : '<p class="pmsev"><label>' + pic('PMSUpdateSchedule', 'clock') + '<span>' + esc(W('PMSUpdateSchedule')) + '</span><select class="field" data-pmsevery="' + esc(c.handle) + '">'
+    + '<option value=""' + (c.every ? '' : ' selected') + '>Only when I ask</option>' + options.map(o => '<option value="' + esc(o.handle) + '"' + (c.every === o.handle ? ' selected' : '') + '>' + esc(o.name) + '</option>').join('') + '</select></label>'
+    + '<span class="dim">' + (c.every ? 'It updates by itself: what changed in the PMS is written, nothing else.' : 'It is updated only when you press ' + esc(W('PMSUpdate')) + ' or import again.') + (c.checked ? ' Last looked at ' + pmsAgo(c.checked) + '.' : '') + '</span></p>';
+  const pmsRunLine = (run, handle) => {
+    const live = run.state === 'running', mark = live ? '<span class="pmsdot"></span>' : icon(run.state === 'done' ? 'check' : 'circle-xmark'), what = run.how ? 'Update' : 'Import';
+    const text = run.what === 'import'
+      ? (live ? (run.how ? 'Updating' + (run.how === 'schedule' ? ' by itself' : '') : 'Importing') + ': ' + n(run.done) + ' of ' + n(run.of) + ' kinds, ' + n(run.requests) + ' requests, ' + n(run.chains) + ' chains written'
+          + (run.again ? ' (taken up again after a restart)' : '') + (run.stopping ? ' · stopping after this part…' : ' <button type="button" class="btn small line" data-pmsstop="' + esc(handle || '') + '">' + esc(W('PMSStop')) + '</button>')
+        : run.state === 'done' ? what + ' finished ' + pmsAgo(run.finished) + ': ' + (run.chains ? n(run.chains) + ' chains written' : 'nothing had changed, so nothing was written') + ' after ' + n(run.requests) + ' requests.'
+        : run.state === 'stopped' ? what + ' stopped ' + pmsAgo(run.finished) + ' after ' + n(run.chains) + ' chains. What it wrote stays, and the next one goes on from there.'
+        : esc(run.error || 'The import stopped'))
+      : (live ? 'Reading: ' + n(run.done) + ' of ' + n(run.of) + ' kinds, ' + n(run.requests) + ' requests so far'
+        : run.state === 'done' ? 'Preview finished ' + pmsAgo(run.finished) + ' after ' + n(run.requests) + ' requests. Nothing was written.'
+        : esc(run.error || 'The preview stopped'));
+    return '<p class="pmsrun' + (run.state === 'failed' ? ' bad' : '') + '">' + mark + '<span>' + text + '</span></p>';
+  };
   const pmsCopy = r => r.name + ': preview\n' + r.kinds.map(k => k.name + ': ' + (k.state === 'read' ? (k.exact ? '' : 'at least ') + k.total + (k.note ? ' (' + k.note + ')' : '') : k.note || k.state)
     + (k.est ? ' · would write about ' + k.est.users + ' users, ' + k.est.posts + ' posts, ' + k.est.links + ' links' : '')
     + (k.fields.length ? '\n  fields (of ' + k.sampled + ' read): ' + k.fields.map(f => f.path + ' ' + f.filled).join(', ') : '')).join('\n');
@@ -4436,7 +4445,7 @@
     return pmsRunLine(r.run, handle) + '<div class="pmsks">' + r.kinds.map(row).join('') + '</div>'
       + (live ? '' : '<p class="hint"><b>' + n(sum('made')) + '</b> new, <b>' + n(sum('matched')) + '</b> already on the ledger, <b>' + n(sum('changed')) + '</b> changed, <b>' + n(sum('same')) + '</b> unchanged' + (sum('failed') ? ', <b>' + n(sum('failed')) + '</b> failed' : '')
         + '. Written as <a href="/@' + esc(handle) + '">@' + esc(handle) + '</a>, sealed.' + (t ? ' This connection now holds ' + pmsMany(t.properties, 'property', 'properties') + ', ' + pmsMany(t.people, 'person', 'people') + ' and ' + pmsMany(t.reservations, 'reservation', 'reservations') + '.' : '')
-        + ' To bring in what changes later, preview again.</p>');
+        + ' To bring in what changes later, press ' + esc(W('PMSUpdate')) + ', or set an ' + esc(W('PMSUpdateSchedule')).toLowerCase() + '. To change what is brought in, preview again.</p>');
   }
   function pmsDraw(handle, r) {
     if (!r || !r.run) return;
@@ -4453,7 +4462,13 @@
     pmsOpened.set(key, set);
   }, true);
   // a kind ticked or unticked in a preview: remembered while the page is open, and the sum under the list follows
-  document.addEventListener('change', e => {
+  document.addEventListener('change', async e => {
+    const pick = e.target;
+    if (pick.matches && pick.matches('select[data-pmsevery]')) {      // the schedule of a connection: written on the ledger as it is chosen
+      const r = await post('/api/pms/schedule', { connection: pick.dataset.pmsevery, every: pick.value }).catch(() => null);
+      if (!r || !r.ok) { toast((r && r.error) || 'The schedule was not set'); return render(); }
+      toast(r.every ? '@' + pick.dataset.pmsevery + ' now updates by itself' : '@' + pick.dataset.pmsevery + ' is updated only when you ask'); return render();
+    }
     const i = e.target; if (!i.matches || !i.matches('input[data-pmstick]')) return;
     const key = i.dataset.pmstick.toLowerCase(), set = pmsOff.get(key) || new Set(), r = pmsKept.get(key);
     if (i.checked) set.delete(i.dataset.kind); else set.add(i.dataset.kind);
@@ -4511,7 +4526,15 @@
   });
   document.addEventListener('click', async e => {
     const open = e.target.closest('[data-pmsopen]'), look = e.target.closest('[data-pmspreview]'), rm = e.target.closest('[data-pmsremove]'), copy = e.target.closest('[data-pmscopy]');
-    const go = e.target.closest('[data-pmsimport]'), halt = e.target.closest('[data-pmsstop]'), read = e.target.closest('[data-pmsbrowse]'), more = e.target.closest('[data-pmsmore]');
+    const go = e.target.closest('[data-pmsimport]'), halt = e.target.closest('[data-pmsstop]'), read = e.target.closest('[data-pmsbrowse]'), more = e.target.closest('[data-pmsmore]'), fresh = e.target.closest('[data-pmsupdate]');
+    if (fresh) {
+      if (fresh.disabled) return; fresh.disabled = true;
+      const r = await post('/api/pms/update', { connection: fresh.dataset.pmsupdate }).catch(() => null);
+      fresh.disabled = false;
+      if (!r || !r.ok) return toast((r && r.error) || 'The update did not start');
+      const box = pmsBox(fresh.dataset.pmsupdate); if (box) box.innerHTML = pmsRunLine(r.run, fresh.dataset.pmsupdate);
+      return pmsReport(fresh.dataset.pmsupdate);
+    }
     if (open) return pmsOpen(open.dataset.pmsopen);
     if (read) return pmsBrowse(read.dataset.pmsbrowse, read.dataset.kind, 0);
     if (more) { if (more.disabled) return; more.disabled = true; await pmsBrowse(more.dataset.pmsmore, more.dataset.kind, Number(more.dataset.skip) || 0, more); more.disabled = false; return; }
