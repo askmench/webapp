@@ -1986,3 +1986,55 @@ button.pmschip { cursor: pointer; }
 .pmsks summary, .pmsrow { grid-template-columns: 22px minmax(0, 1fr) 84px minmax(0, 1.4fr); }
 .pmsw { white-space: normal; }
 @media (max-width: 560px) { .pmsks summary, .pmsrow { grid-template-columns: 22px minmax(0, 1fr) 64px; } .pmsw { grid-column: 2 / -1; } }
+
+/* The emoji groups as icons (Shervin, 8 December): thin and grey, the one in view solid and dark with a bar under it */
+.emo .emotabs button { color: var(--muted); opacity: .75; font-size: 17px; font-family: inherit; }
+.emo .emotabs button .ic, .emo .emotabs button i { width: 18px; height: 18px; font-size: 17px; }
+.emo .emotabs button[aria-selected="true"] { color: var(--ink); opacity: 1; background: var(--hover); box-shadow: inset 0 -2px 0 var(--ink); }
+
+/* Repost and quote */
+.actb.repost[aria-pressed="true"] { color: var(--green, #17a34a); }
+.rpmenu { position: fixed; z-index: 60; }
+.qpost { display: flex; flex-direction: column; gap: 3px; margin: 10px 0 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); text-decoration: none; }
+.qpost:hover { background: var(--hover); }
+.qpost .qwho { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); min-width: 0; }
+.qpost .qwho b { color: var(--ink); font-weight: 600; }
+.qpost .qwho img, .qpost .qwho .av { width: 18px; height: 18px; font-size: 10px; }
+.qpost .qt { font-size: 15px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+
+/* A poll */
+.poll { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 4px; }
+.poll .pq { display: flex; align-items: center; gap: 6px; margin: 0 0 2px; font-size: 13px; color: var(--muted); }
+.poll .pq .ic, .poll .pq i { width: 14px; height: 14px; font-size: 14px; }
+.poll .pch { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; overflow: hidden; }
+.poll .pch:hover { border-color: var(--ink); }
+.poll .pch[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
+.poll .pch .pbar { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--hover); transition: width .35s ease; z-index: 0; }
+.poll .pch[aria-pressed="true"] .pbar { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.poll .pch .pt, .poll .pch .pp { position: relative; z-index: 1; }
+.poll .pch .pp { font-size: 14px; }
+.poll .pfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); }
+.poll.busy { opacity: .6; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .poll .pch .pbar { transition: none; } }
+
+/* The composer: a poll's options and the posts of a thread */
+.pollset { margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.pollset legend { display: flex; align-items: center; gap: 6px; padding: 0 4px; font-size: 13px; color: var(--muted); }
+.pollset .popt { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
+.pollset .popt input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 15px; }
+.pollset .pollrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; font-size: 13.5px; }
+.pollset .pmulti { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.pollset [data-poff] { margin-left: auto; color: var(--muted); }
+.thr .tnext { position: relative; display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 0; padding: 8px 0 0; border-top: 1px dashed var(--line); }
+.thr .tnext .tnum { flex: none; min-width: 34px; padding-top: 8px; font-size: 12.5px; color: var(--muted); }
+.thr .tnext textarea { flex: 1; min-width: 0; min-height: 64px; padding: 6px 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; resize: vertical; outline: 0; }
+.compose .row [data-pollbtn][aria-pressed="true"] { background: var(--hover); color: var(--ink); }
+
+/* The Apps page's search box, at the top in the middle (Shervin, 8 December) */
+.appqbox { display: flex; flex-direction: column; align-items: center; padding: 14px 16px 4px; }
+.appqin { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 440px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--muted); }
+.appqin:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 10%, transparent); }
+.appqin .ic, .appqin i { width: 16px; height: 16px; font-size: 15px; flex: none; }
+.appqin input { flex: 1; min-width: 0; height: 42px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; outline: 0; }
+.appqbox .appnone { margin: 14px 0 0; }
+.shelf [hidden], .shelf[hidden], h2.sec[hidden], .hint[hidden] { display: none !important; }

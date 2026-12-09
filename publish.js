@@ -5,6 +5,7 @@
 'use strict';
 const Mench = require('./engine/mench.js');
 const lang = require('./lang.js');
+const born = require('./born');
 
 const KIND = { follows: 32292, views: 31777, mentions: 13550, ideas: 4486 };   // the four kinds of link: each is a user that lists its types
 const GROUPS = 3470452, INCLUDE = 4230, POST = 12273, VOID = 44395, LINKS = 31770;           // LINKS: @links, the user that lists the four kinds in their order
@@ -218,25 +219,45 @@ const sealable = v => v !== null && v !== undefined && v !== '' && !/^-?\d+(\.\d
 const isLimited = parsed => !!sealer && parsed.refs.some(r => !r.creates && r.as && sealer.limits.includes(r.as.id));
 
 /* ---------- publishing: one post chain, one link chain for every reference ---------- */
-async function publish(pool, q, { site, me, text, hashtag, edit, language }) {
+// One post, written inside a transaction already open (run is its connection, the writer lock already taken), so a
+// thread of posts and a poll's options go onto the ledger together or not at all. Names are read through the same
+// connection, so a post written a moment before in this transaction is found when the next one references it.
+async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi }) {
   text = clean(text);
   if (!text.trim()) throw new Say('Write something first');
   if (text.length > 20000) throw new Say('That is too long: 20,000 characters at most');
-  const t = await types(q);
-  let parsed = await parse(q, text);
-  const said = await spoken(q, text, parsed, language);                                 // its language, referenced before it is written, when it is not English and names none
-  if (said.added) { text = said.text; parsed = await parse(q, text); }
+  const t = await types(run);
+  const add = async c => Number((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_post_out => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`,
+    [site.id, me.id, c.type, c.user_in ?? null, c.post_in ?? null, c.post_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
+  // A poll (Shervin, 8 December): each option becomes a post of its own, and the question references @Poll, the ledger's
+  // own @SingleChoice or @MultipleChoice, and each option on a line of its own, so it leads on to them in their order.
+  // A vote is a Choose link, as an answer in a walk is.
+  if (Array.isArray(options) && options.length) {
+    if (edit) throw new Say('The options of a poll are set when it is published');
+    const opts = options.map(o => clean(String(o || '')).replace(/[@#\r\n]+/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    if (opts.length < 2) throw new Say('A poll needs two options at least');
+    if (opts.length > 10) throw new Say('A poll has ten options at most');
+    if (opts.some(o => o.length > 120)) throw new Say('An option is 120 characters at most');
+    if (new Set(opts.map(o => o.toLowerCase())).size !== opts.length) throw new Say('Two of the options say the same thing');
+    const pre = await parse(run, text);
+    if (isLimited(pre)) throw new Say('A poll is open to everyone: unlock the post to add one');
+    const pollId = await born.idOf(run, 'Poll'), [poll] = pollId ? await run(`SELECT handle FROM mench.users WHERE id = $1`, [pollId]) : [];
+    const [choice] = await run(`SELECT handle FROM mench.users WHERE id = $1`, [multi ? 7231 : 6684]);
+    if (!poll || !choice) throw new Say('Polls are not set up on this ledger yet');
+    const lines = [];
+    // each option's hashtag starts with the question's first words, so a poll's options do not take the hashtags of plain words
+    const lead = String(pre.title || '').replace(/[^A-Za-z0-9 ]+/g, ' ').trim().split(/\s+/).filter(w => w.length > 2).slice(0, 3).join(' ');
+    for (const o of opts) { const ot = await freeTag(run, baseTag((lead ? lead + ' ' : '') + o)); await add({ type: POST, value: '#' + ot + '\n' + o }); lines.push('#' + ot); }
+    text = text.replace(/\s+$/, '') + '\n@' + poll.handle + '\n@' + choice.handle + '\n' + lines.join('\n');
+  }
+  let parsed = await parse(run, text);
+  const said = await spoken(run, text, parsed, language);                               // its language, referenced before it is written, when it is not English and names none
+  if (said.added) { text = said.text; parsed = await parse(run, text); }
   if (parsed.refs.length > 500) throw new Say('That has too many references: 500 at most');
   let tag = String(hashtag || '').trim().replace(/^#/, '');
   if (tag && (!/^[A-Za-z0-9]{1,55}$/.test(tag) || !/[A-Za-z]/.test(tag))) throw new Say('A hashtag is letters and digits only, with at least one letter, 55 at most');
 
-  const client = await pool.connect();
-  const run = async (sql, args) => (await client.query(sql, args)).rows;
-  const add = async c => Number((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_in => $5, p_post_out => $6, p_num => $7, p_value => $8, p_voids => $9) AS id`,
-    [site.id, me.id, c.type, c.user_in ?? null, c.post_in ?? null, c.post_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
-  try {
-    await client.query('BEGIN');
-    await client.query('SELECT pg_advisory_xact_lock(64167)');                       // the ledger's writer lock, taken first so the checks below stay true
+  {
     let current = null;
     if (edit) {
       [current] = await run(`SELECT id, version, hashtag, creator FROM mench.posts WHERE id = $1`, [edit]);
@@ -275,11 +296,42 @@ async function publish(pool, q, { site, me, text, hashtag, edit, language }) {
       else { await write(want); written++; }
     }
     for (const l of before) if (!kept.has(l.id)) { await add({ type: VOID, voids: l.id }); written++; }
-    await client.query('COMMIT');
+    const holderOf = await run(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) AND id <> $2 LIMIT 1`, [tag, post]);
+    if (holderOf.length) throw new Say('#' + tag + ' is taken. Choose another hashtag');
     return { id: post, hashtag: tag, chains: written, sealed: sealed || undefined, created: [...made.values()].map(m => m.hashtag), language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined };
+  }
+}
+// A post, or a thread of them (Shervin, 8 December: several posts written at once). The posts of a thread are written
+// last first, each leading on to the next with its hashtag on a line of its own, and the first references @start, so
+// readers walk through them one at a time. All of it in one transaction.
+async function publish(pool, q, { site, me, text, hashtag, edit, language, options, multi, thread }) {
+  const rest = (Array.isArray(thread) ? thread : []).map(x => clean(String(x || ''))).filter(x => x.trim());
+  if (rest.length > 24) throw new Say('A thread is 25 posts at most');
+  if (rest.length && edit) throw new Say('A thread is written as new posts');
+  if (rest.length && Array.isArray(options) && options.length) throw new Say('A poll is a post of its own: publish it apart from the thread');
+  const client = await pool.connect();
+  const run = async (sql, args) => (await client.query(sql, args)).rows;
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(64167)');                       // the ledger's writer lock, taken first so the checks stay true
+    let next = null, chains = 0;
+    const done = [];
+    for (let i = rest.length - 1; i >= 0; i--) {
+      const d = await writeOne(run, { site, me, text: rest[i].replace(/\s+$/, '') + (next ? '\n#' + next : ''), language });
+      done.unshift(d.hashtag); next = d.hashtag; chains += d.chains;
+    }
+    let head = clean(String(text || ''));
+    if (next) {
+      const [st] = await run(`SELECT handle FROM mench.users WHERE id = 4235`);      // @start: the walk begins here
+      head = head.replace(/\s+$/, '') + (st && !new RegExp('(^|\\s)@' + st.handle + '(?![A-Za-z0-9])', 'i').test(head) ? '\n@' + st.handle : '') + '\n#' + next;
+    }
+    const out = await writeOne(run, { site, me, text: head, hashtag, edit, language, options, multi });
+    await client.query('COMMIT');
+    if (done.length) { out.thread = done; out.chains += chains; }
+    return out;
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
-    if (e.code === '23505') throw new Say('#' + tag + ' is taken. Choose another hashtag');
+    if (e.code === '23505') throw new Say('That hashtag is taken. Choose another');
     throw e;
   } finally { client.release(); }
 }

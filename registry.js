@@ -268,6 +268,14 @@ const ICONS = [
   ['cube', 'Cube'],
   ['code-branch', 'Branch'], ['bars', 'Menu'], ['chevron-up', 'Fold'],
   ['face-smile', 'Smile'],
+  // the groups of emojis, by their own pictures rather than by an emoji (Shervin, 8 December)
+  ['hand', 'People'],
+  ['paw', 'Animals and nature'],
+  ['burger', 'Food and drink'],
+  ['plane', 'Travel and places'],
+  ['futbol', 'Activities'],
+  ['lightbulb', 'Objects'],
+  ['flag', 'Flags'],
   ['unlock', 'Unlocked']
 ];
 // One icon's user has a handle of its own: @IconSearch was already an app on the ledger (User Cover Search), so the
@@ -396,6 +404,23 @@ WANT.push(
   { handle: 'Trending', name: 'Trending', cover: 'far fa-arrow-trend-up', by: 'Shervin',
     bio: 'What is moving on this site in the last day: the hashtags people referenced most, and the posts that gained the most replies, likes, saves, reposts and walks.',
     under: [['feed', 3]] },
+  // reposting: a member shares a post with the people who follow them, a link from the member at the post. Public, as a
+  // like is. Quoting is writing a new post that references it. Born @Reposted: the ledger once held an @Repost, since removed,
+  // and a handle once held is not written again.
+  { handle: 'Reposted', name: 'Repost', cover: 'far fa-retweet', by: 'Shervin',
+    bio: 'A member shared this post with the people who follow them: it comes into their Following, saying who reposted it. A link from the member at the post.',
+    under: [['Views', 27]] },
+  { handle: 'QuotePost', name: 'Quote', cover: 'far fa-quote-left', by: 'Shervin',
+    bio: 'Write a post of your own about this one: it references it on a line of its own, so it leads on to it, and readers see it beneath your words.',
+    under: [['Reposted', 1]] },
+  // a poll: a question readers vote on where they read it
+  { handle: 'Poll', name: 'Poll', cover: 'far fa-square-poll-horizontal', by: 'Shervin',
+    bio: 'A post that references @Poll is a question readers vote on where they read it. Its options are the posts it leads on to, with @SingleChoice for one answer or @MultipleChoice for several. A vote is a Choose link, which stays hidden: only how many chose each option is shown, to those who voted and to its author.',
+    under: [['PostType', 17]] },
+  // a thread: several posts written in one window, published together
+  { handle: 'AddToThread', name: 'Add a post', cover: 'far fa-layer-plus', by: 'Shervin',
+    bio: 'Write the next post of a thread in the same window. The posts are published together, each leading on to the next, and the first starts a walk through them.',
+    under: [['NewIdea', 1]] },
   { handle: 'WhyThisPost', name: 'Why this post', cover: 'far fa-circle-question', by: 'Shervin',
     bio: 'Each post in For You says why it is there: someone you follow wrote it, liked it or reposted it, it references a hashtag you follow, it is moving on this site, or few have seen it yet.',
     under: [['ForYou', 1]] }

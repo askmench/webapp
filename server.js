@@ -112,7 +112,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, Reposted: 0, QuotePost: 0, Poll: 0, AddToThread: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -433,6 +433,20 @@ async function present(rows) {
   const starts = new Set(rows.length ? (await q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1) AND type = $2 AND user_in = $3 AND user_out IS NULL AND post_out IS NULL`, [rows.map(r => r.id), T.mention, T.startUser])).map(r => String(r.post_in)) : []);
   const saids = new Map(); for (const r of rows) if (r.said) saids.set(String(r.id) + ':' + r.link, await valueOf(r.id, r.said));
   const shaped = await shapes(rows.filter(r => Number(r.follows || 0) > 0).map(r => r.id));
+  // reposts and quotes (Shervin, 8 December): a quote is a post by someone else that references this one, not as a reply
+  const ids = rows.map(r => r.id), REPLY_TYPES = [T.reply, social.TYPE.notes, social.TYPE.privateReply];
+  const quoted = new Map(ids.length ? (await q(`SELECT l.post_out, count(*) AS n FROM mench.links l JOIN mench.posts x ON x.id = l.post_in JOIN mench.posts o ON o.id = l.post_out
+      WHERE l.post_out = ANY($1) AND l.post_in <> l.post_out AND l.type <> ALL($2) AND x.creator <> o.creator GROUP BY 1`, [ids, REPLY_TYPES])).map(r => [String(r.post_out), Number(r.n)]) : []);
+  const polls = await pollsOf(ids);
+  // the posts by others each one quotes: referenced on a line of their own (it leads on to them), shown beneath its words
+  const quoting = new Map();
+  if (ids.length) for (const x of await q(`SELECT l.post_in, p.hashtag, ${TITLE('p.body')} AS title, u.handle, u.name, u.cover FROM mench.links l JOIN mench.posts p ON p.id = l.post_out
+      JOIN mench.posts o ON o.id = l.post_in JOIN mench.users u ON u.id = p.creator
+      WHERE l.post_in = ANY($1) AND l.type = $2 AND p.creator <> o.creator AND ${OPEN.replace('$L', '$3')} ORDER BY l.post_in, l.num NULLS LAST, l.id`, [ids, T.next, LIMITS])) {
+    const k = String(x.post_in), l = quoting.get(k) || [];
+    if (l.length < 2) l.push({ hashtag: x.hashtag, title: x.title || '#' + x.hashtag, author: { handle: x.handle, name: x.name || '', cover: x.cover || '' } });
+    quoting.set(k, l);
+  }
   const tongues = await pub.languages(q), langOf = body => { for (const m of String(body || '').matchAll(/(^|[\s(\[{"'])@(\d+)(?![A-Za-z0-9])/g)) { const l = tongues.byId.get(Number(m[2])); if (l) return { handle: l.handle, name: l.name, code: l.code }; } return undefined; };
   return rows.map(r => {
     const known = new Set(), { title, text } = readable(textOf(r), names, known), a = names.un.get(Number(r.creator)) || {};
@@ -442,7 +456,7 @@ async function present(rows) {
       known: [...known],                                       // the references in the text that exist, so the page links those and nothing else
       files: shows.get(String(r.id)) || [],
       time: r.time, author: { id: Number(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' },
-      counts: { views: n(T.start) + n(T.cont) + n(T.seen), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply) }, shape: shaped.has(String(r.id)) ? shapeOut(shaped.get(String(r.id))) : undefined, lang: langOf(r.body), pinned: !!r.pinned, limited: r.open === false, granted: r.granted === true || undefined,
+      counts: { views: n(T.start) + n(T.cont) + n(T.seen), next: Number(r.follows || 0), likes: n(T.agree), saves: n(T.save), replies: n(T.reply), reposts: social.TYPE.repost ? n(social.TYPE.repost) : 0, quotes: quoted.get(String(r.id)) || 0 }, poll: polls.get(String(r.id)), quoting: quoting.get(String(r.id)), shape: shaped.has(String(r.id)) ? shapeOut(shaped.get(String(r.id))) : undefined, lang: langOf(r.body), pinned: !!r.pinned, limited: r.open === false, granted: r.granted === true || undefined,
       via: r.via ? viaOf(r.via) : undefined,
       link: r.said !== undefined && r.link ? String(r.link) : undefined,                                    // the link this card is listed by, where it can carry a value
       said: said ? String(said) : undefined, sealed: r.said && seal.isSealed(r.said) && !said ? true : undefined,
@@ -456,6 +470,25 @@ const feedOrders = new Map();                                // one reading of F
 // response to a post (a reply, a like, a save, a repost, a view, a step of a walk) counts for it, a reply and a repost the
 // most; and the hashtags most referenced by new posts are shown above them. A site with little of its own counts every
 // site's. Read again when two minutes old.
+// The polls among these posts (Shervin, 8 December): a post that references @Poll. Its options are the posts it leads on to,
+// in order; a vote is a Choose link from the voter at the poll to the option, as an answer in a walk is, and stays hidden.
+// Only how many chose each option is given, and how many voted.
+async function pollsOf(ids) {
+  const pid = await born.idOf(q, 'Poll');
+  if (!pid || !ids.length) return new Map();
+  const polls = (await q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1) AND type = $2 AND user_in = $3 AND user_out IS NULL AND post_out IS NULL`, [ids, T.mention, pid])).map(r => String(r.post_in));
+  if (!polls.length) return new Map();
+  const [opts, votes, multi, voters] = await Promise.all([
+    q(`SELECT l.post_in, l.post_out AS oid, p.hashtag, ${TITLE('p.body')} AS title FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = ANY($1) AND l.type = $2 ORDER BY l.post_in, l.num NULLS LAST, l.id`, [polls, T.next]),
+    q(`SELECT post_in, post_out, count(DISTINCT user_in) AS n FROM mench.links WHERE post_in = ANY($1) AND type = $2 AND post_out IS NOT NULL GROUP BY 1, 2`, [polls, T.choose]),
+    q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1) AND type = $2 AND user_in = $3`, [polls, T.mention, T.multi]),
+    q(`SELECT post_in, count(DISTINCT user_in) AS n FROM mench.links WHERE post_in = ANY($1) AND type = $2 AND post_out IS NOT NULL GROUP BY 1`, [polls, T.choose])]);
+  const out = new Map(polls.map(id => [id, { options: [], voters: 0, multi: multi.some(m => String(m.post_in) === id) || undefined }]));
+  const tally = new Map(votes.map(v => [String(v.post_in) + ':' + v.post_out, Number(v.n)]));
+  for (const o of opts) out.get(String(o.post_in)).options.push({ hashtag: o.hashtag, title: o.title || o.hashtag, votes: tally.get(String(o.post_in) + ':' + o.oid) || 0 });
+  for (const v of voters) out.get(String(v.post_in)).voters = Number(v.n);
+  return out;
+}
 const trendMemo = new Map();
 async function trending(site, hiddenFrom) {
   const memo = trendMemo.get(site.id);
@@ -498,15 +531,16 @@ async function whyOf(cards, whys, { me, site, follows, tags }) {
   const ids = cards.map(c => c.id), need = w => cards.filter(c => whys.get(c.id) === w).map(c => c.id);
   const proofIds = need('proof'), tagIds = need('tag');
   const [likers, via] = await Promise.all([
-    proofIds.length && follows.length ? q(`SELECT coalesce(l.post_out, l.post_in) AS post, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_in
-      WHERE l.type = ANY($1) AND l.user_in = ANY($2) AND l.user_out IS NULL AND (l.post_out = ANY($3) OR l.post_in = ANY($3)) ORDER BY l.id DESC LIMIT 400`, [[T.agree, T.save], follows.slice(0, 2000), proofIds]) : [],
+    proofIds.length && follows.length ? q(`SELECT coalesce(l.post_out, l.post_in) AS post, u.handle, l.type FROM mench.links l JOIN mench.users u ON u.id = l.user_in
+      WHERE l.type = ANY($1) AND l.user_in = ANY($2) AND l.user_out IS NULL AND (l.post_out = ANY($3) OR l.post_in = ANY($3)) ORDER BY l.id DESC LIMIT 400`, [[T.agree, T.save, social.TYPE.repost || 0], follows.slice(0, 2000), proofIds]) : [],
     tagsReferenced(tagIds, tags)]);
-  const by = new Map();
-  for (const r of likers) { const k = Number(r.post), l = by.get(k) || []; if (!l.includes(r.handle)) l.push(r.handle); by.set(k, l); }
+  const by = new Map(), reposted = new Map();
+  for (const r of likers) { const k = Number(r.post), l = by.get(k) || []; if (!l.includes(r.handle)) l.push(r.handle); by.set(k, l); if (Number(r.type) === social.TYPE.repost && !reposted.has(k)) reposted.set(k, r.handle); }
   for (const c of cards) {
     const w = whys.get(c.id), h = '@' + c.author.handle, l = by.get(c.id) || [];
     c.why = w === 'follow' ? 'You follow ' + h
       : w === 'tag' && via.has(c.id) ? 'References #' + via.get(c.id) + ', which you follow'
+      : w === 'proof' && reposted.has(c.id) ? '@' + reposted.get(c.id) + ' reposted' + (l.length > 1 ? ', with ' + (l.length - 1) + ' more you follow liking it' : '')
       : w === 'proof' && l.length ? 'Liked by @' + l[0] + (l.length > 1 ? ' and ' + (l.length - 1) + ' more you follow' : '')
       : w === 'liked' ? 'You liked posts by ' + h
       : w === 'near' ? 'Followed by people you follow'
@@ -1098,14 +1132,19 @@ const api = {
       const before = /^\d{1,18}$/.test(arg('before') || '') ? arg('before') : null;
       // the posts of the people followed, and the posts that reference a hashtag followed (a reference on a line of its own
       // is a Next link, "leads on to": every link from a post to the one followed counts)
-      const rows = await q(`WITH c AS (SELECT p.id FROM mench.posts p WHERE p.creator = ANY($3)
-          UNION SELECT r.post_in FROM mench.links r WHERE r.post_out = ANY($4) AND r.post_in IS NOT NULL AND r.post_in <> r.post_out)
-        SELECT ${CARD} FROM mench.posts p JOIN c ON c.id = p.id WHERE ${ALONE} AND NOT (p.creator = ANY($5))${before ? ' AND p.id < $6' : ''} ORDER BY p.id DESC LIMIT ${PER + 1}`,
-        before ? [LIMITS, REPLIES, follows, tags, [...hiddenFrom], before] : [LIMITS, REPLIES, follows, tags, [...hiddenFrom]]);
+      // and the posts the people followed reposted, placed at the time they reposted them (Shervin, 8 December)
+      const rt = social.TYPE.repost || 0;
+      const rows = await q(`WITH c AS (SELECT p.id, p.id AS at, NULL::bigint AS by FROM mench.posts p WHERE p.creator = ANY($3)
+          UNION ALL SELECT r.post_in, r.post_in, NULL FROM mench.links r WHERE r.post_out = ANY($4) AND r.post_in IS NOT NULL AND r.post_in <> r.post_out
+          UNION ALL SELECT r.post_out, r.id, r.user_in FROM mench.links r WHERE r.type = $7 AND r.user_in = ANY($3) AND r.post_out IS NOT NULL AND r.user_out IS NULL AND r.post_in IS NULL),
+        d AS (SELECT DISTINCT ON (id) id, at, by FROM c WHERE ($6::bigint IS NULL OR at < $6) ORDER BY id, at DESC)
+        SELECT ${CARD}, d.at AS feed_at, d.by AS reposted_by FROM mench.posts p JOIN d ON d.id = p.id WHERE ${ALONE} AND NOT (p.creator = ANY($5)) ORDER BY d.at DESC LIMIT ${PER + 1}`,
+        [LIMITS, REPLIES, follows, tags, [...hiddenFrom], before, rt]);
       const cards = await present(rows.slice(0, PER)), followed = new Set(follows);
       const via = await tagsReferenced(cards.filter(c => !followed.has(c.author.id)).map(c => c.id), tags);
-      for (const c of cards) if (via.has(c.id)) c.why = 'References #' + via.get(c.id) + ', which you follow';
-      return out({ posts: cards, more: rows.length > PER ? String(rows[PER - 1].id) : null });
+      const byIds = [...new Set(rows.map(r => r.reposted_by).filter(Boolean).map(Number))], who = new Map(byIds.length ? (await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1)`, [byIds])).map(u => [Number(u.id), u.handle]) : []);
+      rows.slice(0, PER).forEach((r, i) => { const c = cards[i]; if (!c) return; if (r.reposted_by) c.why = '@' + (who.get(Number(r.reposted_by)) || '') + ' reposted'; else if (via.has(c.id)) c.why = 'References #' + via.get(c.id) + ', which you follow'; });
+      return out({ posts: cards, more: rows.length > PER ? String(rows[PER - 1].feed_at) : null });
     }
 
     // every post that may be shown, with what its score is made of. Reading them all takes a moment, so it is done
@@ -1138,7 +1177,7 @@ const api = {
           // the authors whose posts I liked, saved or walked
           q(`SELECT p.creator AS id, count(*) AS n FROM (SELECT coalesce(post_in, post_out) AS post FROM mench.links WHERE user_in = $1 AND user_out IS NULL AND type = ANY($2) ORDER BY id DESC LIMIT 2000) l JOIN mench.posts p ON p.id = l.post GROUP BY 1 ORDER BY 2 DESC LIMIT 500`, [me.id, [T.agree, T.save, T.start, T.cont]]),
           // the posts the people I follow liked or saved
-          follows.length ? q(`SELECT coalesce(post_out, post_in) AS post, count(DISTINCT user_in) AS n FROM mench.links WHERE type = ANY($1) AND user_in = ANY($2) AND user_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 3000`, [[T.agree, T.save], follows.slice(0, 2000)]) : [],
+          follows.length ? q(`SELECT coalesce(post_out, post_in) AS post, count(DISTINCT user_in) AS n FROM mench.links WHERE type = ANY($1) AND user_in = ANY($2) AND user_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 3000`, [[T.agree, T.save, social.TYPE.repost || 0], follows.slice(0, 2000)]) : [],
           // what I have seen, liked or saved already
           q(`SELECT DISTINCT coalesce(post_in, post_out) AS post FROM (SELECT post_in, post_out FROM mench.links WHERE user_in = $1 AND user_out IS NULL AND type = ANY($2) ORDER BY id DESC LIMIT 6000) l`, [me.id, [T.seen, T.start, T.cont, T.agree, T.save]]),
           // what I asked to see fewer of: those posts go, and their authors count for less
@@ -1588,6 +1627,16 @@ const api = {
         const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = ANY($2) AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.id DESC LIMIT 40`, [p.id, social.PUBLIC_REPLIES, LIMITS]);
         const cards = (await present(rows.filter(r => r.open || r.granted || admin || Number(r.creator) === mine))).slice(0, TOP);
         return { count: social.PUBLIC_REPLIES.reduce((sum, t) => sum + Number(st[t] || 0), 0), rows: cards.map(c => ({ post: c.hashtag, title: c.title || '#' + c.hashtag, by: c.author.handle, cover: c.author.cover, name: c.author.name, time: c.time })) };
+      }
+      // who reposted it, and the posts that quote it (Shervin, 8 December): both public, as sharing is
+      if (what === 'reposts' && social.TYPE.repost) {
+        const rt = social.TYPE.repost, REPLY_TYPES = [T.reply, social.TYPE.notes, social.TYPE.privateReply];
+        const who = users(await q(`SELECT u.handle, u.name, u.cover, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time FROM mench.links l JOIN mench.users u ON u.id = l.user_in
+          WHERE l.post_out = $1 AND l.type = $2 AND l.user_out IS NULL AND l.post_in IS NULL ORDER BY l.id DESC LIMIT ${TOP}`, [p.id, rt]));
+        const qrows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
+          WHERE l.post_out = $1 AND l.post_in <> l.post_out AND l.type <> ALL($2) AND p.creator <> $4 ORDER BY l.id DESC LIMIT 40`, [p.id, REPLY_TYPES, LIMITS, p.creator]);
+        const quotes = (await present(qrows.filter(r => r.open || r.granted || admin || Number(r.creator) === mine))).slice(0, TOP);
+        return { count: Number(st[rt] || 0) + quotes.length, rows: [...who, ...quotes.map(c => ({ post: c.hashtag, title: c.title || '#' + c.hashtag, by: c.author.handle, cover: c.author.cover, name: c.author.name, time: c.time }))] };
       }
       const types = what === 'likes' ? [T.agree] : what === 'saves' ? [T.save] : what === 'views' ? [T.start, T.cont, T.seen] : null;
       if (!types) return null;
@@ -2803,7 +2852,7 @@ async function start() {
     await registry.unlist(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not cleared: ' + e.message));
     await registry.order(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] the versions were not put in order: ' + e.message));
     // the types of link the presses of the thirty ideas write (Shervin, 8 December), found by the handles they were born with
-    social.extend(Object.fromEntries(await Promise.all(Object.entries({ fewer: 'ShowFewer' }).map(async ([verb, h]) => [verb, await born.idOf(q, h).catch(() => 0)]))));
+    social.extend(Object.fromEntries(await Promise.all(Object.entries({ fewer: 'ShowFewer', repost: 'Reposted' }).map(async ([verb, h]) => [verb, await born.idOf(q, h).catch(() => 0)]))));
     pms.resume().catch(e => console.error('[pms] imports were not taken up again: ' + e.message));      // an import a restart cut short goes on; not awaited: the site opens meanwhile
     if (process.env.IMPORT_MEMBERS) await importMembers().catch(e => console.error('[import] ' + e.message));
     trimImportedNames().catch(e => console.error('[monday] ' + quiet(e)));
@@ -2996,7 +3045,10 @@ http.createServer(async (req, res) => {
             }
             if (!mayPost(me.id)) return json(res, 429, { ok: false, error: 'That is a lot of posts in one hour. Try again a little later' });
             await social.guard(me, body.text);                                       // nobody replies to, or references, the posts of someone who blocked them
-            const done = await pub.publish(pool, q, { site, me, text: body.text, hashtag: body.hashtag, edit });
+            const thread = Array.isArray(body.thread) ? body.thread.slice(0, 30).map(String) : undefined;
+            const options = Array.isArray(body.options) ? body.options.slice(0, 12).map(String) : undefined;
+            if (thread) for (const t of thread) await social.guard(me, t);
+            const done = await pub.publish(pool, q, { site, me, text: body.text, hashtag: body.hashtag, edit, thread, options, multi: !!body.multi });
             beat.at = 0;                                                             // the server's own write: read the pulse again for the very next answer
             console.log('[post] member ' + me.id + ' ' + (edit ? 'changed' : 'published') + ' #' + done.hashtag + ' in ' + done.chains + ' chains');
             if (!edit) { try { done.asks = await ai.wake(site, me, done); } catch (e) { console.error('[ai] ' + quiet(e)); } }      // an AI app the author is connected to, referenced in the post, answers it; the reader does not wait

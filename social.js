@@ -151,9 +151,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
   // Which of these posts this member has liked and saved, so the page can show the buttons pressed.
   async function mine(me, ids) {
     const list = [...new Set((ids || []).filter(x => /^\d{1,18}$/.test(String(x))).map(String))].slice(0, 300);
-    if (!me || !list.length) return { liked: [], saved: [] };
-    const rows = await q(`SELECT type, coalesce(post_in, post_out) AS post FROM mench.links WHERE user_in = $1 AND user_out IS NULL AND type = ANY($2) AND (post_out = ANY($3) OR post_in = ANY($3))`, [me.id, [TYPE.like, TYPE.save], list]);
-    return { liked: rows.filter(r => N(r.type) === TYPE.like).map(r => N(r.post)), saved: rows.filter(r => N(r.type) === TYPE.save).map(r => N(r.post)) };
+    if (!me || !list.length) return { liked: [], saved: [], reposted: [], picked: {} };
+    const rows = await q(`SELECT type, coalesce(post_in, post_out) AS post FROM mench.links WHERE user_in = $1 AND user_out IS NULL AND type = ANY($2) AND (post_out = ANY($3) OR post_in = ANY($3))`, [me.id, [TYPE.like, TYPE.save, TYPE.repost || 0], list]);
+    // the options this member chose in the polls among them (a Choose link, 7712, from the member at the poll)
+    const picks = await q(`SELECT l.post_in, p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = 7712 AND l.user_in = $1 AND l.post_in = ANY($2)`, [me.id, list]);
+    const picked = {}; for (const r of picks) (picked[r.post_in] = picked[r.post_in] || []).push(r.hashtag);
+    return { liked: rows.filter(r => N(r.type) === TYPE.like).map(r => N(r.post)), saved: rows.filter(r => N(r.type) === TYPE.save).map(r => N(r.post)), reposted: rows.filter(r => N(r.type) === TYPE.repost).map(r => N(r.post)), picked };
   }
   // How many follow a user and how many it follows (the Follow type alone), and what this reader has pressed on them.
   async function around(me, userId) {

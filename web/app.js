@@ -1094,7 +1094,7 @@
   }
 
   const dueLine = () => new RegExp('^@(' + H('DueDate') + '|' + H('StartAfter') + ')(\\s|$)', 'i');      // the two dates of a task: its window shows them as fields
-  function rich(text, known, files, minimal) {              // known: the references the ledger resolved; without it every name is linked. files: the post's photos and videos
+  function rich(text, known, files, minimal, drop) {              // known: the references the ledger resolved; without it every name is linked. files: the post's photos and videos
     const real = known ? new Set(known) : null, byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [];
     let group = [];
     const flush = () => { if (group.length) { out.push(mediaBlock(group)); group = []; } };
@@ -1103,6 +1103,7 @@
       if (f && f.handle && !placed.has(f.handle)) { placed.add(f.handle); group.push(minimal === 'chat' ? { ...f, handle: '' } : f); continue; }      // in a chat a photo is shown without the user that stands for it
       if (MEDIA.test(t)) { group.push({ url: t, kind: isVideo(t) ? 'video' : 'photo', handle: '', says: '' }); continue; }
       if (!t && group.length) continue;                      // a blank line between two of them keeps them together
+      if (drop && drop.has(t.toLowerCase())) continue;     // shown otherwise: a quoted post beneath the words, a poll's options as the poll
       // a home page leaves out every line that is only references, with no words of its own around them (Shervin, 8 December)
       if (minimal === 'home') { if (/^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t)) continue; if (!t && (!out.length || /^<p>\s*<\/p>$/.test(out[out.length - 1]))) continue; }
       else if (minimal === 'chat' ? /^;@[A-Za-z0-9_]+$/.test(t) : minimal && (/^([+\-!?:;.,|=_~^*][@#][A-Za-z0-9]|[@#][A-Za-z0-9._]+$)/.test(t) || (minimal === 'task' && (dueLine().test(t) || /^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t))))) continue;      // a chat leaves out only the lines that say who it is for; a task, the lines its fields show
@@ -1118,15 +1119,35 @@
     return { html: out.join(''), media: (files || []).filter(f => !placed.has(f.handle)) };      // media: the photos and videos it did not place
   }
   const via = v => v && v.name ? '<span class="via">' + (v.mark ? '<code>' + esc(v.mark) + '</code>' : '') + esc(v.name) + '</span>' : '';
+  // The lines of a post shown otherwise than as text: the posts it quotes, and a poll's options and marks
+  const dropOf = p => { const d = new Set((p.quoting || []).map(x => '#' + x.hashtag.toLowerCase()));
+    if (p.poll) { for (const o of p.poll.options) d.add('#' + o.hashtag.toLowerCase()); for (const h of [H('Poll'), 'SingleChoice', 'MultipleChoice']) if (h) d.add('@' + h.toLowerCase()); }
+    return d.size ? d : null; };
+  // A quoted post, beneath the words that quote it (Shervin, 8 December)
+  const quotesOf = p => (p.quoting || []).map(x => '<a class="qpost" href="/' + esc(x.hashtag) + '"><span class="qwho">' + avatar(x.author, 's') + '<b>' + esc(x.author.name || x.author.handle) + '</b><span>@' + esc(x.author.handle) + '</span></span><span class="qt">' + esc(x.title) + '</span></a>').join('');
+  // A poll (Shervin, 8 December): its options, voted on where it is read. How many chose each is shown once the reader
+  // has voted, and to its author; a vote can be changed by pressing another option.
+  const pollOf = p => { const P = p.poll; if (!P) return '';
+    const own = !!ME && !!p.author && ME.id === p.author.id;
+    return '<div class="poll' + (own ? ' shown' : '') + '" data-poll="' + esc(p.hashtag) + '" data-pid="' + p.id + '"' + (P.multi ? ' data-multi="1"' : '') + ' data-voters="' + (P.voters || 0) + '" data-was="[]">'
+      + '<p class="pq">' + pic('Poll', 'square-poll-horizontal') + '<span>' + (P.multi ? 'Choose any that apply' : 'Choose one') + '</span></p>'
+      + P.options.map(o => '<button type="button" class="pch" data-pick="' + esc(o.hashtag) + '" data-votes="' + (o.votes || 0) + '" aria-pressed="false"><span class="pbar"></span><span class="pt">' + esc(o.title) + '</span><b class="pp"></b></button>').join('')
+      + '<div class="pfoot"><span class="pvoters"></span>' + (P.multi ? '<button type="button" class="btn small" data-pvote hidden>Vote</button>' : '') + '</div></div>'; };
+  function pollPaint(el) {
+    const opts = [...el.querySelectorAll('[data-pick]')], voters = Number(el.dataset.voters) || 0, total = opts.reduce((a, b) => a + (Number(b.dataset.votes) || 0), 0), shown = el.classList.contains('shown');
+    for (const b of opts) { const v = Number(b.dataset.votes) || 0, pct = total ? Math.round(v * 100 / total) : 0;
+      b.querySelector('.pbar').style.width = shown ? pct + '%' : '0'; b.querySelector('.pp').textContent = shown ? pct + '%' : ''; b.title = shown ? v + (v === 1 ? ' vote' : ' votes') : ''; }
+    el.querySelector('.pvoters').textContent = voters + (voters === 1 ? ' person voted' : ' people voted') + (shown || !ME ? '' : ' · vote to see the results');
+  }
   function card(p, bare, menu) {                          // bare: without the row of counts under it, as on a home page; menu: which of the ledger's dropdowns it carries
-    const body = rich(p.text.length > 420 ? p.text.slice(0, 420) + '…' : p.text, p.known, p.files);
+    const body = rich(p.text.length > 420 ? p.text.slice(0, 420) + '…' : p.text, p.known, p.files, undefined, dropOf(p));
     return '<article class="post" data-go="/' + esc(p.hashtag) + '">' + '<a href="/@' + esc(p.author.handle) + '" aria-label="' + esc(p.author.name) + '">' + avatar(p.author) + '</a><div>'
       + (bare === true || p.locked ? '' : dd(typeof menu === 'string' ? menu : 'post', { post: p.hashtag, mine: !!ME && ME.id === p.author.id, ...(p.link && p.of ? { user: p.of, own: !!ME && ME.handle === p.of, link: p.link, on: true } : {}) }))
       + (p.via ? '<div class="ctx">' + via(p.via) + '</div>' : '')
       + (p.why ? '<div class="ctx why">' + pic('WhyThisPost', 'circle-question') + '<span>' + esc(p.why) + '</span>' + (p.fewer ? '<button type="button" class="linkish" data-fewer="' + esc(p.hashtag) + '">' + esc(W('ShowFewer')) + '</button>' : '') + '</div>' : '')
       + (p.sealed ? '<div class="val dim">' + icon('lock') + ' Sealed</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the user
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p) + (p.pinned ? ' · Pinned' : '') + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div>'
-      + '<div class="text"><p class="t">' + (p.locked || p.secret ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + (p.closed ? '<p class="dim">Sealed: only its author and the people it names can read it.</p>' : body.html) + '</div>' + mediaOf(p, body.media)
+      + '<div class="text"><p class="t">' + (p.locked || p.secret ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + (p.closed ? '<p class="dim">Sealed: only its author and the people it names can read it.</p>' : body.html) + '</div>' + mediaOf(p, body.media) + pollOf(p) + quotesOf(p)
       // what it leads on to, by title: an AI's answer shows the ideas it was divided into, each a post of its own
       + (p.leads && p.leads.length ? '<ol class="leads">' + p.leads.map(x => '<li><a class="tag" href="/' + esc(x.hashtag) + '">' + esc(x.title) + '</a></li>').join('') + '</ol>' : '')
       + (bare === true || p.locked ? '' : actsOf(p))
@@ -1191,6 +1212,8 @@
   const seqOf = p => p.starts && p.counts.next ? '<span class="actg seqg">' + seqBtn(p.hashtag, p.counts.next, p.shape) + '</span>' : '<span class="actg seqg" aria-hidden="true"></span>';
   const actsOf = (p, keep) => '<div class="acts" data-pid="' + p.id + '">' + seqOf(p)
     + '<span class="actg"><button type="button" class="actb" data-reply-to="' + esc(p.hashtag) + '" aria-label="' + esc(W('PublicReply')) + '" title="' + esc(W('PublicReply')) + '">' + icon('comment') + '</button>' + countOf(p, 'replies', p.counts.replies, W('PublicReply'), '?links=' + encodeURIComponent(H('Quoted')) + '#links') + '</span>'
+    + (W('Reposted') ? '<span class="actg"><button type="button" class="actb repost" data-repost="' + esc(p.hashtag) + '" data-quotes="' + ((p.counts.quotes) || 0) + '" aria-pressed="false" aria-haspopup="menu" aria-expanded="false" aria-label="' + esc(W('Reposted') + ' / ' + W('QuotePost')) + '" title="' + esc(W('Reposted') + ' / ' + W('QuotePost')) + '">' + pic('Reposted', 'retweet') + '</button>'
+      + countOf(p, 'reposts', (p.counts.reposts || 0) + (p.counts.quotes || 0), W('Reposted'), '') + '</span>' : '')
     + '<span class="actg">' + pressBtn('like', false, 'heart', null, W('VoteUp'), 'data-post="' + esc(p.hashtag) + '"') + countOf(p, 'likes', p.counts.likes, W('VoteUp'), seesViews(p) ? '?links=' + encodeURIComponent(H('Views')) + '#links' : '') + '</span>'
     + '<span class="actg"><span class="acti">' + icon('chart-bar') + '</span>' + countOf(p, 'views', p.counts.views, W('Views'), seesViews(p) ? '?links=' + encodeURIComponent(H('Views')) + '#links' : '') + '</span>'
     + '<span class="actg">' + pressBtn('save', false, 'bookmark', null, W('Save'), 'data-post="' + esc(p.hashtag) + '"') + countOf(p, 'saves', p.counts.saves, W('Save'), seesViews(p) ? '?links=' + encodeURIComponent(H('Views')) + '#links' : '') + '</span>'
@@ -1207,16 +1230,23 @@
   }
   // Once a page is drawn, a signed-in member's own likes and saves are marked on it.
   async function decorate() {
+    for (const el of document.querySelectorAll('#main .poll[data-pid]:not([data-painted])')) { el.setAttribute('data-painted', ''); pollPaint(el); }
     if (!ME) return;
-    const rows = [...document.querySelectorAll('#main .acts[data-pid]:not([data-seen])')];
-    if (!rows.length) return;
+    const rows = [...document.querySelectorAll('#main .acts[data-pid]:not([data-seen])')], polls = [...document.querySelectorAll('#main .poll[data-pid]:not([data-seen])')];
+    for (const el of polls) { el.setAttribute('data-seen', ''); pollPaint(el); }
+    if (!rows.length && !polls.length) return;
     for (const r of rows) r.setAttribute('data-seen', '');
-    const mine = await ask('/api/mine?ids=' + [...new Set(rows.map(r => r.dataset.pid))].join(','));
+    const mine = await ask('/api/mine?ids=' + [...new Set([...rows, ...polls].map(r => r.dataset.pid))].join(','));
     if (!mine) return;
     for (const r of rows) for (const [verb, list] of [['like', mine.liked], ['save', mine.saved]]) {
       const b = r.querySelector('[data-act="' + verb + '"]');
       if (b && list.includes(Number(r.dataset.pid))) setPressed(b, true);
     }
+    for (const r of rows) { const b = r.querySelector('[data-repost]'); if (b && (mine.reposted || []).includes(Number(r.dataset.pid))) b.setAttribute('aria-pressed', 'true'); }
+    for (const el of polls) { const picks = (mine.picked || {})[el.dataset.pid] || []; if (!picks.length) continue;
+      el.dataset.was = JSON.stringify(picks); el.classList.add('shown');
+      for (const b of el.querySelectorAll('[data-pick]')) b.setAttribute('aria-pressed', String(picks.includes(b.dataset.pick)));
+      pollPaint(el); }
   }
   // Taking something back is asked first, in a sheet at the foot of the window: the question, a button that does it, and
   // a way out. Answers true only for the button; Escape, the backdrop and Cancel all mean no.
@@ -1231,6 +1261,63 @@
     });
   }
   const UNDO = { follow: 'Unfollow', subscribe: 'Unsubscribe' };      // what stopping each is called
+  // Repost and quote (Shervin, 8 December): one button, two choices. Reposting shares the post with the people who follow
+  // the member; quoting opens a new post that references it on a line of its own, beneath the member's words.
+  let rpMenu = null;
+  const rpClose = () => { if (rpMenu) { rpMenu.menu.remove(); rpMenu.btn.setAttribute('aria-expanded', 'false'); rpMenu = null; } };
+  document.addEventListener('click', async e => {
+    const btn = e.target.closest('[data-repost]'), item = e.target.closest('.rpmenu [data-rp]');
+    if (item && rpMenu) {
+      e.preventDefault(); e.stopPropagation();
+      const b = rpMenu.btn, tag = b.dataset.repost, does = item.dataset.rp; rpClose();
+      if (!ME) return go(loginFor());
+      if (does === 'quote') return composer({ text: '\n#' + tag, atStart: true });
+      const was = b.getAttribute('aria-pressed') === 'true';
+      if (was && !(await sure('Undo your repost of #' + tag + '?', 'Undo repost', 'It leaves the Following of the people who follow you. You can repost it again at any time.'))) return;
+      const r = await post('/api/act', { verb: 'repost', post: tag, on: !was }).catch(() => null);
+      if (!r || !r.ok) return toast((r && r.error) || 'That did not reach the server. Try again');
+      b.setAttribute('aria-pressed', String(r.on));
+      const n = b.parentElement && b.parentElement.querySelector('[data-n="reposts"]'); if (n) n.textContent = num(r.count + (Number(b.dataset.quotes) || 0));
+      return toast(r.on ? 'Reposted to the people who follow you' : 'Repost undone');
+    }
+    if (!btn) { if (rpMenu && !e.target.closest('.rpmenu')) rpClose(); return; }
+    e.preventDefault(); e.stopPropagation();
+    if (rpMenu && rpMenu.btn === btn) return rpClose();
+    rpClose();
+    const on = btn.getAttribute('aria-pressed') === 'true', menu = document.createElement('div');
+    menu.className = 'ddmenu rpmenu'; menu.setAttribute('role', 'menu');
+    menu.innerHTML = '<button type="button" role="menuitem" data-rp="repost">' + pic('Reposted', 'retweet') + '<span>' + (on ? 'Undo repost' : esc(W('Reposted'))) + '</span></button>'
+      + '<button type="button" role="menuitem" data-rp="quote">' + pic('QuotePost', 'quote-left') + '<span>' + esc(W('QuotePost')) + '</span></button>';
+    document.body.appendChild(menu);
+    const r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+    menu.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+    menu.style.top = (r.bottom + h + 8 > innerHeight && r.top - h - 6 > 0 ? r.top - h - 6 : r.bottom + 6) + 'px';
+    btn.setAttribute('aria-expanded', 'true'); rpMenu = { btn, menu };
+    menu.querySelector('button').focus({ preventScroll: true });
+  }, true);
+  document.addEventListener('keydown', e => { if (rpMenu && e.key === 'Escape') { const b = rpMenu.btn; rpClose(); b.focus(); } });
+  window.addEventListener('scroll', () => rpClose(), { passive: true });
+  // Voting in a poll: a step through the poll with the options picked, as an answer in a walk is written
+  document.addEventListener('click', async e => {
+    const opt = e.target.closest('.poll [data-pick]'), vote = e.target.closest('.poll [data-pvote]');
+    if (!opt && !vote) return;
+    e.preventDefault(); e.stopPropagation();
+    if (!ME) return go(loginFor());
+    const el = (opt || vote).closest('.poll'), multi = el.dataset.multi === '1', was = JSON.parse(el.dataset.was || '[]');
+    if (opt && multi) { opt.setAttribute('aria-pressed', String(opt.getAttribute('aria-pressed') !== 'true')); const v = el.querySelector('[data-pvote]'); if (v) v.hidden = false; return; }
+    const picks = multi ? [...el.querySelectorAll('[data-pick][aria-pressed="true"]')].map(b => b.dataset.pick) : [opt.dataset.pick];
+    if (!multi && was.length === 1 && was[0] === picks[0]) return;
+    if (!picks.length) return toast('Pick at least one');
+    el.classList.add('busy');
+    const r = await post('/api/step', { root: el.dataset.poll, post: el.dataset.poll, picks }).catch(() => null);
+    el.classList.remove('busy');
+    if (!r || !r.ok) return toast((r && r.error) || 'That vote did not reach the server. Try again');
+    for (const b of el.querySelectorAll('[data-pick]')) { const t = b.dataset.pick, v = Number(b.dataset.votes) || 0; b.dataset.votes = v + (picks.includes(t) ? 1 : 0) - (was.includes(t) ? 1 : 0); b.setAttribute('aria-pressed', String(picks.includes(t))); }
+    if (!was.length) el.dataset.voters = (Number(el.dataset.voters) || 0) + 1;
+    el.dataset.was = JSON.stringify(picks); el.classList.add('shown');
+    const v = el.querySelector('[data-pvote]'); if (v) v.hidden = true;
+    pollPaint(el);
+  }, true);
   // Following a #hashtag as one follows a person (Shervin, 8 December): the posts that reference it come into Following
   document.addEventListener('click', async e => {
     const f = e.target.closest('[data-fewer]'), u = e.target.closest('[data-unfewer]');
@@ -2045,6 +2132,24 @@
   const statShape = s => JSON.stringify([s.app, s.total, s.every, (s.sections || []).map(x => [x.id, x.name, x.cover, x.about, x.is, x.kinds, (x.items || []).map(i => [i.id, i.name, i.cover, i.about, i.list, i.rows.map(r => [r.id, r.name, r.cover, r.about])])]),
     s.kinds.map(k => [k.name, k.cover, k.about, k.types.map(x => [x.id, x.name, x.mark, x.group, x.icon, x.about])])]);
   let statsDrawn = '';
+  // The Apps page's search: every word typed must be in an app's name, handle or description. A heading whose apps are
+  // all hidden goes with them; Enter opens the first app left, Escape empties the box.
+  let appsQuery = '';
+  function appsFilter() {
+    const box = $('appq'); if (!box) return;
+    appsQuery = box.value; const words = appsQuery.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    let any = 0;
+    for (const a of document.querySelectorAll('#main .shelf [data-appq]')) { const hit = words.every(w => a.dataset.appq.includes(w)); a.hidden = !hit; if (hit) any++; }
+    for (const sh of document.querySelectorAll('#main .shelf')) { const vis = !!sh.querySelector('[data-appq]:not([hidden])'); sh.hidden = !vis;
+      let h = sh.previousElementSibling; while (h && (h.matches('.sec') || h.matches('.hint'))) { h.hidden = !vis; h = h.previousElementSibling; } }
+    const none = $('appnone'); if (none) none.hidden = any > 0;
+  }
+  document.addEventListener('input', e => { if (e.target.id === 'appq') appsFilter(); });
+  document.addEventListener('keydown', e => {
+    if (e.target.id !== 'appq') return;
+    if (e.key === 'Enter') { const first = document.querySelector('#main .shelf a[data-appq]:not([hidden])'); if (first) { e.preventDefault(); first.click(); } }
+    else if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.target.value = ''; appsFilter(); }
+  });
   const appHead = (handle, extra = '') => '<div class="head"><h1><span class="apn">' + pic(handle) + esc(W(handle)) + '</span>' + extra + '</h1></div>';     // an app's own name and icon over its page
   const statsPage = s => { statsDrawn = statShape(s); document.title = (s.app ? s.app.name : W('stats')) + ' | ' + SITE.name;
     return '<div class="head"><h1><span class="apn">' + (s.app ? coverIcon(s.app.cover) + esc(s.app.name) : esc(W('stats'))) + '</span><a class="btn line small" href="' + urlOf('ledger') + '">' + esc(W('chainhash')) + '</a></h1></div>' + statsHtml(s); };
@@ -2748,7 +2853,7 @@
   });
 
   /* ---------- writing a post ---------- */
-  const BLANK = () => ({ text: '', hashtag: '', edit: null, tag: '' });
+  const BLANK = () => ({ text: '', hashtag: '', edit: null, tag: '', thread: [], poll: null });
   let draft = BLANK();                                      // kept while you move around the site, so a half-written post is not lost
   const TRIGGER = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9._]{0,40})$/;
   const sg = { open: false, items: [], at: 0, from: 0, seq: 0, timer: 0 };
@@ -3038,6 +3143,7 @@
       + (draft.reply ? '<p class="reto">' + icon('comment') + ' ' + esc(W('PublicReply')) + ' <a class="tag" href="/' + esc(draft.reply) + '">' + esc(draft.reply) + '</a></p>' : '')
       + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="' + (draft.reply ? esc(W('PublicReply')) : 'What do you want to share?') + '" aria-label="Post text" aria-autocomplete="list" aria-controls="sug">' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="Suggestions" hidden></ul></div>'
       + (draft.edit ? tagLine() : '')
+      + '<div class="pollin" id="pollin">' + pollIn() + '</div><div class="thr" id="thr">' + threadIn() + '</div>'
       + '<div class="upbar" id="upbar" role="status" aria-live="polite" hidden></div><div class="uppre" id="uppre"></div>'
       + '<div class="plan" id="plan" aria-live="polite"></div><p class="err" data-msg role="alert"></p>'
       + '<div class="row">'
@@ -3046,12 +3152,56 @@
         + '<input type="file" id="upfile" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden>' : '')
       + '<button type="button" class="ins emob" data-emoji aria-expanded="false" aria-controls="emo" aria-label="Emoji" title="Emoji">' + icon('face-smile') + '</button>'
       + privBtn('data-private', privOn(draft.text))      // private: a ;@ line for the writer, so the post is sealed and only they (and whoever else it names with ;@) read it
+      // a poll and a thread (Shervin, 8 December): only for a new post, not a reply or an edit
+      + (draft.edit || draft.reply ? '' : '<button type="button" class="ins" data-pollbtn aria-pressed="' + !!draft.poll + '" aria-label="' + esc(W('Poll')) + '" title="' + esc(W('Poll')) + '">' + pic('Poll', 'square-poll-horizontal') + '</button>'
+        + '<button type="button" class="ins" data-addpost aria-label="' + esc(W('AddToThread')) + '" title="' + esc(W('AddToThread')) + '">' + pic('AddToThread', 'plus') + '</button>')
       + '<button type="button" class="ins more" data-guide aria-expanded="false" aria-controls="guide" aria-label="All references: users, posts and the marks that link them" title="All references: @ users, # posts and the marks that link them">' + icon('ellipsis-h') + '</button><span class="count" id="count"></span>'
       + '<button class="btn" id="pub">' + (draft.edit ? 'Save' : draft.reply ? esc(W('PublicReply')) : 'Publish') + '</button></div>'
       // a new post is named when it is done: the hashtag and the posts that may say the same come up under this row at the first press of Publish
       + (draft.edit ? '' : '<div class="naming" id="naming" hidden>' + tagLine() + '<div class="similar" id="similar"></div></div>')
       + '<div class="emo" id="emo" hidden></div></div></div><div class="guide" id="guide" hidden></div></form>';
   }
+  // The posts that follow the first in a thread: each a box of its own, numbered, removable
+  const threadIn = () => (draft.thread || []).map((t, i) => '<div class="tnext"><span class="tnum">' + (i + 2) + '/' + ((draft.thread || []).length + 1) + '</span>'
+    + '<textarea data-tnext="' + i + '" rows="3" maxlength="20000" placeholder="Post ' + (i + 2) + ' of the thread" aria-label="Post ' + (i + 2) + ' of the thread">' + esc(t) + '</textarea>'
+    + '<button type="button" class="ins" data-tdrop="' + i + '" aria-label="Remove post ' + (i + 2) + '" title="Remove this post">' + icon('times') + '</button></div>').join('');
+  // A poll's options, under the question: two to ten, one answer or several
+  const pollIn = () => !draft.poll ? '' : '<fieldset class="pollset"><legend>' + pic('Poll', 'square-poll-horizontal') + ' ' + esc(W('Poll')) + '</legend>'
+    + draft.poll.options.map((o, i) => '<div class="popt"><input data-popt="' + i + '" maxlength="120" value="' + esc(o) + '" placeholder="Option ' + (i + 1) + '" aria-label="Option ' + (i + 1) + '">'
+      + (draft.poll.options.length > 2 ? '<button type="button" class="ins" data-pdrop="' + i + '" aria-label="Remove option ' + (i + 1) + '">' + icon('times') + '</button>' : '') + '</div>').join('')
+    + '<div class="pollrow">' + (draft.poll.options.length < 10 ? '<button type="button" class="linkish" data-padd>' + icon('plus') + ' Add an option</button>' : '<span></span>')
+    + '<label class="pmulti"><input type="checkbox" data-pmulti' + (draft.poll.multi ? ' checked' : '') + '> More than one answer</label>'
+    + '<button type="button" class="linkish" data-poff>Remove the poll</button></div></fieldset>';
+  const redrawIns = () => { const a = $('thr'), b = $('pollin'), pb = document.querySelector('[data-pollbtn]'); if (a) a.innerHTML = threadIn(); if (b) b.innerHTML = pollIn(); if (pb) pb.setAttribute('aria-pressed', String(!!draft.poll)); };
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.dataset && t.dataset.tnext !== undefined) draft.thread[Number(t.dataset.tnext)] = t.value;
+    else if (t.dataset && t.dataset.popt !== undefined && draft.poll) draft.poll.options[Number(t.dataset.popt)] = t.value;
+    else if (t.dataset && t.dataset.pmulti !== undefined && draft.poll) draft.poll.multi = t.checked;
+  });
+  document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.pmulti !== undefined && draft.poll) draft.poll.multi = e.target.checked; });
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-addpost], [data-tdrop], [data-pollbtn], [data-padd], [data-pdrop], [data-poff]');
+    if (!b || !b.closest('[data-write]')) return;
+    e.preventDefault();
+    if (b.matches('[data-addpost]')) {
+      if (draft.poll) return toast('A poll is a post of its own: remove the poll to write a thread');
+      if ((draft.thread || []).length >= 24) return toast('A thread is 25 posts at most');
+      draft.thread = [...(draft.thread || []), '']; redrawIns();
+      const boxes = document.querySelectorAll('[data-tnext]'); if (boxes.length) boxes[boxes.length - 1].focus();
+    } else if (b.matches('[data-tdrop]')) {
+      const i = Number(b.dataset.tdrop);
+      if ((draft.thread[i] || '').trim() && !(await sure('Remove post ' + (i + 2) + ' of the thread?', 'Remove', 'What you wrote in it goes.'))) return;
+      draft.thread.splice(i, 1); redrawIns();
+    } else if (b.matches('[data-pollbtn]')) {
+      if (draft.poll) { if (draft.poll.options.some(o => o.trim()) && !(await sure('Remove the poll?', 'Remove', 'Its options go.'))) return; draft.poll = null; }
+      else if ((draft.thread || []).length) return toast('A poll is a post of its own: remove the other posts of the thread to add one');
+      else draft.poll = { options: ['', ''], multi: false };
+      redrawIns(); const first = document.querySelector('[data-popt]'); if (first) first.focus();
+    } else if (b.matches('[data-padd]') && draft.poll) { draft.poll.options.push(''); redrawIns(); const all = document.querySelectorAll('[data-popt]'); all[all.length - 1].focus(); }
+    else if (b.matches('[data-pdrop]') && draft.poll) { draft.poll.options.splice(Number(b.dataset.pdrop), 1); redrawIns(); }
+    else if (b.matches('[data-poff]') && draft.poll) { if (draft.poll.options.some(o => o.trim()) && !(await sure('Remove the poll?', 'Remove', 'Its options go.'))) return; draft.poll = null; redrawIns(); }
+  });
   const tagLine = () => '<label class="tagin"><span>#</span><input id="tag" name="hashtag" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Hashtag" value="' + esc(draft.hashtag) + '" placeholder="chosen from your first line"></label><p class="tagsay" id="tagsay" role="status" aria-live="polite"></p>';
   const pubWord = () => draft.edit ? 'Save' : draft.reply ? W('PublicReply') : 'Publish';
   // the hashtag in the box, checked against every hashtag on the ledger while it is typed
@@ -3110,7 +3260,7 @@
     d.setAttribute('aria-label', title);
     d.innerHTML = '<div class="wrhead"><h2>' + (draft.reply ? icon('comment') : pic(draft.edit ? 'IdeaEditor' : 'NewIdea', 'feather')) + '<span>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="Close">' + icon('times') + '</button></div>' + composeForm();
     if (!d.open) d.showModal();
-    const ta = $('ta'); grow(ta); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); plan();
+    const ta = $('ta'); grow(ta); ta.focus(); const at = o.atStart ? 0 : ta.value.length; ta.setSelectionRange(at, at); plan();
   }
   document.addEventListener('click', e => {
     const r = e.target.closest('[data-reply-to]'), nu = e.target.closest('[data-newuser]');
@@ -3194,9 +3344,25 @@
     box.hidden = false; btn.setAttribute('aria-expanded', 'true');
     if (!EMO.data) { box.innerHTML = '<p class="dim">Loading…</p>'; try { EMO.data = await (await fetch('/emoji.json')).json(); } catch (e) { box.innerHTML = '<p class="warn">The emojis did not load. Try again</p>'; return; } }
     box.innerHTML = '<input class="field" id="emoq" type="search" placeholder="Search emojis" aria-label="Search emojis" autocomplete="off">'
-      + '<div class="emotabs" role="tablist" aria-label="Groups">' + EMO.data.map((g, i) => '<button type="button" role="tab" data-emog="' + i + '" title="' + esc(g.g) + '" aria-label="' + esc(g.g) + '">' + g.e[0][0] + '</button>').join('') + '</div>'
+      + '<div class="emotabs" id="emotabs" role="tablist" aria-label="Groups"></div>'
       + '<div class="emolist" id="emolist" tabindex="-1"></div>';
-    emojiList(''); $('emoq').focus();
+    emojiList(''); emoTabs(EMO.recent.length ? 'r' : '0'); $('emoq').focus();
+    $('emolist').addEventListener('scroll', emoFollow, { passive: true });
+  }
+  // The groups are named by icons, not by an emoji, so a group is never taken for an emoji to insert (Shervin, 8 December):
+  // the one in view is drawn solid and dark, the others thin and grey.
+  const EMO_ICON = { 'Smileys & Emotion': 'face-smile', 'People & Body': 'hand', 'Animals & Nature': 'paw', 'Food & Drink': 'burger', 'Travel & Places': 'plane', 'Activities': 'futbol', 'Objects': 'lightbulb', 'Symbols': 'heart', 'Flags': 'flag' };
+  function emoTabs(on) {
+    const bar = $('emotabs'); if (!bar || !EMO.data) return;
+    const tabs = [...(EMO.recent.length ? [['r', 'Recently used', 'clock']] : []), ...EMO.data.map((g, i) => [String(i), g.g, EMO_ICON[g.g] || 'face-smile'])];
+    bar.dataset.on = on;
+    bar.innerHTML = tabs.map(([k, name, ic]) => '<button type="button" role="tab" data-emog="' + k + '" aria-selected="' + (k === on) + '" title="' + esc(name) + '" aria-label="' + esc(name) + '">' + icon(ic + (k === on ? '-on' : '')) + '</button>').join('');
+  }
+  function emoFollow() {
+    const list = $('emolist'), bar = $('emotabs'); if (!list || !bar || ($('emoq') && $('emoq').value)) return;
+    let on = EMO.recent.length ? 'r' : '0';
+    for (const h of list.querySelectorAll('h4[id^="emog"]')) if (h.offsetTop - list.offsetTop <= list.scrollTop + 8) on = h.id.slice(4); else break;
+    if (bar.dataset.on !== on) emoTabs(on);
   }
   const emoBtn = e => '<button type="button" data-e="' + esc(e[0]) + '" title="' + esc(e[1]) + '" aria-label="' + esc(e[1]) + '">' + e[0] + '</button>';
   function emojiList(query) {
@@ -3209,13 +3375,13 @@
     }
     const byChar = new Map(); for (const g of EMO.data) for (const e of g.e) byChar.set(e[0], e);
     const recent = EMO.recent.map(c => byChar.get(c)).filter(Boolean);
-    list.innerHTML = (recent.length ? '<h4>Recently used</h4><div class="emogrid">' + recent.map(emoBtn).join('') + '</div>' : '')
+    list.innerHTML = (recent.length ? '<h4 id="emogr">Recently used</h4><div class="emogrid">' + recent.map(emoBtn).join('') + '</div>' : '')
       + EMO.data.map((g, i) => '<h4 id="emog' + i + '">' + esc(g.g) + '</h4><div class="emogrid">' + g.e.map(emoBtn).join('') + '</div>').join('');
   }
   document.addEventListener('click', e => {
     const open = e.target.closest('[data-emoji]'), pick = e.target.closest('#emo [data-e]'), tab = e.target.closest('[data-emog]');
     if (open) { e.preventDefault(); return emojiOpen(open); }
-    if (tab) { e.preventDefault(); if ($('emoq').value) { $('emoq').value = ''; emojiList(''); } const h = $('emog' + tab.dataset.emog); if (h) $('emolist').scrollTop = h.offsetTop - $('emolist').offsetTop; return; }
+    if (tab) { e.preventDefault(); if ($('emoq').value) { $('emoq').value = ''; emojiList(''); } const k = tab.dataset.emog, h = $('emog' + k); if (h) $('emolist').scrollTop = h.offsetTop - $('emolist').offsetTop; emoTabs(k); return; }
     if (!pick) return;
     e.preventDefault();
     const ta = $('ta'), c = pick.dataset.e; if (!ta) return;
@@ -3858,7 +4024,7 @@
       if (!p) return head('#' + tag, true) + empty('#' + tag + ' does not exist', 'The hashtag may have been renamed or removed.');
       if (p.hashtag && p.hashtag !== tag && p.hashtag.toLowerCase() === tag.toLowerCase()) history.replaceState(null, '', '/' + p.hashtag + location.search + location.hash);      // the address is spelled as the ledger spells the hashtag
       if (p.locked) return head('#' + p.hashtag, true) + '<div class="empty">' + icon('lock') + '<b>#' + esc(p.hashtag) + ' is limited</b>' + (ME ? 'Its author opened it only to certain people.' : 'Sign in to see whether it is open to you.<br><br><a class="btn" href="' + urlOf('login') + '">Sign in</a>') + '</div>';
-      const body = rich(p.text, p.known, p.files), choice = p.input === 'single' || p.input === 'multi';
+      const body = rich(p.text, p.known, p.files, undefined, dropOf(p)), choice = !p.poll && (p.input === 'single' || p.input === 'multi');
       transFor = p;
       const next = p.nexts[0];
       document.title = (p.title || '#' + p.hashtag) + ' | ' + SITE.name;
@@ -3890,7 +4056,7 @@
         + (up.length ? '<div class="thread" aria-label="The conversation above this post">' + (p.aboveMore ? '<a class="upmore" href="/' + esc((up[0] || {}).hashtag || '') + '">' + icon('ellipsis') + ' More of the conversation above</a>' : '') + up.map(upRow).join('') + '</div>' : '')
         + (p.previous ? '<div class="prog">' + icon('link') + '<span>Follows <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
         + '<div class="now' + (up.length ? ' replied' : '') + '" data-view="' + esc(p.hashtag) + '"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p, true) + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div></div>'
-        + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + mediaOf(p, body.media) + transBar(p)
+        + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + mediaOf(p, body.media) + pollOf(p) + quotesOf(p) + transBar(p)
         + (choice ? '<div class="opts">' + p.nexts.map(x => '<a class="opt" href="/' + esc(x.hashtag) + '" data-focus="' + esc(p.hashtag) + '" data-pick-first="' + esc(x.hashtag) + '">' + esc(x.title || x.hashtag) + '</a>').join('') + '</div>' : '')
         + '<div class="go">' + (views.focusTag ? '<button type="button" class="btn" data-focus="' + esc(p.hashtag) + '">' + esc(p.start || !p.previous ? W('start') : W('NextStep')) + '</button>' : '')
         + '<span class="hint">' + (p.tree > 1 ? 'A sequence of ' + p.tree + ' posts by @' + esc(p.author.handle) + '. <a class="at" href="' + urlOf('doc') + '/' + esc(p.hashtag) + '">Read it as one document.</a>' : '') + (views.focusTag ? ' Swipe up or press ↓ to go through it one post at a time.' : '') + (p.closedNexts ? ' ' + p.closedNexts + ' further ' + (p.closedNexts === 1 ? 'step is' : 'steps are') + ' limited.' : '') + '</span></div>'
@@ -4017,14 +4183,18 @@
       const GROUP = [['live', 'Live', 'Working here now.'], ['ready', 'Ready to build', 'They read what the ledger already holds.'], ['waiting', 'Waiting', 'Each one names the piece it waits for.'], ['retire', 'To retire', 'Replaced by how this platform works.']];
       appShelf = new Map(r.apps.map(x => [x.handle.toLowerCase(), x]));
       const tile = x => { const can = !!(x.href || x.open), tag = can ? 'a' : 'div', flags = [x.power ? 'Needs ' + x.power : '', x.scheduled ? 'Runs on a schedule' : '', x.hidden ? 'Hidden' : ''].filter(Boolean).join(' · ');
-        return '<' + tag + ' class="app' + (can ? '' : ' off') + '"' + (can ? ' href="' + esc(x.href || '/@' + x.handle) + '"' : ' tabindex="0"') + ' data-glance="@' + esc(x.handle) + '"' + (x.open && x.inputs ? ' data-appin="' + esc(x.handle) + '"' : '')
+        return '<' + tag + ' class="app' + (can ? '' : ' off') + '"' + (can ? ' href="' + esc(x.href || '/@' + x.handle) + '"' : ' tabindex="0"') + ' data-glance="@' + esc(x.handle) + '" data-appq="' + esc([x.name, x.handle, x.about || x.bio || ''].join(' ').toLowerCase()) + '"' + (x.open && x.inputs ? ' data-appin="' + esc(x.handle) + '"' : '')
           + (r.admin && (x.note || flags) ? ' title="' + esc([x.note, flags].filter(Boolean).join(' · ')) + '"' : '') + '><span class="appic">' + (coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name })) + '</span><b>' + esc(x.name) + '</b>' + '</' + tag + '>'; };
       document.title = W('apps') + ' | ' + SITE.name;
       // the featured apps first, in the order @FeaturedApps lists them, then the rest. Leaving is an app for a member only.
       const usable = x => x.status === 'live' && (x.href || x.open), apps = r.apps.filter(x => ME || x.handle.toLowerCase() !== String(H('logout')).toLowerCase());
       const top = apps.filter(x => x.featured && usable(x)).sort((a, b) => a.featured - b.featured), rest = apps.filter(x => !top.includes(x));
       const shelfOf = list => '<div class="shelf">' + list.map(tile).join('') + '</div>';
-      return appHead('apps') + (r.admin ? '<div class="sample">' + icon('lock') + ' Members see the live apps only. You see all ' + r.apps.length + ' that the old platform registered, and where each one stands.</div>' : '')
+      // a search box at the top, ready to type in when the page opens: the apps below narrow as it is typed (Shervin, 8 December)
+      const fresh = !$('appq'); if (fresh) appsQuery = '';      // a page drawn again as the ledger moves keeps what was typed; arriving starts empty
+      ready = (was => () => { if (was) was(); const b = $('appq'); if (!b) return; b.value = appsQuery; appsFilter(); if (fresh || document.activeElement === document.body) b.focus({ preventScroll: true }); })(ready);
+      return appHead('apps') + '<div class="appqbox"><label class="appqin">' + pic('Search', 'search') + '<input id="appq" type="search" placeholder="Search apps" aria-label="Search apps" autocomplete="off" spellcheck="false" enterkeyhint="go"></label><p class="appnone dim" id="appnone" hidden>No app is called that.</p></div>'
+        + (r.admin ? '<div class="sample">' + icon('lock') + ' Members see the live apps only. You see all ' + r.apps.length + ' that the old platform registered, and where each one stands.</div>' : '')
         + (top.length ? '<h2 class="sec"><span>' + esc(W('FeaturedApps')) + '</span><b>' + top.length + '</b></h2>' + shelfOf(top) + (r.admin || !rest.length ? '' : '<h2 class="sec"><span>More apps</span><b>' + rest.length + '</b></h2>') : '')
         + GROUP.map(([k, title, line]) => { const list = rest.filter(x => x.status === k); return !list.length ? '' : (r.admin ? '<h2 class="sec"><span>' + title + '</span><b>' + list.length + '</b></h2><p class="hint pad">' + line + '</p>' : '') + '<div class="shelf">' + list.map(tile).join('') + '</div>'; }).join('')
         + (r.apps.length ? '' : empty('No apps yet', 'Apps will be listed here as they open.'));
@@ -4799,7 +4969,9 @@
     if (!draft.edit && f.dataset.named !== '1') return nameIt(f);      // the first press names the post; the second publishes it
     btn.disabled = true;
     try {
-      const r = await post('/api/posts', { text: fullText(f.text.value), hashtag: f.hashtag.value.trim(), edit: draft.edit });
+      const more = draft.edit ? [] : (draft.thread || []).filter(t => t.trim()), options = !draft.edit && draft.poll ? draft.poll.options.filter(o => o.trim()) : null;
+      if (options && options.length < 2) { msg.textContent = 'A poll needs two options at least'; btn.disabled = false; return; }
+      const r = await post('/api/posts', { text: fullText(f.text.value), hashtag: f.hashtag.value.trim(), edit: draft.edit, ...(more.length ? { thread: more } : {}), ...(options ? { options, multi: !!draft.poll.multi } : {}) });
       if (!r.ok) { msg.textContent = r.error || 'That was not published'; btn.disabled = false; return; }
       const saved = !!draft.edit, replied = draft.reply, was = draft.tag || '', win = $('wr'); draft = BLANK();
       if (win && win.open) { win.close();
