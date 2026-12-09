@@ -322,7 +322,42 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
       for (const id of new Set((list || []).filter(Boolean).map(String))) { const h = held.map.get(blindOf(c, c.at.kind.get(target), id)); if (h) found.push(h.id); else if (target === born) waits = true; }
       rel[target] = [...new Set(found)].sort((a, b) => a - b);
     }
+    // Tied together, not only brought in (Shervin, 9 December). What names a booking belongs to that booking's listings and
+    // guest as well, and what names a unit of a multi-unit belongs to the multi-unit too, whether the PMS repeated them
+    // on this record or not: a conversation is found from its booking, from the listing itself and from the guest.
+    const takes = t => !!(spec.rel && spec.rel[t] && !spec.rel[t].over);
+    if (born !== 'Reservations' && (rel.Reservations || []).length && (takes('Listings') || takes('Guests'))) {
+      const booked = await bookedOf(c, rel.Reservations);
+      for (const b of booked) { if (takes('Listings')) rel.Listings = [...(rel.Listings || []), ...b.listings]; if (takes('Guests')) rel.Guests = [...(rel.Guests || []), ...b.guests]; }
+    }
+    if (born !== 'Listings' && takes('Listings') && (rel.Listings || []).length) { const above = await aboveOf(c); rel.Listings = [...rel.Listings, ...rel.Listings.flatMap(id => above.get(id) || [])]; }
+    for (const t of ['Listings', 'Guests']) if (rel[t]) rel[t] = [...new Set(rel[t])].sort((a, b) => a - b);
     return { opt, rel, waits };
+  }
+  // The multi-unit each unit belongs to: { a listing → the listings it is placed under }, as the ledger has them. Read
+  // once for a run, when the first record that names a listing is met: listings are written before whatever names them.
+  async function aboveOf(c) {
+    if (c.above) return c.above;
+    const all = [...(await identOf(c, 'Listings')).all], map = new Map();
+    if (all.length) for (const r of await q(`SELECT l.user_in, l.user_out FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.user_out = ANY($1::bigint[]) AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND ${LIVE('l')}`,
+      [all, [c.by, ...c.kin], INCLUDE])) if (N(r.user_in) !== N(r.user_out)) map.set(N(r.user_out), [...new Set([...(map.get(N(r.user_out)) || []), N(r.user_in)])]);
+    c.above = map;
+    return map;
+  }
+  // The listings and the guest each of these bookings is placed under, as the ledger has them: bookings are written
+  // before whatever names them. Kept for the run, a booking asked for once.
+  async function bookedOf(c, list) {
+    if (!c.booked) c.booked = new Map();
+    const need = list.filter(id => !c.booked.has(id));
+    if (need.length) {
+      const ls = (await identOf(c, 'Listings')).all, gs = (await identOf(c, 'Guests')).all;
+      for (const id of need) c.booked.set(id, { listings: [], guests: [] });
+      for (const r of await q(`SELECT l.user_in, l.user_out FROM mench.links l WHERE l.user_out = ANY($1::bigint[]) AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND l.user_in IS NOT NULL AND l.value IS NULL AND ${LIVE('l')}`,
+        [need, [c.by, ...c.kin], INCLUDE])) { const a = N(r.user_in), b = c.booked.get(N(r.user_out)); if (ls.has(a)) b.listings.push(a); else if (gs.has(a)) b.guests.push(a); }
+    }
+    const out = list.map(id => c.booked.get(id)).filter(Boolean);
+    if (c.booked.size > 200000) c.booked.clear();
+    return out;
   }
   const customs = (c, rec) => c.left.has('ListingCustomFields') ? [] : (rec.custom || []);
   const print = (c, rec, s) => hash(JSON.stringify([Object.entries(rec.fields || {}).map(([k, v]) => [k, say(v)]).filter(x => x[1] !== '').sort(), customs(c, rec).map(x => [String(x.id), say(x.value)]).filter(x => x[1] !== '').sort(), s.opt, s.rel]));
@@ -576,7 +611,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
           seen.add(first);
           if (rec.unchanged) { row.same++; continue; }       // the PMS's list says nothing about it changed
           // what it names: its options are written where the ledger lacks them, and the objects it is about are found among what was brought in
-          const full = await settle(c, born, rec), s = { opt: full.opt, rel: Object.fromEntries(Object.entries(full.rel).map(([t, list]) => [t, list.slice(0, 40)])) };
+          const full = await settle(c, born, rec), s = { opt: full.opt, rel: Object.fromEntries(Object.entries(full.rel).map(([t, list]) => [t, list.slice(0, spec.most || 40)])) };
           const bodies = cut(rec), stamp = stampOf(c, kindId, rec.stamp);
           todo.push({ rec, id, s, stamp, had: held.get(first), parts: bodies.map((body, n) => ({ k: n + 1, body, blind: n ? blindOf(c, kindId, id + '#' + (n + 1)) : first })) });
         }
@@ -680,7 +715,8 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     if (!ids$.length) return { rows: [], more: false };
     const holds = Object.values(spec.rel || {}).some(r => r.over);      // a listing's bookings are not listed under it here: there can be thousands
     const links = await q(`SELECT l.id, l.user_in, l.user_out, l.creator, l.value FROM mench.links l WHERE (l.user_out = ANY($1::bigint[])${holds ? ' OR l.user_in = ANY($1::bigint[])' : ''}) AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND l.user_in IS NOT NULL AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [ids$, mine, INCLUDE]);
-    const mineSet = new Set(ids$), others = [...new Set(links.flatMap(l => [N(l.user_in), N(l.user_out)]).filter(id => !mineSet.has(id)))];
+    // every user at the other end of a link, the objects of this page among them: a unit and its multi-unit are both listings, and each is shown tied to the other's name
+    const others = [...new Set(links.flatMap(l => [N(l.user_in), N(l.user_out)]))];
     const users = new Map((others.length ? await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.creator FROM mench.users u WHERE u.id = ANY($1::bigint[])`, [others]) : []).map(u => [N(u.id), u]));
     const fieldKey = new Map([...at.field].map(([k, id]) => [id, k])), kindOf = new Map([...at.kind].map(([k, id]) => [id, k]));
     // who holds what these connections bring in (their sites, their companies, their members): an object's place under one is said apart, it is not a choice of the object
@@ -709,7 +745,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
           const u = users.get(a); if (!u) continue;
           if (titles.has(a) || /^S[0-9a-f]{14}$/.test(u.handle)) tied.push({ handle: u.handle, name: u.name || '', cover: u.cover, title: (titles.get(a) || {}).text || '' });
           else chosen.push({ handle: u.handle, name: u.name || u.handle, cover: u.cover });
-        } else if (a === id && !l.value) { const u = users.get(b); if (u) tied.push({ handle: u.handle, name: u.name || '', cover: u.cover, title: (titles.get(b) || {}).text || '' }); }
+        } else if (holds && a === id && !l.value) { const u = users.get(b); if (u) tied.push({ handle: u.handle, name: u.name || '', cover: u.cover, title: (titles.get(b) || {}).text || '' }); }      // what it holds, for a kind that holds (a complex its listings)
       }
       const by = key => { const v = [...values.values()].find(x => x.key === key); return v ? v.value : ''; };
       const order = M.keysOf(born), list = [...values.values()].sort((x, y) => (order.indexOf(x.key) < 0 ? 999 : order.indexOf(x.key)) - (order.indexOf(y.key) < 0 ? 999 : order.indexOf(y.key)));

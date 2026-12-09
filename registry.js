@@ -95,7 +95,7 @@ const VERSIONS = [
 // never add up. The two price lists are in US dollars, as every provider prices today, and say so by where they are listed.
 const USAGE = [
   { handle: 'AIUsage', name: 'AI Usage', cover: 'far fa-gauge-high fa-sharp',
-    bio: 'The tokens your AI answers took and what they cost at list price: by app, by version and by month.', under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+    bio: 'The tokens your AI answers took and what they cost at list price, by app and version, over the stretch of time you choose.', under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   { handle: 'InputTokens', name: 'Input Tokens', cover: 'far fa-arrow-right-to-bracket',
     bio: 'The tokens an AI was sent to write an answer. The answer references this user, with the count after it.', under: ['AIUsage'] },
   { handle: 'OutputTokens', name: 'Output Tokens', cover: 'far fa-arrow-right-from-bracket',
@@ -765,6 +765,31 @@ async function review(pool, { domain, creator, by = 'Shervin', rows, log = () =>
   return out;
 }
 
+// A description this registry gave and was later asked to change. It is changed only while the user still reads exactly
+// as written here: once anyone has described it otherwise on the ledger, the ledger's words stand. [handle, as it read, as it reads]
+const REWORD = [['AIUsage', 'The tokens your AI answers took and what they cost at list price: by app, by version and by month.', 'The tokens your AI answers took and what they cost at list price, by app and version, over the stretch of time you choose.']];
+// Give a user the registry described its new description, as a new version of that user (the old one is voided, nothing is edited).
+async function reword(pool, { domain, creator, by = 'Shervin', said = REWORD, log = () => {} }) {
+  const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
+  for (const [handle, was, now] of said) {
+    const find = run => run(`SELECT u.id, u.version, u.handle, u.name, u.cover FROM mench.users u WHERE btrim(coalesce(u.bio, '')) = $2 AND ${NAMED}`, [handle, String(was).trim()]);
+    if (String(was).trim() === String(now).trim() || !(await find(q)).length) continue;
+    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(64167)');
+      const [u] = await find(run);
+      if (u) {
+        const [who] = by ? await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [by]) : [];
+        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [domain, who ? Number(who.id) : creator, USER, u.id, u.version, '@' + u.handle + '\n' + line(u.cover) + '\n' + line(u.name) + '\n' + line(now)]);
+        made.push(u.handle); log('@' + u.handle + ' now says: ' + line(now));
+      }
+      await client.query('COMMIT');
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+  return made;
+}
+
 // Give a user that has no description its description, as a new version of that user (the old one is voided, nothing is edited).
 async function describe(pool, { domain, creator, said = DESCRIBE, log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
@@ -966,4 +991,4 @@ async function model(pool, { domain, creator, by = 'Shervin', spec, log = () => 
   return { users, links };
 }
 
-module.exports = { ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, PMS_FIELDS, PMS_ASKS, pmsAsks, seed, place, rename, review, describe, order, arrange, unlist, model };
+module.exports = { ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, PMS_FIELDS, PMS_ASKS, pmsAsks, seed, place, rename, review, describe, REWORD, reword, order, arrange, unlist, model };

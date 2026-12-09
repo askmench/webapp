@@ -164,18 +164,18 @@ const FIELDS = [
   ['PartNumber', 'PMSPartNumber', 'Part', '📑', 'decimal', 'Which part of a long conversation a post holds. A conversation too long for one post goes on in the next part.'],
   ['FirstMessageAt', 'PMSFirstMessageAt', 'First Message', '🕐', 'time', 'When the first message of a conversation was sent.'],
   ['LastMessageAt', 'PMSLastMessageAt', 'Last Message', '🕘', 'time', 'When the latest message of a conversation was sent.'],
-  ['ReviewRating', 'PMSReviewRating', 'Rating', '⭐', 'decimal', 'The overall rating a guest gave in a review, on the booking site\'s own scale.'],
-  ['RatingOutOf', 'PMSRatingOutOf', 'Rating Out Of', '🔟', 'decimal', 'The top of the scale a review\'s ratings are given on: 5 on Airbnb and Vrbo, 10 on Booking.com.'],
+  ['ReviewRating', 'PMSReviewRating', 'Rating', '⭐', 'decimal', 'The overall rating a guest gave in a review, from 1 to 10 whatever the booking site: five stars are doubled, a rating out of 10 stays as it is.'],
+  ['RatingOutOf', 'PMSRatingOutOf', 'Rating Out Of', '🔟', 'decimal', 'The top of the scale the booking site itself gave a review\'s ratings on, before they were brought to 1 to 10: 5 on Airbnb and Vrbo, 10 on Booking.com.'],
   ['ReviewedAt', 'PMSReviewedAt', 'Reviewed On', '🗓️', 'time', 'When a guest wrote their review.'],
-  ['RatingCleanliness', 'PMSRatingCleanliness', 'Cleanliness', '🧼', 'decimal', 'What a guest rated the cleanliness of their stay.'],
-  ['RatingAccuracy', 'PMSRatingAccuracy', 'Accuracy', '🎯', 'decimal', 'What a guest rated how well the listing matched what they found.'],
-  ['RatingCheckIn', 'PMSRatingCheckIn', 'Check-In', '🔑', 'decimal', 'What a guest rated their check-in.'],
-  ['RatingCommunication', 'PMSRatingCommunication', 'Communication', '💬', 'decimal', 'What a guest rated the host\'s communication.'],
-  ['RatingLocation', 'PMSRatingLocation', 'Location', '📍', 'decimal', 'What a guest rated the location.'],
-  ['RatingValue', 'PMSRatingValue', 'Value', '💰', 'decimal', 'What a guest rated the stay for its price.'],
-  ['RatingComfort', 'PMSRatingComfort', 'Comfort', '🛋️', 'decimal', 'What a guest rated the comfort of the place.'],
-  ['RatingFacilities', 'PMSRatingFacilities', 'Facilities', '🏊', 'decimal', 'What a guest rated the facilities.'],
-  ['RatingStaff', 'PMSRatingStaff', 'Staff', '🤝', 'decimal', 'What a guest rated the staff.'],
+  ['RatingCleanliness', 'PMSRatingCleanliness', 'Cleanliness', '🧼', 'decimal', 'What a guest rated the cleanliness of their stay, from 1 to 10.'],
+  ['RatingAccuracy', 'PMSRatingAccuracy', 'Accuracy', '🎯', 'decimal', 'What a guest rated how well the listing matched what they found, from 1 to 10.'],
+  ['RatingCheckIn', 'PMSRatingCheckIn', 'Check-In', '🔑', 'decimal', 'What a guest rated their check-in, from 1 to 10.'],
+  ['RatingCommunication', 'PMSRatingCommunication', 'Communication', '💬', 'decimal', 'What a guest rated the host\'s communication, from 1 to 10.'],
+  ['RatingLocation', 'PMSRatingLocation', 'Location', '📍', 'decimal', 'What a guest rated the location, from 1 to 10.'],
+  ['RatingValue', 'PMSRatingValue', 'Value', '💰', 'decimal', 'What a guest rated the stay for its price, from 1 to 10.'],
+  ['RatingComfort', 'PMSRatingComfort', 'Comfort', '🛋️', 'decimal', 'What a guest rated the comfort of the place, from 1 to 10.'],
+  ['RatingFacilities', 'PMSRatingFacilities', 'Facilities', '🏊', 'decimal', 'What a guest rated the facilities, from 1 to 10.'],
+  ['RatingStaff', 'PMSRatingStaff', 'Staff', '🤝', 'decimal', 'What a guest rated the staff, from 1 to 10.'],
   ['ReplyFolder', 'PMSReplyFolder', 'Folder', '📁', 'text', 'The folder a saved reply is filed in.'],
   ['ReplyType', 'PMSReplyType', 'Reply Type', '🧾', 'text', 'What a saved reply is for in the PMS inbox.']
 ];
@@ -248,6 +248,18 @@ const PROFILE_LIST = [
 // (a named user that is itself a field), or self (values on the connection). `rel`: what an object is placed under, by
 // the kind of the other one; `over` turns it around (a complex holds its listings). `title` and `sub`: the fields an
 // object is called by where its owner reads it.
+//
+// How what is brought in is tied together (Shervin, 9 December: not only imported, linked, completely):
+//   a listing        under each of its owners, under the multi-unit it is a unit of, under each tag, amenity and channel
+//                    it has, under its type, its property type and its room type; a complex holds its listings
+//   a booking        under its guest, its status and its channel, and under every listing it names: the unit it was
+//                    given and the multi-unit that unit belongs to, both
+//   a task, a conversation, a review
+//                    name (reference) the listings, bookings, guests and team users they are about. One that names a
+//                    booking names that booking's listings and guest too, and one that names a unit names its
+//                    multi-unit, whether the PMS repeated them or not: so a conversation is found from its booking,
+//                    from the listing itself and from the guest
+//   a saved reply    names the listings it is kept for
 const KINDS = {
   PMSAccount: { as: 'self', profiles: ['PMSAccountProfile'], title: ['AccountName'] },
   ListingCustomFields: { as: 'field', prefix: 'CustomField', cover: '🧩', about: 'A field an operator added in their PMS.' },
@@ -280,7 +292,8 @@ const KINDS = {
   Conversations: { as: 'post', one: 'Conversation', group: 'posts', profiles: ['PMSConversationProfile'], rel: { Guests: {}, Reservations: {}, Listings: {}, TeamUsers: {} } },
   GuestReviews: { as: 'post', one: 'Guest Review', group: 'posts', profiles: ['PMSReviewProfile'], rel: { Reservations: {}, Listings: {}, Guests: {} } },
   // a saved reply is a skill (Shervin, 8 December, 11:06 pm): it references the ledger's own skill user, so Genie knows it for one
-  SavedReplies: { as: 'post', one: 'Saved Reply', group: 'posts', names: ['skill', 'Skills'], profiles: ['PMSSavedReplyProfile'], rel: {} }
+  // and it names the listings it is kept for, where the PMS says which (Shervin, 9 December: what is brought in is tied together, not only brought in)
+  SavedReplies: { as: 'post', one: 'Saved Reply', group: 'posts', names: ['skill', 'Skills'], profiles: ['PMSSavedReplyProfile'], rel: { Listings: {} }, most: 400 }
 };
 // the order kinds are written in: what others point at comes first
 const ORDER = ['PMSAccount', 'ListingCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'Complexes', 'Guests', 'Reservations', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations'];
@@ -295,6 +308,23 @@ const OWN = [
   ['PMSImportReports', 'PMS Import Reports', 'far fa-clipboard-list', 'What each import of a connection brought in: kept on the connection, sealed, newest last.', 11],
   // Shervin, 8 December, 8:35 pm: a connection imports for a company, chosen before anything is brought in
   ['PMSCompanyOf', 'Company', 'far fa-building', 'The company a PMS connection imports for. The connection is placed under that company, and so is everything it brings in, so the members of the company read it too. It is chosen before the first import and kept.', 13]
+];
+
+// What a field said it was when the ledger was first given it, and what it says now (Shervin, 9 December: every rating of a
+// review is brought to 1 to 10). The ledger's description is brought up to date only where it still reads as it was
+// written then: one somebody changed since is left as it is (registry.js, reword). [the handle it was born with, as it read, as it reads]
+const REWORD = [
+  ['PMSReviewRating', 'The overall rating a guest gave in a review, on the booking site\'s own scale.', 'The overall rating a guest gave in a review, from 1 to 10 whatever the booking site: five stars are doubled, a rating out of 10 stays as it is.'],
+  ['PMSRatingOutOf', 'The top of the scale a review\'s ratings are given on: 5 on Airbnb and Vrbo, 10 on Booking.com.', 'The top of the scale the booking site itself gave a review\'s ratings on, before they were brought to 1 to 10: 5 on Airbnb and Vrbo, 10 on Booking.com.'],
+  ['PMSRatingCleanliness', 'What a guest rated the cleanliness of their stay.', 'What a guest rated the cleanliness of their stay, from 1 to 10.'],
+  ['PMSRatingAccuracy', 'What a guest rated how well the listing matched what they found.', 'What a guest rated how well the listing matched what they found, from 1 to 10.'],
+  ['PMSRatingCheckIn', 'What a guest rated their check-in.', 'What a guest rated their check-in, from 1 to 10.'],
+  ['PMSRatingCommunication', 'What a guest rated the host\'s communication.', 'What a guest rated the host\'s communication, from 1 to 10.'],
+  ['PMSRatingLocation', 'What a guest rated the location.', 'What a guest rated the location, from 1 to 10.'],
+  ['PMSRatingValue', 'What a guest rated the stay for its price.', 'What a guest rated the stay for its price, from 1 to 10.'],
+  ['PMSRatingComfort', 'What a guest rated the comfort of the place.', 'What a guest rated the comfort of the place, from 1 to 10.'],
+  ['PMSRatingFacilities', 'What a guest rated the facilities.', 'What a guest rated the facilities, from 1 to 10.'],
+  ['PMSRatingStaff', 'What a guest rated the staff.', 'What a guest rated the staff, from 1 to 10.']
 ];
 
 const fieldOf = new Map(FIELDS.map(f => [f[0], { key: f[0], handle: f[1], name: f[2], cover: f[3], type: f[4], about: f[5] }]));
@@ -331,4 +361,4 @@ function ledger() {
   return { users, place };
 }
 
-module.exports = { TYPE, FIELDS, CHOICES, KINDS, ORDER, OWN, TASK, PERSON, fieldOf, choiceOf, profileOf, keysOf, ledger };
+module.exports = { TYPE, FIELDS, CHOICES, KINDS, ORDER, OWN, TASK, PERSON, REWORD, fieldOf, choiceOf, profileOf, keysOf, ledger };

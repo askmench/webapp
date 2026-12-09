@@ -111,6 +111,9 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     // the plain list, without money: the listing is found on the stay, and nothing is made up
     const plain = kindOf(g, 'Reservations').shape({ reservationId: 'r2', status: 'checked_out', source: 'manual', stay: [{ listingId: 'l7', checkInDateLocalized: '2026-11-01', guestsCount: 2, numberOfGuests: { numberOfAdults: 2 } }] });
     assert.deepStrictEqual([plain.links.Listings, plain.fields.CheckInDate, plain.fields.GuestsCount, plain.fields.Adults, plain.fields.HostPayout, plain.options.ReservationStatus, plain.options.Channels], [['l7'], '2026-11-01', 2, 2, undefined, ['Checked Out'], ['Manual']]);
+    // a booking of a multi-unit names every listing Guesty gives it: the one it was made on, the unit it was given, each once
+    const multi = kindOf(g, 'Reservations').shape({ reservationId: 'r4', listingId: 'child1', unitId: 'parent1', unitTypeId: 'child1', guestId: 'g4', stay: [{ listingId: 'child1', unitId: 'parent1' }, { unitTypeId: 'child2' }], listing: { _id: 'child1', mtl: { p: 'parent1' } } });
+    assert.deepStrictEqual(multi.links, { Listings: ['child1', 'parent1', 'child2'], Guests: ['g4'] });
     // a status or a source Guesty adds later is kept as it reads
     assert.deepStrictEqual(kindOf(g, 'Reservations').shape({ reservationId: 'r3', status: 'on_hold', source: 'Some Agency' }).options, { ReservationStatus: ['On Hold'], Channels: ['Some Agency'] });
   });
@@ -218,15 +221,28 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     const shape = kindOf(g, 'GuestReviews').shape, base = { _id: 'v1', reservationId: 'r1', listingId: 'l1', guestId: 'g1', createdAt: '2026-10-01T00:00:00.000Z' };
     const air = shape({ ...base, channelId: 'airbnb2', rawReview: { overall_rating: 5, public_review: 'Great stay', private_feedback: 'Key stuck', submitted_at: '2026-10-02T09:00:00Z',
       category_ratings: [{ category: 'cleanliness', rating: 5, comment: 'Spotless' }, { category: 'checkin', rating: 4 }], category_ratings_value: 4, category_ratings_cleanliness: 3, category_ratings_cleanliness_comment: 'x' } });
-    assert.strictEqual(air.title, '5 out of 5 · Airbnb review');
+    assert.strictEqual(air.title, '10 out of 10 · Airbnb review');      // every rating is brought to 1 to 10: five stars are doubled
     assert.deepStrictEqual(air.parts, ['Great stay', 'Cleanliness: Spotless', 'Private feedback: Key stuck']);
-    assert.deepStrictEqual([air.fields.ReviewRating, air.fields.RatingOutOf, air.fields.RatingCleanliness, air.fields.RatingCheckIn, air.fields.RatingValue, air.fields.ReviewedAt], [5, 5, 5, 4, 4, '2026-10-02T09:00:00.000Z']);
+    assert.deepStrictEqual([air.fields.ReviewRating, air.fields.RatingOutOf, air.fields.RatingCleanliness, air.fields.RatingCheckIn, air.fields.RatingValue, air.fields.ReviewedAt], [10, 5, 10, 8, 8, '2026-10-02T09:00:00.000Z']);      // the site's own scale stays beside them
     assert.deepStrictEqual([air.options.Channels, air.links], [['Airbnb'], { Reservations: ['r1'], Listings: ['l1'], Guests: ['g1'] }]);
     const bk = shape({ ...base, channelId: 'bookingCom', rawReview: { scoring: { review_score: 8.8, clean: 10, staff: 9, facilities: 7.5 }, content: { language_code: 'fr', headline: 'Très bien', positive: 'Tout', negative: 'Rien' }, created_timestamp: '2026-09-30 10:00:00' } });
     assert.deepStrictEqual([bk.title, bk.parts, bk.lang], ['8.8 out of 10 · Booking.com review', ['Très bien', 'Liked: Tout', 'Disliked: Rien'], 'fr']);
-    assert.deepStrictEqual([bk.fields.RatingOutOf, bk.fields.RatingCleanliness, bk.fields.RatingStaff, bk.fields.RatingFacilities, bk.fields.ReviewedAt], [10, 10, 9, 7.5, '2026-09-30T10:00:00.000Z']);      // a time with no zone is read as UTC wherever the server runs
+    assert.deepStrictEqual([bk.fields.ReviewRating, bk.fields.RatingOutOf, bk.fields.RatingCleanliness, bk.fields.RatingStaff, bk.fields.RatingFacilities, bk.fields.ReviewedAt], [8.8, 10, 10, 9, 7.5, '2026-09-30T10:00:00.000Z']);      // a time with no zone is read as UTC wherever the server runs
     const vr = shape({ ...base, channelId: 'homeaway2', rawReview: { title: { locale: 'en_US', value: 'Lovely' }, body: { locale: 'en_US', value: 'We enjoyed it' }, starRatingOverall: 4, starRatings: [{ category: 'CLEANLINESS', value: 5 }], createdDateTime: '2026-09-29T12:00:00Z' } });
-    assert.deepStrictEqual([vr.title, vr.parts, vr.fields.RatingCleanliness, vr.lang], ['4 out of 5 · VRBO review', ['Lovely', 'We enjoyed it'], 5, 'en']);
+    assert.deepStrictEqual([vr.title, vr.parts, vr.fields.ReviewRating, vr.fields.RatingOutOf, vr.fields.RatingCleanliness, vr.lang], ['8 out of 10 · VRBO review', ['Lovely', 'We enjoyed it'], 8, 5, 10, 'en']);
+    // halves and odd ratings: 4.5 stars is 9, one star is 2, and nothing leaves the scale
+    const half = shape({ ...base, channelId: 'airbnb2', rawReview: { overall_rating: 4.5, category_ratings: [{ category: 'location', rating: 1 }, { category: 'communication', rating: 3.33 }] } });
+    assert.deepStrictEqual([half.title, half.fields.ReviewRating, half.fields.RatingLocation, half.fields.RatingCommunication, half.fields.RatingOutOf], ['9 out of 10 · Airbnb review', 9, 2, 6.7, 5]);
+    // a site that rates out of 10 without saying so: a rating above 5 can only be out of 10, and its other ratings are read on the same scale
+    const tenner = shape({ ...base, channelId: 'expedia', rawReview: { rating: 8, starRatings: [{ category: 'cleanliness', value: 4 }], body: { value: 'Fine' } } });
+    assert.deepStrictEqual([tenner.title, tenner.fields.ReviewRating, tenner.fields.RatingCleanliness, tenner.fields.RatingOutOf], ['8 out of 10 · Expedia review', 8, 4, 10]);
+    // words and no rating: nothing is made up, and no scale is named
+    const wordy = shape({ ...base, channelId: 'airbnb2', rawReview: { public_review: 'Nice' } });
+    assert.deepStrictEqual([wordy.title, wordy.fields.ReviewRating, wordy.fields.RatingOutOf], ['Airbnb review', undefined, undefined]);
+    // a saved reply names the listings it is kept for, wherever Guesty lists them, and not the ones it leaves out
+    const kept = kindOf(g, 'SavedReplies').shape({ _id: 's2', question: 'Wifi?', answer: 'On the fridge', filters: [{ field: 'listingId', operator: '$in', value: ['64c9213ba097ec00417a9911', '64c9213ba097ec00417a9912'] }, { field: 'tags', value: ['Downtown'] }], excludeListingIds: ['64c9213ba097ec00417a9913'] });
+    assert.deepStrictEqual(kept.links, { Listings: ['64c9213ba097ec00417a9911', '64c9213ba097ec00417a9912'] });
+    assert.deepStrictEqual(sr.links, { Listings: [] });
     // one nobody has written yet, with neither a rating nor a word, is not brought in
     assert.strictEqual(shape({ ...base, channelId: 'airbnb2', rawReview: { submitted: false, hidden: true } }), null);
     assert.strictEqual(shape({ ...base, channelId: 'airbnb2' }), null);

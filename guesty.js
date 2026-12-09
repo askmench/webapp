@@ -162,6 +162,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const pick = (o, ...path) => path.reduce((v, k) => (v === null || v === undefined ? undefined : v[k]), o);
   const list = v => Array.isArray(v) ? v : v === undefined || v === null || v === '' ? [] : [v];
   const idOf = v => v && typeof v === 'object' ? first(v._id, v.id) : v;
+  const ids = (...vs) => [...new Set(vs.map(idOf).filter(v => v !== undefined && v !== null && v !== '').map(String))];      // every id named, each once, in the order they came
   const words = v => list(v).flat().filter(x => typeof x === 'string' && x.trim()).map(x => x.trim());
   const picture = p => typeof p === 'string' ? p : p && typeof p === 'object' ? first(p.large, p.regular, p.original, p.thumbnail) : undefined;
   const val = v => v && typeof v === 'object' && !Array.isArray(v) ? first(v.children, v.status, v.type, v.date, v.value, v.title, v.name) : v;      // a column of the task list comes wrapped, as the first previews of real accounts showed: { children }, { status }, { type }, { date }. What it wraps is the value
@@ -234,7 +235,11 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       SpecialRequests: notes.specialRequests, KeyCode: notes.keyCode, Currency: m.currency, AccommodationFare: m.fareAccommodation, CleaningFare: m.fareCleaning, Subtotal: m.subTotalPrice, TotalTaxes: m.totalTaxes, TotalFees: m.totalFees,
       HostServiceFee: m.hostServiceFee, HostPayout: m.hostPayout, TotalPaid: m.totalPaid, TotalRefunded: m.totalRefunded, BalanceDue: m.balanceDue, FullyPaid: m.isFullyPaid, Commission: m.commission, OwnerRevenue: m.ownerRevenue, NetIncome: m.netIncome },
       options: { ReservationStatus: [STATUS[String(r.status || '').toLowerCase()] || title(r.status)], Channels: [channel(first(pick(r, 'integration', 'platform'), text(r.channel), text(r.source)))] },
-      links: { Listings: [first(r.listingId, st.listingId, pick(r, 'listing', '_id'))], Guests: [first(r.guestId, g._id)] }, custom: customValues(r.customFields) };
+      // every listing the booking names: the one it was made on, the unit it was given and, of a multi-unit, the listing that unit belongs to. Guesty names them
+      // differently from list to list (listingId, unitId, unitTypeId, on the booking or on each part of its stay), so each is taken where it is found;
+      // the import ties the booking to the ones it holds, and to a unit's multi-unit whether Guesty named it or not (pmsimport.js, settle)
+      links: { Listings: ids(r.listingId, st.listingId, pick(r, 'listing', '_id'), r.unitId, r.unitTypeId, r.lastStayListingId, ...list(r.stay).flatMap(x => x && typeof x === 'object' ? [x.listingId, x.unitId, x.unitTypeId] : []), pick(r, 'listing', 'mtl', 'p')),
+        Guests: [first(r.guestId, g._id)] }, custom: customValues(r.customFields) };
   }
   /* ---------- what is brought in as a post: a saved reply, a guest's review, a conversation ---------- */
   const text = v => typeof v === 'string' && v.trim() ? v : undefined;
@@ -247,17 +252,22 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     const d = new Date(typeof t === 'number' && t < 1e11 ? t * 1000 : t); return isNaN(d) ? undefined : d.toISOString(); };
   const num = v => { const n = typeof v === 'string' && v.trim() !== '' ? N(v) : v; return typeof n === 'number' && Number.isFinite(n) ? n : undefined; };
   const named = v => typeof v === 'string' ? text(v) : v && typeof v === 'object' ? text(first(v.name, v.title, v.label)) : undefined;
+  // every id found among what a saved reply is kept for (its filters, its listings). One that is no listing of this account ties to nothing; the listings it leaves out are not named
+  const idsIn = (v, out = [], depth = 0) => { if (depth > 6 || out.length >= 400) return out; if (typeof v === 'string') { if (/^[a-f0-9]{24}$/i.test(v) && !out.includes(v)) out.push(v); } else if (Array.isArray(v)) for (const x of v) idsIn(x, out, depth + 1);
+    else if (v && typeof v === 'object') for (const x of Object.values(v)) idsIn(x, out, depth + 1); return out; };
   const savedReply = r => {
     return { id: first(r._id, r.id), title: first(text(r.question), text(r.title), text(r.name), 'Saved reply'), text: plain(first(r.answer, r.body, r.text, r.message)), lang: tongue(r.language),
-      fields: { ReplyFolder: named(r.folder), ReplyType: title(text(r.type)) || undefined, Language: text(r.language) } };
+      fields: { ReplyFolder: named(r.folder), ReplyType: title(text(r.type)) || undefined, Language: text(r.language) }, links: { Listings: idsIn([r.filters, r.listingIds, r.listings, r.listingId]) } };
   };
   // A review reads its own way on each booking site. Airbnb: overall_rating out of 5, public_review, private_feedback and
   // category_ratings. Booking.com: scoring out of 10 and content (headline, positive, negative). Vrbo and Expedia:
   // starRatingOverall out of 5, starRatings, title and body. One with neither a rating nor a word is not brought in.
+  // Every rating is brought to one scale, 1 to 10, whatever the site (Shervin, 9 December): five stars are doubled, a
+  // rating out of 10 stays as it is. The site's own scale is kept beside it (RatingOutOf), so what the guest gave is not lost.
   const RATED = [[/clean/, 'RatingCleanliness'], [/accura/, 'RatingAccuracy'], [/check.?in/, 'RatingCheckIn'], [/communic/, 'RatingCommunication'], [/location/, 'RatingLocation'], [/value/, 'RatingValue'], [/comfort/, 'RatingComfort'], [/facilit/, 'RatingFacilities'], [/staff|service/, 'RatingStaff']];
   function review(v) {
     const raw = (v && v.rawReview && typeof v.rawReview === 'object' ? v.rawReview : {}), ch = channel(v.channelId), sc = raw.scoring && typeof raw.scoring === 'object' ? raw.scoring : null, fields = {}, said = [];
-    const rate = (name, n) => { const hit = RATED.find(([re]) => re.test(String(name || '').toLowerCase())), val = num(n); if (hit && val !== undefined && fields[hit[1]] === undefined) fields[hit[1]] = val; };
+    const marks = [], rate = (name, n) => { const hit = RATED.find(([re]) => re.test(String(name || '').toLowerCase())), val = num(n); if (hit && val !== undefined && fields[hit[1]] === undefined) { fields[hit[1]] = val; marks.push(hit[1]); } };
     for (const c of list(raw.category_ratings)) if (c && typeof c === 'object') { rate(c.category, c.rating); const note = text(c.comment); if (note) said.push(title(c.category) + ': ' + plain(note)); }
     for (const [k, n] of Object.entries(raw)) if (/^category_ratings_[a-z_]+$/.test(k) && !/_comment$/.test(k)) rate(k.slice(17), n);
     if (sc) for (const [k, n] of Object.entries(sc)) if (k !== 'review_score') rate(k, n);
@@ -267,9 +277,12 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     const hidden = text(raw.private_feedback), answer = first(text(raw.reviewee_response), text(pick(raw, 'response', 'body')), text(pick(raw, 'reply', 'body')), text(raw.reply));
     const lines = [headline && plain(headline), shown && plain(shown), good && 'Liked: ' + plain(good), bad && 'Disliked: ' + plain(bad), ...said, hidden && 'Private feedback: ' + plain(hidden), answer && 'Reply from the host: ' + plain(answer)].filter(Boolean);
     if (overall === undefined && !lines.length) return null;
-    const outOf = overall === undefined ? undefined : sc || overall > 5 ? 10 : 5;
-    return { id: first(v._id, v.id), title: (overall !== undefined ? overall + ' out of ' + outOf + ' · ' : '') + (ch ? ch + ' review' : 'Guest review'), parts: lines, lang: tongue(first(pick(raw, 'content', 'language_code'), pick(raw, 'body', 'locale'), pick(raw, 'title', 'locale'))),
-      fields: { ReviewRating: overall, RatingOutOf: outOf, ReviewedAt: when(first(raw.submitted_at, raw.created_timestamp, raw.createdDateTime, v.createdAt)), ...fields, Language: first(pick(raw, 'content', 'language_code'), pick(raw, 'body', 'locale')) },
+    // the scale the site gave them on: Booking.com's is 10, a rating above 5 can only be out of 10, every other is out of 5
+    const outOf = sc || [overall, ...marks.map(k => fields[k])].some(n => n > 5) ? 10 : 5, ten = n => n === undefined ? undefined : Math.round(Math.min(10, Math.max(0, n * 10 / outOf)) * 10) / 10;
+    for (const k of marks) fields[k] = ten(fields[k]);
+    const rating = ten(overall);
+    return { id: first(v._id, v.id), title: (rating !== undefined ? rating + ' out of 10 · ' : '') + (ch ? ch + ' review' : 'Guest review'), parts: lines, lang: tongue(first(pick(raw, 'content', 'language_code'), pick(raw, 'body', 'locale'), pick(raw, 'title', 'locale'))),
+      fields: { ReviewRating: rating, RatingOutOf: rating === undefined && !marks.length ? undefined : outOf, ReviewedAt: when(first(raw.submitted_at, raw.created_timestamp, raw.createdDateTime, v.createdAt)), ...fields, Language: first(pick(raw, 'content', 'language_code'), pick(raw, 'body', 'locale')) },
       options: { Channels: [ch] }, links: { Reservations: [v.reservationId], Listings: [v.listingId], Guests: [v.guestId] } };
   }
   // What Guesty's inbox list says of a conversation, as far as it tells that something moved: whether it is read, where it
@@ -291,7 +304,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     return { id: first(cv._id, cv.id), title: 'Conversation with ' + (text(g.fullName) || 'a guest'), parts: msgs.map(one), lang: 'en', stamp: convStamp(cv),      // its words are in as many languages as its guests and templates: none is named for it
       fields: { ConversationStatus: title(pick(cv, 'state', 'status')) || undefined, MessageCount: msgs.length, FirstMessageAt: msgs.length ? when(msgs[0].createdAt) : undefined, LastMessageAt: msgs.length ? when(msgs[msgs.length - 1].createdAt) : undefined },
       options: { Channels: [...new Set(rs.map(r => channel(r.source)).filter(Boolean))].slice(0, 3) },
-      links: { Guests: [first(g._id, cv.guestId)], Reservations: rs.map(r => r._id), Listings: rs.map(r => idOf(r.listing)), TeamUsers: [idOf(cv.assignee)] } };
+      // what it is about: its guest, its bookings, the listing of each and the listing it names itself. The import adds each booking's own listing and guest, and a unit's multi-unit (pmsimport.js, settle)
+      links: { Guests: ids(g._id, cv.guestId), Reservations: ids(...rs.map(r => first(r._id, r.id))), Listings: ids(...rs.flatMap(r => [r.listing, r.listingId, r.unitId]), pick(cv, 'meta', 'listing'), cv.listingId), TeamUsers: [idOf(cv.assignee)] } };
   }
   // Every message of a conversation: Guesty gives them a page at a time, newest first.
   async function messagesOf(c, id) {
@@ -327,7 +341,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     const from = first(val(t.canStartAfter), val(pick(t, 'scheduledFor', 'canStartAfter'))), by = first(val(t.mustFinishBefore), val(pick(t, 'scheduledFor', 'mustFinishBefore'))), at = first(pick(t, 'scheduledFor', 'startTime'), typeof t.scheduledFor === 'string' ? t.scheduledFor : undefined);
     return { id: first(t.id, t._id), title: first(text(val(t.taskTitle)), 'Task'), text: plain(first(val(t.description), val(t.notes))), lang: 'en', state: TASK_STATE[String(status || '').toLowerCase().replace(/[^a-z]/g, '')] || 'Pending', due: localTime(first(by, at), zone), start: localTime(from, zone),
       fields: { TaskTitle: val(t.taskTitle), TaskStatus: status, TaskType: val(t.type), TaskNumber: val(t.shortTaskId), ScheduledFor: at, EndTime: val(t.endTime), CanStartAfter: from, MustFinishBefore: by },
-      links: { Listings: [first(pick(t, 'listing', 'listingId'), pick(t, 'listing', '_id'))], Reservations: [first(pick(t, 'reservation', 'reservationId'), pick(t, 'reservation', '_id'), typeof t.reservation === 'string' ? t.reservation : undefined)],
+      links: { Listings: [first(pick(t, 'listing', 'listingId'), pick(t, 'listing', '_id'), typeof t.listing === 'string' ? t.listing : undefined, typeof t.listingId === 'string' ? t.listingId : undefined)],
+        Reservations: [first(pick(t, 'reservation', 'reservationId'), pick(t, 'reservation', '_id'), typeof t.reservation === 'string' ? t.reservation : undefined, typeof t.reservationId === 'string' ? t.reservationId : undefined)],
         TeamUsers: [first(pick(t, 'assignee', 'assigneeId'), pick(t, 'assignee', '_id'))] } }; };
   const accountOf = me => ({ id: first(me._id, me.id, 'account'), fields: { AccountName: first(me.name, me.title, me.companyName), AccountEmail: typeof me.email === 'string' ? me.email : undefined, AccountCurrency: me.currency, AccountTimezone: me.timezone,
     AccountCountry: first(pick(me, 'companyInformation', 'country'), pick(me, 'companyInformation', 'address', 'country')) } });
