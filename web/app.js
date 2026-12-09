@@ -4690,7 +4690,7 @@
       const r = await get('/api/pms');
       const about = '<p class="note dim">' + esc((word('PMSImporter') || {}).about || '') + '</p>';
       // which site this is: a connection belongs to the site it is made on, and what it imports is placed under that site's user
-      const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>' + Hx('SayYouAreOnAConnectionMadeHereBelongsToThisSite7x0p', "You are on {}. A connection made here belongs to this site for good, and imports for a company you choose when you make it. The connection is placed under three users: this site ({}), that company, and you ({}). Everything it brings in is placed under the connection alone: one link each, counted in the preview. The members of the company read it too. Your connections are listed and managed from every site you sign in on; each stays with the site it was made on.", '<b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : ''), pmsAt(r.site), pmsAt(ME)) + '</span></p>' : '';
+      const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>' + Hx('SayYouAreOnAConnectionMadeHereBelongsToThisSite651a', "You are on {}. A connection made here belongs to this site for good, and imports for a company you choose when you make it. The connection is placed under three users: this site ({}), that company, and you ({}). Everything it brings in is placed under the connection alone. The members of the company read it too. Your connections are listed and managed from every site you sign in on; each stays with the site it was made on.", '<b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : ''), pmsAt(r.site), pmsAt(ME)) + '</span></p>' : '';
       // what the companies this member belongs to brought in through other members' connections: read here, nothing else
       const sharedCard = c => pmsCard(c, r, true);
       const shared = r && r.shared && r.shared.length ? '<h2 class="sec"><span>' + pic('PMSCompanyOf', 'user') + Hx('SayFromYourCompanies', "From your companies") + '</span><b>' + n(r.shared.length) + '</b></h2><div class="pmscs">' + r.shared.map(sharedCard).join('') + '</div>' : '';
@@ -4702,7 +4702,7 @@
       // back from signing in at an app's maker: what came of it is said once, and that connection's details stand open
       if (new URLSearchParams(location.search).has('signed')) history.replaceState(null, '', location.pathname);
       if (r.came && r.came.at !== pmsCame) { pmsCame = r.came.at; if (r.came.connection) pmsWide.add(String(r.came.connection).toLowerCase()); const say = r.came.say; if (say) setTimeout(() => toast(say), 50); }
-      ready = () => { for (const c of r.connections) if (c.run) pmsReport(c.handle); };
+      ready = () => { for (const c of r.connections) if (c.run && c.run.how !== 'sync') pmsReport(c.handle); };
       // One dropdown for each group of apps (Shervin, 9 December): the group as the ledger names it, and behind it its apps in
       // the ledger's order. Choosing one opens its connection; the dropdown is there again for the next, the same app or another
       const groups = r.groups && r.groups.length ? r.groups : [{ handle: 'PMSApps', name: W('PMSApps'), cover: (word('PMSApps') || {}).cover || '', about: '', apps: r.pmss.map(p => p.handle) }];
@@ -4712,13 +4712,13 @@
       const conn = c => pmsCard(c, r);
       return appHead('PMSImporter') + about
         + here + '<h2 class="sec"><span>' + pic('PMSConnect', 'link') + esc(W('PMSConnect')) + '</span><b>' + n(r.pmss.length) + '</b></h2><div class="pmsdds">' + groups.map(dropdown).join('') + '</div>'
-        + '<p class="hint pad">' + Hx('SayOpenAGroupChooseAnAppAndConnectItComeBackToT4fkb', "Open a group, choose an app and connect it. Come back to the same group, or to another, for the next one: as many connections as you like.")
+        + '<p class="hint pad">' + Hx('SayOpenAGroupChooseAnAppAndConnectItFromThenOnI9xxk', "Open a group, choose an app, and connect it: from then on it stays in sync by itself. Come back to the same group, or to another, for the next one: as many connections as you like.")
           + (reads.length ? ' ' + Hx('SayReadFromToday8ndv', "Read from today: {}.", esc(reads.join(', '))) : '') + (waits ? ' ' + Hx('SayMoreKeepWhatYouEnterSealedUntilTheirImporter7uby', "{} more keep what you enter sealed until their importers are built.", n(waits)) : '')
           + (later === 1 ? ' ' + Hx('SayOneIsListedAndCannotBeConnectedYet0qui', "One is listed and cannot be connected yet.") : later ? ' ' + Hx('SayAreListedAndCannotBeConnectedYet6dfa', "{} are listed and cannot be connected yet.", n(later)) : '') + '</p>'
         + '<h2 class="sec"><span>' + pic('PMSConnections', 'link') + esc(W('PMSConnections')) + '</span><b>' + n(r.connections.length) + '</b></h2>'
         + (r.connections.length ? '<div class="pmscs">' + r.connections.map(conn).join('') + '</div>' : empty(Tx('SayNoConnectionsYet', "No connections yet"), Tx('SayOpenAGroupAboveChooseAnAppAndConnectItYouCan3w9m', "Open a group above, choose an app and connect it. You can connect as many as you like.")))
         + shared
-        + '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsSealedOnTheLedgerUnderTheConne20m3', "What you enter is sealed on the ledger under the connection's own key, after it is tried with the app where Mench can ask it. A key, a secret, a token or a password is never shown again, here or anywhere. Nothing is read from an app until you ask, and removing a connection keeps what it imported.") + '</p>';
+        + '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsSealedOnTheLedgerUnderTheConne4sb0', "What you enter is sealed on the ledger under the connection's own key, after it is tried with the app where Mench can ask it. A key, a secret, a token or a password is never shown again, here or anywhere. A connection reads and changes only what you gave it, and removing it keeps what it brought in.") + '</p>';
     },
     // restored (8 December): these views were lost by mistake in 8557d94
     // The apps that read what the ledger already holds (built 7 December): one table each, read live, with the app's own
@@ -5033,24 +5033,33 @@
   const pmsState = (c, run, shared = false) => {
     run = shared ? null : run === undefined ? c.run : run;
     const bad = t => '<span class="bad">' + icon('circle-xmark') + ' ' + t + '</span>', of = run ? [n(run.done), n(run.of)] : [];
-    if (run && run.state === 'running') return '<span class="pmsdot"></span> ' + (run.what !== 'import' ? Hx('SayReadingOfKinds9ka4', "Reading: {} of {} kinds", of[0], of[1]) : run.how ? Hx('SayUpdatingOfKinds157i', "Updating: {} of {} kinds", of[0], of[1]) : Hx('SayImportingOfKinds8y8f', "Importing: {} of {} kinds", of[0], of[1]));
+    // a run the clock started is not news: the line says so only while something is brought in for the first time
+    if (run && run.state === 'running' && run.how !== 'sync') return '<span class="pmsdot"></span> ' + (run.what !== 'import' ? Hx('SayReadingOfKinds9ka4', "Reading: {} of {} kinds", of[0], of[1]) : Hx('SayBringingInOfKinds60cg', "Bringing in: {} of {} kinds", of[0], of[1]));
     if (!shared && c.signin && c.company) return '<button type="button" class="u bad" data-pmssignin="' + esc(c.handle) + '">' + Hx('SaySignInAtToFinish6jsn', "Sign in at {} to finish", (esc(c.pms ? c.pms.name : ''))) + '</button>';
     if (!shared && !c.reads) return icon('lock') + ' ' + Hx('SaySealedNotReadFromYet66a0', "Sealed. Not read from yet");
     if (!shared && !c.company) return '<button type="button" class="u bad" data-pmscompany="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button>';
-    if (run && run.state === 'failed') return bad(esc(run.error || (run.what === 'import' ? Tx('SayTheImportStopped', "The import stopped") : Tx('SayThePreviewStopped', "The preview stopped"))));
-    if (run && run.state === 'done' && run.what !== 'import' && Date.now() - new Date(run.finished).getTime() < 9e5) return icon('check') + ' ' + Hx('SayPreviewReady', "Preview ready");
-    if (c.cut) return bad(Hx('SayStoppedPartOfTheWay', "Stopped part of the way"));
-    const t = c.totals;
-    if (!t || !t.kinds.length) return Hx('SayNothingBroughtInYet', "Nothing brought in yet");
-    return (c.last ? (c.last.state === 'done' ? Hx('SayUpdated27h9', "Updated {}", pmsAgo(c.last.at)) : Hx('SayLastImport7hgj', "Last import {} ({})", pmsAgo(c.last.at), esc(c.last.state))) + ' · ' : '') + pmsHolds(t);
+    if (run && run.state === 'failed') return bad(esc(run.error || Tx('SayItCouldNotBeReadJustNowItIsTriedAgainByItsel80he', "It could not be read just now. It is tried again by itself")));
+    const t = c.totals, reads = shared ? null : (c.elements || []).filter(e => e.perm !== 'none');
+    if (reads && !reads.length) return icon('pause') + ' ' + Hx('SayNothingIsGivenToReadOpenItsDetailsToChoose2gfj', "Nothing is given to read. Open its details to choose");
+    if (!t || !t.kinds.length) return reads ? '<span class="pmsdot"></span> ' + Hx('SayConnectedItsFirstReadingIsAboutToStart0u2y', "Connected. Its first reading is about to start") : Hx('SayNothingBroughtInYet', "Nothing brought in yet");
+    if (shared) return (c.last ? Hx('SayUpdated27h9', "Updated {}", pmsAgo(c.last.at)) + ' · ' : '') + pmsHolds(t);
+    return '<span class="ok">' + icon('check') + ' ' + Hx('SayInSync', "In sync") + '</span>' + (c.checked ? ' · ' + Hx('SayChecked4pkj', "checked {}", pmsAgo(c.checked)) : '') + ' · ' + pmsHolds(t);
   };
+  // What a connection does with each kind of thing its app holds (Shervin, 9 December, 3:35 pm): none, read, or read and
+  // write, a dropdown for each. Read and write is offered only where Mench can change that kind at the app. How often a
+  // kind is read is not a choice: the line under its name says what the server does.
+  const pmsPermPick = (k, perm, attrs) => '<select class="field pmsps" ' + attrs + ' aria-label="' + esc(k.name) + '">'
+    + [['none', 'ConnectorNone'], ['read', 'ConnectorRead'], ...(k.sends ? [['write', 'ConnectorReadWrite']] : [])].map(([v, h]) => '<option value="' + v + '"' + (v === perm ? ' selected' : '') + '>' + esc(W(h)) + '</option>').join('') + '</select>';
+  const pmsEveryWords = m => m % 60 ? Hx('SayEveryMinutes3667', "every {} minutes", n(m)) : m === 60 ? Hx('SayEveryHour29og', "every hour") : Hx('SayEveryHours5bdh', "every {} hours", n(m / 60));
+  const pmsPace = (k, on) => k.calls && on ? Hx('SayTheMomentItChangesAndChecked09gq', "The moment it changes, and checked {}", pmsEveryWords(k.every)) : Hx('SayChecked67ue', "Checked {}", pmsEveryWords(k.every));
+  const pmsElements = c => !c.elements || !c.elements.length ? '' : '<div class="pmsel" data-pmsperms="' + esc(c.handle) + '"><p class="pmselh"><b>' + Hx('SayWhatItSyncs', "What it syncs") + '</b><span class="dim">' + Hx('SayChooseForEachWhatMenchMayDoItIsKeptInStepByI3fve', "Choose for each what Mench may do. It is kept in step by itself: how often is not a setting.") + '</span></p>'
+    + c.elements.map(k => '<div class="pmselr' + (k.perm === 'none' ? ' off' : '') + '"><span class="pmseli">' + coverIcon(k.cover, 'cube') + '</span><span class="pmseln"><b>' + esc(k.name) + '</b><small>'
+      + (k.perm === 'none' ? Hx('SayNotSynced', "Not synced") : pmsPace(k, c.calls && c.calls.on))
+      + (k.n ? ' · ' + (k.opens ? '<button type="button" class="u" data-pmsbrowse="' + esc(c.handle) + '" data-kind="' + esc(k.handle) + '">' + Hx('SayOnTheLedger88kz', "{} on the ledger", n(k.n)) + '</button>' : Hx('SayOnTheLedger88kz', "{} on the ledger", n(k.n))) : '') + '</small></span>'
+      + pmsPermPick(k, k.perm, 'data-pmsperm="' + esc(k.handle) + '"') + '</div>').join('') + '</div>';
   const pmsCard = (c, r, shared = false) => {
     const h = esc(c.handle), key = c.handle.toLowerCase(), open = pmsWide.has(key), loops = shared ? [] : ((r && r.loops) || {})[c.handle] || [];
-    const acts = shared ? '' : (c.reads ? '<button type="button" class="pmsib" data-pmspreview="' + h + '"' + (c.company ? pmsTip(esc(W('PMSPreview'))) : ' disabled' + pmsTip(Hx('SayChooseItsCompanyFirst', "Choose its company first"))) + '>' + pic('PMSPreview', 'eye') + '</button>' : '')
-      + (c.updates ? '<button type="button" class="pmsib" data-pmsupdate="' + h + '"' + pmsTip(esc(W('PMSUpdate'))) + '>' + pic('PMSUpdate', 'redo') + '</button>'
-        + '<button type="button" class="pmsib' + (loops.length ? ' on' : '') + '" data-pmsloop="' + h + '"' + pmsTip(esc(W('NewLoop'))) + '>' + pic('Loops', 'clock-rotate-left') + (loops.length ? '<sup>' + n(loops.length) + '</sup>' : '') + '</button>' : '')
-      + (c.updates && c.calls ? '<label class="pmsib' + (c.calls.on ? ' on' : '') + '"' + pmsTip(c.calls.on ? Hx('SayOn470r', "{}: on", esc(W('PMSWebhook'))) : Hx('SayOff2fbh', "{}: off", esc(W('PMSWebhook')))) + '><input type="checkbox" class="vh" data-pmslive="' + h + '"' + (c.calls.on ? ' checked' : '') + '>' + pic('PMSWebhook', 'lightbulb') + '</label>' : '')
-      + '<button type="button" class="pmsib danger" data-pmsremove="' + h + '" data-name="' + esc(c.name) + '"' + pmsTip(esc(W('PMSRemove'))) + '>' + coverIcon('far fa-trash', 'times') + '</button>';
+    const acts = shared ? '' : '<button type="button" class="pmsib danger" data-pmsremove="' + h + '" data-name="' + esc(c.name) + '"' + pmsTip(esc(W('PMSRemove'))) + '>' + coverIcon('far fa-trash', 'times') + '</button>';
     const meta = '<p class="pmsm"><a href="/@' + h + '" data-glance="@' + h + '">@' + h + '</a>' + (c.pms ? ' · ' + esc(c.pms.name) : '') + (c.account ? ' · ' + esc(c.account) : '') + ' ' + Hx('SayConnected7q58', "· connected {}", pmsAgo(c.since)) + '</p>';
     const details = shared
       // what a company this member belongs to brought in through another member's connection: read here, nothing else
@@ -5061,12 +5070,12 @@
       + (c.company ? '' : '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + Hx('SayThisConnectionHasNoCompanyYetAConnectionIsPl6r6w', "This connection has no company yet. A connection is placed under its site, its company and you before it brings anything in, so the company comes first.") + ' <button type="button" class="btn small" data-pmscompany="' + h + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button></span></p>')
       // a PMS Mench cannot read from yet: its credentials are kept, and that is all there is to show
       + (!c.reads ? '<p class="pmsrun">' + icon('lock') + ' <span>' + Hx('SayItsCredentialsAreSealedOnTheLedgerTheyWereNo6ypb', "Its credentials are sealed on the ledger. They were not tried with {}: Mench cannot read from it yet, so nothing is previewed or imported until its importer is built.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS")))) + '</span></p>'
-        : pmsBrought(c) + pmsLoops(c, loops) + pmsBoth(c)
+        : pmsElements(c)
+        + (c.changes && (c.changes.waiting || c.changes.refused) ? '<p class="pmsev"><span>' + pic('PMSChanges', 'right-left') + ' ' + Hx('SayChangedHereWaitingToBeSentNotTaken0565', "Changed here: {} waiting to be sent, {} not taken.", String(c.changes.waiting), String(c.changes.refused)) + '</span></p>' : '')
         // an app signed in to at its maker: when its maker stops taking the sign-in, it is signed in to again from here
         + (c.signs && !c.signin ? '<p class="pmsev">' + icon('right-to-bracket') + '<span class="dim">' + Hx('SaySignedInAtAs92dr', "Signed in at {} as {}.", esc(c.pms ? c.pms.name : ''), esc(c.account || '')) + ' <button type="button" class="u" data-pmssignin="' + h + '">' + Hx('SaySignInAgain', "Sign in again") + '</button></span></p>' : '')
-        + (c.cut && !c.run ? '<p class="pmsrun bad">' + icon('circle-xmark') + ' ' + Hx('SayItsLastImportStoppedPartOfTheWayAndWasNotTak19y2', "Its last import stopped part of the way and was not taken up again. What it wrote stays: press Update, or preview and import again, to go on from there.") + '</p>' : '')
-        + '<div class="pmsr" id="pmsr-' + esc(key) + '" aria-live="polite">' + (c.run ? (pmsKept.has(key) ? pmsHtml(c.handle, pmsKept.get(key)) : pmsRunLine(c.run, c.handle))
-          : '<p class="hint">' + esc((word('PMSPreview') || {}).about || '') + ' ' + Hx('SayComesAfterItEverythingAPreviewShowsIsTickedA0z1y', "{} comes after it: everything a preview shows is ticked, and what stays ticked is brought in.", (esc(W('PMSImport')))) + '</p>') + '</div>');
+        // what is being brought in for the first time is shown as it goes; a reading the clock started is not
+        + '<div class="pmsr" id="pmsr-' + esc(key) + '" aria-live="polite">' + (c.run && c.run.how !== 'sync' && (c.run.state === 'running' || Date.now() - new Date(c.run.finished || 0).getTime() < 9e5) ? (pmsKept.has(key) ? pmsHtml(c.handle, pmsKept.get(key)) : pmsRunLine(c.run, c.handle)) : '') + '</div>');
     return '<article class="pmsc' + (open ? ' open' : '') + '" ' + (shared ? 'data-pmsshared' : 'data-pmsconn') + '="' + h + '" data-pmskey="' + esc(key) + '"><div class="pmsl">'
       + '<a class="pmsln" href="/@' + h + '" data-glance="@' + h + '"><span class="pmsci">' + coverIcon(c.cover, 'link') + '</span><b>' + esc(c.name) + '</b></a>'
       + '<span class="pmsls" data-pmsstate>' + pmsState(c, undefined, shared) + '</span>'
@@ -5093,6 +5102,19 @@
     for (const a of document.querySelectorAll('.pmsc[data-pmsconn]')) { const at = a.dataset.pmskey === key ? a.querySelector('[data-pmsstate]') : null; if (at && c) at.innerHTML = pmsState(c, run); }
   };
   const pmsHere = () => route()[0] === 'pms' || !!document.querySelector('.pmsc');
+  document.addEventListener('change', async e => {
+    const sel = e.target.closest && e.target.closest('select[data-pmsperm]'); if (!sel) return;
+    const box = sel.closest('[data-pmsperms]'), handle = box && box.dataset.pmsperms; if (!handle) return;
+    const was = [...sel.options].find(o => o.defaultSelected), row = sel.closest('.pmselr');
+    sel.disabled = true;
+    const r = await post('/api/pms/permit', { connection: handle, set: { [sel.dataset.pmsperm]: sel.value } }).catch(() => null);
+    sel.disabled = false;
+    if (!r || !r.ok) { if (was) sel.value = was.value; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
+    for (const o of sel.options) o.defaultSelected = o.value === sel.value;
+    if (row) row.classList.toggle('off', sel.value === 'none');
+    toast(sel.value === 'none' ? Tx('SayIsNoLongerSyncedWhatWasBroughtInStays8oes', "{} is no longer synced. What was brought in stays", sel.getAttribute('aria-label')) : sel.value === 'write' ? Tx('SayReadAndWhatYouChangeHereIsSent7dij', "{}: read, and what you change here is sent", sel.getAttribute('aria-label')) : Tx('SayReadAndKeptInStep1dc3', "{}: read, and kept in step", sel.getAttribute('aria-label')));
+    if (pmsHere()) render();
+  });
   // On the page of a PMS (Shervin, 9 December): the member's connections to it, each managed there as in the app, and a way to add one.
   async function pmsOf(handle) {
     const r = await get('/api/pms').catch(() => null);
@@ -5103,7 +5125,7 @@
     if (!r.allowed && !mine.length) return '';
     pmsSeen = r;
     for (const c of mine) if (!c.run) pmsKept.delete(c.handle.toLowerCase());
-    ready = () => { for (const c of mine) if (c.run) pmsReport(c.handle); };
+    ready = () => { for (const c of mine) if (c.run && c.run.how !== 'sync') pmsReport(c.handle); };
     return '<section class="pmsat"><h2 class="sec"><span>' + pic('PMSConnections', 'link') + esc(W('PMSConnections')) + '</span><b>' + n(mine.length) + '</b></h2>'
       + (mine.length ? '<div class="pmscs">' + mine.map(c => pmsCard(c, r)).join('') + '</div>' : '')
       + (r.allowed && p.connectable ? '<p class="pad"><button type="button" class="btn small" data-pmsopen="' + esc(p.handle) + '">' + pic('PMSConnect', 'plus') + esc(W('PMSConnect')) + '</button></p>' : '') + '</section>';
@@ -5204,7 +5226,7 @@
       + '<span class="pmsk">' + coverIcon(k.cover, 'cube') + '<a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + esc(k.name) + '</a></span><span class="pmsn">' + (k.state === 'waiting' ? '' : n(k.read) + (live && k.state === 'reading' && k.total ? ' / ' + n(k.total) : '')) + '</span>'
       + '<span class="pmsw dim">' + esc(k.note || said(k) || (k.state === 'done' ? Tx('SayNothingThere', "Nothing there") : '')) + (k.opens && !live && (k.made || k.same || k.changed || k.matched) ? ' · <button type="button" class="u" data-pmsbrowse="' + esc(handle) + '" data-kind="' + esc(k.handle) + '">' + Hx('SayReadThem', "Read them") + '</button>' : '') + '</span></div>' + pmsLeft(k);
     return pmsRunLine(r.run, handle) + '<div class="pmsks">' + r.kinds.map(row).join('') + '</div>'
-      + (live ? '' : '<p class="hint">' + Hx('SayNewAlreadyOnTheLedgerChangedUnchangedWritten4uhm', "{} new, {} already on the ledger, {} changed, {} unchanged{}. Written as {}, sealed, on {}.{} To bring in what changes later, press {}, or set an {}. To change what is brought in, preview again.", '<b>' + (n(sum('made'))) + '</b>', '<b>' + (n(sum('matched'))) + '</b>', '<b>' + (n(sum('changed'))) + '</b>', '<b>' + (n(sum('same'))) + '</b>', (sum('failed') ? Hx('SayFailed08db', ", {} failed", '<b>' + (n(sum('failed'))) + '</b>') : ''), '<a href="/@' + esc(handle) + '">@' + esc(handle) + '</a>', '' + (esc(pmsSiteOf(r).name)) + (sum('placed') ? Hx('SayLinksPlaceWhatItBroughtInUnder4570', ": {} links place what it brought in under {}", '<b>' + (n(sum('placed'))) + '</b>', (esc(pmsHolders(r)))) : ''), (t ? ' ' + Hx('SayThisConnectionNowHolds7px0', "This connection now holds {}.", pmsHolds(t)) : ''), (esc(W('PMSUpdate'))), (esc(W('PMSUpdateSchedule')).toLowerCase())) + '</p>');
+      + (live ? '' : '<p class="hint">' + Hx('SayNewAlreadyOnTheLedgerChangedUnchangedWritten1e7e', "{} new, {} already on the ledger, {} changed, {} unchanged{}. Written as {}, sealed.{} From here on it stays in step by itself.", '<b>' + (n(sum('made'))) + '</b>', '<b>' + (n(sum('matched'))) + '</b>', '<b>' + (n(sum('changed'))) + '</b>', '<b>' + (n(sum('same'))) + '</b>', (sum('failed') ? Hx('SayFailed08db', ", {} failed", '<b>' + (n(sum('failed'))) + '</b>') : ''), '<a href="/@' + esc(handle) + '">@' + esc(handle) + '</a>', (t ? ' ' + Hx('SayThisConnectionNowHolds7px0', "This connection now holds {}.", pmsHolds(t)) : '')) + '</p>');
   }
   function pmsDraw(handle, r) {
     if (!r || !r.run) return;
@@ -5455,7 +5477,7 @@
     pmsGroupClose();
     const g = ((pmsSeen && pmsSeen.groups) || []).find(x => x.handle === btn.dataset.pmsgroup), apps = g ? g.apps.map(h => pmsSeen.pmss.find(p => p.handle === h)).filter(Boolean) : ((pmsSeen && pmsSeen.pmss) || []);
     if (!apps.length) return;
-    const does = p => p.reads ? Hx('SayConnectPreviewAndImport1c1j', "Connect, preview and import") : p.connectable ? Hx('SayConnectItsImportIsNotBuiltYet72ri', "Connect: its import is not built yet") : Hx('SayCannotBeConnectedYet', "Cannot be connected yet");
+    const does = p => p.reads ? Hx('SayConnectAndItStaysInSync3vwg', "Connect, and it stays in sync") : p.connectable ? Hx('SayConnectItsImportIsNotBuiltYet72ri', "Connect: its import is not built yet") : Hx('SayCannotBeConnectedYet', "Cannot be connected yet");
     const menu = document.createElement('div');
     menu.className = 'ddmenu pmsmenu'; menu.setAttribute('role', 'listbox'); menu.setAttribute('aria-label', btn.querySelector('b') ? btn.querySelector('b').textContent : '');
     menu.innerHTML = (apps.length > 10 ? '<input class="field" type="search" data-pmsfind placeholder="' + Hx('SayFindOneByItsName', "Find one by its name") + '" aria-label="' + Hx('SayFindOneByItsName', "Find one by its name") + '" autocomplete="off" autocapitalize="off" spellcheck="false">' : '')
@@ -5518,7 +5540,9 @@
       + p.asks.map((a, i) => fl('pmsv' + i, a.name, '<input class="field" id="pmsv' + i + '" name="v' + i + '" data-field="' + esc(a.handle) + '" type="' + (a.secret ? 'password' : 'text') + '" maxlength="400" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>', esc(a.about))).join('')
       // a mailbox asks how far back to go (Shervin, 9 December): a day, a week, or a month at the most
       + (p.back ? '<fieldset class="pmsback"><legend>' + Hx('SayHowFarBackShouldIGo8g2b', "How far back should I go?") + '</legend>' + p.back.map(d => '<label><input type="radio" name="back" value="' + d + '" required><span>' + (d === 1 ? Hx('Say1Day0k2j', "1 day") : d === 7 ? Hx('Say1Week8i14', "1 week") : d === 30 ? Hx('Say1Month20j8', "1 month") : Hx('SayDays8xns', "{} days", esc(d))) + '</span></label>').join('') + '<small>' + Hx('SayMailSinceThenIsBroughtInOnceYouHaveSignedInN0ga1', "Mail since then is brought in once you have signed in. New mail then follows by itself.") + '</small></fieldset>' : '')
-      + (p.signs ? '<p class="hint">' + icon('lock') + ' ' + Hx('SaySealedAsSoonAsItIsSentYouAreThenTakenToToSig1btf', "Sealed as soon as it is sent. You are then taken to {} to sign in as the mailbox: no password of it is ever seen here, and it is read only, never sent from or changed.", esc(p.name)) + '</p>' : p.reads ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayTriedWithFirstThenSealedNothingIsReadFromThe2m43', "Tried with {} first, then sealed. Nothing is read from the account until you ask for a preview or an import.", esc(p.name)) + '</p>'
+      + (p.reads && p.kinds && p.kinds.length ? '<fieldset class="pmsel pmself"><legend>' + Hx('SayWhatShouldItSync552j', "What should it sync?") + '</legend><small class="dim">' + Hx('SayChooseForEachWhatMenchMayDoWithItYouCanChang07rq', "Choose for each what Mench may do with it. You can change this at any time. Once connected, it is brought in and kept in step by itself.") + '</small>'
+        + p.kinds.map(k => '<label class="pmselr"><span class="pmseli">' + coverIcon(k.cover, 'cube') + '</span><span class="pmseln"><b>' + esc(k.name) + '</b><small>' + esc(k.about || '') + '</small></span>' + pmsPermPick(k, 'read', 'name="perm" data-kind="' + esc(k.handle) + '"') + '</label>').join('') + '</fieldset>' : '')
+      + (p.signs ? '<p class="hint">' + icon('lock') + ' ' + Hx('SaySealedAsSoonAsItIsSentYouAreThenTakenToToSig1btf', "Sealed as soon as it is sent. You are then taken to {} to sign in as the mailbox: no password of it is ever seen here, and it is read only, never sent from or changed.", esc(p.name)) + '</p>' : p.reads ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayTriedWithFirstThenSealedWhatYouGaveItToReadI4p3m', "Tried with {} first, then sealed. What you gave it to read is then brought in, and kept in step from there on.", esc(p.name)) + '</p>'
         : '<p class="hint">' + icon('lock') + ' ' + Hx('SaySealedAsSoonAsItIsSentAndKeptForWhenMenchCan74rh', "Sealed as soon as it is sent, and kept for when Mench can read from {}: its importer is not built yet. It is not tried with {}, so a mistake in it will not show until then.", esc(p.name), esc(p.name)) + '</p>')
       + dlgEnd(W('PMSConnect')), { pmsform: p.handle });
   }
@@ -5535,10 +5559,12 @@
     try {
       const back = f.querySelector('input[name=back]:checked');
       if (f.querySelector('input[name=back]') && !back) { go.disabled = false; go.textContent = was; return sayIn(f, Tx('SaySayHowFarBackToGo', "Say how far back to go")); }
-      const r = await post('/api/pms/connect', { pms: f.dataset.pmsform, name: f.name.value.trim(), company: f.company.value, values, ...(back ? { back: Number(back.value) } : {}) });
+      const permissions = {}; for (const sel of f.querySelectorAll('select[name=perm]')) permissions[sel.dataset.kind] = sel.value;      // what it may do with each kind its app holds
+      const r = await post('/api/pms/connect', { pms: f.dataset.pmsform, name: f.name.value.trim(), company: f.company.value, values, permissions, ...(back ? { back: Number(back.value) } : {}) });
       for (const i of f.querySelectorAll('[data-field]')) i.value = '';      // what was typed is not kept on the page a moment longer than it takes to send
       if (!r.ok) { sayIn(f, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); go.disabled = false; go.textContent = was; return; }
       if (r.signin) { go.textContent = Tx('SayTakingYouToSignIn7rel', "Taking you to sign in…"); location.href = r.signin; return; }      // on to the app's maker, to sign in there: it sends the member back to Connectors
+      if (r.connection && r.reads !== false) pmsWide.add(String(r.connection).toLowerCase());      // its details stand open, so what is being brought in shows as it goes
       $('dlg').close(); toast(r.reads === false ? Tx('SayIsKeptSealedCannotBeReadFromYet5oj7', "@{} is kept, sealed. {} cannot be read from yet", r.connection, called) : Tx('SayIsConnected20we', "@{} is connected", r.connection) + (r.account ? ' ' + Tx('SayTo8yns', "to {}", r.account) : '')); render();
     } catch (err) { sayIn(f, Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); go.disabled = false; go.textContent = was; }
   });
@@ -5575,7 +5601,7 @@
     const every = e.target.closest('[data-pmsall]');
     if (every) { for (const i of every.closest('form').querySelectorAll('input[name=kind]')) i.checked = every.dataset.pmsall === '1'; pmsChosen(every.closest('form')); return; }
     if (rm) {
-      if (!(await sure(Tx('SayRemove0tja', "Remove {}?", rm.dataset.name), W('PMSRemove'), Tx('SayItsCredentialsAndTokenAreVoidedWhatItImporte8zsm', "Its credentials and token are voided. What it imported stays on the ledger.")))) return;
+      if (!(await sure(Tx('SayRemove0tja', "Remove {}?", rm.dataset.name), W('PMSRemove'), Tx('SayItStopsSyncingAndItsCredentialsAndTokenAreVo4air', "It stops syncing, and its credentials and token are voided. What it brought in stays on the ledger.")))) return;
       const r = await post('/api/pms/remove', { connection: rm.dataset.pmsremove, confirmed: true }).catch(() => null);
       if (!r || !r.ok) return toast((r && r.error) || Tx('SayItWasNotRemoved', "It was not removed"));
       toast(Tx('SayWasRemoved6f33', "{} was removed", rm.dataset.name)); render();

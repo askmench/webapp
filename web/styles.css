@@ -2530,3 +2530,23 @@ body.ink-dark .nav a > span:last-child, body.ink-dark .rail .brand > span:not(.a
 .tmain .trow > .tinfo .tppl i { margin-left: 2px; font-size: 11px; }
 .trow { min-height: 46px; padding-block: 4px; }
 @container (max-width: 420px) { .tmain .trow > .tinfo { gap: 4px 5px; --tcol-p: 58px; --tcol-s: 84px; --tcol-d: 70px; } }
+
+/* Connectors: what a connection syncs (Shervin, 9 December, 3:35 pm). One row for each kind of thing its app holds: its
+   icon, its name with how it is kept in step underneath, and a dropdown that says what Mench may do with it. The same
+   rows stand in the window that connects an app. A kind set to None is drawn quieter. */
+.pmsel { min-width: 0; margin: 2px 0 8px; }
+.pmselh { margin: 0 0 6px; font-size: 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.pmselh .dim { font-size: 13px; }
+.pmselr { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 5px 0; border-top: 1px solid var(--line); min-width: 0; }
+.pmseli { width: 24px; flex: none; display: inline-grid; place-items: center; font-size: 16px; color: var(--muted); }
+.pmseln { flex: 1 1 0; min-width: 0; display: grid; gap: 1px; }
+.pmseln b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pmseln small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pmselr.off .pmseln b, .pmselr.off .pmseli { color: var(--muted); font-weight: 500; }
+.pmsps { flex: none; width: auto; min-width: 148px; max-width: 46%; height: 34px; padding: 4px 28px 4px 10px; font-size: 14px; }
+.pmself { border: 0; padding: 0; margin: 14px 0 6px; }
+.pmself legend { padding: 0; font-weight: 700; font-size: 15px; }
+.pmself > small { display: block; margin: 2px 0 8px; font-size: 13px; }
+.pmself .pmselr { cursor: default; }
+.pmsls .ok { color: var(--green, #1a7f37); font-weight: 600; }
+@media (max-width: 560px) { .pmsps { min-width: 118px; } .pmseln small { white-space: normal; } }

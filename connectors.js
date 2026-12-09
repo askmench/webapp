@@ -12,6 +12,10 @@
 //                      under itself, among the fields of @PMSCredentials. An app that lists none cannot be connected yet
 //                      and says so; its description on the ledger says what it waits for
 //
+//   @ConnectorPermissions  what a connection does with each kind of thing its app holds (Shervin, 9 December, 3:35 pm):
+//                      its three options, in order. A connection is placed under one of them for each kind, by its
+//                      member, when it is made and whenever they change it (pms.js)
+//
 // What each app would do once connected is in the project doc "Connectors email and finance apps proposal". Of the
 // apps below, PriceLabs alone lists a question (its API key) and is read from (pricelabs.js): onto the listings a PMS
 // brought in. The email apps, QuickBooks and Xero sign a member in at their makers, which this code cannot do yet.
@@ -40,6 +44,13 @@ const APPS = {
     ['PriceLabs', 'PriceLabs', '📈', 'Dynamic pricing and revenue management for short-term rentals. Connectors reads the base, minimum and maximum price PriceLabs holds for each listing onto the listing a PMS brought in, and makes no listing of its own. A change of those prices is sent to PriceLabs from here once an administrator has confirmed it.'],
     ['Quickbooks', 'QuickBooks', '📒', 'Accounting by Intuit (QuickBooks Online). Not connectable yet: it will connect with a sign-in at Intuit.'],
     ['Xero', 'Xero', '📒', 'Accounting. Not connectable yet: it will connect with a sign-in at Xero.']] };
+// What a connection may do with one kind of thing its app holds: [handle, name, cover, what it means]
+const PERMISSIONS = { handle: 'ConnectorPermissions', name: 'Connector Permissions', cover: 'far fa-shield-check',
+  bio: 'What a connection does with each kind of thing its app holds, said by the member who made it. The connection is placed under one of these options once for each kind; the number of that link is the kind. Changed at any time from the connection in Connectors.' };
+const PERMITS = [
+  ['ConnectorNone', 'None', 'far fa-ban', 'Nothing of this kind is read from the app or sent to it: it does not sync at all. What was brought in before stays as it is.'],
+  ['ConnectorRead', 'Read', 'far fa-eye', 'What the app holds of this kind is brought onto Mench and kept in step by itself. Nothing is sent to the app.'],
+  ['ConnectorReadWrite', 'Read and write', 'far fa-right-left', 'What the app holds of this kind is brought onto Mench and kept in step by itself, and what is changed on Mench is sent to the app. Offered only for a kind Mench can change there.']];
 // What an app asks for when it is connected, in order: [the field under @PMSCredentials, the question in the app's own
 // words, where the answer is found]. The value of the link that lists the field under the app, as for the PMSs.
 const ASKS = {
@@ -54,7 +65,8 @@ const DESCRIBE = Object.values(APPS).flat().map(([handle, , , bio]) => [handle, 
 // questions. `held(handle)` answers the id of the user that wears a handle today, or 0: such a user is placed under
 // its group as it is and never written again, whatever handle it was born with.
 async function spec(held = async () => 0) {
-  const users = [{ ...GROUPS, under: [['PMSImporter', 20]] }], place = [[GROUPS.handle, 'PMSApps', 1]], known = new Map();
+  const users = [{ ...GROUPS, under: [['PMSImporter', 20]] }, { ...PERMISSIONS, under: [['PMSImporter', 21]] }], place = [[GROUPS.handle, 'PMSApps', 1]], known = new Map();
+  PERMITS.forEach(([handle, name, cover, bio], i) => users.push({ handle, name, cover, bio, under: [[PERMISSIONS.handle, i + 1]] }));
   LISTS.forEach(([handle, name, cover, bio], i) => users.push({ handle, name, cover, bio, under: [[GROUPS.handle, i + 2]] }));
   for (const [list, apps] of Object.entries(APPS)) {
     let n = 0;
@@ -69,7 +81,8 @@ async function spec(held = async () => 0) {
 
 // What an app said it was when the ledger was first given it, and what it says now that it is read from: brought up to
 // date only where the ledger still reads as it was written then (registry.js, reword). [handle, as it read, as it reads]
-const REWORD = [['GoogleWorkspace', 'Gmail for a company on its own domain, business and enterprise editions. Not connectable yet: a mailbox will connect through the company\'s own Google application and a Google sign-in, and each email will come in as a post its team can read.', 'Gmail for a company on its own domain, business and enterprise editions. A mailbox connects through the company\'s own Google application (a client ID and secret) and a Google sign-in as the mailbox. Each email comes in as a post, a thread at a time, and is read in Messages.'],
+const REWORD = [['PMSImporter', 'Connect the property management systems you use and bring what they hold onto Mench. Nothing is read from a PMS until you ask for it.', 'Connect the apps you run on, and what they hold is brought onto Mench and kept in sync by itself. For each kind of thing an app holds you choose what Mench may do with it: none, read, or read and write.'],      // connecting is all a member does, and it stays in sync (Shervin, 9 December, 3:35 pm)
+  ['GoogleWorkspace', 'Gmail for a company on its own domain, business and enterprise editions. Not connectable yet: a mailbox will connect through the company\'s own Google application and a Google sign-in, and each email will come in as a post its team can read.', 'Gmail for a company on its own domain, business and enterprise editions. A mailbox connects through the company\'s own Google application (a client ID and secret) and a Google sign-in as the mailbox. Each email comes in as a post, a thread at a time, and is read in Messages.'],
   ['PriceLabs', 'Dynamic pricing and revenue management for short-term rentals. Connectors keeps a PriceLabs API key sealed; its importer is not built yet.', 'Dynamic pricing and revenue management for short-term rentals. Connectors reads the base, minimum and maximum price PriceLabs holds for each listing onto the listing a PMS brought in, and makes no listing of its own. A change of those prices is sent to PriceLabs from here once an administrator has confirmed it.']];
 
-module.exports = { GROUPS, LISTS, APPS, ASKS, DESCRIBE, REWORD, spec };
+module.exports = { GROUPS, LISTS, APPS, ASKS, PERMISSIONS, PERMITS, DESCRIBE, REWORD, spec };

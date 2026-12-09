@@ -69,7 +69,7 @@ const crypto = require('crypto');
 const N = Number;
 const INCLUDE = 4230, VOID = 44395, USER = 12274, FOLLOW = 3453406;
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
-const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSWebhook', 'PMSHowFarBack'];
+const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite'];
 const plain = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');      // a name a PMS goes by, brought to its letters: how a pricing tool's word for a PMS meets the ledger's
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const PLAIN = /(id|username|domain|scope)$/;                 // a field born with such a handle is typed in the open (an account's number, a sign-in name, an address); every other one as a password. All are sealed alike
@@ -93,7 +93,7 @@ function coverage(rows, most = 300) {
   return [...seen].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, most).map(([path, filled]) => ({ path, filled }));
 }
 
-module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), adapters = [], log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 300000, speed = 1, siteOf = async () => null, hookBase = 'https://mench.com' }) => {
+module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), adapters = [], log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 300000, speed = 1, siteOf = async () => null, hookBase = 'https://mench.com', syncs = true }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   const tries = new Map();                                   // pairs tried an hour by one member: a wrong pair is not guessed at
@@ -245,9 +245,12 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       const live = !!(c.pms && c.pms.adapter), told = live ? null : (c.pms ? c.pms.asks : []).find(x => !x.secret);
       const a = live ? (at.pmsaccount ? await openOf(q, c, at.pmsaccount) : null) : told ? await openOf(q, c, told.id) : null; accounts.set(c.id, a ? (live ? a.text.split('\n')[1] || '' : oneLine(a.text, 120)) : '');
       const t = await totalsOf(c.id).catch(() => null), last = await engine.lastReport(c.id).catch(() => null), cut = runs.has(c.id) ? null : await engine.marked(c.id).catch(() => null);      // a mark with no run: an import that was given up on
+      // what it does with each kind its app holds: none, read, or read and write; how many of it the ledger holds; how often it is read whole, and whether its app calls about it
+      const perms = live ? await permsOf(at, c).catch(() => new Map()) : new Map(), ad = live ? c.pms.adapter : null;
+      const elements = live ? offers(ad).map(k => { const u = named.find(x => x.born === k.born.toLowerCase()); return u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '', perm: (perms.get(k.born) || {}).perm || 'none', sends: mayChange(ad, k.born), n: t ? N(t.kinds[k.born]) || 0 : 0, opens: ['object', 'post'].includes(M.KINDS[k.born].as), every: paceOf(ad, k.born), calls: !!(ad.one && ad.one[k.born] && (ad.hooks || ad.poll)) } : null; }).filter(Boolean) : undefined;
       brought.set(c.id, { totals: t ? { properties: t.properties, people: t.people, reservations: t.reservations, posts: t.posts || 0, kinds: named$(t, named) } : null,
         last: last && last.data ? { at: last.time, state: last.data.state, made: last.data.made || 0, changed: last.data.changed || 0, same: last.data.same || 0, failed: last.data.failed || 0, chains: last.data.chains || 0 } : null,
-        cut: !!cut, updates: !!(last && last.data && Array.isArray(last.data.kinds) && last.data.kinds.length && c.pms && c.pms.adapter), checked: checked.has(c.id) ? new Date(checked.get(c.id)).toISOString() : null });
+        cut: !!cut, updates: !!(last && last.data && Array.isArray(last.data.kinds) && last.data.kinds.length && c.pms && c.pms.adapter), checked: checked.has(c.id) ? new Date(checked.get(c.id)).toISOString() : null, elements, settled: live ? perms.size > 0 : undefined });
     }
     const plan = mine.length ? await engine.schedules().catch(() => ({ options: [] })) : { options: [] }, set = mine.length && plan.options.length ? await engine.scheduled(mine.map(c => c.id)).catch(() => []) : [];
     for (const c of mine) { const on = set.find(x => x.conn === c.id); brought.get(c.id).every = on ? on.option.handle : ''; }
@@ -269,7 +272,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
         // an app the member signs in to at its maker (a mailbox at Google): the address its maker sends them back to, which its application has to list; and how far back it may be asked to go, in days
         ...(p.adapter && p.adapter.signin ? { signs: true, returns: '/api/pms/oauth', back: p.adapter.back || undefined } : {}),
         // what can be chosen before a preview: every kind its adapter reads but the account itself, which is always brought in
-        kinds: p.adapter ? p.adapter.kinds.filter(k => (M.KINDS[k.born] || {}).as !== 'self').map(k => { const u = offered.find(x => x.born === k.born.toLowerCase()); return u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '' } : null; }).filter(Boolean) : undefined, asks: p.asks.map(a => ({ handle: a.handle, name: a.name, cover: a.cover, about: a.about, secret: a.secret })) })),
+        kinds: p.adapter ? offers(p.adapter).map(k => { const u = offered.find(x => x.born === k.born.toLowerCase()); return u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '', sends: mayChange(p.adapter, k.born), every: paceOf(p.adapter, k.born), calls: !!(p.adapter.one && p.adapter.one[k.born] && (p.adapter.hooks || p.adapter.poll)) } : null; }).filter(Boolean) : undefined, asks: p.asks.map(a => ({ handle: a.handle, name: a.name, cover: a.cover, about: a.about, secret: a.secret })) })),
       connections: mine.map(c => ({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: accounts.get(c.id) || '', reads: !!(c.pms && c.pms.adapter), signs: !!(c.pms && c.pms.adapter && c.pms.adapter.signin) || undefined, signin: !!(c.pms && c.pms.adapter && c.pms.adapter.signin && !accounts.get(c.id)) || undefined, site: sited.get(c.site), here: c.site === site.id, company: called.get(c.company) || null, pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, run: brief(runs.get(c.id)), ...brought.get(c.id), ...(both.get(c.id) || {}) })) };
   }
 
@@ -355,7 +358,9 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     for (const a of pms.asks) { const v = String(typed[a.handle] ?? typed[a.handle.toLowerCase()] ?? '').trim(); if (!v) throw new Say(Sx('SayEnterThe2oiu', "Enter the {}", a.name)); if (v.length > 400) throw new Say(Sx('SayTheIsTooLong0gk4', "The {} is too long", a.name)); if (/[\u0000-\u001f\u007f]/.test(v)) throw new Say(Sx('SayTheHoldsSomethingThatCannotBeTypedPasteItAga9q2g', "The {} holds something that cannot be typed: paste it again", a.name)); creds[a.key] = v; }
     const company = await companyFor(me, at, body.company);      // whom it imports for: asked before anything is tried or written
     if (!pms.adapter) return keep(site, me, at, pms, name, creds, company);
-    if (pms.adapter.signin) return signinStart(site, me, at, pms, name, creds, company, body);
+    // what it may do with each kind its app holds (Shervin, 9 December): said with the rest, before anything is tried. A kind not named is none
+    const given = optionsOf(at).size === 3 ? await wanted(at, pms, body.permissions, true) : new Map();
+    if (pms.adapter.signin) return signinStart(site, me, at, pms, name, creds, company, body, given);
     const wrong = pms.adapter.looksRight(creds);
     if (wrong) throw new Say(wrong);
     if (!within(tries, me.id, 12)) throw new Say(Sx('SayThatIsALotOfTriesInOneHourTryAgainALittleLat1ixg', "That is a lot of tries in one hour. Try again a little later"));
@@ -380,10 +385,16 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       // a service that takes the key itself on every request gives no token: its key is not kept a second time
       if (!pms.adapter.keyed) await add(run, site, me.id, INCLUDE, { user_in: at.pmsaccesstoken, user_out: id, value: seal.seal(key, at.pmsaccesstoken, id, JSON.stringify({ t: token.token, u: token.until })) });
       await add(run, site, me.id, INCLUDE, { user_in: at.pmsaccount, user_out: id, num: blind, value: seal.seal(key, at.pmsaccount, id, account.id + '\n' + oneLine(account.name, 120)) });
+      await setPerms(run, site, me.id, at, id, new Map(), given);
       return { id, handle };
     });
-    log('[pms] member ' + me.id + ' connected @' + pms.handle + ' as @' + made.handle + ' (user ' + made.id + ') on site ' + site.id + ', for company ' + company.id);
-    return { ok: true, connection: made.handle, name, pms: pms.handle, account: oneLine(account.name, 120), reads: true, site: site.handle, company: company.handle };
+    log('[pms] member ' + me.id + ' connected @' + pms.handle + ' as @' + made.handle + ' (user ' + made.id + ') on site ' + site.id + ', for company ' + company.id + ': ' + ([...given].filter(([, v]) => v !== 'none').map(([k, v]) => k + ' ' + v).join(', ') || 'nothing to read yet'));
+    // connected is in step (Shervin, 9 December): what it was given to read is brought in at once, and kept up by itself from then on
+    let run = null;
+    try { const conn = await connById(at, made.id), kinds = conn ? (await lastKinds(at, conn)).kinds : []; if (kinds.length) run = begin(site, me, at, conn, kinds, 0); }
+    catch (e) { log('[pms] the first reading of connection ' + made.id + ' did not start: ' + String(e && e.message).slice(0, 160)); }
+    { const t = setTimeout(() => { sync().catch(() => {}); }, 2000); if (t.unref) t.unref(); }      // and its app's calls are switched on without waiting for the clock's next look
+    return { ok: true, connection: made.handle, name, pms: pms.handle, account: oneLine(account.name, 120), reads: true, site: site.handle, company: company.handle, run: brief(run) };
   }
 
   // ", on Talk To Genie" when a connection found belongs to another site than the one asked on.
@@ -426,12 +437,12 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   const stateFor = async (at, connId, me, origin) => { const body = Buffer.from(JSON.stringify({ c: N(connId), m: me.id, t: now(), o: String(origin || '') })).toString('base64url'); return body + '.' + seal.blind(await keys(), at.pmsconnections, 'oauth:' + body); };
   const stateOf = async (at, state) => { const [body, sig] = String(state || '').split('.'); if (!body || !sig || sig !== String(seal.blind(await keys(), at.pmsconnections, 'oauth:' + body))) return null; try { const j = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')); return j && N(j.c) && N(j.m) && now() - N(j.t) < 900000 ? j : null; } catch (e) { return null; } };
   const credsOf = async conn => { const creds = {}; for (const a of conn.pms.asks) { const v = await openOf(q, conn, a.id); if (!v) throw new Say(Sx('SayThisConnectionsCredentialsCanNoLongerBeOpene3v57', "This connection's credentials can no longer be opened. Remove it and connect again")); creds[a.key] = v.text; } return creds; };
-  async function signinStart(site, me, at, pms, name, creds, company, body) {
+  async function signinStart(site, me, at, pms, name, creds, company, body, want = new Map()) {
     const wrong = pms.adapter.looksRight(creds);
     if (wrong) throw new Say(wrong);
     const days = N(body.back);
     if (pms.adapter.back && (!pms.adapter.back.includes(days) || !at.pmshowfarback)) throw new Say(BACK());
-    const made = await keep(site, me, at, pms, name, creds, company, async (run, id) => { if (pms.adapter.back) await add(run, site, me.id, INCLUDE, { user_in: at.pmshowfarback, user_out: id, num: days }); });
+    const made = await keep(site, me, at, pms, name, creds, company, async (run, id) => { if (pms.adapter.back) await add(run, site, me.id, INCLUDE, { user_in: at.pmshowfarback, user_out: id, num: days }); await setPerms(run, site, me.id, at, id, new Map(), want); });
     const { id, ...said } = made;
     return { ...said, reads: true, signin: pms.adapter.signin.url(creds, returnTo(body.origin), await stateFor(at, id, me, body.origin)) };
   }
@@ -495,7 +506,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     // and what it holds since the day the member chose is brought in at once: that is what connecting a mailbox asks for
     const had$ = runs.get(conn.id);
     if (conn.company && !(had$ && had$.state === 'running')) {
-      const named = await kindsNamed(at), kinds = adapter.kinds.filter(x => x.pull && x.shape && M.KINDS[x.born]).map(x => { const u = named.find(n => n.born === x.born.toLowerCase()); return { born: x.born, ...(u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '' } : { handle: x.born, name: x.born, cover: '', about: '' }), total: null, exact: true }; });
+      const { kinds } = await lastKinds(at, conn);      // what its member gave it to read
       if (kinds.length) begin(own, me, at, conn, kinds, 0);
     }
     return back(true, Sx('SayIsConnectedItsMailIsBeingBroughtInAndNewMail18be', "{} is connected. Its mail is being brought in, and new mail will follow by itself", oneLine(account.name, 120)), conn.handle);
@@ -557,7 +568,8 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     const r = runs.get(conn.id);
     if (r && r.state === 'running') throw new Say(r.what === 'import' ? Sx('SayStopItsImportFirst', "Stop its import first") : Sx('SayWaitForItsPreviewToFinishFirst', "Wait for its preview to finish first"));
     if (body.confirmed !== true) throw new Say(Sx('SayRemovingAConnectionHasToBeConfirmed', "Removing a connection has to be confirmed"));
-    const places = [at.pmsaccesstoken, at.pmsconnections, conn.site, ...(at.pmscompanyof ? [at.pmscompanyof] : []), ...(conn.company ? [conn.company] : []), ...(conn.pms ? [conn.pms.id] : []), me.id];      // what it brought in stays under its site and its company; the connection itself leaves them
+    if (conn.pms && conn.pms.adapter && conn.pms.adapter.hooks && !me.viaKey) await live(site, me, { connection: conn.handle, on: false }).catch(e => log('[pms] the calls of connection ' + conn.id + ' were not switched off at its app: ' + String(e && e.message).slice(0, 120)));
+    const places = [...optionsOf(at).keys(), ...(at.pmswebhook ? [at.pmswebhook] : []), at.pmsaccesstoken, at.pmsconnections, conn.site, ...(at.pmscompanyof ? [at.pmscompanyof] : []), ...(conn.company ? [conn.company] : []), ...(conn.pms ? [conn.pms.id] : []), me.id];      // what it brought in stays under its site and its company; the connection itself leaves them
     const voided = await write(async run => {
       // its place on the two lists and under its site, its token, and whatever it holds under a field @PMSCredentials lists
       const links = await run(`SELECT l.id FROM mench.links l WHERE l.user_out = $1 AND l.type = $3 AND ${LIVE('l')} AND (l.user_in = ANY($2::bigint[])
@@ -675,16 +687,125 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     const picked = had.kinds.filter(k => k.can && k.state === 'read' && (k.required || ticked.has(k.handle.toLowerCase())));      // the account itself is always brought in
     if (!picked.some(k => !k.required)) throw new Say(Sx('SayTickAtLeastOneThingToImport', "Tick at least one thing to import"));
     if (!within(starts, me.id, 20)) throw new Say(Sx('SayThatIsALotOfImportsInOneHourTryAgainALittleL239c', "That is a lot of imports in one hour. Try again a little later"));
+    { const perms = await permsOf(at, conn), up = new Map(picked.filter(k => M.KINDS[k.born] && M.KINDS[k.born].as !== 'self' && !reading((perms.get(k.born) || {}).perm)).map(k => [k.born, 'read']));      // an import started by hand gives the connection those kinds to read
+      if (perms.size && up.size) await write(async run => setPerms(run, { id: conn.site }, me.id, at, conn.id, await permsOf(at, conn, run), up)); }
     const run = begin(site, me, at, conn, picked.map(k => ({ born: k.born, handle: k.handle, name: k.name, cover: k.cover, about: k.about, total: k.total, exact: k.exact })), 0);
     return { ok: true, connection: conn.handle, run: brief(run) };
   }
-  // The kinds a connection's last import brought in, as the ledger names them now and as its adapter can still read them.
+  /* ---------- what a connection takes part in, thing by thing (Shervin, 9 December, 3:35 pm) ----------
+     Connecting is the one thing a member does: from then on the connection keeps itself in step ("in step by itself",
+     below). What it takes part in is said for each kind of thing its app holds (listings, bookings, guests…), by
+     placing the connection under one of the three options of @ConnectorPermissions, once for each kind. The number
+     of that link is the kind's own user:
+       @ConnectorNone        nothing of this kind is read or sent: it does not sync at all
+       @ConnectorRead        what the app holds is brought in and kept in step. Nothing is sent to the app
+       @ConnectorReadWrite   the same, and what is changed on Mench is sent to the app. Offered only for a kind this
+                             code can change there (a listing at Guesty, a listing's prices at PriceLabs)
+     There is no sending without reading: what was sent is read back. The links are written by the connection's member
+     when it is made, and changed by them at any time. A kind with no link is not taken part in. The account itself is
+     always read. */
+  const PERMS = ['none', 'read', 'write'];
+  const optionsOf = at => new Map([[N(at.connectornone), 'none'], [N(at.connectorread), 'read'], [N(at.connectorreadwrite), 'write']].filter(([id]) => id));
+  const optionId = (at, perm) => perm === 'write' ? at.connectorreadwrite : perm === 'read' ? at.connectorread : at.connectornone;
+  const reading = p => p === 'read' || p === 'write';
+  const mayChange = (adapter, born) => !!(adapter && ((adapter.writes && adapter.writes[born]) || (adapter.settings && born === 'Listings')));      // what this code can change at the app
+  const offers = adapter => adapter ? adapter.kinds.filter(k => k.pull && k.shape && M.KINDS[k.born] && M.KINDS[k.born].as !== 'self') : [];      // the kinds a member decides about
+  // What a connection's member said of each kind: Map(born → { perm, link }). Empty for one made before this was asked, until settle() has carried it over.
+  async function permsOf(at, conn, run = q) {
+    const out = new Map(), opts = optionsOf(at), kinds = offers(conn.pms && conn.pms.adapter);
+    if (opts.size < 3 || !kinds.length) return out;
+    const born$ = new Map((await kindsNamed(at)).map(u => [N(u.id), u.born]));
+    for (const r of await run(`SELECT l.id, l.user_in AS option, l.num FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.user_out = $2 AND l.type = $3 AND l.creator = $4 AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [[...opts.keys()], conn.id, INCLUDE, conn.creator])) {
+      const k = kinds.find(x => x.born.toLowerCase() === born$.get(N(r.num)));
+      if (k) out.set(k.born, { perm: opts.get(N(r.option)), link: N(r.id) });
+    }
+    return out;
+  }
+  // What a member asks for, read: { a kind's handle: 'none' | 'read' | 'write' } → Map(born → perm). With `every`, a kind not named is none.
+  async function wanted(at, pms, set, every = false) {
+    const kinds = offers(pms.adapter), named = await kindsNamed(at), out = new Map(), typed = set && typeof set === 'object' ? Object.entries(set).slice(0, 80).map(([k, v]) => [String(k).replace(/^@/, '').toLowerCase(), String(v || '').toLowerCase()]) : [];
+    for (const k of kinds) {
+      const u = named.find(x => x.born === k.born.toLowerCase()), hit = typed.find(([h]) => h === k.born.toLowerCase() || (u && h === String(u.handle).toLowerCase()));
+      if (!hit) { if (every) out.set(k.born, 'none'); continue; }
+      if (!PERMS.includes(hit[1])) throw new Say(Sx('SaySayWhatItMayDoWithNoneReadOrReadAndWrite2nm7', "Say what it may do with {}: none, read, or read and write", u ? u.name || u.handle : k.born));
+      if (hit[1] === 'write' && !mayChange(pms.adapter, k.born)) throw new Say(Sx('SayCannotBeChangedAtFromMenchYetChooseReadOrNon9jtp', "{} cannot be changed at {} from Mench yet: choose Read or None for it", u ? u.name || u.handle : k.born, pms.name));
+      out.set(k.born, hit[1]);
+    }
+    return out;
+  }
+  // Written under the ledger's writer: for each kind whose say changes, the link that said the old one is taken back and one is written under the new option.
+  async function setPerms(run, own, by, at, connId, had, want) {
+    const named = await kindsNamed(at), turned = [];
+    for (const [born, perm] of want) {
+      const was = had.get(born), kind = named.find(u => u.born === born.toLowerCase());
+      if (!kind || !optionId(at, perm) || (was && was.perm === perm)) continue;
+      if (was) await add(run, own, by, VOID, { voids: was.link });
+      await add(run, own, by, INCLUDE, { user_in: optionId(at, perm), user_out: connId, num: N(kind.id) });
+      turned.push({ born, perm, was: was ? was.perm : '' });
+    }
+    return turned;
+  }
+  // The member changes what their connection does with a kind, or with several. body: { connection, set: { a kind's handle: 'none' | 'read' | 'write' } }
+  // A kind newly given to read is brought in at once; one taken away is left as it stands on the ledger and no longer read or sent.
+  async function permit(site, me, body) {
+    const { at, conn, own } = await mine(me, body.connection);
+    if (me.viaKey) throw new Refuse(Sx('SayWhatAConnectionMayReadAndChangeIsSaidByAMemb3i5c', "What a connection may read and change is said by a member signed in on the site, not through a key"));
+    if (!conn.pms || !conn.pms.adapter) throw new Say(conn.pms ? Sx('SayCannotBeReadFromYetItsCredentialsAreKeptSeal0yc4', "{} cannot be read from yet: its credentials are kept sealed until it can", conn.pms.name) : Sx('SayThisConnectionsPMSCannotBeAskedYet7ugi', "This connection's PMS cannot be asked yet"));
+    if (optionsOf(at).size < 3) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
+    const want = await wanted(at, conn.pms, body.set);
+    if (!want.size) throw new Say(Sx('SaySayWhatItMayDoNoneReadOrReadAndWrite4e0m', "Say what it may do: none, read, or read and write"));
+    if (!(await permsOf(at, conn)).size) await settle(at, conn);      // made before this was asked: carried over first, so one answer does not stand for all the rest
+    const turned = await write(async run => setPerms(run, own, me.id, at, conn.id, await permsOf(at, conn, run), want));
+    if (turned.length) {
+      log('[pms] member ' + me.id + ' set connection ' + conn.id + ': ' + turned.map(t => t.born + ' ' + (t.was || 'unsaid') + ' to ' + t.perm).join(', '));
+      for (const t of turned) if (reading(t.perm) && !reading(t.was)) unread.add(conn.id + ':' + t.born);      // never read through this connection: read now, not at its next turn of the clock
+      totalsMemo.delete(conn.id);
+      sync().catch(e => log('[pms] the connections were not looked at: ' + String(e && e.message).slice(0, 160)));
+    }
+    const now$ = await permsOf(at, conn);
+    return { ok: true, connection: conn.handle, set: Object.fromEntries([...now$].map(([born, v]) => [born, v.perm])), changed: turned.length };
+  }
+  // The kinds a connection reads: the account itself and every kind its member gave it to read, as the ledger names them
+  // now and as its adapter reads them. For a connection made before this was asked and not carried over yet (settle),
+  // the kinds its last import brought in, as before.
   async function lastKinds(at, conn) {
-    const last = await engine.lastReport(conn.id), named = await kindsNamed(at);
-    if (!last || !last.data || !Array.isArray(last.data.kinds) || !conn.pms || !conn.pms.adapter) return { kinds: [], site: 0 };
-    const kinds = last.data.kinds.map(k => k && k.born).filter(b => M.KINDS[b] && conn.pms.adapter.kinds.some(x => x.born === b && x.pull && x.shape))
-      .map(b => { const u = named.find(x => x.born === b.toLowerCase()); return { born: b, ...(u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '' } : { handle: b, name: b, cover: '', about: '' }), total: null, exact: true }; });
-    return { kinds, site: N(last.data.site) || 0 };
+    const adapter = conn.pms && conn.pms.adapter, named = await kindsNamed(at);
+    if (!adapter) return { kinds: [], site: 0 };
+    const said = b => { const u = named.find(x => x.born === b.toLowerCase()); return { born: b, ...(u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '' } : { handle: b, name: b, cover: '', about: '' }), total: null, exact: true }; };
+    const perms = await permsOf(at, conn);
+    if (perms.size) {
+      const read = adapter.kinds.filter(x => x.pull && x.shape && M.KINDS[x.born] && (M.KINDS[x.born].as === 'self' || reading((perms.get(x.born) || {}).perm)));
+      return { kinds: read.some(x => M.KINDS[x.born].as !== 'self') ? read.map(x => said(x.born)) : [], site: 0, perms };
+    }
+    const last = await engine.lastReport(conn.id);
+    if (!last || !last.data || !Array.isArray(last.data.kinds)) return { kinds: [], site: 0, perms };
+    return { kinds: last.data.kinds.map(k => k && k.born).filter(b => M.KINDS[b] && adapter.kinds.some(x => x.born === b && x.pull && x.shape)).map(said), site: N(last.data.site) || 0, perms };
+  }
+  // A conversation or a review a connection still holds as one post, as it was brought in before threads: its head has no latest message.
+  const MENTION = 31835;
+  async function oneApiece(connId, born) {
+    const E = await engine.ids(), kind = E.kind && E.kind.get(born), act = E.field && E.field.get('LastMessageAt'), part = (E.field && E.field.get('PartNumber')) || 0;
+    if (!kind || !act) return false;
+    return (await q(`SELECT 1 FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.creator = $3 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.value IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM mench.links a WHERE a.post_out = l.post_in AND a.type = $4 AND a.user_out IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = l.post_in AND x.user_in = $5 AND x.type = $2 AND x.user_out IS NULL AND x.post_out IS NULL) LIMIT 1`, [kind, MENTION, connId, act, part])).length > 0;
+  }
+  // A connection made before permissions were asked for is carried over once, in its member's name: what its last import
+  // brought in it goes on reading, what could be changed at its app from Mench still can be, and the rest is none. Its
+  // conversations and reviews are left at none where it still holds them one post each: reading them again rewrites
+  // every one as a thread, so that begins when its member gives the kind to read, not by itself.
+  async function settle(at, conn) {
+    const adapter = conn.pms && conn.pms.adapter, kinds = offers(adapter);
+    if (!kinds.length || optionsOf(at).size < 3) return 0;
+    const last = await engine.lastReport(conn.id).catch(() => null), had = new Set((last && last.data && Array.isArray(last.data.kinds) ? last.data.kinds : []).map(k => k && k.born)), want = new Map(), held = [];
+    for (const k of kinds) {
+      let perm = had.has(k.born) ? (mayChange(adapter, k.born) ? 'write' : 'read') : 'none';
+      if (perm !== 'none' && M.KINDS[k.born].thread && await oneApiece(conn.id, k.born).catch(() => false)) { perm = 'none'; held.push(k.born); }
+      want.set(k.born, perm);
+    }
+    const turned = await write(async run => (await permsOf(at, conn, run)).size ? [] : setPerms(run, { id: conn.site }, conn.creator, at, conn.id, new Map(), want));
+    if (turned.length) log('[pms] connection ' + conn.id + ' was carried over to permissions for member ' + conn.creator + ': ' + turned.filter(t => t.perm !== 'none').map(t => t.born + ' ' + t.perm).join(', ') + (held.length ? '. Left at none until its member says, since they are still one post each: ' + held.join(', ') : ''));
+    return turned.length;
   }
   // Update (Shervin, 8 December): what changed in the PMS since the last import, for the same kinds, without a preview.
   async function update(site, me, body) {
@@ -761,6 +882,79 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     }
     return n;
   }
+  /* ---------- in step by itself (Shervin, 9 December, 3:35 pm) ----------
+     A connection is not updated by its member, and how often is not theirs to choose. It is decided here, to stay as
+     close to live as each app allows without wearing out the app's allowance for being asked, or this server:
+       at once      where the app calls when something changes (Guesty: a booking, a message, a guest, a listing, a
+                    task), its calls are switched on by themselves and what a call names is read within seconds. A
+                    mailbox is asked for new mail once a minute (pollAll)
+       read whole   every kind is also read whole on a clock: that is how a kind no call tells of stays current (a
+                    review, the lists an account is set up with), and how a call that was lost is made up for. PACE
+                    says how often, in minutes: reviews every hour; bookings, conversations and tasks every two; the
+                    rest, which changes little or is long to read, every six. A pricing tool, read in two requests,
+                    every hour (its adapter's own `pace`)
+     What that costs on the two accounts production holds (9 December: one whole reading of every kind took 959 and
+     1,280 requests): about 130 and 300 requests an hour, of the 5,000 an hour Guesty allows an account, and about
+     five minutes of reading in the hour.
+     The clock is the wall's, shifted for each connection by its id, so two connections do not come due in the same
+     minute and nothing has to be kept: after a restart a kind is read at its next turn (at once, if its turn came in
+     the ten minutes before). The kinds of one connection that are due together are read in one run. One such run at
+     a time for the whole server, and none while two runs of any kind are under way. One that changed nothing writes
+     nothing. */
+  const PACE = { GuestReviews: 60, Reservations: 120, Conversations: 120, PMSTasks: 120 }, PACE_REST = 360, GRACE = 600000;
+  const quick = speed > 0 ? speed : 1;                       // 1 but in a check, where an hour passes in seconds
+  const paceOf = (adapter, born) => N(adapter && adapter.pace && adapter.pace[born]) || PACE[born] || PACE_REST;
+  const slotOf = (connId, pace, t) => Math.floor((t * quick / 60000 + (N(connId) * 7919) % pace) / pace);
+  // by connection and kind: the turn of the clock it was last read in; the kinds given to read and not read yet. By connection: when its app was last asked to call; whether it was carried over
+  const paced = new Map(), unread = new Set(), triedLive = new Map(), carried = new Set();
+  let looking = false;
+  // An app's calls, or a mailbox's minute, switched on by themselves, as the connection's member. A try the app refused is made again an hour later.
+  async function liveOn(at, conn, me, reads) {
+    const adapter = conn.pms.adapter;
+    if (!at.pmswebhook || !(adapter.hooks ? reads.some(k => adapter.one && adapter.one[k.born]) : adapter.poll)) return;
+    if ((await q(`SELECT 1 FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [at.pmswebhook, conn.id, INCLUDE])).length) return;
+    if (now() - (triedLive.get(conn.id) || 0) < 3600000 / quick) return;
+    triedLive.set(conn.id, now());
+    if (adapter.signin && !(await openOf(q, conn, at.pmsaccount))) return;      // not signed in to at its maker yet
+    try { await live({ id: conn.site }, me, { connection: conn.handle, on: true }); }
+    catch (e) { log('[pms] the calls of connection ' + conn.id + ' could not be switched on at @' + conn.pms.handle + ', to be tried again in an hour: ' + String(e && e.message).slice(0, 160)); }
+  }
+  // Looked at once a minute: every connection that reads something, on whichever site it was made. Gives how many runs it started.
+  async function sync() {
+    if (looking) return 0;
+    looking = true;
+    let n = 0;
+    try {
+      const at = await ids();
+      if (!at.pmsimporter || !at.pmsconnections || optionsOf(at).size < 3) return 0;
+      const all = await pmss(at), apps = all.filter(p => p.adapter);
+      if (!apps.length) return 0;
+      const rows = await q(`SELECT x.* FROM (${CONNS}) x WHERE x.pms = ANY($4::bigint[]) ORDER BY x.id`, [at.pmsconnections, INCLUDE, all.map(p => p.id), apps.map(p => p.id), at.pmscompanyof || 0]);
+      for (const conn of rows.map(r => connOf(r, all))) {
+        try {
+          const me = { id: conn.creator }, adapter = conn.pms && conn.pms.adapter;
+          if (!adapter || !conn.company || !(await allowed(me, at))) continue;
+          let perms = await permsOf(at, conn);
+          if (!perms.size) { if (carried.has(conn.id)) continue; carried.add(conn.id); await settle(at, conn); perms = await permsOf(at, conn); }
+          const reads = offers(adapter).filter(k => reading((perms.get(k.born) || {}).perm));
+          if (!reads.length) continue;
+          await liveOn(at, conn, me, reads);
+          const r = runs.get(conn.id);
+          if ((r && r.state === 'running') || changing.has(conn.id)) continue;
+          const t = now(), due = reads.filter(k => { const key = conn.id + ':' + k.born, pace = paceOf(adapter, k.born); if (!paced.has(key)) paced.set(key, slotOf(conn.id, pace, t - GRACE / quick)); return unread.has(key) || slotOf(conn.id, pace, t) > paced.get(key); });
+          if (!due.length) continue;
+          const under = [...runs.values()].filter(x => x.state === 'running' && x.what === 'import');
+          if (under.length >= 2 || under.some(x => x.how === 'sync')) continue;      // it stays due, and is started at a later look
+          if (adapter.signin && !(await openOf(q, conn, at.pmsaccount))) continue;      // not signed in to at its maker yet
+          const first = due.some(k => unread.has(conn.id + ':' + k.born)), { kinds } = await lastKinds(at, conn);
+          const pick = kinds.filter(k => (M.KINDS[k.born] || {}).as === 'self' || due.some(d => d.born === k.born));
+          if (!pick.some(k => (M.KINDS[k.born] || {}).as !== 'self')) continue;
+          begin({ id: conn.site }, me, at, conn, pick, 0, first ? '' : 'sync'); n++;      // what was never read through it is an import, kept track of across a restart; the rest is quiet
+        } catch (e) { log('[pms] connection ' + conn.id + ' was not looked at: ' + String(e && e.message).slice(0, 160)); }
+      }
+    } finally { looking = false; }
+    return n;
+  }
   // New mail (Shervin, 9 December: once a mailbox is connected, its new mail comes as it arrives). A mailbox that is live
   // is asked once a minute which threads hold mail since the last look; each of those is read and written by itself, and
   // only the emails the ledger lacks are written. After a restart it looks an hour back; what the ledger holds is never
@@ -810,10 +1004,11 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   const COUNTS = ['read', 'made', 'matched', 'changed', 'same', 'failed', 'gone', 'placed', 'posts', 'chains', 'left'];
   function begin(site, me, at, conn, kinds, tries, how = '', before = null, after = null) {
     site = { id: conn.site || site.id };                      // every run of a connection is written on the site it belongs to, whoever starts it and however
-    const order = M.ORDER.filter(b => kinds.some(k => k.born === b)), quiet = how === 'schedule' || how === 'loop';      // a run a loop or the schedule started leaves no mark, and no report when nothing changed: the loop keeps its own log
+    const order = M.ORDER.filter(b => kinds.some(k => k.born === b)), quiet = how === 'schedule' || how === 'loop' || how === 'sync';      // a run a loop or the schedule started leaves no mark, and no report when nothing changed: the loop keeps its own log
     const run = { what: 'import', how, state: 'running', started: new Date(now()).toISOString(), finished: null, by: me.id, connection: conn.handle, requests: 0, limited: 0, chains: 0, error: '', stop: false, again: tries || 0,
       kinds: order.map(b => ({ ...kinds.find(k => k.born === b), state: 'waiting', read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, placed: 0, left: 0, chains: 0, note: '' })) };
     runs.set(conn.id, run);
+    if (conn.pms && conn.pms.adapter) for (const k of run.kinds) { paced.set(conn.id + ':' + k.born, slotOf(conn.id, paceOf(conn.pms.adapter, k.born), now())); unread.delete(conn.id + ':' + k.born); }      // read now, however it was started: not read again before its next turn
     (async () => {
       let c = null;
       try {
@@ -868,7 +1063,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       moved();
       { const t = setTimeout(() => { sendWaiting(conn.id).catch(() => {}); }, 1500); if (t.unref) t.unref(); }      // what was changed on Mench while it ran is sent, and read back
       if (after) { try { await after(told, run); } catch (e) { log('[pms] what followed the run of connection ' + conn.id + ' did not go through: ' + String(e && e.message).slice(0, 160)); } }
-      log('[pms] ' + (how === 'schedule' ? 'scheduled update' : how === 'loop' ? 'update by a loop' : how === 'update' ? 'update' : 'import') + ' of connection ' + conn.id + ' by member ' + me.id + ' on site ' + site.id + ' for company ' + conn.company + ' ' + run.state + ' after ' + run.requests + ' requests and ' + run.chains + ' chains, ' + sum('placed') + ' links to its holders: ' + run.kinds.map(k => k.born + ' ' + k.state + ' read ' + k.read + ', new ' + k.made + ', matched ' + k.matched + ', changed ' + k.changed + ', same ' + k.same + (k.failed ? ', failed ' + k.failed : '') + (k.left ? ', left out ' + k.left : '')).join('; '));
+      log('[pms] ' + (how === 'schedule' ? 'scheduled update' : how === 'sync' ? 'sync' : how === 'loop' ? 'update by a loop' : how === 'update' ? 'update' : 'import') + ' of connection ' + conn.id + ' by member ' + me.id + ' on site ' + site.id + ' for company ' + conn.company + ' ' + run.state + ' after ' + run.requests + ' requests and ' + run.chains + ' chains, ' + sum('placed') + ' links to its holders: ' + run.kinds.map(k => k.born + ' ' + k.state + ' read ' + k.read + ', new ' + k.made + ', matched ' + k.matched + ', changed ' + k.changed + ', same ' + k.same + (k.failed ? ', failed ' + k.failed : '') + (k.left ? ', left out ' + k.left : '')).join('; '));
     })();
     return run;
   }
@@ -906,13 +1101,16 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   // The schedule's clock: looked at every few minutes while the server runs. Started once, when the server has started.
   let clock = null;
   // New mail has a clock of its own: the schedule is looked at every few minutes, a live mailbox every minute.
-  let mailClock = null;
+  let mailClock = null, syncClock = null;
   const lookForMail = () => ids().then(at => (at.pmsimporter && at.pmsconnections ? pollAll(at) : null)).catch(e => log('[pms] new mail was not looked for: ' + String(e && e.message).slice(0, 160)));
   function watch() {
     if (clock || !(every > 0)) return;
     clock = setInterval(() => { tick().catch(e => log('[pms] the schedule was not looked at: ' + String(e && e.message).slice(0, 160))); }, every); if (clock.unref) clock.unref();
     const each = Math.min(...adapters.filter(a => a.poll && a.poll.every > 0).map(a => a.poll.every));
     if (isFinite(each)) { mailClock = setInterval(lookForMail, Math.max(1000, Math.min(every, each / (speed > 0 ? speed : 1)))); if (mailClock.unref) mailClock.unref(); }
+    // in step by itself: every connection is looked at once a minute, and a few seconds after the server starts
+    if (syncs) { const look = () => { sync().catch(e => log('[pms] the connections were not looked at: ' + String(e && e.message).slice(0, 160))); };
+      syncClock = setInterval(look, Math.max(1000, 60000 / quick)); if (syncClock.unref) syncClock.unref(); const soon = setTimeout(look, 5000); if (soon.unref) soon.unref(); }
   }
   // What a connection brought in of one kind, opened for the member it belongs to, thirty at a time.
   // Read by the member who made the connection, and by the members who belong to the company it imports for.
@@ -987,6 +1185,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     if (body.confirmed !== true) return { ...base, review };
     // sending it: an administrator, on the site, to what was shown
     if (me.viaKey) throw new Refuse(Sx('SayAChangeIsConfirmedByAnAdministratorSignedInO6h62', "A change is confirmed by an administrator signed in on the site, not through a key"));
+    { const perms = await permsOf(at, conn); if (perms.size && (perms.get('Listings') || {}).perm !== 'write') throw new Say(Sx('SayThisConnectionOnlyReadsFromOpenItsDetailsInC39iu', "This connection only reads from {}. Open its details in Connectors and choose Read and write first", conn.pms.name)); }
     if (!admin) throw new Refuse(Sx('SayOnlyAnAdministratorSendsAChangeTo8foj', "Only an administrator sends a change to {}", conn.pms.name));
     if (!review.length) throw new Say(Sx('SayNothingWouldChangeAlreadyHoldsThis5eo7', "Nothing would change: {} already holds this", conn.pms.name));
     const r = runs.get(conn.id);
@@ -1075,6 +1274,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   async function writable(conn, born) {
     const w = conn.pms && conn.pms.adapter && conn.pms.adapter.writes && conn.pms.adapter.writes[born];
     if (!w) return new Map();
+    { const perms = await permsOf(await ids(), conn); if (perms.size && (perms.get(born) || {}).perm !== 'write') return new Map(); }      // given to read and no more: nothing of it is open to change here
     const E = await engine.ids();
     return new Map(w.fields.map(f => [E.field.get(f.key), f]).filter(([id]) => id));
   }
@@ -1154,6 +1354,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       const list = (await changesOf(at, connId, 0, [CH.waiting])); if (!list.length) return out;
       tried.set(connId, now());
       const conn = await connById(at, connId); if (!conn || !conn.pms || !conn.pms.adapter || !conn.company) return out;
+      { const perms = await permsOf(at, conn); if (perms.size && ![...perms.values()].some(v => v.perm === 'write')) { out.waiting = list.length; return out; } }      // given to read and no more since the change was made: it waits, and is not sent
       const key = await seal.memberKey(q, await keys(), connId), own = { id: conn.site }, { kinds } = await lastKinds(at, conn), named = await engine.ids();
       const nameOf = new Map((await usersSaid([...named.field.values()])));
       const rewrite = async (ch, by, num, more) => write(async run => { await add(run, own, by, VOID, { voids: ch.link }); await add(run, own, by, INCLUDE, { user_in: at.pmschanges, user_out: ch.obj, num, value: seal.seal(key, at.pmschanges, ch.obj, JSON.stringify(more)) }); });
@@ -1318,7 +1519,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     return out;
   }
 
-  return { Refuse, state, connect, remove, preview, report, coverage, importNow, stop, resume, objects, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readable, engine, signin, oauthBack };
+  return { Refuse, state, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readable, engine, signin, oauthBack };
 };
 module.exports.coverage = coverage;
 module.exports.LISTS = LISTS;

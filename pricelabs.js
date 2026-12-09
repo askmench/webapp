@@ -157,7 +157,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 1000, slee
       : f.MaxPrice !== undefined && f.BasePrice !== undefined && f.BasePrice > f.MaxPrice ? Sx('SayTheBasePriceIsAboveTheMaximumPrice', "The base price is above the maximum price") : ''
   };
 
-  return { born: 'PriceLabs', who: 'PriceLabs', asks, looksRight, issue, keyed: true, adopts: true, open, account, kinds, settings,
+  return { born: 'PriceLabs', who: 'PriceLabs', asks, looksRight, issue, keyed: true, adopts: true, open, account, kinds, settings, pace: { Listings: 60 },      /* read whole every hour: two requests (pms.js, in step by itself) */
     get where() { return Sx('SayInPriceLabsAccountSettingsThenAPIDetailsSwit9611', "In PriceLabs: Account Settings, then API Details. Switch the API on there and copy the key. Import the PMS first: PriceLabs is read onto the listings the PMS brought in, and makes none of its own."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.listing = listing;

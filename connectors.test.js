@@ -15,6 +15,8 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.strictEqual(users[0].handle, 'ConnectorGroups');
     assert.deepStrictEqual(place[0], ['ConnectorGroups', 'PMSApps', 1]);
     assert.deepStrictEqual(users.filter(u => u.under[0][0] === 'ConnectorGroups').map(u => [u.handle, u.under[0][1]]), [['EmailApps', 2], ['FinanceApps', 3]]);
+    assert.deepStrictEqual(users.filter(u => u.under[0][0] === 'ConnectorPermissions').map(u => [u.handle, u.name, u.under[0][1]]), [['ConnectorNone', 'None', 1], ['ConnectorRead', 'Read', 2], ['ConnectorReadWrite', 'Read and write', 3]]);      // what a connection may do with a kind (Shervin, 9 December)
+    assert.deepStrictEqual(users.find(u => u.handle === 'ConnectorPermissions').under, [['PMSImporter', 21]]);
   });
 
   await test('every user is one the ledger takes: a handle of letters and digits, a name, a picture, and what it is', async () => {
@@ -45,7 +47,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.ok(place.some(p => p[0] === 'FinanceApps' && p[1] === 43026 && p[2] === 2));
     // and when every app is held, nothing but the lists is asked for
     const all = await connectors.spec(async () => 7);
-    assert.deepStrictEqual(all.users.map(u => u.handle), ['ConnectorGroups', 'EmailApps', 'FinanceApps']);
+    assert.deepStrictEqual(all.users.map(u => u.handle), ['ConnectorGroups', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'EmailApps', 'FinanceApps']);
   });
 
   await test('what an app asks for is a field the PMSs share, with the question in the app\'s own words', async () => {

@@ -517,7 +517,7 @@ const pmsAsks = () => ({ users: PMS_FIELDS.map(([handle, name, cover, bio], i) =
 WANT.push(
   // the app: for members, and for administrators only while it sits under a superpower. Unlink it there to open it to every member
   { handle: 'PMSImporter', name: 'PMS Importer', cover: 'far fa-cloud-arrow-down', by: 'Shervin',
-    bio: 'Connect the property management systems you use and bring what they hold onto Mench. Nothing is read from a PMS until you ask for it.',
+    bio: 'Connect the apps you run on, and what they hold is brought onto Mench and kept in sync by itself. For each kind of thing an app holds you choose what Mench may do with it: none, read, or read and write.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps', 'SuperpowerOfAdministration'] },
   { handle: 'PMSApps', name: 'PMS Apps', cover: 'far fa-hotel', by: 'Shervin',
     bio: 'The property management systems PMS Importer lists, in order. Guesty is the first it can connect.', under: [['PMSImporter', 1]], holds: ['Guesty'] },
