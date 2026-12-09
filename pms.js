@@ -788,7 +788,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   const changing = new Set();                                 // the connections a change is being sent through right now: no import or update of one starts until it is written
   const shown = v => v === undefined || v === null ? '' : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v);
   // The changes an administrator approved for a listing through this connection, newest first: who, when, and what changed.
-  async function changesOf(at, conn, obj) {
+  async function approvedOf(at, conn, obj) {
     if (!at.pmspricechanges) return [];
     const rows = await q(`SELECT l.id, l.value, l.creator, (SELECT bc.time FROM mench.chains bc WHERE bc.id = l.id) AS at FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id DESC LIMIT 40`, [at.pmspricechanges, obj, INCLUDE]);
     if (!rows.length) return [];
@@ -816,7 +816,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       .map(k => ({ ...word$(k), value: shown(r.fields[k]), sets: (tool.fields.find(f => f.key === k) || {}).is || undefined }));
     const admin = admins.has(me.id) && !me.viaKey;            // who may send a change: an administrator signed in on the site. A key prepares one, and no more
     const base = { ok: true, connection: conn.handle, app: conn.pms.name, listing: held.handle, may: admin, holds: holding(rec) };
-    if (!body.set || typeof body.set !== 'object') return { ...base, changes: await changesOf(at, conn, held.obj) };
+    if (!body.set || typeof body.set !== 'object') return { ...base, changes: await approvedOf(at, conn, held.obj) };
     // what is asked for: only what this tool lets be changed, each read as what it is
     const want = {};
     for (const f of tool.fields) {
@@ -864,7 +864,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       }
       totalsMemo.delete(conn.id);
       log('[pms] member ' + me.id + ' sent a change of ' + review.length + ' settings of one listing to @' + conn.pms.handle + ' through connection ' + conn.id + ': ' + took.length + ' taken, ' + kept.length + ' not' + (sent.errors.length ? ', ' + sent.errors.length + ' refused in words' : '') + ', ' + (chains + 1) + ' chains');
-      return { ...base, holds: after ? holding(after) : base.holds, sent: true, took, kept, errors: sent.errors, unread: !after || undefined, changes: await changesOf(at, conn, held.obj) };
+      return { ...base, holds: after ? holding(after) : base.holds, sent: true, took, kept, errors: sent.errors, unread: !after || undefined, changes: await approvedOf(at, conn, held.obj) };
     } finally { changing.delete(conn.id); }
   }
   // For the editor of a user (manage.js, profiles.js). What an import keeps is a user like any other, placed under its
