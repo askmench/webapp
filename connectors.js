@@ -1,0 +1,67 @@
+// Connectors: the groups of apps the app lists, beyond PMSs (Shervin, 9 December 2026).
+//
+// The app is the one born @PMSImporter; Shervin renamed it Connectors on the ledger, and asked for more kinds of app
+// than PMSs: email apps (Gmail for business first, then any mailbox), hospitality finance apps (PriceLabs, QuickBooks,
+// Xero), and more to come, each kind behind a dropdown of its own on the page. Nothing of that is a table here: every
+// group and every app is a user on the ledger, written once as @Shervin, and the page reads the ledger.
+//
+//   @ConnectorGroups   the groups, in order. A group is a list of apps: @PMSApps (which the ledger held already),
+//                      @EmailApps, @FinanceApps. Place another list under it on the ledger and the page shows another
+//                      dropdown, with no change here
+//   an app             a user under a group. It is connected as a PMS is (pms.js): by answering the questions it lists
+//                      under itself, among the fields of @PMSCredentials. An app that lists none cannot be connected yet
+//                      and says so; its description on the ledger says what it waits for
+//
+// What each app would do once connected is in the project doc "Connectors email and finance apps proposal". Of the
+// apps below, PriceLabs alone lists a question tonight (its API key), so it is kept sealed like the PMSs whose importer
+// is not built; the email apps, QuickBooks and Xero sign a member in at their makers, which this code cannot do yet.
+'use strict';
+
+const GROUPS = { handle: 'ConnectorGroups', name: 'Connector Groups', cover: 'far fa-layer-group',
+  bio: 'The groups of apps Connectors lists, in order. Each group is a list of apps of one kind, and the page shows one dropdown for each. Place another list here and it is a group too.' };
+// [handle, name, cover, what it is]: the lists that are groups, beside @PMSApps, which comes first
+const LISTS = [
+  ['EmailApps', 'Email Apps', 'far fa-envelope', 'The email services Connectors lists, in order: Google Workspace and Gmail, Microsoft 365 and Outlook.com, and any mailbox reached by IMAP and SMTP. A connected mailbox brings its email onto Mench as posts.'],
+  ['FinanceApps', 'Hospitality Finance Apps', 'far fa-coins', 'The pricing, accounting and payment services Connectors lists, in order.']];
+// The apps of each group, in order: [handle, name, cover, what it is]. One the ledger holds already under that handle
+// (@Gmail, @Quickbooks) is placed as it is, with its own name and picture; DESCRIBE says what it is where it says nothing.
+const APPS = {
+  EmailApps: [
+    ['GoogleWorkspace', 'Google Workspace', '📧', 'Gmail for a company on its own domain, business and enterprise editions. Not connectable yet: a mailbox will connect through the company\'s own Google application and a Google sign-in, and each email will come in as a post its team can read.'],
+    ['Gmail', 'Gmail', 'far fa-envelope-open', 'A personal Gmail account. Not connectable yet: it will connect with a Google sign-in, once Google has reviewed Mench for it.'],
+    ['Microsoft365', 'Microsoft 365', '📨', 'Outlook for a company, shared mailboxes included. Not connectable yet: it will connect through an application in the company\'s own Microsoft tenant.'],
+    ['OutlookMail', 'Outlook.com', '📨', 'A personal Outlook, Hotmail or Live account. Not connectable yet: it will connect with a Microsoft sign-in.'],
+    ['YahooMail', 'Yahoo Mail', '✉️', 'A Yahoo mailbox. Not connectable yet: it will connect over IMAP and SMTP with an app password made in the Yahoo account.'],
+    ['iCloudMail', 'iCloud Mail', '☁️', 'An Apple mailbox. Not connectable yet: it will connect over IMAP and SMTP with an app-specific password made at Apple.'],
+    ['ZohoMail', 'Zoho Mail', '✉️', 'A Zoho mailbox, on Zoho\'s domain or a company\'s own. Not connectable yet: it will connect over IMAP and SMTP with an app password made in the Zoho account.'],
+    ['Fastmail', 'Fastmail', '✉️', 'A Fastmail mailbox. Not connectable yet: it will connect over IMAP and SMTP with an app password made in Fastmail.'],
+    ['IMAPSMTP', 'IMAP & SMTP', '📬', 'Any other mailbox, such as a web host\'s or a company\'s own mail server. Not connectable yet: it will connect with the server names, the address and a password made for applications.']],
+  FinanceApps: [
+    ['PriceLabs', 'PriceLabs', '📈', 'Dynamic pricing and revenue management for short-term rentals. Connectors keeps a PriceLabs API key sealed; its importer is not built yet.'],
+    ['Quickbooks', 'QuickBooks', '📒', 'Accounting by Intuit (QuickBooks Online). Not connectable yet: it will connect with a sign-in at Intuit.'],
+    ['Xero', 'Xero', '📒', 'Accounting. Not connectable yet: it will connect with a sign-in at Xero.']] };
+// What an app asks for when it is connected, in order: [the field under @PMSCredentials, the question in the app's own
+// words, where the answer is found]. The value of the link that lists the field under the app, as for the PMSs.
+const ASKS = {
+  PriceLabs: [['PMSAPIKey', 'API Key', 'In PriceLabs, under Account Settings, API Details: press Get PriceLabs API Key.']] };
+// What the apps the ledger held already are, where they say nothing of themselves: [handle, description, written as]
+const DESCRIBE = Object.values(APPS).flat().map(([handle, , , bio]) => [handle, bio, 'Shervin']);
+
+// What the ledger is asked to hold, in the shape registry.model() takes: the groups, their apps, and each app's
+// questions. `held(handle)` answers the id of the user that wears a handle today, or 0: such a user is placed under
+// its group as it is and never written again, whatever handle it was born with.
+async function spec(held = async () => 0) {
+  const users = [{ ...GROUPS, under: [['PMSImporter', 20]] }], place = [[GROUPS.handle, 'PMSApps', 1]], known = new Map();
+  LISTS.forEach(([handle, name, cover, bio], i) => users.push({ handle, name, cover, bio, under: [[GROUPS.handle, i + 2]] }));
+  for (const [list, apps] of Object.entries(APPS)) {
+    let n = 0;
+    for (const [handle, name, cover, bio] of apps) {
+      const id = Number(await held(handle)) || 0; n++;
+      if (id) { place.push([list, id, n]); known.set(handle, id); } else users.push({ handle, name, cover, bio, under: [[list, n]] });
+    }
+  }
+  for (const [app, asks] of Object.entries(ASKS)) asks.forEach(([field, label, where], i) => place.push([known.get(app) || app, field, i + 1, label + '\n' + where]));
+  return { users, place };
+}
+
+module.exports = { GROUPS, LISTS, APPS, ASKS, DESCRIBE, spec };

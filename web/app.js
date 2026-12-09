@@ -4695,11 +4695,12 @@
       pmsSeen = r;
       for (const c of r.connections) if (!c.run) pmsKept.delete(c.handle.toLowerCase());
       ready = () => { for (const c of r.connections) if (c.run) pmsReport(c.handle); };
-      const face = p => '<span class="appic">' + (coverIcon(p.cover, '') || avatar({ cover: p.cover, name: p.name })) + '</span><b>' + esc(p.name) + '</b>';
-      // every PMS that lists what it asks for is connected by a press. One Mench can read from is previewed and imported; the others keep what was entered sealed until theirs is built
-      const one = p => p.connectable ? '<button type="button" class="app" data-pmsopen="' + esc(p.handle) + '" data-glance="@' + esc(p.handle) + '" title="' + (p.reads ? Hx('SayConnectPreviewAndImport1c1j', "Connect, preview and import") : Hx('SayConnectItsImportIsNotBuiltYet72ri', "Connect: its import is not built yet")) + '">' + face(p) + '</button>'
-        : '<div class="app off" tabindex="0" data-glance="@' + esc(p.handle) + '" title="' + Hx('SayCannotBeConnectedYet', "Cannot be connected yet") + '">' + face(p) + '</div>';
-      const reads = r.pmss.filter(p => p.reads).map(p => p.name), waits = r.pmss.filter(p => p.connectable && !p.reads).length;
+      // One dropdown for each group of apps (Shervin, 9 December): the group as the ledger names it, and behind it its apps in
+      // the ledger's order. Choosing one opens its connection; the dropdown is there again for the next, the same app or another
+      const groups = r.groups && r.groups.length ? r.groups : [{ handle: 'PMSApps', name: W('PMSApps'), cover: (word('PMSApps') || {}).cover || '', about: '', apps: r.pmss.map(p => p.handle) }];
+      const dropdown = g => '<button type="button" class="pmsdd" data-pmsgroup="' + esc(g.handle) + '" aria-haspopup="listbox" aria-expanded="false"' + (g.about ? ' title="' + esc(g.about) + '"' : '') + '><span class="pmsddi">' + coverIcon(g.cover, 'cube') + '</span>'
+        + '<span class="pmsddn"><b>' + esc(g.name) + '</b><small>' + Hx('SayToChooseFrom3rvx', "{} to choose from", n(g.apps.length)) + '</small></span>' + icon('chevron-down') + '</button>';
+      const reads = r.pmss.filter(p => p.reads).map(p => p.name), waits = r.pmss.filter(p => p.connectable && !p.reads).length, later = r.pmss.filter(p => !p.connectable).length;
       const conn = c => '<article class="pmsc" data-pmsconn="' + esc(c.handle) + '"><header><span class="pmsci">' + coverIcon(c.cover, 'link') + '</span><div><b>' + esc(c.name) + '</b>'
         + '<small><a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '">@' + esc(c.handle) + '</a>' + (c.pms ? ' · ' + esc(c.pms.name) : '') + (c.account ? ' · ' + esc(c.account) : '') + ' ' + Hx('SayConnected7q58', "· connected {}", pmsAgo(c.since)) + '</small>'
         + (c.site ? '<small class="pmsof" data-pmsof="' + esc(c.site.handle) + '" data-pmsfor="' + esc(c.company ? c.company.handle : '') + '">' + coverIcon(c.site.cover, 'home') + ' ' + Hx('SayBelongsToUnder8xnb', "Belongs to {}, under {}", '' + esc(c.site.name) + (c.site.host ? ' (' + esc(c.site.host) + ')' : ''), '' + pmsAt(c.site) + (c.here === false ? Hx('SayManagedFromHereWhatItImportsIsWrittenThere1d8l', ". Managed from here; what it imports is written there.") : '.') + (c.company ? ' ' + Hx('SayImportsForWhatItBringsInIsPlacedUnderThoseTw0kdj', "Imports for {} ({}). What it brings in is placed under those two and you.", esc(c.company.name), pmsAt(c.company)) : '')) + '</small>' : '') + '</div>'
@@ -4715,12 +4716,14 @@
         + '<div class="pmsr" id="pmsr-' + esc(c.handle.toLowerCase()) + '" aria-live="polite">' + (c.run ? (pmsKept.has(c.handle.toLowerCase()) ? pmsHtml(c.handle, pmsKept.get(c.handle.toLowerCase())) : pmsRunLine(c.run, c.handle))
           : '<p class="hint">' + esc((word('PMSPreview') || {}).about || '') + ' ' + Hx('SayComesAfterItEverythingAPreviewShowsIsTickedA0z1y', "{} comes after it: everything a preview shows is ticked, and what stays ticked is brought in.", (esc(W('PMSImport')))) + '</p>') + '</div></article>');
       return appHead('PMSImporter') + about
-        + here + '<h2 class="sec"><span>' + pic('PMSApps', 'cube') + esc(W('PMSApps')) + '</span><b>' + n(r.pmss.length) + '</b></h2><div class="shelf">' + r.pmss.map(one).join('') + '</div>'
-        + (waits ? '<p class="hint pad">' + Hx('SayEveryOneOfTheseCanBeConnectedWithItsOwnCrede74c5', "Every one of these can be connected with its own credentials. {}; the other {} keep what you enter sealed until their importers are built.", (reads.length ? Hx('SayPreviewedAndImportedToday4kjn', "{} previewed and imported today", (esc(reads.join(', '))) + (reads.length > 1 ? ' ' + Hx('SayAre90sa', "are") : ' ' + Hx('SayIs3rzp', "is"))) : Hx('SayNoneIsImportedYet', "None is imported yet")), n(waits)) + '</p>' : '')
+        + here + '<h2 class="sec"><span>' + pic('PMSConnect', 'link') + esc(W('PMSConnect')) + '</span><b>' + n(r.pmss.length) + '</b></h2><div class="pmsdds">' + groups.map(dropdown).join('') + '</div>'
+        + '<p class="hint pad">' + Hx('SayOpenAGroupChooseAnAppAndConnectItComeBackToT4fkb', "Open a group, choose an app and connect it. Come back to the same group, or to another, for the next one: as many connections as you like.")
+          + (reads.length ? ' ' + Hx('SayReadFromToday8ndv', "Read from today: {}.", esc(reads.join(', '))) : '') + (waits ? ' ' + Hx('SayMoreKeepWhatYouEnterSealedUntilTheirImporter7uby', "{} more keep what you enter sealed until their importers are built.", n(waits)) : '')
+          + (later === 1 ? ' ' + Hx('SayOneIsListedAndCannotBeConnectedYet0qui', "One is listed and cannot be connected yet.") : later ? ' ' + Hx('SayAreListedAndCannotBeConnectedYet6dfa', "{} are listed and cannot be connected yet.", n(later)) : '') + '</p>'
         + '<h2 class="sec"><span>' + pic('PMSConnections', 'link') + esc(W('PMSConnections')) + '</span><b>' + n(r.connections.length) + '</b></h2>'
-        + (r.connections.length ? '<div class="pmscs">' + r.connections.map(conn).join('') + '</div>' : empty(Tx('SayNoConnectionsYet', "No connections yet"), Tx('SayChooseAPMSAboveAndConnectItWithItsOwnCredent0pa2', "Choose a PMS above and connect it with its own credentials. You can connect as many as you like.")))
+        + (r.connections.length ? '<div class="pmscs">' + r.connections.map(conn).join('') + '</div>' : empty(Tx('SayNoConnectionsYet', "No connections yet"), Tx('SayOpenAGroupAboveChooseAnAppAndConnectItYouCan3w9m', "Open a group above, choose an app and connect it. You can connect as many as you like.")))
         + shared
-        + '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsSealedOnTheLedgerUnderTheConne4sik', "What you enter is sealed on the ledger under the connection's own key, after it is tried with the PMS where Mench can ask it. A key, a secret, a token or a password is never shown again, here or anywhere. Nothing is read from a PMS until you ask, and removing a connection keeps what it imported.") + '</p>';
+        + '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsSealedOnTheLedgerUnderTheConne20m3', "What you enter is sealed on the ledger under the connection's own key, after it is tried with the app where Mench can ask it. A key, a secret, a token or a password is never shown again, here or anywhere. Nothing is read from an app until you ask, and removing a connection keeps what it imported.") + '</p>';
     },
     // restored (8 December): these views were lost by mistake in 8557d94
     // The apps that read what the ledger already holds (built 7 December): one table each, read live, with the app's own
@@ -5205,12 +5208,72 @@
     if (!r || !r.ok) { sayIn(f, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); go.disabled = false; return; }
     $('dlg').close(); toast(Tx('SayImportsFor0flz', "@{} imports for @{}", f.dataset.pmscoform, r.company.handle)); render();
   });
+  // The dropdown of a group (Shervin, 9 December): its apps as the ledger lists them, each with its picture and what
+  // pressing it does. A long list has a box to find one by its name. One menu is open at a time, drawn over the page
+  // like the other dropdowns, and closed by a press anywhere, Escape, or a choice.
+  let pmsMenu = null;                                       // the one that is open: its button and its list
+  function pmsGroupClose(back) { if (!pmsMenu) return; pmsMenu.menu.remove(); pmsMenu.btn.setAttribute('aria-expanded', 'false'); if (back && pmsMenu.btn.isConnected) pmsMenu.btn.focus(); pmsMenu = null; }
+  function pmsGroupOpen(btn) {
+    pmsGroupClose();
+    const g = ((pmsSeen && pmsSeen.groups) || []).find(x => x.handle === btn.dataset.pmsgroup), apps = g ? g.apps.map(h => pmsSeen.pmss.find(p => p.handle === h)).filter(Boolean) : ((pmsSeen && pmsSeen.pmss) || []);
+    if (!apps.length) return;
+    const does = p => p.reads ? Hx('SayConnectPreviewAndImport1c1j', "Connect, preview and import") : p.connectable ? Hx('SayConnectItsImportIsNotBuiltYet72ri', "Connect: its import is not built yet") : Hx('SayCannotBeConnectedYet', "Cannot be connected yet");
+    const menu = document.createElement('div');
+    menu.className = 'ddmenu pmsmenu'; menu.setAttribute('role', 'listbox'); menu.setAttribute('aria-label', btn.querySelector('b') ? btn.querySelector('b').textContent : '');
+    menu.innerHTML = (apps.length > 10 ? '<input class="field" type="search" data-pmsfind placeholder="' + Hx('SayFindOneByItsName', "Find one by its name") + '" aria-label="' + Hx('SayFindOneByItsName', "Find one by its name") + '" autocomplete="off" autocapitalize="off" spellcheck="false">' : '')
+      + '<div class="pmsopts">' + apps.map(p => '<button type="button" role="option" ' + (p.connectable ? 'data-pmsopen' : 'data-pmswait') + '="' + esc(p.handle) + '" data-find="' + esc((p.name + ' ' + p.handle).toLowerCase()) + '"' + (p.connectable ? '' : ' class="off"') + '>'
+        + '<span class="pmsoi">' + (coverIcon(p.cover, '') || avatar({ cover: p.cover, name: p.name })) + '</span><span class="pmson"><b>' + esc(p.name) + '</b><small>' + does(p) + '</small></span></button>').join('')
+      + '<p class="hint" data-pmsnone hidden>' + Hx('SayNoneByThatName4w8v', "None by that name.") + '</p></div>';
+    document.body.appendChild(menu);
+    const r = btn.getBoundingClientRect(), w = Math.min(Math.max(r.width, 300), innerWidth - 16);
+    menu.style.width = w + 'px'; menu.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+    const h = menu.offsetHeight, under = innerHeight - r.bottom - 14, over = r.top - 14;
+    if (h <= under || under >= over) { menu.style.top = (r.bottom + 6) + 'px'; menu.style.maxHeight = Math.max(180, under) + 'px'; }
+    else { menu.style.maxHeight = Math.max(180, over) + 'px'; menu.style.top = Math.max(8, r.top - 6 - Math.min(h, Math.max(180, over))) + 'px'; }
+    btn.setAttribute('aria-expanded', 'true');
+    pmsMenu = { btn, menu };
+    (menu.querySelector('[data-pmsfind]') || menu.querySelector('.pmsopts button')).focus({ preventScroll: true });
+  }
+  // heard before the page's other presses: a press on the group opens or closes its list, a choice closes it and goes on
+  // to what the choice does (the connection's window), and a press anywhere else closes it
+  document.addEventListener('click', e => {
+    const btn = e.target.closest && e.target.closest('[data-pmsgroup]');
+    if (btn) { e.preventDefault(); return pmsMenu && pmsMenu.btn === btn ? pmsGroupClose() : pmsGroupOpen(btn); }
+    if (!pmsMenu) return;
+    if (e.target.closest('.pmsmenu') && !e.target.closest('[data-pmsopen], [data-pmswait]')) return;      // the box that finds one, or the space between two
+    const wait = e.target.closest('.pmsmenu [data-pmswait]');
+    pmsGroupClose(!!wait);
+    if (wait) pmsWait(wait.dataset.pmswait);
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (!pmsMenu) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return pmsGroupClose(true); }
+    if (e.key === 'Tab') return pmsGroupClose();
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault(); e.stopPropagation();
+    const all = [...pmsMenu.menu.querySelectorAll('.pmsopts button:not([hidden])')], at = all.indexOf(document.activeElement);
+    if (all.length) all[at < 0 ? (e.key === 'ArrowDown' ? 0 : all.length - 1) : (at + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus();
+  }, true);
+  document.addEventListener('input', e => {
+    const box = e.target.closest && e.target.closest('.pmsmenu [data-pmsfind]'); if (!box || !pmsMenu) return;
+    const typed = box.value.trim().toLowerCase(); let left = 0;
+    for (const o of pmsMenu.menu.querySelectorAll('.pmsopts button')) { o.hidden = !!typed && !o.dataset.find.includes(typed); if (!o.hidden) left++; }
+    pmsMenu.menu.querySelector('[data-pmsnone]').hidden = left > 0;
+  });
+  window.addEventListener('resize', () => pmsGroupClose());
+  // An app the ledger lists that cannot be connected yet: what it is and what it waits for, in the ledger's own words
+  function pmsWait(handle) {
+    const p = pmsSeen && pmsSeen.pmss.find(x => x.handle === handle);
+    if (!p) return;
+    dialog(p.name, coverIcon(p.cover, 'link'), '<p class="say">' + esc(p.about || Tx('SayCannotBeConnectedYet', "Cannot be connected yet")) + '</p>'
+      + '<p class="hint">' + icon('link') + ' <a href="/@' + esc(p.handle) + '" data-glance="@' + esc(p.handle) + '">@' + esc(p.handle) + '</a></p>' + dlgEnd(), {});
+  }
   function pmsOpen(handle) {
     const p = pmsSeen && pmsSeen.pmss.find(x => x.handle === handle);
     if (!p || !p.connectable) return;
     dialog(W('PMSConnect') + ' ' + p.name, coverIcon(p.cover, 'link'),
       '<p class="hint">' + esc(p.where || p.about) + '</p>'
-      + fl('pmsname', Tx('SayNameOfThisConnection', "Name of this connection"), '<input class="field" id="pmsname" name="name" maxlength="60" placeholder="' + esc(p.name) + ' ' + Hx('SayCanada', "Canada") + '" autocomplete="off" required>', Tx('SayYouCanConnectSeveralAccountsOfOnePMSTheNameT3m8y', "You can connect several accounts of one PMS: the name tells them apart."))
+      + fl('pmsname', Tx('SayNameOfThisConnection', "Name of this connection"), '<input class="field" id="pmsname" name="name" maxlength="60" placeholder="' + esc(p.name) + ' ' + Hx('SayCanada', "Canada") + '" autocomplete="off" required>', Tx('SayYouCanConnectSeveralAccountsOfOneAppTheNameT2ecf', "You can connect several accounts of one app: the name tells them apart."))
       + pmsCompanyField()
       + '<p class="hint">' + icon('home') + ' ' + Hx('SayItWillBelongToPlacedUnderEverythingItImports77kl', "It will belong to {}: placed under @{}. Everything it imports is placed under that site, the company above and you.", (esc(pmsSiteOf().name)), (esc(pmsSiteOf().handle))) + '</p>'
       + p.asks.map((a, i) => fl('pmsv' + i, a.name, '<input class="field" id="pmsv' + i + '" name="v' + i + '" data-field="' + esc(a.handle) + '" type="' + (a.secret ? 'password' : 'text') + '" maxlength="400" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>', esc(a.about))).join('')

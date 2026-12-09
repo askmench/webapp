@@ -2050,6 +2050,33 @@ button.pmschip { cursor: pointer; }
 .pmscochosen small{flex-basis:100%;color:var(--muted);font-size:13px}
 .pmssite{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:14px;line-height:1.45}
 .pmssite>i,.pmssite>img,.pmssite>.emo{flex:0 0 auto;margin-top:2px}
+/* Connectors: one dropdown for each group of apps (Shervin, 9 December). The button is the group; its list is drawn over the page like the other dropdowns */
+.pmsdds { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; padding: 6px 16px 12px; }
+.pmsdd { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 64px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg); color: inherit; text-align: left; transition: border-color .12s, background-color .12s; }
+.pmsdd:hover, .pmsdd[aria-expanded="true"] { background: var(--soft); border-color: var(--muted); }
+.pmsdd:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.pmsddi { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--soft); font-size: 18px; overflow: hidden; }
+.pmsddi img { width: 100%; height: 100%; object-fit: cover; }
+.pmsddn { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.pmsddn b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pmsddn small { color: var(--muted); font-size: 13px; }
+.pmsdd > i:last-child, .pmsdd > .ic:last-child { flex: none; color: var(--muted); transition: transform .15s; }
+.pmsdd[aria-expanded="true"] > i:last-child, .pmsdd[aria-expanded="true"] > .ic:last-child { transform: rotate(180deg); }
+.ddmenu.pmsmenu { display: flex; flex-direction: column; gap: 6px; padding: 8px; overflow: hidden; }
+.pmsmenu .field { flex: none; padding: 8px 12px; }
+.pmsopts { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 2px; }
+.pmsmenu .pmsopts button { min-height: 52px; padding: 6px 10px; }
+.pmsmenu .pmsopts button[hidden] { display: none; }
+.pmsoi { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); background: var(--soft); font-size: 18px; overflow: hidden; }
+.pmsoi img { width: 100%; height: 100%; object-fit: cover; }
+.pmsoi .av { width: 100%; height: 100%; border-radius: 0; background: none; color: inherit; font-size: 16px; font-weight: 700; }
+.pmson { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.pmson b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pmson small { color: var(--muted); font-size: 12.5px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pmsmenu .pmsopts button.off .pmsoi, .pmsmenu .pmsopts button.off b { opacity: .55; }
+.pmsmenu .hint { margin: 0; padding: 10px 12px; }
+@media (max-width: 560px) { .pmsdds { grid-template-columns: 1fr; padding: 6px 12px 10px; } }
+@media (prefers-reduced-motion: reduce) { .pmsdd, .pmsdd > i:last-child, .pmsdd > .ic:last-child { transition: none; } }
 .pmsev { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 14px 10px 62px; margin: 0; font-size: 13px; }
 .pmsev label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .pmsev select.field { width: auto; min-width: 150px; padding: 4px 8px; font-size: 13px; }

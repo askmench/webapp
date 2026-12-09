@@ -57,7 +57,7 @@ const M = require('./pmsmodel');
 const N = Number;
 const INCLUDE = 4230, VOID = 44395, USER = 12274;
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
-const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf'];
+const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups'];
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const PLAIN = /(id|username|domain|scope)$/;                 // a field born with such a handle is typed in the open (an account's number, a sign-in name, an address); every other one as a password. All are sealed alike
 
@@ -110,10 +110,21 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   }
   const allowed = async (me, at) => !!me && (admins.has(me.id) || !(await gated(at.pmsimporter)));
 
-  // The PMSs as the ledger lists them, each with the fields it asks for and whether this code can speak to it.
+  // The groups of apps (Shervin, 9 December: PMS apps, email apps, hospitality finance apps, and more to come, each
+  // behind a dropdown of its own): the lists the ledger places under @ConnectorGroups, in its order (connectors.js).
+  // Before that list is written, and wherever it holds nothing, @PMSApps alone.
+  async function groups(at) {
+    const rows = at.connectorgroups ? await q(`SELECT ${WORD('u')} FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY l.num NULLS LAST, l.id`, [at.connectorgroups, INCLUDE]) : [];
+    return rows.length ? rows : at.pmsapps ? await q(`SELECT ${WORD('u')} FROM mench.users u WHERE u.id = $1`, [at.pmsapps]) : [];
+  }
+  // The apps as the ledger lists them, group by group, each with the fields it asks for and whether this code can
+  // speak to it. An app two groups list is the first one's.
   async function pmss(at) {
     if (!at.pmsapps) return [];
-    const rows = await q(`SELECT ${WORD('u')} FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY l.num NULLS LAST, l.id`, [at.pmsapps, INCLUDE]);
+    const lists = await groups(at), order = new Map(lists.map((g, i) => [N(g.id), i])), seen = new Set();
+    const rows = (await q(`SELECT l.user_in AS list, ${WORD('u')} FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = ANY($1::bigint[]) AND l.type = $2 AND ${LIVE('l')} ORDER BY l.num NULLS LAST, l.id`, [lists.map(g => g.id), INCLUDE]))
+      .sort((a, b) => order.get(N(a.list)) - order.get(N(b.list))).filter(r => !seen.has(N(r.id)) && seen.add(N(r.id)))
+      .map(r => ({ ...r, group: lists[order.get(N(r.list))].handle }));
     const fields = rows.length && at.pmscredentials ? await q(`SELECT f.user_in AS pms, f.value AS says, ${WORD('x')} FROM mench.links f JOIN mench.users x ON x.id = f.user_out
       WHERE f.user_in = ANY($1::bigint[]) AND f.type = $2 AND ${LIVE('f')} AND EXISTS (SELECT 1 FROM mench.links s WHERE s.user_in = $3 AND s.user_out = f.user_out AND s.type = $2 AND ${LIVE('s')})
       ORDER BY f.num NULLS LAST, f.id`, [rows.map(r => r.id), INCLUDE, at.pmscredentials]) : [];
@@ -121,10 +132,10 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       const adapter = adapterFor(r), listed = fields.filter(f => N(f.pms) === N(r.id));
       // a question as this PMS words it: the first line of the link that lists the field under the PMS, then where the answer is found. Without one, the field's own name and description
       const ask = f => { const [label, where] = seal.isSealed(f.says) ? [] : String(f.says || '').split('\n'); return { ...word(f), born: f.born, name: oneLine(label, 60) || f.name || f.handle, about: oneLine(where, 240) || f.about || '' }; };
-      if (!adapter) return { ...word(r), adapter: null, asks: listed.map(f => ({ ...ask(f), key: f.born, secret: !PLAIN.test(f.born) })), where: '' };      // kept sealed until this PMS can be read: what the ledger lists is what is asked
+      if (!adapter) return { ...word(r), group: r.group, adapter: null, asks: listed.map(f => ({ ...ask(f), key: f.born, secret: !PLAIN.test(f.born) })), where: '' };      // kept sealed until this PMS can be read: what the ledger lists is what is asked
       // with an adapter: the fields it needs, each as the ledger names it. One the ledger does not list leaves the PMS unconnectable
       const asks = adapter.asks.map(a => { const f = listed.find(x => x.born === a.born.toLowerCase()); return f ? { ...ask(f), key: a.key, secret: !!a.secret } : null; });
-      return { ...word(r), adapter: asks.every(Boolean) ? adapter : null, asks: asks.every(Boolean) ? asks : [], where: adapter.where || '' };
+      return { ...word(r), group: r.group, adapter: asks.every(Boolean) ? adapter : null, asks: asks.every(Boolean) ? asks : [], where: adapter.where || '' };
     });
   }
 
@@ -204,7 +215,9 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     const plan = mine.length ? await engine.schedules().catch(() => ({ options: [] })) : { options: [] }, set = mine.length && plan.options.length ? await engine.scheduled(mine.map(c => c.id)).catch(() => []) : [];
     for (const c of mine) { const on = set.find(x => x.conn === c.id); brought.get(c.id).every = on ? on.option.handle : ''; }
     return { ok: true, ready: true, allowed: may, signedIn: !!me, gated: await gated(at.pmsimporter), site: await siteSaid(site.id, site), shared, schedules: plan.options.map(o => ({ handle: o.handle, name: o.name, cover: o.cover })),
-      pmss: all.map(p => ({ handle: p.handle, name: p.name, cover: p.cover, about: p.about, connectable: p.asks.length > 0, reads: !!p.adapter, where: p.where,
+      // the groups, each as the ledger names it, with its apps in the ledger's order: the page shows a dropdown for each
+      groups: (await groups(at)).map(g => ({ handle: g.handle, name: g.name || g.handle, cover: g.cover || '', about: g.about || '', apps: all.filter(p => p.group === g.handle).map(p => p.handle) })),
+      pmss: all.map(p => ({ handle: p.handle, name: p.name, cover: p.cover, about: p.about, group: p.group, connectable: p.asks.length > 0, reads: !!p.adapter, where: p.where,
         // what can be chosen before a preview: every kind its adapter reads but the account itself, which is always brought in
         kinds: p.adapter ? p.adapter.kinds.filter(k => (M.KINDS[k.born] || {}).as !== 'self').map(k => { const u = offered.find(x => x.born === k.born.toLowerCase()); return u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '' } : null; }).filter(Boolean) : undefined, asks: p.asks.map(a => ({ handle: a.handle, name: a.name, cover: a.cover, about: a.about, secret: a.secret })) })),
       connections: mine.map(c => ({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: accounts.get(c.id) || '', reads: !!(c.pms && c.pms.adapter), site: sited.get(c.site), here: c.site === site.id, company: called.get(c.company) || null, pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, run: brief(runs.get(c.id)), ...brought.get(c.id) })) };
@@ -282,7 +295,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     if (!at.pmsimporter || !at.pmsconnections || !at.pmsaccesstoken || !at.pmsaccount || !at.pmscompanyof) throw new Say('This app is not ready on this ledger yet');
     if (!(await allowed(me, at))) throw new Refuse('This app is open to administrators for now');
     const all = await pmss(at), want = String(body.pms || '').replace(/^@/, '').toLowerCase(), pms = all.find(p => p.handle.toLowerCase() === want);
-    if (!pms) throw new Say('That is not one of the PMSs');
+    if (!pms) throw new Say('That is not one of the apps listed here');
     if (!pms.asks.length) throw new Say('@' + pms.handle + ' cannot be connected yet');
     const name = oneLine(body.name, 60);
     if (name.length < 2) throw new Say('Give the connection a name, such as "' + pms.name + ' Canada"');

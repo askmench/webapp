@@ -3453,6 +3453,15 @@ async function start() {
     // what each PMS asks for when it is connected: the fields they share, and each PMS's own questions (registry.js)
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: registry.pmsAsks(), log: line => console.log('[registry] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[registry] what the PMSs ask: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[registry] what the PMSs ask was not written: ' + e.message));
+    // Connectors beyond PMSs (connectors.js; Shervin, 9 December): the groups of apps, the email apps and the hospitality finance apps, written once as @Shervin.
+    // A user the ledger holds already under an app's handle (@Gmail, @Quickbooks) is placed under its group as it is, and described if it says nothing of itself
+    await (async () => {
+      const connectors = require('./connectors'), held = async handle => ((await q(`SELECT id FROM mench.users WHERE lower(handle) = lower($1) ORDER BY id LIMIT 1`, [handle]))[0] || {}).id || 0;
+      const made = await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: await connectors.spec(held), log: line => console.log('[connectors] ' + line) });
+      if (made.users || made.links) { console.log('[connectors] the groups and their apps: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; }
+      const said = await registry.describe(pool, { domain: HOME.id, creator: HOME.id, said: connectors.DESCRIBE, log: line => console.log('[connectors] ' + line) });
+      if (said.length) beat.at = 0;
+    })().catch(e => console.error('[connectors] the groups were not written: ' + e.message));
     await registry.retire(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a removal was not written: ' + e.message));
     await registry.rename(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a rename was not written: ' + e.message));
     await registry.describe(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a description was not written: ' + e.message));
