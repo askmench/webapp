@@ -1334,12 +1334,13 @@
   const EXTRA = { post: ['reportPost', 'massEditor'], postLink: ['reportPost'], postUser: ['reportPost'], user: ['subscribe', 'mute', 'block', 'reportUser', 'sortFollowers', 'massEditor'], userLink: ['reportUser'] };      // not in the ledger's dropdown lists; each is a type of link the ledger has
   const EXTRA_WORD = { reportPost: 'ReportPost', reportUser: 'ReportUser', subscribe: 'Subscribe', mute: 'Mute', block: 'Block' };
   const SAYS = { sortFollowers: 'Sort followers', massEditor: 'Mass editor' };      // entries of the code's own, with no user on the ledger
-  const LACKS = { sortFollowers: 'list-ul', massEditor: 'check', reportPost: 'eye', reportUser: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times', history: 'redo' };      // the picture to fall back on
+  const LACKS = { sortFollowers: 'list-ul', massEditor: 'check', reportPost: 'eye', reportUser: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', duplicate: 'plus', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times', history: 'redo' };      // the picture to fall back on
   const mayDo = (does, c) => !!ME && (
     does === 'sortFollowers' ? !!c.user && !!c.sortable                            // the server says so on the profile: 2 to 34 follow it, and this member may
     : does === 'massEditor' ? !!ME.admin && (!!c.user || !!c.post) && !!c.page        // on the page of a user or a post, whose lists can then be picked from
     : 
-    does === 'editUser' ? !!c.user && (!!ME.admin || !!c.own)
+    does === 'editUser' ? !!c.user && (!!ME.admin || !!c.own) && !(c.own && c.page)       // on a member's own profile the Edit Profile button does this, so the dropdown leaves it out
+    : does === 'duplicate' ? (c.post ? !!ME.admin || !!c.mine : !!c.user && !!ME.admin)        // a copy to change before it is saved: of a post, whoever may read its source; of a user, whoever may make one
     : does === 'removeUser' ? !!c.user && !c.own && (!!ME.admin || !!c.made)      // an administrator; or whoever made it (a photo they sent), which the server checks again
     : does === 'editPost' || does === 'removePost' || does === 'treeMap' ? !!c.post && (!!ME.admin || !!c.mine)
     : does === 'unlink' ? !!c.link && !!ME.admin && (!!c.between || !!c.view)
@@ -1412,6 +1413,17 @@
 
   async function act(does, c) {
     if (does === 'editPost') return composer({ edit: c.post });
+    if (does === 'duplicate' && c.post) {                    // the post as it was written, in the window a new post is written in: nothing is saved until it is published
+      const s = await get('/api/source/' + encodeURIComponent(c.post)).catch(() => null);
+      if (!s) return toast('#' + c.post + ' cannot be read here: only its author can copy a post');
+      draft = BLANK();
+      return composer({ text: s.text });
+    }
+    if (does === 'duplicate' && c.user) {                    // the user's name with "copy" after it, its picture and its description, in the window a new user is made in
+      const ed = await get('/api/manage/user/' + encodeURIComponent(c.user)).catch(() => null);
+      if (!ed) return toast('@' + c.user + ' no longer exists');
+      return newUser(null, ed.user);
+    }
     if (does === 'massEditor') { sel.on = true; sel.kind = ''; sel.items.clear(); selBar(); return toast('Pick rows, then choose what to do with them'); }
     if (does === 'sortFollowers') return sortFollowers(c.user);
     if (does === 'history') return go(c.link ? urlOf('ledger') + '/' + encodeURIComponent(c.link) : c.post ? urlOf('ledger') + '?post=' + encodeURIComponent(c.post) : urlOf('ledger') + '?user=' + encodeURIComponent(c.user));
@@ -3145,13 +3157,13 @@
       + dlgEnd('Make the ' + ws.toLowerCase()), { save: 'newworkspace' });
   }
   // A new user, written by an administrator, in a window of its own. Opened from a list of users it is placed there too.
-  function newUser(under) {
+  function newUser(under, from) {
     if (!ME || !ME.admin) return;
     dialog(W('NewSource'), pic('NewSource', 'user'),
-      fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" maxlength="233" autocomplete="off" required>')
+      fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" value="' + esc(from ? (from.name + ' copy').slice(0, 233) : '') + '" maxlength="233" autocomplete="off" required>')
       + fl('nu_handle', W('userhandle'), '<div class="tagin"><span>@</span><input id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"></div><span class="hsay" role="status" aria-live="polite"></span>', 'Letters and digits. Made from the name when you move on from it; change it if you like.')
-      + coverField('nu_cover', { cover: '', name: '' }, true)
-      + fl('nu_bio', W('UserBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="5000"></textarea>')
+      + coverField('nu_cover', from ? { cover: from.cover, coverRef: from.coverRef, name: from.name } : { cover: '', name: '' }, true)
+      + fl('nu_bio', W('UserBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="5000">' + esc(from ? from.bio || '' : '') + '</textarea>')
       + dlgEnd(W('NewSource')), { save: 'newuser', of: under ? under.of : '', side: under ? under.side : '' });
   }
 

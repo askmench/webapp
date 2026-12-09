@@ -40,7 +40,7 @@ const isEmoji = c => c.length <= 16 && !/[\w<>&"'\s]/.test(c);
 const line = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const N = Number;
 
-module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null }) => {
+module.exports = ({ idsOf = null, pool, q, pub, seal, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null }) => {
   const { Say } = pub;
   class Refuse extends Say {}                                // not theirs to do: answered as 403 rather than 400
   const admin = me => { if (!me || !me.admin) throw new Refuse('Only an administrator can do that'); };
@@ -74,11 +74,11 @@ module.exports = ({ pool, q, pub, seal, under, legend, freeHandle, holds = () =>
   // Each is a user under @Dropdowns that lists its entries. The page shows a dropdown under that user's name and
   // picture, and in it the entries it has a use for, in the ledger's order. Names only: nothing here is private.
   async function menus() {
-    const out = {};
+    const out = {}, dup = idsOf ? (await idsOf(q, ['duplicatecopy']).catch(() => ({}))).duplicatecopy || 0 : 0;      // Duplicate: a user this code wrote, found by the handle it was born with
     for (const d of await under(DROPDOWNS)) {
       const key = WHERE[d.id];
       if (!key) continue;
-      out[key] = { id: d.id, name: d.name, cover: d.cover, items: (await under(d.id)).filter(e => DOES[e.id]).map(e => ({ id: e.id, name: e.name, cover: e.cover, does: DOES[e.id] })) };
+      out[key] = { id: d.id, name: d.name, cover: d.cover, items: (await under(d.id)).filter(e => DOES[e.id] || e.id === dup).map(e => ({ id: e.id, name: e.name, cover: e.cover, does: DOES[e.id] || 'duplicate' })) };
     }
     // what can be done to many at once, for the bar that appears when rows are selected
     const named = new Map((await q(`SELECT id, name, cover FROM mench.users WHERE id = ANY($1)`, [Object.values(BULK_ALSO).flat().map(x => x[0])])).map(r => [N(r.id), r]));

@@ -274,6 +274,9 @@ const ICONS = [
 // magnifying glass is @IconMagnifier.
 const ICON_HANDLE = { search: 'IconMagnifier' };
 const iconHandle = name => ICON_HANDLE[name] || 'Icon' + String(name).split(/[^a-z0-9]+/i).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join('');
+// Duplicate (Shervin, 8 December): an entry of the dropdowns on a user and on a post (@SourceDropdown 12887, @IdeaDropdown
+// 11047). It opens a copy in a window, to change before it is saved as a new user or a new post.
+WANT.push({ handle: 'DuplicateCopy', name: 'Duplicate', cover: 'far fa-copy', by: 'Shervin', bio: 'Opens a copy of a user or a post in a window, to change before it is saved as a new one.', under: [12887, 11047] });
 WANT.push({ handle: 'Interface', name: 'Interface', cover: 'far fa-icons', by: 'Shervin',
   bio: 'What the site shows that is not a post or a user of its own: every icon it draws is a user listed here. Change a cover here and the icon changes on every page.', under: ['Legend'] },
   ...ICONS.map(([name, called], i) => ({ handle: iconHandle(name), name: called, cover: 'far fa-' + name, by: 'Shervin', bio: 'An icon of the site: its cover is the picture drawn.', under: [['Interface', i + 1]] })));
@@ -406,7 +409,7 @@ async function seed(pool, { domain, creator, want = WANT, log = () => {} }) {
       const under = [];
       for (const u of w.under || []) {
         const [g, num, val] = Array.isArray(u) ? u : [u];                               // a list, or [a list, its place in it, the link's value]
-        const [group] = await run(`SELECT id, handle FROM mench.users u WHERE ${NAMED}`, [g]);
+        const [group] = typeof g === 'number' ? await run(`SELECT id, handle FROM mench.users WHERE id = $1`, [g]) : await run(`SELECT id, handle FROM mench.users u WHERE ${NAMED}`, [g]);      // a list by its handle, or by its id
         if (!group) { log('@' + w.handle + ' was not placed under @' + g + ': no such user'); continue; }
         await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7)`, [domain, author, INCLUDE, group.id, id, num ?? null, val ?? null]);
         under.push(group.handle);
