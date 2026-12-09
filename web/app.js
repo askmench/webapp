@@ -4189,6 +4189,31 @@
         + (r.connections.length ? '<div class="pmscs">' + r.connections.map(conn).join('') + '</div>' : empty('No connections yet', 'Choose a PMS above and connect it with its own credentials. You can connect as many as you like.'))
         + '<p class="hint pad">' + icon('lock') + ' What you enter is tried with the PMS, then sealed on the ledger under the connection\'s own key. It is never shown again, here or anywhere. Nothing is read from a PMS until you ask, and removing a connection keeps what it imported.</p>';
     },
+    // restored (8 December): these views were lost by mistake in 8557d94
+    // The apps that read what the ledger already holds (built 7 December): one table each, read live, with the app's own
+    // name and description. A post or a search goes in the address: /flattentree/Hashtag, /iconsearch?q=robot.
+    async flattentree(arg) { return reportPage('FlattenTree', arg); },
+    async treelister(arg) { return reportPage('TreeLister', arg); },
+    async treeinfo(arg) { return reportPage('DiscoveryTreeInfo', arg); },
+    async monthlytokens(arg) { return reportPage('MonthlyTokens', arg); },
+    async postdupes(arg) { return reportPage('IdeaDuplicates', arg); },
+    async postorphans(arg) { return reportPage('IdeaOrphaned', arg); },
+    async userdupes(arg) { return reportPage('SourceDuplicates', arg); },
+    async userorphans(arg) { return reportPage('SourceOrphaned', arg); },
+    async iconsearch(arg) { return reportPage('IconSearch', arg); },
+    // Messages: direct and group chats. A chat is the posts limited with ;@ to the same members; a message is one of them,
+    // sealed, read by its members alone. /messages lists the chats; /messages/Ana+Bo is the chat with @Ana and @Bo.
+    async messages(arg) {
+      document.title = W('Messages') + ' | ' + SITE.name;
+      if (!ME) return signInFirst();
+      // two columns, as Tasks: every conversation on the left, the open one beside it (on a phone, one or the other)
+      const key = arg ? decodeURIComponent(arg) : '', at = key ? chatHref(key) : '';
+      const [list, main] = await Promise.all([get('/api/messages'), key ? (/^ai:/i.test(key) ? aiThreadPage(key.slice(3)) : chatPage(key)) : Promise.resolve('')]);
+      return appHead('Messages', '<button type="button" class="btn small" data-chatnew>New message</button>')
+        + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"><nav class="mside" aria-label="Your conversations">' + fold2Btn('messages') + chatList(list, at) + '</nav><section class="mmain">'
+        + (main || '<div class="mnone">' + icon('comment') + '<b>Your conversations</b><span class="dim">' + icon('lock') + ' A message is a post limited with <code>;@</code> to the people in its chat, and sealed: only they can read it. A conversation with an AI holds everything you asked it and everything it answered you.</span></div>') + '</section></div>';
+    },
+    async ledger(id) { return /^\d{1,18}$/.test(id || '') ? chainPage(id) : ledgerPage(); },
 
     // The apps, as a shelf of them: an icon and a name each, six to a row where there is room. What an app is called by
     // (@handle) and what it does show when the pointer rests on it, as for any user. A press opens it; an app that
@@ -4649,7 +4674,9 @@
   }, true);
   function chrome(name) {
     const hrefOf = e => e[0].startsWith('/') ? e[0] : urlOf(e[0]);
-    const cur = e => e[0] === name ? ' aria-current="page"' : '';
+    // the open page: its own entry, or the member's own profile when that is what is open
+    const isCur = e => e[0] === name || (!!ME && e[0] === '/@' + ME.handle && name === 'user' && decodeURIComponent(location.pathname).toLowerCase() === ('/@' + ME.handle).toLowerCase());
+    const cur = e => isCur(e) ? ' aria-current="page"' : '';
     const label = e => e[1] ? W(e[1]) : e[3], draw = e => (e[4] || (e[1] ? pic(e[1], e[2]) : icon(e[2]))) + (e[0] === 'notifications' ? '<i class="nbadge" data-nbadge hidden></i>' : '');
     // a visitor is offered only what a visitor can use: Search, the stats and the apps. The rest, and the way out, come with signing in.
     const mine = ME ? ['/@' + ME.handle, '', 'user', ME.name || ME.handle] : null;
@@ -4666,7 +4693,7 @@
     document.body.classList.toggle('full', name === 'sheet');
     // the entry of the page open wears its icon solid: where its classes say "far " (regular), they say "fas " (solid)
     // instead, and nothing changes for an icon that is not regular (Shervin, 8 December)
-    const drawn = e => { const h = draw(e); return e[0] === name ? h.replace(/(<i class="(?:[^"]*\s)?)far (?=[^"]*")/, '$1fas ') : h; };
+    const drawn = e => { const h = draw(e); return isCur(e) ? h.replace(/(<i class="(?:[^"]*\s)?)far (?=[^"]*")/, '$1fas ') : h; };
     $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + cur(e) + '>' + drawn(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
     $('tabbar').innerHTML = (ME ? [...menu.filter(x => x[0] !== 'saved').slice(0, 6), mine] : [...all, ['login', 'login', 'user']]).map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + '>' + drawn(e) + '</a>').join('');
     if (!sug.all) sugLoad(); else sugDraw();
