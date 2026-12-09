@@ -3116,7 +3116,8 @@ async function signup(site, body, ip) {
 const HELD = new Set([...Object.values(LEDGER), ...Object.values(WORDS), ...CHAIN_FIELD.keys(), ...Object.values(pub.KIND), ...Object.values(T), ...LIMITS, HOME.id, GUEST, ACTIVE, ANIMALS, EMAIL, PHONE, NOTIFY, UNTIL_BACK, ...Object.keys(SNOOZE).map(Number), ...require('./profiles').IDS, APPS_HOME, pub.POST, pub.VOID, pub.INCLUDE].filter(Boolean));
 const fonts = fontsOf({ q, pulse, log: line => console.log('[fonts] ' + line.slice(0, 1800)) });      // what each font and size draws, and what a member or a site chose
 const profiles = require('./profiles')({ q, pub, seal, under, contact: [EMAIL, PHONE], kept: [30860, 30859, 44355, 44354],
-  reveal: async (id, field) => [...new Set((await seal.readOf(q, await keys(), field, id)).map(field === EMAIL ? seal.email : seal.phone).filter(Boolean))] });      // dynamic profiles: the fields the ledger asks of a user (a member's sealed contact and the old service secrets are shown, never changed)
+  reveal: async (id, field) => [...new Set((await seal.readOf(q, await keys(), field, id)).map(field === EMAIL ? seal.email : seal.phone).filter(Boolean))],
+  open: (me, id, links) => pms.profileOf(me, id, links) });      // dynamic profiles: the fields the ledger asks of a user (a member's sealed contact and the old service secrets are shown, never changed)
 const manage = require('./manage')({ idsOf: born.idsOf, pool, q, pub, seal, under, legend, freeHandle, holds: id => HELD.has(id), owns: (me, u) => tasks.ownsWorkspace(me, u), profiles,
   sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, noise });      // like, save, follow, subscribe, mute, block, report

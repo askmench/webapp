@@ -36,7 +36,7 @@ const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 const SECRETISH = /(secret|token|password|passcode|api ?key|\bauth\b|credential|private ?key|\bsid\b)/i;      // a field that reads like a credential is shown locked and its value is never sent, whoever asks
 const MOST = 400;                                              // the most options one choice offers, and the most fields one profile shows
 
-module.exports = ({ q, pub, seal, under, contact = [], kept = [], reveal = async () => [] }) => {
+module.exports = ({ q, pub, seal, under, contact = [], kept = [], reveal = async () => [], open = null }) => {
   const { Say } = pub;
   class Ask extends Error { constructor(list) { super('ask'); this.list = list; } }      // a save that takes something back: asked once more before it is written
   const first = s => String(s || '').split('\n')[0].trim();
@@ -115,24 +115,38 @@ module.exports = ({ q, pub, seal, under, contact = [], kept = [], reveal = async
           .map(o => ({ id: N(o.id), handle: o.handle, name: o.name || o.handle, cover: o.cover, about: first(o.bio), on: o.links.length > 0, links: o.links.map(String) })); }
     }
     // what the others hold: the value on each link that places this user under the field
-    const held = await run(`SELECT l.id, l.user_in AS field, l.value FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = ANY($3) AND ${LIVE('l')} ORDER BY l.id`,
+    const held = await run(`SELECT l.id, l.user_in AS field, l.value, l.creator FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = ANY($3) AND ${LIVE('l')} ORDER BY l.id`,
       [id, ready.filter(f => f.kind !== 'choice').map(f => f.id), PLACED]);
+    // a user an import keeps (a listing, a booking, a guest): its values are sealed under its connection's key, and are opened
+    // for a reader who may read that connection. Its profile is read here and changed in the PMS (pms.js profileOf)
+    const fromPms = open ? await open(me, id, held.filter(h => seal.isSealed(h.value)).map(h => ({ id: h.id, field: N(h.field), creator: N(h.creator), value: h.value }))).catch(() => null) : null;
+    const opened = (fromPms && fromPms.values) || new Map();
     for (const f of ready) if (f.kind !== 'choice') {
       const mine = held.filter(h => N(h.field) === f.id);
       f.on = mine.length > 0;
-      f.values = mine.filter(h => f.kind === 'value' && String(h.value || '') !== '').map(h => seal.isSealed(h.value) || f.kept ? { link: String(h.id), value: '', sealed: true } : { link: String(h.id), value: String(h.value) });      // a sealed value, and a field that held a service secret, are never sent
+      f.values = mine.filter(h => f.kind === 'value' && String(h.value || '') !== '').map(h => { const o = f.kept ? null : opened.get(String(h.id));
+        return o ? { link: String(h.id), value: o.value, sealed: true, by: o.by } : seal.isSealed(h.value) || f.kept ? { link: String(h.id), value: '', sealed: true } : { link: String(h.id), value: String(h.value) }; });      // a sealed value, and a field that held a service secret, are never sent: but for what a connection this reader may read holds
+      if (f.values.some(v => v.by)) f.values = f.values.filter(v => v.by || !v.sealed);      // beside what is opened, what another connection holds sealed on the same field is left out
       f.links = mine.map(h => String(h.id));
       // a member's sealed email and phone are opened for the member alone, to read: they are changed by signing in, not here
       if (contact.map(N).includes(f.id)) f.values = me.id === id ? (await reveal(id, f.id)).map(v => ({ link: '', value: v, sealed: true })) : f.values.slice(0, 1);
     }
     for (const f of ready) profiles.get(f.profile).fields.push(f);
     const list = [...profiles.values()].filter(p => p.fields.length);
+    if (fromPms && fromPms.kept) {                             // changed in the PMS, not here: a change made only here would be written over by the next update
+      for (const f of ready) f.locked = true;
+      const by = fromPms.kept.by, pms = [...new Set(by.map(c => c.pms).filter(Boolean))].join(' and ') || 'its PMS';
+      const note = by.length ? 'Kept by ' + by.map(c => '@' + c.handle).join(' and ') + ': what it holds is opened here for you. It is changed in ' + pms + ', and the next update brings the change here.'
+        : 'Kept by a connection you do not read: its values stay sealed.';
+      for (const p of list) if (!p.universal) p.about = [p.about, note].filter(Boolean).join(' ');
+      out.kept = fromPms.kept;
+    }
     out.profiles = [...list.filter(p => p.here), ...list.filter(p => !p.here)];
     out.count = ready.length;
     return out;
   }
   // what the page is sent: the profile without the ids of its links to options (those are the server's to find again)
-  const shown = p => ({ count: p.count, profiles: p.profiles.map(x => ({ id: x.id, handle: x.handle, name: x.name, cover: x.cover, about: x.about, via: x.via, here: x.here || undefined, universal: x.universal,
+  const shown = p => ({ count: p.count, kept: p.kept || undefined, profiles: p.profiles.map(x => ({ id: x.id, handle: x.handle, name: x.name, cover: x.cover, about: x.about, via: x.via, here: x.here || undefined, universal: x.universal,
     fields: x.fields.map(f => ({ id: f.id, handle: f.handle, name: f.name, cover: f.cover, about: f.about, type: f.type, kind: f.kind, multi: f.multi || undefined, input: f.input, hint: f.hint, required: f.required || undefined,
       locked: f.locked || undefined, on: f.on || undefined, values: f.values, options: f.options.map(o => ({ id: o.id, handle: o.handle, name: o.name, cover: o.cover, about: o.about, on: o.on || undefined })) })) })) });
 

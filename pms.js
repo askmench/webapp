@@ -821,6 +821,28 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       return { ...base, holds: after ? holding(after) : base.holds, sent: true, took, kept, errors: sent.errors, unread: !after || undefined, changes: await changesOf(at, conn, held.obj) };
     } finally { changing.delete(conn.id); }
   }
+  // For the editor of a user (manage.js, profiles.js). What an import keeps is a user like any other, placed under its
+  // kind, so the editor shows the kind's dynamic profile; its values are sealed under the connection's key, and are opened
+  // here for a reader who may read that connection: the member who made it, and the members of its company.
+  //   links: the user's links under its profile's fields, [{ id, field, creator, value }]
+  //   gives  { values: { link id → { value, by: the connection's handle } }, kept: null | { born, by: [{ handle, name, pms }] } }
+  // `kept` says the user is one an import keeps: its profile is then read here and changed in the PMS, since a change made
+  // only here would be written over by the next update. Any other user gets nothing from this, in two short questions.
+  async function profileOf(me, objId, links) {
+    const out = { values: new Map(), kept: null };
+    if (!me || !objId) return out;
+    const at = await ids();
+    if (!at.pmsconnections) return out;
+    const born = await engine.bornOf(objId).catch(() => null);
+    const isConn = born ? false : (await q(`SELECT 1 FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [at.pmsconnections, N(objId), INCLUDE])).length > 0;
+    if (!born && !isConn) return out;
+    const all = await pmss(at), may = [...(await connectionsOf(me, at, all)), ...(await sharedWith(me, at, all))];
+    const got = links.length && may.length ? await engine.opens(may.map(c => c.id), objId, links) : new Map();
+    const by = [...new Set([...got.values()].map(v => v.by))].map(id => may.find(c => c.id === id)).filter(Boolean);
+    for (const [link, v] of got) out.values.set(link, { value: v.value, by: (may.find(c => c.id === v.by) || {}).handle || '' });
+    if (born) out.kept = { born, by: by.map(c => ({ handle: c.handle, name: c.name, pms: c.pms ? c.pms.name : '' })) };
+    return out;
+  }
   // The preview as far as it has come, for the member who owns the connection.
   async function report(site, me, handle) {
     const { conn } = await mine(me, handle), r = runs.get(conn.id);
@@ -851,7 +873,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     return out;
   }
 
-  return { Refuse, state, connect, remove, preview, report, coverage, importNow, stop, resume, objects, update, schedule, tick, watch, companies, setCompany, settings, health };
+  return { Refuse, state, connect, remove, preview, report, coverage, importNow, stop, resume, objects, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf };
 };
 module.exports.coverage = coverage;
 module.exports.LISTS = LISTS;

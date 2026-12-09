@@ -598,6 +598,25 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     const spec = M.KINDS[born], kindId = c.at.kind.get(born);
     return !!(spec && spec.as === 'object' && kindId && (await identOf(c, born)).map.has(blindOf(c, kindId, String(id))));
   }
+  // For the editor of a user (profiles.js): the kind an import keeps this user as, when one does: it sits under that kind
+  // by a link that carries its blind index. Null for every other user.
+  async function bornOf(objId) {
+    const at = await ids(), kinds = [...at.kind].filter(([born]) => M.KINDS[born] && M.KINDS[born].as === 'object');
+    if (!kinds.length) return null;
+    const [r] = await q(`SELECT l.user_in FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = $3 AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id LIMIT 1`, [N(objId), kinds.map(([, id]) => id), INCLUDE]);
+    return r ? (kinds.find(([, id]) => id === N(r.user_in)) || [null])[0] : null;
+  }
+  // And the sealed values these links hold on it, opened with the key of the connection that wrote each, for the
+  // connections given (the ones the reader may read). links: [{ id, field, creator, value }]. Gives { link id → { value, by } }.
+  // A link someone else wrote is never opened here, whatever it is on: a connection's own credentials are its member's links.
+  async function opens(conns, objId, links) {
+    const out = new Map(), may = new Set(conns.map(N));
+    for (const l of links) {
+      if (!may.has(N(l.creator)) || !seal.isSealed(l.value)) continue;
+      try { const text = seal.open(await keyOf(q, N(l.creator)), N(l.field), N(objId), l.value); if (text) out.set(String(l.id), { value: String(text), by: N(l.creator) }); } catch (e) { /* does not open with this connection's key */ }
+    }
+    return out;
+  }
   // One object a connection holds of a kind, by the handle it has on the ledger: { obj, handle, id }, where `id` is the
   // record's id at the service, opened from the identity the connection wrote. Null when the connection does not hold it.
   async function holds(connId, born, handle) {
@@ -930,7 +949,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     return option;
   }
 
-  return { ids, open, kind, known, has, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, Stop };
+  return { ids, open, kind, known, has, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, Stop };
 };
 module.exports.weigh = weigh;
 module.exports.say = say;
