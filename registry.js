@@ -278,7 +278,8 @@ const ICONS = [
   ['flag', 'Flags'],
   ['unlock', 'Unlocked'],
   // the pictures of the copy, poll, quote and why-this-post buttons (8 December)
-  ['copy', 'Copy'], ['square-poll-horizontal', 'Poll'], ['quote-left', 'Quote'], ['circle-question', 'Question']
+  ['copy', 'Copy'], ['square-poll-horizontal', 'Poll'], ['quote-left', 'Quote'], ['circle-question', 'Question'],
+  ['microphone', 'Microphone'], ['stop', 'Stop']
 ];
 // One icon's user has a handle of its own: @IconSearch was already an app on the ledger (User Cover Search), so the
 // magnifying glass is @IconMagnifier.
@@ -327,6 +328,11 @@ WANT.push(
   { handle: 'SchedulePost', name: 'Schedule', cover: 'far fa-calendar-clock', by: 'Shervin',
     bio: 'Publishes a post at the time you set. Until then it waits among your drafts, where you can change it or take it back.',
     under: [['NewIdea', 3]] });
+// Voice notes (Shervin, 8 December, from the thirty ideas he checked).
+WANT.push(
+  { handle: 'VoiceNote', name: 'Voice Note', cover: 'far fa-microphone', by: 'Shervin',
+    bio: 'Record up to five minutes of sound where you write a post or a message. It is kept as a file, a user under @Audio, and plays where the post or the message shows it.',
+    under: [['NewIdea', 4]] });
 // First steps and a verified website (Shervin, 8 December, from the thirty ideas he checked).
 WANT.push(
   { handle: 'FirstSteps', name: 'First Steps', cover: 'far fa-shoe-prints', by: 'Shervin',

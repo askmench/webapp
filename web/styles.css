@@ -2165,3 +2165,21 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
 .llist .ins { flex: none; width: 30px; height: 30px; display: inline-grid; place-items: center; background: none; border: 0; border-radius: 50%; color: var(--muted); cursor: pointer; }
 .llist .ins:hover { background: var(--line); color: var(--ink); }
 .llist .ins svg, .llist .ins i { width: 14px; height: 14px; font-size: 14px; }
+
+/* Voice notes (8 December): the bar while recording, and the player where a post or a message shows one */
+.voicebar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); font-size: 14px; }
+.voicebar[hidden] { display: none; }
+.voicebar .vdot { width: 10px; height: 10px; border-radius: 50%; background: #d93025; animation: vpulse 1.2s ease-in-out infinite; }
+.voicebar b { font-variant-numeric: tabular-nums; min-width: 3.2ch; }
+.voicebar .vsay { color: var(--muted); margin-right: auto; }
+.voicebar .btn { display: inline-flex; align-items: center; gap: 6px; }
+.voicebar .btn svg, .voicebar .btn i { width: 11px; height: 11px; font-size: 11px; }
+@keyframes vpulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .voicebar .vdot { animation: none; } }
+.media.voice { margin: 8px 0; }
+.media.voice audio, .uppre figure.voice audio { display: block; width: 100%; max-width: 420px; height: 40px; }
+.media.voice figcaption { margin-top: 4px; color: var(--muted); font-size: 13px; }
+.uppre figure.voice { width: 100%; max-width: 460px; height: auto; display: flex; align-items: center; gap: 8px; background: none; }
+.uppre figure.voice button { position: static; flex: none; }
+.chatsend .voicebar { margin: 0 0 8px; }
+.chatf svg, .chatf > i:first-child { width: 20px; height: 20px; }

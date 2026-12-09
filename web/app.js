@@ -92,8 +92,14 @@
   // them, each stands where it is referenced. One is shown whole. Two, three or four stand beside each other, cropped to
   // fit: two side by side, three as one tall and two stacked, four as two rows. More than four show the first four, the
   // last of them counting the rest. A press opens the one pressed, large, with the others of its group a step to either side.
-  function mediaBlock(items) {
-    if (!items || !items.length) return '';
+  const voiceBlock = f => '<figure class="media voice"><audio controls preload="metadata" src="' + esc(f.url) + '"></audio>' + (f.says ? '<figcaption>' + esc(f.says) + '</figcaption>' : '') + '</figure>';
+  function mediaBlock(all) {
+    if (!all || !all.length) return '';
+    const items = all.filter(f => f.kind !== 'audio'), sound = all.filter(f => f.kind === 'audio').map(voiceBlock).join('');      // a voice note plays where it stands
+    if (!items.length) return sound;
+    return sound + mediaGrid(items);
+  }
+  function mediaGrid(items) {
     const cell = (f, i, extra) => '<button type="button" class="mcell' + (f.kind === 'video' ? ' vid' : '') + '" data-zoom="' + i + '" aria-label="Open ' + (f.kind === 'video' ? 'video' : 'photo') + ' ' + (i + 1) + ' of ' + items.length + (f.says ? ': ' + esc(f.says) : '') + '">'
       + (f.kind === 'video' ? '<video src="' + esc(f.url) + '#t=0.1" muted playsinline preload="metadata" tabindex="-1"></video><span class="mplay">' + icon('play') + '</span>' : '<img src="' + esc(f.url) + '" alt="' + esc(f.says) + '" loading="lazy">')
       + (extra ? '<span class="mmore">+' + extra + '</span>' : '') + '</button>';
@@ -203,7 +209,7 @@
       + (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '?before=' + esc(r.older) + '">Earlier</a></p>' : '')
       + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '">The latest</a></p>' : '')
       + (r.messages.length ? '<ol class="msgs">' + r.messages.map(msg).join('') + '</ol>' : '<p class="dim chatfirst">Nothing yet. Ask @' + esc(r.app.handle) + ' something.</p>')
-      + (r.connected ? '<form class="chatsend" data-chatsend="' + esc(r.app.handle) + '"><div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="A photo or a video" aria-label="Add a photo or a video">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>'
+      + (r.connected ? '<form class="chatsend" data-chatsend="' + esc(r.app.handle) + '">' + voiceBar() + '<div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="A photo or a video" aria-label="Add a photo or a video">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>' + voiceBtn('data-chatvoice')
           + '<textarea id="chatbox" rows="1" placeholder="Ask @' + esc(r.app.handle) + ', privately" aria-label="A private question to ' + esc(r.app.name) + '"></textarea><button class="btn small">Send</button></div><p class="dim" data-msg aria-live="polite"></p></form>'
         : '<p class="note dim chatfirst">' + icon('lock') + ' Follow @' + esc(r.app.handle) + ' and connect your own key to ask it here. <a class="at" href="/@' + esc(r.app.handle) + '">@' + esc(r.app.handle) + '</a></p>');
   }
@@ -241,7 +247,7 @@
       + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(r.key)) + '">The latest messages</a></p>' : '')
       + (r.messages.length ? '<ol class="msgs">' + r.messages.map(msg).join('') + '</ol>' : '<p class="dim chatfirst">Nothing here yet. Write the first message.</p>')
       + (r.seen && r.seen.length ? '<p class="msgseen">' + icon('check') + (group ? 'Seen by ' + r.seen.map(h => '@' + esc(h)).join(', ') : 'Seen') + '</p>' : '')
-      + '<form class="chatsend" data-chatsend="' + esc(r.key) + '"><div id="chatre" class="chatre"' + (chatState.reply ? '' : ' hidden') + '>' + chatReHtml() + '</div><div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="A photo or a video" aria-label="Add a photo or a video">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>'
+      + '<form class="chatsend" data-chatsend="' + esc(r.key) + '"><div id="chatre" class="chatre"' + (chatState.reply ? '' : ' hidden') + '>' + chatReHtml() + '</div>' + voiceBar() + '<div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="A photo or a video" aria-label="Add a photo or a video">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>' + voiceBtn('data-chatvoice')
       + '<textarea id="chatbox" rows="1" placeholder="A message" aria-label="A message to ' + esc(others.length ? people(others) : 'yourself') + '"></textarea><button class="btn small">Send</button></div><p class="dim" data-msg aria-live="polite"></p></form>';
   }
   // The reactions under a message: each emoji with how many gave it; the reader's own is marked, and a press takes it back
@@ -280,7 +286,7 @@
   const chatGrow = box => { box.style.height = 'auto'; box.style.height = Math.min(220, box.scrollHeight + 2) + 'px'; };
   function drawChatFiles() {
     const at = $('chatfiles'); if (!at) return;
-    at.innerHTML = chatState.files.map((f, i) => '<span class="chatf">' + (f.kind === 'video' ? icon('film') : '<img src="' + esc(f.url) + '" alt="">') + (f.busy ? '<i>' + Math.round(f.busy * 100) + '%</i>' : '') + '<button type="button" data-chatunf="' + i + '" aria-label="Take it out">' + icon('times') + '</button></span>').join('');
+    at.innerHTML = chatState.files.map((f, i) => '<span class="chatf">' + (f.kind === 'video' ? icon('film') : f.kind === 'audio' ? icon('microphone') : '<img src="' + esc(f.url) + '" alt="">') + (f.busy ? '<i>' + Math.round(f.busy * 100) + '%</i>' : '') + '<button type="button" data-chatunf="' + i + '" aria-label="Take it out">' + icon('times') + '</button></span>').join('');
   }
   window.addEventListener('scroll', () => { if (route()[0] === 'messages') chatState.bottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 80; }, { passive: true });
   document.addEventListener('input', e => { if (e.target.id === 'chatbox') { chatDraft.set(chatState.key, e.target.value); chatGrow(e.target); } });
@@ -3147,6 +3153,72 @@
       + (!r.users.length && !r.posts.length && !(r.apps || []).length ? empty('No results', lost ? (lost.found ? esc(lost.mark) + ' is not a mark that narrows a search.' : esc(lost.mark + lost.name) + ' names nothing on the ledger, so there is nothing inside it.') : 'Nothing matches “' + t + '”. Try fewer or different words.') : '');
   }
 
+  /* Voice notes (Shervin, 8 December). Sound is recorded in the page, five minutes at most, and sent like a photo: the
+     server keeps it as a file, a user under @Audio, and the post or the message references that user. One bar serves the
+     writing window and a chat; where it stands says where the recording goes. */
+  const VOICE = { rec: null, chunks: [], t0: 0, tick: 0, stream: null, at: null, MOST: 300 };
+  const voiceCan = () => !!(SITE.uploads && window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  const voiceKind = () => ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+  const voiceBtn = attr => voiceCan() ? '<button type="button" class="' + (attr === 'data-chatvoice' ? 'btn line small chatadd' : 'ins') + '" ' + attr + ' aria-label="' + esc(W('VoiceNote')) + '" title="' + esc(W('VoiceNote')) + '">' + pic('VoiceNote', 'microphone') + '</button>' : '';
+  const voiceBar = () => '<div class="voicebar" data-voicebar hidden role="status"><span class="vdot" aria-hidden="true"></span><b data-vtime>0:00</b><span class="vsay">Recording</span><button type="button" class="btn small" data-voicestop>' + icon('stop') + '<span>Finish</span></button><button type="button" class="btn small line" data-voicecancel>Cancel</button></div>';
+  function voiceEnd() {
+    clearInterval(VOICE.tick); if (VOICE.stream) VOICE.stream.getTracks().forEach(t => t.stop());
+    const bar = VOICE.at && VOICE.at.querySelector('[data-voicebar]'); if (bar) bar.hidden = true;
+    VOICE.rec = null; VOICE.stream = null; VOICE.chunks = [];
+  }
+  async function voiceStart(form) {
+    if (VOICE.rec) return;
+    const bar = form.querySelector('[data-voicebar]'); if (!bar) return;
+    let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) { return toast(e && e.name === 'NotAllowedError' ? 'The microphone is switched off for this site. Allow it in your browser and try again' : 'No microphone was found'); }
+    const type = voiceKind(), rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    Object.assign(VOICE, { rec, stream, chunks: [], t0: Date.now(), at: form });
+    rec.ondataavailable = e => { if (e.data && e.data.size) VOICE.chunks.push(e.data); };
+    rec.start(1000);
+    bar.hidden = false; const time = bar.querySelector('[data-vtime]');
+    const show = () => { const s = Math.floor((Date.now() - VOICE.t0) / 1000); time.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if (s >= VOICE.MOST) voiceFinish(true); };
+    show(); VOICE.tick = setInterval(show, 500);
+  }
+  function voiceFinish(keep) {
+    const rec = VOICE.rec, form = VOICE.at; if (!rec) return;
+    const took = Date.now() - VOICE.t0;
+    rec.onstop = async () => {
+      const blob = new Blob(VOICE.chunks, { type: (rec.mimeType || 'audio/webm').split(';')[0] });
+      voiceEnd();
+      if (!keep || !form || !document.contains(form)) return;
+      if (took < 800 || !blob.size) return toast('That was too short to keep');
+      if (form.matches('.chatsend')) {                       // a chat: it waits with the message's other files, sealed like them
+        const item = { kind: 'audio', url: '', busy: 0.01 }; chatState.files.push(item); drawChatFiles();
+        const r = await sendFile(blob, part => { item.busy = Math.max(0.01, part); drawChatFiles(); }, true, true);
+        item.busy = 0;
+        if (!r.ok) { chatState.files.splice(chatState.files.indexOf(item), 1); toast(r.error || 'The voice note could not be sent'); } else { item.handle = r.handle; item.url = r.url; }
+        return drawChatFiles();
+      }
+      const ta = $('ta'), bar = $('upbar'); if (!ta || !bar) return;
+      const say = (text, bad) => { bar.hidden = !text; bar.className = 'upbar' + (bad ? ' bad' : ''); bar.textContent = text; };
+      UP.busy = 1; $('pub').disabled = true;
+      const r = await sendFile(blob, part => say('Sending the voice note: ' + Math.round(part * 100) + '% of ' + sizeOf(blob.size)), false, true);
+      UP.busy = 0; if ($('pub')) $('pub').disabled = false;
+      if (!r.ok) return say(r.error || 'The voice note could not be sent', true);
+      say('');
+      if (!$('ta')) return;
+      const at = ta.selectionStart, before = ta.value.slice(0, at), after = ta.value.slice(ta.selectionEnd);
+      ta.setRangeText((before && !before.endsWith('\n') ? '\n' : '') + '@' + r.handle + (after.startsWith('\n') ? '' : '\n'), at, ta.selectionEnd, 'end');
+      ta.dispatchEvent(new Event('input', { bubbles: true })); plan();
+    };
+    try { rec.stop(); } catch (e) { voiceEnd(); }
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-voice], [data-chatvoice], [data-voicestop], [data-voicecancel]'); if (!b) return;
+    e.preventDefault();
+    if (b.matches('[data-voicestop]')) return voiceFinish(true);
+    if (b.matches('[data-voicecancel]')) return voiceFinish(false);
+    if (VOICE.rec) return voiceFinish(true);                 // the microphone again: the recording is done
+    if (UP.busy) return toast('One at a time: wait for the upload to finish');
+    voiceStart(b.closest('form'));
+  });
+  window.addEventListener('popstate', () => { if (VOICE.rec) voiceFinish(false); });
+
   /* ---------- photos and videos in a post ----------
      A file is sent to the server by itself, which answers its address; the address goes into the post on a line of its
      own, where a card shows it as a picture or a video. A photo is made smaller here first (at most 2560 points on its
@@ -3164,10 +3236,10 @@
       return out && (k < 1 || out.size < file.size || type === 'image/jpeg') ? out : file;
     } catch (e) { return file; }
   }
-  function sendFile(blob, onPart, sealed) {
+  function sendFile(blob, onPart, sealed, voice) {
     return new Promise(resolve => {
       const x = new XMLHttpRequest();
-      x.open('POST', '/api/media' + (sealed ? '?sealed=1' : '')); x.setRequestHeader('x-mench', 'upload'); x.setRequestHeader('content-type', blob.type || 'application/octet-stream');
+      x.open('POST', '/api/media' + (sealed || voice ? '?' + [sealed ? 'sealed=1' : '', voice ? 'voice=1' : ''].filter(Boolean).join('&') : '')); x.setRequestHeader('x-mench', 'upload'); x.setRequestHeader('content-type', blob.type || 'application/octet-stream');
       x.upload.onprogress = e => { if (e.lengthComputable) onPart(e.loaded / e.total); };
       x.onload = () => { let r = null; try { r = JSON.parse(x.responseText); } catch (e) { /* not ours */ } resolve(r && typeof r === 'object' ? r : { ok: false, error: 'That did not work. Try again' }); };
       x.onerror = x.onabort = () => resolve({ ok: false, error: 'The upload was interrupted. Check your connection and try again' });
@@ -3205,8 +3277,8 @@
     const files = (refs || []).filter(x => x.file), key = files.map(x => x.name + ' ' + x.value).join('\n');
     if (box.dataset.key === key) return;
     box.dataset.key = key;
-    box.innerHTML = files.map(x => '<figure>' + (x.file.kind === 'video' ? '<video src="' + esc(x.file.url) + '#t=0.1" muted playsinline preload="metadata"></video>' : '<img src="' + esc(x.file.url) + '" alt="" loading="lazy">')
-      + '<button type="button" data-unup="' + esc(x.name) + '" aria-label="Take this ' + (x.file.kind === 'video' ? 'video' : 'photo') + ' out of the post">' + icon('times') + '</button></figure>').join('');
+    box.innerHTML = files.map(x => '<figure' + (x.file.kind === 'audio' ? ' class="voice"' : '') + '>' + (x.file.kind === 'audio' ? '<audio controls preload="metadata" src="' + esc(x.file.url) + '"></audio>' : x.file.kind === 'video' ? '<video src="' + esc(x.file.url) + '#t=0.1" muted playsinline preload="metadata"></video>' : '<img src="' + esc(x.file.url) + '" alt="" loading="lazy">')
+      + '<button type="button" data-unup="' + esc(x.name) + '" aria-label="Take this ' + (x.file.kind === 'audio' ? 'voice note' : x.file.kind === 'video' ? 'video' : 'photo') + ' out of the post">' + icon('times') + '</button></figure>').join('');
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-unup]'), ta = $('ta');
@@ -3270,12 +3342,14 @@
       + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="20000" placeholder="' + (draft.reply ? esc(W('PublicReply')) : 'What do you want to share?') + '" aria-label="Post text" aria-autocomplete="list" aria-controls="sug">' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="Suggestions" hidden></ul></div>'
       + (draft.edit ? tagLine() : '')
       + '<div class="pollin" id="pollin">' + pollIn() + '</div><div class="thr" id="thr">' + threadIn() + '</div>'
+      + voiceBar()
       + '<div class="upbar" id="upbar" role="status" aria-live="polite" hidden></div><div class="uppre" id="uppre"></div>'
       + '<div class="plan" id="plan" aria-live="polite"></div><p class="err" data-msg role="alert"></p>'
       + '<div class="row">'
       // a photo or a video: the button carries the ledger's name and picture for an upload
       + (SITE.uploads ? '<button type="button" class="ins up" data-upload aria-label="' + esc(W('FileUpload')) + ': ' + esc(W('Image')) + ', ' + esc(W('Video')) + '" title="' + esc(W('FileUpload')) + '">' + pic('FileUpload', 'image') + '</button>'
         + '<input type="file" id="upfile" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden>' : '')
+      + voiceBtn('data-voice')
       + '<button type="button" class="ins emob" data-emoji aria-expanded="false" aria-controls="emo" aria-label="Emoji" title="Emoji">' + icon('face-smile') + '</button>'
       + privBtn('data-private', privOn(draft.text))      // private: a ;@ line for the writer, so the post is sealed and only they (and whoever else it names with ;@) read it
       // a poll and a thread (Shervin, 8 December): only for a new post, not a reply or an edit

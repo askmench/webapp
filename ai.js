@@ -482,6 +482,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
         said.push('@' + f.handle + ': a photo that could not be shown to you');
         continue;
       }
+      if (f.kind === 'audio') { said.push('@' + f.handle + ': a voice note, which you cannot hear'); continue; }
       // a video
       const got = await media.read(f.url, 100 * MB);
       if (!got || !got.bytes) { said.push('@' + f.handle + ': a video ' + (got && got.big ? 'too large to show you' : 'that could not be read')); continue; }

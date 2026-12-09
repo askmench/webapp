@@ -112,7 +112,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, AddToThread: 0, Draft: 0, Drafts: 0, SchedulePost: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, AddToThread: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -699,7 +699,7 @@ async function present(rows) {
   if (rows.length) for (const f of await q(`SELECT l.post_in, u.id AS uid, u.handle, u.cover, l.value, (SELECT k.user_in FROM mench.links k WHERE k.user_in = ANY($2) AND k.user_out = u.id AND k.type = $3 AND k.post_in IS NULL AND k.post_out IS NULL ORDER BY k.id LIMIT 1) AS kind
     FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = ANY($1) AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = $4 AND u.cover ~ '^https://' ORDER BY l.id`, [rows.map(r => r.id), Object.values(FILE_KIND), pub.INCLUDE, T.mention]))
     if (f.kind && (!sealedBody((rows.find(r => String(r.id) === String(f.post_in)) || {}).body) || opened.has(String(f.post_in))) && fileIds.add(Number(f.uid)))
-      shows.set(String(f.post_in), [...(shows.get(String(f.post_in)) || []), { handle: f.handle, url: fileUrl(f.cover), kind: Number(f.kind) === FILE_KIND.video ? 'video' : 'photo', says: await valueOf(f.post_in, f.value) }]);
+      shows.set(String(f.post_in), [...(shows.get(String(f.post_in)) || []), { handle: f.handle, url: fileUrl(f.cover), kind: kindOfFile(f.kind), says: await valueOf(f.post_in, f.value) }]);
   // the posts that are a starting point: they reference @start, and only they offer to be walked from the top
   const starts = new Set(rows.length ? (await q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1) AND type = $2 AND user_in = $3 AND user_out IS NULL AND post_out IS NULL`, [rows.map(r => r.id), T.mention, T.startUser])).map(r => String(r.post_in)) : []);
   const saids = new Map(); for (const r of rows) if (r.said) saids.set(String(r.id) + ':' + r.link, await valueOf(r.id, r.said));
@@ -2966,7 +2966,8 @@ function mayUpload(id, now = Date.now()) {
 // address, and its description says what the file is, down to the SHA-256 of its bytes. A post shows a file by
 // referencing that user, never by holding the file's address. The same bytes sent again, by anyone, are the same user:
 // the file's name is its hash, so its address is the same, and the user with that cover is found instead of written.
-const FILE_KIND = { photo: 4260, video: 4258 };                // @Image and @Video
+const FILE_KIND = { photo: 4260, video: 4258, audio: 4259 };   // @Image, @Video and @Audio (a voice note)
+const kindOfFile = k => Number(k) === FILE_KIND.video ? 'video' : Number(k) === FILE_KIND.audio ? 'audio' : 'photo';
 const IS_FILE = `EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.user_out = u.id AND k.type = ${pub.INCLUDE} AND k.post_in IS NULL AND k.post_out IS NULL)`;
 const discover = require('./discover')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE: () => IS_FILE, noise });      // walking a tree: start, next, skip, choose
 // the task manager: tasks are posts that reference @todo, their states links of the four types under @TaskStatus (tasks.js)
@@ -3024,14 +3025,14 @@ async function aiVersionIds() {
 }
 // A file's address as a page reads it: a sealed one is read from the site the reader is on (its address on the ledger names
 // the site it was sent from), so a member's own sign-in comes with the request.
-const SEALED_FILE = /^https:\/\/[^/]+(\/[A-Za-z0-9_-]+\/s[0-9a-f]{64}\.(jpg|png|gif|webp|mp4|mov|webm))$/;
+const SEALED_FILE = /^https:\/\/[^/]+(\/[A-Za-z0-9_-]+\/s[0-9a-f]{64}\.(jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg))$/;
 const fileUrl = url => { const m = SEALED_FILE.exec(String(url || '')); return m ? m[1] : url; };
 async function filesAmong(ids) {
   const out = new Map();
   if (!ids.length) return out;
   for (const r of await q(`SELECT u.id, u.handle, u.cover, (SELECT k.user_in FROM mench.links k WHERE k.user_in = ANY($2) AND k.user_out = u.id AND k.type = $3 AND k.post_in IS NULL AND k.post_out IS NULL ORDER BY k.id LIMIT 1) AS kind
     FROM mench.users u WHERE u.id = ANY($1) AND u.cover ~ '^https://'`, [ids, Object.values(FILE_KIND), pub.INCLUDE]))
-    if (r.kind) out.set(Number(r.id), { handle: r.handle, url: fileUrl(r.cover), kind: Number(r.kind) === FILE_KIND.video ? 'video' : 'photo', sealed: SEALED_FILE.test(r.cover) || undefined });
+    if (r.kind) out.set(Number(r.id), { handle: r.handle, url: fileUrl(r.cover), kind: kindOfFile(r.kind), sealed: SEALED_FILE.test(r.cover) || undefined });
   return out;
 }
 const edited = new Map();                                  // a member's own changes by hand (their profile, their posts removed): 30 an hour, as for posts
@@ -3346,10 +3347,13 @@ http.createServer(async (req, res) => {
       return res.end();
     }
     // A photo or a video kept in a bucket that does not hand its files out: the reader is passed on to it for an hour.
-    const mediaAt = await pathOf('Media') + '/';
-    if (url.startsWith(mediaAt) && media.SEALED_NAME.test(url.slice(mediaAt.length)) && (req.method === 'GET' || req.method === 'HEAD')) {
+    // A file keeps the address it was given when it was kept (https://site/<the files app as it was called then>/<name>), and
+    // the files app can be renamed like any user (it was @Media until 8 December, and is @Uploads since). So a file is
+    // known by its name, a hash and its kind, under whichever one-word address it was kept.
+    const mediaName = (/^\/[A-Za-z0-9_-]{1,60}\/(s?[0-9a-f]{64}\.[a-z0-9]{2,5})$/.exec(url) || [])[1] || '';
+    if (mediaName && media.SEALED_NAME.test(mediaName) && (req.method === 'GET' || req.method === 'HEAD')) {
       // a sealed file: opened only for a member who sent it, or who may read a post that shows it
-      const name = url.slice(mediaAt.length), me = pool && /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null;
+      const name = mediaName, me = pool && /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null;
       const no = (code, say) => { res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end(say); };
       if (!me) return no(401, 'Sign in to see this');
       const [f] = await q(`SELECT u.id, u.creator FROM mench.users u WHERE u.cover LIKE '%/' || $1 AND ${IS_FILE} LIMIT 1`, [name]);
@@ -3367,8 +3371,8 @@ http.createServer(async (req, res) => {
       got.stream.on('error', () => res.destroy());
       return got.stream.pipe(res);
     }
-    if (url.startsWith(mediaAt) && (req.method === 'GET' || req.method === 'HEAD')) {
-      const at = await media.where(url.slice(mediaAt.length)).catch(() => null);
+    if (mediaName && media.NAME.test(mediaName) && (req.method === 'GET' || req.method === 'HEAD')) {
+      const at = await media.where(mediaName).catch(() => null);
       if (!at) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end('Not found'); }
       if (at.to) { res.writeHead(302, { location: at.to, 'cache-control': 'public, max-age=' + at.age }); return res.end(); }
       const size = fs.statSync(at.file).size;
@@ -3418,7 +3422,8 @@ http.createServer(async (req, res) => {
           // ?sealed=1: a file sent in a message, kept sealed (see media.takeSealed)
           const at = 'https://' + site.host + await pathOf('Media'), sealing = u.searchParams.get('sealed') === '1' ? { name: sha => seal.fileName(keyring, sha), key: name => seal.fileKey(keyring, name) } : null;
           if (sealing) await keys();
-          const kept = sealing ? await media.takeSealed(req, at, sealing) : await media.take(req, at), as = await fileUser(site, me, kept);
+          const voice = u.searchParams.get('voice') === '1';      // a recording made in the page: kept and served as sound
+          const kept = sealing ? await media.takeSealed(req, at, sealing, voice) : await media.take(req, at, voice), as = await fileUser(site, me, kept);
           if (as.created) beat.at = 0;
           console.log('[media] member ' + me.id + ' sent a ' + kept.kind + ' of ' + kept.bytes + ' bytes: ' + kept.name + (as.created ? ', written as user ' + as.id : ', which is user ' + as.id + ' already'));
           return json(res, 200, { ok: true, handle: as.handle, created: as.created, url: fileUrl(kept.url), kind: kept.kind, bytes: kept.bytes, sealed: kept.sealed || undefined });

@@ -12,10 +12,14 @@
 const crypto = require('crypto'), fs = require('fs'), os = require('os'), path = require('path');
 
 const MB = 1024 * 1024;
-const LIMIT = { photo: 25 * MB, video: 300 * MB };
-const KINDS = { jpg: ['photo', 'image/jpeg'], png: ['photo', 'image/png'], gif: ['photo', 'image/gif'], webp: ['photo', 'image/webp'], mp4: ['video', 'video/mp4'], mov: ['video', 'video/quicktime'], webm: ['video', 'video/webm'] };
-const NAME = /^[0-9a-f]{64}\.(jpg|png|gif|webp|mp4|mov|webm)$/;
-const SEALED_NAME = /^s([0-9a-f]{64})\.(jpg|png|gif|webp|mp4|mov|webm)$/;          // a sealed file: "s", a keyed fingerprint of its hash, its kind
+const LIMIT = { photo: 25 * MB, video: 300 * MB, audio: 25 * MB };
+const KINDS = { jpg: ['photo', 'image/jpeg'], png: ['photo', 'image/png'], gif: ['photo', 'image/gif'], webp: ['photo', 'image/webp'], mp4: ['video', 'video/mp4'], mov: ['video', 'video/quicktime'], webm: ['video', 'video/webm'],
+  weba: ['audio', 'audio/webm'], m4a: ['audio', 'audio/mp4'], ogg: ['audio', 'audio/ogg'] };      // a voice note: what a browser records (WebM or Ogg with Opus, MP4 with AAC)
+// A recording arrives in the same containers as a video, so the sender says that it is a voice note; it is then kept and
+// served as sound.
+const VOICE = { webm: 'weba', mp4: 'm4a', mov: 'm4a' };
+const NAME = /^[0-9a-f]{64}\.(jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg)$/;
+const SEALED_NAME = /^s([0-9a-f]{64})\.(jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg)$/;          // a sealed file: "s", a keyed fingerprint of its hash, its kind
 
 class Refuse extends Error { constructor(say, status = 400) { super(say); this.say = say; this.status = status; } }
 
@@ -28,10 +32,11 @@ function sniff(b) {
   if (head.startsWith('GIF87a') || head.startsWith('GIF89a')) return 'gif';
   if (head.startsWith('RIFF') && head.slice(8, 12) === 'WEBP') return 'webp';
   if (b.readUInt32BE(0) === 0x1A45DFA3) return 'webm';
+  if (head.startsWith('OggS')) return 'ogg';
   if (head.slice(4, 8) === 'ftyp') {
     const brand = head.slice(8, 12);
     if (/^(heic|heix|hevc|hevx|mif1|msf1|avif|avis)$/.test(brand)) return 'heic';
-    return brand === 'qt  ' ? 'mov' : 'mp4';
+    return brand === 'qt  ' ? 'mov' : /^M4A/.test(brand) ? 'm4a' : 'mp4';
   }
   return null;
 }
@@ -133,7 +138,7 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
   const publicUrl = name => 'https://' + bucket + '.s3.' + region + '.amazonaws.com/' + prefix + name;
 
   // The body of a request, written to a file of its own while it is hashed, and stopped the moment it is too large.
-  function receive(req) {
+  function receive(req, voice) {
     return new Promise((resolve, reject) => {
       const tmp = path.join(os.tmpdir(), 'mench-up-' + crypto.randomBytes(12).toString('hex')), file = fs.createWriteStream(tmp, { mode: 0o600 });
       let size = 0, ext = null, limit = LIMIT.video, head = Buffer.alloc(0), done = false;
@@ -147,6 +152,7 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
           head = Buffer.concat([head, d]);
           if (head.length >= 12) {
             ext = sniff(head);
+            if (voice) { ext = VOICE[ext] || ext; if (!ext || !KINDS[ext] || KINDS[ext][0] !== 'audio') return fail(new Refuse('That is not a voice note this site takes')); }
             if (ext === 'heic') return fail(new Refuse('That is a HEIC or AVIF picture, which browsers do not show. Send it as a JPEG'));
             if (!ext) return fail(new Refuse('That is not a photo or a video this site takes: JPEG, PNG, GIF, WebP, MP4, MOV or WebM'));
             limit = LIMIT[KINDS[ext][0]];
@@ -180,9 +186,9 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
   }
 
   // POST /api/media: one file as the body of the request. Answers its address.
-  async function take(req, base) {                           // base: where this site reads its files from when the bucket is closed, e.g. https://mench.com/media
+  async function take(req, base, voice) {                           // base: where this site reads its files from when the bucket is closed, e.g. https://mench.com/media
     if (!on) throw new Refuse('Uploads are not set up on this server', 503);
-    return store(await receive(req), base);
+    return store(await receive(req, voice), base);
   }
   // A file the server holds already, as bytes: a picture an AI made. Kept the same way as one a member sends.
   async function takeBytes(bytes, base, sealing) {
@@ -197,9 +203,9 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
   // A file sent sealed (a photo or a video in a message): cleaned the same way, then sealed before it is kept, and named by a
   // fingerprint that says nothing about it (seal.js, fileName and fileKey). Only the server opens it, for a member who may
   // read a post that shows it.
-  async function takeSealed(req, base, sealing) {
+  async function takeSealed(req, base, sealing, voice) {
     if (!on) throw new Refuse('Uploads are not set up on this server', 503);
-    return store(await receive(req), base, sealing);
+    return store(await receive(req, voice), base, sealing);
   }
   const ivAt = block => { const iv = Buffer.alloc(16); iv.writeBigUInt64BE(BigInt(block), 8); return iv; };      // AES-CTR's counter at a 16-byte block
   async function store(got, base, sealing) {
@@ -278,7 +284,7 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
   // is read from the web. Nothing larger than `most` bytes is read: such a file answers { big: true } and its size.
   async function read(url, most) {
     url = String(url || '');
-    const m = /([0-9a-f]{64}\.(jpg|png|gif|webp|mp4|mov|webm))(?:[?#].*)?$/.exec(url), ext = m ? m[2] : (/\.(jpe?g|png|gif|webp|mp4|mov|webm)(?:[?#].*)?$/i.exec(url) || [])[1];
+    const m = /([0-9a-f]{64}\.(jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg))(?:[?#].*)?$/.exec(url), ext = m ? m[2] : (/\.(jpe?g|png|gif|webp|mp4|mov|webm|weba|m4a|ogg)(?:[?#].*)?$/i.exec(url) || [])[1];
     const kind = ext ? KINDS[ext.toLowerCase().replace('jpeg', 'jpg')] : null;
     try {
       if (m && dir) {
