@@ -579,6 +579,34 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     if (!within(starts, me.id, 20)) throw new Say('That is a lot of imports in one hour. Try again a little later');
     return { ok: true, connection: conn.handle, run: brief(begin(site, me, at, conn, kinds, 0, 'update')) };
   }
+  // A loop that names connections (server.js loopRun; Shervin, 9 December: what keeps a connection up to date is a loop post
+  // on the chain, and its runs are the loop's own log). Each connection among `users` that the loop's writer made is
+  // updated as the writer, for the kinds of its last import. Gives what is said of each at once: [{ handle, started, said }];
+  // `done(handle, said)` is called when a run that started has ended, with what it came to.
+  async function loop(site, me, users, done = null) {
+    const at = await ids(), out = [];
+    if (!me || !at.pmsimporter || !at.pmsconnections || !users.length || !(await allowed(me, at))) return out;
+    const all = await pmss(at), mine$ = (await connectionsOf(me, at, all)).filter(c => users.map(N).includes(c.id));
+    for (const conn of mine$) {
+      let why = '';
+      const had = runs.get(conn.id);
+      if (!conn.pms || !conn.pms.adapter) why = 'it cannot be read from yet';
+      else if (had && had.state === 'running') why = had.what === 'import' ? 'it is being brought in right now' : 'its preview is under way';
+      else if (changing.has(conn.id)) why = 'a change is being sent through it right now';
+      else if (!conn.company) why = 'it has no company yet';
+      const kinds = why ? [] : (await lastKinds(at, conn)).kinds;
+      if (!why && !kinds.length) why = 'nothing was imported through it yet';
+      if (!why && !within(starts, me.id, 60)) why = 'that is a lot of runs in one hour';
+      if (why) { out.push({ handle: conn.handle, started: false, said: '@' + conn.handle + ' was not updated: ' + why }); continue; }
+      begin({ id: conn.site }, me, at, conn, kinds, 0, 'loop', null, async told => {
+        const n = key => N(told[key]) || 0, bad = told.kinds.filter(k => k.state !== 'done').map(k => k.born);
+        if (done) await done(conn.handle, '@' + conn.handle + ' ' + (told.state === 'done' ? 'updated' : told.state) + ': ' + n('made') + ' new, ' + n('changed') + ' changed' + (n('gone') ? ', ' + n('gone') + ' gone' : '') + (n('failed') ? ', ' + n('failed') + ' not written' : '')
+          + ', ' + n('chains') + ' chains, ' + n('requests') + ' requests' + (bad.length ? '. Not finished: ' + bad.slice(0, 6).join(', ') : ''));
+      });
+      out.push({ handle: conn.handle, started: true, said: 'updating @' + conn.handle });
+    }
+    return out;
+  }
   // The schedule of a connection: its member places it under an option of @PMSUpdateSchedule, or takes it back. body: { connection, every: an option's handle, or nothing }
   async function schedule(site, me, body) {
     const { conn, own } = await mine(me, body.connection), plan = await engine.schedules(), want = String(body.every || '').replace(/^@/, '').toLowerCase();
@@ -616,9 +644,9 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   // `how`: '' for an import after a preview, 'update' when its member pressed Update, 'schedule' when it started by itself.
   // `before`: the kinds this same import finished before a restart cut it short, each with what it counted: they are not read again.
   const COUNTS = ['read', 'made', 'matched', 'changed', 'same', 'failed', 'gone', 'placed', 'posts', 'chains', 'left'];
-  function begin(site, me, at, conn, kinds, tries, how = '', before = null) {
+  function begin(site, me, at, conn, kinds, tries, how = '', before = null, after = null) {
     site = { id: conn.site || site.id };                      // every run of a connection is written on the site it belongs to, whoever starts it and however
-    const order = M.ORDER.filter(b => kinds.some(k => k.born === b)), quiet = how === 'schedule';
+    const order = M.ORDER.filter(b => kinds.some(k => k.born === b)), quiet = how === 'schedule' || how === 'loop';      // a run a loop or the schedule started leaves no mark, and no report when nothing changed: the loop keeps its own log
     const run = { what: 'import', how, state: 'running', started: new Date(now()).toISOString(), finished: null, by: me.id, connection: conn.handle, requests: 0, limited: 0, chains: 0, error: '', stop: false, again: tries || 0,
       kinds: order.map(b => ({ ...kinds.find(k => k.born === b), state: 'waiting', read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, placed: 0, left: 0, chains: 0, note: '' })) };
     runs.set(conn.id, run);
@@ -674,7 +702,8 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       try { if (!quiet) await engine.mark(site.id, me.id, conn.id, null); if (!quiet || run.chains || run.state !== 'done' || run.kinds.some(k => k.state !== 'done')) await engine.report(site.id, conn.id, told); } catch (e) { log('[pms] the report of an import of connection ' + conn.id + ' was not written: ' + String(e && e.message).slice(0, 160)); }
       try { run.totals = await totalsOf(conn.id); } catch (e) { run.totals = null; }
       moved();
-      log('[pms] ' + (how === 'schedule' ? 'scheduled update' : how === 'update' ? 'update' : 'import') + ' of connection ' + conn.id + ' by member ' + me.id + ' on site ' + site.id + ' for company ' + conn.company + ' ' + run.state + ' after ' + run.requests + ' requests and ' + run.chains + ' chains, ' + sum('placed') + ' links to its holders: ' + run.kinds.map(k => k.born + ' ' + k.state + ' read ' + k.read + ', new ' + k.made + ', matched ' + k.matched + ', changed ' + k.changed + ', same ' + k.same + (k.failed ? ', failed ' + k.failed : '') + (k.left ? ', left out ' + k.left : '')).join('; '));
+      if (after) { try { await after(told, run); } catch (e) { log('[pms] what followed the run of connection ' + conn.id + ' did not go through: ' + String(e && e.message).slice(0, 160)); } }
+      log('[pms] ' + (how === 'schedule' ? 'scheduled update' : how === 'loop' ? 'update by a loop' : how === 'update' ? 'update' : 'import') + ' of connection ' + conn.id + ' by member ' + me.id + ' on site ' + site.id + ' for company ' + conn.company + ' ' + run.state + ' after ' + run.requests + ' requests and ' + run.chains + ' chains, ' + sum('placed') + ' links to its holders: ' + run.kinds.map(k => k.born + ' ' + k.state + ' read ' + k.read + ', new ' + k.made + ', matched ' + k.matched + ', changed ' + k.changed + ', same ' + k.same + (k.failed ? ', failed ' + k.failed : '') + (k.left ? ', left out ' + k.left : '')).join('; '));
     })();
     return run;
   }
@@ -873,7 +902,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     return out;
   }
 
-  return { Refuse, state, connect, remove, preview, report, coverage, importNow, stop, resume, objects, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf };
+  return { Refuse, state, connect, remove, preview, report, coverage, importNow, stop, resume, objects, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop };
 };
 module.exports.coverage = coverage;
 module.exports.LISTS = LISTS;

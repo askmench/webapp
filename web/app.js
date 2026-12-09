@@ -4935,7 +4935,7 @@
     + (c.company ? '' : '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + Hx('SayThisConnectionHasNoCompanyYetAConnectionIsPl6r6w', "This connection has no company yet. A connection is placed under its site, its company and you before it brings anything in, so the company comes first.") + ' <button type="button" class="btn small" data-pmscompany="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button></span></p>')
     // a PMS Mench cannot read from yet: its credentials are kept, and that is all there is to show
     + (!c.reads ? '<p class="pmsrun">' + icon('lock') + ' <span>' + Hx('SayItsCredentialsAreSealedOnTheLedgerTheyWereNo6ypb', "Its credentials are sealed on the ledger. They were not tried with {}: Mench cannot read from it yet, so nothing is previewed or imported until its importer is built.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS")))) + '</span></p></article>' : '')
-    + (!c.reads ? '' : pmsBrought(c) + pmsEvery(c, r.schedules || [])
+    + (!c.reads ? '' : pmsBrought(c) + pmsLoops(c, (r.loops || {})[c.handle] || [])
     + (c.cut && !c.run ? '<p class="pmsrun bad">' + icon('circle-xmark') + ' ' + Hx('SayItsLastImportStoppedPartOfTheWayAndWasNotTak19y2', "Its last import stopped part of the way and was not taken up again. What it wrote stays: press Update, or preview and import again, to go on from there.") + '</p>' : '')
     + '<div class="pmsr" id="pmsr-' + esc(c.handle.toLowerCase()) + '" aria-live="polite">' + (c.run ? (pmsKept.has(c.handle.toLowerCase()) ? pmsHtml(c.handle, pmsKept.get(c.handle.toLowerCase())) : pmsRunLine(c.run, c.handle))
       : '<p class="hint">' + esc((word('PMSPreview') || {}).about || '') + ' ' + Hx('SayComesAfterItEverythingAPreviewShowsIsTickedA0z1y', "{} comes after it: everything a preview shows is ticked, and what stays ticked is brought in.", (esc(W('PMSImport')))) + '</p>') + '</div></article>');
@@ -4970,7 +4970,23 @@
     return '<div class="pmst"><p>' + Hx('SayOnTheLedgerFromThisConnection0oqj', "On the ledger from this connection: {}", '' + pmsHolds(t) + (c.last ? '<span class="dim"> ' + Hx('SayLastImport7emv', "· last import {}", '' + pmsAgo(c.last.at) + (c.last.state === 'done' ? '' : ' (' + esc(c.last.state) + ')')) + '</span>' : '')) + '</p><div class="pmschips">'
       + t.kinds.map(k => (k.opens ? '<button type="button" class="pmschip" data-pmsbrowse="' + esc(c.handle) + '" data-kind="' + esc(k.handle) + '" title="' + Hx('SayReadThem', "Read them") + '">' : '<a class="pmschip" href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">')
         + coverIcon(k.cover, 'cube') + '<b>' + n(k.n) + '</b>' + esc(k.name) + (k.opens ? '</button>' : '</a>')).join('') + '</div></div>'; };
-  // The schedule of a connection, once it has imported: the options are the users the ledger lists under @PMSUpdateSchedule.
+  // What keeps a connection up to date is a loop (Shervin, 9 December): a post of its member's that names it and says when,
+  // which the Loops app lists with every run and what it came to. The card names the loops that update it, says what the
+  // last run came to, and starts a new one: a post with its lines in place, private to its writer, for them to publish.
+  const pmsLoops = (c, loops) => !c.updates ? '' : '<p class="pmsev">' + pic('Loops', 'arrows-rotate') + '<span>' + esc(W('Loops')) + '</span>'
+    + loops.map(l => '<a class="tag" href="/' + esc(l.hashtag) + '">#' + esc(l.hashtag) + '</a><span class="dim">' + esc(l.ok ? l.says || l.cron : l.cron) + (l.last ? ' · ' + esc(pmsAgo(l.last.at)) + ': ' + esc(l.last.said) : '') + '</span>').join('')
+    + '<button type="button" class="btn small line" data-pmsloop="' + esc(c.handle) + '">' + pic('NewLoop', 'plus') + '<span>' + esc(W('NewLoop')) + '</span></button>'
+    + '<a class="u" href="' + urlOf('loops') + '">' + esc(W('Loops')) + '</a></p>';
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-pmsloop]'); if (!b) return;
+    e.preventDefault();
+    draft = BLANK(); await composer();
+    const ta = $('ta'); if (!ta) return;
+    // every day at 10:00 UTC, private to its writer: theirs to change before they publish it
+    ta.value = Tx('SayKeepUpToDate2ii2', "Keep @{} up to date", b.dataset.pmsloop) + '\n@' + (H('Loops') || 'Loops') + ' 0 10 * * *\n@' + b.dataset.pmsloop + (ME ? '\n;@' + ME.handle : '') + '\n';
+    ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus();
+  });
+  // (The schedule a connection kept of its own, every hour or every day, gave way to loops. Its control is not drawn any more.)
   const pmsEvery = (c, options) => !c.updates || !options.length ? '' : '<p class="pmsev"><label>' + pic('PMSUpdateSchedule', 'clock') + '<span>' + esc(W('PMSUpdateSchedule')) + '</span><select class="field" data-pmsevery="' + esc(c.handle) + '">'
     + '<option value=""' + (c.every ? '' : ' selected') + '>' + Hx('SayOnlyWhenIAsk1qtf', "Only when I ask") + '</option>' + options.map(o => '<option value="' + esc(o.handle) + '"' + (c.every === o.handle ? ' selected' : '') + '>' + esc(o.name) + '</option>').join('') + '</select></label>'
     + '<span class="dim">' + (c.every ? Hx('SayItUpdatesByItselfWhatChangedInThePMSIsWritte3xhg', "It updates by itself: what changed in the PMS is written, nothing else.") : Hx('SayItIsUpdatedOnlyWhenYouPressOrImportAgain5ule', "It is updated only when you press {} or import again.", (esc(W('PMSUpdate'))))) + (c.checked ? ' ' + Hx('SayLastLookedAt4lk4', "Last looked at {}.", pmsAgo(c.checked)) : '') + '</span></p>';

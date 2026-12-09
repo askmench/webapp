@@ -411,6 +411,8 @@ async function loopLinks(only) {
   }
   return out;
 }
+// the users a loop's post references, each once
+const loopRefs = async post => (await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL`, [post])).map(r => Number(r.user_in));
 async function loopRun(loop, minute, byHand) {
   const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [loop.creator]); if (!u) return null;
   const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) };
@@ -423,12 +425,17 @@ async function loopRun(loop, minute, byHand) {
   // a new account's loops wait, as its own posts are held back for its first days
   if (!byHand && await isFresh(me)) why = 'a new account\'s loops start after its first ' + FRESH_DAYS + ' days';
   else try { asked = await ai.wake(site, me, { id: loop.post, hashtag: loop.hashtag }); } catch (e) { why = 'it could not be run'; console.error('[loops] #' + loop.hashtag + ' was not run: ' + quiet(e)); }
-  const said = asked.length ? 'asked ' + asked.map(h => '@' + h).join(' ') : 'nobody was asked: ' + (why || 'no AI app this post references is connected with its writer\'s key'), value = (byHand ? 'run by hand: ' : '') + said;
-  const again = !asked.length && !byHand && was && String(was.value || '').replace(/^run by hand: /, '') === said;
+  // a loop that names connections of its writer (Connectors) updates each: what a run came to is written on the loop when it ends, a line of its own
+  let synced = [];
+  if (!why || asked.length) try { synced = await pms.loop(site, me, await loopRefs(loop.post), (handle, result) => type ? q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, loop.post, minute, result]).then(() => { beat.at = 0; }) : null); }
+    catch (e) { console.error('[loops] the connections of #' + loop.hashtag + ' were not updated: ' + quiet(e)); }
+  const parts = [asked.length ? 'asked ' + asked.map(h => '@' + h).join(' ') : '', ...synced.map(x => x.said)].filter(Boolean);
+  const said = parts.length ? parts.join('; ') : 'nobody was asked: ' + (why || 'no AI app this post references is connected with its writer\'s key, and it names no connection of its writer'), value = (byHand ? 'run by hand: ' : '') + said;
+  const again = !asked.length && !synced.some(x => x.started) && !byHand && was && String(was.value || '').replace(/^run by hand: /, '') === said;
   if (type && !again) await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, loop.post, minute, value]).catch(e => console.error('[loops] a run of #' + loop.hashtag + ' was not logged: ' + quiet(e)));
   if (again) return { asked, value };
   beat.at = 0;
-  console.log('[loops] #' + loop.hashtag + ' of member ' + me.id + ' ran' + (byHand ? ' by hand' : '') + ': ' + (asked.length ? 'asked ' + asked.join(', ') : 'nobody was asked'));
+  console.log('[loops] #' + loop.hashtag + ' of member ' + me.id + ' ran' + (byHand ? ' by hand' : '') + ': ' + (asked.length ? 'asked ' + asked.join(', ') : 'nobody was asked') + (synced.length ? ', ' + synced.filter(x => x.started).length + ' of ' + synced.length + ' connections updating' : ''));
   return { asked, value };
 }
 // every loop whose time is this minute, once a minute (a minute the server was down for is not made up, as with cron)
@@ -439,18 +446,32 @@ async function loopsDue() {
   const now = new Date(minute * 60000);
   for (const loop of await loopLinks()) if (loop.spec && cron.matches(loop.spec, now)) await loopRun(loop, minute, false).catch(e => console.error('[loops] ' + quiet(e)));
 }
+// the connections among these users, as the Loops app and a connection's card name them
+const connsOf = async users => { const list = await born.idOf(q, 'PMSConnections').catch(() => 0);
+  return list && users.length ? (await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.user_out = ANY($2::bigint[]) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY u.id`, [list, users, pub.INCLUDE])).map(u => ({ id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover })) : []; };
+// the loops of a member that name each connection: { a connection's handle → [{ hashtag, cron, says, next, last }] }, for its card in Connectors
+async function loopsNaming(me) {
+  const out = {}, type = await born.idOf(q, 'LoopRun').catch(() => 0);
+  for (const loop of (await loopLinks(me.id)).slice(0, LOOP_MOST)) {
+    const conns = await connsOf(await loopRefs(loop.post)); if (!conns.length) continue;
+    const [last] = type ? await q(`SELECT l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.post_out = $1 AND l.type = $2 ORDER BY l.id DESC LIMIT 1`, [loop.post, type]) : [], next = loop.spec ? cron.next(loop.spec, new Date()) : null;
+    for (const c of conns) (out[c.handle] = out[c.handle] || []).push({ hashtag: loop.hashtag, cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', next: next ? next.getTime() : null, last: last ? { at: last.time, said: String(last.value || '').slice(0, 300) } : null });
+  }
+  return out;
+}
 // the Loops app: a member's own loops (every loop, for an administrator), each with when it runs next and its last runs
 async function loopsOf(me) {
   const type = await born.idOf(q, 'LoopRun').catch(() => 0), list = await loopLinks(me.admin ? null : me.id), bots = await ai.apps(), out = [];
   for (const loop of list.slice(0, 200)) {
     const [p] = await q(`SELECT p.id, p.body, p.creator, u.handle, u.name, u.cover FROM mench.posts p JOIN mench.users u ON u.id = p.creator WHERE p.id = $1`, [loop.post]); if (!p) continue;
     const mine = loop.creator === me.id, body = await bodyFor({ id: p.id, body: p.body, creator: p.creator }, me);      // a limited loop this reader may not open is listed by its hashtag alone
-    const refs = (await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL`, [loop.post])).map(r => Number(r.user_in));
+    const refs = await loopRefs(loop.post), conns = await connsOf(refs);
     const runs = type ? await q(`SELECT l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.post_out = $1 AND l.type = $2 ORDER BY l.id DESC LIMIT 8`, [loop.post, type]) : [];
     const next = loop.spec ? cron.next(loop.spec, new Date()) : null;
-    out.push({ hashtag: loop.hashtag, title: body === null ? '' : String(body || '').split('\n')[0].slice(0, 160), limited: body === null || undefined, mine, author: { handle: p.handle, name: p.name, cover: p.cover || '' },
+    const head = body === null ? '' : String(body || '').split('\n')[0].slice(0, 160);
+    out.push({ hashtag: loop.hashtag, title: head ? named(head, await lookup([head])) : '', limited: body === null || undefined, mine, author: { handle: p.handle, name: p.name, cover: p.cover || '' },
       cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', next: next ? next.getTime() : null,
-      asks: bots.filter(b => refs.includes(b.id)).map(b => ({ handle: b.handle, name: b.name, cover: b.cover })), runs: runs.map(r => ({ at: r.time, said: String(r.value || '') })) });
+      asks: [...bots.filter(b => refs.includes(b.id)), ...conns].map(b => ({ handle: b.handle, name: b.name, cover: b.cover })), refs: undefined, runs: runs.map(r => ({ at: r.time, said: String(r.value || '') })) });
   }
   return { ok: true, loops: out, now: Date.now() };
 }
@@ -4376,7 +4397,7 @@ http.createServer(async (req, res) => {
         }
       }
       if (name === 'pms') {                                                           // PMS Importer: the PMSs, a member's own connections, and a preview as far as it has come
-        try { return json(res, 200, rest[0] === 'report' ? await pms.report(site, me, arg('connection')) : rest[0] === 'objects' ? await pms.objects(site, me, arg('connection'), arg('kind'), arg('skip')) : rest[0] === 'companies' ? await pms.companies(site, me, arg('q')) : await pms.state(site, me)); }
+        try { return json(res, 200, rest[0] === 'report' ? await pms.report(site, me, arg('connection')) : rest[0] === 'objects' ? await pms.objects(site, me, arg('connection'), arg('kind'), arg('skip')) : rest[0] === 'companies' ? await pms.companies(site, me, arg('q')) : { ...(await pms.state(site, me)), loops: me ? await loopsNaming(me).catch(() => ({})) : {} }); }
         catch (e) {
           if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
           if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
