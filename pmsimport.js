@@ -975,7 +975,9 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     if (!c.at.field.get('RecordPrint') || !c.at.field.get('MessageAt') || !c.at.field.get('LastMessageAt')) throw new Error('The ledger does not hold the fields a thread is kept by yet');
     for (const target of new Set([...Object.keys(spec.rel || {}), 'Guests', 'TeamUsers'])) if (c.at.kind.get(target) && M.KINDS[target].as === 'object') { await identOf(c, target); await elderOf(c, target); }
     row.posts = row.posts || 0;
-    const before = { ...c.said };
+    const before = { ...c.said }, told = k => c.said[k] - before[k];
+    const tally = () => told('in') + ' in the name of the other side, ' + told('team') + ' in the name of a team member, ' + told('own') + ' the service sent by itself, ' + told('lost') + ' whose sender the ledger does not hold (written as the connection)';
+    let written = 0, early = false;
     for await (const recs of pages) {
       row.read += recs.length;
       const good = recs.filter(rec => rec && rec.id !== undefined && rec.id !== null && rec.id !== '');
@@ -988,10 +990,11 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
         if (rec.unchanged) { row.same++; continue; }         // the service's list says nothing about it changed
         const how = await thread(c, born, row, rec, held);
         if (how === 'made') row.made++; else if (how === 'matched') row.matched++; else if (how === 'changed') row.changed++; else row.same++;
+        // said once, early in a long run, so whose name the messages are being written in can be looked at while it can still be stopped
+        if (how !== 'same' && ++written === 25 && !c.few && !early) { early = true; log('[pms] the first 25 ' + spec.one + ' threads of connection ' + c.by + ' are written, ' + (row.posts || 0) + ' posts: ' + tally()); }
       }
     }
-    const told = k => c.said[k] - before[k];
-    if (told('in') + told('team') + told('own') + told('lost')) log('[pms] ' + spec.one + ' messages written for connection ' + c.by + ': ' + told('in') + ' in the name of the other side, ' + told('team') + ' in the name of a team member, ' + told('own') + ' the service sent by itself, ' + told('lost') + ' whose sender the ledger does not hold (written as the connection)');
+    if (told('in') + told('team') + told('own') + told('lost')) log('[pms] ' + spec.one + ' messages written for connection ' + c.by + ': ' + tally());
     // the ones the ledger holds that the service no longer gave: counted by their first post
     if (!c.few) {
       const all = await postsOf(c, born), parts = new Set((await q(`SELECT x.post_in FROM mench.links x WHERE x.user_in = $1 AND x.type = $2 AND x.post_in = ANY($3::bigint[]) AND x.user_out IS NULL AND x.post_out IS NULL`, [c.at.field.get('PartNumber') || 0, MENTION, [...all.values()].map(h => h.post)])).map(r => N(r.post_in)));
