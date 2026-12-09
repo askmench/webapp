@@ -258,7 +258,9 @@ const OWN = [
   ['PMSUpdate', 'Update', 'far fa-rotate', 'Bring in what changed in the PMS since the last import, for the same kinds, without a preview. A run with nothing changed writes nothing.', 12],
   ['PMSStop', 'Stop Import', 'far fa-circle-stop', 'Stop an import where it stands. What it wrote stays, and the next import goes on from there.', 9],
   ['PMSRunning', 'PMS Running', 'far fa-spinner', 'An import that is under way: kept on the connection until it ends, so a server that restarts goes on with it.', 10],
-  ['PMSImportReports', 'PMS Import Reports', 'far fa-clipboard-list', 'What each import of a connection brought in: kept on the connection, sealed, newest last.', 11]
+  ['PMSImportReports', 'PMS Import Reports', 'far fa-clipboard-list', 'What each import of a connection brought in: kept on the connection, sealed, newest last.', 11],
+  // Shervin, 8 December, 8:35 pm: a connection imports for a company, chosen before anything is brought in
+  ['PMSCompanyOf', 'Company', 'far fa-building', 'The company a PMS connection imports for. The connection is placed under that company, and so is everything it brings in, so the members of the company read it too. It is chosen before the first import and kept.', 13]
 ];
 
 const fieldOf = new Map(FIELDS.map(f => [f[0], { key: f[0], handle: f[1], name: f[2], cover: f[3], type: f[4], about: f[5] }]));

@@ -19,11 +19,13 @@
 //                    brought in: the same objects, now also under the new connection, with its own values. Nothing twice
 //   a second run     a record whose fingerprint has not changed writes nothing. One that changed writes only the
 //                    values that changed: the new link, and a void of the old one
-//   its site         every run belongs to a site: the site its connection was made on, which is a user (@TalkToGenieAI
-//                    for talktogenie.ai). Each chain of the run carries it as its domain, and every user the import makes
-//                    (an object, an option, a field) is also placed under that site's user, the way a member who signs up
-//                    on a site is, so the site shares authority over what was brought in through it (Shervin, 8 December).
-//                    An object met again that is not under the site yet is placed there, even when nothing else changed
+//   who holds it     every run has three holders (Shervin, 8 December): the site its connection was made on, which is a
+//                    user (@TalkToGenieAI for talktogenie.ai); the company the connection imports for; and the member the
+//                    run is made for. Each chain of the run carries the site as its domain, and every user the import
+//                    makes (an object, an option, a field) is placed under each of the three, the way a member who signs
+//                    up on a site is placed under it. That is what says, on the ledger, whose it is. An object met again
+//                    that one of them does not hold yet is placed under it, even when nothing else changed. Where the
+//                    company is the site's own user there are two holders, and nothing is placed twice
 //   reading          only the member who made the connection, through pms.js. A value opens with its writer's key
 'use strict';
 const crypto = require('crypto');
@@ -56,17 +58,18 @@ function sameName(a, b) {
 }
 const camel = s => String(s).normalize('NFKD').replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('').slice(0, 36);
 
-// What one record would write: users, links, and how many of those links place a new user under the site of the run
-// (`site`, counted within `links`). Counted the way the import writes it, so a preview can say it beforehand.
+// What one record would write: users and links, and `held`: how many users it makes that each holder of the run (its
+// site, its company, its member) is then placed over, one link apiece. Those links are not in `links`: how many holders
+// there are is the run's to say. Counted the way the import writes it, so a preview can say it beforehand.
 function weigh(born, rec) {
   const k = M.KINDS[born];
-  if (!k || !rec) return { users: 0, links: 0, site: 0 };
-  if (k.as === 'option') return { users: 1, links: 2, site: 1 };
-  if (k.as === 'field') return { users: 1, links: 4, site: 1 };
+  if (!k || !rec) return { users: 0, links: 0, held: 0 };
+  if (k.as === 'option') return { users: 1, links: 1, held: 1 };
+  if (k.as === 'field') return { users: 1, links: 3, held: 1 };
   const filled = Object.values(rec.fields || {}).filter(v => say(v) !== '').length + (rec.custom || []).filter(c => say(c.value) !== '').length;
-  if (k.as === 'self') return { users: 0, links: filled, site: 0 };
+  if (k.as === 'self') return { users: 0, links: filled, held: 0 };
   const chosen = Object.values(rec.options || {}).reduce((n, list) => n + names(list).length, 0), tied = Object.values(rec.links || {}).reduce((n, list) => n + new Set((list || []).filter(Boolean).map(String)).size, 0);
-  return { users: 1, links: 2 + filled + chosen + tied, site: 1 };
+  return { users: 1, links: 1 + filled + chosen + tied, held: 1 };
 }
 
 module.exports = ({ pool, q, seal, keys, freeHandle, log = () => {}, moved = () => {}, batch = 10, rest = 20 }) => {
@@ -112,32 +115,36 @@ module.exports = ({ pool, q, seal, keys, freeHandle, log = () => {}, moved = () 
 
   /* ---------- what one run of an import knows ---------- */
   // conn: { id, handle }; pmsId: the PMS's user; account: its account's id at the PMS; others: the member's other connections.
-  async function open({ site, me, conn, pmsId, account, others = [], kin = [], state, wanted: picked = null }) {
+  async function open({ site, me, conn, company = 0, pmsId, account, others = [], kin = [], state, wanted: picked = null }) {
     const at = await ids();
     if (!at.ready) throw new Error('The ledger does not hold the PMS model yet: ' + at.lacks.slice(0, 5).join(', '));
     const k = await keys(), key = await keyOf(q, conn.id, true);
     const covers = new Map((await q(`SELECT id, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...at.kind.values()]])).map(r => [N(r.id), r.cover]));
-    // what the member's connections have placed under this site so far: nothing is placed there twice
-    const mineAll = [...new Set([conn.id, ...others, ...kin])];
-    const under = new Set((await q(`SELECT l.user_out FROM mench.links l WHERE l.user_in = $1 AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND l.user_out IS NOT NULL AND ${LIVE('l')}`, [site.id, mineAll, INCLUDE])).map(r => N(r.user_out)));
+    // the holders of what this run brings in: its site, its company and the member it is made for, each once
+    const mineAll = [...new Set([conn.id, ...others, ...kin])], holders = [...new Set([N(site.id), N(company) || 0, N(me && me.id) || 0].filter(Boolean))];
+    // what the member's connections have placed under each of them so far: nothing is placed there twice
+    const under = new Map(holders.map(h => [h, new Set()]));
+    for (const r of await q(`SELECT l.user_in, l.user_out FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND l.user_out IS NOT NULL AND ${LIVE('l')}`, [holders, mineAll, INCLUDE])) under.get(N(r.user_in)).add(N(r.user_out));
     // the connection itself sits under its site: placed there when it was made, and here for one made before that was so
     if (!(await q(`SELECT 1 FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [site.id, conn.id, INCLUDE])).length) await write(run => addMany(run, site.id, conn.id, [link(site.id, conn.id)]));
     // `others`: the member's other connections, whose people may be the same people. `kin`: the member's earlier connections to this same account, removed since: what they brought in is taken up, not written again
     return { site: site.id, me, conn, by: conn.id, pmsId, account: String(account), mine: mineAll, kin: [...new Set(kin)].filter(id => id !== conn.id), at, k, key, covers, state,
-      ident: new Map(), elder: new Map(), opts: new Map(), cf: null, people: new Map(), chains: 0, placed: 0, under, stop: () => !!(state && state.stop),
+      ident: new Map(), elder: new Map(), opts: new Map(), cf: null, people: new Map(), chains: 0, placed: 0, holders, under, stop: () => !!(state && state.stop),
       // a kind left unticked is not brought in through another: no tags on a listing when tags were left out
       left: new Set(picked ? Object.keys(M.KINDS).filter(k => !picked.has(k)) : []) };
   }
   const blindOf = (c, kindId, id) => seal.blind(c.k, kindId, c.pmsId + ':' + c.account + ':' + id);
-  // The links that place these users under the run's site, for the ones not there yet: each is placed once.
-  const sited = (c, list) => { const out = []; for (const id of list) if (id && !c.under.has(id)) { c.under.add(id); out.push(link(c.site, id)); } c.placed += out.length; return out; };
-  // The same for users already written (an object brought in before its site was kept, an option this connection made
-  // earlier): in changes of their own, a few hundred at a time. Gives how many were placed.
+  // The links that place these users under each holder of the run, where it does not hold them yet: each once.
+  const lacks = (c, id) => !!id && c.holders.some(h => !c.under.get(h).has(id));
+  const sited = (c, list) => { const out = []; for (const id of list) if (id) for (const h of c.holders) { const has = c.under.get(h); if (!has.has(id)) { has.add(id); out.push(link(h, id)); } } c.placed += out.length; return out; };
+  // The same for users already written (an object brought in before its holders were kept, an option this connection
+  // made earlier): in changes of their own, a few hundred at a time. Gives how many links were written.
   async function place(c, list) {
-    const todo = [...new Set(list)].filter(id => id && !c.under.has(id));
-    for (let i = 0; i < todo.length; i += 200) { await write(run => addMany(run, c.site, c.by, sited(c, todo.slice(i, i + 200)))); await breathe(); }
-    c.chains += todo.length;
-    return todo.length;
+    const todo = [...new Set(list)].filter(id => lacks(c, id));
+    let n = 0;
+    for (let i = 0; i < todo.length; i += 100) { const rows = sited(c, todo.slice(i, i + 100)); n += rows.length; await write(run => addMany(run, c.site, c.by, rows)); await breathe(); }
+    c.chains += n;
+    return n;
   }
 
   // Every record of a kind this connection has brought in: { blind → { id, link, fp } }, read once for a run and kept up as it writes.
@@ -185,8 +192,9 @@ module.exports = ({ pool, q, seal, keys, freeHandle, log = () => {}, moved = () 
         if (o.byName.has(low(name))) continue;
         const handle = await freeHandle(run, spec.prefix + (camel(name) || 'Option'));
         const [id] = await addMany(run, c.site, c.by, [{ t: USER, v: '@' + handle + '\n' + spec.cover + '\n' + name.replace(/\n/g, ' ') + '\n' + ((about && about.get(low(name))) || spec.about) }]);
-        await addMany(run, c.site, c.by, [link(o.field, id), ...sited(c, [id])]);
-        o.byName.set(low(name), id); o.ids.add(id); o.mine.add(id); o.made.add(id); out.made++; c.chains += 3;
+        const placing = sited(c, [id]);
+        await addMany(run, c.site, c.by, [link(o.field, id), ...placing]);
+        o.byName.set(low(name), id); o.ids.add(id); o.mine.add(id); o.made.add(id); out.made++; c.chains += 2 + placing.length;
       }
     });
     for (let i = 0; i < mark.length; i += 100) await write(async run => {
@@ -227,8 +235,9 @@ module.exports = ({ pool, q, seal, keys, freeHandle, log = () => {}, moved = () 
         if (!user) {
           const handle = await freeHandle(run, spec.prefix + (camel(d.name) || 'Field'));
           [user] = await addMany(run, c.site, c.by, [{ t: USER, v: '@' + handle + '\n' + spec.cover + '\n' + d.name + '\n' + spec.about }]);
-          await addMany(run, c.site, c.by, [link(FORM, user), link(d.type, user), ...sited(c, [user])]);
-          cf.byName.set(low(d.name), user); cf.made.add(user); out.made++; c.chains += 4;
+          const placing = sited(c, [user]);
+          await addMany(run, c.site, c.by, [link(FORM, user), link(d.type, user), ...placing]);
+          cf.byName.set(low(d.name), user); cf.made.add(user); out.made++; c.chains += 3 + placing.length;
         } else out.marked++;
         await addMany(run, c.site, c.by, [link(cf.list, user, seal.seal(c.key, cf.list, user, d.id))]);
         cf.byId.set(d.id, user); cf.ids.add(user); c.chains++;
@@ -301,7 +310,7 @@ module.exports = ({ pool, q, seal, keys, freeHandle, log = () => {}, moved = () 
         const blind = blindOf(c, kindId, String(rec.id)), had = held.map.get(blind), s = await settle(c, born, rec), fp = print(c, rec, s);
         seen.add(blind);
         if (s.waits && !second) again.push(rec);
-        if (had && had.fp === fp) { if (!second) row.same++; if (!c.under.has(had.id)) unplaced.push(had.id); continue; }      // nothing changed: all it may still lack is its place under the site
+        if (had && had.fp === fp) { if (!second) row.same++; if (lacks(c, had.id)) unplaced.push(had.id); continue; }      // nothing changed: all it may still lack is its place under a holder
         todo.push({ rec, blind, had, s, fp, same: had ? 0 : elder.get(blind) || 0 });      // what an earlier connection to this account brought in is taken up
       }
       if (unplaced.length) { const before = c.placed, n = await place(c, unplaced); row.placed = (row.placed || 0) + c.placed - before; row.chains = (row.chains || 0) + n; }
@@ -325,7 +334,7 @@ module.exports = ({ pool, q, seal, keys, freeHandle, log = () => {}, moved = () 
           const rows = [], marks = [], before = c.placed;
           for (const t of part) {
             const obj = t.had ? t.had.id : t.same || t.obj, want = await wanted(c, born, t.rec, t.s, obj);
-            rows.push(...sited(c, [obj]));                      // under the site of the run: a new object, or one met again that is not there yet
+            rows.push(...sited(c, [obj]));                      // under each holder of the run: a new object, or one met again that one of them does not hold yet
             if (t.had || t.same) {
               // what this connection holds on the object now: a value that reads the same is kept, the rest of this kind's is replaced or taken back
               const now = await run(`SELECT l.id, l.user_in, l.user_out, l.value FROM mench.links l WHERE (l.user_out = $1 OR l.user_in = $1) AND l.creator = $2 AND l.type = $3 AND l.user_in IS NOT NULL AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [obj, c.by, INCLUDE]);
@@ -426,21 +435,22 @@ module.exports = ({ pool, q, seal, keys, freeHandle, log = () => {}, moved = () 
     return out;
   }
 
-  // How many of the objects a connection brought in are not placed under a site yet, kind by kind: { born: n }. What a
-  // preview adds to its count of links, since the next run places them there.
-  async function unplaced(connId, siteId) {
-    const at = await ids(), out = {};
-    if (!at.ready || !siteId) return out;
+  // How many of the objects a connection brought in a holder does not hold yet, kind by kind: { born: { holder: n } }.
+  // What a preview adds to its count of links, since the next run places them there.
+  async function unplaced(connId, holders) {
+    const at = await ids(), out = {}, hs = [...new Set((holders || []).map(N).filter(Boolean))];
+    if (!at.ready || !hs.length) return out;
     const kindIds = [...at.kind].filter(([k]) => M.KINDS[k].as === 'object');
-    const rows = await q(`SELECT l.user_in AS kind, count(DISTINCT l.user_out) AS n FROM mench.links l WHERE l.creator = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = $3 AND l.user_out IS NOT NULL AND ${LIVE('l')}
-      AND NOT EXISTS (SELECT 1 FROM mench.links s WHERE s.user_in = $4 AND s.user_out = l.user_out AND s.type = $3 AND ${LIVE('s')}) GROUP BY 1`, [connId, kindIds.map(x => x[1]), INCLUDE, siteId]);
-    for (const [k, id] of kindIds) { const r = rows.find(x => N(x.kind) === id); if (r) out[k] = N(r.n); }
+    const rows = await q(`SELECT l.user_in AS kind, h.id AS holder, count(DISTINCT l.user_out) AS n FROM mench.links l CROSS JOIN unnest($4::bigint[]) AS h(id)
+      WHERE l.creator = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = $3 AND l.user_out IS NOT NULL AND ${LIVE('l')}
+        AND NOT EXISTS (SELECT 1 FROM mench.links s WHERE s.user_in = h.id AND s.user_out = l.user_out AND s.type = $3 AND ${LIVE('s')}) GROUP BY 1, 2`, [connId, kindIds.map(x => x[1]), INCLUDE, hs]);
+    for (const [k, id] of kindIds) for (const r of rows.filter(x => N(x.kind) === id)) (out[k] = out[k] || {})[N(r.holder)] = N(r.n);
     return out;
   }
 
   // The objects of one kind a connection brought in, newest first, 30 at a time, each with what the member's connections
   // hold on it, opened. `mine`: the ids of all the member's connections (a person met in two accounts has values from both).
-  async function browse(connId, mine, born, skip = 0) {
+  async function browse(connId, mine, born, skip = 0, holders = []) {
     const at = await ids(), spec = M.KINDS[born], kindId = at.kind.get(born), PAGE = 30;
     if (!spec || spec.as !== 'object' || !kindId) return { rows: [], more: false };
     const got = await q(`SELECT l.user_out AS id, max(l.id) AS at FROM mench.links l WHERE l.user_in = $1 AND l.creator = $2 AND l.type = $3 AND l.user_out IS NOT NULL AND ${LIVE('l')} GROUP BY 1 ORDER BY 2 DESC LIMIT $4 OFFSET $5`, [kindId, connId, INCLUDE, PAGE + 1, Math.max(0, N(skip) || 0)]);
@@ -451,8 +461,8 @@ module.exports = ({ pool, q, seal, keys, freeHandle, log = () => {}, moved = () 
     const mineSet = new Set(ids$), others = [...new Set(links.flatMap(l => [N(l.user_in), N(l.user_out)]).filter(id => !mineSet.has(id)))];
     const users = new Map((others.length ? await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.creator FROM mench.users u WHERE u.id = ANY($1::bigint[])`, [others]) : []).map(u => [N(u.id), u]));
     const fieldKey = new Map([...at.field].map(([k, id]) => [id, k])), kindOf = new Map([...at.kind].map(([k, id]) => [id, k]));
-    // the sites the member's connections belong to: an object's place under one is said apart, it is not a choice of the object
-    const sites = new Set((await q(`SELECT DISTINCT domain FROM mench.chains WHERE id = ANY($1::bigint[])`, [mine])).map(r => N(r.domain)));
+    // who holds what these connections bring in (their sites, their companies, their members): an object's place under one is said apart, it is not a choice of the object
+    const sites = new Set([...(await q(`SELECT DISTINCT domain FROM mench.chains WHERE id = ANY($1::bigint[])`, [mine])).map(r => N(r.domain)), ...holders.map(N).filter(Boolean)]);
     // what the objects at the other end are called: their own title fields, opened
     const far = others.filter(id => { const u = users.get(id); return u && mine.includes(N(u.creator)) && /^S[0-9a-f]{14}$/.test(u.handle); });
     const titles = new Map(), titleFields = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => at.field.get(k));

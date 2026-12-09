@@ -153,6 +153,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // A guest's passport and identity numbers are never asked for: nothing on Mench has a use for them.
   const GUEST_COLUMNS = 'id fullName firstName lastName guestEmail guestOtherEmails guestPhone guestOtherPhones guestHometown address nationality preferredLanguage birthday gender tags notes goodToKnowNotes allergies interests dietaryPreferences returningGuest lastCommunicationDate marketingConsent';
   const TASK_COLUMNS = 'id taskTitle status type listing reservation scheduledFor endTime canStartAfter mustFinishBefore assignee';
+  const CHANNEL_FIELDS = '_id platform', channelOnly = i => i && typeof i === 'object' ? { _id: i._id, id: i.id, platform: i.platform } : i;      // of a connection to a booking site, only which site it is
   const LISTING_FIELDS = '_id accountId title nickname type active isListed listed tags propertyType roomType accommodates bedrooms beds bathrooms areaSquareFeet address timezone defaultCheckInTime defaultCheckOutTime publicDescription prices terms picture pictures amenities integrations owners mtl customFields checkInInstructions cleaning createdAt';
   const reviews = r => { const d = r && (r.data || r); return Array.isArray(d) ? d : (d && (d.reviews || d.results)) || []; };
 
@@ -163,7 +164,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const idOf = v => v && typeof v === 'object' ? first(v._id, v.id) : v;
   const words = v => list(v).flat().filter(x => typeof x === 'string' && x.trim()).map(x => x.trim());
   const picture = p => typeof p === 'string' ? p : p && typeof p === 'object' ? first(p.large, p.regular, p.original, p.thumbnail) : undefined;
-  const val = v => v && typeof v === 'object' && !Array.isArray(v) && 'children' in v ? v.children : v;      // a column of the task list comes wrapped
+  const val = v => v && typeof v === 'object' && !Array.isArray(v) ? first(v.children, v.status, v.type, v.date, v.value, v.title, v.name) : v;      // a column of the task list comes wrapped, as the first previews of real accounts showed: { children }, { status }, { type }, { date }. What it wraps is the value
   // the booking site or the way a booking came, by the name the ledger knows it by
   const channel = s => {
     const t = String(s || '').trim(), l = t.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -185,13 +186,13 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       Address: first(line, a.full, a.fullAddress, [a.street, a.city, a.state, first(a.zipCode, a.zipcode), a.country].filter(Boolean).join(', ')), City: a.city, State: a.state, PostalCode: first(a.zipCode, a.zipcode), Country: a.country,
       Picture: picture(o.picture), Notes: typeof o.notes === 'string' ? o.notes : undefined, ...more } };
   }
-  const owner = o => person(o, { Language: o.locale, Active: o.active, Birthday: o.birthday, CreatedAt: o.createdAt, BusinessName: pick(o, 'businessInformation', 'businessName'), BusinessType: pick(o, 'businessInformation', 'businessType') });
+  const owner = o => person(o, { Language: o.locale, Active: o.active, Birthday: o.birthday, CreatedAt: o.createdAt, BusinessName: pick(o, 'businessInformation', 'businessName'), BusinessType: val(pick(o, 'businessInformation', 'businessType')) });
   const teamUser = o => person(o, { JobTitle: o.title, Timezone: o.timezone, Language: o.displayLanguage, PreferredContact: o.preferredContactMethod, Tags: words(o.tags) });
   const contact = o => person(o, { Nickname: o.nickname, Company: o.company, JobTitle: o.title, PreferredContact: o.preferredContactMethod });
   const vendor = o => person(o, { Company: o.company, Nickname: o.code });      // how a vendor is paid (their bank account) is never read
   const guest = g => person(g, { Hometown: first(g.guestHometown, g.hometown), Nationality: g.nationality, Language: words(g.preferredLanguage).join(', '), Birthday: g.birthday, Gender: g.gender, MaritalStatus: g.maritalStatus, Kids: g.kids,
     Tags: words(g.tags), GoodToKnow: g.goodToKnowNotes, Allergies: words(g.allergies), DietaryPreferences: words(g.dietaryPreferences), Interests: words(g.interests), ReturningGuest: g.returningGuest,
-    MarketingConsent: first(g.marketingConsent, pick(g, 'policy', 'marketing', 'isAccepted')), LastCommunication: g.lastCommunicationDate, ChannelProfile: first(pick(g, 'otaLinks', 0, 'url'), pick(g, 'airbnb2', 'url')), CreatedAt: g.createdAt });
+    MarketingConsent: first(g.marketingConsent, pick(g, 'policy', 'marketing', 'isAccepted')), LastCommunication: first(g.lastCommunicationDate, g.lastCommunication), ChannelProfile: first(pick(g, 'otaLinks', 0, 'url'), pick(g, 'airbnb2', 'url')), CreatedAt: g.createdAt });
   // A listing's page on each booking site, from its connections to them. Airbnb's and Vrbo's are made from the listing's id
   // there when Guesty keeps no address; Booking.com's cannot be, so its id stands in.
   function channelLinks(l) {
@@ -228,14 +229,14 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       CheckIn: r.checkIn, CheckOut: r.checkOut, CheckInDate: first(r.checkInDate, r.checkInDateLocalized, st.checkInDateLocalized), CheckOutDate: first(r.checkOutDate, r.checkOutDateLocalized, st.checkOutDateLocalized),
       Nights: first(r.numberOfNights, r.nightsCount), GuestsCount: first(r.guestsCount, st.guestsCount), Adults: n.numberOfAdults, Children: n.numberOfChildren || undefined, Infants: n.numberOfInfants || undefined, Pets: n.numberOfPets || undefined,      // none of them is not written on every booking
       BookedAt: first(r.createdAt, r.bookingDate), ConfirmedAt: first(r.confirmationDate, r.confirmedAt), CanceledAt: first(r.cancelationDate, r.canceledAt), CancellationReason: first(text(r.cancelationReason), text(r.cancellationNote)), CanceledBy: text(r.canceledBy),
-      PlannedArrival: r.plannedArrival, PlannedDeparture: r.plannedDeparture, GuestNotes: first(notes.guestNotes, notes.guest), CleaningNotes: first(notes.cleaningNotes, notes.cleaning), OtherNotes: first(notes.otherNotes, notes.other),
+      PlannedArrival: r.plannedArrival, PlannedDeparture: r.plannedDeparture, GuestNotes: first(notes.guestNotes, notes.guest, text(r.guestNotes)), CleaningNotes: first(notes.cleaningNotes, notes.cleaning), OtherNotes: first(notes.otherNotes, notes.other),
       SpecialRequests: notes.specialRequests, KeyCode: notes.keyCode, Currency: m.currency, AccommodationFare: m.fareAccommodation, CleaningFare: m.fareCleaning, Subtotal: m.subTotalPrice, TotalTaxes: m.totalTaxes, TotalFees: m.totalFees,
       HostServiceFee: m.hostServiceFee, HostPayout: m.hostPayout, TotalPaid: m.totalPaid, TotalRefunded: m.totalRefunded, BalanceDue: m.balanceDue, FullyPaid: m.isFullyPaid, Commission: m.commission, OwnerRevenue: m.ownerRevenue, NetIncome: m.netIncome },
       options: { ReservationStatus: [STATUS[String(r.status || '').toLowerCase()] || title(r.status)], Channels: [channel(first(pick(r, 'integration', 'platform'), text(r.channel), text(r.source)))] },
       links: { Listings: [first(r.listingId, st.listingId, pick(r, 'listing', '_id'))], Guests: [first(r.guestId, g._id)] }, custom: customValues(r.customFields) };
   }
   const task = t => ({ id: first(t.id, t._id), fields: { TaskTitle: val(t.taskTitle), TaskStatus: val(t.status), TaskType: val(t.type), TaskNumber: val(t.shortTaskId), ScheduledFor: first(pick(t, 'scheduledFor', 'startTime'), typeof t.scheduledFor === 'string' ? t.scheduledFor : undefined),
-    EndTime: val(t.endTime), CanStartAfter: first(val(t.canStartAfter), pick(t, 'scheduledFor', 'canStartAfter')), MustFinishBefore: first(val(t.mustFinishBefore), pick(t, 'scheduledFor', 'mustFinishBefore')) },
+    EndTime: val(t.endTime), CanStartAfter: first(val(t.canStartAfter), val(pick(t, 'scheduledFor', 'canStartAfter'))), MustFinishBefore: first(val(t.mustFinishBefore), val(pick(t, 'scheduledFor', 'mustFinishBefore'))) },
     links: { Listings: [first(pick(t, 'listing', 'listingId'), pick(t, 'listing', '_id'))], Reservations: [first(pick(t, 'reservation', 'reservationId'), pick(t, 'reservation', '_id'), typeof t.reservation === 'string' ? t.reservation : undefined)],
       TeamUsers: [first(pick(t, 'assignee', 'assigneeId'), pick(t, 'assignee', '_id'))] } });
   const accountOf = me => ({ id: first(me._id, me.id, 'account'), fields: { AccountName: first(me.name, me.title, me.companyName), AccountEmail: typeof me.email === 'string' ? me.email : undefined, AccountCurrency: me.currency, AccountTimezone: me.timezone,
@@ -298,7 +299,16 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     { born: 'Amenities', read: whole('/properties-api/amenities/supported'), pull: once('/properties-api/amenities/supported'),
       shape: a => { const name = typeof a === 'string' ? a : a && a.name; return name ? { id: name, name, about: a && a.group ? 'Something a listing offers its guests, in the group ' + String(a.group).slice(0, 60) + '.' : '' } : null; } },
     { born: 'Complexes', read: whole('/properties-api/complexes'), pull: once('/properties-api/complexes'), shape: x => ({ id: first(x.id, x._id), fields: { Title: x.title, Nickname: x.nickname, Tags: words(x.tags) }, links: { Listings: list(x.propertyIds).map(idOf) } }) },
-    { born: 'Channels', read: counted('/integrations', {}), ...shaped('/integrations', {}), shape: i => { const name = channel(i && i.platform); return name ? { id: first(i._id, i.id, name), name } : null; } },
+    // only what names a channel is asked for: Guesty's whole answer carries each booking site's own sign-in tokens, which nothing here has a use for.
+    // An account that refuses the shorter question is asked the whole one; either way the platform's name is all that is read.
+    { born: 'Channels', read: async c => { let got; try { got = await counted('/integrations', { fields: CHANNEL_FIELDS })(c); } catch (e) { if (e.status !== 400) throw e; got = await counted('/integrations', {})(c); } return { ...got, sample: (got.sample || []).map(channelOnly) }; },
+      pull: async function* (c) {
+        let query = { fields: CHANNEL_FIELDS }, any = false;
+        for (;;) {
+          try { for await (const page of c.pages('/integrations', query)) { any = true; yield page.rows.map(channelOnly); } return; }
+          catch (e) { if (any || e.status !== 400 || !query.fields) throw e; query = {}; }
+        }
+      }, shape: i => { const name = channel(i && i.platform); return name ? { id: first(i._id, i.id, name), name } : null; } },
     { born: 'HomeOwners', read: counted('/owners', { pagination: true }), ...shaped('/owners', { pagination: true }), shape: owner },
     { born: 'TeamUsers', read: counted('/users', {}, { size: 200 }), ...shaped('/users', {}, { size: 200 }), shape: teamUser },
     { born: 'PhoneBook', read: counted('/contacts', {}, { size: 200 }), ...shaped('/contacts', {}, { size: 200 }), shape: contact },

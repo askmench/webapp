@@ -4552,10 +4552,17 @@
       const r = await get('/api/pms');
       const about = '<p class="note dim">' + esc((word('PMSImporter') || {}).about || '') + '</p>';
       // which site this is: a connection belongs to the site it is made on, and what it imports is placed under that site's user
-      const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>You are on <b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : '') + '. A connection made here belongs to this site for good: it is placed under ' + pmsAt(r.site)
-        + ', and so is every user it imports, so ' + esc(r.site.name) + ' shares authority over them. Each of those links is counted in the preview. Your connections are listed and managed from every site you sign in on; each stays with the site it was made on.</span></p>' : '';
+      const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>You are on <b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : '') + '. A connection made here belongs to this site for good, and imports for a company you choose when you make it. Everything it brings in is placed under three users: this site (' + pmsAt(r.site)
+        + '), that company, and you (' + pmsAt(ME) + '). The members of the company read it too. Each of those links is counted in the preview. Your connections are listed and managed from every site you sign in on; each stays with the site it was made on.</span></p>' : '';
+      // what the companies this member belongs to brought in through other members' connections: read here, nothing else
+      const sharedCard = c => '<article class="pmsc" data-pmsshared="' + esc(c.handle) + '"><header><span class="pmsci">' + coverIcon(c.cover, 'link') + '</span><div><b>' + esc(c.name) + '</b>'
+        + '<small><a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '">@' + esc(c.handle) + '</a>' + (c.pms ? ' · ' + esc(c.pms.name) : '') + (c.account ? ' · ' + esc(c.account) : '') + ' · connected ' + pmsAgo(c.since) + '</small>'
+        + '<small class="pmsof">' + icon('eye') + ' Connected by ' + (c.by ? pmsAt(c.by) : 'another member') + ' for ' + (c.company ? pmsAt(c.company) : 'a company') + (c.site ? ', on ' + esc(c.site.name) : '') + '. You read what it brought in because you belong to ' + (c.company ? pmsAt(c.company) : 'that company') + '.</small></div></header>'
+        + (pmsBrought(c) || '<p class="hint">Nothing has been brought in through it yet.</p>') + '</article>';
+      const shared = r && r.shared && r.shared.length ? '<h2 class="sec"><span>' + pic('PMSCompanyOf', 'user') + 'From your companies</span><b>' + n(r.shared.length) + '</b></h2><div class="pmscs">' + r.shared.map(sharedCard).join('') + '</div>' : '';
       if (!r || !r.ready) return appHead('PMSImporter') + about + empty('Not ready yet', 'The ledger does not hold this app\'s lists yet. They are written when the server next starts.');
-      if (!r.allowed) return appHead('PMSImporter') + about + empty('For administrators, for now', 'PMS Importer opens to every member once its first imports are checked.');
+      if (!r.allowed) return appHead('PMSImporter') + about + (shared || empty('For administrators, for now', 'PMS Importer opens to every member once its first imports are checked.'))
+        + (shared ? '<p class="hint pad">Connecting and importing are for administrators for now. What your companies brought in is yours to read.</p>' : '');
       pmsSeen = r;
       for (const c of r.connections) if (!c.run) pmsKept.delete(c.handle.toLowerCase());
       ready = () => { for (const c of r.connections) if (c.run) pmsReport(c.handle); };
@@ -4566,11 +4573,13 @@
       const reads = r.pmss.filter(p => p.reads).map(p => p.name), waits = r.pmss.filter(p => p.connectable && !p.reads).length;
       const conn = c => '<article class="pmsc" data-pmsconn="' + esc(c.handle) + '"><header><span class="pmsci">' + coverIcon(c.cover, 'link') + '</span><div><b>' + esc(c.name) + '</b>'
         + '<small><a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '">@' + esc(c.handle) + '</a>' + (c.pms ? ' · ' + esc(c.pms.name) : '') + (c.account ? ' · ' + esc(c.account) : '') + ' · connected ' + pmsAgo(c.since) + '</small>'
-        + (c.site ? '<small class="pmsof" data-pmsof="' + esc(c.site.handle) + '">' + coverIcon(c.site.cover, 'home') + ' Belongs to ' + esc(c.site.name) + (c.site.host ? ' (' + esc(c.site.host) + ')' : '') + ', under ' + pmsAt(c.site)
-          + (c.here === false ? '. Managed from here; what it imports is written there.' : '') + '</small>' : '') + '</div>'
-        + '<div class="pmsb">' + (c.reads ? '<button type="button" class="btn small" data-pmspreview="' + esc(c.handle) + '">' + pic('PMSPreview', 'eye') + esc(W('PMSPreview')) + '</button>' : '')
+        + (c.site ? '<small class="pmsof" data-pmsof="' + esc(c.site.handle) + '" data-pmsfor="' + esc(c.company ? c.company.handle : '') + '">' + coverIcon(c.site.cover, 'home') + ' Belongs to ' + esc(c.site.name) + (c.site.host ? ' (' + esc(c.site.host) + ')' : '') + ', under ' + pmsAt(c.site)
+          + (c.here === false ? '. Managed from here; what it imports is written there.' : '.') + (c.company ? ' Imports for ' + esc(c.company.name) + ' (' + pmsAt(c.company) + '). What it brings in is placed under those two and you.' : '') + '</small>' : '') + '</div>'
+        + '<div class="pmsb">' + (c.reads ? '<button type="button" class="btn small" data-pmspreview="' + esc(c.handle) + '"' + (c.company ? '' : ' disabled title="Choose its company first"') + '>' + pic('PMSPreview', 'eye') + esc(W('PMSPreview')) + '</button>' : '')
         + (c.updates ? '<button type="button" class="btn small line" data-pmsupdate="' + esc(c.handle) + '" title="' + esc((word('PMSUpdate') || {}).about || '') + '">' + pic('PMSUpdate', 'redo') + esc(W('PMSUpdate')) + '</button>' : '')
         + '<button type="button" class="btn small line danger" data-pmsremove="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">' + esc(W('PMSRemove')) + '</button></div></header>'
+        // made before a company was asked for: it is chosen here, and nothing is previewed or brought in before it is
+        + (c.company ? '' : '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>This connection has no company yet. Everything it brings in is placed under its site, its company and you, so the company comes first. <button type="button" class="btn small" data-pmscompany="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">Choose its ' + esc(W('PMSCompanyOf')).toLowerCase() + '</button></span></p>')
         // a PMS Mench cannot read from yet: its credentials are kept, and that is all there is to show
         + (!c.reads ? '<p class="pmsrun">' + icon('lock') + ' <span>Its credentials are sealed on the ledger. They were not tried with ' + esc(c.pms ? c.pms.name : 'its PMS') + ': Mench cannot read from it yet, so nothing is previewed or imported until its importer is built.</span></p></article>' : '')
         + (!c.reads ? '' : pmsBrought(c) + pmsEvery(c, r.schedules || [])
@@ -4582,6 +4591,7 @@
         + (waits ? '<p class="hint pad">Every one of these can be connected with its own credentials. ' + (reads.length ? esc(reads.join(', ')) + (reads.length > 1 ? ' are' : ' is') + ' previewed and imported today' : 'None is imported yet') + '; the other ' + n(waits) + ' keep what you enter sealed until their importers are built.</p>' : '')
         + '<h2 class="sec"><span>' + pic('PMSConnections', 'link') + esc(W('PMSConnections')) + '</span><b>' + n(r.connections.length) + '</b></h2>'
         + (r.connections.length ? '<div class="pmscs">' + r.connections.map(conn).join('') + '</div>' : empty('No connections yet', 'Choose a PMS above and connect it with its own credentials. You can connect as many as you like.'))
+        + shared
         + '<p class="hint pad">' + icon('lock') + ' What you enter is sealed on the ledger under the connection\'s own key, after it is tried with the PMS where Mench can ask it. A key, a secret, a token or a password is never shown again, here or anywhere. Nothing is read from a PMS until you ask, and removing a connection keeps what it imported.</p>';
     },
     // restored (8 December): these views were lost by mistake in 8557d94
@@ -4874,16 +4884,22 @@
     return '<p class="pmsrun' + (run.state === 'failed' ? ' bad' : '') + '">' + mark + '<span>' + text + '</span></p>';
   };
   const pmsCopy = r => r.name + ': preview\n' + r.kinds.map(k => k.name + ': ' + (k.state === 'read' ? (k.exact ? '' : 'at least ') + k.total + (k.note ? ' (' + k.note + ')' : '') : k.note || k.state)
-    + (k.est ? ' · would write about ' + k.est.users + ' users, ' + k.est.posts + ' posts, ' + k.est.links + ' links' + (k.est.site ? ' (' + k.est.site + ' of them to the site, @' + pmsSiteOf(r).handle + ')' : '') : '')
+    + (k.est ? ' · would write about ' + k.est.users + ' users, ' + k.est.posts + ' posts, ' + k.est.links + ' links' + (pmsHeld(k.est.held, r) ? ' (' + pmsHeld(k.est.held, r) + ')' : '') : '')
     + (k.fields.length ? '\n  fields (of ' + k.sampled + ' read): ' + k.fields.map(f => f.path + ' ' + f.filled).join(', ') : '')).join('\n');
   // about what a kind would write: users, posts and links, as the import counts them
+  // who holds what a run brings in, as its report names them: "@Site, @Company and @Member"
+  const pmsHolders = r => { const hs = ((r && r.holders) || []).map(h => h.handle ? '@' + h.handle : h.name).filter(Boolean); return hs.length > 1 ? hs.slice(0, -1).join(', ') + ' and ' + hs[hs.length - 1] : hs[0] || 'its holders'; };
+  // how many links go to each of them: "43 each to …" when they are the same number, as they are for anything new
+  const pmsHeld = (held, r) => { const hs = (r && r.holders) || [], ns = (held || []).slice(0, hs.length); if (!ns.some(Boolean)) return '';
+    return ns.every(x => x === ns[0]) ? n(ns[0]) + (ns.length > 1 ? ' each' : '') + ' to ' + pmsHolders(r) : ns.map((x, i) => n(x) + ' to ' + (hs[i].handle ? '@' + hs[i].handle : hs[i].name)).join(', '); };
   const pmsEst = (k, r) => !k.can ? (k.state === 'read' && k.total ? 'Counted only: its import is not built yet' : '') : !k.est ? '' : (k.est.users || k.est.posts || k.est.links)
-    ? '≈ ' + [k.est.users ? n(k.est.users) + (k.est.users === 1 ? ' user' : ' users') : '', k.est.posts ? n(k.est.posts) + (k.est.posts === 1 ? ' post' : ' posts') : '', k.est.links ? n(k.est.links) + (k.est.links === 1 ? ' link' : ' links') + (k.est.site ? ' (' + n(k.est.site) + ' to @' + pmsSiteOf(r).handle + ')' : '') : ''].filter(Boolean).join(', ')
+    ? '≈ ' + [k.est.users ? n(k.est.users) + (k.est.users === 1 ? ' user' : ' users') : '', k.est.posts ? n(k.est.posts) + (k.est.posts === 1 ? ' post' : ' posts') : '', k.est.links ? n(k.est.links) + (k.est.links === 1 ? ' link' : ' links') + (pmsHeld(k.est.held, r) ? ' (' + pmsHeld(k.est.held, r) + ')' : '') : ''].filter(Boolean).join(', ')
     : k.have ? 'On the ledger already: only what changed is written' : 'Nothing to write';
   const pmsTicked = (handle, r) => { const off = pmsOff.get(String(handle).toLowerCase()) || new Set(); return r.kinds.filter(k => k.can && k.state === 'read' && !off.has(k.handle)); };
   const pmsSum = (handle, r) => { const ks = pmsTicked(handle, r), sum = key => ks.reduce((t, k) => t + ((k.est || {})[key] || 0), 0);
-    const s = pmsSiteOf(r);
-    return ks.length ? 'What is ticked comes to about <b>' + n(sum('users')) + '</b> users, <b>' + n(sum('posts')) + '</b> posts and <b>' + n(sum('links')) + '</b> links on the ledger, written as @' + esc(handle) + ' and sealed. <b>' + n(sum('site')) + '</b> of those links place what it brings in under ' + pmsAt(s) + ', the site it is imported on.' : 'Nothing is ticked.'; };
+    const held = ((r && r.holders) || []).map((h, i) => ks.reduce((t, k) => t + (((k.est || {}).held || [])[i] || 0), 0));
+    return ks.length ? 'What is ticked comes to about <b>' + n(sum('users')) + '</b> users, <b>' + n(sum('posts')) + '</b> posts and <b>' + n(sum('links')) + '</b> links on the ledger, written as @' + esc(handle) + ' and sealed.'
+      + (pmsHeld(held, r) ? ' Of those links, <b>' + esc(pmsHeld(held, r)) + '</b> place what it brings in under its site, its company and you.' : '') : 'Nothing is ticked.'; };
   function pmsHtml(handle, r) {
     if (r.run.what === 'import') return pmsImportHtml(handle, r);
     const open = pmsOpened.get(String(handle).toLowerCase()) || new Set(), off = pmsOff.get(String(handle).toLowerCase()) || new Set(), done = r.run.state === 'done';
@@ -4905,7 +4921,7 @@
       + '<span class="pmsw dim">' + esc(k.note || said(k) || (k.state === 'done' ? 'Nothing there' : '')) + (k.opens && !live && (k.made || k.same || k.changed || k.matched) ? ' · <button type="button" class="u" data-pmsbrowse="' + esc(handle) + '" data-kind="' + esc(k.handle) + '">Read them</button>' : '') + '</span></div>';
     return pmsRunLine(r.run, handle) + '<div class="pmsks">' + r.kinds.map(row).join('') + '</div>'
       + (live ? '' : '<p class="hint"><b>' + n(sum('made')) + '</b> new, <b>' + n(sum('matched')) + '</b> already on the ledger, <b>' + n(sum('changed')) + '</b> changed, <b>' + n(sum('same')) + '</b> unchanged' + (sum('failed') ? ', <b>' + n(sum('failed')) + '</b> failed' : '')
-        + '. Written as <a href="/@' + esc(handle) + '">@' + esc(handle) + '</a>, sealed, on ' + esc(pmsSiteOf(r).name) + (sum('placed') ? ': <b>' + n(sum('placed')) + '</b> placed under ' + pmsAt(pmsSiteOf(r)) : '') + '.' + (t ? ' This connection now holds ' + pmsMany(t.properties, 'property', 'properties') + ', ' + pmsMany(t.people, 'person', 'people') + ' and ' + pmsMany(t.reservations, 'reservation', 'reservations') + '.' : '')
+        + '. Written as <a href="/@' + esc(handle) + '">@' + esc(handle) + '</a>, sealed, on ' + esc(pmsSiteOf(r).name) + (sum('placed') ? ': <b>' + n(sum('placed')) + '</b> links place what it brought in under ' + esc(pmsHolders(r)) : '') + '.' + (t ? ' This connection now holds ' + pmsMany(t.properties, 'property', 'properties') + ', ' + pmsMany(t.people, 'person', 'people') + ' and ' + pmsMany(t.reservations, 'reservation', 'reservations') + '.' : '')
         + ' To bring in what changes later, press ' + esc(W('PMSUpdate')) + ', or set an ' + esc(W('PMSUpdateSchedule')).toLowerCase() + '. To change what is brought in, preview again.</p>');
   }
   function pmsDraw(handle, r) {
@@ -4958,15 +4974,64 @@
       + '<p class="hint">On the ledger as <a href="/@' + esc(o.handle) + '">@' + esc(o.handle) + '</a>' + (o.under && o.under.length ? ', under ' + o.under.map(pmsAt).join(' and ') : '') + ': what it is called and every value above are sealed there, and open here for you.</p></details>';
     const more = r.more ? '<button type="button" class="btn line small" data-pmsmore="' + esc(handle) + '" data-kind="' + esc(kind) + '" data-skip="' + ((skip || 0) + r.rows.length) + '">' + esc(W('SeeMore')) + '</button>' : '';
     if (into) { into.insertAdjacentHTML('beforebegin', r.rows.map(one).join('')); if (r.more) into.dataset.skip = (skip || 0) + r.rows.length; else into.remove(); return; }
-    dialog(r.kind.name, coverIcon(r.kind.cover, 'cube'), '<p class="hint">' + icon('lock') + ' Brought in by @' + esc(handle) + ', newest first. Only you read these.</p><div class="pmsobjs">' + (r.rows.length ? r.rows.map(one).join('') + more : empty('Nothing here', 'This connection has brought in none of these.')) + '</div>' + dlgEnd(''));
+    dialog(r.kind.name, coverIcon(r.kind.cover, 'cube'), '<p class="hint">' + icon('lock') + ' Brought in by @' + esc(handle) + ', newest first. Read by whoever made the connection and by the members of the company it imports for.</p><div class="pmsobjs">' + (r.rows.length ? r.rows.map(one).join('') + more : empty('Nothing here', 'This connection has brought in none of these.')) + '</div>' + dlgEnd(''));
   }
+  // The company a connection imports for: searched by name among the users of the ledger, and one chosen. The ones the
+  // member belongs to come first; an administrator may choose any other and is placed under it; anyone else may not.
+  const pmsCompanyField = () => '<div class="pmsco" data-pmsco><span class="pmscolabel">' + esc(W('PMSCompanyOf')) + '</span><input type="hidden" name="company" data-pmscoval>'
+    + '<div class="pmscochosen" data-pmscochosen hidden></div>'
+    + '<input class="field" type="search" data-pmscoq placeholder="Search for the company by its name" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search for the company by its name">'
+    + '<div class="pmscol" data-pmscolist aria-live="polite"></div><small>What this connection brings in is placed under this company, and the members of the company read it too. It cannot be changed once something is imported.</small></div>';
+  let pmsCoAsked = 0;
+  async function pmsCompanySearch(box) {
+    const input = box.querySelector('[data-pmscoq]'), list = box.querySelector('[data-pmscolist]'), asked = ++pmsCoAsked;
+    const r = await get('/api/pms/companies?q=' + encodeURIComponent(input.value.trim())).catch(() => null);
+    if (asked !== pmsCoAsked || !list.isConnected) return;      // a later search has been asked since
+    if (!r || !r.ok) { list.innerHTML = '<p class="hint">' + esc((r && r.error) || 'The companies could not be read') + '</p>'; return; }
+    list.innerHTML = r.companies.length ? r.companies.map(c => '<button type="button" class="pmscoi" data-pmscopick="' + esc(c.handle) + '" data-name="' + esc(c.name) + '" data-cover="' + esc(c.cover) + '" data-belongs="' + (c.belongs ? '1' : '') + '"' + (c.can ? '' : ' disabled') + '>'
+        + '<span class="pmscoic">' + (coverIcon(c.cover, '') || avatar({ cover: c.cover, name: c.name })) + '</span><span><b>' + esc(c.name) + '</b> <small>@' + esc(c.handle) + '</small><small>' + (c.belongs ? 'You belong to it' : c.can ? 'You are not under it yet: choosing it places you there' : 'You do not belong to it: an administrator places you under it first') + '</small></span></button>').join('')
+      : '<p class="hint">' + (r.typed ? 'No user is called that. A company is a user on the ledger: an administrator makes one with New User.' : 'Type the name of the company. The ones you belong to are offered first.') + '</p>';
+  }
+  document.addEventListener('input', e => {
+    const input = e.target.closest && e.target.closest('[data-pmscoq]'); if (!input) return;
+    clearTimeout(input._t); input._t = setTimeout(() => pmsCompanySearch(input.closest('[data-pmsco]')), 220);
+  });
+  document.addEventListener('focusin', e => { const input = e.target.closest && e.target.closest('[data-pmscoq]'); if (input && !input.closest('[data-pmsco]').querySelector('[data-pmscolist]').innerHTML) pmsCompanySearch(input.closest('[data-pmsco]')); });
+  document.addEventListener('click', e => {
+    const pick = e.target.closest('[data-pmscopick]'), clear = e.target.closest('[data-pmscoclear]'), box = (pick || clear) && (pick || clear).closest('[data-pmsco]');
+    if (!box) return;
+    const chosen = box.querySelector('[data-pmscochosen]'), input = box.querySelector('[data-pmscoq]'), list = box.querySelector('[data-pmscolist]'), val = box.querySelector('[data-pmscoval]');
+    if (clear) { val.value = ''; chosen.hidden = true; chosen.innerHTML = ''; input.hidden = false; list.hidden = false; input.focus(); return; }
+    if (pick.disabled) return;
+    val.value = pick.dataset.pmscopick;
+    chosen.innerHTML = '<span class="pmschip">' + (coverIcon(pick.dataset.cover, '') || avatar({ cover: pick.dataset.cover, name: pick.dataset.name })) + '<b>' + esc(pick.dataset.name) + '</b>@' + esc(pick.dataset.pmscopick) + '</span> <button type="button" class="u" data-pmscoclear>Change</button>'
+      + (pick.dataset.belongs ? '' : '<small>You are not under @' + esc(pick.dataset.pmscopick) + ' yet. Saving places you under it, as an administrator may.</small>');
+    chosen.hidden = false; input.hidden = true; list.hidden = true;
+    const form = box.closest('form'); if (form) sayIn(form, '');      // what was missing is there now
+  });
+  // Choose the company of a connection made before one was asked for.
+  function pmsCompanyOpen(handle, name) {
+    dialog(W('PMSCompanyOf') + ': ' + name, coverIcon((word('PMSCompanyOf') || {}).cover, 'user'), '<p class="hint">' + esc((word('PMSCompanyOf') || {}).about || '') + '</p>' + pmsCompanyField() + dlgEnd(W('PMSCompanyOf')), { pmscoform: handle });
+    const q = document.querySelector('#dlg [data-pmscoq]'); if (q) q.focus();
+  }
+  document.addEventListener('submit', async e => {
+    const f = e.target; if (!f.matches('form[data-pmscoform]')) return;
+    e.preventDefault();
+    const go = f.querySelector('button[type=submit]'); if (go.disabled) return;
+    if (!f.company.value) return sayIn(f, 'Search for the company and choose it');
+    sayIn(f, ''); go.disabled = true;
+    const r = await post('/api/pms/company', { connection: f.dataset.pmscoform, company: f.company.value }).catch(() => null);
+    if (!r || !r.ok) { sayIn(f, (r && r.error) || 'That did not reach the server. Try again'); go.disabled = false; return; }
+    $('dlg').close(); toast('@' + f.dataset.pmscoform + ' imports for @' + r.company.handle); render();
+  });
   function pmsOpen(handle) {
     const p = pmsSeen && pmsSeen.pmss.find(x => x.handle === handle);
     if (!p || !p.connectable) return;
     dialog(W('PMSConnect') + ' ' + p.name, coverIcon(p.cover, 'link'),
       '<p class="hint">' + esc(p.where || p.about) + '</p>'
       + fl('pmsname', 'Name of this connection', '<input class="field" id="pmsname" name="name" maxlength="60" placeholder="' + esc(p.name) + ' Canada" autocomplete="off" required>', 'You can connect several accounts of one PMS: the name tells them apart.')
-      + '<p class="hint">' + icon('home') + ' It will belong to ' + esc(pmsSiteOf().name) + ': placed under @' + esc(pmsSiteOf().handle) + ', as everything it imports will be.</p>'
+      + pmsCompanyField()
+      + '<p class="hint">' + icon('home') + ' It will belong to ' + esc(pmsSiteOf().name) + ': placed under @' + esc(pmsSiteOf().handle) + '. Everything it imports is placed under that site, the company above and you.</p>'
       + p.asks.map((a, i) => fl('pmsv' + i, a.name, '<input class="field" id="pmsv' + i + '" name="v' + i + '" data-field="' + esc(a.handle) + '" type="' + (a.secret ? 'password' : 'text') + '" maxlength="400" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>', esc(a.about))).join('')
       + (p.reads ? '<p class="hint">' + icon('lock') + ' Tried with ' + esc(p.name) + ' first, then sealed. Nothing is read from the account until you ask for a preview or an import.</p>'
         : '<p class="hint">' + icon('lock') + ' Sealed as soon as it is sent, and kept for when Mench can read from ' + esc(p.name) + ': its importer is not built yet. It is not tried with ' + esc(p.name) + ', so a mistake in it will not show until then.</p>')
@@ -4978,11 +5043,12 @@
     const go = f.querySelector('button[type=submit]'); if (go.disabled) return;
     const values = {}; for (const i of f.querySelectorAll('[data-field]')) values[i.dataset.field] = i.value.trim();
     if (!f.name.value.trim()) return sayIn(f, 'Give the connection a name');
+    if (!f.company.value) return sayIn(f, 'Search for the company this connection imports for, and choose it');
     if (Object.values(values).some(v => !v)) return sayIn(f, 'Fill in every field');
     const pms = pmsSeen && pmsSeen.pmss.find(x => x.handle === f.dataset.pmsform), called = pms ? pms.name : f.dataset.pmsform;
     sayIn(f, ''); go.disabled = true; const was = go.textContent; go.textContent = pms && !pms.reads ? 'Sealing…' : 'Checking with ' + called + '…';
     try {
-      const r = await post('/api/pms/connect', { pms: f.dataset.pmsform, name: f.name.value.trim(), values });
+      const r = await post('/api/pms/connect', { pms: f.dataset.pmsform, name: f.name.value.trim(), company: f.company.value, values });
       for (const i of f.querySelectorAll('[data-field]')) i.value = '';      // what was typed is not kept on the page a moment longer than it takes to send
       if (!r.ok) { sayIn(f, r.error || 'That did not work. Try again'); go.disabled = false; go.textContent = was; return; }
       $('dlg').close(); toast(r.reads === false ? '@' + r.connection + ' is kept, sealed. ' + called + ' cannot be read from yet' : '@' + r.connection + ' is connected' + (r.account ? ' to ' + r.account : '')); render();
@@ -5000,6 +5066,7 @@
       return pmsReport(fresh.dataset.pmsupdate);
     }
     if (open) return pmsOpen(open.dataset.pmsopen);
+    const co = e.target.closest('[data-pmscompany]'); if (co) return pmsCompanyOpen(co.dataset.pmscompany, co.dataset.name || co.dataset.pmscompany);
     if (read) return pmsBrowse(read.dataset.pmsbrowse, read.dataset.kind, 0);
     if (more) { if (more.disabled) return; more.disabled = true; await pmsBrowse(more.dataset.pmsmore, more.dataset.kind, Number(more.dataset.skip) || 0, more); more.disabled = false; return; }
     if (go) {

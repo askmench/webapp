@@ -2042,6 +2042,20 @@ button.pmschip { cursor: pointer; }
 .shelf [hidden], .shelf[hidden], h2.sec[hidden], .hint[hidden] { display: none !important; }
 .pmsof{display:block;margin-top:2px}
 .pmsof>i,.pmsof>img,.pmsof>.emo{margin-right:2px}
+.pmsco{display:grid;gap:6px;margin:14px 0}
+.pmscolabel{font-weight:600;font-size:14px}
+.pmsco>small{color:var(--muted);font-size:13px}
+.pmscol{display:grid;gap:4px;max-height:220px;overflow:auto}
+.pmscoi{display:flex;gap:10px;align-items:center;text-align:left;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:none;color:inherit;font:inherit;cursor:pointer}
+.pmscoi:hover:not(:disabled){background:var(--tint,rgba(127,127,127,.08))}
+.pmscoi:disabled{opacity:.55;cursor:not-allowed}
+.pmscoi small{display:block;color:var(--muted);font-size:12px}
+.pmscoi b+small{display:inline}
+.pmscoic{flex:0 0 28px;width:28px;text-align:center;font-size:20px}
+.pmscoic img{width:28px;height:28px;border-radius:6px;object-fit:cover}
+.pmscochosen{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pmscol[hidden],.pmscochosen[hidden]{display:none}
+.pmscochosen small{flex-basis:100%;color:var(--muted);font-size:13px}
 .pmssite{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:14px;line-height:1.45}
 .pmssite>i,.pmssite>img,.pmssite>.emo{flex:0 0 auto;margin-top:2px}
 .pmsev { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 14px 10px 62px; margin: 0; font-size: 13px; }
