@@ -6,8 +6,9 @@
 //   node tools/words.js --list       the texts it would wrap, one a line
 //   node tools/words.js --loose      what the server writes that reads like words for a person and is not wrapped, to look over
 //
-// It reads the source with a parser (acorn, which is not one of this project's packages: it is looked for where it is
-// installed, or where ACORN says). The page builds its HTML by joining strings, so each joined chain is read as HTML:
+// It reads the source with a parser, acorn, a development package of this project: `npm install` brings it, and ACORN
+// can say where another one is. Nothing the server runs needs it. The page builds its HTML by joining strings, so each
+// joined chain is read as HTML:
 // what stands between two tags, or in an attribute a reader meets (aria-label, title, placeholder, alt), is shown. A
 // value joined into such a stretch becomes a {} in the text and an argument of the call. A sentence that runs across
 // <b>, <i>, <code>, a link or a span stays one text. A string that is not HTML is wrapped when it is handed to something
@@ -363,13 +364,13 @@ function apply(src, edits) {
 }
 
 function findAcorn() {
-  for (const where of [process.env.ACORN, 'acorn', '/opt/npm-tools/node_modules/acorn']) { if (!where) continue; try { return require(where); } catch (e) { /* not here */ } }
+  for (const where of [process.env.ACORN, 'acorn']) { if (!where) continue; try { return require(where); } catch (e) { /* not here */ } }      // the one ACORN names, then the project's own
   return null;
 }
 // A source with every bare text wrapped, and what was found. Throws when the result is not a program. `server`: the
 // source is one of the server's, read by where a text goes (see the top of this file).
 function wrap(src, acorn = findAcorn(), opt = {}) {
-  if (!acorn) throw new Error('the acorn parser is not installed here (set ACORN to where it is)');
+  if (!acorn) throw new Error('the acorn parser is not installed here: run `npm install`, or set ACORN to where it is');
   const { edits, report } = plan(src, acorn, opt), code = words.fix(apply(src, edits));
   acorn.parse(code, { ecmaVersion: 'latest' });
   return { code, edits, report };
@@ -385,7 +386,7 @@ if (require.main === module) {
     console.log(put ? 'handles put right in ' + put + ' files' : 'every handle matches its text'); process.exit(0);
   }
   const acorn = findAcorn();
-  if (!acorn) { console.error('This tool reads the sources with the acorn parser, which is not installed here. Set ACORN to where it is.'); process.exit(2); }
+  if (!acorn) { console.error('This tool reads the sources with the acorn parser, which is not installed here. Run `npm install` (it is a development package of this project), or set ACORN to where it is.'); process.exit(2); }
   let bare = 0;
   for (const { file, src, server } of sources) {
     const { code, edits, report } = wrap(src, acorn, { server });
