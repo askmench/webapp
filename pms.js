@@ -273,7 +273,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
         ...(p.adapter && p.adapter.signin ? { signs: true, returns: '/api/pms/oauth', back: p.adapter.back || undefined } : {}),
         // what can be chosen before a preview: every kind its adapter reads but the account itself, which is always brought in
         kinds: p.adapter ? offers(p.adapter).map(k => { const u = offered.find(x => x.born === k.born.toLowerCase()); return u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '', sends: mayChange(p.adapter, k.born), every: paceOf(p.adapter, k.born), calls: !!(p.adapter.one && p.adapter.one[k.born] && (p.adapter.hooks || p.adapter.poll)) } : null; }).filter(Boolean) : undefined, asks: p.asks.map(a => ({ handle: a.handle, name: a.name, cover: a.cover, about: a.about, secret: a.secret })) })),
-      connections: mine.map(c => ({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: accounts.get(c.id) || '', reads: !!(c.pms && c.pms.adapter), signs: !!(c.pms && c.pms.adapter && c.pms.adapter.signin) || undefined, signin: !!(c.pms && c.pms.adapter && c.pms.adapter.signin && !accounts.get(c.id)) || undefined, site: sited.get(c.site), here: c.site === site.id, company: called.get(c.company) || null, pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, run: brief(runs.get(c.id)), ...brought.get(c.id), ...(both.get(c.id) || {}) })) };
+      connections: mine.map(c => ({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: accounts.get(c.id) || '', reads: !!(c.pms && c.pms.adapter), perf: !!(c.pms && c.pms.adapter && typeof c.pms.adapter.performance === 'function') || undefined, signs: !!(c.pms && c.pms.adapter && c.pms.adapter.signin) || undefined, signin: !!(c.pms && c.pms.adapter && c.pms.adapter.signin && !accounts.get(c.id)) || undefined, site: sited.get(c.site), here: c.site === site.id, company: called.get(c.company) || null, pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, run: brief(runs.get(c.id)), ...brought.get(c.id), ...(both.get(c.id) || {}) })) };
   }
 
   /* ---------- the company a connection imports for ---------- */
@@ -1128,6 +1128,89 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     return { ok: true, connection: conn.handle, site: await siteSaid(conn.site, site), kind: { handle: u.handle, name: u.name || u.handle, cover: u.cover || '' }, ...got, sets: sets || undefined };
   }
 
+  /* ---------- how booked a pricing tool's listings are (Shervin, 9 December, 12:46 pm) ----------
+     "All the listings that have the tag Superhost Management and are actively being synced on PriceLabs, ordered by their
+     occupancy over the next 30 days, low to high, across both connections, with their status as their Mench users say."
+     Read from each of the member's pricing tool connections as it stands (pricelabs.js, performance): one request an
+     account, kept ten minutes, and never written on the ledger, since it changes every day. Each listing is met with the
+     listing a PMS connection of the same company brought in, the way an import meets it, and shown beside that user: what
+     the PMS calls it, whether the PMS has it active and listed, and the tags the PMS gave it. A tag matches when the pricing
+     tool or the PMS gave it, by its letters, whatever their case. A listing no PMS connection brought in is shown too, as
+     not on the ledger. Read by the member who made the connections, while the app is open to them. */
+  const occAsked = new Map(), occKept = new Map();            // reads afresh an hour by one member; by connection, its listings as last read: { at, list }
+  async function occupancy(site, me, query = {}) {
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const at = await ids();
+    if (!(await allowed(me, at))) throw new Refuse(Sx('SayThisAppIsOpenToAdministratorsForNow', "This app is open to administrators for now"));
+    const all = await pmss(at), conns = (await connectionsOf(me, at, all)).filter(c => c.pms && c.pms.adapter && typeof c.pms.adapter.performance === 'function');
+    if (!conns.length) throw new Say(Sx('SayNoneOfYourConnectionsIsToAPricingToolThatSay4iig', "None of your connections is to a pricing tool that says how booked its listings are"));
+    const E = await engine.ids();
+    if (!E.ready) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
+    const tag = oneLine(query.tag, 80), want = plain(tag), syncing = !['0', 'false', 'no'].includes(String(query.syncing ?? '').toLowerCase()), fresh = ['1', 'true', 'yes'].includes(String(query.fresh ?? '').toLowerCase());
+    if (fresh && !within(occAsked, me.id, 30)) throw new Say(Sx('SayThatIsALotOfAskingInOneHourTryAgainALittleLa92y6', "That is a lot of asking in one hour. Try again a little later"));
+    const read = [], perConn = [];
+    for (const conn of conns) {
+      const row = { handle: conn.handle, name: conn.name, cover: conn.cover, app: conn.pms.name, read: 0, met: 0, adjusted: false, at: null, error: '' };
+      perConn.push(row);
+      if (!conn.company) { row.error = NEEDS(); continue; }
+      // what its member said it may do with listings: one told to leave them alone (none) is not read for them here either
+      const perms = await permsOf(at, conn).catch(() => new Map()), said$ = perms.get('Listings');
+      if (perms.size && !(said$ && reading(said$.perm))) { row.error = Sx('SayItsListingsAreSetToNoneGiveItReadToSeeThemHe7plf', "Its listings are set to none: give it read to see them here"); continue; }
+      let got = occKept.get(conn.id);
+      if (!got || fresh || now() - got.at > 600000) {
+        try { const client = await clientOf({ id: conn.site }, me, at, conn); got = { at: now(), list: conn.pms.adapter.performance(await client.listings(true)) }; }
+        catch (e) { if (!(e instanceof PmsError) && !(e instanceof Say)) throw e; row.error = e.message + (e.said ? ': ' + e.said : ''); got = got && !fresh ? got : null; }
+        if (got) { if (occKept.size > 200) occKept.clear(); occKept.set(conn.id, got); }
+      }
+      if (!got) continue;
+      // each listing met with the one a PMS connection of the same company brought in, as an import meets it
+      const sources = await sourcesOf(at, all, conn), fit = await engine.fits(sources, 'Listings', got.list);
+      row.read = got.list.length; row.met = fit.matched; row.adjusted = got.list.some(r => r.adjusted); row.at = new Date(got.at).toISOString();
+      got.list.forEach((r, i) => read.push({ r, obj: fit.met[i] || 0, conn, sources: sources.map(s => s.id) }));
+    }
+    // what the PMS connections hold on those listings: what each is called, whether it is active and listed, and its tags
+    const objs = [...new Set(read.map(x => x.obj).filter(Boolean))], keepers = [...new Set(read.flatMap(x => x.sources))];
+    const handles = new Map(objs.length ? (await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [objs])).map(u => [N(u.id), u.handle]) : []);
+    const pmsTags = new Map(), tagChoice = E.choice.get('ListingTags');
+    if (objs.length && tagChoice && keepers.length) for (const r of await q(`SELECT DISTINCT l.user_out AS obj, u.name FROM mench.links l JOIN mench.users u ON u.id = l.user_in
+        WHERE l.user_out = ANY($1::bigint[]) AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND l.value IS NULL AND ${LIVE('l')}
+        AND EXISTS (SELECT 1 FROM mench.links t WHERE t.user_in = $4 AND t.user_out = l.user_in AND t.type = $3 AND ${LIVE('t')})`, [objs, keepers, INCLUDE, tagChoice])) {
+      const list = pmsTags.get(N(r.obj)) || []; if (r.name && !list.includes(r.name)) list.push(String(r.name)); pmsTags.set(N(r.obj), list);
+    }
+    const keys = ['Nickname', 'Title', 'Active', 'Listed'], fieldIds = keys.map(k => E.field.get(k)).filter(Boolean), said = new Map();
+    if (objs.length && keepers.length && fieldIds.length) {
+      const links = await q(`SELECT l.id, l.user_in AS field, l.user_out AS obj, l.creator, l.value FROM mench.links l WHERE l.user_out = ANY($1::bigint[]) AND l.user_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id DESC`, [objs, fieldIds, keepers, INCLUDE]);
+      const byObj = new Map(); for (const l of links) { const list = byObj.get(N(l.obj)) || []; list.push(l); byObj.set(N(l.obj), list); }
+      for (const [obj, list] of byObj) {
+        const opened = await engine.opens(keepers, obj, list), out = {};
+        for (const l of list) { const k = keys[fieldIds.indexOf(N(l.field))], v = opened.get(String(l.id)); if (k && v && out[k] === undefined) out[k] = v.value; }      // the newest of each
+        said.set(obj, out);
+      }
+    }
+    // every tag met, with how many listings have it, so a tag can be chosen; then the ones asked for, from the least booked up
+    const tagsSeen = new Map(), note = (name, from) => { const k = plain(name); if (!k) return; const t = tagsSeen.get(k) || { name, pricing: 0, pms: 0 }; t[from]++; tagsSeen.set(k, t); };
+    const rows = read.map(({ r, obj, conn }) => {
+      const s = said.get(obj) || {}, theirs = obj ? pmsTags.get(obj) || [] : [];
+      for (const t of r.tags) note(t, 'pricing'); for (const t of theirs) note(t, 'pms');
+      const by = want ? { pricing: r.tags.some(t => plain(t) === want), pms: theirs.some(t => plain(t) === want) } : null;
+      return { connection: conn.handle, app: conn.pms.name, listing: obj ? { handle: handles.get(obj) || '', title: s.Nickname || s.Title || '', active: s.Active || '', listed: s.Listed || '' } : null,
+        name: r.name, where: r.where, tags: r.tags, pmsTags: theirs, tagged: by ? (by.pricing && by.pms ? 'both' : by.pricing ? 'pricing' : by.pms ? 'pms' : '') : undefined,
+        syncing: r.syncing, hidden: r.hidden, adjusted: r.adjusted, occupancy: r.occupancy ?? null, market: r.market ?? null, occupancy7: r.occupancy7 ?? null, market7: r.market7 ?? null, mpi: r.mpi ?? null,
+        lastBooked: r.lastBooked || null, pickup7: r.pickup7 ?? null, pickup30: r.pickup30 ?? null, base: r.base ?? null, min: r.min ?? null, max: r.max ?? null, recommended: r.recommended ?? null, currency: r.currency || '',
+        pushedAt: r.pushedAt || null, refreshedAt: r.refreshedAt || null, group: r.group || '' };
+    });
+    const shown = rows.filter(x => (!want || x.tagged) && (!syncing || x.syncing))
+      .sort((a, b) => (a.occupancy === null) - (b.occupancy === null) || (a.occupancy ?? 0) - (b.occupancy ?? 0) || (a.market ?? 0) - (b.market ?? 0) || String(a.listing ? a.listing.title || a.name : a.name).localeCompare(String(b.listing ? b.listing.title || b.name : b.name)));
+    // the fields the page names its columns by, as the ledger names them
+    const named = await usersSaid(['BasePrice', 'MinPrice', 'MaxPrice', 'RecommendedBasePrice', 'PriceSync', 'PricesPushedAt', 'Active', 'Listed', 'Currency', 'PricingGroup'].map(k => E.field.get(k)).concat([tagChoice]));
+    const fields = {}; for (const k of ['BasePrice', 'MinPrice', 'MaxPrice', 'RecommendedBasePrice', 'PriceSync', 'PricesPushedAt', 'Active', 'Listed', 'Currency', 'PricingGroup']) { const u = named.get(E.field.get(k)); if (u) fields[k] = u; }
+    if (named.get(tagChoice)) fields.ListingTags = named.get(tagChoice);
+    // what the log keeps: counts, never a listing, a value or the tag asked for
+    log('[pms] member ' + me.id + ' read how booked ' + rows.length + ' listings are through ' + conns.length + ' pricing tool connections' + (fresh ? ', afresh' : '') + ': ' + shown.length + ' shown' + (want ? ', by a tag' : '') + (syncing ? ', syncing only' : ''));
+    return { ok: true, tag, syncing, connections: perConn, total: rows.length, shown: shown.length, rows: shown, fields,
+      tags: [...tagsSeen.values()].sort((a, b) => (b.pricing + b.pms) - (a.pricing + a.pms) || a.name.localeCompare(b.name)).slice(0, 300) };
+  }
+
   /* ---------- a pricing tool's settings: asked for when they are needed, changed once an administrator approves ---------- */
   // Shervin, 9 December: each night's price stays in the pricing tool. What it is steered by (a listing's base, minimum and
   // maximum price, and whether it sends prices to the PMS) is read when it is needed and changed from here.
@@ -1519,7 +1602,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     return out;
   }
 
-  return { Refuse, state, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readable, engine, signin, oauthBack };
+  return { Refuse, state, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readable, engine, signin, oauthBack };
 };
 module.exports.coverage = coverage;
 module.exports.LISTS = LISTS;

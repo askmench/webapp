@@ -149,5 +149,37 @@ const ONE = { id: '5f0a1b2c3d4e5f6a7b8c9d0e', pms: 'guesty', name: 'Sunset Villa
     assert.deepStrictEqual(pricelabs().settings.fields.map(f => [f.key, f.as, f.is]), [['BasePrice', 'base', 'price'], ['MinPrice', 'min', 'price'], ['MaxPrice', 'max', 'price'], ['PriceSync', 'push_enabled', 'flag']]);
   });
 
+  // Occupancy (Shervin, 9 December, 12:46 pm): read from the same list, never written
+  await test('how booked a listing is: its share of the next 30 nights beside its market, its tags, and whether it is syncing', async () => {
+    const [r] = pricelabs.performance([{ ...ONE, tags: ['Superhost Management', ' Downtown ', 'superhost management'], occupancy_next_30: '23 %', market_occupancy_next_30: '61 %', occupancy_next_7: '0 %', market_occupancy_next_7: '48%',
+      mpi_next_30: 0.38, last_booked_date: '2026-11-28', booking_pickup_unique_past_7: 0, booking_pickup_unique_past_30: '3', no_of_bedrooms: 2 }]);
+    assert.strictEqual(r.id, 'guesty 5f0a1b2c3d4e5f6a7b8c9d0e'); assert.deepStrictEqual(r.at, { pms: 'guesty', id: '5f0a1b2c3d4e5f6a7b8c9d0e' }); assert.strictEqual(r.name, 'Sunset Villa');
+    assert.deepStrictEqual(r.tags, ['Superhost Management', 'Downtown'], 'a tag given twice in other letters is one');
+    assert.strictEqual(r.syncing, true); assert.strictEqual(r.hidden, false); assert.strictEqual(r.adjusted, false);
+    assert.strictEqual(r.occupancy, 23); assert.strictEqual(r.market, 61); assert.strictEqual(r.occupancy7, 0); assert.strictEqual(r.market7, 48);
+    assert.strictEqual(r.mpi, 0.38); assert.strictEqual(r.lastBooked, '2026-11-28'); assert.strictEqual(r.pickup7, 0); assert.strictEqual(r.pickup30, 3); assert.strictEqual(r.bedrooms, 2);
+    assert.strictEqual(r.base, 180); assert.strictEqual(r.min, 120); assert.strictEqual(r.max, 400); assert.strictEqual(r.recommended, 195); assert.strictEqual(r.currency, 'CAD');
+    assert.strictEqual(r.pushedAt, '2026-12-08T08:31:25.000Z'); assert.strictEqual(r.group, 'Downtown');
+    assert.ok(!JSON.stringify(r).includes('not kept'), 'notes are not read');
+    assert.ok(!('tags' in pricelabs.listing(ONE).fields), 'and nothing of it is among what an import writes');
+  });
+  await test('an account that counts blocked nights out gives adjusted figures, and they are said to be', async () => {
+    const [r] = pricelabs.performance([{ ...ONE, occupancy_next_7: '10 %', adjusted_occupancy_next_7: '12 %', adjusted_occupancy_next_30: '35 %', market_adjusted_occupancy_next_30: '52 %', market_occupancy_next_7: '40 %', market_adjusted_occupancy_next_7: '45 %' }]);
+    assert.strictEqual(r.adjusted, true); assert.strictEqual(r.occupancy, 35); assert.strictEqual(r.market, 52);
+    assert.strictEqual(r.occupancy7, 12, 'the next seven nights the same way, so the two compare'); assert.strictEqual(r.market7, 45);
+  });
+  await test('what is not given stays empty; tags come as words, as { name } or joined by commas; fractions are percents', async () => {
+    const [a] = pricelabs.performance([{ id: 'x1', pms: 'guesty', push_enabled: 'false', isHidden: 'true', tags: 'Superhost Management, Lakeside' }]);
+    assert.strictEqual(a.occupancy, undefined); assert.strictEqual(a.market, undefined); assert.strictEqual(a.syncing, false); assert.strictEqual(a.hidden, true); assert.deepStrictEqual(a.tags, ['Superhost Management', 'Lakeside']);
+    const [b] = pricelabs.performance([{ id: 'x2', pms: 'guesty', tags: [{ name: 'Superhost Management' }, { tag: 'Pool' }, 7] }]);
+    assert.deepStrictEqual(b.tags, ['Superhost Management', 'Pool']);
+    const fr = pricelabs.performance([{ id: 'x3', pms: 'guesty', occupancy_next_30: 0.235, market_occupancy_next_30: 0.6 }, { id: 'x4', pms: 'guesty', occupancy_next_30: 1, market_occupancy_next_30: 0.5 }]);
+    assert.deepStrictEqual(fr.map(r => [r.occupancy, r.market]), [[23.5, 60], [100, 50]]);
+    const whole = pricelabs.performance([{ id: 'x5', pms: 'guesty', occupancy_next_30: 1, market_occupancy_next_30: 0 }]);
+    assert.deepStrictEqual([whole[0].occupancy, whole[0].market], [1, 0], 'whole numbers no higher than 1 are percents, not fractions');
+    assert.deepStrictEqual(pricelabs.performance([null, 'x', { pms: 'guesty' }]), [], 'a listing without an id is none');
+    assert.strictEqual(typeof pricelabs().performance, 'function', 'the adapter offers it, so Connectors shows Occupancy on its connections');
+  });
+
   console.log('pricelabs: ' + passed + ' tests passed' + (process.exitCode ? ', some failed' : ''));
 })();

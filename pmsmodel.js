@@ -338,7 +338,9 @@ const OWN = [
   ['PMSConversationDone', 'Conversation Done', 'far fa-circle-check', 'A conversation, an email thread or a review that a person has dealt with. Its first post references this user, and taking the reference away makes it pending again. Only a person sets it, in Messages: never an AI, and never anything that runs by itself.', 18],
   // Shervin, 9 December: a mailbox asks how far back to go when it is connected
   ['PMSHowFarBack', 'How Far Back', 'far fa-clock-rotate-left', 'How far back a mailbox was read from when it was connected, said by the member who connected it: the number of the link that places the connection here is that many days (1, 7 or 30).', 19],
-  ['PMSWebhook', 'Live Updates', 'far fa-bolt', 'The address a PMS calls the moment something changes there, so the change is read and written here at once. Kept on the connection, sealed, with the key its calls are signed with. Its member switches it on and off.', 17]
+  ['PMSWebhook', 'Live Updates', 'far fa-bolt', 'The address a PMS calls the moment something changes there, so the change is read and written here at once. Kept on the connection, sealed, with the key its calls are signed with. Its member switches it on and off.', 17],
+  // Shervin, 9 December, 12:46 pm: the listings of a tag that are syncing, from the least booked over the next 30 days, across every pricing tool connection
+  ['PMSOccupancy', 'Occupancy', 'far fa-chart-line', 'The listings your pricing tools price, read from them as they stand: how booked the next 30 days are beside their market, whether each is syncing, its tags and when it was last booked, from the least booked up, each beside the listing its PMS brought in. Read when it is opened, and never written on the ledger.', 20]
 ];
 
 // What a field said it was when the ledger was first given it, and what it says now (Shervin, 9 December: every rating of a

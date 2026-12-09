@@ -12,6 +12,8 @@
 //                  prices to the PMS, when it last did and when it last worked them out, and the group and subgroup
 //                  the listing is in. Not each night's price, not date overrides, not the seasonal and minimum-stay
 //                  rules, not market data: those stay in PriceLabs, to be asked for when they are needed
+//   What is asked  how booked each listing is over the next 30 days, beside its market, with its tags and whether it is
+//                  syncing (`performance`): read from the same list each time Occupancy is opened, and never written
 //   What is sent   a change of base, minimum or maximum price, or of the sync, for one listing: POST /v1/listings.
 //                  pms.js sends it only after an administrator has read the change and confirmed it, then reads the
 //                  listing again, so the ledger holds what PriceLabs holds and not what was asked for
@@ -62,6 +64,45 @@ function listing(l) {
 }
 // The PMS's name and the PMS's id, back from a record's id as the ledger keeps it.
 const whereOf = id => { const s = String(id ?? ''), i = s.indexOf(' '); return i < 0 ? null : { pms: s.slice(0, i) === '-' ? '' : s.slice(0, i), id: s.slice(i + 1) }; };
+
+/* ---------- how booked a listing is: read when it is asked for, never written (Shervin, 9 December, 12:46 pm) ----------
+   PriceLabs' list of listings carries, besides the key settings, its own reading of each listing: the share of the next
+   nights that are booked (`occupancy_next_30`), the same for its market (`market_occupancy_next_30`), its tags, whether it
+   is syncing, when it was last booked. These change every day, so they are not brought onto the ledger: Connectors reads
+   them from PriceLabs each time they are asked for (pms.js, occupancy) and shows them beside the listing a PMS brought in.
+   An account set to count blocked nights out gives the `adjusted_…` figures instead; the one it gives is said. */
+// A share of nights, in percent: "45 %", "45%", "45" and 45 are 45. A fraction (0.45) is turned to a percent by `performance`,
+// for an account whose every share reads that way.
+const share = v => { const s = typeof v === 'string' ? v.replace(/[%\s]/g, '') : v, n = typeof s === 'string' && s !== '' ? N(s) : s; return typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1000 ? n : undefined; };
+const number = v => { const s = typeof v === 'string' ? v.replace(/[%,\s]/g, '') : v, n = typeof s === 'string' && s !== '' ? N(s) : s; return typeof n === 'number' && Number.isFinite(n) ? n : undefined; };
+const day = v => { const t = text(v); if (!t) return undefined; if (/^\d{4}-\d\d-\d\d$/.test(t)) return t; const w = when(t); return w ? w.slice(0, 10) : undefined; };
+// Its tags, as PriceLabs keeps them: a list of words, a list of { name }, or words joined by commas.
+const tagsOf = v => { const seen = new Map();      // a tag given twice, in whatever letters, is one, as first given
+  for (const t of Array.isArray(v) ? v : typeof v === 'string' ? v.split(',') : []) { const s = String((typeof t === 'string' ? t : t && typeof t === 'object' ? first(t.name, t.tag, t.label, t.title) : '') ?? '').replace(/\s+/g, ' ').trim().slice(0, 80); if (s && !seen.has(s.toLowerCase())) seen.set(s.toLowerCase(), s); }
+  return [...seen.values()].slice(0, 40); };
+// One listing's reading. `at` and `name` as `listing` gives them, so it is met with the listing a PMS brought in the same way.
+function reading(l) {
+  const base = listing(l);
+  if (!base) return null;
+  // the plain figures where the account gives them, else the adjusted ones; its market's of the same sort, so the two compare
+  const plainOne = share(l.occupancy_next_30) !== undefined, adj = !plainOne && share(l.adjusted_occupancy_next_30) !== undefined;
+  const pick = (p, a) => adj ? share(a) : share(p);
+  return { id: base.id, at: base.at, name: base.name, where: base.where, tags: tagsOf(l.tags), syncing: flag(l.push_enabled) === true, hidden: flag(l.isHidden) === true,
+    adjusted: adj, occupancy: pick(l.occupancy_next_30, l.adjusted_occupancy_next_30), market: adj ? share(first(l.market_adjusted_occupancy_next_30, l.market_occupancy_next_30)) : share(first(l.market_occupancy_next_30, l.market_adjusted_occupancy_next_30)),
+    occupancy7: pick(l.occupancy_next_7, l.adjusted_occupancy_next_7), market7: adj ? share(first(l.market_adjusted_occupancy_next_7, l.market_occupancy_next_7)) : share(first(l.market_occupancy_next_7, l.market_adjusted_occupancy_next_7)),
+    mpi: number(l.mpi_next_30), lastBooked: day(l.last_booked_date), pickup7: number(l.booking_pickup_unique_past_7), pickup30: number(l.booking_pickup_unique_past_30), bedrooms: number(l.no_of_bedrooms),
+    base: base.fields.BasePrice, min: base.fields.MinPrice, max: base.fields.MaxPrice, recommended: base.fields.RecommendedBasePrice, currency: base.fields.Currency,
+    pushedAt: base.fields.PricesPushedAt, refreshedAt: base.fields.PricesRefreshedAt, group: base.fields.PricingGroup };
+}
+// Every listing of an account, read. Where every share the account gives is a number no higher than 1 and some are not whole,
+// they are fractions, and are given as percents like the rest.
+function performance(all) {
+  const out = (Array.isArray(all) ? all : []).map(reading).filter(Boolean);
+  const keys = ['occupancy', 'market', 'occupancy7', 'market7'], raw = (Array.isArray(all) ? all : []).flatMap(l => l && typeof l === 'object' ? ['occupancy_next_30', 'adjusted_occupancy_next_30', 'market_occupancy_next_30', 'market_adjusted_occupancy_next_30'].map(k => l[k]) : []).filter(v => v !== undefined && v !== null && v !== '');
+  if (raw.length && raw.every(v => typeof v === 'number' && v <= 1) && raw.some(v => !Number.isInteger(v))) for (const r of out) for (const k of keys) if (r[k] !== undefined) r[k] = Math.round(r[k] * 1000) / 10;
+  for (const r of out) for (const k of keys) if (r[k] !== undefined) r[k] = Math.round(r[k] * 10) / 10;
+  return out;
+}
 
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 1000, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) => {
   const lanes = new Map();                                   // one lane for each account, for as long as the server runs: its requests start `gap` apart
@@ -157,9 +198,10 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 1000, slee
       : f.MaxPrice !== undefined && f.BasePrice !== undefined && f.BasePrice > f.MaxPrice ? Sx('SayTheBasePriceIsAboveTheMaximumPrice', "The base price is above the maximum price") : ''
   };
 
-  return { born: 'PriceLabs', who: 'PriceLabs', asks, looksRight, issue, keyed: true, adopts: true, open, account, kinds, settings, pace: { Listings: 60 },      /* read whole every hour: two requests (pms.js, in step by itself) */
+  return { born: 'PriceLabs', who: 'PriceLabs', asks, looksRight, issue, keyed: true, adopts: true, open, account, kinds, settings, performance, pace: { Listings: 60 },      /* read whole every hour: two requests (pms.js, in step by itself) */
     get where() { return Sx('SayInPriceLabsAccountSettingsThenAPIDetailsSwit9611', "In PriceLabs: Account Settings, then API Details. Switch the API on there and copy the key. Import the PMS first: PriceLabs is read onto the listings the PMS brought in, and makes none of its own."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.listing = listing;
 module.exports.whereOf = whereOf;
 module.exports.plain = plain;
+module.exports.performance = performance;

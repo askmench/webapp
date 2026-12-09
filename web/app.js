@@ -4702,7 +4702,7 @@
       // back from signing in at an app's maker: what came of it is said once, and that connection's details stand open
       if (new URLSearchParams(location.search).has('signed')) history.replaceState(null, '', location.pathname);
       if (r.came && r.came.at !== pmsCame) { pmsCame = r.came.at; if (r.came.connection) pmsWide.add(String(r.came.connection).toLowerCase()); const say = r.came.say; if (say) setTimeout(() => toast(say), 50); }
-      ready = () => { for (const c of r.connections) if (c.run && c.run.how !== 'sync') pmsReport(c.handle); };
+      ready = () => { for (const c of r.connections) if (c.run && c.run.how !== 'sync') pmsReport(c.handle); const oq = new URLSearchParams(location.search), d = $('dlg'); if (oq.has('occupancy') && !pmsOccAuto && r.connections.some(c => c.perf) && !(d && d.open)) { pmsOccAuto = true; pmsOccOpen({ tag: oq.get('occupancy') || '', syncing: oq.get('syncing') !== '0' }); } };
       // One dropdown for each group of apps (Shervin, 9 December): the group as the ledger names it, and behind it its apps in
       // the ledger's order. Choosing one opens its connection; the dropdown is there again for the next, the same app or another
       const groups = r.groups && r.groups.length ? r.groups : [{ handle: 'PMSApps', name: W('PMSApps'), cover: (word('PMSApps') || {}).cover || '', about: '', apps: r.pmss.map(p => p.handle) }];
@@ -5059,7 +5059,7 @@
       + pmsPermPick(k, k.perm, 'data-pmsperm="' + esc(k.handle) + '"') + '</div>').join('') + '</div>';
   const pmsCard = (c, r, shared = false) => {
     const h = esc(c.handle), key = c.handle.toLowerCase(), open = pmsWide.has(key), loops = shared ? [] : ((r && r.loops) || {})[c.handle] || [];
-    const acts = shared ? '' : '<button type="button" class="pmsib danger" data-pmsremove="' + h + '" data-name="' + esc(c.name) + '"' + pmsTip(esc(W('PMSRemove'))) + '>' + coverIcon('far fa-trash', 'times') + '</button>';
+    const acts = shared ? '' : (c.perf ? '<button type="button" class="pmsib" data-pmsocc="' + h + '"' + pmsTip(esc(W('PMSOccupancy'))) + '>' + pic('PMSOccupancy', 'chart-bar') + '</button>' : '') + '<button type="button" class="pmsib danger" data-pmsremove="' + h + '" data-name="' + esc(c.name) + '"' + pmsTip(esc(W('PMSRemove'))) + '>' + coverIcon('far fa-trash', 'times') + '</button>';
     const meta = '<p class="pmsm"><a href="/@' + h + '" data-glance="@' + h + '">@' + h + '</a>' + (c.pms ? ' · ' + esc(c.pms.name) : '') + (c.account ? ' · ' + esc(c.account) : '') + ' ' + Hx('SayConnected7q58', "· connected {}", pmsAgo(c.since)) + '</p>';
     const details = shared
       // what a company this member belongs to brought in through another member's connection: read here, nothing else
@@ -5301,6 +5301,57 @@
       const text = SITE.name + ', ' + W('TestCases') + ', ' + new Date(tcKept.at).toISOString() + ': ' + tcKept.failed + ' of ' + tcKept.total + ' do not pass\n' + lines.join('\n');
       try { await navigator.clipboard.writeText(text); toast('Copied'); } catch (err) { toast('Copying is not allowed here'); }
     }
+  });
+  // Occupancy (Shervin, 9 December, 12:46 pm): the listings the member's pricing tools price, read from them as they stand,
+  // from the least booked over the next 30 days. A tag narrows them (the pricing tool's or the PMS's), and so does Syncing
+  // Only. Each is shown beside its user on the ledger, with what the PMS and the pricing tool say of it. Nothing is written.
+  let pmsOcc = { tag: '', syncing: true }, pmsOccAuto = false;      // what the window was last asked; whether /connectors?occupancy=… has opened it once on this visit
+  const pmsPct = v => v === null || v === undefined ? '—' : (Math.round(v * 10) / 10) + '%';
+  const pmsMoney = v => v === null || v === undefined ? '' : Number(v).toLocaleString();
+  const pmsDay = d => d ? new Date(d.length === 10 ? d + 'T12:00:00Z' : d).toLocaleDateString([], { dateStyle: 'medium' }) : '';
+  function pmsOccRow(x, i, r) {
+    const f = k => (r.fields[k] || {}).name || k, yes = v => v === 'Yes' ? icon('check') : v === 'No' ? icon('xmark') : '';
+    const occ = '<span class="pmsoccn' + (x.occupancy !== null && x.market !== null && x.occupancy < x.market ? ' low' : '') + '">' + esc(pmsPct(x.occupancy)) + '</span>'
+      + '<small>' + Hx('SayMarket9ovb', "market {}", esc(pmsPct(x.market))) + (x.mpi !== null ? ' ' + Hx('SayMPI0lgf', "· MPI {}", (esc(String(x.mpi)))) : '') + ' · ' + Hx('SayNext7Days807a', "next 7 days {}", esc(pmsPct(x.occupancy7))) + (x.adjusted ? ' · ' + Hx('SayAdjusted1fn7', "adjusted") : '') + '</small>';
+    const who = x.listing ? '<a href="/@' + esc(x.listing.handle) + '" data-glance="@' + esc(x.listing.handle) + '"><b>' + esc(x.listing.title || x.name || '@' + x.listing.handle) + '</b></a> <small>@' + esc(x.listing.handle) + '</small>'
+      : '<b>' + esc(x.name || '—') + '</b> <small class="bad">' + Hx('SayNotOnTheLedgerNoPMSConnectionOfItsCompanyBro1sve', "not on the ledger: no PMS connection of its company brought it in") + '</small>';
+    const pms = x.listing && (x.listing.active || x.listing.listed) ? '<span>' + esc((r.fields.Active || {}).name || '') + ' ' + (yes(x.listing.active) || esc(x.listing.active || '—')) + ' · ' + esc((r.fields.Listed || {}).name || '') + ' ' + (yes(x.listing.listed) || esc(x.listing.listed || '—')) + '</span>' : '';
+    const tool = '<span>' + esc(x.app) + ': ' + (x.syncing ? Hx('SaySyncing0wlz', "syncing") : '<b class="bad">' + Hx('SayNotSyncing9s7d', "not syncing") + '</b>') + (x.hidden ? ' · ' + Hx('SayHidden3ijj', "hidden") : '') + (x.pushedAt ? ' · ' + Hx('SayPricesSent113k', "prices sent {}", esc(pmsAgo(x.pushedAt))) : '') + '</span>';
+    const prices = x.base !== null || x.min !== null || x.max !== null ? '<span>' + [[f('BasePrice'), x.base], [f('MinPrice'), x.min], [f('MaxPrice'), x.max], [f('RecommendedBasePrice'), x.recommended]].filter(p => p[1] !== null).map(p => esc(p[0]) + ' ' + esc(pmsMoney(p[1]))).join(' · ') + (x.currency ? ' ' + esc(x.currency) : '') + '</span>' : '';
+    const booked = '<span>' + (x.lastBooked ? Hx('SayLastBooked13e2', "Last booked {}", esc(pmsDay(x.lastBooked))) : Hx('SayNoLastBookingGiven', "No last booking given")) + (x.pickup7 !== null ? ' · ' + Hx('SayBookedInTheLast7Days717h', "{} booked in the last 7 days", n(x.pickup7)) : '') + (x.pickup30 !== null ? ' · ' + Hx('SayInTheLast304uom', "{} in the last 30", n(x.pickup30)) : '') + '</span>';
+    const tags = [...x.tags.map(t => ({ t, from: x.app })), ...x.pmsTags.filter(t => !x.tags.some(u => u.toLowerCase() === t.toLowerCase())).map(t => ({ t, from: 'PMS' }))];
+    return '<li class="pmsocc"><span class="pmsocci">' + (i + 1) + '</span><div class="pmsoccm">' + occ + '</div><div class="pmsoccb"><div>' + who + (x.listing && x.name && x.name !== x.listing.title ? ' <small>' + Hx('SayCallsIt9yv3', "{} calls it {}", esc(x.app), esc(x.name)) + '</small>' : '') + '</div>'
+      + '<div class="pmsocct">' + [pms, tool, prices, booked].filter(Boolean).join('') + '</div>'
+      + (tags.length ? '<div class="pmschips">' + tags.map(t => '<button type="button" class="pmschip" data-pmsocctag="' + esc(t.t) + '" title="' + esc(t.from) + '">' + icon('tag') + esc(t.t) + '</button>').join('') + '</div>' : '') + '</div></li>';
+  }
+  async function pmsOccOpen(want, fresh) {
+    pmsOcc = { tag: String(want.tag || '').trim(), syncing: want.syncing !== false };
+    const r = await ask('/api/pms/occupancy?tag=' + encodeURIComponent(pmsOcc.tag) + '&syncing=' + (pmsOcc.syncing ? '1' : '0') + (fresh ? '&fresh=1' : ''));
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayHowBookedTheListingsAreCouldNotBeRead', "How booked the listings are could not be read"));
+    const conns = r.connections.map(c => '<li>' + coverIcon(c.cover, 'link') + ' <a href="/@' + esc(c.handle) + '">@' + esc(c.handle) + '</a>: '
+      + (c.error ? '<span class="bad">' + esc(c.error) + '</span>' : Hx('SayReadFromOfThemOnTheLedgerRead5jlp', "{} read from {}, {} of them on the ledger, read {}", n(c.read), esc(c.app), n(c.met), esc(pmsAgo(c.at))) + (c.adjusted ? ' · ' + Hx('SayItsAccountGivesAdjustedOccupancyWhichCountsB78cw', "its account gives adjusted occupancy, which counts blocked nights out") : '')) + '</li>').join('');
+    const tagList = '<datalist id="pmsocctags">' + r.tags.map(t => '<option value="' + esc(t.name) + '">').join('') + '</datalist>';
+    const none = pmsOcc.tag && !r.shown ? '<p class="hint">' + Hx('SayNoListingHasTheTagTheTagsTheyHave7519', "No listing has the tag {}{}. The tags they have:", '<b>' + esc(pmsOcc.tag) + '</b>', pmsOcc.syncing ? ' ' + Hx('SayAndIsSyncing55vh', "and is syncing") : '') + '</p><div class="pmschips">'
+      + r.tags.slice(0, 60).map(t => '<button type="button" class="pmschip" data-pmsocctag="' + esc(t.name) + '">' + icon('tag') + esc(t.name) + ' <small>' + n(t.pricing + t.pms) + '</small></button>').join('') + '</div>' : '';
+    dialog(W('PMSOccupancy'), pic('PMSOccupancy', 'chart-bar'), '<p class="hint">' + esc((word('PMSOccupancy') || {}).about || '') + '</p>'
+      + '<div class="pmsoccq"><input class="field" type="search" name="tag" list="pmsocctags" value="' + esc(pmsOcc.tag) + '" placeholder="' + Hx('SayAnyTag', "Any tag") + '" aria-label="' + esc((r.fields.ListingTags || {}).name || Tx('SayTag', "Tag")) + '" autocomplete="off">' + tagList
+      + '<label class="pmsoccs"><input type="checkbox" name="syncing"' + (pmsOcc.syncing ? ' checked' : '') + '> ' + Hx('SaySyncingOnly', "Syncing only") + '</label><button type="submit" class="btn small">' + Hx('SayShow', "Show") + '</button>'
+      + '<button type="button" class="btn small line" data-pmsoccfresh title="' + Hx('SayAskEachPricingToolAgainNow', "Ask each pricing tool again now") + '">' + icon('redo') + '</button></div>'
+      + '<ul class="pmsoccc">' + conns + '</ul>'
+      + '<p class="pmsoccsum">' + Hx('SayOfListingsFromTheLeastBookedOverTheNext30Day7l3e', "{} of {} listings{}{}, from the least booked over the next 30 days.", '<b>' + n(r.shown) + '</b>', n(r.total), pmsOcc.tag ? ' ' + Hx('SayTagged1wrd', "tagged {}", '<b>' + esc(pmsOcc.tag) + '</b>') : '', pmsOcc.syncing ? ' ' + Hx('SayThatAreSyncing9i9v', "that are syncing") : '') + '</p>'
+      + (none || (r.rows.length ? '<ol class="pmsoccl">' + r.rows.map((x, i) => pmsOccRow(x, i, r)).join('') + '</ol>' : ''))
+      + '<p class="hint">' + icon('lock') + ' ' + Hx('SayReadFromThePricingToolsJustNowOrInTheLastTen0ipn', "Read from the pricing tools just now or in the last ten minutes, and written nowhere. A listing's name and status open here for you from the connection that brought it in.") + '</p>' + dlgEnd(''), { pmsoccform: '1' });
+  }
+  document.addEventListener('submit', e => {
+    const f = e.target; if (!f.matches('form[data-pmsoccform]')) return;
+    e.preventDefault();
+    pmsOccOpen({ tag: f.elements.tag.value, syncing: f.elements.syncing.checked });
+  });
+  document.addEventListener('click', e => {
+    const open = e.target.closest('[data-pmsocc]'), tag = e.target.closest('[data-pmsocctag]'), fresh = e.target.closest('[data-pmsoccfresh]');
+    if (open) { if (open.disabled) return; open.disabled = true; pmsOccOpen(pmsOcc).finally(() => { open.disabled = false; }); return; }
+    if (tag) { e.preventDefault(); return pmsOccOpen({ tag: tag.dataset.pmsocctag, syncing: pmsOcc.syncing }); }
+    if (fresh) { e.preventDefault(); const f = fresh.closest('form'); fresh.disabled = true; return pmsOccOpen({ tag: f ? f.elements.tag.value : pmsOcc.tag, syncing: f ? f.elements.syncing.checked : pmsOcc.syncing }, true); }
   });
   // A pricing tool's settings for one listing (Shervin, 9 December): asked for when the window opens, and changed in two
   // steps. The first shows what the tool holds right now; the second shows the change, old beside new, and only there, by
