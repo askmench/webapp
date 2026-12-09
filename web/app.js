@@ -1469,8 +1469,10 @@
   const EXTRA = { post: ['reportPost', 'massEditor'], postLink: ['reportPost'], postUser: ['reportPost'], user: ['subscribe', 'mute', 'block', 'reportUser', 'sortFollowers', 'massEditor'], userLink: ['reportUser'] };      // not in the ledger's dropdown lists; each is a type of link the ledger has
   const EXTRA_WORD = { reportPost: 'ReportPost', reportUser: 'ReportUser', subscribe: 'Subscribe', mute: 'Mute', block: 'Block' };
   const SAYS = { sortFollowers: 'Sort followers', massEditor: 'Mass editor' };      // entries of the code's own, with no user on the ledger
-  const LACKS = { copyHandle: 'copy', copyHashtag: 'copy', sortFollowers: 'list-ul', massEditor: 'check', reportPost: 'eye', reportUser: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', duplicate: 'plus', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times', history: 'redo' };      // the picture to fall back on
+  const LACKS = { inviteLink: 'user', downloadData: 'chevron-down', copyHandle: 'copy', copyHashtag: 'copy', sortFollowers: 'list-ul', massEditor: 'check', reportPost: 'eye', reportUser: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', duplicate: 'plus', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times', history: 'redo' };      // the picture to fall back on
   const mayDo = (does, c) => does === 'copyHandle' ? !!c.user : does === 'copyHashtag' ? !!c.post : !!ME && (
+    does === 'inviteLink' || does === 'downloadData' ? !!c.user && !!c.own && !!c.page :      // on a member's own profile: their invite link, and their data
+
     does === 'sortFollowers' ? !!c.user && !!c.sortable                            // the server says so on the profile: 2 to 34 follow it, and this member may
     : does === 'massEditor' ? !!ME.admin && (!!c.user || !!c.post) && !!c.page        // on the page of a user or a post, whose lists can then be picked from
     : 
@@ -1559,6 +1561,13 @@
   async function act(does, c) {
     if (does === 'copyHandle') return copyText('@' + String(c.user).replace(/^@/, ''));
     if (does === 'copyHashtag') return copyText('#' + String(c.post).replace(/^#/, ''));
+    if (does === 'inviteLink') return copyText(location.origin + urlOf('login') + '?invite=' + encodeURIComponent(ME.handle));
+    if (does === 'downloadData') {
+      const d = dialog(W('DownloadMyData') || 'Download my data', pic('DownloadMyData', 'chevron-down'), '<p class="dim">' + esc((word('DownloadMyData') || {}).about || '') + '</p>'
+        + '<div class="dlrow"><a class="btn" href="/api/export.json" download>Everything, as JSON</a><a class="btn line" href="/api/export.md" download>My posts, as Markdown</a></div>'
+        + '<p class="dim small">Private posts are opened for you in the file, so keep it somewhere safe.</p>' + dlgEnd(''));
+      return d;
+    }
     if (does === 'editPost') return composer({ edit: c.post });
     if (does === 'duplicate' && c.post) {                    // the post as it was written, in the window a new post is written in: nothing is saved until it is published
       const s = await get('/api/source/' + encodeURIComponent(c.post)).catch(() => null);
@@ -4321,6 +4330,8 @@
       return aboutHtml(a);
     },
     async login() {
+      // an invite link (Shervin, 8 December): ?invite=handle is kept through the sign-up, so whoever joins is linked to who invited them
+      { const inv = new URLSearchParams(location.search).get('invite') || ''; if (/^[A-Za-z0-9]{1,55}$/.test(inv)) { try { sessionStorage.setItem('mench.invite', inv); } catch (e) { /* kept in the address only */ } } }
       // said here and nowhere else, and not on Mench's own site, which has no need to say what it runs on
       const powered = SITE.home ? '' : '<p class="powered">Powered by <a href="https://mench.com" target="_blank" rel="noopener">mench.com</a> · <a href="https://github.com/askmench/webapp" target="_blank" rel="noopener">open source</a></p>';
       document.title = W('login') + ' | ' + SITE.name;
@@ -4332,6 +4343,7 @@
       // On its own, with no menu around it (Shervin, 8 December): one box, one button, and the next step where the eye is.
       ready = () => { const c = $('contact'); if (c && !c.value) c.focus(); };
       return '<div class="lonely"><form class="signin solo" data-signin novalidate>' + avatar({ cover: SITE.logo, name: SITE.name }, 'l') + '<h1>' + esc(SITE.name) + '</h1>' + why
+        + (inviteNow() ? '<p class="invby" role="status">' + icon('user') + '<span><b>@' + esc(inviteNow()) + '</b> invited you. Join, and you follow each other from the start.</span></p>' : '')
         + '<div data-step1><label for="contact">' + esc(W('EmailAddress')) + ' or ' + esc(W('Phone')) + '</label>'
         + '<input class="field big" id="contact" name="contact" autocomplete="username" inputmode="email" placeholder="you@example.com or +1 604 555 0100" required autofocus>'
         + '<button class="btn big" name="by" value="auto" data-send>Send me a code</button>'
@@ -4967,6 +4979,7 @@
   // the server) goes on to it; everyone else lands on their profile. Only this site's own pass address is followed.
   // A page of this site is followed too: the one a reader opened before being asked to sign in. Only an address on this
   // site, never the sign-in or sign-out page itself.
+  const inviteNow = () => { let v = ''; try { v = sessionStorage.getItem('mench.invite') || ''; } catch (e) { v = ''; } v = v || new URLSearchParams(location.search).get('invite') || ''; return /^[A-Za-z0-9]{1,55}$/.test(v) ? v : ''; };
   const passing = next => next.startsWith(urlOf('pass') + '?');
   const onward = () => {
     const next = new URLSearchParams(location.search).get('next') || '';
@@ -4991,7 +5004,8 @@
     if (btn.disabled) return;
     msg.textContent = ''; btn.disabled = true;
     try {
-      const r = await post('/api/signup', { ticket: f.dataset.ticket, name: f.name.value, handle: f.handle.value, bio: f.bio.value });
+      const r = await post('/api/signup', { ticket: f.dataset.ticket, name: f.name.value, handle: f.handle.value, bio: f.bio.value, invite: inviteNow() || undefined });
+      if (r.ok) { try { sessionStorage.removeItem('mench.invite'); } catch (e) { /* nothing kept */ } }
       if (!r.ok) { msg.textContent = r.error || 'That did not go through'; btn.disabled = false; return; }
       ME = (await get('/api/me')).user; arrived();
     } catch (err) { msg.textContent = 'That did not go through. Try again in a moment.'; btn.disabled = false; }

@@ -2073,3 +2073,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .post.sapp .sappic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--soft); font-size: 19px; }
 .post.sapp .sappic img { width: 40px; height: 40px; border-radius: 12px; object-fit: cover; }
 .post.sapp .sappsl { font-family: var(--mono); font-size: 13px; }
+
+/* Download my data: its two files */
+.dlrow { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 8px; }
+.invby { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 14.5px; }

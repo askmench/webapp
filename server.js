@@ -112,7 +112,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Reposted: 0, QuotePost: 0, Poll: 0, AddToThread: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, AddToThread: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -298,6 +298,93 @@ async function widthSave(site, me, body) {
     await client.query('COMMIT');
     return { ok: true, widths: now, chains: had.length + 1 };
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+}
+// New accounts (Shervin, 8 December): for its first three days an account posts, messages and names people less in an
+// hour than it may later, so a new account cannot be used to flood the site. Administrators are not held to it.
+const joinedAt = new Map(), freshLog = new Map(), FRESH_DAYS = 3;
+async function isFresh(me) {
+  if (!me || ADMINS.has(me.id)) return false;
+  let t = joinedAt.get(me.id);
+  if (t === undefined) { const [r] = await q(`SELECT extract(epoch FROM time) AS t FROM mench.chains WHERE id = $1`, [me.id]); t = r ? Number(r.t) * 1000 : 0; if (joinedAt.size > 5000) joinedAt.clear(); joinedAt.set(me.id, t); }
+  return Date.now() - t < FRESH_DAYS * 86400000;
+}
+function mayFresh(id, what, most, now = Date.now()) {
+  const k = id + ':' + what, log = (freshLog.get(k) || []).filter(t => now - t < 3600000);
+  if (log.length >= most) return false;
+  if (freshLog.size > 5000) freshLog.clear();
+  freshLog.set(k, [...log, now]);
+  return true;
+}
+const namesIn = text => new Set([...String(text || '').matchAll(/(?:^|[\s(\[{"'])[+\-!?:;.,|=_~^*]?@([A-Za-z0-9]{1,55})/g)].map(m => m[1].toLowerCase()));
+// The words a member muted (@MutedWords, a field of their profile): words, #hashtags and @handles, separated by commas.
+const mutedMemo = new Map();
+async function mutedOf(uid) {
+  if (!uid) return [];
+  const m = mutedMemo.get(uid); if (m && Date.now() - m.at < 15000) return m.list;
+  const f = await born.idOf(q, 'MutedWords').catch(() => 0);
+  const [r] = f ? await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC LIMIT 1`, [f, uid, [pub.INCLUDE, 41011]]) : [];
+  const v = r && !seal.isSealed(r.value) ? String(r.value || '') : '';
+  const list = [...new Set(v.split(/[,\n]+/).map(w => w.trim().toLowerCase()).filter(w => w.replace(/^[@#]/, '').length >= 2))].slice(0, 200);
+  if (mutedMemo.size > 2000) mutedMemo.clear();
+  mutedMemo.set(uid, { at: Date.now(), list });
+  return list;
+}
+// Whether a card holds one of them: a plain word anywhere in its title or text (whole words), a #hashtag it is or
+// references, an @handle that wrote it or that it names.
+function isMuted(card, list) {
+  if (!list.length) return false;
+  const text = (String(card.title || '') + '\n' + String(card.text || '')).toLowerCase(), by = String((card.author || {}).handle || '').toLowerCase(), tag = String(card.hashtag || '').toLowerCase();
+  return list.some(w => w[0] === '@' ? by === w.slice(1) || new RegExp('(^|[^a-z0-9])' + w + '(?![a-z0-9])').test(text)
+    : w[0] === '#' ? tag === w.slice(1) || new RegExp('(^|[^a-z0-9])' + w + '(?![a-z0-9])').test(text)
+    : new RegExp('(^|[^\\p{L}\\p{N}])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}])', 'u').test(text));
+}
+// A member's own data (Shervin, 8 December): everything they wrote and every link they made or that names them, written
+// out as it is read so that a long history does not have to be held in memory. JSON holds all of it; Markdown, the posts.
+const exported = new Map();
+async function exportData(res, site, me, kind) {
+  const now = Date.now(), log = (exported.get(me.id) || []).filter(t => now - t < 3600000);
+  if (log.length >= 6) { res.writeHead(429, { 'content-type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ error: 'That is a lot of downloads in one hour. Try again a little later' })); }
+  exported.set(me.id, [...log, now]);
+  const [u] = await q(`SELECT id, handle, name, cover, bio FROM mench.users WHERE id = $1`, [me.id]);
+  const stamp = new Date().toISOString().slice(0, 10), md = kind === 'md';
+  res.writeHead(200, { 'content-type': md ? 'text/markdown; charset=utf-8' : 'application/json; charset=utf-8', 'content-disposition': 'attachment; filename="' + site.name.replace(/[^A-Za-z0-9]+/g, '-').toLowerCase() + '-' + u.handle + '-' + stamp + (md ? '.md' : '.json') + '"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+  const contact = async field => { try { return [...new Set((await seal.readOf(q, await keys(), field, me.id)).map(field === EMAIL ? seal.email : seal.phone).filter(Boolean))]; } catch (e) { return []; } };
+  const profile = { id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', email: await contact(EMAIL), phone: await contact(PHONE) };
+  const J = v => JSON.stringify(v);
+  if (md) res.write('# ' + (profile.name || profile.handle) + ' (@' + profile.handle + ')\n\n' + (profile.bio ? profile.bio + '\n\n' : '') + 'Exported from ' + site.name + ' on ' + stamp + '.\n\n## Posts\n');
+  else res.write('{"exported":' + J(new Date().toISOString()) + ',"site":' + J(site.name) + ',"user":' + J(profile) + ',"posts":[');
+  let last = 0, first = true, posts = 0, links = 0;
+  for (;;) {
+    const rows = await q(`SELECT p.id, p.hashtag, p.body, (SELECT c.time FROM mench.chains c WHERE c.id = p.id) AS time FROM mench.posts p WHERE p.creator = $1 AND p.id > $2 ORDER BY p.id LIMIT 400`, [me.id, last]);
+    if (!rows.length) break;
+    last = rows[rows.length - 1].id;
+    const texts = []; for (const r of rows) texts.push(sealedBody(r.body) ? (await openSealed(me.id, 'post', r.body)) ?? '' : r.body || '');
+    const names = await lookup(texts);
+    rows.forEach((r, i) => {
+      const text = named(texts[i], names).replace(/^\n+/, ''), sealed = sealedBody(r.body);
+      if (md) res.write('\n### #' + r.hashtag + '\n\n' + new Date(r.time).toISOString().slice(0, 16).replace('T', ' ') + (sealed ? ' · private' : '') + '\n\n' + text + '\n\n---\n');
+      else { res.write((first ? '' : ',') + J({ id: Number(r.id), hashtag: r.hashtag, time: r.time, private: sealed || undefined, text })); first = false; }
+      posts++;
+    });
+  }
+  if (md) { res.end('\n' + posts + ' posts.\n'); return console.log('[export] member ' + me.id + ' downloaded ' + posts + ' posts as Markdown'); }
+  res.write('],"links":[');
+  const ids = (await q(`SELECT id FROM mench.links WHERE creator = $1 UNION SELECT id FROM mench.links WHERE user_in = $1 UNION SELECT id FROM mench.links WHERE user_out = $1`, [me.id])).map(r => String(r.id)).sort((a, b) => Number(a) - Number(b));
+  first = true;
+  for (let i = 0; i < ids.length; i += 2000) {
+    const rows = await q(`SELECT l.id, l.type, l.num, l.value, l.creator, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time, t.name AS type_name, w.handle AS by, ui.handle AS ui, uo.handle AS uo, pi.hashtag AS pi, po.hashtag AS po, pi.creator AS pi_by
+      FROM mench.links l LEFT JOIN mench.users t ON t.id = l.type LEFT JOIN mench.users w ON w.id = l.creator LEFT JOIN mench.users ui ON ui.id = l.user_in LEFT JOIN mench.users uo ON uo.id = l.user_out
+        LEFT JOIN mench.posts pi ON pi.id = l.post_in LEFT JOIN mench.posts po ON po.id = l.post_out WHERE l.id = ANY($1::bigint[]) ORDER BY l.id`, [ids.slice(i, i + 2000)]);
+    for (const r of rows) {
+      let value = NOISE.test(r.value || '') ? '' : String(r.value || '');
+      if (value && seal.isSealed(value)) value = Number(r.pi_by) === me.id ? (await openSealed(me.id, 'link', value).catch(() => null)) ?? '' : '';      // a sealed value is opened where it is on the member's own post; their email and phone are given above
+      res.write((first ? '' : ',') + J({ id: Number(r.id), time: r.time, type: r.type_name || String(r.type), by: r.by ? '@' + r.by : undefined, userUp: r.ui ? '@' + r.ui : undefined, userDown: r.uo ? '@' + r.uo : undefined,
+        postLeft: r.pi ? '#' + r.pi : undefined, postRight: r.po ? '#' + r.po : undefined, number: r.num === null ? undefined : Number(r.num), value: value || undefined }));
+      first = false; links++;
+    }
+  }
+  res.end(']}');
+  console.log('[export] member ' + me.id + ' downloaded ' + posts + ' posts and ' + links + ' links as JSON');
 }
 async function appearanceOf(uid) {
   const [r] = await q(`SELECT ${born.BORN('o')} AS b FROM mench.links l JOIN mench.users o ON o.id = l.user_in WHERE l.user_out = $1 AND l.type = ANY($2::bigint[]) AND l.post_in IS NULL AND l.post_out IS NULL
@@ -1148,7 +1235,7 @@ const api = {
 
     // the hashtags this member follows (Shervin, 8 December): a Follow link from the member at the post
     const tags = me ? (await q(`SELECT post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out IS NOT NULL AND user_out IS NULL AND post_in IS NULL`, [social.TYPE.follow, me.id])).map(r => N(r.post_out)) : [];
-    const fewerType = social.TYPE.fewer || 0;
+    const fewerType = social.TYPE.fewer || 0, mine0 = me ? me.id : 0;
 
     if (tab === 'trending') {
       const t = await trending(site, hiddenFrom);
@@ -1156,7 +1243,8 @@ const api = {
       const rows = ids.length ? await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($2) AND ${OPEN.replace('$L', '$1')}`, [LIMITS, ids]) : [];
       const byId = new Map(rows.map(r => [N(r.id), r])), cards = await present(ids.map(id => byId.get(id)).filter(Boolean));
       for (const c of cards) { const n = t.score.get(c.id); if (n) c.why = n.say; }
-      return out({ posts: cards, tags: at ? undefined : t.tags, more: at + PER < t.ids.length ? String(at + PER) : null });
+      const mutedT = await mutedOf(mine0);
+      return out({ posts: cards.filter(c => !isMuted(c, mutedT)), tags: at ? undefined : t.tags.filter(x => !mutedT.includes('#' + x.hashtag.toLowerCase())), more: at + PER < t.ids.length ? String(at + PER) : null });
     }
     if (tab === 'following') {
       if (!me) return out({ posts: [], more: null, signin: true });
@@ -1176,7 +1264,8 @@ const api = {
       const via = await tagsReferenced(cards.filter(c => !followed.has(c.author.id)).map(c => c.id), tags);
       const byIds = [...new Set(rows.map(r => r.reposted_by).filter(Boolean).map(Number))], who = new Map(byIds.length ? (await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1)`, [byIds])).map(u => [Number(u.id), u.handle]) : []);
       rows.slice(0, PER).forEach((r, i) => { const c = cards[i]; if (!c) return; if (r.reposted_by) c.why = '@' + (who.get(Number(r.reposted_by)) || '') + ' reposted'; else if (via.has(c.id)) c.why = 'References #' + via.get(c.id) + ', which you follow'; });
-      return out({ posts: cards, more: rows.length > PER ? String(rows[PER - 1].feed_at) : null });
+      const mutedF = await mutedOf(mine0);
+      return out({ posts: cards.filter(c => !isMuted(c, mutedF)), more: rows.length > PER ? String(rows[PER - 1].feed_at) : null });
     }
 
     // every post that may be shown, with what its score is made of. Reading them all takes a moment, so it is done
@@ -1264,7 +1353,8 @@ const api = {
     const byId = new Map(rows.map(r => [N(r.id), r])), cards = await present(ids.map(id => byId.get(id)).filter(Boolean));
     await whyOf(cards, whys, { me, site, follows, tags });
     if (me && fewerType) for (const c of cards) c.fewer = true;      // each carries Show fewer like this
-    return out({ posts: cards, more: at + PER < order.length ? String(at + PER) : null, seed, fewer: !!me && !!fewerType });
+    const mutedY = await mutedOf(mine0);
+    return out({ posts: cards.filter(c => !isMuted(c, mutedY)), more: at + PER < order.length ? String(at + PER) : null, seed, fewer: !!me && !!fewerType });
   },
   // The ledger in numbers, laid out as the ledger lays it out: @stats lists its parts (the nodes, the links, the voided),
   // each part lists what it holds, and every name, cover and description shown is that user's own. Recounted only when
@@ -2574,9 +2664,22 @@ async function signup(site, body, ip) {
     await add(id, pub.INCLUDE, { user_in: field, user_out: id, num: seal.blind(k, field, text), value: seal.seal(key, field, id, text) });
     await add(id, pub.INCLUDE, { user_in: ACTIVE, user_out: id });
     if (!(await run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [site.id, id, pub.INCLUDE])).length) await add(id, pub.INCLUDE, { user_in: site.id, user_out: id });
+    // an invitation (Shervin, 8 December): whoever joins through a member's invite link is linked to them as @Invited, and
+    // the two follow each other from the start. The inviter's follow is written as the inviter: sharing the link asked for it.
+    const inv = String(body.invite || '').trim().replace(/^@/, ''), invited = /^[A-Za-z0-9]{1,55}$/.test(inv) ? await born.idOf(q, 'Invited').catch(() => 0) : 0;
+    let invitedBy = '';
+    if (invited) {
+      const [host] = await run(`SELECT u.id, u.handle FROM mench.users u WHERE lower(u.handle) = lower($1) AND EXISTS (SELECT 1 FROM mench.links a WHERE a.user_in = ANY($2::bigint[]) AND a.user_out = u.id AND a.type = $3 AND a.post_in IS NULL AND a.post_out IS NULL)`, [inv, await members(), pub.INCLUDE]);
+      if (host) {
+        await add(id, invited, { user_in: Number(host.id), user_out: id });
+        await add(id, social.TYPE.follow, { user_in: Number(host.id), user_out: id, num: await social.nextNum(run, Number(host.id)) });
+        await add(Number(host.id), social.TYPE.follow, { user_in: id, user_out: Number(host.id), num: 0 });
+        invitedBy = host.handle;
+      }
+    }
     await client.query('COMMIT');
     beat.at = 0;
-    console.log('[sign-up] member ' + id + ' joined on site ' + site.id + ' by ' + (field === PHONE ? 'text' : 'email'));
+    console.log('[sign-up] member ' + id + ' joined on site ' + site.id + ' by ' + (field === PHONE ? 'text' : 'email') + (invitedBy ? ', invited by @' + invitedBy : ''));
     return { ok: true, handle, cookie: await sessionCookie(id) };
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
@@ -3109,6 +3212,11 @@ http.createServer(async (req, res) => {
               return json(res, 200, { ok: true, ...pv });
             }
             if (!mayPost(me.id)) return json(res, 429, { ok: false, error: 'That is a lot of posts in one hour. Try again a little later' });
+            if (!edit && await isFresh(me)) {                                        // a new account: fewer posts an hour, and fewer people named in each
+              const all = [body.text, ...(Array.isArray(body.thread) ? body.thread : [])].join('\n');
+              if (namesIn(all).size > 5) return json(res, 400, { ok: false, error: 'A new account names five users in a post at most, for its first ' + FRESH_DAYS + ' days' });
+              if (!mayFresh(me.id, 'post', 8)) return json(res, 429, { ok: false, error: 'A new account posts 8 times an hour at most, for its first ' + FRESH_DAYS + ' days. Try again a little later' });
+            }
             await social.guard(me, body.text);                                       // nobody replies to, or references, the posts of someone who blocked them
             const thread = Array.isArray(body.thread) ? body.thread.slice(0, 30).map(String) : undefined;
             const options = Array.isArray(body.options) ? body.options.slice(0, 12).map(String) : undefined;
@@ -3126,6 +3234,7 @@ http.createServer(async (req, res) => {
         if (url === '/api/messages') {                                               // a direct or group message: a sealed post limited to the members of its chat
           if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
           if (!mayMessage(me.id)) return json(res, 429, { ok: false, error: 'That is a lot of messages in one hour. Try again a little later' });
+          if (await isFresh(me) && !mayFresh(me.id, 'message', 12)) return json(res, 429, { ok: false, error: 'A new account sends 12 messages an hour at most, for its first ' + FRESH_DAYS + ' days. Try again a little later' });
           try {
             const done = await api.sendMessage(site, me, body);
             beat.at = 0;
@@ -3262,6 +3371,10 @@ http.createServer(async (req, res) => {
           if (r.cookie) res.setHeader('set-cookie', r.cookie);
           return json(res, 200, { ok: r.ok, error: r.error, fresh: r.fresh, ticket: r.ticket, suggest: r.suggest, handle: r.handle });
         } catch (e) { console.error('[sign-in] ' + quiet(e)); return json(res, 503, { ok: false, error: 'Sign-in is not available right now. Try again in a few minutes' }); }
+      }
+      if (url === '/api/export.json' || url === '/api/export.md') {                    // a member's own data, to keep
+        if (!me) return json(res, 401, { error: 'Sign in first' });
+        return exportData(res, site, me, url.endsWith('.md') ? 'md' : 'json');
       }
       if (url === '/api/me') return json(res, 200, { user: me ? { ...me, menu: await menuOf(me.id).catch(() => ({ hide: [], add: [] })), appearance: await appearanceOf(me.id).catch(() => ''), widths: await widthsOf(me.id).catch(() => ({})) } : me });
       if (url === '/api/legend') return json(res, 200, await legend());

@@ -291,6 +291,18 @@ const iconHandle = name => ICON_HANDLE[name] || 'Icon' + String(name).split(/[^a
 WANT.push({ handle: 'SecondMenuWidth', name: 'Second menu width', cover: 'far fa-left-right', by: 'Shervin',
   bio: 'How wide you keep the second menu of an app (the lists and workspaces of Tasks, the conversations of Messages). Drag its edge to change it; the width is kept here, one for each app, in pixels.',
   under: ['DynamicInputField'] });
+// Asked for by Shervin on 8 December, from the thirty ideas he checked: invitations, muted words, a member's own data.
+WANT.push(
+  { handle: 'Invited', name: 'Invited', cover: 'far fa-envelope-open-text', by: 'Shervin',
+    bio: 'Who invited whom: a link from the member who shared an invite link to the member who joined through it. The two follow each other from the start.',
+    under: [['Follows', 19]] },
+  { handle: 'InviteLink', name: 'Copy invite link', cover: 'far fa-user-plus', by: 'Shervin',
+    bio: 'Puts your personal invite link on your clipboard. Whoever joins through it follows you, and you follow them back.', under: [12887] },
+  { handle: 'DownloadMyData', name: 'Download my data', cover: 'far fa-download', by: 'Shervin',
+    bio: 'Everything you wrote and every link you made or that names you, as one JSON file, and your posts as one Markdown document.', under: [12887] },
+  { handle: 'MutedWords', name: 'Muted words', cover: 'far fa-volume-xmark', by: 'Shervin',
+    bio: 'Words, #hashtags and @handles you do not want in your feeds, separated by commas. Posts that hold one are left out of For You, Following and Trending. Nobody is blocked, and only you see this list.',
+    under: ['UniversalDynamicInputs', 'DynamicInputField', 4255] });
 WANT.push({ handle: 'CopyHandle', name: 'Copy handle', cover: 'far fa-at', by: 'Shervin', bio: 'Puts the handle of this user, with its @, on your clipboard, to paste anywhere.', under: [12887, 14956] },
   { handle: 'CopyHashtag', name: 'Copy hashtag', cover: 'far fa-hashtag', by: 'Shervin', bio: 'Puts the hashtag of this post, with its #, on your clipboard, to paste anywhere.', under: [11047, 14955, 28787] });
 WANT.push({ handle: 'DuplicateCopy', name: 'Duplicate', cover: 'far fa-copy', by: 'Shervin', bio: 'Opens a copy of a user or a post in a window, to change before it is saved as a new one.', under: [12887, 11047] });
