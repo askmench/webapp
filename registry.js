@@ -278,6 +278,90 @@ WANT.push({ handle: 'Interface', name: 'Interface', cover: 'far fa-icons', by: '
   bio: 'What the site shows that is not a post or a user of its own: every icon it draws is a user listed here. Change a cover here and the icon changes on every page.', under: ['Legend'] },
   ...ICONS.map(([name, called], i) => ({ handle: iconHandle(name), name: called, cover: 'far fa-' + name, by: 'Shervin', bio: 'An icon of the site: its cover is the picture drawn.', under: [['Interface', i + 1]] })));
 
+// PMS Importer (Shervin, 8 December 2026): a member connects the property management systems they use, and what those hold
+// is brought onto the ledger. Everything the app shows is a user written here, each with a description of what it is and
+// a cover, all as @Shervin, who asked for it. The lists first, since their entries are placed under them:
+//   @PMSApps          the PMSs, in order. @Guesty was on the ledger already and is placed under it, first
+//   @PMSConnections   every connection a member made: a connection is a user, and what it imports is written as that user
+//   @PMSCredentials   the fields a PMS asks for. A PMS lists the ones it needs (under itself), and what is typed is sealed
+//   @PMSObjects       the kinds of things a PMS holds, in the order a preview reads them
+// A PMS this code can speak to is found by the handle it was born with (guesty.js for @Guesty).
+const PMS_LIST = [                                           // [handle, name, cover, what it is]
+  ['Hostaway', 'Hostaway', '🏡', 'Vacation rental software and channel manager for professional short-term rental managers.'],
+  ['Hospitable', 'Hospitable', '🏡', 'Short-term rental software for hosts and property managers: guest messaging, calendars and channels in one place.'],
+  ['OwnerRez', 'OwnerRez', '🏡', 'Vacation rental management with channel management, direct booking sites and owner accounting.'],
+  ['Lodgify', 'Lodgify', '🏡', 'Vacation rental software with a website builder, a booking engine and a channel manager.'],
+  ['Hostfully', 'Hostfully', '🏡', 'A property management platform for vacation rentals, known for its digital guidebooks.'],
+  ['Smoobu', 'Smoobu', '🏡', 'A channel manager and property management system for vacation rental hosts.'],
+  ['StreamlineVRS', 'Streamline', '🏡', 'Vacation rental software for property management companies.'],
+  ['Escapia', 'Escapia', '🏡', 'Vacation rental management software for property managers.'],
+  ['TrackPMS', 'Track', '🏡', 'Hospitality and vacation rental management software for property management companies.'],
+  ['LiveRez', 'LiveRez', '🏡', 'Vacation rental management software for professional managers.'],
+  ['Barefoot', 'Barefoot', '🏡', 'Vacation rental management software with owner and trust accounting.'],
+  ['Avantio', 'Avantio', '🏡', 'Vacation rental software and channel manager for property managers.'],
+  ['RentalsUnited', 'Rentals United', '🔀', 'A channel manager that distributes vacation rentals to booking sites.'],
+  ['Beds24', 'Beds24', '🔀', 'A channel manager and booking system for rentals and small hotels.'],
+  ['Hostify', 'Hostify', '🏡', 'A short-term rental property management system and channel manager.'],
+  ['Uplisting', 'Uplisting', '🏡', 'Short-term rental management software: channels, guest messaging and payments.'],
+  ['iGMS', 'iGMS', '🏡', 'Vacation rental software for hosts and managers: channels, messaging and cleaning tasks.'],
+  ['Tokeet', 'Tokeet', '🏡', 'Vacation rental management software with channel management and automation.'],
+  ['Cloudbeds', 'Cloudbeds', '🏨', 'A hospitality platform for hotels, hostels and inns: property management, channels and a booking engine.'],
+  ['Mews', 'Mews', '🏨', 'A cloud property management system for hotels.'],
+  ['OperaCloud', 'Opera Cloud', '🏨', 'Oracle\'s property management system for hotels.'],
+  ['eviivo', 'eviivo', '🏨', 'Booking and property management software for bed and breakfasts, small hotels and rentals.'],
+  ['ResNexus', 'ResNexus', '🏨', 'Reservation and property management software for inns, campgrounds and rentals.'],
+  ['Zeevou', 'Zeevou', '🏡', 'A property management system and channel manager for short-term and serviced rentals.']];
+const PMS_KINDS = [                                          // what a PMS holds, in the order a preview reads it: [handle, name, cover, what it is]
+  ['PMSAccount', 'PMS Account', '🏢', 'The account a PMS connection signs in to: its name, its time zone and its currency.'],
+  ['Listings', 'Listings', '🏠', 'The properties a PMS holds: single units, multi-unit properties and their sub-units.'],
+  ['ListingCustomFields', 'Listing Custom Fields', '🧩', 'The fields an operator added to their listings in the PMS, such as a door code or a parking stall.'],
+  ['ListingTags', 'Listing Tags', '🏷️', 'The tags that group listings in a PMS. The same tag in two connections is one tag.'],
+  ['Amenities', 'Amenities', '🛁', 'What a listing offers its guests, from the PMS\'s own catalog.'],
+  ['Complexes', 'Complexes', '🏘️', 'Buildings or groups that several listings belong to.'],
+  ['Channels', 'Channels', '🔀', 'The booking sites a PMS account is connected to, such as Airbnb, Booking.com and Vrbo.'],
+  ['HomeOwners', 'Home Owners', '🔑', 'The owners of the listings a PMS manages, with the share each holds.'],
+  ['TeamUsers', 'Team Users', '👥', 'The people who work in a PMS account: managers, support, cleaners and maintenance.'],
+  ['PhoneBook', 'Phone Book', '📒', 'The contacts a PMS account keeps besides its guests and owners.'],
+  ['Vendors', 'Vendors', '🧰', 'The outside service providers a PMS account pays, such as cleaners and trades.'],
+  ['Guests', 'Guests', '🧳', 'The people who booked a stay or asked about one.'],
+  ['Reservations', 'Reservations', '🗓️', 'Every booking and inquiry a PMS holds, whatever its status.'],
+  ['Conversations', 'Conversations', '💬', 'The message threads between an operator and its guests or owners.'],
+  ['GuestReviews', 'Guest Reviews', '⭐', 'The reviews guests left on the booking channels, and the replies to them.'],
+  ['PMSTasks', 'PMS Tasks', '✅', 'The cleaning, maintenance and other tasks kept in a PMS.'],
+  ['SavedReplies', 'Saved Replies', '📝', 'The answers an operator saved in the PMS to use again in messages.']];
+WANT.push(
+  // the app: for members, and for administrators only while it sits under a superpower. Unlink it there to open it to every member
+  { handle: 'PMSImporter', name: 'PMS Importer', cover: 'far fa-cloud-arrow-down', by: 'Shervin',
+    bio: 'Connect the property management systems you use and bring what they hold onto Mench. Nothing is read from a PMS until you ask for it.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps', 'SuperpowerOfAdministration'] },
+  { handle: 'PMSApps', name: 'PMS Apps', cover: 'far fa-hotel', by: 'Shervin',
+    bio: 'The property management systems PMS Importer lists, in order. Guesty is the first it can connect.', under: [['PMSImporter', 1]], holds: ['Guesty'] },
+  { handle: 'PMSConnections', name: 'PMS Connections', cover: 'far fa-plug', by: 'Shervin',
+    bio: 'Every connection a member made to a PMS. A connection is a user: what it imports is written as that user, so every data point says where it came from.', under: [['PMSImporter', 2]] },
+  { handle: 'PMSCredentials', name: 'PMS Credentials', cover: 'far fa-key', by: 'Shervin',
+    bio: 'The fields a PMS asks for when it is connected. Each PMS lists the ones it needs, and what a member enters is sealed before it is written.', under: [['PMSImporter', 3]] },
+  { handle: 'PMSObjects', name: 'PMS Objects', cover: 'far fa-shapes', by: 'Shervin',
+    bio: 'The kinds of things a PMS holds, in the order they are read.', under: [['PMSImporter', 4]] },
+  // what the page's three buttons are called
+  { handle: 'PMSConnect', name: 'Connect', cover: 'far fa-link', by: 'Shervin',
+    bio: 'Connect a PMS: its credentials are tried with the PMS, then sealed on the ledger.', under: [['PMSImporter', 5]] },
+  { handle: 'PMSPreview', name: 'Preview', cover: 'far fa-eye', by: 'Shervin',
+    bio: 'Count what a connection holds, and which fields it fills, without writing anything.', under: [['PMSImporter', 6]] },
+  { handle: 'PMSRemove', name: 'Remove Connection', cover: 'far fa-link-slash', by: 'Shervin',
+    bio: 'Take a connection away. What it imported stays on the ledger.', under: [['PMSImporter', 7]] },
+  // the fields: the two Guesty asks for (placed under @Guesty, in the order they are asked), and the token it gives back
+  { handle: 'ClientID', name: 'Client ID', cover: 'far fa-id-badge', by: 'Shervin',
+    bio: 'The public half of an API pair: it names the application that is asking.', under: [['PMSCredentials', 1], ['Guesty', 1]] },
+  { handle: 'ClientSecret', name: 'Client Secret', cover: 'far fa-lock-keyhole', by: 'Shervin',
+    bio: 'The private half of an API pair. It is sealed before it is written and never shown again.', under: [['PMSCredentials', 2], ['Guesty', 2]] },
+  { handle: 'PMSAccessToken', name: 'PMS Access Token', cover: 'far fa-ticket', by: 'Shervin',
+    bio: 'The token a PMS gives a connection for a limited time. It is kept sealed on the connection and used until it ends.', under: [['PMSCredentials', 3]] },
+  ...PMS_LIST.map(([handle, name, cover, bio], i) => ({ handle, name, cover, bio, by: 'Shervin', under: [['PMSApps', i + 2]] })),
+  ...PMS_KINDS.map(([handle, name, cover, bio], i) => ({ handle, name, cover, bio, by: 'Shervin', under: [['PMSObjects', i + 1]] })));
+// A user the ledger held already with nothing said about it, given its description once: only while it still has none, so
+// what anyone writes there afterwards stands. [handle, the description, who asked]
+const DESCRIBE = [['Guesty', 'Property management software and channel manager for short-term rentals. PMS Importer can connect a Guesty account with a client ID and a client secret.', 'Shervin']];
+
 // A name this registry gave and was later asked to change. It is changed only while the user still carries exactly the
 // name written here: once anyone has renamed it on the ledger, the ledger's name stands. [handle, the name given, the new name]
 const RENAME = [['WhoToFollow', 'Suggested Users to Follow', 'Who to Follow']];
@@ -411,6 +495,28 @@ async function rename(pool, { domain, creator, names = RENAME, log = () => {} })
   return made;
 }
 
+// Give a user that has no description its description, as a new version of that user (the old one is voided, nothing is edited).
+async function describe(pool, { domain, creator, said = DESCRIBE, log = () => {} }) {
+  const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
+  for (const [handle, bio, who] of said) {
+    const find = run => run(`SELECT u.id, u.version, u.handle, u.name, u.cover FROM mench.users u WHERE coalesce(btrim(u.bio), '') = '' AND ${NAMED}`, [handle]);
+    if (!(await find(q)).length) continue;
+    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(64167)');
+      const [u] = await find(run);
+      if (u) {
+        const [by] = who ? await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [who]) : [];
+        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [domain, by ? Number(by.id) : creator, USER, u.id, u.version, '@' + u.handle + '\n' + line(u.cover) + '\n' + line(u.name) + '\n' + String(bio).trim()]);
+        made.push(u.handle); log('@' + u.handle + ' now says what it is');
+      }
+      await client.query('COMMIT');
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+  return made;
+}
+
 // A version a member's post wrote before this list was kept here (ai.js writes one the first time a model answers): it is
 // already under the list, by its model id as its name, with no place. Give it its place and its model id on the link, once:
 // only a link that still has neither is written again, so a place set on the ledger stands.
@@ -536,4 +642,4 @@ async function unlist(pool, { domain, creator, lists = UNLIST, log = () => {} })
   return made;
 }
 
-module.exports = { ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, seed, place, rename, order, arrange, unlist };
+module.exports = { ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, seed, place, rename, describe, order, arrange, unlist };

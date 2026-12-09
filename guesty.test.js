@@ -1,0 +1,167 @@
+// Tests for guesty.js. Run: node guesty.test.js
+// Guesty is stood in for by a function that answers as Guesty does, and time by a clock that only moves when the code
+// under test sleeps, so the pacing can be measured to the millisecond without waiting for it.
+'use strict';
+const assert = require('assert');
+const guesty = require('./guesty');
+
+let passed = 0;
+const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
+
+// a clock that moves only when something sleeps
+function clock() { let t = 1700000000000; return { now: () => t, sleep: async ms => { t += Math.max(0, Math.ceil(ms)); } }; }
+// an answer as fetch gives one
+const answer = (status, body, headers = {}) => ({ status, headers: { get: k => headers[String(k).toLowerCase()] ?? null }, text: async () => typeof body === 'string' ? body : JSON.stringify(body) });
+// a stand-in for Guesty: `routes` answers a path, and every call is noted with the time it started at
+function stub(c, routes) {
+  const calls = [];
+  const fetch = async (url, init = {}) => {
+    const u = new URL(url), call = { at: c.now(), path: u.pathname, query: Object.fromEntries(u.searchParams), method: init.method || 'GET', auth: (init.headers || {}).authorization || '', body: init.body || '' };
+    calls.push(call);
+    const r = await routes(call, calls.length);
+    return r || answer(404, { error: 'not found' });
+  };
+  return { fetch, calls };
+}
+
+(async () => {
+  await test('a pair is exchanged for a token that is used until an hour before it ends', async () => {
+    const c = clock(), s = stub(c, call => call.path === '/oauth2/token' ? answer(200, { token_type: 'Bearer', expires_in: 86400, access_token: 'T1' }) : null);
+    const g = guesty({ fetch: s.fetch, ...c }), got = await g.issue({ clientId: 'abcDEF1234567890', clientSecret: 'x'.repeat(64) });
+    assert.strictEqual(got.token, 'T1');
+    assert.strictEqual(got.until, c.now() + (86400 - 3600) * 1000);
+    const sent = new URLSearchParams(s.calls[0].body);
+    assert.strictEqual(s.calls[0].method, 'POST');
+    assert.deepStrictEqual([sent.get('grant_type'), sent.get('scope'), sent.get('client_id')], ['client_credentials', 'open-api', 'abcDEF1234567890']);
+  });
+
+  await test('a pair Guesty does not accept is said so, and so is a pair with no token left today', async () => {
+    const c = clock();
+    const no = guesty({ fetch: stub(c, () => answer(401, { error: 'invalid_client' })).fetch, ...c });
+    await assert.rejects(no.issue({ clientId: 'abcDEF1234567890', clientSecret: 'x'.repeat(64) }), e => e.kind === 'pair' && /did not accept/.test(e.message));
+    const spent = guesty({ fetch: stub(c, () => answer(429, { error: 'too many' }, { 'ratelimit-reset': '7200' })).fetch, ...c });
+    await assert.rejects(spent.issue({ clientId: 'abcDEF1234567890', clientSecret: 'x'.repeat(64) }), e => e.kind === 'tokens' && /five tokens a day/.test(e.message) && /2 hours/.test(e.message));
+  });
+
+  await test('what does not look like a pair is refused before Guesty is asked', async () => {
+    const g = guesty({ fetch: async () => { throw new Error('asked'); } });
+    assert.ok(g.looksRight({ clientId: 'no spaces allowed', clientSecret: 'x'.repeat(64) }));
+    assert.ok(g.looksRight({ clientId: 'abcDEF1234567890', clientSecret: 'short' }));
+    assert.strictEqual(g.looksRight({ clientId: '0oaEXAMPLEexample5d7', clientSecret: 'Ab_9-'.repeat(13) }), '');
+  });
+
+  await test('requests to one account start a second apart, however fast they are asked for', async () => {
+    const c = clock(), s = stub(c, () => answer(200, { results: [] }));
+    const client = guesty({ fetch: s.fetch, ...c }).open({ lane: 'a', token: 'T' });
+    await Promise.all([1, 2, 3, 4, 5].map(i => client.get('/listings', { skip: i })));
+    const at = s.calls.map(x => x.at);
+    for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] >= 1000, 'request ' + i + ' started ' + (at[i] - at[i - 1]) + ' ms after the one before');
+    assert.strictEqual(client.spent().requests, 5);
+    assert.strictEqual(s.calls[0].auth, 'Bearer T');
+  });
+
+  await test('two accounts have a lane each, and one account has one lane however it is opened', async () => {
+    const c = clock(), s = stub(c, () => answer(200, {}));
+    const g = guesty({ fetch: s.fetch, ...c }), a = g.open({ lane: 'a', token: 'A' }), again = g.open({ lane: 'a', token: 'A' }), b = g.open({ lane: 'b', token: 'B' });
+    await a.get('/x'); await b.get('/x');
+    assert.strictEqual(s.calls[1].at - s.calls[0].at, 0, 'another account does not wait for this one');
+    await again.get('/x');
+    assert.ok(s.calls[2].at - s.calls[0].at >= 1000, 'the same account waits, whoever asks');
+  });
+
+  await test('after a 429 the lane stands still for as long as Guesty says, then the request is asked again', async () => {
+    const c = clock(), s = stub(c, (call, n) => n === 1 ? answer(429, { error: 'slow down' }, { 'retry-after': '7' }) : answer(200, { ok: true }));
+    const client = guesty({ fetch: s.fetch, ...c }).open({ lane: 'a', token: 'T' });
+    assert.deepStrictEqual(await client.get('/listings'), { ok: true });
+    assert.ok(s.calls[1].at - s.calls[0].at >= 7000, 'waited ' + (s.calls[1].at - s.calls[0].at) + ' ms');
+    assert.strictEqual(client.spent().limited, 1);
+  });
+
+  await test('with little left of the minute, the lane waits for some of it to come back', async () => {
+    const c = clock(), s = stub(c, (call, n) => answer(200, {}, { 'x-ratelimit-remaining-minute': n === 1 ? '3' : '90' }));
+    const client = guesty({ fetch: s.fetch, ...c }).open({ lane: 'a', token: 'T' });
+    await client.get('/a'); await client.get('/b');
+    assert.ok(s.calls[1].at - s.calls[0].at >= 5000);
+  });
+
+  await test('a token Guesty stops taking is renewed once, and only once', async () => {
+    const c = clock(); let renewals = 0;
+    const s = stub(c, call => call.auth === 'Bearer NEW' ? answer(200, { ok: 1 }) : answer(401, { error: 'expired' }));
+    const client = guesty({ fetch: s.fetch, ...c }).open({ lane: 'a', token: 'OLD', renew: async () => { renewals++; return 'NEW'; } });
+    assert.deepStrictEqual(await client.get('/x'), { ok: 1 });
+    assert.strictEqual(renewals, 1);
+    const dead = stub(c, () => answer(401, { error: 'no' })), still = guesty({ fetch: dead.fetch, ...c }).open({ lane: 'z', token: 'OLD', renew: async () => 'ALSO OLD' });
+    await assert.rejects(still.get('/x'), e => e.kind === 'pair' && e.status === 401);
+    assert.strictEqual(dead.calls.length, 2, 'asked twice: once, and once with the renewed token');
+  });
+
+  await test('a list an account is not offered is refused, not retried', async () => {
+    const c = clock(), s = stub(c, () => answer(403, { error: 'add-on' }));
+    await assert.rejects(guesty({ fetch: s.fetch, ...c }).open({ lane: 'a', token: 'T' }).get('/vendors'), e => e.kind === 'refused');
+    assert.strictEqual(s.calls.length, 1);
+  });
+
+  await test('a server error is tried again, a few times', async () => {
+    const c = clock(), s = stub(c, (call, n) => n < 3 ? answer(502, 'bad gateway') : answer(200, { fine: true }));
+    assert.deepStrictEqual(await guesty({ fetch: s.fetch, ...c }).open({ lane: 'a', token: 'T' }).get('/x'), { fine: true });
+    assert.strictEqual(s.calls.length, 3);
+  });
+
+  await test('a list is read page by page, by skip and limit, until a short page', async () => {
+    const c = clock(), all = Array.from({ length: 250 }, (_, i) => ({ _id: 'r' + i }));
+    const s = stub(c, call => answer(200, { results: all.slice(Number(call.query.skip), Number(call.query.skip) + Number(call.query.limit)), count: all.length }));
+    const client = guesty({ fetch: s.fetch, ...c }).open({ lane: 'a', token: 'T' }), seen = [];
+    for await (const page of client.pages('/listings', { fields: '_id' })) seen.push(...page.rows.map(r => r._id));
+    assert.strictEqual(seen.length, 250);
+    assert.deepStrictEqual(s.calls.map(x => x.query.skip), ['0', '100', '200']);
+    assert.strictEqual(s.calls[0].query.fields, '_id');
+  });
+
+  await test('a list that says it has no more is not asked again', async () => {
+    const c = clock(), s = stub(c, () => answer(200, { results: Array.from({ length: 100 }, (_, i) => ({ reservationId: i })), pagination: { skip: 0, limit: 100, hasMore: false } }));
+    const client = guesty({ fetch: s.fetch, ...c }).open({ lane: 'a', token: 'T' }); let pages = 0;
+    for await (const page of client.pages('/reservations-v3/search')) { pages++; assert.strictEqual(page.last, true); }
+    assert.strictEqual(pages, 1);
+  });
+
+  await test('a list that pages by cursor is followed to its end', async () => {
+    const c = clock(), s = stub(c, call => answer(200, { status: 200, data: call.query.cursorAfter === 'c2' ? { conversations: [{ _id: 5 }], cursor: { after: '' } } : call.query.cursorAfter === 'c1' ? { conversations: [{ _id: 3 }, { _id: 4 }], cursor: { after: 'c2' } } : { conversations: [{ _id: 1 }, { _id: 2 }], cursor: { after: 'c1' } } }));
+    const client = guesty({ fetch: s.fetch, ...c }).open({ lane: 'a', token: 'T' }), seen = [];
+    for await (const page of client.cursor('/communication/conversations', {}, { list: d => d.conversations })) seen.push(...page.rows.map(r => r._id));
+    assert.deepStrictEqual(seen, [1, 2, 3, 4, 5]);
+  });
+
+  await test('a whole number too large for JavaScript is kept exact, and text that looks like one is left alone', async () => {
+    const got = guesty.parse('{"id":1234567890123456789,"note":"call 12345678901234567890 now","n":42,"price":1234567890123456.5}');
+    assert.strictEqual(got.id, '1234567890123456789');
+    assert.strictEqual(got.note, 'call 12345678901234567890 now');
+    assert.strictEqual(got.n, 42);
+    assert.strictEqual(typeof got.price, 'number');
+  });
+
+  await test('a preview counts each kind its own way, and leaves a guest\'s passport and identity numbers unasked', async () => {
+    const c = clock(), page = (rows, more = {}) => answer(200, { results: rows, ...more });
+    const s = stub(c, call => {
+      const p = call.path.replace('/v1', '');
+      if (p === '/accounts/me') return answer(200, { _id: 'acc1', name: 'Test Stays' });
+      if (p === '/listings') return call.query.active === 'false' ? page([{ _id: 'l3' }], { count: 1 }) : page([{ _id: 'l1' }, { _id: 'l2' }], { count: 2 });       // inactive ones only when asked
+      if (p === '/guests-crud') return answer(200, { results: [{ id: 'g1' }], total: 812 });
+      if (p === '/reservations-v3/search') return answer(200, { results: Array.from({ length: Number(call.query.skip) === 0 ? 100 : 37 }, () => ({})), pagination: { hasMore: Number(call.query.skip) === 0 } });
+      if (p === '/communication/conversations') return answer(200, { data: { count: 64, conversations: [{ _id: 'c1' }], cursor: { after: '' } } });
+      if (p === '/vendors') return answer(403, { error: 'Missing account_id' });
+      if (p === '/listings/tags') return answer(200, ['A', 'B', 'C']);
+      return null;
+    });
+    const g = guesty({ fetch: s.fetch, ...c }), client = g.open({ lane: 'a', token: 'T' }), account = await g.account(client), read = async born => g.kinds.find(k => k.born === born).read(client, { account });
+    assert.deepStrictEqual([account.id, account.name], ['acc1', 'Test Stays']);
+    const listings = await read('Listings');
+    assert.deepStrictEqual([listings.total, listings.note], [3, '2 active, 1 not']);
+    assert.deepStrictEqual([(await read('Guests')).total, (await read('Reservations')).total, (await read('Conversations')).total, (await read('ListingTags')).total], [812, 137, 64, 3]);
+    await assert.rejects(read('Vendors'), e => e.kind === 'refused');
+    const asked = s.calls.find(x => x.path.endsWith('/guests-crud')).query.columns;
+    assert.ok(!/passport|identity/i.test(asked) && /guestEmail/.test(asked));
+    assert.strictEqual(new Set(g.kinds.map(k => k.born)).size, g.kinds.length);
+  });
+
+  console.log(passed + ' Guesty tests passed' + (process.exitCode ? ', some failed' : ''));
+})();

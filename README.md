@@ -23,12 +23,14 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `registry.js` | The few users the platform writes for itself, once, when the ledger has never held them. |
 | `profiles.js` | Dynamic profiles: the fields the ledger asks of a user beyond its handle, name, picture and description, read from the ledger's own lists (`@DynamicUsers`, `@DynamicProfiles`, `@FormSettings`, the data types), and how an answer is written. |
 | `tasks.js` | The task manager: a task is a post that references `@todo`. Its lists, its steps as a tree of tasks, its states, the time spent on it, its workspaces, and the changes one press makes to its fields. |
+| `pms.js` | PMS Importer: a member's connections to the property management systems they use, each a user with its credentials sealed on the ledger, and the preview of what a connection holds. |
+| `guesty.js` | Guesty, the first PMS the importer speaks to: the exchange of a pair for a token, the pacing under Guesty's limits, the paging, and how each kind of thing is counted. It never touches the ledger. |
 | `publish.js` | Writing a post on the real ledger: reads what a member typed, turns every name into an id, and appends one post chain and one link chain per reference. What each prefix means is read from the ledger's own type tree. |
 | `server.js` | The web server, with no framework: one process answers for many domains, serves the app, signs members in, publishes posts and reads the ledger's caches. |
 | `genie/` | Genie's dashboard, a second app beside Mench that reads the same ledger and signs its readers in through Mench. It has its own README. |
 | `web/` | The web app. `/` is the home of the domain you are on, `/hashtag` is one post, `/@handle` is one person or source, and every other page is `/` followed by the handle of an app, a user the ledger lists under `@apps`: `/stats`, `/history`, `/search`. See [Every address is on the ledger](#every-address-is-on-the-ledger). |
 
-Tests: `npm test` runs the engine's tests (including a hash vector written by `mench.append()`), the sealing tests and the tests of who an email is from.
+Tests: `npm test` runs the engine's tests (including a hash vector written by `mench.append()`), the sealing tests and the tests of who an email is from. `guesty.test.js` checks the pacing, the paging and the token against a stand-in for Guesty, with a clock that only moves when the code sleeps; `pms.test.js` checks that a preview keeps names and counts only.
 
 ## Run it
 
@@ -130,6 +132,30 @@ A new post, a reply and a change to a post are written in a window that opens ov
 | `POST /api/tasks/edit` `{ task, workspace?, people?, due?, start?, addStep? }` | one or more fields |
 | `POST /api/tasks/time` `{ task, start, end }` or `{ remove, confirm }` | a stretch written by hand, or one removed |
 | `POST /api/tasks/comment`, `/workspace`, `/member` | a comment, a new workspace, a member of one |
+
+## PMS Importer
+
+`/pmsimporter` is the app `@PMSImporter`. A member connects the property management systems they use, and what those hold is brought onto the ledger. This first part connects and previews; the import itself comes next. Nothing is read from a PMS until a member asks.
+
+- **The PMSs** are the users the ledger lists under `@PMSApps`, in its order. One is connectable when the code has an adapter for the handle it was born with (`guesty.js` for `@Guesty`) and the ledger lists the fields that adapter asks for. The others are shown and wait.
+- **What a PMS asks for** is on the ledger too: the fields under `@PMSCredentials` that the PMS lists under itself, in the order they are asked. Guesty asks for `@ClientID` and `@ClientSecret`. The window that connects is drawn from those users, under their own names and descriptions.
+- **A connection is a user** the member makes ("Guesty Canada"), placed under `@PMSConnections` and under its PMS. A member has as many as they like, several of one PMS or of different ones. One account of a PMS is connected once per member: the account's id is kept sealed under `@PMSAccount` with a blind index.
+- **Its credentials** are tried with the PMS first. Only when they are accepted is anything written: each is the value of the link that places the connection under its field, sealed under the connection's own key (see Private values). They are never sent to a browser and never logged.
+- **Its token.** Guesty gives a pair a token for 24 hours and at most five a day, so the token is kept the same way under `@PMSAccessToken` and used until an hour before it ends. A server that restarts asks for no new one. A token the PMS stops taking is renewed once.
+- **Removing a connection** voids its place on the two lists, its credentials and its token, after being asked once more. The user stays, and so will everything it imported: an import is written as the connection, which is how each data point says where it came from.
+- **A preview** counts what a connection holds, kind by kind, and names the fields the account really fills (of the first hundred of each kind, how many hold something at each path). The kinds are the users under `@PMSObjects`. It writes nothing to the ledger. Only counts and the names of fields are kept, in the page and in the server's log: never a value. A guest's passport and identity numbers are not asked for at all.
+- **Pacing.** Guesty allows an account 15 requests a second, 120 a minute and 5,000 an hour, whatever asks, and refuses more than 15 at once. Every request to one account goes through one lane: one a second, two at once at most, slower when Guesty's own headers say little is left, and still for as long as `Retry-After` says after a 429.
+- **Who.** The member who made a connection, and nobody else. While `@PMSImporter` sits under a superpower (`@SuperpowerOfAdministration`, where it starts), only the members in `ADMINS` may use it; unlink it there and every member may connect their own.
+
+| Address | Does |
+| --- | --- |
+| `GET /api/pms` | the PMSs, what each asks for, and the member's own connections |
+| `POST /api/pms/connect` `{ pms, name, values }` | tries the pair with the PMS, then writes the connection with the pair sealed |
+| `POST /api/pms/preview` `{ connection }` | starts a preview, one at a time for a connection |
+| `GET /api/pms/report?connection=` | the preview as far as it has come |
+| `POST /api/pms/remove` `{ connection, confirmed }` | removes the connection; what it imported stays |
+
+On a developer's machine `PMS_BASE_GUESTY`, `PMS_TOKEN_GUESTY` and `PMS_PER_MINUTE` point the adapter at a stand-in and change its pace. They are ignored on Render, where Guesty's own addresses are the only ones used.
 
 ## The ledger page
 

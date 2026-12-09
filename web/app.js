@@ -21,9 +21,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage' };
+  const APP_VIEWS = { calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
@@ -3947,6 +3947,33 @@
           + '<h2 class="sec"><span>By month</span></h2><div class="utw"><table class="utab">' + head('Month') + '<tbody>' + r.months.map(m => '<tr><th scope="row">' + esc(new Date(m.month + '-15').toLocaleDateString(undefined, { year: 'numeric', month: 'long' })) + '</th>' + cells(m) + '</tr>').join('') + '</tbody></table></div>'
           + '<p class="hint pad">Every answer says on its own post what it took: it references <a class="u" href="/@InputTokens">@InputTokens</a> and <a class="u" href="/@OutputTokens">@OutputTokens</a> with the counts its provider reported, <a class="u" href="/@ImagesMade">@ImagesMade</a> and <a class="u" href="/@VideoSeconds">@VideoSeconds</a> for the pictures and video it made, and a cost user in the currency its models are priced in: one total for the words, pictures and video together. The cost is at list price on the day of the answer, from <a class="u" href="/@InputPrice">@InputPrice</a>, <a class="u" href="/@OutputPrice">@OutputPrice</a>, <a class="u" href="/@ImagePrice">@ImagePrice</a> and <a class="u" href="/@VideoPrice">@VideoPrice</a>. Your provider\'s bill is the final word: caching, batch prices and taxes can change it.</p>');
     },
+    // PMS Importer (Shervin, 8 December): the PMSs the ledger lists under @PMSApps, the member's own connections, and for
+    // each a preview of what it holds. A connection's credentials are typed into a window, sent once and sealed by the
+    // server: nothing here keeps them, and nothing the server answers holds one.
+    async pms() {
+      document.title = W('PMSImporter') + ' | ' + SITE.name;
+      if (!ME) return signInFirst();
+      const r = await get('/api/pms');
+      const about = '<p class="note dim">' + esc((word('PMSImporter') || {}).about || '') + '</p>';
+      if (!r || !r.ready) return appHead('PMSImporter') + about + empty('Not ready yet', 'The ledger does not hold this app\'s lists yet. They are written when the server next starts.');
+      if (!r.allowed) return appHead('PMSImporter') + about + empty('For administrators, for now', 'PMS Importer opens to every member once its first imports are checked.');
+      pmsSeen = r;
+      for (const c of r.connections) if (!c.run) pmsKept.delete(c.handle.toLowerCase());
+      ready = () => { for (const c of r.connections) if (c.run) pmsReport(c.handle); };
+      const one = p => p.connectable
+        ? '<button type="button" class="pmsp" data-pmsopen="' + esc(p.handle) + '" title="' + esc(p.about) + '">' + coverIcon(p.cover, 'cube') + '<b>' + esc(p.name) + '</b><small>' + esc(W('PMSConnect')) + '</small></button>'
+        : '<span class="pmsp off" title="' + esc(p.about) + '">' + coverIcon(p.cover, 'cube') + '<b>' + esc(p.name) + '</b><small>Not yet</small></span>';
+      const conn = c => '<article class="pmsc" data-pmsconn="' + esc(c.handle) + '"><header><span class="pmsci">' + coverIcon(c.cover, 'link') + '</span><div><b>' + esc(c.name) + '</b>'
+        + '<small><a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '">@' + esc(c.handle) + '</a>' + (c.pms ? ' · ' + esc(c.pms.name) : '') + (c.account ? ' · ' + esc(c.account) : '') + ' · connected ' + (ago(c.since) === 'now' ? 'just now' : esc(ago(c.since)) + ' ago') + '</small></div>'
+        + '<div class="pmsb"><button type="button" class="btn small" data-pmspreview="' + esc(c.handle) + '">' + pic('PMSPreview', 'eye') + esc(W('PMSPreview')) + '</button>'
+        + '<button type="button" class="btn small line danger" data-pmsremove="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">' + esc(W('PMSRemove')) + '</button></div></header>'
+        + '<div class="pmsr" id="pmsr-' + esc(c.handle.toLowerCase()) + '" aria-live="polite">' + (c.run ? (pmsKept.has(c.handle.toLowerCase()) ? pmsHtml(c.handle, pmsKept.get(c.handle.toLowerCase())) : pmsRunLine(c.run)) : '<p class="hint">' + esc((word('PMSPreview') || {}).about || '') + '</p>') + '</div></article>';
+      return appHead('PMSImporter') + about
+        + '<h2 class="sec"><span>' + pic('PMSApps', 'cube') + esc(W('PMSApps')) + '</span><b>' + n(r.pmss.length) + '</b></h2><div class="pmsl">' + r.pmss.map(one).join('') + '</div>'
+        + '<h2 class="sec"><span>' + pic('PMSConnections', 'link') + esc(W('PMSConnections')) + '</span><b>' + n(r.connections.length) + '</b></h2>'
+        + (r.connections.length ? '<div class="pmscs">' + r.connections.map(conn).join('') + '</div>' : empty('No connections yet', 'Choose a PMS above and connect it with its own credentials. You can connect as many as you like.'))
+        + '<p class="hint pad">' + icon('lock') + ' What you enter is tried with the PMS, then sealed on the ledger under the connection\'s own key. It is never shown again, here or anywhere. Removing a connection keeps what it imported.</p>';
+    },
     // The apps that read what the ledger already holds (built 7 December): one table each, read live, with the app's own
     // name and description. A post or a search goes in the address: /flattentree/Hashtag, /iconsearch?q=robot.
     async flattentree(arg) { return reportPage('FlattenTree', arg); },
@@ -4171,6 +4198,90 @@
     return appHead('moderation') + '<div class="sample">Each report is a post its reporter wrote, limited to the moderators. Newest first.</div>'
       + (r.reports.length ? r.reports.map(x => '<a class="rel" href="/' + esc(x.hashtag) + '"><span class="av sq">?</span><div><div class="who"><b>' + esc(x.about) + '</b><span>' + ago(x.time) + '</span></div><div class="ctx"><span class="dim">by @' + esc(x.by.handle) + '</span></div><div class="val">' + esc(x.title) + '</div></div></a>').join('') : empty('No reports', 'Nothing has been reported.'));
   };
+
+  /* ---------- PMS Importer: connecting, previewing, removing ---------- */
+  let pmsSeen = null, pmsTimer = 0;
+  const pmsKept = new Map(), pmsOpened = new Map();           // by connection: its latest report, and the kinds standing open in it (kept while the page is open, so a page drawn again shows it as it was)
+  const pmsBox = handle => $('pmsr-' + String(handle).toLowerCase());
+  const pmsRunLine = run => '<p class="pmsrun' + (run.state === 'failed' ? ' bad' : '') + '">' + (run.state === 'running' ? '<span class="pmsdot"></span>Reading: ' + n(run.done) + ' of ' + n(run.of) + ' kinds, ' + n(run.requests) + ' requests so far'
+    : run.state === 'done' ? icon('check') + ' Preview finished ' + (ago(run.finished) === 'now' ? 'just now' : esc(ago(run.finished)) + ' ago') + ' after ' + n(run.requests) + ' requests. Nothing was written.'
+    : icon('circle-xmark') + ' ' + esc(run.error || 'The preview stopped')) + '</p>';
+  const pmsCopy = r => r.name + ': preview\n' + r.kinds.map(k => k.name + ': ' + (k.state === 'read' ? (k.exact ? '' : 'at least ') + k.total + (k.note ? ' (' + k.note + ')' : '') : k.note || k.state)
+    + (k.fields.length ? '\n  fields (of ' + k.sampled + ' read): ' + k.fields.map(f => f.path + ' ' + f.filled).join(', ') : '')).join('\n');
+  function pmsHtml(handle, r) {
+    const open = pmsOpened.get(String(handle).toLowerCase()) || new Set();
+    const row = k => { const count = k.state === 'read' ? (k.exact ? '' : '≥ ') + n(k.total) : k.state === 'reading' ? '…' : k.state === 'waiting' ? '' : '—';
+      const head = '<span class="pmsk">' + coverIcon(k.cover, 'cube') + '<a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + esc(k.name) + '</a></span><span class="pmsn">' + count + '</span><span class="pmsw dim">' + esc(k.note || (k.state === 'read' && k.fields.length ? n(k.fields.length) + (k.fields.length === 1 ? ' field filled' : ' fields filled') : '')) + '</span>';
+      return k.fields.length ? '<details data-k="' + esc(k.handle) + '"' + (open.has(k.handle) ? ' open' : '') + '><summary>' + head + '</summary><ul class="pmsf">' + k.fields.map(f => '<li><code>' + esc(f.path) + '</code><span>' + n(f.filled) + ' of ' + n(k.sampled) + '</span></li>').join('') + '</ul></details>'
+        : '<div class="pmsrow' + (k.state === 'refused' || k.state === 'failed' ? ' off' : '') + '">' + head + '</div>'; };
+    return pmsRunLine(r.run) + '<div class="pmsks">' + r.kinds.map(row).join('') + '</div>'
+      + (r.run.state === 'done' ? '<p class="hint">Counts and the names of fields only: no value was kept. <button type="button" class="u" data-pmscopy="' + esc(handle) + '">Copy this report</button></p>' : '');
+  }
+  function pmsDraw(handle, r) {
+    if (!r || !r.run) return;
+    pmsKept.set(String(handle).toLowerCase(), r);
+    const box = pmsBox(handle);
+    if (box) box.innerHTML = pmsHtml(handle, r);
+  }
+  // which kinds a reader opened: remembered, so the same ones stand open when the report is drawn again
+  document.addEventListener('toggle', e => {
+    const d = e.target, box = d.closest && d.closest('.pmsr');
+    if (!box || !d.matches('.pmsks details')) return;
+    const key = box.id.replace(/^pmsr-/, ''), set = pmsOpened.get(key) || new Set();
+    if (d.open) set.add(d.dataset.k); else set.delete(d.dataset.k);
+    pmsOpened.set(key, set);
+  }, true);
+  async function pmsReport(handle) {
+    const r = await ask('/api/pms/report?connection=' + encodeURIComponent(handle));
+    if (!r || !r.ok) return;
+    pmsDraw(handle, r);
+    clearTimeout(pmsTimer);
+    if (r.run && r.run.state === 'running' && route()[0] === 'pms') pmsTimer = setTimeout(() => pmsReport(handle), 2000);
+  }
+  function pmsOpen(handle) {
+    const p = pmsSeen && pmsSeen.pmss.find(x => x.handle === handle);
+    if (!p || !p.connectable) return;
+    dialog(W('PMSConnect') + ' ' + p.name, coverIcon(p.cover, 'link'),
+      '<p class="hint">' + esc(p.where || p.about) + '</p>'
+      + fl('pmsname', 'Name of this connection', '<input class="field" id="pmsname" name="name" maxlength="60" placeholder="' + esc(p.name) + ' Canada" autocomplete="off" required>', 'You can connect several accounts of one PMS: the name tells them apart.')
+      + p.asks.map((a, i) => fl('pmsv' + i, a.name, '<input class="field" id="pmsv' + i + '" name="v' + i + '" data-field="' + esc(a.handle) + '" type="' + (a.secret ? 'password' : 'text') + '" maxlength="400" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>', esc(a.about))).join('')
+      + '<p class="hint">' + icon('lock') + ' Tried with ' + esc(p.name) + ' first, then sealed. Nothing is read from the account until you ask for a preview or an import.</p>'
+      + dlgEnd(W('PMSConnect')), { pmsform: p.handle });
+  }
+  document.addEventListener('submit', async e => {
+    const f = e.target; if (!f.matches('form[data-pmsform]')) return;
+    e.preventDefault();
+    const go = f.querySelector('button[type=submit]'); if (go.disabled) return;
+    const values = {}; for (const i of f.querySelectorAll('[data-field]')) values[i.dataset.field] = i.value.trim();
+    if (!f.name.value.trim()) return sayIn(f, 'Give the connection a name');
+    if (Object.values(values).some(v => !v)) return sayIn(f, 'Fill in every field');
+    sayIn(f, ''); go.disabled = true; const was = go.textContent; go.textContent = 'Checking with ' + f.dataset.pmsform + '…';
+    try {
+      const r = await post('/api/pms/connect', { pms: f.dataset.pmsform, name: f.name.value.trim(), values });
+      for (const i of f.querySelectorAll('[data-field]')) i.value = '';      // what was typed is not kept on the page a moment longer than it takes to send
+      if (!r.ok) { sayIn(f, r.error || 'That did not work. Try again'); go.disabled = false; go.textContent = was; return; }
+      $('dlg').close(); toast('@' + r.connection + ' is connected' + (r.account ? ' to ' + r.account : '')); render();
+    } catch (err) { sayIn(f, 'That did not reach the server. Try again'); go.disabled = false; go.textContent = was; }
+  });
+  document.addEventListener('click', async e => {
+    const open = e.target.closest('[data-pmsopen]'), look = e.target.closest('[data-pmspreview]'), rm = e.target.closest('[data-pmsremove]'), copy = e.target.closest('[data-pmscopy]');
+    if (open) return pmsOpen(open.dataset.pmsopen);
+    if (copy) { const had = pmsKept.get(copy.dataset.pmscopy.toLowerCase()); if (had) { try { await navigator.clipboard.writeText(pmsCopy(had)); toast('Copied'); } catch (err) { toast('Copying is not allowed here'); } } return; }
+    if (look) {
+      if (look.disabled) return; look.disabled = true;
+      const r = await post('/api/pms/preview', { connection: look.dataset.pmspreview }).catch(() => null);
+      look.disabled = false;
+      if (!r || !r.ok) return toast((r && r.error) || 'The preview did not start');
+      const box = pmsBox(look.dataset.pmspreview); if (box) box.innerHTML = pmsRunLine(r.run);
+      return pmsReport(look.dataset.pmspreview);
+    }
+    if (rm) {
+      if (!(await sure('Remove ' + rm.dataset.name + '?', W('PMSRemove'), 'Its credentials and token are voided. What it imported stays on the ledger.'))) return;
+      const r = await post('/api/pms/remove', { connection: rm.dataset.pmsremove, confirmed: true }).catch(() => null);
+      if (!r || !r.ok) return toast((r && r.error) || 'It was not removed');
+      toast(rm.dataset.name + ' was removed'); render();
+    }
+  });
 
   /* ---------- shell and routing ---------- */
   function route() {
