@@ -27,6 +27,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `pmsmodel.js` | The one shape every PMS is brought into: the kinds, their profiles, the fields and the choices, each a user on the ledger. Pure data, and what `registry.js` writes of it. |
 | `pmsimport.js` | What an import writes: objects as users with sealed values under their kind's profiles, written as the connection, each found again by a blind index so nothing is written twice; and how the member reads them back. |
 | `guesty.js` | Guesty, the first PMS the importer speaks to: the exchange of a pair for a token, the pacing under Guesty's limits, the paging, how each kind of thing is counted, read whole, and brought into the one shape. It never touches the ledger. |
+| `apiv1.js` | The API, version 1, as one table: every endpoint, what it takes, and how it is carried out through the site's own addresses. The gateway, the API app's page, `/api.md` and `/openapi.json` are all made from it. |
 | `publish.js` | Writing a post on the real ledger: reads what a member typed, turns every name into an id, and appends one post chain and one link chain per reference. What each prefix means is read from the ledger's own type tree. |
 | `server.js` | The web server, with no framework: one process answers for many domains, serves the app, signs members in, publishes posts and reads the ledger's caches. |
 | `genie/` | Genie's dashboard, a second app beside Mench that reads the same ledger and signs its readers in through Mench. It has its own README. |
@@ -52,6 +53,7 @@ DATABASE_URL=postgres://... MENCH_SECRET=... npm start
 | `PASS_HOSTS` | Optional. Hosts, separated by commas, that a pass may be made out to besides `app.` in front of a site's domain (see "Signing in"). |
 | `SMS_COUNTRIES`, `SMS_BLOCK` | Optional. Calling codes new numbers are texted at (all, when empty), and prefixes never texted. |
 | `MENCH_DEV` | Set to `1` on your own machine to print sign-in codes instead of sending them. Ignored on Render. |
+| `IMPORT_MEMBERS`, `IMPORT_MONDAY` | Optional, and private: lists read once at start to bring a team over. `IMPORT_MEMBERS` is JSON of the people to write as members (their emails and phones are sealed as they are written). `IMPORT_MONDAY` is JSON of Monday.com boards to write as workspaces, with their open items as tasks: who each board and task belongs to, its due day and start time, and its subitems as steps. A board is found again by its number, so a restart writes nothing twice. Set them to `[]` and `null` when the import is done. |
 
 Each domain is a user on the ledger. The server reads the request's host name, finds the user that lists it, and loads that user's home: its name, its picture as the logo and the tab icon, and its background image or video across the whole home page.
 
@@ -174,6 +176,35 @@ A new post, a reply and a change to a post are written in a window that opens ov
 | `POST /api/pms/remove` `{ connection, confirmed }` | removes the connection; what it imported stays |
 
 On a developer's machine `PMS_BASE_GUESTY`, `PMS_TOKEN_GUESTY` and `PMS_PER_MINUTE` point the adapter at a stand-in and change its pace, and `PMS_SCHEDULE_MS` and `PMS_SCHEDULE_SPEED` make the schedule's clock run fast for a check. They are ignored on Render, where Guesty's own addresses are the only ones used.
+
+## The API
+
+`/api` is the API app: a member makes their keys there and reads every endpoint. The API itself answers at `/api/v1`, and three documents are made from the same table (`apiv1.js`), so none can drift from what the server does:
+
+| Address | What it is |
+|---|---|
+| `/api` | The page: a member's keys, a quick start, every endpoint with an example and its answer, and who the API is for |
+| `/api.md`, `/protocol.md` | Mench introduced to AI models, agents and bots: what the protocol is and is for, how a post is written, the marks the ledger knows today, and every endpoint. `/llms.txt` and About point to it |
+| `/openapi.json` | The same endpoints as an OpenAPI 3.1 document |
+| `/api/v1` | The API. Its first address lists the rest |
+
+**Keys.** A key is `mench_` and 43 random characters. It is shown once, to the member who made it, and the ledger never holds it: what is written is a link that places the member under `@APIKeys`, as a sealed email places them under `@EmailAddress`. The link's number is a blind index of the key's digest, by which the server finds it when the key is sent; its value, sealed under the member's own key, holds the digest, the name the member gave the key, what it may do and its last four characters. Revoking a key voids the link. A member holds 10 at most. Keys are made and revoked on the site only, never with another key, and no key is ever logged.
+
+**What a key may do.** One of three things, chosen when it is made, each a user under `@APIScopes`: read; read and write; or administrator, which only a member in `ADMINS` can make. A key made for less carries none of its member's administrator rights, even on the site's own checks (`isAdmin` in `server.js`).
+
+**How an endpoint runs.** An endpoint does nothing of its own to the ledger. The gateway finds the member a key belongs to, then calls the same address the site's own pages call, on the same server, as that member. Who that is travels as a ticket: a random word kept in memory for a few seconds, taken once, and honoured only from the machine itself. So every right, limit and seal that holds on the site holds in the API, and a new rule on the site needs nothing changed here. The API never reads cookies, and answers a browser on any site (`Access-Control-Allow-Origin: *`).
+
+| | |
+|---|---|
+| Reading, no key needed | the API itself, the ledger in numbers, the marks, search, the feed, a post, a sequence, a list of a post, a user, a list of a user |
+| Reading, any key | who the key acts as, a post as it was written |
+| Writing, a key that may write | publish, reply, change and remove a post; like, save, follow; change and remove a user that is yours |
+| Writing, an administrator's key | create a user, place a user under another, take a link back |
+
+- **Limits.** 30 requests a minute for an address without a key, 120 for a key, and 20 a minute for an address that keeps sending keys nobody made. The site's own limits (posts an hour, searches a minute) apply on top, since the same code runs.
+- **Asked twice.** Removing a post or a user answers 409 with what would go; the same request with `?confirm=` and the name itself removes it.
+- **Names.** Every endpoint, scope, use case and sentence of the page is a user on the ledger, written once as `@Shervin` under `@API` (`@APIEndpoints`, `@APIScopes`, `@APIUseCases`, `@APIWords`). Rename one, or change its description, and the page, `/api.md` and `/openapi.json` say the new words.
+- **Tests.** `node apiv1.test.js` runs every endpoint against a stand-in for the site: reading never writes, a removal is asked twice, and a refusal of the site is passed on in its own words.
 
 ## The ledger page
 
@@ -424,6 +455,7 @@ A user, a post or a link carries a dropdown where the reader may change it. The 
 | `@Unlink` Unlink | Voids a link between two users, or a view. |
 | `@SourceDeleted` Deleted Users | Removes a user: every link it has is voided, then the user. |
 | `@DeleteIdea` Delete Post | Removes a post: every link to it and from it is voided, then the post. |
+| `@DuplicateCopy` Duplicate | Opens a copy to finish before anything is written. A post opens in the writing window with its text as it was typed; a user opens in the new-user window with its picture and words, its name ending in "copy". Saving writes a new post or a new user. A post: for its author and administrators. A user: for administrators. |
 | `@history` History | Opens the ledger page on what the dropdown is about: every chain that names that user or that post, or the chain of that link, shown whole. For administrators (see "The ledger page"). |
 
 On a profile's Followings and Followers an administrator also has a box to add with: `@handle` links a user that exists, a name makes a new user first (handle from the name, the plain picture), and the type is any type of link between two users.

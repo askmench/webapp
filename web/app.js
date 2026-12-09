@@ -21,9 +21,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter' };
+  const APP_VIEWS = { api: 'API', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['api', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
@@ -2639,6 +2639,8 @@
         '<p>Mench is written to be read by programs and AIs as easily as by people.</p><dl class="pts">'
         + pt('<a class="u" href="/llms.txt" target="_blank" rel="noopener">/llms.txt</a>', 'A short guide to the site for language models: what Mench is and where to read more.')
         + pt('<a class="u" href="/about.md" target="_blank" rel="noopener">/about.md</a>', 'This page as plain text, every name and number read live from the ledger.')
+        + pt('<a class="u" href="/api.md" target="_blank" rel="noopener">/api.md</a>', 'Mench introduced to AI models and bots as a protocol: what it is for, how a post is written, and every endpoint of the API with an example.')
+        + pt('<a class="u" href="' + urlOf('api') + '">' + esc(W('API')) + '</a>', 'Read and write the ledger from your own code at ' + c('/api/v1') + ', with a key you make there. Reading what is open needs no key.')
         + pt(c(urlOf('json') + '/hashtag'), 'A post and everything it leads to, as data.')
         + pt('The data behind every page', 'Every page is drawn from an answer of the server\'s own, in JSON, from the same ledger anyone can check.')
         + pt('The protocol in a post', 'A post is plain text: a title line, then words, with ' + c('@handle') + ' and ' + c('#hashtag') + ' and one mark in front of a sign for the type of link. An AI that can write text can write Mench.') + '</dl>')
@@ -4328,6 +4330,36 @@
     const say = document.querySelector('.fsay'); if (say) say.textContent = s.say;
     const end = document.querySelector('.fend a'); if (end) { end.classList.toggle('line', !!s.left); end.textContent = s.left ? 'Skip to the feed' : 'Open the feed'; }
   }
+  /* ---------- the API app: making a key, copying it once, revoking one ---------- */
+  let apiFresh = null;                                       // a key just made: on the page until its member says it is copied, ten minutes at most, and never kept anywhere else
+  document.addEventListener('submit', async e => {
+    const f = e.target.closest && e.target.closest('[data-keynew]');
+    if (!f) return;
+    e.preventDefault();
+    const btn = f.querySelector('button.btn'), err = f.querySelector('.err'), may = f.querySelector('input[name=may]:checked');
+    btn.disabled = true; err.hidden = true;
+    const r = await post('/api/keys', { name: f.name.value.trim(), may: may ? may.value : 'read' }).catch(() => null);
+    if (!r || !r.ok) { btn.disabled = false; err.textContent = (r && r.error) || f.dataset.failed; err.hidden = false; return; }
+    apiFresh = { key: r.key, id: r.id, until: Date.now() + 600000 };
+    await render(); window.scrollTo({ top: 0 });
+  });
+  document.addEventListener('click', async e => {
+    const t = e.target.closest ? e.target : null, copy = t && t.closest('[data-keycopy]'), done = t && t.closest('[data-keydone]'), drop = t && t.closest('[data-keydrop]');
+    if (copy && apiFresh) {
+      try { await navigator.clipboard.writeText(apiFresh.key); toast(copy.dataset.said); }
+      catch (err) { const c = copy.parentNode.querySelector('code'), sel = window.getSelection(); if (c && sel) { const range = document.createRange(); range.selectNodeContents(c); sel.removeAllRanges(); sel.addRange(range); } }      // copying is blocked here: the key is selected instead
+      return;
+    }
+    if (done) { apiFresh = null; return render(); }
+    if (drop) {
+      if (!(await sure(drop.dataset.ask, drop.dataset.word))) return;
+      const r = await post('/api/keys/' + encodeURIComponent(drop.dataset.keydrop) + '/remove', {}).catch(() => null);
+      if (!r || !r.ok) return toast((r && r.error) || drop.dataset.failed);
+      if (apiFresh && apiFresh.id === drop.dataset.keydrop) apiFresh = null;
+      return render();
+    }
+  });
+
   const views = {
     async home() {
       const bg = SITE.background || '';
@@ -4472,6 +4504,48 @@
     // own connections, and for each what it has brought in, a preview of what it holds, and the import of what is left
     // ticked there. A connection's credentials are typed into a window, sent once and sealed by the server: nothing here
     // keeps them, and nothing the server answers holds one.
+    /* The API (Shervin, 8 December): a member's own keys, and every endpoint the API answers at. Every word here is the name
+       or the description of a user on the ledger: the endpoints, what a key may do, the use cases and the page's own
+       sentences (apiv1.js says what each is born as). {} in a sentence is where a value goes. */
+    async api() {
+      document.title = W('API') + ' | ' + SITE.name;
+      const [d, mine] = await Promise.all([get('/api/apidocs'), ME ? get('/api/keys') : null]);
+      if (!d || !d.endpoints) return appHead('API') + empty(W('API'), '');
+      const say = (k, ...f) => { let i = 0; return esc(d.words[k] || k).replace(/\{\}/g, () => f[i++] ?? ''); };
+      const code = s => '<code>' + esc(s) + '</code>', named = u => '<span data-glance="@' + esc(u.handle) + '">' + esc(u.name) + '</span>';
+      const sec = (u, extra = '') => '<h2 class="sec"><span>' + (u.handle ? '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + esc(u.name) + '</a>' : esc(u.name)) + '</span>' + extra + '</h2>';
+      const day = t => { try { return new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); } catch (e) { return ''; } };
+      if (apiFresh && apiFresh.until < Date.now()) apiFresh = null;
+      // the member's keys
+      const scopeName = k => (d.scopes.find(s => s.key === k) || { name: k }).name;
+      const keys = !ME ? '<p><a class="btn" href="' + esc(loginFor()) + '">' + say('APISaySignIn') + '</a></p>'
+        : (apiFresh ? '<div class="apknew" role="status"><p class="warn">' + say('APISayOnce') + '</p><p class="apkval"><code>' + esc(apiFresh.key) + '</code>'
+            + '<button type="button" class="btn small" data-keycopy data-said="' + say('APISayCopied') + '">' + say('APISayCopy') + '</button><button type="button" class="btn small line" data-keydone>' + say('APISayDone') + '</button></p></div>' : '')
+          + (mine && mine.keys && mine.keys.length ? '<ul class="apkl">' + mine.keys.map(k => '<li><span><b>' + esc(k.name) + '</b><small>' + esc(scopeName(k.may)) + ' · ' + say('APISayEnds', code(k.ends)) + ' · ' + say('APISayMade', esc(day(k.time))) + '</small></span>'
+              + '<button type="button" class="btn small line bad" data-keydrop="' + esc(k.id) + '" data-ask="' + say('APISayRevokeAsk', esc(k.name)) + '" data-word="' + say('APISayRevoke') + '" data-failed="' + say('APISayFailed') + '">' + say('APISayRevoke') + '</button></li>').join('') + '</ul>'
+            : '<p class="dim">' + say('APISayNoKeys') + '</p>')
+          + '<form class="apkf" data-keynew data-failed="' + say('APISayFailed') + '"><h3>' + say('APISayNewKey') + '</h3>'
+          + '<label class="fl" for="apk_n"><span>' + say('APISayKeyName') + '</span><input class="field" id="apk_n" name="name" maxlength="60" placeholder="' + say('APISayKeyNameHint') + '" autocomplete="off" required></label>'
+          + '<fieldset class="apks"><legend>' + say('APISayKeyMay') + '</legend>' + d.scopes.filter(s => s.key !== 'admin' || (mine && mine.admin)).map((s, i) => '<label><input type="radio" name="may" value="' + esc(s.key) + '"' + (i === 0 ? ' checked' : '') + '><span><b>' + named(s) + '</b><small>' + esc(s.about) + '</small></span></label>').join('') + '</fieldset>'
+          + '<p class="err" role="alert" hidden></p><p class="apkgo"><button class="btn">' + say('APISayCreate') + '</button><small class="dim">' + say('APISayMost', esc((mine && mine.most) || 10)) + '</small></p></form>';
+      // how it works, in the ledger's own sentences
+      const first = d.endpoints.find(e => e.key === 'APILedger') || d.endpoints[0], asMe = d.endpoints.find(e => e.key === 'APIMe');
+      const how = '<ul class="aph">' + [say('APISayBase', code(d.base)), say('APISaySend', code('Authorization: Bearer <key>')), say('APISayOpen', esc(d.limits.open), esc(d.limits.key)), say('APISayAs'),
+        say('APISayTwice', code('?confirm=')), say('APISayPages', code('next')), say('APISayErrors', code('error'))].map(x => '<li>' + x + '</li>').join('') + '</ul>'
+        + '<pre class="apc">' + esc(first.curl) + (asMe ? '\n' + esc(asMe.curl) : '') + '</pre>';
+      const where = { path: 'APISayInPath', query: 'APISayInQuery', body: 'APISayInBody' };
+      const endpoint = e => '<details class="ape" id="' + esc(e.key) + '"><summary>' + e.methods.map(m => '<span class="apm ' + esc(m) + '">' + esc(m) + '</span>').join('') + code(e.path) + '<span class="apt">' + esc(e.name) + ' ' + coverIcon(e.cover, 'link') + '</span></summary>'
+        + '<div class="apb"><p>' + esc(e.about) + '</p><p class="apneed"><b>' + esc(d.needs[e.needs] || '') + '</b> · <a class="at" href="/@' + esc(e.handle) + '">@' + esc(e.handle) + '</a></p>'
+        + (e.params.length ? '<h4>' + say('APISayTakes') + '</h4><dl class="aparg">' + e.params.map(p => '<dt>' + code(p.name) + '<small>' + say(where[p.in]) + (p.required ? ' · ' + say('APISayRequired') : '') + '</small></dt><dd>' + esc(p.about) + '</dd>').join('') + '</dl>' : '')
+        + '<h4>' + say('APISayExample') + '</h4><pre class="apc">' + esc(e.curl) + '</pre><h4>' + say('APISayAnswer') + '</h4><pre class="apc">' + esc(JSON.stringify(e.answer, null, 2)) + '</pre></div></details>';
+      const group = (key, word) => '<h3>' + say(word) + '</h3>' + d.endpoints.filter(e => e.group === key).map(endpoint).join('');
+      return appHead('API') + '<div class="api"><p class="lead">' + esc(d.app.about) + '</p>'
+        + sec(d.lists.keys) + keys
+        + sec({ name: d.words.APISayStart }) + how
+        + sec(d.lists.endpoints, '<b>' + n(d.endpoints.length) + '</b>') + group('read', 'APISayReading') + group('write', 'APISayWriting')
+        + sec(d.lists.cases) + '<ul class="apcs">' + d.cases.map(u => '<li><span class="apci">' + coverIcon(u.cover, 'user') + '</span><span><a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '"><b>' + esc(u.name) + '</b></a><small>' + esc(u.about) + '</small></span></li>').join('') + '</ul>'
+        + sec({ name: d.words.APISayMachines }) + '<p class="apmd">' + say('APISayMachinesHow', '<a href="/api.md">' + esc(d.md) + '</a>', '<a href="/openapi.json">' + esc(d.openapi) + '</a>') + '</p></div>';
+    },
     async pms() {
       document.title = W('PMSImporter') + ' | ' + SITE.name;
       if (!ME) return signInFirst();
@@ -5170,7 +5244,7 @@
      place. Nothing is touched while someone is typing, pressing or selecting, and a list the reader lengthened with
      "Show more" is not pulled from under them: they are offered the latest instead. The site's own name and pictures and
      the signed-in member's name are read again the same way. */
-  const QUIET = new Set(['login', 'explore', 'stats', 'about', 'ledger', 'feed']);    // pages someone types on, and the three that already keep themselves current
+  const QUIET = new Set(['login', 'explore', 'stats', 'about', 'ledger', 'feed', 'api']);    // pages someone types on, and the three that already keep themselves current
   let pulseSeen = '', stale = false, syncing = false, pressed = false, siteSeen = JSON.stringify(window.MENCH_SITE || null);
   document.addEventListener('pointerdown', () => { pressed = true; }, true);
   for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { pressed = false; }, true);

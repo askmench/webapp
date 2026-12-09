@@ -357,6 +357,8 @@ WANT.push(
 WANT.push({ handle: 'CopyHandle', name: 'Copy handle', cover: 'far fa-at', by: 'Shervin', bio: 'Puts the handle of this user, with its @, on your clipboard, to paste anywhere.', under: [12887, 14956] },
   { handle: 'CopyHashtag', name: 'Copy hashtag', cover: 'far fa-hashtag', by: 'Shervin', bio: 'Puts the hashtag of this post, with its #, on your clipboard, to paste anywhere.', under: [11047, 14955, 28787] });
 WANT.push({ handle: 'DuplicateCopy', name: 'Duplicate', cover: 'far fa-copy', by: 'Shervin', bio: 'Opens a copy of a user or a post in a window, to change before it is saved as a new one.', under: [12887, 11047] });
+// The API app, its lists, and every name on its page (Shervin, 8 December): what apiv1.js asks the ledger to hold.
+WANT.push(...require('./apiv1').SEED);
 WANT.push({ handle: 'Interface', name: 'Interface', cover: 'far fa-icons', by: 'Shervin',
   bio: 'What the site shows that is not a post or a user of its own: every icon it draws is a user listed here. Change a cover here and the icon changes on every page.', under: ['Legend'] },
   ...ICONS.map(([name, called], i) => ({ handle: iconHandle(name), name: called, cover: 'far fa-' + name, by: 'Shervin', bio: 'An icon of the site: its cover is the picture drawn.', under: [['Interface', i + 1]] })));
