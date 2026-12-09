@@ -2109,3 +2109,30 @@ li.msg .msgacts .ic, li.msg .msgacts i { width: 14px; height: 14px; font-size: 1
 .chatre span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chatre button { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* First steps, and a verified website */
+.fsteps { padding: 8px 16px 40px; }
+.fsay { margin: 10px 0 14px; font-size: 17px; }
+.fstep { margin: 0 0 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; }
+.fstep.ok { background: var(--soft); }
+.fstep h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 2px; font-size: 17px; }
+.fstep .fck { display: inline-grid; color: var(--muted); }
+.fstep .fck.on { color: var(--green, #17a34a); }
+.fstep .fck .ic, .fstep .fck i { width: 20px; height: 20px; font-size: 20px; }
+.fstep > p { margin: 4px 0 10px; }
+.fstep.ok .fgrid, .fstep.ok .ftags { display: none; }
+.fgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
+.frow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.frow a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; }
+.frow a span { display: flex; flex-direction: column; min-width: 0; }
+.frow a b, .frow a small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frow a small { color: var(--muted); font-size: 12.5px; }
+.ftags { display: flex; flex-wrap: wrap; gap: 8px; }
+.ftag { display: inline-flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; border: 1px solid var(--line); border-radius: 999px; }
+.fend { margin-top: 18px; text-align: center; }
+@media (max-width: 560px) { .fgrid { grid-template-columns: minmax(0, 1fr); } }
+.vsite { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; color: var(--blue); font-size: 14px; text-decoration: none; }
+.vsite:hover span { text-decoration: underline; }
+.vsite .ic, .vsite i { width: 14px; height: 14px; font-size: 14px; }
+.wsopt { display: flex; flex-direction: column; gap: 3px; margin: 10px 0; }
+.wscode { display: block; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); font-family: var(--mono); font-size: 13px; word-break: break-all; cursor: copy; }

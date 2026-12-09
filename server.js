@@ -112,7 +112,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, AddToThread: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, AddToThread: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -298,6 +298,77 @@ async function widthSave(site, me, body) {
     await client.query('COMMIT');
     return { ok: true, widths: now, chains: had.length + 1 };
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+}
+// A verified website (Shervin, 8 December). A member names a domain; the site gives them a token made from who they are
+// and the domain; they put it in a TXT record of the domain, or in a file at /.well-known/mench-verify.txt; the site looks
+// for it and, finding it, places the member under @VerifiedWebsite with the domain as the link's value, written by the
+// site itself, so nobody can write their own. The file is fetched only from a public address, over https, with no redirect
+// followed and a few kilobytes read, so the check cannot be turned on the server's own network.
+const dns = require('dns').promises, https = require('https'), net = require('net');
+const domainOf = v => { const d = String(v || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[\/?#].*$/, '').replace(/^www\./, '').replace(/\.$/, ''); return d.length <= 253 && /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(d) ? d : ''; };
+const websiteToken = async (uid, domain) => 'mench-verify=' + (await sign('website:' + uid + ':' + domain)).replace(/[^A-Za-z0-9]/g, '').slice(0, 32);
+const privateIp = ip => { const v4 = net.isIPv4(ip) ? ip : (/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip) || [])[1];
+  if (v4) { const [a, b] = v4.split('.').map(Number); return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && (b === 168 || b === 0)) || (a === 198 && (b === 18 || b === 19)); }
+  const x = ip.toLowerCase(); return x === '::' || x === '::1' || /^f[cd]/.test(x) || /^fe[89ab]/.test(x) || /^ff/.test(x) || /^2001:db8/.test(x) || /^64:ff9b/.test(x); };
+async function websiteProof(domain, token) {
+  const stub = DEV && process.env.VERIFY_STUB ? JSON.parse(process.env.VERIFY_STUB) : null;      // a test's stand-in for the outside world: { "example.com": "mench-verify=..." }
+  if (stub) return String(stub[domain] || '').includes(token) ? 'dns' : '';
+  for (const name of [domain, '_mench.' + domain]) { try { if ((await dns.resolveTxt(name)).some(parts => parts.join('').includes(token))) return 'dns'; } catch (e) { /* no record there */ } }
+  try {
+    const found = await dns.lookup(domain, { all: true });
+    if (!found.length || found.some(a => privateIp(a.address))) return '';
+    const text = await new Promise(done => {
+      const req = https.request({ host: found[0].address, family: found[0].family, servername: domain, port: 443, method: 'GET', path: '/.well-known/mench-verify.txt', headers: { host: domain, 'user-agent': 'Mench website check (https://mench.com)', accept: 'text/plain' }, timeout: 6000 }, r => {
+        if (r.statusCode !== 200) { r.resume(); return done(''); }
+        let got = ''; r.setEncoding('utf8'); r.on('data', d => { got += d; if (got.length > 4096) { req.destroy(); done(got); } }); r.on('end', () => done(got));
+      });
+      req.on('timeout', () => { req.destroy(); done(''); }); req.on('error', () => done('')); req.end();
+    });
+    return String(text).includes(token) ? 'file' : '';
+  } catch (e) { return ''; }
+}
+async function websiteOf(uid) {
+  const f = await born.idOf(q, 'VerifiedWebsite').catch(() => 0); if (!f) return '';
+  const [r] = await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND creator <> $2 AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC LIMIT 1`, [f, uid, pub.INCLUDE]);
+  return r ? domainOf(r.value) : '';
+}
+const checked = new Map();
+async function website(site, me, body) {
+  const f = await born.idOf(q, 'VerifiedWebsite'); if (!f) throw new pub.Say('Website checks are not set up on this ledger yet');
+  const mineNow = async run => run(`SELECT id, value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [f, me.id, pub.INCLUDE]);
+  const write = async work => { const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); beat.at = 0; return out; }
+    catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); } };
+  if (body.remove) return write(async run => { const had = await mineNow(run); for (const h of had) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, h.id]); return { ok: true, website: '', chains: had.length }; });
+  const domain = domainOf(body.domain);
+  if (!domain) throw new pub.Say('Enter a domain, such as example.com');
+  const token = await websiteToken(me.id, domain), how = { ok: true, domain, token, file: 'https://' + domain + '/.well-known/mench-verify.txt', website: await websiteOf(me.id) };
+  if (!body.check) return how;
+  const now = Date.now(), log = (checked.get(me.id) || []).filter(t => now - t < 3600000);
+  if (log.length >= 20) throw new pub.Say('That is a lot of checks in one hour. Try again a little later');
+  checked.set(me.id, [...log, now]);
+  const by = await websiteProof(domain, token);
+  if (!by) return { ...how, ok: false, error: 'The record was not found on ' + domain + ' yet. A new DNS record can take a few minutes to show; then check again.' };
+  return write(async run => {
+    for (const h of await mineNow(run)) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, h.id]);
+    await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, site.id, pub.INCLUDE, f, me.id, domain]);      // written by the site: it is the site that checked
+    console.log('[website] member ' + me.id + ' proved ' + domain + ' by ' + by);
+    return { ...how, website: domain, by };
+  });
+}
+// First steps (Shervin, 8 December): what a new member has done so far, and what to offer for the rest.
+async function firstSteps(site, me) {
+  const [n] = await q(`SELECT (SELECT count(*) FROM mench.links WHERE type = $2 AND user_out = $1 AND user_in IS NOT NULL AND post_in IS NULL AND post_out IS NULL) AS people,
+    (SELECT count(*) FROM mench.links WHERE type = $2 AND user_in = $1 AND post_out IS NOT NULL AND user_out IS NULL AND post_in IS NULL) AS tags,
+    (SELECT count(*) FROM mench.posts WHERE creator = $1) AS posts, (SELECT cover FROM mench.users WHERE id = $1) AS cover`, [me.id, social.TYPE.follow]);
+  const connected = (await ai.mine(me).catch(() => [])).length, apps = new Set((await ai.apps()).map(a => a.id));
+  const followed = new Set((await q(`SELECT user_in FROM mench.links WHERE type = $1 AND user_out = $2 AND user_in IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [social.TYPE.follow, me.id])).map(r => Number(r.user_in)));
+  const sug = await api.tofollow(site, me, 0);
+  const t = await trending(site, await social.hidden(me));
+  const mineTags = new Set((await q(`SELECT lower(p.hashtag) AS h FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_in IS NULL`, [social.TYPE.follow, me.id])).map(r => r.h));
+  return { done: { people: [...followed].filter(id => !apps.has(id)).length, tags: Number(n.tags), ai: connected, posts: Number(n.posts), photo: /^(https:\/\/|@)/.test(String(n.cover || '')) },
+    people: sug.users.filter(u => !u.ai).slice(0, 8), apps: (await ai.apps()).filter(a => a.service).slice(0, 8).map(a => ({ handle: a.handle, name: a.name, cover: a.cover, following: followed.has(a.id) })),
+    tags: t.tags.slice(0, 8).map(x => ({ ...x, on: mineTags.has(x.hashtag.toLowerCase()) })) };
 }
 // New accounts (Shervin, 8 December): for its first three days an account posts, messages and names people less in an
 // hour than it may later, so a new account cannot be used to flood the site. Administrators are not held to it.
@@ -678,7 +749,7 @@ const INPUTS = { 42922: '', 42905: 'user', 42911: 'post', 44329: 'post post', 44
 const APP_OPEN = { doc: '/doc/{post}', json: '/json/{post}', list: '/list/{post}', sheet: '/sheet/{post}', tree: '/{post}', treemap: 'map:{post}', up: '/@{user}?tab={Followings}', community: '/@{user}?tab={Followers}' };
 const APPS_HOME = 6287, WAIT = { steps: 'Waits for recording a reader\'s steps and answers', send: 'Waits for scheduled sending by email and text', pay: 'Waits for PayPal',
   power: 'Waits for superpowers, since it opens or changes private values', ai: 'Waits for a key from the AI provider', new: 'Registered on the old ledger without a page of its own' };
-const APP_STATE = { feed: ['live', 'self', 'Posts from across Mench: For You, ranked for each reader, and Following'], aiusage: ['live', 'self', 'The tokens and cost of your AI answers, by app, version and month'], pmsimporter: ['live', 'self', 'Connect the property management systems you use, and preview what each holds'], whotofollow: ['live', 'self', 'Who to follow, starting with the AI apps: at the foot of the menu, and on a page of its own'], namesearch: ['live', 'self', 'Whether a name is taken, as a handle and as a hashtag, while you type'], home: ['live', '/'], login: ['live', 'self'], logout: ['live', 'self', 'Sign out of this site, from any page: its address signs you out'], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', 'Mench explained on one page'], ideation: ['live', '', 'Writing and editing posts, in a window over any page'], search: ['live', 'self', 'People and posts, while you type'], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', 'Signs a member in to an app beside Mench'], media: ['live', '', 'Where a photo or a video is read from when the file store keeps its files closed'],
+const APP_STATE = { firststeps: ['live', 'self', 'Where a new member starts: people and hashtags to follow, an AI app to connect, a first post'], feed: ['live', 'self', 'Posts from across Mench: For You, ranked for each reader, and Following'], aiusage: ['live', 'self', 'The tokens and cost of your AI answers, by app, version and month'], pmsimporter: ['live', 'self', 'Connect the property management systems you use, and preview what each holds'], whotofollow: ['live', 'self', 'Who to follow, starting with the AI apps: at the foot of the menu, and on a page of its own'], namesearch: ['live', 'self', 'Whether a name is taken, as a handle and as a hashtag, while you type'], home: ['live', '/'], login: ['live', 'self'], logout: ['live', 'self', 'Sign out of this site, from any page: its address signs you out'], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', 'Mench explained on one page'], ideation: ['live', '', 'Writing and editing posts, in a window over any page'], search: ['live', 'self', 'People and posts, while you type'], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', 'Signs a member in to an app beside Mench'], media: ['live', '', 'Where a photo or a video is read from when the file store keeps its files closed'],
   history: ['live', 'self', 'Every chain, newest first, with filters and orders (administrators)'], ideachains: ['live', '@history'], chainusertype: ['live', '@stats', 'Every type with its count'], chainhash: ['live', '@history', 'Every hash is re-checked at each start'],
   json: ['live', '', 'A post\'s whole sequence as JSON, at its address followed by a hashtag'], doc: ['live', '', 'A post\'s whole sequence as one document, at its address followed by a hashtag'], checkmy: ['live', '', 'Your own links, under Following on your profile'],
   up: ['live', '', 'Following, on a profile'], community: ['live', '', 'Followers, on a profile'], communities: ['live', '', 'Followers, on a profile'],
@@ -1482,6 +1553,7 @@ const api = {
     if (!paging) out.file = (await filesAmong([Number(u.id)])).get(Number(u.id)) || null;      // a user that stands for a photo or a video shows it
     if (!paging) { const mine = await ai.stateOf(me, u.id); if (mine) out.ai = mine; }      // an AI app: whether this member is connected to it. Never the key
     if (!paging) out.social = await social.around(me, u.id);
+    if (!paging) out.website = (await websiteOf(Number(u.id)).catch(() => '')) || undefined;      // a website it has proven is its own
     if (!paging && mine && (admin || own || Number(u.creator) === mine)) { const n = counts[LEDGER.followers] || 0; if (n > 1 && n <= ORDER_MOST) out.sortable = n; }      // who follows it can be put in order by hand                         // how many follow and are followed, and what this reader has pressed
     if (!now) return out;
     const k = KNOWN[now.id], e = menu.find(x => x.id === now.id);
@@ -3350,6 +3422,11 @@ http.createServer(async (req, res) => {
           const done = await social.seen(site, me, body); if (done.chains) beat.at = 0;
           return json(res, 200, done);
         }
+        if (url === '/api/website') {                                                 // proving a website is the member's own
+          if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
+          try { return json(res, 200, await website(site, me, body)); }
+          catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
+        }
         if (url === '/api/react') {                                                   // an emoji on a message of a chat
           if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
           try { return json(res, 200, await api.react(site, me, body)); }
@@ -3479,6 +3556,7 @@ http.createServer(async (req, res) => {
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
         : name === 'messages' ? (me ? (rest[0] && /^ai:/i.test(decodeURIComponent(rest[0])) ? await api.aiThread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before')) : rest[0] ? await api.conversation(site, me, rest[0], arg('before')) : await api.conversations(site, me)) : { signin: true })
         : name === 'tasks' ? (rest[0] ? await tasks.one(site, me, decodeURIComponent(rest[0])) : await tasks.list(site, me))
+        : name === 'firststeps' ? (me ? await firstSteps(site, me) : { signin: true })
         : name === 'calendar' ? (me ? await calendar.range(site, me, arg('from'), arg('to')).catch(e => ({ error: e.message })) : { signin: true })
         : name === 'notifications' ? (me ? (rest[0] === 'count' ? await notify.count(me) : await notify.list(site, me)) : { signin: true })
         : name === 'formsettings' ? await formSettings()

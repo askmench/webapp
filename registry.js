@@ -314,6 +314,16 @@ WANT.push(
   { handle: 'MessageReaction', name: 'Reaction', cover: 'far fa-face-smile-plus', by: 'Shervin',
     bio: 'An emoji a member put on a message in a chat. A link from the member at the message, with the emoji as its value; one of the hidden types.',
     under: [['Views', 28], 'HiddenTransaction'] });
+// First steps and a verified website (Shervin, 8 December, from the thirty ideas he checked).
+WANT.push(
+  { handle: 'FirstSteps', name: 'First Steps', cover: 'far fa-shoe-prints', by: 'Shervin',
+    bio: 'Where a new member starts: follow a few people and hashtags, connect an AI app with your own key, add a photo, and write your first post.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  { handle: 'VerifiedWebsite', name: 'Verified Website', cover: 'far fa-badge-check', by: 'Shervin',
+    bio: 'A website its user has proven is theirs, by a DNS record or a file on it. The link that places the user here is written by the site that checked, with the domain as its value, and shows as a check mark on the profile.',
+    under: [['Legend', 60]] },
+  { handle: 'VerifyWebsite', name: 'Verify my website', cover: 'far fa-globe', by: 'Shervin',
+    bio: 'Prove a website is yours, by a DNS record or a file on it, and it shows on your profile with a check mark.', under: [12887] });
 WANT.push({ handle: 'CopyHandle', name: 'Copy handle', cover: 'far fa-at', by: 'Shervin', bio: 'Puts the handle of this user, with its @, on your clipboard, to paste anywhere.', under: [12887, 14956] },
   { handle: 'CopyHashtag', name: 'Copy hashtag', cover: 'far fa-hashtag', by: 'Shervin', bio: 'Puts the hashtag of this post, with its #, on your clipboard, to paste anywhere.', under: [11047, 14955, 28787] });
 WANT.push({ handle: 'DuplicateCopy', name: 'Duplicate', cover: 'far fa-copy', by: 'Shervin', bio: 'Opens a copy of a user or a post in a window, to change before it is saved as a new one.', under: [12887, 11047] });

@@ -21,9 +21,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter' };
+  const APP_VIEWS = { firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
@@ -1408,6 +1408,7 @@
     if (f) { const art = f.closest('article.post'); if (art) art.outerHTML = '<div class="fewer" role="status">' + pic('ShowFewer', 'eye-slash') + '<span>Fewer posts like this from now on.</span><button type="button" class="linkish" data-unfewer="' + esc(tag) + '">Undo</button></div>'; }
     else { const n = u.closest('.fewer'); if (n) n.innerHTML = '<span>It can show again.</span>'; }
   }, true);
+  const checkMark = ok => '<span class="fck' + (ok ? ' on' : '') + '" aria-label="' + (ok ? 'Done' : 'Not done yet') + '">' + icon(ok ? 'circle-check' : 'circle') + '</span>';
   const tagFollowBtn = (tag, on, count) => '<button type="button" class="btn small tagf' + (on ? ' line' : '') + '" data-act="followPost" data-post="' + esc(tag) + '" aria-pressed="' + !!on + '" title="' + esc(count + (count === 1 ? ' follows' : ' follow') + ' #' + tag + '. Posts that reference it come into your Following') + '">'
     + (on ? icon('check') : '') + esc(W('Follow')) + (count ? ' <b data-n="followPost">' + num(count) + '</b>' : '') + '</button>';
   document.addEventListener('click', async e => {
@@ -1423,8 +1424,8 @@
     try {
       const r = await post('/api/act', { verb, post: b.dataset.post, user: b.dataset.user, on: !was });
       if (!r.ok) return toast(r.error || 'That did not work. Try again');
-      if (verb === 'followPost') b.outerHTML = tagFollowBtn(b.dataset.post, r.on, r.count);
-      else if (b.dataset.post) setPressed(b, r.on, r.count); else { render(); sugRefresh(); }      // a press on a user redraws the profile: the count, the button, what the menu offers
+      if (verb === 'followPost') { b.outerHTML = tagFollowBtn(b.dataset.post, r.on, r.count); firstTick(); }
+      else if (b.dataset.post) setPressed(b, r.on, r.count); else if (b.closest('.fsteps')) { b.setAttribute('aria-pressed', r.on ? 'true' : 'false'); b.innerHTML = r.on ? icon('check') : esc(W('Follow')); b.classList.toggle('line', !!r.on); firstTick(); sugRefresh(); } else { render(); sugRefresh(); }      // a press on a user redraws the profile: the count, the button, what the menu offers
       if (verb === 'follow' && r.on && b.hasAttribute('data-ai')) aiOpen(b.dataset.user, true);      // following an AI app is how it is connected: the window opens at once
     } catch (err) { toast('That did not reach the server. Try again'); } finally { b.disabled = false; }
   }, true);
@@ -1516,9 +1517,9 @@
   const EXTRA = { post: ['reportPost', 'massEditor'], postLink: ['reportPost'], postUser: ['reportPost'], user: ['subscribe', 'mute', 'block', 'reportUser', 'sortFollowers', 'massEditor'], userLink: ['reportUser'] };      // not in the ledger's dropdown lists; each is a type of link the ledger has
   const EXTRA_WORD = { reportPost: 'ReportPost', reportUser: 'ReportUser', subscribe: 'Subscribe', mute: 'Mute', block: 'Block' };
   const SAYS = { sortFollowers: 'Sort followers', massEditor: 'Mass editor' };      // entries of the code's own, with no user on the ledger
-  const LACKS = { inviteLink: 'user', downloadData: 'chevron-down', copyHandle: 'copy', copyHashtag: 'copy', sortFollowers: 'list-ul', massEditor: 'check', reportPost: 'eye', reportUser: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', duplicate: 'plus', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times', history: 'redo' };      // the picture to fall back on
+  const LACKS = { verifyWebsite: 'check', inviteLink: 'user', downloadData: 'chevron-down', copyHandle: 'copy', copyHashtag: 'copy', sortFollowers: 'list-ul', massEditor: 'check', reportPost: 'eye', reportUser: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', duplicate: 'plus', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times', history: 'redo' };      // the picture to fall back on
   const mayDo = (does, c) => does === 'copyHandle' ? !!c.user : does === 'copyHashtag' ? !!c.post : !!ME && (
-    does === 'inviteLink' || does === 'downloadData' ? !!c.user && !!c.own && !!c.page :      // on a member's own profile: their invite link, and their data
+    does === 'inviteLink' || does === 'downloadData' || does === 'verifyWebsite' ? !!c.user && !!c.own && !!c.page :      // on a member's own profile: their invite link, and their data
 
     does === 'sortFollowers' ? !!c.user && !!c.sortable                            // the server says so on the profile: 2 to 34 follow it, and this member may
     : does === 'massEditor' ? !!ME.admin && (!!c.user || !!c.post) && !!c.page        // on the page of a user or a post, whose lists can then be picked from
@@ -1595,6 +1596,29 @@
     + (button ? '<button type="submit" class="btn' + (bad ? ' bad' : '') + '">' + (plain || '') + esc(button) + '</button>' : '') + '</div>';
   const sayIn = (form, text) => { const p = form.querySelector('.err'); if (p) { p.textContent = text; p.hidden = !text; } };
 
+  // Proving a website (Shervin, 8 December): name the domain, get the record to add, press Check
+  async function websiteAsk() {
+    const d = dialog(W('VerifyWebsite') || 'Verify my website', pic('VerifyWebsite', 'check'), '<div id="wsbody"><p class="dim">' + esc((word('VerifyWebsite') || {}).about || '') + '</p>'
+      + fl('wsdomain', 'Your domain', '<input class="field" id="wsdomain" name="domain" placeholder="example.com" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">')
+      + '<div id="wshow"></div></div>' + dlgEnd('Next'), { website: '1' });
+    return d;
+  }
+  document.addEventListener('submit', async e => {
+    const f = e.target; if (!f.dataset || f.dataset.website !== '1') return;
+    e.preventDefault();
+    const btn = f.querySelector('button[type=submit]'), how = $('wshow'), check = f.dataset.step === 'check';
+    btn.disabled = true; sayIn(f, '');
+    const r = await post('/api/website', { domain: f.domain.value, check }).catch(() => null);
+    btn.disabled = false;
+    if (!r || (!r.ok && !r.token)) return sayIn(f, (r && r.error) || 'That did not reach the server. Try again');
+    if (r.website && r.website === r.domain && r.by) { $('dlg').close(); toast(r.domain + ' is verified'); return render(); }
+    f.dataset.step = 'check'; btn.textContent = 'Check now'; f.domain.readOnly = true;
+    how.innerHTML = '<p>Do one of these two on <b>' + esc(r.domain) + '</b>, then press Check now.</p>'
+      + '<p class="wsopt"><b>A DNS record</b><span class="dim">Add a TXT record to the domain with this value:</span><code class="wscode" data-copy="' + esc(r.token) + '">' + esc(r.token) + '</code></p>'
+      + '<p class="wsopt"><b>Or a file</b><span class="dim">Put a text file with that same line at:</span><code class="wscode" data-copy="' + esc(r.file) + '">' + esc(r.file) + '</code></p>';
+    if (check) sayIn(f, r.error || 'Not found yet');
+  });
+  document.addEventListener('click', e => { const c = e.target.closest('.wscode[data-copy]'); if (c) copyText(c.dataset.copy); });
   // Copy a handle with its @, or a hashtag with its #, to the clipboard (Shervin, 8 December)
   async function copyText(text) {
     try { await navigator.clipboard.writeText(text); }
@@ -1608,6 +1632,7 @@
   async function act(does, c) {
     if (does === 'copyHandle') return copyText('@' + String(c.user).replace(/^@/, ''));
     if (does === 'copyHashtag') return copyText('#' + String(c.post).replace(/^#/, ''));
+    if (does === 'verifyWebsite') return websiteAsk();
     if (does === 'inviteLink') return copyText(location.origin + urlOf('login') + '?invite=' + encodeURIComponent(ME.handle));
     if (does === 'downloadData') {
       const d = dialog(W('DownloadMyData') || 'Download my data', pic('DownloadMyData', 'chevron-down'), '<p class="dim">' + esc((word('DownloadMyData') || {}).about || '') + '</p>'
@@ -3989,7 +4014,7 @@
     if (!d.open) d.showModal();
     const first = d.querySelector('form[data-aiform=connect] #aikey, [data-close], [data-go]'); if (first) first.focus();
   }
-  const aiDone = (d, handle, model, changed) => { d.innerHTML = '<form novalidate><h2>' + icon('check') + '<span>@' + esc(handle) + ' is connected</span></h2><p class="say" data-aidone>' + (changed || 'Your key was accepted and sealed.') + ' Referenced alone, it answers with its newest version your key can use: <b>' + esc(model) + '</b>.</p><p class="say">Write a post, reference <b>@' + esc(handle) + '</b> in it, and its reply appears under your post.</p><div class="dlgbtns"><button type="button" class="btn" data-close>Done</button></div></form>'; d.querySelector('[data-close]').focus(); };
+  const aiDone = (d, handle, model, changed) => { d.innerHTML = '<form novalidate><h2>' + icon('check') + '<span>@' + esc(handle) + ' is connected</span></h2><p class="say" data-aidone>' + (changed || 'Your key was accepted and sealed.') + ' Referenced alone, it answers with its newest version your key can use: <b>' + esc(model) + '</b>.</p><p class="say">Write a post, reference <b>@' + esc(handle) + '</b> in it, and its reply appears under your post.</p><div class="dlgbtns"><button type="button" class="btn" data-close>Done</button></div></form>'; d.querySelector('[data-close]').focus(); firstTick(); };
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches('[data-aiform]')) return;
     e.preventDefault();
@@ -4108,6 +4133,24 @@
 
   /* ---------- views ---------- */
   let ready = null;                                         // what a view wants done once its HTML is on the page
+  // First steps: the words of each step, and its ticks redrawn in place after a press so the lists under them never jump
+  function firstSay(d) {
+    const all = [d.people >= 3, d.tags >= 1, d.ai >= 1, !!d.photo, d.posts >= 1], left = all.filter(x => !x).length;
+    return { all, left, say: left ? 'Welcome, ' + (ME.name || ME.handle) + '. ' + left + (left === 1 ? ' step' : ' steps') + ' to go, in any order.' : 'All done. Your feed is ready.',
+      steps: [['Follow three people', d.people + ' followed so far. Their posts come into your Following.'],
+        ['Follow a hashtag', 'A #hashtag is one post. Follow it and every post that references it comes into your Following.'],
+        ['Connect an AI app', d.ai ? 'Connected. It answers the posts where you reference it, in public, on your key.' : 'Follow one and add your own key. It then answers the posts where you reference it, in public, on your key.'],
+        ['Add your photo', 'A real photo gets you followed far more often than an icon.'],
+        ['Write your first post', 'Say who you are or what you are working on. Reference @handles and #hashtags as you write.']] };
+  }
+  async function firstTick() {
+    if (route()[0] !== 'firststeps' || !document.querySelector('.fsteps')) return;
+    const r = await get('/api/firststeps').catch(() => null); if (!r || !document.querySelector('.fsteps')) return;
+    const s = firstSay(r.done);
+    document.querySelectorAll('.fstep[data-fstep]').forEach(sec => { const i = +sec.dataset.fstep; sec.classList.toggle('ok', s.all[i]); const m = sec.querySelector('h2 > :first-child'); if (m) m.outerHTML = checkMark(s.all[i]); const l = sec.querySelector('.fline'); if (l) l.textContent = s.steps[i][1]; });
+    const say = document.querySelector('.fsay'); if (say) say.textContent = s.say;
+    const end = document.querySelector('.fend a'); if (end) { end.classList.toggle('line', !!s.left); end.textContent = s.left ? 'Skip to the feed' : 'Open the feed'; }
+  }
   const views = {
     async home() {
       const bg = SITE.background || '';
@@ -4192,7 +4235,8 @@
         + (ai.last && !ai.last.ok ? '<p class="warn">The last answer did not arrive: ' + esc(ai.last.error) + '.</p>' : '') + '</div>';
       return head(u.name || u.handle, true) + '<div class="prof"><div class="top">' + avatar(u, 'l') + '<span class="btns">' + dd('user', { user: u.handle, own: u.own, made: !!u.made, page: true, sortable: u.sortable || undefined, rel: rel ? { subscribe: rel.subscribe, mute: rel.mute, block: rel.block } : null })
         + (u.own ? '<button type="button" class="btn small line" data-editme="' + esc(u.handle) + '">' + pic('EditProfile', 'feather') + '<span>' + esc(W('EditProfile')) + '</span></button>' : '') + follow + (u.own ? leave() : '') + '</span></div>'
-        + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + (u.file ? '<div class="media filebig">' + (u.file.kind === 'video' ? '<video src="' + esc(u.file.url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u.file.url) + '" alt="">') + '</div>' : '') + aiLine + '</div>'
+        + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span>'
+        + (u.website ? '<a class="vsite" href="https://' + esc(u.website) + '" target="_blank" rel="noopener nofollow" title="' + esc((word('VerifiedWebsite') || {}).name || 'Verified website') + ': @' + esc(u.handle) + ' proved that ' + esc(u.website) + ' is theirs">' + pic('VerifiedWebsite', 'circle-check') + '<span>' + esc(u.website) + '</span></a>' : '') + '<span hidden></span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + (u.file ? '<div class="media filebig">' + (u.file.kind === 'video' ? '<video src="' + esc(u.file.url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u.file.url) + '" alt="">') + '</div>' : '') + aiLine + '</div>'
         + menuOf(u.tabs, u.tab, u.first, key => at + (key ? '?tab=' + encodeURIComponent(key) : ''))
         + noteOf(cur, u.own ? '' : '@' + u.handle) + chips + adder(u)
         + list + moreOf(u);
@@ -4328,6 +4372,24 @@
         + (top.length ? '<h2 class="sec"><span>' + esc(W('FeaturedApps')) + '</span><b>' + top.length + '</b></h2>' + shelfOf(top) + (r.admin || !rest.length ? '' : '<h2 class="sec"><span>More apps</span><b>' + rest.length + '</b></h2>') : '')
         + GROUP.map(([k, title, line]) => { const list = rest.filter(x => x.status === k); return !list.length ? '' : (r.admin ? '<h2 class="sec"><span>' + title + '</span><b>' + list.length + '</b></h2><p class="hint pad">' + line + '</p>' : '') + '<div class="shelf">' + list.map(tile).join('') + '</div>'; }).join('')
         + (r.apps.length ? '' : empty('No apps yet', 'Apps will be listed here as they open.'));
+    },
+    // First steps (Shervin, 8 December): what a new member can do first, each ticked once it is done, read from the ledger
+    async firststeps() {
+      document.title = W('FirstSteps') + ' | ' + SITE.name;
+      if (!ME) return signInFirst();
+      const r = await get('/api/firststeps'), s = firstSay(r.done);
+      const step = (i, body) => '<section class="fstep' + (s.all[i] ? ' ok' : '') + '" data-fstep="' + i + '"><h2>' + checkMark(s.all[i]) + '<span>' + esc(s.steps[i][0]) + '</span></h2><p class="dim fline">' + esc(s.steps[i][1]) + '</p>' + body + '</section>';
+      const person = u => '<div class="frow"><a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u) + '<span><b>' + esc(u.name || u.handle) + '</b><small>@' + esc(u.handle) + '</small></span></a>'
+        + '<button type="button" class="btn small" data-act="follow" data-user="' + esc(u.handle) + '" aria-pressed="false">' + esc(W('Follow')) + '</button></div>';
+      const app = a => '<div class="frow"><a href="/@' + esc(a.handle) + '">' + avatar(a) + '<span><b>' + esc(a.name) + '</b><small>@' + esc(a.handle) + '</small></span></a>'
+        + (a.following ? '<button type="button" class="btn small" data-aiopen="' + esc(a.handle) + '">Connect</button>' : '<button type="button" class="btn small" data-act="follow" data-ai data-user="' + esc(a.handle) + '" aria-pressed="false">' + esc(W('Follow')) + '</button>') + '</div>';
+      return appHead('FirstSteps') + '<div class="fsteps"><p class="fsay">' + esc(s.say) + '</p>'
+        + step(0, '<div class="fgrid">' + r.people.map(person).join('') + '</div><p><a class="at" href="' + urlOf('suggest') + '">' + esc(W('WhoToFollow')) + '</a></p>')
+        + step(1, r.tags.length ? '<div class="ftags">' + r.tags.map(t => '<span class="ftag"><a class="tag" href="/' + esc(t.hashtag) + '">#' + esc(t.hashtag) + '</a>' + tagFollowBtn(t.hashtag, t.on, 0) + '</span>').join('') + '</div>' : '<p class="dim">Open any post and press Follow at its top.</p>')
+        + step(2, '<div class="fgrid">' + r.apps.map(app).join('') + '</div>')
+        + step(3, '<p><button type="button" class="btn small line" data-editme="' + esc(ME.handle) + '">' + pic('EditProfile', 'feather') + '<span>' + esc(W('EditProfile')) + '</span></button></p>')
+        + step(4, '<p><button type="button" class="btn small" data-compose>' + pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span></button></p>')
+        + '<p class="fend"><a class="btn' + (s.left ? ' line' : '') + '" href="' + urlOf('feed') + '">' + (s.left ? 'Skip to the feed' : 'Open the feed') + '</a></p></div>';
     },
     async doc(tag) {
       const t = tag ? await get('/api/tree/' + encodeURIComponent(tag)) : null;
@@ -5054,7 +5116,8 @@
       const r = await post('/api/signup', { ticket: f.dataset.ticket, name: f.name.value, handle: f.handle.value, bio: f.bio.value, invite: inviteNow() || undefined });
       if (r.ok) { try { sessionStorage.removeItem('mench.invite'); } catch (e) { /* nothing kept */ } }
       if (!r.ok) { msg.textContent = r.error || 'That did not go through'; btn.disabled = false; return; }
-      ME = (await get('/api/me')).user; arrived();
+      ME = (await get('/api/me')).user;
+      if (onward()) arrived(); else go(urlOf('firststeps'));      // someone new starts at their first steps, unless they were on their way somewhere
     } catch (err) { msg.textContent = 'That did not go through. Try again in a moment.'; btn.disabled = false; }
   });
   document.addEventListener('submit', async e => {
