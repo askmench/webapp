@@ -274,6 +274,17 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
   }
 
   /* ---------- options: the users a choice offers ---------- */
+  // Under the writer lock: the named users placed under a list since this run read it, added to what the run knows. Two
+  // imports at once (two connections started together, or two updates the schedule starts in the same minute) each keep
+  // their own list for the whole run; without this a name both meet for the first time (a channel, a status, a property
+  // type, a custom field) would be written once by each. Asked only when a run is about to write a name it does not know.
+  async function since(run, listId, byName, ids = null) {
+    for (const r of await run(`SELECT l.user_out AS id, u.name FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY l.id`, [listId, INCLUDE])) {
+      const name = low(String(r.name || '').replace(/\s+/g, ' ').trim());
+      if (name && !byName.has(name)) byName.set(name, N(r.id));
+      if (ids) ids.add(N(r.id));
+    }
+  }
   async function optionsOf(c, choiceKey) {
     if (c.opts.has(choiceKey)) return c.opts.get(choiceKey);
     const fieldId = c.at.choice.get(choiceKey), o = { field: fieldId, byName: new Map(), ids: new Set(), mine: new Set(), made: new Set() };
@@ -290,8 +301,9 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
   // connection has (a link under the choice, by the connection). Gives { ids, made, marked }.
   async function ensureOptions(c, choiceKey, list, about = null) {
     const spec = M.choiceOf.get(choiceKey), o = await optionsOf(c, choiceKey), want = names(list), out = { ids: [], made: 0, marked: 0 };
-    const fresh = want.filter(n => !o.byName.has(low(n))), mark = want.filter(n => o.byName.has(low(n)) && !o.mine.has(o.byName.get(low(n))));
+    const fresh = want.filter(n => !o.byName.has(low(n)));
     for (let i = 0; i < fresh.length; i += 12) await write(async run => {
+      await since(run, o.field, o.byName, o.ids);              // what another import wrote under this choice meanwhile: that one is taken, not written again
       for (const name of fresh.slice(i, i + 12)) {
         if (o.byName.has(low(name))) continue;
         const handle = await freeHandle(run, spec.prefix + (camel(name) || 'Option'));
@@ -301,6 +313,8 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
         o.byName.set(low(name), id); o.ids.add(id); o.mine.add(id); o.made.add(id); out.made++; c.chains += 2 + placing.length;
       }
     });
+    // worked out after the new ones are written: an option another import wrote meanwhile is marked as one this connection has, like any that was there
+    const mark = want.filter(n => o.byName.has(low(n)) && !o.mine.has(o.byName.get(low(n))));
     for (let i = 0; i < mark.length; i += 100) await write(async run => {
       const part = mark.slice(i, i + 100).map(n => o.byName.get(low(n))).filter(id => !o.mine.has(id));
       await addMany(run, c.site, c.by, part.map(id => link(o.field, id)));
@@ -333,6 +347,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     const cf = await customOf(c), spec = M.KINDS.ListingCustomFields, out = { made: 0, marked: 0, same: 0 };
     const todo = defs.map(d => ({ id: String(d.id), name: whole(String(d.name || '').replace(/\s+/g, ' ').trim().slice(0, 80)).trim(), type: M.TYPE[d.type] || M.TYPE.text })).filter(d => d.id && d.name);
     for (let i = 0; i < todo.length; i += 10) await write(async run => {
+      if (todo.slice(i, i + 10).some(d => !cf.byId.has(d.id) && !cf.byName.has(low(d.name)))) await since(run, cf.list, cf.byName);      // a field of that name another import wrote meanwhile is taken, not written again
       for (const d of todo.slice(i, i + 10)) {
         if (cf.byId.has(d.id)) { out.same++; continue; }
         let user = cf.byName.get(low(d.name));
@@ -776,8 +791,9 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     const others = [...new Set(links.flatMap(l => [N(l.user_in), N(l.user_out)]))];
     const users = new Map((others.length ? await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.creator FROM mench.users u WHERE u.id = ANY($1::bigint[])`, [others]) : []).map(u => [N(u.id), u]));
     const fieldKey = new Map([...at.field].map(([k, id]) => [id, k])), kindOf = new Map([...at.kind].map(([k, id]) => [id, k]));
-    // who holds what these connections bring in (their sites, their companies, their members): an object's place under one is said apart, it is not a choice of the object
-    const sites = new Set([...(await q(`SELECT DISTINCT domain FROM mench.chains WHERE id = ANY($1::bigint[])`, [mine])).map(r => N(r.domain)), ...holders.map(N).filter(Boolean)]);
+    // who holds what these connections bring in: the connections themselves (Shervin, 9 December), and for what was brought in before that, their sites. An object's
+    // place under one is said apart: it is not a choice of the object
+    const sites = new Set([...mine.map(N).filter(Boolean), ...(await q(`SELECT DISTINCT domain FROM mench.chains WHERE id = ANY($1::bigint[])`, [mine])).map(r => N(r.domain)), ...holders.map(N).filter(Boolean)]);
     // what the objects at the other end are called: their own title fields, opened
     const far = others.filter(id => { const u = users.get(id); return u && /^S[0-9a-f]{14}$/.test(u.handle); });      // whoever first wrote the object (an earlier connection to the same account, perhaps): what it is called is among the values these connections hold on it
     const titles = new Map(), titleFields = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => at.field.get(k));

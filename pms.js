@@ -35,8 +35,8 @@
 //                     chosen when the connection is made, required before anything is previewed or brought in, and kept
 //                     once something was. The member must belong to it. The connection is placed under it, and which of
 //                     the users above it is its company is said by its link under @PMSCompanyOf, whose number is that
-//                     user's id. So what an import creates has three holders: the site, the company, and the member it
-//                     is made for (pmsimport.js)
+//                     user's id. What an import creates is placed under the connection alone (Shervin, 9 December,
+//                     2:44 am): the connection is what sits under the site, the company and its member (pmsimport.js)
 //   who belongs       a member belongs to a company when the company's side placed them under it: an Include link from
 //                     the company to the member written by an administrator or by whoever made the company's user. A
 //                     link a member wrote themself (signing up on a site writes one) does not count. Whoever made the
@@ -460,7 +460,6 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   const brief = r => r ? { what: r.what, how: r.how || undefined, state: r.state, started: r.started, finished: r.finished || null, done: r.kinds.filter(k => k.state !== 'waiting' && k.state !== 'reading').length, of: r.kinds.length, requests: r.requests, chains: r.chains || 0,
     stopping: !!r.stop && r.state === 'running' || undefined, again: r.again || undefined, error: r.error || '' } : null;
   const NOT = { refused: 'Not offered to this account', missing: 'This account has no such list', busy: 'The PMS kept refusing for being asked too often', network: 'The PMS did not answer', pair: 'The PMS no longer accepts this connection' };
-  // Who holds what a connection brings in: its site, its company and the member a run is made for, each once.
   // what an import creates is placed under its connection alone (Shervin, 9 December, 2:44 am); the connection is under its site, its company and its member
   const holdersOf = conn => [conn.id];
   const NEEDS = 'Choose the company this connection imports for first';
@@ -485,7 +484,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     (async () => {
       try {
         const client = await clientOf(own, me, at, conn), spent = client.spent(), account = await conn.pms.adapter.account(client), have = await engine.totals(conn.id).catch(() => ({ kinds: {} }));
-        // what this connection brought in that one of its three holders does not hold yet: the next run places those under it, one link each
+        // what this connection brought in that it does not hold yet itself: the next run places those under it, one link each
         const holders = holdersOf(conn), late = await engine.unplaced(conn.id, holders).catch(() => ({})), who = await usersSaid(holders);
         run.holders = holders.map(h => ({ ...(who.get(h) || { handle: '', name: '', cover: '' }), as: 'connection' }));
         // what an earlier connection to this same account brought in is taken up, not written again: its objects are not new users

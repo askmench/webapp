@@ -319,7 +319,7 @@ const OWN = [
   ['PMSRunning', 'PMS Running', 'far fa-spinner', 'An import that is under way: kept on the connection until it ends, so a server that restarts goes on with it.', 10],
   ['PMSImportReports', 'PMS Import Reports', 'far fa-clipboard-list', 'What each import of a connection brought in: kept on the connection, sealed, newest last.', 11],
   // Shervin, 8 December, 8:35 pm: a connection imports for a company, chosen before anything is brought in
-  ['PMSCompanyOf', 'Company', 'far fa-building', 'The company a PMS connection imports for. The connection is placed under that company, and so is everything it brings in, so the members of the company read it too. It is chosen before the first import and kept.', 13],
+  ['PMSCompanyOf', 'Company', 'far fa-building', 'The company a PMS connection imports for. The connection is placed under that company, and everything it brings in is placed under the connection, so the members of the company read it too. It is chosen before the first import and kept.', 13],
   // Shervin, 9 December: a pricing tool's key settings are changed from here, once an administrator has approved the change
   ['PMSChangePrices', 'Change Prices', 'far fa-sliders', 'Ask a pricing tool what it holds for a listing right now, and change its base, minimum and maximum price there. Nothing is sent until an administrator has read the change, old beside new, and confirmed it.', 14],
   ['PMSPriceChanges', 'Price Changes', 'far fa-clipboard-check', 'Every change to a listing\'s prices that an administrator approved and Mench sent to its pricing tool. Each is a link from here to the listing, written by the administrator who approved it; its value, sealed, says what changed.', 15]
@@ -329,6 +329,8 @@ const OWN = [
 // review is brought to 1 to 10). The ledger's description is brought up to date only where it still reads as it was
 // written then: one somebody changed since is left as it is (registry.js, reword). [the handle it was born with, as it read, as it reads]
 const REWORD = [
+  // what an import brings in is placed under its connection alone (Shervin, 9 December, 2:44 am): the company holds the connection, not each thing
+  ['PMSCompanyOf', 'The company a PMS connection imports for. The connection is placed under that company, and so is everything it brings in, so the members of the company read it too. It is chosen before the first import and kept.', 'The company a PMS connection imports for. The connection is placed under that company, and everything it brings in is placed under the connection, so the members of the company read it too. It is chosen before the first import and kept.'],
   ['PMSReviewRating', 'The overall rating a guest gave in a review, on the booking site\'s own scale.', 'The overall rating a guest gave in a review, from 1 to 10 whatever the booking site: five stars are doubled, a rating out of 10 stays as it is.'],
   ['PMSRatingOutOf', 'The top of the scale a review\'s ratings are given on: 5 on Airbnb and Vrbo, 10 on Booking.com.', 'The top of the scale the booking site itself gave a review\'s ratings on, before they were brought to 1 to 10: 5 on Airbnb and Vrbo, 10 on Booking.com.'],
   ['PMSRatingCleanliness', 'What a guest rated the cleanliness of their stay.', 'What a guest rated the cleanliness of their stay, from 1 to 10.'],
