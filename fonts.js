@@ -32,8 +32,14 @@ const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 
 // How large each size draws the text: the list this code asks the ledger to hold, in the shape registry.model() takes.
 const SIZES = { handle: 'CSSFontSize', name: 'CSS Font Size', cover: 'fab fa-css3-alt',
-  bio: 'How large each size of @FontSize draws the text of a page, as a multiple of its usual size: the value of the link that lists the size here (0.9, 1, 1.15). A number from 0.7 to 1.6.' };
-const SCALES = [[13492, '0.9'], [13493, '1'], [13494, '1.15']];   // @SmallFont, @MediumFont, @LargeFont
+  bio: 'How large each size of @FontSize draws the text of a page, as a multiple of its usual size: the value of the link that lists the size here (1 leaves the text as it is, 1.15 draws it larger). A number from 0.7 to 1.6.' };
+const SCALES = [[13492, '1'], [13493, '1'], [13494, '1.15']];   // @SmallFont, @MediumFont, @LargeFont
+// Shervin, 9 December 2026, 4:11 am: Small draws the text as it is, not smaller. Most members hold Small from the earlier
+// platform, where it may simply have been what everyone was given, and the 0.9 this code first wrote was its own number.
+// On a ledger that already holds the list, the value is changed once, and only while it is still the 0.9 written here
+// (registry.revalue): a value he sets on the ledger afterwards stands. [the list, the size, as it read, as it reads]
+const REVALUE = [[SIZES.handle, 13492, '0.9', '1']];
+const REWORD = [[SIZES.handle, 'How large each size of @FontSize draws the text of a page, as a multiple of its usual size: the value of the link that lists the size here (0.9, 1, 1.15). A number from 0.7 to 1.6.', SIZES.bio]];      // the list's description named the three numbers
 // What is written depends on what the ledger holds: a ledger without the sizes is asked for nothing.
 async function spec(q) {
   const have = new Set((await q(`SELECT id FROM mench.users WHERE id = ANY($1::bigint[])`, [[FIELD.size, ...SCALES.map(s => s[0])]])).map(r => N(r.id)));
@@ -197,4 +203,4 @@ module.exports = ({ q, pulse = async () => '', log = () => {} }) => {
   }
   return { catalog, pieces, offered, survey };
 };
-Object.assign(module.exports, { FIELD, GOOGLE, CSS_FAMILY, SIZES, SCALES, spec, families, googleHref, cssFamily, scaleOf, scaled, resolve, rules, head });
+Object.assign(module.exports, { FIELD, GOOGLE, CSS_FAMILY, SIZES, SCALES, REVALUE, REWORD, spec, families, googleHref, cssFamily, scaleOf, scaled, resolve, rules, head });

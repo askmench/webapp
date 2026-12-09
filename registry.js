@@ -790,6 +790,36 @@ async function reword(pool, { domain, creator, by = 'Shervin', said = REWORD, lo
   return made;
 }
 
+// A value this code gave a link and was later asked to change: [the list, the user placed under it, as it read, as it
+// reads]. It is changed only while the link still carries exactly what was written: once anyone has set another value on
+// the ledger, the ledger's value stands. The link is written anew in its place, voiding the old one; nothing is edited.
+async function revalue(pool, { domain, creator, by = 'Shervin', said = [], log = () => {} }) {
+  const { idsOf } = require('./born');
+  const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
+  for (const [list, user, was, now] of said) {
+    if (String(was).trim() === String(now).trim()) continue;
+    const known = await idsOf(q, [list, user].filter(x => typeof x === 'string')), idOf = r => typeof r === 'number' ? r : known[String(r).toLowerCase()] || 0;
+    const g = idOf(list), u = idOf(user);
+    if (!g || !u) continue;
+    const find = run => run(`SELECT l.id, l.num FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL
+      AND btrim(coalesce(l.value, '')) = $4 ORDER BY l.id DESC LIMIT 1`, [g, u, INCLUDE, String(was).trim()]);
+    if (!(await find(q)).length) continue;                    // the usual start: it reads otherwise already
+    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(64167)');
+      const [l] = await find(run);
+      if (l) {
+        const [who] = by ? await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [by]) : [];
+        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [domain, who ? Number(who.id) : creator, INCLUDE, g, u, l.num, String(now).trim(), l.id]);
+        made.push([list, user]); log((typeof user === 'number' ? 'user ' + user : '@' + user) + ' under ' + (typeof list === 'number' ? 'user ' + list : '@' + list) + ' now carries ' + String(now).trim() + ', where it carried ' + String(was).trim());
+      }
+      await client.query('COMMIT');
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+  return made;
+}
+
 // Give a user that has no description its description, as a new version of that user (the old one is voided, nothing is edited).
 async function describe(pool, { domain, creator, said = DESCRIBE, log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
@@ -991,4 +1021,4 @@ async function model(pool, { domain, creator, by = 'Shervin', spec, log = () => 
   return { users, links };
 }
 
-module.exports = { ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, PMS_FIELDS, PMS_ASKS, pmsAsks, seed, place, rename, review, describe, REWORD, reword, order, arrange, unlist, model };
+module.exports = { ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, PMS_FIELDS, PMS_ASKS, pmsAsks, seed, place, rename, review, describe, REWORD, reword, revalue, order, arrange, unlist, model };

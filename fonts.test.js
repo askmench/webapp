@@ -149,7 +149,9 @@ const ledger = (pulse = { v: 'a' }) => { const asked = { catalog: 0, under: 0 };
     const q = have => async (sql, params) => /FROM mench\.users WHERE id = ANY/.test(sql) ? params[0].filter(id => have.includes(id)).map(id => ({ id })) : /l\.user_out = \$1/.test(sql) ? [{ id: 900 }] : [];
     const all = await fontsOf.spec(q([FIELD.size, 13492, 13493, 13494]));
     assert.deepStrictEqual(all.users, [{ ...SIZES, under: [[900, 6]] }]);
-    assert.deepStrictEqual(all.place, [['CSSFontSize', 13492, 1, '0.9'], ['CSSFontSize', 13493, 2, '1'], ['CSSFontSize', 13494, 3, '1.15']]);
+    assert.deepStrictEqual(all.place, [['CSSFontSize', 13492, 1, '1'], ['CSSFontSize', 13493, 2, '1'], ['CSSFontSize', 13494, 3, '1.15']]);      // Small draws the text as it is (Shervin, 9 December)
+    assert.deepStrictEqual(fontsOf.REVALUE, [['CSSFontSize', 13492, '0.9', '1']], 'a ledger that holds the 0.9 first written is asked to change it, once');
+    assert.ok(fontsOf.REWORD[0][0] === 'CSSFontSize' && fontsOf.REWORD[0][1] !== fontsOf.REWORD[0][2] && fontsOf.REWORD[0][2] === fontsOf.SIZES.bio && !/0\.9/.test(fontsOf.SIZES.bio));
     assert.ok(all.place.every(p => scaleOf(p[3]) !== null) && /^[A-Za-z0-9]{2,55}$/.test(SIZES.handle) && !/\n/.test(SIZES.bio));
     assert.deepStrictEqual((await fontsOf.spec(q([FIELD.size, 13493]))).place, [['CSSFontSize', 13493, 1, '1']], 'a size the ledger does not hold is not written');
     assert.strictEqual(await fontsOf.spec(q([])), null, 'a ledger without @FontSize is asked for nothing');

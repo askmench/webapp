@@ -3637,6 +3637,8 @@ async function start() {
       const spec = await fontsOf.spec(q);
       const made = spec ? await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec, log: line => console.log('[fonts] ' + line) }) : { users: 0, links: 0 };
       if (made.users || made.links) { console.log('[fonts] the sizes of text: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; }
+      // a size he asked to be drawn otherwise (Small as it is, not smaller): changed once, as him, while the ledger still holds what this code wrote
+      if ((await registry.revalue(pool, { domain: HOME.id, creator: HOME.id, said: fontsOf.REVALUE, log: line => console.log('[fonts] ' + line) })).length) beat.at = 0;
       await fonts.survey();
     })().catch(e => console.error('[fonts] the fonts were not read: ' + e.message));
     // The left menu (Shervin, 9 December): every entry and button of it is placed under @LeftMenu, once, as him. After that the list is the ledger's:
@@ -3652,7 +3654,7 @@ async function start() {
     await registry.rename(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a rename was not written: ' + e.message));
     await registry.describe(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a description was not written: ' + e.message));
     // descriptions the code wrote and has since changed (a review's ratings are from 1 to 10 now): brought up to date where nobody changed them on the ledger
-    await registry.reword(pool, { domain: HOME.id, creator: HOME.id, said: [...registry.REWORD, ...require('./pmsmodel').REWORD, ...require('./connectors').REWORD], log: line => console.log('[registry] ' + line.slice(0, 300)) })
+    await registry.reword(pool, { domain: HOME.id, creator: HOME.id, said: [...registry.REWORD, ...require('./pmsmodel').REWORD, ...require('./connectors').REWORD, ...fontsOf.REWORD], log: line => console.log('[registry] ' + line.slice(0, 300)) })
       .then(made => { if (made.length) beat.at = 0; }, e => console.error('[registry] a description was not brought up to date: ' + e.message));
     await registry.arrange(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not put in order: ' + e.message));
     await registry.place(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
