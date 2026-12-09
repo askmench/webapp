@@ -4185,6 +4185,8 @@
     let data = null; try { data = await get('/api/discover/' + encodeURIComponent(tag)); } catch (e) { /* said below */ }
     if (!d.open) return;
     if (!data) { d.querySelector('.fxstage').innerHTML = '<div class="fxslide"><div class="fxin"><p role="alert">' + Hx('SayThatTreeDidNotLoadLeaveAndTryAgain5gzi', "That tree did not load. Leave and try again.") + '</p></div></div>'; return; }
+    // one post that leads nowhere and asks nothing is not a tree: there is nothing to walk and nothing to be done with
+    if (Object.keys(data.posts).length < 2 && !(data.posts[data.root] || {}).input) { fxLeave(); return; }
     fx.data = data;
     for (const [t, was] of Object.entries(data.done || {})) { fx.ans[t] = { picks: (was.picks || []).filter(x => data.posts[x]), value: was.value || '', file: was.file || '' }; }
     if (pick && data.posts[data.root].next.includes(pick) && fxChoice(data.posts[data.root])) { const a = fxAns(data.root); a.picks = data.posts[data.root].input === 'single' ? [pick] : [...new Set([...a.picks, pick])]; }
@@ -4474,7 +4476,8 @@
       const next = p.nexts[0];
       document.title = (p.title || '#' + p.hashtag) + ' | ' + SITE.name;
       // a walk starts at a post that references @start, and goes on from a post that a walk led to; any other post is read as it is
-      views.nextHref = null; views.focusTag = (p.starts || p.previous) && (next || p.input) ? p.hashtag : null;
+      // (Shervin, 9 December: a post that neither references @start nor leads anywhere is not a tree, and is never walked.)
+      views.nextHref = null; views.focusTag = (p.starts && (next || p.input)) || (p.previous && next) ? p.hashtag : null;
       const base = '/' + esc(p.hashtag), l = p.list, cur = p.menu.find(t => t.key === l.tab);
       const more = l.more ? moreAt('/api/post/' + encodeURIComponent(p.hashtag) + '?links=' + encodeURIComponent(l.tab) + (l.only ? '&type=' + l.only : '') + '&before=' + l.more) : '';
       const refs = menuOf(p.menu, l.tab, l.first, key => base + (key ? '?links=' + encodeURIComponent(key) : ''), true)
