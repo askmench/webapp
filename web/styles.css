@@ -820,6 +820,7 @@ dialog.wr { width: min(640px, calc(100vw - 16px)); max-height: calc(100dvh - 24p
 .wr .wrx { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer; }
 .wr .wrx:hover { background: var(--hover); } .wr .wrx svg, .wr .wrx i { width: 14px; height: 14px; font-size: 14px; }
 .wr .write { padding: 14px 16px 16px; }
+.wr .compose { border-bottom: 0; }      /* in the new-post window nothing follows the row of buttons: no line under it */
 .wr #ta { min-height: 120px; }
 .write .reto { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 14px; color: var(--muted); }
 .write .reto svg, .write .reto i { width: 13px; height: 13px; font-size: 13px; }

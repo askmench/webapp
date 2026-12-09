@@ -419,7 +419,19 @@ const PMS_LIST = [                                           // [handle, name, c
   ['OperaCloud', 'Opera Cloud', '🏨', 'Oracle\'s property management system for hotels.'],
   ['eviivo', 'eviivo', '🏨', 'Booking and property management software for bed and breakfasts, small hotels and rentals.'],
   ['ResNexus', 'ResNexus', '🏨', 'Reservation and property management software for inns, campgrounds and rentals.'],
-  ['Zeevou', 'Zeevou', '🏡', 'A property management system and channel manager for short-term and serviced rentals.']];
+  ['Zeevou', 'Zeevou', '🏡', 'A property management system and channel manager for short-term and serviced rentals.'],
+  // eleven more (Shervin, 9 December): what each asks for is from Claude's knowledge of it, to be corrected on the ledger
+  ['Lodgix', 'Lodgix', '🏡', 'Vacation rental management software for North American managers and owners.'],
+  ['Kigo', 'Kigo', '🏡', 'RealPage\'s vacation rental software for larger property managers.'],
+  ['CiiRUS', 'CiiRUS', '🏡', 'Vacation rental software with a channel manager, strong in Florida and resort markets.'],
+  ['DirectSoftware', 'Direct', '🏡', 'A vacation rental platform built around direct bookings.'],
+  ['Smily', 'Smily', '🏡', 'Vacation rental software and channel manager, known before as BookingSync.'],
+  ['SuperControl', 'SuperControl', '🏡', 'Booking and channel management for holiday cottages in the United Kingdom and Ireland.'],
+  ['Hostex', 'Hostex', '🏡', 'A channel manager and property management system for short-term rental hosts.'],
+  ['Hosthub', 'Hosthub', '🔀', 'A channel manager for short-term rentals that small hosts run their calendars and bookings from.'],
+  ['Apaleo', 'Apaleo', '🏨', 'An open property management platform for hotels and serviced apartments.'],
+  ['RMSCloud', 'RMS Cloud', '🏨', 'A property management system for hotels, holiday parks and serviced apartments.'],
+  ['LittleHotelier', 'Little Hotelier', '🏨', 'SiteMinder\'s front desk, booking engine and channel manager for small properties.']];
 const PMS_KINDS = [                                          // what a PMS holds, in the order a preview reads it: [handle, name, cover, what it is]
   ['PMSAccount', 'PMS Account', '🏢', 'The account a PMS connection signs in to: its name, its time zone and its currency.'],
   ['Listings', 'Listings', '🏠', 'The properties a PMS holds: single units, multi-unit properties and their sub-units.'],
@@ -485,7 +497,18 @@ const PMS_ASKS = {                                           // a PMS → what i
     ['ClientSecret', 'Client Secret', 'Shown with the client ID.'], ['PMSAccountID', 'Enterprise ID', 'From the same environment.'], ['PMSScope', 'Scope', 'The scope shown with the environment.'], ['PMSPropertyID', 'Hotel ID', 'The OPERA Cloud hotel to read.']],
   eviivo: [['ClientID', 'Client ID', 'Given by eviivo to an approved integration: ask eviivo for API access.'], ['ClientSecret', 'Client Secret', 'Given together with the client ID.']],
   ResNexus: [['PMSAPIKey', 'API Key', 'Given by ResNexus to an approved integration: ask ResNexus support.']],
-  Zeevou: [['ClientID', 'Client ID', 'In Zeevou, where OAuth credentials for a custom application are made.'], ['ClientSecret', 'Client Secret', 'Shown with the client ID.']] };
+  Zeevou: [['ClientID', 'Client ID', 'In Zeevou, where OAuth credentials for a custom application are made.'], ['ClientSecret', 'Client Secret', 'Shown with the client ID.']],
+  Lodgix: [['PMSAPIKey', 'API Key', 'In Lodgix, under Settings, where API access is turned on.']],
+  Kigo: [['PMSUsername', 'API Username', 'Given by Kigo with API access: ask your account manager.'], ['PMSPassword', 'API Password', 'Given together with the API username.']],
+  CiiRUS: [['PMSUsername', 'API Username', 'Given by CiiRUS with API access: ask CiiRUS support.'], ['PMSPassword', 'API Password', 'Given together with the API username.']],
+  DirectSoftware: [['PMSAPIKey', 'API Key', 'Given by Direct on request: ask your account manager.']],
+  Smily: [['ClientID', 'Client ID', 'In Smily, where an application is registered for the API.'], ['ClientSecret', 'Client Secret', 'Shown with the client ID.']],
+  SuperControl: [['PMSAccountID', 'Client ID', 'Your SuperControl account number.'], ['PMSAPIKey', 'API Key', 'Given by SuperControl on request: ask their support.']],
+  Hostex: [['PMSPersonalToken', 'Access Token', 'In Hostex, under the settings for the open API.']],
+  Hosthub: [['PMSAPIKey', 'API Key', 'In Hosthub, under your account settings, where API keys are made.']],
+  Apaleo: [['ClientID', 'Client ID', 'In Apaleo, under Apps, where a custom app is connected.'], ['ClientSecret', 'Client Secret', 'Shown once with the client ID.']],
+  RMSCloud: [['PMSAccountID', 'Client ID', 'Your RMS client ID.'], ['PMSPassword', 'Client Password', 'The web service password RMS gives with API access.']],
+  LittleHotelier: [['PMSPropertyID', 'Property ID', 'Your property\'s ID in Little Hotelier.'], ['PMSAPIKey', 'API Key', 'Given by SiteMinder to approved partners: ask your account manager.']] };
 // The same as a model for `model` below: the fields, each under @PMSCredentials, and each PMS's questions as placements
 // that carry the question and where its answer is found.
 const pmsAsks = () => ({ users: PMS_FIELDS.map(([handle, name, cover, bio], i) => ({ handle, name, cover, bio, under: [['PMSCredentials', i + 4]] })),

@@ -55,7 +55,7 @@ const { BORN, idsOf } = require('./born');
 const { PmsError } = require('./guesty');
 const M = require('./pmsmodel');
 const N = Number;
-const INCLUDE = 4230, VOID = 44395, USER = 12274;
+const INCLUDE = 4230, VOID = 44395, USER = 12274, FOLLOW = 3453406;
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups'];
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -320,6 +320,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       await add(run, site, me.id, INCLUDE, { user_in: at.pmsconnections, user_out: id });
       await add(run, site, me.id, INCLUDE, { user_in: pms.id, user_out: id });
       await add(run, site, me.id, INCLUDE, { user_in: site.id, user_out: id });      // under the site it was made on, as a member who signs up there is: the site it will import for
+      await add(run, site, me.id, FOLLOW, { user_in: pms.id, user_out: me.id });                // the member follows the PMS once for each connection to it (Shervin, 9 December): two accounts, two follows
       await companyLinks(run, site, me, at, id, company);                            // and under the company it imports for
       const key = await seal.memberKey(run, k, id, true);
       for (const a of pms.asks) await add(run, site, me.id, INCLUDE, { user_in: a.id, user_out: id, value: seal.seal(key, a.id, id, creds[a.key]) });
@@ -349,6 +350,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       await add(run, site, me.id, INCLUDE, { user_in: at.pmsconnections, user_out: id });
       await add(run, site, me.id, INCLUDE, { user_in: pms.id, user_out: id });
       await add(run, site, me.id, INCLUDE, { user_in: site.id, user_out: id });      // under the site it was made on, as a member who signs up there is: the site it will import for
+      await add(run, site, me.id, FOLLOW, { user_in: pms.id, user_out: me.id });                // the member follows the PMS once for each connection to it (Shervin, 9 December): two accounts, two follows
       await companyLinks(run, site, me, at, id, company);                            // and under the company it imports for
       const key = await seal.memberKey(run, k, id, true);
       for (const a of pms.asks) await add(run, site, me.id, INCLUDE, { user_in: a.id, user_out: id, num: a === first ? blind : null, value: seal.seal(key, a.id, id, creds[a.key]) });
@@ -412,6 +414,9 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       const links = await run(`SELECT l.id FROM mench.links l WHERE l.user_out = $1 AND l.type = $3 AND ${LIVE('l')} AND (l.user_in = ANY($2::bigint[])
         OR EXISTS (SELECT 1 FROM mench.links s WHERE s.user_in = $4 AND s.user_out = l.user_in AND s.type = $3 AND ${LIVE('s')})) ORDER BY l.id`, [conn.id, places, INCLUDE, at.pmscredentials || 0]);
       for (const l of links) await add(run, own, me.id, VOID, { voids: N(l.id) });
+      // and one of the member's follows of the PMS: the newest, one for each connection
+      const [f] = conn.pms ? await run(`SELECT l.id FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.creator = $2 AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id DESC LIMIT 1`, [conn.pms.id, me.id, FOLLOW]) : [];
+      if (f) await add(run, own, me.id, VOID, { voids: N(f.id) });
       return links.length;
     });
     runs.delete(conn.id);

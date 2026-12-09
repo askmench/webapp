@@ -4535,7 +4535,8 @@
         : ai.following ? '<span class="dim">' + Hx('SayFollowingConnectYourOwnKeyAndAnswersThePosts89d8', "Following. Connect your own {} key and @{} answers the posts where you reference it.", esc(ai.who), esc(u.handle)) + '</span><button type="button" class="btn small" data-aiopen="' + esc(u.handle) + '">' + Hx('SayConnect', "Connect") + '</button>'
         : '<span class="dim">' + Hx('SayFollowToConnectItWithYourOwnKey45aa', "Follow @{} to connect it with your own {} key.", esc(u.handle), esc(ai.who)) + '</span>')
         + (ai.last && !ai.last.ok ? '<p class="warn">' + Hx('SayTheLastAnswerDidNotArrive9zjd', "The last answer did not arrive: {}.", esc(ai.last.error)) + '</p>' : '') + '</div>';
-      return head(u.name || u.handle, true) + '<div class="prof"><div class="top">' + avatar(u, 'l') + '<span class="btns">' + dd('user', { user: u.handle, own: u.own, made: !!u.made, page: true, sortable: u.sortable || undefined, rel: rel ? { subscribe: rel.subscribe, mute: rel.mute, block: rel.block } : null })
+      const connected = ME ? await pmsOf(u.handle) : '';      // a PMS's own page lists the member's connections to it
+      return head(u.name || u.handle, true) + connected + '<div class="prof"><div class="top">' + avatar(u, 'l') + '<span class="btns">' + dd('user', { user: u.handle, own: u.own, made: !!u.made, page: true, sortable: u.sortable || undefined, rel: rel ? { subscribe: rel.subscribe, mute: rel.mute, block: rel.block } : null })
         + (u.own ? '<button type="button" class="btn small line" data-editme="' + esc(u.handle) + '">' + pic('EditProfile', 'feather') + '<span>' + esc(W('EditProfile')) + '</span></button>' : '') + follow + (u.own ? leave() : '') + '</span></div>'
         + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span>'
         + (u.website ? '<a class="vsite" href="https://' + esc(u.website) + '" target="_blank" rel="noopener nofollow" title="' + Hx('SayProvedThatIsTheirs17j7', "{}: @{} proved that {} is theirs", (esc((word('VerifiedWebsite') || {}).name || Tx('SayVerifiedWebsite', "Verified website"))), esc(u.handle), esc(u.website)) + '">' + pic('VerifiedWebsite', 'circle-check') + '<span>' + esc(u.website) + '</span></a>' : '') + '<span hidden></span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + (u.file ? '<div class="media filebig">' + (u.file.kind === 'video' ? '<video src="' + esc(u.file.url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u.file.url) + '" alt="">') + '</div>' : '') + aiLine + '</div>'
@@ -4704,20 +4705,7 @@
       const dropdown = g => '<button type="button" class="pmsdd" data-pmsgroup="' + esc(g.handle) + '" aria-haspopup="listbox" aria-expanded="false"' + (g.about ? ' title="' + esc(g.about) + '"' : '') + '><span class="pmsddi">' + coverIcon(g.cover, 'cube') + '</span>'
         + '<span class="pmsddn"><b>' + esc(g.name) + '</b><small>' + Hx('SayToChooseFrom3rvx', "{} to choose from", n(g.apps.length)) + '</small></span>' + icon('chevron-down') + '</button>';
       const reads = r.pmss.filter(p => p.reads).map(p => p.name), waits = r.pmss.filter(p => p.connectable && !p.reads).length, later = r.pmss.filter(p => !p.connectable).length;
-      const conn = c => '<article class="pmsc" data-pmsconn="' + esc(c.handle) + '"><header><span class="pmsci">' + coverIcon(c.cover, 'link') + '</span><div><b>' + esc(c.name) + '</b>'
-        + '<small><a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '">@' + esc(c.handle) + '</a>' + (c.pms ? ' · ' + esc(c.pms.name) : '') + (c.account ? ' · ' + esc(c.account) : '') + ' ' + Hx('SayConnected7q58', "· connected {}", pmsAgo(c.since)) + '</small>'
-        + (c.site ? '<small class="pmsof" data-pmsof="' + esc(c.site.handle) + '" data-pmsfor="' + esc(c.company ? c.company.handle : '') + '">' + coverIcon(c.site.cover, 'home') + ' ' + Hx('SayBelongsToUnder8xnb', "Belongs to {}, under {}", '' + esc(c.site.name) + (c.site.host ? ' (' + esc(c.site.host) + ')' : ''), '' + pmsAt(c.site) + (c.here === false ? Hx('SayManagedFromHereWhatItImportsIsWrittenThere1d8l', ". Managed from here; what it imports is written there.") : '.') + (c.company ? ' ' + Hx('SayImportsForWhatItBringsInIsPlacedUnderThoseTw0kdj', "Imports for {} ({}). What it brings in is placed under those two and you.", esc(c.company.name), pmsAt(c.company)) : '')) + '</small>' : '') + '</div>'
-        + '<div class="pmsb">' + (c.reads ? '<button type="button" class="btn small" data-pmspreview="' + esc(c.handle) + '"' + (c.company ? '' : ' disabled title="Choose its company first"') + '>' + pic('PMSPreview', 'eye') + esc(W('PMSPreview')) + '</button>' : '')
-        + (c.updates ? '<button type="button" class="btn small line" data-pmsupdate="' + esc(c.handle) + '" title="' + esc((word('PMSUpdate') || {}).about || '') + '">' + pic('PMSUpdate', 'redo') + esc(W('PMSUpdate')) + '</button>' : '')
-        + '<button type="button" class="btn small line danger" data-pmsremove="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">' + esc(W('PMSRemove')) + '</button></div></header>'
-        // made before a company was asked for: it is chosen here, and nothing is previewed or brought in before it is
-        + (c.company ? '' : '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + Hx('SayThisConnectionHasNoCompanyYetEverythingItBri9uxl', "This connection has no company yet. Everything it brings in is placed under its site, its company and you, so the company comes first.") + ' <button type="button" class="btn small" data-pmscompany="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button></span></p>')
-        // a PMS Mench cannot read from yet: its credentials are kept, and that is all there is to show
-        + (!c.reads ? '<p class="pmsrun">' + icon('lock') + ' <span>' + Hx('SayItsCredentialsAreSealedOnTheLedgerTheyWereNo6ypb', "Its credentials are sealed on the ledger. They were not tried with {}: Mench cannot read from it yet, so nothing is previewed or imported until its importer is built.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS")))) + '</span></p></article>' : '')
-        + (!c.reads ? '' : pmsBrought(c) + pmsEvery(c, r.schedules || [])
-        + (c.cut && !c.run ? '<p class="pmsrun bad">' + icon('circle-xmark') + ' ' + Hx('SayItsLastImportStoppedPartOfTheWayAndWasNotTak19y2', "Its last import stopped part of the way and was not taken up again. What it wrote stays: press Update, or preview and import again, to go on from there.") + '</p>' : '')
-        + '<div class="pmsr" id="pmsr-' + esc(c.handle.toLowerCase()) + '" aria-live="polite">' + (c.run ? (pmsKept.has(c.handle.toLowerCase()) ? pmsHtml(c.handle, pmsKept.get(c.handle.toLowerCase())) : pmsRunLine(c.run, c.handle))
-          : '<p class="hint">' + esc((word('PMSPreview') || {}).about || '') + ' ' + Hx('SayComesAfterItEverythingAPreviewShowsIsTickedA0z1y', "{} comes after it: everything a preview shows is ticked, and what stays ticked is brought in.", (esc(W('PMSImport')))) + '</p>') + '</div></article>');
+      const conn = c => pmsCard(c, r);
       return appHead('PMSImporter') + about
         + here + '<h2 class="sec"><span>' + pic('PMSConnect', 'link') + esc(W('PMSConnect')) + '</span><b>' + n(r.pmss.length) + '</b></h2><div class="pmsdds">' + groups.map(dropdown).join('') + '</div>'
         + '<p class="hint pad">' + Hx('SayOpenAGroupChooseAnAppAndConnectItComeBackToT4fkb', "Open a group, choose an app and connect it. Come back to the same group, or to another, for the next one: as many connections as you like.")
@@ -5005,6 +4993,37 @@
 
   /* ---------- PMS Importer: connecting, previewing, importing, reading back, removing ---------- */
   let pmsSeen = null, pmsTimer = 0;
+  // a connection's card: what it is, what it holds, and everything that can be done with it. Drawn in the app, and on the page of the PMS it connects to
+  const pmsCard = (c, r) => '<article class="pmsc" data-pmsconn="' + esc(c.handle) + '"><header><span class="pmsci">' + coverIcon(c.cover, 'link') + '</span><div><b>' + esc(c.name) + '</b>'
+    + '<small><a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '">@' + esc(c.handle) + '</a>' + (c.pms ? ' · ' + esc(c.pms.name) : '') + (c.account ? ' · ' + esc(c.account) : '') + ' ' + Hx('SayConnected7q58', "· connected {}", pmsAgo(c.since)) + '</small>'
+    + (c.site ? '<small class="pmsof" data-pmsof="' + esc(c.site.handle) + '" data-pmsfor="' + esc(c.company ? c.company.handle : '') + '">' + coverIcon(c.site.cover, 'home') + ' ' + Hx('SayBelongsToUnder8xnb', "Belongs to {}, under {}", '' + esc(c.site.name) + (c.site.host ? ' (' + esc(c.site.host) + ')' : ''), '' + pmsAt(c.site) + (c.here === false ? Hx('SayManagedFromHereWhatItImportsIsWrittenThere1d8l', ". Managed from here; what it imports is written there.") : '.') + (c.company ? ' ' + Hx('SayImportsForWhatItBringsInIsPlacedUnderThoseTw0kdj', "Imports for {} ({}). What it brings in is placed under those two and you.", esc(c.company.name), pmsAt(c.company)) : '')) + '</small>' : '') + '</div>'
+    + '<div class="pmsb">' + (c.reads ? '<button type="button" class="btn small" data-pmspreview="' + esc(c.handle) + '"' + (c.company ? '' : ' disabled title="Choose its company first"') + '>' + pic('PMSPreview', 'eye') + esc(W('PMSPreview')) + '</button>' : '')
+    + (c.updates ? '<button type="button" class="btn small line" data-pmsupdate="' + esc(c.handle) + '" title="' + esc((word('PMSUpdate') || {}).about || '') + '">' + pic('PMSUpdate', 'redo') + esc(W('PMSUpdate')) + '</button>' : '')
+    + '<button type="button" class="btn small line danger" data-pmsremove="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">' + esc(W('PMSRemove')) + '</button></div></header>'
+    // made before a company was asked for: it is chosen here, and nothing is previewed or brought in before it is
+    + (c.company ? '' : '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + Hx('SayThisConnectionHasNoCompanyYetEverythingItBri9uxl', "This connection has no company yet. Everything it brings in is placed under its site, its company and you, so the company comes first.") + ' <button type="button" class="btn small" data-pmscompany="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button></span></p>')
+    // a PMS Mench cannot read from yet: its credentials are kept, and that is all there is to show
+    + (!c.reads ? '<p class="pmsrun">' + icon('lock') + ' <span>' + Hx('SayItsCredentialsAreSealedOnTheLedgerTheyWereNo6ypb', "Its credentials are sealed on the ledger. They were not tried with {}: Mench cannot read from it yet, so nothing is previewed or imported until its importer is built.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS")))) + '</span></p></article>' : '')
+    + (!c.reads ? '' : pmsBrought(c) + pmsEvery(c, r.schedules || [])
+    + (c.cut && !c.run ? '<p class="pmsrun bad">' + icon('circle-xmark') + ' ' + Hx('SayItsLastImportStoppedPartOfTheWayAndWasNotTak19y2', "Its last import stopped part of the way and was not taken up again. What it wrote stays: press Update, or preview and import again, to go on from there.") + '</p>' : '')
+    + '<div class="pmsr" id="pmsr-' + esc(c.handle.toLowerCase()) + '" aria-live="polite">' + (c.run ? (pmsKept.has(c.handle.toLowerCase()) ? pmsHtml(c.handle, pmsKept.get(c.handle.toLowerCase())) : pmsRunLine(c.run, c.handle))
+      : '<p class="hint">' + esc((word('PMSPreview') || {}).about || '') + ' ' + Hx('SayComesAfterItEverythingAPreviewShowsIsTickedA0z1y', "{} comes after it: everything a preview shows is ticked, and what stays ticked is brought in.", (esc(W('PMSImport')))) + '</p>') + '</div></article>');
+  const pmsHere = () => route()[0] === 'pms' || !!document.querySelector('.pmsc');
+  // On the page of a PMS (Shervin, 9 December): the member's connections to it, each managed there as in the app, and a way to add one.
+  async function pmsOf(handle) {
+    const r = await get('/api/pms').catch(() => null);
+    if (!r || !r.ready) return '';
+    const p = (r.pmss || []).find(x => x.handle.toLowerCase() === String(handle).toLowerCase());
+    if (!p) return '';
+    const mine = (r.connections || []).filter(c => c.pms && c.pms.handle === p.handle);
+    if (!r.allowed && !mine.length) return '';
+    pmsSeen = r;
+    for (const c of mine) if (!c.run) pmsKept.delete(c.handle.toLowerCase());
+    ready = () => { for (const c of mine) if (c.run) pmsReport(c.handle); };
+    return '<section class="pmsat"><h2 class="sec"><span>' + pic('PMSConnections', 'link') + esc(W('PMSConnections')) + '</span><b>' + n(mine.length) + '</b></h2>'
+      + (mine.length ? '<div class="pmscs">' + mine.map(c => pmsCard(c, r)).join('') + '</div>' : '')
+      + (r.allowed && p.connectable ? '<p class="pad"><button type="button" class="btn small" data-pmsopen="' + esc(p.handle) + '">' + pic('PMSConnect', 'plus') + esc(W('PMSConnect')) + '</button></p>' : '') + '</section>';
+  }
   const pmsKept = new Map(), pmsOpened = new Map();           // by connection: its latest report, and the kinds standing open in it (kept while the page is open, so a page drawn again shows it as it was)
   const pmsOff = new Map(), pmsLive = new Set();              // by connection: the kinds a member unticked in its preview; the connections with an import under way
   const pmsBox = handle => $('pmsr-' + String(handle).toLowerCase());
@@ -5113,8 +5132,8 @@
     clearTimeout(pmsTimer);
     const key = String(handle).toLowerCase(), live = !!(r.run && r.run.state === 'running');
     if (live && r.run.what === 'import') pmsLive.add(key);
-    if (live && route()[0] === 'pms') pmsTimer = setTimeout(() => pmsReport(handle), 2000);
-    else if (pmsLive.delete(key) && route()[0] === 'pms') render();      // an import just ended: the page is drawn again with what the connection now holds
+    if (live && pmsHere()) pmsTimer = setTimeout(() => pmsReport(handle), 2000);
+    else if (pmsLive.delete(key) && pmsHere()) render();      // an import just ended: the page is drawn again with what the connection now holds
   }
   // What a connection brought in of one kind, opened for its member: thirty at a time, each with every value it holds.
   async function pmsBrowse(handle, kind, skip, into) {
