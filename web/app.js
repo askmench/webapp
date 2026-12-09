@@ -79,9 +79,11 @@
     return known || or ? (tint ? '<span class="' + tint + '">' + icon(known || or) + '</span>' : icon(known || or)) : '';
   };
   const pic = (handle, or) => coverIcon((word(handle) || {}).cover, or);     // the icon the ledger gives a part of the interface
-  let tries = 0;
+  let tries = 0, started = false;                           // started: the reader is known and the page has been drawn for them
   const probe = setInterval(() => {
-    if (window.FontAwesome || window.FontAwesomeKitConfig) { kit = true; clearInterval(probe); render(); } else if (++tries > 20) clearInterval(probe);
+    // the kit's icons are drawn in place of the small set's; before the page's first drawing there is nothing to draw again,
+    // and drawing then would be for a visitor: a member saw the sign-in screen for a moment (Shervin, 9 December)
+    if (window.FontAwesome || window.FontAwesomeKitConfig) { kit = true; clearInterval(probe); if (started) render(); } else if (++tries > 20) clearInterval(probe);
   }, 300);
 
   /* ---------- small renderers ---------- */
@@ -6029,5 +6031,5 @@
 
   // The page is drawn once it knows who is reading (Shervin, 9 December). Drawn before, a member-only page showed the
   // sign-in screen for a moment to someone who was signed in. If the answer does not come, it is drawn for a visitor.
-  get('/api/me').then(r => { ME = (r && r.user) || null; }, () => {}).then(render);
+  get('/api/me').then(r => { ME = (r && r.user) || null; }, () => {}).then(() => { started = true; render(); });
 })();
