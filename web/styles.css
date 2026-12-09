@@ -2056,6 +2056,13 @@ button.pmschip { cursor: pointer; }
 .pmscoic img{width:28px;height:28px;border-radius:6px;object-fit:cover}
 .pmscochosen{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pmscol[hidden],.pmscochosen[hidden]{display:none}
+.pmspickall{display:flex;gap:8px;align-items:center;margin:8px 0}
+.pmspick{display:grid;gap:2px;max-height:52vh;overflow:auto;margin:0 0 8px}
+.pmspk{display:flex;gap:10px;align-items:flex-start;padding:8px 6px;border-radius:8px;cursor:pointer}
+.pmspk:hover{background:var(--hover,rgba(0,0,0,.04))}
+.pmspk input{margin-top:3px}
+.pmspk span{display:grid}
+.pmspk small{color:var(--dim,#667);font-size:13px}
 .pmswords{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.5;max-height:420px;overflow:auto;padding:10px 12px;margin:8px 0;border:1px solid var(--line);border-radius:10px}
 .pmscochosen small{flex-basis:100%;color:var(--muted);font-size:13px}
 .pmssite{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:14px;line-height:1.45}

@@ -187,7 +187,8 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
   });
 
   await test('what comes in as a post: the kinds, and words that name nobody', () => {
-    assert.deepStrictEqual(Object.keys(M.KINDS).filter(k => M.KINDS[k].as === 'post').sort(), ['Conversations', 'GuestReviews', 'SavedReplies']);
+    assert.deepStrictEqual(Object.keys(M.KINDS).filter(k => M.KINDS[k].as === 'post').sort(), ['Conversations', 'GuestReviews', 'PMSTasks', 'SavedReplies']);
+    assert.ok(M.KINDS.PMSTasks.task && M.KINDS.SavedReplies.names.includes('skill'));
     for (const k of ['Conversations', 'GuestReviews', 'SavedReplies']) { assert.ok(M.keysOf(k).includes('RecordPrint'), k); assert.ok(M.ORDER.indexOf(k) > M.ORDER.indexOf('Reservations'), k + ' after what it names'); }
     // an @ or a # a guest typed is kept and can no longer be read as a name: nothing the post grammar takes for a reference is left
     const REF = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9])/;
@@ -272,6 +273,14 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     // a preview reads the messages of a few, to weigh them
     const pre = await kind.read(client, {});
     assert.ok(pre.total === 5 && pre.weigh.length >= 1 && pre.weigh[0].posts.length === 3 && pre.sample.length === 2);
+  });
+
+  await test('Guesty: a task is brought in as a task, with its state and when it is due on the account\'s clock', () => {
+    const g = guesty({ fetch: async () => { throw new Error('no network in this test'); } }), shape = kindOf(g, 'PMSTasks').shape, ctx = { account: { raw: { timezone: 'America/Phoenix' } } };
+    const t = shape({ id: 't1', taskTitle: { children: 'Clean 4B' }, status: { status: 'completed' }, type: { type: 'cleaning' }, listing: { listingId: 'l1' }, canStartAfter: { date: '2026-12-12T18:00:00.000Z' }, mustFinishBefore: { date: '2026-12-12T22:00:00.000Z' }, assignee: { assigneeId: 'u1' } }, ctx);
+    assert.deepStrictEqual([t.id, t.title, t.state, t.due, t.start, t.fields.TaskStatus, t.links.Listings, t.links.TeamUsers], ['t1', 'Clean 4B', 'Finished', '2026-12-12 15:00', '2026-12-12 11:00', 'completed', ['l1'], ['u1']]);
+    assert.deepStrictEqual(['pending', 'confirmed', 'in_progress', 'Canceled'].map(s => shape({ id: 1, status: s }, ctx).state), ['Pending', 'Pending', 'Working', 'Cancelled']);
+    assert.strictEqual(shape({ id: 1, mustFinishBefore: '2026-12-12T22:00:00.000Z' }, {}).due, '2026-12-12 22:00');
   });
 
   console.log(passed + ' PMS import tests passed' + (process.exitCode ? ', some failed' : ''));

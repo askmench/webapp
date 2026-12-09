@@ -125,12 +125,25 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
   const breathe = () => rest > 0 ? new Promise(r => setTimeout(r, rest)) : null;
 
   /* ---------- the model's users, by the handles they were born with ---------- */
+  // kept for a minute once the ledger holds the whole model: these users do not move, and a run asks for them often
+  let idsKept = null;
   async function ids() {
+    if (idsKept && Date.now() - idsKept.at < 60000) return idsKept.ids;
+    const got = await idsRead();
+    if (got.ready) idsKept = { at: Date.now(), ids: got };
+    return got;
+  }
+  async function idsRead() {
     const want = [...[...M.fieldOf.values()].map(f => f.handle), ...[...M.choiceOf.values()].map(c => c.handle), ...Object.keys(M.KINDS), ...M.OWN.map(o => o[0]), 'PMSConnections'];
     const got = await idsOf(q, want), id = h => got[low(h)] || 0;
     const field = new Map([...M.fieldOf.values()].map(f => [f.key, id(f.handle)])), choice = new Map([...M.choiceOf.values()].map(c => [c.key, id(c.handle)])), kind = new Map(Object.keys(M.KINDS).map(k => [k, id(k)]));
     const lacks = [...field].filter(x => !x[1]).map(x => x[0]).concat([...choice].filter(x => !x[1]).map(x => x[0]), [...kind].filter(x => !x[1]).map(x => x[0]));
-    return { field, choice, kind, running: id('PMSRunning'), reports: id('PMSImportReports'), connections: id('PMSConnections'), ready: !lacks.length && !!id('PMSRunning') && !!id('PMSImportReports'), lacks };
+    // the users of the task engine and the ledger's skill user: found by the handle they were born with, or the one they have today
+    const extra = {}, wantX = [M.TASK.todo, M.TASK.workspace, M.TASK.due, M.TASK.start, ...M.TASK.states, ...Object.values(M.KINDS).flatMap(k => k.names || [])], gotX = await idsOf(q, wantX);
+    const lost = wantX.map(low).filter(h => !gotX[h]);
+    if (lost.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.users WHERE lower(handle) = ANY($1) GROUP BY 1`, [lost])) gotX[r.h] = N(r.id);
+    for (const h of wantX) extra[low(h)] = N(gotX[low(h)]) || 0;
+    return { field, choice, kind, extra, running: id('PMSRunning'), reports: id('PMSImportReports'), connections: id('PMSConnections'), ready: !lacks.length && !!id('PMSRunning') && !!id('PMSImportReports'), lacks };
   }
   const keyring = new Map();                                 // the key of a connection, kept while the server runs
   async function keyOf(run, id, create = false) {
@@ -179,7 +192,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
       await write(run => addMany(run, site.id, conn.id, [link(conn.id, N(me.id))]));
     // `others`: the member's other connections, whose people may be the same people. `kin`: the member's earlier connections to this same account, removed since: what they brought in is taken up, not written again
     return { site: site.id, company: N(company) || 0, me, conn, by: conn.id, pmsId, account: String(account), mine: mineAll, kin: [...new Set(kin)].filter(id => id !== conn.id), at, k, key, covers, state,
-      ident: new Map(), elder: new Map(), opts: new Map(), cf: null, people: new Map(), posts: new Map(), chains: 0, placed: 0, holders, under, stop: () => !!(state && state.stop),
+      ident: new Map(), elder: new Map(), opts: new Map(), cf: null, people: new Map(), posts: new Map(), space: 0, chains: 0, placed: 0, holders, under, stop: () => !!(state && state.stop),
       // a kind left unticked is not brought in through another: no tags on a listing when tags were left out
       left: new Set(picked ? Object.keys(M.KINDS).filter(k => !picked.has(k)) : []) };
   }
@@ -506,7 +519,16 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     lines.push('@' + c.site);                                 // the site it belongs to
     if (c.company && c.company !== c.site) lines.push('@' + c.company);      // the company it is imported for
     lines.push(';@' + c.by);                                  // limited to the connection's own user: that is what seals it, and who is under that user reads it
-    if (c.me && c.me.id) lines.push('+@' + c.me.id);          // the member the run is made for is added to it
+    if (c.me && c.me.id && !spec.task) lines.push('+@' + c.me.id);      // the member the run is made for is added to it. Not to a task: that would give them every task of the PMS
+    const X = c.at.extra;
+    for (const id of new Set((spec.names || []).map(h => X[low(h)]).filter(Boolean).slice(0, 1))) lines.push('@' + id);      // what it is known for: a saved reply is a skill
+    if (spec.task && k === 1) {
+      lines.push('@' + X.todo);                               // what makes it a task
+      if (c.space) lines.push('@' + c.space);                 // its workspace: the connection's own
+      const day = v => { const m = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?/.exec(String(v || '')); return m ? m[1] + (m[2] ? ' ' + m[2] : '') : ''; };
+      if (X.duedate && day(rec.due)) lines.push('@' + X.duedate + ' ' + day(rec.due));
+      if (X.startafter && day(rec.start)) lines.push('@' + X.startafter + ' ' + day(rec.start));
+    }
     lines.push('@' + kindId + ' ' + blind);
     if (k > 1) { lines.push('@' + c.at.field.get('PartNumber') + ' ' + k); lines.push('+#' + head); }
     else {
@@ -516,12 +538,32 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     }
     return lines.join('\n') + (body ? '\n\n' + body : '');
   }
+  // The workspace a connection's tasks are in: a user of its own, made by the connection and placed under @workspace. The
+  // member is not placed under it: the task list shows a member the newest five hundred of their tasks, and a PMS holds
+  // thousands. Who wants them there follows the workspace.
+  async function spaceOf(c) {
+    if (c.space) return c.space;
+    const ws = c.at.extra.workspace, [had] = await q(`SELECT l.user_out AS id FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} AND u.creator = ANY($3::bigint[]) ORDER BY (u.creator = $4) DESC, l.id LIMIT 1`, [ws, INCLUDE, [c.by, ...c.kin], c.by]);
+    if (had) { c.space = N(had.id); await place(c, [c.space]); return c.space; }
+    c.space = await write(async run => {
+      const handle = await freeHandle(run, (camel(c.conn.handle) || 'PMS') + 'Tasks'), name = whole(String(c.conn.name || c.conn.handle).replace(/\s+/g, ' ').trim().slice(0, 60)) + ' Tasks';
+      const [id] = await addMany(run, c.site, c.by, [{ t: USER, v: '@' + handle + '\nfar fa-folder-open\n' + name + '\nThe tasks a PMS connection brought in. Each is a task like any other: follow this workspace to have them in your task list.' }]);
+      const placing = sited(c, [id]);
+      await addMany(run, c.site, c.by, [link(ws, id), ...placing]); c.chains += 2 + placing.length;
+      return id;
+    });
+    return c.space;
+  }
   async function posts(c, born, row, pages) {
     if (!pub || !pub.writeOne) throw new Error('Posts cannot be written here: the import was not given the site\'s way of publishing');
     const spec = M.KINDS[born], kindId = c.at.kind.get(born), printField = c.at.field.get('RecordPrint'), held = await postsOf(c, born), seen = new Set(), size = Math.max(1, Math.min(batch, 5));
     if (!printField || !c.at.field.get('PartNumber')) throw new Error('The ledger does not hold the fields a post is kept by yet');
     for (const target of Object.keys(spec.rel || {})) await identOf(c, target);
     row.posts = row.posts || 0;
+    if (spec.task) {
+      if (!c.at.extra.todo || !c.at.extra.workspace) throw new Error('The ledger does not hold the task engine\'s users yet');
+      await spaceOf(c);
+    }
     const printOf = text => seal.blind(c.k, kindId, 'print:' + hash(text));
     for await (const recs of pages) {
       row.read += recs.length;
@@ -556,6 +598,14 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
                 if (part.k === 1) head = res.id;
                 wrote.chains += res.chains; if (had) wrote.changed++; else wrote.made++;
                 wrote.keep.push([part.blind, { post: res.id, tag: res.hashtag, author: had ? had.author : c.by, own: true, print }]);
+              }
+              // a task's state, as the PMS gives it: a link of that state's type from the connection, at the task, in the task. The one before is taken back
+              if (spec.task && head && (wrote.made || wrote.changed)) {
+                const want = c.at.extra[low(t.rec.state || '')] || 0, stateIds = M.TASK.states.map(x => c.at.extra[low(x)]).filter(Boolean);
+                const now = await run(`SELECT l.id, l.type FROM mench.links l WHERE l.post_out = $1 AND l.post_in = $1 AND l.user_in = $2 AND l.type = ANY($3::bigint[]) AND l.user_out IS NULL ORDER BY l.id`, [head, c.by, stateIds]);
+                const rows = now.filter(l => N(l.type) !== want).map(l => gone(N(l.id)));
+                await addMany(run, c.site, c.by, rows); wrote.chains += rows.length;
+                if (want && want !== c.at.extra.pending && !now.some(l => N(l.type) === want)) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_post_in => $4, p_post_out => $4)`, [c.site, c.by, want, head]); wrote.chains++; }
               }
               await run('RELEASE SAVEPOINT pms_post');
               out.push(wrote);

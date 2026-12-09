@@ -236,10 +236,6 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       options: { ReservationStatus: [STATUS[String(r.status || '').toLowerCase()] || title(r.status)], Channels: [channel(first(pick(r, 'integration', 'platform'), text(r.channel), text(r.source)))] },
       links: { Listings: [first(r.listingId, st.listingId, pick(r, 'listing', '_id'))], Guests: [first(r.guestId, g._id)] }, custom: customValues(r.customFields) };
   }
-  const task = t => ({ id: first(t.id, t._id), fields: { TaskTitle: val(t.taskTitle), TaskStatus: val(t.status), TaskType: val(t.type), TaskNumber: val(t.shortTaskId), ScheduledFor: first(pick(t, 'scheduledFor', 'startTime'), typeof t.scheduledFor === 'string' ? t.scheduledFor : undefined),
-    EndTime: val(t.endTime), CanStartAfter: first(val(t.canStartAfter), val(pick(t, 'scheduledFor', 'canStartAfter'))), MustFinishBefore: first(val(t.mustFinishBefore), val(pick(t, 'scheduledFor', 'mustFinishBefore'))) },
-    links: { Listings: [first(pick(t, 'listing', 'listingId'), pick(t, 'listing', '_id'))], Reservations: [first(pick(t, 'reservation', 'reservationId'), pick(t, 'reservation', '_id'), typeof t.reservation === 'string' ? t.reservation : undefined)],
-      TeamUsers: [first(pick(t, 'assignee', 'assigneeId'), pick(t, 'assignee', '_id'))] } });
   /* ---------- what is brought in as a post: a saved reply, a guest's review, a conversation ---------- */
   const text = v => typeof v === 'string' && v.trim() ? v : undefined;
   // Words that came as a web page (an email's body): its line breaks kept, its tags dropped.
@@ -324,6 +320,15 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     }
   }
 
+  // A task, brought in as a task: its title, where it stands, when it is due. Times are written as the account's clock shows them.
+  const TASK_STATE = { completed: 'Finished', done: 'Finished', finished: 'Finished', canceled: 'Cancelled', cancelled: 'Cancelled', inprogress: 'Working', started: 'Working', working: 'Working' };
+  const localTime = (v, zone) => { const iso = when(v); if (!iso) return undefined; try { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: zone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(iso)).map(x => [x.type, x.value])); return p.year + '-' + p.month + '-' + p.day + ' ' + p.hour + ':' + p.minute; } catch (e) { return iso.slice(0, 16).replace('T', ' '); } };
+  const task = (t, ctx) => { const zone = ctx && ctx.account && ctx.account.raw && typeof ctx.account.raw.timezone === 'string' ? ctx.account.raw.timezone : 'UTC', status = val(t.status);
+    const from = first(val(t.canStartAfter), val(pick(t, 'scheduledFor', 'canStartAfter'))), by = first(val(t.mustFinishBefore), val(pick(t, 'scheduledFor', 'mustFinishBefore'))), at = first(pick(t, 'scheduledFor', 'startTime'), typeof t.scheduledFor === 'string' ? t.scheduledFor : undefined);
+    return { id: first(t.id, t._id), title: first(text(val(t.taskTitle)), 'Task'), text: plain(first(val(t.description), val(t.notes))), lang: 'en', state: TASK_STATE[String(status || '').toLowerCase().replace(/[^a-z]/g, '')] || 'Pending', due: localTime(first(by, at), zone), start: localTime(from, zone),
+      fields: { TaskTitle: val(t.taskTitle), TaskStatus: status, TaskType: val(t.type), TaskNumber: val(t.shortTaskId), ScheduledFor: at, EndTime: val(t.endTime), CanStartAfter: from, MustFinishBefore: by },
+      links: { Listings: [first(pick(t, 'listing', 'listingId'), pick(t, 'listing', '_id'))], Reservations: [first(pick(t, 'reservation', 'reservationId'), pick(t, 'reservation', '_id'), typeof t.reservation === 'string' ? t.reservation : undefined)],
+        TeamUsers: [first(pick(t, 'assignee', 'assigneeId'), pick(t, 'assignee', '_id'))] } }; };
   const accountOf = me => ({ id: first(me._id, me.id, 'account'), fields: { AccountName: first(me.name, me.title, me.companyName), AccountEmail: typeof me.email === 'string' ? me.email : undefined, AccountCurrency: me.currency, AccountTimezone: me.timezone,
     AccountCountry: first(pick(me, 'companyInformation', 'country'), pick(me, 'companyInformation', 'address', 'country')) } });
   const customField = f => ({ id: first(f.fieldId, f._id, f.id), name: first(f.key, f.displayName, f.name, f.label), type: /^number$/i.test(String(f.type || f.fieldType || '')) ? 'decimal' : /^date$/i.test(String(f.type || f.fieldType || '')) ? 'date' : 'text' });

@@ -272,16 +272,20 @@ const KINDS = {
   Reservations: { as: 'object', one: 'Reservation', group: 'reservations', profiles: ['PMSReservationProfile'], title: ['ConfirmationCode', 'GuestName'], sub: ['GuestName', 'CheckInDate', 'CheckOutDate'], custom: true,
     rel: { Listings: {}, Guests: {} },
     about: 'A booking in a PMS. Its guest, its dates and its money are sealed: they open for the connection that brought it in.' },
-  PMSTasks: { as: 'object', one: 'PMS Task', profiles: ['PMSTaskProfile'], title: ['TaskTitle'], sub: ['TaskStatus', 'ScheduledFor'], rel: { Listings: {}, Reservations: {}, TeamUsers: {} },
-    about: 'A task kept in a PMS. What it asks for is sealed: it opens for the connection that brought it in.' },
+  // a task kept in a PMS is a task here (Shervin, 8 December, 11:06 pm): a post that references @todo, in a workspace of its
+  // connection's own, with the state the PMS gives it and when it is due. The task engine (tasks.js) reads it as any other
+  PMSTasks: { as: 'post', one: 'PMS Task', group: 'posts', task: true, profiles: ['PMSTaskProfile'], rel: { Listings: {}, Reservations: {}, TeamUsers: {} } },
   // a post: its words sealed, written by the connection, open to the members of the connection's company and the member
   // the import is made for. `rel`: the objects it names. `fields`: the values it carries, each on a line of its own
   Conversations: { as: 'post', one: 'Conversation', group: 'posts', profiles: ['PMSConversationProfile'], rel: { Guests: {}, Reservations: {}, Listings: {}, TeamUsers: {} } },
   GuestReviews: { as: 'post', one: 'Guest Review', group: 'posts', profiles: ['PMSReviewProfile'], rel: { Reservations: {}, Listings: {}, Guests: {} } },
-  SavedReplies: { as: 'post', one: 'Saved Reply', group: 'posts', profiles: ['PMSSavedReplyProfile'], rel: {} }
+  // a saved reply is a skill (Shervin, 8 December, 11:06 pm): it references the ledger's own skill user, so Genie knows it for one
+  SavedReplies: { as: 'post', one: 'Saved Reply', group: 'posts', names: ['skill', 'Skills'], profiles: ['PMSSavedReplyProfile'], rel: {} }
 };
 // the order kinds are written in: what others point at comes first
 const ORDER = ['PMSAccount', 'ListingCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'Complexes', 'Guests', 'Reservations', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations'];
+// what a task is on the ledger, by the handles the task engine's users were born with
+const TASK = { todo: 'todo', workspace: 'workspace', due: 'DueDate', start: 'StartAfter', states: ['Pending', 'Working', 'Finished', 'Cancelled'] };
 // lists and buttons the import itself needs: [handle, name, cover, what it is, its place under @PMSImporter]
 const OWN = [
   ['PMSImport', 'Import', 'far fa-cloud-arrow-down', 'Bring in what is ticked in a preview, in full. What is there already is left as it is, and only what changed is written.', 8],
@@ -327,4 +331,4 @@ function ledger() {
   return { users, place };
 }
 
-module.exports = { TYPE, FIELDS, CHOICES, KINDS, ORDER, OWN, PERSON, fieldOf, choiceOf, profileOf, keysOf, ledger };
+module.exports = { TYPE, FIELDS, CHOICES, KINDS, ORDER, OWN, TASK, PERSON, fieldOf, choiceOf, profileOf, keysOf, ledger };

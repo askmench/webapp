@@ -4910,7 +4910,7 @@
   const pmsTicked = (handle, r) => { const off = pmsOff.get(String(handle).toLowerCase()) || new Set(); return r.kinds.filter(k => k.can && k.state === 'read' && !off.has(k.handle)); };
   const pmsSum = (handle, r) => { const ks = pmsTicked(handle, r), sum = key => ks.reduce((t, k) => t + ((k.est || {})[key] || 0), 0);
     const held = ((r && r.holders) || []).map((h, i) => ks.reduce((t, k) => t + (((k.est || {}).held || [])[i] || 0), 0));
-    return ks.length ? Hx('SayWhatIsTickedComesToAboutUsersPostsAndLinksOn6vil', "What is ticked comes to about {} users, {} posts and {} links on the ledger, written as @{} and sealed.", '<b>' + (n(sum('users'))) + '</b>', '<b>' + (n(sum('posts'))) + '</b>', '<b>' + (n(sum('links'))) + '</b>', esc(handle))
+    return ks.some(k => !k.required) ? Hx('SayWhatIsTickedComesToAboutUsersPostsAndLinksOn6vil', "What is ticked comes to about {} users, {} posts and {} links on the ledger, written as @{} and sealed.", '<b>' + (n(sum('users'))) + '</b>', '<b>' + (n(sum('posts'))) + '</b>', '<b>' + (n(sum('links'))) + '</b>', esc(handle))
       + (pmsHeld(held, r) ? ' ' + Hx('SayOfThoseLinksPlaceWhatItBringsInUnderItsSiteI0e3m', "Of those links, {} place what it brings in under its site, its company and you.", '<b>' + (esc(pmsHeld(held, r))) + '</b>') : '') : Tx('SayNothingIsTicked0ba2', "Nothing is ticked."); };
   function pmsHtml(handle, r) {
     if (r.run.what === 'import') return pmsImportHtml(handle, r);
@@ -4920,8 +4920,8 @@
       const head = tick + '<span class="pmsk">' + coverIcon(k.cover, 'cube') + '<a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + esc(k.name) + '</a></span><span class="pmsn">' + count + '</span><span class="pmsw dim">' + esc([k.note, k.state === 'read' ? pmsEst(k, r) : ''].filter(Boolean).join(' · ')) + '</span>';
       return k.fields.length ? '<details data-k="' + esc(k.handle) + '"' + (open.has(k.handle) ? ' open' : '') + '><summary>' + head + '</summary><p class="hint pmsfh">' + Hx('SayFilledInTheRead5t2s', "{} filled in the {} read:", '' + n(k.fields.length) + (k.fields.length === 1 ? ' ' + Hx('SayField94rn', "field") : ' ' + Hx('SayFields0sva', "fields")), n(k.sampled)) + '</p><ul class="pmsf">' + k.fields.map(f => '<li><code>' + esc(f.path) + '</code><span>' + Hx('SayOf0d97', "{} of {}", n(f.filled), n(k.sampled)) + '</span></li>').join('') + '</ul></details>'
         : '<div class="pmsrow' + (k.state === 'refused' || k.state === 'failed' ? ' off' : '') + '">' + head + '</div>'; };
-    return pmsRunLine(r.run, handle) + '<div class="pmsks">' + r.kinds.map(row).join('') + '</div>'
-      + (done ? '<div class="pmsgo"><p class="hint" data-pmssum="' + esc(handle) + '">' + pmsSum(handle, r) + '</p><button type="button" class="btn" data-pmsimport="' + esc(handle) + '"' + (pmsTicked(handle, r).length ? '' : ' disabled') + '>' + pic('PMSImport', 'arrow-right') + esc(W('PMSImport')) + '</button></div>'
+    return pmsRunLine(r.run, handle) + '<div class="pmsks">' + r.kinds.filter(k => !k.required).map(row).join('') + '</div>'
+      + (done ? '<div class="pmsgo"><p class="hint" data-pmssum="' + esc(handle) + '">' + pmsSum(handle, r) + '</p><button type="button" class="btn" data-pmsimport="' + esc(handle) + '"' + (pmsTicked(handle, r).some(k => !k.required) ? '' : ' disabled') + '>' + pic('PMSImport', 'arrow-right') + esc(W('PMSImport')) + '</button></div>'
         + '<p class="hint">' + Hx('SayEverythingIsTickedUntickWhatYouDoNotWantAndW5me7', "Everything is ticked: untick what you do not want, and what stays ticked is brought in, in full. Counts and the names of fields only were kept: no value.") + ' <button type="button" class="u" data-pmscopy="' + esc(handle) + '">' + Hx('SayCopyThisReport', "Copy this report") + '</button></p>' : '');
   }
   // An import as far as it has come: each kind with what was read, written new, found already there, changed and left as it was.
@@ -4962,7 +4962,7 @@
     pmsOff.set(key, set);
     const box = pmsBox(i.dataset.pmstick), line = box && box.querySelector('[data-pmssum]'), go = box && box.querySelector('[data-pmsimport]');
     if (r && line) line.innerHTML = pmsSum(i.dataset.pmstick, r);
-    if (r && go) go.disabled = !pmsTicked(i.dataset.pmstick, r).length;
+    if (r && go) go.disabled = !pmsTicked(i.dataset.pmstick, r).some(k => !k.required);
   });
   async function pmsReport(handle) {
     const r = await ask('/api/pms/report?connection=' + encodeURIComponent(handle));
@@ -5022,6 +5022,39 @@
     const form = box.closest('form'); if (form) sayIn(form, '');      // what was missing is there now
   });
   // Choose the company of a connection made before one was asked for.
+  // Before a preview (Shervin, 8 December, 11:06 pm): everything the PMS offers, each ticked, with all or none in one press.
+  // Only what stays ticked is previewed, and then imported. The account itself is not listed: it is always brought in.
+  function pmsChoose(handle) {
+    const c = ((pmsSeen && pmsSeen.connections) || []).find(x => x.handle.toLowerCase() === String(handle).toLowerCase()), p = c && c.pms ? ((pmsSeen.pmss || []).find(x => x.handle === c.pms.handle) || {}) : {}, kinds = p.kinds || [];
+    if (!kinds.length) return pmsPreview(handle, null);
+    dialog(W('PMSPreview') + ': ' + (c.name || handle), pic('PMSPreview', 'eye'), '<p class="hint">' + Hx('SayTickWhatToPreviewAndImportFromItsAccountDeta1upe', "Tick what to preview and import from {}. Its account details are always brought in.", esc(c.pms.name)) + '</p>'
+      + '<p class="pmspickall"><button type="button" class="btn line small" data-pmsall="1">' + Hx('SaySelectAll', "Select all") + '</button><button type="button" class="btn line small" data-pmsall="0">' + Hx('SayNone', "None") + '</button><span class="dim" data-pmscount></span></p>'
+      + '<div class="pmspick">' + kinds.map(k => '<label class="pmspk"><input type="checkbox" name="kind" value="' + esc(k.handle) + '" checked>' + coverIcon(k.cover, 'cube') + '<span><b>' + esc(k.name) + '</b>' + (k.about ? '<small>' + esc(k.about) + '</small>' : '') + '</span></label>').join('') + '</div>'
+      + dlgEnd(W('PMSPreview')), { pmspick: handle });
+    pmsChosen($('dlg').querySelector('form'));
+  }
+  const pmsChosen = f => { const all = f.querySelectorAll('input[name=kind]'), on = f.querySelectorAll('input[name=kind]:checked').length, out = f.querySelector('[data-pmscount]'); if (out) out.textContent = Tx('SayOfChosen4zi0', "{} of {} chosen", on, all.length); if (on) sayIn(f, ''); };
+  async function pmsPreview(handle, kinds) {
+    const r = await post('/api/pms/preview', kinds ? { connection: handle, kinds } : { connection: handle }).catch(() => null);
+    if (!r || !r.ok) return (r && r.error) || Tx('SayThePreviewDidNotStart', "The preview did not start");
+    pmsOff.delete(String(handle).toLowerCase());                 // a new preview starts with everything it reads ticked
+    const box = pmsBox(handle); if (box) box.innerHTML = pmsRunLine(r.run, handle);
+    pmsReport(handle);
+    return '';
+  }
+  document.addEventListener('change', e => { const i = e.target; if (i.matches && i.matches('form[data-pmspick] input[name=kind]')) pmsChosen(i.closest('form')); });
+  document.addEventListener('submit', async e => {
+    const f = e.target; if (!f.matches('form[data-pmspick]')) return;
+    e.preventDefault();
+    const go = f.querySelector('button[type=submit]'); if (go.disabled) return;
+    const kinds = [...f.querySelectorAll('input[name=kind]:checked')].map(i => i.value);
+    if (!kinds.length) return sayIn(f, Tx('SayTickAtLeastOneThingToPreview', "Tick at least one thing to preview"));
+    go.disabled = true;
+    const bad = await pmsPreview(f.dataset.pmspick, kinds);
+    go.disabled = false;
+    if (bad) return sayIn(f, bad);
+    $('dlg').close();
+  });
   function pmsCompanyOpen(handle, name) {
     dialog(W('PMSCompanyOf') + ': ' + name, coverIcon((word('PMSCompanyOf') || {}).cover, 'user'), '<p class="hint">' + esc((word('PMSCompanyOf') || {}).about || '') + '</p>' + pmsCompanyField() + dlgEnd(W('PMSCompanyOf')), { pmscoform: handle });
     const q = document.querySelector('#dlg [data-pmscoq]'); if (q) q.focus();
@@ -5092,15 +5125,9 @@
     }
     if (halt) { halt.disabled = true; const r = await post('/api/pms/stop', { connection: halt.dataset.pmsstop }).catch(() => null); if (!r || !r.ok) toast((r && r.error) || Tx('SayItCouldNotBeStopped', "It could not be stopped")); return pmsReport(halt.dataset.pmsstop); }
     if (copy) { const had = pmsKept.get(copy.dataset.pmscopy.toLowerCase()); if (had) { try { await navigator.clipboard.writeText(pmsCopy(had)); toast(Tx('SayCopied', "Copied")); } catch (err) { toast(Tx('SayCopyingIsNotAllowedHere', "Copying is not allowed here")); } } return; }
-    if (look) {
-      if (look.disabled) return; look.disabled = true;
-      const r = await post('/api/pms/preview', { connection: look.dataset.pmspreview }).catch(() => null);
-      look.disabled = false;
-      if (!r || !r.ok) return toast((r && r.error) || Tx('SayThePreviewDidNotStart', "The preview did not start"));
-      pmsOff.delete(look.dataset.pmspreview.toLowerCase());      // a new preview starts with everything ticked
-      const box = pmsBox(look.dataset.pmspreview); if (box) box.innerHTML = pmsRunLine(r.run, look.dataset.pmspreview);
-      return pmsReport(look.dataset.pmspreview);
-    }
+    if (look) { if (!look.disabled) pmsChoose(look.dataset.pmspreview); return; }
+    const every = e.target.closest('[data-pmsall]');
+    if (every) { for (const i of every.closest('form').querySelectorAll('input[name=kind]')) i.checked = every.dataset.pmsall === '1'; pmsChosen(every.closest('form')); return; }
     if (rm) {
       if (!(await sure(Tx('SayRemove0tja', "Remove {}?", rm.dataset.name), W('PMSRemove'), Tx('SayItsCredentialsAndTokenAreVoidedWhatItImporte8zsm', "Its credentials and token are voided. What it imported stays on the ledger.")))) return;
       const r = await post('/api/pms/remove', { connection: rm.dataset.pmsremove, confirmed: true }).catch(() => null);
