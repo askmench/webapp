@@ -68,6 +68,7 @@ CREATE INDEX chains_user_out ON mench.chains (user_out) WHERE user_out IS NOT NU
 CREATE INDEX chains_post_in  ON mench.chains (post_in)  WHERE post_in  IS NOT NULL;
 CREATE INDEX chains_post_out ON mench.chains (post_out) WHERE post_out IS NOT NULL;
 CREATE INDEX chains_size     ON mench.chains (octet_length(value), id) WHERE value IS NOT NULL;
+CREATE INDEX chains_old_name ON mench.chains (lower(left(split_part(value, E'\n', 1), 130))) WHERE type IN (12273, 12274);   -- the name each chain of a user or a post was written under: an old handle or hashtag still leads to it
 
 -- Append-only. The single sanctioned edit is blanking a value (mench.takedown).
 CREATE FUNCTION mench.chains_guard() RETURNS trigger LANGUAGE plpgsql AS $$

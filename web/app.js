@@ -4066,6 +4066,8 @@
     async post(tag) {
       const sp = new URLSearchParams(location.search), lk = /^[A-Za-z0-9]{1,55}$/.test(sp.get('links') || '') ? sp.get('links') : '';
       const p = await get('/api/post/' + encodeURIComponent(tag) + (lk ? '?links=' + lk + (/^(\d+|all)$/.test(sp.get('type') || '') ? '&type=' + sp.get('type') : '') : ''));
+      if (p && p.moved) { history.replaceState(null, '', '/' + p.moved + location.search + location.hash); return views.post(p.moved); }      // an old hashtag leads to the one it has now
+      if (p && p.movedApp) { history.replaceState(null, '', '/' + p.movedApp.toLowerCase() + location.search); render(); return ''; }      // an app's old address leads to the one it has now
       if (!p) return head('#' + tag, true) + empty('#' + tag + ' does not exist', 'The hashtag may have been renamed or removed.');
       if (p.hashtag && p.hashtag !== tag && p.hashtag.toLowerCase() === tag.toLowerCase()) history.replaceState(null, '', '/' + p.hashtag + location.search + location.hash);      // the address is spelled as the ledger spells the hashtag
       if (p.locked) return head('#' + p.hashtag, true) + '<div class="empty">' + icon('lock') + '<b>#' + esc(p.hashtag) + ' is limited</b>' + (ME ? 'Its author opened it only to certain people.' : 'Sign in to see whether it is open to you.<br><br><a class="btn" href="' + urlOf('login') + '">Sign in</a>') + '</div>';
@@ -4113,6 +4115,7 @@
     async user(handle) {
       const sp = new URLSearchParams(location.search), type = sp.get('type') || '';
       const u = await get('/api/user/' + encodeURIComponent(handle) + '?tab=' + encodeURIComponent(sp.get('tab') || '') + (/^(\d+|all)$/.test(type) ? '&type=' + type : ''));
+      if (u && u.moved) { history.replaceState(null, '', '/@' + u.moved + location.search + location.hash); return views.user(u.moved); }      // an old handle leads to the one it has now
       if (!u) return head('@' + handle, true) + empty('@' + handle + ' does not exist', 'The handle may have changed.');
       if (u.handle !== handle && u.handle.toLowerCase() === handle.toLowerCase()) history.replaceState(null, '', '/@' + u.handle + location.search + location.hash);      // the address is spelled as the ledger spells the handle
       document.title = (u.name || u.handle) + ' (@' + u.handle + ') | ' + SITE.name;

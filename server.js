@@ -984,7 +984,11 @@ const api = {
   async post(site, tag, me, tab, before, only) {
     const mine = me ? me.id : 0, admin = !!me && ADMINS.has(me.id);
     const [p] = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [tag, LIMITS]);
-    if (!p) return null;
+    if (!p) {                                                                       // a hashtag it had before; or the old address of an app, whose user was renamed
+      const now = await formerly('#', tag); if (now) return { moved: now };
+      const was = await formerly('@', tag), [app] = was ? await q(`SELECT u.handle FROM mench.users u JOIN mench.links l ON l.user_out = u.id AND l.user_in = $2 AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL WHERE lower(u.handle) = lower($1) LIMIT 1`, [was, APPS_HOME, pub.INCLUDE]) : [];
+      return app ? { movedApp: app.handle } : null;
+    }
     if (!p.open && !p.granted && Number(p.creator) !== mine && !admin) return { locked: true, hashtag: p.hashtag };
     const quick = tab === COUNTS_ONLY;                                              // a glance: only the entries of its menu and their counts
     const [card] = quick ? [null] : await present([p]);
@@ -1333,7 +1337,7 @@ const api = {
   // (@SourceLoadingOrder), then the first that holds something. `tab` is an entry's handle.
   async user(site, handle, me, tab, before, only) {
     const [u] = await q(`SELECT id, handle, name, cover, bio, creator FROM mench.users WHERE lower(handle) = lower($1)`, [handle]);
-    if (!u) return null;
+    if (!u) { const now = await formerly('@', handle); return now ? { moved: now } : null; }      // a handle it had before: the page goes on to the one it has now
     typeTree = await pub.types(q);
     const own = !!me && me.id === Number(u.id), admin = !!me && ADMINS.has(me.id), every = own || admin, mine = me ? me.id : 0;
     const set = await legend(), PER = set.perPage, K = pub.KIND, kindTypes = key => typeTree.kinds.find(k => k.key === key).types.map(t => t.id), HIDE = await hiddenTypes();
@@ -2230,7 +2234,22 @@ const LEDGER_INDEXES = [
   ['chains_type', '(type, id)'], ['chains_creator', '(creator, id)'], ['chains_domain', '(domain, id)'], ['chains_time', '(time, id)'],
   ['chains_user_in', '(user_in) WHERE user_in IS NOT NULL'], ['chains_user_out', '(user_out) WHERE user_out IS NOT NULL'],
   ['chains_post_in', '(post_in) WHERE post_in IS NOT NULL'], ['chains_post_out', '(post_out) WHERE post_out IS NOT NULL'],
-  ['chains_size', '(octet_length(value), id) WHERE value IS NOT NULL']];
+  ['chains_size', '(octet_length(value), id) WHERE value IS NOT NULL'],
+  // the handle or hashtag each chain of a user or a post was written under, so an old name is found (see formerly)
+  ['chains_old_name', "(lower(left(split_part(value, E'\\n', 1), 130))) WHERE type IN (12273, 12274)"]];
+// A handle or a hashtag that changed keeps leading to its user or post (Shervin, 8 December): every chain that wrote the
+// user or the post is still on the ledger under the name it had then. The newest chain written under an old name says
+// whose it was; the answer is the name that user or post goes by today, or nothing if it is gone or nobody had it.
+async function formerly(sign, name) {
+  const key = (sign + String(name || '')).toLowerCase().slice(0, 130);
+  if (!/^[@#][a-z0-9]{1,119}$/.test(key)) return null;
+  const [c] = await q(`SELECT c.id, c.user_in, c.post_in FROM mench.chains c WHERE c.type ${sign === '@' ? '= 12274' : '= 12273'} AND c.type IN (12273, 12274)
+    AND lower(left(split_part(c.value, E'\\n', 1), 130)) = $1`, [key]).then(rows => rows.sort((x, y) => Number(y.id) - Number(x.id)), () => []);      // no ORDER BY and LIMIT here: with them the planner walks every user chain backward instead of reading the index of names
+  if (!c) return null;
+  const id = sign === '@' ? (c.user_in || c.id) : (c.post_in || c.id);
+  const [now] = sign === '@' ? await q(`SELECT handle AS name FROM mench.users WHERE id = $1`, [id]) : await q(`SELECT hashtag AS name FROM mench.posts WHERE id = $1`, [id]);
+  return now && now.name.toLowerCase() !== key.slice(1) ? now.name : null;
+}
 async function prepareLedger() {
   const t0 = Date.now(), made = [];
   const there = async name => (await q(`SELECT to_regclass($1) IS NOT NULL AS there`, ['mench.' + name]))[0].there;
