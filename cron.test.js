@@ -1,0 +1,44 @@
+// Tests for cron.js. Run: node cron.test.js
+'use strict';
+const assert = require('assert'), cron = require('./cron');
+let passed = 0;
+const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
+const at = s => new Date(s + 'Z'), nextOf = (x, from) => { const n = cron.next(cron.parse(x), at(from)); return n ? n.toISOString().slice(0, 16) : null; };
+
+test('five fields and nothing else', () => {
+  for (const ok of ['* * * * *', '*/5 * * * *', '0 9 * * *', '0 9 * * 1-5', '30 18 1,15 * *', '0 0 1 jan *', '0 8 * * mon,wed,fri', '10-40/10 * * * *', '0 */6 * * *', '0 0 * * 7', '  0   9 * * *  '])
+    assert.ok(cron.parse(ok), ok + ' is one');
+  for (const bad of ['', '* * * *', '* * * * * *', '60 * * * *', '* 24 * * *', '* * 0 * *', '* * * 13 *', '* * * * 8', '5-1 * * * *', '*/0 * * * *', 'a * * * *', '*-5 * * * *', '1,,2 * * * *', '@daily'])
+    assert.strictEqual(cron.parse(bad), null, JSON.stringify(bad) + ' is not one');
+});
+test('the minute it runs in', () => {
+  const m = (x, d) => cron.matches(cron.parse(x), at(d));
+  assert.ok(m('* * * * *', '2026-12-09T07:45:10'));
+  assert.ok(m('*/15 * * * *', '2026-12-09T07:45:59') && !m('*/15 * * * *', '2026-12-09T07:46:00'));
+  assert.ok(m('0 9 * * *', '2026-12-09T09:00:00') && !m('0 9 * * *', '2026-12-09T09:01:00') && !m('0 9 * * *', '2026-12-09T10:00:00'));
+  assert.ok(m('0 9 * * 1-5', '2026-12-09T09:00:00'), '9 December 2026 is a Wednesday');
+  assert.ok(!m('0 9 * * 1-5', '2026-12-12T09:00:00'), 'and the 12th a Saturday');
+  assert.ok(m('0 0 * * 7', '2026-12-13T00:00:00') && m('0 0 * * 0', '2026-12-13T00:00:00') && m('0 0 * * sun', '2026-12-13T00:00:00'), 'Sunday is 0, 7 and sun');
+  assert.ok(m('0 0 1 * 1', '2026-12-01T00:00:00') && m('0 0 1 * 1', '2026-12-07T00:00:00') && !m('0 0 1 * 1', '2026-12-08T00:00:00'), 'the day of the month or the day of the week, when both are set');
+  assert.ok(m('0 0 1 jan *', '2027-01-01T00:00:00') && !m('0 0 1 jan *', '2027-02-01T00:00:00'));
+});
+test('the next time it runs', () => {
+  assert.strictEqual(nextOf('* * * * *', '2026-12-09T07:45:10'), '2026-12-09T07:46');
+  assert.strictEqual(nextOf('*/15 * * * *', '2026-12-09T07:45:00'), '2026-12-09T08:00');
+  assert.strictEqual(nextOf('0 9 * * *', '2026-12-09T09:00:00'), '2026-12-10T09:00');
+  assert.strictEqual(nextOf('0 9 * * 1-5', '2026-12-11T09:00:00'), '2026-12-14T09:00', 'over the weekend');
+  assert.strictEqual(nextOf('30 18 31 * *', '2026-12-31T18:30:00'), '2027-01-31T18:30');
+  assert.strictEqual(nextOf('0 0 29 2 *', '2026-12-09T00:00:00'), '2028-02-29T00:00', 'a leap day');
+  assert.strictEqual(nextOf('0 0 30 2 *', '2026-12-09T00:00:00'), null, 'the 30th of February never comes');
+});
+test('the common ones in words', () => {
+  const s = x => cron.say(cron.parse(x));
+  assert.strictEqual(s('* * * * *'), 'Every minute');
+  assert.strictEqual(s('*/5 * * * *'), 'Every 5 minutes');
+  assert.strictEqual(s('15 * * * *'), 'Every hour, at 15 past');
+  assert.strictEqual(s('0 9 * * *'), 'Every day at 09:00 UTC');
+  assert.strictEqual(s('30 8 * * mon,fri'), 'Every Mon, Fri at 08:30 UTC');
+  assert.strictEqual(s('0 0 1 * *'), 'On day 1 of every month at 00:00 UTC');
+  assert.strictEqual(s('0 0 1 jan *'), '', 'the rest are read as their fields');
+});
+console.log('cron: ' + passed + ' tests passed');

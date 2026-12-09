@@ -2302,3 +2302,29 @@ pre.apc { margin: 8px 0 0; padding: 12px 14px; background: var(--soft); border-r
 .wsets .wshead .ins svg, .wsets .wshead .ins i { width: 12px; height: 12px; font-size: 12px; }
 .wsets .wslist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .wsets .wslist [role="menuitem"] { width: auto; min-height: 32px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); font-size: 13.5px; gap: 6px; }
+
+/* Loops (9 December): the posts that run again and again, each with its times and its log */
+.loops { padding: 4px 16px 32px; max-width: 720px; }
+.loops > .say { color: var(--muted); margin: 6px 0 14px; }
+.loops .btn[data-loopnew], .loop .lbtns .btn { display: inline-flex; align-items: center; gap: 7px; }
+.loops .btn svg, .loops .btn i { width: 13px; height: 13px; font-size: 13px; }
+.loop { margin: 14px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; }
+.loop.bad { border-color: var(--danger, #c0392b); }
+.loop header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.loop .ltitle { font-weight: 600; font-size: 16px; color: inherit; display: inline-flex; align-items: center; gap: 6px; }
+.loop .ltitle svg, .loop .ltitle i { width: 13px; height: 13px; font-size: 13px; }
+.loop .lby { color: var(--muted); font-size: 13.5px; }
+.loop .lwhen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 8px 0 0; font-size: 14px; }
+.loop .lwhen code { padding: 3px 8px; border-radius: 7px; background: var(--soft); font: 500 13.5px/1.3 var(--mono); }
+.loop .lwhen .bad { color: var(--danger, #c0392b); }
+.loop .lasks { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; font-size: 13.5px; }
+.loop .lask { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border: 1px solid var(--line); border-radius: 999px; color: inherit; }
+.loop .lask .av { width: 20px; height: 20px; font-size: 10px; }
+.loop .llog { margin: 10px 0 0; font-size: 13.5px; }
+.loop .llog summary { cursor: pointer; color: var(--muted); }
+.loop .llog ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.loop .llog li { display: flex; gap: 12px; padding: 4px 0; border-top: 1px solid var(--line); }
+.loop .llog time { flex: none; min-width: 124px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.loop .lnone { margin: 10px 0 0; font-size: 13.5px; }
+.loop .lbtns { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.loops .empty code { font: 500 13.5px/1.3 var(--mono); }

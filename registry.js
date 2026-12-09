@@ -343,6 +343,20 @@ WANT.push(
   { handle: 'VoiceNote', name: 'Voice Note', cover: 'far fa-microphone', by: 'Shervin',
     bio: 'Record up to five minutes of sound where you write a post or a message. It is kept as a file, a user under @Audio, and plays where the post or the message shows it.',
     under: [['NewIdea', 4]] });
+// Loops (Shervin, 9 December): posts that run again and again, each at the times its own line says.
+WANT.push(
+  { handle: 'Loops', name: 'Loops', cover: 'far fa-arrows-rotate', by: 'Shervin',
+    bio: 'Posts that run again and again. Reference @Loops on a line of its own, followed by when to run as five cron fields in UTC (minute, hour, day of month, month, day of week): @Loops 0 9 * * * runs every day at 9:00. Each time, the AI apps the post references answer it afresh, shown the whole tree it starts, on its writer\'s own keys.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  { handle: 'LoopRun', name: 'Loop Run', cover: 'far fa-arrows-rotate', by: 'Shervin',
+    bio: 'One run of a loop: a link at the post, written as its writer when its time came, that says who was asked. One of the hidden types.',
+    under: ['HiddenTransaction'] },
+  { handle: 'NewLoop', name: 'New Loop', cover: 'far fa-plus', by: 'Shervin',
+    bio: 'Starts a post that runs again and again: say when on its @Loops line, reference the AI apps to ask, and write what they are to do.',
+    under: [['Loops', 1]] },
+  { handle: 'RunLoopNow', name: 'Run now', cover: 'far fa-play', by: 'Shervin',
+    bio: 'Runs this loop once now, whatever its times say.',
+    under: [['Loops', 2]] });
 // Passkeys (Shervin, 8 December, from the thirty ideas he checked).
 WANT.push(
   { handle: 'Passkey', name: 'Passkey', cover: 'far fa-key', by: 'Shervin',

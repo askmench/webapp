@@ -121,7 +121,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -424,6 +424,88 @@ async function draftPublish(t, d) {
   beat.at = 0;
   if (done) { console.log('[drafts] member ' + me.id + ' published #' + done.hashtag + ' on schedule, in ' + done.chains + ' chains'); try { await ai.wake(site, me, done); } catch (e) { console.error('[ai] ' + quiet(e)); } }
 }
+// Loops (Shervin, 9 December). A loop is a post that references @Loops on a line of its own, followed by when to run as
+// the five fields of a cron expression, read in UTC ("@Loops 0 9 * * *"). That line is an ordinary reference: the rest of
+// the line is the value of the link, as for any @ that opens a line. Twice a minute the server looks at every such link,
+// and for each whose time has come it does what publishing the post did: the AI apps the post references answer it
+// afresh, shown the whole tree it starts, on the writer's own keys. Each run is a link of the hidden type @LoopRun at
+// the post, written as the post's writer, with the minute as its number and who was asked as its value: that is the log.
+const cron = require('./cron');
+const LOOP_MOST = 30, loopState = { minute: 0 };
+const LOOP_HELP = 'is followed by when to run, as five cron fields in UTC: minute, hour, day of month, month, day of week. "@Loops 0 9 * * *" runs every day at 9:00, "@Loops */15 * * * *" every 15 minutes';
+const loopSpec = value => cron.parse(String(value || '').trim().split(/\s+/).slice(0, 5).join(' '));
+async function loopLinks(only) {
+  const id = await born.idOf(q, 'Loops').catch(() => 0); if (!id) return [];
+  const kinds = (await pub.types(q)).kinds.find(k => k.key === 'mentions').types.map(x => x.id);
+  const rows = await q(`SELECT l.post_in AS post, l.value, p.hashtag, p.creator, p.version FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
+    WHERE l.user_in = $1 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($2)${only ? ' AND p.creator = $3' : ''} ORDER BY l.id DESC`, only ? [id, kinds, only] : [id, kinds]);
+  const out = [], met = new Set();
+  for (const r of rows) {
+    if (met.has(String(r.post))) continue; met.add(String(r.post));                 // one schedule a post: its first @Loops line
+    const value = seal.isSealed(r.value) ? await openSealed(Number(r.creator), 'link', r.value).catch(() => null) : r.value;
+    out.push({ post: Number(r.post), hashtag: r.hashtag, creator: Number(r.creator), version: r.version, value: String(value || '').trim(), spec: loopSpec(value) });
+  }
+  return out;
+}
+async function loopRun(loop, minute, byHand) {
+  const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [loop.creator]); if (!u) return null;
+  const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) };
+  const [dom] = await q(`SELECT domain FROM mench.chains WHERE id = $1`, [loop.version]), home = dom ? (await loadSites().catch(() => [])).find(x => Number(x.id) === Number(dom.domain)) : null;
+  const site = await siteFor({ headers: { host: (home && home.hosts && home.hosts[0]) || 'mench.com' } }), type = await born.idOf(q, 'LoopRun').catch(() => 0);
+  // the log so far: a minute is run once, whatever restarts in it; and a run that asks nobody is written once, not every time
+  const [was] = type ? await q(`SELECT l.num, l.value FROM mench.links l WHERE l.post_out = $1 AND l.type = $2 ORDER BY l.id DESC LIMIT 1`, [loop.post, type]) : [];
+  if (!byHand && was && Number(was.num) === minute) return null;
+  let asked = [], why = '';
+  // a new account's loops wait, as its own posts are held back for its first days
+  if (!byHand && await isFresh(me)) why = 'a new account\'s loops start after its first ' + FRESH_DAYS + ' days';
+  else try { asked = await ai.wake(site, me, { id: loop.post, hashtag: loop.hashtag }); } catch (e) { why = 'it could not be run'; console.error('[loops] #' + loop.hashtag + ' was not run: ' + quiet(e)); }
+  const said = asked.length ? 'asked ' + asked.map(h => '@' + h).join(' ') : 'nobody was asked: ' + (why || 'no AI app this post references is connected with its writer\'s key'), value = (byHand ? 'run by hand: ' : '') + said;
+  const again = !asked.length && !byHand && was && String(was.value || '').replace(/^run by hand: /, '') === said;
+  if (type && !again) await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, loop.post, minute, value]).catch(e => console.error('[loops] a run of #' + loop.hashtag + ' was not logged: ' + quiet(e)));
+  if (again) return { asked, value };
+  beat.at = 0;
+  console.log('[loops] #' + loop.hashtag + ' of member ' + me.id + ' ran' + (byHand ? ' by hand' : '') + ': ' + (asked.length ? 'asked ' + asked.join(', ') : 'nobody was asked'));
+  return { asked, value };
+}
+// every loop whose time is this minute, once a minute (a minute the server was down for is not made up, as with cron)
+async function loopsDue() {
+  const minute = Math.floor(Date.now() / 60000); if (!state.ready || minute === loopState.minute) return;
+  loopState.minute = minute;
+  const now = new Date(minute * 60000);
+  for (const loop of await loopLinks()) if (loop.spec && cron.matches(loop.spec, now)) await loopRun(loop, minute, false).catch(e => console.error('[loops] ' + quiet(e)));
+}
+// the Loops app: a member's own loops (every loop, for an administrator), each with when it runs next and its last runs
+async function loopsOf(me) {
+  const type = await born.idOf(q, 'LoopRun').catch(() => 0), list = await loopLinks(me.admin ? null : me.id), bots = await ai.apps(), out = [];
+  for (const loop of list.slice(0, 200)) {
+    const [p] = await q(`SELECT p.id, p.body, p.creator, u.handle, u.name, u.cover FROM mench.posts p JOIN mench.users u ON u.id = p.creator WHERE p.id = $1`, [loop.post]); if (!p) continue;
+    const mine = loop.creator === me.id, body = await bodyFor({ id: p.id, body: p.body, creator: p.creator }, me);      // a limited loop this reader may not open is listed by its hashtag alone
+    const refs = (await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL`, [loop.post])).map(r => Number(r.user_in));
+    const runs = type ? await q(`SELECT l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.post_out = $1 AND l.type = $2 ORDER BY l.id DESC LIMIT 8`, [loop.post, type]) : [];
+    const next = loop.spec ? cron.next(loop.spec, new Date()) : null;
+    out.push({ hashtag: loop.hashtag, title: body === null ? '' : String(body || '').split('\n')[0].slice(0, 160), limited: body === null || undefined, mine, author: { handle: p.handle, name: p.name, cover: p.cover || '' },
+      cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', next: next ? next.getTime() : null,
+      asks: bots.filter(b => refs.includes(b.id)).map(b => ({ handle: b.handle, name: b.name, cover: b.cover })), runs: runs.map(r => ({ at: r.time, said: String(r.value || '') })) });
+  }
+  return { ok: true, loops: out, now: Date.now() };
+}
+async function loopNow(me, body) {
+  const loop = (await loopLinks(me.admin ? null : me.id)).find(l => l.hashtag.toLowerCase() === String(body.hashtag || '').replace(/^#/, '').toLowerCase());
+  if (!loop) throw new pub.Say('That loop was not found among yours');
+  if (!mayPost(me.id)) throw new pub.Say('That is a lot in one hour. Try again a little later');
+  const r = await loopRun(loop, Math.floor(Date.now() / 60000), true);
+  return { ok: true, asked: r ? r.asked : [], said: r ? r.value : '' };
+}
+// a post that is being published with an @Loops line: the line must say when, and a member keeps thirty loops at most
+async function loopCheck(me, text, editing) {
+  const id = await born.idOf(q, 'Loops').catch(() => 0); if (!id) return;
+  const [u] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [id]); if (!u) return;
+  const line = String(text || '').split('\n').map(l => new RegExp('^\\s*@' + u.handle + '(?![A-Za-z0-9])\\s*(.*)$', 'i').exec(l)).find(Boolean);
+  if (!line) return;
+  if (!loopSpec(line[1])) throw new pub.Say('@' + u.handle + ' ' + LOOP_HELP);
+  if (!editing && (await loopLinks(me.id)).length >= LOOP_MOST) throw new pub.Say('You have ' + LOOP_MOST + ' loops. Remove one first');
+}
+
 // Passkeys (Shervin, 8 December). A member adds a passkey of their own device while signed in, and from then on can sign
 // in with it: the device signs a one-time challenge with a key that never leaves it, and the server checks the signature
 // against the public half it kept. That half is kept on a link of the hidden type @Passkey at the member, sealed with
@@ -970,7 +1052,7 @@ const INPUTS = { 42922: '', 42905: 'user', 42911: 'post', 44329: 'post post', 44
 const APP_OPEN = { doc: '/doc/{post}', json: '/json/{post}', list: '/list/{post}', sheet: '/sheet/{post}', tree: '/{post}', treemap: 'map:{post}', up: '/@{user}?tab={Followings}', community: '/@{user}?tab={Followers}' };
 const APPS_HOME = 6287, WAIT = { steps: 'Waits for recording a reader\'s steps and answers', send: 'Waits for scheduled sending by email and text', pay: 'Waits for PayPal',
   power: 'Waits for superpowers, since it opens or changes private values', ai: 'Waits for a key from the AI provider', new: 'Registered on the old ledger without a page of its own' };
-const APP_STATE = { api: ['live', 'self', 'Keys and documentation for reading and writing the ledger from your own code'], allaiagents: ['live', 'self', 'Every AI agent in one place: which you follow, which are connected, and how to connect each'], firststeps: ['live', 'self', 'Where a new member starts: people and hashtags to follow, an AI app to connect, a first post'], feed: ['live', 'self', 'Posts from across Mench: For You, ranked for each reader, and Following'], aiusage: ['live', 'self', 'The tokens and cost of your AI answers, by app, version and month'], pmsimporter: ['live', 'self', 'Connect the property management systems you use, and preview what each holds'], whotofollow: ['live', 'self', 'Who to follow, starting with the AI apps: at the foot of the menu, and on a page of its own'], namesearch: ['live', 'self', 'Whether a name is taken, as a handle and as a hashtag, while you type'], home: ['live', '/'], login: ['live', 'self'], logout: ['live', 'self', 'Sign out of this site, from any page: its address signs you out'], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', 'Mench explained on one page'], ideation: ['live', '', 'Writing and editing posts, in a window over any page'], search: ['live', 'self', 'People and posts, while you type'], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', 'Signs a member in to an app beside Mench'], media: ['live', '', 'Where a photo or a video is read from when the file store keeps its files closed'],
+const APP_STATE = { loops: ['live', 'self', 'Posts that run again and again, at the times each one says: the AI apps a loop references answer it afresh every time'], api: ['live', 'self', 'Keys and documentation for reading and writing the ledger from your own code'], allaiagents: ['live', 'self', 'Every AI agent in one place: which you follow, which are connected, and how to connect each'], firststeps: ['live', 'self', 'Where a new member starts: people and hashtags to follow, an AI app to connect, a first post'], feed: ['live', 'self', 'Posts from across Mench: For You, ranked for each reader, and Following'], aiusage: ['live', 'self', 'The tokens and cost of your AI answers, by app, version and month'], pmsimporter: ['live', 'self', 'Connect the property management systems you use, and preview what each holds'], whotofollow: ['live', 'self', 'Who to follow, starting with the AI apps: at the foot of the menu, and on a page of its own'], namesearch: ['live', 'self', 'Whether a name is taken, as a handle and as a hashtag, while you type'], home: ['live', '/'], login: ['live', 'self'], logout: ['live', 'self', 'Sign out of this site, from any page: its address signs you out'], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', 'Mench explained on one page'], ideation: ['live', '', 'Writing and editing posts, in a window over any page'], search: ['live', 'self', 'People and posts, while you type'], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', 'Signs a member in to an app beside Mench'], media: ['live', '', 'Where a photo or a video is read from when the file store keeps its files closed'],
   history: ['live', 'self', 'Every chain, newest first, with filters and orders (administrators)'], ideachains: ['live', '@history'], chainusertype: ['live', '@stats', 'Every type with its count'], chainhash: ['live', '@history', 'Every hash is re-checked at each start'],
   json: ['live', '', 'A post\'s whole sequence as JSON, at its address followed by a hashtag'], doc: ['live', '', 'A post\'s whole sequence as one document, at its address followed by a hashtag'], checkmy: ['live', '', 'Your own links, under Following on your profile'],
   up: ['live', '', 'Following, on a profile'], community: ['live', '', 'Followers, on a profile'], communities: ['live', '', 'Followers, on a profile'],
@@ -3392,6 +3474,7 @@ async function start() {
       { acceptMessages: await born.idOf(q, 'MessageAccepted').catch(() => 0) });
     social.TYPE.reaction = (await born.idOf(q, 'MessageReaction').catch(() => 0)) || 0;
     pms.resume().catch(e => console.error('[pms] imports were not taken up again: ' + e.message));      // an import a restart cut short goes on; not awaited: the site opens meanwhile
+    setInterval(() => { loopsDue().catch(e => console.error('[loops] ' + quiet(e))); }, 20000).unref();          // loops run when their minute comes
     setInterval(() => { draftsDue().catch(e => console.error('[drafts] ' + quiet(e))); }, 30000).unref();      // scheduled posts are published when their time comes
     pms.watch();                                                                                    // and the connections a member set to update by themselves are looked at every few minutes
     if (process.env.IMPORT_MEMBERS) await importMembers().catch(e => console.error('[import] ' + e.message));
@@ -3898,6 +3981,7 @@ http.createServer(async (req, res) => {
               if (!mayFresh(me.id, 'post', 8)) return json(res, 429, { ok: false, error: 'A new account posts 8 times an hour at most, for its first ' + FRESH_DAYS + ' days. Try again a little later' });
             }
             await social.guard(me, body.text);                                       // nobody replies to, or references, the posts of someone who blocked them
+            await loopCheck(me, body.text, !!edit);                                  // a loop says when it runs
             const options = Array.isArray(body.options) ? body.options.slice(0, 12).map(String) : undefined;
             const done = await pub.publish(pool, q, { site, me, text: body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi });
             beat.at = 0;                                                             // the server's own write: read the pulse again for the very next answer
@@ -3983,6 +4067,11 @@ http.createServer(async (req, res) => {
             if (what === 'remove') return json(res, 200, await passkeyRemove(site, me, body));
             return json(res, 404, { error: 'No such address' });
           } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
+        }
+        if (url === '/api/loops/run') {                                               // a loop run once now, by its writer
+          if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
+          try { return json(res, 200, await loopNow(me, body)); }
+          catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
         }
         if (url === '/api/drafts') {                                                  // keeping a post for later, setting its time, or taking a draft back
           if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
@@ -4142,6 +4231,7 @@ http.createServer(async (req, res) => {
         : name === 'tasks' ? (rest[0] ? await tasks.one(site, me, decodeURIComponent(rest[0])) : await tasks.list(site, me))
         : name === 'firststeps' ? (me ? await firstSteps(site, me) : { signin: true })
         : name === 'drafts' ? (me ? await drafts(me) : { signin: true })
+        : name === 'loops' ? (me ? await loopsOf(me) : { signin: true })
         : name === 'calendar' ? (me ? await calendar.range(site, me, arg('from'), arg('to')).catch(e => ({ error: e.message })) : { signin: true })
         : name === 'notifications' ? (me ? (rest[0] === 'count' ? await notify.count(me) : await notify.list(site, me)) : { signin: true })
         : name === 'formsettings' ? await formSettings()

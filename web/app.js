@@ -34,9 +34,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { api: 'API', agents: 'AllAIAgents', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter' };
+  const APP_VIEWS = { api: 'API', agents: 'AllAIAgents', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['api', 'agents', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['api', 'agents', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
@@ -1669,6 +1669,22 @@
       if (!done.ok) return tell(done.error || Tx('SayThatDidNotWorkSignInWithACodeInstead95pt', "That did not work. Sign in with a code instead"));
       ME = (await get('/api/me')).user; arrived();
     } catch (err) { tell(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } finally { into.disabled = false; }
+  });
+  document.addEventListener('click', async e => {
+    const fresh = e.target.closest('[data-loopnew]'), run = e.target.closest('[data-looprun]');
+    if (fresh) {                                             // a new loop: a new post with its line in place, the caret above it
+      e.preventDefault();
+      draft = BLANK(); await composer();
+      const ta = $('ta'); if (!ta) return;
+      ta.value = '\n@' + (H('Loops') || 'Loops') + ' 0 9 * * *\n'; ta.setSelectionRange(0, 0);      // the first line is theirs to write: what the loop is for
+      ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); return;
+    }
+    if (!run) return;
+    e.preventDefault(); run.disabled = true;
+    const r = await post('/api/loops/run', { hashtag: run.dataset.looprun }).catch(() => null);
+    run.disabled = false;
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    toast(r.said || Tx('SayItRan', "It ran")); if (route()[0] === 'loops') render();
   });
   async function websiteAsk() {
     const d = dialog(W('VerifyWebsite') || Tx('SayVerifyMyWebsite', "Verify my website"), pic('VerifyWebsite', 'check'), '<div id="wsbody"><p class="dim">' + esc((word('VerifyWebsite') || {}).about || '') + '</p>'
@@ -4740,6 +4756,26 @@
         + (r.apps.length ? '' : empty(Tx('SayNoAppsYet', "No apps yet"), Tx('SayAppsWillBeListedHereAsTheyOpen1pvy', "Apps will be listed here as they open.")));
     },
     // First steps (Shervin, 8 December): what a new member can do first, each ticked once it is done, read from the ledger
+    /* Loops (Shervin, 9 December): the posts that run again and again. A member's own loops (every loop, for an
+       administrator), each with when it runs, when next, who it asks, and the log of its last runs. A new loop is a post
+       like any other, begun here with its @Loops line in place. */
+    async loops() {
+      document.title = W('Loops') + ' | ' + SITE.name;
+      if (!ME) return signInFirst();
+      const r = await get('/api/loops'), h = H('Loops') || 'Loops', when = ms => new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      const one = l => '<article class="loop' + (l.ok ? '' : ' bad') + '"><header><a class="ltitle" href="/' + esc(l.hashtag) + '">' + (l.limited ? icon('lock') + '<span>#' + esc(l.hashtag) + '</span>' : esc(l.title || '#' + l.hashtag)) + '</a>'
+        + (l.mine ? '' : '<a class="lby" href="/@' + esc(l.author.handle) + '">@' + esc(l.author.handle) + '</a>') + '</header>'
+        + '<p class="lwhen"><code>' + esc(l.cron) + '</code>' + (l.ok ? (l.says ? '<span>' + esc(l.says) + '</span>' : '') + (l.next ? '<span class="dim">' + Hx('SayNext6klq', "Next: {}", esc(when(l.next))) + '</span>' : '<span class="dim">' + Hx('SayItHasNoNextTime', "It has no next time") + '</span>')
+          : '<span class="bad">' + Hx('SayTheseAreNotFiveCronFieldsSoItDoesNotRun4z52', "These are not five cron fields, so it does not run") + '</span>') + '</p>'
+        + '<p class="lasks">' + (l.asks.length ? l.asks.map(a => '<a class="lask" href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + avatar(a, 's') + '<span>' + esc(a.name) + '</span></a>').join('') : '<span class="dim">' + Hx('SayItReferencesNoAIAppSoARunAsksNobody1gv1', "It references no AI app, so a run asks nobody.") + '</span>') + '</p>'
+        + (l.runs.length ? '<details class="llog"' + (l.runs.length <= 3 ? ' open' : '') + '><summary>' + Hx('SayLastRuns', "Last runs") + '</summary><ul>' + l.runs.map(x => '<li><time>' + esc(when(new Date(x.at).getTime())) + '</time><span>' + esc(x.said) + '</span></li>').join('') + '</ul></details>'
+          : '<p class="dim lnone">' + Hx('SayItHasNotRunYet6z5h', "It has not run yet.") + '</p>')
+        + '<div class="lbtns"><a class="btn small line" href="/' + esc(l.hashtag) + '">' + Hx('SayOpenThePostAndItsAnswers', "Open the post and its answers") + '</a>'
+        + (l.ok ? '<button type="button" class="btn small" data-looprun="' + esc(l.hashtag) + '">' + pic('RunLoopNow', 'play') + '<span>' + esc(W('RunLoopNow')) + '</span></button>' : '') + '</div></article>';
+      return appHead('Loops') + '<div class="loops"><p class="say">' + esc((word('Loops') || {}).about || '') + '</p>'
+        + '<p><button type="button" class="btn" data-loopnew>' + pic('NewLoop', 'plus') + '<span>' + esc(W('NewLoop')) + '</span></button></p>'
+        + (r.loops.length ? r.loops.map(one).join('') : '<div class="empty"><b>' + Hx('SayNoLoopsYet', "No loops yet") + '</b>' + Hx('SayStartOneAPostWithALineSuchAsAndTheAIAppsToAs0u83', "Start one: a post with a line such as {} and the AI apps to ask.", '<code>@' + esc(h) + ' 0 9 * * *</code>') + '</div>') + '</div>';
+    },
     async firststeps() {
       document.title = W('FirstSteps') + ' | ' + SITE.name;
       if (!ME) return signInFirst();
