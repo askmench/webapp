@@ -4,7 +4,7 @@
 'use strict';
 const assert = require('assert');
 const M = require('./pmsmodel');
-const { weigh, say, sameName, realEmail, realPhone, names } = require('./pmsimport');
+const { weigh, say, sameName, realEmail, realPhone, names, inert, cut, PART } = require('./pmsimport');
 const guesty = require('./guesty');
 
 let passed = 0;
@@ -145,8 +145,8 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
       { AccountName: 'Stays', AccountEmail: 'o@x.co', AccountCurrency: 'CAD', AccountTimezone: 'America/Vancouver', AccountCountry: 'Canada' });
     const cx = kindOf(g, 'Complexes').shape({ id: 'c1', title: 'Tower', nickname: 'TWR', propertyIds: ['l1', 'l2'], tags: ['x'] });
     assert.deepStrictEqual([cx.fields.Title, cx.links.Listings], ['Tower', ['l1', 'l2']]);
-    // what is counted and not imported yet has no shape
-    assert.deepStrictEqual(g.kinds.filter(k => !k.shape).map(k => k.born), ['Conversations', 'GuestReviews', 'SavedReplies']);
+    // every kind Guesty is read for is brought in: none is only counted
+    assert.deepStrictEqual(g.kinds.filter(k => !k.shape).map(k => k.born), []);
     assert.ok(g.kinds.filter(k => k.shape).every(k => typeof k.pull === 'function' && M.KINDS[k.born]));
   });
 
@@ -184,6 +184,94 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     const g2 = guesty({ fetch: s2.fetch, ...c, perMinute: 60000 }), plain = await drain(kindOf(g2, 'Reservations').pull(g2.open({ lane: 'b', token: 'T' })));
     assert.strictEqual(plain.length, 150);
     assert.deepStrictEqual(s2.calls.map(x => x.path), ['/reservations-reports/reservations/search', '/reservations-v3/search', '/reservations-v3/search']);
+  });
+
+  await test('what comes in as a post: the kinds, and words that name nobody', () => {
+    assert.deepStrictEqual(Object.keys(M.KINDS).filter(k => M.KINDS[k].as === 'post').sort(), ['Conversations', 'GuestReviews', 'SavedReplies']);
+    for (const k of ['Conversations', 'GuestReviews', 'SavedReplies']) { assert.ok(M.keysOf(k).includes('RecordPrint'), k); assert.ok(M.ORDER.indexOf(k) > M.ORDER.indexOf('Reservations'), k + ' after what it names'); }
+    // an @ or a # a guest typed is kept and can no longer be read as a name: nothing the post grammar takes for a reference is left
+    const REF = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9])/;
+    const typed = 'see you @ 5pm #blessed @Shervin (@Claude) a@b.com +#Start ;@MENCH _@1 #1\n@43210 rest\n:@1';
+    assert.ok(REF.test(typed) && !REF.test(inert(typed)));
+    assert.strictEqual(inert(typed).replace(/⁠/g, ''), typed);
+    assert.strictEqual(inert('a\u0000b\r\nc'), 'ab\nc');
+    // a record's words are cut into as many posts as they need, and a piece stays whole where it can
+    assert.deepStrictEqual(cut({ text: 'short' }), ['short']);
+    assert.deepStrictEqual(cut({ parts: [] }), ['']);
+    const msgs = Array.from({ length: 10 }, (_, i) => 'm' + i + ' ' + 'x'.repeat(2990));
+    const parts = cut({ parts: msgs });
+    assert.strictEqual(parts.length, 3);
+    assert.ok(parts.every(p => p.length <= PART) && parts.join('\n\n') === msgs.join('\n\n'));
+    const long = cut({ parts: ['before', 'y'.repeat(PART * 2 + 5), 'after'] });
+    assert.deepStrictEqual(long.map(p => p.length), [6, PART, PART, 5 + 2 + 5]);
+    // what a post weighs: no user; a post for each part; a line for its site, company, connection, member, kind and print, and for what it names and carries
+    assert.deepStrictEqual(weigh('SavedReplies', { id: 1, title: 't', text: 'a', fields: { ReplyFolder: 'General', ReplyType: '' } }), { users: 0, posts: 1, links: 7, held: 0 });
+    assert.deepStrictEqual(weigh('Conversations', { id: 1, parts: msgs, fields: { MessageCount: 10 }, options: { Channels: ['Airbnb'] }, links: { Guests: ['g'], Reservations: ['r', 'r'], Listings: [null] } }), { users: 0, posts: 3, links: 6 + 1 + 1 + 2 + 2 * 8, held: 0 });
+    assert.deepStrictEqual(weigh('Conversations', { id: 1, unchanged: true }), { users: 0, links: 0, held: 0 });
+  });
+
+  await test('Guesty: a saved reply, and a review as each booking site words it', () => {
+    const g = guesty({ fetch: async () => { throw new Error('no network in this test'); } });
+    const sr = kindOf(g, 'SavedReplies').shape({ __v: 0, _id: 's1', accountId: 'a', question: 'Where do I park?', answer: '<p>Behind the house.</p><p>Stall 4 &amp; 5</p>', language: 'fr-CA', type: 'reply', folder: { name: 'Arrival' }, applyWhenHasBooking: true });
+    assert.deepStrictEqual([sr.id, sr.title, sr.text, sr.lang, sr.fields.ReplyFolder, sr.fields.ReplyType, sr.fields.Language], ['s1', 'Where do I park?', 'Behind the house.\nStall 4 & 5', 'fr', 'Arrival', 'Reply', 'fr-CA']);
+    const shape = kindOf(g, 'GuestReviews').shape, base = { _id: 'v1', reservationId: 'r1', listingId: 'l1', guestId: 'g1', createdAt: '2026-10-01T00:00:00.000Z' };
+    const air = shape({ ...base, channelId: 'airbnb2', rawReview: { overall_rating: 5, public_review: 'Great stay', private_feedback: 'Key stuck', submitted_at: '2026-10-02T09:00:00Z',
+      category_ratings: [{ category: 'cleanliness', rating: 5, comment: 'Spotless' }, { category: 'checkin', rating: 4 }], category_ratings_value: 4, category_ratings_cleanliness: 3, category_ratings_cleanliness_comment: 'x' } });
+    assert.strictEqual(air.title, '5 out of 5 · Airbnb review');
+    assert.deepStrictEqual(air.parts, ['Great stay', 'Cleanliness: Spotless', 'Private feedback: Key stuck']);
+    assert.deepStrictEqual([air.fields.ReviewRating, air.fields.RatingOutOf, air.fields.RatingCleanliness, air.fields.RatingCheckIn, air.fields.RatingValue, air.fields.ReviewedAt], [5, 5, 5, 4, 4, '2026-10-02T09:00:00.000Z']);
+    assert.deepStrictEqual([air.options.Channels, air.links], [['Airbnb'], { Reservations: ['r1'], Listings: ['l1'], Guests: ['g1'] }]);
+    const bk = shape({ ...base, channelId: 'bookingCom', rawReview: { scoring: { review_score: 8.8, clean: 10, staff: 9, facilities: 7.5 }, content: { language_code: 'fr', headline: 'Très bien', positive: 'Tout', negative: 'Rien' }, created_timestamp: '2026-09-30 10:00:00' } });
+    assert.deepStrictEqual([bk.title, bk.parts, bk.lang], ['8.8 out of 10 · Booking.com review', ['Très bien', 'Liked: Tout', 'Disliked: Rien'], 'fr']);
+    assert.deepStrictEqual([bk.fields.RatingOutOf, bk.fields.RatingCleanliness, bk.fields.RatingStaff, bk.fields.RatingFacilities, bk.fields.ReviewedAt], [10, 10, 9, 7.5, '2026-09-30T10:00:00.000Z']);      // a time with no zone is read as UTC wherever the server runs
+    const vr = shape({ ...base, channelId: 'homeaway2', rawReview: { title: { locale: 'en_US', value: 'Lovely' }, body: { locale: 'en_US', value: 'We enjoyed it' }, starRatingOverall: 4, starRatings: [{ category: 'CLEANLINESS', value: 5 }], createdDateTime: '2026-09-29T12:00:00Z' } });
+    assert.deepStrictEqual([vr.title, vr.parts, vr.fields.RatingCleanliness, vr.lang], ['4 out of 5 · VRBO review', ['Lovely', 'We enjoyed it'], 5, 'en']);
+    // one nobody has written yet, with neither a rating nor a word, is not brought in
+    assert.strictEqual(shape({ ...base, channelId: 'airbnb2', rawReview: { submitted: false, hidden: true } }), null);
+    assert.strictEqual(shape({ ...base, channelId: 'airbnb2' }), null);
+  });
+
+  await test('Guesty: a conversation with its messages, and when they are asked for again', async () => {
+    const c = clock(), day = 864e5, at = iso => new Date(c.now() + iso * day).toISOString();
+    const row = (id, more = {}) => ({ _id: id, accountId: 'a', assignee: 'u1', createdAt: at(-400), priority: 0, state: { read: true, status: 'OPEN' },
+      meta: { guest: { _id: 'g1', fullName: 'Ann Guest' }, reservations: [{ _id: 'r1', checkIn: at(-380), checkOut: at(-376), status: 'confirmed', source: 'airbnb2', listing: { _id: 'l1', title: 'x' } }] }, ...more });
+    const msg = (n, more = {}) => ({ _id: 'm' + n, body: 'Message ' + n, createdAt: new Date(Date.UTC(2026, 10, 1, 10, n)).toISOString(), module: { type: 'airbnb2' }, sentBy: n % 2 ? 'guest' : 'host', from: n % 2 ? { type: 'guest' } : { type: 'user', fullName: 'Tom Host' }, attachments: [], ...more });
+    const convs = [row('new1'), row('old1'), row('live1', { meta: { guest: { _id: 'g2' }, reservations: [{ _id: 'r2', checkOut: at(3), status: 'confirmed', source: 'bookingCom', listing: { _id: 'l2' } }] } }), row('moved1', { state: { read: false, status: 'OPEN' } }), row('none1')];
+    const said = { new1: [msg(3, { module: { type: 'email' }, body: '<p>Hi <b>there</b></p><p>Two</p>' }), msg(2, { attachments: [{}, {}] }), msg(1)], old1: [msg(1)], live1: [msg(1)], moved1: [msg(2), msg(1)] };
+    const s = stub(c, call => {
+      if (call.path === '/communication/conversations') { const from = Number(call.query.cursorAfter || 0); return answer(200, { status: 200, data: { count: 5, cursor: { after: from + 2 < convs.length ? String(from + 2) : '' }, conversations: convs.slice(from, from + 2) } }); }
+      const m = /^\/communication\/conversations\/([a-z0-9]+)\/posts$/.exec(call.path);
+      if (m) { if ('limit' in call.query) return answer(400, { error: 'limit' }); const all = said[m[1]]; if (!all) return answer(404, { error: 'Posts not found' }); const from = Number(call.query.cursorAfter || 0); return answer(200, { status: 200, data: { cursor: { after: from + 2 < all.length ? String(from + 2) : '' }, posts: all.slice(from, from + 2) } }); }
+      return null;
+    });
+    const g = guesty({ fetch: s.fetch, ...c, perMinute: 60000 }), kind = kindOf(g, 'Conversations'), client = g.open({ lane: 'conv', token: 'T' });
+    // the ledger holds three of them; the inbox row of one of those reads differently now
+    const known = async (born, id, stamp) => { assert.strictEqual(born, 'Conversations'); assert.ok(typeof stamp === 'string' && stamp.length > 10); return id === 'new1' || id === 'none1' ? 'new' : id === 'moved1' ? 'changed' : 'same'; };
+    const raws = await drain(kind.pull(client, { account: { id: 'acc' }, known })), by = id => raws.find(r => r._id === id);
+    assert.deepStrictEqual(raws.map(r => r._id), ['new1', 'old1', 'live1', 'moved1', 'none1']);
+    assert.deepStrictEqual(by('old1'), { _id: 'old1', unchanged: true });                     // long over and nothing new in its row: not asked for
+    assert.strictEqual(by('new1').posts.length, 3);                                           // both pages of its messages
+    assert.strictEqual(by('live1').posts.length, 1);                                          // still in play: asked for though its row reads the same
+    assert.deepStrictEqual(by('none1').posts, []);                                            // Guesty says 404 for one with no message
+    const asked = () => s.calls.filter(x => /\/posts$/.test(x.path)).map(x => x.path.split('/')[3]);
+    assert.deepStrictEqual(asked(), ['new1', 'new1', 'live1', 'moved1', 'none1']);
+    assert.ok(s.calls.filter(x => /\/posts$/.test(x.path)).every(x => !('limit' in x.query)));
+    // a second run a moment later: the one in play was asked for within the last twenty hours, so it is left too
+    const again = await drain(kind.pull(client, { account: { id: 'acc' }, known: async (b, id) => id === 'moved1' ? 'changed' : 'same' }));
+    assert.deepStrictEqual(again.filter(r => !r.unchanged).map(r => r._id), ['moved1']);
+    // the shape: who said what, when, by what way; oldest first; a web page's words; what it names
+    const rec = kind.shape(by('new1'));
+    assert.strictEqual(rec.title, 'Conversation with Ann Guest');
+    assert.deepStrictEqual(rec.parts, ['[2026-11-01 10:01 UTC · Guest, Ann Guest · Airbnb]\nMessage 1', '[2026-11-01 10:02 UTC · Host, Tom Host · Airbnb]\nMessage 2\n(2 attachments)', '[2026-11-01 10:03 UTC · Guest, Ann Guest · Email]\nHi there\nTwo']);
+    assert.deepStrictEqual([rec.fields.MessageCount, rec.fields.FirstMessageAt, rec.fields.LastMessageAt, rec.fields.ConversationStatus, rec.lang], [3, '2026-11-01T10:01:00.000Z', '2026-11-01T10:03:00.000Z', 'OPEN', 'en']);
+    assert.deepStrictEqual([rec.links, rec.options], [{ Guests: ['g1'], Reservations: ['r1'], Listings: ['l1'], TeamUsers: ['u1'] }, { Channels: ['Airbnb'] }]);
+    assert.deepStrictEqual(kind.shape(by('old1')), { id: 'old1', unchanged: true });
+    // its stamp reads the same while the inbox row does, and differently once the row is unread
+    assert.strictEqual(kind.shape(row('z')).stamp, kind.shape({ ...row('z'), createdAt: at(-1) }).stamp);
+    assert.notStrictEqual(kind.shape(row('z')).stamp, kind.shape(row('z', { state: { read: false, status: 'OPEN' } })).stamp);
+    // a preview reads the messages of a few, to weigh them
+    const pre = await kind.read(client, {});
+    assert.ok(pre.total === 5 && pre.weigh.length >= 1 && pre.weigh[0].posts.length === 3 && pre.sample.length === 2);
   });
 
   console.log(passed + ' PMS import tests passed' + (process.exitCode ? ', some failed' : ''));

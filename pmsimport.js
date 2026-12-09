@@ -27,12 +27,35 @@
 //                    that one of them does not hold yet is placed under it, even when nothing else changed. Where the
 //                    company is the site's own user there are two holders, and nothing is placed twice
 //   reading          only the member who made the connection, through pms.js. A value opens with its writer's key
+//   a post           what is conversational and takes space is a post, not a user (Shervin, 8 December): a conversation
+//                    with its messages, a guest's review, a saved reply. It is written by the connection through the site's
+//                    own way of publishing (publish.js), so it is a post like any other: its words, then a line for each
+//                    thing it names. It names its site and its company with a plain @; it is limited to the connection's
+//                    own user with ;@, which seals it; and the member the run is made for is added to it with +@. That
+//                    member is placed under the connection, once, by the connection: the members under the user a post
+//                    is limited to are the ones the site opens it for. (Naming the member with _@ on every post would
+//                    open it too, and would also tell them of each one: thousands of notifications.) The company's
+//                    members read through PMS Importer, by the same rule as for objects: a post limited to the company
+//                    would open to whoever signed up on the company's own site.
+//                    The objects it is about (its booking, its listing, its guest) are named with a plain @, and each
+//                    value it carries (a rating, a status) is the value of a line that opens with the field. Its identity
+//                    is the line that names its kind, whose value is the same blind index an object's link carries, and
+//                    @PMSRecordPrint holds a number that changes when the record does. Both are numbers, which a sealed
+//                    post leaves in the open; neither says anything about the record. Words that came from a PMS are made
+//                    inert first: an @ or a # in what a guest wrote names nobody and makes no post. A conversation too
+//                    long for one post goes on in parts, each answering the first
 'use strict';
 const crypto = require('crypto');
 const M = require('./pmsmodel');
 const { idsOf } = require('./born');
 const N = Number;
 const INCLUDE = 4230, VOID = 44395, USER = 12274, FORM = 42179;
+const MENTION = 31835, REPLY = 31834, ONLY = 27984;          // a post names a user with a plain @; a post answers another with +#; a post is limited to those under a user with ;@
+// A post belongs to the connection it is limited to, whoever wrote it first: one an earlier connection to the same account
+// brought in is taken up by the next, which changes it in place and limits it to itself.
+const OWNED = (post, conn) => `EXISTS (SELECT 1 FROM mench.links o WHERE o.post_in = ${post} AND o.user_in = ${conn} AND o.type = ${ONLY} AND o.user_out IS NULL AND o.post_out IS NULL)`;
+const PART = 12000;                                          // the most characters of a PMS's words one post holds: what is longer goes on in a next part
+const WJ = '\u2060';                                         // a word joiner: nothing to the eye, and enough for the post grammar not to read what follows an @ or a # as a name
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 const MOST = 16000;                                          // the longest value kept, in characters
 const low = s => String(s).toLowerCase();
@@ -58,12 +81,35 @@ function sameName(a, b) {
 }
 const camel = s => String(s).normalize('NFKD').replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('').slice(0, 36);
 
+// Words from a PMS as a post can hold them: an @ or a # that a guest typed is kept as they typed it and names nothing.
+const inert = v => whole(String(v ?? '').replace(/\r/g, '').replace(/\u0000/g, '').replace(/\u2060/g, '')).replace(/([@#])(?=\S)/g, '$1' + WJ);
+const oneLine = (v, most = 200) => whole(inert(v).replace(/\s+/g, ' ').trim().slice(0, most)).trim();
+// The words of a record, cut into as many posts as they need. `parts` are pieces that stay whole (the messages of a
+// conversation); one piece longer than a post is cut where it must be.
+function cut(rec) {
+  const units = (Array.isArray(rec.parts) ? rec.parts : [rec.text]).map(u => inert(u).replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim()).filter(Boolean), out = [];
+  let cur = '';
+  for (let u of units) {
+    while (u.length > PART) { if (cur) { out.push(cur); cur = ''; } out.push(whole(u.slice(0, PART))); u = whole(u.slice(PART)); }
+    if (cur && cur.length + 2 + u.length > PART) { out.push(cur); cur = ''; }
+    cur = cur ? cur + '\n\n' + u : u;
+  }
+  if (cur || !out.length) out.push(cur);
+  return out;
+}
+
 // What one record would write: users and links, and `held`: how many users it makes that each holder of the run (its
 // site, its company, its member) is then placed over, one link apiece. Those links are not in `links`: how many holders
 // there are is the run's to say. Counted the way the import writes it, so a preview can say it beforehand.
 function weigh(born, rec) {
   const k = M.KINDS[born];
-  if (!k || !rec) return { users: 0, links: 0, held: 0 };
+  if (!k || !rec || rec.unchanged) return { users: 0, links: 0, held: 0 };
+  if (k.as === 'post') {
+    // each post names its site, its company, its connection and its member, its kind and its print; the first also what it is about and what it carries; a later part its number and the first
+    const filled = Object.values(rec.fields || {}).filter(v => say(v) !== '').length, chosen = Object.values(rec.options || {}).reduce((n, list) => n + names(list).length, 0);
+    const tied = Object.values(rec.links || {}).reduce((n, list) => n + new Set((list || []).filter(Boolean).map(String)).size, 0), n = cut(rec).length;
+    return { users: 0, posts: n, links: 6 + filled + chosen + tied + (n - 1) * 8, held: 0 };
+  }
   if (k.as === 'option') return { users: 1, links: 1, held: 1 };
   if (k.as === 'field') return { users: 1, links: 3, held: 1 };
   const filled = Object.values(rec.fields || {}).filter(v => say(v) !== '').length + (rec.custom || []).filter(c => say(c.value) !== '').length;
@@ -72,7 +118,7 @@ function weigh(born, rec) {
   return { users: 1, links: 1 + filled + chosen + tied, held: 1 };
 }
 
-module.exports = ({ pool, q, seal, keys, freeHandle, log = () => {}, moved = () => {}, batch = 10, rest = 20 }) => {
+module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {}, moved = () => {}, batch = 10, rest = 20 }) => {
   class Stop extends Error {}
   // `batch`: how many records one change holds (some three hundred chains, written in well under a second); `rest`: the
   // milliseconds left between two of them, so the site's own writes and reads get through while an import goes on
@@ -127,9 +173,13 @@ module.exports = ({ pool, q, seal, keys, freeHandle, log = () => {}, moved = () 
     for (const r of await q(`SELECT l.user_in, l.user_out FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND l.user_out IS NOT NULL AND ${LIVE('l')}`, [holders, mineAll, INCLUDE])) under.get(N(r.user_in)).add(N(r.user_out));
     // the connection itself sits under its site: placed there when it was made, and here for one made before that was so
     if (!(await q(`SELECT 1 FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [site.id, conn.id, INCLUDE])).length) await write(run => addMany(run, site.id, conn.id, [link(site.id, conn.id)]));
+    // the member the run is made for is placed under the connection, by the connection, when the run brings in posts: a post is
+    // limited to the connection's own user, and the site opens such a post for the members under that user
+    if (N(me && me.id) && (!picked || [...picked].some(b => (M.KINDS[b] || {}).as === 'post')) && !(await q(`SELECT 1 FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [conn.id, N(me.id), INCLUDE])).length)
+      await write(run => addMany(run, site.id, conn.id, [link(conn.id, N(me.id))]));
     // `others`: the member's other connections, whose people may be the same people. `kin`: the member's earlier connections to this same account, removed since: what they brought in is taken up, not written again
-    return { site: site.id, me, conn, by: conn.id, pmsId, account: String(account), mine: mineAll, kin: [...new Set(kin)].filter(id => id !== conn.id), at, k, key, covers, state,
-      ident: new Map(), elder: new Map(), opts: new Map(), cf: null, people: new Map(), chains: 0, placed: 0, holders, under, stop: () => !!(state && state.stop),
+    return { site: site.id, company: N(company) || 0, me, conn, by: conn.id, pmsId, account: String(account), mine: mineAll, kin: [...new Set(kin)].filter(id => id !== conn.id), at, k, key, covers, state,
+      ident: new Map(), elder: new Map(), opts: new Map(), cf: null, people: new Map(), posts: new Map(), chains: 0, placed: 0, holders, under, stop: () => !!(state && state.stop),
       // a kind left unticked is not brought in through another: no tags on a listing when tags were left out
       left: new Set(picked ? Object.keys(M.KINDS).filter(k => !picked.has(k)) : []) };
   }
@@ -307,6 +357,7 @@ module.exports = ({ pool, q, seal, keys, freeHandle, log = () => {}, moved = () 
       const todo = [], unplaced = [];
       for (const rec of recs) {
         if (!rec || rec.id === undefined || rec.id === null || rec.id === '') { row.failed++; continue; }
+        if (rec.unchanged) { const b = blindOf(c, kindId, String(rec.id)); seen.add(b); if (!second) row.same++; const h = held.map.get(b); if (h && lacks(c, h.id)) unplaced.push(h.id); continue; }      // not read again: this same import wrote it before a restart
         const blind = blindOf(c, kindId, String(rec.id)), had = held.map.get(blind), s = await settle(c, born, rec), fp = print(c, rec, s);
         seen.add(blind);
         if (s.waits && !second) again.push(rec);
@@ -416,7 +467,120 @@ module.exports = ({ pool, q, seal, keys, freeHandle, log = () => {}, moved = () 
       if (!wrote.chains) row.same++; else if (wrote.first) row.made++; else row.changed++;
     }
   }
-  const WAYS = { object: objects, option: options, field: fields, self };
+  /* ---------- posts: a conversation, a review, a saved reply ---------- */
+  // Every post of a kind that this connection wrote, or an earlier connection to the same account: { blind → { post, tag, author, print } }.
+  // The blind index is the value of the line that names the kind; the print, of the line that names @PMSRecordPrint.
+  async function postsOf(c, born) {
+    if (c.posts.has(born)) return c.posts.get(born);
+    const map = new Map();
+    for (const r of await q(`SELECT l.post_in AS post, l.value AS blind, p.creator AS author, p.hashtag, ${OWNED('l.post_in', '$5')} AS own,
+        (SELECT x.value FROM mench.links x WHERE x.post_in = l.post_in AND x.user_in = $2 AND x.type = $3 AND x.user_out IS NULL AND x.post_out IS NULL ORDER BY x.id DESC LIMIT 1) AS print
+      FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
+      WHERE l.user_in = $1 AND l.type = $3 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.value IS NOT NULL AND p.creator = ANY($4::bigint[]) AND p.body IS NOT NULL
+      ORDER BY (p.creator = $5), l.id`, [c.at.kind.get(born), c.at.field.get('RecordPrint'), MENTION, [c.by, ...c.kin], c.by]))
+      map.set(String(r.blind), { post: N(r.post), tag: r.hashtag, author: N(r.author), own: !!r.own, print: String(r.print || '') });      // this connection's own come last, and win
+    c.posts.set(born, map);
+    return map;
+  }
+  // Does this connection hold this record of a kind of object already?
+  async function has(c, born, id) {
+    const spec = M.KINDS[born], kindId = c.at.kind.get(born);
+    return !!(spec && spec.as === 'object' && kindId && (await identOf(c, born)).map.has(blindOf(c, kindId, String(id))));
+  }
+  // What the PMS's own list says of a record, as twelve digits kept after the print: when it reads the same on a later
+  // run, the record is not asked for again (a conversation's messages take a request of their own).
+  const stampOf = (c, kindId, stamp) => stamp === undefined || stamp === null || stamp === '' ? '' : seal.blind(c.k, kindId, 'stamp:' + String(stamp)).padStart(12, '0').slice(0, 12);
+  // Is this record on the ledger, and does the PMS's list still say of it what it said? 'new', 'same' or 'changed'.
+  async function known(c, born, id, stamp) {
+    const kindId = c.at.kind.get(born), spec = M.KINDS[born];
+    if (!kindId || !spec || spec.as !== 'post') return 'new';
+    const h = (await postsOf(c, born)).get(blindOf(c, kindId, String(id)));
+    // one an earlier connection brought in and this one has not taken up yet is read again, so it is
+    return !h ? 'new' : h.own && (h.print.split('.')[1] || '') === stampOf(c, kindId, stamp) && stampOf(c, kindId, stamp) ? 'same' : 'changed';
+  }
+  // One post of a record as the site's own publishing reads it: its title, a line for each thing it names, then its words.
+  // `k` is which part it is, from 1; `head` the first part's post, which a later part answers.
+  function postLines(c, born, rec, s, k, body, blind, head) {
+    const spec = M.KINDS[born], kindId = c.at.kind.get(born), lines = [];
+    lines.push((oneLine(rec.title, 160) || spec.one) + (k > 1 ? ', part ' + k : ''));
+    lines.push('@' + c.site);                                 // the site it belongs to
+    if (c.company && c.company !== c.site) lines.push('@' + c.company);      // the company it is imported for
+    lines.push(';@' + c.by);                                  // limited to the connection's own user: that is what seals it, and who is under that user reads it
+    if (c.me && c.me.id) lines.push('+@' + c.me.id);          // the member the run is made for is added to it
+    lines.push('@' + kindId + ' ' + blind);
+    if (k > 1) { lines.push('@' + c.at.field.get('PartNumber') + ' ' + k); lines.push('+#' + head); }
+    else {
+      for (const list of Object.values(s.rel)) for (const t of list) lines.push('@' + t);
+      for (const list of Object.values(s.opt)) for (const o of list) lines.push('@' + o);
+      for (const key of M.keysOf(born)) { const f = c.at.field.get(key), v = key === 'RecordPrint' ? '' : oneLine(say((rec.fields || {})[key])); if (f && v !== '') lines.push('@' + f + ' ' + v); }
+    }
+    return lines.join('\n') + (body ? '\n\n' + body : '');
+  }
+  async function posts(c, born, row, pages) {
+    if (!pub || !pub.writeOne) throw new Error('Posts cannot be written here: the import was not given the site\'s way of publishing');
+    const spec = M.KINDS[born], kindId = c.at.kind.get(born), printField = c.at.field.get('RecordPrint'), held = await postsOf(c, born), seen = new Set(), size = Math.max(1, Math.min(batch, 5));
+    if (!printField || !c.at.field.get('PartNumber')) throw new Error('The ledger does not hold the fields a post is kept by yet');
+    for (const target of Object.keys(spec.rel || {})) await identOf(c, target);
+    row.posts = row.posts || 0;
+    const printOf = text => seal.blind(c.k, kindId, 'print:' + hash(text));
+    for await (const recs of pages) {
+      row.read += recs.length;
+      for (let i = 0; i < recs.length; i += size) {
+        if (c.stop()) throw new Stop();
+        const todo = [];
+        for (const rec of recs.slice(i, i + size)) {
+          if (!rec || rec.id === undefined || rec.id === null || rec.id === '') { row.failed++; continue; }
+          const id = String(rec.id), first = blindOf(c, kindId, id);
+          seen.add(first);
+          if (rec.unchanged) { row.same++; continue; }       // the PMS's list says nothing about it changed
+          // what it names: its options are written where the ledger lacks them, and the objects it is about are found among what was brought in
+          const full = await settle(c, born, rec), s = { opt: full.opt, rel: Object.fromEntries(Object.entries(full.rel).map(([t, list]) => [t, list.slice(0, 40)])) };
+          const bodies = cut(rec), stamp = stampOf(c, kindId, rec.stamp);
+          todo.push({ rec, id, s, stamp, had: held.get(first), parts: bodies.map((body, n) => ({ k: n + 1, body, blind: n ? blindOf(c, kindId, id + '#' + (n + 1)) : first })) });
+        }
+        const done = todo.length ? await write(async run => {
+          const out = [];
+          for (const t of todo) {
+            await run('SAVEPOINT pms_post');
+            try {
+              const wrote = { t, chains: 0, made: 0, changed: 0, keep: [] };
+              let head = t.had ? t.had.post : 0;
+              for (const part of t.parts) {
+                const had = held.get(part.blind), text = postLines(c, born, t.rec, t.s, part.k, part.body, part.blind, head);
+                const print = printOf(text) + (part.k === 1 && t.stamp ? '.' + t.stamp : '');
+                if (had && had.print === print) { if (part.k === 1) head = had.post; continue; }
+                // written the way a member's post is: read, sealed for its limit, and wired by the site's own publishing. One brought in by an earlier connection to this account is changed in place
+                const lineAt = text.indexOf('\n\n'), whole$ = (lineAt < 0 ? text : text.slice(0, lineAt)) + '\n@' + printField + ' ' + print + (lineAt < 0 ? '' : text.slice(lineAt));
+                const res = await pub.writeOne(run, { site: { id: c.site }, me: { id: c.by, admin: true }, text: whole$, edit: had ? had.post : undefined, language: t.rec.lang || undefined });
+                if (!res.sealed) throw new Error('A post from a PMS was not sealed');      // never written in the open: the change is taken back
+                if (part.k === 1) head = res.id;
+                wrote.chains += res.chains; if (had) wrote.changed++; else wrote.made++;
+                wrote.keep.push([part.blind, { post: res.id, tag: res.hashtag, author: had ? had.author : c.by, own: true, print }]);
+              }
+              await run('RELEASE SAVEPOINT pms_post');
+              out.push(wrote);
+            } catch (e) {
+              await run('ROLLBACK TO SAVEPOINT pms_post');
+              if (!(e instanceof pub.Say)) throw e;
+              row.failed++; log('[pms] a ' + spec.one + ' of connection ' + c.by + ' was not written: ' + String(e.message).slice(0, 120));
+            }
+          }
+          return out;
+        }) : [];
+        for (const w of done) {
+          for (const [blind, h] of w.keep) held.set(blind, h);
+          c.chains += w.chains; row.chains = (row.chains || 0) + w.chains; row.posts += w.made;
+          if (!w.made && !w.changed) row.same++; else if (w.t.had) { if (w.t.had.own) row.changed++; else row.matched++; } else row.made++;      // one an earlier connection to this account brought in is taken up: already on the ledger
+        }
+        if (todo.length) await breathe();
+      }
+    }
+    // the ones the ledger holds that the PMS no longer gave: counted by their first post
+    const parts = new Set((await q(`SELECT x.post_in FROM mench.links x WHERE x.user_in = $1 AND x.type = $2 AND x.post_in = ANY($3::bigint[]) AND x.user_out IS NULL AND x.post_out IS NULL`, [c.at.field.get('PartNumber'), MENTION, [...held.values()].map(h => h.post)])).map(r => N(r.post_in)));
+    row.gone = [...held].filter(([blind, h]) => !parts.has(h.post) && !seen.has(blind)).length;
+  }
+
+  const WAYS = { object: objects, option: options, field: fields, self, post: posts };
   // Write one kind: `pages` gives arrays of records. Counts go on `row`: read, made, matched, changed, same, failed, gone, chains.
   const kind = (c, born, row, pages) => WAYS[M.KINDS[born].as](c, born, row, pages);
 
@@ -429,6 +593,13 @@ module.exports = ({ pool, q, seal, keys, freeHandle, log = () => {}, moved = () 
     for (const [k, id] of kindIds) { const r = rows.find(x => N(x.kind) === id); out.kinds[k] = r ? N(r.n) : 0; }
     const [acct] = await q(`SELECT 1 FROM mench.links l WHERE l.creator = $1 AND l.user_out = $1 AND l.user_in = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [connId, at.field.get('AccountName'), INCLUDE]);
     out.kinds.PMSAccount = acct ? 1 : 0;
+    // what was brought in as posts: the posts limited to this connection that name the kind, a long one counted once (by its first part)
+    const postKinds = [...at.kind].filter(([k]) => M.KINDS[k].as === 'post'), part = at.field.get('PartNumber') || 0;
+    const posted = postKinds.length ? await q(`SELECT l.user_in AS kind, count(DISTINCT l.post_in) AS n FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
+      WHERE l.user_in = ANY($1::bigint[]) AND l.type = $2 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND ${OWNED('l.post_in', '$3')} AND p.body IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = l.post_in AND x.user_in = $4 AND x.type = $2 AND x.user_out IS NULL AND x.post_out IS NULL) GROUP BY 1`, [postKinds.map(x => x[1]), MENTION, connId, part]) : [];
+    out.posts = 0;
+    for (const [k, id] of postKinds) { const r = posted.find(x => N(x.kind) === id); out.kinds[k] = r ? N(r.n) : 0; out.posts += out.kinds[k]; }
     const people = Object.keys(M.KINDS).filter(k => M.KINDS[k].people).map(k => at.kind.get(k));
     const [p] = await q(`SELECT count(DISTINCT l.user_out) AS n FROM mench.links l WHERE l.creator = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = $3 AND ${LIVE('l')}`, [connId, people, INCLUDE]);
     out.people = N(p.n); out.properties = out.kinds.Listings || 0; out.reservations = out.kinds.Reservations || 0;
@@ -452,6 +623,7 @@ module.exports = ({ pool, q, seal, keys, freeHandle, log = () => {}, moved = () 
   // hold on it, opened. `mine`: the ids of all the member's connections (a person met in two accounts has values from both).
   async function browse(connId, mine, born, skip = 0, holders = []) {
     const at = await ids(), spec = M.KINDS[born], kindId = at.kind.get(born), PAGE = 30;
+    if (spec && spec.as === 'post' && kindId) return browsePosts(at, connId, mine, born, skip, holders);
     if (!spec || spec.as !== 'object' || !kindId) return { rows: [], more: false };
     const got = await q(`SELECT l.user_out AS id, max(l.id) AS at FROM mench.links l WHERE l.user_in = $1 AND l.creator = $2 AND l.type = $3 AND l.user_out IS NOT NULL AND ${LIVE('l')} GROUP BY 1 ORDER BY 2 DESC LIMIT $4 OFFSET $5`, [kindId, connId, INCLUDE, PAGE + 1, Math.max(0, N(skip) || 0)]);
     const ids$ = got.slice(0, PAGE).map(r => N(r.id));
@@ -464,7 +636,7 @@ module.exports = ({ pool, q, seal, keys, freeHandle, log = () => {}, moved = () 
     // who holds what these connections bring in (their sites, their companies, their members): an object's place under one is said apart, it is not a choice of the object
     const sites = new Set([...(await q(`SELECT DISTINCT domain FROM mench.chains WHERE id = ANY($1::bigint[])`, [mine])).map(r => N(r.domain)), ...holders.map(N).filter(Boolean)]);
     // what the objects at the other end are called: their own title fields, opened
-    const far = others.filter(id => { const u = users.get(id); return u && mine.includes(N(u.creator)) && /^S[0-9a-f]{14}$/.test(u.handle); });
+    const far = others.filter(id => { const u = users.get(id); return u && /^S[0-9a-f]{14}$/.test(u.handle); });      // whoever first wrote the object (an earlier connection to the same account, perhaps): what it is called is among the values these connections hold on it
     const titles = new Map(), titleFields = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => at.field.get(k));
     if (far.length) for (const l of await q(`SELECT l.user_in, l.user_out, l.creator, l.value FROM mench.links l WHERE l.user_out = ANY($1::bigint[]) AND l.user_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id DESC`, [far, titleFields, mine, INCLUDE])) {
       const rank = titleFields.indexOf(N(l.user_in)), had = titles.get(N(l.user_out));
@@ -492,6 +664,56 @@ module.exports = ({ pool, q, seal, keys, freeHandle, log = () => {}, moved = () 
       const by = key => { const v = [...values.values()].find(x => x.key === key); return v ? v.value : ''; };
       const order = M.keysOf(born), list = [...values.values()].sort((x, y) => (order.indexOf(x.key) < 0 ? 999 : order.indexOf(x.key)) - (order.indexOf(y.key) < 0 ? 999 : order.indexOf(y.key)));
       rows.push({ handle: handles.get(id) || '', title: spec.title.map(by).find(Boolean) || '', sub: (spec.sub || []).map(by).filter(Boolean).join(' · ').slice(0, 160), values: list.map(v => ({ handle: v.handle, name: v.name, cover: v.cover, value: v.value })),
+        chosen: [...new Map(chosen.map(o => [o.handle, o])).values()], tied: [...new Map(tied.map(o => [o.handle, o])).values()], under });
+    }
+    return { rows, more: got.length > PAGE };
+  }
+
+  // The posts of one kind a connection brought in, newest first, fifteen at a time, opened: its title, its words (every
+  // part of a long one, in order), the values it carries and what it names. Rows are shaped as an object's are.
+  async function browsePosts(at, connId, mine, born, skip = 0, holders = []) {
+    const kindId = at.kind.get(born), part = at.field.get('PartNumber') || 0, print = at.field.get('RecordPrint') || 0, PAGE = 15;
+    const got = await q(`SELECT p.id, p.hashtag, p.creator, p.body FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
+      WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND ${OWNED('p.id', '$3')} AND p.body IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM mench.links x WHERE x.post_in = l.post_in AND x.user_in = $4 AND x.type = $2 AND x.user_out IS NULL AND x.post_out IS NULL)
+      ORDER BY p.id DESC LIMIT $5 OFFSET $6`, [kindId, MENTION, connId, part, PAGE + 1, Math.max(0, N(skip) || 0)]);
+    const heads = got.slice(0, PAGE), ids$ = heads.map(r => N(r.id));
+    if (!ids$.length) return { rows: [], more: false };
+    // a post's words, opened with its author's key; what the site's publishing added (a line for each name) is left out
+    const words = async r => { try { return String(seal.open(await keyOf(q, N(r.creator)), 'post', N(r.creator), r.body) || ''); } catch (e) { return ''; } };
+    const split = text => { const at$ = text.indexOf('\n\n'), head = at$ < 0 ? text : text.slice(0, at$), body = at$ < 0 ? '' : text.slice(at$ + 2).replace(/\n@\d+\s*$/, '');      // the last line may name the language the site read it in
+      return { title: head.split('\n')[0].replace(/\u2060/g, ''), body: body.replace(/\u2060/g, '').trim() }; };
+    const more = await q(`SELECT l.post_out AS head, p.id, p.creator, p.body, (SELECT x.value FROM mench.links x WHERE x.post_in = p.id AND x.user_in = $3 AND x.type = $4 AND x.user_out IS NULL AND x.post_out IS NULL ORDER BY x.id DESC LIMIT 1) AS n
+      FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = ANY($1::bigint[]) AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND ${OWNED('p.id', '$5')} AND p.body IS NOT NULL`, [ids$, REPLY, part, MENTION, connId]);
+    const links = await q(`SELECT l.post_in, l.user_in, l.type, l.value FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [ids$]);
+    const users = new Map((await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.creator FROM mench.users u WHERE u.id = ANY($1::bigint[])`, [[...new Set(links.map(l => N(l.user_in)))]])).map(u => [N(u.id), u]));
+    const fieldKey = new Map([...at.field].map(([k, id]) => [id, k])), kindOf = new Map([...at.kind].map(([k, id]) => [id, k]));
+    const held = new Set([...(await q(`SELECT DISTINCT domain FROM mench.chains WHERE id = ANY($1::bigint[])`, [mine])).map(r => N(r.domain)), ...holders.map(N).filter(Boolean)]);
+    // what the objects it names are called: their own title fields, opened
+    const far = [...users.values()].filter(u => /^S[0-9a-f]{14}$/.test(u.handle)).map(u => N(u.id)), titles = new Map(), titleFields = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => at.field.get(k));
+    if (far.length) for (const l of await q(`SELECT l.user_in, l.user_out, l.creator, l.value FROM mench.links l WHERE l.user_out = ANY($1::bigint[]) AND l.user_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id DESC`, [far, titleFields, mine, INCLUDE])) {
+      const rank = titleFields.indexOf(N(l.user_in)), had = titles.get(N(l.user_out));
+      if (had && had.rank <= rank) continue;
+      try { const text = seal.open(await keyOf(q, N(l.creator)), N(l.user_in), N(l.user_out), l.value); if (text) titles.set(N(l.user_out), { rank, text }); } catch (e) { /* stays unnamed */ }
+    }
+    const rows = [], order = M.keysOf(born);
+    for (const r of heads) {
+      const id = N(r.id), first = split(await words(r)), bodies = [first.body], values = [], chosen = [], tied = [], under = [];
+      for (const m of more.filter(x => N(x.head) === id).sort((a, b) => N(a.n) - N(b.n))) bodies.push(split(await words(m)).body);
+      for (const l of links.filter(x => N(x.post_in) === id)) {
+        const a = N(l.user_in), u = users.get(a);
+        if (!u || kindOf.has(a) || a === print || a === connId || mine.includes(a)) continue;      // its identity, its print and its limit are the import's own
+        if (held.has(a) || N(l.type) !== MENTION) { if (held.has(a) && !under.some(x => x.handle === u.handle)) under.push({ handle: u.handle, name: u.name || u.handle, cover: u.cover }); continue; }
+        if (fieldKey.has(a)) {
+          let text = String(l.value ?? '');
+          if (seal.isSealed(text)) { try { text = String(seal.open(await keyOf(q, N(r.creator)), 'link', N(r.creator), text) || ''); } catch (e) { text = ''; } }
+          if (text) values.push({ key: fieldKey.get(a), handle: u.handle, name: u.name || u.handle, cover: u.cover, value: text.replace(/\u2060/g, '') });
+        } else if (/^S[0-9a-f]{14}$/.test(u.handle)) tied.push({ handle: u.handle, name: u.name || '', cover: u.cover, title: (titles.get(a) || {}).text || '' });
+        else chosen.push({ handle: u.handle, name: u.name || u.handle, cover: u.cover });
+      }
+      values.sort((x, y) => (order.indexOf(x.key) < 0 ? 999 : order.indexOf(x.key)) - (order.indexOf(y.key) < 0 ? 999 : order.indexOf(y.key)));
+      const text = bodies.filter(Boolean).join('\n\n');
+      rows.push({ handle: '', post: r.hashtag, title: first.title, sub: text.replace(/\s+/g, ' ').slice(0, 140), text, values: values.map(v => ({ handle: v.handle, name: v.name, cover: v.cover, value: v.value })),
         chosen: [...new Map(chosen.map(o => [o.handle, o])).values()], tied: [...new Map(tied.map(o => [o.handle, o])).values()], under });
     }
     return { rows, more: got.length > PAGE };
@@ -547,7 +769,7 @@ module.exports = ({ pool, q, seal, keys, freeHandle, log = () => {}, moved = () 
     return option;
   }
 
-  return { ids, open, kind, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, Stop };
+  return { ids, open, kind, known, has, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, Stop };
 };
 module.exports.weigh = weigh;
 module.exports.say = say;
@@ -555,3 +777,6 @@ module.exports.sameName = sameName;
 module.exports.realEmail = realEmail;
 module.exports.realPhone = realPhone;
 module.exports.names = names;
+module.exports.inert = inert;
+module.exports.cut = cut;
+module.exports.PART = PART;

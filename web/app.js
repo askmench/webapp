@@ -4860,9 +4860,10 @@
   const pmsSiteOf = r => (r && r.site) || (pmsSeen && pmsSeen.site) || { handle: SITE.handle, name: SITE.name, cover: '', host: '' };
   const pmsAt = s => s.handle ? '<a class="u" href="/@' + esc(s.handle) + '" data-glance="@' + esc(s.handle) + '">@' + esc(s.handle) + '</a>' : esc(s.name || 'this site');
   const pmsMany = (count, one, many) => '<b>' + n(count) + '</b> ' + (count === 1 ? one : many);
+  const pmsHolds = t => { const parts = [pmsMany(t.properties, 'property', 'properties'), pmsMany(t.people, 'person', 'people'), pmsMany(t.reservations, 'reservation', 'reservations'), ...(t.posts ? [pmsMany(t.posts, 'post', 'posts')] : [])]; return parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1]; };
   // What a connection has brought in so far, counted on the ledger: the three totals, then each kind, a press away from reading it.
   const pmsBrought = c => { const t = c.totals; if (!t || !t.kinds.length) return '';
-    return '<div class="pmst"><p>On the ledger from this connection: ' + pmsMany(t.properties, 'property', 'properties') + ', ' + pmsMany(t.people, 'person', 'people') + ' and ' + pmsMany(t.reservations, 'reservation', 'reservations')
+    return '<div class="pmst"><p>On the ledger from this connection: ' + pmsHolds(t)
       + (c.last ? '<span class="dim"> · last import ' + pmsAgo(c.last.at) + (c.last.state === 'done' ? '' : ' (' + esc(c.last.state) + ')') + '</span>' : '') + '</p><div class="pmschips">'
       + t.kinds.map(k => (k.opens ? '<button type="button" class="pmschip" data-pmsbrowse="' + esc(c.handle) + '" data-kind="' + esc(k.handle) + '" title="Read them">' : '<a class="pmschip" href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">')
         + coverIcon(k.cover, 'cube') + '<b>' + n(k.n) + '</b>' + esc(k.name) + (k.opens ? '</button>' : '</a>')).join('') + '</div></div>'; };
@@ -4915,13 +4916,13 @@
   // An import as far as it has come: each kind with what was read, written new, found already there, changed and left as it was.
   function pmsImportHtml(handle, r) {
     const live = r.run.state === 'running', sum = key => r.kinds.reduce((t, k) => t + (k[key] || 0), 0), t = r.totals;
-    const said = k => [k.made ? n(k.made) + ' new' : '', k.matched ? n(k.matched) + ' already on the ledger' : '', k.changed ? n(k.changed) + ' changed' : '', k.same ? n(k.same) + ' unchanged' : '', k.failed ? n(k.failed) + ' failed' : '', k.gone ? n(k.gone) + ' no longer in the PMS' : ''].filter(Boolean).join(', ');
+    const said = k => [k.made ? n(k.made) + ' new' + (k.posts && k.posts !== k.made ? ' (in ' + n(k.posts) + ' posts)' : '') : '', k.matched ? n(k.matched) + ' already on the ledger' : '', k.changed ? n(k.changed) + ' changed' : '', k.same ? n(k.same) + ' unchanged' : '', k.failed ? n(k.failed) + ' failed' : '', k.gone ? n(k.gone) + ' no longer in the PMS' : ''].filter(Boolean).join(', ');
     const row = k => '<div class="pmsrow' + (k.state === 'refused' || k.state === 'failed' ? ' off' : '') + '"><span class="pmsck">' + (k.state === 'done' ? icon('check') : k.state === 'reading' ? '<span class="pmsdot"></span>' : k.state === 'waiting' ? '' : icon('circle-xmark')) + '</span>'
       + '<span class="pmsk">' + coverIcon(k.cover, 'cube') + '<a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + esc(k.name) + '</a></span><span class="pmsn">' + (k.state === 'waiting' ? '' : n(k.read) + (live && k.state === 'reading' && k.total ? ' / ' + n(k.total) : '')) + '</span>'
       + '<span class="pmsw dim">' + esc(k.note || said(k) || (k.state === 'done' ? 'Nothing there' : '')) + (k.opens && !live && (k.made || k.same || k.changed || k.matched) ? ' · <button type="button" class="u" data-pmsbrowse="' + esc(handle) + '" data-kind="' + esc(k.handle) + '">Read them</button>' : '') + '</span></div>';
     return pmsRunLine(r.run, handle) + '<div class="pmsks">' + r.kinds.map(row).join('') + '</div>'
       + (live ? '' : '<p class="hint"><b>' + n(sum('made')) + '</b> new, <b>' + n(sum('matched')) + '</b> already on the ledger, <b>' + n(sum('changed')) + '</b> changed, <b>' + n(sum('same')) + '</b> unchanged' + (sum('failed') ? ', <b>' + n(sum('failed')) + '</b> failed' : '')
-        + '. Written as <a href="/@' + esc(handle) + '">@' + esc(handle) + '</a>, sealed, on ' + esc(pmsSiteOf(r).name) + (sum('placed') ? ': <b>' + n(sum('placed')) + '</b> links place what it brought in under ' + esc(pmsHolders(r)) : '') + '.' + (t ? ' This connection now holds ' + pmsMany(t.properties, 'property', 'properties') + ', ' + pmsMany(t.people, 'person', 'people') + ' and ' + pmsMany(t.reservations, 'reservation', 'reservations') + '.' : '')
+        + '. Written as <a href="/@' + esc(handle) + '">@' + esc(handle) + '</a>, sealed, on ' + esc(pmsSiteOf(r).name) + (sum('placed') ? ': <b>' + n(sum('placed')) + '</b> links place what it brought in under ' + esc(pmsHolders(r)) : '') + '.' + (t ? ' This connection now holds ' + pmsHolds(t) + '.' : '')
         + ' To bring in what changes later, press ' + esc(W('PMSUpdate')) + ', or set an ' + esc(W('PMSUpdateSchedule')).toLowerCase() + '. To change what is brought in, preview again.</p>');
   }
   function pmsDraw(handle, r) {
@@ -4969,9 +4970,11 @@
     const r = await ask('/api/pms/objects?connection=' + encodeURIComponent(handle) + '&kind=' + encodeURIComponent(kind) + '&skip=' + (skip || 0));
     if (!r || !r.ok) return toast((r && r.error) || 'They could not be read');
     const chips = (list, title) => list.length ? '<div class="pmschips">' + list.map(o => '<a class="pmschip" href="/@' + esc(o.handle) + '" data-glance="@' + esc(o.handle) + '">' + coverIcon(o.cover, 'cube') + esc(title ? o.title || o.name : o.name) + '</a>').join('') + '</div>' : '';
-    const one = o => '<details class="pmso"><summary><b>' + esc(o.title || '@' + o.handle) + '</b>' + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</summary><dl>'
+    const one = o => '<details class="pmso"><summary><b>' + esc(o.title || (o.post ? '#' + o.post : '@' + o.handle)) + '</b>' + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</summary>'
+      + (o.post && o.text ? '<div class="pmswords">' + esc(o.text) + '</div>' : '') + '<dl>'
       + o.values.map(v => '<dt>' + coverIcon(v.cover, '') + esc(v.name) + '</dt><dd>' + esc(v.value) + '</dd>').join('') + '</dl>' + chips(o.chosen) + chips(o.tied, true)
-      + '<p class="hint">On the ledger as <a href="/@' + esc(o.handle) + '">@' + esc(o.handle) + '</a>' + (o.under && o.under.length ? ', under ' + o.under.map(pmsAt).join(' and ') : '') + ': what it is called and every value above are sealed there, and open here for you.</p></details>';
+      + (o.post ? '<p class="hint">On the ledger as the post <a href="/' + esc(o.post) + '">#' + esc(o.post) + '</a>' + (o.under && o.under.length ? ', which names ' + o.under.map(pmsAt).join(', ') : '') + ': its words are sealed there, and open here for you.</p></details>'
+        : '<p class="hint">On the ledger as <a href="/@' + esc(o.handle) + '">@' + esc(o.handle) + '</a>' + (o.under && o.under.length ? ', under ' + o.under.map(pmsAt).join(' and ') : '') + ': what it is called and every value above are sealed there, and open here for you.</p></details>');
     const more = r.more ? '<button type="button" class="btn line small" data-pmsmore="' + esc(handle) + '" data-kind="' + esc(kind) + '" data-skip="' + ((skip || 0) + r.rows.length) + '">' + esc(W('SeeMore')) + '</button>' : '';
     if (into) { into.insertAdjacentHTML('beforebegin', r.rows.map(one).join('')); if (r.more) into.dataset.skip = (skip || 0) + r.rows.length; else into.remove(); return; }
     dialog(r.kind.name, coverIcon(r.kind.cover, 'cube'), '<p class="hint">' + icon('lock') + ' Brought in by @' + esc(handle) + ', newest first. Read by whoever made the connection and by the members of the company it imports for.</p><div class="pmsobjs">' + (r.rows.length ? r.rows.map(one).join('') + more : empty('Nothing here', 'This connection has brought in none of these.')) + '</div>' + dlgEnd(''));

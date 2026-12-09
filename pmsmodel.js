@@ -156,7 +156,28 @@ const FIELDS = [
   ['ScheduledFor', 'PMSScheduledFor', 'Scheduled For', '🗓️', 'time', 'When a task is due to start.'],
   ['EndTime', 'PMSEndTime', 'End Time', '🏁', 'time', 'When a task is due to end.'],
   ['CanStartAfter', 'PMSCanStartAfter', 'Can Start After', '⏳', 'time', 'The earliest a task may start.'],
-  ['MustFinishBefore', 'PMSMustFinishBefore', 'Must Finish Before', '⌛', 'time', 'The latest a task may finish.']
+  ['MustFinishBefore', 'PMSMustFinishBefore', 'Must Finish Before', '⌛', 'time', 'The latest a task may finish.'],
+  // what is brought in as a post (Shervin, 8 December: what is conversational and takes space is a post): a conversation, a review, a saved reply
+  ['RecordPrint', 'PMSRecordPrint', 'Record Print', '🧬', 'decimal', 'A number an import keeps on a post it brought in. It changes when the record changes in the PMS, so an update writes only what changed. It says nothing about the record.'],
+  ['ConversationStatus', 'PMSConversationStatus', 'Conversation Status', '📬', 'text', 'Where a conversation with a guest stands in the PMS inbox: open, closed and so on.'],
+  ['MessageCount', 'PMSMessageCount', 'Messages', '🔢', 'decimal', 'How many messages a conversation holds, from the first to the last.'],
+  ['PartNumber', 'PMSPartNumber', 'Part', '📑', 'decimal', 'Which part of a long conversation a post holds. A conversation too long for one post goes on in the next part.'],
+  ['FirstMessageAt', 'PMSFirstMessageAt', 'First Message', '🕐', 'time', 'When the first message of a conversation was sent.'],
+  ['LastMessageAt', 'PMSLastMessageAt', 'Last Message', '🕘', 'time', 'When the latest message of a conversation was sent.'],
+  ['ReviewRating', 'PMSReviewRating', 'Rating', '⭐', 'decimal', 'The overall rating a guest gave in a review, on the booking site\'s own scale.'],
+  ['RatingOutOf', 'PMSRatingOutOf', 'Rating Out Of', '🔟', 'decimal', 'The top of the scale a review\'s ratings are given on: 5 on Airbnb and Vrbo, 10 on Booking.com.'],
+  ['ReviewedAt', 'PMSReviewedAt', 'Reviewed On', '🗓️', 'time', 'When a guest wrote their review.'],
+  ['RatingCleanliness', 'PMSRatingCleanliness', 'Cleanliness', '🧼', 'decimal', 'What a guest rated the cleanliness of their stay.'],
+  ['RatingAccuracy', 'PMSRatingAccuracy', 'Accuracy', '🎯', 'decimal', 'What a guest rated how well the listing matched what they found.'],
+  ['RatingCheckIn', 'PMSRatingCheckIn', 'Check-In', '🔑', 'decimal', 'What a guest rated their check-in.'],
+  ['RatingCommunication', 'PMSRatingCommunication', 'Communication', '💬', 'decimal', 'What a guest rated the host\'s communication.'],
+  ['RatingLocation', 'PMSRatingLocation', 'Location', '📍', 'decimal', 'What a guest rated the location.'],
+  ['RatingValue', 'PMSRatingValue', 'Value', '💰', 'decimal', 'What a guest rated the stay for its price.'],
+  ['RatingComfort', 'PMSRatingComfort', 'Comfort', '🛋️', 'decimal', 'What a guest rated the comfort of the place.'],
+  ['RatingFacilities', 'PMSRatingFacilities', 'Facilities', '🏊', 'decimal', 'What a guest rated the facilities.'],
+  ['RatingStaff', 'PMSRatingStaff', 'Staff', '🤝', 'decimal', 'What a guest rated the staff.'],
+  ['ReplyFolder', 'PMSReplyFolder', 'Folder', '📁', 'text', 'The folder a saved reply is filed in.'],
+  ['ReplyType', 'PMSReplyType', 'Reply Type', '🧾', 'text', 'What a saved reply is for in the PMS inbox.']
 ];
 
 // A choice: [key, handle, name, cover, one or many, what it is, { prefix of a new option's handle, its cover, what a new option is, the options it starts with }].
@@ -216,7 +237,11 @@ const PROFILE_LIST = [
       'CanceledAt', 'CancellationReason', 'CanceledBy', 'PlannedArrival', 'PlannedDeparture', 'GuestNotes', 'CleaningNotes', 'OtherNotes', 'SpecialRequests', 'KeyCode', 'Currency', 'AccommodationFare', 'CleaningFare', 'Subtotal',
       'TotalTaxes', 'TotalFees', 'HostServiceFee', 'HostPayout', 'TotalPaid', 'TotalRefunded', 'BalanceDue', 'FullyPaid', 'Commission', 'OwnerRevenue', 'NetIncome']],
   ['PMSTaskProfile', 'PMS Task Profile', '✅', 'What a PMS holds about a task: what it asks for, where it stands and when it is due.',
-    ['TaskTitle', 'TaskStatus', 'TaskType', 'TaskNumber', 'ScheduledFor', 'EndTime', 'CanStartAfter', 'MustFinishBefore']]
+    ['TaskTitle', 'TaskStatus', 'TaskType', 'TaskNumber', 'ScheduledFor', 'EndTime', 'CanStartAfter', 'MustFinishBefore']],
+  ['PMSConversationProfile', 'PMS Conversation Profile', '💬', 'What a PMS holds about a conversation with a guest besides its messages.', ['ConversationStatus', 'MessageCount', 'PartNumber', 'FirstMessageAt', 'LastMessageAt', 'RecordPrint']],
+  ['PMSReviewProfile', 'PMS Review Profile', '⭐', 'What a PMS holds about a guest\'s review besides its words.',
+    ['ReviewRating', 'RatingOutOf', 'ReviewedAt', 'RatingCleanliness', 'RatingAccuracy', 'RatingCheckIn', 'RatingCommunication', 'RatingLocation', 'RatingValue', 'RatingComfort', 'RatingFacilities', 'RatingStaff', 'Language', 'RecordPrint']],
+  ['PMSSavedReplyProfile', 'PMS Saved Reply Profile', '📝', 'What a PMS holds about a saved reply besides its words.', ['ReplyFolder', 'ReplyType', 'Language', 'RecordPrint']]
 ];
 
 // What each kind is on the ledger. `as`: an object (an opaque user), an option (a named user under a choice), a field
@@ -248,10 +273,15 @@ const KINDS = {
     rel: { Listings: {}, Guests: {} },
     about: 'A booking in a PMS. Its guest, its dates and its money are sealed: they open for the connection that brought it in.' },
   PMSTasks: { as: 'object', one: 'PMS Task', profiles: ['PMSTaskProfile'], title: ['TaskTitle'], sub: ['TaskStatus', 'ScheduledFor'], rel: { Listings: {}, Reservations: {}, TeamUsers: {} },
-    about: 'A task kept in a PMS. What it asks for is sealed: it opens for the connection that brought it in.' }
+    about: 'A task kept in a PMS. What it asks for is sealed: it opens for the connection that brought it in.' },
+  // a post: its words sealed, written by the connection, open to the members of the connection's company and the member
+  // the import is made for. `rel`: the objects it names. `fields`: the values it carries, each on a line of its own
+  Conversations: { as: 'post', one: 'Conversation', group: 'posts', profiles: ['PMSConversationProfile'], rel: { Guests: {}, Reservations: {}, Listings: {}, TeamUsers: {} } },
+  GuestReviews: { as: 'post', one: 'Guest Review', group: 'posts', profiles: ['PMSReviewProfile'], rel: { Reservations: {}, Listings: {}, Guests: {} } },
+  SavedReplies: { as: 'post', one: 'Saved Reply', group: 'posts', profiles: ['PMSSavedReplyProfile'], rel: {} }
 };
 // the order kinds are written in: what others point at comes first
-const ORDER = ['PMSAccount', 'ListingCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'Complexes', 'Guests', 'Reservations', 'PMSTasks'];
+const ORDER = ['PMSAccount', 'ListingCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'Complexes', 'Guests', 'Reservations', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations'];
 // lists and buttons the import itself needs: [handle, name, cover, what it is, its place under @PMSImporter]
 const OWN = [
   ['PMSImport', 'Import', 'far fa-cloud-arrow-down', 'Bring in what is ticked in a preview, in full. What is there already is left as it is, and only what changed is written.', 8],

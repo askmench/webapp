@@ -356,4 +356,4 @@ async function suggest(q, sign, text, me, openSql, limits) {
   return rows.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
 }
 
-module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_INDEXED, LANGUAGES, intentTag, freeTag, clean, lookup, named, types, forget, parse, preview, publish, suggest, languages, sealWith, isLimited: parsed => isLimited(parsed) };
+module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_INDEXED, LANGUAGES, intentTag, freeTag, clean, lookup, named, types, forget, parse, preview, publish, writeOne, suggest, languages, sealWith, isLimited: parsed => isLimited(parsed) };

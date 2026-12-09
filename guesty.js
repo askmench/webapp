@@ -113,7 +113,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     // Every page of a list that pages by cursor (conversations, and the posts of one).
     async function* cursor(path, query = {}, { size = 100, list, most = Infinity } = {}) {
       for (let after = '', n = 0; n < most; n++) {
-        const answer = await get(path, { ...query, limit: size, cursorAfter: after || undefined }), data = (answer && answer.data) || {}, rows = list(data) || [];
+        const answer = await get(path, { ...query, limit: size || undefined, cursorAfter: after || undefined }), data = (answer && answer.data) || {}, rows = list(data) || [];      // size 0: a list that names no page size is asked without one
         after = (data.cursor && data.cursor.after) || '';
         yield { rows, answer, last: !after || !rows.length };
         if (!after || !rows.length) return;
@@ -210,6 +210,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // The values of the fields an operator added: Guesty cuts a long text short in `value` and gives it whole in `fullText`.
   const customValues = rows => list(rows).filter(x => x && typeof x === 'object').map(x => ({ id: first(x.fieldId, pick(x, 'customField', '_id'), pick(x, 'customField', 'id'), x._id, x.id), value: val(first(x.fullText, x.value)) })).filter(x => x.id);
   function listing(l) {
+    if (l.unchanged) return { id: l._id, unchanged: true };
     const a = l.address || {}, pd = l.publicDescription || {}, pr = l.prices || {}, tm = l.terms || {}, at = channelLinks(l), ci = l.checkInInstructions || {};
     const typed = String(l.type || '').toUpperCase(), parent = typed === 'MTL_CHILD' || l.mtl ? first(pick(l, 'mtl', 'p'), pick(l, 'mtl', 'parent'), pick(l, 'mtl', 'parentId'), l.parentId) : undefined;
     const told = v => typeof v === 'string' ? v : v && typeof v === 'object' ? first(v.instructions, v.text, v.description, v.type) : undefined;
@@ -239,6 +240,90 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     EndTime: val(t.endTime), CanStartAfter: first(val(t.canStartAfter), val(pick(t, 'scheduledFor', 'canStartAfter'))), MustFinishBefore: first(val(t.mustFinishBefore), val(pick(t, 'scheduledFor', 'mustFinishBefore'))) },
     links: { Listings: [first(pick(t, 'listing', 'listingId'), pick(t, 'listing', '_id'))], Reservations: [first(pick(t, 'reservation', 'reservationId'), pick(t, 'reservation', '_id'), typeof t.reservation === 'string' ? t.reservation : undefined)],
       TeamUsers: [first(pick(t, 'assignee', 'assigneeId'), pick(t, 'assignee', '_id'))] } });
+  /* ---------- what is brought in as a post: a saved reply, a guest's review, a conversation ---------- */
+  const text = v => typeof v === 'string' && v.trim() ? v : undefined;
+  // Words that came as a web page (an email's body): its line breaks kept, its tags dropped.
+  const plain = v => { let t = typeof v === 'string' ? v : ''; if (/<[a-z!\/][^>]*>/i.test(t)) t = t.replace(/<(script|style)[\s\S]*?<\/\1>/gi, '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|tr|li|h[1-6])>/gi, '\n').replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#0?39;|&apos;/gi, "'"); return t.replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(); };
+  const tongue = v => { const m = /^[a-z]{2,3}(?=$|[-_])/i.exec(String(v || '').trim()); return m ? m[0].toLowerCase() : undefined; };
+  // a time as Guesty or a booking site gives it. One written with no zone is read as UTC, wherever the server runs
+  const when = v => { if (v === undefined || v === null || v === '') return undefined; const t = typeof v === 'string' && /^\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?$/.test(v.trim()) ? v.trim().replace(' ', 'T') + 'Z' : v;
+    const d = new Date(typeof t === 'number' && t < 1e11 ? t * 1000 : t); return isNaN(d) ? undefined : d.toISOString(); };
+  const num = v => { const n = typeof v === 'string' && v.trim() !== '' ? N(v) : v; return typeof n === 'number' && Number.isFinite(n) ? n : undefined; };
+  const named = v => typeof v === 'string' ? text(v) : v && typeof v === 'object' ? text(first(v.name, v.title, v.label)) : undefined;
+  const savedReply = r => {
+    return { id: first(r._id, r.id), title: first(text(r.question), text(r.title), text(r.name), 'Saved reply'), text: plain(first(r.answer, r.body, r.text, r.message)), lang: tongue(r.language),
+      fields: { ReplyFolder: named(r.folder), ReplyType: title(text(r.type)) || undefined, Language: text(r.language) } };
+  };
+  // A review reads its own way on each booking site. Airbnb: overall_rating out of 5, public_review, private_feedback and
+  // category_ratings. Booking.com: scoring out of 10 and content (headline, positive, negative). Vrbo and Expedia:
+  // starRatingOverall out of 5, starRatings, title and body. One with neither a rating nor a word is not brought in.
+  const RATED = [[/clean/, 'RatingCleanliness'], [/accura/, 'RatingAccuracy'], [/check.?in/, 'RatingCheckIn'], [/communic/, 'RatingCommunication'], [/location/, 'RatingLocation'], [/value/, 'RatingValue'], [/comfort/, 'RatingComfort'], [/facilit/, 'RatingFacilities'], [/staff|service/, 'RatingStaff']];
+  function review(v) {
+    const raw = (v && v.rawReview && typeof v.rawReview === 'object' ? v.rawReview : {}), ch = channel(v.channelId), sc = raw.scoring && typeof raw.scoring === 'object' ? raw.scoring : null, fields = {}, said = [];
+    const rate = (name, n) => { const hit = RATED.find(([re]) => re.test(String(name || '').toLowerCase())), val = num(n); if (hit && val !== undefined && fields[hit[1]] === undefined) fields[hit[1]] = val; };
+    for (const c of list(raw.category_ratings)) if (c && typeof c === 'object') { rate(c.category, c.rating); const note = text(c.comment); if (note) said.push(title(c.category) + ': ' + plain(note)); }
+    for (const [k, n] of Object.entries(raw)) if (/^category_ratings_[a-z_]+$/.test(k) && !/_comment$/.test(k)) rate(k.slice(17), n);
+    if (sc) for (const [k, n] of Object.entries(sc)) if (k !== 'review_score') rate(k, n);
+    for (const c of list(raw.starRatings)) if (c && typeof c === 'object') rate(c.category, c.value);
+    const overall = num(first(raw.overall_rating, sc && sc.review_score, raw.starRatingOverall, raw.rating)), headline = first(text(pick(raw, 'content', 'headline')), text(pick(raw, 'title', 'value')), text(raw.title));
+    const shown = first(text(raw.public_review), text(pick(raw, 'body', 'value')), text(raw.body), text(raw.comments), text(raw.review)), good = text(pick(raw, 'content', 'positive')), bad = text(pick(raw, 'content', 'negative'));
+    const hidden = text(raw.private_feedback), answer = first(text(raw.reviewee_response), text(pick(raw, 'response', 'body')), text(pick(raw, 'reply', 'body')), text(raw.reply));
+    const lines = [headline && plain(headline), shown && plain(shown), good && 'Liked: ' + plain(good), bad && 'Disliked: ' + plain(bad), ...said, hidden && 'Private feedback: ' + plain(hidden), answer && 'Reply from the host: ' + plain(answer)].filter(Boolean);
+    if (overall === undefined && !lines.length) return null;
+    const outOf = overall === undefined ? undefined : sc || overall > 5 ? 10 : 5;
+    return { id: first(v._id, v.id), title: (overall !== undefined ? overall + ' out of ' + outOf + ' · ' : '') + (ch ? ch + ' review' : 'Guest review'), parts: lines, lang: tongue(first(pick(raw, 'content', 'language_code'), pick(raw, 'body', 'locale'), pick(raw, 'title', 'locale'))),
+      fields: { ReviewRating: overall, RatingOutOf: outOf, ReviewedAt: when(first(raw.submitted_at, raw.created_timestamp, raw.createdDateTime, v.createdAt)), ...fields, Language: first(pick(raw, 'content', 'language_code'), pick(raw, 'body', 'locale')) },
+      options: { Channels: [ch] }, links: { Reservations: [v.reservationId], Listings: [v.listingId], Guests: [v.guestId] } };
+  }
+  // What Guesty's inbox list says of a conversation, as far as it tells that something moved: whether it is read, where it
+  // stands, who it is given to, and its bookings as they stand. The list carries no time of the last message.
+  const convStamp = cv => JSON.stringify([pick(cv, 'state', 'read'), pick(cv, 'state', 'status'), cv.priority, idOf(cv.assignee), list(pick(cv, 'meta', 'reservations')).map(r => r && [r._id, r.status, r.checkIn, r.checkOut])]);
+  // Still in play: a booking of its guest is ahead, under way, or ended within the last two weeks; or it began within the last month.
+  const convLive = (cv, at) => list(pick(cv, 'meta', 'reservations')).some(r => r && r.checkOut && new Date(r.checkOut).getTime() > at - 14 * 864e5 && String(r.status || '').toLowerCase() !== 'canceled') || (cv.createdAt && new Date(cv.createdAt).getTime() > at - 30 * 864e5);
+  const VIA = { airbnb2: 'Airbnb', airbnb: 'Airbnb', bookingcom: 'Booking.com', homeaway2: 'Vrbo', homeaway: 'Vrbo', email: 'Email', sms: 'SMS', whatsapp: 'WhatsApp', note: 'Note', log: 'Log' };
+  function conversation(cv) {
+    if (cv.unchanged) return { id: cv._id, unchanged: true };
+    const g = pick(cv, 'meta', 'guest') || {}, rs = list(pick(cv, 'meta', 'reservations')).filter(r => r && typeof r === 'object');
+    const msgs = list(cv.posts).filter(m => m && typeof m === 'object').sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+    const one = m => {
+      const via = String(pick(m, 'module', 'type') || '').toLowerCase().replace(/[^a-z0-9]/g, ''), by = String(m.sentBy || pick(m, 'from', 'type') || '').toLowerCase(), who = text(pick(m, 'from', 'fullName'));
+      const side = via === 'note' ? 'Note' + (who ? ' by ' + who : '') : via === 'log' || by === 'log' ? 'Log' : by === 'guest' ? 'Guest' + (first(who, text(g.fullName)) ? ', ' + first(who, text(g.fullName)) : '') : by === 'host' || by === 'user' ? 'Host' + (who ? ', ' + who : '') : who || title(by) || 'Message';
+      const files = list(m.attachments).length, body = plain(first(m.body, m.plainTextBody, m.text));
+      return '[' + [String(when(m.createdAt) || '').slice(0, 16).replace('T', ' ') + (m.createdAt ? ' UTC' : ''), side, VIA[via] || (via && via !== 'note' && via !== 'log' ? title(via) : '')].filter(Boolean).join(' · ') + ']\n' + (body || '(no words)') + (files ? '\n(' + files + (files === 1 ? ' attachment)' : ' attachments)') : '');
+    };
+    return { id: first(cv._id, cv.id), title: 'Conversation with ' + (text(g.fullName) || 'a guest'), parts: msgs.map(one), lang: 'en', stamp: convStamp(cv),      // its words are in as many languages as its guests and templates: none is named for it
+      fields: { ConversationStatus: title(pick(cv, 'state', 'status')) || undefined, MessageCount: msgs.length, FirstMessageAt: msgs.length ? when(msgs[0].createdAt) : undefined, LastMessageAt: msgs.length ? when(msgs[msgs.length - 1].createdAt) : undefined },
+      options: { Channels: [...new Set(rs.map(r => channel(r.source)).filter(Boolean))].slice(0, 3) },
+      links: { Guests: [first(g._id, cv.guestId)], Reservations: rs.map(r => r._id), Listings: rs.map(r => idOf(r.listing)), TeamUsers: [idOf(cv.assignee)] } };
+  }
+  // Every message of a conversation: Guesty gives them a page at a time, newest first.
+  async function messagesOf(c, id) {
+    const out = [];
+    for await (const page of c.cursor('/communication/conversations/' + encodeURIComponent(id) + '/posts', {}, { size: 0, list: d => d.posts || [], most: 400 })) out.push(...page.rows);
+    return out;
+  }
+  // Every conversation with its messages. Guesty answers for the messages one conversation at a time, so a conversation
+  // that the ledger holds and the inbox list says nothing new about is not asked for again, unless it is still in play
+  // (see convLive), and then once in twenty hours at the most while the server runs.
+  const asked = new Map();
+  async function* allConversations(c, ctx) {
+    for await (const page of c.cursor('/communication/conversations', {}, { size: 100, list: d => d.conversations || [] })) {
+      const rows = [];
+      for (const cv of page.rows) {
+        if (!cv || !cv._id) continue;
+        const key = (ctx && ctx.account ? ctx.account.id : '') + ':' + cv._id, state = ctx && ctx.known ? await ctx.known('Conversations', cv._id, convStamp(cv)) : 'new';
+        if (state === 'same' && !(convLive(cv, now()) && !(asked.get(key) > now() - 20 * 36e5))) { rows.push({ _id: cv._id, unchanged: true }); continue; }
+        try { cv.posts = await messagesOf(c, cv._id); }
+        catch (e) { if (!(e instanceof PmsError) || e.kind !== 'missing') throw e; cv.posts = []; }      // Guesty answers 404 for a conversation with no message
+        if (asked.size > 60000) asked.clear();
+        asked.set(key, now());
+        rows.push(cv);
+      }
+      if (rows.length) yield rows;
+    }
+  }
+
   const accountOf = me => ({ id: first(me._id, me.id, 'account'), fields: { AccountName: first(me.name, me.title, me.companyName), AccountEmail: typeof me.email === 'string' ? me.email : undefined, AccountCurrency: me.currency, AccountTimezone: me.timezone,
     AccountCountry: first(pick(me, 'companyInformation', 'country'), pick(me, 'companyInformation', 'address', 'country')) } });
   const customField = f => ({ id: first(f.fieldId, f._id, f.id), name: first(f.key, f.displayName, f.name, f.label), type: /^number$/i.test(String(f.type || f.fieldType || '')) ? 'decimal' : /^date$/i.test(String(f.type || f.fieldType || '')) ? 'date' : 'text' });
@@ -250,8 +335,11 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     for (const more of [{}, { active: false }, { listed: false }, { pmsActive: false }]) {
       for await (const page of c.pages('/listings', { ...more, fields: LISTING_FIELDS, sort: '_id' })) {
         const rows = page.rows.filter(l => l && l._id && !seen.has(String(l._id)));
-        for (const l of rows) {
+        for (let n = 0; n < rows.length; n++) {
+          const l = rows[n];
           seen.add(String(l._id));
+          // a run taken up after a restart does not ask again for a listing it had already written: each costs a request of its own
+          if (ctx && ctx.resumed && ctx.held && await ctx.held('Listings', l._id)) { rows[n] = { _id: l._id, unchanged: true }; continue; }
           // the values of the fields the operator added, whole: one request for each listing
           if (ctx && ctx.custom) try { l.customFieldValues = arr(await c.get('/properties-api/custom-fields/' + encodeURIComponent(l._id))); } catch (e) { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; }
         }
@@ -330,11 +418,14 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       catch (e) { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; n.note = 'Without what each booking is worth: this account is not given that list'; }
       return n;
     }, pull: allReservations, shape: reservation },
-    { born: 'Conversations', read: async c => { const r = await c.get('/communication/conversations', { limit: 100 }), d = (r && r.data) || {}, rows = d.conversations || [];
-      return { total: N(d.count) >= rows.length ? N(d.count) : rows.length, exact: N(d.count) >= 0, sample: rows }; } },
-    { born: 'GuestReviews', read: walked('/reviews', {}, { list: reviews, most: 300 }) },
+    // a preview reads the messages of a few conversations too, so it can say about how many posts their words come to
+    { born: 'Conversations', read: async c => { const r = await c.get('/communication/conversations', { limit: 100 }), d = (r && r.data) || {}, rows = d.conversations || [], weigh = [];
+      for (const cv of rows.slice(0, 6)) { try { weigh.push({ ...cv, posts: await messagesOf(c, cv._id) }); } catch (e) { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; } }
+      return { total: N(d.count) >= rows.length ? N(d.count) : rows.length, exact: N(d.count) >= 0, sample: [...weigh, ...rows.slice(weigh.length)], weigh: weigh.length ? weigh : undefined,
+        note: 'Each with its messages: one more request to Guesty for every conversation, so the first import of these takes about an hour for every 3,000' }; }, pull: allConversations, shape: conversation },
+    { born: 'GuestReviews', read: walked('/reviews', {}, { list: reviews, most: 300 }), ...shaped('/reviews', {}, { list: reviews }), shape: review },
     { born: 'PMSTasks', read: walked('/tasks-open-api/tasks', { columns: TASK_COLUMNS }, { list: arr, most: 200 }), ...shaped('/tasks-open-api/tasks', { columns: TASK_COLUMNS }, { list: arr }), shape: task },
-    { born: 'SavedReplies', read: counted('/saved-replies', {}) }
+    { born: 'SavedReplies', read: counted('/saved-replies', {}), ...shaped('/saved-replies', {}), shape: savedReply }
   ];
 
   return { born: 'Guesty', who: 'Guesty', asks, looksRight, issue, open, account, kinds, where: 'In Guesty: Integrations, then OAuth Applications. Make a new application for Mench and copy its client ID and client secret. The secret is shown once.' };
