@@ -611,25 +611,38 @@ async function seed(pool, { domain, creator, want = WANT, log = () => {} }) {
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock(64167)');                           // the ledger's writer lock, then look again: another server may have written meanwhile
     const have = await held(run);
+    // A user this call names, by the handle it was born with or by its id: looked up once. Finding a user by its birth
+    // reads every user on the ledger, and a list is named by every user placed under it: asked each time, a hundred
+    // texts held the ledger's writer for most of a minute on a ledger of 74,000 users (9 December). One not found is
+    // asked for again, since this same call may be about to write it.
+    const found = new Map();
+    const named = async g => {
+      const key = typeof g === 'number' ? g : String(g).toLowerCase();
+      if (found.has(key)) return found.get(key);
+      const [user] = typeof g === 'number' ? await run(`SELECT id, handle FROM mench.users WHERE id = $1`, [g]) : await run(`SELECT id, handle FROM mench.users u WHERE ${NAMED}`, [g]);
+      if (user) found.set(key, user);
+      return user;
+    };
     for (const w of want) {
       if (have.has(w.handle.toLowerCase())) continue;
       const value = '@' + w.handle + '\n' + line(w.cover) + '\n' + line(w.name) + (w.bio ? '\n' + String(w.bio).trim() : '');
       // a user written at the request of a model is written as that model (the rule of 4 December): the creator is its user
-      const [by] = w.by ? await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [w.by]) : [];
+      const by = w.by ? await named(w.by) : null;
       const author = by ? Number(by.id) : creator;
       if (w.by && !by) log('@' + w.handle + ' is written by the site: @' + w.by + ' was not found');
       const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [domain, author, USER, value]);
+      found.delete(w.handle.toLowerCase());                                             // born just now: whoever held this handle before is no longer the one it names
       const under = [];
       for (const u of w.under || []) {
         const [g, num, val] = Array.isArray(u) ? u : [u];                               // a list, or [a list, its place in it, the link's value]
-        const [group] = typeof g === 'number' ? await run(`SELECT id, handle FROM mench.users WHERE id = $1`, [g]) : await run(`SELECT id, handle FROM mench.users u WHERE ${NAMED}`, [g]);      // a list by its handle, or by its id
+        const group = await named(g);                                                    // a list by its handle, or by its id
         if (!group) { log('@' + w.handle + ' was not placed under @' + g + ': no such user'); continue; }
         await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7)`, [domain, author, INCLUDE, group.id, id, num ?? null, val ?? null]);
         under.push(group.handle);
       }
       const holds = [];
       for (const h of w.holds || []) {                                                   // users that exist already and start under the new one: by handle, or by id
-        const [held] = typeof h === 'number' ? await run(`SELECT id, handle FROM mench.users WHERE id = $1`, [h]) : await run(`SELECT id, handle FROM mench.users u WHERE ${NAMED}`, [h]);
+        const held = await named(h);
         if (!held) { log((typeof h === 'number' ? 'user ' + h : '@' + h) + ' was not placed under @' + w.handle + ': no such user'); continue; }
         await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6)`, [domain, author, INCLUDE, id, held.id, holds.length + 1]);
         holds.push(held.handle);
