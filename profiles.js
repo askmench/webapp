@@ -36,7 +36,7 @@ const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 const SECRETISH = /(secret|token|password|passcode|api ?key|\bauth\b|credential|private ?key|\bsid\b)/i;      // a field that reads like a credential is shown locked and its value is never sent, whoever asks
 const MOST = 400;                                              // the most options one choice offers, and the most fields one profile shows
 
-module.exports = ({ q, pub, seal, under, contact = [], kept = [], reveal = async () => [], open = null }) => {
+module.exports = ({ q, pub, seal, under, contact = [], kept = [], reveal = async () => [], open = null, change = null }) => {
   const { Say } = pub;
   class Ask extends Error { constructor(list) { super('ask'); this.list = list; } }      // a save that takes something back: asked once more before it is written
   const first = s => String(s || '').split('\n')[0].trim();
@@ -119,7 +119,7 @@ module.exports = ({ q, pub, seal, under, contact = [], kept = [], reveal = async
       [id, ready.filter(f => f.kind !== 'choice').map(f => f.id), PLACED]);
     // a user an import keeps (a listing, a booking, a guest): its values are sealed under its connection's key, and are opened
     // for a reader who may read that connection. Its profile is read here and changed in the PMS (pms.js profileOf)
-    const fromPms = open ? await open(me, id, held.filter(h => seal.isSealed(h.value)).map(h => ({ id: h.id, field: N(h.field), creator: N(h.creator), value: h.value }))).catch(() => null) : null;
+    const fromPms = open ? await open(me, id, held.filter(h => seal.isSealed(h.value)).map(h => ({ id: h.id, field: N(h.field), creator: N(h.creator), value: h.value }))).catch(e => { console.error('[profiles] what a connection keeps was not opened: ' + String(e && e.message).slice(0, 200)); return null; }) : null;
     const opened = (fromPms && fromPms.values) || new Map();
     for (const f of ready) if (f.kind !== 'choice') {
       const mine = held.filter(h => N(h.field) === f.id);
@@ -133,10 +133,23 @@ module.exports = ({ q, pub, seal, under, contact = [], kept = [], reveal = async
     }
     for (const f of ready) profiles.get(f.profile).fields.push(f);
     const list = [...profiles.values()].filter(p => p.fields.length);
-    if (fromPms && fromPms.kept) {                             // changed in the PMS, not here: a change made only here would be written over by the next update
-      for (const f of ready) f.locked = true;
+    if (fromPms && fromPms.kept) {
+      // What an import keeps is changed through its PMS: a field the connection can write there is open to the member who made
+      // the connection, and a change of it is sent to the PMS when the editor is saved (pms.js record). Every other field is
+      // read here: a change made only here would be written over by the next update.
+      const k = fromPms.kept, writes = new Set((k.writes || []).map(N)), pend = k.pending || new Map(), short = v => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t ? (t.length > 90 ? t.slice(0, 90) + '…' : t) : 'nothing'; };
+      for (const f of ready) {
+        f.locked = !(f.kind === 'value' && writes.has(f.id) && !f.kept);
+        if (f.locked) continue;
+        const cur = f.values.find(v => v.by === k.conn) || null, p = pend.get(f.id);
+        f.pms = true; f.held = cur ? cur.value : '';
+        f.values = [{ link: cur ? cur.link : '', value: p ? p.to : f.held }];      // one box: what the PMS holds, or what waits to be sent there
+        if (p) f.about = [f.about, p.state === 'refused' ? 'Not taken by ' + k.pms + (p.error ? ': ' + p.error : '') + '. It still holds: ' + short(f.held) + '.'
+          : p.sent ? 'Sent to ' + k.pms + '. The ledger takes it when what is under way on its connection ends.' : 'Waiting to be sent to ' + k.pms + (p.error ? ' (' + p.error + ')' : '') + '. It holds: ' + short(f.held) + '.'].filter(Boolean).join(' ');
+      }
       const by = fromPms.kept.by, pms = [...new Set(by.map(c => c.pms).filter(Boolean))].join(' and ') || 'its PMS';
-      const note = by.length ? 'Kept by ' + by.map(c => '@' + c.handle).join(' and ') + ': what it holds is opened here for you. It is changed in ' + pms + ', and the next update brings the change here.'
+      const note = by.length ? 'Kept by ' + by.map(c => '@' + c.handle).join(' and ') + ': what it holds is opened here for you.' + (writes.size ? ' A field that is open is changed here: saving sends it to ' + pms + ', and the ledger takes what ' + pms + ' then holds. The others are changed in ' + pms + '.'
+          : ' It is changed in ' + pms + ', and the next update brings the change here.')
         : 'Kept by a connection you do not read: its values stay sealed.';
       for (const p of list) if (!p.universal) p.about = [p.about, note].filter(Boolean).join(' ');
       out.kept = fromPms.kept;
@@ -170,6 +183,7 @@ module.exports = ({ q, pub, seal, under, contact = [], kept = [], reveal = async
     if (!body || typeof body !== 'object' || !body.fields || typeof body.fields !== 'object') return 0;
     const id = N(u.id), now = await of(run, me, u, site), fields = new Map(now.profiles.flatMap(p => p.fields).map(f => [f.id, f]));
     const add = [], gone = [], lost = [];                      // links to write, links to void, and what the member is told is being taken back
+    const toPms = [];                                          // what is changed of something a PMS keeps: sent there
     for (const [key, got] of Object.entries(body.fields).slice(0, MOST)) {
       const f = fields.get(N(key));
       if (!f || f.locked || !got || typeof got !== 'object') continue;
@@ -185,6 +199,10 @@ module.exports = ({ q, pub, seal, under, contact = [], kept = [], reveal = async
       } else if (f.kind === 'flag') {
         if (got.on && !f.on) add.push({ user_in: f.id, value: null });
         if (!got.on && f.on) { gone.push(...f.links); lost.push(f.name); }
+      } else if (f.pms) {                                        // kept by a PMS: the change is written as one to send there, not as a value of its own
+        const v = (Array.isArray(got.values) ? got.values : [])[0]; if (!v) continue;
+        const to = String(v.value ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').trim().slice(0, 4000);
+        if (to !== String((f.values[0] || {}).value ?? '')) toPms.push({ field: f.id, name: f.name, to });
       } else {
         const typed = (Array.isArray(got.values) ? got.values : []).slice(0, 20).map(v => ({ link: /^\d{1,18}$/.test(String(v && v.link || '')) ? String(v.link) : '', value: String(v && v.value || '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').trim().slice(0, 4000) }));
         const left = new Set(f.values.map(v => v.value));
@@ -205,7 +223,8 @@ module.exports = ({ q, pub, seal, under, contact = [], kept = [], reveal = async
     if (lost.length && body.sure !== true) throw new Ask(lost.slice(0, 40));
     for (const a of add) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6, p_voids => $7)`, [site.id, me.id, INCLUDE, a.user_in, id, a.value, a.voids || null]);
     if (gone.length) await run(`SELECT count(mench.append($1, $2, $3, p_voids => x.id)) FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x`, [site.id, me.id, VOID, [...new Set(gone)]]);
-    return add.length + new Set(gone).size;
+    const sent = toPms.length && change ? await change(run, site, me, u, toPms) : 0;
+    return add.length + new Set(gone).size + sent;
   }
 
   // What the ledger holds of all this, said once when the server starts: each profile, the dynamic users it is for, its

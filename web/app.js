@@ -4935,7 +4935,7 @@
     + (c.company ? '' : '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + Hx('SayThisConnectionHasNoCompanyYetAConnectionIsPl6r6w', "This connection has no company yet. A connection is placed under its site, its company and you before it brings anything in, so the company comes first.") + ' <button type="button" class="btn small" data-pmscompany="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button></span></p>')
     // a PMS Mench cannot read from yet: its credentials are kept, and that is all there is to show
     + (!c.reads ? '<p class="pmsrun">' + icon('lock') + ' <span>' + Hx('SayItsCredentialsAreSealedOnTheLedgerTheyWereNo6ypb', "Its credentials are sealed on the ledger. They were not tried with {}: Mench cannot read from it yet, so nothing is previewed or imported until its importer is built.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS")))) + '</span></p></article>' : '')
-    + (!c.reads ? '' : pmsBrought(c) + pmsLoops(c, (r.loops || {})[c.handle] || [])
+    + (!c.reads ? '' : pmsBrought(c) + pmsLoops(c, (r.loops || {})[c.handle] || []) + pmsBoth(c)
     + (c.cut && !c.run ? '<p class="pmsrun bad">' + icon('circle-xmark') + ' ' + Hx('SayItsLastImportStoppedPartOfTheWayAndWasNotTak19y2', "Its last import stopped part of the way and was not taken up again. What it wrote stays: press Update, or preview and import again, to go on from there.") + '</p>' : '')
     + '<div class="pmsr" id="pmsr-' + esc(c.handle.toLowerCase()) + '" aria-live="polite">' + (c.run ? (pmsKept.has(c.handle.toLowerCase()) ? pmsHtml(c.handle, pmsKept.get(c.handle.toLowerCase())) : pmsRunLine(c.run, c.handle))
       : '<p class="hint">' + esc((word('PMSPreview') || {}).about || '') + ' ' + Hx('SayComesAfterItEverythingAPreviewShowsIsTickedA0z1y', "{} comes after it: everything a preview shows is ticked, and what stays ticked is brought in.", (esc(W('PMSImport')))) + '</p>') + '</div></article>');
@@ -4987,6 +4987,14 @@
     ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus();
   });
   // (The schedule a connection kept of its own, every hour or every day, gave way to loops. Its control is not drawn any more.)
+  // Both ways (Shervin, 9 December): whether the PMS calls the moment something changes there, switched by the connection's
+  // member; and what was changed on Mench that the PMS has not taken yet.
+  const pmsBoth = c => !c.updates || (!c.calls && !c.changes) ? '' : '<p class="pmsev">'
+    + (c.calls ? '<label>' + pic('PMSWebhook', 'bolt') + '<span>' + esc(W('PMSWebhook')) + '</span><input type="checkbox" data-pmslive="' + esc(c.handle) + '"' + (c.calls.on ? ' checked' : '') + '></label><span class="dim">'
+      + (!c.calls.on ? Hx('SayOffChangesComeWithItsLoopOrWhenYouPress6rot', "Off: changes come with its loop, or when you press {}.", esc(W('PMSUpdate')))
+        : c.calls.last ? Hx('SayCallsSinceTheServerStartedTheLast2ob2', "{} calls since the server started, the last {}.", String(c.calls.count), pmsAgo(c.calls.last))
+        : Hx('SayOnCallsTheMomentSomethingChangesThere1y6n', "On: {} calls the moment something changes there.", esc(c.pms ? c.pms.name : ''))) + '</span>' : '')
+    + (c.changes && (c.changes.waiting || c.changes.refused) ? '<span>' + pic('PMSChanges', 'right-left') + ' ' + Hx('SayChangedHereWaitingToBeSentNotTaken0565', "Changed here: {} waiting to be sent, {} not taken.", String(c.changes.waiting), String(c.changes.refused)) + '</span>' : '') + '</p>';
   const pmsEvery = (c, options) => !c.updates || !options.length ? '' : '<p class="pmsev"><label>' + pic('PMSUpdateSchedule', 'clock') + '<span>' + esc(W('PMSUpdateSchedule')) + '</span><select class="field" data-pmsevery="' + esc(c.handle) + '">'
     + '<option value=""' + (c.every ? '' : ' selected') + '>' + Hx('SayOnlyWhenIAsk1qtf', "Only when I ask") + '</option>' + options.map(o => '<option value="' + esc(o.handle) + '"' + (c.every === o.handle ? ' selected' : '') + '>' + esc(o.name) + '</option>').join('') + '</select></label>'
     + '<span class="dim">' + (c.every ? Hx('SayItUpdatesByItselfWhatChangedInThePMSIsWritte3xhg', "It updates by itself: what changed in the PMS is written, nothing else.") : Hx('SayItIsUpdatedOnlyWhenYouPressOrImportAgain5ule', "It is updated only when you press {} or import again.", (esc(W('PMSUpdate'))))) + (c.checked ? ' ' + Hx('SayLastLookedAt4lk4', "Last looked at {}.", pmsAgo(c.checked)) : '') + '</span></p>';
@@ -5062,6 +5070,12 @@
   // a kind ticked or unticked in a preview: remembered while the page is open, and the sum under the list follows
   document.addEventListener('change', async e => {
     const pick = e.target;
+    if (pick.matches && pick.matches('input[data-pmslive]')) {      // live updates: the PMS is given this connection's address to call, or told to stop
+      pick.disabled = true;
+      const r = await post('/api/pms/live', { connection: pick.dataset.pmslive, on: pick.checked }).catch(() => null);
+      if (!r || !r.ok) toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+      return render();
+    }
     if (pick.matches && pick.matches('select[data-pmsevery]')) {      // the schedule of a connection: written on the ledger as it is chosen
       const r = await post('/api/pms/schedule', { connection: pick.dataset.pmsevery, every: pick.value }).catch(() => null);
       if (!r || !r.ok) { toast((r && r.error) || Tx('SayTheScheduleWasNotSet', "The schedule was not set")); return render(); }

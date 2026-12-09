@@ -322,7 +322,10 @@ const OWN = [
   ['PMSCompanyOf', 'Company', 'far fa-building', 'The company a PMS connection imports for. The connection is placed under that company, and everything it brings in is placed under the connection, so the members of the company read it too. It is chosen before the first import and kept.', 13],
   // Shervin, 9 December: a pricing tool's key settings are changed from here, once an administrator has approved the change
   ['PMSChangePrices', 'Change Prices', 'far fa-sliders', 'Ask a pricing tool what it holds for a listing right now, and change its base, minimum and maximum price there. Nothing is sent until an administrator has read the change, old beside new, and confirmed it.', 14],
-  ['PMSPriceChanges', 'Price Changes', 'far fa-clipboard-check', 'Every change to a listing\'s prices that an administrator approved and Mench sent to its pricing tool. Each is a link from here to the listing, written by the administrator who approved it; its value, sealed, says what changed.', 15]
+  ['PMSPriceChanges', 'Price Changes', 'far fa-clipboard-check', 'Every change to a listing\'s prices that an administrator approved and Mench sent to its pricing tool. Each is a link from here to the listing, written by the administrator who approved it; its value, sealed, says what changed.', 15],
+  // Shervin, 9 December: both ways. A change made on Mench to what a connection keeps is sent to its PMS; the PMS calls when something changes there
+  ['PMSChanges', 'Changes', 'far fa-right-left', 'Every change a member made on Mench to something a connection keeps. Each is a link from here to the thing changed, written by the member who changed it. Its number says where it stands: 1 waiting to be sent to the PMS, 2 taken by the PMS, 3 not taken by it. Its value, sealed, says what changed.', 16],
+  ['PMSWebhook', 'Live Updates', 'far fa-bolt', 'The address a PMS calls the moment something changes there, so the change is read and written here at once. Kept on the connection, sealed, with the key its calls are signed with. Its member switches it on and off.', 17]
 ];
 
 // What a field said it was when the ledger was first given it, and what it says now (Shervin, 9 December: every rating of a

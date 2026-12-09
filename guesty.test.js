@@ -163,5 +163,31 @@ function stub(c, routes) {
     assert.strictEqual(new Set(g.kinds.map(k => k.born)).size, g.kinds.length);
   });
 
+  await test('both ways: a change is sent as Guesty takes it, a call is told from a forgery, and says what to read again', async () => {
+    const crypto = require('crypto'), c = clock(), sent = [];
+    const g = guesty({ now: c.now, sleep: c.sleep, fetch: async (url, o = {}) => { sent.push({ url, method: o.method || 'GET', body: o.body ? JSON.parse(o.body) : undefined }); return { status: 200, headers: { get: () => null }, text: async () => '{}' }; } });
+    const cl = g.open({ lane: 'both', token: 't' });
+    await g.writes.Listings.send(cl, 'abc', { Title: 'New', Summary: '', CheckInTime: '16:00', CleaningFee: '119.50', MinNights: '3', City: 'Nowhere' });
+    assert.strictEqual(sent.length, 1);
+    assert.strictEqual(sent[0].method, 'PUT');
+    assert.ok(/\/listings\/abc$/.test(sent[0].url));
+    assert.deepStrictEqual(sent[0].body, { title: 'New', publicDescription: { summary: '' }, defaultCheckInTime: '16:00', prices: { cleaningFee: 119.5 }, terms: { minNights: 3 } });      // only what Guesty takes: a field it does not is left out
+    assert.strictEqual(g.writes.Listings.fields.length, 18);
+    const secret = 'whsec_' + Buffer.from('a key of this address alone').toString('base64'), raw = JSON.stringify({ event: 'reservation.updated.v2', data: { reservationId: 'r1', confirmationCode: 'HM1', createdAt: '2026-01-01T00:00:00.000Z' } });
+    const sign = (id, stamp, body, key = secret) => 'v1,' + crypto.createHmac('sha256', Buffer.from(key.replace(/^whsec_/, ''), 'base64')).update(id + '.' + stamp + '.' + body).digest('base64');
+    const stamp = String(Math.floor(c.now() / 1000));
+    assert.strictEqual(g.hooks.signed(secret, { 'svix-id': 'm1', 'svix-timestamp': stamp, 'svix-signature': 'v1,AAAA ' + sign('m1', stamp, raw) }, raw), 'm1');
+    assert.strictEqual(g.hooks.signed(secret, { 'svix-id': 'm1', 'svix-timestamp': stamp, 'svix-signature': sign('m1', stamp, raw + ' ') }, raw), null);      // another body
+    assert.strictEqual(g.hooks.signed(secret, { 'svix-id': 'm1', 'svix-timestamp': stamp, 'svix-signature': sign('m1', stamp, raw, 'whsec_' + Buffer.from('someone else').toString('base64')) }, raw), null);
+    assert.strictEqual(g.hooks.signed(secret, { 'svix-id': 'm1', 'svix-timestamp': String(Number(stamp) - 301), 'svix-signature': sign('m1', String(Number(stamp) - 301), raw) }, raw), null);      // too long ago
+    assert.strictEqual(g.hooks.signed(secret, { 'svix-timestamp': stamp, 'svix-signature': sign('', stamp, raw) }, raw), null);
+    assert.deepStrictEqual(g.hooks.route(JSON.parse(raw)), [{ born: 'Reservations', id: 'r1', hint: { code: 'HM1', createdAt: '2026-01-01T00:00:00.000Z' } }]);
+    assert.deepStrictEqual(g.hooks.route({ event: 'reservation.messageSent', reservationId: 'r2', conversation: { _id: 'c1', guestId: 'g1' } }), [{ born: 'Conversations', id: 'c1', hint: { reservation: 'r2', guest: 'g1' } }]);
+    assert.deepStrictEqual(g.hooks.route({ event: 'listing.updated', listing: { _id: 'l1' } }), [{ born: 'Listings', id: 'l1' }]);
+    assert.deepStrictEqual(g.hooks.route({ event: 'guest-folio.updated', data: { reservationId: 'r3' } }).map(x => x.born + ':' + x.id), ['Reservations:r3']);
+    assert.deepStrictEqual(g.hooks.route({ event: 'listing.removed', listing: { _id: 'l1' } }), []);      // nothing is taken away because a call said so
+    assert.deepStrictEqual(g.hooks.route({ event: 'something.else' }), []);
+  });
+
   console.log(passed + ' Guesty tests passed' + (process.exitCode ? ', some failed' : ''));
 })();

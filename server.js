@@ -124,7 +124,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSChanges: 0, PMSWebhook: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -3138,13 +3138,13 @@ const HELD = new Set([...Object.values(LEDGER), ...Object.values(WORDS), ...CHAI
 const fonts = fontsOf({ q, pulse, log: line => console.log('[fonts] ' + line.slice(0, 1800)) });      // what each font and size draws, and what a member or a site chose
 const profiles = require('./profiles')({ q, pub, seal, under, contact: [EMAIL, PHONE], kept: [30860, 30859, 44355, 44354],
   reveal: async (id, field) => [...new Set((await seal.readOf(q, await keys(), field, id)).map(field === EMAIL ? seal.email : seal.phone).filter(Boolean))],
-  open: (me, id, links) => pms.profileOf(me, id, links) });      // dynamic profiles: the fields the ledger asks of a user (a member's sealed contact and the old service secrets are shown, never changed)
+  open: (me, id, links) => pms.profileOf(me, id, links), change: (run, site, me, u, list) => pms.record(run, site, me, Number(u.id), list) });      // dynamic profiles: the fields the ledger asks of a user (a member's sealed contact and the old service secrets are shown, never changed)
 const manage = require('./manage')({ idsOf: born.idsOf, pool, q, pub, seal, under, legend, freeHandle, holds: id => HELD.has(id), owns: (me, u) => tasks.ownsWorkspace(me, u), profiles,
   sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, noise });      // like, save, follow, subscribe, mute, block, report
 // PMS Importer: a member's connections to the property management systems they use (pms.js), and the one it speaks to so far (guesty.js)
 const standIn = name => process.env.RENDER ? undefined : process.env[name] || undefined;      // a test points Guesty's addresses at a stand-in; on Render they are never anything but Guesty's own
-const pms = require('./pms')({ pool, q, pub, seal, keys, freeHandle, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
+const pms = require('./pms')({ pool, q, pub, seal, keys, freeHandle, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
   // a site by its user's id, as the ledger names it, with the address it answers at: PMS Importer says which site a connection belongs to
   siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s ? { id: Number(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', host: String(s.hosts || '').split(/[^a-z0-9.-]+/).filter(h => h.includes('.'))[0] || '' } : Number(id) === HOME.id ? { id: HOME.id, handle: HOME.handle, name: HOME.name, cover: '', host: 'mench.com' } : null; },
   adapters: [require('./guesty')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined }),
@@ -3394,6 +3394,12 @@ function mayEdit(id, now = Date.now()) {
   edited.set(id, [...log, now]);
   return true;
 }
+const readRaw = req => new Promise((resolve, reject) => {        // a body as it was sent, for a call whose signature is over its exact bytes: 512 KB at most
+  let size = 0; const parts = [];
+  req.on('data', d => { size += d.length; if (size <= 512000) parts.push(d); });
+  req.on('end', () => size > 512000 ? reject(Object.assign(new Error('Too large'), { status: 413 })) : resolve(Buffer.concat(parts).toString('utf8')));
+  req.on('error', reject);
+});
 const readJson = req => new Promise((resolve, reject) => {       // a body past 120 KB is read to its end and refused, so the answer still reaches the sender
   let size = 0; const parts = [];
   req.on('data', d => { size += d.length; if (size <= 120000) parts.push(d); });
@@ -4148,6 +4154,11 @@ http.createServer(async (req, res) => {
           return json(res, 200, { ok: true, handle: as.handle, created: as.created, url: fileUrl(kept.url), kind: kept.kind, bytes: kept.bytes, sealed: kept.sealed || undefined });
         } catch (e) { if (e instanceof media.Refuse) return json(res, e.status, { ok: false, error: e.say }); throw e; }
       }
+      if (req.method === 'POST' && url.startsWith('/api/pms/hook/')) {              // a call from a PMS (Guesty's webhooks): its own address for one connection, signed with that address's key. Nobody is signed in
+        let raw = ''; try { raw = await readRaw(req); } catch (e) { return json(res, e.status || 400, { ok: false }); }
+        let status = 500; try { status = await pms.hook(url.slice('/api/pms/hook/'.length), req.headers, raw); } catch (e) { console.error('[pms] a call was not taken: ' + quiet(e)); }
+        return json(res, status, { ok: status === 200 });
+      }
       if (req.method === 'POST') {
         if (!/application\/json/.test(req.headers['content-type'] || '')) return json(res, 415, { error: 'Send JSON' });
         const body = await readJson(req), from = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
@@ -4203,10 +4214,11 @@ http.createServer(async (req, res) => {
             console.error('[ai] ' + quiet(e)); return json(res, 500, { ok: false, error: 'That did not work. Try again in a moment' });
           }
         }
-        if (url === '/api/pms/connect' || url === '/api/pms/preview' || url === '/api/pms/remove' || url === '/api/pms/import' || url === '/api/pms/stop' || url === '/api/pms/update' || url === '/api/pms/schedule' || url === '/api/pms/company' || url === '/api/pms/settings') {      // a member's connection to a PMS: its pair tried and sealed, what it holds counted, brought in, the connection removed
+        if (url === '/api/pms/connect' || url === '/api/pms/preview' || url === '/api/pms/remove' || url === '/api/pms/import' || url === '/api/pms/stop' || url === '/api/pms/update' || url === '/api/pms/schedule' || url === '/api/pms/company' || url === '/api/pms/settings' || url === '/api/pms/live') {      // a member's connection to a PMS: its pair tried and sealed, what it holds counted, brought in, the connection removed
           if (!me) return json(res, 401, { ok: false, error: 'Sign in first' });
           try { return json(res, 200, url === '/api/pms/connect' ? await pms.connect(site, me, body) : url === '/api/pms/preview' ? await pms.preview(site, me, body) : url === '/api/pms/import' ? await pms.importNow(site, me, body)
             : url === '/api/pms/stop' ? await pms.stop(site, me, body) : url === '/api/pms/update' ? await pms.update(site, me, body) : url === '/api/pms/schedule' ? await pms.schedule(site, me, body) : url === '/api/pms/company' ? await pms.setCompany(site, me, body)
+            : url === '/api/pms/live' ? await pms.live(site, me, body)      // the PMS calls when something changes there: switched on and off by the connection's member
             : url === '/api/pms/settings' ? await pms.settings(site, me, body)      // a pricing tool's settings for one listing: asked for, shown old beside new, and sent once an administrator confirms
             : await pms.remove(site, me, body)); }
           catch (e) {

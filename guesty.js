@@ -12,6 +12,7 @@
 //                request to one account goes through one lane here: one a second (half the minute's limit), two at once
 //                at most, slower when Guesty says little is left, and still for as long as Guesty says after a 429.
 'use strict';
+const crypto = require('crypto');
 
 const BASE = 'https://open-api.guesty.com/v1', TOKEN_URL = 'https://open-api.guesty.com/oauth2/token';
 const waitAtMost = ms => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;
@@ -119,7 +120,27 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
         if (!after || !rows.length) return;
       }
     }
-    return { get, pages, cursor, spent: () => ({ requests: lane.made, limited: lane.limited }) };
+    // A request that changes something at Guesty (a value of a listing, a subscription of its calls): paced like every other.
+    // Asked again only where that cannot do a thing twice: when Guesty asked to wait, and a PUT that got no answer (it says the
+    // same thing each time). What Guesty says of a refusal is kept on the error as `said`, for the member, and never logged.
+    async function send(method, path, body) {
+      const url = base + path;
+      for (let attempt = 1; ; attempt++) {
+        let res, text = '';
+        await lane.take();
+        try { await lane.enter(); res = await ask(url, { method, headers: { authorization: 'Bearer ' + token, accept: 'application/json', ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: waitAtMost(60000) }); text = await res.text(); }
+        catch (e) { res = null; }
+        finally { lane.give(); }
+        if (!res) { if (method === 'PUT' && attempt < 3) { await sleep(800 * attempt); continue; } throw new PmsError('Guesty did not answer', { kind: 'network', path }); }
+        note(res);
+        if (res.status >= 200 && res.status < 300) { if (!text) return null; try { return parse(text); } catch (e) { return null; } }
+        if (res.status === 429 && attempt < 6) { const w = N(res.headers.get('retry-after')); lane.limited++; lane.until = Math.max(lane.until, now() + Math.min(120, w > 0 ? w : 2 * attempt) * 1000 + 250); continue; }
+        if (res.status === 401 && renew && !renewed) { renewed = true; token = await renew(); continue; }
+        let said = ''; try { const j = JSON.parse(text), m = j && (j.message || (j.error && (j.error.message || j.error))); said = typeof m === 'string' ? m.replace(/\s+/g, ' ').trim().slice(0, 200) : ''; } catch (e) { said = ''; }
+        throw new PmsError('Guesty answered ' + res.status, { kind: res.status === 401 ? 'pair' : res.status === 403 ? 'refused' : res.status === 404 ? 'missing' : res.status === 429 ? 'busy' : 'error', path, status: res.status, said });
+      }
+    }
+    return { get, send, pages, cursor, spent: () => ({ requests: lane.made, limited: lane.limited }) };
   }
 
   // Who the pair belongs to: the account's id and name.
@@ -393,6 +414,90 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   }
   const shaped = (path, query, more) => ({ pull: all(path, query, more) });
 
+  /* ---------- both ways (Shervin, 9 December): what Mench changes at Guesty, and what Guesty tells Mench ---------- */
+  // What may be changed at Guesty from Mench. For a listing: the fields his own sheet has changed there for years (title,
+  // summary, check-in and check-out time, occupancy, size, cleaning fee, deposit, shortest and longest stay) and the rest
+  // of its public description, which Guesty's API lists. [where it sits in Guesty's listing, what it is, whether it must hold something]
+  const LISTING_WRITES = { Title: ['title', 'words', true], Nickname: ['nickname', 'words', true], Summary: ['publicDescription.summary', 'words'], Space: ['publicDescription.space', 'words'], GuestAccess: ['publicDescription.access', 'words'],
+    Neighborhood: ['publicDescription.neighborhood', 'words'], Transit: ['publicDescription.transit', 'words'], ListingNotes: ['publicDescription.notes', 'words'], HouseRules: ['publicDescription.houseRules', 'words'], GuestInteraction: ['publicDescription.interactionWithGuests', 'words'],
+    CheckInTime: ['defaultCheckInTime', 'time', true], CheckOutTime: ['defaultCheckOutTime', 'time', true], Accommodates: ['accommodates', 'whole', true], Area: ['areaSquareFeet', 'number', true],
+    CleaningFee: ['prices.cleaningFee', 'number', true], SecurityDeposit: ['prices.securityDepositFee', 'number', true], MinNights: ['terms.minNights', 'whole', true], MaxNights: ['terms.maxNights', 'whole', true] };
+  const put = (o, path, v) => { const ks = path.split('.'); let at = o; for (const k of ks.slice(0, -1)) at = at[k] = at[k] || {}; at[ks[ks.length - 1]] = v; };
+  const oneListing = async (c, ctx, id) => {                   // one listing, with what a whole import reads of it: the same fields, and its custom fields when they are brought in
+    const l = await c.get('/listings/' + encodeURIComponent(id), { fields: LISTING_FIELDS });
+    if (!l || !l._id) return null;
+    if (ctx && ctx.custom) try { l.customFieldValues = arr(await c.get('/properties-api/custom-fields/' + encodeURIComponent(l._id))); } catch (e) { if (!(e instanceof PmsError) || e.kind === 'pair' || e.kind === 'busy') throw e; }
+    return l;
+  };
+  const writes = { Listings: {
+    fields: Object.entries(LISTING_WRITES).map(([key, [, is, must]]) => ({ key, is, must: !!must })),
+    // set: { a field's key → its new value, as text }; an empty description is taken back. What Guesty holds afterwards is read again (`read`), never assumed
+    send: async (c, id, set) => {
+      const body = {};
+      for (const [key, v] of Object.entries(set)) { const w = LISTING_WRITES[key]; if (w) put(body, w[0], w[1] === 'words' || w[1] === 'time' ? String(v) : N(v)); }
+      if (Object.keys(body).length) await c.send('PUT', '/listings/' + encodeURIComponent(id), body);
+    },
+    read: oneListing } };
+  // One record read on its own, as the list a whole import reads would give it (so it is written the same): asked after a
+  // call from Guesty says it changed. `hint` is what the call itself said. Null when Guesty does not give it this way.
+  const one = {
+    Listings: oneListing,
+    // the list with each booking's money takes no id: it is narrowed by the booking's code, or started at the moment the booking was made
+    Reservations: async (c, ctx, id, hint = {}) => {
+      for (const query of [hint.code ? { 'filter[confirmationCode]': hint.code } : null, hint.createdAt ? { sort: 'createdAt', 'filter[createdAt][gte]': hint.createdAt } : null].filter(Boolean)) {
+        const r = await c.get('/reservations-reports/reservations/search', { ...query, limit: 100 }), row = arr(r && r.results).find(x => x && String(first(x.reservationId, x._id, x.id)) === String(id));
+        if (row) return row;
+      }
+      return null;
+    },
+    Guests: async (c, ctx, id) => { const g = await c.get('/guests-crud/' + encodeURIComponent(id), { columns: GUEST_COLUMNS }); return g && first(g._id, g.id) ? g : null; },
+    // the inbox list, narrowed to the booking or the guest the call named: the row a whole import reads, then its messages
+    Conversations: async (c, ctx, id, hint = {}) => {
+      const by = hint.reservation ? ['reservation._id', hint.reservation] : hint.guest ? ['guest._id', hint.guest] : null;
+      if (!by) return null;
+      const r = await c.get('/communication/conversations', { filters: JSON.stringify([{ field: by[0], operator: '$eq', value: by[1] }]), limit: 100 }), rows = arr(r && r.data && r.data.conversations), cv = id ? rows.find(x => x && String(x._id) === String(id)) : rows[0];
+      if (!cv || !cv._id) return null;
+      try { cv.posts = await messagesOf(c, cv._id); } catch (e) { if (!(e instanceof PmsError) || e.kind !== 'missing') throw e; cv.posts = []; }
+      return cv;
+    },
+    PMSTasks: async (c, ctx, id) => { const t = await c.get('/tasks-open-api/tasks/' + encodeURIComponent(id), { columns: TASK_COLUMNS }), x = t && t.data && !t._id && !t.id ? t.data : t; return x && first(x._id, x.id) ? x : null; }
+  };
+  // Guesty's calls (webhooks). Subscribed through its API for one address, signed with a key of that address's own
+  // (Guesty sends them through Svix: the id, the time and the body, signed with HMAC-SHA256 under the key after "whsec_").
+  const HOOK_EVENTS = ['reservation.created.v2', 'reservation.updated.v2', 'reservation.messageReceived', 'reservation.messageSent', 'guest.created', 'guest.updated', 'listing.new', 'listing.updated', 'task.created', 'task.updated', 'guest-folio.created', 'guest-folio.updated'];
+  const hooks = {
+    events: HOOK_EVENTS,
+    // subscribe an address: a subscription it already has is kept and given these events. Gives its id and the key its calls are signed with
+    on: async (c, url) => {
+      const had = arr(await c.get('/webhooks')).find(w => w && w.url === url);
+      const got = had ? await c.send('PUT', '/webhooks/' + encodeURIComponent(first(had._id, had.id)), { url, events: HOOK_EVENTS }) : await c.send('POST', '/webhooks', { url, events: HOOK_EVENTS });
+      const id = first(got && got._id, got && got.id, had && had._id, had && had.id), k = await c.get('/webhooks-v2/secret', { url });
+      const secret = text(typeof k === 'string' ? k : first(k && k.secret, k && k.key, k && k.signingSecret, k && k.data && k.data.secret, k && k.data && k.data.key));
+      if (!id || !secret) throw new PmsError('Guesty did not give the key its calls are signed with', { kind: 'error' });
+      return { id: String(id), secret };
+    },
+    off: async (c, id) => { try { await c.send('DELETE', '/webhooks/' + encodeURIComponent(id)); } catch (e) { if (!(e instanceof PmsError) || e.kind !== 'missing') throw e; } },
+    // is this call Guesty's: signed under the address's key, and sent within five minutes of now. `id`: what tells one call from the same call sent again
+    signed: (secret, headers, raw) => {
+      const id = String(headers['svix-id'] || ''), stamp = String(headers['svix-timestamp'] || ''), given = String(headers['svix-signature'] || '');
+      if (!id || !/^\d{9,11}$/.test(stamp) || Math.abs(now() / 1000 - N(stamp)) > 300 || !secret) return null;
+      const want = crypto.createHmac('sha256', Buffer.from(String(secret).replace(/^whsec_/, ''), 'base64')).update(id + '.' + stamp + '.' + raw).digest();
+      const ok = given.split(' ').some(part => { const [v, sig] = part.split(','); if (v !== 'v1' || !sig) return false; const got = Buffer.from(sig, 'base64'); return got.length === want.length && crypto.timingSafeEqual(got, want); });
+      return ok ? id : null;
+    },
+    // what a call is about: the records to read again, [{ born, id, hint }]. A call that names nothing readable gives none
+    route: b => {
+      const e = String((b && b.event) || ''), d = (b && b.data && typeof b.data === 'object' ? b.data : {}), rv = (b && b.reservation && typeof b.reservation === 'object' ? b.reservation : {}), out = [];
+      const res = first(d.reservationId, b && b.reservationId, rv._id, rv.id);
+      if (/^reservation\.(created|updated)\.v2$|^reservation\.(new|updated)$|^guest-folio\.|^payments?\.|^reservation\.payments\./.test(e)) { if (res) out.push({ born: 'Reservations', id: String(res), hint: { code: text(first(d.confirmationCode, rv.confirmationCode)), createdAt: text(first(d.createdAt, rv.createdAt)) } }); }
+      else if (/^reservation\.message(Received|Sent)$/.test(e)) { const cv = (b && b.conversation) || {}, id = first(cv._id, cv.id); if (id || res) out.push({ born: 'Conversations', id: id ? String(id) : '', hint: { reservation: res ? String(res) : '', guest: text(first(cv.guestId)) } }); }
+      else if (/^guest\.(created|updated)$/.test(e)) { const id = first(b.guest && b.guest._id, d.guestId, d._id, b.guestId); if (id) out.push({ born: 'Guests', id: String(id) }); }
+      else if (/^listing\.(new|updated)$/.test(e)) { const id = first(b.listing && b.listing._id, d.listingId, d._id, b.listingId); if (id) out.push({ born: 'Listings', id: String(id) }); }
+      else if (/^task\.(created|updated)$/.test(e)) { const id = first(b.task && first(b.task._id, b.task.id), d.taskId, d._id, b.taskId); if (id) out.push({ born: 'PMSTasks', id: String(id) }); }
+      return out;
+    }
+  };
+
   // [the kind, as the user that stands for it was born on the ledger; how it is counted, read whole, and shaped]. In the order a preview reads them.
   const kinds = [
     { born: 'PMSAccount', read: async (c, ctx) => ({ total: 1, exact: true, sample: [ctx.account.raw] }), pull: async function* (c, ctx) { yield [ctx.account.raw]; }, shape: accountOf },
@@ -448,7 +553,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     { born: 'SavedReplies', read: counted('/saved-replies', {}), ...shaped('/saved-replies', {}), shape: savedReply }
   ];
 
-  return { born: 'Guesty', who: 'Guesty', asks, looksRight, issue, open, account, kinds, where: 'In Guesty: Integrations, then OAuth Applications. Make a new application for Mench and copy its client ID and client secret. The secret is shown once.' };
+  return { born: 'Guesty', who: 'Guesty', asks, looksRight, issue, open, account, kinds, writes, one, hooks, where: 'In Guesty: Integrations, then OAuth Applications. Make a new application for Mench and copy its client ID and client secret. The secret is shown once.' };
 };
 module.exports.PmsError = PmsError;
 module.exports.parse = parse;

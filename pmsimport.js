@@ -606,6 +606,27 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     const [r] = await q(`SELECT l.user_in FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = $3 AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id LIMIT 1`, [N(objId), kinds.map(([, id]) => id), INCLUDE]);
     return r ? (kinds.find(([, id]) => id === N(r.user_in)) || [null])[0] : null;
   }
+  // The connections that keep this user as that kind (each wrote the link that places it under the kind), and the id the PMS
+  // gave it through one of them, opened from that link.
+  async function keepers(objId, born) {
+    const at = await ids(), kindId = at.kind.get(born);
+    return kindId ? (await q(`SELECT DISTINCT l.creator FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND l.num IS NOT NULL AND ${LIVE('l')}`, [kindId, N(objId), INCLUDE])).map(r => N(r.creator)) : [];
+  }
+  async function pmsIdOf(connId, born, objId) {
+    const at = await ids(), kindId = at.kind.get(born);
+    const [r] = kindId ? await q(`SELECT l.value FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.creator = $3 AND l.type = $4 AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id DESC LIMIT 1`, [kindId, N(objId), N(connId), INCLUDE]) : [];
+    if (!r) return '';
+    try { return String(seal.open(await keyOf(q, N(connId)), kindId, N(objId), r.value) || '').split('\n')[0]; } catch (e) { return ''; }
+  }
+  // What a connection holds on a user under these fields, opened: { field id → text }. The newest of each.
+  async function valuesOf(connId, objId, fieldIds) {
+    const out = new Map();
+    for (const l of fieldIds.length ? await q(`SELECT l.user_in, l.value FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.creator = $3 AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id DESC`, [N(objId), fieldIds.map(N), N(connId), INCLUDE]) : []) {
+      if (out.has(N(l.user_in)) || !seal.isSealed(l.value)) continue;
+      try { out.set(N(l.user_in), String(seal.open(await keyOf(q, N(connId)), N(l.user_in), N(objId), l.value) || '')); } catch (e) { /* stays unread */ }
+    }
+    return out;
+  }
   // And the sealed values these links hold on it, opened with the key of the connection that wrote each, for the
   // connections given (the ones the reader may read). links: [{ id, field, creator, value }]. Gives { link id → { value, by } }.
   // A link someone else wrote is never opened here, whatever it is on: a connection's own credentials are its member's links.
@@ -949,7 +970,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     return option;
   }
 
-  return { ids, open, kind, known, has, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, Stop };
+  return { ids, open, kind, known, has, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, Stop };
 };
 module.exports.weigh = weigh;
 module.exports.say = say;
