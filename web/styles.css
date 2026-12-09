@@ -2439,3 +2439,27 @@ pre.apc { margin: 8px 0 0; padding: 12px 14px; background: var(--soft); border-r
    The names keep only a thin edge so they stay readable; the icons keep their shadow. */
 body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.lit .rail .me div { text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
 body.ink-dark .nav a > span:last-child, body.ink-dark .rail .brand > span:not(.av), body.ink-dark .rail .me div { text-shadow: 0 1px 2px rgba(255, 255, 255, .8); }
+
+/* Tasks (Shervin, 9 December): a box at the top that keeps the tasks holding what is typed; groups that open and close at
+   their heading; and a tighter second line, meant to stay on one line: two faces, then status, date and workspace. */
+.tfind { position: relative; margin: 10px 16px 4px; }
+.tfind > svg, .tfind > i { position: absolute; left: 12px; top: 50%; width: 14px; height: 14px; margin-top: -7px; font-size: 14px; color: var(--muted); pointer-events: none; }
+.tfind .field { width: 100%; padding: 8px 12px 8px 34px; border-radius: 999px; font-size: 14.5px; }
+.tgroup h2 { padding: 0; }
+.tgroup h2 button { display: flex; align-items: center; gap: 6px; width: 100%; padding: 14px 16px 6px; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.tgroup h2 button svg, .tgroup h2 button i { width: 11px; height: 11px; font-size: 11px; color: var(--muted); transition: transform .12s; }
+.tgroup.shut h2 button svg, .tgroup.shut h2 button i { transform: rotate(-90deg); }
+.tgroup.shut h2 button { padding-bottom: 12px; }
+.tgroup[hidden], .tlist[hidden], .tlist > li[hidden] { display: none; }
+.tmain .trow > .tinfo { flex-wrap: nowrap; gap: 4px 6px; font-size: 12.5px; overflow: hidden; }
+.tmain .trow > .tinfo > span { gap: 3px; }
+.tmain .trow > .tinfo > span.tp { width: var(--tcol-p, 62px); }
+.tmain .trow > .tinfo > span.ts { width: var(--tcol-s, 88px); }
+.tmain .trow > .tinfo > span.td { width: var(--tcol-d, 74px); }
+.tmain .trow > .tinfo > span.tw { flex: 0 1 auto; min-width: 0; }
+.tmain .trow > .tinfo .tcell { max-width: 150px; padding: 1px 4px; margin-left: -4px; gap: 3px; }
+.tmain .trow > .tinfo .tstate { padding: 2px 7px 2px 5px; font-size: 11.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tmain .trow > .tinfo .tppl .av.s { width: 22px; height: 22px; font-size: 9px; }
+.tmain .trow > .tinfo .tppl i { margin-left: 2px; font-size: 11px; }
+.trow { min-height: 46px; padding-block: 4px; }
+@container (max-width: 420px) { .tmain .trow > .tinfo { gap: 4px 5px; --tcol-p: 58px; --tcol-s: 84px; --tcol-d: 70px; } }

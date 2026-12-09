@@ -407,8 +407,8 @@
   setInterval(() => { if (document.hidden) return; for (const el of document.querySelectorAll('[data-tclock][data-since]:not([data-since=""])')) { const b = el.querySelector('b'); if (b) b.textContent = clockOf(spentNow(Number(el.dataset.base) || 0, el.dataset.since.split(','))); } }, 1000);
   const stateBtn = (t, tag) => '<button type="button" class="tstate s-' + t.state.toLowerCase() + (t.tracked && t.tracked.mine ? ' on' : '') + '" data-tstate="' + esc(tag) + '" data-now="' + esc(t.state) + '"' + (t.tracked && t.tracked.mine ? ' data-mine="1"' : '') + ' aria-haspopup="menu" aria-expanded="false"'
     + ' aria-label="' + esc(W('TaskStatus') + ': ' + W(t.state)) + '"' + (t.on ? '' : ' disabled title="Only the people on this task change it"') + '>' + (t.tracked && t.tracked.mine ? '<i class="tdot"></i>' : stateIcon(t.state)) + '<span>' + esc(W(t.state)) + '</span></button>';
-  const peopleOf = list => '<span class="tppl">' + list.slice(0, 3).map(u => '<span class="tper" title="' + esc((u.name || u.handle) + ' @' + u.handle) + '">' + avatar(u, 's') + '</span>').join('')
-    + (list.length > 3 ? '<i>+' + (list.length - 3) + '</i>' : '') + '</span>';
+  const peopleOf = list => '<span class="tppl">' + list.slice(0, 2).map(u => '<span class="tper" title="' + esc((u.name || u.handle) + ' @' + u.handle) + '">' + avatar(u, 's') + '</span>').join('')
+    + (list.length > 2 ? '<i>+' + (list.length - 2) + '</i>' : '') + '</span>';      // two faces, then how many more (Shervin, 9 December)
   // a workspace under its own picture: an emoji or a photo once its maker gave it one, the folder until then
   const wsIcon = w => { const c = String((w && w.cover) || '').trim();
     return /^(https:\/\/|\/)\S+$/.test(c) ? '<img class="wsi" src="' + esc(c) + '" alt="" loading="lazy">'
@@ -438,6 +438,18 @@
     return t.edit ? '<button type="button" class="' + cls + '" data-tfield="' + what + '" data-task="' + esc(t.hashtag) + '" aria-haspopup="dialog" aria-expanded="false" aria-label="' + esc(Tx('SayChange1r2d', "{}: change", (T_FIELD[what]()))) + '" title="' + esc(T_FIELD[what]()) + '">' + (inner || blank) + '</button>'
       : '<span class="' + cls + '">' + inner + '</span>';
   }
+  let taskFind = ''; const taskShut = new Set();
+  const taskFits = html => { const q = taskFind.trim().toLowerCase(); return !q || q.split(/\s+/).every(w => html.replace(/<[^>]*>/g, ' ').toLowerCase().includes(w)); };
+  document.addEventListener('input', e => {
+    if (e.target.id !== 'tfind') return;
+    taskFind = e.target.value; const q = taskFind.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    document.querySelectorAll('.tgroup').forEach(g => { let n = 0; g.querySelectorAll('.tlist > li').forEach(li => { const ok = q.every(w => li.textContent.toLowerCase().includes(w)); li.hidden = !ok; if (ok) n++; }); g.hidden = !n; const c = g.querySelector('h2 span'); if (c) c.textContent = n; });
+  });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-tgroup]'); if (!b) return;
+    const key = b.dataset.tgroup, shut = !taskShut.has(key); if (shut) taskShut.add(key); else taskShut.delete(key);
+    const g = b.closest('.tgroup'); g.classList.toggle('shut', shut); g.querySelector('.tlist').hidden = shut; b.setAttribute('aria-expanded', String(!shut));
+  });
   function taskRow(t) {
     const done = taskClosed(t), late = !done && taskGroup(t) === 'past';      // Finished and Cancelled are both done: checked
     return '<li class="trow' + (t.state === 'Finished' ? ' fin' : t.state === 'Cancelled' ? ' off' : '') + '" data-task="' + esc(t.hashtag) + '">'
@@ -500,7 +512,14 @@
     const mine = r.tasks.find(t => t.tracked && t.tracked.mine);
     const now = mine ? '<div class="tnow" role="status"><i class="tdot"></i><span>' + Hx('SayYourClockIsRunningOn', "Your clock is running on") + ' <a href="' + esc(taskHref(mine.hashtag)) + '" data-topen="' + esc(mine.hashtag) + '">' + esc(mine.title || '#' + mine.hashtag) + '</a></span>'
       + '<span class="ttime live mine" data-tclock data-base="0" data-since="' + esc(mine.tracked.mine) + '"><b>' + clockOf(spentNow(0, [mine.tracked.mine])) + '</b></span>' + stateBtn(mine, mine.hashtag) + '</div>' : '';
-    const section = (key, label, list) => list.length ? '<section class="tgroup g-' + key + '" aria-labelledby="tg-' + key + '"><h2 id="tg-' + key + '">' + esc(label) + ' <span>' + list.length + '</span></h2><ul class="tlist">' + list.map(taskRow).join('') + '</ul></section>' : '';
+    // Each group opens and closes at its heading, and stays as it was left while the page is open; the box at the top
+    // keeps only the tasks whose row holds what is typed (Shervin, 9 December).
+    const section = (key, label, list) => {
+      const rows = list.map(taskRow).filter(taskFits); if (!rows.length) return '';
+      const shut = taskShut.has(key);
+      return '<section class="tgroup g-' + key + (shut ? ' shut' : '') + '" aria-labelledby="tg-' + key + '"><h2 id="tg-' + key + '"><button type="button" data-tgroup="' + key + '" aria-expanded="' + !shut + '">' + icon('chevron-down') + '<b>' + esc(label) + '</b> <span>' + rows.length + '</span></button></h2><ul class="tlist"' + (shut ? ' hidden' : '') + '>' + rows.join('') + '</ul></section>';
+    };
+    const finder = '<div class="tfind">' + icon('search') + '<input type="search" id="tfind" class="field" placeholder="' + Hx('SaySearchTheseTasks', "Search these tasks") + '" aria-label="' + Hx('SaySearchTheseTasks', "Search these tasks") + '" value="' + esc(taskFind) + '" autocomplete="off"></div>';
     const latest = (a, b) => String(b.stateAt || '').localeCompare(String(a.stateAt || ''));
     const groups = shelf ? section('arc', W('ArchivedTasks') || Tx('SayArchived', "Archived"), shown.slice().sort(latest)) : closed ? section('back', Tx('SayTakenBack', "Taken back"), shown.filter(t => !taskClosed(t)).sort(latest)) + section('fin', W('Finished'), shown.filter(t => t.state === 'Finished').sort(latest)) + section('can', W('Cancelled'), shown.filter(t => t.state === 'Cancelled').sort(latest))
       : T_GROUPS.map(([key, label]) => section(key, label, shown.filter(t => taskGroup(t) === key).sort(byDue))).join('');
@@ -508,7 +527,7 @@
     const none = shelf ? empty(Tx('SayNothingArchived', "Nothing archived"), Tx('SayATaskOrAWorkspacePutAwayShowsHereAndCanBeBro75zt', "A task or a workspace put away shows here, and can be brought back.")) : closed ? empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayATaskShowsHereOnceItIsOrTheLatestFirst8ggo', "A task shows here once it is {} or {}, the latest first.", (W('Finished').toLowerCase()), (W('Cancelled').toLowerCase())))
       : all.length ? empty(Tx('SayNothingLeftToDo', "Nothing left to do"), Tx('SayEveryTaskHereIsOrTheyAreUnder40m6', "Every task here is {} or {}. They are under {}.", (W('Finished').toLowerCase()), (W('Cancelled').toLowerCase()), W('CompletedTasks')))
       : empty(cur ? Tx('SayNoTasksInYet9ood', "No tasks in {} yet", cur.name) : Tx('SayNoTasksYet', "No tasks yet"), Tx('SayWriteOneAboveATaskIsAPostThatReferencesItIsL2cvs', "Write one above. A task is a post that references @{}: it is listed here when you wrote it, when it names you, or when it is in one of your {}s.", H('todo'), name.toLowerCase()));
-    return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length ? columns + groups : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest tasks are shown.") + '</p>' : '') + '</div></div>';
+    return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + (shown.length ? finder : '') + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length ? columns + (groups || '<p class="hint pad">' + Hx('SayNoTaskHereHoldsThat2vip', "No task here holds that.") + '</p>') : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest tasks are shown.") + '</p>' : '') + '</div></div>';
   }
   async function tasksView() {
     if (!ME) return signInFirst();
