@@ -1606,8 +1606,17 @@
     if (!d) {
       d = document.createElement('dialog'); d.id = 'dlg'; d.className = 'dlg'; document.body.appendChild(d);
       d.addEventListener('close', () => { d.innerHTML = ''; });
-      d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+      // A window with something to fill in (a new user, the user editor) is closed by its own buttons, not by a press
+      // beside it, and asks first when something in it was changed (Shervin, 9 December). A window that only shows closes as before.
+      const fills = () => !!d.querySelector('input:not([type=hidden]):not([type=checkbox][data-close]), textarea, select');
+      const leave = async () => { if (d.dataset.dirty === '1' && !(await sure(Tx('SayCloseWithoutSaving2yf9', "Close without saving?"), Tx('SayClose', "Close"), Tx('SayWhatYouChangedHereIsNotSaved0t2n', "What you changed here is not saved.")))) return; d.dataset.dirty = ''; d.close(); };
+      d.addEventListener('input', e => { if (e.isTrusted) d.dataset.dirty = '1'; });
+      d.addEventListener('change', e => { if (e.isTrusted) d.dataset.dirty = '1'; });
+      d.addEventListener('submit', () => { d.dataset.dirty = ''; }, true);
+      d.addEventListener('cancel', e => { if (fills()) { e.preventDefault(); leave(); } });
+      d.addEventListener('click', e => { if (e.target.closest('[data-close]')) { e.preventDefault(); return fills() ? leave() : d.close(); } if (e.target === d && !fills()) d.close(); });
     }
+    d.dataset.dirty = '';
     d.innerHTML = '<form novalidate ' + Object.entries(data || {}).map(([k, v]) => 'data-' + k + '="' + esc(v) + '"').join(' ') + '><h2>' + cover + '<span>' + esc(title) + '</span></h2>' + body + '</form>';
     if (!d.open) d.showModal();
     const first = d.querySelector('[autofocus], input:not([type=hidden]):not([readonly]):not([disabled]), textarea, button[type=submit]');
@@ -3589,9 +3598,17 @@
     if (!d) {
       d = document.createElement('dialog'); d.id = 'wr'; d.className = 'dlg wr'; document.body.appendChild(d);
       d.addEventListener('close', () => { d.innerHTML = ''; });
-      d.addEventListener('mousedown', e => { d.dataset.down = e.target === d ? '1' : ''; });
-      d.addEventListener('click', e => { if ((e.target === d && d.dataset.down === '1') || e.target.closest('[data-close]')) d.close(); });      // a press beside the window closes it; what was typed is kept
+      // closed by its X (or Escape), never by a press beside it; with words not yet published or saved, it asks first (Shervin, 9 December)
+      const leave = async () => {
+        const ta = $('ta'), now = ta ? ta.value : '', changed = draft.edit ? now !== (d.dataset.was || '') : !!now.trim() || !!draft.poll;
+        if (changed && !(await sure(draft.edit ? Tx('SayCloseWithoutSaving2yf9', "Close without saving?") : Tx('SayCloseWithoutPublishing1yzy', "Close without publishing?"), Tx('SayClose', "Close"), draft.edit ? Tx('SayWhatYouChangedHereIsNotSaved0t2n', "What you changed here is not saved.") : Tx('SayWhatYouWroteHereIsLostToKeepItSaveItAsADraft4dpg', "What you wrote here is lost. To keep it, save it as a draft first.")))) return;
+        if (changed) draft = BLANK();
+        d.close();
+      };
+      d.addEventListener('cancel', e => { e.preventDefault(); leave(); });
+      d.addEventListener('click', e => { if (e.target.closest('[data-close]')) leave(); });
     }
+    d.dataset.was = draft.text || '';
     const title = draft.edit ? W('IdeaEditor') + ' #' + draft.tag : draft.reply ? W('PublicReply') : W('NewIdea');
     d.setAttribute('aria-label', title);
     d.innerHTML = '<div class="wrhead"><h2>' + (draft.reply ? icon('comment') : pic(draft.edit ? 'IdeaEditor' : 'NewIdea', 'feather')) + '<span>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>' + composeForm();
