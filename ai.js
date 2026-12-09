@@ -34,13 +34,22 @@ const SECONDS = { least: 2, most: 15, usual: 6 };          // the length of a vi
 const base = (env, or) => String(process.env[env] || or).replace(/\/+$/, '');       // the address of each service; a test points these at a stand-in
 const pick = (ids, order) => { for (const re of order) { const hit = ids.find(id => re.test(id)); if (hit) return hit; } return ids[0] || ''; };
 
+// A question that only reads (a key's list of models, how far a video has come) is asked once more when the line fails
+// before anything comes back: a connection the service closed while it stood idle fails on its next use, at once, and
+// that says nothing about the key (Shervin's Grok key, 9 December: a list that did not arrive was read as "no model
+// that makes pictures", two minutes after the same key had made a video). Nothing that writes is ever sent twice, and
+// a service that took too long is not asked again.
 async function call(url, { method = 'GET', headers = {}, body, ms = 15000 } = {}) {
-  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), ms);
-  try {
-    const res = await fetch(url, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined, signal: stop.signal });
-    let data = null; try { data = await res.json(); } catch (e) { /* not JSON: the status says enough */ }
-    return { status: res.status, data };
-  } catch (e) { return { status: 0, data: null }; } finally { clearTimeout(timer); }
+  for (let turn = 0; ; turn++) {
+    const stop = new AbortController(); let late = false;
+    const timer = setTimeout(() => { late = true; stop.abort(); }, ms);
+    try {
+      const res = await fetch(url, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined, signal: stop.signal });
+      let data = null; try { data = await res.json(); } catch (e) { /* not JSON: the status says enough */ }
+      return { status: res.status, data };
+    } catch (e) { if (method !== 'GET' || body || late || turn >= 1) return { status: 0, data: null }; }
+    finally { clearTimeout(timer); }
+  }
 }
 // Whether a key's list of models offers one: by its name, or as a dated or numbered release of it ("claude-opus-5-5-20261001",
 // "gemini-4-carbon-001", "-latest"), which the service takes by the plain name too. A longer name is another model:
@@ -51,6 +60,7 @@ const used = (input, output) => { const i = Math.round(N(input)), o = Math.round
 // what went wrong, in words a member can act on; nothing the service said is repeated, since it may quote the key
 const why = (status, who) => status === 401 || status === 403 ? who + ' did not accept that key. Check that it is copied whole and still active'
   : status === 429 ? who + ' says this key is over its limit or has no credit'
+  : status === 402 ? who + ' asks for payment before it does this: the account behind this key has no credit for it. Add credit where the key was made'
   : status === 404 ? who + ' does not offer that model to this key'
   : status === 413 ? who + ' found the post and its files too large to read at once'
   : status === 0 ? who + ' could not be reached, or took too long to answer. Try again in a moment' : who + ' answered with an error (' + status + '). Try again in a moment';
@@ -69,11 +79,13 @@ const b64url = p => 'data:' + p.type + ';base64,' + p.b64;
 const drawMemo = new Map(), ring = key => require('crypto').createHash('sha256').update(String(key)).digest('hex').slice(0, 24);
 // The model is the first on the app's list on the ledger (@GrokImageModels, @GeminiAIVideoModels...) that the key can
 // use; when the key offers none of those, the best its own list has; when even that finds none, the first on the
-// ledger's list, for the service to accept or refuse.
+// ledger's list, for the service to accept or refuse. A key's list that did not arrive says nothing about the key:
+// the ledger's first model is tried then too, and the service says itself what is wrong if something is. That choice
+// is not remembered, so the list is asked for again the next time.
 async function drawModel(who, key, list, order, ledger = []) {
   const k = who + ':' + ring(key) + ':' + ledger.join(','), had = drawMemo.get(k);
   if (had && Date.now() - had.at < 600000) return had.model;
-  const ids = await list(), model = ids ? (ledger.find(m => has(ids, m)) || order.map(re => ids.find(id => re.test(id))).find(Boolean) || ledger[0] || '') : '';
+  const ids = await list(), model = ids ? (ledger.find(m => has(ids, m)) || order.map(re => ids.find(id => re.test(id))).find(Boolean) || ledger[0] || '') : ledger[0] || '';
   if (drawMemo.size > 2000) drawMemo.clear();
   if (ids) drawMemo.set(k, { at: Date.now(), model });
   return model;
@@ -1010,3 +1022,6 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
 
   return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, wake, planOf, SERVICES };
 };
+module.exports.call = call;
+module.exports.drawModel = drawModel;
+module.exports.why = why;
