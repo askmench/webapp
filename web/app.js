@@ -1096,6 +1096,32 @@
   }
 
   const dueLine = () => new RegExp('^@(' + H('DueDate') + '|' + H('StartAfter') + ')(\\s|$)', 'i');      // the two dates of a task: its window shows them as fields
+  // What each limiting mark asks of a reader, in words, for the reference it stands before. A post's author always reads it.
+  function limitSay(mark, ref) {
+    const you = !!ME && ref.toLowerCase() === '@' + ME.handle.toLowerCase(), who = you ? 'you (' + ref + ')' : ref;
+    const say = { ';@': 'Locked to ' + who + ': only ' + (you ? 'you' : ref) + ', and anyone placed under ' + (you ? 'you' : ref) + ', can read this post, with its author.',
+      ':@': 'Locked: only people placed under every user this post names with :@, ' + ref + ' among them, can read it, with its author.',
+      ',@': 'Locked against ' + who + ': nobody placed under ' + ref + ' can read this post.',
+      '.@': 'Locked: nobody placed under all the users this post names with .@, ' + ref + ' among them, can read it.',
+      ';#': 'Locked to readers of ' + ref + ': only people who have viewed ' + ref + ', or another post named with ;#, can read this post, with its author.',
+      ':#': 'Locked: only people who have viewed every post named with :#, ' + ref + ' among them, can read this post, with its author.',
+      ',#': 'Locked against readers of ' + ref + ': nobody who has viewed ' + ref + ' can read this post.',
+      '.#': 'Locked: nobody who has viewed all the posts named with .#, ' + ref + ' among them, can read this post.' };
+    return say[mark] || '';
+  }
+  // A lock beside a restriction: hovering says what it asks, and a press (on a phone) shows it in a bubble beside it
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-rlock]'), old = document.querySelector('.rlockbub');
+    if (old && (!b || old.dataset.for === b.dataset.rlock)) { old.remove(); if (b) { e.preventDefault(); e.stopPropagation(); } return; }
+    if (old) old.remove();
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const bub = document.createElement('div'); bub.className = 'rlockbub'; bub.setAttribute('role', 'status'); bub.dataset.for = b.dataset.rlock; bub.textContent = b.dataset.rlock;
+    document.body.appendChild(bub);
+    const r = b.getBoundingClientRect(), w = bub.offsetWidth;
+    bub.style.left = Math.max(8, Math.min(r.left - 12, innerWidth - w - 8)) + 'px'; bub.style.top = (r.bottom + 6) + 'px';
+  }, true);
+  window.addEventListener('scroll', () => { const o = document.querySelector('.rlockbub'); if (o) o.remove(); }, { passive: true });
   function rich(text, known, files, minimal, drop) {              // known: the references the ledger resolved; without it every name is linked. files: the post's photos and videos
     const real = known ? new Set(known) : null, byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [];
     let group = [];
@@ -1113,7 +1139,9 @@
       out.push('<p>' + esc(line).replace(/(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9][A-Za-z0-9._]{0,80})/g, (all, lead, prefix, sign, typed) => {
         const name = typed.replace(/[._]+$/, ''), tail = typed.slice(name.length);     // a full stop after a name belongs to the sentence
         if (real && !real.has(sign + name)) return all;
-        return lead + '<a class="' + (sign === '#' ? 'tag' : 'at') + ' ref" href="/' + (sign === '@' ? '@' : '') + name + '">' + prefix + sign + name + '</a>' + tail;
+        const why = limitSay(prefix + sign, sign + name);       // a reference that limits who reads the post: a lock beside it says how (Shervin, 8 December)
+        return lead + '<a class="' + (sign === '#' ? 'tag' : 'at') + ' ref" href="/' + (sign === '@' ? '@' : '') + name + '">' + prefix + sign + name + '</a>'
+          + (why ? '<button type="button" class="rlock" data-rlock="' + esc(why) + '" aria-label="' + esc(why) + '" title="' + esc(why) + '">' + icon('lock') + '</button>' : '') + tail;
       }).replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (all, lead, url) => lead + '<a href="' + url + '" rel="noopener nofollow" target="_blank">' + url.replace(/^https?:\/\//, '').slice(0, 48) + '</a>') + '</p>');
     }
     flush();
@@ -1148,8 +1176,8 @@
       + (p.via ? '<div class="ctx">' + via(p.via) + '</div>' : '')
       + (p.why ? '<div class="ctx why">' + pic('WhyThisPost', 'circle-question') + '<span>' + esc(p.why) + '</span>' + (p.fewer ? '<button type="button" class="linkish" data-fewer="' + esc(p.hashtag) + '">' + esc(W('ShowFewer')) + '</button>' : '') + '</div>' : '')
       + (p.sealed ? '<div class="val dim">' + icon('lock') + ' Sealed</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the user
-      + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p) + (p.pinned ? ' · Pinned' : '') + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div>'
-      + '<div class="text"><p class="t">' + (p.locked || p.secret ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + (p.closed ? '<p class="dim">Sealed: only its author and the people it names can read it.</p>' : body.html) + '</div>' + mediaOf(p, body.media) + pollOf(p) + quotesOf(p)
+      + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p) + (p.pinned ? ' · Pinned' : '') + (p.limited ? ' · Limited' : '') + '</span></div>'
+      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + (p.closed ? '<p class="dim">Sealed: only its author and the people it names can read it.</p>' : body.html) + '</div>' + mediaOf(p, body.media) + pollOf(p) + quotesOf(p)
       // what it leads on to, by title: an AI's answer shows the ideas it was divided into, each a post of its own
       + (p.leads && p.leads.length ? '<ol class="leads">' + p.leads.map(x => '<li><a class="tag" href="/' + esc(x.hashtag) + '">' + esc(x.title) + '</a></li>').join('') + '</ol>' : '')
       + (bare === true || p.locked ? '' : actsOf(p))
@@ -1161,7 +1189,7 @@
   function homeCard(p) {
     const body = rich(p.text, p.known, p.files, 'home'), walk = !!(p.starts && p.counts && p.counts.next), title = p.title || '#' + p.hashtag;
     return '<article class="post hpost" data-go="/' + esc(p.hashtag) + '"' + (walk ? ' data-start="' + esc(p.hashtag) + '"' : '') + ' tabindex="0" role="link" aria-label="' + esc((walk ? W('start') + ': ' : '') + title) + '">'
-      + '<div class="text"><p class="t">' + (p.locked || p.secret ? icon('lock') + ' ' : '') + esc(title) + '</p>' + (p.closed ? '<p class="dim">Sealed: only its author and the people it names can read it.</p>' : body.html) + '</div>'
+      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(title) + '</p>' + (p.closed ? '<p class="dim">Sealed: only its author and the people it names can read it.</p>' : body.html) + '</div>'
       + mediaOf(p, body.media) + (walk ? '<span class="hgo">' + icon('play') + '<span>' + esc(W('start')) + '</span></span>' : '') + '</article>';
   }
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('article.hpost')) { e.preventDefault(); e.target.click(); } });
@@ -1612,7 +1640,7 @@
       const ch = p.choose, st = p.steps, cs = p.choices;
       const row = '<span class="tn' + (ch ? ' choose' : '') + '"><a href="/' + esc(p.hashtag) + '" data-tree-go>' + (p.closed ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</a>'
         + (ch ? '<span class="tchoose" title="' + esc(ch.kind === 'multi' ? 'The reader takes any or all of what follows' : 'The reader takes one of what follows') + '">' + coverIcon(ch.cover, 'code-branch') + ' ' + esc(ch.name || ch.handle) + '</span>' : '')
-        + '<span class="dim">#' + esc(p.hashtag) + (p.limited && !p.closed ? ' · ' + icon('lock') + ' Limited' : '')
+        + '<span class="dim">#' + esc(p.hashtag) + (p.limited && !p.closed ? ' · Limited' : '')
         + (under.length && st ? ' · ' + span(st[0], st[1]) + (st[1] === 1 ? ' idea' : ' ideas') + (cs && cs[1] ? ', ' + span(cs[0], cs[1]) + (cs[1] === 1 ? ' choice' : ' choices') : '') : '') + '</span></span>';
       const rest = again.map(h => '<li class="again"><a href="/' + esc(h) + '" data-tree-go>' + icon('redo') + ' #' + esc(h) + '</a><span class="dim"> also reached from here</span></li>').join('');
       return '<li>' + (under.length || rest ? '<details open><summary>' + row + '</summary><ul>' + under.map(node).join('') + rest + '</ul></details>' : '<span class="leaf">' + row + '</span>') + '</li>';
@@ -4054,7 +4082,7 @@
       const up = p.above || [], upRow = x => x.locked
         ? '<div class="upc locked"><span class="uav">' + icon('lock') + '</span><div class="dim">#' + esc(x.hashtag) + ' is open to some members only.</div></div>'
         : '<article class="upc" data-go="/' + esc(x.hashtag) + '"><a class="uav" href="/@' + esc(x.author.handle) + '" aria-label="' + esc(x.author.name || x.author.handle) + '">' + avatar(x.author) + '</a><div>'
-          + '<div class="who"><b>' + esc(x.author.name || x.author.handle) + '</b><span>@' + esc(x.author.handle) + ' · ' + ago(x.time) + langOf(x) + (x.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div>'
+          + '<div class="who"><b>' + esc(x.author.name || x.author.handle) + '</b><span>@' + esc(x.author.handle) + ' · ' + ago(x.time) + langOf(x) + (x.limited ? ' · Limited' : '') + '</span></div>'
           + (() => { const b = rich(x.text.length > 600 ? x.text.slice(0, 600) + '…' : x.text, x.known, x.files); return '<div class="text"><p class="t">' + esc(x.title || '#' + x.hashtag) + '</p>' + b.html + '</div>' + mediaOf(x, b.media); })()
           + actsOf(x) + '</div></article>';
       // room enough under a short reply for it to reach the top of the window, as X leaves it
@@ -4069,7 +4097,7 @@
       return head('#' + p.hashtag, true, tools ? '<span class="btns">' + tools + '</span>' : '')
         + (up.length ? '<div class="thread" aria-label="The conversation above this post">' + (p.aboveMore ? '<a class="upmore" href="/' + esc((up[0] || {}).hashtag || '') + '">' + icon('ellipsis') + ' More of the conversation above</a>' : '') + up.map(upRow).join('') + '</div>' : '')
         + (p.previous ? '<div class="prog">' + icon('link') + '<span>Follows <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
-        + '<div class="now' + (up.length ? ' replied' : '') + '" data-view="' + esc(p.hashtag) + '"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p, true) + (p.limited ? ' · ' + icon('lock') + ' Limited' : '') + '</span></div></div>'
+        + '<div class="now' + (up.length ? ' replied' : '') + '" data-view="' + esc(p.hashtag) + '"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p, true) + (p.limited ? ' · Limited' : '') + '</span></div></div>'
         + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + mediaOf(p, body.media) + pollOf(p) + quotesOf(p) + transBar(p)
         + (choice ? '<div class="opts">' + p.nexts.map(x => '<a class="opt" href="/' + esc(x.hashtag) + '" data-focus="' + esc(p.hashtag) + '" data-pick-first="' + esc(x.hashtag) + '">' + esc(x.title || x.hashtag) + '</a>').join('') + '</div>' : '')
         + '<div class="go">' + (views.focusTag ? '<button type="button" class="btn" data-focus="' + esc(p.hashtag) + '">' + esc(p.start || !p.previous ? W('start') : W('NextStep')) + '</button>' : '')

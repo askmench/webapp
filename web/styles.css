@@ -2044,3 +2044,9 @@ button.pmschip { cursor: pointer; }
 .pmsev label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .pmsev select.field { width: auto; min-width: 150px; padding: 4px 8px; font-size: 13px; }
 @media (max-width: 560px) { .pmsev { padding-left: 14px; } }
+
+/* A lock beside each reference that limits who reads a post (Shervin, 8 December) */
+.rlock { display: inline-grid; place-items: center; width: 18px; height: 18px; margin: 0 1px 0 2px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); vertical-align: -3px; cursor: help; }
+.rlock:hover, .rlock:focus-visible { background: var(--hover); color: var(--ink); outline: 0; }
+.rlock .ic, .rlock i { width: 11px; height: 11px; font-size: 11px; }
+.rlockbub { position: fixed; z-index: 80; max-width: 300px; padding: 9px 12px; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: 13.5px; line-height: 1.4; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
