@@ -2127,6 +2127,11 @@ button.pmschip { cursor: pointer; }
 .appqin input { flex: 1; min-width: 0; height: 42px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; outline: 0; }
 .appqbox .appnone { margin: 14px 0 0; }
 .shelf [hidden], .shelf[hidden], h2.sec[hidden], .hint[hidden] { display: none !important; }
+.pmsret code { overflow-wrap: anywhere; user-select: all; }
+.pmsback { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 14px 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.pmsback legend { font-weight: 600; font-size: 14px; padding: 0 4px; }
+.pmsback label { display: inline-flex; align-items: center; gap: 6px; }
+.pmsback small { flex: 1 1 100%; color: var(--muted); font-size: 13px; }
 .pmsco{display:grid;gap:6px;margin:14px 0}
 .pmscolabel{font-weight:600;font-size:14px}
 .pmsco>small{color:var(--muted);font-size:13px}

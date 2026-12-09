@@ -3162,6 +3162,8 @@ const pms = require('./pms')({ pool, q, pub, seal, keys, freeHandle, admins: ADM
   siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s ? { id: Number(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', host: String(s.hosts || '').split(/[^a-z0-9.-]+/).filter(h => h.includes('.'))[0] || '' } : Number(id) === HOME.id ? { id: HOME.id, handle: HOME.handle, name: HOME.name, cover: '', host: 'mench.com' } : null; },
   adapters: [require('./guesty')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined }),
     // a pricing tool: it is read onto the listings a PMS brought in, and makes none of its own (pricelabs.js; Shervin, 9 December)
+    // a mailbox of a company's own Google Workspace: read as threads, a post an email (gmail.js; Shervin, 9 December)
+    require('./gmail')({ base: standIn('PMS_BASE_GMAIL'), tokenUrl: standIn('PMS_TOKEN_GMAIL'), authUrl: standIn('PMS_AUTH_GMAIL') }),
     require('./pricelabs')({ base: standIn('PMS_BASE_PRICELABS'), gap: standIn('PMS_GAP_PRICELABS') === undefined ? undefined : Number(standIn('PMS_GAP_PRICELABS')) })] });
 // The inbox (Shervin, 9 December): every conversation a connection brought in, read in Messages, pending until a person says it is done.
 const inbox = require('./inbox')({ q, pool, pub, seal, keys, engine: pms.engine, pms, log: m => console.log(m), moved: () => { beat.at = 0; } });
@@ -3881,6 +3883,9 @@ async function apiNames() {
   return k => apiNamed.map.get(k) || { handle: k, name: k, cover: '', about: '', on: false };
 }
 const whereOf = req => { const host = String(req.headers.host || '').toLowerCase().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || 'mench.com'; return (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host; };      // the address this site was asked at, as About works it out
+// The address a member's browser is at: where an app's maker sends them back to after a sign-in there. Behind a site of
+// its own in front of the server it is that site's host, as siteFor reads it, so the member comes back signed in.
+const cameAt = req => { const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase().split(',')[0].trim().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || 'mench.com'; return (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host; };
 // What the documentation is made from: the names, the marks the ledger knows, its numbers, and the AI apps by name.
 async function apiDocs(req, site) {
   const [named, typed, ledger, page] = [await apiNames(), await pub.types(q), (await inner(req, null, 'GET', '/ledger.json')).data || {}, await pathOf('API')];
@@ -4238,9 +4243,11 @@ http.createServer(async (req, res) => {
           try { return json(res, 200, await inbox.mark(site, me, body)); }
           catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); console.error('[inbox] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") }); }
         }
-        if (url === '/api/pms/connect' || url === '/api/pms/preview' || url === '/api/pms/remove' || url === '/api/pms/import' || url === '/api/pms/stop' || url === '/api/pms/update' || url === '/api/pms/schedule' || url === '/api/pms/company' || url === '/api/pms/settings' || url === '/api/pms/live') {      // a member's connection to a PMS: its pair tried and sealed, what it holds counted, brought in, the connection removed
+        if (url === '/api/pms/connect' || url === '/api/pms/preview' || url === '/api/pms/remove' || url === '/api/pms/import' || url === '/api/pms/stop' || url === '/api/pms/update' || url === '/api/pms/schedule' || url === '/api/pms/company' || url === '/api/pms/settings' || url === '/api/pms/live' || url === '/api/pms/signin') {      // a member's connection to a PMS: its pair tried and sealed, what it holds counted, brought in, the connection removed
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { return json(res, 200, url === '/api/pms/connect' ? await pms.connect(site, me, body) : url === '/api/pms/preview' ? await pms.preview(site, me, body) : url === '/api/pms/import' ? await pms.importNow(site, me, body)
+          try { return json(res, 200, url === '/api/pms/connect' ? await pms.connect(site, me, { ...body, origin: cameAt(req) })      // (the address an app's maker sends the member back to is this site's own, never one the page names)
+            : url === '/api/pms/signin' ? await pms.signin(site, me, { ...body, origin: cameAt(req) })
+            : url === '/api/pms/preview' ? await pms.preview(site, me, body) : url === '/api/pms/import' ? await pms.importNow(site, me, body)
             : url === '/api/pms/stop' ? await pms.stop(site, me, body) : url === '/api/pms/update' ? await pms.update(site, me, body) : url === '/api/pms/schedule' ? await pms.schedule(site, me, body) : url === '/api/pms/company' ? await pms.setCompany(site, me, body)
             : url === '/api/pms/live' ? await pms.live(site, me, body)      // the PMS calls when something changes there: switched on and off by the connection's member
             : url === '/api/pms/settings' ? await pms.settings(site, me, body)      // a pricing tool's settings for one listing: asked for, shown old beside new, and sent once an administrator confirms
@@ -4433,8 +4440,13 @@ http.createServer(async (req, res) => {
         }
       }
       if (name === 'inbox') return json(res, 200, me ? await inbox.list(site, me, { source: arg('source'), state: arg('state'), before: arg('before') }) : { signin: true });      // the conversations the member's connections brought in, newest first
+      if (name === 'pms' && rest[0] === 'oauth') {                                    // the member is back from signing in at an app's maker (a mailbox at Google): the code is exchanged, and they are sent on to Connectors
+        const back = await pms.oauthBack(site, me, { code: arg('code'), state: arg('state'), error: arg('error') }).catch(e => { console.error('[pms] ' + quiet(e)); return { ok: false, say: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment"), connection: '' }; });
+        res.writeHead(302, { location: (await pathOf('PMSImporter')) + '?signed=' + encodeURIComponent(String(back.connection || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 80)), 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });      // what came of it is said with the list of connections, not in the address
+        return res.end();
+      }
       if (name === 'pms') {                                                           // PMS Importer: the PMSs, a member's own connections, and a preview as far as it has come
-        try { return json(res, 200, rest[0] === 'report' ? await pms.report(site, me, arg('connection')) : rest[0] === 'objects' ? await pms.objects(site, me, arg('connection'), arg('kind'), arg('skip')) : rest[0] === 'companies' ? await pms.companies(site, me, arg('q')) : { ...(await pms.state(site, me)), loops: me ? await loopsNaming(me).catch(() => ({})) : {} }); }
+        try { return json(res, 200, rest[0] === 'report' ? await pms.report(site, me, arg('connection')) : rest[0] === 'objects' ? await pms.objects(site, me, arg('connection'), arg('kind'), arg('skip')) : rest[0] === 'companies' ? await pms.companies(site, me, arg('q')) : { ...(await pms.state(site, me)), where: cameAt(req), loops: me ? await loopsNaming(me).catch(() => ({})) : {} }); }
         catch (e) {
           if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
           if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });

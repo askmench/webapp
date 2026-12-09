@@ -69,7 +69,7 @@ const crypto = require('crypto');
 const N = Number;
 const INCLUDE = 4230, VOID = 44395, USER = 12274, FOLLOW = 3453406;
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
-const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSWebhook'];
+const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSWebhook', 'PMSHowFarBack'];
 const plain = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');      // a name a PMS goes by, brought to its letters: how a pricing tool's word for a PMS meets the ledger's
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const PLAIN = /(id|username|domain|scope)$/;                 // a field born with such a handle is typed in the open (an account's number, a sign-in name, an address); every other one as a password. All are sealed alike
@@ -254,19 +254,23 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     // both ways: whether the PMS calls when something changes, how many calls came since the server started, and what was changed here that the PMS has not taken
     const both = new Map();
     for (const c of mine) {
-      const hk = c.pms && c.pms.adapter && c.pms.adapter.hooks, wr = c.pms && c.pms.adapter && c.pms.adapter.writes;
+      const hk = c.pms && c.pms.adapter && (c.pms.adapter.hooks || c.pms.adapter.poll), wr = c.pms && c.pms.adapter && c.pms.adapter.writes;
       if (!hk && !wr) continue;
-      const ch = wr && at.pmschanges ? await changesOf(at, c.id).catch(() => []) : [], st = hookStat.get(c.id);
-      both.set(c.id, { calls: hk ? { can: true, on: !!(at.pmswebhook && (await q(`SELECT 1 FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [at.pmswebhook, c.id, INCLUDE])).length), count: st ? st.calls : 0, read: st ? st.read : 0, last: st && st.last ? new Date(st.last).toISOString() : null } : undefined,
+      const asks = !!(c.pms.adapter.poll && !c.pms.adapter.hooks);      // a mailbox is asked for what is new, a PMS calls when something changes
+      const ch = wr && at.pmschanges ? await changesOf(at, c.id).catch(() => []) : [], st = asks ? mailStat.get(c.id) : hookStat.get(c.id);
+      both.set(c.id, { calls: hk ? { can: true, ...(asks ? { asks: true } : {}), on: !!(at.pmswebhook && (await q(`SELECT 1 FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [at.pmswebhook, c.id, INCLUDE])).length), count: st ? st.calls : 0, read: st ? st.read : 0, last: st && st.last ? new Date(st.last).toISOString() : null } : undefined,
         changes: wr ? { waiting: ch.filter(x => x.state === 'waiting').length, refused: ch.filter(x => x.state === 'refused').length } : undefined });
     }
-    return { ok: true, ready: true, allowed: may, signedIn: !!me, gated: await gated(at.pmsimporter), site: await siteSaid(site.id, site), shared, schedules: plan.options.map(o => ({ handle: o.handle, name: o.name, cover: o.cover })),
+    const came = me ? cameBack.get(me.id) : null; if (came && now() - came.at >= 30000) cameBack.delete(me.id);      // back from a sign-in at an app's maker: what came of it, for the half minute after
+    return { ok: true, ready: true, allowed: may, signedIn: !!me, ...(came && now() - came.at < 30000 ? { came: { ok: came.ok, say: came.say, connection: came.connection, at: came.at } } : {}), gated: await gated(at.pmsimporter), site: await siteSaid(site.id, site), shared, schedules: plan.options.map(o => ({ handle: o.handle, name: o.name, cover: o.cover })),
       // the groups, each as the ledger names it, with its apps in the ledger's order: the page shows a dropdown for each
       groups: (await groups(at)).map(g => ({ handle: g.handle, name: g.name || g.handle, cover: g.cover || '', about: g.about || '', apps: all.filter(p => p.group === g.handle).map(p => p.handle) })),
       pmss: all.map(p => ({ handle: p.handle, name: p.name, cover: p.cover, about: p.about, group: p.group, connectable: p.asks.length > 0, reads: !!p.adapter, where: p.where,
+        // an app the member signs in to at its maker (a mailbox at Google): the address its maker sends them back to, which its application has to list; and how far back it may be asked to go, in days
+        ...(p.adapter && p.adapter.signin ? { signs: true, returns: '/api/pms/oauth', back: p.adapter.back || undefined } : {}),
         // what can be chosen before a preview: every kind its adapter reads but the account itself, which is always brought in
         kinds: p.adapter ? p.adapter.kinds.filter(k => (M.KINDS[k.born] || {}).as !== 'self').map(k => { const u = offered.find(x => x.born === k.born.toLowerCase()); return u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '' } : null; }).filter(Boolean) : undefined, asks: p.asks.map(a => ({ handle: a.handle, name: a.name, cover: a.cover, about: a.about, secret: a.secret })) })),
-      connections: mine.map(c => ({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: accounts.get(c.id) || '', reads: !!(c.pms && c.pms.adapter), site: sited.get(c.site), here: c.site === site.id, company: called.get(c.company) || null, pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, run: brief(runs.get(c.id)), ...brought.get(c.id), ...(both.get(c.id) || {}) })) };
+      connections: mine.map(c => ({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: accounts.get(c.id) || '', reads: !!(c.pms && c.pms.adapter), signs: !!(c.pms && c.pms.adapter && c.pms.adapter.signin) || undefined, signin: !!(c.pms && c.pms.adapter && c.pms.adapter.signin && !accounts.get(c.id)) || undefined, site: sited.get(c.site), here: c.site === site.id, company: called.get(c.company) || null, pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, run: brief(runs.get(c.id)), ...brought.get(c.id), ...(both.get(c.id) || {}) })) };
   }
 
   /* ---------- the company a connection imports for ---------- */
@@ -351,6 +355,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     for (const a of pms.asks) { const v = String(typed[a.handle] ?? typed[a.handle.toLowerCase()] ?? '').trim(); if (!v) throw new Say(Sx('SayEnterThe2oiu', "Enter the {}", a.name)); if (v.length > 400) throw new Say(Sx('SayTheIsTooLong0gk4', "The {} is too long", a.name)); if (/[\u0000-\u001f\u007f]/.test(v)) throw new Say(Sx('SayTheHoldsSomethingThatCannotBeTypedPasteItAga9q2g', "The {} holds something that cannot be typed: paste it again", a.name)); creds[a.key] = v; }
     const company = await companyFor(me, at, body.company);      // whom it imports for: asked before anything is tried or written
     if (!pms.adapter) return keep(site, me, at, pms, name, creds, company);
+    if (pms.adapter.signin) return signinStart(site, me, at, pms, name, creds, company, body);
     const wrong = pms.adapter.looksRight(creds);
     if (wrong) throw new Say(wrong);
     if (!within(tries, me.id, 12)) throw new Say(Sx('SayThatIsALotOfTriesInOneHourTryAgainALittleLat1ixg', "That is a lot of tries in one hour. Try again a little later"));
@@ -387,13 +392,14 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   // that can, and nothing is sent anywhere. It is not tried with the PMS, so it has no token and no account, and it is
   // not previewed or imported until that PMS's adapter is written; then its sealed credentials are what the adapter uses.
   // The same answers are not kept twice by one member: found by a blind index of them, on the first field's link.
-  async function keep(site, me, at, pms, name, creds, company) {
+  async function keep(site, me, at, pms, name, creds, company, more = null) {
     if (!within(tries, me.id, 12)) throw new Say(Sx('SayThatIsALotOfTriesInOneHourTryAgainALittleLat1ixg', "That is a lot of tries in one hour. Try again a little later"));
     const k = await keys(), first = pms.asks[0], blind = seal.blind(k, first.id, pms.id + ':' + pms.asks.map(a => creds[a.key]).join('\n'));
     const made = await write(async run => {
       const [had] = await run(`SELECT c.handle, (SELECT bc.domain FROM mench.chains bc WHERE bc.id = c.id) AS site FROM mench.links a JOIN mench.users c ON c.id = a.user_out AND c.creator = $3
         WHERE a.user_in = $1 AND a.num = $2 AND a.type = $4 AND ${LIVE('a')} AND EXISTS (SELECT 1 FROM mench.links l WHERE l.user_in = $5 AND l.user_out = c.id AND l.type = $4 AND ${LIVE('l')}) LIMIT 1`, [first.id, blind, me.id, INCLUDE, at.pmsconnections]);
-      if (had) throw new Say(Sx('SayTheseCredentialsAreAlreadyConnectedAs3j3q', "These {} credentials are already connected, as @{}", pms.name, '' + had.handle + (await onSite(had, site))));
+      // (an app signed in to at its maker may open several accounts with one client ID and secret, a mailbox each: there, the account the sign-in opens is what must not be connected twice, and oauthBack looks at that)
+      if (had && !(pms.adapter && pms.adapter.signin)) throw new Say(Sx('SayTheseCredentialsAreAlreadyConnectedAs3j3q', "These {} credentials are already connected, as @{}", pms.name, '' + had.handle + (await onSite(had, site))));
       const handle = await freeHandle(run, name), cover = /^https?:/i.test(pms.cover) || !pms.cover ? 'far fa-plug' : pms.cover;
       const id = await add(run, site, me.id, USER, { value: '@' + handle + '\n' + cover + '\n' + name + '\nA ' + pms.name + ' account connected to Mench. What it imports is written as this user.' });
       await add(run, site, me.id, INCLUDE, { user_in: at.pmsconnections, user_out: id });
@@ -403,11 +409,99 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       await companyLinks(run, site, me, at, id, company);                            // and under the company it imports for
       const key = await seal.memberKey(run, k, id, true);
       for (const a of pms.asks) await add(run, site, me.id, INCLUDE, { user_in: a.id, user_out: id, num: a === first ? blind : null, value: seal.seal(key, a.id, id, creds[a.key]) });
+      if (more) await more(run, id);
       return { id, handle };
     });
-    log('[pms] member ' + me.id + ' connected @' + pms.handle + ' as @' + made.handle + ' (user ' + made.id + '): ' + pms.asks.length + ' answers sealed, not tried with the PMS (no adapter for it yet), on site ' + site.id + ', for company ' + company.id);
-    return { ok: true, connection: made.handle, name, pms: pms.handle, account: '', reads: false, site: site.handle, company: company.handle };
+    log('[pms] member ' + me.id + ' connected @' + pms.handle + ' as @' + made.handle + ' (user ' + made.id + '): ' + pms.asks.length + ' answers sealed, ' + (more ? 'to be signed in to at its maker' : 'not tried with the PMS (no adapter for it yet)') + ', on site ' + site.id + ', for company ' + company.id);
+    return { ok: true, connection: made.handle, name, pms: pms.handle, account: '', reads: false, site: site.handle, company: company.handle, ...(more ? { id: made.id } : {}) };
   }
+
+  /* ---------- an app the member signs in to at its maker: a mailbox at Google (Shervin, 9 December) ---------- */
+  // Its client ID and secret are typed and sealed as any app's answers are; then the member is sent to its maker to sign
+  // in, and comes back with a code that is exchanged for a token to read with and one to renew it with. Nothing of the
+  // account's own password is ever seen. A mailbox also asks how far back to go: a day, a week or a month.
+  const BACK = () => Sx('SaySayHowFarBackToGo1Day1WeekOr1Month12dc', "Say how far back to go: 1 day, 1 week or 1 month");
+  const returnTo = origin => String(origin || hookBase).replace(/\/+$/, '') + '/api/pms/oauth';
+  // what the member carries to the maker and back: which connection and who, signed, good for a quarter of an hour
+  const stateFor = async (at, connId, me, origin) => { const body = Buffer.from(JSON.stringify({ c: N(connId), m: me.id, t: now(), o: String(origin || '') })).toString('base64url'); return body + '.' + seal.blind(await keys(), at.pmsconnections, 'oauth:' + body); };
+  const stateOf = async (at, state) => { const [body, sig] = String(state || '').split('.'); if (!body || !sig || sig !== String(seal.blind(await keys(), at.pmsconnections, 'oauth:' + body))) return null; try { const j = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')); return j && N(j.c) && N(j.m) && now() - N(j.t) < 900000 ? j : null; } catch (e) { return null; } };
+  const credsOf = async conn => { const creds = {}; for (const a of conn.pms.asks) { const v = await openOf(q, conn, a.id); if (!v) throw new Say(Sx('SayThisConnectionsCredentialsCanNoLongerBeOpene3v57', "This connection's credentials can no longer be opened. Remove it and connect again")); creds[a.key] = v.text; } return creds; };
+  async function signinStart(site, me, at, pms, name, creds, company, body) {
+    const wrong = pms.adapter.looksRight(creds);
+    if (wrong) throw new Say(wrong);
+    const days = N(body.back);
+    if (pms.adapter.back && (!pms.adapter.back.includes(days) || !at.pmshowfarback)) throw new Say(BACK());
+    const made = await keep(site, me, at, pms, name, creds, company, async (run, id) => { if (pms.adapter.back) await add(run, site, me.id, INCLUDE, { user_in: at.pmshowfarback, user_out: id, num: days }); });
+    const { id, ...said } = made;
+    return { ...said, reads: true, signin: pms.adapter.signin.url(creds, returnTo(body.origin), await stateFor(at, id, me, body.origin)) };
+  }
+  // The same for a connection that was made and never signed in to, or whose sign-in its maker stopped taking.
+  async function signin(site, me, body) {
+    const { at, conn } = await mine(me, body.connection);
+    if (me.viaKey) throw new Refuse(Sx('SayAMailboxIsSignedInToByAMemberSignedInOnTheSi88y5', "A mailbox is signed in to by a member signed in on the site"));
+    if (!conn.pms || !conn.pms.adapter || !conn.pms.adapter.signin) throw new Say(Sx('SayThisConnectionIsNotOneThatIsSignedInTo', "This connection is not one that is signed in to"));
+    const was = await openOf(q, conn, at.pmsaccount);      // signed in before: its maker is told which account, so that one is offered
+    return { ok: true, connection: conn.handle, signin: conn.pms.adapter.signin.url(await credsOf(conn), returnTo(body.origin), await stateFor(at, conn.id, me, body.origin), was ? was.text.split('\n')[0] : '') };
+  }
+  // The member is back from the maker. Gives which connection to show them; what came of it is kept for half a minute
+  // and said with the list of their connections (state), never carried in an address anyone could write. The page says it once.
+  const cameBack = new Map();
+  async function oauthBack(site, me, query) {
+    try { return await signedBack(site, me, query); }
+    catch (e) {                                               // something of the server's own: the member is still told it did not work
+      log('[pms] a sign-in could not be finished: ' + String(e && e.message).slice(0, 160));
+      const say = Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment");
+      if (me && me.id) cameBack.set(me.id, { ok: false, say: String(say), connection: '', at: now() });
+      return { ok: false, say, connection: '' };
+    }
+  }
+  async function signedBack(site, me, query) {
+    const at = await ids(), back = (ok, say, handle = '') => { if (me && me.id) { if (cameBack.size > 5000) cameBack.clear(); cameBack.set(me.id, { ok, say: String(say), connection: handle, at: now() }); } return { ok, say, connection: handle }; };
+    const st = await stateOf(at, query.state);
+    if (!st) return back(false, Sx('SayThatSignInCouldNotBeFollowedBackToAConnectio292b', "That sign-in could not be followed back to a connection, or took more than a quarter of an hour. Start it again from the connection"));
+    if (!me || me.id !== N(st.m) || me.viaKey) return back(false, Sx('SaySignInToMenchAsTheMemberWhoMadeTheConnection55lw', "Sign in to Mench as the member who made the connection, then start the sign-in again"));
+    const conn = await connById(at, st.c);
+    if (!conn || conn.creator !== me.id || !conn.pms || !conn.pms.adapter || !conn.pms.adapter.signin) return back(false, Sx('SayThatConnectionIsNoLongerThere', "That connection is no longer there"));
+    if (query.error || !query.code) return back(false, Sx('SayTheSignInWasNotFinishedAtTheConnectionIsKept9erl', "The sign-in was not finished at {}. The connection is kept: sign in from its line when you are ready", conn.pms.name), conn.handle);
+    const own = { id: conn.site }, adapter = conn.pms.adapter;
+    let got, account;
+    try { got = await adapter.signin.exchange(await credsOf(conn), String(query.code).slice(0, 2000), returnTo(st.o)); account = await adapter.account(adapter.open({ lane: 'connect:' + me.id + ':' + now(), token: got.token })); }
+    catch (e) { if (e instanceof PmsError || e instanceof Say) return back(false, e.message, conn.handle); throw e; }
+    // signed in again: it has to be the account this connection was made for, or two mailboxes would be written as one
+    const was = await openOf(q, conn, at.pmsaccount), wasId = was ? was.text.split('\n')[0] : '';
+    if (wasId && wasId !== account.id) return back(false, Sx('SayThisConnectionReadsAndTheSignInWasToSignInAs1nve', "This connection reads {}, and the sign-in was to {}. Sign in as {}, or connect the other one as a connection of its own", wasId, oneLine(account.name, 120), wasId), conn.handle);
+    const had = await openOf(q, conn, at.pmsaccesstoken);
+    let kept = null; try { kept = had ? JSON.parse(had.text) : null; } catch (e) { kept = null; }
+    const refresh = got.refresh || (kept && kept.r) || '';
+    if (!refresh) return back(false, Sx('SayGaveNoWayToKeepReadingAfterThisSignInInYourG9b4m', "{} gave no way to keep reading after this sign-in. In your Google account, take this application's access away, then sign in again", conn.pms.name), conn.handle);
+    const k = await keys(), blind = seal.blind(k, at.pmsaccount, conn.pms.id + ':' + account.id);
+    try {
+      await write(async run => {
+        // one account, one connection for a member: found by the blind index, among the connections still on the list
+        const [dup] = await run(`SELECT c.handle FROM mench.links a JOIN mench.users c ON c.id = a.user_out AND c.creator = $3 WHERE a.user_in = $1 AND a.num = $2 AND a.type = $4 AND a.user_out <> $6 AND ${LIVE('a')}
+          AND EXISTS (SELECT 1 FROM mench.links l WHERE l.user_in = $5 AND l.user_out = c.id AND l.type = $4 AND ${LIVE('l')}) LIMIT 1`, [at.pmsaccount, blind, me.id, INCLUDE, at.pmsconnections, conn.id]);
+        if (dup) throw new Say(Sx('SayThisAccountIsAlreadyConnectedAs31k8', "This {} account is already connected, as @{}", conn.pms.name, dup.handle));
+        const key = await seal.memberKey(run, k, conn.id, true);
+        for (const l of await run(`SELECT id FROM mench.links WHERE user_in = ANY($1::bigint[]) AND user_out = $2 AND type = $3 AND ${LIVE('mench.links')} ORDER BY id`, [[at.pmsaccesstoken, at.pmsaccount], conn.id, INCLUDE])) await add(run, own, me.id, VOID, { voids: N(l.id) });
+        await add(run, own, me.id, INCLUDE, { user_in: at.pmsaccesstoken, user_out: conn.id, value: seal.seal(key, at.pmsaccesstoken, conn.id, JSON.stringify({ t: got.token, u: got.until, r: refresh })) });
+        await add(run, own, me.id, INCLUDE, { user_in: at.pmsaccount, user_out: conn.id, num: blind, value: seal.seal(key, at.pmsaccount, conn.id, account.id + '\n' + oneLine(account.name, 120)) });
+        // new mail comes by itself from now on: asked for once a minute. Switched off and on again from the connection's line
+        if (adapter.poll && at.pmswebhook && !(await run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND ${LIVE('mench.links')} LIMIT 1`, [at.pmswebhook, conn.id, INCLUDE])).length)
+          await add(run, own, me.id, INCLUDE, { user_in: at.pmswebhook, user_out: conn.id, value: seal.seal(key, at.pmswebhook, conn.id, JSON.stringify({ poll: true })) });
+      });
+    } catch (e) { if (e instanceof Say) return back(false, e.message, conn.handle); throw e; }
+    accounts.delete(conn.id); moved();
+    log('[pms] member ' + me.id + ' signed connection ' + conn.id + ' in at @' + conn.pms.handle);
+    // and what it holds since the day the member chose is brought in at once: that is what connecting a mailbox asks for
+    const had$ = runs.get(conn.id);
+    if (conn.company && !(had$ && had$.state === 'running')) {
+      const named = await kindsNamed(at), kinds = adapter.kinds.filter(x => x.pull && x.shape && M.KINDS[x.born]).map(x => { const u = named.find(n => n.born === x.born.toLowerCase()); return { born: x.born, ...(u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '' } : { handle: x.born, name: x.born, cover: '', about: '' }), total: null, exact: true }; });
+      if (kinds.length) begin(own, me, at, conn, kinds, 0);
+    }
+    return back(true, Sx('SayIsConnectedItsMailIsBeingBroughtInAndNewMail18be', "{} is connected. Its mail is being brought in, and new mail will follow by itself", oneLine(account.name, 120)), conn.handle);
+  }
+  // How far back a connection reads from: the moment its member said, less that many days. 0 where none was said.
+  const backOf = async (at, conn) => { const [l] = at.pmshowfarback ? await q(`SELECT l.num, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id DESC LIMIT 1`, [at.pmshowfarback, conn.id, INCLUDE]) : []; return l && N(l.num) > 0 ? new Date(l.time).getTime() - N(l.num) * 86400000 : 0; };
 
   // One of the member's own connections, by its handle, with its PMS. Refused for anyone else.
   // Its member reaches it from any site. `own` is the site it belongs to: whatever is written for it is written there.
@@ -436,11 +530,12 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       if (!fresh && had && had.t && N(had.u) > now()) return String(had.t);
       const creds = {};
       for (const a of conn.pms.asks) { const v = await openOf(q, conn, a.id); if (!v) throw new Say(Sx('SayThisConnectionsCredentialsCanNoLongerBeOpene3v57', "This connection's credentials can no longer be opened. Remove it and connect again")); creds[a.key] = v.text; }
-      let got; try { got = await conn.pms.adapter.issue(creds); } catch (e) { if (e instanceof PmsError) throw new Say(e.message); throw e; }
+      let got; try { got = await conn.pms.adapter.issue(creds, had); } catch (e) { if (e instanceof PmsError) throw new Say(e.message); throw e; }
+      const renews = got.refresh || (had && had.r) || '';      // a sign-in at the app's maker is renewed with a token of its own, kept beside the one that reads
       await write(async run => {
         const key = await seal.memberKey(run, await keys(), conn.id, true);
         for (const l of await run(`SELECT id FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND ${LIVE('mench.links')} ORDER BY id`, [at.pmsaccesstoken, conn.id, INCLUDE])) await add(run, site, me.id, VOID, { voids: N(l.id) });
-        await add(run, site, me.id, INCLUDE, { user_in: at.pmsaccesstoken, user_out: conn.id, value: seal.seal(key, at.pmsaccesstoken, conn.id, JSON.stringify({ t: got.token, u: got.until })) });
+        await add(run, site, me.id, INCLUDE, { user_in: at.pmsaccesstoken, user_out: conn.id, value: seal.seal(key, at.pmsaccesstoken, conn.id, JSON.stringify({ t: got.token, u: got.until, ...(renews ? { r: renews } : {}) })) });
       });
       log('[pms] a new token for connection ' + conn.id);
       return got.token;
@@ -514,7 +609,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
         for (const k of kinds) {
           k.state = 'reading';
           try {
-            const got = await k.read(client, { account });
+            const got = await k.read(client, { account, since: await backOf(at, conn) });
             Object.assign(k, { state: 'read', total: N(got.total) || 0, exact: got.exact !== false, sampled: (got.sample || []).length, note: got.note || '', fields: coverage(got.sample) });
             // a pricing tool makes no user: what it would write is links on the listings a PMS connection of its company brought in. How many of
             // its listings are among those is counted here, and the ones that are not are named, since they will be left out
@@ -666,6 +761,48 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     }
     return n;
   }
+  // New mail (Shervin, 9 December: once a mailbox is connected, its new mail comes as it arrives). A mailbox that is live
+  // is asked once a minute which threads hold mail since the last look; each of those is read and written by itself, and
+  // only the emails the ledger lacks are written. After a restart it looks an hour back; what the ledger holds is never
+  // written twice. Before its first import has brought anything in, there is nothing to follow yet.
+  const polled = new Map(), polling = new Set(), mailSeen = new Map(), mailStat = new Map();      // (mailStat: how often a mailbox was asked while the server runs, when last, and how many threads that brought in)
+  async function pollAll(at) {
+    if (!at.pmswebhook) return;
+    const all = await pmss(at), apps = all.filter(p => p.adapter && p.adapter.poll && p.adapter.one);
+    if (!apps.length) return;
+    const rows = await q(`SELECT x.* FROM (${CONNS}) x WHERE x.pms = ANY($4::bigint[]) AND EXISTS (SELECT 1 FROM mench.links h WHERE h.user_in = $6 AND h.user_out = x.id AND h.type = $2 AND ${LIVE('h')})`, [at.pmsconnections, INCLUDE, all.map(p => p.id), apps.map(p => p.id), at.pmscompanyof || 0, at.pmswebhook]);
+    for (const conn of rows.map(r => connOf(r, all))) {
+      const r = runs.get(conn.id), last = polled.get(conn.id) || 0;
+      // while an import runs the mailbox is not asked; the look after it goes back to when the import began, so mail that arrived meanwhile is not missed
+      if (r && r.state === 'running' && r.what === 'import') { const began = new Date(r.started).getTime(); if (began > 0 && (!last || began < last)) polled.set(conn.id, began); continue; }
+      if (polling.has(conn.id) || (r && r.state === 'running') || !conn.company || now() - last < 0.8 * conn.pms.adapter.poll.every / (speed > 0 ? speed : 1)) continue;      // (a little under its period, so a clock that fires a moment early does not skip a look)
+      polling.add(conn.id);
+      pollOne(at, conn, last).catch(e => { if (!(e instanceof Say) && !(e instanceof PmsError)) log('[pms] new mail of connection ' + conn.id + ' was not looked for: ' + String(e && e.message).slice(0, 160)); }).finally(() => polling.delete(conn.id));
+    }
+  }
+  async function pollOne(at, conn, last) {
+    const me = { id: conn.creator }, own = { id: conn.site }, adapter = conn.pms.adapter, started = now();
+    polled.set(conn.id, started);
+    if (!(await allowed(me, at))) return;
+    const { kinds } = await lastKinds(at, conn);
+    if (!kinds.length) return;
+    const client = await clientOf(own, me, at, conn), ctx = await ctxOf(conn, client, kinds), born = Object.keys(adapter.one)[0], kind = adapter.kinds.find(k => k.born === born);
+    // the first look since the server started goes back to the newest email the ledger holds of it (a week at the most), so a server that was down for a while misses nothing
+    const from = last || Math.max(started - 7 * 86400000, Math.min(started - 3600000, (await engine.newest(conn.id)) * 1000 || started));
+    const ids$ = await adapter.poll.changed(client, Math.floor((from - 600000) / 1000));
+    const stat = mailStat.get(conn.id) || { calls: 0, last: 0, read: 0 }; mailStat.set(conn.id, stat); stat.calls++; stat.last = now();
+    let threads = 0, chains = 0;
+    for (const t of ids$) {
+      const id = String(t && typeof t === 'object' ? t.id : t), listed = t && typeof t === 'object' && t.stamp ? String(t.stamp) : '', key = conn.id + ':' + id;
+      if (listed && mailSeen.get(key) === listed) continue;      // read at an earlier look, and nothing has come since: not asked for again
+      const raw = await adapter.one[born](client, ctx, id), rec = raw && kind ? kind.shape(raw, ctx) : null;
+      if (!rec || (!listed && mailSeen.get(key) === rec.stamp)) continue;
+      const res = await writeOne(at, conn, me, born, [rec], kinds);
+      if (mailSeen.size > 20000) mailSeen.clear();
+      mailSeen.set(key, listed || rec.stamp); threads++; chains += res.chains; if (res.chains) stat.read++;
+    }
+    if (chains) log('[pms] new mail for connection ' + conn.id + ': ' + threads + ' threads read, ' + chains + ' chains written');
+  }
   const NOTE = e => NOT[e.kind] ? NOT[e.kind]() : e.status ? Sx('SayCouldNotBeRead1uyd', "Could not be read ({})", e.status) : Sx('SayCouldNotBeRead', "Could not be read");
   // Start an import, or take one up again after a restart. The mark of it is kept on the connection until it ends.
   // `how`: '' for an import after a preview, 'update' when its member pressed Update, 'schedule' when it started by itself.
@@ -691,7 +828,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
           adopt: conn.pms.adapter.adopts ? await sourcesOf(at, all, conn) : null });      // a pricing tool writes on the listings its company's PMS connections brought in, and makes none
         // `known` and `held`: what the ledger already holds of a record, so an adapter need not ask the PMS again for what takes a request of its own
         // (a conversation's messages; and, in a run taken up after a restart, a listing's custom fields)
-        const ctx = { account, custom: wanted.has('ListingCustomFields'), resumed: (tries || 0) > 0 || Object.keys(done).length > 0, known: (born, id, stamp) => engine.known(c, born, id, stamp), held: (born, id) => engine.has(c, born, id) };
+        const ctx = { account, since: await backOf(at, conn), custom: wanted.has('ListingCustomFields'), resumed: (tries || 0) > 0 || Object.keys(done).length > 0, known: (born, id, stamp) => engine.known(c, born, id, stamp), held: (born, id) => engine.has(c, born, id) };
         for (const row of run.kinds) {
           const kind = conn.pms.adapter.kinds.find(k => k.born === row.born);
           if (run.stop) throw new engine.Stop();
@@ -768,7 +905,15 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   }
   // The schedule's clock: looked at every few minutes while the server runs. Started once, when the server has started.
   let clock = null;
-  function watch() { if (clock || !(every > 0)) return; clock = setInterval(() => { tick().catch(e => log('[pms] the schedule was not looked at: ' + String(e && e.message).slice(0, 160))); }, every); if (clock.unref) clock.unref(); }
+  // New mail has a clock of its own: the schedule is looked at every few minutes, a live mailbox every minute.
+  let mailClock = null;
+  const lookForMail = () => ids().then(at => (at.pmsimporter && at.pmsconnections ? pollAll(at) : null)).catch(e => log('[pms] new mail was not looked for: ' + String(e && e.message).slice(0, 160)));
+  function watch() {
+    if (clock || !(every > 0)) return;
+    clock = setInterval(() => { tick().catch(e => log('[pms] the schedule was not looked at: ' + String(e && e.message).slice(0, 160))); }, every); if (clock.unref) clock.unref();
+    const each = Math.min(...adapters.filter(a => a.poll && a.poll.every > 0).map(a => a.poll.every));
+    if (isFinite(each)) { mailClock = setInterval(lookForMail, Math.max(1000, Math.min(every, each / (speed > 0 ? speed : 1)))); if (mailClock.unref) mailClock.unref(); }
+  }
   // What a connection brought in of one kind, opened for the member it belongs to, thirty at a time.
   // Read by the member who made the connection, and by the members who belong to the company it imports for.
   async function objects(site, me, handle, kind, skip) {
@@ -984,7 +1129,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   async function ctxOf(conn, client, kinds) {
     let a = accounts.get(conn.id);
     if (!a || now() - a.at > 3600000) { a = { at: now(), account: await conn.pms.adapter.account(client) }; if (accounts.size > 500) accounts.clear(); accounts.set(conn.id, a); }
-    return { account: a.account, custom: kinds.some(k => k.born === 'ListingCustomFields'), resumed: false, known: async () => 'new', held: async () => false };
+    return { account: a.account, since: 0, custom: kinds.some(k => k.born === 'ListingCustomFields'), resumed: false, known: async () => 'new', held: async () => false };
   }
   // One record, read on its own, written as a whole run would write it. Gives the counts of that.
   async function writeOne(at, conn, me, born, recs, kinds) {
@@ -1059,7 +1204,16 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   /* live updates: the PMS calls when something changes there */
   // body: { connection, on }. Switched on and off by the member who made the connection.
   async function live(site, me, body) {
-    const { at, conn, own } = await mine(me, body.connection), hk = conn.pms && conn.pms.adapter && conn.pms.adapter.hooks;
+    const { at, conn, own } = await mine(me, body.connection), hk = conn.pms && conn.pms.adapter && conn.pms.adapter.hooks, poll = conn.pms && conn.pms.adapter && conn.pms.adapter.poll;
+    if (poll && !hk) {      // a mailbox: asked once a minute for new mail while this link stands (tick)
+      if (!at.pmswebhook) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
+      if (me.viaKey) throw new Refuse(Sx('SayLiveUpdatesAreSwitchedByAMemberSignedInOnThe4vdz', "Live updates are switched by a member signed in on the site"));
+      const had = await openOf(q, conn, at.pmswebhook), on = body.on !== false;
+      if (on && !had) await write(async run => { const key = await seal.memberKey(run, await keys(), conn.id, true); await add(run, own, me.id, INCLUDE, { user_in: at.pmswebhook, user_out: conn.id, value: seal.seal(key, at.pmswebhook, conn.id, JSON.stringify({ poll: true })) }); });
+      if (!on && had) await write(run => add(run, own, me.id, VOID, { voids: had.link }));
+      if (on !== !!had) { moved(); log('[pms] member ' + me.id + ' switched live updates ' + (on ? 'on' : 'off') + ' for connection ' + conn.id); }
+      return { ok: true, connection: conn.handle, live: on };
+    }
     if (!hk) throw new Say(conn.pms ? Sx('SayCannotCallMenchYet3xht', "{} cannot call Mench yet", conn.pms.name) : Sx('SayThisAppCannotCallMenchYet6n1c', "This app cannot call Mench yet"));
     if (!at.pmswebhook) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
     if (!conn.company) throw new Say(NEEDS);
@@ -1164,7 +1318,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     return out;
   }
 
-  return { Refuse, state, connect, remove, preview, report, coverage, importNow, stop, resume, objects, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readable, engine };
+  return { Refuse, state, connect, remove, preview, report, coverage, importNow, stop, resume, objects, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readable, engine, signin, oauthBack };
 };
 module.exports.coverage = coverage;
 module.exports.LISTS = LISTS;

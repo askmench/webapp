@@ -449,7 +449,8 @@ const PMS_KINDS = [                                          // what a PMS holds
   ['Conversations', 'Conversations', '💬', 'The message threads between an operator and its guests or owners.'],
   ['GuestReviews', 'Guest Reviews', '⭐', 'The reviews guests left on the booking channels, and the replies to them.'],
   ['PMSTasks', 'PMS Tasks', '✅', 'The cleaning, maintenance and other tasks kept in a PMS.'],
-  ['SavedReplies', 'Saved Replies', '📝', 'The answers an operator saved in the PMS to use again in messages.']];
+  ['SavedReplies', 'Saved Replies', '📝', 'The answers an operator saved in the PMS to use again in messages.'],
+  ['PMSEmails', 'Emails', '✉️', 'The email of a connected mailbox, a thread at a time: each email a post that answers the one before it.']];
 // What each PMS asks for when it is connected (Shervin, 8 December: "allow a user to connect all of the PMSs, and for each
 // PMS, ask the appropriate questions to collect the credentials"). The questions are a few users under @PMSCredentials
 // that the PMSs share. A PMS lists the ones it asks for under itself, in the order they are asked, and the value of that

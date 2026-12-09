@@ -830,10 +830,31 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
   async function partyOf(c, ref) {
     if (!ref) return 0;
     if (N(ref.user)) return N(ref.user);
+    if (ref.email) return mailed(c, ref);
     const kindId = ref.kind && M.KINDS[ref.kind] && M.KINDS[ref.kind].as === 'object' ? c.at.kind.get(ref.kind) : 0;
     if (!kindId || ref.id === undefined || ref.id === null || ref.id === '') return 0;
     const b = blindOf(c, kindId, String(ref.id)), h = (await identOf(c, ref.kind)).map.get(b);
     return h ? h.id : (await elderOf(c, ref.kind)).get(b) || 0;
+  }
+  // Whoever an email names, by their address (Shervin, 9 December: an email has no booking to go by, so its sender is looked
+  // for on the ledger). Someone one of the member's connections already holds under that address is that same user: a
+  // guest a PMS connection brought in who writes to the mailbox, a team member, an owner. Nobody is made twice. Someone
+  // the ledger does not hold yet becomes a contact of this connection's own, with the address sealed as a guest's is.
+  async function mailed(c, ref) {
+    const email = seal.email(ref.email);
+    if (!email) return 0;
+    if (!c.mailed) c.mailed = new Map();
+    if (c.mailed.has(email)) return c.mailed.get(email);
+    const fe = c.at.field.get('Email'), kindId = c.at.kind.get('PhoneBook');
+    let [r] = await q(`SELECT l.user_out AS id FROM mench.links l WHERE l.user_in = $1 AND l.num = $2 AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id LIMIT 1`, [fe, seal.blind(c.k, fe, email), c.mine, INCLUDE]);
+    if (!r && kindId) {
+      const id = 'mail:' + email, name = whole(String(ref.name || '').replace(/\s+/g, ' ').trim().slice(0, 80)), row = { read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, placed: 0, chains: 0 };
+      await objects(c, 'PhoneBook', row, (async function* () { yield [{ id, name, emails: [email], phones: [], fields: { FullName: name || undefined, Email: email }, options: {}, links: {} }]; })());
+      const h = (await identOf(c, 'PhoneBook')).map.get(blindOf(c, kindId, id));
+      r = h ? { id: h.id } : null;
+    }
+    c.mailed.set(email, r ? N(r.id) : 0);
+    return r ? N(r.id) : 0;
   }
   // The posts of a thread that are a connection's own, from its first post on: who answers whom is followed, through the
   // posts whose message line one of these connections wrote and no others. [{ id, parent, depth, at, blind, own }], the first
@@ -1199,7 +1220,14 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     return option;
   }
 
-  return { ids, open, kind, known, has, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, Stop };
+  // The second of the newest message a connection holds in any of its threads; 0 when it holds none.
+  async function newest(connId) {
+    const at = await ids(), fLast = at.ready && at.field.get('LastMessageAt');
+    if (!fLast) return 0;
+    const [r] = await q(`SELECT max(l.num) AS n FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.post_out IS NOT NULL`, [N(connId), fLast]);
+    return N(r && r.n) || 0;
+  }
+  return { ids, open, kind, known, has, totals, unplaced, browse, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop };
 };
 module.exports.weigh = weigh;
 module.exports.say = say;

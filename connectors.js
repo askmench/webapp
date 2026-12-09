@@ -27,7 +27,7 @@ const LISTS = [
 // (@Gmail, @Quickbooks) is placed as it is, with its own name and picture; DESCRIBE says what it is where it says nothing.
 const APPS = {
   EmailApps: [
-    ['GoogleWorkspace', 'Google Workspace', '📧', 'Gmail for a company on its own domain, business and enterprise editions. Not connectable yet: a mailbox will connect through the company\'s own Google application and a Google sign-in, and each email will come in as a post its team can read.'],
+    ['GoogleWorkspace', 'Google Workspace', '📧', 'Gmail for a company on its own domain, business and enterprise editions. A mailbox connects through the company\'s own Google application (a client ID and secret) and a Google sign-in as the mailbox. Each email comes in as a post, a thread at a time, and is read in Messages.'],
     ['Gmail', 'Gmail', 'far fa-envelope-open', 'A personal Gmail account. Not connectable yet: it will connect with a Google sign-in, once Google has reviewed Mench for it.'],
     ['Microsoft365', 'Microsoft 365', '📨', 'Outlook for a company, shared mailboxes included. Not connectable yet: it will connect through an application in the company\'s own Microsoft tenant.'],
     ['OutlookMail', 'Outlook.com', '📨', 'A personal Outlook, Hotmail or Live account. Not connectable yet: it will connect with a Microsoft sign-in.'],
@@ -43,7 +43,10 @@ const APPS = {
 // What an app asks for when it is connected, in order: [the field under @PMSCredentials, the question in the app's own
 // words, where the answer is found]. The value of the link that lists the field under the app, as for the PMSs.
 const ASKS = {
-  PriceLabs: [['PMSAPIKey', 'API Key', 'In PriceLabs, under Account Settings, API Details: press Get PriceLabs API Key.']] };
+  PriceLabs: [['PMSAPIKey', 'API Key', 'In PriceLabs, under Account Settings, API Details: press Get PriceLabs API Key.']],
+  // a mailbox of a company's own Google Workspace (gmail.js): the client of an application the company makes in its own Google Cloud
+  GoogleWorkspace: [['ClientID', 'Client ID', 'In Google Cloud, under APIs & Services, Credentials: the OAuth client of the type Web application you made for Mench. It ends in .apps.googleusercontent.com.'],
+    ['ClientSecret', 'Client Secret', 'Shown with the client ID.']] };
 // What the apps the ledger held already are, where they say nothing of themselves: [handle, description, written as]
 const DESCRIBE = Object.values(APPS).flat().map(([handle, , , bio]) => [handle, bio, 'Shervin']);
 
@@ -66,6 +69,7 @@ async function spec(held = async () => 0) {
 
 // What an app said it was when the ledger was first given it, and what it says now that it is read from: brought up to
 // date only where the ledger still reads as it was written then (registry.js, reword). [handle, as it read, as it reads]
-const REWORD = [['PriceLabs', 'Dynamic pricing and revenue management for short-term rentals. Connectors keeps a PriceLabs API key sealed; its importer is not built yet.', 'Dynamic pricing and revenue management for short-term rentals. Connectors reads the base, minimum and maximum price PriceLabs holds for each listing onto the listing a PMS brought in, and makes no listing of its own. A change of those prices is sent to PriceLabs from here once an administrator has confirmed it.']];
+const REWORD = [['GoogleWorkspace', 'Gmail for a company on its own domain, business and enterprise editions. Not connectable yet: a mailbox will connect through the company\'s own Google application and a Google sign-in, and each email will come in as a post its team can read.', 'Gmail for a company on its own domain, business and enterprise editions. A mailbox connects through the company\'s own Google application (a client ID and secret) and a Google sign-in as the mailbox. Each email comes in as a post, a thread at a time, and is read in Messages.'],
+  ['PriceLabs', 'Dynamic pricing and revenue management for short-term rentals. Connectors keeps a PriceLabs API key sealed; its importer is not built yet.', 'Dynamic pricing and revenue management for short-term rentals. Connectors reads the base, minimum and maximum price PriceLabs holds for each listing onto the listing a PMS brought in, and makes no listing of its own. A change of those prices is sent to PriceLabs from here once an administrator has confirmed it.']];
 
 module.exports = { GROUPS, LISTS, APPS, ASKS, DESCRIBE, REWORD, spec };

@@ -51,7 +51,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   await test('what an app asks for is a field the PMSs share, with the question in the app\'s own words', async () => {
     const { place } = await connectors.spec(), fields = new Set(['clientid', 'clientsecret', ...registry.PMS_FIELDS.map(f => f[0].toLowerCase())]);
     const asks = place.filter(p => Object.keys(connectors.ASKS).includes(p[0]));
-    assert.deepStrictEqual(asks.map(p => [p[0], p[1], p[2]]), [['PriceLabs', 'PMSAPIKey', 1]]);
+    assert.deepStrictEqual(asks.map(p => [p[0], p[1], p[2]]), [['PriceLabs', 'PMSAPIKey', 1], ['GoogleWorkspace', 'ClientID', 1], ['GoogleWorkspace', 'ClientSecret', 2]]);      // a mailbox of a company's own Google Workspace connects (gmail.js)
     for (const [, field, , says] of asks) { assert.ok(fields.has(field.toLowerCase()), field); assert.ok(/^[^\n]+\n[^\n]+$/.test(says), 'a question, then where its answer is found'); }
     // an app held under another handle is asked through its id
     const held = await connectors.spec(async h => h === 'PriceLabs' ? 99 : 0);

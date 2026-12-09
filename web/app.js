@@ -4699,6 +4699,9 @@
         + (shared ? '<p class="hint pad">' + Hx('SayConnectingAndImportingAreForAdministratorsFo2zwc', "Connecting and importing are for administrators for now. What your companies brought in is yours to read.") + '</p>' : '');
       pmsSeen = r;
       for (const c of r.connections) if (!c.run) pmsKept.delete(c.handle.toLowerCase());
+      // back from signing in at an app's maker: what came of it is said once, and that connection's details stand open
+      if (new URLSearchParams(location.search).has('signed')) history.replaceState(null, '', location.pathname);
+      if (r.came && r.came.at !== pmsCame) { pmsCame = r.came.at; if (r.came.connection) pmsWide.add(String(r.came.connection).toLowerCase()); const say = r.came.say; if (say) setTimeout(() => toast(say), 50); }
       ready = () => { for (const c of r.connections) if (c.run) pmsReport(c.handle); };
       // One dropdown for each group of apps (Shervin, 9 December): the group as the ledger names it, and behind it its apps in
       // the ledger's order. Choosing one opens its connection; the dropdown is there again for the next, the same app or another
@@ -5031,6 +5034,7 @@
     run = shared ? null : run === undefined ? c.run : run;
     const bad = t => '<span class="bad">' + icon('circle-xmark') + ' ' + t + '</span>', of = run ? [n(run.done), n(run.of)] : [];
     if (run && run.state === 'running') return '<span class="pmsdot"></span> ' + (run.what !== 'import' ? Hx('SayReadingOfKinds9ka4', "Reading: {} of {} kinds", of[0], of[1]) : run.how ? Hx('SayUpdatingOfKinds157i', "Updating: {} of {} kinds", of[0], of[1]) : Hx('SayImportingOfKinds8y8f', "Importing: {} of {} kinds", of[0], of[1]));
+    if (!shared && c.signin && c.company) return '<button type="button" class="u bad" data-pmssignin="' + esc(c.handle) + '">' + Hx('SaySignInAtToFinish6jsn', "Sign in at {} to finish", (esc(c.pms ? c.pms.name : ''))) + '</button>';
     if (!shared && !c.reads) return icon('lock') + ' ' + Hx('SaySealedNotReadFromYet66a0', "Sealed. Not read from yet");
     if (!shared && !c.company) return '<button type="button" class="u bad" data-pmscompany="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button>';
     if (run && run.state === 'failed') return bad(esc(run.error || (run.what === 'import' ? Tx('SayTheImportStopped', "The import stopped") : Tx('SayThePreviewStopped', "The preview stopped"))));
@@ -5058,6 +5062,8 @@
       // a PMS Mench cannot read from yet: its credentials are kept, and that is all there is to show
       + (!c.reads ? '<p class="pmsrun">' + icon('lock') + ' <span>' + Hx('SayItsCredentialsAreSealedOnTheLedgerTheyWereNo6ypb', "Its credentials are sealed on the ledger. They were not tried with {}: Mench cannot read from it yet, so nothing is previewed or imported until its importer is built.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS")))) + '</span></p>'
         : pmsBrought(c) + pmsLoops(c, loops) + pmsBoth(c)
+        // an app signed in to at its maker: when its maker stops taking the sign-in, it is signed in to again from here
+        + (c.signs && !c.signin ? '<p class="pmsev">' + icon('right-to-bracket') + '<span class="dim">' + Hx('SaySignedInAtAs92dr', "Signed in at {} as {}.", esc(c.pms ? c.pms.name : ''), esc(c.account || '')) + ' <button type="button" class="u" data-pmssignin="' + h + '">' + Hx('SaySignInAgain', "Sign in again") + '</button></span></p>' : '')
         + (c.cut && !c.run ? '<p class="pmsrun bad">' + icon('circle-xmark') + ' ' + Hx('SayItsLastImportStoppedPartOfTheWayAndWasNotTak19y2', "Its last import stopped part of the way and was not taken up again. What it wrote stays: press Update, or preview and import again, to go on from there.") + '</p>' : '')
         + '<div class="pmsr" id="pmsr-' + esc(key) + '" aria-live="polite">' + (c.run ? (pmsKept.has(key) ? pmsHtml(c.handle, pmsKept.get(key)) : pmsRunLine(c.run, c.handle))
           : '<p class="hint">' + esc((word('PMSPreview') || {}).about || '') + ' ' + Hx('SayComesAfterItEverythingAPreviewShowsIsTickedA0z1y', "{} comes after it: everything a preview shows is ticked, and what stays ticked is brought in.", (esc(W('PMSImport')))) + '</p>') + '</div>');
@@ -5068,6 +5074,7 @@
       + '<div class="pmsd"' + (open ? '' : ' hidden') + '>' + details + '</div></article>';
   };
   // Open or close what stands under a connection's line, and remember it while the page is open.
+  let pmsCame = 0;                                            // what came of a sign-in at an app's maker is said once: this is the one that was
   function pmsOpenUp(handle, open = true) {
     const key = String(handle).toLowerCase();
     if (open) pmsWide.add(key); else pmsWide.delete(key);
@@ -5136,7 +5143,8 @@
   // member; and what was changed on Mench that the PMS has not taken yet.
   const pmsBoth = c => !c.updates || (!c.calls && !c.changes) ? '' : '<p class="pmsev">'
     + (c.calls ? pic('PMSWebhook', 'lightbulb') + '<b>' + esc(W('PMSWebhook')) + '</b><span class="dim">'
-      + (!c.calls.on ? Hx('SayOffChangesComeWithItsLoopOrWhenYouPress6rot', "Off: changes come with its loop, or when you press {}.", esc(W('PMSUpdate')))
+      + (c.calls.asks ? (!c.calls.on ? Hx('SayOffNewMailComesWhenYouPress8up9', "Off: new mail comes when you press {}.", esc(W('PMSUpdate'))) : c.calls.last ? Hx('SayOnAskedForNewMailEveryMinuteTheLastTimeThrea2pvo', "On: asked for new mail every minute, the last time {}. {} threads with new mail since the server started.", pmsAgo(c.calls.last), String(c.calls.read)) : Hx('SayOnAskedForNewMailEveryMinute7amm', "On: asked for new mail every minute."))
+        : !c.calls.on ? Hx('SayOffChangesComeWithItsLoopOrWhenYouPress6rot', "Off: changes come with its loop, or when you press {}.", esc(W('PMSUpdate')))
         : c.calls.last ? Hx('SayCallsSinceTheServerStartedTheLast2ob2', "{} calls since the server started, the last {}.", String(c.calls.count), pmsAgo(c.calls.last))
         : Hx('SayOnCallsTheMomentSomethingChangesThere1y6n', "On: {} calls the moment something changes there.", esc(c.pms ? c.pms.name : ''))) + '</span>' : '')
     + (c.changes && (c.changes.waiting || c.changes.refused) ? '<span>' + pic('PMSChanges', 'right-left') + ' ' + Hx('SayChangedHereWaitingToBeSentNotTaken0565', "Changed here: {} waiting to be sent, {} not taken.", String(c.changes.waiting), String(c.changes.refused)) + '</span>' : '') + '</p>';
@@ -5506,8 +5514,11 @@
       + fl('pmsname', Tx('SayNameOfThisConnection', "Name of this connection"), '<input class="field" id="pmsname" name="name" maxlength="60" placeholder="' + esc(p.name) + ' ' + Hx('SayCanada', "Canada") + '" autocomplete="off" required>', Tx('SayYouCanConnectSeveralAccountsOfOneAppTheNameT2ecf', "You can connect several accounts of one app: the name tells them apart."))
       + pmsCompanyField()
       + '<p class="hint">' + icon('home') + ' ' + Hx('SayItWillBelongToPlacedUnderTheCompanyAboveAndY1dk6', "It will belong to {}: placed under @{}, the company above and you. Everything it imports is placed under the connection itself.", (esc(pmsSiteOf().name)), (esc(pmsSiteOf().handle))) + '</p>'
+      + (p.signs ? '<p class="hint pmsret">' + icon('link') + ' <span>' + Hx('SayReturnAddressToListInItsApplicationAuthorize5jmg', "Return address to list in its application (authorized redirect URI): {}", '<code>' + (esc(((pmsSeen && pmsSeen.where) || location.origin) + p.returns)) + '</code>') + '</span></p>' : '')
       + p.asks.map((a, i) => fl('pmsv' + i, a.name, '<input class="field" id="pmsv' + i + '" name="v' + i + '" data-field="' + esc(a.handle) + '" type="' + (a.secret ? 'password' : 'text') + '" maxlength="400" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>', esc(a.about))).join('')
-      + (p.reads ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayTriedWithFirstThenSealedNothingIsReadFromThe2m43', "Tried with {} first, then sealed. Nothing is read from the account until you ask for a preview or an import.", esc(p.name)) + '</p>'
+      // a mailbox asks how far back to go (Shervin, 9 December): a day, a week, or a month at the most
+      + (p.back ? '<fieldset class="pmsback"><legend>' + Hx('SayHowFarBackShouldIGo8g2b', "How far back should I go?") + '</legend>' + p.back.map(d => '<label><input type="radio" name="back" value="' + d + '" required><span>' + (d === 1 ? Hx('Say1Day0k2j', "1 day") : d === 7 ? Hx('Say1Week8i14', "1 week") : d === 30 ? Hx('Say1Month20j8', "1 month") : Hx('SayDays8xns', "{} days", esc(d))) + '</span></label>').join('') + '<small>' + Hx('SayMailSinceThenIsBroughtInOnceYouHaveSignedInN0ga1', "Mail since then is brought in once you have signed in. New mail then follows by itself.") + '</small></fieldset>' : '')
+      + (p.signs ? '<p class="hint">' + icon('lock') + ' ' + Hx('SaySealedAsSoonAsItIsSentYouAreThenTakenToToSig1btf', "Sealed as soon as it is sent. You are then taken to {} to sign in as the mailbox: no password of it is ever seen here, and it is read only, never sent from or changed.", esc(p.name)) + '</p>' : p.reads ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayTriedWithFirstThenSealedNothingIsReadFromThe2m43', "Tried with {} first, then sealed. Nothing is read from the account until you ask for a preview or an import.", esc(p.name)) + '</p>'
         : '<p class="hint">' + icon('lock') + ' ' + Hx('SaySealedAsSoonAsItIsSentAndKeptForWhenMenchCan74rh', "Sealed as soon as it is sent, and kept for when Mench can read from {}: its importer is not built yet. It is not tried with {}, so a mistake in it will not show until then.", esc(p.name), esc(p.name)) + '</p>')
       + dlgEnd(W('PMSConnect')), { pmsform: p.handle });
   }
@@ -5522,9 +5533,12 @@
     const pms = pmsSeen && pmsSeen.pmss.find(x => x.handle === f.dataset.pmsform), called = pms ? pms.name : f.dataset.pmsform;
     sayIn(f, ''); go.disabled = true; const was = go.textContent; go.textContent = pms && !pms.reads ? Tx('SaySealing0vcy', "Sealing…") : Tx('SayCheckingWith3wj2', "Checking with {}…", called);
     try {
-      const r = await post('/api/pms/connect', { pms: f.dataset.pmsform, name: f.name.value.trim(), company: f.company.value, values });
+      const back = f.querySelector('input[name=back]:checked');
+      if (f.querySelector('input[name=back]') && !back) { go.disabled = false; go.textContent = was; return sayIn(f, Tx('SaySayHowFarBackToGo', "Say how far back to go")); }
+      const r = await post('/api/pms/connect', { pms: f.dataset.pmsform, name: f.name.value.trim(), company: f.company.value, values, ...(back ? { back: Number(back.value) } : {}) });
       for (const i of f.querySelectorAll('[data-field]')) i.value = '';      // what was typed is not kept on the page a moment longer than it takes to send
       if (!r.ok) { sayIn(f, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); go.disabled = false; go.textContent = was; return; }
+      if (r.signin) { go.textContent = Tx('SayTakingYouToSignIn7rel', "Taking you to sign in…"); location.href = r.signin; return; }      // on to the app's maker, to sign in there: it sends the member back to Connectors
       $('dlg').close(); toast(r.reads === false ? Tx('SayIsKeptSealedCannotBeReadFromYet5oj7', "@{} is kept, sealed. {} cannot be read from yet", r.connection, called) : Tx('SayIsConnected20we', "@{} is connected", r.connection) + (r.account ? ' ' + Tx('SayTo8yns', "to {}", r.account) : '')); render();
     } catch (err) { sayIn(f, Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); go.disabled = false; go.textContent = was; }
   });
@@ -5541,6 +5555,8 @@
       return pmsReport(fresh.dataset.pmsupdate);
     }
     if (open) return pmsOpen(open.dataset.pmsopen);
+    const sign = e.target.closest('[data-pmssignin]');
+    if (sign) { if (sign.disabled) return; sign.disabled = true; const r = await post('/api/pms/signin', { connection: sign.dataset.pmssignin }).catch(() => null); if (!r || !r.ok || !r.signin) { sign.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } location.href = r.signin; return; }
     const co = e.target.closest('[data-pmscompany]'); if (co) return pmsCompanyOpen(co.dataset.pmscompany, co.dataset.name || co.dataset.pmscompany);
     if (read) return pmsBrowse(read.dataset.pmsbrowse, read.dataset.kind, 0);
     if (more) { if (more.disabled) return; more.disabled = true; await pmsBrowse(more.dataset.pmsmore, more.dataset.kind, Number(more.dataset.skip) || 0, more); more.disabled = false; return; }

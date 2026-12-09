@@ -255,7 +255,8 @@ const PROFILE_LIST = [
   ['PMSConversationProfile', 'PMS Conversation Profile', '💬', 'What a PMS holds about a conversation with a guest besides its messages.', ['ConversationStatus', 'MessageCount', 'PartNumber', 'FirstMessageAt', 'LastMessageAt', 'MessageAt', 'RecordPrint']],
   ['PMSReviewProfile', 'PMS Review Profile', '⭐', 'What a PMS holds about a guest\'s review besides its words.',
     ['ReviewRating', 'RatingOutOf', 'ReviewedAt', 'RatingCleanliness', 'RatingAccuracy', 'RatingCheckIn', 'RatingCommunication', 'RatingLocation', 'RatingValue', 'RatingComfort', 'RatingFacilities', 'RatingStaff', 'Language', 'MessageAt', 'RecordPrint']],
-  ['PMSSavedReplyProfile', 'PMS Saved Reply Profile', '📝', 'What a PMS holds about a saved reply besides its words.', ['ReplyFolder', 'ReplyType', 'Language', 'RecordPrint']]
+  ['PMSSavedReplyProfile', 'PMS Saved Reply Profile', '📝', 'What a PMS holds about a saved reply besides its words.', ['ReplyFolder', 'ReplyType', 'Language', 'RecordPrint']],
+  ['PMSEmailProfile', 'PMS Email Profile', '✉️', 'What a connected mailbox keeps on an email besides its words.', ['MessageAt', 'RecordPrint']]
 ];
 
 // What each kind is on the ledger. `as`: an object (an opaque user), an option (a named user under a choice), a field
@@ -308,12 +309,15 @@ const KINDS = {
   // about, and it is what a person tags @PMSConversationDone. A review is a thread too: the guest's words, then the host's answer.
   Conversations: { as: 'post', one: 'Conversation', group: 'posts', thread: true, profiles: ['PMSConversationProfile'], rel: { Guests: {}, Reservations: {}, Listings: {} } },
   GuestReviews: { as: 'post', one: 'Guest Review', group: 'posts', thread: true, profiles: ['PMSReviewProfile'], rel: { Reservations: {}, Listings: {}, Guests: {} } },
+  // an email thread of a connected mailbox (Shervin, 9 December): each email a post of its own, in the name of whoever sent it,
+  // found on the ledger by their address; what the mailbox sent is the connection's own, and names whom it was sent to
+  PMSEmails: { as: 'post', one: 'Email', group: 'posts', thread: true, profiles: ['PMSEmailProfile'], rel: {} },
   // a saved reply is a skill (Shervin, 8 December, 11:06 pm): it references the ledger's own skill user, so Genie knows it for one
   // and it names the listings it is kept for, where the PMS says which (Shervin, 9 December: what is brought in is tied together, not only brought in)
   SavedReplies: { as: 'post', one: 'Saved Reply', group: 'posts', names: ['skill', 'Skills'], profiles: ['PMSSavedReplyProfile'], rel: { Listings: {} }, most: 400 }
 };
 // the order kinds are written in: what others point at comes first
-const ORDER = ['PMSAccount', 'ListingCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'Complexes', 'Guests', 'Reservations', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations'];
+const ORDER = ['PMSAccount', 'ListingCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'Complexes', 'Guests', 'Reservations', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails'];
 // what a task is on the ledger, by the handles the task engine's users were born with
 const TASK = { todo: 'todo', workspace: 'workspace', due: 'DueDate', start: 'StartAfter', states: ['Pending', 'Working', 'Finished', 'Cancelled'] };
 // lists and buttons the import itself needs: [handle, name, cover, what it is, its place under @PMSImporter]
@@ -332,6 +336,8 @@ const OWN = [
   ['PMSChanges', 'Changes', 'far fa-right-left', 'Every change a member made on Mench to something a connection keeps. Each is a link from here to the thing changed, written by the member who changed it. Its number says where it stands: 1 waiting to be sent to the PMS, 2 taken by the PMS, 3 not taken by it. Its value, sealed, says what changed.', 16],
   // Shervin, 9 December: a conversation is pending until a person says it is done
   ['PMSConversationDone', 'Conversation Done', 'far fa-circle-check', 'A conversation, an email thread or a review that a person has dealt with. Its first post references this user, and taking the reference away makes it pending again. Only a person sets it, in Messages: never an AI, and never anything that runs by itself.', 18],
+  // Shervin, 9 December: a mailbox asks how far back to go when it is connected
+  ['PMSHowFarBack', 'How Far Back', 'far fa-clock-rotate-left', 'How far back a mailbox was read from when it was connected, said by the member who connected it: the number of the link that places the connection here is that many days (1, 7 or 30).', 19],
   ['PMSWebhook', 'Live Updates', 'far fa-bolt', 'The address a PMS calls the moment something changes there, so the change is read and written here at once. Kept on the connection, sealed, with the key its calls are signed with. Its member switches it on and off.', 17]
 ];
 
