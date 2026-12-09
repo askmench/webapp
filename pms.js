@@ -592,7 +592,9 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   }
   // By itself, for the connections a member placed under a schedule: when the last run ended longer ago than the option says.
   // As the member who set it, for the kinds of the last import. One that is running, or was never imported, is passed over.
+  let looked = 0;                                             // when the schedule was last looked at, while the server runs
   async function tick() {
+    looked = now();
     const at = await ids();
     if (!at.pmsimporter || !at.pmsconnections) return 0;
     let n = 0;
@@ -833,7 +835,24 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
         : r.kinds.map(k => ({ handle: k.handle, name: k.name, cover: k.cover, about: k.about, state: k.state, total: k.total, exact: k.exact, sampled: k.sampled, note: k.note, fields: k.fields, can: k.can, have: k.have, est: k.est, required: k.required, matched: k.matched, left: k.left || undefined, missing: k.missing || undefined })) };
   }
 
-  return { Refuse, state, connect, remove, preview, report, coverage, importNow, stop, resume, objects, update, schedule, tick, watch, companies, setCompany, settings };
+  // For Test Cases (health.js): is the model whole, when was the schedule last looked at, and does any connection's last
+  // import stand stopped on an error or cut short. Handles and states only: nothing a connection holds.
+  async function health() {
+    const at = await ids(), E = await engine.ids(), out = { ready: !!E.ready, lacks: E.lacks || [], connections: 0, running: 0, troubled: [], looked, every };
+    if (!at.pmsconnections) return out;
+    const rows = await q(`SELECT c.id, c.handle FROM mench.links l JOIN mench.users c ON c.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY c.id`, [at.pmsconnections, INCLUDE]);
+    out.connections = rows.length;
+    for (const c of rows) {
+      const r = runs.get(N(c.id));
+      if (r && r.state === 'running') { if (r.what === 'import') out.running++; continue; }
+      const cut = await engine.marked(N(c.id)).catch(() => null), last = cut ? null : await engine.lastReport(N(c.id)).catch(() => null);
+      if (cut) out.troubled.push({ handle: c.handle, why: 'its import was cut short and has not been taken up again' });
+      else if (last && last.data && last.data.state === 'failed') out.troubled.push({ handle: c.handle, why: 'its last import stopped on an error' });
+    }
+    return out;
+  }
+
+  return { Refuse, state, connect, remove, preview, report, coverage, importNow, stop, resume, objects, update, schedule, tick, watch, companies, setCompany, settings, health };
 };
 module.exports.coverage = coverage;
 module.exports.LISTS = LISTS;

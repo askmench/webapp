@@ -124,7 +124,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -433,6 +433,7 @@ async function loopRun(loop, minute, byHand) {
 }
 // every loop whose time is this minute, once a minute (a minute the server was down for is not made up, as with cron)
 async function loopsDue() {
+  if (state.ready) loopState.looked = Date.now();           // said by Test Cases: a loop runs when its minute comes, so this has to keep being asked
   const minute = Math.floor(Date.now() / 60000); if (!state.ready || minute === loopState.minute) return;
   loopState.minute = minute;
   const now = new Date(minute * 60000);
@@ -1034,7 +1035,7 @@ const INPUTS = { 42922: '', 42905: 'user', 42911: 'post', 44329: 'post post', 44
 const APP_OPEN = { doc: '/doc/{post}', json: '/json/{post}', list: '/list/{post}', sheet: '/sheet/{post}', tree: '/{post}', treemap: 'map:{post}', up: '/@{user}?tab={Followings}', community: '/@{user}?tab={Followers}' };
 const APPS_HOME = 6287, WAIT = { steps: 'Waits for recording a reader\'s steps and answers', send: 'Waits for scheduled sending by email and text', pay: 'Waits for PayPal',
   power: 'Waits for superpowers, since it opens or changes private values', ai: 'Waits for a key from the AI provider', new: 'Registered on the old ledger without a page of its own' };
-const APP_STATE = { loops: ['live', 'self', 'Posts that run again and again, at the times each one says: the AI apps a loop references answer it afresh every time'], api: ['live', 'self', 'Keys and documentation for reading and writing the ledger from your own code'], allaiagents: ['live', 'self', 'Every AI agent in one place: which you follow, which are connected, and how to connect each'], firststeps: ['live', 'self', 'Where a new member starts: people and hashtags to follow, an AI app to connect, a first post'], feed: ['live', 'self', 'Posts from across Mench: For You, ranked for each reader, and Following'], aiusage: ['live', 'self', 'The tokens and cost of your AI answers, by app, version and month'], pmsimporter: ['live', 'self', 'Connect the property management systems you use, and preview what each holds'], whotofollow: ['live', 'self', 'Who to follow, starting with the AI apps: at the foot of the menu, and on a page of its own'], namesearch: ['live', 'self', 'Whether a name is taken, as a handle and as a hashtag, while you type'], home: ['live', '/'], login: ['live', 'self'], logout: ['live', 'self', 'Sign out of this site, from any page: its address signs you out'], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', 'Mench explained on one page'], ideation: ['live', '', 'Writing and editing posts, in a window over any page'], search: ['live', 'self', 'People and posts, while you type'], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', 'Signs a member in to an app beside Mench'], media: ['live', '', 'Where a photo or a video is read from when the file store keeps its files closed'],
+const APP_STATE = { testcases: ['live', 'self', 'Everything that has to hold for Mench and its chain to work, checked each time it is opened'], loops: ['live', 'self', 'Posts that run again and again, at the times each one says: the AI apps a loop references answer it afresh every time'], api: ['live', 'self', 'Keys and documentation for reading and writing the ledger from your own code'], allaiagents: ['live', 'self', 'Every AI agent in one place: which you follow, which are connected, and how to connect each'], firststeps: ['live', 'self', 'Where a new member starts: people and hashtags to follow, an AI app to connect, a first post'], feed: ['live', 'self', 'Posts from across Mench: For You, ranked for each reader, and Following'], aiusage: ['live', 'self', 'The tokens and cost of your AI answers, by app, version and month'], pmsimporter: ['live', 'self', 'Connect the property management systems you use, and preview what each holds'], whotofollow: ['live', 'self', 'Who to follow, starting with the AI apps: at the foot of the menu, and on a page of its own'], namesearch: ['live', 'self', 'Whether a name is taken, as a handle and as a hashtag, while you type'], home: ['live', '/'], login: ['live', 'self'], logout: ['live', 'self', 'Sign out of this site, from any page: its address signs you out'], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', 'Mench explained on one page'], ideation: ['live', '', 'Writing and editing posts, in a window over any page'], search: ['live', 'self', 'People and posts, while you type'], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', 'Signs a member in to an app beside Mench'], media: ['live', '', 'Where a photo or a video is read from when the file store keeps its files closed'],
   history: ['live', 'self', 'Every chain, newest first, with filters and orders (administrators)'], ideachains: ['live', '@history'], chainusertype: ['live', '@stats', 'Every type with its count'], chainhash: ['live', '@history', 'Every hash is re-checked at each start'],
   json: ['live', '', 'A post\'s whole sequence as JSON, at its address followed by a hashtag'], doc: ['live', '', 'A post\'s whole sequence as one document, at its address followed by a hashtag'], checkmy: ['live', '', 'Your own links, under Following on your profile'],
   up: ['live', '', 'Following, on a profile'], community: ['live', '', 'Followers, on a profile'], communities: ['live', '', 'Followers, on a profile'],
@@ -3127,6 +3128,115 @@ const pms = require('./pms')({ pool, q, pub, seal, keys, freeHandle, admins: ADM
   adapters: [require('./guesty')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined }),
     // a pricing tool: it is read onto the listings a PMS brought in, and makes none of its own (pricelabs.js; Shervin, 9 December)
     require('./pricelabs')({ base: standIn('PMS_BASE_PRICELABS'), gap: standIn('PMS_GAP_PRICELABS') === undefined ? undefined : Number(standIn('PMS_GAP_PRICELABS')) })] });
+// Test Cases (health.js; Shervin, 9 December): everything that has to hold for the site and its chain to work, checked each
+// time the app is opened. health.js holds the cases; here is what each needs to know of this server. A case that asks for
+// a page asks this same server, as a visitor would, with a word of its own so that it is not counted against any address's limit.
+const STARTED = Date.now(), healthPass = new Set(), askedOutside = new Map();
+const healthPassed = req => !!req.headers['x-mench-health'] && fromHere(req) && healthPass.delete(String(req.headers['x-mench-health']));
+// What each page asks the server for once it is open, by the handle its app was born with. It is asked for as the
+// administrator who opened Test Cases, since most pages are for members. null: the page reads nothing until its reader
+// does something (the sign-in form; a report, which is worked out only when it is asked for), or reading it would write
+// (Who to Follow notes what it showed). A page with no line here fails health.test.js: a new app says what it reads.
+const PAGE_DATA = { testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
+  whotofollow: null, namesearch: '/api/names?q=mench&kind=users', login: null, logout: null, stats: '/api/stats', apps: '/api/apps', about: '/api/about', search: '/api/search?full=1&q=mench', saved: '/api/saved',
+  moderation: '/api/reports', history: '/api/chains', flattentree: null, treelister: null, discoverytreeinfo: null, monthlytokens: null, ideaduplicates: null, ideaorphaned: null, sourceduplicates: null, sourceorphaned: null,
+  iconsearch: null, messages: '/api/messages', tasks: '/api/tasks', notifications: '/api/notifications', calendar: () => { const d = new Date(), ymd = x => x.toISOString().slice(0, 10); return '/api/calendar?from=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) + '&to=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))); } };
+function healthGet(path, { host, method = 'GET', body, api, me = null } = {}) {
+  return new Promise(resolve => {
+    const t = Date.now(), word = crypto.randomBytes(18).toString('base64url'), data = body === undefined ? null : Buffer.from(JSON.stringify(body));
+    healthPass.add(word); setTimeout(() => healthPass.delete(word), 15000).unref();
+    // what a page reads is asked for as the administrator who is looking: by a ticket, as the API asks the site's own addresses for a key's member
+    const pass = me && path.startsWith('/api/') ? crypto.randomBytes(24).toString('base64url') : '';
+    if (pass) tickets.set(pass, { me, until: Date.now() + 20000 });
+    const headers = { ...(pass ? { 'x-mench-ticket': pass } : {}), host: host || 'mench.com', accept: api || /^\/(api\/|mcp|\.well-known\/|[a-z]+\.json)/.test(path) ? 'application/json' : 'text/html', 'x-mench-health': word, 'user-agent': 'Mench Test Cases' };
+    if (data) { headers['content-type'] = 'application/json'; headers['content-length'] = data.length; }
+    const r = http.request({ host: '127.0.0.1', port: process.env.PORT || 3000, method, path, headers }, res => {
+      const parts = []; let size = 0;
+      res.on('data', d => { size += d.length; if (size <= 262144) parts.push(d); });
+      res.on('end', () => {
+        const text = Buffer.concat(parts).toString('utf8'), type = String(res.headers['content-type'] || ''); let said = null;
+        if (/json/.test(type)) { try { said = JSON.parse(text); } catch (e) { said = null; } }
+        resolve({ status: res.statusCode, type, bytes: size, ms: Date.now() - t, text: /html/.test(type) ? text : '', data: said, location: String(res.headers.location || '') });
+      });
+    });
+    r.setTimeout(5000, () => r.destroy(new Error('no answer in five seconds')));
+    r.on('error', e => resolve({ status: 0, error: e.message, ms: Date.now() - t }));
+    if (data) r.write(data);
+    r.end();
+  });
+}
+// Who reads the cases: administrators, and every member once the ledger no longer keeps the app under a superpower. Everyone
+// else is told how many pass, from a run that may be a few minutes old, so a stranger cannot make the server run it over and over.
+async function testCases(me, fresh) {
+  const app = Number(await born.idOf(q, 'TestCases').catch(() => 0)) || 0, admin = isAdmin(me);
+  const gated = !app || (await q(`SELECT 1 FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = $1 AND x.type = $2 AND x.post_in IS NULL AND x.post_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%' LIMIT 1`, [app, pub.INCLUDE])).length > 0;
+  if (admin || (me && !me.viaKey && !gated)) return { ...(await health.run({ fresh: fresh && admin, me })), full: true };
+  const last = health.last();                              // nobody else starts a run: they are told what the last one found, in numbers
+  return last ? { ...health.brief(last), locked: true } : { ok: true, locked: true, never: true };
+}
+// a service outside is asked at most once in five minutes, however often the app is opened
+const outside = async (what, ask) => { const had = askedOutside.get(what); if (had && Date.now() - had.at < 300000) return had.said; const said = await ask(); askedOutside.set(what, { at: Date.now(), said }); return said; };
+const health = require('./health')({
+  now: Date.now, started: STARTED, q, get state() { return state; }, seal, keys: () => keys().catch(() => null), get: healthGet,
+  room: () => ({ total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount, most: pool.options.max }),
+  contacts: () => contactCounts(q),
+  // what is kept sealed for connections, AI apps and the API: how many are sealed, and how many (there should be none) are not
+  secrets: async () => {
+    const at = await born.idsOf(q, ['PMSCredentials', 'PMSConnections', 'PMSAccessToken', 'PMSAccount', 'APIKeys', 'AIApps']), id = h => at[h] || 0, live = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
+    const count = async (sql, args) => { const [r] = await q(`SELECT count(*) FILTER (WHERE x.value ~ $1) AS sealed, count(*) FILTER (WHERE btrim(coalesce(x.value, '')) <> '' AND x.value !~ $1) AS open FROM (${sql}) x`, [seal.SEALED_SQL, ...args]); return { sealed: Number(r.sealed), open: Number(r.open) }; };
+    return {
+      'connector credential': await count(`SELECT l.value FROM mench.links l WHERE l.user_in IN (SELECT f.user_out FROM mench.links f WHERE f.user_in = $2 AND ${live('f')}) AND l.user_out IN (SELECT c.user_out FROM mench.links c WHERE c.user_in = $3 AND ${live('c')}) AND ${live('l')}`, [id('pmscredentials'), id('pmsconnections')]),
+      'connection token or account': await count(`SELECT l.value FROM mench.links l WHERE l.user_in = ANY($2::bigint[]) AND l.user_out IS NOT NULL AND ${live('l')}`, [[id('pmsaccesstoken'), id('pmsaccount')]]),
+      'AI key': await count(`SELECT l.value FROM mench.links l WHERE l.type = $2 AND l.user_in IN (SELECT a.user_out FROM mench.links a WHERE a.user_in = $3 AND ${live('a')}) AND ${live('l')}`, [WORDS.Follow, id('aiapps')]),
+      'API key': await count(`SELECT l.value FROM mench.links l WHERE l.user_in = $2 AND l.user_out IS NOT NULL AND ${live('l')}`, [id('apikeys')]) };
+  },
+  words: () => ({ want: SAYS.want ? SAYS.want.words.length : 0, held: SAYS.ids.size, lists: SAYS.want ? SAYS.want.lists.length : 0 }),
+  icons: async () => { const w = (await legend()).words, want = registry.ICONS.map(([name]) => registry.iconHandle(name)); return { want: want.length, missing: want.filter(h => !w[h.toLowerCase()]) }; },
+  names: async () => { const w = (await legend()).words, icons = new Set(registry.ICONS.map(([name]) => registry.iconHandle(name))), want = Object.keys(WORDS).filter(k => !icons.has(k)); return { want: want.length, missing: want.filter(k => !w[k.toLowerCase()]) }; },
+  types: async () => { const want = [...new Set(Object.values(T).filter(v => Number.isInteger(v) && v > 0))], had = new Set((await q(`SELECT id FROM mench.users WHERE id = ANY($1::bigint[])`, [want])).map(r => Number(r.id))); return { want: want.length, missing: Object.entries(T).filter(([, v]) => Number.isInteger(v) && v > 0 && !had.has(v)).map(([k, v]) => k + ' (' + v + ')') }; },
+  menu: () => leftmenu.list(q),
+  importer: () => pms.health(),      // is the model whole, when were connections last looked at, does an import stand stopped
+  // the pages this code can draw, each by the handle its app was born with: is there such a user under @apps
+  pagesHeld: async () => {
+    const want = Object.entries(APP_STATE).filter(([, st]) => st[0] === 'live' && st[1] === 'self').map(([b]) => b), at = await born.idsOf(q, want);
+    const under = new Set((await q(`SELECT l.user_out FROM mench.links l WHERE l.user_in = $1 AND l.user_out = ANY($2::bigint[]) AND l.post_in IS NULL AND l.post_out IS NULL`, [T.apps, Object.values(at)])).map(r => Number(r.user_out)));
+    return { want: want.length, missing: want.filter(b => !at[b] || !under.has(at[b])).map(b => '/' + b) };
+  },
+  site: async () => ({ id: HOME.id, handle: HOME.handle, name: HOME.name, host: 'mench.com' }),
+  // the three lists whose users are cases themselves
+  apps: async () => {
+    const want = Object.entries(APP_STATE).filter(([b, st]) => st[0] === 'live' && st[1] === 'self' && b !== 'logout').map(([b]) => b), at = await born.idsOf(q, want), ids = Object.values(at);
+    const rows = ids.length ? await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about FROM mench.users u WHERE u.id = ANY($1::bigint[]) ORDER BY u.id`, [ids]) : [];
+    const bornOf = new Map(Object.entries(at).map(([b, id]) => [id, b]));
+    return rows.map(r => { const b = bornOf.get(Number(r.id)), reads = PAGE_DATA[b]; return { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about, path: '/' + String(r.handle).toLowerCase(), data: typeof reads === 'function' ? reads() : reads || null }; });
+  },
+  endpoints: async () => { const named = await apiNames(); return apiv1.ENDPOINTS.map(e => { const u = named(e.key); return { handle: u.handle || e.key, name: u.name || e.name, cover: u.cover || e.cover, about: u.about || '', method: e.methods ? e.methods[0] : e.method,
+    path: apiv1.BASE + (e.path === '/' ? '' : e.path) + (e.key === 'APISearch' ? '?q=mench' : ''), needs: e.needs }; }); },
+  sites: async () => (await loadSites()).map(s => ({ handle: s.handle, name: s.name || s.handle, cover: s.cover || '', about: '', host: String(s.hosts || '').split(/[^a-z0-9.-]+/).filter(h => h.includes('.'))[0] || (Number(s.id) === HOME.id ? 'mench.com' : '') })),
+  // the services outside: each is asked whether it is there, and nothing is sent through it
+  email: () => outside('email', async () => {
+    if (!process.env.AWS_ACCESS_KEY_ID || !process.env.AWS_SECRET_ACCESS_KEY) return { set: false };
+    try {
+      const { SESv2Client, GetAccountCommand } = require('@aws-sdk/client-sesv2'), a = await new SESv2Client({ region: process.env.AWS_REGION || 'us-west-2' }).send(new GetAccountCommand({})), quota = a.SendQuota || {};
+      return { set: true, sending: a.SendingEnabled !== false, sandbox: a.ProductionAccessEnabled === false, max: Number(quota.Max24HourSend) || 0, sent: Number(quota.SentLast24Hours) || 0 };
+    } catch (e) { return /AccessDenied|not authorized/i.test(String(e && e.name) + ' ' + String(e && e.message)) ? { set: true, unasked: true } : { set: true, error: String((e && e.name) || 'Error') }; }
+  }),
+  texts: () => outside('texts', async () => {
+    const sid = process.env.TWILIO_ACCOUNT_SID || '', token = process.env.TWILIO_AUTH_TOKEN || '';
+    if (!sid || !token || !process.env.TWILIO_FROM) return { set: false };
+    try {
+      const res = await fetch('https://api.twilio.com/2010-04-01/Accounts/' + encodeURIComponent(sid) + '.json', { headers: { authorization: 'Basic ' + Buffer.from(sid + ':' + token).toString('base64') }, signal: AbortSignal.timeout(5000) });
+      if (res.status === 401 || res.status === 403) return { set: true, error: 'it does not accept the account\'s credentials (' + res.status + ')' };
+      if (res.status !== 200) return { set: true, error: 'it answered ' + res.status };
+      return { set: true, status: String((await res.json()).status || '') };
+    } catch (e) { return { set: true, error: 'no answer' }; }
+  }),
+  files: () => media.tried(), ffmpeg: () => media.hasFfmpeg(),
+  loops: () => loopState.looked || 0,
+  // the cases and groups as the ledger names them today, by the handles they were born with
+  named: async handles => { const at = await born.idsOf(q, handles), rows = Object.keys(at).length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\n', 1) AS about FROM mench.users WHERE id = ANY($1::bigint[])`, [Object.values(at)]) : [];
+    const byId = new Map(rows.map(r => [Number(r.id), r])); return Object.fromEntries(Object.entries(at).filter(([, id]) => byId.has(id)).map(([h, id]) => { const r = byId.get(id); return [h, { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about }]; })); }
+});
 const ai = require('./ai')({ pool, q, pub, seal, keys, LIMITS, OPEN, log: m => console.log(m),
   media: { read: (...a) => media.read(...a), shrink: (...a) => media.shrink(...a), frames: (...a) => media.frames(...a) },      // made further down: asked for when an answer is written
   // a picture an AI made: kept like a member's, and written as a file user by the AI version that made it
@@ -3475,6 +3585,9 @@ async function start() {
       const said = await registry.describe(pool, { domain: HOME.id, creator: HOME.id, said: connectors.DESCRIBE, log: line => console.log('[connectors] ' + line) });
       if (said.length) beat.at = 0;
     })().catch(e => console.error('[connectors] the groups were not written: ' + e.message));
+    // Test Cases (health.js; Shervin, 9 December): the app, its groups and its cases, written once as @Shervin. Before the left menu is looked at, which lists every app that is a page
+    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./health').spec(), log: line => console.log('[tests] ' + line) })
+      .then(made => { if (made.users || made.links) { console.log('[tests] the test cases: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[tests] the test cases were not written: ' + e.message));
     // "over what time" (ranges.js; Shervin, 9 December): the choices AI Usage offers, a list on the ledger, written once as @Shervin
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: ranges.SPEC, log: line => console.log('[ranges] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[ranges] the ranges of time: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[ranges] the ranges of time were not written: ' + e.message));
@@ -3747,7 +3860,7 @@ async function gateway(req, res, u, site) {
     if (k.aud) { req.resume(); return send(401, { error: 'That key is a connection an agent signed in for: it opens ' + k.aud + ' and nothing else. Keys for this API are made at ' + where + await pathOf('API') }); }
     me = keyMember(usr, k);
   }
-  const wait = me ? apiMay('key ' + me.keyLink, API_LIMIT.key) : apiMay('open ' + from, API_LIMIT.open);
+  const wait = !me && healthPassed(req) ? 0 : me ? apiMay('key ' + me.keyLink, API_LIMIT.key) : apiMay('open ' + from, API_LIMIT.open);      // a question this server asks itself for Test Cases is nobody's
   if (wait) { req.resume(); return send(429, { error: 'That is ' + (me ? API_LIMIT.key : API_LIMIT.open) + ' requests in a minute, the most ' + (me ? 'a key' : 'an address without a key') + ' makes. Try again in ' + wait + ' seconds' }, { 'retry-after': String(wait) }); }
   const found = apiv1.find(req.method, u.pathname.slice(apiv1.BASE.length));
   if (!found) { req.resume(); return send(404, { error: 'There is no such address. Every endpoint is listed at ' + where + apiv1.BASE + ' and explained at ' + where + '/api.md' }); }
@@ -4285,6 +4398,7 @@ http.createServer(async (req, res) => {
         : name === 'firststeps' ? (me ? await firstSteps(site, me) : { signin: true })
         : name === 'drafts' ? (me ? await drafts(me) : { signin: true })
         : name === 'loops' ? (me ? await loopsOf(me) : { signin: true })
+        : name === 'testcases' ? await testCases(me, arg('fresh') === '1')
         : name === 'calendar' ? (me ? await calendar.range(site, me, arg('from'), arg('to')).catch(e => ({ error: e.message })) : { signin: true })
         : name === 'notifications' ? (me ? (rest[0] === 'count' ? await notify.count(me) : await notify.list(site, me)) : { signin: true })
         : name === 'formsettings' ? await formSettings()

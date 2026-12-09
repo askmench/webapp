@@ -357,19 +357,24 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
 
   // At start: can this server write to the bucket, and does the bucket hand files out? Said once in the log, so whoever
   // runs the site knows before a member finds out. The file it writes is a one-pixel picture, kept like any other.
+  // What that try came to, for whoever asks afterwards (Test Cases): { ok: true | false | null (not tried yet), at, where, why, off }.
+  const tried = { ok: null, at: null, where: '', why: '', off: '' };
   async function check() {
     hasFfmpeg().then(yes => log('[media] ffmpeg ' + (yes ? 'is here: an AI that cannot watch a video is shown frames of it' : 'is not on this server: an AI that cannot watch a video is told it is there')));
-    if (!cloud) return void log('[media] ' + (dir ? 'development: files are kept in a local folder' : 'uploads are off: no AWS key in the environment'));
+    if (!cloud) { if (dir) Object.assign(tried, { ok: true, at: new Date().toISOString(), where: 'a local folder' }); else tried.off = 'no AWS key is set on the server'; return void log('[media] ' + (dir ? 'development: files are kept in a local folder' : 'uploads are off: no AWS key in the environment')); }
+    tried.where = bucket + ' (' + region + ')';
     const dot = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64'), name = crypto.createHash('sha256').update(dot).digest('hex') + '.gif';
     const tmp = path.join(os.tmpdir(), 'mench-up-check-' + process.pid);
     try {
       await fs.promises.writeFile(tmp, dot);
       await keep(tmp, name, 'image/gif', dot.length);
       await isOpen(name);
+      Object.assign(tried, { ok: true, at: new Date().toISOString(), why: '' });
       log('[media] uploads are ready: ' + bucket + ' (' + region + '), folder ' + (prefix || '/'));
-    } catch (e) { log('[media] uploads will fail: ' + (e.name || 'Error') + (e.$metadata ? ' (' + e.$metadata.httpStatusCode + ')' : '') + ' writing to ' + bucket + ' in ' + region); }
+    } catch (e) { Object.assign(tried, { ok: false, at: new Date().toISOString(), why: (e.name || 'Error') + (e.$metadata ? ' (' + e.$metadata.httpStatusCode + ')' : '') });
+      log('[media] uploads will fail: ' + (e.name || 'Error') + (e.$metadata ? ' (' + e.$metadata.httpStatusCode + ')' : '') + ' writing to ' + bucket + ' in ' + region); }
     finally { fs.unlink(tmp, () => {}); }
   }
 
-  return { on, take, takeBytes, takeSealed, openSealedFile, SEALED_NAME, where, check, read, shrink, frames, hasFfmpeg, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
+  return { on, take, takeBytes, takeSealed, openSealedFile, SEALED_NAME, where, check, tried: () => ({ ...tried }), read, shrink, frames, hasFfmpeg, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
 };
