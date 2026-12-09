@@ -495,6 +495,8 @@ WANT.push(
     bio: 'The token a PMS gives a connection for a limited time. It is kept sealed on the connection and used until it ends.', under: [['PMSCredentials', 3]] },
   ...PMS_LIST.map(([handle, name, cover, bio], i) => ({ handle, name, cover, bio, by: 'Shervin', under: [['PMSApps', i + 2]] })),
   ...PMS_KINDS.map(([handle, name, cover, bio], i) => ({ handle, name, cover, bio, by: 'Shervin', under: [['PMSObjects', i + 1]] })));
+// All AI Agents (Shervin, 8 December): the two ways an agent is connected, and where agents send a member back to (agents.js)
+WANT.push(...require('./agents').SEED);
 // A user the ledger held already with nothing said about it, given its description once: only while it still has none, so
 // what anyone writes there afterwards stands. [handle, the description, who asked]
 const DESCRIBE = [['Guesty', 'Property management software and channel manager for short-term rentals. PMS Importer can connect a Guesty account with a client ID and a client secret.', 'Shervin']];
@@ -510,7 +512,7 @@ const ARRANGE = [['SourceLoadingOrder', ['Followers', 'Followings'], ['posts', '
 // Users the ledger held already that the site serves a page or an address for: each is listed under @apps, once, so the
 // page it stands for is an app like the others. [the list, the user to place under it]
 // A third name is who asked for it: the link is then written as that user (Shervin, 7 December: Tasks among the featured apps).
-const PLACE = [['DynamicInputField', 'Appearance', 'Shervin'], ['RequireMemberApps', 'calendar', 'Shervin'], ['InputsNothing', 'calendar', 'Shervin'], ['apps', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media'], ['FeaturedApps', 'tasks', 'Shervin'], ['RequireMemberApps', 'Messages', 'Shervin']];
+const PLACE = [['DynamicInputField', 'Appearance', 'Shervin'], ['RequireMemberApps', 'calendar', 'Shervin'], ['InputsNothing', 'calendar', 'Shervin'], ['apps', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media'], ['FeaturedApps', 'tasks', 'Shervin'], ['RequireMemberApps', 'Messages', 'Shervin'], ...require('./agents').PLACE];      // and All AI Agents: a page of its own that asks for nothing, for members
 
 // The first line of every version of every user that was ever written: "@handle". A handle found here has been held by
 // someone, whatever became of it since, so it is not made again.

@@ -29,6 +29,9 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `guesty.js` | Guesty, the first PMS the importer speaks to: the exchange of a pair for a token, the pacing under Guesty's limits, the paging, how each kind of thing is counted, read whole, and brought into the one shape. It never touches the ledger. |
 | `words.js`, `tools/words.js` | The texts the site writes in its own words, each a user on the ledger: finding them in the source, the users they ask for, and the tool that wraps a bare text. |
 | `apiv1.js` | The API, version 1, as one table: every endpoint, what it takes, and how it is carried out through the site's own addresses. The gateway, the API app's page, `/api.md` and `/openapi.json` are all made from it. |
+| `agents.js` | All AI Agents: the two ways an agent is connected as the ledger names them, where each agent sends a member back to, the posts that say how to connect each one, and what the app's page shows. |
+| `oauth.js` | Signing an AI agent in to a site: OAuth 2.1 as the Model Context Protocol asks for it, with nothing kept between requests. |
+| `mcp.js` | `/mcp`: the endpoints of the API as tools inside an agent, in both forms of the Model Context Protocol. |
 | `publish.js` | Writing a post on the real ledger: reads what a member typed, turns every name into an id, and appends one post chain and one link chain per reference. What each prefix means is read from the ledger's own type tree. |
 | `server.js` | The web server, with no framework: one process answers for many domains, serves the app, signs members in, publishes posts and reads the ledger's caches. |
 | `genie/` | Genie's dashboard, a second app beside Mench that reads the same ledger and signs its readers in through Mench. It has its own README. |
@@ -307,6 +310,38 @@ The same page opened again within half an hour is the same visit. A member's own
 
 Mench is a name server: a handle names one user and a hashtag one post. The app `@NameSearch` (`/namesearch`, `GET /api/names?q=&kind=`) says at once whether a name is taken. One box at the top, three ways to ask (all, users, posts), and two halves that never change places: users on the left, posts on the right. Each half gives the verdict for the exact name, then the nearest taken names that contain it. A post behind a limit is named, since its hashtag is taken all the same, but its title is kept back.
 
+## All AI Agents: an agent with a key, and Mench inside an agent
+
+`@AllAIAgents` (named All Agents on Mench's ledger) is a page of its own, at the address its handle spells. It asks for nothing when it opens. A member sees every AI agent the ledger lists under `@AIApps`, and for each: whether they follow it, whether it answers with a key of their own, whether Mench is connected inside it, and how to connect it each way. Referencing the app in a post still asks every connected app at once.
+
+There are two ways to connect an agent, and the ledger names both (`agents.js` writes them once, as `@Shervin`, under the app):
+
+| | What it is |
+|---|---|
+| `@PartialAccess` | The agent comes to Mench. The member gives a key of their own from the agent's maker (see AI apps below) and the agent answers the posts that reference it. It knows nothing of their chats with it elsewhere. |
+| `@FullAccess` | Mench goes to the agent. The member adds this site's `/mcp` address as a connector inside the agent's own app, where the agent knows them from every chat, and it searches, reads and writes Mench as them. |
+
+- **Nothing on the page is written in the page.** The agents are users. How to connect one is a post: the newest post by an administrator that references the agent and `@PartialAccess` or `@FullAccess`. Write such a post for a new agent and the page shows it; edit one and the page says the new words. The first twelve are written once, as `@Shervin`, as replies to one post (`#ConnectAnAIAgent`), so the feeds show one post. A hashtag the ledger ever held is not written again.
+- **Whose a connection is** is read from the ledger as well: `@AgentReturns` lists each agent with the addresses it sends a member back to, as the value of the link (only a link an administrator wrote counts). A connection that returns to one of them is shown under that agent, with its own user on the question the member is asked. Any other app is shown by the name it gives itself, with the host it returns to and a caution.
+- **The app as the ledger held it** asked for a post (it was listed under another entry of `@AppInputs`). That link is voided once and the app placed under `@InputsNothing` and `@RequireMemberApps`, as `@Shervin`; its description is changed only where it still said what the old app did.
+
+### `/mcp`: the API as tools
+
+`/mcp` speaks the Model Context Protocol over Streamable HTTP (`mcp.js`). Every endpoint of the API except its index is a tool, carried out exactly as a request to `/api/v1` is, as the member the key belongs to. A tool's title and description are the name and description the ledger gives the endpoint's user. A key that may read is offered the reading tools alone; a tool that removes is asked twice, as everywhere.
+
+- **Two forms of the protocol at one address.** From its revision of 2026-07-28 a request stands alone: its version travels in `_meta` and in the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers, which must agree with the body. The revisions from 2025-03-26 on open with `initialize`. Which form a request is in is read from the request, so nothing is remembered between requests and no session is given out. `POST` alone; a person who opens the address in a browser is shown the page.
+- **A key with every request.** Without one the answer is 401 with `WWW-Authenticate: Bearer resource_metadata=…`, which is how an agent learns where to sign in. A key made by hand on the API page opens `/mcp` too, for a tool that takes a fixed header.
+
+### Signing an agent in
+
+`oauth.js` is OAuth 2.1 with a code and PKCE (S256), as the protocol asks: `/.well-known/oauth-protected-resource/mcp`, `/.well-known/oauth-authorization-server`, `/oauth/register`, `/oauth/authorize`, `/oauth/token`, `/oauth/revoke`.
+
+- **An agent says who it is** by a client ID metadata document (its `client_id` is an https address it keeps a JSON document at), or by registering. The document is fetched only from a public address: the name is looked up first, every address it has must be public, the request goes to exactly the address checked, and no redirect is followed.
+- **Nothing is kept between requests.** The id a registration gives, the request a member is asked about and the code handed back are each a sealed value only this site opens (AES-256-GCM under a key made from the site's own). A deploy in the middle of a sign-in breaks nothing. A code opens once, for a minute; sent twice, the connection made from it is ended.
+- **The member is asked on the All AI Agents page** (`?connect=`): who asks, where they will be sent once they answer, and what it may do. Nothing is chosen for them. The page is never drawn inside another page, and a visitor is sent to sign in and brought back to the request. A request that is wrong is said on this site: nobody is passed on to an address a stranger registered until they have seen where it leads and pressed the button themselves.
+- **What the agent is handed is a Mench API key**, written as the member the moment they allow it, so every connection is a link on the ledger they can see and end. Its sealed value also holds the address it is for and where the agent sent the member back to. Such a key opens this site's `/mcp` and nothing else, is never an administrator's, and does not run out: the member ends it on the page (asked first), or the agent gives it back at `/oauth/revoke`. A member holds 20.
+- **Tests.** `node oauth.test.js` walks a sign-in from the request to the key and tries every refusal, the document fetch with addresses inside a network, and `/mcp` in both forms of the protocol, with no database and no network.
+
 ## AI apps: answers with a member's own key
 
 The AI apps are the users the ledger lists under `@AIApps`. A member follows one like any user, and can connect it with an API key of their own (`ai.js`).
@@ -314,7 +349,7 @@ The AI apps are the users the ledger lists under `@AIApps`. A member follows one
 - **Following an AI app opens the window that connects it.** The member pastes a key; the server tries it with the service (it asks for the list of models) and keeps it only if it is accepted. `Not now` leaves a plain follow.
 - **The key lives on the member's Follow link**, as its value: `{ key, model }` sealed with that member's own key (see Private values). A Follow link with a value is a connected follow; with none it is a plain one. The key is never sent to a browser, never logged, and used for nothing but answering that member's posts.
 - **On the app's profile** the member sees whether they are connected and with which model, and can change the model, replace the key or remove the connection. Removing voids the link and writes a plain follow. The ledger is append-only, so the voided chain still holds the sealed value: a member who stops using a key should revoke it with its service too.
-- **Asking.** When a member publishes a post that references a connected app (`@Claude`), the post is published at once and the server asks the service with the member's key: the post as it reads, with the posts it replies to before it. `@AllAIAgents` asks every app the member has connected.
+- **Asking.** When a member publishes a post that references a connected app (`@Claude`), the post is published at once and the server asks the service with the member's key: the post as it reads, with the posts it replies to before it. `@AllAIAgents` asks every app the member has connected (the app also has a page of its own: see All AI Agents above).
 - **The answer is a public reply** to the post, written by the user that stands for the exact model (`@ClaudeSonnet…`, listed under the app's `…Versions`, both written the first time that model answers). Its last line names the member who asked. An `@` or `#` in what the AI wrote stays text: it links to nobody and makes no post.
 - A post behind a limit is not answered. One member gets 30 answers and 12 key attempts an hour.
 

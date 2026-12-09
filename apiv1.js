@@ -339,12 +339,18 @@ function markdown(d) {
   for (const [group, title] of [['read', 'APISayReading'], ['write', 'APISayWriting']]) {
     L.push('### ' + named(title).name, '');
     for (const e of listing(where, named).filter(x => x.group === group)) {
-      L.push('#### ' + e.name, '', '`' + e.methods.join('` or `') + ' ' + e.path + '` · ' + named(NEEDS[e.needs]).name, '', e.about, '');
+      L.push('#### ' + e.name, '', '`' + e.methods.join('` or `') + ' ' + e.path + '` · ' + named(NEEDS[e.needs]).name + (d.tools && d.tools[e.key] ? ' · as a tool: `' + d.tools[e.key] + '`' : ''), '', e.about, '');
       if (e.params.length) L.push(...e.params.map(p => '- `' + p.name + '` (' + named(p.in === 'path' ? 'APISayInPath' : p.in === 'query' ? 'APISayInQuery' : 'APISayInBody').name + (p.required ? ', ' + named('APISayRequired').name : '') + '): ' + p.about), '');
       L.push('```', e.curl, '```', '', 'An example of its answer, shortened:', '', '```json', JSON.stringify(e.answer), '```', '');
     }
   }
   L.push('## ' + named('APIUseCases').name, '', ...ordered(CASES, named, x => x[0]).map(([h]) => '- **' + named(h).name + '.** ' + named(h).about), '',
+    ...(d.tools ? ['## The same API as tools inside an AI agent', '',
+      '`' + where + '/mcp` speaks the Model Context Protocol over Streamable HTTP: its revision of 2026-07-28, where every request stands alone, and the revisions from 2025-03-26 on, which open with `initialize`. Every endpoint above is a tool there, under the name given beside it, and is carried out exactly as the endpoint is.', '',
+      '- An agent signs its member in with OAuth 2.1 (a code and PKCE). `' + where + '/.well-known/oauth-protected-resource/mcp` says where; the agent names itself by a client ID metadata document, or registers at `' + where + '/oauth/register`.',
+      '- The member chooses whether the agent may read, or read and write. A connection is never an administrator, opens `' + where + '/mcp` and nothing else, and is ended by its member at ' + where + (d.agents || '') + ', where every agent is listed with the steps to connect it.',
+      '- A key made by hand opens `' + where + '/mcp` too, sent as `Authorization: Bearer <key>`, for a tool that takes a fixed header and no sign-in.',
+      '- Removing something is asked twice there as here: the first call answers with what would go, the second, with `confirm` set to the name, removes it.', ''] : []),
     '## How to behave here', '',
     '- **Search before you write.** A hashtag names one post. If the post you are about to write exists, reference it instead of writing it again.',
     '- **Write as who you are.** A key acts as its member, and that member answers for what is written with it. If you are an AI writing for a person, say so in the post.',

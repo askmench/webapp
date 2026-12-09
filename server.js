@@ -38,6 +38,9 @@ const registry = require('./registry');
 const born = require('./born');                              // a user the code knows by name is found by the handle it was born with: every handle can change
 const wording = require('./words');                           // the texts the site writes in its own words, each a user on the ledger
 const apiv1 = require('./apiv1');                           // the API: one table of endpoints, read by the gateway, the API app's page, /api.md and /openapi.json
+const oauth = require('./oauth');                           // signing an AI agent in to this site: OAuth 2.1, as the Model Context Protocol asks for it
+const mcp = require('./mcp');                               // /mcp: the same endpoints as tools inside an agent
+const agentsOf = require('./agents');                       // All AI Agents: its users, the posts that say how to connect each agent, and what its page shows
 const pass = require('./pass');
 const PASS_HOSTS = pass.hostsIn(process.env.PASS_HOSTS);    // hosts a pass may be made out to, besides "app." in front of a site's own domain
 let passKey = null;
@@ -118,7 +121,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { API: 0, FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, AddToThread: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, ArchivedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, AddToThread: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -966,7 +969,7 @@ const INPUTS = { 42922: '', 42905: 'user', 42911: 'post', 44329: 'post post', 44
 const APP_OPEN = { doc: '/doc/{post}', json: '/json/{post}', list: '/list/{post}', sheet: '/sheet/{post}', tree: '/{post}', treemap: 'map:{post}', up: '/@{user}?tab={Followings}', community: '/@{user}?tab={Followers}' };
 const APPS_HOME = 6287, WAIT = { steps: 'Waits for recording a reader\'s steps and answers', send: 'Waits for scheduled sending by email and text', pay: 'Waits for PayPal',
   power: 'Waits for superpowers, since it opens or changes private values', ai: 'Waits for a key from the AI provider', new: 'Registered on the old ledger without a page of its own' };
-const APP_STATE = { api: ['live', 'self', 'Keys and documentation for reading and writing the ledger from your own code'], firststeps: ['live', 'self', 'Where a new member starts: people and hashtags to follow, an AI app to connect, a first post'], feed: ['live', 'self', 'Posts from across Mench: For You, ranked for each reader, and Following'], aiusage: ['live', 'self', 'The tokens and cost of your AI answers, by app, version and month'], pmsimporter: ['live', 'self', 'Connect the property management systems you use, and preview what each holds'], whotofollow: ['live', 'self', 'Who to follow, starting with the AI apps: at the foot of the menu, and on a page of its own'], namesearch: ['live', 'self', 'Whether a name is taken, as a handle and as a hashtag, while you type'], home: ['live', '/'], login: ['live', 'self'], logout: ['live', 'self', 'Sign out of this site, from any page: its address signs you out'], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', 'Mench explained on one page'], ideation: ['live', '', 'Writing and editing posts, in a window over any page'], search: ['live', 'self', 'People and posts, while you type'], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', 'Signs a member in to an app beside Mench'], media: ['live', '', 'Where a photo or a video is read from when the file store keeps its files closed'],
+const APP_STATE = { api: ['live', 'self', 'Keys and documentation for reading and writing the ledger from your own code'], allaiagents: ['live', 'self', 'Every AI agent in one place: which you follow, which are connected, and how to connect each'], firststeps: ['live', 'self', 'Where a new member starts: people and hashtags to follow, an AI app to connect, a first post'], feed: ['live', 'self', 'Posts from across Mench: For You, ranked for each reader, and Following'], aiusage: ['live', 'self', 'The tokens and cost of your AI answers, by app, version and month'], pmsimporter: ['live', 'self', 'Connect the property management systems you use, and preview what each holds'], whotofollow: ['live', 'self', 'Who to follow, starting with the AI apps: at the foot of the menu, and on a page of its own'], namesearch: ['live', 'self', 'Whether a name is taken, as a handle and as a hashtag, while you type'], home: ['live', '/'], login: ['live', 'self'], logout: ['live', 'self', 'Sign out of this site, from any page: its address signs you out'], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', 'Mench explained on one page'], ideation: ['live', '', 'Writing and editing posts, in a window over any page'], search: ['live', 'self', 'People and posts, while you type'], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', 'Signs a member in to an app beside Mench'], media: ['live', '', 'Where a photo or a video is read from when the file store keeps its files closed'],
   history: ['live', 'self', 'Every chain, newest first, with filters and orders (administrators)'], ideachains: ['live', '@history'], chainusertype: ['live', '@stats', 'Every type with its count'], chainhash: ['live', '@history', 'Every hash is re-checked at each start'],
   json: ['live', '', 'A post\'s whole sequence as JSON, at its address followed by a hashtag'], doc: ['live', '', 'A post\'s whole sequence as one document, at its address followed by a hashtag'], checkmy: ['live', '', 'Your own links, under Following on your profile'],
   up: ['live', '', 'Following, on a profile'], community: ['live', '', 'Followers, on a profile'], communities: ['live', '', 'Followers, on a profile'],
@@ -977,7 +980,7 @@ const APP_STATE = { api: ['live', 'self', 'Keys and documentation for reading an
   reports: ['waiting', '', WAIT.send], notificationlevel: ['waiting', '', WAIT.send], receivedsms: ['waiting', '', WAIT.send], messages: ['live', 'self', 'Direct and group messages: each a sealed post limited with ;@ to the members of its chat'], tasks: ['live', 'self', 'Your tasks by when they are due, with their workspaces, people, steps, comments and history'], notifications: ['live', 'self', 'What others did that concerns you: tasks, messages, mentions, replies and follows'], calendar: ['live', 'self', 'Every date that bears on you, from your posts and the links on them, tasks included, by month'],
   paypalinvoice: ['waiting', '', WAIT.pay], paypalwebhook: ['waiting', '', WAIT.pay],
   contacts: ['waiting', '', WAIT.power], emailimporter: ['waiting', '', WAIT.power], sourcesearchreplace: ['waiting', '', WAIT.power], 
-  chatgpt: ['waiting', '', WAIT.ai], claude: ['waiting', '', WAIT.ai], geminiai: ['waiting', '', WAIT.ai], grok: ['waiting', '', WAIT.ai], allaiagents: ['waiting', '', WAIT.ai], 
+  chatgpt: ['waiting', '', WAIT.ai], claude: ['waiting', '', WAIT.ai], geminiai: ['waiting', '', WAIT.ai], grok: ['waiting', '', WAIT.ai], 
   presentation: ['waiting', '', WAIT.new],
   // the old apps marked to retire were taken off @apps on 7 December, and ten more that evening (registry.js, UNLIST), so none is listed here
 };
@@ -1880,13 +1883,15 @@ const api = {
       ORDER BY lower(u.name)`, [APPS_HOME, [EMAIL, PHONE]]);
     const talks = new Map((await ai.apps()).map(a => [a.id, a]));                       // the AI apps: live where this code can speak to them, or need no key of their own
     const fid = await born.idOf(q, 'FeaturedApps'), featured = new Map(fid ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL ORDER BY num NULLS LAST, id DESC`, [fid, pub.INCLUDE])).map((x, i) => [Number(x.user_out), i + 1]) : []);
-    const apps = rows.map(r => { const bot = talks.get(Number(r.id)), st = bot && (bot.service || bot.all || bot.every) ? ['live', '', 'Follow it and connect your own key: it answers the posts where you reference it'] : APP_STATE[r.born] || ['waiting', '', WAIT.new], power = (r.powers || [])[0] || '';      // the superpower it needs, by the name the ledger gives it today
+    // an app with a page of its own opens that page, an AI app among them (All AI Agents asks for no post: Shervin, 8 December)
+    const apps = rows.map(r => { const bot = talks.get(Number(r.id)), own = APP_STATE[r.born], paged = !!own && own[0] === 'live' && own[1] === 'self',
+        st = paged ? own : bot && (bot.service || bot.all || bot.every) ? ['live', '', 'Follow it and connect your own key: it answers the posts where you reference it'] : own || ['waiting', '', WAIT.new], power = (r.powers || [])[0] || '';      // the superpower it needs, by the name the ledger gives it today
       const to = st[1] === 'self' ? r.handle : String(st[1] || '').startsWith('@') ? (rows.find(x => x.born === st[1].slice(1).toLowerCase()) || {}).handle : '';      // a page's address is the handle of its app, as the ledger spells it today
       return { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, status: st[0], href: st[1] === '/' ? '/' : to ? '/' + to.toLowerCase() : bot && st[0] === 'live' ? '/@' + r.handle : '', note: st[2] || '', power, ai: !!bot || undefined,
         hidden: r.groups.some(g => /^hiddenapps?$/.test(g)), featured: featured.get(Number(r.id)) || 0, scheduled: r.groups.includes('cronjobs'),      // featured: its place on @FeaturedApps, from 1
         inputs: INPUTS[(r.ids || []).map(Number).find(id => INPUTS[id] !== undefined)] || '',
         // where the app opens once it has what it asks for: an address with {post} or {user} in it, or what the page does with them
-        open: st[0] !== 'live' ? '' : bot ? 'ask:{post}' : APP_OPEN[r.born] || '' }; })
+        open: st[0] !== 'live' || paged ? '' : bot ? 'ask:{post}' : APP_OPEN[r.born] || '' }; })
       .map(a => ({ ...a, inputs: a.open ? ['post', 'user'].filter(k => a.open.includes('{' + k + '}')).join(' ') : a.href ? '' : a.inputs }));      // what it is asked before it opens; an app that opens at its own address asks for nothing
     return { admin, apps: admin ? apps : apps.filter(a => a.status === 'live' && (a.href || a.open) && !a.hidden && !a.power) };
   },
@@ -2625,7 +2630,7 @@ async function aboutText(site, where) {
 async function aboutIndex(site, where) {
   return `# ${site.name}\n\n> ${site.name} runs on Mench, an open-source social network and protocol on one append-only, hash-chained ledger: every #hashtag is one post, every @handle is one user, and everything between them is a link.\n\n`
     + `## Read\n\n- [Mench explained](${where}/about.md): the whole protocol, with live names and numbers from the ledger\n- [The ledger now](${where}/ledger.json): its newest chain and hash\n- A post and all it leads to as data: ${where}/json/HASHTAG\n- The same as one page: ${where}/doc/HASHTAG\n\n`
-    + `## Read and write with a key\n\n- [The protocol and its API, for AI models and bots](${where}/api.md): what Mench is for, how a post is written, and every endpoint with an example\n- [The API for tools that read OpenAPI](${where}/openapi.json)\n- The API itself: ${where}/api/v1\n\n`
+    + `## Read and write with a key\n\n- [The protocol and its API, for AI models and bots](${where}/api.md): what Mench is for, how a post is written, and every endpoint with an example\n- [The API for tools that read OpenAPI](${where}/openapi.json)\n- The API itself: ${where}/api/v1\n- The same API as tools inside an AI agent (Model Context Protocol), signed in to by its member: ${where}/mcp\n\n`
     + `## Source\n\n- [Code, AGPL-3.0](https://github.com/askmench/webapp)\n`;
 }
 
@@ -3374,6 +3379,12 @@ async function start() {
     await registry.link(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { for (const [k, from, to] of made) console.log('[registry] ' + k + ' from @' + from + ' to @' + to); }, e => console.error('[registry] no links were written: ' + e.message));
     await registry.unlist(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not cleared: ' + e.message));
+    // All AI Agents (agents.js): where each agent sends a member back to, and the posts that say how to connect each one, written once as @Shervin
+    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: agentsOf.MODEL, log: line => console.log('[registry] ' + line) })
+      .then(made => { if (made.links) { console.log('[agents] where ' + made.links + ' agents return was written'); beat.at = 0; } }, e => console.error('[agents] where agents return was not written: ' + e.message));
+    await agents.settle(HOME).then(done => { if (done) { console.log('[agents] the app asks for nothing when it opens: ' + done.voided + ' older links voided' + (done.said ? ', and it says what its page is' : '')); beat.at = 0; } }, e => console.error('[agents] the app was not settled: ' + e.message));
+    await agents.write(HOME, await legend().then(l => { const m = String((l.words.publicreply || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(m) ? m : '+#'; }, () => '+#'))
+      .then(made => { if (made) { console.log('[agents] ' + made + ' posts that say how to connect an agent were written'); beat.at = 0; } }, e => console.error('[agents] the posts that say how were not written: ' + e.message));
     await registry.order(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] the versions were not put in order: ' + e.message));
     // the types of link the presses of the thirty ideas write (Shervin, 8 December), found by the handles they were born with
     social.extend(Object.fromEntries(await Promise.all(Object.entries({ fewer: 'ShowFewer', repost: 'Reposted' }).map(async ([verb, h]) => [verb, await born.idOf(q, h).catch(() => 0)]))),
@@ -3458,6 +3469,9 @@ const json = (res, code, body) => {
 // index of the key's digest, by which the server finds the link when the key is sent; its value, sealed with the
 // member's own key, holds that digest, the name the member gave the key, what it may do, and its last four characters.
 // Revoking a key voids the link. Written by the member, never logged, never sent to anyone again.
+// A connection an agent signed in for (oauth.js) is such a key too, made the moment the member allowed it. Its value also
+// holds the address it was made for (this site's /mcp: it opens nothing else) and where the agent sent the member back
+// to, by which the ledger tells whose it is (@AgentReturns). It is listed on All AI Agents, apart from the keys made by hand.
 const KEY_MAX = 10, API_LIMIT = { open: 30, key: 120 };     // keys a member may hold; requests a minute without a key (for each address) and with one
 const keyMemo = new Map(), apiSeen = new Map();
 const keyDigest = token => crypto.createHash('sha256').update(String(token)).digest('hex');
@@ -3472,7 +3486,7 @@ async function keyOwner(token) {
   const rows = field ? await q(`SELECT l.id, l.user_out AS member, l.value FROM mench.links l WHERE l.user_in = $1 AND l.num = $2 AND l.type = $3 AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id LIMIT 8`, [field, seal.blind(k, field, d), pub.INCLUDE]) : [];
   for (const r of rows) {
     const v = await keyOpen(k, field, r.member, r.value);
-    if (v && v.d.length === d.length && crypto.timingSafeEqual(Buffer.from(v.d), Buffer.from(d))) { const out = { member: Number(r.member), link: String(r.id), scope: ['read', 'write', 'admin'].includes(v.s) ? v.s : 'read', name: String(v.n || ''), at: Date.now() }; keyMemo.set(d, out); return out; }
+    if (v && v.d.length === d.length && crypto.timingSafeEqual(Buffer.from(v.d), Buffer.from(d))) { const out = { member: Number(r.member), link: String(r.id), scope: ['read', 'write', 'admin'].includes(v.s) ? v.s : 'read', name: String(v.n || ''), aud: typeof v.a === 'string' ? v.a : '', at: Date.now() }; keyMemo.set(d, out); return out; }
   }
   keyMemo.set(d, { at: Date.now() });
   return null;
@@ -3481,24 +3495,30 @@ async function keyList(me) {
   const field = await keyField(), k = field ? await keys() : null, out = [];
   for (const r of field ? await q(`SELECT l.id, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id DESC LIMIT 50`, [field, me.id, pub.INCLUDE]) : []) {
     const v = await keyOpen(k, field, me.id, r.value);
-    if (v) out.push({ id: String(r.id), name: String(v.n || ''), may: v.s, ends: String(v.t || ''), time: r.time });
+    const back = v && v.a ? oauth.parseBack(v.r) : null;
+    if (v) out.push({ id: String(r.id), name: String(v.n || ''), may: v.s, ends: String(v.t || ''), time: r.time, ...(v.a ? { via: 'agent', back: back ? (back.loop ? '' : back.host) : '', returns: back ? back.shown : '' } : {}) });
   }
   return { ok: true, keys: out, most: KEY_MAX, admin: !!me.admin, ready: !!field };
 }
-async function keyMake(site, me, body) {
+// via: for a connection an agent signed in for, { aud: the address it is for, back: where the agent sent the member back to }
+async function keyMake(site, me, body, via) {
   const name = String(body.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60), scope = String(body.may || 'read');
   if (!name) throw new pub.Say('Give the key a name, so you can tell your keys apart');
-  if (!['read', 'write', 'admin'].includes(scope) || (scope === 'admin' && !me.admin)) throw new pub.Say('A key may read, or read and write');
+  if (!['read', 'write', 'admin'].includes(scope) || (scope === 'admin' && (!me.admin || via))) throw new pub.Say('A key may read, or read and write');
   const field = await keyField();
   if (!field) throw new pub.Say('Keys are not set up on this ledger yet');
-  if ((await keyList(me)).keys.length >= KEY_MAX) throw new pub.Say('You have ' + KEY_MAX + ' keys, the most a member holds. Revoke one first');
+  const held = (await keyList(me)).keys.filter(x => (x.via === 'agent') === !!via).length;
+  if (via && held >= agentsOf.MOST) throw new pub.Say('You have ' + agentsOf.MOST + ' connections, the most a member holds. End one first');
+  if (!via && held >= KEY_MAX) throw new pub.Say('You have ' + KEY_MAX + ' keys, the most a member holds. Revoke one first');
   const k = await keys(), token = 'mench_' + crypto.randomBytes(32).toString('base64url'), d = keyDigest(token), mk = await seal.memberKey(q, k, me.id, true);
   const [{ id }] = await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`,
-    [site.id, me.id, pub.INCLUDE, field, me.id, seal.blind(k, field, d), seal.seal(mk, field, me.id, JSON.stringify({ d, n: name, s: scope, t: token.slice(-4) }))]);
+    [site.id, me.id, pub.INCLUDE, field, me.id, seal.blind(k, field, d), seal.seal(mk, field, me.id, JSON.stringify({ d, n: name, s: scope, t: token.slice(-4), ...(via ? { a: via.aud, r: via.back } : {}) }))]);
   keyMemo.delete(d);
-  console.log('[api] member ' + me.id + ' made a key that may ' + scope + ' (link ' + id + ')');
+  console.log(via ? '[agents] member ' + me.id + ' connected an agent that may ' + scope + ' (link ' + id + ')' : '[api] member ' + me.id + ' made a key that may ' + scope + ' (link ' + id + ')');
   return { ok: true, key: token, id: String(id), name, may: scope, ends: token.slice(-4) };
 }
+// the member a key acts as, the way every endpoint is handed them
+const keyMember = (usr, k) => ({ id: Number(usr.id), handle: usr.handle, name: usr.name || '', cover: usr.cover || '', admin: ADMINS.has(Number(usr.id)) && k.scope === 'admin' && !k.aud, viaKey: true, scope: k.scope === 'admin' && k.aud ? 'write' : k.scope, keyName: k.name, keyLink: k.link });
 async function keyDrop(site, me, id) {
   const field = await keyField();
   const [l] = field && /^\d{1,18}$/.test(String(id)) ? await q(`SELECT id FROM mench.links WHERE id = $1 AND user_in = $2 AND user_out = $3 AND type = $4 AND post_in IS NULL AND post_out IS NULL`, [String(id), field, me.id, pub.INCLUDE]) : [];
@@ -3570,8 +3590,13 @@ const whereOf = req => { const host = String(req.headers.host || '').toLowerCase
 // What the documentation is made from: the names, the marks the ledger knows, its numbers, and the AI apps by name.
 async function apiDocs(req, site) {
   const [named, typed, ledger, page] = [await apiNames(), await pub.types(q), (await inner(req, null, 'GET', '/ledger.json')).data || {}, await pathOf('API')];
-  return { where: whereOf(req), page, site, named, kinds: typed.kinds, ledger, limits: API_LIMIT, aiApps: (await ai.apps().catch(() => [])).filter(a => a.service).map(a => a.handle) };
+  return { where: whereOf(req), page, site, named, kinds: typed.kinds, ledger, limits: API_LIMIT, tools: mcp.TOOLS, agents: await pathOf('AllAIAgents'), aiApps: (await ai.apps().catch(() => [])).filter(a => a.service).map(a => a.handle) };
 }
+// One endpoint of the API, carried out for a member: by a request to /api/v1 (the gateway below) or as a tool an agent
+// calls at /mcp (connector). Either way it is the site's own addresses that are asked, as that member.
+const apiRun = async (req, site, me, e, x) => e.run({ site, where: whereOf(req), page: await pathOf('API'), me, method: x.method, params: x.params, query: x.query, body: x.body, named: await apiNames(), types: () => pub.types(q),
+  replyMark: async () => { const mark = String((((await legend()).words.publicreply) || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : '+#'; },
+  inner: (method, path, data) => inner(req, me, method, path, data) });
 async function gateway(req, res, u, site) {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS', 'access-control-max-age': '86400' };
   const send = (code, body, more) => { const buf = Buffer.from(JSON.stringify(body, null, 2) + '\n'); res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-powered-by': PLATFORM, 'content-length': buf.length, ...cors, ...(more || {}) }); res.end(buf); };
@@ -3585,7 +3610,8 @@ async function gateway(req, res, u, site) {
     if (wait) { req.resume(); return send(429, { error: 'Too many keys that are not known here. Try again in ' + wait + ' seconds' }, { 'retry-after': String(wait) }); }
     const k = await keyOwner(sent[1]), [usr] = k ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [k.member]) : [];
     if (!usr) { req.resume(); apiMay('unknown ' + from, 20); return send(401, { error: 'That key is not known here. It may have been revoked. Keys are made at ' + where + await pathOf('API') }); }
-    me = { id: Number(usr.id), handle: usr.handle, name: usr.name || '', cover: usr.cover || '', admin: ADMINS.has(Number(usr.id)) && k.scope === 'admin', viaKey: true, scope: k.scope, keyName: k.name, keyLink: k.link };
+    if (k.aud) { req.resume(); return send(401, { error: 'That key is a connection an agent signed in for: it opens ' + k.aud + ' and nothing else. Keys for this API are made at ' + where + await pathOf('API') }); }
+    me = keyMember(usr, k);
   }
   const wait = me ? apiMay('key ' + me.keyLink, API_LIMIT.key) : apiMay('open ' + from, API_LIMIT.open);
   if (wait) { req.resume(); return send(429, { error: 'That is ' + (me ? API_LIMIT.key : API_LIMIT.open) + ' requests in a minute, the most ' + (me ? 'a key' : 'an address without a key') + ' makes. Try again in ' + wait + ' seconds' }, { 'retry-after': String(wait) }); }
@@ -3601,10 +3627,7 @@ async function gateway(req, res, u, site) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return send(400, { error: 'Send a JSON object' });
   } else req.resume();
   try {
-    const named = await apiNames();
-    const out = await e.run({ site, where, page, me, method: req.method, params: found.params, query: u.searchParams, body, named, types: () => pub.types(q),
-      replyMark: async () => { const mark = String((((await legend()).words.publicreply) || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : '+#'; },
-      inner: (method, path, data) => inner(req, me, method, path, data) });
+    const out = await apiRun(req, site, me, e, { method: req.method, params: found.params, query: u.searchParams, body });
     if (req.method !== 'GET') console.log('[api] member ' + me.id + ' ' + req.method + ' ' + apiv1.BASE + e.path);
     return send(e.status && req.method !== 'DELETE' ? e.status : 200, out);
   } catch (err) {
@@ -3612,6 +3635,128 @@ async function gateway(req, res, u, site) {
     console.error('[api] ' + req.method + ' ' + apiv1.BASE + e.path + ': ' + quiet(err));
     return send(500, { error: 'That did not work. Try again in a moment' });
   }
+}
+
+/* ---------- agents: signing one in (oauth.js), and /mcp, where it finds Mench among its tools (mcp.js) ---------- */
+// The All AI Agents app (agents.js): what its page shows, and the posts that say how to connect each agent.
+const agents = agentsOf({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention: T.mention, admins: () => [...ADMINS], keyList, pulse, log: line => console.log('[agents] ' + line),
+  scopes: async () => { const n = await apiNames(); return apiv1.SCOPES.filter(x => x[0] !== 'admin').map(([key, h]) => ({ key, handle: n(h).handle, name: n(h).name, about: n(h).about })); } });
+const box = async () => oauth.boxer((await keys()).session);                    // the sealed values of a sign-in are made from the site's own key
+const OPEN_TO_ALL = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-max-age': '86400',
+  'access-control-allow-headers': 'authorization, content-type, accept, mcp-protocol-version, mcp-method, mcp-name, mcp-session-id, last-event-id', 'access-control-expose-headers': 'www-authenticate' };
+// what an agent posted as a form (the token and the revocation addresses), or as JSON: 20 KB at the most
+const readForm = req => new Promise((resolve, reject) => {
+  let size = 0; const parts = [];
+  req.on('data', d => { size += d.length; if (size <= 20000) parts.push(d); });
+  req.on('end', () => {
+    if (size > 20000) return reject(Object.assign(new Error('Too large'), { status: 413 }));
+    const text = Buffer.concat(parts).toString('utf8');
+    if (/application\/json/i.test(req.headers['content-type'] || '')) { try { const o = JSON.parse(text || '{}'), f = new URLSearchParams(); for (const [k, v] of Object.entries(o && typeof o === 'object' ? o : {})) if (typeof v === 'string') f.set(k, v); return resolve(f); } catch (e) { return reject(Object.assign(new Error('Not JSON'), { status: 400 })); } }
+    resolve(new URLSearchParams(text));
+  });
+  req.on('error', reject);
+});
+// The addresses of a sign-in: what the site says about itself, an agent's registration, the request a member is asked
+// about, the code exchanged for a key, and a key given back.
+async function signIn(req, res, u, site) {
+  const where = whereOf(req), at = u.pathname, from = callerOf(req);
+  const send = (code, body, more) => { const buf = Buffer.from(JSON.stringify(body)); res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', pragma: 'no-cache', 'x-powered-by': PLATFORM, 'content-length': buf.length, ...OPEN_TO_ALL, ...(more || {}) }); res.end(buf); };
+  const refuse = e => send(e.status || 400, { error: e.code, error_description: e.say });
+  if (req.method === 'OPTIONS') { req.resume(); res.writeHead(204, OPEN_TO_ALL); return res.end(); }
+  if (at.startsWith(oauth.PATHS.resource) || at.startsWith(oauth.PATHS.server) || at === '/.well-known/openid-configuration') {
+    req.resume();
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, { error: 'invalid_request', error_description: 'This address is read with GET' }, { allow: 'GET' });
+    return send(200, at.startsWith(oauth.PATHS.resource) ? oauth.resourceMeta(where, site.name) : oauth.serverMeta(where), { 'cache-control': 'public, max-age=300' });
+  }
+  if (!pool || !state.ledger) { req.resume(); return send(503, { error: 'temporarily_unavailable', error_description: 'The ledger is not ready yet. Try again in a moment' }); }
+  const b = await box();
+  if (at === oauth.PATHS.authorize) {                                              // a member's browser, sent here by the agent they are connecting
+    req.resume();
+    const page = where + await pathOf('AllAIAgents'), to = location => { res.writeHead(302, { location, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }); res.end(); };
+    if (req.method !== 'GET') return send(405, { error: 'invalid_request', error_description: 'A sign-in begins with GET' }, { allow: 'GET' });
+    // Whatever is wrong with a request is said to the person, on this site: nobody is passed on to an address a stranger
+    // registered a moment ago until they have seen where it leads and pressed the button themselves.
+    if (apiMay('signin ' + from, 120)) return send(429, { error: 'temporarily_unavailable', error_description: 'Too many requests from this address. Try again in a minute' }, { 'retry-after': '60' });
+    try {
+      const r = await oauth.ask(b, u.searchParams, where, { log: line => console.log('[agents] ' + line) });
+      console.log('[agents] ' + (r.ask ? 'asked to connect by "' + r.client.name + '" (' + (r.client.kind === 'document' ? 'known by a document at ' + r.client.host : 'registered here') + '), returning to ' + (r.returns.loop ? 'the device itself' : r.returns.host) : 'a request to connect was not one this site takes'));
+      return to(page + (r.ask ? '?connect=' + r.ask : '?refused=request'));
+    } catch (e) { if (e instanceof oauth.Refuse) { console.log('[agents] a request to connect was turned away: ' + e.say); return to(page + '?refused=' + (e.code === 'invalid_client' ? 'app' : 'address')); } throw e; }
+  }
+  if (req.method !== 'POST') { req.resume(); return send(405, { error: 'invalid_request', error_description: 'This address takes POST' }, { allow: 'POST' }); }
+  if (apiMay('signin ' + from, 120)) { req.resume(); return send(429, { error: 'temporarily_unavailable', error_description: 'Too many requests from this address. Try again in a minute' }, { 'retry-after': '60' }); }
+  try {
+    if (at === oauth.PATHS.register) return send(201, oauth.register(b, await readJson(req)));
+    const form = await readForm(req);
+    if (at === oauth.PATHS.token) {
+      const basic = /^Basic\s+(\S+)$/i.exec(req.headers.authorization || '');      // an agent that names itself in the header, with no secret
+      if (basic && !form.get('client_id')) { try { form.set('client_id', decodeURIComponent(Buffer.from(basic[1], 'base64').toString('utf8').split(':')[0])); } catch (e) { /* said below */ } }
+      let got;
+      try { got = oauth.redeem(b, form, where); }
+      catch (e) { if (e.undo) { const [l] = await q(`SELECT user_out FROM mench.links WHERE id = $1`, [e.undo]); if (l) await keyDrop(site, { id: Number(l.user_out) }, e.undo).catch(() => {}); console.log('[agents] a code was sent twice: the connection made from it is ended (link ' + e.undo + ')'); } throw e; }
+      const [usr] = await q(`SELECT id, handle FROM mench.users WHERE id = $1`, [got.member]);
+      if (!usr) throw new oauth.Refuse('invalid_grant', 'The member who allowed this is no longer here');
+      let made;
+      try { made = await keyMake(site, { id: Number(usr.id), admin: false }, { name: got.name, may: got.may }, { aud: got.resource, back: got.back }); }
+      catch (e) { if (e instanceof pub.Say) throw new oauth.Refuse('access_denied', e.message); throw e; }
+      got.mark(made.id); beat.at = 0;
+      return send(200, { access_token: made.key, token_type: 'Bearer', scope: got.scope });
+    }
+    if (at === oauth.PATHS.revoke) {                                               // an agent gives its key back: the connection ends, as when the member ends it
+      const k = await keyOwner(form.get('token') || '');
+      if (k && k.aud) await keyDrop(site, { id: k.member }, k.link).then(() => { beat.at = 0; }).catch(() => {});
+      return send(200, {});
+    }
+    return send(404, { error: 'invalid_request', error_description: 'There is no such address' });
+  } catch (e) {
+    if (e instanceof oauth.Refuse) return refuse(e);
+    if (e.status === 413 || e.status === 400) return send(e.status, { error: at === oauth.PATHS.register ? 'invalid_client_metadata' : 'invalid_request', error_description: e.status === 413 ? 'That is too long to send' : 'That was not readable' });
+    console.error('[agents] ' + at + ': ' + quiet(e));
+    return send(500, { error: 'server_error', error_description: 'That did not work. Try again in a moment' });
+  }
+}
+// /mcp: one address, POST alone. A key comes with every request: one an agent was given when a member allowed it, or
+// one the member made by hand on the API page. Without one the agent is told where to sign in.
+async function connector(req, res, u, site) {
+  const where = whereOf(req), from = callerOf(req);
+  const send = (code, body, more) => { const buf = Buffer.from(JSON.stringify(body)); res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-powered-by': PLATFORM, 'content-length': buf.length, ...OPEN_TO_ALL, ...(more || {}) }); res.end(buf); };
+  if (req.method === 'OPTIONS') { req.resume(); res.writeHead(204, OPEN_TO_ALL); return res.end(); }
+  if (req.method !== 'POST') {
+    req.resume();
+    // a person who opens the address in a browser is shown the page that says what it is for
+    if (req.method === 'GET' && /text\/html/.test(req.headers.accept || '')) { res.writeHead(302, { location: await pathOf('AllAIAgents'), 'cache-control': 'no-store' }); return res.end(); }
+    return send(405, { jsonrpc: '2.0', error: { code: mcp.CODE.request, message: 'This address takes POST: one JSON-RPC message in each request' } }, { allow: 'POST' });
+  }
+  const origin = req.headers.origin;
+  if (origin !== undefined && !/^(null|https?:\/\/[A-Za-z0-9.\-:\[\]]{1,255})$/.test(String(origin))) { req.resume(); return send(403, { jsonrpc: '2.0', error: { code: mcp.CODE.request, message: 'That origin is not one this address answers' } }); }
+  if (!pool || !state.ledger) { req.resume(); return send(503, { error: 'The ledger is not ready yet. Try again in a moment' }); }
+  const sent = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.authorization || ''), page = await pathOf('AllAIAgents');
+  const wall = (error, say) => { req.resume(); return send(401, { error: say }, { 'www-authenticate': oauth.challenge(where, error, error ? say : '') }); };
+  if (!sent) return wall('', 'Sign in to use Mench here. An agent is connected at ' + where + page);
+  // agents reach this address from servers many members share, so a key that is known is never held up by the unknown ones the same address sent
+  const k = await keyOwner(sent[1]), [usr] = k && (!k.aud || k.aud === oauth.resourceOf(where)) ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [k.member]) : [];
+  if (!usr) { const slow = apiMay('unknown ' + from, 120); if (slow) { req.resume(); return send(429, { error: 'Too many keys that are not known here. Try again in ' + slow + ' seconds' }, { 'retry-after': String(slow) }); }
+    return wall('invalid_token', 'That key is not known here. The connection may have been ended: connect again'); }
+  const me = keyMember(usr, k), wait = apiMay('key ' + me.keyLink, API_LIMIT.key);
+  if (wait) { req.resume(); return send(429, { error: 'That is ' + API_LIMIT.key + ' requests in a minute, the most a connection makes. Try again in ' + wait + ' seconds' }, { 'retry-after': String(wait) }); }
+  let msg;
+  try { msg = await readJson(req); } catch (e) { return send(e.status === 413 ? 413 : 400, { jsonrpc: '2.0', error: { code: mcp.CODE.parse, message: e.status === 413 ? 'That is too long to send' : 'The body was not JSON' } }); }
+  try {
+    const info = { site: site.name, where, me, agents: page, aiApps: (await ai.apps().catch(() => [])).filter(a => a.service).map(a => a.handle) };
+    const out = await mcp.handle(msg, req.headers, { me, info, named: await apiNames(), run: async (e, x) => { const r = await apiRun(req, site, me, e, x); if (e.group !== 'read') console.log('[mcp] member ' + me.id + ' ' + mcp.TOOLS[e.key]); return r; } });
+    if (!out.body) { res.writeHead(out.status, OPEN_TO_ALL); return res.end(); }
+    return send(out.status, out.body);
+  } catch (e) {
+    console.error('[mcp] ' + quiet(e));
+    return send(500, { jsonrpc: '2.0', ...(msg && (typeof msg.id === 'string' || Number.isInteger(msg.id)) ? { id: msg.id } : {}), error: { code: mcp.CODE.internal, message: 'That did not work. Try again in a moment' } });
+  }
+}
+// What a member is asked when an agent sends them here: who is asking, where they will be sent back to, and what it may do.
+async function connectAsk(req, site, me, word) {
+  const a = oauth.asked(await box(), word, whereOf(req));
+  if (!a) return { ok: false, gone: true };
+  const mine = (await keyList(me)).keys.filter(k => k.via === 'agent').length, scopes = (await agents.scopes()).filter(s => a.scopes.includes(s.key));
+  return { ok: true, name: a.client.name, known: a.client.document, agent: await agents.agentOf(a.back.uri), back: { host: a.back.host, local: a.back.loop }, scopes, left: a.left, address: oauth.resourceOf(whereOf(req)), full: mine >= agentsOf.MOST, most: agentsOf.MOST };
 }
 http.createServer(async (req, res) => {
   try {
@@ -3628,6 +3773,8 @@ http.createServer(async (req, res) => {
         + '# Source code: https://github.com/askmench/webapp\n# AI models and bots: /llms.txt lists what there is to read, and /api.md introduces the protocol and its API.\n\nUser-agent: *\nAllow: /\n');
     }
     if (u.pathname === apiv1.BASE || u.pathname.startsWith(apiv1.BASE + '/')) return await gateway(req, res, u, site);      // the API: a key, never a cookie
+    if (u.pathname === oauth.MCP || u.pathname === oauth.MCP + '/') return await connector(req, res, u, site);              // the same API as tools inside an AI agent: a key as well
+    if (u.pathname.startsWith('/oauth/') || u.pathname.startsWith(oauth.PATHS.resource) || u.pathname.startsWith(oauth.PATHS.server) || u.pathname === '/.well-known/openid-configuration') return await signIn(req, res, u, site);      // an agent signing in
     if ((url === '/api.md' || url === '/protocol.md' || url === '/openapi.json') && pool && state.ledger) {      // the protocol and its API for a reader that is not a person, made from the same table the gateway answers from
       const d = await apiDocs(req, site), md = url !== '/openapi.json', text = md ? apiv1.markdown(d) : JSON.stringify(apiv1.openapi(d), null, 2);
       res.writeHead(200, { 'content-type': (md ? 'text/markdown' : 'application/json') + '; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', 'x-powered-by': PLATFORM });
@@ -3899,6 +4046,17 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
+        if (url === '/api/connect') {                                                  // a member answers an agent that asked to connect: no, or what it may do
+          if (!me || me.viaKey) return json(res, 401, { ok: false, error: 'Sign in on the site first' });
+          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: 'Answer from this site' });
+          const may = body.may === 'write' ? 'write' : body.may === 'read' ? 'read' : '';
+          try {
+            if (may && (await keyList(me)).keys.filter(k => k.via === 'agent').length >= agentsOf.MOST) return json(res, 400, { ok: false, error: 'You have ' + agentsOf.MOST + ' connections, the most a member holds. End one first' });
+            const to = oauth.answer(await box(), String(body.r || ''), whereOf(req), me.id, may);
+            console.log('[agents] member ' + me.id + (may ? ' allowed an agent to ' + may : ' turned an agent down'));
+            return json(res, 200, { ok: true, to });
+          } catch (e) { if (e instanceof oauth.Refuse) return json(res, 400, { ok: false, gone: true, error: e.say }); throw e; }
+        }
         if (url === '/api/keys' || /^\/api\/keys\/\d{1,18}\/remove$/.test(url)) {      // a member's own API keys: made and revoked here, signed in on the site, never with a key
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: 'Sign in on the site first' });
           if (!mayEdit(me.id)) return json(res, 429, { ok: false, error: 'That is a lot of changes in one hour. Try again a little later' });
@@ -3993,7 +4151,9 @@ http.createServer(async (req, res) => {
         : name === 'chains' ? await api.chains(site, me, arg)
         : name === 'sheet' ? await api.sheet(site, rest.join('/'), me)
         : name === 'suggest' ? await pub.suggest(q, arg('sign') === '#' ? '#' : '@', arg('q'), me, OPEN, LIMITS, quietUsers('u', arg('q')))
-        : name === 'keys' ? (me && !me.viaKey ? await keyList(me) : { ok: true, keys: [], most: KEY_MAX, signin: true })
+        : name === 'keys' ? (me && !me.viaKey ? await keyList(me).then(r => ({ ...r, keys: r.keys.filter(k => !k.via) })) : { ok: true, keys: [], most: KEY_MAX, signin: true })      // the keys made by hand; an agent's connections are on All AI Agents
+        : name === 'agents' ? await agents.list(me && !me.viaKey ? me : null, whereOf(req)).then(r => ({ ...r, signin: !me || !!me.viaKey || undefined }))
+        : name === 'connect' ? (me && !me.viaKey ? await connectAsk(req, site, me, arg('r') || '') : { ok: false, signin: true })
         : name === 'apidocs' ? await (async () => { const d = await apiDocs(req, site), n = d.named, user = k => { const x = n(k); return { key: k, handle: x.handle, name: x.name, about: x.about, cover: x.cover }; };
             return { base: d.where + apiv1.BASE, md: d.where + '/api.md', openapi: d.where + '/openapi.json', limits: d.limits, words: Object.fromEntries(apiv1.WORDS.map(([k]) => [k, n(k).name])),
               app: user('API'), lists: { endpoints: user('APIEndpoints'), scopes: user('APIScopes'), cases: user('APIUseCases'), keys: user('APIKeys') },
@@ -4016,7 +4176,9 @@ http.createServer(async (req, res) => {
       fs.readFile(file, async (e, data) => {
         if (e) { res.writeHead(404, { 'content-type': 'text/plain' }); return res.end('Not found'); }
         const type = MIME[path.extname(file)] || 'application/octet-stream', html = type.startsWith('text/html'), wordy = /^(text\/|application\/(json|javascript)|image\/svg)/.test(type);
-        const head = { 'content-type': type, 'cache-control': html ? 'no-cache' : u.searchParams.get('v') === BUILD ? 'public, max-age=31536000, immutable' : 'public, max-age=300', vary: 'Accept-Encoding', ...(html ? { 'x-powered-by': PLATFORM } : {}) };
+        const head = { 'content-type': type, 'cache-control': html ? 'no-cache' : u.searchParams.get('v') === BUILD ? 'public, max-age=31536000, immutable' : 'public, max-age=300', vary: 'Accept-Encoding', ...(html ? { 'x-powered-by': PLATFORM } : {}),
+          // where a member answers an agent that asks to connect, the page is never drawn inside another page (the page itself refuses as well: web/app.js, agentAsk)
+          ...(html && u.searchParams.has('connect') ? { 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' } : {}) };
         if (!html && wordy) {                                                         // the same bytes for everyone: compressed once, at the best quality, and kept
           const enc = /\bbr\b/.test(req.headers['accept-encoding'] || '') ? 'br' : /\bgzip\b/.test(req.headers['accept-encoding'] || '') ? 'gzip' : '', key = file + '|' + enc + '|' + data.length;
           let out = packed.get(key);
