@@ -1617,7 +1617,7 @@
       d.addEventListener('input', e => { if (e.isTrusted) d.dataset.dirty = '1'; });
       d.addEventListener('change', e => { if (e.isTrusted) d.dataset.dirty = '1'; });
       d.addEventListener('submit', () => { d.dataset.dirty = ''; }, true);
-      d.addEventListener('cancel', e => { if (fills()) { e.preventDefault(); leave(); } });
+      d.addEventListener('cancel', e => { if (e.target !== d) return; if (fills()) { e.preventDefault(); leave(); } });
       d.addEventListener('click', e => { if (e.target.closest('[data-close]')) { e.preventDefault(); return fills() ? leave() : d.close(); } if (e.target === d && !fills()) d.close(); });
     }
     d.dataset.dirty = '';
@@ -3540,7 +3540,7 @@
         if (changed) draft = BLANK();
         d.close();
       };
-      d.addEventListener('cancel', e => { e.preventDefault(); leave(); });
+      d.addEventListener('cancel', e => { if (e.target !== d) return; e.preventDefault(); leave(); });      // Escape on the window itself; a file chooser that is cancelled inside it says 'cancel' too, and is not that
       d.addEventListener('click', e => { if (e.target.closest('[data-close]')) leave(); });
     }
     d.dataset.was = draft.text || '';
