@@ -3152,12 +3152,6 @@ async function start() {
     await registry.retire(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a removal was not written: ' + e.message));
     await registry.rename(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a rename was not written: ' + e.message));
     await registry.describe(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a description was not written: ' + e.message));
-    // the review of 8 December: the handles, names, covers and descriptions Shervin approved for the users this code names, written once as him
-    await registry.review(pool, { domain: HOME.id, creator: HOME.id, rows: require('./review.json'), log: line => console.log('[review] ' + line) })
-      .then(r => { if (!r.written && !r.left.length && !r.kept.length && !r.missing.length) return; beat.at = 0;
-        console.log('[review] ' + r.written + ' users written as approved, ' + r.handles.length + ' of them with a new handle' + (r.left.length ? '; left as they are, having changed since the review: ' + r.left.map(h => '@' + h).join(' ') : '') + (r.kept.length ? '; handle kept, the new one being held: ' + r.kept.map(h => '@' + h).join(' ') : '') + (r.missing.length ? '; not on this ledger: ' + r.missing.join(' ') : ''));
-        for (let i = 0; i < r.handles.length; i += 40) console.log('[review] handles: ' + r.handles.slice(i, i + 40).join(' ')); },
-      e => console.error('[review] nothing was written: ' + e.message));
     await registry.arrange(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a list was not put in order: ' + e.message));
     await registry.place(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { for (const [g, u] of made) console.log('[registry] placed @' + u + ' under @' + g); }, e => console.error('[registry] nothing was placed: ' + e.message));

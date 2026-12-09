@@ -635,9 +635,10 @@ async function rename(pool, { domain, creator, names = RENAME, log = () => {} })
   return made;
 }
 
-// The review of 8 December (review.json). Shervin read a table of the users this code itself names: the handle, name, cover
-// and description of each as it stood, beside what each should be, and approved the table whole. Every row is written
-// once, as him, as a new version of that user: [the user (its id, or the handle it was born with), how it read when he
+// A review: Shervin reads a table of users (the handle, name, cover and description of each as it stands, beside what each
+// should be) and approves it; every row is then written once, as him, as a new version of that user. The first, of the
+// 236 users this code itself names, was written on 8 December (commit 0749e86 holds its rows) and its call was taken out
+// once the ledger held it. A row is: [the user (its id, or the handle it was born with), how it read when he
 // reviewed it (a short hash of its four lines), then its handle, name, cover and description as approved].
 // A user that no longer reads as it did at the review is left as it is and named in the log, so nothing he changed since
 // is written over. A handle is given to a user only once nobody else holds it, so the rows that pass a handle on to each
