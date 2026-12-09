@@ -288,8 +288,8 @@ const ICONS = [
   // the pictures of the copy, poll, quote and why-this-post buttons (8 December)
   ['copy', 'Copy'], ['square-poll-horizontal', 'Poll'], ['quote-left', 'Quote'], ['circle-question', 'Question'],
   ['microphone', 'Microphone'], ['stop', 'Stop'], ['key', 'Key'],
-  // the pictures of the AI apps and the form builder in the writing bar (9 December)
-  ['robot', 'Robot'], ['input-text', 'Text box']
+  // the picture of the form builder in the writing bar (9 December); the robot of the AI apps was here already
+  ['input-text', 'Text box']
 ];
 // One icon's user has a handle of its own: @IconSearch was already an app on the ledger (User Cover Search), so the
 // magnifying glass is @IconMagnifier.
