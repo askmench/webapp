@@ -504,6 +504,39 @@ async function newModelsLoop() {
 // Once, as Shervin (see ai.js, repairFirstRun): the lists the first run of New Models put a smaller or a non-writing model first on
 // The index as search engines and anyone without the page's code read it: its own title and description, the ranked
 // table in the page itself, and the list as structured data. Kept five minutes; the page draws its own over it.
+// The number beside each entry of the left menu (menucount.js; Shervin, 9 December): where each one is read
+const menuCount = require('./menucount')({
+  search: async () => { const l = await api.ledger(); return Number(l.users || 0) + Number(l.posts || 0); },
+  saved: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
+      WHERE l.type = $3 AND l.user_in = $1 AND l.user_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1')})`, [me.id, LIMITS, T.save, isAdmin(me)]))[0].n),
+  tasks: async (site, me) => { const r = await tasks.list(site, me); if (!r || !Array.isArray(r.tasks)) return null;
+    const away = new Set((r.workspaces || []).filter(w => w.archived).map(w => w.handle.toLowerCase()));
+    return r.tasks.filter(t => t.forMe && !t.archived && !(t.workspace && away.has(t.workspace.handle.toLowerCase())) && t.state !== 'Finished' && t.state !== 'Cancelled').length; },
+  apps: async (site, me) => { const r = await api.apps(site, me); return (r && r.apps ? r.apps : []).filter(a => a.status === 'live' && !a.hidden).length; },
+  allaiagents: async (site, me) => { const r = await agents.list(me, ''); return (r && r.agents ? r.agents : []).filter(a => (a.key && a.key.on) || (a.connections && a.connections.length)).length; },
+  myprofile: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.posts WHERE creator = $1`, [me.id]))[0].n),
+  pmsimporter: async (site, me) => { const r = await pms.state(site, me); return (r && r.pmss ? r.pmss : []).filter(p => p.connectable).length; },
+  listings: async (site, me) => { const r = await portfolio.listings(me); return r && Array.isArray(r.listings) ? r.listings.length : null; },
+  people: async (site, me) => { const r = await portfolio.people(me, {}); return r && !r.loading && Number.isFinite(r.total) ? r.total : null; },
+  reservations: async (site, me, { day }) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '')) return null; const r = await portfolio.reservations(me, { view: 'list', status: 'booked', in: day + '..' + day }); return r && !r.loading && Number.isFinite(r.total) ? r.total : null; },
+  channels: async (site, me) => { const r = await portfolio.channels(me); return r && Array.isArray(r.totals) ? r.totals.filter(t => t.listings).length : null; },
+  loops: async (site, me) => (await loopLinks(me.admin ? null : me.id)).length,
+  allmodels: async (site, me) => { const r = await models.index(me); return r && Array.isArray(r.models) ? r.models.length : null; },
+  testcases: async (site, me) => { const r = health.last(); return isAdmin(me) && r ? r.failed : null; },
+  // the chats where someone else wrote since the member last did: the latest of those messages, by chat, for the page to hold
+  // against what the member has looked at in this browser. Requests, talk with AI apps and imported conversations are left out.
+  messages: async (site, me) => {
+    const m = await api.messageSql(me);
+    const chats = await q(`${m.sql} SELECT s.who, max(p.id) FILTER (WHERE p.creator = $1) AS mine, (array_agg(p.id ORDER BY p.id DESC) FILTER (WHERE p.creator <> $1))[1:30] AS others,
+        bool_or(p.creator = $1) AS wrote, (array_agg(p.creator ORDER BY p.id))[1] AS starter
+      FROM msgs s JOIN mench.posts p ON p.id = s.id GROUP BY s.who ORDER BY max(p.id) DESC LIMIT 100`, m.args);
+    const welcome = await api.welcomeFrom(me), aiApps = new Set((await api.aiSets()).map(x => x.app.id));
+    const open = chats.filter(c => (c.wrote || Number(c.starter) === me.id || welcome.has(Number(c.starter))) && !(c.who.length === 2 && c.who.map(Number).some(id => aiApps.has(id))));
+    const people = await api.messageUsers([...new Set(open.flatMap(c => c.who.map(Number)))]);
+    return { chats: open.map(c => ({ key: c.who.map(Number).filter(id => id !== me.id).map(id => people.get(id)).filter(Boolean).map(x => x.handle).sort((a, b) => a.localeCompare(b)).join('+'),
+      ids: (c.others || []).map(String).filter(id => !c.mine || Number(id) > Number(c.mine)) })).filter(c => c.key && c.ids.length) };
+  },
+});
 // Relaunch (relaunch.js): what the briefing is written from, read when it is asked for and kept five minutes
 const relaunch = require('./relaunch');
 const relaunchMemo = { at: 0, key: '', md: '' };
@@ -4690,6 +4723,7 @@ http.createServer(async (req, res) => {
           throw e;
         }
       }
+      if (name === 'menucounts') return json(res, 200, me && !me.viaKey ? await menuCount.read(site, me, arg('for'), arg('day')) : { counts: {} });      // the left menu's numbers, for the entries the page drew
       if (name === 'relaunch') {                                                      // the briefing, open to everyone, as its page is
         const host = String(req.headers.host || '').toLowerCase().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || 'mench.com', where = (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host, md = await relaunchText(where);
         return json(res, 200, { ok: true, md, html: relaunch.html(md), text: where + '/relaunch.md' });

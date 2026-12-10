@@ -1,0 +1,58 @@
+// The number beside each entry of the left menu (Shervin, 9 December, rebuilt 10 December: the first build was never pushed).
+//
+// Every entry says how many of its own thing there are. What an entry counts is said here once, by the handle its app was
+// born with, so a renamed app keeps its number; every page of its own has a line here, its number or null for none, and
+// menucount.test.js fails for a page that has no line (his rule: an app added to the menu has its main count worked out).
+//
+//   'new'   what waits for the member: drawn as an alert, and the only kind shown in a phone's bottom bar
+//   'total' how many there are: drawn plain and gray
+//   null    the entry has no number
+//
+// The numbers are read for one member at a time and kept a minute; the page asks for the entries it drew in one request.
+'use strict';
+
+const KINDS = {
+  search: 'total',          // every user and post active on the chain: what a search can find
+  notifications: 'new',     // unread notifications (the bell's own count, read on the page)
+  messages: 'new',          // messages others sent in the member's chats since they last wrote or looked (looked: kept in their browser)
+  saved: 'total',           // the posts they saved
+  tasks: 'total',           // their to-do tasks: the Tasks page's own TODO
+  apps: 'total',            // the apps live on the Apps page
+  allaiagents: 'total',     // the AI agents they have connected (with their own key, or Mench inside the agent)
+  myprofile: 'total',       // their own posts: what their profile opens on
+  pmsimporter: 'total',     // Connectors: the apps that can be connected today
+  listings: 'total',        // the listings their connections brought in
+  people: 'total',          // the people their connections brought in
+  reservations: 'total',    // today's check-ins: what the Reservations page opens on
+  channels: 'total',        // the channels their listings are listed on
+  loops: 'total',           // their loops
+  allmodels: 'total',       // the AI versions Mench lists and ranks
+  testcases: 'new',         // the cases failing at the last run: an alert
+  whotofollow: null, moderation: null, history: null, stats: null, api: null, namesearch: null, feed: null, about: null, calendar: null, aiusage: null,
+  firststeps: null, relaunch: null, flattentree: null, treelister: null, discoverytreeinfo: null, monthlytokens: null,
+  ideaduplicates: null, ideaorphaned: null, sourceduplicates: null, sourceorphaned: null, iconsearch: null, login: null, logout: null,
+};
+
+// readers: { [key]: async (site, me, ctx) => number | null | { chats } }, given by the server, which knows where each number lives
+module.exports = readers => {
+  const memo = new Map();                                    // member → { at, site, day, counts }
+  async function read(site, me, asked, day) {
+    if (!me) return { counts: {} };
+    const want = [...new Set(String(asked || '').toLowerCase().split(',').map(s => s.trim()).filter(k => KINDS[k] && readers[k]))].slice(0, 40);
+    const key = me.id + '|' + site.id + '|' + (day || ''), had = memo.get(key), fresh = had && Date.now() - had.at < 60000 ? had : { at: Date.now(), counts: {}, chats: null };
+    const counts = {};
+    for (const k of want) {
+      if (k in fresh.counts) { counts[k] = fresh.counts[k]; continue; }
+      let v = null;
+      try { v = await readers[k](site, me, { day }); } catch (e) { v = null; }
+      if (k === 'messages') { fresh.chats = v && v.chats ? v.chats : []; v = null; }
+      fresh.counts[k] = counts[k] = Number.isFinite(v) && v > 0 ? Math.round(v) : null;
+    }
+    if (memo.size > 300) memo.clear();
+    memo.set(key, fresh);
+    return { counts, kinds: Object.fromEntries(want.map(k => [k, KINDS[k]])), chats: want.includes('messages') ? fresh.chats || [] : undefined };
+  }
+  const forget = me => { for (const k of memo.keys()) if (k.startsWith(me.id + '|')) memo.delete(k); };
+  return { read, forget, KINDS };
+};
+module.exports.KINDS = KINDS;

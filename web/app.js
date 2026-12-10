@@ -386,6 +386,7 @@
     const others = r.members.filter(u => u.id !== ME.id), group = others.length > 1;
     document.title = (others.length ? others.map(u => u.name || u.handle).join(', ') : ME.name) + ' | ' + W('Messages');
     if (chatState.key !== r.key) { chatState.key = r.key; chatState.bottom = true; chatState.files = []; chatState.reply = null; }
+    chatLooked(r.key, r.messages);
     if (r.key !== key && location.pathname !== chatHref(r.key)) history.replaceState(null, '', chatHref(r.key) + location.search);
     ready = () => { const box = $('chatbox'); if (box) { box.value = chatDraft.get(r.key) || ''; chatGrow(box); } drawChatFiles(); if (chatState.bottom) window.scrollTo(0, document.documentElement.scrollHeight); };
     const msg = m => {
@@ -5124,6 +5125,45 @@
   /* ---------- Notifications (@Notifications) ----------
      What others did that concerns the member, as the ledger holds it: tasks that name them, messages, mentions, replies to
      their posts, new followers. Opening the page marks them seen (a View User of @Notifications); the bell counts the rest. */
+  /* ---------- the number beside each entry of the left menu (menucount.js; Shervin, 9 December) ----------
+     The server says what each entry counts, by the handle its app was born with; the page asks for the entries it drew, at
+     most every twenty seconds, and draws each number at the entry's right edge (on the icon's corner when the menu is
+     folded; in a phone's bar only what is new). Zero shows nothing; a large number is shortened, whole where the pointer rests.
+     Messages: the messages others sent since the member last wrote in that chat, less those they have looked at in this browser. */
+  let menuNumsGot = { counts: {}, kinds: {}, chats: [] }, menuNumsAt = 0, menuNumsWho = 0;
+  const chatSeen = () => { try { return JSON.parse(localStorage.getItem('mench.chatseen') || '{}') || {}; } catch (e) { return {}; } };
+  function chatLooked(key, msgs) {                           // a chat opened: what it showed is looked at, in this browser
+    const top = Math.max(0, ...(msgs || []).map(m => Number(m.id) || 0)); if (!key || !top) return;
+    const s = chatSeen(); if ((Number(s[key]) || 0) >= top) return; s[key] = top;
+    try { const keys = Object.keys(s); if (keys.length > 400) delete s[keys[0]]; localStorage.setItem('mench.chatseen', JSON.stringify(s)); } catch (e) { /* kept for this page alone */ }
+    menuPaint();
+  }
+  const shortNum = v => v >= 1e6 ? (Math.round(v / 1e5) / 10 + 'M').replace('.0M', 'M') : v >= 1e4 ? Math.round(v / 1e3) + 'K' : v >= 1e3 ? (Math.round(v / 100) / 10 + 'K').replace('.0K', 'K') : String(v);
+  function menuPaint() {
+    const g = menuNumsGot, seen = chatSeen();
+    const val = k => k === 'messages' ? (g.chats || []).reduce((t, ch) => t + ch.ids.filter(id => Number(id) > (Number(seen[ch.key]) || 0)).length, 0) || null : g.counts[k];
+    document.querySelectorAll('[data-mkey]').forEach(a => {
+      const k = a.dataset.mkey, b = a.querySelector('[data-mnum]'); if (!b) return;
+      const v = ME ? val(k) : null, isNew = g.kinds[k] === 'new', inBar = !!a.closest('#tabbar');
+      b.hidden = !v || (inBar && !isNew) || (k === 'notifications' && inBar);      // the bar keeps the bell's own badge
+      if (b.hidden) return;
+      b.textContent = isNew && v > 99 ? '99+' : shortNum(v); b.classList.toggle('new', isNew);
+      b.title = Number(v).toLocaleString();
+    });
+  }
+  async function menuNums(force) {
+    if (!ME) return;
+    if (menuNumsWho !== ME.id) { menuNumsGot = { counts: {}, kinds: {}, chats: [] }; menuNumsWho = ME.id; }
+    if (!force && Date.now() - menuNumsAt < 20000) return;
+    menuNumsAt = Date.now();
+    const keys = [...new Set([...document.querySelectorAll('[data-mkey]')].map(a => a.dataset.mkey).filter(k => k && k !== 'notifications'))];
+    if (!keys.length) return;
+    const who = ME.id, r = await ask('/api/menucounts?for=' + keys.map(encodeURIComponent).join(',') + '&day=' + pfToday()).catch(() => null);
+    if (!r || !r.counts || !ME || ME.id !== who) return;
+    Object.assign(menuNumsGot.counts, r.counts); Object.assign(menuNumsGot.kinds, r.kinds || {}); if (r.chats) menuNumsGot.chats = r.chats;
+    menuPaint();
+  }
+  setInterval(() => { if (document.visibilityState === 'visible') menuNums(); }, 60000);
   let bellAt = 0;
   async function bell(force) {
     if (!ME) return;
@@ -5131,6 +5171,7 @@
     bellAt = Date.now();
     const r = await ask('/api/notifications/count').catch(() => null), n = r && r.unread ? r.unread : 0;
     document.querySelectorAll('[data-nbadge]').forEach(b => { b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n); });
+    menuNumsGot.counts.notifications = n || null; menuNumsGot.kinds.notifications = 'new'; menuPaint();
     document.querySelectorAll('a[href="' + urlOf('notifications') + '"]').forEach(a => a.setAttribute('aria-label', W('Notifications') + (n ? ', ' + n + ' new' : '')));
   }
   /* ---------- Calendar (@calendar) ----------
@@ -6589,13 +6630,14 @@
     // the entry of the page open wears its icon solid: where its classes say "far " (regular), they say "fas " (solid)
     // instead, and nothing changes for an icon that is not regular (Shervin, 8 December)
     const drawn = e => { const h = draw(e); return isCur(e) ? h.replace(/(<i class="(?:[^"]*\s)?)far (?=[^"]*")/, '$1fas ') : h; };
-    $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + cur(e) + '>' + drawn(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
+    const numKey = e => e === mine ? 'myprofile' : e[6] && e[6].born ? String(e[6].born).toLowerCase() : String(e[5] || e[0] || '').toLowerCase(), num = e => '<b class="mnum" data-mnum hidden></b>';
+    $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + cur(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
     const sign = button('visitor'), bar = ledgers ? (ME ? [...menu.filter(x => !x[6].says.nobar).slice(0, 6), mine] : [...all, ...(sign ? [[sign.href, '', 'user', sign.name, coverIcon(sign.cover, 'user'), sign.key || sign.born, sign]] : [])])
       : (ME ? [...menu.filter(x => x[0] !== 'saved').slice(0, 6), mine] : [...all, ['login', 'login', 'user']]);
-    $('tabbar').innerHTML = bar.map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + '>' + drawn(e) + '</a>').join('');
+    $('tabbar').innerHTML = bar.map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '</a>').join('');
     if (!sug.all && (chromeMenu.foot || !ledgers)) sugLoad(); else sugDraw();
     if (ME && !refRead) setTimeout(() => { if (!refRead) refData(); }, 1500);      // the writing window's menus, read once the page has settled, so they open at once      // a site that does not offer the list does not ask for it
-    bell();
+    bell(); menuNums(); menuPaint();
     chromeAt = name; document.body.classList.toggle('folded', folded(name)); tools(); lookOwn(); designOwn();
     // the one big button: write when signed in, sign in when not. On a ledger that lists the menu, it is the entry the list marks as the button
     const big = ledgers ? button(ME ? 'member' : 'visitor') : null, bigName = big ? big.name : ME ? W('NewIdea') : W('login');
