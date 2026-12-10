@@ -3408,7 +3408,21 @@
      not in its menu: they open under the bar once the form is in the text. Every entry is read from the ledger: the marks
      from its type tree, the forms and the AI apps from its own lists. */
   let refRead = null, refHeld = null;
-  const refData = () => refRead || (refRead = Promise.all([get('/api/stats'), ask('/api/formsettings')]).then(([s, fs]) => (refHeld = { s, fs }), () => { refRead = null; return null; }));
+  // What the menus list is kept in this browser as well, so they open at once from the first press, and read afresh behind
+  // them each time the page is loaded (Shervin, 10 December): only the marks and the forms' settings, nothing of the member's own
+  const refData = () => {
+    if (refRead) return refRead;
+    let kept = null; try { kept = JSON.parse(localStorage.getItem('mench.refs') || 'null'); } catch (e) { kept = null; }
+    if (kept && !(kept.s && Array.isArray(kept.s.kinds))) kept = null;
+    if (kept && Date.now() - (Number(kept.at) || 0) < 600000) { refHeld = kept; return (refRead = Promise.resolve(kept)); }      // read in the last ten minutes: not asked again
+    const fresh = Promise.all([get('/api/stats'), ask('/api/formsettings')]).then(([s, fs]) => {
+      refHeld = { at: Date.now(), s: { kinds: (s.kinds || []).filter(k => k.key === 'mentions' || k.key === 'ideas').map(k => ({ key: k.key, types: (k.types || []).filter(t => t.mark).map(t => ({ mark: t.mark, name: t.name, handle: t.handle })) })) }, fs };
+      try { const j = JSON.stringify(refHeld); if (j.length < 300000) localStorage.setItem('mench.refs', j); } catch (e) { /* a browser that keeps nothing reads it each time */ }
+      refRead = Promise.resolve(refHeld); return refHeld;
+    }, () => { if (!refHeld) refRead = null; return refHeld; });
+    if (kept) { refHeld = kept; return (refRead = Promise.resolve(kept)); }      // older: shown at once, and read afresh behind it
+    return (refRead = fresh);
+  };
   const WREF = { user: () => [icon('at'), Tx('SayToAUser', "To a user")], post: () => [icon('hashtag'), Tx('SayToAPost', "To a post")],
     form: () => { const l = (LEDGER.lists || {}).forms; return l && l.items.length ? [coverIcon(l.cover, 'input-text'), l.name] : null; },
     ai: () => { const l = (LEDGER.lists || {}).ai; return l && l.items.length ? [coverIcon(l.cover, 'robot'), l.name] : null; } };
@@ -3419,7 +3433,9 @@
   async function refDrop(btn) {
     const box = $('wdrop'), kind = btn.dataset.wdrop; if (!box) return;
     if (!box.hidden && box.dataset.kind === kind) return refShut();
-    const d = await refData(); if (!d || !$('wdrop') || !document.contains(btn)) return;
+    const needs = kind === 'user' || kind === 'post', d = needs ? await refData() : refHeld;
+    if ((needs && !d) || !$('wdrop') || !document.contains(btn)) return;
+    const emo = $('emo'); if (emo) emo.hidden = true; const sets = $('wsets'); if (sets && kind !== 'form') sets.hidden = true;      // one menu at a time
     const L = LEDGER.lists || {}, pollH = H('Poll');
     let html = '';
     if (kind === 'user' || kind === 'post') html = ((d.s.kinds.find(k => k.key === (kind === 'user' ? 'mentions' : 'ideas')) || {}).types || []).filter(t => t.mark)
@@ -3445,7 +3461,10 @@
     box.hidden = false;
   }
   // an AI app's versions open under it, from the number at its right
-  const gOpen = (b, open) => { const list = $(b.getAttribute('aria-controls')); if (!list) return; list.hidden = !open; b.setAttribute('aria-expanded', String(open)); };
+  const gOpen = (b, open) => { const list = $(b.getAttribute('aria-controls')); if (!list) return;
+    if (open && b.closest('#wdrop')) for (const o of b.closest('#wdrop').querySelectorAll('[data-gopen][aria-expanded="true"]')) if (o !== b) gOpen(o, false);      // in the writing window's menu, one at a time
+    list.hidden = !open; b.setAttribute('aria-expanded', String(open));
+    if (open && b.closest('#wdrop')) list.scrollIntoView({ block: 'nearest' }); };
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-gopen]');
     if (b) { e.preventDefault(); return gOpen(b, b.getAttribute('aria-expanded') !== 'true'); }
@@ -3754,6 +3773,7 @@
     d.innerHTML = '<div class="wrhead"><h2>' + (draft.reply ? icon('comment') : pic(draft.edit ? 'IdeaEditor' : 'NewIdea', 'feather')) + '<span>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>' + composeForm();
     if (!d.open) d.showModal();
     const ta = $('ta'); grow(ta); ta.focus(); const at = o.atStart ? 0 : ta.value.length; ta.setSelectionRange(at, at); plan();
+    refData();      // the marks the @ and # menus list, read while the member starts to write, so those menus open at once
     
   }
   document.addEventListener('click', e => {
@@ -3874,7 +3894,7 @@
   }
   document.addEventListener('click', e => {
     const open = e.target.closest('[data-emoji]'), pick = e.target.closest('#emo [data-e]'), tab = e.target.closest('[data-emog]');
-    if (open) { e.preventDefault(); return emojiOpen(open); }
+    if (open) { e.preventDefault(); refShut(); return emojiOpen(open); }      // one menu at a time
     if (tab) { e.preventDefault(); if ($('emoq').value) { $('emoq').value = ''; emojiList(''); } const k = tab.dataset.emog, h = $('emog' + k); if (h) $('emolist').scrollTop = h.offsetTop - $('emolist').offsetTop; emoTabs(k); return; }
     if (!pick) return;
     e.preventDefault();
@@ -6560,7 +6580,8 @@
     const sign = button('visitor'), bar = ledgers ? (ME ? [...menu.filter(x => !x[6].says.nobar).slice(0, 6), mine] : [...all, ...(sign ? [[sign.href, '', 'user', sign.name, coverIcon(sign.cover, 'user'), sign.key || sign.born, sign]] : [])])
       : (ME ? [...menu.filter(x => x[0] !== 'saved').slice(0, 6), mine] : [...all, ['login', 'login', 'user']]);
     $('tabbar').innerHTML = bar.map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + '>' + drawn(e) + '</a>').join('');
-    if (!sug.all && (chromeMenu.foot || !ledgers)) sugLoad(); else sugDraw();      // a site that does not offer the list does not ask for it
+    if (!sug.all && (chromeMenu.foot || !ledgers)) sugLoad(); else sugDraw();
+    if (ME && !refRead) setTimeout(() => { if (!refRead) refData(); }, 1500);      // the writing window's menus, read once the page has settled, so they open at once      // a site that does not offer the list does not ask for it
     bell();
     chromeAt = name; document.body.classList.toggle('folded', folded(name)); tools(); lookOwn(); designOwn();
     // the one big button: write when signed in, sign in when not. On a ledger that lists the menu, it is the entry the list marks as the button

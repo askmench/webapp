@@ -1049,7 +1049,7 @@ dialog.sheet .btn.danger { background: var(--red); color: #fff; border-color: va
 .glnew { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--blue); }
 .glance .acts.gls + .glnew { margin-top: 10px; }
 .write .row { flex-wrap: wrap; row-gap: 8px; }
-.write .row #pub { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.write .row #pub { margin-left: auto; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- AI apps: the connection on a profile, and the window that makes it ---------- */
 .ailine { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; font-size: 14px; }
