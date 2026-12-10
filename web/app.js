@@ -791,12 +791,12 @@
       : h.what === 'state' ? Hx('SaySetItTo31po', "set it to {}", '<b>' + (esc(W(h.state))) + '</b>')
       : (h.state === 'Finished' ? Hx('SayCheckedOff1p23', "checked off") + ' ' : h.state === 'Pending' ? Hx('SayTookTheCheckOff0p76', "took the check off") + ' ' : Hx('SaySet7fxi', "set") + ' ') + '<a href="/' + esc(h.step.hashtag) + '">' + esc(h.step.title || '#' + h.step.hashtag) + '</a>' + (h.state === 'Finished' || h.state === 'Pending' ? '' : ' ' + Hx('SayTo8yns', "to {}", '<b>' + (esc(W(h.state))) + '</b>'));
     // its steps: how far they are, each one, and a line that adds another
-    const stepsSec = steps.length || t.set || t.hidden ? '<section class="tsec"><h3>' + Hx('SaySteps', "Steps") + (prog ? ' <span>' + Hx('SayOf0d97', "{} of {}", (prog[0]), (prog[1])) + '</span>' : '') + '</h3>'
+    // (a step is added by a line in the post itself, through Edit, as the description says: so no box adds one here)
+    const stepsSec = steps.length || t.hidden ? '<section class="tsec tstepsec"><h3>' + Hx('SaySteps', "Steps") + (prog ? ' <span>' + Hx('SayOf0d97', "{} of {}", (prog[0]), (prog[1])) + '</span>' : '') + '</h3>'
       + (prog ? '<div class="tbar" role="progressbar" aria-valuemin="0" aria-valuemax="' + prog[1] + '" aria-valuenow="' + prog[0] + '" aria-label="' + Hx('SayStepsCheckedOff', "Steps checked off") + '"><i style="width:' + Math.round(100 * prog[0] / prog[1]) + '%"></i></div>' : '')
-      + (prog && !taskClosed(t) ? '<p class="hint">' + (prog[0] < prog[1] ? Hx('SayThisTaskIsFinishedAfterItsStepsStillToDo1exs', "This task is finished after its steps: {} still to do.", (prog[1] - prog[0])) : Hx('SayEveryStepIsDoneTheTaskCanBeFinishedNow9ch9', "Every step is done: the task can be finished now.")) + '</p>' : '')
+      + (prog && !taskClosed(t) ? '<p class="hint">' + (prog[0] < prog[1] ? Hx('SayCheckOffWhatHasNothingUnderItWhatIsAboveItCh5pny', "Check off what has nothing under it: what is above it checks itself off once everything under it is, and so does this task. {} still to do.", (prog[1] - prog[0])) : Hx('SayEveryStepIsDoneTheTaskCanBeFinishedNow9ch9', "Every step is done: the task can be finished now.")) + '</p>' : '')
       + (steps.length ? '<ul class="tsteps">' + steps.map(step).join('') + '</ul>' : '')
       + (t.hidden ? '<p class="hint">' + icon('lock') + ' ' + (t.hidden === 1 ? Hx('SayOneMoreStepIsATaskYouCannotOpenItIsFinishedB8vt3', "One more step is a task you cannot open. It is finished before this task can be.") : Hx('SayMoreStepsAreTasksYouCannotOpenTheyAreFinishe400f', "{} more steps are tasks you cannot open. They are finished before this task can be.", t.hidden)) + '</p>' : '')
-      + (t.set ? '<form class="tstepform" data-tstepadd="' + esc(t.hashtag) + '"><input class="field" name="title" maxlength="200" placeholder="' + Hx('SayAddAStepWhatIsToBeDoneOrTheHashtagOfAPostOrA9omg', "Add a step: what is to be done, or the #hashtag of a post or a task") + '" aria-label="' + Hx('SayANewStepOfThisTask', "A new step of this task") + '" autocomplete="off"><button class="btn line small">' + Hx('SayAdd', "Add") + '</button><p class="err" data-msg role="alert"></p></form>' : '')
       + '</section>' : '';
     // its time: the total, who spent it, every stretch (taken away by whoever wrote it or an administrator), and one written by hand
     const entries = t.entries || [], people = new Map(), today = dayOf(new Date());
@@ -824,6 +824,9 @@
       + '<section class="tsec tdescsec"><h3>' + Hx('SayTaskDescription', "Task description") + (t.may && t.may.edit ? '<button type="button" class="btn line small" data-tedit="' + esc(t.hashtag) + '">' + pic('IdeaEditor', 'feather') + ' ' + Hx('SayEdit', "Edit") + '</button>' : '') + '</h3>'
       + '<div class="text tdesc">' + body.html + mediaOf({ files: body.media }, body.media) + '</div>'
       + '<p class="tlinks"><a class="btn line small" href="/' + esc(t.hashtag) + '">' + icon('hashtag') + ' ' + Hx('SayThePost', "The post") + '</a></p></section>'
+      // its steps as a checklist (Shervin, 10 December): the tree it leads to, each step checked off here; what has nothing
+      // under it is checked by hand, and what is above it follows
+      + stepsSec
       + timeSec
       + '<section class="tsec"><h3>' + Hx('SayComments', "Comments") + ' <span>' + t.comments.length + '</span></h3>' + (t.comments.length ? '<ul class="tcoms">' + t.comments.map(comment).join('') + '</ul>' : '')
         + '<form class="tcomform" data-tcomment="' + esc(t.hashtag) + '"><textarea class="field" name="text" rows="2" maxlength="8000" placeholder="' + Hx('SayWriteAComment', "Write a comment") + '" aria-label="' + Hx('SayACommentOnThisTask', "A comment on this task") + '"></textarea><button class="btn small">' + Hx('SayComment', "Comment") + '</button>'
@@ -857,6 +860,10 @@
       return false;
     }
     if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); await taskAfter(); return false; }
+    // what is above a step follows it (tasks.js): an area once its items are done, the task once its areas are
+    const named = h => { const c = tk.cur, s = c && (c.hashtag.toLowerCase() === h.toLowerCase() ? c : (c.steps || []).find(x => x.hashtag.toLowerCase() === h.toLowerCase())); return s && s.title ? s.title : '#' + h; };
+    if (r.closed) toast(r.closed.length === 1 ? Tx('SayIsCheckedOffAsWellEverythingUnderItIsDone7pxg', "{} is checked off as well: everything under it is done", named(r.closed[0])) : Tx('SayCheckedOffAsWellSinceEverythingUnderThemIsDo4lxz', "Checked off as well, since everything under them is done: {}", r.closed.map(named).join(', ')));
+    else if (r.opened) toast(r.opened.length === 1 ? Tx('SayIsOpenAgain78cv', "{} is open again", named(r.opened[0])) : Tx('SayOpenAgain92x3', "Open again: {}", r.opened.map(named).join(', ')));
     await taskAfter();
     return true;
   }
@@ -2705,6 +2712,7 @@
     fileupload: Tx('SayTheReaderAnswersWithAPhotoOrAVideoWhichBecom8p40', "The reader answers with a photo or a video, which becomes a user of its own."),
     required: Tx('SayTheReaderCannotGoOnWithoutAnswering5hrx', "The reader cannot go on without answering."),
     todo: Tx('SayAPostThatReferencesItIsATaskThatMustBeComple00kc', "A post that references it is a task that must be completed."),
+    viewperstart: Tx('SayAPostThatReferencesItIsDoneAgainFromEverySta6zfv', "A post that references it is done again from every start: a checklist that every new cleaning goes through again. Any other post, once done, counts as done wherever it is met."),
     image: Tx('SayEveryPhotoIsAUserUnderItNamedByTheStartOfIts5tgg', "Every photo is a user under it, named by the start of its SHA-256."),
     video: Tx('SayEveryVideoIsAUserUnderItTheSameWay84bt', "Every video is a user under it, the same way."),
     languages: Tx('SayTheLanguagesEachWithItsTwoLetterCodeAsTheLin6lp6', "The languages, each with its two-letter code as the link's value. A post that is not in English references one."),

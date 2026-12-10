@@ -1278,7 +1278,7 @@ const SOON = [() => Sx('SayOpeningALimitedPostToTheMembersOfItsGroup3i7q', "open
 const KEY_USERS = [
   ['ledger', ['ideachains', 'stats', 'nodes', 'links', 'chainvoid', 'chainusertype', 'users', 'posts', 'usertype', 'hiddentransaction']],
   ['ai', ['aiapps', 'allaiagents', 'allmodels', 'allphotoagents', 'allvideoagents', 'aiusage', 'inputtokens', 'outputtokens', 'imagesmade', 'videoseconds', 'aicostusd', 'aicostcad', 'inputprice', 'outputprice', 'imageprice', 'videoprice', 'paymentcurrency', 'translation']],
-  ['forms', ['posttype', 'start', 'singlechoice', 'multiplechoice', 'longtext', 'fileupload', 'required', 'todo', 'image', 'video']],
+  ['forms', ['posttype', 'start', 'singlechoice', 'multiplechoice', 'longtext', 'fileupload', 'required', 'todo', 'viewperstart', 'image', 'video']],
   ['people', ['languages', 'whotofollow', 'sourceloadingorder', 'sourcemenu', 'ideationmenu', 'hometree', 'emailus', 'sourcesettings']],
   ['apps', ['apps', 'appinputs', 'dropdowns', 'search', 'saved', 'moderation']]];
 const TREE_MOST = 2000;                                     // the most posts one tree is read to: its map, its document, its JSON
@@ -3556,7 +3556,7 @@ function mayUpload(id, now = Date.now()) {
 const FILE_KIND = { photo: 4260, video: 4258, audio: 4259 };   // @Image, @Video and @Audio (a voice note)
 const kindOfFile = k => Number(k) === FILE_KIND.video ? 'video' : Number(k) === FILE_KIND.audio ? 'audio' : 'photo';
 const IS_FILE = `EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.user_out = u.id AND k.type = ${pub.INCLUDE} AND k.post_in IS NULL AND k.post_out IS NULL)`;
-const discover = require('./discover')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE: () => IS_FILE, noise });      // walking a tree: start, next, skip, choose
+const discover = require('./discover')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE: () => IS_FILE, noise, perStart: () => born.idOf(q, 'ViewPerStart') });      // walking a tree: start, next, skip, choose; once, or once per start
 // the task manager: tasks are posts that reference @todo, their states links of the four types under @TaskStatus (tasks.js)
 // AI Usage over a stretch of time (Shervin, 9 December): a member's own numbers, added up over the range the page asks
 // for by their own clock. The choices are the ledger's (@TimeRange, ranges.js), and the page is answered with them, so
@@ -3968,13 +3968,18 @@ async function start() {
     await agents.write(HOME, await legend().then(l => { const m = String((l.words.publicreply || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(m) ? m : '+#'; }, () => '+#'))
       .then(made => { if (made) { console.log('[agents] ' + made + ' posts that say how to connect an agent were written'); beat.at = 0; } }, e => console.error('[agents] the posts that say how were not written: ' + e.message));
     // The studio cleaning template (cleaning.js; Shervin, 10 December): the terms of a task (@TaskTerms), then the template's
-    // areas and items and the task that leads to them, in @CleanVancouver and given to him, written once as @Shervin
+    // areas and items and the task that leads to them, in @CleanVancouver and given to him, written once as @Shervin, and
+    // its areas and items made to-dos done again from every start
     await (async () => {
       const made = await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./cleaning').SPEC, log: line => console.log('[cleaning] ' + line) });
       if (made.users || made.links) { console.log('[cleaning] the terms of a task: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; }
-      const done = await require('./cleaning')({ pool, q, pub, tasks, born, log: line => console.log('[cleaning] ' + line) }).write(HOME);
-      if (done) { console.log('[cleaning] the studio cleaning template: ' + done.posts + ' posts written, and the task #' + done.task); beat.at = 0; }
-    })().catch(e => console.error('[cleaning] the studio cleaning template was not written: ' + (e instanceof pub.Say ? e.message : e.message)));
+      const cleaning = require('./cleaning')({ pool, q, pub, tasks, born, log: line => console.log('[cleaning] ' + line) });
+      await cleaning.write(HOME).then(done => { if (done) { console.log('[cleaning] the studio cleaning template: ' + done.posts + ' posts written, and the task #' + done.task); beat.at = 0; } },
+        e => console.error('[cleaning] the studio cleaning template was not written: ' + e.message));
+      // its areas and items made to-dos done again from every start (@todo, @ViewPerStart), once, as @Shervin
+      const up = await cleaning.upgrade(HOME);
+      if (up) { console.log('[cleaning] the template brought in line as @Shervin: ' + up.edited + ' areas and items now reference @todo and @ViewPerStart' + (up.said ? ', and the task says areas check themselves off' : '')); beat.at = 0; }
+    })().catch(e => console.error('[cleaning] the template was not brought in line: ' + e.message));
     await registry.order(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] the versions were not put in order: ' + e.message));
     // the types of link the presses of the thirty ideas write (Shervin, 8 December), found by the handles they were born with
     social.extend(Object.fromEntries(await Promise.all(Object.entries({ fewer: 'ShowFewer', repost: 'Reposted' }).map(async ([verb, h]) => [verb, await born.idOf(q, h).catch(() => 0)]))),

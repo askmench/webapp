@@ -24,10 +24,19 @@
 //                   is one step of the task above it, with the one state it has as a task: so tasks that reference
 //                   tasks are a tree, and what such a step leads to are its own steps. A task is Finished after its
 //                   steps: while one of them is still Pending or Working, it cannot be.
+//                   A step that is a task and also references @ViewPerStart (Shervin, 10 December) is done again from
+//                   every start: it is a to-do, but its state is the one it has in the task it is met from (the start),
+//                   as a plain step's is, and the walk goes on into its own steps within that start. So the 9 areas and
+//                   54 items of a cleaning are to-dos, and every new cleaning, a new task that leads to them, does
+//                   them all again. A @ViewPerStart to-do that a post leads to is listed within its starts, not alone.
 //   its state       a link of one of the four types under @TaskStatus (Pending, Working, Finished, Cancelled), written by
 //                   the member who set it: from them, at the post (the task, or one of its steps), in the task. Setting
 //                   another voids the one before, so every change stays on the ledger, with who made it and when.
-//                   A task with no state yet is Pending, and only a member moves it: nothing moves a task by itself.
+//                   A task with no state yet is Pending. A member moves the steps that have nothing under them, and
+//                   the rest follow (Shervin, 10 December): once everything under a step is Finished or Cancelled, the
+//                   step is Finished, then the step above it, up to the task itself and on to the tasks it is a step of.
+//                   Taking a check back reopens every Finished step and task above it. Each of these is written by the
+//                   member whose check moved it. A step or task with something open under it is not Finished by hand.
 //                   A step is checked off when it is Finished; checking it off again writes Pending.
 //   its comments    the posts that answer it (Public Reply, Community Notes, Private Reply)
 // A task is private when it carries a limit, as every post with a limit is: read only by its author and the
@@ -68,7 +77,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // the users this app reads, found by the handles they were born with (registry.js writes them), so renaming one moves nothing
   async function ids() {
-    const want = ['todo', 'workspace', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded', 'ArchivedTasks', 'UnassignedTasks'], got = await idsOf(q, want);
+    const want = ['todo', 'workspace', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded', 'ArchivedTasks', 'UnassignedTasks', 'ViewPerStart'], got = await idsOf(q, want);
     const missing = want.map(h => h.toLowerCase()).filter(h => !got[h]);
     if (missing.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.users WHERE lower(handle) = ANY($1) GROUP BY 1`, [missing])) got[r.h] = Number(r.id);      // a user written by hand (Shervin made @workspace himself) is found by the handle it has today
     const k = { todo: got.todo, workspace: got.workspace, due: got.duedate, state: {} };
@@ -77,6 +86,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     // the newer ones: a ledger that does not hold them yet (the registry writes them at the next start) simply goes without
     k.start = got.startafter || 0;
     k.archive = got.archivedtasks || 0;
+    k.perStart = got.viewperstart || 0;                             // a to-do that is done again from every start (see "its steps")
     k.fresh = N(ruleFrom) || got.unassignedtasks || 0;              // a task written after this user was is given only to the members it names with _@ (ruleFrom: a local check says from which post instead)
     k.time = got.timetracking && got.timetracked && got.timestarted && got.timeended ? { list: got.timetracking, link: got.timetracked, from: got.timestarted, to: got.timeended } : null;
     k.stateIds = STATES.map(s => k.state[s]);
@@ -128,7 +138,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // The steps of tasks. A task's steps are the posts it leads to and the posts those lead to, level by level, each taken
   // once, up to STEPS_MOST, and only those this member may open (a post behind a limit is left out with everything only
   // it leads to). A step that is itself a task is one step of the task above it and the walk ends there: what it leads to
-  // are its own steps, checked off in it.
+  // are its own steps, checked off in it. A to-do that references @ViewPerStart is not such a step: it is checked off in
+  // the task it is met from, and the walk goes on into what it leads to.
   //   root id → { list: [step ids, level by level], tasks: the steps that are tasks, kids: post → the steps under it }
   // `all`: a step that is a task counts even when this member may not open it (Shervin, 9 December: every task on a
   // task's checklist is finished before the task is). Such a step is in `shut`, and nothing of it but its state is read.
@@ -147,8 +158,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       if (fresh.size) {
         for (const r of await run(`SELECT p.id, p.creator, (${isOpen('$2')}) AS open, ${GRANTED('p', '$3')} AS granted FROM mench.posts p WHERE p.id = ANY($1::bigint[])`, [[...fresh], LIMITS, me.id]))
           if (may(r, me)) opened.add(String(r.id));
-        const todo = new Set((await run(`SELECT DISTINCT post_in FROM mench.links WHERE user_in = $1 AND post_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [k.todo, [...fresh]])).map(r => String(r.post_in)));
-        for (const f of fresh) isTask.set(f, todo.has(f));
+        // a task: it references @todo, and not @ViewPerStart (a to-do done again from every start is walked as a step of it)
+        const todo = new Set(), per = new Set();
+        for (const r of await run(`SELECT DISTINCT post_in, user_in FROM mench.links WHERE user_in = ANY($1::bigint[]) AND post_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [[k.todo, k.perStart || k.todo], [...fresh]]))
+          (N(r.user_in) === k.todo ? todo : per).add(String(r.post_in));
+        for (const f of fresh) isTask.set(f, todo.has(f) && !(k.perStart && per.has(f)));
       }
       const next = new Map();
       for (const [root, nodes] of front) {
@@ -324,6 +338,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // The member's tasks: every task that they wrote, that names them, or that is in a workspace of theirs (one they made,
   // follow or are placed under), and that they may open. The newest first; the page sorts them by when they are due.
+  // A to-do that references @ViewPerStart and that a post leads to is done within the tasks it is met from, so it is
+  // not listed alone: the 63 to-dos of the cleaning template are seen in each cleaning, not 63 times in the list.
   async function list(site, me) {
     if (!me) return { signin: true };
     const k = await ids();
@@ -332,6 +348,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const rows = await q(`SELECT ${CARD}, (${isOpen('$5')}) AS open, ${GRANTED('p', '$2')} AS granted FROM mench.posts p
       WHERE p.id IN (SELECT t.post_in FROM mench.links t WHERE t.user_in = $1 AND t.post_in IS NOT NULL AND t.user_out IS NULL AND t.post_out IS NULL)
         AND (p.creator = $2 OR EXISTS (SELECT 1 FROM mench.links r WHERE r.post_in = p.id AND r.type = ANY($3::bigint[]) AND (r.user_in = $2 OR r.user_in = ANY($4::bigint[])) AND r.user_out IS NULL AND r.post_out IS NULL))
+        ${k.perStart ? `AND NOT (EXISTS (SELECT 1 FROM mench.links v WHERE v.post_in = p.id AND v.user_in = ${N(k.perStart)} AND v.user_out IS NULL AND v.post_out IS NULL)
+          AND EXISTS (SELECT 1 FROM mench.links n WHERE n.type = ${NEXT} AND n.post_out = p.id AND n.post_in IS NOT NULL AND n.user_in IS NULL AND n.user_out IS NULL))` : ''}
       ORDER BY p.id DESC LIMIT ${MOST + 1}`, [k.todo, me.id, ASSIGN, theirs, LIMITS]);
     const kept = rows.slice(0, MOST).filter(r => may(r, me)), tasks = await describe(kept, me, k, spaces);
     // a task that another of these tasks leads to is a step of it: it says which, so the list can show where it belongs
@@ -462,16 +480,103 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     return new Refuse(Sx('SayThisTaskIsGivenToOnlyThePeopleItIsGivenTo9ip3', "This task is given to {}. Only the people it is given to {}", names + (s.who.length > 3 ? ', …' : ''), what));
   }
 
-  // Set the state of a task, or of one of its steps (body: task, step?, state). Each change is written by this member,
-  // and nothing moves a task but a member: checking off its steps shows how far it is, and the task stays as it was set.
+  // What is above a step follows it: see setState. `start` is the task the step was checked in (the step itself when it is
+  // a task), `node` the post that moved, `closing` whether it was closed (Finished or Cancelled) or opened again.
+  //   ctx.write(at, state, inTask)  writes a state as this member and says whether anything was written
+  //   ctx.standing(post)            how this member stands with a task: whether they may set its state
+  //   ctx.moved                     filled with what moved by itself: closed, opened (post ids) and tasks (task ids)
+  async function follow(ctx, start, node, closing) {
+    const { run, k } = ctx, trees = new Map(), seen = new Set();
+    let writes = 0;
+    // a task's tree, read once: its steps as stepsOf reads them (every step that is a task counts), and each step's parent
+    const treeOf = async id => {
+      if (!trees.has(id)) {
+        const own = (await stepsOf(run, [id], ctx.me, k, true)).get(id), up = new Map();
+        for (const [p, cs] of own.kids) for (const c of cs) if (!up.has(c)) up.set(c, p);
+        trees.set(id, { own, up });
+      }
+      return trees.get(id);
+    };
+    const statesIn = (S, tree, ids) => statesOf(run, [S, ...ids.filter(c => tree.own.tasks.has(c))], k);
+    const set = async (at, state, inTask) => {
+      if (writes >= 400) return false;                               // a tree this deep is left as far as it got
+      const done = await ctx.write({ id: at }, state, { id: inTask });
+      if (done) { writes++; (state === 'Pending' ? ctx.moved.opened : ctx.moved.closed).push(at); if (at === inTask) ctx.moved.tasks.add(at); }
+      return done;
+    };
+    // the tasks this task is a step of: a task that leads to it, straight or through steps that are not tasks themselves,
+    // and that this member may set the state of. Read upward level by level; the walk stops at a task, since what is
+    // above that task sees it as the step, not this one.
+    const above = async T => {
+      const out = [], met = new Set([T]);
+      for (let front = [T], d = 0; front.length && d < 12 && met.size < 300; d++) {
+        const ups = await run(`SELECT DISTINCT p.id, p.creator,
+            EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = p.id AND t.user_in = $3 AND t.user_out IS NULL AND t.post_out IS NULL) AS todo,
+            EXISTS (SELECT 1 FROM mench.links v WHERE v.post_in = p.id AND v.user_in = $4 AND v.user_out IS NULL AND v.post_out IS NULL) AS per
+          FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.type = $2 AND l.post_out = ANY($1::bigint[]) AND l.user_in IS NULL AND l.user_out IS NULL LIMIT 300`, [front, NEXT, k.todo, k.perStart || 0]);
+        front = [];
+        for (const p of ups) {
+          const id = String(p.id); if (met.has(id)) continue; met.add(id);
+          if (!p.todo || p.per) { front.push(id); continue; }          // a plain step, or a to-do done per start: what leads to it is looked at
+          const tree = await treeOf(id);
+          if (tree.own.tasks.has(T) && (await ctx.standing(p)).may.state) out.push(id);
+        }
+      }
+      return out;
+    };
+    const perStart = async id => !!k.perStart && (await run(`SELECT 1 FROM mench.links WHERE post_in = $1 AND user_in = $2 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [id, k.perStart])).length > 0;
+    // closing: from `n` up to the start S, each step whose steps are all closed is Finished; then S once all of its are
+    async function close(S, n) {
+      const tree = await treeOf(S);
+      for (let at = n; at !== S;) {
+        const p = tree.up.get(at); if (!p) return;
+        if (p === S) break;
+        const kids = tree.own.kids.get(p) || [], all = await statesIn(S, tree, kids);
+        if (kids.some(c => !isClosed(stepState(all, S, c, tree.own.tasks.has(c))))) return;
+        if (!isClosed(stepState(all, S, p, false))) await set(p, 'Finished', S);      // one closed already stays as it is
+        at = p;
+      }
+      const all = await statesIn(S, tree, tree.own.list), own = stepState(all, S, S, true);
+      if (!tree.own.list.length || isClosed(own) || tree.own.list.some(c => !isClosed(stepState(all, S, c, tree.own.tasks.has(c))))) return;
+      if (await set(S, 'Finished', S)) await upward(S, true);
+    }
+    // opening: every Finished step above `n` in S goes back to Pending, then S, and the tasks above it
+    async function open(S, n) {
+      const tree = await treeOf(S);
+      for (let p = tree.up.get(n); p && p !== S; p = tree.up.get(p)) {
+        const all = await statesIn(S, tree, [p]);
+        if (stepState(all, S, p, false) === 'Finished') await set(p, 'Pending', S);
+      }
+      const all = await statesIn(S, tree, []);
+      if (stepState(all, S, S, true) === 'Finished' && await set(S, 'Pending', S)) await upward(S, false);
+    }
+    // from a task to the tasks it is a step of. A to-do done again from every start has no tasks above it: in each start it
+    // is a step, checked there
+    async function upward(T, closing) {
+      if (seen.has(T + ':' + closing) || seen.size > 60 || await perStart(T)) return;
+      seen.add(T + ':' + closing);
+      for (const P of await above(T)) await (closing ? close(P, T) : open(P, T));
+    }
+    const S = String(start.id), n = String(node.id);
+    if (n === S) await upward(S, closing);
+    else await (closing ? close(S, n) : open(S, n));
+  }
+
+  // Set the state of a task, or of one of its steps (body: task, step?, state). Each change is written by this member.
   // Only the people a task is given to set its state and check off its steps: not its creator, not the rest of its
   // workspace. A task nobody has taken is taken first.
   //
   // A task is finished after its steps. Setting it to Finished while one of its steps is still Pending or Working is
   // answered with `open` (how many) and nothing is written. A step that is a task counts whether or not this member may
   // open it: every task on the checklist is done before the task is. A step that is itself a task has the one state it has as a
-  // task: setting it as a step sets the task it is, for whoever is on that task. A step taken back in a task that was
-  // Finished takes the task back to Pending with it, since it is no longer done.
+  // task: setting it as a step sets the task it is, for whoever is on that task.
+  //
+  // What is above a step follows it (Shervin, 10 December: the member works on the last level of the tree, and the rest
+  // completes by itself). Once everything under a step is Finished or Cancelled, the step is Finished in the same task,
+  // then the step above it, and once every step of the task is closed the task itself is Finished, and so on up through
+  // the tasks it is a step of. A check taken back takes every Finished step and task above it back to Pending. A task
+  // above is moved only for a member who may set its state; each move is a chain of its own, written by this member.
+  // The answer lists what moved by itself: `closed` and `opened`, by hashtag.
   //
   // The clock follows the task's own state. A member who sets a task to Working starts a stretch of their time on it,
   // and nothing else starts one. A task that leaves Working, whoever moved it, ends every stretch running on it. A member
@@ -548,10 +653,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         if (o && !(await runningOn(o.id)).length && ((await statesOf(run, [o.id], k)).get(String(o.id) + ':' + String(o.id)) || {}).state === 'Working') await write(o, 'Pending', o);
       }
       const changed = await write(node, want);
-      if (changed && node !== task && !isClosed(want) && (await stateNow(task)) === 'Finished') await write(task, 'Pending');
+      const moved = { closed: [], opened: [], tasks: new Set() };
+      if (changed) await follow({ run, me, k, write, standing: p => standing(run, me, p, k), moved }, task, node, isClosed(want));
       const task_state = await stateNow(task);
       let since;
       if (k.time) {
+        for (const id of moved.tasks) if (id !== String(task.id) && moved.closed.includes(id)) for (const x of await runningOn(id)) chains += await endStretch(run, site, me, k, x, nowIso);      // a task above that finished by itself stops its clock too
         if (task_state !== 'Working') for (const x of await runningOn(task.id)) chains += await endStretch(run, site, me, k, x, nowIso);
         else if (clocked) {
           const here = mineRunning.find(x => String(x.task) === String(task.id));
@@ -559,7 +666,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         }
       }
       await client.query('COMMIT');
-      return { ok: true, hashtag: task.hashtag, chains, state: task_state, step: node !== task ? want : undefined, tracking: since };
+      const named = async ids => ids.length ? (await run(`SELECT id, hashtag FROM mench.posts WHERE id = ANY($1::bigint[])`, [ids])).sort((a, b) => ids.indexOf(String(a.id)) - ids.indexOf(String(b.id))).map(r => r.hashtag) : [];
+      const closed = await named(moved.closed), opened = await named(moved.opened);
+      return { ok: true, hashtag: task.hashtag, chains, state: task_state, step: node !== task ? want : undefined, tracking: since,
+        closed: closed.length ? closed : undefined, opened: opened.length ? opened : undefined };
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
 

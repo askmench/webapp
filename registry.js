@@ -120,6 +120,11 @@ const USAGE = [
   // Asked for by Shervin on 7 December: written as him, like every change he asks for
   { handle: 'todo', name: 'To Do', cover: 'far fa-square-check', by: 'Shervin',
     bio: 'A post that references @todo is a task that must be completed.', under: [['PostType', 16]] },
+  // Asked for by Shervin on 10 December: a post that is done again every time it is met from a new start. Any other post,
+  // once done (a profile filled in, a question answered), counts as done wherever it is met again.
+  { handle: 'ViewPerStart', name: 'View Per Start', cover: 'far fa-arrows-rotate', by: 'Shervin',
+    bio: 'A post that references @ViewPerStart is done again in every tree it is met from: its views, checks and answers count only for the start they were made in. A cleaning checklist is the example: every new cleaning starts from a new task, and every item of it is done again. A post without it, once done, counts as done wherever it is met again.',
+    under: [['PostType', 18]] },
   // The feed (asked for by Shervin on 7 December, so written as him): an app like the others, at the address its handle
   // spells, and the two lists it offers. The page reads their names and their order from here: renumber the two links
   // under @feed and the other one opens first.

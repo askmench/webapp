@@ -67,6 +67,22 @@ ok('restart voids the path', R.nextStep(you, J).id === J.id && L.chains.length >
 ok('membership survives a restart', R.under(you, crew));
 ok('ledger verifies', L.verify().bad.length === 0);
 
+// once, or once per start (Shervin, 10 December): a post viewed from one start counts in another, unless it references @ViewPerStart
+U('ViewPerStart', 'View Per Start', 'R', '');
+pub(ada, 'Your profile\nOnce is enough.', 'FillProfile');
+pub(ada, 'Wipe the counters\nEvery cleaning.\n@ViewPerStart', 'WipeCounters');
+const c1 = pub(ada, 'Cleaning one\n#FillProfile\n#WipeCounters', 'CleanOne').post, c2 = pub(ada, 'Cleaning two\n#FillProfile\n#WipeCounters', 'CleanTwo').post;
+ok('@ViewPerStart is a setting', R.settings(L.post('WipeCounters')).perStart && !R.settings(L.post('FillProfile')).perStart);
+R.step(you, home, c1, c1); R.step(you, home, c1, L.post('FillProfile')); R.step(you, home, c1, L.post('WipeCounters'));
+ok('first start done', R.nextStep(you, c1) === null);
+ok('a view carries its start', R.viewChains(you, L.post('WipeCounters').id).every(l => l.post_out === c1.id));
+R.step(you, home, c2, c2);
+ok('a new start skips what is done once, and asks again what is done per start', R.nextStep(you, c2).hashtag === 'WipeCounters', (R.nextStep(you, c2) || {}).hashtag);
+R.step(you, home, c2, L.post('WipeCounters'));
+ok('second start done', R.nextStep(you, c2) === null && R.progress(you, c2).viewed === 3);
+R.restart(you, home, c2);
+ok('restarting one start keeps what another left', R.viewedIn(you, L.post('WipeCounters'), c1) && !R.viewedIn(you, L.post('WipeCounters'), c2));
+
 // editing: reorder and remove references, only the difference is written
 const e1 = M.publish(L, { domain: home, creator: ada, edit: J.id, text: 'Join the camp\nSix questions.\n@start\n#PickRole\n#YourName\n#Agreements' });
 ok('edit writes only the difference', e1.written.length === 1 + 2 + 1, e1.written.map(c => c.kind).join(','));   // version + 2 reordered + 1 void

@@ -37,4 +37,18 @@ t('the terms are users under @TaskTerms, in order', () => {
   assert.deepStrictEqual(c.SPEC.place.map(p => p[1]), ['FixedPayoutCAD', 'FixedPayoutUSD', 'EstimatedMinutes']);
   assert.ok(c.SPEC.place.every(p => p[0] === 'TaskTerms'));
 });
+t('every area and item is a to-do done again from every start; the task itself is not', () => {
+  assert.deepStrictEqual(c.TODO, ['todo', 'ViewPerStart']);
+  for (const p of c.posts()) { const lines = p.text.split('\n'); assert.ok(lines.includes('@todo') && lines.includes('@ViewPerStart'), p.hashtag); }
+  const lines = c.task().split('\n');
+  assert.ok(!lines.includes('@ViewPerStart'), 'the task is the start: a new one each cleaning');
+});
+t('the task says the areas check themselves off, and no longer that they are checked by hand', () => {
+  const text = c.task();
+  assert.ok(text.includes(c.SAID[1]) && !text.includes(c.SAID[0]));
+});
+t('the handles @todo and @ViewPerStart go by today are the ones written', () => {
+  const p = c.posts(h => h === 'todo' ? 'ToDo' : h)[0].text;
+  assert.ok(p.includes('@ToDo') && !/^@todo$/m.test(p));
+});
 console.log('cleaning: ' + n + ' tests passed');

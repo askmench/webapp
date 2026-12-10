@@ -333,7 +333,7 @@ const Mench = (() => {
     const handleOf = id => (ledger.users.get(id) || {}).handle;
 
     function settings(p) {
-      const s = { start: false, input: null, required: false, min: null, max: null };
+      const s = { start: false, input: null, required: false, min: null, max: null, perStart: false };
       for (const m of p.mentions) {
         if (m.type !== T('Mention')) continue;
         const h = handleOf(m.user);
@@ -344,6 +344,7 @@ const Mench = (() => {
         else if (h === 'InputNumber') s.input = 'number';
         else if (h === 'InputDate') s.input = 'date';
         else if (h === 'required') s.required = true;
+        else if (h === 'ViewPerStart') s.perStart = true;           // done again from every start (Shervin, 10 December)
         else if (h === 'MinSelection') s.min = parseInt(m.value, 10) || null;
         else if (h === 'MaxSelection') s.max = parseInt(m.value, 10) || null;
       }
@@ -353,6 +354,9 @@ const Mench = (() => {
     const viewTypes = () => [T('start'), T('Next'), T('Skip')];
     const viewChains = (who, id) => live().filter(l => l.kind === 4 && l.creator === who && l.post_in === id && viewTypes().includes(l.type));
     const viewed = (who, id) => viewChains(who, id).length > 0;
+    // viewed within a conversation: a view carries where it started (post_out). A post viewed from one start counts in
+    // every other that leads to it, unless it references @ViewPerStart: then only the views from this start count.
+    const viewedIn = (who, p, root) => { const ls = viewChains(who, p.id); return settings(p).perStart ? ls.some(l => l.post_out === root.id) : ls.length > 0; };
     const choiceChains = (who, id) => live().filter(l => l.kind === 4 && l.creator === who && l.post_in === id && l.type === T('Choose'));
     const chosen = (who, id) => choiceChains(who, id).map(l => l.post_out);
     const membership = (who, group) => live().filter(l => l.kind === 3 && l.user_in === group && l.user_out === who);
@@ -390,7 +394,7 @@ const Mench = (() => {
 
     /* the next post this reader has not viewed, walking the tree the way they chose */
     function nextStep(who, root) {
-      if (!viewed(who, root.id)) return root;
+      if (!viewedIn(who, root, root)) return root;
       const seen = new Set();
       return (function walk(p) {
         if (seen.has(p.id)) return null; seen.add(p.id);
@@ -398,7 +402,7 @@ const Mench = (() => {
         for (const n of nexts(p)) {
           if ((s.input === 'single' || s.input === 'multi') && !picks.includes(n.id)) continue;
           if (!gate(who, n).open) continue;
-          if (!viewed(who, n.id)) return n;
+          if (!viewedIn(who, n, root)) return n;
           const deeper = walk(n); if (deeper) return deeper;
         }
         return null;
@@ -406,23 +410,23 @@ const Mench = (() => {
     }
 
     function progress(who, root) {
-      const t = tree(root), seen = t.ids.filter(id => viewed(who, id)).length;
+      const t = tree(root), seen = t.ids.filter(id => viewedIn(who, ledger.posts.get(id), root)).length;
       const picks = t.ids.reduce((n, id) => n + chosen(who, id).length, 0);
-      return { ...t, viewed: seen, picks, started: viewed(who, root.id), next: nextStep(who, root) };
+      return { ...t, viewed: seen, picks, started: viewedIn(who, root, root), next: nextStep(who, root) };
     }
 
     /* Take one step. Returns the chains written, or throws with what the reader must fix. */
     function step(who, domain, root, p, { skip = false, picks = [], answer = '' } = {}) {
       const s = settings(p), options = nexts(p), written = [];
       const put = c => { const x = ledger.append({ domain, creator: who, ...c }); written.push(x); return x; };
-      if (viewed(who, p.id)) return written;
+      if (viewedIn(who, p, root)) return written;
       if (!gate(who, p).open) throw new Error(gate(who, p).why[0]);
       const isChoice = (s.input === 'single' || s.input === 'multi') && options.length > 0;
       const isInput = s.input === 'text' || s.input === 'number' || s.input === 'date';
       answer = String(answer || '').trim();
       if (skip || (isChoice && !picks.length) || (isInput && !answer)) {
         if (s.required) throw new Error(isChoice ? 'Pick an option to continue' : isInput ? 'Answer to continue' : 'This post cannot be skipped');
-        put({ kind: 4, type: T('Skip'), user_in: who, post_in: p.id });              // a skipped post fires no automations
+        put({ kind: 4, type: T('Skip'), user_in: who, post_in: p.id, post_out: root.id });              // a skipped post fires no automations
         return written;
       }
       if (isChoice) {
@@ -435,7 +439,7 @@ const Mench = (() => {
         if (s.input === 'number' && !/^-?\d+(\.\d+)?$/.test(answer)) throw new Error('Enter a number');
         if (s.input === 'date' && isNaN(Date.parse(answer))) throw new Error('Enter a date');
       }
-      put({ kind: 4, type: T(p.id === root.id ? 'start' : 'Next'), user_in: who, post_in: p.id, value: isInput ? answer : null });
+      put({ kind: 4, type: T(p.id === root.id ? 'start' : 'Next'), user_in: who, post_in: p.id, post_out: root.id, value: isInput ? answer : null });      // where it started
       return after();
 
       function after() {
@@ -451,16 +455,16 @@ const Mench = (() => {
         // an option with nothing to read and nowhere to go is complete the moment it is picked
         if (isChoice) picks.forEach(id => {
           const o = ledger.posts.get(id);
-          if (o && !nexts(o).length && !bodyLines(o).length && !viewed(who, id) && gate(who, o).open) written.push(...step(who, domain, root, o));
+          if (o && !nexts(o).length && !bodyLines(o).length && !viewedIn(who, o, root) && gate(who, o).open) written.push(...step(who, domain, root, o));
         });
         return written;
       }
     }
 
-    /* forget this reader's path through a conversation */
+    /* forget this reader's path through a conversation (a post done per start keeps what other starts left on it) */
     function restart(who, domain, root) {
-      const ids = tree(root).ids, written = [];
-      live().filter(l => l.kind === 4 && l.creator === who && ids.includes(l.post_in) && [...viewTypes(), T('Choose')].includes(l.type))
+      const ids = tree(root).ids, written = [], other = l => viewTypes().includes(l.type) && l.post_out !== root.id && settings(ledger.posts.get(l.post_in)).perStart;
+      live().filter(l => l.kind === 4 && l.creator === who && ids.includes(l.post_in) && [...viewTypes(), T('Choose')].includes(l.type) && !other(l))
         .forEach(l => written.push(ledger.append({ domain, creator: who, kind: 7, type: T('Void'), voids: l.id })));
       return written;
     }
@@ -476,7 +480,7 @@ const Mench = (() => {
       }).filter((ln, i, all) => ln.raw.trim() || (i > 0 && i < all.length - 1));
     }
 
-    return { settings, nexts, viewed, chosen, under, gate, tree, nextStep, progress, step, restart, bodyLines, viewChains, choiceChains, membership };
+    return { settings, nexts, viewed, viewedIn, chosen, under, gate, tree, nextStep, progress, step, restart, bodyLines, viewChains, choiceChains, membership };
   }
 
   /* ---------- a fresh ledger with its types ---------- */

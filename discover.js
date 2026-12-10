@@ -10,6 +10,11 @@
 //
 // Going back and answering differently voids the old link and writes the new one: nothing is edited. The sheet of a post
 // reads these same links, which is how an author sees who went through and what each answered.
+//
+// Once or once per start (Shervin, 10 December). A post gone through in one tree counts as gone through in every other
+// tree that leads to it: a profile filled in once is not filled in again. A post that references @ViewPerStart counts
+// only in the tree it was gone through from, so every new start goes through it again (a cleaning's checklist is done
+// at every cleaning). The links are the same either way; only what is read back as done differs.
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 
@@ -44,7 +49,7 @@ const clean = (input, raw) => {
 };
 
 const QUIET = /^\u2063[0-9a-f]{32}$/;      // the random value a hidden link carries (see noise in server.js): not an answer
-module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false', noise = async () => null }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false', noise = async () => null, perStart = async () => 0 }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   const IS_OPEN = OPEN.replace('$L', '$2');
@@ -65,14 +70,33 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
     const rows = await q(`SELECT l.type, l.post_in, l.post_out, l.value, f.handle AS file FROM mench.links l LEFT JOIN mench.users f ON f.id = l.user_out
       WHERE l.user_in = $1 AND l.type = ANY($2) AND l.post_in = ANY($3) AND ((l.type = $4 AND l.post_out = ANY($3)) OR (l.type <> $4 AND l.post_out = $5)) ORDER BY l.id`,
       [me.id, [TYPE.start, TYPE.went, TYPE.skip, TYPE.choose], ids, TYPE.choose, root]);
+    const walked = new Set();                                 // gone through from this start
     for (const r of rows) {
       const t = N(r.type), at = String(r.post_in), d = out.done[at] || (out.done[at] = {});
       if (t === TYPE.start) { out.started = true; continue; }
       if (t === TYPE.choose) { (d.picks = d.picks || []).includes(String(r.post_out)) || d.picks.push(String(r.post_out)); continue; }
+      walked.add(at);
       d.skipped = t === TYPE.skip;
       const v = String(r.value || '');
       if (v && !QUIET.test(v)) d.value = v; else delete d.value;
       if (r.file) d.file = r.file; else delete d.file;
+    }
+    // what was gone through from another start counts here too, for a post that does not reference @ViewPerStart
+    // (and a choice made from another start, which the links do not tie to a start, does not count for one that does)
+    const rest = ids.map(String).filter(id => !walked.has(id) && id !== String(root));
+    if (rest.length) {
+      const per = await perStart();
+      const again = per ? new Set((await q(`SELECT DISTINCT post_in FROM mench.links WHERE user_in = $1 AND post_in = ANY($2) AND user_out IS NULL AND post_out IS NULL`, [per, rest])).map(r => String(r.post_in))) : new Set();
+      for (const id of again) delete out.done[id];
+      const once = rest.filter(id => !again.has(id));
+      if (once.length) for (const r of await q(`SELECT l.type, l.post_in, l.value, f.handle AS file FROM mench.links l LEFT JOIN mench.users f ON f.id = l.user_out
+          WHERE l.user_in = $1 AND l.type = ANY($2) AND l.post_in = ANY($3) AND l.post_out <> $4 ORDER BY l.id`, [me.id, [TYPE.went, TYPE.skip], once, root])) {
+        const at = String(r.post_in), d = out.done[at] || (out.done[at] = {});
+        d.skipped = N(r.type) === TYPE.skip; d.elsewhere = true;
+        const v = String(r.value || '');
+        if (v && !QUIET.test(v)) d.value = v; else delete d.value;
+        if (r.file) d.file = r.file; else delete d.file;
+      }
     }
     if (out.started && !out.done[String(root)]) out.done[String(root)] = {};
     return out;
