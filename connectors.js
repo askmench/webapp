@@ -69,6 +69,11 @@ const APPS = {
   // @Github was on the ledger before this, among the social networks (the link to a member's own GitHub), so it is placed as it is
   CodingApps: [
     ['GitHub', 'GitHub', 'fab fa-github', 'Where code is kept: repositories, branches and pull requests. On a profile it is the link to a member\'s own GitHub. In Connectors an account connects through a GitHub application of the member\'s own (a client ID and secret) and a sign-in at GitHub: its repositories are brought in, each a user a post can name. An AI app you ask in such a post reads the code through the connection, and proposes a commit or a pull request, which is made once you approve it.']] };
+// The first group (Shervin, 10 December, 2:16 pm: "a new category of AI models. That would be the very first category of
+// the Connectors app"): its models are the AI apps the ledger lists under @AIApps, read from there by the page, so nothing is
+// placed under it. A member connects each with keys of their own, one or more each (ai.js), and lets an agent into Mench here.
+const AI_MODELS = { handle: 'AIModels', name: 'AI Models', cover: 'far fa-robot',
+  bio: 'The AI models you connect with keys of your own: every AI app Mench lists, in its order. Connect each as many times as you like, one key each: the first that works answers a post that references it, and the next answers when a key is refused. Agents that bring Mench in are let in here too.' };
 // What a connection may do with one kind of thing its app holds: [handle, name, cover, what it means]
 const PERMISSIONS = { handle: 'ConnectorPermissions', name: 'Connector Permissions', cover: 'far fa-shield-check',
   bio: 'What a connection does with each kind of thing its app holds, said by the member who made it. The connection is placed under one of these options once for each kind; the number of that link is the kind. Changed at any time from the connection in Connectors.' };
@@ -105,7 +110,7 @@ const DESCRIBE = Object.values(APPS).flat().map(([handle, , , bio]) => [handle, 
 // questions. `held(handle)` answers the id of the user that wears a handle today, or 0: such a user is placed under
 // its group as it is and never written again, whatever handle it was born with.
 async function spec(held = async () => 0) {
-  const users = [{ ...GROUPS, under: [['PMSImporter', 20]] }, { ...PERMISSIONS, under: [['PMSImporter', 21]] }], place = [[GROUPS.handle, 'PMSApps', 1]], known = new Map();
+  const users = [{ ...GROUPS, under: [['PMSImporter', 20]] }, { ...PERMISSIONS, under: [['PMSImporter', 21]] }, { ...AI_MODELS, under: [[GROUPS.handle, 0]] }], place = [[GROUPS.handle, 'PMSApps', 1]], known = new Map();
   PERMITS.forEach(([handle, name, cover, bio], i) => users.push({ handle, name, cover, bio, under: [[PERMISSIONS.handle, i + 1]] }));
   LISTS.forEach(([handle, name, cover, bio], i) => users.push({ handle, name, cover, bio, under: [[GROUPS.handle, i + 2]] }));
   for (const [list, apps] of Object.entries(APPS)) {
@@ -126,4 +131,4 @@ const REWORD = [['PMSImporter', 'Connect the property management systems you use
   ['GoogleWorkspace', 'Gmail for a company on its own domain, business and enterprise editions. Not connectable yet: a mailbox will connect through the company\'s own Google application and a Google sign-in, and each email will come in as a post its team can read.', 'Gmail for a company on its own domain, business and enterprise editions. A mailbox connects through the company\'s own Google application (a client ID and secret) and a Google sign-in as the mailbox. Each email comes in as a post, a thread at a time, and is read in Messages.'],
   ['PriceLabs', 'Dynamic pricing and revenue management for short-term rentals. Connectors keeps a PriceLabs API key as a private value; its importer is not built yet.', 'Dynamic pricing and revenue management for short-term rentals. Connectors reads the base, minimum and maximum price PriceLabs holds for each listing onto the listing a PMS brought in, and makes no listing of its own. A change of those prices is sent to PriceLabs from here once an administrator has confirmed it.']];
 
-module.exports = { GROUPS, LISTS, APPS, ASKS, FIELDS, PERMISSIONS, PERMITS, DESCRIBE, REWORD, spec };
+module.exports = { GROUPS, AI_MODELS, LISTS, APPS, ASKS, FIELDS, PERMISSIONS, PERMITS, DESCRIBE, REWORD, spec };

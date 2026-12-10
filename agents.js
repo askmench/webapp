@@ -153,7 +153,8 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admi
     for (const a of apps) {
       const st = await ai.stateOf(me, a.id);
       out.push({ handle: a.handle, name: a.name, cover: a.cover, about: String(a.about || '').split('\n')[0], who: st.who || '', following: !!st.following,
-        key: { can: !!st.connectable, on: !!st.connected, version: st.version || undefined },
+        // each of the member's connections to it with a key of theirs (Shervin, 10 December: one or more each), never the key
+        key: { can: !!st.connectable, on: !!st.connected, version: st.version || undefined, list: st.connections || [] },
         // how its key last did, while this server runs: its latest answer, or the daily look at its models (ai.js)
         last: st.last ? { ok: !!st.last.ok, at: st.last.at || 0, error: st.last.ok ? '' : String(st.last.error || '') } : undefined,
         steps: { partial: how(a.id, g.partial), full: how(a.id, g.full) }, connections: held.filter(k => k.agent === a.id).map(({ agent, ...k }) => k) });

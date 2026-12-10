@@ -2,7 +2,7 @@
 // video is chosen for a key, and what a refusal is said as. Run: node ai.test.js
 'use strict';
 const assert = require('assert'), http = require('http');
-const { call, drawModel, why } = require('./ai');
+const { call, drawModel, why, connsOf } = require('./ai');
 
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
@@ -113,6 +113,18 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     assert.strictEqual(S[3467909].chat('claude-opus-5-6'), true);
     assert.deepStrictEqual(['gpt-live-1.1', 'gpt-6.2-astra', 'ft:gpt-4o:mine'].map(S[42858].mute), [true, false, false], 'only a model that plainly does not write is taken off a list');
     assert.deepStrictEqual(['gemini-3.5-transcribe', 'gemini-4-neon'].map(S[3455007].mute), [true, false]);
+  });
+
+  // several connections to one AI app (Shervin, 10 December, 2:16 pm), kept on the member's Follow of it
+  await test('a key kept before 10 December reads as one connection, the first', async () => {
+    assert.deepStrictEqual(connsOf(JSON.stringify({ k: 'sk-old', m: 'gpt-6' })), [{ i: '1', k: 'sk-old', m: 'gpt-6', n: '', t: 0 }]);
+  });
+  await test('several connections read in their order, each with its id and name; none without a key', async () => {
+    const v = JSON.stringify({ c: [{ i: '2', k: 'sk-b', m: 'x', n: 'Work', t: 5 }, { i: '1', k: 'sk-a', m: 'y' }, { i: '3', m: 'no key' }] });
+    assert.deepStrictEqual(connsOf(v).map(c => [c.i, c.k, c.n]), [['2', 'sk-b', 'Work'], ['1', 'sk-a', '']]);
+  });
+  await test('a plain follow, or a value that is not JSON, is no connection', async () => {
+    assert.deepStrictEqual([connsOf(null), connsOf(''), connsOf('not json'), connsOf('{"c":[]}')], [[], [], [], []]);
   });
 
   console.log(process.exitCode ? 'ai: some tests failed' : 'ai: ' + passed + ' tests passed');

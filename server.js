@@ -518,7 +518,8 @@ const menuCount = require('./menucount')({
   apps: async (site, me) => { const r = await api.apps(site, me); return (r && r.apps ? r.apps : []).filter(a => a.status === 'live' && !a.hidden).length; },
   allaiagents: async (site, me) => { const r = await agents.list(me, ''); return (r && r.agents ? r.agents : []).filter(a => (a.key && a.key.on) || (a.connections && a.connections.length)).length; },
   myprofile: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.posts WHERE creator = $1`, [me.id]))[0].n),
-  pmsimporter: async (site, me) => { const r = await pms.state(site, me); return (r && r.pmss ? r.pmss : []).filter(p => p.connectable).length; },
+  pmsimporter: async (site, me) => { const r = await pms.state(site, me), models = (await ai.apps()).filter(a => a.service && !a.all && !a.every && !a.makes).length;      // AI Models first (Shervin, 10 December), then the other apps
+    return models + (r && r.pmss ? r.pmss : []).filter(p => p.connectable).length; },
   listings: async (site, me) => { const r = await portfolio.listings(me); return r && Array.isArray(r.listings) ? r.listings.length : null; },
   people: async (site, me) => { const r = await portfolio.people(me, {}); return r && !r.loading && Number.isFinite(r.total) ? r.total : null; },
   reservations: async (site, me, { day }) => portfolio.counts(me, 'reservations', { day }),      // confirmed, checking out after the member's today (Shervin, 10 December, 2:14 pm)
@@ -4166,7 +4167,7 @@ const cameAt = req => { const host = String(req.headers['x-forwarded-host'] || r
 // What the documentation is made from: the names, the marks the ledger knows, its numbers, and the AI apps by name.
 async function apiDocs(req, site) {
   const [named, typed, ledger, page] = [await apiNames(), await pub.types(q), (await inner(req, null, 'GET', '/ledger.json')).data || {}, await pathOf('API')];
-  return { where: whereOf(req), page, site, named, kinds: typed.kinds, ledger, limits: API_LIMIT, tools: mcp.TOOLS, agents: await pathOf('AllAIAgents'), aiApps: (await ai.apps().catch(() => [])).filter(a => a.service).map(a => a.handle) };
+  return { where: whereOf(req), page, site, named, kinds: typed.kinds, ledger, limits: API_LIMIT, tools: mcp.TOOLS, agents: await pathOf('PMSImporter'), aiApps: (await ai.apps().catch(() => [])).filter(a => a.service).map(a => a.handle) };
 }
 // One endpoint of the API, carried out for a member: by a request to /api/v1 (the gateway below) or as a tool an agent
 // calls at /mcp (connector). Either way it is the site's own addresses that are asked, as that member.
@@ -4248,7 +4249,7 @@ async function signIn(req, res, u, site) {
   const b = await box();
   if (at === oauth.PATHS.authorize) {                                              // a member's browser, sent here by the agent they are connecting
     req.resume();
-    const page = where + await pathOf('AllAIAgents'), to = location => { res.writeHead(302, { location, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }); res.end(); };
+    const page = where + await pathOf('PMSImporter'), to = location => { res.writeHead(302, { location, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }); res.end(); };
     if (req.method !== 'GET') return send(405, { error: 'invalid_request', error_description: Sx('SayASignInBeginsWithGET5cio', "A sign-in begins with GET") }, { allow: 'GET' });
     // Whatever is wrong with a request is said to the person, on this site: nobody is passed on to an address a stranger
     // registered a moment ago until they have seen where it leads and pressed the button themselves.
@@ -4300,13 +4301,13 @@ async function connector(req, res, u, site) {
   if (req.method !== 'POST') {
     req.resume();
     // a person who opens the address in a browser is shown the page that says what it is for
-    if (req.method === 'GET' && /text\/html/.test(req.headers.accept || '')) { res.writeHead(302, { location: await pathOf('AllAIAgents'), 'cache-control': 'no-store' }); return res.end(); }
+    if (req.method === 'GET' && /text\/html/.test(req.headers.accept || '')) { res.writeHead(302, { location: await pathOf('PMSImporter'), 'cache-control': 'no-store' }); return res.end(); }
     return send(405, { jsonrpc: '2.0', error: { code: mcp.CODE.request, message: Sx('SayThisAddressTakesPOSTOneJSONRPCMessageInEachR9w2g', "This address takes POST: one JSON-RPC message in each request") } }, { allow: 'POST' });
   }
   const origin = req.headers.origin;
   if (origin !== undefined && !/^(null|https?:\/\/[A-Za-z0-9.\-:\[\]]{1,255})$/.test(String(origin))) { req.resume(); return send(403, { jsonrpc: '2.0', error: { code: mcp.CODE.request, message: Sx('SayThatOriginIsNotOneThisAddressAnswers', "That origin is not one this address answers") } }); }
   if (!pool || !state.ledger) { req.resume(); return send(503, { error: Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The ledger is not ready yet. Try again in a moment") }); }
-  const sent = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.authorization || ''), page = await pathOf('AllAIAgents');
+  const sent = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.authorization || ''), page = await pathOf('PMSImporter');      // where agents are connected (Connectors, AI Models)
   const wall = (error, say) => { req.resume(); return send(401, { error: say }, { 'www-authenticate': oauth.challenge(where, error, error ? say : '') }); };
   if (!sent) return wall('', Sx('SaySignInToUseMenchHereAnAgentIsConnectedAt6kyg', "Sign in to use Mench here. An agent is connected at {}", '' + where + page));
   // agents reach this address from servers many members share, so a key that is known is never held up by the unknown ones the same address sent
@@ -4567,10 +4568,10 @@ http.createServer(async (req, res) => {
             console.error('[pms] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
           }
         }
-        if (url === '/api/ai/connect' || url === '/api/ai/model' || url === '/api/ai/disconnect') {      // a member's own key for an AI app: tried, kept, changed, removed
+        if (url === '/api/ai/connect' || url === '/api/ai/model' || url === '/api/ai/disconnect' || url === '/api/ai/order') {      // a member's own keys for an AI app: tried, kept, changed, removed, put in order
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try {
-            const done = url === '/api/ai/connect' ? await ai.connect(site, me, body) : url === '/api/ai/model' ? await ai.setModel(site, me, body) : await ai.disconnect(site, me, body);
+            const done = url === '/api/ai/connect' ? await ai.connect(site, me, body) : url === '/api/ai/model' ? await ai.setModel(site, me, body) : url === '/api/ai/order' ? await ai.reorder(site, me, body) : await ai.disconnect(site, me, body);
             beat.at = 0; return json(res, 200, done);
           } catch (e) {
             if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message });
@@ -4829,7 +4830,7 @@ http.createServer(async (req, res) => {
         : name === 'timeline' ? await api.timeline(site, me, arg)
         : name === 'order' ? await orderRead(me, decodeURIComponent(rest[0] || '')).catch(e => ({ error: e.message }))
         : name === 'handle' ? { handle: String(arg('name') || '').trim() ? await freeHandle(q, String(arg('name')).slice(0, 233)) : '' }      // a handle made from a name, free on the ledger: what a new user or workspace is offered
-        : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") })) : name === 'ai' && rest[0] === 'usage' ? await usageOf(me, { range: arg('range'), from: arg('from'), to: arg('to'), tz: arg('tz') }) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await homeFeed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
+        : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app'), arg('conn')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") })) : name === 'ai' && rest[0] === 'usage' ? await usageOf(me, { range: arg('range'), from: arg('from'), to: arg('to'), tz: arg('tz') }) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await homeFeed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
         : name === 'messages' ? (me ? (rest[0] && /^ai:/i.test(decodeURIComponent(rest[0])) ? await api.aiThread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before'))

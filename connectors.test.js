@@ -9,12 +9,12 @@ let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 
 (async () => {
-  await test('the groups: one list of them under the app, PMS Apps first, then the new lists in order', async () => {
+  await test('the groups: one list of them under the app, AI Models first, then PMS Apps, then the new lists in order', async () => {
     const { users, place } = await connectors.spec();
     assert.deepStrictEqual(users[0].under, [['PMSImporter', 20]]);
     assert.strictEqual(users[0].handle, 'ConnectorGroups');
     assert.deepStrictEqual(place[0], ['ConnectorGroups', 'PMSApps', 1]);
-    assert.deepStrictEqual(users.filter(u => u.under[0][0] === 'ConnectorGroups').map(u => [u.handle, u.under[0][1]]), [['EmailApps', 2], ['FinanceApps', 3], ['MessagingApps', 4], ['DevOpsApps', 5], ['CodingApps', 6]]);      // messaging apps are the fourth group; DevOps apps and coding apps the fifth and sixth (Shervin, 9 December)
+    assert.deepStrictEqual(users.filter(u => u.under[0][0] === 'ConnectorGroups').map(u => [u.handle, u.under[0][1]]), [['AIModels', 0], ['EmailApps', 2], ['FinanceApps', 3], ['MessagingApps', 4], ['DevOpsApps', 5], ['CodingApps', 6]]);      // messaging apps are the fourth group; DevOps apps and coding apps the fifth and sixth (Shervin, 9 December)
     assert.deepStrictEqual(users.filter(u => u.under[0][0] === 'ConnectorPermissions').map(u => [u.handle, u.name, u.under[0][1]]), [['ConnectorNone', 'None', 1], ['ConnectorRead', 'Read', 2], ['ConnectorReadWrite', 'Read and write', 3]]);      // what a connection may do with a kind (Shervin, 9 December)
     assert.deepStrictEqual(users.find(u => u.handle === 'ConnectorPermissions').under, [['PMSImporter', 21]]);
   });
@@ -25,7 +25,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     for (const u of users) {
       assert.ok(/^[A-Za-z0-9]{2,55}$/.test(u.handle) && /[A-Za-z]/.test(u.handle), u.handle);
       assert.ok(u.name && u.name.length <= 233 && u.cover && u.bio && !/\n/.test(u.bio), u.handle + ' has a name, a cover and a description of one line');
-      assert.ok(u.under.length === 1 && u.under[0][1] > 0, u.handle + ' has its place in one list');
+      assert.ok(u.under.length === 1 && (u.under[0][1] > 0 || u.handle === 'AIModels'), u.handle + ' has its place in one list');      // AI Models is before PMS Apps, at 0
     }
     // none of them is a PMS, a field or a list the registry writes itself
     const taken = new Set([...registry.WANT.map(w => w.handle.toLowerCase()), ...registry.PMS_LIST.map(p => p[0].toLowerCase()), ...registry.PMS_FIELDS.map(f => f[0].toLowerCase())]);
@@ -47,7 +47,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.ok(place.some(p => p[0] === 'FinanceApps' && p[1] === 43026 && p[2] === 2));
     // and when every app is held, nothing but the lists is asked for
     const all = await connectors.spec(async () => 7);
-    assert.deepStrictEqual(all.users.map(u => u.handle), ['ConnectorGroups', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'EmailApps', 'FinanceApps', 'MessagingApps', 'DevOpsApps', 'CodingApps']);
+    assert.deepStrictEqual(all.users.map(u => u.handle), ['ConnectorGroups', 'ConnectorPermissions', 'AIModels', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'EmailApps', 'FinanceApps', 'MessagingApps', 'DevOpsApps', 'CodingApps']);
   });
 
   await test('what an app asks for is a field the PMSs share, with the question in the app\'s own words', async () => {

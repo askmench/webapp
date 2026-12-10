@@ -2908,3 +2908,28 @@ body.folded #nav a { width: fit-content; }
 .tmain .trow > .tinfo > span.td > .tcell.f-due.none .ic, .tmain .trow > .tinfo > span.td > .tcell.f-due.none i { width: 15px; height: 15px; font-size: 15px; }
 .tmain .trow > .tinfo > span.tsa:has(time) { flex: none; width: var(--tcol-d, 74px); }
 .tmain .trow > .tinfo > span.tsa .tcell { max-width: none; white-space: nowrap; }
+
+/* All AI Agents, a dashboard that shows what there is: its numbers, the agents the member connected, every agent as a chip */
+.agdash .pfcards { padding: 12px 16px 4px; }
+.agdgo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 16px 14px; margin: 0; }
+.agdgo .btn { display: inline-flex; align-items: center; gap: 8px; }
+.agdl { list-style: none; margin: 0; padding: 0; }
+.agdl li a { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+.agdl li a:hover { background: var(--soft); }
+.agdl li span { display: grid; min-width: 0; }
+.agdl small { color: var(--muted); }
+.agdc { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 12px 16px 20px; }
+.agdc a { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border: 1px solid var(--line); border-radius: 999px; color: inherit; text-decoration: none; font-size: 14px; }
+.agdc a:hover { background: var(--soft); }
+.agdc a > svg, .agdc a > i { color: var(--green, #17bf63); }
+/* AI Models in Connectors: a member's keys to one model, in the order they are tried */
+.aimodels { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.aikl li { align-items: center; }
+.aikl li > span { flex: 1; min-width: 0; }
+.aikl .aion { font-style: normal; font-size: 12px; color: var(--green, #17bf63); white-space: nowrap; }
+.aiother { display: flex; align-items: center; gap: 8px; font-size: 15px; margin: 14px 16px 6px; }
+.agdash > .lead { padding: 14px 16px 0; margin: 0; }
+.agdash .pfcards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 700px) { .agdash .pfcards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.aikl small.agbad { display: flex; align-items: center; gap: 4px; color: var(--red, #e0245e); }
+.aikl small.agbad svg, .aikl small.agbad i { color: var(--red, #e0245e); }

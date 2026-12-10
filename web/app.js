@@ -4355,28 +4355,34 @@
      tries it with the service and, if it is accepted, keeps it on the member's Follow link, a private value. From then on a post of theirs
      that references the app is answered by it, in public, as a reply written by the exact model. The same window, opened
      from the app's profile, changes the model, replaces the key, or removes the connection (the follow stays). */
-  async function aiOpen(handle, fresh) {
+  // conn: '' for the connection that answers (or a new one when there is none), 'new' for one more, or a connection's id
+  // (Shervin, 10 December, 2:16 pm: one or more connections to each AI model, kept and managed in Connectors)
+  async function aiOpen(handle, fresh, conn = '') {
     let u = null; try { u = await get('/api/user/' + encodeURIComponent(handle)); } catch (e) { /* said below */ }
     if (!u || !u.ai) return toast(Tx('SayIsNotAnAIApp07k4', "@{} is not an AI app", handle));
-    const ai = u.ai;
+    const ai = u.ai, list = ai.connections || [], adding = conn === 'new' || !ai.connected, mine = adding ? null : list.find(c => c.i === conn) || list.find(c => c.answers) || list[0];
     let d = $('aid'); if (!d) { d = document.createElement('dialog'); d.id = 'aid'; d.className = 'dlg aid'; document.body.appendChild(d); d.addEventListener('close', () => { d.innerHTML = ''; render(); sugRefresh(); }); d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); }); }
-    const top = '<h2>' + avatar(u) + '<span>' + (ai.connected ? Hx('SayIsConnected20we', "@{} is connected", esc(u.handle)) : Hx('SayConnect7ijh', "Connect @{}", esc(u.handle))) + '</span></h2>';
-    // the other way to connect it, and every other agent, are on a page of their own
-    const allAgents = '<p class="hint aiall">' + Hx('SayEveryAgentAndHowToBringMenchIntoEachOneWhere4b2v', "Every agent, and how to bring Mench into each one where it knows you: {}", '<a class="u" href="' + urlOf('agents') + '" data-close>' + esc(W('AllAIAgents')) + '</a>') + '</p>';
+    const top = '<h2>' + avatar(u) + '<span>' + (mine ? esc(mine.name) + ' · @' + esc(u.handle) : ai.connected ? Hx('SayAddAKeyTo74dn', "Add a key to @{}", esc(u.handle)) : Hx('SayConnect7ijh', "Connect @{}", esc(u.handle))) + '</span></h2>';
+    // every AI model and every key the member has connected, and the agents that bring Mench in, are in Connectors
+    const allAgents = '<p class="hint aiall">' + Hx('SayEveryAIModelEveryKeyYouHaveConnectedAndTheAg6n5t', "Every AI model, every key you have connected, and the agents that bring Mench in: {}", '<a class="u" href="' + urlOf('pms') + '#aimodels" data-close>' + esc(W('PMSImporter')) + '</a>') + '</p>';
+    const nameField = () => fl('ainame', Tx('SayWhatYouCallThisKey', "What you call this key"), '<input class="field" id="ainame" name="label" maxlength="60" autocomplete="off" placeholder="' + Hx('SayKey', "Key") + ' ' + (list.length + 1) + '">',
+      Tx('SayOptionalItTellsYourKeysApartTheFirstThatWork7xf0', "Optional. It tells your keys apart: the first that works answers, and the next when a key is refused."));
     const keyField = label => fl('aikey', label, '<input class="field" id="aikey" name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="400" placeholder="' + esc(ai.who) + ' ' + Hx('SayAPIKey67x3', "API key") + '">',
       Tx('SayCreateOneAtItIsTriedWithOnceThenKeptOnTheLed5xjv', "Create one at {}. It is tried with {} once, then kept on the ledger as a private value: it is never shown again, to you included.", esc(ai.where), esc(ai.who)));
     if (!ai.connectable) d.innerHTML = '<form novalidate>' + top + '<p class="say">' + (fresh ? Hx('SayYouNowFollow33up', "You now follow @{}.", esc(u.handle)) + ' ' : '') + (ai.makes ? Hx('SayItNeedsNoKeyOfItsOwnReferenceInAPostThatSays4tuc', "It needs no key of its own: reference @{} in a post that says what to show, and every AI app you have connected that makes {} makes one, each in a reply of its own.", esc(u.handle), ai.makes === 'video' ? Hx('SayVideo4m90', "video") : Hx('SayPictures89pj', "pictures")) : ai.every ? Hx('SayItNeedsNoKeyOfItsOwnReferenceInAPostAndEvery8y0n', "It needs no key of its own: reference @{} in a post and every version of every AI app you have connected answers it, each in a reply of its own.", esc(u.handle)) : ai.all ? Hx('SayItNeedsNoKeyOfItsOwnReferenceInAPostAndTheNe2q4z', "It needs no key of its own: reference @{} in a post and the newest version of every AI app you have connected answers it.", esc(u.handle)) : Hx('SayItCannotBeConnectedWithAKeyYetWhenItCanThisI2d93', "It cannot be connected with a key yet. When it can, this is where you will do it.")) + '</p>' + allAgents + '<div class="dlgbtns"><button type="button" class="btn" data-close>' + Hx('SayDone', "Done") + '</button></div></form>';
-    else if (!ai.connected) d.innerHTML = '<form novalidate data-aiform="connect" data-app="' + esc(u.handle) + '">' + top
+    else if (adding) d.innerHTML = '<form novalidate data-aiform="connect" data-app="' + esc(u.handle) + '">' + top
       + '<p class="say">' + (fresh ? Hx('SayYouNowFollow33up', "You now follow @{}.", esc(u.handle)) + ' ' : '') + Hx('SayConnectItWithYourOwnKeyAndItAnswersThePostsW9q03', "Connect it with your own {} key and it answers the posts where you reference {}: in public, as a reply written by the model that answered, at your key's cost.", esc(ai.who), '<b>@' + esc(u.handle) + '</b>') + '</p>'
-      + keyField(Tx('SayYourAPIKey11ic', "Your {} API key", ai.who)) + '<p class="err" data-msg role="alert"></p>' + allAgents
+      + (ai.connected ? '<p class="hint">' + Hx('SayYouHaveConnectedAlreadyThisOneComesAfterThem0alt', "You have {} connected already. This one comes after them: it answers when the ones before it are refused.", list.length === 1 ? Hx('SayOneKey2aad', "one key") : Hx('SayKeys9ip3', "{} keys", n(list.length))) + '</p>' : '')
+      + keyField(Tx('SayYourAPIKey11ic', "Your {} API key", ai.who)) + nameField() + '<p class="err" data-msg role="alert"></p>' + allAgents
       + '<div class="dlgbtns"><button type="button" class="btn line" data-close>' + (fresh ? Hx('SayNotNowJustFollow1d7u', "Not now, just follow") : Hx('SayCancel', "Cancel")) + '</button><button class="btn" data-go>' + Hx('SayVerifyAndConnect', "Verify and connect") + '</button></div></form>';
     else {
-      d.innerHTML = '<form novalidate data-aiform="edit" data-app="' + esc(u.handle) + '">' + top
-        + '<p class="aiok big">' + icon('check') + '<span>' + Hx('SayYourKeyIsConnected6m9h', "Your {} key is connected", esc(ai.who)) + '<small>' + Hx('SayReferenceInAPostAndItRepliesInPublic2xif', "Reference @{} in a post and it replies in public.", esc(u.handle)) + '</small></span></p>'
+      d.innerHTML = '<form novalidate data-aiform="edit" data-app="' + esc(u.handle) + '" data-conn="' + esc(mine.i) + '" data-count="' + list.length + '" data-name="' + esc(mine.name) + '">' + top
+        + '<p class="aiok big">' + icon('check') + '<span>' + Hx('SayYourKeyIsConnected6m9h', "Your {} key is connected", esc(ai.who)) + '<small>' + (list.length > 1 ? (mine.answers ? Hx('SayItAnswersFirstOfYourKeysTo4kkb', "It answers first, of your {} keys to @{}.", n(list.length), esc(u.handle)) : Hx('SayItAnswersWhenTheKeysBeforeItAreRefusedKeysTo8h3a', "It answers when the keys before it are refused ({} keys to @{} in all).", n(list.length), esc(u.handle)))
+          : Hx('SayReferenceInAPostAndItRepliesInPublic2xif', "Reference @{} in a post and it replies in public.", esc(u.handle))) + (mine.refused ? ' ' + Hx('SayRefusedLately4bhq', "Refused lately: {}", esc(mine.refused)) : '') + '</small></span></p>'
         + '<p class="aiuse" data-aiuse></p><div class="aivers" data-aivers><p class="dim">' + Hx('SayReadingTheVersionsYourKeyCanUse2gu8', "Reading the versions your key can use…") + '</p></div>'
         + '<details class="aimore"><summary>' + Hx('SayReplaceTheKey', "Replace the key") + '</summary>' + keyField(Tx('SayANewAPIKey3a0j', "A new {} API key", ai.who)) + '</details><p class="err" data-msg role="alert"></p>' + allAgents
         + '<div class="dlgbtns"><button type="button" class="btn line danger" data-airemove>' + Hx('SayRemoveTheConnection', "Remove the connection") + '</button><button class="btn" data-go>' + Hx('SaySaveTheNewKey', "Save the new key") + '</button></div></form>';
-      get('/api/ai/models?app=' + encodeURIComponent(u.handle)).then(r => {
+      get('/api/ai/models?app=' + encodeURIComponent(u.handle) + '&conn=' + encodeURIComponent(mine.i)).then(r => {
         const box = d.querySelector('[data-aivers]'); if (!box) return;
         if (!r || !r.ok) { box.innerHTML = '<p class="err">' + esc((r && r.error) || Tx('SayTheVersionsCouldNotBeRead', "The versions could not be read")) + '</p>'; return; }
         const vs = r.versions || [];
@@ -4394,13 +4400,13 @@
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches('[data-aiform]')) return;
     e.preventDefault();
-    const d = $('aid'), msg = f.querySelector('[data-msg]'), go = f.querySelector('[data-go]'), app = f.dataset.app, key = f.key ? f.key.value.trim() : '';
+    const d = $('aid'), msg = f.querySelector('[data-msg]'), go = f.querySelector('[data-go]'), app = f.dataset.app, key = f.key ? f.key.value.trim() : '', conn = f.dataset.conn || '', name = f.elements.label ? f.elements.label.value.trim() : '';      // (not f.name: that is the form's own name)
     if (go.disabled) return;
     msg.textContent = '';
     if (!key) { msg.textContent = f.dataset.aiform === 'connect' ? Tx('SayPasteYourKeyFirst', "Paste your key first") : Tx('SayPasteANewKeyToReplaceTheOneYouHave', "Paste a new key to replace the one you have"); return; }
     go.disabled = true; const was = go.textContent; go.textContent = key ? Tx('SayCheckingTheKey1fh7', "Checking the key…") : Tx('SaySaving9f5e', "Saving…");
     try {
-      const r = await post('/api/ai/connect', { app, key });
+      const r = await post('/api/ai/connect', { app, key, ...(conn ? { conn } : {}), ...(name ? { name } : {}) });
       if (f.key) f.key.value = '';                           // the key is not kept on the page a moment longer than it takes to send
       if (!r.ok) { msg.textContent = r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); go.disabled = false; go.textContent = was; return; }
       aiDone(d, app, r.model, key ? '' : 'Saved.');
@@ -4408,14 +4414,17 @@
   });
   document.addEventListener('click', async e => {
     const open = e.target.closest('[data-aiopen]'), rm = e.target.closest('[data-airemove]');
-    if (open) { e.preventDefault(); return aiOpen(open.dataset.aiopen); }
+    if (open) { e.preventDefault(); return aiOpen(open.dataset.aiopen, false, open.dataset.aiconn || ''); }
     if (!rm) return;
     e.preventDefault();
-    const f = rm.closest('form'), app = f.dataset.app;
-    if (!(await sure(Tx('SayRemoveYourConnectionTo6fzg', "Remove your connection to @{}?", app), Tx('SayRemove', "Remove"), Tx('SayYouKeepFollowingItItStopsAnsweringYourPostsA9440', "You keep following it. It stops answering your posts, and the key is voided on the ledger. Revoke the key with its service too if you no longer use it.")))) return;
-    const r = await post('/api/ai/disconnect', { app }).catch(() => null);
+    const f = rm.closest('form'), app = f.dataset.app, conn = f.dataset.conn || '';
+    const others = Number(f.dataset.count || 1) > 1;
+    if (!(await sure(others ? Tx('SayRemoveTheKeyFrom63se', "Remove the key {} from @{}?", f.dataset.name || '', app) : Tx('SayRemoveYourConnectionTo6fzg', "Remove your connection to @{}?", app), Tx('SayRemove', "Remove"),
+      others ? Tx('SayYourOtherKeysToItKeepAnsweringThisOneIsVoide7teq', "Your other keys to it keep answering. This one is voided on the ledger: revoke it with its service too if you no longer use it.")
+        : Tx('SayYouKeepFollowingItItStopsAnsweringYourPostsA9440', "You keep following it. It stops answering your posts, and the key is voided on the ledger. Revoke the key with its service too if you no longer use it.")))) return;
+    const r = await post('/api/ai/disconnect', { app, ...(conn ? { conn } : {}) }).catch(() => null);
     if (!r || !r.ok) { f.querySelector('[data-msg]').textContent = (r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); return; }
-    $('aid').close(); toast(Tx('SayIsNoLongerConnected8kxr', "@{} is no longer connected", app));
+    $('aid').close(); toast(r.connected ? Tx('SayThatKeyIsRemovedLeftTo9ukw', "That key is removed: {} left to @{}", n(r.connections), app) : Tx('SayIsNoLongerConnected8kxr', "@{} is no longer connected", app));
   });
 
   /* ---------- who to follow: five at the foot of the menu ----------
@@ -4534,8 +4543,69 @@
      user where the ledger knows where it sends people back to, and by the name it gives itself otherwise; where they will
      be sent once they answer; and what it may do, which nothing chooses for them. Their answer goes to the server, which
      says where to go next. It is never drawn inside another page. */
+  /* AI Models, the first group of Connectors (Shervin, 10 December, 2:16 pm): "all the AI models there", each with the
+     member's connections to it, one key each and as many as they like (the first that works answers; the next when a key
+     is refused), and the agents that bring Mench in (@FullAccess), with the connector address they are given. Moved here
+     from All AI Agents, which now only shows what there is. g: the group as the ledger names it; d: /api/agents. */
+  function aiModelsHtml(g, d, why) {
+    const day = t => { try { return new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); } catch (e) { return ''; } };
+    const mayName = k => (d.scopes.find(x => x.key === k) || { name: k }).name;
+    const kind = u => u ? '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + coverIcon(u.cover, 'key') + '<b>' + esc(u.name) + '</b></a>' : '';
+    // how to connect: the post that says it, whole, with where it is on the ledger
+    const steps = p => !p ? '' : '<details class="aghow"><summary>' + icon('list-check') + '<span>' + esc(p.title) + '</span>' + icon('chevron-down') + '</summary><div class="text">' + rich(p.text, p.known, p.files, 'home').html + '</div>'
+      + '<p class="agsrc"><a class="tag" href="/' + esc(p.hashtag) + '">#' + esc(p.hashtag) + '</a> <a class="at" href="/@' + esc(p.author.handle) + '">@' + esc(p.author.handle) + '</a></p></details>';
+    // an agent that brings Mench in: what it calls itself, what it may do, where it sent the member back to, and the way to end it
+    const conn = k => '<li><span><b>' + esc(k.name) + '</b><small>' + esc(mayName(k.may)) + (k.back ? ' ' + Hx('SayReturnsTo0tln', "· returns to {}", esc(k.back)) : '') + ' ' + Hx('SaySince2u1b', "· since {}", esc(day(k.time))) + '</small></span>'
+      + '<button type="button" class="btn small line bad" data-keydrop="' + esc(k.id) + '" data-ask="' + Hx('SayEndTheConnectionTheAgentStopsReachingMenchAt3swc', "End the connection {}? The agent stops reaching Mench at once.", esc(k.name)) + '" data-word="' + Hx('SayEnd', "End") + '" data-failed="' + Hx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again") + '">' + Hx('SayEnd', "End") + '</button></li>';
+    // one of the member's keys to an AI model: its name, the version it answers with, since when, how it did lately. Never the key
+    const keyRow = (a, c, i) => '<li class="aikr"><span><b>' + esc(c.name) + '</b><small>' + esc(c.version ? c.version.name : c.model || '') + (c.since ? ' ' + Hx('SaySince2u1b', "· since {}", esc(day(c.since))) : '') + '</small>'
+        + (c.refused ? '<small class="agbad">' + icon('circle-xmark') + esc(Tx('SayRefusedLately4bhq', "Refused lately: {}", c.refused)) + '</small>' : '') + '</span>'
+      + (c.answers ? '<em class="aion">' + Hx('SayAnswersNow6pqz', "answers now") + '</em>' : '') + (i ? '<button type="button" class="btn small line" data-aifirst="' + esc(a.handle) + '" data-conn="' + esc(c.i) + '">' + Hx('SayMakeItFirst', "Make it first") + '</button>' : '')
+      + '<button type="button" class="btn small line" data-aiopen="' + esc(a.handle) + '" data-aiconn="' + esc(c.i) + '">' + Hx('SayManage', "Manage") + '</button></li>';
+    const keys = a => a.key.list || [];
+    const agKey = a => keys(a).length ? (a.last && !a.last.ok ? '<span class="agbad" title="' + esc(a.last.error) + '">' + icon('circle-xmark') + '<small>' + esc(a.last.error) + '</small></span>'
+        : '<span class="pmsok" title="' + esc(Tx('SayConnectedWithYourKey', "Connected with your key") + (a.last ? ' · ' + ago(a.last.at) : '')) + '">' + pic('InSync', 'circle-check') + '</span>')
+        + '<small>' + (keys(a).length > 1 ? Hx('SayKeys9ip3', "{} keys", n(keys(a).length)) : esc(a.key.version ? a.key.version.name : '')) + '</small>'
+      : a.key.can ? '<button type="button" class="btn small" data-aiopen="' + esc(a.handle) + '" data-aiconn="new">' + Hx('SayConnect', "Connect") + '</button>' : '<span class="dim">–</span>';
+    const detail = a => '<article class="agent" id="ag-' + esc(a.handle.toLowerCase()) + '">'
+      + '<header><a href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + avatar(a) + '<span><b>' + esc(a.name) + '</b><small>@' + esc(a.handle) + (a.who ? ' · ' + esc(a.who) : '') + '</small></span></a>'
+      + '<button type="button" class="btn small' + (a.following ? ' line' : '') + '" data-act="follow" data-user="' + esc(a.handle) + '"' + (a.key.can && !a.key.on ? ' data-ai' : '') + ' aria-pressed="' + !!a.following + '">' + (a.following ? icon('check') : '') + esc(W('Follow')) + '</button></header>'
+      + '<div class="agrow"><h3>' + kind(d.partial) + '</h3>'
+        + (keys(a).length ? '<ul class="apkl agcl aikl">' + keys(a).map((c, i) => keyRow(a, c, i)).join('') + '</ul>' : '<p class="agst"><span>' + (a.key.can ? Hx('SayNotConnected', "Not connected") : Hx('SayCannotBeConnectedWithAKeyYet', "Cannot be connected with a key yet")) + '</span></p>')
+        + (a.key.can ? '<p class="agst"><button type="button" class="btn small' + (keys(a).length ? ' line' : '') + '" data-aiopen="' + esc(a.handle) + '" data-aiconn="new">' + icon('plus') + (keys(a).length ? Hx('SayAddAnotherKey', "Add another key") : Hx('SayConnect', "Connect")) + '</button></p>' : '')
+        + steps(a.steps.partial) + '</div>'
+      + '<div class="agrow"><h3>' + kind(d.full) + '</h3>' + (a.connections.length ? '<ul class="apkl agcl">' + a.connections.map(conn).join('') + '</ul>' : '<p class="agst"><span>' + Hx('SayNotConnected', "Not connected") + '</span></p>') + steps(a.steps.full) + '</div></article>';
+    const row = a => { const k = 'ag-' + a.handle.toLowerCase(), open = pmsWide.has(k);
+      return '<article class="pmsc' + (open ? ' open' : '') + '" data-pmskey="' + esc(k) + '"><div class="pmsl">'
+        + '<span class="pmsnm"><a class="pmsln" href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '"><span class="pmsci">' + avatar(a, 's') + '</span><b>' + esc(a.name) + '</b></a><span class="pmsls">' + esc(a.who) + '</span></span>'
+        + '<span class="agk">' + agKey(a) + '</span><span class="pmsn" title="' + esc(d.full ? d.full.name : '') + '">' + (a.connections.length ? n(a.connections.length) : '<span class="dim">–</span>') + '</span>'
+        + '<span class="pmsb"><button type="button" class="pmsib pmstg" data-pmswide="' + esc(k) + '" aria-expanded="' + open + '"' + pmsTip(Hx('SayDetails', "Details")) + '>' + icon('chevron-down') + '</button></span></div>'
+        + '<div class="pmsd"' + (open ? '' : ' hidden') + '>' + detail(a) + '</div></article>'; };
+    const head = '<div class="pmsth" aria-hidden="true"><span></span><span title="' + esc(d.partial ? d.partial.name : '') + '">' + (d.partial ? coverIcon(d.partial.cover, 'key') : '') + '</span><span title="' + esc(d.full ? d.full.name : '') + '">' + (d.full ? coverIcon(d.full.cover, 'plug') : '') + '</span><span></span></div>';
+    const keyCount = d.agents.reduce((t, a) => t + keys(a).length, 0);
+    return '<section class="aimodels agents" id="aimodels"><h2 class="sec"><span>' + coverIcon(g.cover, 'robot') + '<a href="/@' + esc(g.handle) + '" data-glance="@' + esc(g.handle) + '">' + esc(g.name) + '</a></span><b>' + n(d.agents.length) + '</b></h2>'
+      + (why ? '<p class="agno" role="status">' + icon('circle-xmark') + '<span>' + why + '</span></p>' : '')
+      + (g.about ? '<p class="hint pad">' + esc(g.about) + (keyCount ? ' ' + Hx('SayYouHaveConnectedInAll1qag', "You have connected {} in all.", keyCount === 1 ? Hx('SayOneKey2aad', "one key") : Hx('SayKeys9ip3', "{} keys", n(keyCount))) : '') + '</p>' : '')
+      + '<div class="pmscs agtab">' + head + d.agents.map(row).join('') + '</div>'
+      + '<div class="agkinds">' + [d.partial, d.full].filter(Boolean).map(u => '<section><h3>' + kind(u) + '</h3><p>' + esc(u.about) + '</p></section>').join('') + '</div>'
+      + '<p class="agaddr"><span>' + Hx('SayConnectorAddress', "Connector address") + '</span><code>' + esc(d.address) + '</code><button type="button" class="btn small" data-agcopy="' + esc(d.address) + '" data-said="' + Hx('SayCopied', "Copied") + '">' + Hx('SayCopy', "Copy") + '</button></p>'
+      + (d.connections.length || d.other ? '<h3 class="aiother">' + icon('cube') + Hx('SayOtherAgentsAndTools', "Other agents and tools") + (d.connections.length ? ' <b>' + n(d.connections.length) + '</b>' : '') + '</h3>' : '')
+      + (d.connections.length ? '<ul class="apkl agcl">' + d.connections.map(conn).join('') + '</ul>' : '') + steps(d.other) + '</section>';
+  }
+  // the reason an agent's request to connect was turned away (?refused=), said where agents are connected
+  const agentRefused = refused => refused === 'app' ? Hx('SayMenchDoesNotKnowTheAppThatSentYouHereRemoveM23w8', "Mench does not know the app that sent you here. Remove Mench in that app, add it again, and connect once more.")
+    : refused === 'address' ? Hx('SayTheAppThatSentYouHereAskedToBeAnsweredAtAnAd3yth', "The app that sent you here asked to be answered at an address it did not register. Nothing was connected.")
+    : refused ? Hx('SayTheAppThatSentYouHereAskedInAWayMenchDoesNot53ss', "The app that sent you here asked in a way Mench does not take. Nothing was connected.") : '';
+  // Make it first: the member's keys to an AI model in another order, the one pressed first
+  document.addEventListener('click', async e => {
+    const b = e.target.closest && e.target.closest('[data-aifirst]'); if (!b) return;
+    e.preventDefault(); b.disabled = true;
+    const r = await post('/api/ai/order', { app: b.dataset.aifirst, order: [b.dataset.conn] }).catch(() => null);
+    if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
+    render();
+  });
   function agentAsk(word, a) {
-    const home = '<a class="btn line" href="' + urlOf('agents') + '">' + esc(W('AllAIAgents')) + '</a>';
+    const home = '<a class="btn line" href="' + urlOf('pms') + '#aimodels">' + esc(W('PMSImporter')) + '</a>';
     if (window.top !== window.self) return '<div class="agask"><h2><span>' + Hx('SayAnAgentAsksToConnectToYourMench9z7i', "An agent asks to connect to your Mench") + '</span></h2><p>' + Hx('SayOpenThisPageInAWindowOfItsOwnToAnswer0nx3', "Open this page in a window of its own to answer.") + '</p><p><a class="btn" target="_top" href="' + esc(location.pathname + location.search) + '">' + Hx('SayOpenIt', "Open it") + '</a></p></div>';
     if (!a || !a.ok) return '<div class="agask"><h2><span>' + Hx('SayThisRequestToConnectHasRunOut', "This request to connect has run out") + '</span></h2><p>' + Hx('SayGoBackToTheAppThatSentYouHereAndConnectAgain5bsr', "Go back to the app that sent you here and connect again. A request waits half an hour for its answer.") + '</p><p>' + home + '</p></div>';
     const who = a.agent ? '<a href="/@' + esc(a.agent.handle) + '" data-glance="@' + esc(a.agent.handle) + '">' + esc(a.agent.name) + '</a>' : '<b>' + esc(a.name) + '</b>';
@@ -4762,55 +4832,36 @@
     // own connections, and for each what it has brought in, a preview of what it holds, and the import of what is left
     // ticked there. A connection's credentials are typed into a window and sent once, and the server keeps them as private values: nothing here
     // keeps them, and nothing the server answers holds one.
-    /* All AI Agents (Shervin, 8 December): every AI agent the ledger lists under @AIApps, with what this member has with
-       each. Do they follow it, does it answer with a key of theirs (@PartialAccess), is Mench connected inside it
-       (@FullAccess). How to connect one each way is a post on the ledger, shown here as it is written; the agents, the two
-       kinds of access and what a connection may do are users, shown by their own names. When an agent sends a member here
-       to be let in (?connect=), the page asks that and nothing else. */
+    /* All AI Agents (Shervin, 8 December; a dashboard since 10 December, 2:16 pm: "simplified to just the view-only dashboard
+       that links to the Connectors app for managing those AI agents"). How many AI agents there are, which this member has
+       connected and how, and the way to Connectors, where every key is added, changed and removed and agents are let in.
+       Referenced in a post, @AllAIAgents still has every agent the member connected answer it (ai.js). */
     async agents() {
       document.title = W('AllAIAgents') + ' | ' + SITE.name;
       if (!ME) return signInFirst();
-      const at = new URLSearchParams(location.search), word = at.get('connect') || '', refused = at.get('refused') || '';
-      if (word) return appHead('AllAIAgents') + agentAsk(word, await get('/api/connect?r=' + encodeURIComponent(word)).catch(() => null));
+      const manage = urlOf('pms') + '#aimodels';
+      // an agent's sign-in that still comes here (an address given out before) goes on to Connectors, as it was asked
+      const at = new URLSearchParams(location.search);
+      if (at.has('connect') || at.has('refused')) { location.replace(urlOf('pms') + location.search); return appHead('AllAIAgents') + '<p class="hint pad">' + Hx('SayTakingYouTo3bpy', "Taking you to {}…", esc(W('PMSImporter'))) + '</p>'; }
       const d = await get('/api/agents');
       if (!d || !d.agents) return appHead('AllAIAgents') + empty(W('AllAIAgents'), '');
-      const day = t => { try { return new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); } catch (e) { return ''; } };
-      const mayName = k => (d.scopes.find(x => x.key === k) || { name: k }).name;
-      const kind = u => u ? '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + coverIcon(u.cover, 'key') + '<b>' + esc(u.name) + '</b></a>' : '';
-      // how to connect: the post that says it, whole, with where it is on the ledger
-      const steps = p => !p ? '' : '<details class="aghow"><summary>' + icon('list-check') + '<span>' + esc(p.title) + '</span>' + icon('chevron-down') + '</summary><div class="text">' + rich(p.text, p.known, p.files, 'home').html + '</div>'
-        + '<p class="agsrc"><a class="tag" href="/' + esc(p.hashtag) + '">#' + esc(p.hashtag) + '</a> <a class="at" href="/@' + esc(p.author.handle) + '">@' + esc(p.author.handle) + '</a></p></details>';
-      // a connection an agent holds: what it calls itself, what it may do, where it sent the member back to, and the way to end it
-      const conn = k => '<li><span><b>' + esc(k.name) + '</b><small>' + esc(mayName(k.may)) + (k.back ? ' ' + Hx('SayReturnsTo0tln', "· returns to {}", esc(k.back)) : '') + ' ' + Hx('SaySince2u1b', "· since {}", esc(day(k.time))) + '</small></span>'
-        + '<button type="button" class="btn small line bad" data-keydrop="' + esc(k.id) + '" data-ask="' + Hx('SayEndTheConnectionTheAgentStopsReachingMenchAt3swc', "End the connection {}? The agent stops reaching Mench at once.", esc(k.name)) + '" data-word="' + Hx('SayEnd', "End") + '" data-failed="' + Hx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again") + '">' + Hx('SayEnd', "End") + '</button></li>';
-      const agKey = a => a.key.on ? (a.last && !a.last.ok ? '<span class="agbad" title="' + esc(a.last.error) + '">' + icon('circle-xmark') + '<small>' + esc(a.last.error) + '</small></span>'
-          : '<span class="pmsok" title="' + esc(Tx('SayConnectedWithYourKey', "Connected with your key") + (a.last ? ' · ' + ago(a.last.at) : '')) + '">' + pic('InSync', 'circle-check') + '</span>' + (a.key.version ? '<small>' + esc(a.key.version.name) + '</small>' : ''))
-        : a.key.can ? '<button type="button" class="btn small" data-aiopen="' + esc(a.handle) + '">' + Hx('SayConnect', "Connect") + '</button>' : '<span class="dim">–</span>';
-      const agRow = a => { const k = 'ag-' + a.handle.toLowerCase(), open = pmsWide.has(k);
-        return '<article class="pmsc' + (open ? ' open' : '') + '" data-pmskey="' + esc(k) + '"><div class="pmsl">'
-          + '<span class="pmsnm"><a class="pmsln" href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '"><span class="pmsci">' + avatar(a, 's') + '</span><b>' + esc(a.name) + '</b></a><span class="pmsls">' + esc(a.who) + '</span></span>'
-          + '<span class="agk">' + agKey(a) + '</span><span class="pmsn" title="' + esc(d.full ? d.full.name : '') + '">' + (a.connections.length ? n(a.connections.length) : '<span class="dim">–</span>') + '</span>'
-          + '<span class="pmsb"><button type="button" class="pmsib pmstg" data-pmswide="' + esc(k) + '" aria-expanded="' + open + '"' + pmsTip(Hx('SayDetails', "Details")) + '>' + icon('chevron-down') + '</button></span></div>'
-          + '<div class="pmsd"' + (open ? '' : ' hidden') + '>' + agent(a) + '</div></article>'; };
-      const agHead = () => '<div class="pmsth" aria-hidden="true"><span></span><span title="' + esc(d.partial ? d.partial.name : '') + '">' + (d.partial ? coverIcon(d.partial.cover, 'key') : '') + '</span><span title="' + esc(d.full ? d.full.name : '') + '">' + (d.full ? coverIcon(d.full.cover, 'plug') : '') + '</span><span></span></div>';
-      const agent = a => '<article class="agent" id="ag-' + esc(a.handle.toLowerCase()) + '">'
-        + '<header><a href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + avatar(a) + '<span><b>' + esc(a.name) + '</b><small>@' + esc(a.handle) + (a.who ? ' · ' + esc(a.who) : '') + '</small></span></a>'
-        + '<button type="button" class="btn small' + (a.following ? ' line' : '') + '" data-act="follow" data-user="' + esc(a.handle) + '"' + (a.key.can && !a.key.on ? ' data-ai' : '') + ' aria-pressed="' + !!a.following + '">' + (a.following ? icon('check') : '') + esc(W('Follow')) + '</button></header>'
-        + '<div class="agrow"><h3>' + kind(d.partial) + '</h3><p class="agst' + (a.key.on ? ' on' : '') + '">'
-          + (a.key.on ? icon('check') + '<span>' + Hx('SayConnectedWithYourKey', "Connected with your key") + (a.key.version ? ' · ' + esc(a.key.version.name) : '') + '</span><button type="button" class="btn small line" data-aiopen="' + esc(a.handle) + '">' + Hx('SayManage', "Manage") + '</button>'
-            : a.key.can ? '<span>' + Hx('SayNotConnected', "Not connected") + '</span><button type="button" class="btn small" data-aiopen="' + esc(a.handle) + '">' + Hx('SayConnect', "Connect") + '</button>'
-            : '<span>' + Hx('SayCannotBeConnectedWithAKeyYet', "Cannot be connected with a key yet") + '</span>') + '</p>' + steps(a.steps.partial) + '</div>'
-        + '<div class="agrow"><h3>' + kind(d.full) + '</h3>' + (a.connections.length ? '<ul class="apkl agcl">' + a.connections.map(conn).join('') + '</ul>' : '<p class="agst"><span>' + Hx('SayNotConnected', "Not connected") + '</span></p>') + steps(a.steps.full) + '</div></article>';
-      const why = refused === 'app' ? Hx('SayMenchDoesNotKnowTheAppThatSentYouHereRemoveM23w8', "Mench does not know the app that sent you here. Remove Mench in that app, add it again, and connect once more.")
-        : refused === 'address' ? Hx('SayTheAppThatSentYouHereAskedToBeAnsweredAtAnAd3yth', "The app that sent you here asked to be answered at an address it did not register. Nothing was connected.")
-        : refused ? Hx('SayTheAppThatSentYouHereAskedInAWayMenchDoesNot53ss', "The app that sent you here asked in a way Mench does not take. Nothing was connected.") : '';
-      return appHead('AllAIAgents') + '<div class="agents">' + (why ? '<p class="agno" role="status">' + icon('circle-xmark') + '<span>' + why + '</span></p>' : '')
+      const keys = a => (a.key && a.key.list) || [], mine = d.agents.filter(a => keys(a).length || a.connections.length);
+      const keyCount = d.agents.reduce((t, a) => t + keys(a).length, 0), inside = d.agents.reduce((t, a) => t + a.connections.length, 0) + d.connections.length;
+      const go = '<a class="btn" href="' + esc(manage) + '">' + pic('PMSImporter', 'plug') + '<span>' + Hx('SayManageIn3udo', "Manage in {}", esc(W('PMSImporter'))) + '</span></a>';
+      const card = (big, what) => '<li><span class="pfbig">' + n(big) + '</span><small>' + what + '</small></li>';
+      // a connected agent, as it stands: its keys, the version that answers, and the agents that bring Mench in through it
+      const line = a => '<li><a href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + avatar(a, 's') + '<span><b>' + esc(a.name) + '</b><small>'
+        + [keys(a).length ? (keys(a).length === 1 ? Hx('SayOneKey2aad', "one key") : Hx('SayKeys9ip3', "{} keys", n(keys(a).length))) + (a.key.version ? ' · ' + Hx('SayAnswersWith49le', "answers with {}", esc(a.key.version.name)) : '') : '',
+            a.connections.length ? esc(d.full ? d.full.name : '') + ' ' + n(a.connections.length) : '', a.last && !a.last.ok ? icon('circle-xmark') + ' ' + esc(a.last.error) : ''].filter(Boolean).join(' · ') + '</small></span></a></li>';
+      const chip = a => '<li><a href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + avatar(a, 's') + '<span>' + esc(a.name) + '</span>' + (mine.includes(a) ? icon('circle-check') : '') + '</a></li>';
+      return appHead('AllAIAgents') + '<div class="agdash">'
         + '<p class="lead">' + esc((d.app && d.app.about) || '') + '</p>'
-        + '<div class="agkinds">' + [d.partial, d.full].filter(Boolean).map(u => '<section><h2>' + kind(u) + '</h2><p>' + esc(u.about) + '</p></section>').join('') + '</div>'
-        + '<p class="agaddr"><span>' + Hx('SayConnectorAddress', "Connector address") + '</span><code>' + esc(d.address) + '</code><button type="button" class="btn small" data-agcopy="' + esc(d.address) + '" data-said="' + Hx('SayCopied', "Copied") + '">' + Hx('SayCopy', "Copy") + '</button></p>'
-        + '<h2 class="sec"><span>' + pic('AIApps', 'robot') + esc(W('AIApps')) + '</span><b>' + n(d.agents.length) + '</b></h2><div class="pmscs agtab">' + agHead() + d.agents.map(agRow).join('') + '</div>'
-        + '<h2 class="sec"><span>' + icon('cube') + Hx('SayOtherAgentsAndTools', "Other agents and tools") + '</span>' + (d.connections.length ? '<b>' + n(d.connections.length) + '</b>' : '') + '</h2>'
-        + (d.connections.length ? '<ul class="apkl agcl">' + d.connections.map(conn).join('') + '</ul>' : '') + steps(d.other) + '</div>';
+        + '<ul class="pfcards">' + card(d.agents.length, Hx('SayAIAgentsAvailable4efm', "AI agents available")) + card(mine.length, Hx('SayConnectedByYou01ij', "connected by you"))
+          + card(keyCount, keyCount === 1 ? Hx('SayKeyOfYours3349', "key of yours") : Hx('SayKeysOfYours4hzd', "keys of yours")) + card(inside, Hx('SayAgentsThatBringMenchIn2dc8', "agents that bring Mench in")) + '</ul>'
+        + '<p class="agdgo">' + go + '<span class="hint">' + Hx('SayKeysAreAddedChangedAndRemovedInUnderWhereAge8ssr', "Keys are added, changed and removed in {}, under {}, where agents are let into Mench too.", esc(W('PMSImporter')), esc(Tx('SayAIModels9f7d', "AI Models"))) + '</span></p>'
+        + '<h2 class="sec"><span>' + icon('circle-check') + Hx('SayYourAgents', "Your agents") + '</span><b>' + n(mine.length) + '</b></h2>'
+        + (mine.length ? '<ul class="agdl">' + mine.map(line).join('') + '</ul>' : '<p class="hint pad">' + Hx('SayNoneYetConnectOneInAndReferenceItInAPost72a5', "None yet. Connect one in {} and reference it in a post.", '<a class="u" href="' + esc(manage) + '">' + esc(W('PMSImporter')) + '</a>') + '</p>')
+        + '<h2 class="sec"><span>' + pic('AIApps', 'robot') + esc(W('AIApps')) + '</span><b>' + n(d.agents.length) + '</b></h2><ul class="agdc">' + d.agents.map(chip).join('') + '</ul></div>';
     },
     /* The API (Shervin, 8 December): a member's own keys, and every endpoint the API answers at. Every word here is the name
        or the description of a user on the ledger: the endpoints, what a key may do, the use cases and the page's own
@@ -4857,15 +4908,23 @@
     async pms() {
       document.title = W('PMSImporter') + ' | ' + SITE.name;
       if (!ME) return signInFirst();
-      const r = await get('/api/pms');
+      // an agent sends a member here to be let in (?connect=): the page asks that and nothing else (Shervin, 10 December:
+      // agents are connected in Connectors, under AI Models, no longer in All AI Agents)
+      const at = new URLSearchParams(location.search), asking = at.get('connect') || '';      // (not `word`: that reads the ledger's words here)
+      if (asking) return appHead('PMSImporter') + agentAsk(asking, await get('/api/connect?r=' + encodeURIComponent(asking)).catch(() => null));
+      const [r, ag] = await Promise.all([get('/api/pms'), get('/api/agents').catch(() => null)]);
+      // AI Models, the first group, for every member: what the ledger names it, and every AI app as its models
+      const aiG = ((r && r.groups) || []).find(g => g.born === 'aimodels') || { handle: 'AIModels', name: Tx('SayAIModels9f7d', "AI Models"), cover: '', about: '', apps: [] };
+      agSeen = ag && ag.agents ? ag : null;
+      const ai = agSeen ? aiModelsHtml(aiG, agSeen, agentRefused(at.get('refused') || '')) : '';
       const about = '<p class="note dim">' + esc((word('PMSImporter') || {}).about || '') + '</p>';
       // which site this is: a connection belongs to the site it is made on, and what it imports is placed under that site's user
       const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>' + Hx('SayYouAreOnAConnectionMadeHereBelongsToThisSite651a', "You are on {}. A connection made here belongs to this site for good, and imports for a company you choose when you make it. The connection is placed under three users: this site ({}), that company, and you ({}). Everything it brings in is placed under the connection alone. The members of the company read it too. Your connections are listed and managed from every site you sign in on; each stays with the site it was made on.", '<b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : ''), pmsAt(r.site), pmsAt(ME)) + '</span></p>' : '';
       // what the companies this member belongs to brought in through other members' connections: read here, nothing else
       const sharedCard = c => pmsCard(c, r, true);
       const shared = r && r.shared && r.shared.length ? '<h2 class="sec"><span>' + pic('PMSCompanyOf', 'user') + Hx('SayFromYourCompanies', "From your companies") + '</span><b>' + n(r.shared.length) + '</b></h2><div class="pmscs">' + pmsHead() + r.shared.map(sharedCard).join('') + '</div>' : '';
-      if (!r || !r.ready) return appHead('PMSImporter') + about + empty(Tx('SayNotReadyYet', "Not ready yet"), Tx('SayTheLedgerDoesNotHoldThisAppsListsYetTheyAreW34zs', "The ledger does not hold this app's lists yet. They are written when the server next starts."));
-      if (!r.allowed) return appHead('PMSImporter') + about + (shared || empty(Tx('SayForAdministratorsForNow5hhi', "For administrators, for now"), Tx('SayPMSImporterOpensToEveryMemberOnceItsFirstImp49cw', "PMS Importer opens to every member once its first imports are checked.")))
+      if (!r || !r.ready) return appHead('PMSImporter') + about + ai + empty(Tx('SayNotReadyYet', "Not ready yet"), Tx('SayTheLedgerDoesNotHoldThisAppsListsYetTheyAreW34zs', "The ledger does not hold this app's lists yet. They are written when the server next starts."));
+      if (!r.allowed) return appHead('PMSImporter') + about + ai + (shared || empty(Tx('SayForAdministratorsForNow5hhi', "For administrators, for now"), Tx('SayPMSImporterOpensToEveryMemberOnceItsFirstImp49cw', "PMS Importer opens to every member once its first imports are checked.")))
         + (shared ? '<p class="hint pad">' + Hx('SayConnectingAndImportingAreForAdministratorsFo2zwc', "Connecting and importing are for administrators for now. What your companies brought in is yours to read.") + '</p>' : '');
       pmsSeen = r;
       for (const c of r.connections) if (!c.run) pmsKept.delete(c.handle.toLowerCase());
@@ -4876,16 +4935,17 @@
       // One dropdown for each group of apps (Shervin, 9 December): the group as the ledger names it, and behind it its apps in
       // the ledger's order. Choosing one opens its connection; the dropdown is there again for the next, the same app or another
       const groups = r.groups && r.groups.length ? r.groups : [{ handle: 'PMSApps', name: W('PMSApps'), cover: (word('PMSApps') || {}).cover || '', about: '', apps: r.pmss.map(p => p.handle) }];
-      const dropdown = g => '<button type="button" class="pmsdd" data-pmsgroup="' + esc(g.handle) + '" aria-haspopup="listbox" aria-expanded="false"' + (g.about ? ' title="' + esc(g.about) + '"' : '') + '><span class="pmsddi">' + coverIcon(g.cover, 'cube') + '</span>'
-        + '<span class="pmsddn"><b>' + esc(g.name) + '</b><small>' + Hx('SayToChooseFrom3rvx', "{} to choose from", n(g.apps.length)) + '</small></span>' + icon('chevron-down') + '</button>';
+      const many = g => g.born === 'aimodels' ? (agSeen ? agSeen.agents.length : 0) : g.apps.length;      // AI Models: every AI app
+      const dropdown = g => '<button type="button" class="pmsdd" data-pmsgroup="' + esc(g.handle) + '" aria-haspopup="listbox" aria-expanded="false"' + (g.about ? ' title="' + esc(g.about) + '"' : '') + '><span class="pmsddi">' + coverIcon(g.cover, g.born === 'aimodels' ? 'robot' : 'cube') + '</span>'
+        + '<span class="pmsddn"><b>' + esc(g.name) + '</b><small>' + Hx('SayToChooseFrom3rvx', "{} to choose from", n(many(g))) + '</small></span>' + icon('chevron-down') + '</button>';
       const reads = r.pmss.filter(p => p.reads).map(p => p.name), waits = r.pmss.filter(p => p.connectable && !p.reads).length, later = r.pmss.filter(p => !p.connectable).length;
       const conn = c => pmsCard(c, r);
       return appHead('PMSImporter') + about
-        + here + '<h2 class="sec"><span>' + pic('PMSConnect', 'link') + esc(W('PMSConnect')) + '</span><b>' + n(r.pmss.length) + '</b></h2><div class="pmsdds">' + groups.map(dropdown).join('') + '</div>'
+        + here + '<h2 class="sec"><span>' + pic('PMSConnect', 'link') + esc(W('PMSConnect')) + '</span><b>' + n(r.pmss.length + (agSeen ? agSeen.agents.length : 0)) + '</b></h2><div class="pmsdds">' + groups.filter(g => g.born !== 'aimodels' || agSeen).map(dropdown).join('') + '</div>'
         + '<p class="hint pad">' + Hx('SayOpenAGroupChooseAnAppAndConnectItFromThenOnI9xxk', "Open a group, choose an app, and connect it: from then on it stays in sync by itself. Come back to the same group, or to another, for the next one: as many connections as you like.")
           + (reads.length ? ' ' + Hx('SayReadFromToday8ndv', "Read from today: {}.", esc(reads.join(', '))) : '') + (waits ? ' ' + Hx('SayMoreKeepWhatYouEnterUntilTheirImportersAreBu9g9p', "{} more keep what you enter until their importers are built.", n(waits)) : '')
           + (later === 1 ? ' ' + Hx('SayOneIsListedAndCannotBeConnectedYet0qui', "One is listed and cannot be connected yet.") : later ? ' ' + Hx('SayAreListedAndCannotBeConnectedYet6dfa', "{} are listed and cannot be connected yet.", n(later)) : '') + '</p>'
-        + '<h2 class="sec"><span>' + pic('PMSConnections', 'link') + esc(W('PMSConnections')) + '</span><b>' + n(r.connections.length) + '</b></h2>'
+        + ai + '<h2 class="sec"><span>' + pic('PMSConnections', 'link') + esc(W('PMSConnections')) + '</span><b>' + n(r.connections.length) + '</b></h2>'
         + (r.connections.length ? '<div class="pmscs">' + pmsHead() + r.connections.map(conn).join('') + '</div>' : empty(Tx('SayNoConnectionsYet', "No connections yet"), Tx('SayOpenAGroupAboveChooseAnAppAndConnectItYouCan3w9m', "Open a group above, choose an app and connect it. You can connect as many as you like.")))
         + shared
         + '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsKeptOnTheLedgerAsPrivateValues9mry', "What you enter is kept on the ledger as private values, after it is tried with the app where Mench can ask it. A key, a secret, a token or a password is never shown again, here or anywhere. A connection reads and changes only what you gave it, and removing it keeps what it brought in.") + '</p>';
@@ -5678,7 +5738,7 @@
   };
 
   /* ---------- PMS Importer: connecting, previewing, importing, reading back, removing ---------- */
-  let pmsSeen = null, pmsTimer = 0;
+  let pmsSeen = null, pmsTimer = 0, agSeen = null;      // agSeen: the AI models of Connectors' first group, as /api/agents last said
   // A connection is one line (Shervin, 9 December, 12:45 pm): its name, which opens its user; what is under way or what it
   // holds, in a few words; and a button for everything that can be done with it. The rest (the kinds it brought in, its
   // loops, a preview or an import as it goes) stands under the line, closed until it is opened or a preview starts. Drawn
@@ -6284,13 +6344,16 @@
   function pmsGroupClose(back) { if (!pmsMenu) return; pmsMenu.menu.remove(); pmsMenu.btn.setAttribute('aria-expanded', 'false'); if (back && pmsMenu.btn.isConnected) pmsMenu.btn.focus(); pmsMenu = null; }
   function pmsGroupOpen(btn) {
     pmsGroupClose();
-    const g = ((pmsSeen && pmsSeen.groups) || []).find(x => x.handle === btn.dataset.pmsgroup), apps = g ? g.apps.map(h => pmsSeen.pmss.find(p => p.handle === h)).filter(Boolean) : ((pmsSeen && pmsSeen.pmss) || []);
+    const g = ((pmsSeen && pmsSeen.groups) || []).find(x => x.handle === btn.dataset.pmsgroup), isAI = !!g && g.born === 'aimodels';
+    const apps = isAI ? (agSeen ? agSeen.agents.map(a => ({ handle: a.handle, name: a.name, cover: a.cover, ai: true, keys: (a.key.list || []).length, connectable: a.key.can })) : [])
+      : g ? g.apps.map(h => pmsSeen.pmss.find(p => p.handle === h)).filter(Boolean) : ((pmsSeen && pmsSeen.pmss) || []);
     if (!apps.length) return;
-    const does = p => p.reads ? Hx('SayConnectAndItStaysInSync3vwg', "Connect, and it stays in sync") : p.connectable ? Hx('SayConnectItsImportIsNotBuiltYet72ri', "Connect: its import is not built yet") : Hx('SayCannotBeConnectedYet', "Cannot be connected yet");
+    const does = p => p.ai ? (!p.connectable ? Hx('SayCannotBeConnectedWithAKeyYet', "Cannot be connected with a key yet") : p.keys ? Hx('SayConnectedWithAddAnother2dbq', "Connected with {}: add another", p.keys === 1 ? Hx('SayOneKey2aad', "one key") : Hx('SayKeys9ip3', "{} keys", n(p.keys))) : Hx('SayConnectWithYourOwnKey', "Connect with your own key"))
+      : p.reads ? Hx('SayConnectAndItStaysInSync3vwg', "Connect, and it stays in sync") : p.connectable ? Hx('SayConnectItsImportIsNotBuiltYet72ri', "Connect: its import is not built yet") : Hx('SayCannotBeConnectedYet', "Cannot be connected yet");
     const menu = document.createElement('div');
     menu.className = 'ddmenu pmsmenu'; menu.setAttribute('role', 'listbox'); menu.setAttribute('aria-label', btn.querySelector('b') ? btn.querySelector('b').textContent : '');
     menu.innerHTML = (apps.length > 10 ? '<input class="field" type="search" data-pmsfind placeholder="' + Hx('SayFindOneByItsName', "Find one by its name") + '" aria-label="' + Hx('SayFindOneByItsName', "Find one by its name") + '" autocomplete="off" autocapitalize="off" spellcheck="false">' : '')
-      + '<div class="pmsopts">' + apps.map(p => '<button type="button" role="option" ' + (p.connectable ? 'data-pmsopen' : 'data-pmswait') + '="' + esc(p.handle) + '" data-find="' + esc((p.name + ' ' + p.handle).toLowerCase()) + '"' + (p.connectable ? '' : ' class="off"') + '>'
+      + '<div class="pmsopts">' + apps.map(p => '<button type="button" role="option" ' + (p.ai ? 'data-aiconn="new" data-aiopen' : p.connectable ? 'data-pmsopen' : 'data-pmswait') + '="' + esc(p.handle) + '" data-find="' + esc((p.name + ' ' + p.handle).toLowerCase()) + '"' + (p.connectable ? '' : ' class="off"') + '>'
         + '<span class="pmsoi">' + (coverIcon(p.cover, '') || avatar({ cover: p.cover, name: p.name })) + '</span><span class="pmson"><b>' + esc(p.name) + '</b><small>' + does(p) + '</small></span></button>').join('')
       + '<p class="hint" data-pmsnone hidden>' + Hx('SayNoneByThatName4w8v', "None by that name.") + '</p></div>';
     document.body.appendChild(menu);
@@ -6309,7 +6372,7 @@
     const btn = e.target.closest && e.target.closest('[data-pmsgroup]');
     if (btn) { e.preventDefault(); return pmsMenu && pmsMenu.btn === btn ? pmsGroupClose() : pmsGroupOpen(btn); }
     if (!pmsMenu) return;
-    if (e.target.closest('.pmsmenu') && !e.target.closest('[data-pmsopen], [data-pmswait]')) return;      // the box that finds one, or the space between two
+    if (e.target.closest('.pmsmenu') && !e.target.closest('[data-pmsopen], [data-pmswait], [data-aiopen]')) return;      // the box that finds one, or the space between two
     const wait = e.target.closest('.pmsmenu [data-pmswait]');
     pmsGroupClose(!!wait);
     if (wait) pmsWait(wait.dataset.pmswait);
@@ -6846,8 +6909,8 @@
     const next = new URLSearchParams(location.search).get('next') || '';
     if (passing(next)) return /^\?to=[a-z0-9.:-]{4,260}&state=[A-Za-z0-9_-]{16,128}$/.test(next.slice(urlOf('pass').length)) ? next : '';
     const page = next.split(/[?#]/)[0].toLowerCase();
-    // an agent's request to connect is long, and comes back whole once its member has signed in (All AI Agents)
-    const most = page === urlOf('agents') && /^\?connect=[A-Za-z0-9_-]{40,6000}$/.test(next.slice(page.length)) ? 6200 : 600;
+    // an agent's request to connect is long, and comes back whole once its member has signed in (Connectors; All AI Agents before 10 December)
+    const most = (page === urlOf('pms') || page === urlOf('agents')) && /^\?connect=[A-Za-z0-9_-]{40,6000}$/.test(next.slice(page.length)) ? 6200 : 600;
     return next.length <= most && /^\/(?![\/\\])/.test(next) && !/[\s\\]/.test(next) && page !== urlOf('login') && page !== urlOf('logout') ? next : '';
   };
   // the app a reader was on the way to, by the name the ledger gives it, for the line that says why they are asked to sign in
