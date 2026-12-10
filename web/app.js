@@ -552,12 +552,12 @@
     return '<span class="ttime' + (since.length ? ' live' : '') + (k.mine ? ' mine' : '') + (cls ? ' ' + cls : '') + '" data-tclock data-base="' + k.spent + '" data-since="' + esc(since.join(',')) + '" title="' + esc(W('TimeTracking') + (since.length ? Tx('SayOnTheClock5q44', ": {} on the clock", (k.live.map(x => '@' + x.handle).join(', '))) : '')) + '">'
       + (since.length ? '<i class="tdot"></i>' : '') + '<b>' + (since.length ? clockOf(spentNow(k.spent, since)) : spanOf(k.spent)) + '</b></span>'; };
   setInterval(() => { if (document.hidden) return; for (const el of document.querySelectorAll('[data-tclock][data-since]:not([data-since=""])')) { const b = el.querySelector('b'); if (b) b.textContent = clockOf(spentNow(Number(el.dataset.base) || 0, el.dataset.since.split(','))); } }, 1000);
-  // A task is given to the members it names with _@ (Shervin, 9 December). Nobody, and it is unassigned: its first step
-  // is that someone who has it in front of them takes it. Only the people it is given to change its status.
-  const takeBtn = (tag, cls) => '<button type="button" class="ttake' + (cls ? ' ' + cls : '') + '" data-ttake="' + esc(tag) + '" title="' + Hx('SayNobodyHasTakenThisTaskYetAssignItToYourselfT0rh2', "Nobody has taken this task yet. Assign it to yourself to work on it") + '">' + pic('UnassignedTasks', 'hand') + '<span>' + Hx('SayAssignToMe', "Assign to me") + '</span></button>';
-  const stateBtn = (t, tag, both) => (t.unassigned && t.pick && !both ? takeBtn(tag) : '<button type="button" class="tstate s-' + t.state.toLowerCase() + (t.tracked && t.tracked.mine ? ' on' : '') + '" data-tstate="' + esc(tag) + '" data-now="' + esc(t.state) + '"' + (t.tracked && t.tracked.mine ? ' data-mine="1"' : '') + ' aria-haspopup="menu" aria-expanded="false"'
-    + ' aria-label="' + esc(W('TaskStatus') + ': ' + W(t.state)) + '"' + (t.on ? '' : ' disabled title="' + (t.unassigned ? Hx('SayNobodyHasTakenThisTaskYet', "Nobody has taken this task yet") : Hx('SayOnlyThePeopleThisTaskIsGivenToChangeItsStatu2pu3', "Only the people this task is given to change its status")) + '"') + '>' + (t.tracked && t.tracked.mine ? '<i class="tdot"></i>' : stateIcon(t.state)) + '<span>' + esc(W(t.state)) + '</span></button>')
-    + (both && t.unassigned && t.pick ? takeBtn(tag, 'wide') : '');
+  // A task is given to the members it names with _@ (Shervin, 9 December). Nobody, and it is unassigned: it shows the
+  // user-plus where its people would be, and whoever has it in front of them gives it to themselves or to someone else
+  // from there (Shervin, 9 December, 10:39 pm: no "Unassigned", no "Assign to me"). Only the people it is given to change its status.
+  const nobody = () => '<span class="tfree" title="' + Hx('SayNobodyYet', "Nobody yet") + '">' + (icon('user-plus') || icon('user')) + '</span>';
+  const stateBtn = (t, tag, both) => ('<button type="button" class="tstate s-' + t.state.toLowerCase() + (t.tracked && t.tracked.mine ? ' on' : '') + '" data-tstate="' + esc(tag) + '" data-now="' + esc(t.state) + '"' + (t.tracked && t.tracked.mine ? ' data-mine="1"' : '') + ' aria-haspopup="menu" aria-expanded="false"'
+    + ' aria-label="' + esc(W('TaskStatus') + ': ' + W(t.state)) + '"' + (t.on ? '' : ' disabled title="' + (t.unassigned ? Hx('SayNobodyHasTakenThisTaskYet', "Nobody has taken this task yet") : Hx('SayOnlyThePeopleThisTaskIsGivenToChangeItsStatu2pu3', "Only the people this task is given to change its status")) + '"') + '>' + (t.tracked && t.tracked.mine ? '<i class="tdot"></i>' : stateIcon(t.state)) + '<span>' + esc(W(t.state)) + '</span></button>');
   const peopleOf = list => '<span class="tppl">' + list.slice(0, 2).map(u => '<span class="tper" title="' + esc((u.name || u.handle) + ' @' + u.handle) + '">' + avatar(u, 's') + '</span>').join('')
     + (list.length > 2 ? '<i>+' + (list.length - 2) + '</i>' : '') + '</span>';      // two faces, then how many more (Shervin, 9 December)
   // a workspace under its own picture: an emoji or a photo once its maker gave it one, the folder until then
@@ -582,7 +582,7 @@
   const T_FIELD = { workspace: () => W('workspace'), people: () => Tx('SayPeople', "People"), start: () => W('StartAfter'), due: () => W('DueDate') };
   function fieldCell(t, what, late, wide) {
     const inner = what === 'workspace' ? (t.workspace ? wsIcon(t.workspace) + '<span>' + esc(t.workspace.name) + '</span>' : '')
-      : what === 'people' ? (!t.people.length ? '<span class="tfree">' + esc(W('UnassignedTasks') || Tx('SayUnassigned', "Unassigned")) + '</span>' : wide ? '<span class="tfolk">' + t.people.map(u => '<span>' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></span>').join('') + '</span>' : peopleOf(t.people))
+      : what === 'people' ? (!t.people.length ? nobody() : wide ? '<span class="tfolk">' + t.people.map(u => '<span>' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></span>').join('') + '</span>' : peopleOf(t.people))
       : t[what] ? '<time datetime="' + esc(t[what]) + '" title="' + esc(dueLabel(t[what]) + ' · ' + t[what]) + '">' + esc(wide ? dueLabel(t[what]) : rowDate(t[what])) + '</time>' + (wide ? '<small class="dim">' + esc(t[what]) + '</small>' : '') : '';
     const cls = 'tcell f-' + what + (late ? ' late' : '') + (inner ? '' : ' none') + (wide ? ' wide' : '');
     const blank = (icon('plus') || '+') + (wide ? '<span>' + (what === 'workspace' ? Hx('SayChooseOne', "Choose one") : what === 'people' ? Hx('SayAddPeople', "Add people") : Hx('SaySetADate', "Set a date")) + '</span>' : '<span class="tlab">' + esc(T_FIELD[what]()) + '</span>');
@@ -756,10 +756,10 @@
     // the same fields as its row in the list, each changed with a press, for whoever may change the task
     const meta = [
       [W('TaskStatus'), stateBtn(t, t.hashtag, true) + (t.stateBy ? '<small class="dim">' + Hx('SayBy9p9o', "by @{} · {}", esc(t.stateBy.handle), ago(t.stateAt)) + '</small>' : '')
-        + (t.on ? '' : '<small class="dim tlock">' + icon('lock') + ' ' + (t.unassigned ? (t.pick ? Hx('SayNobodyHasTakenItYetAssignItToYourselfToChang3tjw', "Nobody has taken it yet. Assign it to yourself to change its status.") : Hx('SayNobodyHasTakenItYet6p3i', "Nobody has taken it yet.")) : Hx('SayOnlyThePeopleItIsGivenToChangeItsStatus4hr0', "Only the people it is given to change its status.")) + '</small>')],
+        + (t.on ? '' : '<small class="dim tlock">' + icon('lock') + ' ' + (t.unassigned ? Hx('SayNobodyHasTakenItYet6p3i', "Nobody has taken it yet.") : Hx('SayOnlyThePeopleItIsGivenToChangeItsStatus4hr0', "Only the people it is given to change its status.")) + '</small>')],
       [W('workspace'), t.set ? fieldCell(t, 'workspace', false, true) : t.workspace ? '<a href="' + esc(listHref(t.workspace.handle, '')) + '">' + wsIcon(t.workspace) + esc(t.workspace.name) + '</a>' : none],
       [Tx('SayGivenTo', "Given to"), t.give ? fieldCell(t, 'people', false, true) + (t.forMe ? '<button type="button" class="u tleave" data-tleave="' + esc(t.hashtag) + '">' + Hx('SayStepOff', "Step off") + '</button>' : '')
-        : t.people.length ? '<span class="tfolk">' + t.people.map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></a>').join('') + '</span>' : '<span class="tfree">' + esc(W('UnassignedTasks') || Tx('SayUnassigned', "Unassigned")) + '</span>'],
+        : t.people.length ? '<span class="tfolk">' + t.people.map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></a>').join('') + '</span>' : nobody()],
       [W('StartAfter'), t.set ? fieldCell(t, 'start', false, true) : when(t.start)],
       [W('DueDate'), t.set ? fieldCell(t, 'due', late, true) : t.due ? '<span class="' + (late ? 'late' : '') + '">' + when(t.due) + '</span>' : none],
       ...(t.parents ? [[Tx('SayAStepOf', "A step of"), t.parents.map(p => '<a href="' + esc(taskHref(p.hashtag)) + '" data-topen="' + esc(p.hashtag) + '">' + icon('list-check') + esc(p.title || '#' + p.hashtag) + '</a>').join('')]] : []),
@@ -915,7 +915,7 @@
     if (rb) { e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === rb) return taskMenuClose();
       const t = taskOf(rb.dataset.trowmenu); if (!t) return;
       return dotsMenu(rb, [t.edit && ['edit', pic('IdeaEditor', 'feather'), Tx('SayEditTask', "Edit task")], ['duplicate', icon('plus'), Tx('SayDuplicate', "Duplicate")], ['copyHashtag', pic('CopyHashtag', 'copy'), W('CopyHashtag') || Tx('SayCopyHashtag', "Copy hashtag")],
-        t.unassigned && t.pick && ['take', pic('UnassignedTasks', 'hand'), Tx('SayAssignToMe', "Assign to me")], t.forMe && ['leave', icon('right-from-bracket'), Tx('SayStepOffThisTask', "Step off this task")],
+        t.forMe && ['leave', icon('right-from-bracket'), Tx('SayStepOffThisTask', "Step off this task")],
         t.set && ['workspace', wsIcon({ cover: 'far fa-folder-open', name: '' }), t.workspace ? Tx('SayChange963h', "Change {}", (W('workspace').toLowerCase())) : Tx('SaySet3cs3', "Set {}", (W('workspace').toLowerCase()))],
         t.give && ['people', icon('user'), Tx('SayGivenTo', "Given to")], t.set && ['due', pic('DueDate', 'calendar'), (t.due ? Tx('SayChange', "Change") + ' ' : Tx('SaySet', "Set") + ' ') + W('DueDate').toLowerCase()], t.set && ['start', pic('StartAfter', 'clock'), (t.start ? Tx('SayChange', "Change") + ' ' : Tx('SaySet', "Set") + ' ') + W('StartAfter').toLowerCase()],
         t.shelve && (t.archived ? ['unarchive', pic('ArchivedTasks', 'box-archive'), Tx('SayBringBack', "Bring back")] : ['archive', pic('ArchivedTasks', 'box-archive'), Tx('SayArchive', "Archive")]), (t.mine || (ME && ME.admin)) && ['delete', icon('times'), Tx('SayDelete', "Delete"), true]]); }
@@ -1006,10 +1006,10 @@
       const has = new Set(t.people.map(u => u.handle.toLowerCase())), typed = p.el.querySelector('[data-tpq]').value.trim();
       // offered: the reader first, when it is not theirs yet, then the people of its workspace, or whoever was searched for
       const self = ME && !has.has(ME.handle.toLowerCase()) && !p.found ? [{ handle: ME.handle, name: ME.name || ME.handle, cover: ME.cover || '' }] : [];
-      const near = t.workspace ? ((wsBy(t.workspace.handle) || {}).members || []) : [], offered = [...self, ...(p.found || near).filter(u => !has.has(u.handle.toLowerCase()) && !self.some(s => s.handle.toLowerCase() === u.handle.toLowerCase()))].slice(0, 8);
-      p.el.querySelector('[data-tpbody]').innerHTML = '<p class="tpoph">' + Hx('SayGivenTo', "Given to") + '</p>' + (t.people.length ? '<ul class="tpl">' + t.people.map(u => '<li><span class="tpw">' + tpPerson(u) + '</span>'
+      const near = t.workspace ? ((wsBy(t.workspace.handle) || {}).members || []) : [], offered = [...self, ...(p.found || near).filter(u => !has.has(u.handle.toLowerCase()) && !self.some(s => s.handle.toLowerCase() === u.handle.toLowerCase()))].slice(0, p.found ? 8 : 200);
+      p.el.querySelector('[data-tpbody]').innerHTML = (t.people.length ? '<p class="tpoph">' + Hx('SayGivenTo', "Given to") + '</p><ul class="tpl">' + t.people.map(u => '<li><span class="tpw">' + tpPerson(u) + '</span>'
           + '<button type="button" class="ins" data-tprm="' + esc(u.handle) + '" aria-label="' + Hx('SayTakeOffThisTask4lzv', "Take @{} off this task", esc(u.handle)) + '" title="' + Hx('SayTakeOffThisTask', "Take off this task") + '">' + x + '</button></li>').join('') + '</ul>'
-          : '<p class="hint">' + Hx('SayNobodyYetWhoeverItIsGivenToChangesItsStatusA5wcj', "Nobody yet. Whoever it is given to changes its status, and can change the task.") + '</p>')
+          : '')
         + (offered.length ? '<p class="tpoph">' + (p.found || !t.workspace ? Hx('SayAdd', "Add") : Hx('SayIn6ubu', "In {}", esc(t.workspace.name))) + '</p><ul class="tpl">' + offered.map(u => '<li><button type="button" class="tpw" data-tpadd="' + esc(u.handle) + '" aria-label="' + Hx('SayPutOnThisTask6r9k', "Put @{} on this task", esc(u.handle)) + '">' + tpPerson(u) + plus + '</button></li>').join('') + '</ul>'
           : p.found && typed ? '<p class="hint">' + Hx('SayNobodyNewByThatName7zn1', "Nobody new by that name.") + '</p>' : '');
       return;

@@ -1440,7 +1440,10 @@ button.tchk:hover { color: var(--green); background: var(--hover); }
 .ttake:hover { background: var(--hover); }
 .ttake.wide { margin-left: 8px; }
 .ttake[data-busy] { opacity: .6; pointer-events: none; }
-.tfree { color: var(--muted); font-style: italic; font-size: 13px; white-space: nowrap; }
+.tfree { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; color: var(--muted); font-size: 14px; }
+.tfree > svg { width: 15px; height: 15px; fill: currentColor; }
+button:hover > .tfree { color: var(--ink); }
+.p-people [data-tpbody] { max-height: min(60vh, 420px); overflow-y: auto; }
 .tlock { display: block; margin-top: 4px; }
 .tleave { margin-left: 10px; font-size: 13px; }
 .tchip[aria-pressed="true"] { border-color: var(--accent, currentColor); background: var(--hover); font-weight: 600; }

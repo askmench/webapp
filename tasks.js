@@ -233,14 +233,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
   //   state   set its state, check off its steps, track time on it: the people it is given to, and nobody else
   //   set     change when it is due, when it starts, its workspace and its steps: the people it is given to, and its creator
   //   edit    change the post itself: its creator, and the members it names with _@ (its admins)
-  //   give    change who it is given to: the people it is given to; its creator while it is given to nobody
+  //   give    change who it is given to: the people it is given to; while it is given to nobody, its creator and anyone
+  //           who has it in front of them (Shervin, 9 December, 10:39 pm: from the user-plus, to themselves or to someone else)
   //   pick    assign it to themselves: anyone who has it in front of them, while it is given to nobody
   // An administrator of the site changes a task that is not private as they change any post, and can give a task away
   // when the people it was given to cannot: that is the one way out of a task nobody can move.
   // A task a connection brought in (its creator is not a member) is kept where it came from: its words, its dates and its
   // workspace are not changed here, since the next import would write them again. It is taken, handed on and moved.
   const rightsOf = (s, me) => { const boss = !!me.admin && !s.priv;
-    return { state: s.forMe, set: !s.kept && (s.forMe || s.mine || boss), edit: !s.kept && (s.mine || s.admin || boss), give: s.forMe || boss || (!s.who.length && s.mine), pick: !s.who.length && (s.circle || boss), shelve: s.forMe || s.mine || boss }; };
+    return { state: s.forMe, set: !s.kept && (s.forMe || s.mine || boss), edit: !s.kept && (s.mine || s.admin || boss), give: s.forMe || boss || (!s.who.length && (s.mine || s.circle)), pick: !s.who.length && (s.circle || boss), shelve: s.forMe || s.mine || boss }; };
   // How one member stands with one task, read inside whatever is being written
   async function standing(run, me, post, k) {
     const refs = await run(`SELECT l.type, l.user_in FROM mench.links l WHERE l.post_in = $1 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($2::bigint[])`, [post.id, [...new Set([...ASSIGN, ...LIMITS])]]);
@@ -807,7 +808,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
       if (asked.length === nowH.length && asked.every(h => nowH.includes(h))) { await client.query('ROLLBACK'); return { ok: true, hashtag: post.hashtag, chains: 0, people: now.map(u => u.handle) }; }
       const self = !stand.who.length && asked.length === 1 && asked[0] === mine && stand.may.pick;
       if (!stand.may.give && !self) throw stand.who.length ? await notYours(run, stand, Sx('SayChangeWhoItIsGivenTo0f2s', "change who it is given to"))
-        : new Refuse(stand.may.pick ? Sx('SayNobodyHasTakenThisTaskYetYouCanAssignItToYou75sc', "Nobody has taken this task yet. You can assign it to yourself; only its creator gives it to someone else") : Sx('SayOnlyThePeopleOfItsWorkspaceTakeThisTask', "Only the people of its workspace take this task"));
+        : new Refuse(Sx('SayOnlyThePeopleOfItsWorkspaceTakeThisTask', "Only the people of its workspace take this task"));
       const found = asked.length ? await run(`SELECT u.id, u.handle FROM mench.users u WHERE lower(u.handle) = ANY($1) AND ${MEMBER}`, [asked]) : [];
       const missing = asked.filter(h => !found.some(f => f.handle.toLowerCase() === h));
       if (missing.length) throw new Say(Sx('SayIsNotAMemberOfMench7ho8', "@{} is not a member of Mench", (missing[0])));
