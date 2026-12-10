@@ -379,11 +379,16 @@ module.exports = ({ q, pool, seal, keys, engine, readable, admins = new Set(), S
     if (query.view === 'calendar') {
       const from = day(query.from) || new Date().toISOString().slice(0, 10), days = Math.max(7, Math.min(62, N(query.days) || 30)), to = new Date(Date.parse(from + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10);
       const shown = rows.filter(b => b.in && b.out && b.in < to && b.out > from);
-      // each listing Genie is on for is a row (a multi-unit stands for its units, which are rows of their own), then any a booking was shown under
-      const lists = [...st.objs.values()].filter(o => o.kind === 'Listings' && live(o.id) && kindOfListing(o) !== 'multi');
-      const byH = new Map(lists.map(o => [o.handle, { h: o.handle, t: titleOf(o), parent: parentOf(st, o) ? titleOf(parentOf(st, o)) : '', bars: [] }]));
-      for (const b of shown) { if (!b.listing) continue; if (!byH.has(b.listing.h)) byH.set(b.listing.h, { h: b.listing.h, t: b.listing.t, parent: b.listing.parent, bars: [] }); byH.get(b.listing.h).bars.push(b); }
-      const lanes = [...byH.values()].sort((a, b) => (a.parent || a.t).localeCompare(b.parent || b.t, undefined, { numeric: true }) || a.t.localeCompare(b.t, undefined, { numeric: true }));
+      // each listing Genie is on for is a row, then any a booking was shown under. A multi-unit is a row too, at the head of its units:
+      // the page groups the units under it, so it is there whenever one of its units is, with or without a booking of its own
+      const lists = [...st.objs.values()].filter(o => o.kind === 'Listings' && live(o.id));
+      const up = o => kindOfListing(o) === 'multi' ? null : parentOf(st, o), byHandle = new Map([...st.objs.values()].filter(o => o.kind === 'Listings').map(o => [o.handle, o]));
+      const laneOf = o => { const multi = kindOfListing(o) === 'multi', par = up(o); return { h: o.handle, t: titleOf(o), parent: par ? titleOf(par) : '', ph: par ? par.handle : '', multi: multi || undefined, bars: [] }; };
+      const byH = new Map(lists.map(o => [o.handle, laneOf(o)]));
+      for (const b of shown) { if (!b.listing) continue; if (!byH.has(b.listing.h)) { const o = byHandle.get(b.listing.h); byH.set(b.listing.h, o ? laneOf(o) : { h: b.listing.h, t: b.listing.t, parent: b.listing.parent, ph: '', bars: [] }); } byH.get(b.listing.h).bars.push(b); }
+      for (const l of [...byH.values()]) if (l.ph && !byH.has(l.ph) && byHandle.has(l.ph)) byH.set(l.ph, laneOf(byHandle.get(l.ph)));
+      const cmp = (x, y) => x.localeCompare(y, undefined, { numeric: true }), head = l => l.ph && byH.has(l.ph) ? byH.get(l.ph) : l;
+      const lanes = [...byH.values()].sort((a, b) => { const x = head(a), y = head(b); return x === y ? (b === x) - (a === x) || cmp(a.t, b.t) : cmp(x.t, y.t) || cmp(x.h, y.h); });
       return { ...base, view: 'calendar', from, days, lanes: lanes.slice(0, 600), more: lanes.length > 600 || undefined };
     }
     // by default the stays still to end come first, the soonest first, then the ones that ended, the latest first

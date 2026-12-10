@@ -5371,13 +5371,22 @@
     for (let i = 0; i < days; i++) cols.push(pfShift(from, i));
     const at = d => { const i = Math.round((Date.parse(d + 'T12:00:00') - Date.parse(from + 'T12:00:00')) / 86400000); return i; };
     const head = cols.map(d => { const t = new Date(d + 'T12:00:00'), w = t.getDay(); return '<span class="pfcd' + (d === today ? ' now' : '') + (w === 0 || w === 6 ? ' we' : '') + '"><small>' + esc(t.toLocaleDateString(undefined, { weekday: 'narrow' })) + '</small>' + t.getDate() + '</span>'; }).join('');
-    const lane = l => '<div class="pfcl"><button type="button" class="pfcn" data-pfrlist="' + esc(l.h) + '" data-name="' + esc(l.t) + '" title="' + esc(Tx('SayOnlyTheBookingsOf57ej', "Only the bookings of {}", l.t + (l.parent ? ' · ' + l.parent : ''))) + '"><b>' + esc(l.t || '@' + l.h) + '</b>' + (l.parent ? '<small>' + esc(l.parent) + '</small>' : '') + '</button><div class="pfcb">'
+    // a multi-unit and its units are one group: the multi-unit is the head, its units stand under it, and a group opens and closes
+    const heads = new Map(r.lanes.filter(l => l.multi).map(l => [l.h, []])), shut = pf.r.shut || (pf.r.shut = new Set());
+    for (const l of r.lanes) if (l.ph && heads.has(l.ph)) heads.get(l.ph).push(l);
+    const off = b => /cancel|declin|expir|inquir|clos/i.test(b.status);
+    // on the head's row, each day says how many of its units are booked that night
+    const taken = units => '<div class="pfocc" aria-hidden="true">' + cols.map(d => { const n = units.filter(u => u.bars.some(b => !off(b) && b.in <= d && b.out > d)).length; return '<span' + (n ? (n === units.length ? ' class="full"' : '') : ' class="none"') + '>' + (n || '') + '</span>'; }).join('') + '</div>';
+    const lane = l => { const units = heads.get(l.h), closed = units && shut.has(l.h), kid = !units && l.ph && heads.has(l.ph);
+      return '<div class="pfcl' + (units ? ' head' : kid ? ' kid' : '') + '"><div class="pfcn">' + (units ? '<button type="button" class="pfctog" data-pfrfold="' + esc(l.h) + '" aria-expanded="' + (closed ? 'false' : 'true') + '" aria-label="' + esc(closed ? Tx('SayShowTheUnitsOf1tm5', "Show the units of {}", l.t) : Tx('SayHideTheUnitsOf0typ', "Hide the units of {}", l.t)) + '">' + icon(closed ? 'chevron-right' : 'chevron-down') + '</button>' : '')
+      + '<button type="button" class="pfcname" data-pfrlist="' + esc(l.h) + '" data-name="' + esc(l.t) + '" title="' + esc(Tx('SayOnlyTheBookingsOf57ej', "Only the bookings of {}", l.t + (l.parent ? ' · ' + l.parent : ''))) + '"><b>' + esc(l.t || '@' + l.h) + '</b>' + (units ? '<small>' + Hx('SayUnits0xo1', "{} units", units.length) + '</small>' : l.parent && !kid ? '<small>' + esc(l.parent) + '</small>' : '') + '</button></div><div class="pfcb">' + (units ? taken(units) : '')
       + l.bars.map(b => { const a = Math.max(0, at(b.in)) + (at(b.in) >= 0 ? .5 : 0), z = Math.min(days, at(b.out) + .5), w = Math.max(.6, z - a);
-        return '<button type="button" class="pfbar2' + (/cancel|declin|expir|inquir|clos/i.test(b.status) ? ' off' : '') + '" data-pfbook="' + esc(b.h) + '" style="left:calc(' + a + ' * var(--pfday));width:calc(' + w + ' * var(--pfday))" title="' + esc(b.guest + ' · ' + pfDay(b.in) + ' → ' + pfDay(b.out) + (b.ch ? ' · ' + b.ch : '') + (b.total !== null ? ' · ' + pfMoney(b.total, b.cur) : '')) + '"><span>' + esc(b.guest || b.code) + '</span></button>'; }).join('') + '</div></div>';
-    return '<div class="pfcalnav"><button type="button" class="btn small line" data-pfrshift="-1" aria-label="' + Hx('SayEarlier', "Earlier") + '">' + icon('chevron-left') + '</button><b>' + esc(pfDay(from, true)) + ' – ' + esc(pfDay(pfShift(from, days - 1), true)) + '</b>'
+        return '<button type="button" class="pfbar2' + (off(b) ? ' off' : '') + '" data-pfbook="' + esc(b.h) + '" style="left:calc(' + a + ' * var(--pfday));width:calc(' + w + ' * var(--pfday))" title="' + esc(b.guest + ' · ' + pfDay(b.in) + ' → ' + pfDay(b.out) + (b.ch ? ' · ' + b.ch : '') + (b.total !== null ? ' · ' + pfMoney(b.total, b.cur) : '')) + '"><span>' + esc(b.guest || b.code) + '</span></button>'; }).join('') + '</div></div>'; };
+    const open = [...heads.keys()].some(h => !shut.has(h)), shown = r.lanes.filter(l => !(l.ph && heads.has(l.ph) && shut.has(l.ph)));
+    return '<div class="pfcalnav">' + (heads.size ? '<button type="button" class="btn small line pfcall" data-pfrfoldall="' + (open ? '1' : '0') + '">' + icon(open ? 'chevron-right' : 'chevron-down') + '<span>' + (open ? Hx('SayMinimizeAll', "Minimize all") : Hx('SayExpandAll', "Expand all")) + '</span></button>' : '') + '<button type="button" class="btn small line" data-pfrshift="-1" aria-label="' + Hx('SayEarlier', "Earlier") + '">' + icon('chevron-left') + '</button><b>' + esc(pfDay(from, true)) + ' – ' + esc(pfDay(pfShift(from, days - 1), true)) + '</b>'
       + '<button type="button" class="btn small line" data-pfrshift="1" aria-label="' + Hx('SayLater', "Later") + '">' + icon('chevron-right') + '</button><button type="button" class="btn small line" data-pfrtoday>' + Hx('SayToday', "Today") + '</button>'
       + '<select class="field" data-pfrdays aria-label="' + Hx('SayDaysShown', "Days shown") + '">' + [14, 30, 60].map(d => '<option value="' + d + '"' + (d === days ? ' selected' : '') + '>' + Hx('SayDays8xns', "{} days", d) + '</option>').join('') + '</select></div>'
-      + (r.lanes.length ? '<div class="pfcal" style="--pfdays:' + days + '"><div class="pfch2"><span class="pfcn"></span><div class="pfcds">' + head + '</div></div>' + r.lanes.map(lane).join('') + '</div>' : '<div class="empty"><b>' + Hx('SayNoBookingInTheseDays', "No booking in these days") + '</b></div>');
+      + (r.lanes.length ? '<div class="pfcal" style="--pfdays:' + days + '"><div class="pfch2"><span class="pfcn"></span><div class="pfcds">' + head + '</div></div>' + shown.map(lane).join('') + '</div>' : '<div class="empty"><b>' + Hx('SayNoBookingInTheseDays', "No booking in these days") + '</b></div>');
   }
   async function pfResLoad(more) {
     const s = pf.r, seq = ++s.seq, skip = more ? s.skip + 60 : 0, r = await ask('/api/reservations?' + pfResQuery() + '&skip=' + skip);
@@ -5414,6 +5423,13 @@
     if (shift) { pf.r.from = pfShift(pf.r.from || pfToday(), Number(shift.dataset.pfrshift) * Math.max(7, Math.round(pf.r.days / 2))); return pfResLoad(false); }
     if (today) { pf.r.from = ''; return pfResLoad(false); }
     if (place) { pf.r.listing = ''; pf.r.listingName = ''; return pfResRedraw(); }
+    const fold = e.target.closest('[data-pfrfold]'), foldAll = e.target.closest('[data-pfrfoldall]'), out = $('pfrout');
+    if ((fold || foldAll) && pf.r.last && out) {                // groups open and close on the page, from what was last read
+      const shut = pf.r.shut || (pf.r.shut = new Set()), left = (out.querySelector('.pfcal') || {}).scrollLeft || 0;
+      if (fold) shut.has(fold.dataset.pfrfold) ? shut.delete(fold.dataset.pfrfold) : shut.add(fold.dataset.pfrfold);
+      else { shut.clear(); if (foldAll.dataset.pfrfoldall === '1') for (const l of pf.r.last.lanes || []) if (l.multi) shut.add(l.h); }
+      out.innerHTML = pfResOut(pf.r.last); const cal = out.querySelector('.pfcal'); if (cal) cal.scrollLeft = left; return;
+    }
     const lane = e.target.closest('[data-pfrlist]');
     if (lane) { pf.r.listing = lane.dataset.pfrlist; pf.r.listingName = lane.dataset.name || ''; return pfResRedraw(); }
     if (clear) { Object.assign(pf.r, { q: '', status: 'booked', channel: '', listing: '', listingName: '', inA: '', inB: '', outA: '', outB: '', min: '', max: '', per: 'total', sort: '' }); return pfResRedraw(); }
