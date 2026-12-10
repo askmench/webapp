@@ -1867,24 +1867,23 @@ body.lit .railtools button { color: inherit; opacity: .9; }
 @media (hover: none) { .tsrow .tdots { opacity: 0; } .tsrow:focus-within .tdots, .tsrow .tdots[aria-expanded="true"] { opacity: 1; } }
 @media (max-width: 690px) { .tsrow .tdots { position: static; margin: 0; border: 0; box-shadow: none; opacity: 1; } }
 
-/* Sort followers: a window of rows to drag, or move with their arrows */
-.sortdlg { width: min(520px, 96vw); }
-.sortform { display: grid; gap: 10px; padding: 0 !important; }
+/* Sort followers: a window as tall as the screen, one thin line a follower, to drag or move with its arrows (Shervin, 10 December) */
+dialog.sortdlg { width: min(520px, calc(100vw - 24px)); height: calc(100dvh - 24px); max-height: calc(100dvh - 24px); overflow: hidden; }
+.sortform { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 0 !important; }
 .sortform .dhead { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 0; font-size: 17px; }
 .sortform > p, .sortform .sby { margin: 0; padding: 0 16px; }
 .sortform .sby { display: flex; gap: 6px; flex-wrap: wrap; }
-.slist { list-style: none; margin: 0; padding: 0 8px; max-height: min(56vh, 520px); overflow-y: auto; }
-.slist li { display: grid; grid-template-columns: 18px 22px 32px minmax(0, 1fr) 30px 30px; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; cursor: grab; }
+.slist { list-style: none; margin: 0; padding: 0 8px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.slist li { display: grid; grid-template-columns: 16px minmax(0, 1fr) 18px 18px; align-items: center; gap: 6px; height: 20px; padding: 0 6px; border-radius: 5px; cursor: grab; font-size: 13px; line-height: 20px; }
 .slist li:hover { background: var(--hover); }
 .slist li.dragging { opacity: .45; background: var(--soft); }
-.slist .sgrip { color: var(--muted); }
-.slist .sgrip .ic { width: 14px; height: 14px; }
-.slist .snum { font: 500 12px var(--mono); color: var(--muted); text-align: right; }
-.slist .av { width: 32px; height: 32px; }
-.slist .sname { display: grid; min-width: 0; }
-.slist .sname b, .slist .sname small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.slist .sname small { color: var(--muted); }
-.slist .tdots:disabled { opacity: .25; }
+.slist .av { width: 16px; height: 16px; font-size: 9px; }
+.slist .sname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.slist .sname b { font-weight: 600; color: var(--ink); }
+.slist .tdots { width: 18px; height: 18px; padding: 0; opacity: 0; }
+.slist .tdots .ic { width: 12px; height: 12px; }
+.slist li:hover .tdots, .slist li:focus-within .tdots { opacity: 1; }
+.slist .tdots:disabled { opacity: 0 !important; }
 .sortform .dfoot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 16px 14px; border-top: 1px solid var(--line); }
 
 /* One width for every page (Shervin, 8 December): folding the menu gives its room to the page, so the page's edges stay

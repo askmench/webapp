@@ -3776,18 +3776,21 @@
     if (e.target.closest('[data-compose]')) { e.preventDefault(); e.stopPropagation(); composer(); }
   }, true);
 
-  /* Sort followers (Shervin, 8 December): who follows a user, 34 or fewer, put in order by hand. The newest first, by
+  /* Sort followers (Shervin, 8 December; 10 December: 55 at most, one thin line each, in a window as tall as the screen): who
+     follows a user, put in order by hand. The newest first, by
      name or by handle with one press, or row by row (drag, or the arrows); Save numbers them 1, 2, 3 ... on the ledger,
      and every list of them reads that order. Reset order makes them unsorted again: the newest first. */
   async function sortFollowers(handle) {
     const r = await ask('/api/order/' + encodeURIComponent(handle)).catch(() => null);
     if (!r || r.error) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    if (r.too) return toast(Tx('SayMoreThan34FollowTooManyToSortByHand3wa3', "More than 34 follow @{}: too many to sort by hand", r.user.handle));
+    if (r.too) return toast(Tx('SayMoreThanFollowTooManyToSortByHand4jqc', "More than {} follow @{}: too many to sort by hand", r.most || 55, r.user.handle));
     if (r.hidden) return toast(Tx('SaySomeOfTheseFollowsHoldPrivateValuesSoThisLis9i1m', "Some of these follows hold private values, so this list is not sorted by hand"));
     let list = r.rows.slice();
     const d = document.createElement('dialog'); d.className = 'dlg wr sortdlg'; d.setAttribute('aria-label', 'Sort the followers of @' + r.user.handle);
     const draw = () => {
-      d.querySelector('ol').innerHTML = list.map((x, i) => '<li draggable="true" data-link="' + esc(x.link) + '"><span class="sgrip" aria-hidden="true">' + icon('bars') + '</span><b class="snum">' + (i + 1) + '</b>' + avatar(x) + '<span class="sname"><b>' + esc(x.name) + '</b><small>@' + esc(x.handle) + (x.kind ? ' · ' + esc(x.kind) : '') + '</small></span>'
+      // one thin line a follower: their picture, @handle, then their name; the arrows move it with the keyboard
+      d.querySelector('ol').innerHTML = list.map((x, i) => '<li draggable="true" data-link="' + esc(x.link) + '" title="' + esc((i + 1) + '. @' + x.handle + (x.kind ? ' · ' + x.kind : '')) + '">' + avatar(x)
+        + '<span class="sname"><b>@' + esc(x.handle) + '</b> ' + esc(x.name) + '</span>'
         + '<button type="button" class="tdots" data-smove="-1" aria-label="' + Hx('SayMoveUp9hqu', "Move {} up", esc(x.name)) + '"' + (i ? '' : ' disabled') + '>' + icon('chevron-up') + '</button><button type="button" class="tdots" data-smove="1" aria-label="' + Hx('SayMoveDown4jvk', "Move {} down", esc(x.name)) + '"' + (i < list.length - 1 ? '' : ' disabled') + '>' + icon('chevron-down') + '</button></li>').join('');
     };
     d.innerHTML = '<form method="dialog" class="sortform"><div class="dhead"><b>' + Hx('SaySortTheFollowersOf8ec7', "Sort the followers of {}", esc(r.user.name)) + '</b><button type="button" class="tdots" data-sclose aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'

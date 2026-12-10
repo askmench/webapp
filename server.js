@@ -247,12 +247,12 @@ async function menuOf(uid) {
   menuMemo.set(uid, { key, data });
   return data;
 }
-// Putting in order who follows a user (Shervin, 8 December). A list of 34 or fewer (one page) can be sorted by hand by the
+// Putting in order who follows a user (Shervin, 8 December; 55 since 10 December). A list of 55 or fewer can be sorted by hand by the
 // user itself, whoever made it, or an administrator: each link gets the num of its place, 1, 2, 3 ... (a link is changed by
 // writing it again with the new num, voiding the old one, oldest first). Reset writes every num back to 0, the order of a
 // list never sorted, in which the newest come first. A list whose links carry private values (an AI key) is not sorted,
-// since writing them again would put those values under another member's key.
-const ORDER_MOST = 34;
+// since writing them again would copy a member's private value into a chain someone else wrote.
+const ORDER_MOST = 55;
 async function orderOf(me, handle) {
   if (!me) throw new pub.Say(Sx('SaySignInFirst', "Sign in first"));
   const [u] = await q(`SELECT id, handle, name, creator FROM mench.users WHERE lower(handle) = lower($1)`, [String(handle || '').replace(/^@/, '')]);
@@ -268,7 +268,7 @@ async function orderOf(me, handle) {
 async function orderRead(me, handle) {
   const { u, rows } = await orderOf(me, handle);
   await privateFields();
-  return { user: { handle: u.handle, name: u.name || u.handle }, too: rows.length > ORDER_MOST, sorted: rows.some(r => Number(r.num) > 0), hidden: rows.some(r => r.value && hiddenValue({ type: r.type, user_in: u.id })),
+  return { user: { handle: u.handle, name: u.name || u.handle }, most: ORDER_MOST, too: rows.length > ORDER_MOST, sorted: rows.some(r => Number(r.num) > 0), hidden: rows.some(r => r.value && hiddenValue({ type: r.type, user_in: u.id })),
     rows: rows.slice(0, ORDER_MOST).map(r => ({ link: String(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, num: Number(r.num) || 0, since: r.since, kind: (viaOf(Number(r.type)) || {}).name || '' })) };
 }
 async function orderSave(site, me, body) {
