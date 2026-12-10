@@ -2357,7 +2357,8 @@
   };
   const dpDone = f => f.kind === 'choice' ? f.options.some(o => o.on) : !!f.on;
   const dpHtml = p => !p || !p.profiles.length ? '' : '<div class="dps">' + p.profiles.map(x => x.universal ? x.fields.map(dpField).join('')
-    : '<details class="dp"' + (x.here ? ' open' : '') + '><summary><span class="dpt" data-glance="@' + esc(x.handle) + '">' + coverIcon(x.cover) + '<b>' + esc(x.name) + '</b></span>'
+    // open: a profile pinned to the site being visited, and every profile of what a connection keeps (a listing, a booking, a person), whose profile is what it is (Shervin, 10 December)
+    : '<details class="dp"' + (x.here || p.kept ? ' open' : '') + '><summary><span class="dpt" data-glance="@' + esc(x.handle) + '">' + coverIcon(x.cover) + '<b>' + esc(x.name) + '</b></span>'
       + '<span class="dpv">' + x.via.map(v => '<span title="' + esc(v.name) + '">@' + esc(v.handle) + '</span>').join('') + '</span><i>' + x.fields.filter(dpDone).length + '/' + x.fields.length + '</i></summary>'
       + (x.about ? '<p class="dim">' + esc(x.about) + '</p>' : '') + x.fields.map(dpField).join('') + '</details>').join('') + '</div>';
   // what was changed in the profile's fields, as the server takes it: nothing when nothing was
@@ -5337,7 +5338,7 @@
     const p = r.person, sec = (title, body) => '<section class="pfsec"><h3>' + title + '</h3>' + body + '</section>';
     const open = t => !/finish|cancel/i.test(t.state), tasks = r.tasks.slice().sort((a, b) => (open(b) - open(a)) || (open(a) ? String(a.due || '9').localeCompare(String(b.due || '9')) : String(b.due).localeCompare(String(a.due))));
     dialog(p.name || Tx('SayNoName', "No name"), '', pfX() + '<div class="pfwho">' + pfFace(p.name, p.pic) + '<div><span class="pfkind">' + icon(PF_KIND[p.k] || 'user') + esc(pfKindName(p.k)) + '</span><small class="dim">' + esc(p.src.join(', ')) + '</small></div></div>'
-      + pfFields(r.fields)
+      + '<p class="pfbtns">' + pfEditBtn(p.h) + '</p>' + pfFields(r.fields)
       + (p.k === 'Guests' || r.stays.length || !r.staysReady ? sec(Hx('SayBookings', "Bookings"), !r.staysReady ? '<p class="hint">' + Hx('SayTheBookingsAreStillBeingOpenedOpenThisPerson1jsr', "The bookings are still being opened. Open this person again in a moment.") + '</p>' : r.stays.length ? '<ul class="pfrs mini">' + r.stays.map(b => pfResRow(b, true)).join('') + '</ul>' : '<p class="hint">' + Hx('SayNoBookings2tr9', "No bookings.") + '</p>') : '')
       + (tasks.length || p.k === 'TeamUsers' || p.k === 'Vendors' ? sec(Hx('SayTasksGivenToThem', "Tasks given to them"), tasks.length ? '<ul class="pftk">' + tasks.map(t => '<li><a href="' + esc(urlOf('tasks') + '?task=' + encodeURIComponent(t.hashtag)) + '">' + esc(t.title || '#' + t.hashtag) + '</a><small class="dim">' + esc([W(t.state), t.due ? pfDay(t.due.slice(0, 10)) : '', t.workspace].filter(Boolean).join(' · ')) + '</small></li>').join('') + '</ul>'
         : '<p class="hint">' + Hx('SayNoTaskNamesThemTasksAPMSKeepsShowHereOnceIts8xzl', "No task names them. Tasks a PMS keeps show here once its tasks are brought in.") + '</p>') : '')
@@ -5433,6 +5434,8 @@
   }
   const pfResRedraw = () => { const f = $('pfrf'); if (f && pf.r.last) f.innerHTML = pfResForm(pf.r.last); pfResLoad(false); };
   // A listing's window: its key details, its units or its multi-unit, and the way on to its user, where everything is
+  const pfEditBtn = h => { const e = entryOf('user', 'editUser'); return '<button type="button" class="btn small line" data-pfedit="' + esc(h) + '">' + coverIcon(e.cover, 'pen') + '<span>' + (e.name ? esc(e.name) : Hx('SayEdit', "Edit")) + '</span></button>'; };
+  document.addEventListener('click', e => { const b = e.target.closest('[data-pfedit]'); if (!b) return; e.preventDefault(); act('editUser', { k: 'user', user: b.dataset.pfedit }); });
   async function pfListingOpen(h) {
     dialog(Tx('SayOpening961o', "Opening…"), '', '<p class="hint">' + Hx('SayOpeningTheListing0lgk', "Opening the listing…") + '</p>');
     const r = await ask('/api/listings/one?listing=' + encodeURIComponent(h));
@@ -5445,7 +5448,7 @@
       [Hx('SaySleeps', "Sleeps"), [x.guests !== null ? Tx('SayGuests4wwl', "{} guests", x.guests) : '', x.beds !== null ? Tx('SayBd3l67', "{} bd", x.beds) : '', x.baths !== null ? Tx('SayBa0gvp', "{} ba", x.baths) : ''].filter(Boolean).map(esc).join(' · ')],
       [Hx('SayBasePrice', "Base price"), x.price !== null ? esc(Tx('SayANight0z88', "{} a night", pfMoney(x.price, x.cur))) : ''], [Hx('SayChannels', "Channels"), esc(x.ch.join(', '))], [Hx('SayTags', "Tags"), esc(x.tags.join(', '))], [Hx('SayBroughtInBy', "Brought in by"), esc(x.src.join(', '))]].filter(k => k[1]);
     dialog(x.t || '@' + x.h, '', pfX() + '<div class="pfwho">' + pfPic(x.pic, 'pfpic') + '<div>' + (x.full ? '<b>' + esc(x.full) + '</b>' : '') + '<small class="dim">@' + esc(x.h) + '</small></div></div>'
-      + '<p class="pfbtns"><a class="btn small" href="/@' + esc(x.h) + '">' + icon('arrow-up-right-from-square') + '<span>' + Hx('SayOpenTheListingsUser3ebu', "Open the listing's user") + '</span></a>'
+      + '<p class="pfbtns"><a class="btn small" href="/@' + esc(x.h) + '">' + icon('arrow-up-right-from-square') + '<span>' + Hx('SayOpenTheListingsUser3ebu', "Open the listing's user") + '</span></a>' + pfEditBtn(x.h)
       + '<button type="button" class="btn small line" data-pfonebook="' + esc(x.h) + '" data-name="' + esc(x.t) + '">' + icon('calendar') + '<span>' + Hx('SayItsBookings', "Its bookings") + '</span></button></p>'
       + '<dl class="pfdl">' + rows.map(k => '<dt>' + k[0] + '</dt><dd>' + k[1] + '</dd>').join('') + '</dl>'
       + (r.units.length ? sec(Hx('SayItsUnits', "Its units"), '<ul class="pftk">' + r.units.map(u => '<li><button type="button" class="pflink" data-pfone="' + esc(u.h) + '">' + esc(u.t || '@' + u.h) + '</button><small class="dim">' + (u.active === false ? Hx('SayInactiveInThePMS6syx', "Inactive in the PMS") : '') + '</small></li>').join('') + '</ul>') : '')
@@ -5463,7 +5466,7 @@
     if (!r || !r.ok || !r.booking) return dialog(Tx('SayNotFound', "Not found"), '', '<p class="hint">' + esc((r && r.error) || Tx('SayThatBookingCouldNotBeOpened3wx1', "That booking could not be opened.")) + '</p>');
     const b = r.booking;
     dialog((b.guest || b.code) + (b.code && b.guest ? ' · ' + b.code : ''), '', pfX() + '<p class="pfrsum"><b>' + esc(pfDay(b.in, true)) + ' → ' + esc(pfDay(b.out, true)) + '</b>' + (b.listing ? ' · <a href="/@' + esc(b.listing.h) + '" data-pfone="' + esc(b.listing.h) + '">' + esc(b.listing.t) + '</a>' : '') + (b.status ? ' · ' + esc(b.status) : '') + (b.ch ? ' · ' + esc(b.ch) : '') + '</p>'
-      + (b.gh ? '<p><button type="button" class="btn small line" data-pfperson="' + esc(b.gh) + '">' + icon('user') + '<span>' + Hx('SayOpenTheGuest', "Open the guest") + '</span></button></p>' : '') + pfFields(r.fields));
+      + '<p class="pfbtns">' + pfEditBtn(b.h) + (b.gh ? '<button type="button" class="btn small line" data-pfperson="' + esc(b.gh) + '">' + icon('user') + '<span>' + Hx('SayOpenTheGuest', "Open the guest") + '</span></button>' : '') + '</p>' + pfFields(r.fields));
   }
   document.addEventListener('input', e => {
     const f = e.target.closest('#pfrf'); if (!f || e.target.name !== 'q') return;
