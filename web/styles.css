@@ -2806,3 +2806,13 @@ body.ink-dark .nav a > span:last-child, body.ink-dark .rail .brand > span:not(.a
 .amseo { padding: 12px 16px; }
 .amseo table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .amseo th, .amseo td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+
+/* Relaunch: the briefing */
+.relaunch { max-width: 760px; padding: 8px 20px 48px; line-height: 1.55; }
+.relaunch h1 { margin: 12px 0 8px; font-size: 24px; }
+.relaunch h2 { margin: 28px 0 8px; font-size: 18px; }
+.relaunch p { margin: 0 0 12px; }
+.relaunch ul { margin: 0 0 12px; padding-left: 20px; }
+.relaunch li { margin: 0 0 8px; }
+.relaunch code { padding: 1px 5px; border-radius: 5px; background: var(--soft); font-size: .92em; }
+.relaunch a { color: var(--blue); overflow-wrap: anywhere; }

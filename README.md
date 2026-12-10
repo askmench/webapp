@@ -250,6 +250,14 @@ Two more groups of Connectors (Shervin, 9 December 2026): `@DevOpsApps` with Ren
 - What a model is told stays in the code (`acts.js`, and `tells` and `takes` in the adapters); what a person is told is on the ledger like every other text.
 - Tests: `render.test.js`, `github.test.js`, `acts.test.js`. A test may point `PMS_BASE_RENDER`, `PMS_BASE_GITHUB`, `PMS_TOKEN_GITHUB` and `PMS_AUTH_GITHUB` at a stand-in; on Render they are never read.
 
+## Relaunch: a briefing to share
+
+`@Relaunch` at `/relaunch` is one public page that brings an AI, or a person, joining the work up to date: what Mench is, the rules it is built by, how to read and write it (the API, `/mcp`, an AI app asked in a post), how private values are sealed and who the server opens them for, what the connectors are and what a key cannot do in them, how to work on the code, and what is still open. It holds nothing private.
+
+- The same text is served as markdown at `/relaunch.md`, and inside the HTML of the page itself, so a reader that runs no script still gets it.
+- It is written when it is asked for (kept five minutes): the ledger's numbers, the last check of the chain, the commit that is running and the groups and apps of Connectors are read live.
+- Every line is a text of the site, a user on the ledger under `@Words` (`relaunch.js`): reword one there and the page says the new words.
+
 ## Test Cases
 
 `/testcases` is the app `@TestCases` (`health.js`; 9 December): an index of everything that has to hold for Mench and its chain to work, and a check of all of it each time the page is opened. When every case passes the site is whole; when one does not, the page says which, and what it found.

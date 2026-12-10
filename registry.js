@@ -371,6 +371,10 @@ WANT.push(
   { handle: 'People', name: 'People', cover: 'far fa-address-book', by: 'Shervin',
     bio: 'Everyone your PMS connections brought in: guests, team users, home owners, vendors and contacts. Search them by name, email or phone, and open one for their bookings, the tasks given to them and the listings they own.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  // Shervin, 10 December, 1:05 am: one public page to share with an AI that joins the work (relaunch.js)
+  { handle: 'Relaunch', name: 'Relaunch', cover: 'far fa-rocket-launch', by: 'Shervin',
+    bio: 'A briefing for whoever joins the work, an AI or a person: what Mench is, the rules it is built by, how to read and write it, how private values are sealed, what the connectors are and what is still open. Open to everyone, with nothing private in it. As plain text at /relaunch.md.',
+    under: ['apps', 'InputsNothing'] },
   // Shervin, 9 December, 11:09 pm: @AllModels is the index of every model as well (models.js): what is known of each
   // version is a link to it from the user that names the measure, as its prices are; and the two sources it reads
   { handle: 'ArtificialAnalysis', name: 'Artificial Analysis', cover: 'far fa-chart-scatter', by: 'Shervin',
