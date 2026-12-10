@@ -433,14 +433,66 @@ async function loopRun(loop, minute, byHand) {
   let synced = [];
   if (!why || asked.length) try { synced = await pms.loop(site, me, await loopRefs(loop.post), (handle, result) => type ? q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, loop.post, minute, result]).then(() => { beat.at = 0; }) : null); }
     catch (e) { console.error('[loops] the connections of #' + loop.hashtag + ' were not updated: ' + quiet(e)); }
-  const parts = [asked.length ? 'asked ' + asked.map(h => '@' + h).join(' ') : '', ...synced.map(x => x.said)].filter(Boolean);
+  // a loop that references @NewModels asks each AI app its writer connected which models their key can use, and adds the new ones (Shervin, 9 December)
+  let scouted = null;
+  if (!why) try { const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)); if (nm && (await loopRefs(loop.post)).includes(nm)) scouted = await newModelsRun(site, me, loop); }
+    catch (e) { console.error('[models] #' + loop.hashtag + ' did not look for new models: ' + quiet(e)); scouted = { said: 'new models were not looked for: it did not work this time', added: [] }; }
+  const parts = [asked.length ? 'asked ' + asked.map(h => '@' + h).join(' ') : '', ...synced.map(x => x.said), scouted ? scouted.said : ''].filter(Boolean);
   const said = parts.length ? parts.join('; ') : 'nobody was asked: ' + (why || 'no AI app this post references is connected with its writer\'s key, and it names no connection of its writer'), value = (byHand ? 'run by hand: ' : '') + said;
-  const again = !asked.length && !synced.some(x => x.started) && !byHand && was && String(was.value || '').replace(/^run by hand: /, '') === said;
+  const again = !asked.length && !synced.some(x => x.started) && !(scouted && scouted.added.length) && !byHand && was && String(was.value || '').replace(/^run by hand: /, '') === said;
   if (type && !again) await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, loop.post, minute, value]).catch(e => console.error('[loops] a run of #' + loop.hashtag + ' was not logged: ' + quiet(e)));
   if (again) return { asked, value };
   beat.at = 0;
   console.log('[loops] #' + loop.hashtag + ' of member ' + me.id + ' ran' + (byHand ? ' by hand' : '') + ': ' + (asked.length ? 'asked ' + asked.join(', ') : 'nobody was asked') + (synced.length ? ', ' + synced.filter(x => x.started).length + ' of ' + synced.length + ' connections updating' : ''));
   return { asked, value };
+}
+// New Models (Shervin, 9 December, 10:07 pm): "Every day, at the end of the day, if you did find a new model in that loop,
+// also send me an email notification giving me a report that new models have been added. If the loop runs and there are
+// no new models detected, there's no email." The run asks each AI app its writer connected (ai.js, discover); what it
+// added is said on the loop, and emailed to the writer at the address they keep on the ledger. Nothing found, no email.
+async function newModelsRun(site, me, loop) {
+  const found = await ai.discover(site, me), added = found.flatMap(r => r.added.map(a => ({ ...a, app: r.app, appName: r.name, who: r.who })));
+  const asked = found.filter(r => !r.note || r.offered).map(r => '@' + r.app), missed = found.filter(r => r.note && !r.offered);
+  const said = (added.length ? 'added ' + added.map(a => '@' + a.handle + ' (' + a.model + ')').join(', ') : 'no new model') + (asked.length ? ' at ' + asked.join(' ') : '')
+    + (missed.length ? '; not asked: ' + missed.map(r => '@' + r.app + ' (' + r.note + ')').join(', ') : '');
+  if (added.length) await newModelsEmail(site, me, loop, found, added).catch(e => console.error('[models] the report for member ' + me.id + ' was not emailed: ' + quiet(e)));
+  return { said: said.slice(0, 1500), added };
+}
+async function newModelsEmail(site, me, loop, found, added) {
+  const address = await contactOf(Number(me.id), EMAIL);
+  if (!address) return console.log('[models] member ' + me.id + ' keeps no email address: no report');
+  const origin = 'https://' + (/\./.test(String(site.host || '')) ? site.host : 'mench.com'), one = added.length === 1, kinds = { chat: '', image: ' (makes pictures)', video: ' (makes video)' };
+  const lines = [one ? 'One new AI model was added to ' + site.name + ' today.' : added.length + ' new AI models were added to ' + site.name + ' today.',
+    'The loop that checks every day asked each AI company you connected, with your own key, which models it offers, and found ' + (one ? 'this one' : 'these') + ' that ' + site.name + ' did not list yet. ' + (one ? 'It is' : 'Each is') + ' a user of ' + (one ? 'its' : 'their') + ' own now, ready to reference in a post.', ''];
+  for (const r of found.filter(x => x.added.length)) {
+    lines.push(r.name + (r.who ? ' (' + r.who + ')' : ''));
+    for (const a of r.added) lines.push('- ' + a.name + kinds[a.kind] + ': ' + a.model + ', @' + a.handle + ' ' + origin + '/@' + a.handle + (a.first ? '. It is first on the list, so @' + r.app + ' answers with it now' : a.kind === 'chat' ? '. Number ' + a.place + ' on the list of versions' : ''));
+    lines.push('');
+  }
+  lines.push('None of them has a price on the ledger yet: what they write is costed once one is set under @InputPrice and @OutputPrice (or @ImagePrice and @VideoPrice).');
+  const quiet$ = found.filter(r => r.note);
+  if (quiet$.length) lines.push('Not asked or not answered: ' + quiet$.map(r => r.name + ' (' + r.note + ')').join(', ') + '.');
+  lines.push('', 'The loop: ' + origin + '/' + loop.hashtag, 'Every loop you keep: ' + origin + (await pathOf('Loops')));
+  const subject = (one ? 'A new AI model' : added.length + ' new AI models') + ' added to ' + site.name;
+  if (DEV) return console.log('[dev] new models email for member ' + me.id + ': ' + subject + '\n' + lines.join('\n'));
+  await sendEmail(address, subject, lines.join('\n'), site);
+  console.log('[models] member ' + me.id + ' was emailed the ' + added.length + ' new models');
+}
+// The loop itself, written once as Shervin at his word (9 December, 10:07 pm), and run once at once: "start doing that from
+// this very day". Every day at 06:30 UTC: 11:30 pm in Vancouver. It is his, private to him, and his to change or remove:
+// once the ledger has held a post of his that references @NewModels, this writes none again.
+async function newModelsLoop() {
+  const [sh, nm, lp] = await Promise.all(['Shervin', 'NewModels', 'Loops'].map(h => born.idOf(q, h).catch(() => 0)));
+  if (!sh || !nm || !lp) return;
+  if ((await q(`SELECT 1 FROM mench.chains WHERE user_in = $1 AND post_in IS NOT NULL AND creator = $2 LIMIT 1`, [nm, sh])).length) return;
+  const handles = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[sh, nm, lp]])).map(u => [Number(u.id), u.handle]));
+  const text = 'Add the new AI models every day\n@' + handles.get(Number(lp)) + ' 30 6 * * *\n@' + handles.get(Number(nm)) + '\n;@' + handles.get(Number(sh))
+    + '\nEvery day at 11:30 pm Vancouver time, ask each AI company I connected which models my keys can use, add the new ones to Mench, and email me a report when any were added.';
+  const done = await pub.publish(pool, q, { site: HOME, me: { id: Number(sh), admin: ADMINS.has(Number(sh)) }, text, hashtag: await pub.freeTag(q, 'NewAIModelsEveryDay'), language: 'en' });
+  beat.at = 0;
+  console.log('[models] the loop #' + done.hashtag + ' was written as @' + handles.get(Number(sh)) + ': every day at 06:30 UTC');
+  const loop = (await loopLinks(Number(sh))).find(l => l.post === Number(done.id));
+  if (loop) { const r = await loopRun(loop, Math.floor(Date.now() / 60000), false); console.log('[models] its first run: ' + (r ? r.value : 'not run')); }
 }
 // every loop whose time is this minute, once a minute (a minute the server was down for is not made up, as with cron)
 async function loopsDue() {
@@ -3696,6 +3748,7 @@ async function start() {
     social.TYPE.reaction = (await born.idOf(q, 'MessageReaction').catch(() => 0)) || 0;
     pms.resume().catch(e => console.error('[pms] imports were not taken up again: ' + e.message));      // an import a restart cut short goes on; not awaited: the site opens meanwhile
     setInterval(() => { loopsDue().catch(e => console.error('[loops] ' + quiet(e))); }, 20000).unref();          // loops run when their minute comes
+    newModelsLoop().catch(e => console.error('[models] the loop that adds new AI models was not written: ' + quiet(e)));      // once, as Shervin, and run at once (9 December)
     pms.watch();                                                                                    // and the connections a member set to update by themselves are looked at every few minutes
     if (process.env.IMPORT_MEMBERS) await importMembers().catch(e => console.error('[import] ' + e.message));
     trimImportedNames().catch(e => console.error('[monday] ' + quiet(e)));

@@ -360,6 +360,11 @@ WANT.push(
   { handle: 'RunLoopNow', name: 'Run now', cover: 'far fa-play', by: 'Shervin',
     bio: 'Runs this loop once now, whatever its times say.',
     under: [['Loops', 2]] });
+// New Models (Shervin, 9 December, 10:07 pm): a loop that references it adds the AI models each company's key offers that Mench does not list yet.
+WANT.push(
+  { handle: 'NewModels', name: 'New AI Models', cover: 'far fa-sparkles', by: 'Shervin',
+    bio: 'Reference @NewModels in a loop: each run asks every AI app its writer connected, with their own key, which models it offers, and adds each one Mench does not list yet as a version of its app (or a picture or video model), ready to reference. The writer is emailed what was added; a run that finds nothing sends nothing.',
+    under: [['Loops', 3]] });
 // Passkeys (Shervin, 8 December, from the thirty ideas he checked).
 WANT.push(
   { handle: 'Passkey', name: 'Passkey', cover: 'far fa-key', by: 'Shervin',

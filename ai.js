@@ -167,6 +167,13 @@ const openaiLike = (who, env, url, keep, order, tokens, draws, films) => ({
     const ids = r.data.data.sort((a, b) => N(b.created || 0) - N(a.created || 0)).map(m => String(m.id)).filter(keep);
     return { models: ids, first: pick(ids, order) };
   },
+  // every model the key can use, for New Models (ai.js, discover): each with when it came out (seconds) and what the service calls it
+  async catalog(key) {
+    const r = await call(base(env, url) + '/models', { headers: { authorization: 'Bearer ' + key } });
+    if (r.status !== 200 || !r.data || !Array.isArray(r.data.data)) return { error: why(r.status || 500, who) };
+    const all = r.data.data.filter(m => m && m.id).map(m => ({ id: String(m.id), created: N(m.created) || 0, name: '' })), any = (pats, id) => !!pats && pats.some(x => x.test(id));
+    return { chat: all.filter(m => keep(m.id)), image: all.filter(m => any(draws, m.id)), video: all.filter(m => any(films, m.id)) };
+  },
   async ask(key, model, system, parts) {
     const content = parts.map(p => p.text !== undefined ? { type: 'text', text: p.text } : { type: 'image_url', image_url: { url: p.b64 ? b64url(p) : p.url } });
     const body = { model, messages: [{ role: 'system', content: system }, { role: 'user', content }], [tokens]: 6000, response_format: { type: 'json_object' } };      // room for a model that thinks before it writes: its thinking is counted against the same number
@@ -190,6 +197,11 @@ const SERVICES = {
       const ids = r.data.data.map(m => String(m.id));
       return { models: ids, first: pick(ids, [/sonnet/, /opus/, /haiku/]) };
     },
+    async catalog(key) {
+      const r = await call(base('AI_BASE_CLAUDE', 'https://api.anthropic.com/v1') + '/models?limit=100', { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' } });
+      if (r.status !== 200 || !r.data || !Array.isArray(r.data.data)) return { error: why(r.status || 500, 'Anthropic') };
+      return { chat: r.data.data.filter(m => m && m.id).map(m => ({ id: String(m.id), created: Math.floor((Date.parse(m.created_at || '') || 0) / 1000), name: String(m.display_name || '') })), image: [], video: [] };
+    },
     async ask(key, model, system, parts) {
       const content = parts.map(p => p.text !== undefined ? { type: 'text', text: p.text } : { type: 'image', source: p.b64 ? { type: 'base64', media_type: p.type, data: p.b64 } : { type: 'url', url: p.url } });
       const r = await call(base('AI_BASE_CLAUDE', 'https://api.anthropic.com/v1') + '/messages', { method: 'POST', ms: 180000, headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' }, body: { model, max_tokens: 6000, system, messages: [{ role: 'user', content }] } });
@@ -212,6 +224,12 @@ const SERVICES = {
       if (r.status !== 200 || !r.data || !Array.isArray(r.data.models)) return { error: why(r.status === 400 ? 401 : r.status || 500, 'Google') };
       const ids = r.data.models.filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).replace(/^models\//, '')).filter(id => /^gemini/.test(id) && !/(embedding|tts|image|live|audio)/.test(id));
       return { models: ids, first: pick(ids, [/pro(?!.*(preview|exp))/, /flash(?!.*(lite|preview|exp))/, /^gemini/]) };
+    },
+    async catalog(key) {      // Google says nothing of when a model came out: New Models goes by the number in its name
+      const r = await call(base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta') + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+      if (r.status !== 200 || !r.data || !Array.isArray(r.data.models)) return { error: why(r.status === 400 ? 401 : r.status || 500, 'Google') };
+      const all = r.data.models.filter(m => m && m.name && (m.supportedGenerationMethods || []).includes('generateContent')).map(m => ({ id: String(m.name).replace(/^models\//, ''), created: 0, name: String(m.displayName || '') })).filter(m => /^gemini/.test(m.id));
+      return { chat: all.filter(m => !/(embedding|tts|image|live|audio)/.test(m.id)), image: all.filter(m => /image/.test(m.id) && !/(embedding|tts|live|audio)/.test(m.id)), video: [] };
     },
     draws: true, films: true,
     async pickMedia(key, kind, ledger) {
@@ -468,6 +486,113 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       log('[ai] wrote @' + handle + ' under @' + listHandle);
       return { id: N(id), handle };
     });
+  }
+
+  /* ---------- New Models (Shervin, 9 December, 10:07 pm) ----------
+     "We need to update the new models from all the AI companies on a daily basis: every day check the new model releases
+     and use my AI tokens to add any new model that may have become available." Each AI app the member has connected is
+     asked, with the member's own key, which models that key can use: the list each service keeps (it costs no tokens). A
+     model the app's lists on the ledger do not hold yet is written as a user of its own under the list it belongs on (its
+     versions, or its picture or video models), by the member, so it can be referenced at once.
+       new          newer than the newest model the ledger already lists for that app: by when the service says it came out,
+                    or, where it says nothing of that (Google), by the number in its name, from the half step below the
+                    newest up. A dated snapshot of a model, a "-latest" name and a preview of a model also offered plainly
+                    are left out. More than twelve at once for one list is taken for a fault, and none of them is written
+       where        a list of versions is newest first, and referencing the app asks the first version on it the key can use.
+                    New versions go to the top, the larger first, unless every one of them is a small model (mini, nano,
+                    lite, haiku and the like): then they go right after the first, so the app does not start answering with a
+                    small model. A picture or video model goes last on its list
+       its price    none: answers by it are costed once a price is set under @InputPrice and @OutputPrice (or @ImagePrice) */
+  const SMALL = /(^|[-_. ])(mini|nano|lite|flash-lite|luna|terra|haiku|small|tiny|micro|fast)([-_. ]|$)/i;
+  const snapOf = id => String(id).toLowerCase().replace(/[-_](\d{4}-\d{2}-\d{2}|\d{8}|\d{6}|\d{4}|\d{3}|\d{2}-\d{2})$/, '');
+  const genOf = id => { const m = /(\d+(?:\.\d+)?)/.exec(String(id).replace(/^[a-z]+-/i, '')); return m ? N(m[1]) : 0; };
+  function newOnes(offered, listed) {
+    const known = new Set(listed.flatMap(m => [String(m).toLowerCase(), snapOf(m)])), plain = new Set(offered.map(m => String(m.id).toLowerCase()));
+    const onLedger = m => known.has(String(m.id).toLowerCase()) || known.has(snapOf(m.id));
+    const fresh = offered.filter(m => {
+      const id = String(m.id).toLowerCase(), base = snapOf(id), preview = id.replace(/-(preview|exp|experimental)(-.*)?$/, '');
+      if (onLedger(m) || /-latest$/.test(id)) return false;
+      if (base !== id && plain.has(base)) return false;                                 // a snapshot of a model offered under its own name
+      if (preview !== id && (plain.has(preview) || known.has(preview))) return false;   // a preview of one offered or listed plainly
+      return true;
+    });
+    if (offered.some(m => m.created > 0)) {
+      const newest = Math.max(0, ...offered.filter(onLedger).map(m => m.created || 0));
+      return fresh.filter(m => m.created > 0 && (newest ? m.created > newest : Date.now() / 1000 - m.created < 30 * 86400));
+    }
+    const top = Math.max(0, ...listed.map(genOf));
+    return top ? fresh.filter(m => genOf(m.id) >= top - 0.5) : [];
+  }
+  // a model's name: the service's own where it gives one, else read from its id ("gpt-6.3-sol" is GPT-6.3 Sol, "claude-opus-5-5" is Claude Opus 5.5)
+  function nameOf(m) {
+    if (m.name && m.name.trim()) return m.name.replace(/\s+/g, ' ').trim().slice(0, 80);
+    const out = [];
+    for (const p of String(m.id).split(/[-_]/).filter(Boolean)) {
+      if (/^\d+(\.\d+)?$/.test(p) && out.length && /^\d+(\.\d+)?$/.test(out[out.length - 1]) && !/\./.test(out[out.length - 1])) { out[out.length - 1] += '.' + p; continue; }
+      out.push(p);
+    }
+    const words = out.map(w => /^gpt$/i.test(w) ? 'GPT' : /^\d/.test(w) || /^o\d/.test(w) ? w : w[0].toUpperCase() + w.slice(1));
+    return (words[0] === 'GPT' && /^\d/.test(words[1] || '') ? ['GPT-' + words[1], ...words.slice(2)] : words).join(' ').slice(0, 80);
+  }
+  // the list an app keeps its versions, picture models or video models on: the user under it born with that ending
+  async function listOf(app, kind) {
+    const [l] = await q(`SELECT v.id, v.handle FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out WHERE lv.user_in = $1 AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND ${BORN('v')} LIKE $3 ORDER BY lv.id LIMIT 1`,
+      [app.id, INCLUDE, kind === 'chat' ? '%versions' : kind === 'image' ? '%imagemodels' : '%videomodels']);
+    return l ? { id: N(l.id), handle: l.handle } : null;
+  }
+  // Written under the ledger's writer lock, as the member: each new model a user under the list, and the list in its new order
+  async function addModels(site, me, app, kind, list, fresh) {
+    return write(async run => {
+      const rows = await run(`SELECT l.id, l.user_out, l.num, l.value FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [list.id, INCLUDE]);
+      const users = rows.length ? new Map((await run(`SELECT id, name FROM mench.users WHERE id = ANY($1::bigint[])`, [rows.map(r => r.user_out)])).map(u => [N(u.id), u.name || ''])) : new Map();
+      const held = new Set(rows.flatMap(r => { const m = String(r.value || users.get(N(r.user_out)) || ''); return [m.toLowerCase(), snapOf(m)]; }));
+      const todo = fresh.filter(m => !held.has(String(m.id).toLowerCase()) && !held.has(snapOf(m.id)));      // looked at again under the lock: another run may have written it meanwhile
+      if (!todo.length) return [];
+      const maker = (app.service && app.service.who) || app.name, made = [];
+      for (const m of todo) {
+        const name = nameOf(m), base = (name.replace(/[^A-Za-z0-9]/g, '') || 'Model').slice(0, 50);
+        let handle = base;
+        for (let i = 2; (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [handle])).length; i++) handle = base + (i === 2 ? 'Model' : i - 1);
+        const cover = kind === 'chat' ? 'far fa-robot' : kind === 'image' ? 'far fa-image' : 'far fa-film';
+        const bio = kind === 'chat' ? name + ', made by ' + maker + ' (' + m.id + '). Reference @' + handle + ' in a post and this version answers it, with your own key for @' + app.handle + '.'
+          : name + ', made by ' + maker + ' (' + m.id + '). It makes the ' + (kind === 'image' ? 'pictures' : 'video') + ' in the answers of @' + app.handle + ', with your own key.';
+        const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, USER, '@' + handle + '\n' + cover + '\n' + name + '\n' + bio]);
+        made.push({ id: N(id), handle, name, model: String(m.id), small: SMALL.test(m.id) || SMALL.test(name), created: m.created || 0 });
+      }
+      made.sort((a, b) => (a.small - b.small) || (b.created - a.created) || genOf(b.model) - genOf(a.model));
+      const order = kind !== 'chat' ? [...rows, ...made] : made.some(x => !x.small) || !rows.length ? [...made, ...rows] : [rows[0], ...made, ...rows.slice(1)];
+      for (const [i, x] of order.entries()) {
+        const place = i + 1;
+        if (x.user_out === undefined) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, INCLUDE, list.id, x.id, place, x.model]); x.place = place; }
+        else if (N(x.num) !== place) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [site.id, me.id, INCLUDE, list.id, x.user_out, place, x.value, x.id]);      // moved down a place
+      }
+      return made.map(x => ({ handle: x.handle, name: x.name, model: x.model, kind, place: x.place, list: list.handle, first: x.place === 1 }));
+    });
+  }
+  // For each AI app: { app, name, who, added: [{ handle, name, model, kind, place, list, first }], offered, note }. note: why it was not asked, or what went wrong
+  async function discover(site, me) {
+    const out = [];
+    for (const app of (await apps()).filter(a => a.service && typeof a.service.catalog === 'function')) {
+      const row = { app: app.handle, name: app.name, who: app.service.who || '', added: [], offered: 0, note: '' };
+      out.push(row);
+      const h = await held(q, me, app.id);
+      if (!h) { row.note = Sx('SayNotConnected3fnt', "not connected"); continue; }
+      let cat = null; try { cat = await app.service.catalog(h.key); } catch (e) { cat = null; }
+      if (!cat || cat.error) { row.note = String((cat && cat.error) || Sx('SayNoAnswer6mnp', "no answer")); continue; }
+      for (const kind of ['chat', 'image', 'video']) {
+        const offered = (cat[kind] || []).filter(m => m && /^[\w.:/-]{1,120}$/.test(String(m.id)));
+        row.offered += offered.length;
+        if (!offered.length) continue;
+        const list = await listOf(app, kind); if (!list) continue;
+        const listed = (kind === 'chat' ? await versions(app) : await mediaOf(app, kind)).map(v => v.model);
+        const fresh = newOnes(offered, listed);
+        if (fresh.length > 12) { row.note = (row.note ? row.note + '; ' : '') + fresh.length + ' ' + Sx('SayModelsItOffersAreNotListedTooManyAtOnceToBeN9787', "{} models it offers are not listed, too many at once to be new: none was added", kind); continue; }
+        if (fresh.length) row.added.push(...await addModels(site, me, app, kind, list, fresh));
+      }
+    }
+    const added = out.flatMap(r => r.added);
+    log('[ai] new models for member ' + me.id + ': ' + (added.length ? added.map(a => a.model + ' (@' + a.handle + ', ' + a.kind + ', place ' + a.place + ')').join(', ') : 'none') + '; asked ' + out.filter(r => !r.note || r.offered).map(r => '@' + r.app + ' ' + r.offered).join(', ') + (out.some(r => r.note) ? '; ' + out.filter(r => r.note).map(r => '@' + r.app + ': ' + r.note).join('; ') : ''));
+    return out;
   }
 
   // How the ledger writes each kind of link, read from its own type tree: the mark ("+#"), the name, the line about it.
@@ -1049,7 +1174,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     return { text: String(got.text).trim(), by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines };
   }
 
-  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, SERVICES };
+  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, SERVICES };
 };
 module.exports.call = call;
 module.exports.drawModel = drawModel;

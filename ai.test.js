@@ -65,5 +65,26 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     assert.ok(/did not accept that key/.test(why(401, 'xAI')) && /over its limit/.test(why(429, 'xAI')) && /could not be reached/.test(why(0, 'xAI')) && /\(500\)/.test(why(500, 'xAI')));
   });
 
+  // New Models (Shervin, 9 December): what a key offers that counts as new, and what a new model is called
+  const nm = require('./ai')({ pool: null, q: async () => [], pub: { Say: class extends Error {} }, seal: {}, keys: async () => ({}), LIMITS: [], OPEN: '' });
+  const fresh = (offered, listed) => nm.newOnes(offered, listed).map(m => m.id);
+  await test('a model newer than the newest one listed is new; an older one, a snapshot and a -latest name are not', async () => {
+    assert.deepStrictEqual(fresh([{ id: 'gpt-6.2-astra', created: 100 }, { id: 'gpt-4o', created: 10 }, { id: 'gpt-6.3-sol', created: 120 }, { id: 'gpt-6.3-sol-2026-12-08', created: 121 }, { id: 'chatgpt-6-latest', created: 130 }], ['gpt-6.2-astra', 'gpt-6.2-sol']), ['gpt-6.3-sol']);
+  });
+  await test('a dated id whose plain name is listed is the same model; a dated id of a new one is new', async () => {
+    assert.deepStrictEqual(fresh([{ id: 'claude-opus-5-5-20261001', created: 100 }, { id: 'claude-opus-5-6-20261208', created: 200 }, { id: 'claude-3-haiku-20240307', created: 5 }], ['claude-opus-5-5']), ['claude-opus-5-6-20261208']);
+  });
+  await test('with no dates (Google), from the half step below the newest number listed, and no preview of a model offered plainly', async () => {
+    assert.deepStrictEqual(fresh([{ id: 'gemini-4.1-carbon', created: 0 }, { id: 'gemini-4.1-carbon-preview', created: 0 }, { id: 'gemini-2.5-pro', created: 0 }, { id: 'gemini-3.9-flash', created: 0 }], ['gemini-4-carbon', 'gemini-3.8-flash']), ['gemini-4.1-carbon', 'gemini-3.9-flash']);
+  });
+  await test('a list with nothing on it yet takes only what came out in the last thirty days', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    assert.deepStrictEqual(fresh([{ id: 'grok-imagine-image-3.0', created: now - 86400 }, { id: 'grok-imagine-image-1.0', created: now - 90 * 86400 }], []), ['grok-imagine-image-3.0']);
+  });
+  await test('a new model is called by its name at the service, or by its id read as words', async () => {
+    assert.deepStrictEqual(['gpt-6.3-sol', 'claude-opus-5-6', 'grok-4.8', 'muse-spark-1.4', 'o5-pro'].map(id => nm.nameOf({ id })), ['GPT-6.3 Sol', 'Claude Opus 5.6', 'Grok 4.8', 'Muse Spark 1.4', 'o5 Pro']);
+    assert.strictEqual(nm.nameOf({ id: 'claude-opus-5-6-20261208', name: 'Claude Opus 5.6' }), 'Claude Opus 5.6');
+  });
+
   console.log(process.exitCode ? 'ai: some tests failed' : 'ai: ' + passed + ' tests passed');
 })();
