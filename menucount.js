@@ -31,7 +31,7 @@ const KINDS = {
   allmodels: 'total',       // the AI versions Mench lists and ranks
   testcases: 'new',         // the cases failing at the last run: an alert
   whotofollow: null, moderation: null, history: null, stats: null, api: null, namesearch: null, feed: null, about: null, calendar: null, aiusage: null,
-  firststeps: null, relaunch: null, flattentree: null, treelister: null, discoverytreeinfo: null, monthlytokens: null,
+  firststeps: null, relaunch: null, fork: null, flattentree: null, treelister: null, discoverytreeinfo: null, monthlytokens: null,
   ideaduplicates: null, ideaorphaned: null, sourceduplicates: null, sourceorphaned: null, iconsearch: null, login: null, logout: null,
 };
 

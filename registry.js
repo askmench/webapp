@@ -387,6 +387,10 @@ WANT.push(
   { handle: 'Relaunch', name: 'Relaunch', cover: 'far fa-rocket-launch', by: 'Shervin',
     bio: 'A briefing for whoever joins the work, an AI or a person: what Mench is, the rules it is built by, how to read and write it, how private values are kept, what the connectors are and what is still open. Open to everyone, with nothing private in it. As plain text at /relaunch.md.',
     under: ['apps', 'InputsNothing'] },
+  // Shervin, 10 December, 1:05 pm and 4:20 pm: the fork, a basic Mench anyone can start their own from (fork.js)
+  { handle: 'fork', name: 'Fork', cover: 'far fa-code-fork', by: 'Shervin',
+    bio: 'Start a Mench of your own, on your own database and your own copy of the code: the open code on GitHub, and one file with the basic users every Mench needs, with their ids and names as they are here. No member, no post and no private value comes with it. Open to everyone.',
+    under: ['apps', 'InputsNothing'] },
   // Shervin, 9 December, 11:09 pm: @AllModels is the index of every model as well (models.js): what is known of each
   // version is a link to it from the user that names the measure, as its prices are; and the two sources it reads
   { handle: 'ArtificialAnalysis', name: 'Artificial Analysis', cover: 'far fa-chart-scatter', by: 'Shervin',

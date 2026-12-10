@@ -22,6 +22,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `pass.js` | A pass: how an app that runs beside Mench (a site's own dashboard) signs a member in through Mench, with no password of its own. |
 | `mail.js` | Who an email is from: the address each site keeps for itself on the ledger, and the default when Amazon SES has not verified it. |
 | `registry.js` | The few users the platform writes for itself, once, when the ledger has never held them. |
+| `fork.js` | The fork: one SQL file with the schema and the basic users every Mench needs, for anyone to start a Mench of their own from. |
 | `profiles.js` | Dynamic profiles: the fields the ledger asks of a user beyond its handle, name, picture and description, read from the ledger's own lists (`@DynamicUsers`, `@DynamicProfiles`, `@FormSettings`, the data types), and how an answer is written. |
 | `tasks.js` | The task manager: a task is a post that references `@todo`. Its lists, its steps as a tree of tasks, its states, the time spent on it, its workspaces, and the changes one press makes to its fields. |
 | `pms.js` | PMS Importer: a member's connections to the property management systems they use, each a user with its credentials kept on the ledger as private values; the preview of what a connection holds; and the import of what the member leaves ticked there. |
@@ -256,6 +257,16 @@ Two more groups of Connectors (Shervin, 9 December 2026): `@DevOpsApps` with Ren
 - **Not offered**: making, deleting or resizing a service or a database, writing an environment variable, anything under `.github/workflows`, a forced push, deleting a branch.
 - What a model is told stays in the code (`acts.js`, and `tells` and `takes` in the adapters); what a person is told is on the ledger like every other text.
 - Tests: `render.test.js`, `github.test.js`, `acts.test.js`. A test may point `PMS_BASE_RENDER`, `PMS_BASE_GITHUB`, `PMS_TOKEN_GITHUB` and `PMS_AUTH_GITHUB` at a stand-in; on Render they are never read.
+
+## Fork: a Mench of your own
+
+`@fork` at `/fork` is a public page for anyone who wants to start their own Mench, as TalkToGenie.ai may: the same code on their own database, beginning from scratch (Shervin, 10 December 2026).
+
+- **The code** is this repository, which is open: GitHub's own Fork button makes a copy.
+- **The ledger** is one file, `/fork.sql`: the schema, then the basic users loaded in one transaction. Load it once into an empty PostgreSQL database with `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f mench-basic-<day>.sql`, run the code on it with `MENCH_DEV=1` (the sign-in code is printed in the log), sign up, and put your member id in `ADMINS`.
+- **What is in it** (`fork.js`): every user the code names, by the handle it was born with written in quotes anywhere in the code or by its id written as a number, that the founder (the writer of the home site), the site or another of these users wrote. Also every link type under the four kinds, and the live links between them. Each user keeps the chain it was born with (its id and the handle the code finds it by) and the one it reads as now. The caches are written from that last state. Every chain is written by the home site, user 2738, which the new owner renames.
+- **What is not**: no member, nobody with an email or a phone, nothing a member wrote, no post, no workspace, no other site, nothing under a private field, no value kept on a Follow, no link of a hidden type, no value that reads like an address, a phone number or a key, no session and no key. The fork makes its own site key the first time it starts, and the registry writes, as the site, whatever else the code needs (its icons, for one).
+- It is made from the ledger when it is first asked for, at most once in six hours. `/api/fork` says what it holds.
 
 ## Relaunch: a briefing to share
 

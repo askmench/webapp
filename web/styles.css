@@ -2853,6 +2853,11 @@ body.ink-dark .nav a > span:last-child, body.ink-dark .rail .brand > span:not(.a
 .relaunch li { margin: 0 0 8px; }
 .relaunch code { padding: 1px 5px; border-radius: 5px; background: var(--soft); font-size: .92em; }
 .relaunch a { color: var(--blue); overflow-wrap: anywhere; }
+/* the fork: a button to each half, and the commands to run */
+.forkpg .forkbtns { margin: 4px 0 8px; }
+.forkpg .forkbtns .btn { color: var(--bg); text-decoration: none; }
+.forkpg .forkcode { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: var(--soft); overflow-x: auto; font-size: 13px; line-height: 1.5; }
+.forkpg .forkcode code { padding: 0; background: none; white-space: pre; }
 
 /* A listing's window */
 .pflink { padding: 0; border: 0; background: none; color: var(--blue); font: inherit; text-align: left; cursor: pointer; }

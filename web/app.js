@@ -34,9 +34,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels' };
+  const APP_VIEWS = { api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms', 'allmodels', 'relaunch', 'listings', 'people', 'reservations', 'channels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
@@ -5666,6 +5666,34 @@
     document.title = W('Relaunch') + ' | ' + SITE.name;
     const r = await get('/api/relaunch');
     return appHead('Relaunch', '<a class="btn line small" href="' + esc(r.text) + '">' + icon('file-lines') + '<span>' + Hx('SayPlainText', "Plain text") + '</span></a>') + '<div class="relaunch">' + r.html + '</div>';
+  };
+  // The fork (fork.js; Shervin, 10 December): a Mench of your own, from the open code and one file with the basic users
+  views.fork = async () => {
+    document.title = W('fork') + ' | ' + SITE.name;
+    const r = await get('/api/fork').catch(() => null);
+    const code = t => '<pre class="forkcode"><code>' + esc(t) + '</code></pre>', file = r && r.ok ? r.file : 'mench-basic.sql';
+    const facts = r && r.ok ? '<p class="hint">' + Hx('SayUsersAndLinksInChainsKBMadeFromThisLedgerAga40lt', "{} users and {} links, in {} chains ({} KB). Made from this ledger {}, again at most every six hours.", r.users.toLocaleString(), r.links.toLocaleString(), r.chains.toLocaleString(), Math.round(r.bytes / 1024).toLocaleString(), ago(r.made)) + '</p>'
+      : '<p class="err">' + esc((r && r.error) || Tx('SayTheBasicMenchCouldNotBeMadeJustNowTryAgainIn078t', "The basic Mench could not be made just now. Try again in a minute")) + '</p>';
+    return appHead('fork') + '<div class="relaunch forkpg">'
+      + '<p>' + Hx('SayStartAMenchOfYourOwnTheSameCodeOnYourOwnData4mw6', "Start a Mench of your own: the same code, on your own database, beginning from the users every Mench needs. Nothing of anyone on {} comes with it.", esc(SITE.name)) + '</p>'
+      + '<h2>' + Hx('Say1TheCode6gka', "1. The code") + '</h2>'
+      + '<p>' + Hx('SayItIsOpenForkItOnGitHubAndYourCopyIsYoursToCh1y7l', "It is open. Fork it on GitHub, and your copy is yours to change.") + '</p>'
+      + '<p class="forkbtns"><a class="btn" href="' + esc(r && r.repo ? r.repo + '/fork' : 'https://github.com/askmench/webapp/fork') + '" target="_blank" rel="noopener">' + icon('code-fork') + '<span>' + Hx('SayForkTheCodeOnGitHub9oqz', "Fork the code on GitHub") + '</span></a></p>'
+      + '<h2>' + Hx('Say2TheLedger3rgw', "2. The ledger") + '</h2>'
+      + '<p>' + Hx('SayOneSQLFileTheSchemaAndTheUsersTheCodeFindsBy68td', "One SQL file: the schema, and the users the code finds by their ids and names, as they read here today: its words, its link types, its apps, menus, icons and settings.") + '</p>'
+      + '<p>' + Hx('SayNotInItNoMemberNoPostNoWorkspaceNoOtherSiteN4ghj', "Not in it: no member, no post, no workspace, no other site, no private value and no key. Your Mench makes its own key the first time it starts.") + '</p>'
+      + '<p class="forkbtns"><a class="btn" href="/fork.sql" download="' + esc(file) + '">' + icon('download') + '<span>' + Hx('SayDownloadTheBasicMench9qql', "Download the basic Mench") + '</span></a></p>' + facts
+      + '<h2>' + Hx('Say3StartIt7lt3', "3. Start it") + '</h2>'
+      + '<p>' + Hx('SayLoadTheFileOnceIntoAnEmptyPostgreSQLDatabase1bxv', "Load the file once, into an empty PostgreSQL database (version 14 or later):") + '</p>'
+      + code('psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ' + file)
+      + '<p>' + Hx('SayThenInYourCopyOfTheCodeRunItOnThatDatabaseWi3tos', "Then, in your copy of the code, run it on that database. With MENCH_DEV=1 on your own computer, each sign-in code is printed in the log instead of sent:") + '</p>'
+      + code('npm install\nDATABASE_URL=postgres://… MENCH_DEV=1 node server.js')
+      + '<p>' + Hx('SaySignUpOnItAsItsFirstMemberYourMemberIdIsAtAp0bcr', "Sign up on it as its first member. Your member id is at /api/me: put it in ADMINS and start it again, and you are its administrator.") + '</p>'
+      + '<h2>' + Hx('Say4MakeItYours2df7', "4. Make it yours") + '</h2>'
+      + '<ul><li>' + Hx('SayYourSiteIsUserGiveItYourNameAndPictureInTheU3rq4', "Your site is user {}: give it your name and picture in the User Editor, and its name in HOME at the top of server.js.", r && r.home ? r.home : 2738) + '</li>'
+      + '<li>' + Hx('SayYourMenuIsTheAppsLeftMenuListsFollowAnAppToA7g9r', "Your menu is the apps @LeftMenu lists: follow an app to add it, block one to take it out.") + '</li>'
+      + '<li>' + Hx('SayToPutItOnlineSetEMAILFROMAndTheAWSKeysSoSign460v', "To put it online, set EMAIL_FROM and the AWS keys so sign-in codes go out by email (Twilio for texts), and leave out MENCH_DEV.") + '</li></ul>'
+      + '</div>';
   };
   views.allmodels = async () => {
     document.title = W('AllModels') + ' | ' + SITE.name;
