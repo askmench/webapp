@@ -709,6 +709,21 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     return ask ? discover(site, me) : null;
   }
 
+  // Once (10 December 2026): an idea of an answer could reply to the post its lead answers, so that post listed the answer
+  // twice (#LearnMenchPlatform). Each such reply is taken back, as `me`: the idea stays, led on to by its lead. Until 13 December.
+  async function strayReplies(site, me) {
+    if (Date.now() > Date.parse('2026-12-13T00:00:00Z')) return 0;
+    const rows = await q(`SELECT r.id, i.hashtag AS idea, qn.hashtag AS asked FROM mench.links r
+        JOIN mench.links n ON n.post_out = r.post_in AND n.type = $2 AND n.user_in IS NULL AND n.user_out IS NULL
+        JOIN mench.links lr ON lr.post_in = n.post_in AND lr.post_out = r.post_out AND lr.type = $1 AND lr.user_in IS NULL AND lr.user_out IS NULL AND lr.id <> r.id
+        JOIN mench.posts i ON i.id = r.post_in JOIN mench.posts l ON l.id = n.post_in JOIN mench.posts qn ON qn.id = r.post_out
+      WHERE r.type = $1 AND r.user_in IS NULL AND r.user_out IS NULL AND i.creator = l.creator AND l.body LIKE $3 AND i.body LIKE $3 ORDER BY r.id`, [REPLY, NEXT, '%' + ASKED + '%']);
+    if (!rows.length) return 0;
+    await write(async run => { for (const r of rows) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, r.id]); });
+    log('[ai] ' + rows.length + ' replies an idea of an answer made to the post its lead answers were taken back: ' + rows.map(r => '#' + r.idea + ' to #' + r.asked).join(', ').slice(0, 1500));
+    return rows.length;
+  }
+
   // How the ledger writes each kind of link, read from its own type tree: the mark ("+#"), the name, the line about it.
   async function marks() {
     const t = await pub.types(q), of = id => t.byId.get(id) || null;
@@ -766,7 +781,9 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     const posts = new Map((tags.length ? await q(`SELECT p.id, p.hashtag, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE lower(p.hashtag) = ANY($1)`, [tags, LIMITS]) : []).map(r => [r.hashtag.toLowerCase(), r]));
     return String(text).replace(TOKEN, (all, lead, prefix, sign, name) => {
       const mark = prefix + sign, low = name.toLowerCase(), hit = sign === '@' ? users.get(low) : posts.get(low);
-      const fine = !/^\d+$/.test(name) && hit && ok.marks.has(mark) && (sign === '@' ? !ok.settings.has(N(hit.id)) : (hit.open || ok.posts.has(N(hit.id)))) && budget.left-- > 0;
+      // the reply to the post it answers is the lead's alone, written by this code: an idea that replies to it too would be a second answer in its replies (#LearnMenchPlatform, 10 December)
+      const again = sign === '#' && hit && ok.answered && N(hit.id) === ok.answered && mark === ok.reply;
+      const fine = !/^\d+$/.test(name) && hit && !again && ok.marks.has(mark) && (sign === '@' ? !ok.settings.has(N(hit.id)) : (hit.open || ok.posts.has(N(hit.id)))) && budget.left-- > 0;
       return fine ? lead + mark + (sign === '@' ? hit.handle : hit.hashtag) : lead + prefix + sign + '​' + name;
     });
   }
@@ -973,7 +990,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       + '3. Write a lead for the whole answer: a title of at most 90 characters that answers the post in one line, and a summary of at most 60 words.\n'
       + '4. Refer to Mench where it helps the reader, using only the users and posts listed in the question (or named in the post), written exactly as listed. These are the links you may write, with the ledger\'s own names for them:\n'
       + link(AI_LINKS[0], 'Names a user.') + '\n'
-      + link(REPLY, 'Your idea is listed among that post\'s replies, as related to it.') + '\n'
+      + link(REPLY, 'Your idea is listed among that post\'s replies, as related to it. Never the post you are answering: your answer is listed among its replies already.') + '\n'
       + link(AI_LINKS[3], 'Your idea is listed against that post, as an opposing view.') + '\n'
       + link(NEXT, 'That post comes next after your idea, as where a reader goes on to.') + '\n'
       + '   Write at most ' + MOST_REFS + ' references in one idea. Any other @ or # is shown as plain text, and a handle or hashtag that is not listed links to nothing: never invent one.\n'
@@ -1099,14 +1116,16 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     // what the answer may point to: the users and posts it was shown, and those that are open to everyone
     // (the users an answer is measured by are the platform's to reference, not the AI's: in its own words they stay words)
     const f = await fields(), mine = [f.input, f.output, f.inPrice, f.outPrice, f.image, f.video, f.imgPrice, f.vidPrice, ...f.costs].filter(Boolean).map(x => N(x.id));
-    const ok = { marks: new Set(AI_LINKS.map(id => m.mark(id)).filter(Boolean)), settings: new Set([...await settings(), ...mine]), posts: threadIds };
+    const ok = { marks: new Set(AI_LINKS.map(id => m.mark(id)).filter(Boolean)), settings: new Set([...await settings(), ...mine]), posts: threadIds, answered: N(p.id), reply: m.mark(REPLY) };
+    // a line of the model's that only says it replies to the post it answers says nothing a reader needs: the lead replies to it
+    const wiring = new RegExp('^[ \\t]*[-+!?:;.,|=_~^*]?#' + p.hashtag + '[ \\t]*$', 'gim'), unwired = t => String(t || '').replace(wiring, '').replace(/^\n+/, '');
     // Every post of the answer names the member who asked, so each can be traced on its own wherever it is met. On a
     // limited answer that line is an Admin User link, which is also what lets the member read it; and every post keeps
     // the limits of the post that asked.
     const ask = (limited ? m.mark(GRANT) : m.mark(AI_LINKS[0])) + me.handle + ' ' + ASKED, rest = keep.join('\n');
     const writeOne = async (title, text, tail, more) => {
       const budget = { left: MOST_REFS };
-      const head = (await protocol(title, ok, { left: 0 })).replace(/\n/g, ' '), body = await protocol(text, ok, budget);
+      const head = (await protocol(unwired(title), ok, { left: 0 })).replace(/\n/g, ' '), body = await protocol(unwired(text), ok, budget);
       const full = [head, body, tail, ask, rest, more].filter(x => x && x.trim()).join('\n');
       // Two versions asked the same thing often title an idea alike, and both look for a free hashtag at the same moment:
       // the one that finds it taken by the time it writes looks again.
@@ -1311,7 +1330,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     return { text: String(got.text).trim(), by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines };
   }
 
-  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, repairFirstRun, catchUp, newOnes, nameOf, arrange, SERVICES };
+  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.drawModel = drawModel;

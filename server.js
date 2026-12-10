@@ -560,6 +560,7 @@ async function newModelsRepair() {
   const me = { id: Number(u.id), handle: u.handle, admin: ADMINS.has(Number(u.id)) };
   await ai.repairFirstRun(site, me);
   await ai.catchUp(site, me).catch(e => console.error('[models] the picture models were not caught up: ' + quiet(e)));
+  if (await ai.strayReplies(site, me).catch(e => { console.error('[ai] the replies of ideas were not taken back: ' + quiet(e)); return 0; })) beat.at = 0;
 }
 // every loop whose time is this minute, once a minute (a minute the server was down for is not made up, as with cron)
 async function loopsDue() {
