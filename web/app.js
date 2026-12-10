@@ -4848,7 +4848,7 @@
       const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>' + Hx('SayYouAreOnAConnectionMadeHereBelongsToThisSite651a', "You are on {}. A connection made here belongs to this site for good, and imports for a company you choose when you make it. The connection is placed under three users: this site ({}), that company, and you ({}). Everything it brings in is placed under the connection alone. The members of the company read it too. Your connections are listed and managed from every site you sign in on; each stays with the site it was made on.", '<b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : ''), pmsAt(r.site), pmsAt(ME)) + '</span></p>' : '';
       // what the companies this member belongs to brought in through other members' connections: read here, nothing else
       const sharedCard = c => pmsCard(c, r, true);
-      const shared = r && r.shared && r.shared.length ? '<h2 class="sec"><span>' + pic('PMSCompanyOf', 'user') + Hx('SayFromYourCompanies', "From your companies") + '</span><b>' + n(r.shared.length) + '</b></h2><div class="pmscs">' + r.shared.map(sharedCard).join('') + '</div>' : '';
+      const shared = r && r.shared && r.shared.length ? '<h2 class="sec"><span>' + pic('PMSCompanyOf', 'user') + Hx('SayFromYourCompanies', "From your companies") + '</span><b>' + n(r.shared.length) + '</b></h2><div class="pmscs">' + pmsHead() + r.shared.map(sharedCard).join('') + '</div>' : '';
       if (!r || !r.ready) return appHead('PMSImporter') + about + empty(Tx('SayNotReadyYet', "Not ready yet"), Tx('SayTheLedgerDoesNotHoldThisAppsListsYetTheyAreW34zs', "The ledger does not hold this app's lists yet. They are written when the server next starts."));
       if (!r.allowed) return appHead('PMSImporter') + about + (shared || empty(Tx('SayForAdministratorsForNow5hhi', "For administrators, for now"), Tx('SayPMSImporterOpensToEveryMemberOnceItsFirstImp49cw', "PMS Importer opens to every member once its first imports are checked.")))
         + (shared ? '<p class="hint pad">' + Hx('SayConnectingAndImportingAreForAdministratorsFo2zwc', "Connecting and importing are for administrators for now. What your companies brought in is yours to read.") + '</p>' : '');
@@ -4871,7 +4871,7 @@
           + (reads.length ? ' ' + Hx('SayReadFromToday8ndv', "Read from today: {}.", esc(reads.join(', '))) : '') + (waits ? ' ' + Hx('SayMoreKeepWhatYouEnterSealedUntilTheirImporter7uby', "{} more keep what you enter sealed until their importers are built.", n(waits)) : '')
           + (later === 1 ? ' ' + Hx('SayOneIsListedAndCannotBeConnectedYet0qui', "One is listed and cannot be connected yet.") : later ? ' ' + Hx('SayAreListedAndCannotBeConnectedYet6dfa', "{} are listed and cannot be connected yet.", n(later)) : '') + '</p>'
         + '<h2 class="sec"><span>' + pic('PMSConnections', 'link') + esc(W('PMSConnections')) + '</span><b>' + n(r.connections.length) + '</b></h2>'
-        + (r.connections.length ? '<div class="pmscs">' + r.connections.map(conn).join('') + '</div>' : empty(Tx('SayNoConnectionsYet', "No connections yet"), Tx('SayOpenAGroupAboveChooseAnAppAndConnectItYouCan3w9m', "Open a group above, choose an app and connect it. You can connect as many as you like.")))
+        + (r.connections.length ? '<div class="pmscs">' + pmsHead() + r.connections.map(conn).join('') + '</div>' : empty(Tx('SayNoConnectionsYet', "No connections yet"), Tx('SayOpenAGroupAboveChooseAnAppAndConnectItYouCan3w9m', "Open a group above, choose an app and connect it. You can connect as many as you like.")))
         + shared
         + '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsSealedOnTheLedgerUnderTheConne4sb0', "What you enter is sealed on the ledger under the connection's own key, after it is tried with the app where Mench can ask it. A key, a secret, a token or a password is never shown again, here or anywhere. A connection reads and changes only what you gave it, and removing it keeps what it brought in.") + '</p>';
     },
@@ -5339,6 +5339,9 @@
   views.reservations = async () => {
     document.title = W('Reservations') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
+    // it opens on the list of today's check-ins (Shervin, 10 December); a listing's window that asks for its bookings keeps its own filter
+    if (pf.r.keep) pf.r.keep = false;
+    else { const t = pfToday(); Object.assign(pf.r, { view: 'list', q: '', status: 'booked', channel: '', listing: '', listingName: '', inA: t, inB: t, outA: '', outB: '', min: '', max: '', sort: '' }); }
     const r = await get('/api/reservations?' + pfResQuery());
     if (r && r.loading) return pfLoading('Reservations', 'reservations', r);
     if (!r || r.none) return pfNone('Reservations');
@@ -5430,7 +5433,7 @@
   }
   document.addEventListener('click', e => {                    // before the page's own links: a listing named anywhere opens its window
     const one = e.target.closest('[data-pfone]'), book = e.target.closest('[data-pfonebook]');
-    if (book) { e.preventDefault(); e.stopPropagation(); Object.assign(pf.r, { listing: book.dataset.pfonebook, listingName: book.dataset.name || '' }); const d = book.closest('dialog'); if (d && d.close) d.close(); if (route()[0] === 'reservations') return pfResRedraw(); return go(urlOf('reservations')); }
+    if (book) { e.preventDefault(); e.stopPropagation(); Object.assign(pf.r, { listing: book.dataset.pfonebook, listingName: book.dataset.name || '', inA: '', inB: '', keep: true }); const d = book.closest('dialog'); if (d && d.close) d.close(); if (route()[0] === 'reservations') { pf.r.keep = false; return pfResRedraw(); } return go(urlOf('reservations')); }
     if (!one || e.metaKey || e.ctrlKey || (one.matches('li') && e.target.closest('button, a:not([data-pfone]), input, select'))) return;
     e.preventDefault(); e.stopPropagation(); pfListingOpen(one.dataset.pfone);
   }, true);
@@ -5635,6 +5638,18 @@
     if (shared) return (c.last ? Hx('SayUpdated27h9', "Updated {}", pmsAgo(c.last.at)) + ' · ' : '') + pmsHolds(t);
     return '<span class="ok">' + icon('check') + ' ' + Hx('SayInSync', "In sync") + '</span>' + (c.checked ? ' · ' + Hx('SayChecked4pkj', "checked {}", pmsAgo(c.checked)) : '') + ' · ' + pmsHolds(t);
   };
+  // The row's own word on a connection: the In Sync icon where it is in sync (said in full where the pointer rests), and
+  // otherwise what stands in its way, as the line under its name used to say
+  const pmsMark = (c, run, shared = false) => {
+    const said = pmsState(c, run, shared), t = c.totals;
+    const synced = !!t && t.kinds && t.kinds.length && (shared ? !(run && run.state) : /class="ok"/.test(said));
+    if (!synced) return said;
+    const tip = W('InSync') + (c.checked ? ' · ' + Tx('SayChecked4pkj', "checked {}", ago(c.checked)) : c.last ? ' · ' + Tx('SayUpdated27h9', "Updated {}", ago(c.last.at)) : '');
+    return '<span class="pmsok" title="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + pic('InSync', 'circle-check') + '</span>';
+  };
+  // the head of the table: the properties' and the people's icons over their columns
+  const pmsHead = () => '<div class="pmsth" aria-hidden="true"><span></span><span title="' + esc(W('Listings')) + '">' + pic('Listings', 'house') + '</span><span title="' + esc(W('People')) + '">' + pic('People', 'user') + '</span><span></span></div>';
+  const pmsNum = v => v ? n(v) : '<span class="dim">–</span>';
   // What a connection does with each kind of thing its app holds (Shervin, 9 December, 3:35 pm): none, read, or read and
   // write, a dropdown for each. Read and write is offered only where Mench can change that kind at the app. How often a
   // kind is read is not a choice: the line under its name says what the server does.
@@ -5668,10 +5683,11 @@
         // what is being brought in for the first time is shown as it goes; a reading the clock started is not
         + '<div class="pmsr" id="pmsr-' + esc(key) + '" aria-live="polite">' + (c.run && c.run.how !== 'sync' && (c.run.state === 'running' || Date.now() - new Date(c.run.finished || 0).getTime() < 9e5) ? (pmsKept.has(key) ? pmsHtml(c.handle, pmsKept.get(key)) : pmsRunLine(c.run, c.handle)) : '') + '</div>');
     return '<article class="pmsc' + (open ? ' open' : '') + '" ' + (shared ? 'data-pmsshared' : 'data-pmsconn') + '="' + h + '" data-pmskey="' + esc(key) + '"><div class="pmsl">'
-      + '<a class="pmsln" href="/@' + h + '" data-glance="@' + h + '"><span class="pmsci">' + coverIcon(c.cover, 'link') + '</span><b>' + esc(c.name) + '</b></a>'
-      + '<span class="pmsls" data-pmsstate>' + pmsState(c, undefined, shared) + '</span>'
-      + '<span class="pmsb">' + acts + '<button type="button" class="pmsib pmstg" data-pmswide="' + h + '" aria-expanded="' + (open ? 'true' : 'false') + '"' + pmsTip(Hx('SayDetails', "Details")) + '>' + icon('chevron-down') + '</button></span></div>'
-      + '<div class="pmsd"' + (open ? '' : ' hidden') + '>' + details + '</div></article>';
+      + '<span class="pmsnm"><a class="pmsln" href="/@' + h + '" data-glance="@' + h + '"><span class="pmsci">' + coverIcon(c.cover, 'link') + '</span><b>' + esc(c.name) + '</b></a>'
+      + '<span class="pmsls" data-pmsstate>' + pmsMark(c, undefined, shared) + '</span></span>'
+      + '<span class="pmsn" title="' + esc(W('Listings')) + '">' + pmsNum(c.totals && c.totals.properties) + '</span><span class="pmsn" title="' + esc(W('People')) + '">' + pmsNum(c.totals && c.totals.people) + '</span>'
+      + '<span class="pmsb"><button type="button" class="pmsib pmstg" data-pmswide="' + h + '" aria-expanded="' + (open ? 'true' : 'false') + '"' + pmsTip(Hx('SayDetails', "Details")) + '>' + icon('chevron-down') + '</button></span></div>'
+      + '<div class="pmsd"' + (open ? '' : ' hidden') + '>' + (acts ? '<p class="pmsacts">' + acts + '</p>' : '') + details + '</div></article>';
   };
   // Open or close what stands under a connection's line, and remember it while the page is open.
   let pmsCame = 0;                                            // what came of a sign-in at an app's maker is said once: this is the one that was
@@ -5686,11 +5702,12 @@
       if (t) t.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
   }
-  document.addEventListener('click', e => { const t = e.target.closest('[data-pmswide]'); if (t) pmsOpenUp(t.dataset.pmswide, t.getAttribute('aria-expanded') !== 'true'); });
+  // a press anywhere on a connection's row opens or closes its details, as its arrow does (its name still leads to its user)
+  document.addEventListener('click', e => { const row = !e.target.closest('[data-pmswide], a, button, select, input') && e.target.closest('.pmsl'), t = e.target.closest('[data-pmswide]') || (row && row.querySelector('[data-pmswide]')); if (t) pmsOpenUp(t.dataset.pmswide, t.getAttribute('aria-expanded') !== 'true'); });
   // The line of a connection says how its run stands, as its report does under it.
   const pmsSay = (handle, run) => {
     const key = String(handle).toLowerCase(), c = ((pmsSeen && pmsSeen.connections) || []).find(x => x.handle.toLowerCase() === key);
-    for (const a of document.querySelectorAll('.pmsc[data-pmsconn]')) { const at = a.dataset.pmskey === key ? a.querySelector('[data-pmsstate]') : null; if (at && c) at.innerHTML = pmsState(c, run); }
+    for (const a of document.querySelectorAll('.pmsc[data-pmsconn]')) { const at = a.dataset.pmskey === key ? a.querySelector('[data-pmsstate]') : null; if (at && c) at.innerHTML = pmsMark(c, run); }
   };
   const pmsHere = () => route()[0] === 'pms' || !!document.querySelector('.pmsc');
   document.addEventListener('change', async e => {
@@ -5718,7 +5735,7 @@
     for (const c of mine) if (!c.run) pmsKept.delete(c.handle.toLowerCase());
     ready = () => { for (const c of mine) if (c.run && c.run.how !== 'sync') pmsReport(c.handle); };
     return '<section class="pmsat"><h2 class="sec"><span>' + pic('PMSConnections', 'link') + esc(W('PMSConnections')) + '</span><b>' + n(mine.length) + '</b></h2>'
-      + (mine.length ? '<div class="pmscs">' + mine.map(c => pmsCard(c, r)).join('') + '</div>' : '')
+      + (mine.length ? '<div class="pmscs">' + pmsHead() + mine.map(c => pmsCard(c, r)).join('') + '</div>' : '')
       + (r.allowed && p.connectable ? '<p class="pad"><button type="button" class="btn small" data-pmsopen="' + esc(p.handle) + '">' + pic('PMSConnect', 'plus') + esc(W('PMSConnect')) + '</button></p>' : '') + '</section>';
   }
   const pmsKept = new Map(), pmsOpened = new Map();           // by connection: its latest report, and the kinds standing open in it (kept while the page is open, so a page drawn again shows it as it was)

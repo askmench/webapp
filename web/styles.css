@@ -1962,10 +1962,24 @@ body.full .main { border: 0; max-width: none; }
 
 /* PMS Importer: the PMSs as a shelf, the member's connections as cards, a preview as rows that open onto their fields */
 /* a connection is one line: its name, how it stands, a button for each thing done with it; the rest opens under the line */
-.pmscs { display: grid; gap: 6px; padding: 4px 16px 12px; }
-.pmsc { border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
-.pmsl { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 5px 6px 5px 12px; }
-.pmsln { display: inline-flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; max-width: 46%; font-weight: 700; }
+/* Connections as a table (Shervin, 10 December): each connection a row of its name, its properties and its people, the
+   In Sync icon beside a name that is; its details open under its row */
+.pmscs { display: grid; margin: 4px 16px 12px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.pmsth, .pmsl { display: grid; grid-template-columns: minmax(0, 1fr) 56px 56px 36px; align-items: center; gap: 6px; }
+.pmsl { cursor: pointer; }
+.pmsacts { display: flex; justify-content: flex-end; gap: 4px; margin: 0 0 6px; }
+@media (max-width: 480px) { .pmsnm { flex-wrap: wrap; row-gap: 0; } .pmsnm .pmsls { flex-basis: 100%; font-size: 12px; } .pmsnm .pmsls:has(.pmsok) { flex-basis: auto; } .pmsth, .pmsl { grid-template-columns: minmax(0, 1fr) 44px 44px 32px; } }
+.pmsth { min-height: 34px; padding: 0 6px 0 12px; background: var(--soft); color: var(--muted); }
+.pmsth span { display: grid; place-items: center; }
+.pmsth span:first-child { place-items: start; }
+.pmsth .ic, .pmsth i { width: 15px; height: 15px; font-size: 15px; }
+.pmsc { min-width: 0; border-top: 1px solid var(--line); }
+.pmsl { min-height: 44px; padding: 5px 6px 5px 12px; }
+.pmsnm { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pmsn { text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+.pmsok { display: inline-grid; place-items: center; color: var(--green, #1a9f5a); }
+.pmsok .ic, .pmsok i { width: 15px; height: 15px; font-size: 15px; }
+.pmsln { display: inline-flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; font-weight: 700; }
 .pmsln b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pmsln:hover b { text-decoration: underline; }
 .pmsci { font-size: 18px; width: 24px; text-align: center; flex: none; display: inline-grid; place-items: center; }
@@ -1993,7 +2007,7 @@ body.full .main { border: 0; max-width: none; }
 .pmsm { margin: 0 0 8px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .pmsm a { color: inherit; }
 .pmsd .pmst, .pmsd .pmsev { padding-left: 0; padding-right: 0; }
-@media (max-width: 560px) { .pmsl { gap: 6px; padding-left: 8px; } .pmsln { max-width: none; flex: 1 1 0; } .pmsls { display: none; } .pmsc.open .pmsl { flex-wrap: wrap; } .pmsc.open .pmsls { display: block; flex: 1 1 100%; order: 3; white-space: normal; padding: 0 4px 4px; } .pmsib { width: 30px; height: 30px; } }
+@media (max-width: 560px) { .pmsl { gap: 6px; padding-left: 8px; } .pmsln { max-width: 100%; } .pmsib { width: 30px; height: 30px; } }
 .pmsr { margin-top: 10px; min-width: 0; }
 .pmsr .hint { margin: 0; }
 .pmsr .hint button { color: var(--blue); text-decoration: underline; cursor: pointer; font: inherit; padding: 0; }

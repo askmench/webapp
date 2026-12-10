@@ -566,6 +566,9 @@ WANT.push(
     bio: 'The property management systems PMS Importer lists, in order. Guesty is the first it can connect.', under: [['PMSImporter', 1]], holds: ['Guesty'] },
   { handle: 'PMSConnections', name: 'PMS Connections', cover: 'far fa-plug', by: 'Shervin',
     bio: 'Every connection a member made to a PMS. A connection is a user: what it imports is written as that user, so every data point says where it came from.', under: [['PMSImporter', 2]] },
+  // Shervin, 10 December, 2:07 am: a connection that is in sync wears this user's icon beside its name, in Connections
+  { handle: 'InSync', name: 'In Sync', cover: 'far fa-circle-check', by: 'Shervin',
+    bio: 'A connection that is in sync: what its app holds was read, and is kept in step by itself. Its icon stands beside the connection in Connections.', under: [['PMSImporter', 9]] },
   { handle: 'PMSCredentials', name: 'PMS Credentials', cover: 'far fa-key', by: 'Shervin',
     bio: 'The fields a PMS asks for when it is connected. Each PMS lists the ones it needs, and what a member enters is sealed before it is written.', under: [['PMSImporter', 3]] },
   { handle: 'PMSObjects', name: 'PMS Objects', cover: 'far fa-shapes', by: 'Shervin',
@@ -594,7 +597,8 @@ const DESCRIBE = [['Guesty', 'Property management software and channel manager f
 
 // A name this registry gave and was later asked to change. It is changed only while the user still carries exactly the
 // name written here: once anyone has renamed it on the ledger, the ledger's name stands. [handle, the name given, the new name]
-const RENAME = [['WhoToFollow', 'Suggested Users to Follow', 'Who to Follow']];
+const RENAME = [['WhoToFollow', 'Suggested Users to Follow', 'Who to Follow'],
+  ['PMSConnections', 'PMS Connections', 'Connections']];      // Shervin, 10 December: a connection can be to any app, not only a PMS
 // A list this registry was asked to put in a new order: [the list, its entries as they stood, its entries as asked].
 // It is changed only while the list still holds exactly the entries it held then, in that order: once anyone has
 // reordered it on the ledger, the ledger's order stands. Entries are placed by the number on the links that list them.
