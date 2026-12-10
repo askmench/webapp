@@ -6764,6 +6764,9 @@
     watch(document.body);
     return { watch };
   })();
+  // drawnPage: the page on screen, by its app and what it opens on (its tab or filters aside). Opening another one empties the
+  // page at once, with a mark that it is coming, so a press is answered before the server is (Shervin, 10 December, 3:11 pm)
+  let drawnPage = '';                                       // empty until the first drawing, which leaves what the server sent with the page in place
   let turn = 0, read = '', grown = false;                   // read: what the server answered for the page on screen; grown: its list was lengthened with "Show more"
   async function render() {
     const [name, arg] = route(), mine = ++turn, said = heard = [];
@@ -6776,15 +6779,17 @@
     if (spy) { spy(); spy = null; }
     chrome(name); backdrop(name === 'home');
     document.title = SITE.name;
+    const page = name + '/' + String(arg || '').split(/[?#]/)[0].toLowerCase();
+    if (drawnPage && page !== drawnPage && $('main')) $('main').innerHTML = '<div class="pageload" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>';
     try {
       const html = await (views[name] || views.home)(arg);
       if (heard === said) heard = null;
       if (mine !== turn) return;
-      $('main').innerHTML = html; read = said.join('\n'); grown = false;
+      $('main').innerHTML = html; read = said.join('\n'); grown = false; drawnPage = page;
       if (ready) ready();
       watchMore();
       if (location.hash.length > 1) { const part = document.getElementById(location.hash.slice(1)); if (part) part.scrollIntoView({ block: 'start' }); }   // an address that names a part of the page goes to that part
-    } catch (e) { if (heard === said) heard = null; if (mine === turn) { $('main').innerHTML = head(SITE.name) + empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment60t2', "{}. Try again in a moment.", e.message)); read = ''; } }
+    } catch (e) { if (heard === said) heard = null; if (mine === turn) { drawnPage = page; $('main').innerHTML = head(SITE.name) + empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment60t2', "{}. Try again in a moment.", e.message)); read = ''; } }
   }
 
   /* ---------- staying current ----------

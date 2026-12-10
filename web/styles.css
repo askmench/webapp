@@ -2944,3 +2944,15 @@ body.folded #nav a { width: fit-content; }
 .pmsholds { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .cnx .pmsth span:nth-child(3) { white-space: nowrap; justify-items: end; place-items: center end; font-size: 13px; }
 .cnx .pmsth span:nth-child(2) { font-size: 13px; }
+
+/* An app being opened (Shervin, 10 December, 3:11 pm): the page empties at once, and after a moment a ring turns where it will be */
+.pageload { display: grid; place-items: center; min-height: 60vh; }
+.pagespin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--ink); opacity: 0; animation: pagespin .8s linear infinite, pageshow .2s ease-out .15s forwards; }
+@keyframes pagespin { to { transform: rotate(360deg); } }
+@keyframes pageshow { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pagespin { animation: pageshow .2s ease-out .15s forwards; border-top-color: var(--muted); } }
+body.lit .pagespin { border-color: rgba(255, 255, 255, .3); border-top-color: #fff; }
+/* On a site with a picture behind it, the menu's numbers are white like its words, with the same light shadow: not the
+   rail's heavy glow, which sat around them like a dark patch (Shervin, 10 December, 3:10 pm). Folded, on an icon's corner, a white chip */
+body.lit #nav .mnum { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
+body.lit.folded #nav .mnum, body.lit #tabbar .mnum.new { background: #fff; color: #000; text-shadow: none; }

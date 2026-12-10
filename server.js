@@ -3932,6 +3932,18 @@ async function start() {
       const made = await leftmenu.adopt(pool, { domain: HOME.id, creator: HOME.id, sites: at, app: leftmenu.ADOPT.app, follow: social.TYPE.follow, log: line => console.log('[menu] ' + line) });
       if (changed.length || made) { beat.at = 0; menuMemo.clear(); }
     })().catch(e => console.error('[menu] Who to Follow was not given to its sites: ' + e.message));
+    // A site's own menu (leftmenu.js SITE_MENUS; Shervin, 10 December, 3:10 pm): what a site follows is added to its menu, what it blocks is left out, each written once, as him
+    await (async () => {
+      let made = 0;
+      for (const m of leftmenu.SITE_MENUS) {
+        const s = await siteFor({ headers: { host: m.host } });
+        if (!s || !s.id || Number(s.id) === HOME.id) { console.log('[menu] ' + m.host + ' is not a site of its own here: its menu is left as it is'); continue; }
+        const sites = [{ id: Number(s.id), host: m.host }];
+        for (const app of m.follow || []) made += await leftmenu.adopt(pool, { domain: HOME.id, creator: HOME.id, sites, app, follow: social.TYPE.follow, log: line => console.log('[menu] ' + line) });
+        for (const app of m.block || []) made += await leftmenu.adopt(pool, { domain: HOME.id, creator: HOME.id, sites, app, follow: social.TYPE.block, log: line => console.log('[menu] ' + line.replace(' follows @', ' blocks @').replace(': it is offered there', ': it is left out of its menu')) });
+      }
+      if (made) { beat.at = 0; menuMemo.clear(); }
+    })().catch(e => console.error('[menu] a site\'s own menu was not written: ' + e.message));
     await registry.retire(pool, { domain: HOME.id, creator: HOME.id, gone: [...registry.RETIRE, ...require('./health').RETIRE], log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a removal was not written: ' + e.message));
     await registry.rename(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a rename was not written: ' + e.message));
     await registry.describe(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a description was not written: ' + e.message));
