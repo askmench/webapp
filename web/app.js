@@ -6669,9 +6669,13 @@
       // an entry of everyone's menu is offered to whoever can open it: a visitor is not offered one the ledger keeps for members. An entry had by
       // following is in the menu of whoever follows it (a site's follows are already held to who may open the app, above)
       const shown = e => opens(e) && !hide.has(e.born) && (e.says.follow ? follows.has(e.born) : (!!ME || !e.members));
-      menu = listed.filter(e => plain(e) && shown(e)).map(entry);
+      // An app the site follows is in its menu whether or not the ledger's list names it (Shervin, 10 December, 3:59 pm:
+      // Talk To Genie's own menu is made by links from its user to the apps): after the list's entries, before the profile
+      const extra = sites.filter(a => !hide.has(a.born) && !listed.some(e => e.born === a.born)).map(a => entry({ ...a, key: '', says: {} }));
+      menu = [...listed.filter(e => plain(e) && shown(e)).map(entry), ...extra];
       // the member's own profile stands where the ledger places it among the entries
-      all = listed.flatMap(e => e.says.profile ? (mine ? [mine] : []) : plain(e) && shown(e) ? [entry(e)] : []);
+      all = listed.flatMap(e => e.says.profile ? [...extra, ...(mine ? [mine] : [])] : plain(e) && shown(e) ? [entry(e)] : []);
+      if (!listed.some(e => e.says.profile)) all.push(...extra);
     } else {
       const seen = new Set(), added = [...sites, ...((ME && ME.menu && ME.menu.add) || [])].filter(a => !hide.has(a.born) && !NAV.some(e => bornOf(e) === a.born) && !seen.has(a.born) && seen.add(a.born)).map(a => [a.href, '', 'grid', a.name, coverIcon(a.cover, 'grid'), a.born]);
       menu = [...NAV.filter(e => !hide.has(bornOf(e))), ...added];
