@@ -2961,3 +2961,22 @@ body.lit .pagespin { border-color: rgba(255, 255, 255, .3); border-top-color: #f
 body.lit #nav .mnum { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
 body.lit.folded #nav .mnum, body.lit #tabbar .mnum.new { background: #fff; color: #000; text-shadow: none; }
 .pageload.small { min-height: 30vh; }      /* under a box that is already there: what a search finds, on its way */
+
+/* ---------- AI Usage: the harness (Shervin, 10 December) ----------
+   Where a member's budgets stand, each a line with what was spent of what is allowed and a bar that fills; under them
+   what they chose for @Auto, a fallback and a spent budget. Every name is the ledger's. */
+.uhar { margin: 0 0 8px; }
+.uhar .sec { align-items: center; padding-top: 8px; }
+.uhar .sec > span { display: inline-flex; align-items: center; gap: 8px; }
+.ubud { display: grid; grid-template-columns: minmax(0, 1fr) auto 160px; align-items: center; gap: 12px; padding: 6px 16px; }
+.ubud .ubn { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.ubud .ubn b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ubud .ubv { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ubar { display: block; height: 8px; border-radius: 999px; background: var(--hover); overflow: hidden; }
+.ubar i { display: block; height: 100%; border-radius: 999px; background: var(--ink); }
+.ubar.near i { background: var(--yellow); }
+.ubar.over i { background: var(--red, #c62828); }
+.uopts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 4px 0 0; padding: 4px 16px 0; font-size: 14px; color: var(--muted); }
+.uopts .ubo b { color: var(--ink); font-weight: 500; display: inline-flex; align-items: center; gap: 5px; }
+.uhar .hint { padding: 6px 16px 0; margin: 0; }
+@media (max-width: 640px) { .ubud { grid-template-columns: minmax(0, 1fr) auto; } .ubud .ubar, .ubud small { grid-column: 1 / -1; } }

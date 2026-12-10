@@ -1,0 +1,76 @@
+// @Auto's rules (route.js): which model answers a post is chosen by fixed tests, with no AI and no tokens
+'use strict';
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const route = require('./route');
+let passed = 0;
+const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
+// a member with three apps connected: prices in dollars a million tokens, scores as All Models adds them up
+const C = (id, app, input, output, score, more = {}) => ({ id, app, name: id, price: input === null ? null : { input, output }, score, video: false, draws: false, films: false, web: false, ...more });
+const KEYS = [C('fable', 'claude', 8, 40, 100, { web: true }), C('opus', 'claude', 4, 20, 96, { web: true }), C('sonnet', 'claude', 2, 10, 88, { web: true }), C('haiku', 'claude', 0.1, 0.5, 62, { web: true }),
+  C('astra', 'gpt', 8, 40, 99, { draws: true }), C('sol', 'gpt', 2, 10, 90, { draws: true }), C('luna', 'gpt', 0.05, 0.25, 55, { draws: true }),
+  C('carbon', 'gemini', 4, 20, 97, { video: true, draws: true, films: true }), C('flash', 'gemini', 0.75, 3.75, 80, { video: true, draws: true, films: true })];
+const est = w => route.estimate(w, 800, 0);
+test('a post is light, standard or heavy by fixed tests', () => {
+  assert.strictEqual(route.weigh({ text: 'What is the capital of Canada?' }).weight, 'light');
+  assert.strictEqual(route.weigh({ text: 'Translate this into French:\n' + 'word '.repeat(200) }).weight, 'light');
+  assert.strictEqual(route.weigh({ text: 'x'.repeat(900) }).weight, 'standard');
+  assert.strictEqual(route.weigh({ text: 'Tell me about Vancouver', files: 1 }).weight, 'standard');
+  assert.strictEqual(route.weigh({ text: 'Tell me about Vancouver', thread: 2 }).weight, 'standard');
+  assert.deepStrictEqual(route.weigh({ text: 'Compare these two leases and analyze the risk' }), { weight: 'heavy', why: 'thought' });
+  assert.deepStrictEqual(route.weigh({ text: 'Restart it', acts: true }), { weight: 'heavy', why: 'acts' });
+  assert.deepStrictEqual(route.weigh({ text: 'Go', tree: 8 }), { weight: 'heavy', why: 'tree' });
+  assert.deepStrictEqual(route.weigh({ text: 'Why does this fail?\n```\nconst a = 1;\n```' }), { weight: 'heavy', why: 'code' });
+  assert.strictEqual(route.weigh({ text: 'A plan for dinner' }).weight, 'light', 'one common word does not make a short post heavy');
+});
+test('Balanced takes the lowest cost model within a share of the best score', () => {
+  const light = route.choose(KEYS, { policy: 'balanced', weight: 'light', est: est('light') });
+  assert.strictEqual(light.pick.id, 'haiku');               // 62 is within 60% of 100; luna (55) is not
+  assert.strictEqual(light.share, 0.6);
+  const std = route.choose(KEYS, { policy: 'balanced', weight: 'standard', est: est('standard') });
+  assert.ok(['sonnet', 'sol'].includes(std.pick.id) && std.pick.rate >= 85, std.pick.id);      // the cheapest of those at 85 or more
+  assert.strictEqual(std.pick.id, 'sol', 'of two at one price the better scored is taken');
+  const heavy = route.choose(KEYS, { policy: 'balanced', weight: 'heavy', est: est('heavy') });
+  assert.strictEqual(heavy.pick.id, 'carbon');              // 97 or more: fable, astra, carbon; carbon costs half
+  assert.strictEqual(heavy.within, 3);
+});
+test('Lowest Cost leaves the score out, Best Quality takes the best', () => {
+  assert.strictEqual(route.choose(KEYS, { policy: 'lowest', weight: 'heavy', est: est('heavy') }).pick.id, 'luna');
+  assert.strictEqual(route.choose(KEYS, { policy: 'best', weight: 'light', est: est('light') }).pick.id, 'fable');
+});
+test('what only some services do narrows the choice, where one of them can', () => {
+  assert.strictEqual(route.choose(KEYS, { policy: 'lowest', weight: 'standard', need: { video: true }, est: est('standard') }).pick.id, 'flash');
+  assert.strictEqual(route.choose(KEYS, { policy: 'lowest', weight: 'standard', need: { web: true }, est: est('standard') }).pick.id, 'haiku');
+  const none = route.choose(KEYS.filter(c => c.app === 'claude'), { policy: 'lowest', weight: 'standard', need: { video: true }, est: est('standard') });
+  assert.strictEqual(none.pick.id, 'haiku', 'with no service that watches video the post is still answered');
+  assert.deepStrictEqual(none.kept, []);
+});
+test('a model with no price is not chosen while a priced one can answer; with none priced the best listed is', () => {
+  const mixed = [C('free', 'gpt', null, null, 100), C('sonnet', 'claude', 2, 10, 88)];
+  assert.strictEqual(route.choose(mixed, { policy: 'best', est: est('standard') }).pick.id, 'sonnet');
+  const bare = route.choose([C('a', 'x', null, null, null), C('b', 'x', null, null, 70)], { policy: 'balanced', est: est('standard') });
+  assert.strictEqual(bare.pick.id, 'b'); assert.strictEqual(bare.cost, null); assert.strictEqual(bare.priced, false);
+});
+test('a model with no score is taken as the scored one nearest its price; nothing scored, the dearer is taken as better', () => {
+  const s = route.scored([C('new', 'claude', 4, 20, null), C('opus', 'claude', 4, 20, 96), C('haiku', 'claude', 0.1, 0.5, 62)]);
+  assert.strictEqual(s[0].rate, 96); assert.strictEqual(s[0].guessed, true);
+  const none = route.scored([C('big', 'x', 8, 40, null), C('small', 'x', 0.1, 0.5, null)]);
+  assert.ok(none[0].rate === 100 && none[1].rate < 20, JSON.stringify(none.map(x => x.rate)));
+});
+test('needs are read from the words; the web only for an administrator', () => {
+  assert.deepStrictEqual(route.needs('Draw a logo for my cafe'), { video: false, draws: true, films: false, web: false });
+  assert.strictEqual(route.needs('Make me a video of a sunrise').films, true);
+  assert.strictEqual(route.needs('What is the latest news on rates?', { admin: true }).web, true);
+  assert.strictEqual(route.needs('What is the latest news on rates?', { admin: false }).web, false);
+  assert.strictEqual(route.needs('Hello', { videos: 1 }).video, true);
+});
+test('the cost of an answer is its tokens at the model\'s prices', () => {
+  const e = route.estimate('standard', 4000, 2);
+  assert.deepStrictEqual(e, { input: 1100 + 1000 + 2000, output: 900 });
+  assert.strictEqual(route.costOf({ input: 2, output: 10 }, e), (4100 * 2 + 900 * 10) / 1e6);
+  assert.strictEqual(route.costOf(null, e), null);
+});
+test('choosing asks no AI: route.js reaches no service and no ledger', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'route.js'), 'utf8');
+  assert.ok(!/require\(|fetch\(|\.ask\(|mench\./.test(src.replace(/^\/\/.*$/gm, '')), 'route.js reaches outside itself');
+});
+console.log('route: ' + passed + ' tests passed');

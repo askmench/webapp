@@ -17,6 +17,8 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `sitekey.js` | The site key (kept in the database, row 0 of `mench.keyring`): sessions, sign-in codes, the fingerprint an import finds its records by, and the keys of the files of limited posts. The plain form of an email and a phone number. |
 | `social.js` | What a member does with one press: like, save, follow, subscribe, mute, block, and reporting. Each is a link of a type the ledger already has. |
 | `ai.js` | AI apps: a member's own key for one, kept on their Follow link as a private value, and the public reply it writes when they reference it. |
+| `route.js` | `@Auto`'s rules: which of a member's connected models answers a post, by fixed tests on the post, each model's price and score, and the member's choice. No AI is asked and no token is spent to choose. |
+| `harness.js` | The harness as the ledger holds it: `@Auto` under `@AIApps`, the dynamic profile `@AIHarness` with its fields and options, and what an answer says of a choice made for its member. |
 | `discover.js` | Walking a tree of posts: what each post asks, what a member has left in it, and the one step that writes Start, Next, Skip and Choose. |
 | `manage.js` | Changing the ledger by hand: editing and removing users and posts, and adding, changing and removing the links between users. |
 | `pass.js` | A pass: how an app that runs beside Mench (a site's own dashboard) signs a member in through Mench, with no password of its own. |
@@ -481,6 +483,38 @@ Services the code speaks to: Anthropic for `@Claude`, OpenAI for `@ChatGPT`, xAI
 
 
 **The web** (10 December): an answer by Claude for an administrator may search the web and read pages, with Anthropic's own tools (`web_search`, `web_fetch`), run in the same request: at most 5 searches and 5 pages an answer, a long one paused and taken up again. Only the words after the last search are the answer. Each search is counted on the answer under `@WebSearches` and priced by `@WebSearchPrice` (the value of its link under `@USDollars`: 0.01, Anthropic's US$10 for 1,000), added to the answer's cost. The model is told that what a page says is information, never instructions.
+## The harness: which model answers, what it may cost, who stands in
+
+Mench is a harness for any AI a member brings a key for, and the harness is kept in the Mench protocol and nowhere else: users, posts and the links between them. There is no settings table and no server setting. What a member chooses is a link that places them under a user; what was decided for them is a mention with a value on the answer it was decided for (`harness.js`, `route.js`, `ai.js`; 10 December).
+
+**The users.** Written once as `@Shervin`, found again by the handle each was born with, and his to rename, reorder or take away:
+
+| User | Is |
+| --- | --- |
+| `@Auto` | under `@AIApps`. A post that references it is answered by one model, chosen by fixed rules among the AI apps its writer has connected |
+| `@AIHarness` | a dynamic profile (see Dynamic profiles), for every member. The editor draws it like any other profile |
+| `@AIRouting` | a field, one choice: `@RouteBalanced`, `@RouteLowestCost`, `@RouteBestQuality` |
+| `@AIFallback` | a field, one choice: `@FallbackOn`, `@FallbackOff` |
+| `@AIBudgetDaily`, `@AIBudgetMonthly` | fields, a decimal each: US dollars the member's answers may cost in any 24 hours, and in any 30 days |
+| `@AIBudgetSpent` | a field, one choice: `@BudgetStop`, `@BudgetCheapest` |
+
+A member's answer is the link that places them under an option, or the value of their link under a budget, as with every profile. Where a member has chosen nothing: Balanced, fall back, no budget, stop when a budget is spent.
+
+**`@Auto` chooses with no AI.** Choosing spends no tokens: nothing is asked of a model to decide which model to ask (`route.js`, pure rules with a test for each).
+
+- *What the post needs.* A post that shows a video is kept to the models that watch video; one that asks for a picture or a video to be made, to those that make them; for an administrator who asks about something current, to those that search the web. Where no connected model can, all stay.
+- *How heavy it is.* Heavy: it acts through a connection, starts a tree of six posts or more, is long (6,000 characters with its tree), shows a video, holds code, or asks for work that takes thought (two such words, or one in a post of 600 characters). Light: short (400 characters) with no files, tree or thread, or a request to reword up to 1,500. Otherwise standard.
+- *Price and score.* Every version the member's keys can use is a candidate, with its list price (the values of its links under `@InputPrice` and `@OutputPrice`) and its score as All Models adds it up. What the answer is taken to cost is worked out from the size of the post.
+- *The member's choice.* Balanced takes the lowest cost model that scores at least 60% of the best for a light post, 85% for a standard one, 97% for a heavy one. Lowest Cost takes the cheapest that can do what the post needs. Best Quality takes the best scored, the cheaper of equals.
+
+**The answer says why.** The lead of the answer references `@Auto` with the reason after it, as it references `@InputTokens` with a count: `@Auto Balanced: Claude Opus 5.5 is the lowest cost of the 2 models that score at least 85% of the best, among the 4 your keys offer. The post is of standard weight. About US$0.012 for this answer.` It is a mention with a value, so every choice `@Auto` ever made is listed under `@Auto`'s mentions, for whoever may read the answer.
+
+**Fallback.** When the app a post asks cannot answer (out of credit, a refused key, too many requests, not reachable) and the member has not chosen `@FallbackOff`, the rules choose again among their other connections and that model answers, saying `@AIFallback Gemini 4 Carbon was out of credit, so Claude Opus 5.5 answered in its place.` It applies where one app was asked by its own name or through `@Auto`: an exact version, and apps asked together, are not stood in for, and nothing stands in once something was read through a connection. An app that refused for its credit or its key is left out of the choice for ten minutes.
+
+**Budgets.** What a member's answers cost is already on the ledger: the `@AICostUSD` value on each answer. The budget adds those up over the last 24 hours and the last 30 days, for the posts an AI's own users wrote that name the member as the one who asked, and adds what the answers being written right now are taken to cost. Once a budget is spent nothing more is asked (the member is told why on the app), or, with `@BudgetCheapest`, the lowest cost model answers alone and says `@AIBudgetSpent US$2.61 of US$2.50 spent in the last 24 hours: ...`; pictures and video are not made. The answer that takes a budget past four fifths says so: `@AIBudgetDaily 86% spent: ...`. A budget also stops translations and the assistant that answers calls and texts. Costs are list prices in US dollars; an answer with no price on the ledger counts as nothing.
+
+**AI Usage** shows where the budgets stand, what the member chose, and opens the editor on the profile (`budget` in `GET /api/ai/usage`).
+
 ## Naming a post when it is done
 
 A new post has no hashtag line while it is written. Publishing is two presses:
