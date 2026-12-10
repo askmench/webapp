@@ -1031,7 +1031,11 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
         const kept = { site: site.id, how, kinds: run.kinds.map(k => ({ born: k.born, handle: k.handle, name: k.name, cover: k.cover, about: k.about, total: k.total, exact: k.exact })), tries, started: run.started, had: await wroteSoFar(conn.id) };
         if (!quiet) await engine.mark(site.id, me.id, conn.id, { ...kept, done });
         const all = await pmss(at), client = await clientOf(site, me, at, conn), spent = client.spent(), account = await conn.pms.adapter.account(client), acct = await openOf(q, conn, at.pmsaccount);
-        const wanted = new Set(run.kinds.map(k => k.born));
+        // What a record holds follows what the connection reads, not which of its kinds this run happens to read. A run of some kinds (the
+        // clock's, or a kind given to read later) has to write a record exactly as a run of all of them does: a choice among the other
+        // kinds (a booking's channel, a listing's tags) is otherwise taken for left out by its member, and every record that has one is
+        // written again each time the two kinds of run alternate (9 December: 110,000 chains in two turns of the clock, for nothing).
+        const wanted = new Set([...run.kinds.map(k => k.born), ...(await lastKinds(at, conn).then(l => l.kinds.map(k => k.born)).catch(() => []))]);
         { const hs = holdersOf(conn), who = await usersSaid(hs); run.holders = hs.map(h => ({ ...(who.get(h) || { handle: '', name: '', cover: '' }), as: 'connection' })); }
         c = await engine.open({ site, me, conn, company: conn.company, pmsId: conn.pms.id, account: acct ? acct.text.split('\n')[0] : account.id, others: (await connectionsOf(me, at, all)).map(x => x.id), kin: await kinOf(me, at, conn), state: run, wanted,
           adopt: conn.pms.adapter.adopts ? await sourcesOf(at, all, conn) : null });      // a pricing tool writes on the listings its company's PMS connections brought in, and makes none
