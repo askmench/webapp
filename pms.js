@@ -277,7 +277,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       groups: (await groups(at)).map(g => ({ handle: g.handle, born: g.born, name: g.name || g.handle, cover: g.cover || '', about: g.about || '', apps: all.filter(p => p.group === g.handle).map(p => p.handle) })),
       pmss: all.map(p => ({ handle: p.handle, name: p.name, cover: p.cover, about: p.about, group: p.group, connectable: p.asks.length > 0, reads: !!p.adapter, where: p.where,
         // an app the member signs in to at its maker (a mailbox at Google): the address its maker sends them back to, which its application has to list; and how far back it may be asked to go, in days
-        ...(p.adapter && p.adapter.signin ? { signs: true, returns: '/api/pms/oauth', back: p.adapter.back || undefined } : {}),
+        ...(p.adapter && p.adapter.signin ? { signs: true, returns: returnTo(), back: p.adapter.back || undefined } : {}),
         // a messaging app: how far back its texts and calls may be asked for, and that its numbers can be answered on Mench (messaging.js)
         ...(p.adapter && !p.adapter.signin && p.adapter.back ? { back: p.adapter.back } : {}), ...(p.adapter && p.adapter.lines ? { lines: p.adapter.lines } : {}),
         // what can be chosen before a preview: every kind its adapter reads but the account itself, which is always brought in
@@ -443,7 +443,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // in, and comes back with a code that is exchanged for a token to read with and one to renew it with. Nothing of the
   // account's own password is ever seen. A mailbox also asks how far back to go: a day, a week or a month.
   const BACK = () => Sx('SaySayHowFarBackToGo1Day1WeekOr1Month12dc', "Say how far back to go: 1 day, 1 week or 1 month");
-  const returnTo = origin => String(origin || hookBase).replace(/\/+$/, '') + '/api/pms/oauth';
+  // One return address for every site (Shervin, 10 December): an app's maker is given this server's own address,
+  // whichever site the member started on, so one application at the maker serves them all. The site they started on is
+  // carried in the signed state, and the server sends them on to it (server.js), where they are signed in.
+  const returnTo = () => String(hookBase).replace(/\/+$/, '') + '/api/pms/oauth';
+  const startedAt = async state => { const st = await stateOf(await ids(), state); return st && /^https?:\/\/[a-z0-9.:-]{1,80}$/.test(String(st.o || '')) ? String(st.o) : ''; };
   // what the member carries to the maker and back: which connection and who, signed, good for a quarter of an hour
   const stateFor = async (at, connId, me, origin) => { const body = Buffer.from(JSON.stringify({ c: N(connId), m: me.id, t: now(), o: String(origin || '') })).toString('base64url'); return body + '.' + sitekey.blind(await keys(), at.pmsconnections, 'oauth:' + body); };
   const stateOf = async (at, state) => { const [body, sig] = String(state || '').split('.'); if (!body || !sig || sig !== String(sitekey.blind(await keys(), at.pmsconnections, 'oauth:' + body))) return null; try { const j = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')); return j && N(j.c) && N(j.m) && now() - N(j.t) < 900000 ? j : null; } catch (e) { return null; } };
@@ -1698,7 +1702,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return out;
   }
 
-  return { Refuse, state, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readable, engine, signin, oauthBack,
+  return { Refuse, state, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readable, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

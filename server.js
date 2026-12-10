@@ -4817,6 +4817,13 @@ http.createServer(async (req, res) => {
         }
       }
       if (name === 'pms' && rest[0] === 'oauth') {                                    // the member is back from signing in at an app's maker (a mailbox at Google): the code is exchanged, and they are sent on to Connectors
+        // the maker sends everyone back to this server's one address; whoever started on another site of this server is sent
+        // on to it once, with what the maker gave, and finishes there, where they are signed in. Only to a site this server serves.
+        const from = arg('via') ? '' : await pms.startedAt(arg('state')).catch(() => ''), here = cameAt(req);
+        if (from && from !== here) {
+          const host = from.replace(/^https?:\/\//, '').split(':')[0].replace(/^www\./, ''), ours = /^(localhost|127\.)/.test(host) || (await loadSites().catch(() => [])).some(x => x.hosts.includes(host));
+          if (ours) { res.writeHead(302, { location: from + '/api/pms/oauth?' + new URLSearchParams({ ...(arg('code') ? { code: arg('code') } : {}), ...(arg('error') ? { error: arg('error') } : {}), state: arg('state'), via: '1' }).toString(), 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }); return res.end(); }
+        }
         const back = await pms.oauthBack(site, me, { code: arg('code'), state: arg('state'), error: arg('error') }).catch(e => { console.error('[pms] ' + quiet(e)); return { ok: false, say: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment"), connection: '' }; });
         res.writeHead(302, { location: (await pathOf('PMSImporter')) + '?signed=' + encodeURIComponent(String(back.connection || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 80)), 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });      // what came of it is said with the list of connections, not in the address
         return res.end();
