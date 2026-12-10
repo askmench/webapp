@@ -18,6 +18,8 @@
 //     admin      with button: a second button, for administrators (New User)
 //     fold       it is the control that folds the menu to its icons
 //     foot       it is listed at the foot of the menu (Who to Follow)
+//     site       only on a site that follows it: a site adopts it by following it on the ledger, and a member's own
+//                follow does not bring it to another site (Shervin, 10 December: Who to Follow on four sites alone)
 //
 // Who is offered an entry is the ledger's to say as well. An entry of everyone's menu is not offered to a visitor when
 // the ledger keeps the app for members (@RequireMemberApps). An entry had by following is in the menu of the member who
@@ -39,7 +41,7 @@ const OWN = [
 // The menu as it stood when it was written in the page: [the user, by the id the ledger has always had for it or by the
 // handle it was born with; what its link says]
 const BASE = [[7256, ''], ['Notifications', ''], [3541686, ''], ['saved', 'no bar'], ['tasks', ''], [6287, '']];      // Search, Notifications, Messages, Saved, Tasks, Apps
-const TAIL = [['MyProfile', 'profile'], [44403, 'button'], [4269, 'button, visitor'], [42819, 'button, admin'], ['FoldMenu', 'fold'], ['WhoToFollow', 'foot']];      // then the member's profile, New Prompt, Log in, New User, the fold, Who to Follow
+const TAIL = [['MyProfile', 'profile'], [44403, 'button'], [4269, 'button, visitor'], [42819, 'button, admin'], ['FoldMenu', 'fold'], ['WhoToFollow', 'foot, site']];      // then the member's profile, New Prompt, Log in, New User, the fold, Who to Follow
 
 // What the ledger is asked to hold, in the shape registry.model() takes. `apps`: the handles (as born) of every other
 // app that is a page of its own: each is an entry a member or a site has by following it. A user the ledger does not
@@ -60,9 +62,9 @@ async function spec(q, apps = []) {
 
 // What a link's value says: { follow, nobar, profile, button, visitor, admin, fold, foot }, each true or false. A word
 // that is none of these is not read.
-const WORDS = new Map(Object.entries({ follow: 'follow', 'no bar': 'nobar', nobar: 'nobar', profile: 'profile', button: 'button', visitor: 'visitor', admin: 'admin', fold: 'fold', foot: 'foot' }));
+const WORDS = new Map(Object.entries({ site: 'site', follow: 'follow', 'no bar': 'nobar', nobar: 'nobar', profile: 'profile', button: 'button', visitor: 'visitor', admin: 'admin', fold: 'fold', foot: 'foot' }));
 function says(value) {
-  const out = { follow: false, nobar: false, profile: false, button: false, visitor: false, admin: false, fold: false, foot: false };
+  const out = { site: false, follow: false, nobar: false, profile: false, button: false, visitor: false, admin: false, fold: false, foot: false };
   for (const part of String(value || '').toLowerCase().split(/[,\n]/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean)) if (WORDS.has(part)) out[WORDS.get(part)] = true;
   return out;
 }
@@ -82,4 +84,33 @@ async function list(q) {
     says: says(r.value), members: !!r.members, gated: !!r.gated }));
 }
 
-module.exports = { LIST, OWN, BASE, TAIL, spec, says, list };
+// Who to Follow is offered on four sites alone (Shervin, 10 December 2026, 1:22 am): its entry says "site", and each of
+// the four adopts it by following it on the ledger, written as him. Any other site leaves it out of its menu. The link that
+// placed it is written anew where it still says only what the code first wrote ("foot"); a value set on the ledger since stands.
+const REVALUE = [[LIST.handle, 'WhoToFollow', 'foot', 'foot, site']];
+const ADOPT = { app: 'WhoToFollow', hosts: ['mench.com', 'atlascamp.org', 'burnersunite.org', 'discotique.org'] };
+// Each site of `sites` ([{ id, host }]) follows the app, once: a site that follows it already, or once did and stopped
+// (its follow voided on the ledger), is left as it is. Written under the ledger's lock, as `by`. The number of follows written.
+async function adopt(pool, { domain, creator, sites, app, follow, by = 'Shervin', log = () => {} }) {
+  const q = async (sql, args) => (await pool.query(sql, args)).rows;
+  const appId = N(await born.idOf(q, app).catch(() => 0)), who = N(await born.idOf(q, by).catch(() => 0)) || creator;
+  if (!appId || !follow) return 0;
+  let made = 0;
+  for (const s of sites) {
+    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(64167)');
+      const had = await run(`SELECT 1 FROM mench.chains c WHERE c.type = $1 AND c.user_in = $2 AND c.user_out = $3 AND c.post_in IS NULL AND c.post_out IS NULL LIMIT 1`, [follow, appId, s.id]);
+      if (!had.length) {
+        const [{ n }] = await run(`SELECT coalesce(max(num), 0) AS n FROM mench.links WHERE user_in = $1 AND type = ANY($2::bigint[]) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [appId, [follow, INCLUDE]]);
+        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6)`, [domain, who, follow, appId, s.id, N(n) + 1]);
+        made++; log(s.host + ' (user ' + s.id + ') follows @' + app + ' now: it is offered there');
+      }
+      await client.query('COMMIT');
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+  return made;
+}
+
+module.exports = { LIST, OWN, BASE, TAIL, REVALUE, ADOPT, spec, says, list, adopt };

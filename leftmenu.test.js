@@ -7,7 +7,7 @@ const menu = require('./leftmenu');
 
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
-const NONE = { follow: false, nobar: false, profile: false, button: false, visitor: false, admin: false, fold: false, foot: false };
+const NONE = { site: false, follow: false, nobar: false, profile: false, button: false, visitor: false, admin: false, fold: false, foot: false };
 
 (async () => {
   await test('what a link says: whose menu an entry is in, and which part of the menu it is', async () => {
@@ -44,7 +44,10 @@ const NONE = { follow: false, nobar: false, profile: false, button: false, visit
     assert.deepStrictEqual(place.slice(0, 6), [['LeftMenu', 7256, 1, null], ['LeftMenu', 'Notifications', 2, null], ['LeftMenu', 3541686, 3, null], ['LeftMenu', 'saved', 4, 'no bar'], ['LeftMenu', 'tasks', 5, null], ['LeftMenu', 6287, 6, null]]);
     // every other app that is a page of its own is an entry to follow; one the menu names already is not placed twice
     assert.deepStrictEqual(place.filter(p => p[3] === 'follow'), [['LeftMenu', 'loops', 20, 'follow'], ['LeftMenu', 'allaiagents', 21, 'follow'], ['LeftMenu', 'feed', 22, 'follow']]);
-    assert.deepStrictEqual(place.slice(-6), [['LeftMenu', 'MyProfile', 90, 'profile'], ['LeftMenu', 44403, 91, 'button'], ['LeftMenu', 4269, 92, 'button, visitor'], ['LeftMenu', 42819, 93, 'button, admin'], ['LeftMenu', 'FoldMenu', 94, 'fold'], ['LeftMenu', 'WhoToFollow', 95, 'foot']]);
+    assert.deepStrictEqual(place.slice(-6), [['LeftMenu', 'MyProfile', 90, 'profile'], ['LeftMenu', 44403, 91, 'button'], ['LeftMenu', 4269, 92, 'button, visitor'], ['LeftMenu', 42819, 93, 'button, admin'], ['LeftMenu', 'FoldMenu', 94, 'fold'], ['LeftMenu', 'WhoToFollow', 95, 'foot, site']]);
+    assert.deepStrictEqual(menu.says('foot, site'), { ...NONE, foot: true, site: true });
+    assert.deepStrictEqual(menu.REVALUE, [['LeftMenu', 'WhoToFollow', 'foot', 'foot, site']]);
+    assert.deepStrictEqual(menu.ADOPT.hosts, ['mench.com', 'atlascamp.org', 'burnersunite.org', 'discotique.org']);
     for (const p of place) assert.ok(p[0] === 'LeftMenu' && p[2] > 0 && (p[3] === null || Object.values(menu.says(p[3])).some(Boolean)), JSON.stringify(p));
     assert.strictEqual(new Set(place.map(p => String(p[1]).toLowerCase())).size, place.length, 'no entry twice');
   });
@@ -64,7 +67,7 @@ const NONE = { follow: false, nobar: false, profile: false, button: false, visit
 
   await test('the page holds no list of the menu but the one it falls back on, and reads the ledger\'s', async () => {
     const app = fs.readFileSync(path.join(__dirname, 'web', 'app.js'), 'utf8');
-    assert.ok(/const listed = LEDGER\.leftMenu \|\| \[\]/.test(app) && /chromeMenu = \{ ledgers, fold: role\('fold'\)\[0\] \|\| null, foot: role\('foot'\)\[0\] \|\| null \}/.test(app));
+    assert.ok(/const listed = LEDGER\.leftMenu \|\| \[\]/.test(app) && /chromeMenu = \{ ledgers, fold: role\('fold'\)\[0\] \|\| null, foot: footOf && \(!footOf\.says\.site \|\| adopted\.has\(footOf\.born\)\) \? footOf : null \}/.test(app));
     assert.strictEqual((app.match(/const NAV = \[/g) || []).length, 1);
     const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
     assert.ok(/leftMenu: \(await leftmenu\.list\(q\)/.test(server), 'the server sends the list with the ledger\'s words');

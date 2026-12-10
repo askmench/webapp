@@ -3807,6 +3807,14 @@ async function start() {
       const now = await leftmenu.list(q);
       console.log('[menu] @LeftMenu holds ' + now.length + ' entries: ' + now.map(e => '@' + e.handle + (Object.keys(e.says).filter(k => e.says[k]).length ? ' (' + Object.keys(e.says).filter(k => e.says[k]).join(', ') + ')' : '')).join(', ').slice(0, 1500));
     })().catch(e => console.error('[menu] the left menu was not written: ' + e.message));
+    // Who to Follow on four sites alone (Shervin, 10 December, 1:22 am): its entry is offered only on a site that follows it, and these four do, as him
+    await (async () => {
+      const changed = await registry.revalue(pool, { domain: HOME.id, creator: HOME.id, said: leftmenu.REVALUE, log: line => console.log('[menu] ' + line) });
+      const at = [];
+      for (const host of leftmenu.ADOPT.hosts) { const s = await siteFor({ headers: { host } }); if (s && s.id && (host === 'mench.com' || Number(s.id) !== HOME.id) && !at.some(x => x.id === Number(s.id))) at.push({ id: Number(s.id), host }); else console.log('[menu] ' + host + ' is no site of this ledger: it does not adopt @' + leftmenu.ADOPT.app); }
+      const made = await leftmenu.adopt(pool, { domain: HOME.id, creator: HOME.id, sites: at, app: leftmenu.ADOPT.app, follow: social.TYPE.follow, log: line => console.log('[menu] ' + line) });
+      if (changed.length || made) { beat.at = 0; menuMemo.clear(); }
+    })().catch(e => console.error('[menu] Who to Follow was not given to its sites: ' + e.message));
     await registry.retire(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a removal was not written: ' + e.message));
     await registry.rename(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a rename was not written: ' + e.message));
     await registry.describe(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a description was not written: ' + e.message));

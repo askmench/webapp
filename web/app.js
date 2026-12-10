@@ -6528,7 +6528,9 @@
       all = ME ? [...menu, mine] : menu.filter(x => x[0] !== 'saved' && x[0] !== 'messages' && x[0] !== 'tasks' && x[0] !== 'notifications');
     }
     const button = k => role('button').find(e => (k === 'member' ? !e.says.visitor && !e.says.admin : e.says[k])) || null;      // the big button under the menu: a member's, a visitor's, an administrator's second one
-    chromeMenu = { ledgers, fold: role('fold')[0] || null, foot: role('foot')[0] || null };
+    // the list at the foot: an entry that says "site" is offered only on a site that follows it (Who to Follow, on the four sites that adopted it)
+    const adopted = new Set(((SITE.menu && SITE.menu.add) || []).map(a => a.born)), footOf = role('foot')[0] || null;
+    chromeMenu = { ledgers, fold: role('fold')[0] || null, foot: footOf && (!footOf.says.site || adopted.has(footOf.born)) ? footOf : null };
     document.body.classList.toggle('at-home', name === 'home');
     // Every page keeps the site's one width, so nothing moves left or right from page to page (Shervin, 8 December). Only a
     // sheet takes the whole screen, over everything, with its back arrow to return; Focus is a window over the page.
@@ -6541,7 +6543,7 @@
     const sign = button('visitor'), bar = ledgers ? (ME ? [...menu.filter(x => !x[6].says.nobar).slice(0, 6), mine] : [...all, ...(sign ? [[sign.href, '', 'user', sign.name, coverIcon(sign.cover, 'user'), sign.key || sign.born, sign]] : [])])
       : (ME ? [...menu.filter(x => x[0] !== 'saved').slice(0, 6), mine] : [...all, ['login', 'login', 'user']]);
     $('tabbar').innerHTML = bar.map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + '>' + drawn(e) + '</a>').join('');
-    if (!sug.all) sugLoad(); else sugDraw();
+    if (!sug.all && (chromeMenu.foot || !ledgers)) sugLoad(); else sugDraw();      // a site that does not offer the list does not ask for it
     bell();
     chromeAt = name; document.body.classList.toggle('folded', folded(name)); tools(); lookOwn(); designOwn();
     // the one big button: write when signed in, sign in when not. On a ledger that lists the menu, it is the entry the list marks as the button
