@@ -453,7 +453,9 @@ async function loopRun(loop, minute, byHand) {
 async function newModelsRun(site, me, loop) {
   const found = await ai.discover(site, me), added = found.flatMap(r => r.added.map(a => ({ ...a, app: r.app, appName: r.name, who: r.who })));
   const asked = found.filter(r => !r.note || r.offered).map(r => '@' + r.app), missed = found.filter(r => r.note && !r.offered);
+  const failed = found.flatMap(r => r.failed.map(m => m + ' (@' + r.app + ')')), gone = found.flatMap(r => r.gone.map(g => '@' + g.handle + ' (' + g.model + ')'));
   const said = (added.length ? 'added ' + added.map(a => '@' + a.handle + ' (' + a.model + ')').join(', ') : 'no new model') + (asked.length ? ' at ' + asked.join(' ') : '')
+    + (failed.length ? '; offered but did not answer in writing, so not added: ' + failed.join(', ') : '') + (gone.length ? '; taken off its list, as it does not write: ' + gone.join(', ') : '')
     + (missed.length ? '; not asked: ' + missed.map(r => '@' + r.app + ' (' + r.note + ')').join(', ') : '');
   if (added.length) await newModelsEmail(site, me, loop, found, added).catch(e => console.error('[models] the report for member ' + me.id + ' was not emailed: ' + quiet(e)));
   return { said: said.slice(0, 1500), added };
@@ -463,10 +465,13 @@ async function newModelsEmail(site, me, loop, found, added) {
   if (!address) return console.log('[models] member ' + me.id + ' keeps no email address: no report');
   const origin = 'https://' + (/\./.test(String(site.host || '')) ? site.host : 'mench.com'), one = added.length === 1, kinds = { chat: '', image: ' (makes pictures)', video: ' (makes video)' };
   const lines = [one ? 'One new AI model was added to ' + site.name + ' today.' : added.length + ' new AI models were added to ' + site.name + ' today.',
-    'The loop that checks every day asked each AI company you connected, with your own key, which models it offers, and found ' + (one ? 'this one' : 'these') + ' that ' + site.name + ' did not list yet. ' + (one ? 'It is' : 'Each is') + ' a user of ' + (one ? 'its' : 'their') + ' own now, ready to reference in a post.', ''];
+    'The loop that checks every day asked each AI company you connected, with your own key, which models it offers, and found ' + (one ? 'this one' : 'these') + ' that ' + site.name + ' did not list yet. '
+      + (added.some(a => a.kind === 'chat') ? 'A model that answers posts was first asked one short question with your key, to be sure it writes. ' : '') + (one ? 'It is' : 'Each is') + ' a user of ' + (one ? 'its' : 'their') + ' own now, ready to reference in a post.', ''];
   for (const r of found.filter(x => x.added.length)) {
     lines.push(r.name + (r.who ? ' (' + r.who + ')' : ''));
-    for (const a of r.added) lines.push('- ' + a.name + kinds[a.kind] + ': ' + a.model + ', @' + a.handle + ' ' + origin + '/@' + a.handle + (a.first ? '. It is first on the list, so @' + r.app + ' answers with it now' : a.kind === 'chat' ? '. Number ' + a.place + ' on the list of versions' : ''));
+    for (const a of r.added) lines.push('- ' + a.name + kinds[a.kind] + ': ' + a.model + ', @' + a.handle + ' ' + origin + '/@' + a.handle + (a.first ? '. It is first on the list, so @' + r.app + ' answers with it now'
+      : a.kind === 'chat' ? '. Number ' + a.place + ' on the list of versions: @' + r.app + ' still answers with ' + (a.lead ? a.lead.name : 'the first') + ', and a post that references @' + a.handle + ' is answered by it' : ''));
+    if (r.failed.length) lines.push('- Offered but not added, since it did not answer in writing: ' + r.failed.join(', '));
     lines.push('');
   }
   lines.push('None of them has a price on the ledger yet: what they write is costed once one is set under @InputPrice and @OutputPrice (or @ImagePrice and @VideoPrice).');
@@ -493,6 +498,13 @@ async function newModelsLoop() {
   console.log('[models] the loop #' + done.hashtag + ' was written as @' + handles.get(Number(sh)) + ': every day at 06:30 UTC');
   const loop = (await loopLinks(Number(sh))).find(l => l.post === Number(done.id));
   if (loop) { const r = await loopRun(loop, Math.floor(Date.now() / 60000), false); console.log('[models] its first run: ' + (r ? r.value : 'not run')); }
+}
+// Once, as Shervin (see ai.js, repairFirstRun): the lists the first run of New Models put a smaller or a non-writing model first on
+async function newModelsRepair() {
+  const sh = await born.idOf(q, 'Shervin').catch(() => 0); if (!sh) return;
+  const [u] = await q(`SELECT id, handle FROM mench.users WHERE id = $1`, [sh]); if (!u) return;
+  const site = await siteFor({ headers: { host: 'mench.com' } });
+  await ai.repairFirstRun(site, { id: Number(u.id), handle: u.handle, admin: ADMINS.has(Number(u.id)) });
 }
 // every loop whose time is this minute, once a minute (a minute the server was down for is not made up, as with cron)
 async function loopsDue() {
@@ -3748,7 +3760,7 @@ async function start() {
     social.TYPE.reaction = (await born.idOf(q, 'MessageReaction').catch(() => 0)) || 0;
     pms.resume().catch(e => console.error('[pms] imports were not taken up again: ' + e.message));      // an import a restart cut short goes on; not awaited: the site opens meanwhile
     setInterval(() => { loopsDue().catch(e => console.error('[loops] ' + quiet(e))); }, 20000).unref();          // loops run when their minute comes
-    newModelsLoop().catch(e => console.error('[models] the loop that adds new AI models was not written: ' + quiet(e)));      // once, as Shervin, and run at once (9 December)
+    newModelsRepair().then(() => newModelsLoop()).catch(e => console.error('[models] the loop that adds new AI models was not written or set right: ' + quiet(e)));      // once, as Shervin, and run at once (9 December)
     pms.watch();                                                                                    // and the connections a member set to update by themselves are looked at every few minutes
     if (process.env.IMPORT_MEMBERS) await importMembers().catch(e => console.error('[import] ' + e.message));
     trimImportedNames().catch(e => console.error('[monday] ' + quiet(e)));

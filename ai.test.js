@@ -86,5 +86,27 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     assert.strictEqual(nm.nameOf({ id: 'claude-opus-5-6-20261208', name: 'Claude Opus 5.6' }), 'Claude Opus 5.6');
   });
 
+  const order = (rows, made) => nm.arrange(rows.map(model => ({ model })), made.map(model => ({ model }))).map(x => x.model);
+  await test('a new model takes the first place only as the next version of the same model, and never a small one', async () => {
+    assert.deepStrictEqual(order(['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra'], ['gpt-6.3-luna', 'gpt-6.3-astra']), ['gpt-6.3-astra', 'gpt-6.3-luna', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra']);
+    assert.deepStrictEqual(order(['claude-fable-5-2', 'claude-opus-5-5', 'claude-haiku-5-5'], ['claude-opus-5-6-20261208']), ['claude-fable-5-2', 'claude-opus-5-6-20261208', 'claude-opus-5-5', 'claude-haiku-5-5']);
+    assert.deepStrictEqual(order(['grok-4.7', 'grok-4.6'], ['grok-4.8-mini', 'grok-4.8']), ['grok-4.8', 'grok-4.8-mini', 'grok-4.7', 'grok-4.6']);
+  });
+  await test('the first run put Gemini 4 Neon above Carbon and Muse Ember above Wonder: placed now, both stay below the first', async () => {
+    assert.deepStrictEqual(order(['gemini-4-carbon', 'gemini-4-hydrogen', 'gemini-4-argon', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-pro-preview', 'gemini-3.1-flash-lite'], ['gemini-3.5-flash', 'gemini-4-neon', 'gemini-3.7-flash']),
+      ['gemini-4-carbon', 'gemini-4-neon', 'gemini-4-hydrogen', 'gemini-4-argon', 'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.1-pro-preview', 'gemini-3.1-flash-lite']);
+    assert.deepStrictEqual(order(['muse-wonder-1.0', 'muse-spark-1.3', 'muse-spark-1.2', 'muse-spark-1.1'], ['muse-ember-1.0', 'muse-ember-1.1']), ['muse-wonder-1.0', 'muse-spark-1.3', 'muse-spark-1.2', 'muse-spark-1.1', 'muse-ember-1.1', 'muse-ember-1.0']);
+    assert.deepStrictEqual(order([], ['muse-ember-1.0', 'muse-wonder-1.1']), ['muse-wonder-1.1', 'muse-ember-1.0'], 'an empty list takes the larger first');
+  });
+  await test('a voice, live or speech-to-text model is not one that answers posts', async () => {
+    const S = nm.SERVICES;
+    assert.deepStrictEqual(['gpt-live-1.1', 'gpt-realtime-2.1', 'gpt-6.2-astra', 'gpt-6-luna', 'o5-pro'].map(id => S[42858].chat(id)), [false, false, true, true, true]);
+    assert.deepStrictEqual(['gemini-3.5-transcribe', 'gemini-live-4-flash', 'gemini-4-neon', 'gemini-3.5-flash'].map(id => S[3455007].chat(id)), [false, false, true, true]);
+    assert.deepStrictEqual(['muse-ember-1.1', 'muse-voice-1.0', 'grok-4.8', 'grok-voice-1'].map((id, i) => (i < 2 ? S.muse : S[3423948]).chat(id)), [true, false, true, false]);
+    assert.strictEqual(S[3467909].chat('claude-opus-5-6'), true);
+    assert.deepStrictEqual(['gpt-live-1.1', 'gpt-6.2-astra', 'ft:gpt-4o:mine'].map(S[42858].mute), [true, false, false], 'only a model that plainly does not write is taken off a list');
+    assert.deepStrictEqual(['gemini-3.5-transcribe', 'gemini-4-neon'].map(S[3455007].mute), [true, false]);
+  });
+
   console.log(process.exitCode ? 'ai: some tests failed' : 'ai: ' + passed + ' tests passed');
 })();

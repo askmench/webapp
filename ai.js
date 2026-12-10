@@ -127,6 +127,8 @@ const SPOKEN = /(^|[-_.])(live|voice|speech|realtime|audio|tts|transcribe|transc
 const geminiWrites = id => /^gemini/.test(id) && !/(embedding|tts|image|live|audio|transcribe|robotics|computer-use|aqa)/.test(id);
 const openaiLike = (who, env, url, keep, order, tokens, draws, films) => ({
   who, video: false, inline: 15 * MB, total: 24 * MB, url: true, formats: null, draws: !!draws, films: !!films,
+  chat: id => keep(String(id)),          // whether a model of this service answers posts
+  mute: id => SPOKEN.test(String(id)),   // one that plainly does not write (New Models takes it off a list of versions)
   // the model a key makes pictures or video with: the ledger's list first (see drawModel)
   async pickMedia(key, kind, ledger) {
     const order = kind === 'video' ? films : draws;
@@ -195,6 +197,7 @@ const openaiLike = (who, env, url, keep, order, tokens, draws, films) => ({
 const SERVICES = {
   3467909: {                                                 // @Claude
     who: 'Anthropic', where: 'console.anthropic.com, under API keys', starts: 'sk-ant-', video: false, inline: 3.7 * MB, total: 22 * MB, url: true, formats: null,
+    chat: id => /^claude/.test(String(id)), mute: () => false,
     async models(key) {
       const r = await call(base('AI_BASE_CLAUDE', 'https://api.anthropic.com/v1') + '/models?limit=100', { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' } });
       if (r.status !== 200 || !r.data || !Array.isArray(r.data.data)) return { error: why(r.status || 500, 'Anthropic') };
@@ -223,6 +226,7 @@ const SERVICES = {
     where: 'dev.meta.ai, under API keys', starts: '' },
   3455007: {                                                 // @GeminiAI: the one that watches video
     who: 'Google', where: 'aistudio.google.com, under Get API key', starts: 'AIza', video: true, inline: 15 * MB, total: 15 * MB, url: false, formats: null,
+    chat: id => geminiWrites(String(id)), mute: id => /(embedding|tts|image|live|audio|transcribe|robotics|computer-use|aqa)/.test(String(id)),
     async models(key) {
       const r = await call(base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta') + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
       if (r.status !== 200 || !r.data || !Array.isArray(r.data.models)) return { error: why(r.status === 400 ? 401 : r.status || 500, 'Google') };
@@ -502,14 +506,37 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
                     or, where it says nothing of that (Google), by the number in its name, from the half step below the
                     newest up. A dated snapshot of a model, a "-latest" name and a preview of a model also offered plainly
                     are left out. More than twelve at once for one list is taken for a fault, and none of them is written
-       where        a list of versions is newest first, and referencing the app asks the first version on it the key can use.
-                    New versions go to the top, the larger first, unless every one of them is a small model (mini, nano,
-                    lite, haiku and the like): then they go right after the first, so the app does not start answering with a
-                    small model. A picture or video model goes last on its list
+       asked first  a new model that would answer posts is asked one short question with the member's key before it is
+                    written, so one that cannot write (a voice model, speech to text, one the key may list but not use) is
+                    left out and said; one that did not answer is not asked again for a week
+       where        a list of versions is newest first, and referencing the app asks the first version on it the key can use,
+                    so the first place is kept unless a new model is the next version of the same model: its name without
+                    its numbers the same ("gemini-#-carbon"), its number higher, and not a small one. Every other new
+                    version goes below the first, before the first one with a lower number (a small one after those with the
+                    same number). Muse Ember, Meta's smallest model, was put first for @Muse by the first run, which went by
+                    dates alone. A picture or video model goes last on its list
        its price    none: answers by it are costed once a price is set under @InputPrice and @OutputPrice (or @ImagePrice) */
-  const SMALL = /(^|[-_. ])(mini|nano|lite|flash-lite|luna|terra|haiku|small|tiny|micro|fast)([-_. ]|$)/i;
+  const SMALL = /(^|[-_. ])(mini|nano|lite|flash|flash-lite|luna|terra|ember|hydrogen|haiku|small|tiny|micro|fast)([-_. ]|$)/i;
   const snapOf = id => String(id).toLowerCase().replace(/[-_](\d{4}-\d{2}-\d{2}|\d{8}|\d{6}|\d{4}|\d{3}|\d{2}-\d{2})$/, '');
   const genOf = id => { const m = /(\d+(?:\.\d+)?)/.exec(String(id).replace(/^[a-z]+-/i, '')); return m ? N(m[1]) : 0; };
+  // a model's version as numbers ("gpt-6.2-astra" 6.2, "claude-opus-5-5" 5.5), its line as its name without them ("gpt-#-astra")
+  const verOf = id => (snapOf(id).match(/\d+/g) || []).map(Number);
+  const cmpVer = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] || 0) - (b[i] || 0); if (d) return d; } return 0; };
+  const lineOf = id => snapOf(id).replace(/\d+(?:[._-]\d+)*/g, '#');
+  const isSmall = id => SMALL.test(String(id));
+  const succeeds = (id, first) => !!first && lineOf(id) === lineOf(first) && cmpVer(verOf(id), verOf(first)) > 0 && !isSmall(id);
+  // The order of a list of versions with new ones placed in it (each { model }): the first keeps its place unless a new one
+  // succeeds it; any other goes below the first, before the first version with a lower number, a small one after its equals
+  function arrange(rows, made) {
+    const out = rows.slice(), fresh = made.slice().sort((a, b) => cmpVer(verOf(b.model), verOf(a.model)) || (isSmall(a.model) - isSmall(b.model)) || (N(b.created) - N(a.created)));
+    for (const x of fresh) {
+      if (!out.length || succeeds(x.model, out[0].model)) { out.unshift(x); continue; }
+      let at = out.length;
+      for (let i = 1; i < out.length; i++) { const d = cmpVer(verOf(x.model), verOf(out[i].model)); if (d > 0 || (d === 0 && !isSmall(x.model))) { at = i; break; } }
+      out.splice(at, 0, x);
+    }
+    return out;
+  }
   function newOnes(offered, listed) {
     const known = new Set(listed.flatMap(m => [String(m).toLowerCase(), snapOf(m)])), plain = new Set(offered.map(m => String(m.id).toLowerCase()));
     const onLedger = m => known.has(String(m.id).toLowerCase()) || known.has(snapOf(m.id));
@@ -544,14 +571,19 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       [app.id, INCLUDE, kind === 'chat' ? '%versions' : kind === 'image' ? '%imagemodels' : '%videomodels']);
     return l ? { id: N(l.id), handle: l.handle } : null;
   }
-  // Written under the ledger's writer lock, as the member: each new model a user under the list, and the list in its new order
-  async function addModels(site, me, app, kind, list, fresh) {
+  // Written under the ledger's writer lock, as the member: a list of versions (or of picture or video models) in its new order.
+  // fresh: new models ({ id, created, name }), each written as a user under it; again: handles of versions on it to place once
+  // more as a new one is placed; and a version whose model does not write (see SPOKEN) is taken off a list of versions.
+  // { made: [{ handle, name, model, kind, place, list, first, lead }], gone: [{ handle, model }], moved: [{ handle, model, place }] }
+  async function settle(site, me, app, kind, list, { fresh = [], again = [] } = {}) {
     return write(async run => {
-      const rows = await run(`SELECT l.id, l.user_out, l.num, l.value FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [list.id, INCLUDE]);
-      const users = rows.length ? new Map((await run(`SELECT id, name FROM mench.users WHERE id = ANY($1::bigint[])`, [rows.map(r => r.user_out)])).map(u => [N(u.id), u.name || ''])) : new Map();
-      const held = new Set(rows.flatMap(r => { const m = String(r.value || users.get(N(r.user_out)) || ''); return [m.toLowerCase(), snapOf(m)]; }));
+      const rows = (await run(`SELECT l.id, l.user_out, l.num, l.value, u.handle, u.name FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [list.id, INCLUDE]))
+        .map(r => ({ ...r, model: String(r.value || r.name || '') }));
+      const mute = kind === 'chat' && app.service && typeof app.service.mute === 'function' ? app.service.mute : () => false;
+      const gone = rows.filter(r => r.model && mute(r.model)), stay = rows.filter(r => !gone.includes(r));
+      const twice = new Set(again.map(h => String(h).toLowerCase())), moved = stay.filter(r => twice.has(String(r.handle).toLowerCase())), kept = stay.filter(r => !moved.includes(r));
+      const held = new Set(rows.flatMap(r => [r.model.toLowerCase(), snapOf(r.model)]));
       const todo = fresh.filter(m => !held.has(String(m.id).toLowerCase()) && !held.has(snapOf(m.id)));      // looked at again under the lock: another run may have written it meanwhile
-      if (!todo.length) return [];
       const maker = (app.service && app.service.who) || app.name, made = [];
       for (const m of todo) {
         const name = nameOf(m), base = (name.replace(/[^A-Za-z0-9]/g, '') || 'Model').slice(0, 50);
@@ -561,23 +593,39 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
         const bio = kind === 'chat' ? name + ', made by ' + maker + ' (' + m.id + '). Reference @' + handle + ' in a post and this version answers it, with your own key for @' + app.handle + '.'
           : name + ', made by ' + maker + ' (' + m.id + '). It makes the ' + (kind === 'image' ? 'pictures' : 'video') + ' in the answers of @' + app.handle + ', with your own key.';
         const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, USER, '@' + handle + '\n' + cover + '\n' + name + '\n' + bio]);
-        made.push({ id: N(id), handle, name, model: String(m.id), small: SMALL.test(m.id) || SMALL.test(name), created: m.created || 0 });
+        made.push({ id: N(id), handle, name, model: String(m.id), created: m.created || 0 });
       }
-      made.sort((a, b) => (a.small - b.small) || (b.created - a.created) || genOf(b.model) - genOf(a.model));
-      const order = kind !== 'chat' ? [...rows, ...made] : made.some(x => !x.small) || !rows.length ? [...made, ...rows] : [rows[0], ...made, ...rows.slice(1)];
+      if (!made.length && !gone.length && !moved.length) return { made: [], gone: [], moved: [] };
+      for (const r of gone) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, r.id]);
+      const order = kind !== 'chat' ? [...kept, ...moved, ...made] : arrange(kept, [...moved, ...made]);
       for (const [i, x] of order.entries()) {
         const place = i + 1;
-        if (x.user_out === undefined) { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, INCLUDE, list.id, x.id, place, x.model]); x.place = place; }
-        else if (N(x.num) !== place) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [site.id, me.id, INCLUDE, list.id, x.user_out, place, x.value, x.id]);      // moved down a place
+        x.place = place;
+        if (x.user_out === undefined) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, INCLUDE, list.id, x.id, place, x.model]);
+        else if (N(x.num) !== place) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [site.id, me.id, INCLUDE, list.id, x.user_out, place, x.value, x.id]);      // moved a place
       }
-      return made.map(x => ({ handle: x.handle, name: x.name, model: x.model, kind, place: x.place, list: list.handle, first: x.place === 1 }));
+      const lead = order[0] ? { handle: order[0].handle, name: order[0].name || order[0].handle, model: order[0].model } : null;
+      return { made: made.map(x => ({ handle: x.handle, name: x.name, model: x.model, kind, place: x.place, list: list.handle, first: x.place === 1, lead })),
+        gone: gone.map(r => ({ handle: r.handle, model: r.model })), moved: moved.map(r => ({ handle: r.handle, model: r.model, place: r.place })), lead };
     });
+  }
+  // Whether a model answers in writing: asked one short question with the member's key (a few tokens of theirs). A model
+  // that did not answer is not asked again for a week (until the server starts again)
+  const tried = new Map();
+  async function answers(app, key, model) {
+    const k = app.id + ':' + model, at = tried.get(k);
+    if (at && Date.now() - at < 7 * 86400000) return false;
+    let r = null; try { r = await app.service.ask(key, model, 'Reply with the JSON object {"ok": true} and nothing else.', [{ text: 'Are you there?' }]); } catch (e) { r = null; }
+    if (r && !r.error && String(r.text || '').trim()) { tried.delete(k); return true; }
+    if (tried.size > 2000) tried.clear();
+    tried.set(k, Date.now());
+    return false;
   }
   // For each AI app: { app, name, who, added: [{ handle, name, model, kind, place, list, first }], offered, note }. note: why it was not asked, or what went wrong
   async function discover(site, me) {
     const out = [];
     for (const app of (await apps()).filter(a => a.service && typeof a.service.catalog === 'function')) {
-      const row = { app: app.handle, name: app.name, who: app.service.who || '', added: [], offered: 0, note: '' };
+      const row = { app: app.handle, name: app.name, who: app.service.who || '', added: [], failed: [], gone: [], offered: 0, note: '' };
       out.push(row);
       const h = await held(q, me, app.id);
       if (!h) { row.note = Sx('SayNotConnected3fnt', "not connected"); continue; }
@@ -589,13 +637,41 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
         if (!offered.length) continue;
         const list = await listOf(app, kind); if (!list) continue;
         const listed = (kind === 'chat' ? await versions(app) : await mediaOf(app, kind)).map(v => v.model);
-        const fresh = newOnes(offered, listed);
+        let fresh = newOnes(offered, listed);
         if (fresh.length > 12) { row.note = (row.note ? row.note + '; ' : '') + fresh.length + ' ' + Sx('SayModelsItOffersAreNotListedTooManyAtOnceToBeN9787', "{} models it offers are not listed, too many at once to be new: none was added", kind); continue; }
-        if (fresh.length) row.added.push(...await addModels(site, me, app, kind, list, fresh));
+        if (kind === 'chat' && fresh.length) {           // asked first: only a model that answers in writing is added
+          const ok = [];
+          for (const m of fresh) if (await answers(app, h.key, m.id)) ok.push(m); else row.failed.push(m.id);
+          fresh = ok;
+        }
+        const mute = kind === 'chat' && typeof app.service.mute === 'function' && listed.some(m => app.service.mute(m));      // a version on the list that does not write
+        if (fresh.length || mute) { const r = await settle(site, me, app, kind, list, { fresh }); row.added.push(...r.made); row.gone.push(...r.gone); }
       }
     }
     const added = out.flatMap(r => r.added);
-    log('[ai] new models for member ' + me.id + ': ' + (added.length ? added.map(a => a.model + ' (@' + a.handle + ', ' + a.kind + ', place ' + a.place + ')').join(', ') : 'none') + '; asked ' + out.filter(r => !r.note || r.offered).map(r => '@' + r.app + ' ' + r.offered).join(', ') + (out.some(r => r.note) ? '; ' + out.filter(r => r.note).map(r => '@' + r.app + ': ' + r.note).join('; ') : ''));
+    const failed = out.flatMap(r => r.failed), gone = out.flatMap(r => r.gone);
+    log('[ai] new models for member ' + me.id + ': ' + (added.length ? added.map(a => a.model + ' (@' + a.handle + ', ' + a.kind + ', place ' + a.place + ')').join(', ') : 'none')
+      + (failed.length ? '; did not answer: ' + failed.join(', ') : '') + (gone.length ? '; taken off a list: ' + gone.map(g => g.model + ' (@' + g.handle + ')').join(', ') : '') + '; asked ' + out.filter(r => !r.note || r.offered).map(r => '@' + r.app + ' ' + r.offered).join(', ') + (out.some(r => r.note) ? '; ' + out.filter(r => r.note).map(r => '@' + r.app + ': ' + r.note).join('; ') : ''));
+    return out;
+  }
+
+  // Once: the first run of New Models (10 December 2026, 05:18 UTC) went by dates alone. It put Gemini 4 Neon first for @GeminiAI
+  // (above Gemini 4 Carbon), Muse Ember first for @Muse (Meta's smallest model, above Muse Wonder), and listed two models that
+  // do not write: GPT-Live 1.1, OpenAI's voice model, first for @ChatGPT, and Gemini 3.5 Transcribe. While one of them is still
+  // first, its list is set as a run places them now; until 13 December only, so an order Shervin gives the list later stays.
+  const FIRST_RUN = ['Gemini4Neon', 'Gemini37Flash', 'Gemini35Flash', 'MuseEmber11', 'MuseEmber10'];
+  async function repairFirstRun(site, me) {
+    if (Date.now() > Date.parse('2026-12-13T00:00:00Z')) return [];
+    const out = [];
+    for (const app of (await apps()).filter(a => a.service && typeof a.service.mute === 'function')) {
+      const list = await listOf(app, 'chat'); if (!list) continue;
+      const vs = await versions(app), first = vs[0];
+      const lead = !!first && FIRST_RUN.some(x => x.toLowerCase() === String(first.handle).toLowerCase()), mute = vs.some(v => app.service.mute(v.model));
+      if (!lead && !mute) continue;
+      const r = await settle(site, me, app, 'chat', list, { again: lead ? FIRST_RUN : [] });
+      out.push({ app: app.handle, ...r });
+      log('[ai] the first run of New Models, set right for @' + app.handle + ': first now @' + (r.lead ? r.lead.handle : '-') + (r.moved.length ? '; placed again ' + r.moved.map(m => '@' + m.handle + ' (' + m.place + ')').join(', ') : '') + (r.gone.length ? '; taken off ' + r.gone.map(g => '@' + g.handle).join(', ') : ''));
+    }
     return out;
   }
 
@@ -1178,7 +1254,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     return { text: String(got.text).trim(), by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines };
   }
 
-  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, newOnes, nameOf, SERVICES };
+  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, repairFirstRun, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.drawModel = drawModel;
