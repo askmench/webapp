@@ -51,6 +51,10 @@ const SECTIONS = {
 // a booking that holds no nights: asked about, turned down, run out or taken back
 const NOT_BOOKED = new Set(['inquiry', 'canceled', 'cancelled', 'declined', 'expired', 'closed']);
 const isBooked = status => !NOT_BOOKED.has(low(status));
+// a confirmed reservation, in the words the PMSs use: confirmed, and checked in (a confirmed stay that has begun)
+const CONFIRMED = new Set(['confirmed', 'checked_in', 'checked in', 'checkedin', 'checked-in']);
+// today in Vancouver, where the business is, for a count asked without the member's own day
+const vancouverDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 // what a stay costs: before taxes and with them, from what the PMS says, or what was paid when it says nothing else
 const totalOf = f => {
   const sub = num(f.Subtotal), tax = num(f.TotalTaxes) || 0, fare = num(f.AccommodationFare), clean = num(f.CleaningFare) || 0;
@@ -489,12 +493,21 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     return out;
   }
   // The main count of an app, for the number beside it in the left menu (menucount.js): null while it is still being read
-  async function counts(me, what) {
+  async function counts(me, what, opts = {}) {
     const { st } = await begin(me);
     if (!st) return 0;
-    if (what === 'reservations') {                           // every reservation on file, in every status, of every listing
+    if (what === 'reservations') {
+      // Confirmed reservations that will check out in the future (Shervin, 10 December, 2:14 pm): every guest staying now
+      // and every guest still to arrive, of every listing on file. A guest checking out today has left by the count's
+      // reckoning, as a night count has it; a stay checked in is still a confirmed one.
       if (!(await ensure(st, ['bookings'], 3000))) return null;
-      let n = 0; for (const o of st.objs.values()) if (o.kind === 'Reservations') n++;
+      const today = day(opts.day) || vancouverDay();
+      let n = 0;
+      for (const o of st.objs.values()) {
+        if (o.kind !== 'Reservations') continue;
+        const status = low((o.o.ReservationStatus || [])[0] || ''), out = day(o.f.CheckOutDate);
+        if (CONFIRMED.has(status) && out && out > today) n++;
+      }
       return n;
     }
     if (what === 'ratings') return (await ratingsOnFile(st)).reviews;

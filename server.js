@@ -521,7 +521,7 @@ const menuCount = require('./menucount')({
   pmsimporter: async (site, me) => { const r = await pms.state(site, me); return (r && r.pmss ? r.pmss : []).filter(p => p.connectable).length; },
   listings: async (site, me) => { const r = await portfolio.listings(me); return r && Array.isArray(r.listings) ? r.listings.length : null; },
   people: async (site, me) => { const r = await portfolio.people(me, {}); return r && !r.loading && Number.isFinite(r.total) ? r.total : null; },
-  reservations: async (site, me) => portfolio.counts(me, 'reservations'),       // every reservation on file, in every status (Shervin, 10 December, 12:25 pm)
+  reservations: async (site, me, { day }) => portfolio.counts(me, 'reservations', { day }),      // confirmed, checking out after the member's today (Shervin, 10 December, 2:14 pm)
   channels: async (site, me) => portfolio.counts(me, 'ratings'),                // Ratings (born @Channels): every rating on file, from every channel
   loops: async (site, me) => (await loopLinks(me.admin ? null : me.id)).length,
   allmodels: async (site, me) => { const r = await models.index(me); return r && Array.isArray(r.models) ? r.models.length : null; },

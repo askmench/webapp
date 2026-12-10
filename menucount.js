@@ -25,7 +25,7 @@ const KINDS = {
   pmsimporter: 'total',     // Connectors: the apps that can be connected today
   listings: 'total',        // the listings their connections brought in
   people: 'total',          // the people their connections brought in
-  reservations: 'total',    // every reservation on file, in every status, of every listing the member reads (Shervin, 10 December)
+  reservations: 'total',    // confirmed reservations that will check out in the future: guests staying now and still to arrive (Shervin, 10 December)
   channels: 'total',        // @Ratings (born @Channels): every rating on file, from every channel, of every listing the member reads
   loops: 'total',           // their loops
   allmodels: 'total',       // the AI versions Mench lists and ranks
