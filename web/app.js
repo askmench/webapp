@@ -3486,13 +3486,27 @@
   /* The guide to searching: what the box understands, each line an example to press. It shows while the box is empty,
      and from the ? beside the box at any time. The marks that narrow a search are the ledger's own restrictors, under
      the names the ledger gives them; the examples use this site and a sequence on it. */
-  const guideNames = {}; let guideRead = null;
-  async function searchGuide() {
-    guideRead = guideRead || (async () => {                  // read once, however many times the guide is drawn while it loads
-      try { const st = await get('/api/stats'); for (const k of st.kinds) for (const t of k.types) if (t.mark) guideNames[t.mark] = t.name; } catch (e) { /* the marks are shown without their names */ }
-      try { const a = await get('/api/about'); guideNames.post = a.example ? a.example.hashtag : ''; } catch (e) { guideNames.post = ''; }
+  // The guide is drawn at once and never waits for the server (Shervin, 10 December, 4:18 pm: Search has nothing to load, so
+  // it opens instantly). The names beside its marks and the post its examples use are kept in this browser from the last
+  // visit, read again in the background once a visit (a light answer: nothing is counted for it), and the guide on screen
+  // is drawn again only if they changed. Until 10 December it waited for the stats and About, which count the whole ledger.
+  const guideNames = (() => { try { const v = JSON.parse(localStorage.getItem('mench.guide') || 'null'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } })();
+  let guideRead = null;
+  function guideFresh() {
+    guideRead = guideRead || (async () => {
+      const was = JSON.stringify(guideNames);
+      let g = null; try { g = await get('/api/searchguide'); } catch (e) { g = null; }
+      if (!g || !g.ok) { guideRead = null; return; }           // not read this time: asked again the next time the guide is drawn
+      for (const k of Object.keys(guideNames)) delete guideNames[k];
+      Object.assign(guideNames, g.marks || {}, { post: g.post || '' });
+      const now = JSON.stringify(guideNames);
+      if (now === was) return;
+      store('mench.guide', now);
+      for (const el of document.querySelectorAll('.sguide')) el.outerHTML = searchGuide();
     })();
-    await guideRead;
+  }
+  function searchGuide() {
+    guideFresh();
     const site = SITE.handle || 'MENCH', other = ((LEDGER.lists || {}).ai || {}).handle || site, post = guideNames.post, nm = mk => guideNames[mk] ? ' <span class="dim">' + esc(guideNames[mk]) + '</span>' : '';
     const row = (q, says) => '<li><button type="button" class="sgq" data-try="' + esc(q) + '"><code>' + esc(q) + '</code></button><span>' + says + '</span></li>';
     return '<section class="sguide" aria-label="' + Hx('SayHowToSearch', "How to search") + '"><h2>' + icon('search') + '<span>' + Hx('SayHowToSearch', "How to search") + '</span></h2>'
@@ -3513,9 +3527,13 @@
         + row('how ;#' + post, Hx('SayWithAndAPostNarrowsASearchAsAUserDoesAnyNone79x7', "With {}, {} and {} a post narrows a search as a user does: any, none, not all.", '<code>;#</code>', '<code>,#</code>', '<code>.#</code>') + nm(';#')) : '')
       + '</ul><p class="dim">' + Mx('SayEverythingCombinesExactWordsWithoutASearchNe1q04', "Everything combines: <code>\"exact words\" -without :@{}</code>. A search never shows a post you may not open.", esc(site)) + '</p></section>';
   }
+  // too little to look for yet: the box shows its guide
+  const searchIdle = text => { const t = String(text || '').trim(); return t.replace(/^[@#]/, '').length < 2 && !/^[@#]?\d$/.test(t); };
+  const pageRing = () => '<div class="pageload small" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>';
+  let xkept = { text: null, html: '' };                     // the last search drawn, so the same one opened again shows at once
   async function exploreHtml(text) {
     const t = String(text || '').trim();
-    if (t.replace(/^[@#]/, '').length < 2 && !/^[@#]?\d$/.test(t)) return searchGuide();
+    if (searchIdle(t)) return searchGuide();
     const r = await get('/api/search?full=1&q=' + encodeURIComponent(t)), words = wordsOf(t), tm = r.terms || { phrases: [], minus: [], marks: [] };
     // how the search was read, when it was more than words
     const chips = [...tm.phrases.map(x => '<span class="via">' + Hx('SayExactly2z4e', "exactly “{}”", esc(x)) + '</span>'), ...tm.minus.map(x => '<span class="via">' + Hx('SayWithout9tkc', "without {}", esc(x)) + '</span>'),
@@ -4518,12 +4536,12 @@
     };
     return '<section class="nsside" aria-label="' + esc(W('users')) + '">' + side('users', '@', 'handles', r.users) + '</section><section class="nsside" aria-label="' + esc(W('posts')) + '">' + side('posts', '#', 'hashtags', r.posts) + '</section>';
   }
-  let nsTurn = 0, nsWait = 0;
+  let nsTurn = 0, nsWait = 0, nsKept = { key: null, r: null };      // nsKept: the last answer drawn, by the name and kind asked, so Name Search opens with it at once
   function namesAsk() {
     const box = $('nsq'), res = $('nsres'); if (!box || !res) return;
     const kind = (document.querySelector('[data-nsk][aria-pressed=true]') || { dataset: { nsk: 'all' } }).dataset.nsk, text = box.value.trim(), mine = ++nsTurn;
     history.replaceState(history.state, '', urlOf('names') + (text || kind !== 'all' ? '?' + new URLSearchParams({ ...(text ? { q: text } : {}), ...(kind !== 'all' ? { kind } : {}) }) : ''));
-    get('/api/names?q=' + encodeURIComponent(text) + '&kind=' + kind).then(r => { if (mine === nsTurn && $('nsres') === res) res.innerHTML = namesHtml(r); }).catch(() => {});
+    get('/api/names?q=' + encodeURIComponent(text) + '&kind=' + kind).then(r => { if (!r) return; nsKept = { key: text + '|' + kind, r }; if (mine === nsTurn && $('nsres') === res) { const html = namesHtml(r); if (res.innerHTML !== html) res.innerHTML = html; } }).catch(() => {});
   }
   document.addEventListener('input', e => { if (e.target.id === 'nsq') { clearTimeout(nsWait); nsWait = setTimeout(namesAsk, 90); } });
   document.addEventListener('click', e => { const b = e.target.closest('[data-nsk]'); if (!b) return; document.querySelectorAll('[data-nsk]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); namesAsk(); const box = $('nsq'); if (box) box.focus(); });
@@ -4770,21 +4788,26 @@
       const text = new URLSearchParams(location.search).get('q') || '';
       ready = () => { const box = $('xq'); if (box && window.matchMedia('(pointer: fine)').matches) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } };
       document.title = W('Search') + ' | ' + SITE.name;
+      // Search has nothing of its own to load, so it never waits (Shervin, 10 December, 4:18 pm): its box is there at once,
+      // with the guide under it. An address that carries a search shows the box at once too, and what it finds is filled in
+      // when it is read (the same search opened again shows what it found last time meanwhile).
+      const idle = searchIdle(text), again = !idle && xkept.text === text;
+      if (!idle) { const mine = ++xs, focus = ready; ready = () => { focus(); exploreHtml(text).then(html => { xkept = { text, html }; const box = $('xq'), res = $('xres'); if (mine === xs && box && res && box.value === text && res.innerHTML !== html) res.innerHTML = html; }).catch(() => {}); }; }
       return appHead('Search') + '<form class="note" data-search role="search"><input class="field" id="xq" name="q" type="search" value="' + esc(text) + '" placeholder="' + esc(W('Search')) + '" aria-label="' + esc(W('Search')) + '" autocomplete="off" autocapitalize="off" spellcheck="false">'
         + '<button type="button" class="sgbtn" data-sguide aria-expanded="false" aria-controls="xguide" aria-label="' + Hx('SayHowToSearch', "How to search") + '" title="' + Hx('SayHowToSearch', "How to search") + '">?</button></form>'
-        + '<div id="xguide" hidden></div><div id="xres" aria-live="polite">' + await exploreHtml(text) + '</div>';
+        + '<div id="xguide" hidden></div><div id="xres" aria-live="polite">' + (idle ? searchGuide() : again ? xkept.html : pageRing()) + '</div>';
     },
     // Name Search: Mench as a name server. One box, three ways to ask (all, users, posts), and the screen in two halves
     // that never change places: users on the left, posts on the right. Whatever is typed lands on one side, the other, or both.
     async names() {
       const at = new URLSearchParams(location.search), text = at.get('q') || '', kind = ['users', 'posts'].includes(at.get('kind')) ? at.get('kind') : 'all';
       document.title = W('NameSearch') + ' | ' + SITE.name;
-      ready = () => { const box = $('nsq'); if (box && window.matchMedia('(pointer: fine)').matches) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } };
+      ready = () => { const box = $('nsq'); if (box && window.matchMedia('(pointer: fine)').matches) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } namesAsk(); };
       const k = (key, label, pict) => '<button type="button" data-nsk="' + key + '" aria-pressed="' + (kind === key) + '">' + pict + '<span>' + esc(label) + '</span></button>';
       return appHead('NameSearch') + '<div class="ns"><form class="nsbar" data-names role="search" onsubmit="return false">'
         + '<input class="field" id="nsq" type="search" value="' + esc(text) + '" placeholder="' + Hx('SayTypeAName', "Type a name") + '" aria-label="' + Hx('SayANameToLookUp', "A name to look up") + '" maxlength="80" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">'
         + '<div class="nsk" role="group" aria-label="' + Hx('SayLookAmong', "Look among") + '">' + k('all', Tx('SayAll', "All"), icon('search')) + k('users', W('users'), pic('users', 'at')) + k('posts', W('posts'), pic('posts', 'hashtag')) + '</div></form>'
-        + '<div class="nscols" id="nsres" aria-live="polite">' + namesHtml(await get('/api/names?q=' + encodeURIComponent(text) + '&kind=' + kind)) + '</div></div>';
+        + '<div class="nscols" id="nsres" aria-live="polite">' + namesHtml(nsKept.key === text + '|' + kind ? nsKept.r : {}) + '</div></div>';      // at once: what was read last for this name, or the two halves empty, filled in by namesAsk when the answer comes
     },
     async suggest() { document.title = W('WhoToFollow') + ' | ' + SITE.name; ready = () => { if (sug.all) sugDraw(); else sugLoad(); sugPageMore(true); }; return appHead('WhoToFollow') + '<p class="note dim">' + esc((word('WhoToFollow') || {}).about || '') + '</p><section class="sugg page" id="suggpage"></section>'; },
     // AI Usage: what the member's own keys spent on AI answers, read back from the ledger (@InputTokens, @OutputTokens,
@@ -7009,7 +7032,7 @@
       xt = setTimeout(async () => {
         const mine = ++xs; history.replaceState(null, '', urlOf('explore') + (text.trim() ? '?q=' + encodeURIComponent(text.trim()) : ''));
         let html; try { html = await exploreHtml(text); } catch (err) { return; }
-        if (mine === xs && $('xres')) $('xres').innerHTML = html;
+        if (mine === xs && $('xres')) { $('xres').innerHTML = html; if (!searchIdle(text)) xkept = { text: text.trim(), html }; }
       }, 180);
     }
   });

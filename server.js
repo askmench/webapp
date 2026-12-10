@@ -2121,6 +2121,16 @@ const api = {
   // What the About page reads. Its words are in the app; every number, every name of a kind or a type, the newest chains
   // and the example it offers come from the ledger, so the page describes the ledger as it stands. Remembered until the
   // pulse moves, a minute at the most.
+  // What the guide to searching says besides its own words (Shervin, 10 December, 4:18 pm: Search opens at once): the
+  // names of the marks that narrow a search, as the ledger names them, and a post of this site to try them on. Nothing
+  // is counted for it, so it is light: until then the guide read the stats and About, which count the whole ledger.
+  async searchGuide(site) {
+    const t = await pub.types(q), marks = {};
+    for (const k of t.kinds) for (const x of k.types) { const m = x.prefix === null ? '' : x.prefix + x.sign; if (m) marks[m] = x.name; }
+    let post = '';
+    try { const lead = (await homeFeed(site)).posts.find(p => p.counts.next > 0 && !p.limited); if (lead) post = lead.hashtag; } catch (e) { console.error('[search] ' + e.message); }
+    return { ok: true, marks, post };
+  },
   async about(site) {
     const key = site.id + '/' + await pulse();
     if (aboutMemo.data && aboutMemo.key === key && Date.now() - aboutMemo.at < 60000) return aboutMemo.data;
@@ -4876,6 +4886,7 @@ http.createServer(async (req, res) => {
         : name === 'notifications' ? (me ? (rest[0] === 'count' ? await notify.count(me) : await notify.list(site, me)) : { signin: true })
         : name === 'formsettings' ? await formSettings()
         : name === 'fonts' ? await fonts.offered()
+        : name === 'searchguide' ? await api.searchGuide(site)
         : name === 'stats' ? await api.stats() : name === 'about' ? await api.about(site) : name === 'apps' ? await api.apps(site, me) : name === 'report' ? await api.report(site, rest[0], { post: arg('post'), q: arg('q') }, me) : name === 'tree' ? await api.tree(site, rest.join('/'), me) : name === 'discover' ? await api.discover(site, rest.join('/'), me)
         : name === 'chains' ? await api.chains(site, me, arg)
         : name === 'sheet' ? await api.sheet(site, rest.join('/'), me)
