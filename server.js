@@ -518,8 +518,8 @@ const menuCount = require('./menucount')({
   pmsimporter: async (site, me) => { const r = await pms.state(site, me); return (r && r.pmss ? r.pmss : []).filter(p => p.connectable).length; },
   listings: async (site, me) => { const r = await portfolio.listings(me); return r && Array.isArray(r.listings) ? r.listings.length : null; },
   people: async (site, me) => { const r = await portfolio.people(me, {}); return r && !r.loading && Number.isFinite(r.total) ? r.total : null; },
-  reservations: async (site, me, { day }) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '')) return null; const r = await portfolio.reservations(me, { view: 'list', status: 'booked', in: day + '..' + day }); return r && !r.loading && Number.isFinite(r.total) ? r.total : null; },
-  channels: async (site, me) => { const r = await portfolio.channels(me); return r && Array.isArray(r.totals) ? r.totals.filter(t => t.listings).length : null; },
+  reservations: async (site, me) => portfolio.counts(me, 'reservations'),       // every reservation on file, in every status (Shervin, 10 December, 12:25 pm)
+  channels: async (site, me) => portfolio.counts(me, 'ratings'),                // Ratings (born @Channels): every rating on file, from every channel
   loops: async (site, me) => (await loopLinks(me.admin ? null : me.id)).length,
   allmodels: async (site, me) => { const r = await models.index(me); return r && Array.isArray(r.models) ? r.models.length : null; },
   testcases: async (site, me) => { const r = health.last(); return isAdmin(me) && r ? r.failed : null; },
@@ -1261,6 +1261,7 @@ async function countsOf(ids, full) {
 }
 const profileCounts = new Map();                            // a profile's post counts, remembered for a minute
 let statsMemo = { key: '', at: 0, data: null, busy: null }, aboutMemo = { key: '', at: 0, data: null };
+let statsLoose = '';                                      // the link types no kind lists, as the log last said them
 let countsMemo = { key: '', data: null };                    // the totals on the ledger page, counted again only when the pulse has moved
 // Where this version stands, as the About page says it: what works, and what the earlier platform did that is still to be
 // connected here. Kept in this one place; move a line from the second list to the first when its piece ships.
@@ -1933,6 +1934,7 @@ const api = {
       // or a post (each version of it), the chains that write a link (live or voided since), and the chains that void.
       const by = new Map((await q(`SELECT type, count(*) AS n FROM mench.chains GROUP BY type`)).map(r => [Number(r.type), Number(r.n)]));
       const userChains = by.get(LEDGER.users) || 0, postChains = by.get(LEDGER.posts) || 0, voidChains = by.get(pub.VOID) || 0;
+      const allChains = [...by.values()].reduce((sum, c) => sum + c, 0);      // the same reading, so the three parts make the whole
       for (const id of [LEDGER.users, LEDGER.posts, pub.VOID]) by.delete(id);      // those three are counted as their own parts, never as a link type
       const kinds = typeTree.kinds.map(k => ({ key: k.key, id: k.id, handle: k.handle, name: k.name, cover: k.cover, about: k.about, count: k.types.reduce((sum, t) => sum + (by.get(t.id) || 0), 0),
         types: k.types.map(t => ({ id: t.id, handle: t.handle, name: t.name, group: t.group, mark: t.prefix === null ? '' : t.prefix + t.sign, icon: t.icon, about: t.about, count: by.get(t.id) || 0 })) }));
@@ -1961,10 +1963,20 @@ const api = {
         } else if (part.id === LEDGER.links) {
           sec.is = 'links';
           sec.kinds = (await under(part.id)).map(x => x.id).filter(id => kinds.some(k => k.id === id));
-          sec.count = Number(n.chains) - userChains - postChains - voidChains;      // every other chain writes a link
+          // every other chain writes a link. Counted from the same reading as the kinds, so the parts add up to it exactly even
+          // while chains are being written (read apart, a link written in between came out as one of no kind)
+          sec.count = [...by.values()].reduce((sum, c) => sum + c, 0);
           sec.live = Number(n.links);
-          const named = kinds.filter(k => sec.kinds.includes(k.id)).reduce((sum, k) => sum + k.count, 0);
-          if (sec.count > named) sec.other = sec.count - named;      // link chains of a type no kind lists (an old type, or one taken off its kind)
+          // Every link type is to sit under one of the four kinds (Shervin, 10 December): a link chain of a type no kind lists
+          // is named here, type by type, so the one to place is plain to see, and the server log says it too
+          const listed = new Set(kinds.flatMap(k => k.types.map(t => t.id))), loose = [...by].filter(([id, c]) => c > 0 && !listed.has(id));
+          if (loose.length) {
+            sec.other = loose.reduce((sum, x) => sum + x[1], 0);
+            const who = new Map((loose.length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1)`, [loose.map(x => x[0])]) : []).map(u => [Number(u.id), u]));
+            sec.unlisted = loose.sort((a, b) => b[1] - a[1]).map(([id, c]) => { const u = who.get(id); return { id, handle: u ? u.handle : '', name: u ? u.name || u.handle : '', cover: u ? u.cover : '', count: c }; });
+            const said = sec.unlisted.map(t => (t.handle ? '@' + t.handle : 'type ' + t.id) + ' ' + t.count).join(', ');
+            if (said !== statsLoose) { statsLoose = said; console.warn('[stats] link chains of a type no kind lists: ' + said); }
+          }
         } else if (part.id === LEDGER.voided) { sec.is = 'voided'; sec.count = voidChains; }
         else sec.is = '';                                        // a part this code does not know how to count is still named
         sections.push(sec);
@@ -1972,7 +1984,7 @@ const api = {
       const { statsEvery } = await legend();
       statsMemo = { key, at: Date.now(), busy: null,
         data: { app: heads.get(LEDGER.stats) || null, total: heads.get(LEDGER.chains) || null, every: statsEvery, sections,
-          chains: Number(n.chains), voided: Number(n.voided), users: Number(n.users), posts: Number(n.posts), links: Number(n.links), last: { id: String(last.id), time: last.time }, kinds } };
+          chains: allChains, voided: Number(n.voided), users: Number(n.users), posts: Number(n.posts), links: Number(n.links), last: { id: String(last.id), time: last.time }, kinds } };
       return statsMemo.data;
     })().catch(e => { statsMemo.busy = null; throw e; });
     return statsMemo.busy;

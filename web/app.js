@@ -2566,7 +2566,7 @@
   const groupsOf = k => { const g = new Map(); for (const t of k.types) { const key = t.group || ''; if (!g.has(key)) g.set(key, []); g.get(key).push(t); } return [...g]; };
   function statValues(s) {
     const v = { chains: s.chains };
-    for (const sec of s.sections || []) { v['s_' + sec.id] = sec.count; if (sec.other) v['o_' + sec.id] = sec.other; for (const it of sec.items || []) { v['i_' + it.id] = it.count; for (const r of it.rows || []) v['r_' + it.id + '_' + r.id] = r.count; } }
+    for (const sec of s.sections || []) { v['s_' + sec.id] = sec.count; if (sec.other) v['o_' + sec.id] = sec.other; for (const t of sec.unlisted || []) v['u_' + t.id] = t.count; for (const it of sec.items || []) { v['i_' + it.id] = it.count; for (const r of it.rows || []) v['r_' + it.id + '_' + r.id] = r.count; } }
     for (const k of s.kinds) { v['k_' + k.key] = k.count; groupsOf(k).forEach(([, list], i) => { v['g_' + k.key + '_' + i] = list.reduce((sum, t) => sum + t.count, 0); }); for (const t of k.types) v['t_' + t.id] = t.count; }
     return v;
   }
@@ -2593,7 +2593,14 @@
         : sec.is === 'links' ? sec.kinds.map(kindOf).map(k => '<details class="kind" data-h="' + esc(k.handle) + '" id="st-k' + k.id + '"><summary><span class="ico">' + coverIcon(k.cover) + '</span><span class="nm">' + named(k) + '</span>' + pc('k_' + k.key, 's_' + sec.id) + b('k_' + k.key) + '</summary>'
           + (k.about ? '<p class="hint pad">' + esc(k.about) + '</p>' : '')
           + '<div class="kids">' + groupsOf(k).map(([g, list], i) => { const rows = list.map(t => row(typeIcon(t), t, 't_' + t.id, t.id)).join(''); return g ? group(esc(g), 'g_' + k.key + '_' + i, 'k_' + k.key, rows) : rows; }).join('') + '</div></details>').join('') : '';
-      const other = sec.other ? '<div class="leaf"><span class="st"><span class="ico">' + icon('ellipsis') + '</span><span class="nm">' + Hx('SayOtherLinkTypes', "Other link types") + '</span>' + b('o_' + sec.id) + '</span></div>' : '';
+      // a link type no kind lists, which should not be (every link type sits under one of the four kinds): named, type by
+      // type, so it is plain which one to place. A type whose user is gone since is named by its number.
+      const unkind = Tx('SayNotUnderAnyOfTheFourKindsOfLinkYet', "Not under any of the four kinds of link yet");
+      const other = !sec.other ? '' : sec.unlisted && sec.unlisted.length ? '<details class="kind" data-h="nokind" id="st-nokind' + sec.id + '"><summary><span class="ico">' + icon('triangle-exclamation') + '</span><span class="nm">'
+          + named({ name: Tx('SayLinkTypesWithNoKind', "Link types with no kind"), about: unkind }) + '</span>' + pc('o_' + sec.id, 's_' + sec.id) + b('o_' + sec.id) + '</summary><div class="kids">'
+          + sec.unlisted.map(t => t.handle ? row(coverIcon(t.cover), { handle: t.handle, name: t.name, about: unkind }, 'u_' + t.id, t.id)
+            : '<div class="leaf"><span class="st" title="' + esc(unkind) + '"><span class="ico">' + icon('ellipsis') + '</span><span class="nm">' + Hx('SayTypeGoneSince0e3z', "Type {}, gone since", esc(t.id)) + '</span>' + b('u_' + t.id) + '</span></div>').join('') + '</div></details>'
+        : '<div class="leaf"><span class="st"><span class="ico">' + icon('ellipsis') + '</span><span class="nm">' + Hx('SayOtherLinkTypes', "Other link types") + '</span>' + b('o_' + sec.id) + '</span></div>';
       return kids ? '<details class="part" data-h="' + esc(sec.handle) + '"' + (sec.is === 'nodes' || sec.is === 'links' ? ' open' : '') + ' id="st-s' + sec.id + '"><summary>' + top + '</summary>' + hint + '<div class="kids">' + kids + other + '</div></details>' : '<div class="part" id="st-s' + sec.id + '">' + top + hint + '</div>';
     };
     return '<div class="stats' + (ME && ME.admin ? ' stadm' : '') + '"><div class="total">' + b('chains') + (s.total ? '<span><span class="pulse"></span><a href="/@' + esc(s.total.handle) + '"' + (s.total.about ? ' title="' + esc(s.total.about) + '"' : '') + '>' + esc(s.total.name) + '</a></span>' : '') + '</div>'
@@ -5131,9 +5138,11 @@
   /* ---------- the number beside each entry of the left menu (menucount.js; Shervin, 9 December) ----------
      The server says what each entry counts, by the handle its app was born with; the page asks for the entries it drew, at
      most every twenty seconds, and draws each number at the entry's right edge (on the icon's corner when the menu is
-     folded; in a phone's bar only what is new). Zero shows nothing; a large number is shortened, whole where the pointer rests.
+     folded; in a phone's bar only what is new). Every number is the same gray, and zero shows as 0 (Shervin, 10 December,
+     12:25 pm), except on an icon's corner (the folded menu, a phone's bar), where a 0 would only crowd the icon. A number
+     that could not be read shows nothing. A large number is shortened, whole where the pointer rests.
      Messages: the messages others sent since the member last wrote in that chat, less those they have looked at in this browser. */
-  let menuNumsGot = { counts: {}, kinds: {}, chats: [] }, menuNumsAt = 0, menuNumsWho = 0;
+  let menuNumsGot = { counts: {}, kinds: {}, chats: null }, menuNumsAt = 0, menuNumsWho = 0;
   const chatSeen = () => { try { return JSON.parse(localStorage.getItem('mench.chatseen') || '{}') || {}; } catch (e) { return {}; } };
   function chatLooked(key, msgs) {                           // a chat opened: what it showed is looked at, in this browser
     const top = Math.max(0, ...(msgs || []).map(m => Number(m.id) || 0)); if (!key || !top) return;
@@ -5144,19 +5153,19 @@
   const shortNum = v => v >= 1e6 ? (Math.round(v / 1e5) / 10 + 'M').replace('.0M', 'M') : v >= 1e4 ? Math.round(v / 1e3) + 'K' : v >= 1e3 ? (Math.round(v / 100) / 10 + 'K').replace('.0K', 'K') : String(v);
   function menuPaint() {
     const g = menuNumsGot, seen = chatSeen();
-    const val = k => k === 'messages' ? (g.chats || []).reduce((t, ch) => t + ch.ids.filter(id => Number(id) > (Number(seen[ch.key]) || 0)).length, 0) || null : g.counts[k];
+    const val = k => k === 'messages' ? (g.chats ? g.chats.reduce((t, ch) => t + ch.ids.filter(id => Number(id) > (Number(seen[ch.key]) || 0)).length, 0) : null) : g.counts[k];
     document.querySelectorAll('[data-mkey]').forEach(a => {
       const k = a.dataset.mkey, b = a.querySelector('[data-mnum]'); if (!b) return;
       const v = ME ? val(k) : null, isNew = g.kinds[k] === 'new', inBar = !!a.closest('#tabbar');
-      b.hidden = !v || (inBar && !isNew) || (k === 'notifications' && inBar);      // the bar keeps the bell's own badge
+      b.hidden = !Number.isFinite(v) || (inBar && (!isNew || !v)) || (k === 'notifications' && inBar);      // the bar keeps the bell's own badge
       if (b.hidden) return;
-      b.textContent = isNew && v > 99 ? '99+' : shortNum(v); b.classList.toggle('new', isNew);
+      b.textContent = isNew && v > 99 ? '99+' : shortNum(v); b.classList.toggle('new', isNew); b.classList.toggle('zero', !v);
       b.title = Number(v).toLocaleString();
     });
   }
   async function menuNums(force) {
     if (!ME) return;
-    if (menuNumsWho !== ME.id) { menuNumsGot = { counts: {}, kinds: {}, chats: [] }; menuNumsWho = ME.id; }
+    if (menuNumsWho !== ME.id) { menuNumsGot = { counts: {}, kinds: {}, chats: null }; menuNumsWho = ME.id; }
     if (!force && Date.now() - menuNumsAt < 20000) return;
     menuNumsAt = Date.now();
     const keys = [...new Set([...document.querySelectorAll('[data-mkey]')].map(a => a.dataset.mkey).filter(k => k && k !== 'notifications'))];
@@ -5174,7 +5183,7 @@
     bellAt = Date.now();
     const r = await ask('/api/notifications/count').catch(() => null), n = r && r.unread ? r.unread : 0;
     document.querySelectorAll('[data-nbadge]').forEach(b => { b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n); });
-    menuNumsGot.counts.notifications = n || null; menuNumsGot.kinds.notifications = 'new'; menuPaint();
+    if (r) menuNumsGot.counts.notifications = n; menuNumsGot.kinds.notifications = 'new'; menuPaint();      // none unread: 0
     document.querySelectorAll('a[href="' + urlOf('notifications') + '"]').forEach(a => a.setAttribute('aria-label', W('Notifications') + (n ? ', ' + n + ' new' : '')));
   }
   /* ---------- Calendar (@calendar) ----------
@@ -5559,13 +5568,17 @@
     const r = await get('/api/channels');
     if (r && r.loading) return pfLoading('Channels', 'channels', r);
     if (!r || r.none) return pfNone('Channels');
-    if (!r.listings.length) return appHead('Channels') + '<div class="empty"><b>' + Hx('SayGenieIsOnForNoListingYet', "Genie is on for no listing yet") + '</b>' + Hx('SayTurnItOnInAndTheBookingSitesOfThoseListingsS4vkf', "Turn it on in {} and the booking sites of those listings show here.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>';
+    // every rating on file, from every channel, whatever its listing (Shervin, 10 December, 12:25 pm): what the number
+    // beside Ratings in the menu counts. The cards and the table below are the listings Genie is on for.
+    const f = r.onFile, onFile = f && f.reviews ? '<div class="pfonfile"><p class="pfrsum">' + Hx('SayRatingsOnFileFromEveryChannelAveraging0zs6', "{} ratings on file, from every channel, averaging {}.", '<b>' + n(f.reviews) + '</b>', '<b>' + esc((Math.round(f.rating * 10) / 10).toFixed(1)) + '/10</b>') + '</p>'
+      + '<ul class="pfchips">' + f.channels.map(c => '<li><b>' + esc(c.name || Tx('SayNoChannelNamed', "No channel named")) + '</b><span class="pfstar">' + esc(pfRate(c.name, c.rating)) + '<small>' + Hx('SayRatings19bj', "{} ratings", n(c.reviews)) + '</small></span></li>').join('') + '</ul></div>' : '';
+    if (!r.listings.length) return appHead('Channels') + onFile + '<div class="empty"><b>' + Hx('SayGenieIsOnForNoListingYet', "Genie is on for no listing yet") + '</b>' + Hx('SayTurnItOnInAndTheBookingSitesOfThoseListingsS4vkf', "Turn it on in {} and the booking sites of those listings show here.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>';
     const names = r.totals.map(t => t.name), stars = (site, v, n$) => v === null ? '' : '<span class="pfstar">' + esc(pfRate(site, v)) + '<small>' + Hx('SayReviews6etb', "{} reviews", n(n$)) + '</small></span>';
     const cards = '<ul class="pfcards">' + r.totals.map(t => '<li><b>' + esc(t.name) + '</b><span class="pfbig">' + n(t.listings) + '</span><small>' + (t.listings === 1 ? Hx('SayListing7nr0', "listing") : Hx('SayListings6vyr', "listings")) + '</small>' + stars(t.name, t.rating, t.reviews) + '</li>').join('') + '</ul>';
     const cell = (x, c) => { const e = x.channels.find(y => y.name === c); if (!e) return '<td class="no" aria-label="' + Hx('SayNotOnIt', "Not on it") + '">–</td>';
       const page = e.page && e.page.url ? '<a href="' + esc(e.page.url) + '" target="_blank" rel="noopener noreferrer">' + Hx('SayPage', "Page") + icon('arrow-up-right-from-square') + '</a>' : e.page && e.page.id ? '<small class="dim">' + esc(Tx('SayID2p11', "ID {}", e.page.id)) + '</small>' : '<small class="dim">' + Hx('SayOnIt', "On it") + '</small>';
       return '<td>' + page + (e.rating !== null ? '<span class="pfstar">' + esc(pfRate(c, e.rating)) + '<small>' + n(e.reviews) + '</small></span>' : '') + '</td>'; };
-    return appHead('Channels') + '<div class="pf"><p class="pfrsum">' + Hx('SayGenieListingsOnBookingSitesListingsInAllAcro325g', "{} Genie listings on {} booking sites: {} listings in all, across the channels.", '<b>' + n(r.listings.length) + '</b>', n(names.length), '<b>' + n(r.presences) + '</b>') + '</p>' + cards
+    return appHead('Channels') + '<div class="pf">' + onFile + '<p class="pfrsum">' + Hx('SayGenieListingsOnBookingSitesListingsInAllAcro325g', "{} Genie listings on {} booking sites: {} listings in all, across the channels.", '<b>' + n(r.listings.length) + '</b>', n(names.length), '<b>' + n(r.presences) + '</b>') + '</p>' + cards
       + (r.reviewed ? '' : '<p class="hint pfnote">' + icon('star') + ' ' + Hx('SayRatingsComeFromTheGuestReviewsYourConnection9y94', "Ratings come from the guest reviews your connections bring in, and none has been brought in yet. Set Guest Reviews to Read for your connections in {} to see them here.", '<a class="at" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>') + '</p>')
       + '<div class="pftable"><table><thead><tr><th scope="col">' + esc(W('Listings')) + '</th>' + names.map(c => '<th scope="col">' + esc(c) + '</th>').join('') + '<th scope="col">' + Hx('SayAllReviews', "All reviews") + '</th></tr></thead><tbody>'
       + r.listings.map(x => '<tr><th scope="row"><a href="/@' + esc(x.h) + '">' + esc(x.t || '@' + x.h) + '</a><small>' + esc([x.where, x.type === 'multi' ? Tx('SayMultiUnitUnits7ohd', "Multi-unit · {} units", n(x.units)) : ''].filter(Boolean).join(' · ')) + '</small></th>' + names.map(c => cell(x, c)).join('')

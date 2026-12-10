@@ -4,8 +4,10 @@
 // born with, so a renamed app keeps its number; every page of its own has a line here, its number or null for none, and
 // menucount.test.js fails for a page that has no line (his rule: an app added to the menu has its main count worked out).
 //
-//   'new'   what waits for the member: drawn as an alert, and the only kind shown in a phone's bottom bar
-//   'total' how many there are: drawn plain and gray
+//   'new'   what waits for the member: the only kind shown in a phone's bottom bar
+//   'total' how many there are
+//   Every number is drawn the same quiet gray, and none is a number shown as 0 (Shervin, 10 December, 12:25 pm): an
+//   entry with nothing new reads 0, as an empty list does. Only an entry whose number could not be read shows nothing.
 //   null    the entry has no number
 //
 // The numbers are read for one member at a time and kept a minute; the page asks for the entries it drew in one request.
@@ -23,8 +25,8 @@ const KINDS = {
   pmsimporter: 'total',     // Connectors: the apps that can be connected today
   listings: 'total',        // the listings their connections brought in
   people: 'total',          // the people their connections brought in
-  reservations: 'total',    // today's check-ins: what the Reservations page opens on
-  channels: 'total',        // the channels their listings are listed on
+  reservations: 'total',    // every reservation on file, in every status, of every listing the member reads (Shervin, 10 December)
+  channels: 'total',        // @Ratings (born @Channels): every rating on file, from every channel, of every listing the member reads
   loops: 'total',           // their loops
   allmodels: 'total',       // the AI versions Mench lists and ranks
   testcases: 'new',         // the cases failing at the last run: an alert
@@ -45,12 +47,12 @@ module.exports = readers => {
       if (k in fresh.counts) { counts[k] = fresh.counts[k]; continue; }
       let v = null;
       try { v = await readers[k](site, me, { day }); } catch (e) { v = null; }
-      if (k === 'messages') { fresh.chats = v && v.chats ? v.chats : []; v = null; }
-      fresh.counts[k] = counts[k] = Number.isFinite(v) && v > 0 ? Math.round(v) : null;
+      if (k === 'messages') { fresh.chats = v && Array.isArray(v.chats) ? v.chats : null; v = null; }      // not read: no number, rather than 0
+      fresh.counts[k] = counts[k] = Number.isFinite(v) && v >= 0 ? Math.round(v) : null;
     }
     if (memo.size > 300) memo.clear();
     memo.set(key, fresh);
-    return { counts, kinds: Object.fromEntries(want.map(k => [k, KINDS[k]])), chats: want.includes('messages') ? fresh.chats || [] : undefined };
+    return { counts, kinds: Object.fromEntries(want.map(k => [k, KINDS[k]])), chats: want.includes('messages') ? fresh.chats : undefined };
   }
   const forget = me => { for (const k of memo.keys()) if (k.startsWith(me.id + '|')) memo.delete(k); };
   return { read, forget, KINDS };

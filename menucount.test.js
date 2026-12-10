@@ -22,13 +22,13 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.ok(/name === 'menucounts'\) return json\(res, 200, me && !me\.viaKey \? await menuCount\.read\(site, me, arg\('for'\), arg\('day'\)\)/.test(server));
     assert.ok(/ask\('\/api\/menucounts\?for=' \+ keys\.map\(encodeURIComponent\)\.join\(','\) \+ '&day=' \+ pfToday\(\)\)/.test(page));
   });
-  await test('a member\'s numbers: only what was asked, nothing at zero, kept a minute, a failing reader is no number', async () => {
+  await test('a member\'s numbers: only what was asked, zero as 0, kept a minute, a failing reader is no number', async () => {
     let calls = 0;
     const mc = menucount({ saved: async () => { calls++; return 3; }, apps: async () => 0, tasks: async () => { throw new Error('x'); },
       messages: async () => ({ chats: [{ key: 'ann', ids: ['9', '8'] }] }) });
     const site = { id: 2 }, me = { id: 1 };
     const r = await mc.read(site, me, 'saved,apps,tasks,messages,unknown', '2026-12-10');
-    assert.deepStrictEqual(r.counts, { saved: 3, apps: null, tasks: null, messages: null });
+    assert.deepStrictEqual(r.counts, { saved: 3, apps: 0, tasks: null, messages: null }, 'zero is a number (shown 0); a reader that failed has none');
     assert.deepStrictEqual(r.chats, [{ key: 'ann', ids: ['9', '8'] }]);
     assert.strictEqual(r.kinds.messages, 'new');
     await mc.read(site, me, 'saved', '2026-12-10'); assert.strictEqual(calls, 1, 'read again within the minute');

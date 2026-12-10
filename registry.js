@@ -341,7 +341,7 @@ WANT.push(
 WANT.push(
   { handle: 'Draft', name: 'Draft', cover: 'far fa-file-pen', by: 'Shervin',
     bio: 'A post a member is still writing, or one set to be published later. A link at the member, with its words sealed so only they read them and, for a scheduled post, its time as the number; one of the hidden types.',
-    under: ['HiddenTransaction'] },
+    under: ['Follows', 'HiddenTransaction'] },
   { handle: 'Drafts', name: 'Drafts', cover: 'far fa-clock', by: 'Shervin',
     bio: 'Keep a post to finish later, or set the time it is published. Your drafts are sealed: only you read them.',
     under: [['NewIdea', 2]] },
@@ -360,7 +360,7 @@ WANT.push(
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   { handle: 'LoopRun', name: 'Loop Run', cover: 'far fa-arrows-rotate', by: 'Shervin',
     bio: 'One run of a loop: a link at the post, written as its writer when its time came, that says who was asked. One of the hidden types.',
-    under: ['HiddenTransaction'] },
+    under: ['Views', 'HiddenTransaction'] },
   { handle: 'NewLoop', name: 'New Loop', cover: 'far fa-plus', by: 'Shervin',
     bio: 'Starts a post that runs again and again: say when on its @Loops line, reference the AI apps to ask, and write what they are to do.',
     under: [['Loops', 1]] },
@@ -404,7 +404,7 @@ WANT.push(
 WANT.push(
   { handle: 'Passkey', name: 'Passkey', cover: 'far fa-key', by: 'Shervin',
     bio: 'A member can sign in with a passkey of their own device. A link at the member that holds the public half of the passkey, sealed; the private half never leaves the device. One of the hidden types.',
-    under: ['HiddenTransaction'] },
+    under: ['Follows', 'HiddenTransaction'] },
   { handle: 'Passkeys', name: 'Passkeys', cover: 'far fa-key', by: 'Shervin',
     bio: 'Sign in with the fingerprint, face or PIN of your own device instead of a code. A passkey never leaves your device: Mench keeps only its public half.',
     under: [12887] },
@@ -614,10 +614,17 @@ const ARRANGE = [['SourceLoadingOrder', ['Followers', 'Followings'], ['posts', '
   // Shervin, 9 December: a user with no posts and no mentions opens on its followers, before its followings. Written as him.
   // (Each user is named by the handle it was born with, so a list reads the same after its users are renamed.)
   ['SourceLoadingOrder', ['posts', 'Ideas', 'Mentions', 'Followings', 'Followers'], ['posts', 'Ideas', 'Mentions', 'Followers', 'Followings'], 'Shervin']];
+// Every link type sits under one of the four kinds (@Follows, @Views, @Mentions, and @PostLinks, born @Ideas), so Stats
+// counts every link chain in one of them (Shervin, 10 December, 12:27 pm). These four were written under @HiddenTransaction
+// alone, and @PMSLastMessageAt as a PMS field that is also a link type; each goes under the kind its links are:
+// a draft and a passkey are links at the member from their type (user to user), a loop run is the member at the post, and
+// a conversation's latest is the newest message to the first post, from the connection that keeps it.
+const KINDED = [['Follows', 'Draft', 'Shervin'], ['Follows', 'Passkey', 'Shervin'], ['Views', 'LoopRun', 'Shervin'], ['Ideas', 'PMSLastMessageAt', 'Shervin'],
+  ['HiddenTransaction', 'PMSLastMessageAt', 'Shervin']];      // and stays private, as the other three are: a conversation is its connection's
 // Users the ledger held already that the site serves a page or an address for: each is listed under @apps, once, so the
 // page it stands for is an app like the others. [the list, the user to place under it]
 // A third name is who asked for it: the link is then written as that user (Shervin, 7 December: Tasks among the featured apps).
-const PLACE = [...['Listings', 'Reservations', 'Channels'].flatMap(h => [['apps', h, 'Shervin'], ['InputsNothing', h, 'Shervin'], ['RequireMemberApps', h, 'Shervin']]),      // apps over what PMS connections brought in (Shervin, 9 December, 9:35 pm)
+const PLACE = [...KINDED, ...['Listings', 'Reservations', 'Channels'].flatMap(h => [['apps', h, 'Shervin'], ['InputsNothing', h, 'Shervin'], ['RequireMemberApps', h, 'Shervin']]),      // apps over what PMS connections brought in (Shervin, 9 December, 9:35 pm)
   ['apps', 'AllModels', 'Shervin'], ['InputsNothing', 'AllModels', 'Shervin'],      // the index of every model: a page of its own, open to everyone (9 December, 11:09 pm)
   ['DynamicInputField', 'Appearance', 'Shervin'], ['RequireMemberApps', 'calendar', 'Shervin'], ['InputsNothing', 'calendar', 'Shervin'], ['apps', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media'], ['FeaturedApps', 'tasks', 'Shervin'], ['RequireMemberApps', 'Messages', 'Shervin'], ...require('./agents').PLACE];      // and All AI Agents: a page of its own that asks for nothing, for members
 
@@ -1093,4 +1100,4 @@ async function model(pool, { domain, creator, by = 'Shervin', spec, log = () => 
   return { users, links };
 }
 
-module.exports = { ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, PMS_FIELDS, PMS_ASKS, pmsAsks, seed, place, rename, review, describe, REWORD, reword, revalue, order, arrange, unlist, model };
+module.exports = { KINDED, ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, PMS_FIELDS, PMS_ASKS, pmsAsks, seed, place, rename, review, describe, REWORD, reword, revalue, order, arrange, unlist, model };

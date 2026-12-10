@@ -440,7 +440,7 @@ module.exports = ({ q, pool, seal, keys, engine, readable, admins = new Set(), S
         channels: each, reviews: all.n, rating: all.n ? Math.round(all.sum / all.n * 100) / 100 : null };
     }).sort((a, b) => a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' }));
     const sum = [...totals.values()].map(t => ({ name: t.name, listings: t.listings, reviews: t.reviews, rating: t.reviews ? Math.round(t.sum / t.reviews * 100) / 100 : null })).sort((a, b) => b.listings - a.listings || a.name.localeCompare(b.name));
-    return { ok: true, listings: rows, totals: sum, presences: rows.reduce((s, x) => s + x.channels.length, 0), reviewed: rated.size > 0 || undefined, reviewsRead: rated.read };
+    return { ok: true, listings: rows, totals: sum, presences: rows.reduce((s, x) => s + x.channels.length, 0), reviewed: rated.size > 0 || undefined, reviewsRead: rated.read, onFile: await ratingsOnFile(st) };
   }
   // The guest reviews these connections brought in on these listings: listing id → channel → { n, sum } (ratings 1 to 10).
   // A review is a post in its guest's name, limited to its connection (pmsimport.js): it names its listing, its booking
@@ -471,7 +471,46 @@ module.exports = ({ q, pool, seal, keys, engine, readable, admins = new Set(), S
     return out;
   }
 
+  // Every rating on file (Shervin, 10 December, 12:25 pm: Ratings, the app born @Channels, counts all of them): each guest
+  // review these connections brought in that carries a rating, whatever listing it is of and whether Genie is on for it,
+  // in all and by booking site. Read again at most once a minute for a store.
+  async function ratingsOnFile(st) {
+    if (st.onFile && Date.now() - st.onFile.at < 60000) return st.onFile.v;
+    const E = await engine.ids(), kind = N(E.kind.get('GuestReviews')), rating = N(E.field.get('ReviewRating')), v = { reviews: 0, sum: 0, channels: [] };
+    if (kind && rating) {
+      const opts = await optionsOf(st, E), sites = [...opts].filter(([, o]) => o.choice === 'Channels').map(([id]) => id), per = new Map();
+      const rows = await q(`SELECT DISTINCT ON (r.post_in) r.post_in, r.value,
+          (SELECT min(c.user_in) FROM mench.links c WHERE c.post_in = r.post_in AND c.user_in = ANY($3::bigint[]) AND c.user_out IS NULL AND c.post_out IS NULL) AS site
+        FROM mench.links r WHERE r.user_in = $1 AND r.post_in IS NOT NULL AND r.user_out IS NULL AND r.post_out IS NULL
+          AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = r.post_in AND k.user_in = $2 AND k.user_out IS NULL AND k.post_out IS NULL)
+          AND EXISTS (SELECT 1 FROM mench.links w WHERE w.post_in = r.post_in AND w.user_in = ANY($4::bigint[]) AND w.user_out IS NULL AND w.post_out IS NULL)
+        ORDER BY r.post_in, r.id DESC`, [rating, kind, sites, st.keepers]);
+      for (const r of rows) {
+        const value = seal.isSealed(r.value) ? null : num(r.value);
+        if (value === null || value < 0 || value > 10) continue;
+        const name = (opts.get(N(r.site)) || {}).name || '', t = per.get(name) || { name, reviews: 0, sum: 0 };
+        t.reviews++; t.sum += value; per.set(name, t); v.reviews++; v.sum += value;
+      }
+      v.channels = [...per.values()].map(t => ({ name: t.name, reviews: t.reviews, rating: Math.round(t.sum / t.reviews * 100) / 100 })).sort((a, b) => b.reviews - a.reviews || a.name.localeCompare(b.name));
+    }
+    const out = { reviews: v.reviews, rating: v.reviews ? Math.round(v.sum / v.reviews * 100) / 100 : null, channels: v.channels };
+    st.onFile = { at: Date.now(), v: out };
+    return out;
+  }
+  // The main count of an app, for the number beside it in the left menu (menucount.js): null while it is still being read
+  async function counts(me, what) {
+    const { st } = await begin(me);
+    if (!st) return 0;
+    if (what === 'reservations') {                           // every reservation on file, in every status, of every listing
+      if (!(await ensure(st, ['bookings'], 3000))) return null;
+      let n = 0; for (const o of st.objs.values()) if (o.kind === 'Reservations') n++;
+      return n;
+    }
+    if (what === 'ratings') return (await ratingsOnFile(st)).reviews;
+    return null;
+  }
+
   // for the health page and the log: how much is kept, never what
   const stats = () => ({ stores: stores.size, objects: [...stores.values()].reduce((s, x) => s + x.objs.size, 0) });
-  return { listings, listing, setGenie, people, person, reservations, reservation, channels, stats, SECTIONS };
+  return { listings, listing, setGenie, people, person, reservations, reservation, channels, counts, stats, SECTIONS };
 };
