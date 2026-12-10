@@ -73,14 +73,14 @@ const mail = (id, at, from, to, words, more = {}) => ({ id, threadId: 't1', inte
   const fake = script => { const asked = []; const fetch = async (url, init = {}) => { asked.push({ url: String(url), init }); const a = script(String(url), init, asked.length); return { ok: a.status >= 200 && a.status < 300, status: a.status, json: async () => a.body, text: async () => (a.body === undefined ? '' : JSON.stringify(a.body)) }; }; return { fetch, asked }; };
   const C = { clientId: '123456789012-abcdef0123456789.apps.googleusercontent.com', clientSecret: 'GOCSPX-abcdefghijklmnop' };
 
-  await test('what a member types is checked for its shape, and the address they are sent to asks for reading alone and a token to keep', () => {
+  await test('what a member types is checked for its shape, and the address they are sent to asks for reading and sending and a token to keep', () => {
     const g = gmailOf({ fetch: async () => { throw new Error('not asked'); } });
     assert.strictEqual(g.looksRight(C), '');
     assert.match(String(g.looksRight({ ...C, clientId: 'office@stays.test' })), /client ID/);
     assert.match(String(g.looksRight({ ...C, clientSecret: 'short' })), /client secret/);
     const u = new URL(g.signin.url(C, 'https://mench.com/api/pms/oauth', 'st.sig'));
     assert.strictEqual(u.origin + u.pathname, 'https://accounts.google.com/o/oauth2/v2/auth');
-    assert.deepStrictEqual(Object.fromEntries(u.searchParams), { client_id: C.clientId, redirect_uri: 'https://mench.com/api/pms/oauth', response_type: 'code', scope: 'https://www.googleapis.com/auth/gmail.readonly', access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state: 'st.sig' });
+    assert.deepStrictEqual(Object.fromEntries(u.searchParams), { client_id: C.clientId, redirect_uri: 'https://mench.com/api/pms/oauth', response_type: 'code', scope: 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send', access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state: 'st.sig' });
     assert.ok(!u.href.includes(C.clientSecret));
     assert.strictEqual(new URL(g.signin.url(C, 'https://mench.com/api/pms/oauth', 'st.sig', 'office@stays.test')).searchParams.get('login_hint'), 'office@stays.test');      // signed in before: Google is told which mailbox
     assert.deepStrictEqual(g.back, [1, 7, 30]);
@@ -144,6 +144,44 @@ const mail = (id, at, from, to, words, more = {}) => ({ id, threadId: 't1', inte
     await assert.rejects(() => g2.open({ lane: 'z', token: 't' }).profile(), e => e instanceof PmsError && e.kind === 'pair');
     const g3 = gmailOf({ fetch: async () => { throw new Error('down'); }, gap: 0, sleep: async () => {} });
     await assert.rejects(() => g3.open({ lane: 'w', token: 't' }).profile(), e => e instanceof PmsError && e.kind === 'network');
+  });
+
+  await test('an email is proposed, not sent: checked, its reply headers taken from the thread, and sent once as one plain message', async () => {
+    const sent = [];
+    const first = mail('m1', 1000, 'Ann Guest <ann@stays.test>', 'office@stays.test', 'Can we come early?');
+    first.payload.headers.push({ name: 'Message-ID', value: '<a1@stays.test>' });
+    const g = gmailOf({ fetch: async (url, o = {}) => { const u = new URL(url), json = b => ({ ok: true, status: 200, text: async () => JSON.stringify(b), json: async () => b });
+      if (u.pathname.endsWith('/profile')) return json({ emailAddress: 'office@stays.test' });
+      if (u.pathname.endsWith('/threads/t1')) return json({ id: 't1', messages: [first] });
+      if (u.pathname.endsWith('/messages/send')) { sent.push(JSON.parse(o.body)); return json({ id: 'sent1', threadId: 't1' }); }
+      return { ok: false, status: 404, text: async () => '{}' }; }, gap: 0, sleep: async () => {} });
+    const act = k => g.acts.find(a => a.key === k), c = g.open({ lane: 's', token: 't' });
+    assert.ok(act('send_email').changes && !act('search_mail').changes && !act('read_thread').changes && g.sends.PMSEmails);
+    await assert.rejects(() => act('send_email').plan(c, { to: 'not an address', body: 'Hi' }), e => e instanceof PmsError && e.kind === 'asked');
+    await assert.rejects(() => act('send_email').plan(c, { to: 'ann@stays.test', body: '' }), e => e instanceof PmsError && e.kind === 'asked');
+    const p = await act('send_email').plan(c, { to: 'Ann Guest <ann@stays.test>', thread: 't1', body: 'Yes, 1pm works.\nSee you then.' });
+    assert.strictEqual(sent.length, 0, 'planning sends nothing');
+    assert.strictEqual(p.on, 'office@stays.test');
+    assert.strictEqual(p.with.subject, 'Re: Early check-in?');
+    assert.strictEqual(p.with.reply, '<a1@stays.test>');
+    assert.ok(p.shows[0].lines.includes('Subject: Re: Early check-in?') && p.shows[0].lines.includes('Yes, 1pm works.'));
+    // a header cannot be smuggled in through a subject
+    const bad = await act('send_email').plan(c, { to: 'ann@stays.test', subject: 'Hi\r\nBcc: x@evil.test', body: 'Hi' });
+    const did = await act('send_email').run(c, p.with);
+    await act('send_email').run(c, bad.with);
+    assert.strictEqual(sent.length, 2);
+    assert.strictEqual(sent[0].threadId, 't1');
+    assert.match(did.said, /ann@stays\.test/);
+    const raw = Buffer.from(sent[0].raw, 'base64url').toString('utf8'), raw2 = Buffer.from(sent[1].raw, 'base64url').toString('utf8');
+    assert.ok(raw.startsWith('To: "Ann Guest" <ann@stays.test>\r\n'));
+    assert.ok(raw.includes('\r\nIn-Reply-To: <a1@stays.test>\r\n'));
+    assert.strictEqual(Buffer.from(raw.split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString('utf8'), 'Yes, 1pm works.\nSee you then.');
+    assert.ok(!/\r\nBcc:/i.test(raw2), 'no header smuggled in');
+  });
+
+  await test('a mailbox signed in to before sending was asked for is told to sign in again', async () => {
+    const g = gmailOf({ fetch: async () => ({ ok: false, status: 403, text: async () => JSON.stringify({ error: { message: 'Request had insufficient authentication scopes.', details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }] } }) }), gap: 0, sleep: async () => {} });
+    await assert.rejects(() => g.open({ lane: 'q', token: 't' }).send('eA', ''), e => e instanceof PmsError && e.kind === 'refused' && /sign in with Google again/.test(e.message));
   });
 
   console.log(passed + ' gmail tests passed');
