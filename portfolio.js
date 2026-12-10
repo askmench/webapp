@@ -381,7 +381,9 @@ module.exports = ({ q, pool, seal, keys, engine, readable, admins = new Set(), S
       const shown = rows.filter(b => b.in && b.out && b.in < to && b.out > from);
       // each listing Genie is on for is a row, then any a booking was shown under. A multi-unit is a row too, at the head of its units:
       // the page groups the units under it, so it is there whenever one of its units is, with or without a booking of its own
-      const lists = [...st.objs.values()].filter(o => o.kind === 'Listings' && live(o.id));
+      // (a unit Genie is on for through its multi-unit is a row only while the PMS keeps it active: one it says is not active
+      // shows only when a booking of these days is on it)
+      const lists = [...st.objs.values()].filter(o => o.kind === 'Listings' && live(o.id) && yes(o.f.Active) !== false);
       const up = o => kindOfListing(o) === 'multi' ? null : parentOf(st, o), byHandle = new Map([...st.objs.values()].filter(o => o.kind === 'Listings').map(o => [o.handle, o]));
       const laneOf = o => { const multi = kindOfListing(o) === 'multi', par = up(o); return { h: o.handle, t: titleOf(o), parent: par ? titleOf(par) : '', ph: par ? par.handle : '', multi: multi || undefined, bars: [] }; };
       const byH = new Map(lists.map(o => [o.handle, laneOf(o)]));
@@ -401,6 +403,15 @@ module.exports = ({ q, pool, seal, keys, engine, readable, admins = new Set(), S
     return { ...base, view: 'list', rows: rows.slice(skip, skip + PAGE), skip, more: rows.length > skip + PAGE };
   }
   // One booking, everything its connection holds on it opened
+  // One listing, for its window: what the Listings page says of it, its fields as its profile lists them, and its units
+  async function listing(me, handle) {
+    const all = await listings(me);
+    if (all.loading || !all.listings) return all;
+    const want = low(String(handle || '').replace(/^@/, '')), row = all.listings.find(x => low(x.h) === want);
+    if (!row) throw new Say(Sx('SayThatIsNotAListingYourConnectionsBroughtIn', "That is not a listing your connections brought in"));
+    const { st } = await begin(me), o = [...st.objs.values()].find(x => x.kind === 'Listings' && low(x.handle) === want);
+    return { ok: true, listing: row, fields: o ? await opened(st, o) : [], units: all.listings.filter(x => x.parent && low(x.parent.h) === want).map(x => ({ h: x.h, t: x.t, active: x.active, listed: x.listed })) };
+  }
   async function reservation(me, handle) {
     const { st } = await begin(me);
     if (!st) throw new Say(Sx('SayThatIsNotABookingYourConnectionsBroughtIn', "That is not a booking your connections brought in"));
@@ -462,5 +473,5 @@ module.exports = ({ q, pool, seal, keys, engine, readable, admins = new Set(), S
 
   // for the health page and the log: how much is kept, never what
   const stats = () => ({ stores: stores.size, objects: [...stores.values()].reduce((s, x) => s + x.objs.size, 0) });
-  return { listings, setGenie, people, person, reservations, reservation, channels, stats, SECTIONS };
+  return { listings, listing, setGenie, people, person, reservations, reservation, channels, stats, SECTIONS };
 };

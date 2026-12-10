@@ -5226,8 +5226,8 @@
     const kind = x.type === 'multi' ? '<span class="pfkind">' + icon('building') + Hx('SayMultiUnitUnits7ohd', "Multi-unit · {} units", n(x.units)) + '</span>' : x.type === 'sub' && x.parent ? '<span class="pfkind">' + icon('door-open') + Hx('SayUnitOf2cb5', "Unit of {}", esc(x.parent.t)) + '</span>' : '';
     const pms = (x.active === false ? '<span class="pfdot off">' + Hx('SayInactiveInThePMS6syx', "Inactive in the PMS") + '</span>' : '') + (x.listed === false ? '<span class="pfdot off">' + Hx('SayUnlisted', "Unlisted") + '</span>' : '');
     const say = g ? (via ? Tx('SayGenieIsOnThroughItsMultiUnit5u7w', "Genie is on through its multi-unit") : Tx('SayGenieIsOn22zq', "Genie is on{}", g.by ? Tx('SayTurnedOnBy79af', ", turned on by @{}", g.by.handle) : '')) : Tx('SayGenieIsOff', "Genie is off");
-    return '<li class="pfl' + (g ? ' on' : '') + '" data-go="' + esc(x.h) + '">' + pfPic(x.pic, 'pfpic')
-      + '<div class="pfm"><a class="pft" href="/@' + esc(x.h) + '">' + esc(x.t || '@' + x.h) + '</a>' + (x.full ? '<small class="pffull">' + esc(x.full) + '</small>' : '')
+    return '<li class="pfl' + (g ? ' on' : '') + '" data-pfone="' + esc(x.h) + '">' + pfPic(x.pic, 'pfpic')
+      + '<div class="pfm"><a class="pft" href="/@' + esc(x.h) + '" data-pfone="' + esc(x.h) + '">' + esc(x.t || '@' + x.h) + '</a>' + (x.full ? '<small class="pffull">' + esc(x.full) + '</small>' : '')
       + '<p class="pfmeta">' + meta.map(m => '<span>' + esc(m) + '</span>').join('') + kind + pms + '</p>'
       + (x.tags.length || x.ch.length ? '<p class="pftags">' + x.ch.map(c => '<span class="pfch">' + esc(c) + '</span>').join('') + x.tags.map(t => '<button type="button" class="pftag" data-pfltag="' + esc(t.toLowerCase()) + '" aria-pressed="' + pf.l.tags.has(t.toLowerCase()) + '">' + esc(t) + '</button>').join('') + '</p>' : '') + '</div>'
       + '<button type="button" class="pfsw" role="switch" aria-checked="' + !!g + '" data-pfgenie="' + esc(x.h) + '"' + (via ? ' disabled' : '') + ' title="' + esc(say) + '" aria-label="' + esc(Tx('SayGenieFor2pwj', "Genie for {}", x.t || x.h) + ': ' + say) + '"><i></i><span>' + Hx('SayGenie', "Genie") + '</span></button></li>';
@@ -5321,7 +5321,7 @@
       + (p.k === 'Guests' || r.stays.length || !r.staysReady ? sec(Hx('SayBookings', "Bookings"), !r.staysReady ? '<p class="hint">' + Hx('SayTheBookingsAreStillBeingOpenedOpenThisPerson1jsr', "The bookings are still being opened. Open this person again in a moment.") + '</p>' : r.stays.length ? '<ul class="pfrs mini">' + r.stays.map(b => pfResRow(b, true)).join('') + '</ul>' : '<p class="hint">' + Hx('SayNoBookings2tr9', "No bookings.") + '</p>') : '')
       + (tasks.length || p.k === 'TeamUsers' || p.k === 'Vendors' ? sec(Hx('SayTasksGivenToThem', "Tasks given to them"), tasks.length ? '<ul class="pftk">' + tasks.map(t => '<li><a href="' + esc(urlOf('tasks') + '?task=' + encodeURIComponent(t.hashtag)) + '">' + esc(t.title || '#' + t.hashtag) + '</a><small class="dim">' + esc([W(t.state), t.due ? pfDay(t.due.slice(0, 10)) : '', t.workspace].filter(Boolean).join(' · ')) + '</small></li>').join('') + '</ul>'
         : '<p class="hint">' + Hx('SayNoTaskNamesThemTasksAPMSKeepsShowHereOnceIts8xzl', "No task names them. Tasks a PMS keeps show here once its tasks are brought in.") + '</p>') : '')
-      + (r.owns.length ? sec(Hx('SayListingsTheyOwn', "Listings they own"), '<ul class="pftk">' + r.owns.map(x => '<li><a href="/@' + esc(x.h) + '">' + esc(x.t || '@' + x.h) + '</a><small class="dim">' + esc(x.where) + '</small></li>').join('') + '</ul>') : ''));
+      + (r.owns.length ? sec(Hx('SayListingsTheyOwn', "Listings they own"), '<ul class="pftk">' + r.owns.map(x => '<li><a href="/@' + esc(x.h) + '" data-pfone="' + esc(x.h) + '">' + esc(x.t || '@' + x.h) + '</a><small class="dim">' + esc(x.where) + '</small></li>').join('') + '</ul>') : ''));
   }
   const pfFields = list => list.length ? '<dl class="pfdl">' + list.map(f => '<dt>' + esc(f.name) + '</dt><dd>' + (f.type === 'url' && /^https:\/\//.test(f.value) ? '<a href="' + esc(f.value) + '" target="_blank" rel="noopener noreferrer">' + esc(f.value.replace(/^https:\/\/(www\.)?/, '').slice(0, 60)) + '</a>' : esc(f.value)) + '</dd>').join('') + '</dl>' : '';
   document.addEventListener('input', e => {
@@ -5391,7 +5391,7 @@
     const taken = units => '<div class="pfocc" aria-hidden="true">' + cols.map(d => { const n = units.filter(u => u.bars.some(b => !off(b) && b.in <= d && b.out > d)).length; return '<span' + (n ? (n === units.length ? ' class="full"' : '') : ' class="none"') + '>' + (n || '') + '</span>'; }).join('') + '</div>';
     const lane = l => { const units = heads.get(l.h), closed = units && shut.has(l.h), kid = !units && l.ph && heads.has(l.ph);
       return '<div class="pfcl' + (units ? ' head' : kid ? ' kid' : '') + '"><div class="pfcn">' + (units ? '<button type="button" class="pfctog" data-pfrfold="' + esc(l.h) + '" aria-expanded="' + (closed ? 'false' : 'true') + '" aria-label="' + esc(closed ? Tx('SayShowTheUnitsOf1tm5', "Show the units of {}", l.t) : Tx('SayHideTheUnitsOf0typ', "Hide the units of {}", l.t)) + '">' + icon(closed ? 'chevron-right' : 'chevron-down') + '</button>' : '')
-      + '<button type="button" class="pfcname" data-pfrlist="' + esc(l.h) + '" data-name="' + esc(l.t) + '" title="' + esc(Tx('SayOnlyTheBookingsOf57ej', "Only the bookings of {}", l.t + (l.parent ? ' · ' + l.parent : ''))) + '"><b>' + esc(l.t || '@' + l.h) + '</b>' + (units ? '<small>' + Hx('SayUnits0xo1', "{} units", units.length) + '</small>' : l.parent && !kid ? '<small>' + esc(l.parent) + '</small>' : '') + '</button></div><div class="pfcb">' + (units ? taken(units) : '')
+      + '<button type="button" class="pfcname" data-pfone="' + esc(l.h) + '" title="' + esc(l.t + (l.parent ? ' · ' + l.parent : '')) + '"><b>' + esc(l.t || '@' + l.h) + '</b>' + (units ? '<small>' + Hx('SayUnits0xo1', "{} units", units.length) + '</small>' : l.parent && !kid ? '<small>' + esc(l.parent) + '</small>' : '') + '</button></div><div class="pfcb">' + (units ? taken(units) : '')
       + l.bars.map(b => { const a = Math.max(0, at(b.in)) + (at(b.in) >= 0 ? .5 : 0), z = Math.min(days, at(b.out) + .5), w = Math.max(.6, z - a);
         return '<button type="button" class="pfbar2' + (off(b) ? ' off' : '') + '" data-pfbook="' + esc(b.h) + '" style="left:calc(' + a + ' * var(--pfday));width:calc(' + w + ' * var(--pfday))" title="' + esc(b.guest + ' · ' + pfDay(b.in) + ' → ' + pfDay(b.out) + (b.ch ? ' · ' + b.ch : '') + (b.total !== null ? ' · ' + pfMoney(b.total, b.cur) : '')) + '"><span>' + esc(b.guest || b.code) + '</span></button>'; }).join('') + '</div></div>'; };
     const open = [...heads.keys()].some(h => !shut.has(h)), shown = r.lanes.filter(l => !(l.ph && heads.has(l.ph) && shut.has(l.ph)));
@@ -5409,12 +5409,37 @@
     $('pfrout').innerHTML = pfResOut(r);
   }
   const pfResRedraw = () => { const f = $('pfrf'); if (f && pf.r.last) f.innerHTML = pfResForm(pf.r.last); pfResLoad(false); };
+  // A listing's window: its key details, its units or its multi-unit, and the way on to its user, where everything is
+  async function pfListingOpen(h) {
+    dialog(Tx('SayOpening961o', "Opening…"), '', '<p class="hint">' + Hx('SayOpeningTheListing0lgk', "Opening the listing…") + '</p>');
+    const r = await ask('/api/listings/one?listing=' + encodeURIComponent(h));
+    if (r && r.loading) { setTimeout(() => { if ($('dlg') && $('dlg').open) pfListingOpen(h); }, 1500); return; }
+    if (!r || !r.ok || !r.listing) return dialog(Tx('SayNotFound', "Not found"), '', '<p class="hint">' + esc((r && r.error) || Tx('SayThatListingCouldNotBeOpened4pow', "That listing could not be opened.")) + '</p>');
+    const x = r.listing, g = x.genie, sec = (title, body) => '<section class="pfsec"><h3>' + title + '</h3>' + body + '</section>', yn = v => v === true ? Hx('SayYes', "Yes") : v === false ? Hx('SayNo', "No") : '–';
+    const rows = [[Hx('SayWhere', "Where"), esc(x.where)], [Hx('SayKind', "Kind"), x.type === 'multi' ? Hx('SayMultiUnitUnits7ohd', "Multi-unit · {} units", n(x.units)) : x.type === 'sub' && x.parent ? Hx('SayUnitOf2cb5', "Unit of {}", '<button type="button" class="pflink" data-pfone="' + esc(x.parent.h) + '">' + esc(x.parent.t) + '</button>') : esc(x.ptype)],
+      [Hx('SayActiveInThePMS5w2k', "Active in the PMS"), yn(x.active)], [Hx('SayListedOnChannels', "Listed on channels"), yn(x.listed)],
+      [Hx('SayGenie', "Genie"), g ? (g.via ? Hx('SayOnThroughItsMultiUnit17g9', "On, through its multi-unit") : Hx('SayOn', "On")) : Hx('SayOff', "Off")],
+      [Hx('SaySleeps', "Sleeps"), [x.guests !== null ? Tx('SayGuests4wwl', "{} guests", x.guests) : '', x.beds !== null ? Tx('SayBd3l67', "{} bd", x.beds) : '', x.baths !== null ? Tx('SayBa0gvp', "{} ba", x.baths) : ''].filter(Boolean).map(esc).join(' · ')],
+      [Hx('SayBasePrice', "Base price"), x.price !== null ? esc(Tx('SayANight0z88', "{} a night", pfMoney(x.price, x.cur))) : ''], [Hx('SayChannels', "Channels"), esc(x.ch.join(', '))], [Hx('SayTags', "Tags"), esc(x.tags.join(', '))], [Hx('SayBroughtInBy', "Brought in by"), esc(x.src.join(', '))]].filter(k => k[1]);
+    dialog(x.t || '@' + x.h, '', pfX() + '<div class="pfwho">' + pfPic(x.pic, 'pfpic') + '<div>' + (x.full ? '<b>' + esc(x.full) + '</b>' : '') + '<small class="dim">@' + esc(x.h) + '</small></div></div>'
+      + '<p class="pfbtns"><a class="btn small" href="/@' + esc(x.h) + '">' + icon('arrow-up-right-from-square') + '<span>' + Hx('SayOpenTheListingsUser3ebu', "Open the listing's user") + '</span></a>'
+      + '<button type="button" class="btn small line" data-pfonebook="' + esc(x.h) + '" data-name="' + esc(x.t) + '">' + icon('calendar') + '<span>' + Hx('SayItsBookings', "Its bookings") + '</span></button></p>'
+      + '<dl class="pfdl">' + rows.map(k => '<dt>' + k[0] + '</dt><dd>' + k[1] + '</dd>').join('') + '</dl>'
+      + (r.units.length ? sec(Hx('SayItsUnits', "Its units"), '<ul class="pftk">' + r.units.map(u => '<li><button type="button" class="pflink" data-pfone="' + esc(u.h) + '">' + esc(u.t || '@' + u.h) + '</button><small class="dim">' + (u.active === false ? Hx('SayInactiveInThePMS6syx', "Inactive in the PMS") : '') + '</small></li>').join('') + '</ul>') : '')
+      + (r.fields.length ? sec(Hx('SayEverythingItsProfileHolds', "Everything its profile holds"), pfFields(r.fields)) : ''));
+  }
+  document.addEventListener('click', e => {                    // before the page's own links: a listing named anywhere opens its window
+    const one = e.target.closest('[data-pfone]'), book = e.target.closest('[data-pfonebook]');
+    if (book) { e.preventDefault(); e.stopPropagation(); Object.assign(pf.r, { listing: book.dataset.pfonebook, listingName: book.dataset.name || '' }); const d = book.closest('dialog'); if (d && d.close) d.close(); if (route()[0] === 'reservations') return pfResRedraw(); return go(urlOf('reservations')); }
+    if (!one || e.metaKey || e.ctrlKey || (one.matches('li') && e.target.closest('button, a:not([data-pfone]), input, select'))) return;
+    e.preventDefault(); e.stopPropagation(); pfListingOpen(one.dataset.pfone);
+  }, true);
   async function pfBookOpen(h) {
     dialog(Tx('SayOpening961o', "Opening…"), '', '<p class="hint">' + Hx('SayOpeningTheBooking7s89', "Opening the booking…") + '</p>');
     const r = await ask('/api/reservations/one?booking=' + encodeURIComponent(h));
     if (!r || !r.ok || !r.booking) return dialog(Tx('SayNotFound', "Not found"), '', '<p class="hint">' + esc((r && r.error) || Tx('SayThatBookingCouldNotBeOpened3wx1', "That booking could not be opened.")) + '</p>');
     const b = r.booking;
-    dialog((b.guest || b.code) + (b.code && b.guest ? ' · ' + b.code : ''), '', pfX() + '<p class="pfrsum"><b>' + esc(pfDay(b.in, true)) + ' → ' + esc(pfDay(b.out, true)) + '</b>' + (b.listing ? ' · <a href="/@' + esc(b.listing.h) + '">' + esc(b.listing.t) + '</a>' : '') + (b.status ? ' · ' + esc(b.status) : '') + (b.ch ? ' · ' + esc(b.ch) : '') + '</p>'
+    dialog((b.guest || b.code) + (b.code && b.guest ? ' · ' + b.code : ''), '', pfX() + '<p class="pfrsum"><b>' + esc(pfDay(b.in, true)) + ' → ' + esc(pfDay(b.out, true)) + '</b>' + (b.listing ? ' · <a href="/@' + esc(b.listing.h) + '" data-pfone="' + esc(b.listing.h) + '">' + esc(b.listing.t) + '</a>' : '') + (b.status ? ' · ' + esc(b.status) : '') + (b.ch ? ' · ' + esc(b.ch) : '') + '</p>'
       + (b.gh ? '<p><button type="button" class="btn small line" data-pfperson="' + esc(b.gh) + '">' + icon('user') + '<span>' + Hx('SayOpenTheGuest', "Open the guest") + '</span></button></p>' : '') + pfFields(r.fields));
   }
   document.addEventListener('input', e => {

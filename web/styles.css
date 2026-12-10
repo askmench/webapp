@@ -941,7 +941,24 @@ dialog.fx :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; 
 
 /* the row under a post opens with its sequence, or with that place left empty */
 .acts { max-width: 500px; }
-.acts:not(.u) { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-items: start; }      /* five places of one width, so every row lines up with the next */
+/* One row, always: every group has a place of one width, however many groups there are (a sixth, the repost, used to fall
+   onto a second line of the five places this was written for), so every row lines up with the next and none ever wraps. */
+.acts:not(.u) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; grid-template-rows: auto; justify-items: start; white-space: nowrap; }
+.acts:not(.u) > .actg { min-width: 0; flex-wrap: nowrap; gap: 1px; }
+.acts:not(.u) .actb { gap: 4px; padding: 5px 7px; margin: -5px -7px; }
+.acts:not(.u) a.stat { padding: 5px 6px; margin: -5px -6px; }
+@media (max-width: 480px) {
+  .acts:not(.u) { font-size: 13px; }
+  .acts:not(.u) .actb { gap: 3px; padding: 5px 5px; margin: -5px -5px; }
+  .acts:not(.u) a.stat { padding: 5px 4px; margin: -5px -4px; }
+  .acts:not(.u) .ic, .acts:not(.u) i { width: 15px; height: 15px; font-size: 15px; }
+}
+@media (max-width: 360px) {
+  .acts:not(.u) { font-size: 12px; }
+  .acts:not(.u) .actb { gap: 2px; padding: 5px 3px; margin: -5px -3px; }
+  .acts:not(.u) a.stat { padding: 5px 2px; margin: -5px -2px; }
+  .acts:not(.u) .ic, .acts:not(.u) i { width: 14px; height: 14px; font-size: 14px; }
+}
 .acts .actb.seq:hover { color: var(--blue); }
 
 /* a glance: the card over a hovered reference */
@@ -2816,3 +2833,9 @@ body.ink-dark .nav a > span:last-child, body.ink-dark .rail .brand > span:not(.a
 .relaunch li { margin: 0 0 8px; }
 .relaunch code { padding: 1px 5px; border-radius: 5px; background: var(--soft); font-size: .92em; }
 .relaunch a { color: var(--blue); overflow-wrap: anywhere; }
+
+/* A listing's window */
+.pflink { padding: 0; border: 0; background: none; color: var(--blue); font: inherit; text-align: left; cursor: pointer; }
+.pflink:hover { text-decoration: underline; }
+.pfbtns { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.pfl[data-pfone] { cursor: pointer; }
