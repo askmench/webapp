@@ -328,7 +328,7 @@ function planOf(raw) {
 }
 const clock = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
 
-module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, context, settings, keepFile, openBody = async row => row.body, log = () => {} }) => {
+module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, context, settings, keepFile, openBody = async row => row.body, acts = null, log = () => {} }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   const last = new Map();                                    // member:app → how the latest answer went, for the member's own eyes (kept in memory only)
@@ -1037,7 +1037,28 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       + '\n\nUsers on Mench you may refer to:\n' + (around.users.length ? around.users.map(u => '@' + u.handle + ' (' + u.name + ')' + (u.about ? ': ' + u.about : '')).join('\n') : '(none found)')
       + '\n\nPosts on Mench you may refer to:\n' + (around.posts.length ? around.posts.map(x => '#' + x.hashtag + ': ' + x.title).join('\n') : '(none found)')
       + '\n\nAnswer in the Mench protocol, as one JSON object.';
-    const got = await app.service.ask(h.key, h.model, rules(app, h.model, me, m), [{ text: question }, ...shown.parts]);
+    // The apps its writer connected, when the post names one (acts.js; Shervin, 9 December): the model may read through the
+    // connection at once, in rounds, and propose what would change something, which its member approves on the answer.
+    // Only for a post a person wrote signed in on the site: one written through an API key, an agent or a loop is answered
+    // as any post is, and told nothing of the connection. What every round took is added up: the member's key paid for each.
+    const by = await modelUser(site, app, h.model);
+    let through = null;
+    if (acts && !me.viaKey && !me.viaLoop) { try { through = await acts.acting(me, p, { model: by.handle, signs: 'Proposed by @' + by.handle + ' on Mench, asked by @' + me.handle + '.' }); } catch (e) { through = null; log('[ai] the connections #' + p.hashtag + ' names could not be read: ' + String(e && e.message).slice(0, 160)); } }
+    let got = null, spent = null, rounds = 0;
+    for (;;) {
+      got = await app.service.ask(h.key, h.model, rules(app, h.model, me, m) + (through ? through.rules : ''), [{ text: question + (through ? through.said() : '') }, ...shown.parts]);
+      if (!through) break;
+      if (got.error) {      // it stopped part way: what the rounds before it took is still said, on an answer that says so
+        if (spent) got = { text: JSON.stringify({ title: Sx('SayStoppedAnsweringBeforeItHadFinished995z', "{} stopped answering before it had finished", app.service.who), summary: Sx('SayItReadThroughYourConnectionForRoundsAndThenS42mm', "It read through your connection for {} rounds and then stopped answering: {}. Nothing was changed. Ask again.", rounds, String(got.error).slice(0, 300)) }), used: null };
+        break;
+      }
+      if (got.used) spent = { input: (spent ? spent.input : 0) + got.used.input, output: (spent ? spent.output : 0) + got.used.output };
+      const wants = through.wants(got.text);
+      if (!wants) break;
+      rounds++;
+      await through.round(wants);
+    }
+    if (through && spent && !got.error) got.used = spent;
     if (got.error) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: got.error }); log('[ai] @' + app.handle + ' did not answer #' + p.hashtag + ' for member ' + me.id); return; }
     const plan = planOf(got.text);
     if (!plan.title && !plan.summary) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: Sx('SaySentBackAnEmptyAnswer6ylp', "{} sent back an empty answer", app.service.who) }); return; }
@@ -1046,7 +1067,6 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     // (the users an answer is measured by are the platform's to reference, not the AI's: in its own words they stay words)
     const f = await fields(), mine = [f.input, f.output, f.inPrice, f.outPrice, f.image, f.video, f.imgPrice, f.vidPrice, ...f.costs].filter(Boolean).map(x => N(x.id));
     const ok = { marks: new Set(AI_LINKS.map(id => m.mark(id)).filter(Boolean)), settings: new Set([...await settings(), ...mine]), posts: threadIds };
-    const by = await modelUser(site, app, h.model);
     // Every post of the answer names the member who asked, so each can be traced on its own wherever it is met. On a
     // limited answer that line is an Admin User link, which is also what lets the member read it; and every post keeps
     // the limits of the post that asked.
@@ -1110,7 +1130,10 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     // the lead ends with what the whole answer took: the tokens the service counted, and their cost where the version is priced
     let took = [];
     try { took = tally(f, { used: got.used, price: textPrice }, spentOn); } catch (e) { log('[ai] what an answer to #' + p.hashtag + ' took could not be worked out: ' + e.message); }
-    const done = await writeOne(plan.title || plan.summary.split('\n')[0], leadText, tail, [picsOf(-1), ...took].filter(Boolean).join('\n'));
+    // what it proposed through a connection: a line of the lead for each, which references @PMSActions; kept, sealed, once the lead is written
+    const proposes = through && through.proposed() ? await through.lines().catch(() => []) : [];
+    const done = await writeOne(plan.title || plan.summary.split('\n')[0], leadText, tail, [picsOf(-1), ...proposes, ...took].filter(Boolean).join('\n'));
+    if (proposes.length) await through.keep(by, done);
     last.set(me.id + ':' + app.id, { ok: true, at: Date.now(), post: done.hashtag, ideas: made.length, shaped: plan.shaped, used: got.used || undefined,
       pictures: drawn.filter(x => x.kind === 'image').length || undefined, videos: drawn.filter(x => x.kind === 'video').length || undefined, missed: [...new Set(missed)].join('. ') || undefined });
     log('[ai] @' + by.handle + ' answered #' + p.hashtag + ' as #' + done.hashtag + ' with ' + made.length + ' idea posts' + (limited ? ', keeping its ' + keep.length + ' limits' : '') + (shown.parts.length ? ', having seen ' + shown.parts.length + ' pictures or videos' : '') + (tree.posts ? ', shown the ' + tree.posts + ' posts of its tree' : '') + ', asked by member ' + me.id);

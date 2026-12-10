@@ -238,6 +238,18 @@ The fourth group, `@MessagingApps` (Shervin, 9 December), starts with two apps t
 
 On a developer's machine `PMS_BASE_GUESTY`, `PMS_TOKEN_GUESTY` and `PMS_PER_MINUTE` point the adapter at a stand-in and change its pace, `PMS_BASE_PRICELABS` and `PMS_GAP_PRICELABS` do the same for PriceLabs, and `PMS_SCHEDULE_MS` and `PMS_SCHEDULE_SPEED` make the schedule's clock run fast for a check. They are ignored on Render, where Guesty's and PriceLabs' own addresses are the only ones used.
 
+### DevOps apps and coding apps: Render and GitHub, and AI actions
+
+Two more groups of Connectors (Shervin, 9 December 2026): `@DevOpsApps` with Render, `@CodingApps` with GitHub (`@Github`, which the ledger held already). Files: `render.js`, `github.js`, `acts.js`.
+
+- **Render** connects with an API key. Its services are brought in as users (`@PMSServices`) and kept in step. The value of an environment variable is dropped in `render.js` the moment Render sends it: only names go further.
+- **GitHub** connects through an application its member makes at GitHub (a client ID and secret) and a sign-in there, as a mailbox does at Google. Its repositories are brought in (`@PMSRepositories`); their code is read from GitHub when it is asked for and never written on the ledger.
+- **An AI app acts through a connection** when a post names the connection (or something it keeps) and an AI app its writer gave a key. The model reads at once, in at most six rounds, by answering with `{"actions": [...]}` in place of its answer; every round is the member's own key, and what all of them took is added up on the answer. This runs on the same `ask()` every AI service already has, so it works with each of them.
+- **A change is only proposed**: a deploy, a restart, a rollback, a cancelled deploy, a suspension; a commit (as passages found once and what replaces them), a pull request, a merge. It is kept as a sealed note under `@PMSActions`, written by the model, and shown on the answer to the member who made the connection, with the lines that would go and come. Approve and run carries it out once (`POST /api/pms/act`), only for a person signed in on the site, never through a key, an agent or a loop, and only while the connection is at Read and write. A commit is refused when a file it touches changed at GitHub since it was proposed.
+- **Not offered**: making, deleting or resizing a service or a database, writing an environment variable, anything under `.github/workflows`, a forced push, deleting a branch.
+- What a model is told stays in the code (`acts.js`, and `tells` and `takes` in the adapters); what a person is told is on the ledger like every other text.
+- Tests: `render.test.js`, `github.test.js`, `acts.test.js`. A test may point `PMS_BASE_RENDER`, `PMS_BASE_GITHUB`, `PMS_TOKEN_GITHUB` and `PMS_AUTH_GITHUB` at a stand-in; on Render they are never read.
+
 ## Test Cases
 
 `/testcases` is the app `@TestCases` (`health.js`; 9 December): an index of everything that has to hold for Mench and its chain to work, and a check of all of it each time the page is opened. When every case passes the site is whole; when one does not, the page says which, and what it found.

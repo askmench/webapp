@@ -6,8 +6,8 @@
 // group and every app is a user on the ledger, written once as @Shervin, and the page reads the ledger.
 //
 //   @ConnectorGroups   the groups, in order. A group is a list of apps: @PMSApps (which the ledger held already),
-//                      @EmailApps, @FinanceApps, @MessagingApps. Place another list under it on the ledger and the page
-//                      shows another dropdown, with no change here
+//                      @EmailApps, @FinanceApps, @MessagingApps, @DevOpsApps, @CodingApps. Place another list under it
+//                      on the ledger and the page shows another dropdown, with no change here
 //   an app             a user under a group. It is connected as a PMS is (pms.js): by answering the questions it lists
 //                      under itself, among the fields of @PMSCredentials. An app that lists none cannot be connected yet
 //                      and says so; its description on the ledger says what it waits for
@@ -22,6 +22,13 @@
 // (twilio.js). WhatsApp is Meta's WhatsApp Business Platform: a business number that an AI assistant answers
 // (whatsapp.js). What both write and how a number is answered on Mench is messaging.js.
 //
+// DevOps apps and coding apps (Shervin, 9 December, 11:03 pm): the fifth and sixth groups, Render and GitHub first. Render
+// asks for its API key and its services are brought in (render.js); GitHub is signed in to at GitHub, through an
+// application its member makes there, and its repositories are brought in (github.js). What both are for is being asked
+// of by an AI app: a post that names such a connection, or a service or repository it keeps, lets the AI app it asks
+// read through the connection, and propose a change that is carried out once its member approves it (acts.js). @Github
+// was a user on the ledger already (the link to a member's own GitHub, among the social networks) and is placed as it is.
+//
 // What each app would do once connected is in the project doc "Connectors email and finance apps proposal". Of the
 // apps below, PriceLabs alone lists a question (its API key) and is read from (pricelabs.js): onto the listings a PMS
 // brought in. The email apps, QuickBooks and Xero sign a member in at their makers, which this code cannot do yet.
@@ -33,7 +40,9 @@ const GROUPS = { handle: 'ConnectorGroups', name: 'Connector Groups', cover: 'fa
 const LISTS = [
   ['EmailApps', 'Email Apps', 'far fa-envelope', 'The email services Connectors lists, in order: Google Workspace and Gmail, Microsoft 365 and Outlook.com, and any mailbox reached by IMAP and SMTP. A connected mailbox brings its email onto Mench as posts.'],
   ['FinanceApps', 'Hospitality Finance Apps', 'far fa-coins', 'The pricing, accounting and payment services Connectors lists, in order.'],
-  ['MessagingApps', 'Messaging Apps', 'far fa-comments', 'The texting, calling and chat services Connectors lists, in order: Twilio for texts and calls through its phone numbers, and WhatsApp for a business number an AI assistant answers. What is said through a connected number is read and answered in Messages.']];
+  ['MessagingApps', 'Messaging Apps', 'far fa-comments', 'The texting, calling and chat services Connectors lists, in order: Twilio for texts and calls through its phone numbers, and WhatsApp for a business number an AI assistant answers. What is said through a connected number is read and answered in Messages.'],
+  ['DevOpsApps', 'DevOps Apps', 'far fa-server', 'The services that run and deploy software, in order: Render first. A connected account brings its services onto Mench, and an AI app you ask in a post that names one can read how it stands and propose a deploy, a restart or a rollback, carried out once you approve it.'],
+  ['CodingApps', 'Coding Apps', 'far fa-code', 'The services that keep code, in order: GitHub first. A connected account brings its repositories onto Mench, and an AI app you ask in a post that names one can read its code and propose a commit or a pull request, made once you approve it.']];
 // The apps of each group, in order: [handle, name, cover, what it is]. One the ledger holds already under that handle
 // (@Gmail, @Quickbooks) is placed as it is, with its own name and picture; DESCRIBE says what it is where it says nothing.
 const APPS = {
@@ -54,7 +63,12 @@ const APPS = {
   // both were on the ledger before this (@twilio among the partners, @Whatsapp among the companies), so each is placed as it is
   MessagingApps: [
     ['twilio', 'Twilio', '☎️', 'Phone numbers for texts and calls. A Twilio account connects with its Account SID and Auth Token: its numbers are brought in, texts and calls through them are read as threads in Messages, and a text or a call is sent from there. A number answers on Mench only once its member switches it over, and is given back the same way.'],
-    ['WhatsApp', 'WhatsApp', '🟢', 'WhatsApp for a business (Meta\'s WhatsApp Business Platform). An account connects with its WhatsApp Business Account ID, an access token and its app secret: its numbers are brought in, what people write to a number comes in as it arrives and is read in Messages, and an AI assistant can answer for it with its member\'s own AI key, knowing who on Mench is writing by their number.']] };
+    ['WhatsApp', 'WhatsApp', '🟢', 'WhatsApp for a business (Meta\'s WhatsApp Business Platform). An account connects with its WhatsApp Business Account ID, an access token and its app secret: its numbers are brought in, what people write to a number comes in as it arrives and is read in Messages, and an AI assistant can answer for it with its member\'s own AI key, knowing who on Mench is writing by their number.']],
+  DevOpsApps: [
+    ['Render', 'Render', '🚀', 'Hosting for web services, static sites, workers, cron jobs and databases. A Render account connects with an API key: its services are brought in, each a user a post can name. An AI app you ask in such a post reads a service, its deploys and its logs through the connection, and proposes a deploy, a restart, a rollback or a suspension, which is carried out once you approve it. The value of an environment variable is never read.']],
+  // @Github was on the ledger before this, among the social networks (the link to a member's own GitHub), so it is placed as it is
+  CodingApps: [
+    ['GitHub', 'GitHub', 'fab fa-github', 'Where code is kept: repositories, branches and pull requests. On a profile it is the link to a member\'s own GitHub. In Connectors an account connects through a GitHub application of the member\'s own (a client ID and secret) and a sign-in at GitHub: its repositories are brought in, each a user a post can name. An AI app you ask in such a post reads the code through the connection, and proposes a commit or a pull request, which is made once you approve it.']] };
 // What a connection may do with one kind of thing its app holds: [handle, name, cover, what it means]
 const PERMISSIONS = { handle: 'ConnectorPermissions', name: 'Connector Permissions', cover: 'far fa-shield-check',
   bio: 'What a connection does with each kind of thing its app holds, said by the member who made it. The connection is placed under one of these options once for each kind; the number of that link is the kind. Changed at any time from the connection in Connectors.' };
@@ -75,7 +89,12 @@ const ASKS = {
   // WhatsApp (whatsapp.js): the account, a token that reads and sends for it, and the secret its calls are signed with
   WhatsApp: [['PMSAccountID', 'WhatsApp Business Account ID', 'In Meta Business Suite, under Settings, Accounts, WhatsApp accounts. It is a number, also shown in WhatsApp Manager.'],
     ['PMSPersonalToken', 'Access Token', 'A permanent token of a system user in your Meta business, allowed whatsapp_business_messaging and whatsapp_business_management for your Meta app.'],
-    ['PMSAPISecret', 'App Secret', 'In Meta for Developers, in your app under App settings, Basic. It proves that a call to Mench really comes from Meta.']] };
+    ['PMSAPISecret', 'App Secret', 'In Meta for Developers, in your app under App settings, Basic. It proves that a call to Mench really comes from Meta.']],
+  // Render (render.js): the key is all it asks for. It opens every workspace its maker belongs to
+  Render: [['PMSAPIKey', 'API Key', 'In the Render Dashboard, under Account Settings, API Keys: press Create API Key. It starts with rnd_ and is shown once.']],
+  // GitHub (github.js): the client of an application the member makes at GitHub, then a sign-in there
+  GitHub: [['ClientID', 'Client ID', 'At GitHub, under Settings, Developer settings, OAuth Apps: the application you made for Mench, with the return address shown below as its Authorization callback URL.'],
+    ['ClientSecret', 'Client Secret', 'On the same page: press Generate a new client secret. It is shown once.']] };
 // A field an app asks for that the ledger held before Connectors did: placed under @PMSCredentials too, where every
 // question an app asks is listed. [the handle it was born with, its place there]
 const FIELDS = [['TwilioAccountSID', 16], ['TwilioAuthToken', 17]];

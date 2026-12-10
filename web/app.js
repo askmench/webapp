@@ -1441,6 +1441,38 @@
       + '<p class="pq">' + pic('Poll', 'square-poll-horizontal') + '<span>' + (P.multi ? Hx('SayChooseAnyThatApply', "Choose any that apply") : Hx('SayChooseOne', "Choose one")) + '</span></p>'
       + P.options.map(o => '<button type="button" class="pch" data-pick="' + esc(o.hashtag) + '" data-votes="' + (o.votes || 0) + '" aria-pressed="false"><span class="pbar"></span><span class="pt">' + esc(o.title) + '</span><b class="pp"></b></button>').join('')
       + '<div class="pfoot"><span class="pvoters"></span>' + (P.multi ? '<button type="button" class="btn small" data-pvote hidden>' + Hx('SayVote', "Vote") + '</button>' : '') + '</div></div>'; };
+  // What an AI app proposed through one of the reader's connections, on the answer that carries it (acts.js; Shervin,
+  // 9 December): what would be done, the lines that would go and come, who proposed it through what, and where it stands.
+  // Nothing of it has been done: the member who asked approves or declines it here, and an approved one is carried out at once.
+  const askedState = s => s === 'done' ? Hx('SayCarriedOut', "Carried out") : s === 'refused' ? Hx('SayNotTaken', "Not taken") : s === 'declined' ? Hx('SayDeclined', "Declined") : Hx('SayWaitsForYou', "Waits for you");
+  const askedWhat = w => w === 'new' ? Hx('SayNewFile1prq', "new file") : w === 'deleted' ? Hx('SayDeleted61l6', "deleted") : Hx('SayChanged31lo', "changed");
+  const askedRow = a => '<div class="ask ' + esc(a.state) + '" data-n="' + Number(a.n) + '">'
+    + '<p class="aq">' + pic('PMSActions', 'list-check') + '<b>' + esc(a.says) + '</b></p>'
+    + '<p class="am">' + (a.by ? Hx('SayProposedThisThrough81ib', "{} proposed this through {}", '<a href="/@' + esc(a.by.handle) + '">@' + esc(a.by.handle) + '</a>', '<a href="/@' + esc(a.connection) + '">@' + esc(a.connection) + '</a>') : Hx('SayProposedThrough0j0t', "Proposed through {}", '<a href="/@' + esc(a.connection) + '">@' + esc(a.connection) + '</a>'))
+      + ' · <span class="ast">' + askedState(a.state) + '</span></p>'
+    + (a.shows && a.shows.length ? '<details class="adiff"' + (a.state === 'waiting' ? ' open' : '') + '><summary>' + (a.shows.length === 1 ? Hx('Say1File2zy8', "1 file") : Hx('SayFiles6jo0', "{} files", a.shows.length)) + '</summary>'
+      + a.shows.map(f => '<div class="af"><p><b>' + esc(f.path) + '</b> <span class="dim">' + askedWhat(f.what) + '</span></p>' + (f.lines && f.lines.length ? '<pre>' + f.lines.map(l => '<span class="' + (l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : '') + '">' + esc(l) + '</span>').join('\n') + '</pre>' : '') + '</div>').join('') + '</details>' : '')
+    + '<p class="as"' + (a.said ? '' : ' hidden') + '>' + esc(a.said || '') + '</p>'
+    + (a.can ? '<div class="abtn"><button type="button" class="btn small" data-askdo="1">' + icon('check') + ' ' + Hx('SayApproveAndRun', "Approve and run") + '</button><button type="button" class="btn small line" data-askdo="0">' + Hx('SayDecline', "Decline") + '</button></div>' : '')
+    + '</div>';
+  const askedOf = p => !p.asked || !p.asked.length ? '' : '<div class="asked" data-asked="' + Number(p.id) + '">' + p.asked.map(askedRow).join('') + '</div>';
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('.asked [data-askdo]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const row = b.closest('.ask'), box = b.closest('.asked'), approve = b.dataset.askdo === '1';
+    if (!row || !box || row.classList.contains('busy')) return;
+    row.classList.add('busy');
+    const r = await post('/api/pms/act', { post: Number(box.dataset.asked), n: Number(row.dataset.n), approve }).catch(() => null);
+    row.classList.remove('busy');
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    row.className = 'ask ' + r.state;
+    const st = row.querySelector('.ast'), said = row.querySelector('.as'), btns = row.querySelector('.abtn'), diff = row.querySelector('.adiff');
+    if (st) st.innerHTML = askedState(r.state);
+    if (said && r.said) { said.textContent = r.said; said.hidden = false; }
+    if (btns) btns.remove();
+    if (diff) diff.open = false;
+  });
   function pollPaint(el) {
     const opts = [...el.querySelectorAll('[data-pick]')], voters = Number(el.dataset.voters) || 0, total = opts.reduce((a, b) => a + (Number(b.dataset.votes) || 0), 0), shown = el.classList.contains('shown');
     for (const b of opts) { const v = Number(b.dataset.votes) || 0, pct = total ? Math.round(v * 100 / total) : 0;
@@ -1455,7 +1487,7 @@
       + (p.why ? '<div class="ctx why">' + pic('WhyThisPost', 'circle-question') + '<span>' + esc(p.why) + '</span>' + (p.fewer ? '<button type="button" class="linkish" data-fewer="' + esc(p.hashtag) + '">' + esc(W('ShowFewer')) + '</button>' : '') + '</div>' : '')
       + (p.sealed ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SaySealed', "Sealed") + '</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the user
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p) + (p.pinned ? ' ' + Hx('SayPinned6pov', "· Pinned") : '') + (p.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div>'
-      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SaySealedOnlyItsAuthorAndThePeopleItNamesCanRea3op8', "Sealed: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>' + mediaOf(p, body.media) + pollOf(p) + quotesOf(p)
+      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SaySealedOnlyItsAuthorAndThePeopleItNamesCanRea3op8', "Sealed: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>' + mediaOf(p, body.media) + pollOf(p) + askedOf(p) + quotesOf(p)
       // what it leads on to, by title: an AI's answer shows the ideas it was divided into, each a post of its own
       + (p.leads && p.leads.length ? '<ol class="leads">' + p.leads.map(x => '<li><a class="tag" href="/' + esc(x.hashtag) + '">' + esc(x.title) + '</a></li>').join('') + '</ol>' : '')
       + (bare === true || p.locked ? '' : actsOf(p))
@@ -4602,7 +4634,7 @@
         + (up.length ? '<div class="thread" aria-label="' + Hx('SayTheConversationAboveThisPost', "The conversation above this post") + '">' + (p.aboveMore ? '<a class="upmore" href="/' + esc((up[0] || {}).hashtag || '') + '">' + icon('ellipsis') + ' ' + Hx('SayMoreOfTheConversationAbove', "More of the conversation above") + '</a>' : '') + up.map(upRow).join('') + '</div>' : '')
         + (p.previous ? '<div class="prog">' + icon('link') + '<span>' + Hx('SayFollows', "Follows") + ' <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
         + '<div class="now' + (up.length ? ' replied' : '') + '" data-view="' + esc(p.hashtag) + '"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p, true) + (p.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div></div>'
-        + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + mediaOf(p, body.media) + pollOf(p) + quotesOf(p) + transBar(p)
+        + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + mediaOf(p, body.media) + pollOf(p) + askedOf(p) + quotesOf(p) + transBar(p)
         + (choice ? '<div class="opts">' + p.nexts.map(x => '<a class="opt" href="/' + esc(x.hashtag) + '" data-focus="' + esc(p.hashtag) + '" data-pick-first="' + esc(x.hashtag) + '">' + esc(x.title || x.hashtag) + '</a>').join('') + '</div>' : '')
         + '<div class="go">' + (views.focusTag ? '<button type="button" class="btn" data-focus="' + esc(p.hashtag) + '">' + esc(p.start || !p.previous ? W('start') : W('NextStep')) + '</button>' : '')
         + '<span class="hint">' + (p.tree > 1 ? Hx('SayASequenceOfPostsBy4m3a', "A sequence of {} posts by @{}.", p.tree, esc(p.author.handle)) + ' <a class="at" href="' + urlOf('doc') + '/' + esc(p.hashtag) + '">' + Hx('SayReadItAsOneDocument1ltl', "Read it as one document.") + '</a>' : '') + (views.focusTag ? ' ' + Hx('SaySwipeUpOrPressToGoThroughItOnePostAtATime9f1f', "Swipe up or press ↓ to go through it one post at a time.") : '') + (p.closedNexts ? ' ' + Hx('SayFurtherLimited9oup', "{} further {} limited.", p.closedNexts, (p.closedNexts === 1 ? Hx('SayStepIs3l9l', "step is") : Hx('SayStepsAre41t5', "steps are"))) : '') + '</span></div>'
@@ -5629,7 +5661,9 @@
   const pmsSiteOf = r => (r && r.site) || (pmsSeen && pmsSeen.site) || { handle: SITE.handle, name: SITE.name, cover: '', host: '' };
   const pmsAt = s => s.handle ? '<a class="u" href="/@' + esc(s.handle) + '" data-glance="@' + esc(s.handle) + '">@' + esc(s.handle) + '</a>' : esc(s.name || 'this site');
   const pmsMany = (count, one, many) => '<b>' + n(count) + '</b> ' + (count === 1 ? one : many);
-  const pmsHolds = t => { const parts = [pmsMany(t.properties, 'property', 'properties'), pmsMany(t.people, 'person', 'people'), pmsMany(t.reservations, 'reservation', 'reservations'), ...(t.posts ? [pmsMany(t.posts, 'post', 'posts')] : [])]; return parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1]; };
+  // (a connection that holds no property, person, booking or post, such as a hosting or a code account, is said by the kinds it does hold, as the ledger names them)
+  const pmsHolds = t => { if (!t.properties && !t.people && !t.reservations && !t.posts && t.kinds && t.kinds.length) return t.kinds.map(k => '<b>' + n(k.n) + '</b> ' + esc(k.name)).join(', ');
+    const parts = [pmsMany(t.properties, 'property', 'properties'), pmsMany(t.people, 'person', 'people'), pmsMany(t.reservations, 'reservation', 'reservations'), ...(t.posts ? [pmsMany(t.posts, 'post', 'posts')] : [])]; return parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1]; };
   // What a connection has brought in so far, counted on the ledger: the three totals, then each kind, a press away from reading it.
   const pmsBrought = c => { const t = c.totals; if (!t || !t.kinds.length) return '';
     return '<div class="pmst"><p>' + Hx('SayOnTheLedgerFromThisConnection0oqj', "On the ledger from this connection: {}", '' + pmsHolds(t) + (c.last ? '<span class="dim"> ' + Hx('SayLastImport7emv', "· last import {}", '' + pmsAgo(c.last.at) + (c.last.state === 'done' ? '' : ' (' + esc(c.last.state) + ')')) + '</span>' : '')) + '</p><div class="pmschips">'

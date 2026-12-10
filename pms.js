@@ -76,7 +76,7 @@ const crypto = require('crypto');
 const N = Number;
 const INCLUDE = 4230, VOID = 44395, USER = 12274, FOLLOW = 3453406;
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
-const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines'];
+const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions'];
 const plain = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');      // a name a PMS goes by, brought to its letters: how a pricing tool's word for a PMS meets the ledger's
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const PLAIN = /(id|username|domain|scope)$/;                 // a field born with such a handle is typed in the open (an account's number, a sign-in name, an address); every other one as a password. All are sealed alike
@@ -497,7 +497,8 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     const had = await openOf(q, conn, at.pmsaccesstoken);
     let kept = null; try { kept = had ? JSON.parse(had.text) : null; } catch (e) { kept = null; }
     const refresh = got.refresh || (kept && kept.r) || '';
-    if (!refresh) return back(false, Sx('SayGaveNoWayToKeepReadingAfterThisSignInInYourG9b4m', "{} gave no way to keep reading after this sign-in. In your Google account, take this application's access away, then sign in again", conn.pms.name), conn.handle);
+    // (an app whose token does not run out gives none to renew it with: `lasts` says its sign-in is kept as it is, for as long as its maker takes it)
+    if (!refresh && !adapter.signin.lasts) return back(false, Sx('SayGaveNoWayToKeepReadingAfterThisSignInInYourG9b4m', "{} gave no way to keep reading after this sign-in. In your Google account, take this application's access away, then sign in again", conn.pms.name), conn.handle);
     const k = await keys(), blind = seal.blind(k, at.pmsaccount, conn.pms.id + ':' + account.id);
     try {
       await write(async run => {
@@ -522,7 +523,9 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
       const { kinds } = await lastKinds(at, conn);      // what its member gave it to read
       if (kinds.length) begin(own, me, at, conn, kinds, 0);
     }
-    return back(true, Sx('SayIsConnectedItsMailIsBeingBroughtInAndNewMail18be', "{} is connected. Its mail is being brought in, and new mail will follow by itself", oneLine(account.name, 120)), conn.handle);
+    // (a mailbox is told of its mail; any other app signed in to at its maker, of what it holds)
+    return back(true, adapter.poll ? Sx('SayIsConnectedItsMailIsBeingBroughtInAndNewMail18be', "{} is connected. Its mail is being brought in, and new mail will follow by itself", oneLine(account.name, 120))
+      : Sx('SayIsConnectedWhatItHoldsIsBeingBroughtInAndItS5ym6', "{} is connected. What it holds is being brought in, and it stays in step by itself", oneLine(account.name, 120)), conn.handle);
   }
   // How far back a connection reads from: the moment its member said, less that many days. 0 where none was said.
   const backOf = async (at, conn) => { const [l] = at.pmshowfarback ? await q(`SELECT l.num, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id DESC LIMIT 1`, [at.pmshowfarback, conn.id, INCLUDE]) : []; return l && N(l.num) > 0 ? new Date(l.time).getTime() - N(l.num) * 86400000 : 0; };
@@ -1494,6 +1497,34 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
     const [r] = await q(`SELECT l.user_out AS id FROM mench.links l WHERE l.user_in = $1 AND l.num = $2 AND l.type = $3 AND ${LIVE('l')} AND EXISTS (SELECT 1 FROM mench.links c WHERE c.user_in = $4 AND c.user_out = l.user_out AND c.type = $3 AND ${LIVE('c')}) ORDER BY l.id DESC LIMIT 1`, [at[list], seal.blind(await keys(), at[list], String(num)), INCLUDE, at.pmsconnections]);
     return r ? N(r.id) : 0;
   }
+  // A sealed note a connection keeps under one of this file's lists beside others like it, found again by a word
+  // (`mark`, kept as a blind index): what acts.js keeps of each change an AI app proposed, by the post that proposed it.
+  // `by` writes it; `swap` is the note it takes the place of. Gives the new note's link.
+  async function note$(site, by, connId, list, mark, text, swap = 0) {
+    const at = await ids();
+    if (!at[list]) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
+    return write(async run => {
+      const k = await keys(), key = await seal.memberKey(run, k, N(connId), true);
+      if (swap) await add(run, site, by, VOID, { voids: N(swap) });
+      return add(run, site, by, INCLUDE, { user_in: at[list], user_out: N(connId), num: seal.blind(k, at[list], String(mark)), value: seal.seal(key, at[list], N(connId), String(text)) });
+    });
+  }
+  // The notes kept under a list by any of these words, opened, oldest first: [{ link, conn, by, at, mark, text }].
+  // One whose connection is gone, or that does not open here, is left out.
+  async function notesOf(list, marks) {
+    const at = await ids(), words = [...new Set((marks || []).map(String))].slice(0, 400);
+    if (!at[list] || !at.pmsconnections || !words.length) return [];
+    const k = await keys(), blinds = new Map(words.map(w => [String(seal.blind(k, at[list], w)), w]));
+    const rows = await q(`SELECT l.id, l.user_out AS conn, l.creator, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time, l.num, l.value FROM mench.links l WHERE l.user_in = $1 AND l.num = ANY($2::bigint[]) AND l.type = $3 AND ${LIVE('l')} AND l.value ~ $5
+      AND EXISTS (SELECT 1 FROM mench.links c WHERE c.user_in = $4 AND c.user_out = l.user_out AND c.type = $3 AND ${LIVE('c')}) ORDER BY l.id LIMIT 2000`, [at[list], [...blinds.keys()], INCLUDE, at.pmsconnections, seal.SEALED_SQL]);
+    const out = [], opened = new Map();
+    for (const r of rows) {
+      if (!opened.has(N(r.conn))) opened.set(N(r.conn), await seal.memberKey(q, k, N(r.conn)).catch(() => null));
+      const key = opened.get(N(r.conn)); if (!key) continue;
+      try { out.push({ link: N(r.id), conn: N(r.conn), by: N(r.creator), at: new Date(r.time).getTime(), mark: blinds.get(String(r.num)), text: seal.open(key, at[list], N(r.conn), r.value) }); } catch (e) { /* not one of these */ }
+    }
+    return out;
+  }
   // Is a preview or an import of a connection under way?
   const busy = connId => { const r = runs.get(N(connId)); return !!r && r.state === 'running'; };
   // Send what waits for a connection: each change to the PMS, the PMS read again, the ledger given what it holds. One at a time for a connection.
@@ -1674,7 +1705,7 @@ module.exports = ({ pool, q, pub, seal, keys, freeHandle, admins = new Set(), ad
   }
 
   return { Refuse, state, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readable, engine, signin, oauthBack,
-    mine, reach, clientFor, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase };
+    mine, reach, clientFor, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;
 module.exports.LISTS = LISTS;

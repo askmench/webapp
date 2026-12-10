@@ -201,7 +201,22 @@ const FIELDS = [
   ['QualityRating', 'PMSQualityRating', 'Quality Rating', '🚦', 'text', 'How WhatsApp rates what a number sends, from what the people who receive it do with it: green, yellow or red.'],
   // a thread of texts, calls or chat messages: who it is with and which of the account\'s numbers it runs through
   ['ViaNumber', 'PMSViaNumber', 'Through Number', '☎️', 'text', 'The number of the business itself that a conversation runs through. A text, a call or a chat message of that conversation leaves from it and arrives at it.'],
-  ['WhatsAppUser', 'PMSWhatsAppUser', 'WhatsApp User ID', '🪪', 'text', 'The id WhatsApp gives a person for one business. A chat is kept by it, so it is found again when the person\'s number is not shared with the business.']
+  ['WhatsAppUser', 'PMSWhatsAppUser', 'WhatsApp User ID', '🪪', 'text', 'The id WhatsApp gives a person for one business. A chat is kept by it, so it is found again when the person\'s number is not shared with the business.'],
+  // a service of a hosting account and a repository of a code account (Shervin, 9 December, 11:03 pm: DevOps apps and coding
+  // apps, Render and GitHub first). What each is called is kept under @PMSTitle, and whether it is in use under @PMSActive
+  ['ServiceType', 'PMSServiceType', 'Service Type', '🧩', 'text', 'What kind of service it is at its host: a web service, a static site, a private service, a background worker or a cron job.'],
+  ['ServicePlan', 'PMSServicePlan', 'Plan', '🎚️', 'text', 'The size of machine a service runs on, in its host\'s own word.'],
+  ['Region', 'PMSRegion', 'Region', '🌍', 'text', 'Where a service runs, in its host\'s own word.'],
+  ['Runtime', 'PMSRuntime', 'Runtime', '⚙️', 'text', 'What a service is built and run with: Node, Python, Docker and so on.'],
+  ['WebAddress', 'PMSWebAddress', 'Web Address', '🔗', 'url', 'Where it is found on the web: the address a service answers at, or the page of a repository.'],
+  ['Repository', 'PMSRepository', 'Repository', '📦', 'text', 'The repository a service is built from, as its owner and its name.'],
+  ['Branch', 'PMSBranch', 'Branch', '🌿', 'text', 'The branch a service is deployed from, or the branch a repository opens on.'],
+  ['AutoDeploy', 'PMSAutoDeploy', 'Deploys by Itself', '🔁', 'text', 'Whether a service is built and deployed again each time its branch changes: Yes or No.'],
+  ['UpdatedAt', 'PMSUpdatedAt', 'Updated At', '🕒', 'time', 'When it last changed at its service.'],
+  ['About', 'PMSAbout', 'About', '📝', 'text', 'What it says it is, in the words of whoever keeps it.'],
+  ['Visibility', 'PMSVisibility', 'Visibility', '👁️', 'text', 'Who can see a repository at its service: public or private.'],
+  ['CodeLanguage', 'PMSCodeLanguage', 'Main Language', '🔤', 'text', 'The programming language most of a repository is written in.'],
+  ['PushedAt', 'PMSPushedAt', 'Last Push', '⬆️', 'time', 'When code was last pushed to a repository.']
 ];
 
 // A choice: [key, handle, name, cover, one or many, what it is, { prefix of a new option's handle, its cover, what a new option is, the options it starts with }].
@@ -273,7 +288,12 @@ const PROFILE_LIST = [
   ['PMSPhoneNumberProfile', 'Phone Number Profile', '☎️', 'What a messaging account holds about one of its phone numbers: the number, what it is called, what it can do and where what it receives goes.',
     ['Phone', 'Nickname', 'NumberType', 'NumberCan', 'Country', 'NumberStatus', 'TextsGoTo', 'CallsGoTo', 'VerifiedName', 'QualityRating', 'CreatedAt']],
   ['PMSMessageProfile', 'Message Thread Profile', '💬', 'What a messaging connection keeps on a thread of texts, calls or chat messages besides its words: who it is with and the number it runs through.',
-    ['Phone', 'ViaNumber', 'WhatsAppUser', 'MessageAt', 'RecordPrint']]
+    ['Phone', 'ViaNumber', 'WhatsAppUser', 'MessageAt', 'RecordPrint']],
+  // DevOps apps and coding apps (Shervin, 9 December): a service of a hosting account, a repository of a code account
+  ['PMSServiceProfile', 'Service Profile', '🖥️', 'What a hosting account holds about one of its services: what it is, where it runs and what it is built from.',
+    ['Title', 'ServiceType', 'ServicePlan', 'Region', 'Runtime', 'WebAddress', 'Repository', 'Branch', 'AutoDeploy', 'Active', 'CreatedAt', 'UpdatedAt']],
+  ['PMSRepositoryProfile', 'Repository Profile', '📦', 'What a code account holds about one of its repositories: what it is, who can see it and the branch it opens on.',
+    ['Title', 'About', 'Visibility', 'CodeLanguage', 'Branch', 'WebAddress', 'Active', 'PushedAt', 'CreatedAt', 'UpdatedAt']]
 ];
 
 // What each kind is on the ledger. `as`: an object (an opaque user), an option (a named user under a choice), a field
@@ -336,6 +356,13 @@ const KINDS = {
   // the AI model that sent it. A thread names the number it runs through
   PhoneNumbers: { as: 'object', one: 'Phone Number', profiles: ['PMSPhoneNumberProfile'], title: ['Nickname', 'VerifiedName', 'Phone'], sub: ['Phone', 'NumberType'],
     about: 'A phone number of a messaging account. The number itself and where what it receives goes are sealed: they open for the connection that brought it in.' },
+  // DevOps apps and coding apps (Shervin, 9 December, 11:03 pm). A service and a repository are objects like any other: what each
+  // is called and where it stands are sealed values on it. Nothing of what a repository holds is written on the ledger: its
+  // code is read from its service when an AI app is asked about it, through the connection (acts.js)
+  PMSServices: { as: 'object', one: 'Service', profiles: ['PMSServiceProfile'], title: ['Title'], sub: ['ServiceType', 'Region'],
+    about: 'A service of a hosting account. What it is called and where it runs are sealed: they open for the connection that brought it in.' },
+  PMSRepositories: { as: 'object', one: 'Repository', profiles: ['PMSRepositoryProfile'], title: ['Title'], sub: ['Visibility', 'CodeLanguage'],
+    about: 'A repository of a code account. What it is called and what it holds are sealed: they open for the connection that brought it in.' },
   PMSTexts: { as: 'post', one: 'Text Thread', group: 'posts', thread: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
   // (`arrives`: its service keeps no list of them to ask for. A chat is written as it arrives, so none is ever counted as gone from the service)
   PMSWhatsApp: { as: 'post', one: 'WhatsApp Chat', group: 'posts', thread: true, arrives: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
@@ -345,7 +372,7 @@ const KINDS = {
 };
 // the order kinds are written in: what others point at comes first
 const ORDER = ['PMSAccount', 'ListingCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'Complexes', 'Guests', 'Reservations', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',
-  'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp'];
+  'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp', 'PMSServices', 'PMSRepositories'];
 // what a task is on the ledger, by the handles the task engine's users were born with
 const TASK = { todo: 'todo', workspace: 'workspace', due: 'DueDate', start: 'StartAfter', states: ['Pending', 'Working', 'Finished', 'Cancelled'] };
 // lists and buttons the import itself needs: [handle, name, cover, what it is, its place under @PMSImporter]
@@ -374,7 +401,9 @@ const OWN = [
   ['PMSAssistant', 'AI Assistant', 'far fa-robot', 'An AI app that answers what people write to a number of a messaging connection. It is asked with the AI key of the member who switched it on, is told who is writing when their number is theirs on Mench, and every answer it gives is a post of the thread, written by the model that gave it with what it took. Its member switches it on and off for each number and says what it is there for.', 31],
   ['PMSSendMessage', 'Send', 'far fa-paper-plane', 'Answer a thread of a messaging connection from Messages: a text through the number the thread runs through, or a chat message. Only a person signed in on the site sends one; it is written as their post, and the thread says whether its service took it.', 32],
   ['PMSCall', 'Call', 'far fa-phone', 'Call the person of a thread. The phone service rings your own phone first, then theirs, and shows them the number the thread runs through, never yours. The call is written in the thread when it ends.', 33],
-  ['PMSNewThread', 'New Text', 'far fa-comment-plus', 'Write to a phone number through a number of a messaging connection. A thread with that number starts, or the one there is goes on.', 34]
+  ['PMSNewThread', 'New Text', 'far fa-comment-plus', 'Write to a phone number through a number of a messaging connection. A thread with that number starts, or the one there is goes on.', 34],
+  // Shervin, 9 December, 11:03 pm: an AI app acts through a connection. It reads at once; what changes something waits for its member
+  ['PMSActions', 'AI Actions', 'far fa-wand-magic-sparkles', 'What an AI app proposed to change through a connection, at the request of the member who asked it in a post. Each is a link from here to the connection, written by the model that proposed it; its value, sealed, says what would be done, and where it stands: waiting for its member, carried out, not taken by the service, or declined. Nothing is carried out until the member who asked has read it and approved it, signed in on the site.', 35]
 ];
 
 // What a field said it was when the ledger was first given it, and what it says now (Shervin, 9 December: every rating of a

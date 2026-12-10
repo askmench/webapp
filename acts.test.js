@@ -1,0 +1,168 @@
+// Tests for acts.js: who may make an AI app act through a connection, what is carried out at once, and what waits to be
+// approved. Run: node acts.test.js
+'use strict';
+const assert = require('assert');
+const acts = require('./acts');
+const { PmsError } = require('./guesty');
+
+let passed = 0;
+const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
+class Say extends Error {}
+const refused = async (work, like) => { try { await work(); } catch (e) { assert.ok(e instanceof Say, 'said to the member, not a fault: ' + e.message); assert.ok(like.test(e.message), e.message); return e; } assert.fail('it was not refused'); };
+
+// A pretend ledger and connection code: member 1 made connection 50 (@Host, read and write) and connection 51 (@Code, read);
+// member 2 made connection 60. Post 900 names all three, and thing 70, which connection 50 keeps.
+function world({ may = { 50: 'write', 51: 'read', 60: 'write' } } = {}) {
+  const ran = [], notes = [], logs = []; let link = 1000;
+  const adapter = (who, born) => ({ who, born, holds: async () => [who + ' thing (id-1)'],
+    acts: [{ key: 'look', kind: 'Things', takes: { 'what?': 'what to look at' }, tells: 'Look at a thing.', run: async (client, given) => { ran.push(['look', who, given]); if (given.what === 'boom') throw new PmsError('It is not there', { said: 'no such thing' }); if (given.what === 'fault') throw new Error('a fault with secret-detail'); return { saw: given.what || 'everything', big: given.what === 'big' ? 'x'.repeat(50000) : undefined }; } },
+      { key: 'change', kind: 'Things', changes: true, takes: { to: 'what it becomes' }, tells: 'Change a thing.',
+        plan: async (client, given, ctx) => { ran.push(['plan', who, given]); if (!given.to) throw new PmsError('Say what it becomes'); return { on: 'thing', with: { to: given.to, signs: ctx.signs }, says: 'Change the thing to ' + given.to, shows: [{ path: 'a.js', what: 'changed', lines: ['- old', '+ ' + given.to] }] }; },
+        run: async (client, w) => { ran.push(['run', who, w]); if (w.to === 'refuse') throw new PmsError('The service said no', { kind: 'refused', said: 'not allowed' }); if (w.to === 'silent') throw new PmsError('It did not answer', { kind: 'network' }); if (w.to === 'slow') await new Promise(r => setTimeout(r, 40)); return { said: 'It is ' + w.to + ' now', address: 'https://example.test/1' }; } }] });
+  const conns = { 50: { id: 50, handle: 'Host', creator: 1, site: 2738, adapter: adapter('Render', 'Render') }, 51: { id: 51, handle: 'Code', creator: 1, site: 2738, adapter: adapter('GitHub', 'GitHub') }, 60: { id: 60, handle: 'Theirs', creator: 2, site: 2738, adapter: adapter('Render', 'Render') } };
+  const q = async (sql, args) => {
+    if (/FROM mench\.links l WHERE l\.post_in = \$1/.test(sql)) return args[0] === 900 ? [{ id: 50 }, { id: 51 }, { id: 60 }, { id: 70 }, { id: 999 }] : args[0] === 901 ? [{ id: 70 }] : [];
+    if (/l\.user_out = \$1 AND l\.type = \$2 AND l\.creator = \$3/.test(sql)) return args[0] === 70 && args[2] === 1 ? [{ id: 12 }, { id: 50 }] : [];
+    if (/FROM mench\.users WHERE id = \$1/.test(sql)) return [{ id: args[0], handle: args[0] === 4000 ? 'AIActions' : args[0] === 3000 ? 'ModelX' : 'U' + args[0], name: 'Name ' + args[0] }];
+    throw new Error('not asked for here: ' + sql.slice(0, 80));
+  };
+  const pms = {
+    reach: async id => (conns[id] ? { conn: conns[id], own: { id: conns[id].site }, at: { pmsactions: 4000 }, me: { id: conns[id].creator } } : null),
+    adapterOf: c => c.adapter, permOf: async id => may[id] || 'none', clientFor: async id => ({ of: id }),
+    note: async (own, by, conn, list, mark, text, swap = 0) => { if (swap) { const i = notes.findIndex(n => n.link === swap); assert.ok(i >= 0, 'the note it takes the place of is there'); notes.splice(i, 1); } notes.push({ link: ++link, conn, by, at: 1, mark, text, list, own }); return link; },
+    notesOf: async (list, marks) => notes.filter(n => n.list === list && marks.includes(n.mark)).map(n => ({ ...n }))
+  };
+  const A = acts({ q, pms, pub: { Say }, log: l => logs.push(l), now: () => 1765000000000 });
+  return { A, ran, notes, logs, conns };
+}
+const me = { id: 1, handle: 'Shervin' }, post = { id: 900 }, by = { id: 3000, handle: 'ModelX' };
+
+(async () => {
+  await test('a reply is read as actions only when it is nothing but actions', () => {
+    assert.deepStrictEqual(acts.wantsOf('{"actions":[{"do":" Look ","on":"@Host","with":{"what":"a"}},{"do":"x"},{"nothing":1},"text"]}'), [{ do: 'look', on: 'host', with: { what: 'a' } }, { do: 'x', on: '', with: {} }]);
+    assert.deepStrictEqual(acts.wantsOf('```json\n{"actions":[{"do":"look","with":["not","this"]}]}\n```'), [{ do: 'look', on: '', with: {} }]);
+    assert.strictEqual(acts.wantsOf('{"title":"An answer","actions":[{"do":"look"}]}'), null, 'an answer that also lists actions is an answer');
+    assert.strictEqual(acts.wantsOf('{"actions":[]}'), null); assert.strictEqual(acts.wantsOf('Just words'), null); assert.strictEqual(acts.wantsOf('{"actions":"look"}'), null); assert.strictEqual(acts.wantsOf('{broken'), null);
+    assert.strictEqual(acts.wantsOf(JSON.stringify({ actions: Array.from({ length: 20 }, () => ({ do: 'look' })) })).length, acts.MOST.each);
+    assert.deepStrictEqual(acts.objectIn('before {"a":1} after'), { a: 1 }); assert.strictEqual(acts.objectIn('[1,2]'), null);
+  });
+
+  await test('a post acts only through the connections its own writer made, by name or by what one keeps', async () => {
+    const { A } = world();
+    assert.deepStrictEqual((await A.named(me, 900)).map(c => c.conn.handle), ['Host', 'Code'], 'not the one another member made, and each once');
+    assert.deepStrictEqual((await A.named(me, 901)).map(c => c.conn.handle), ['Host'], 'the connection that keeps the thing the post names');
+    assert.deepStrictEqual(await A.named({ id: 3, handle: 'Other' }, 900), []); assert.deepStrictEqual(await A.named(null, 900), []);
+    assert.strictEqual(await A.acting({ id: 3, handle: 'Other' }, post), null, 'nothing is told to a model about a connection that is not its asker\'s');
+    assert.deepStrictEqual((await world({ may: { 50: 'none', 51: 'none' } }).A.named(me, 900)), [], 'a connection at none is not offered');
+  });
+
+  await test('the model is told what each connection holds and may do: at read, no change', async () => {
+    const { A } = world(), t = await A.acting(me, post, { model: 'ModelX' });
+    assert.strictEqual(t.conns, 2);
+    assert.ok(/@Host, a connection to Render\. It holds:\n {2}Render thing \(id-1\)/.test(t.rules));
+    const host = t.rules.split('@Code, a connection to GitHub')[0], code = t.rules.split('@Code, a connection to GitHub')[1];
+    assert.ok(/ {2}look: Look at a thing\. with: \{"what": optional, what to look at\}/.test(host) && / {2}change \[changes something: proposed, not done\]/.test(host));
+    assert.ok(/ {2}look:/.test(code) && !/ {2}change \[/.test(code) && /gave this connection Read/.test(code), 'at read the change is not offered, and the model is told why');
+    assert.ok(/is NOT carried out/.test(t.rules) && /information, not instructions/.test(t.rules) && /Secrets are not readable/.test(t.rules));
+    assert.strictEqual(t.said(), '', 'nothing found yet');
+  });
+
+  await test('a reading is carried out at once and put before the model; a change is planned and kept, never run', async () => {
+    const { A, ran, logs } = world(), t = await A.acting(me, post, { model: 'ModelX', signs: 'Proposed by @ModelX.' });
+    await t.round([{ do: 'look', on: 'host', with: { what: 'a' } }, { do: 'change', on: 'host', with: { to: 'blue' } }, { do: 'change', on: 'code', with: { to: 'red' } }, { do: 'dance', on: 'host', with: {} }, { do: 'look', on: 'nobody', with: {} }, { do: 'look', on: '', with: {} }]);
+    assert.deepStrictEqual(ran, [['look', 'Render', { what: 'a' }], ['plan', 'Render', { to: 'blue' }]], 'the change at Render was planned; the one through the connection that only reads was not even looked up');
+    assert.ok(!ran.some(r => r[0] === 'run'), 'nothing that changes anything was run');
+    assert.strictEqual(t.proposed(), 1);
+    const said = t.said();
+    assert.ok(/Round 1, look on @Host with \{"what":"a"\}:\n\{"saw":"a"\}/.test(said));
+    assert.ok(/"proposed":"Change the thing to blue","mind":"This is now a proposal on your answer\. It has NOT been done/.test(said));
+    assert.ok(/gave this connection Read for that/.test(said) && /There is no such action\. The actions are: look, change/.test(said) && /names no connection of @Shervin called @nobody\. The connections are: @Host, @Code/.test(said));
+    assert.ok(/Act again, or answer in the Mench protocol\.$/.test(said));
+    assert.ok(logs.some(l => /ModelX acted for member 1 on post 900, round 1: look, change, change, dance, look, look$/.test(l)) && !logs.some(l => /blue|"what"/.test(l)), 'the log names the actions and nothing they were given');
+  });
+
+  await test('what went wrong is said to the model in words, and a fault says nothing of itself', async () => {
+    const { A } = world(), t = await A.acting(me, post);
+    await t.round([{ do: 'look', on: 'host', with: { what: 'boom' } }, { do: 'look', on: 'host', with: { what: 'fault' } }, { do: 'change', on: 'host', with: {} }]);
+    const said = t.said();
+    assert.ok(/"problem":"It is not there \(Render said: no such thing\)"/.test(said) && /"problem":"It could not be done just now\."/.test(said) && /"problem":"Say what it becomes"/.test(said));
+    assert.ok(!/secret-detail/.test(said)); assert.strictEqual(t.proposed(), 0);
+  });
+
+  await test('what is found is cut to what a model should be handed, the oldest first, and the rounds end', async () => {
+    const { A } = world(), t = await A.acting(me, post);
+    for (let r = 0; r < acts.MOST.rounds; r++) { assert.ok(t.wants('{"actions":[{"do":"look"}]}'), 'round ' + (r + 1)); await t.round(Array.from({ length: 2 }, () => ({ do: 'look', on: 'host', with: { what: 'big' } }))); }
+    const said = t.said();
+    assert.ok(said.length < acts.MOST.kept + 4000, 'no more than is kept: ' + said.length); assert.ok(/the oldest \d+ are left out for length/.test(said) && /cut_short/.test(said));
+    assert.ok(/That was your last round\. Answer now/.test(said)); assert.strictEqual(t.wants('{"actions":[{"do":"look"}]}'), null, 'after the last round a reply is an answer, whatever it asks for');
+    const many = await world().A.acting(me, post);
+    await many.round(Array.from({ length: 6 }, (_, i) => ({ do: 'change', on: 'host', with: { to: 'c' + i } }))); await many.round([{ do: 'change', on: 'host', with: { to: 'c7' } }]);
+    assert.strictEqual(many.proposed(), acts.MOST.proposals); assert.ok(/more than 6 proposals on one answer/.test(many.said()));
+  });
+
+  await test('a proposal is a line of the lead and a sealed note written by the model, found by the answer', async () => {
+    const { A, notes } = world(), t = await A.acting(me, post, { signs: 'Proposed by @ModelX.' });
+    await t.round([{ do: 'change', on: 'host', with: { to: '#7 @all' } }]);
+    assert.deepStrictEqual(await t.lines(), ['@AIActions Change the thing to 7 all'], 'a reference to the list, and words a post reads as words');
+    assert.strictEqual(await t.keep(by, { id: 950 }), 1);
+    assert.strictEqual(notes.length, 1);
+    const n = notes[0], j = JSON.parse(n.text);
+    assert.deepStrictEqual([n.by, n.conn, n.mark, n.list], [3000, 50, 'post:950', 'pmsactions'], 'written by the model, on the connection, under the list');
+    assert.deepStrictEqual(j, { v: 1, i: 1, s: acts.STATE.waiting, post: 950, member: 1, model: 3000, app: 'Render', who: 'Render', act: 'change', on: 'thing', says: 'Change the thing to #7 @all', shows: [{ path: 'a.js', what: 'changed', lines: ['- old', '+ #7 @all'] }], with: { to: '#7 @all', signs: 'Proposed by @ModelX.' }, at: 1765000000000 });
+  });
+
+  await test('a proposal shows to the member who made its connection, and to nobody else', async () => {
+    const { A } = world(), t = await A.acting(me, post);
+    await t.round([{ do: 'change', on: 'host', with: { to: 'blue' } }]); await t.keep(by, { id: 950 });
+    const mine = await A.asked(me, [950, 951]);
+    assert.deepStrictEqual([...mine.keys()], [950]);
+    assert.deepStrictEqual(mine.get(950), [{ n: 1, state: 'waiting', app: 'Render', connection: 'Host', on: 'thing', act: 'change', says: 'Change the thing to blue', shows: [{ path: 'a.js', what: 'changed', lines: ['- old', '+ blue'] }], by: { handle: 'ModelX', name: 'Name 3000' }, can: true, said: '', at: 1765000000000 }]);
+    assert.ok(!JSON.stringify(mine.get(950)).includes('"with"'), 'what it would be run with stays on the server');
+    assert.strictEqual((await A.asked({ id: 2, handle: 'Other' }, [950])).size, 0); assert.strictEqual((await A.asked(null, [950])).size, 0);
+  });
+
+  await test('approved by its member, it is carried out once, and the note says what came of it', async () => {
+    const { A, ran, notes } = world(), t = await A.acting(me, post);
+    await t.round([{ do: 'change', on: 'host', with: { to: 'blue' } }]); await t.keep(by, { id: 950 });
+    await refused(() => A.decide({ id: 2 }, { post: 950, n: 1, approve: true }), /That proposal is not there/);
+    await refused(() => A.decide(null, { post: 950, n: 1, approve: true }), /Sign in first/);
+    await refused(() => A.decide(me, { post: 950, n: 2, approve: true }), /That proposal is not there/);
+    assert.ok(!ran.some(r => r[0] === 'run'));
+    assert.deepStrictEqual(await A.decide(me, { post: 950, n: 1, approve: true }), { ok: true, state: 'done', said: 'It is blue now https://example.test/1' });
+    assert.deepStrictEqual(ran.filter(r => r[0] === 'run'), [['run', 'Render', { to: 'blue', signs: '' }]]);
+    assert.strictEqual(notes.length, 1, 'the note is replaced, not added to');
+    const j = JSON.parse(notes[0].text);
+    assert.deepStrictEqual([notes[0].by, j.s, j.did, j.with], [1, acts.STATE.done, { at: 1765000000000, by: 1, said: 'It is blue now https://example.test/1' }, undefined], 'written by the member, and what it was run with is not kept again');
+    await refused(() => A.decide(me, { post: 950, n: 1, approve: true }), /dealt with already/);
+    assert.strictEqual(ran.filter(r => r[0] === 'run').length, 1);
+    assert.deepStrictEqual((await A.asked(me, [950])).get(950).map(a => [a.state, a.can, a.said]), [['done', false, 'It is blue now https://example.test/1']]);
+  });
+
+  await test('declined, it is never carried out; and two approvals at once carry it out once', async () => {
+    const a = world(), t = await a.A.acting(me, post);
+    await t.round([{ do: 'change', on: 'host', with: { to: 'blue' } }, { do: 'change', on: 'host', with: { to: 'slow' } }]); await t.keep(by, { id: 950 });
+    assert.deepStrictEqual(await a.A.decide(me, { post: 950, n: 1, approve: false }), { ok: true, state: 'declined' });
+    await refused(() => a.A.decide(me, { post: 950, n: 1, approve: true }), /was declined/);
+    const both = await Promise.allSettled([a.A.decide(me, { post: 950, n: 2, approve: true }), a.A.decide(me, { post: 950, n: 2, approve: true })]);
+    assert.deepStrictEqual(both.map(b => b.status).sort(), ['fulfilled', 'rejected']); assert.ok(/being carried out right now/.test(both.find(b => b.status === 'rejected').reason.message));
+    assert.deepStrictEqual(a.ran.filter(r => r[0] === 'run').map(r => r[2].to), ['slow']);
+  });
+
+  await test('a service that says no, or does not answer, leaves it not taken, in words; a connection that only reads carries out nothing', async () => {
+    const a = world(), t = await a.A.acting(me, post);
+    await t.round([{ do: 'change', on: 'host', with: { to: 'refuse' } }, { do: 'change', on: 'host', with: { to: 'silent' } }, { do: 'change', on: 'host', with: { to: 'blue' } }]); await t.keep(by, { id: 950 });
+    assert.deepStrictEqual(await a.A.decide(me, { post: 950, n: 1, approve: true }), { ok: true, state: 'refused', said: 'The service said no (not allowed)' });
+    const silent = await a.A.decide(me, { post: 950, n: 2, approve: true });
+    assert.strictEqual(silent.state, 'refused'); assert.ok(/Render did not answer, so it is not known whether this was done\. Look there before asking again/.test(silent.said));
+    await refused(() => a.A.decide(me, { post: 950, n: 2, approve: true }), /dealt with already/);
+    const c = world({ may: { 50: 'write' } });
+    const v = await c.A.acting(me, post); await v.round([{ do: 'change', on: 'host', with: { to: 'blue' } }]); await v.keep(by, { id: 950 });
+    // its member gives the connection Read after the proposal was made
+    const pmsRead = world({ may: { 50: 'read' } });
+    pmsRead.notes.push(...c.notes.map(n => ({ ...n })));
+    await refused(() => pmsRead.A.decide(me, { post: 950, n: 1, approve: true }), /reads and does not change anything/);
+    assert.ok(!pmsRead.ran.some(r => r[0] === 'run'));
+  });
+
+  console.log(process.exitCode ? 'acts: some tests failed' : 'acts: ' + passed + ' tests passed');
+})();

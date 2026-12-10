@@ -2120,6 +2120,29 @@ button.pmschip { cursor: pointer; }
 .poll .pch .pp { font-size: 14px; }
 .poll .pfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); }
 .poll.busy { opacity: .6; pointer-events: none; }
+/* What an AI app proposed through a connection, on the answer that carries it (acts.js): approved or declined by its member */
+.asked { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 4px; }
+.ask { border: 1px solid var(--line); border-left: 3px solid var(--blue); border-radius: 10px; padding: 10px 12px; background: var(--soft); }
+.ask.done { border-left-color: var(--green); }
+.ask.refused { border-left-color: var(--red); }
+.ask.declined { border-left-color: var(--muted); opacity: .8; }
+.ask.busy { opacity: .6; pointer-events: none; }
+.ask p { margin: 0; }
+.ask .aq { display: flex; align-items: flex-start; gap: 8px; line-height: 1.35; overflow-wrap: anywhere; }
+.ask .aq .ic, .ask .aq i { flex: none; width: 16px; height: 16px; font-size: 16px; margin-top: 2px; }
+.ask .am { margin-top: 4px; font-size: 13px; color: var(--muted); }
+.ask .am a { color: inherit; }
+.ask .ast { color: var(--ink); font-weight: 500; }
+.ask .as { margin-top: 6px; font-size: 14px; overflow-wrap: anywhere; }
+.ask .adiff { margin-top: 8px; font-size: 13px; }
+.ask .adiff summary { cursor: pointer; color: var(--muted); }
+.ask .af { margin-top: 6px; }
+.ask .af p { overflow-wrap: anywhere; }
+.ask .af pre { margin: 4px 0 0; padding: 8px 10px; max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-family: var(--mono); font-size: 12px; line-height: 1.5; white-space: pre; }
+.ask .af pre .add { color: var(--green); }
+.ask .af pre .del { color: var(--red); }
+.ask .abtn { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
 @media (prefers-reduced-motion: reduce) { .poll .pch .pbar { transition: none; } }
 
 /* The composer: a poll's options and the posts of a thread */
