@@ -80,6 +80,8 @@ const day = v => { const t = text(v); if (!t) return undefined; if (/^\d{4}-\d\d
 const tagsOf = v => { const seen = new Map();      // a tag given twice, in whatever letters, is one, as first given
   for (const t of Array.isArray(v) ? v : typeof v === 'string' ? v.split(',') : []) { const s = String((typeof t === 'string' ? t : t && typeof t === 'object' ? first(t.name, t.tag, t.label, t.title) : '') ?? '').replace(/\s+/g, ' ').trim().slice(0, 80); if (s && !seen.has(s.toLowerCase())) seen.set(s.toLowerCase(), s); }
   return [...seen.values()].slice(0, 40); };
+// PriceLabs gives some names as a web page would ("Beach &amp; Promenade"): read as the words they stand for.
+const unescaped = t => String(t ?? '').replace(/&(#\d+|#x[0-9a-f]+|amp|lt|gt|quot|apos|#39);/gi, (m, e) => e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" })[e.toLowerCase()]);
 // One listing's reading. `at` and `name` as `listing` gives them, so it is met with the listing a PMS brought in the same way.
 function reading(l) {
   const base = listing(l);
@@ -87,7 +89,7 @@ function reading(l) {
   // the plain figures where the account gives them, else the adjusted ones; its market's of the same sort, so the two compare
   const plainOne = share(l.occupancy_next_30) !== undefined, adj = !plainOne && share(l.adjusted_occupancy_next_30) !== undefined;
   const pick = (p, a) => adj ? share(a) : share(p);
-  return { id: base.id, at: base.at, name: base.name, where: base.where, tags: tagsOf(l.tags), syncing: flag(l.push_enabled) === true, hidden: flag(l.isHidden) === true,
+  return { id: base.id, at: base.at, name: unescaped(base.name), where: unescaped(base.where), tags: tagsOf(l.tags).map(unescaped), syncing: flag(l.push_enabled) === true, hidden: flag(l.isHidden) === true,
     adjusted: adj, occupancy: pick(l.occupancy_next_30, l.adjusted_occupancy_next_30), market: adj ? share(first(l.market_adjusted_occupancy_next_30, l.market_occupancy_next_30)) : share(first(l.market_occupancy_next_30, l.market_adjusted_occupancy_next_30)),
     occupancy7: pick(l.occupancy_next_7, l.adjusted_occupancy_next_7), market7: adj ? share(first(l.market_adjusted_occupancy_next_7, l.market_occupancy_next_7)) : share(first(l.market_occupancy_next_7, l.market_adjusted_occupancy_next_7)),
     mpi: number(l.mpi_next_30), lastBooked: day(l.last_booked_date), pickup7: number(l.booking_pickup_unique_past_7), pickup30: number(l.booking_pickup_unique_past_30), bedrooms: number(l.no_of_bedrooms),

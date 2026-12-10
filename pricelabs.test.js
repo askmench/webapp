@@ -178,6 +178,8 @@ const ONE = { id: '5f0a1b2c3d4e5f6a7b8c9d0e', pms: 'guesty', name: 'Sunset Villa
     const whole = pricelabs.performance([{ id: 'x5', pms: 'guesty', occupancy_next_30: 1, market_occupancy_next_30: 0 }]);
     assert.deepStrictEqual([whole[0].occupancy, whole[0].market], [1, 0], 'whole numbers no higher than 1 are percents, not fractions');
     assert.deepStrictEqual(pricelabs.performance([null, 'x', { pms: 'guesty' }]), [], 'a listing without an id is none');
+    const [e] = pricelabs.performance([{ id: 'x6', pms: 'guesty', name: 'Walk to Beach &amp; Promenade &#39;Cozy&#39;', tags: ['A &amp; B'] }]);
+    assert.strictEqual(e.name, "Walk to Beach & Promenade 'Cozy'", 'a name PriceLabs gives as a web page would is read as its words'); assert.deepStrictEqual(e.tags, ['A & B']);
     assert.strictEqual(typeof pricelabs().performance, 'function', 'the adapter offers it, so Connectors shows Occupancy on its connections');
   });
 
