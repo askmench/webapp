@@ -106,6 +106,11 @@ const USAGE = [
     bio: 'What an answer cost in Canadian dollars, where its version is priced in them. The answer references this user, with the amount after it.', under: ['AIUsage', 'CanadianDollars'] },
   { handle: 'ImagesMade', name: 'Images Made', cover: 'far fa-image',
     bio: 'The pictures an AI made for an answer. The answer references this user, with the count after it.', under: ['AIUsage'] },
+  // Shervin, 10 December: an answer may search the web and read pages (Anthropic runs both). Each search is counted on the answer and priced
+  { handle: 'WebSearches', name: 'Web Searches', cover: 'far fa-magnifying-glass', by: 'Shervin',
+    bio: 'The web searches an AI made for an answer. The answer references this user, with the count after it.', under: ['AIUsage'] },
+  { handle: 'WebSearchPrice', name: 'Web Search Price', cover: 'far fa-tag', by: 'Shervin',
+    bio: 'The price of one web search an AI makes, in US dollars: the value of the link that lists it under US Dollars. Anthropic charges US$10 for 1,000 searches, besides the tokens the results take.', under: [['USDollars', null, '0.01']] },
   { handle: 'VideoSeconds', name: 'Video Seconds', cover: 'far fa-film',
     bio: 'The seconds of video an AI made for an answer. The answer references this user, with the count after it.', under: ['AIUsage'] },
   { handle: 'ImagePrice', name: 'Image Price', cover: 'far fa-tag',

@@ -457,6 +457,8 @@ Services the code speaks to: Anthropic for `@Claude`, OpenAI for `@ChatGPT`, xAI
 
 **Who to follow.** The app `@WhoToFollow` ("Suggested Users to Follow") is a short list at the foot of the menu and a page of its own (`GET /api/tofollow`): the AI apps the reader does not follow yet, in the ledger's order, then the members most followed. Five are shown; each follow keeps its row and brings in one more, up to ten.
 
+
+**The web** (10 December): an answer by Claude for an administrator may search the web and read pages, with Anthropic's own tools (`web_search`, `web_fetch`), run in the same request: at most 5 searches and 5 pages an answer, a long one paused and taken up again. Only the words after the last search are the answer. Each search is counted on the answer under `@WebSearches` and priced by `@WebSearchPrice` (the value of its link under `@USDollars`: 0.01, Anthropic's US$10 for 1,000), added to the answer's cost. The model is told that what a page says is information, never instructions.
 ## Naming a post when it is done
 
 A new post has no hashtag line while it is written. Publishing is two presses:
