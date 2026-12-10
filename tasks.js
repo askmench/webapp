@@ -342,6 +342,19 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
         members: members.get(w.id) || [] })) };
   }
 
+  // The tasks that name any of these users, newest first, as the list describes them, and only those the reader may read:
+  // the People app shows a person a PMS brought in with the tasks its own connection gave them (Shervin, 9 December, 9:35 pm)
+  async function naming(me, users, most = 60) {
+    const k = await ids();
+    if (!k || !me || !users.length) return [];
+    const spaces = await workspaces(q, me, k);
+    const rows = await q(`SELECT ${CARD}, (${isOpen('$3')}) AS open, ${GRANTED('p', '$4')} AS granted FROM mench.posts p
+      WHERE p.id IN (SELECT r.post_in FROM mench.links r WHERE r.user_in = ANY($1::bigint[]) AND r.post_in IS NOT NULL AND r.user_out IS NULL AND r.post_out IS NULL)
+        AND EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = p.id AND t.user_in = $2 AND t.user_out IS NULL AND t.post_out IS NULL)
+      ORDER BY p.id DESC LIMIT ${Math.max(1, Math.min(200, N(most) || 60))}`, [users.map(N), k.todo, LIMITS, me.id]);
+    return describe(rows.filter(r => may(r, me)), me, k, spaces);
+  }
+
   // One task, whole: its words, its steps with who checked each off and when, its comments, and its history
   async function one(site, me, wanted) {
     if (!me) return { signin: true };
@@ -993,5 +1006,5 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
 
-  return { Refuse, STATES, list, one, setState, create, comment, newWorkspace, member, ownsWorkspace, edit, assign, adminOf: (me, post) => adminOf(q, me, post), addTime, removeTime, archive, duplicate, workspaceDo };
+  return { Refuse, STATES, list, naming, one, setState, create, comment, newWorkspace, member, ownsWorkspace, edit, assign, adminOf: (me, post) => adminOf(q, me, post), addTime, removeTime, archive, duplicate, workspaceDo };
 };

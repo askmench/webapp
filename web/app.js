@@ -34,9 +34,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter' };
+  const APP_VIEWS = { api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms', 'listings', 'people', 'reservations', 'channels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
@@ -5097,6 +5097,306 @@
     return appHead('calendar', '<span class="cnav"><a class="btn line small" href="' + esc(monthHref(year, month - 1)) + '" aria-label="The month before">' + icon('chevron-left') + '</a><a class="btn line small" href="' + esc(urlOf('calendar')) + '">Today</a><a class="btn line small" href="' + esc(monthHref(year, month + 1)) + '" aria-label="The month after">' + icon('chevron-right') + '</a></span>')
       + '<div class="cal"><div class="cmonth"><h2 class="ctitle">' + esc(label) + '</h2><div class="cgrid" role="grid" aria-label="' + esc(label) + '">' + heads + days.join('') + '</div></div>' + agenda + '</div>';
   };
+  /* ---------- Listings, People, Reservations and Channels (Shervin, 9 December, 9:35 and 10:28 pm) ----------
+     What a member's PMS connections brought in, opened for them by the server (portfolio.js). Listings come whole and
+     are filtered here, so a filter answers at once and a mass change takes exactly what it shows; people and bookings
+     are many, so the server filters them and sends a page at a time. While the server is still opening them the first
+     time, the page says how far it has come and asks again. */
+  const pf = {
+    l: { data: null, q: '', tags: new Set(), every: false, type: 'main', genie: '', src: '', more: false },
+    p: { q: '', kind: '', rows: [], total: 0, more: false, kinds: [], skip: 0, seq: 0 },
+    r: { view: 'list', q: '', status: 'booked', channel: '', listing: '', inA: '', inB: '', outA: '', outB: '', min: '', max: '', per: 'total', sort: '', from: '', days: 30, rows: [], skip: 0, seq: 0 }
+  };
+  const PF_KIND = { Guests: 'user', TeamUsers: 'id-badge', HomeOwners: 'house-user', Vendors: 'screwdriver-wrench', PhoneBook: 'address-book' };
+  const pfMoney = (v, cur) => { if (v === null || v === undefined || v === '') return ''; const x = Number(v); try { return cur ? new Intl.NumberFormat(undefined, { style: 'currency', currency: cur, maximumFractionDigits: Math.abs(x) >= 1000 || Number.isInteger(x) ? 0 : 2 }).format(x) : n(Math.round(x * 100) / 100); } catch (e) { return n(Math.round(x * 100) / 100) + ' ' + cur; } };
+  const pfDay = (d, year) => { if (!d) return ''; const t = new Date(d + 'T12:00:00'); return isNaN(t) ? d : t.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(year || t.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }); };
+  const pfToday = () => { const t = new Date(); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
+  const pfShift = (d, days) => { const t = new Date(d + 'T12:00:00'); t.setDate(t.getDate() + days); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
+  // a rating as the booking site gives it: out of 10 on Booking.com, in stars elsewhere (they are kept from 1 to 10)
+  const pfRate = (site, v) => v === null || v === undefined ? '' : /booking/i.test(site) ? (Math.round(v * 10) / 10).toFixed(1) + '/10' : (Math.round(v / 2 * 100) / 100).toFixed(2) + ' ★';
+  const pfX = () => '<button type="button" class="pfx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button>';
+  // a picture a booking site or a PMS no longer serves: its place stays, empty
+  document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && (t.classList.contains('pfpic') || t.classList.contains('pfface'))) { t.removeAttribute('src'); t.classList.add('none'); } }, true);
+  const pfPic = (src, cls) => src ? '<img class="' + cls + '" src="' + esc(src) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="' + cls + ' none" aria-hidden="true">' + icon('house') + '</span>';
+  // the first time a member's connections are opened, the server reads them in parts: the page says how far it is, and asks again
+  function pfLoading(handle, view, r) {
+    const p = Object.values(r.progress || {}).find(x => x.total) || null;
+    setTimeout(() => { if (route()[0] === view) render(); }, 1200);
+    return appHead(handle) + '<div class="empty pfload" role="status"><b>' + Hx('SayOpeningWhatYourConnectionsBroughtIn', "Opening what your connections brought in") + '</b>'
+      + (p ? Hx('SayOfRead4q6z', "{} of {} read", n(p.done), n(p.total)) + '<span class="pfbar" aria-hidden="true"><i style="width:' + Math.round(p.done / Math.max(1, p.total) * 100) + '%"></i></span>' : Hx('SayThisTakesAMomentTheFirstTime6zyo', "This takes a moment the first time.")) + '</div>';
+  }
+  const pfNone = handle => appHead(handle) + '<div class="empty"><b>' + Hx('SayNothingBroughtInYet', "Nothing brought in yet") + '</b>' + Hx('SayConnectYourPMSInAndBringItsListingsGuestsAnd01op', "Connect your PMS in {} and bring its listings, guests and bookings in.", '<a class="at" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>') + '</div>';
+
+  /* Listings */
+  views.listings = async () => {
+    document.title = W('Listings') + ' | ' + SITE.name;
+    if (!ME) return signInFirst();
+    const r = await get('/api/listings');
+    if (r && r.loading) return pfLoading('Listings', 'listings', r);
+    if (!r || r.none || !r.listings.length) return pfNone('Listings');
+    pf.l.data = r;
+    ready = () => { pfListDraw(); const i = $('pflq'); if (i) i.value = pf.l.q; };
+    return appHead('Listings', '<span class="pfsum" id="pflsum"></span>') + '<div class="pf"><div class="pfbarq">' + '<div class="tfind pffind">' + icon('search') + '<input type="search" id="pflq" class="field" placeholder="' + Hx('SaySearchByNameCityOrTag1u1v', "Search by name, city or tag") + '" aria-label="' + Hx('SaySearchTheListings', "Search the listings") + '" autocomplete="off"></div>'
+      + '<div id="pflchips"></div></div><div id="pflist"></div></div>';
+  };
+  const pfListHas = (x, tag) => x.tags.some(t => t.toLowerCase() === tag);
+  function pfListFit(x) {
+    const s = pf.l;
+    if (s.type === 'main' && x.type === 'sub') return false;
+    if (s.type !== 'main' && s.type && x.type !== s.type) return false;
+    if (s.genie === 'on' && !x.genie) return false;
+    if (s.genie === 'off' && x.genie) return false;
+    if (s.src && !x.src.includes(s.src)) return false;
+    if (s.tags.size) { const want = [...s.tags]; if (s.every ? !want.every(t => pfListHas(x, t)) : !want.some(t => pfListHas(x, t))) return false; }
+    const q = s.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (q.length) { const hay = [x.t, x.full, x.where, x.ptype, x.parent && x.parent.t, ...x.tags, ...x.ch].join(' ').toLowerCase(); if (!q.every(w => hay.includes(w))) return false; }
+    return true;
+  }
+  function pfListChips() {
+    const s = pf.l, all = s.data.listings, chip = (attr, on, label, count) => '<button type="button" class="pfchip" ' + attr + ' aria-pressed="' + on + '">' + label + (count !== undefined ? ' <i>' + n(count) + '</i>' : '') + '</button>';
+    const by = f => all.filter(f).length, tags = new Map(), held = s.tags; s.tags = new Set();
+    const fit = all.filter(pfListFit); s.tags = held;
+    for (const x of fit) for (const t of x.tags) { const k = t.toLowerCase(), had = tags.get(k); if (had) had.n++; else tags.set(k, { name: t, n: 1 }); }
+    const list = [...tags.entries()].sort((a, b) => b[1].n - a[1].n || a[1].name.localeCompare(b[1].name)), shown = s.more ? list : list.slice(0, 24);
+    const srcs = [...new Set(all.flatMap(x => x.src))];
+    return '<div class="pfchips" role="group" aria-label="' + Hx('SayKindOfListing', "Kind of listing") + '">' + chip('data-pfltype="main"', s.type === 'main', Hx('SaySingleAndMultiUnit8o3x', "Single and multi-unit"), by(x => x.type !== 'sub'))
+      + chip('data-pfltype="single"', s.type === 'single', Hx('SaySingleUnits', "Single units"), by(x => x.type === 'single')) + chip('data-pfltype="multi"', s.type === 'multi', Hx('SayMultiUnits0rbm', "Multi-units"), by(x => x.type === 'multi'))
+      + chip('data-pfltype="sub"', s.type === 'sub', Hx('SayUnitsOfMultiUnits8q1h', "Units of multi-units"), by(x => x.type === 'sub')) + '<span class="pfsep"></span>'
+      + chip('data-pflgenie=""', !s.genie, Hx('SayGenieOnOrOff', "Genie on or off")) + chip('data-pflgenie="on"', s.genie === 'on', icon('wand-magic-sparkles') + Hx('SayGenieOn', "Genie on"), by(x => !!x.genie)) + chip('data-pflgenie="off"', s.genie === 'off', Hx('SayGenieOff', "Genie off"), by(x => !x.genie))
+      + (srcs.length > 1 ? '<span class="pfsep"></span>' + srcs.map(c => chip('data-pflsrc="' + esc(c) + '"', s.src === c, icon('plug') + esc(c))).join('') : '') + '</div>'
+      + (list.length ? '<div class="pfchips pftagchips" role="group" aria-label="' + Hx('SayTags', "Tags") + '">' + shown.map(([k, t]) => chip('data-pfltag="' + esc(k) + '"', s.tags.has(k), icon('tag') + esc(t.name), t.n)).join('')
+        + (list.length > 24 ? '<button type="button" class="pfchip more" data-pflmore>' + (s.more ? Hx('SayFewerTags', "Fewer tags") : Hx('SayAllTags9kb8', "All {} tags", n(list.length))) + '</button>' : '')
+        + (s.tags.size > 1 ? '<span class="pfsep"></span>' + chip('data-pflevery="0"', !s.every, Hx('SayAnyOfTheseTags', "Any of these tags")) + chip('data-pflevery="1"', s.every, Hx('SayAllOfTheseTags', "All of these tags")) : '')
+        + (s.tags.size ? '<button type="button" class="pfchip clear" data-pflclear>' + icon('times') + Hx('SayClearTags', "Clear tags") + '</button>' : '') + '</div>' : '');
+  }
+  function pfListRow(x) {
+    const g = x.genie, via = g && g.via, meta = [x.where, [x.beds !== null ? Tx('SayBd3l67', "{} bd", x.beds) : '', x.baths !== null ? Tx('SayBa0gvp', "{} ba", x.baths) : '', x.guests !== null ? Tx('SayGuests4wwl', "{} guests", x.guests) : ''].filter(Boolean).join(' · '), x.price !== null ? Tx('SayANight0z88', "{} a night", pfMoney(x.price, x.cur)) : ''].filter(Boolean);
+    const kind = x.type === 'multi' ? '<span class="pfkind">' + icon('building') + Hx('SayMultiUnitUnits7ohd', "Multi-unit · {} units", n(x.units)) + '</span>' : x.type === 'sub' && x.parent ? '<span class="pfkind">' + icon('door-open') + Hx('SayUnitOf2cb5', "Unit of {}", esc(x.parent.t)) + '</span>' : '';
+    const pms = (x.active === false ? '<span class="pfdot off">' + Hx('SayInactiveInThePMS6syx', "Inactive in the PMS") + '</span>' : '') + (x.listed === false ? '<span class="pfdot off">' + Hx('SayUnlisted', "Unlisted") + '</span>' : '');
+    const say = g ? (via ? Tx('SayGenieIsOnThroughItsMultiUnit5u7w', "Genie is on through its multi-unit") : Tx('SayGenieIsOn22zq', "Genie is on{}", g.by ? Tx('SayTurnedOnBy79af', ", turned on by @{}", g.by.handle) : '')) : Tx('SayGenieIsOff', "Genie is off");
+    return '<li class="pfl' + (g ? ' on' : '') + '" data-go="' + esc(x.h) + '">' + pfPic(x.pic, 'pfpic')
+      + '<div class="pfm"><a class="pft" href="/@' + esc(x.h) + '">' + esc(x.t || '@' + x.h) + '</a>' + (x.full ? '<small class="pffull">' + esc(x.full) + '</small>' : '')
+      + '<p class="pfmeta">' + meta.map(m => '<span>' + esc(m) + '</span>').join('') + kind + pms + '</p>'
+      + (x.tags.length || x.ch.length ? '<p class="pftags">' + x.ch.map(c => '<span class="pfch">' + esc(c) + '</span>').join('') + x.tags.map(t => '<button type="button" class="pftag" data-pfltag="' + esc(t.toLowerCase()) + '" aria-pressed="' + pf.l.tags.has(t.toLowerCase()) + '">' + esc(t) + '</button>').join('') + '</p>' : '') + '</div>'
+      + '<button type="button" class="pfsw" role="switch" aria-checked="' + !!g + '" data-pfgenie="' + esc(x.h) + '"' + (via ? ' disabled' : '') + ' title="' + esc(say) + '" aria-label="' + esc(Tx('SayGenieFor2pwj', "Genie for {}", x.t || x.h) + ': ' + say) + '"><i></i><span>' + Hx('SayGenie', "Genie") + '</span></button></li>';
+  }
+  function pfListDraw() {
+    const s = pf.l; if (!s.data || !$('pflist')) return;
+    const shown = s.data.listings.filter(pfListFit), on = shown.filter(x => x.genie && !x.genie.via).length, off = shown.filter(x => !x.genie).length;
+    $('pflchips').innerHTML = pfListChips();
+    const all = s.data.listings, live = all.filter(x => x.genie).length;
+    if ($('pflsum')) $('pflsum').innerHTML = Hx('SayGenieOnOf9per', "Genie on {} of {}", '<b>' + n(live) + '</b>', n(all.length));
+    $('pflist').innerHTML = '<div class="pfbulk"><span>' + Hx('SayListingsShown9mv1', "{} listings shown", '<b>' + n(shown.length) + '</b>') + (shown.length ? ' · ' + Hx('SayGenieOnFor51zq', "Genie on for {}", n(shown.length - off)) : '') + '</span>'
+      + (shown.length ? '<button type="button" class="btn small" data-pfbulk="on"' + (off ? '' : ' disabled') + '>' + icon('wand-magic-sparkles') + '<span>' + Hx('SayTurnGenieOnFor48ly', "Turn Genie on for {}", n(off)) + '</span></button>'
+        + '<button type="button" class="btn small line" data-pfbulk="off"' + (on ? '' : ' disabled') + '><span>' + Hx('SayTurnGenieOffFor60v7', "Turn Genie off for {}", n(on)) + '</span></button>' : '') + '</div>'
+      + (shown.length ? '<ul class="pfls">' + shown.map(pfListRow).join('') + '</ul>' : '<div class="empty"><b>' + Hx('SayNoListingFitsTheseFilters', "No listing fits these filters") + '</b></div>');
+  }
+  async function pfGenie(handles, on, busy) {
+    if (!handles.length) return;
+    if (!on && !(await sure(handles.length === 1 ? Tx('SayTurnGenieOffForThisListing3x4j', "Turn Genie off for this listing?") : Tx('SayTurnGenieOffForListings8o67', "Turn Genie off for {} listings?", n(handles.length)), Tx('SayTurnOff', "Turn off"), Tx('SayGenieStopsWorkingOnUntilItIsTurnedOnAgain6ath', "Genie stops working on {} until it is turned on again.", handles.length === 1 ? Tx('SayIt0208', "it") : Tx('SayThem5n8j', "them"))))) return;
+    if (on && handles.length > 1 && !(await sure(Tx('SayTurnGenieOnForListings40vn', "Turn Genie on for {} listings?", n(handles.length)), Tx('SayTurnOn', "Turn on")))) return;
+    if (busy) busy.disabled = true;
+    const r = await post('/api/listings/genie', { on, listings: handles, confirmed: !on }).catch(() => null);
+    if (!r || !r.ok) { if (busy) busy.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
+    toast(on ? Tx('SayGenieIsOnFor3oby', "Genie is on for {}", r.changed === 1 ? Tx('Say1Listing25u1', "1 listing") : Tx('SayListings8f6b', "{} listings", n(r.changed))) : Tx('SayGenieIsOffFor7hhn', "Genie is off for {}", r.changed === 1 ? Tx('Say1Listing25u1', "1 listing") : Tx('SayListings8f6b', "{} listings", n(r.changed))));
+    const again = await ask('/api/listings');
+    if (again && again.listings) { pf.l.data = again; pfListDraw(); }
+  }
+  document.addEventListener('input', e => {
+    if (e.target.id === 'pflq') { pf.l.q = e.target.value; clearTimeout(pf.l.timer); pf.l.timer = setTimeout(pfListDraw, 120); }
+  });
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-pfltype],[data-pflgenie],[data-pflsrc],[data-pfltag],[data-pflmore],[data-pflevery],[data-pflclear],[data-pfgenie],[data-pfbulk]');
+    if (!t || !pf.l.data) return;
+    const s = pf.l, d = t.dataset;
+    if (d.pfltype !== undefined) s.type = d.pfltype;
+    else if (d.pflgenie !== undefined) s.genie = d.pflgenie;
+    else if (d.pflsrc !== undefined) s.src = s.src === d.pflsrc ? '' : d.pflsrc;
+    else if (d.pfltag !== undefined) { if (s.tags.has(d.pfltag)) s.tags.delete(d.pfltag); else s.tags.add(d.pfltag); }
+    else if (d.pflmore !== undefined) s.more = !s.more;
+    else if (d.pflevery !== undefined) s.every = d.pflevery === '1';
+    else if (d.pflclear !== undefined) s.tags.clear();
+    else if (d.pfgenie !== undefined) { const x = s.data.listings.find(y => y.h === d.pfgenie); if (x) pfGenie([x.h], !x.genie, t); return; }
+    else if (d.pfbulk !== undefined) { const on = d.pfbulk === 'on', list = s.data.listings.filter(pfListFit).filter(x => on ? !x.genie : x.genie && !x.genie.via).map(x => x.h); pfGenie(list, on, t); return; }
+    pfListDraw();
+  });
+
+  /* People */
+  const pfKindName = k => W(k) || k;
+  views.people = async () => {
+    document.title = W('People') + ' | ' + SITE.name;
+    if (!ME) return signInFirst();
+    const r = await get(pfPeopleUrl(0));
+    if (r && r.loading) return pfLoading('People', 'people', r);
+    if (!r || r.none) return pfNone('People');
+    Object.assign(pf.p, { rows: r.rows, total: r.total, more: r.more, kinds: r.kinds, skip: 0 });
+    ready = () => { const i = $('pfpq'); if (i) i.value = pf.p.q; };
+    return appHead('People') + '<div class="pf"><div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input type="search" id="pfpq" class="field" placeholder="' + Hx('SaySearchByNameEmailOrPhone2ivn', "Search by name, email or phone") + '" aria-label="' + Hx('SaySearchThePeople', "Search the people") + '" autocomplete="off"></div>'
+      + '<div id="pfpchips">' + pfPeopleChips() + '</div></div><div id="pfplist">' + pfPeopleList() + '</div></div>';
+  };
+  const pfPeopleUrl = skip => '/api/people?q=' + encodeURIComponent(pf.p.q) + '&kind=' + encodeURIComponent(pf.p.kind) + '&skip=' + skip;
+  function pfPeopleChips() {
+    const s = pf.p, all = s.kinds.reduce((t, k) => t + k.n, 0), chip = (k, label, count) => '<button type="button" class="pfchip" data-pfpkind="' + esc(k) + '" aria-pressed="' + (s.kind === k) + '">' + label + ' <i>' + n(count) + '</i></button>';
+    return '<div class="pfchips" role="group" aria-label="' + Hx('SayKindOfPerson', "Kind of person") + '">' + chip('', Hx('SayEveryone', "Everyone"), all) + s.kinds.map(k => chip(k.kind, icon(PF_KIND[k.kind] || 'user') + esc(pfKindName(k.kind)), k.n)).join('') + '</div>';
+  }
+  const pfFace = (name, pic) => pic ? '<img class="pfface" src="' + esc(pic) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="pfface" aria-hidden="true">' + esc((String(name || '?').trim()[0] || '?').toUpperCase()) + '</span>';
+  function pfPeopleList() {
+    const s = pf.p;
+    if (!s.rows.length) return '<div class="empty"><b>' + (s.q ? Hx('SayNobodyFitsThatSearch', "Nobody fits that search") : Hx('SayNobodyHereYet', "Nobody here yet")) + '</b></div>';
+    return '<p class="hint pfcount">' + Hx('SayPeople4zq0', "{} people", n(s.total)) + '</p><ul class="pfps">' + s.rows.map(x => '<li><button type="button" class="pfp" data-pfperson="' + esc(x.h) + '">' + pfFace(x.name, x.pic)
+      + '<span class="pfm"><b>' + esc(x.name || Tx('SayNoName', "No name")) + '</b><small>' + esc(x.sub || x.where || '') + '</small></span>'
+      + '<span class="pfkind">' + icon(PF_KIND[x.k] || 'user') + esc(pfKindName(x.k)) + '</span>' + (x.n ? '<span class="pfnum" title="' + Hx('SayBookings', "Bookings") + '">' + icon('calendar') + n(x.n) + '</span>' : '') + '</button></li>').join('') + '</ul>'
+      + (s.more ? '<p class="pfmore"><button type="button" class="btn small line" data-pfpmore>' + Hx('SayShowMore', "Show more") + '</button></p>' : '');
+  }
+  async function pfPeopleLoad(more) {
+    const s = pf.p, seq = ++s.seq, skip = more ? s.skip + 60 : 0, r = await ask(pfPeopleUrl(skip));
+    if (seq !== s.seq || !r || !$('pfplist')) return;
+    if (r.loading) { setTimeout(() => { if (seq === s.seq) pfPeopleLoad(more); }, 1200); return; }
+    Object.assign(s, { rows: more ? [...s.rows, ...r.rows] : r.rows, total: r.total, more: r.more, kinds: r.kinds, skip });
+    $('pfpchips').innerHTML = pfPeopleChips(); $('pfplist').innerHTML = pfPeopleList();
+  }
+  // one person in a window: what they are, then their bookings, the tasks given to them and the listings they own
+  async function pfPersonOpen(h) {
+    dialog(Tx('SayOpening961o', "Opening…"), '', '<p class="hint">' + Hx('SayOpeningWhatYourConnectionsHoldOnThisPerson0zfe', "Opening what your connections hold on this person…") + '</p>');
+    const r = await ask('/api/people/one?person=' + encodeURIComponent(h));
+    if (!r || !r.ok || !r.person) return dialog(Tx('SayNotFound', "Not found"), '', '<p class="hint">' + esc((r && r.error) || Tx('SayThatPersonCouldNotBeOpened9ztd', "That person could not be opened.")) + '</p>');
+    const p = r.person, sec = (title, body) => '<section class="pfsec"><h3>' + title + '</h3>' + body + '</section>';
+    const open = t => !/finish|cancel/i.test(t.state), tasks = r.tasks.slice().sort((a, b) => (open(b) - open(a)) || (open(a) ? String(a.due || '9').localeCompare(String(b.due || '9')) : String(b.due).localeCompare(String(a.due))));
+    dialog(p.name || Tx('SayNoName', "No name"), '', pfX() + '<div class="pfwho">' + pfFace(p.name, p.pic) + '<div><span class="pfkind">' + icon(PF_KIND[p.k] || 'user') + esc(pfKindName(p.k)) + '</span><small class="dim">' + esc(p.src.join(', ')) + '</small></div></div>'
+      + pfFields(r.fields)
+      + (p.k === 'Guests' || r.stays.length || !r.staysReady ? sec(Hx('SayBookings', "Bookings"), !r.staysReady ? '<p class="hint">' + Hx('SayTheBookingsAreStillBeingOpenedOpenThisPerson1jsr', "The bookings are still being opened. Open this person again in a moment.") + '</p>' : r.stays.length ? '<ul class="pfrs mini">' + r.stays.map(b => pfResRow(b, true)).join('') + '</ul>' : '<p class="hint">' + Hx('SayNoBookings2tr9', "No bookings.") + '</p>') : '')
+      + (tasks.length || p.k === 'TeamUsers' || p.k === 'Vendors' ? sec(Hx('SayTasksGivenToThem', "Tasks given to them"), tasks.length ? '<ul class="pftk">' + tasks.map(t => '<li><a href="' + esc(urlOf('tasks') + '?task=' + encodeURIComponent(t.hashtag)) + '">' + esc(t.title || '#' + t.hashtag) + '</a><small class="dim">' + esc([W(t.state), t.due ? pfDay(t.due.slice(0, 10)) : '', t.workspace].filter(Boolean).join(' · ')) + '</small></li>').join('') + '</ul>'
+        : '<p class="hint">' + Hx('SayNoTaskNamesThemTasksAPMSKeepsShowHereOnceIts8xzl', "No task names them. Tasks a PMS keeps show here once its tasks are brought in.") + '</p>') : '')
+      + (r.owns.length ? sec(Hx('SayListingsTheyOwn', "Listings they own"), '<ul class="pftk">' + r.owns.map(x => '<li><a href="/@' + esc(x.h) + '">' + esc(x.t || '@' + x.h) + '</a><small class="dim">' + esc(x.where) + '</small></li>').join('') + '</ul>') : ''));
+  }
+  const pfFields = list => list.length ? '<dl class="pfdl">' + list.map(f => '<dt>' + esc(f.name) + '</dt><dd>' + (f.type === 'url' && /^https:\/\//.test(f.value) ? '<a href="' + esc(f.value) + '" target="_blank" rel="noopener noreferrer">' + esc(f.value.replace(/^https:\/\/(www\.)?/, '').slice(0, 60)) + '</a>' : esc(f.value)) + '</dd>').join('') + '</dl>' : '';
+  document.addEventListener('input', e => {
+    if (e.target.id === 'pfpq') { pf.p.q = e.target.value; clearTimeout(pf.p.timer); pf.p.timer = setTimeout(() => pfPeopleLoad(false), 220); }
+  });
+  document.addEventListener('click', e => {
+    const k = e.target.closest('[data-pfpkind]'), more = e.target.closest('[data-pfpmore]'), one = e.target.closest('[data-pfperson]');
+    if (k) { pf.p.kind = k.dataset.pfpkind; return pfPeopleLoad(false); }
+    if (more) { more.disabled = true; return pfPeopleLoad(true); }
+    if (one) return pfPersonOpen(one.dataset.pfperson);
+  });
+
+  /* Reservations */
+  const pfResQuery = () => { const s = pf.r, range = (a, b) => a || b ? a + '..' + b : ''; return new URLSearchParams(Object.entries({ view: s.view, q: s.q, status: s.status, channel: s.channel, listing: s.listing, in: range(s.inA, s.inB), out: range(s.outA, s.outB), min: s.min, max: s.max, per: s.per, sort: s.sort, from: s.from || pfToday(), days: s.days }).filter(([, v]) => v !== '' && v !== undefined)).toString(); };
+  views.reservations = async () => {
+    document.title = W('Reservations') + ' | ' + SITE.name;
+    if (!ME) return signInFirst();
+    const r = await get('/api/reservations?' + pfResQuery());
+    if (r && r.loading) return pfLoading('Reservations', 'reservations', r);
+    if (!r || r.none) return pfNone('Reservations');
+    pf.r.last = r; pf.r.rows = r.rows || []; pf.r.skip = 0;
+    return appHead('Reservations') + '<div class="pf"><form class="pfbarq pfrf" id="pfrf" autocomplete="off">' + pfResForm(r) + '</form><div id="pfrout">' + pfResOut(r) + '</div></div>';
+  };
+  function pfResForm(r) {
+    const s = pf.r, opt = (v, label, on) => '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + label + '</option>';
+    const date = (name, value, label) => '<label class="pfdate"><span>' + label + '</span><input class="field" type="date" name="' + name + '" value="' + esc(value) + '"></label>';
+    return '<div class="pfchips" role="group" aria-label="' + Hx('SayView', "View") + '"><button type="button" class="pfchip" data-pfrview="list" aria-pressed="' + (s.view === 'list') + '">' + icon('list-ul') + Hx('SayList', "List") + '</button>'
+      + '<button type="button" class="pfchip" data-pfrview="calendar" aria-pressed="' + (s.view === 'calendar') + '">' + icon('calendar') + Hx('SayCalendar', "Calendar") + '</button></div>'
+      + '<div class="pfrow"><div class="tfind pffind">' + icon('search') + '<input type="search" name="q" class="field" value="' + esc(s.q) + '" placeholder="' + Hx('SayGuestCodeOrListing3rsi', "Guest, code or listing") + '" aria-label="' + Hx('SaySearchTheBookings', "Search the bookings") + '"></div>'
+      + '<select class="field" name="status" aria-label="' + Hx('SayStatus', "Status") + '">' + opt('booked', Hx('SayBooked', "Booked"), s.status === 'booked') + opt('all', Hx('SayEveryStatus', "Every status"), s.status === 'all') + (r.statuses || []).map(x => opt(x.name, esc(x.name) + ' (' + n(x.n) + ')', s.status === x.name)).join('') + '</select>'
+      + '<select class="field" name="channel" aria-label="' + Hx('SayChannel', "Channel") + '">' + opt('', Hx('SayEveryChannel', "Every channel"), !s.channel) + (r.channels || []).map(x => opt(x.name.toLowerCase(), esc(x.name) + ' (' + n(x.n) + ')', s.channel === x.name.toLowerCase())).join('') + '</select></div>'
+      + '<div class="pfrow">' + date('inA', s.inA, Hx('SayCheckInFrom7e50', "Check-in from")) + date('inB', s.inB, Hx('SayTo81va', "to")) + date('outA', s.outA, Hx('SayCheckOutFrom2q28', "Check-out from")) + date('outB', s.outB, Hx('SayTo81va', "to")) + '</div>'
+      + '<div class="pfrow"><label class="pfdate"><span>' + Hx('SayPriceFrom', "Price from") + '</span><input class="field" type="number" min="0" step="any" name="min" value="' + esc(s.min) + '" inputmode="decimal"></label><label class="pfdate"><span>' + Hx('SayTo81va', "to") + '</span><input class="field" type="number" min="0" step="any" name="max" value="' + esc(s.max) + '" inputmode="decimal"></label>'
+      + '<select class="field" name="per" aria-label="' + Hx('SayPriceOf', "Price of") + '">' + opt('total', Hx('SayTheWholeStay', "The whole stay"), s.per === 'total') + opt('night', Hx('SayANight', "A night"), s.per === 'night') + opt('payout', Hx('SayThePayout', "The payout"), s.per === 'payout') + '</select>'
+      + (s.view === 'list' ? '<select class="field" name="sort" aria-label="' + Hx('SayOrder', "Order") + '">' + opt('', Hx('SayComingUpFirst', "Coming up first"), !s.sort) + opt('in', Hx('SayByCheckIn4xbe', "By check-in"), s.sort === 'in') + opt('booked', Hx('SayNewestBookedFirst', "Newest booked first"), s.sort === 'booked') + opt('price', Hx('SayHighestPriceFirst', "Highest price first"), s.sort === 'price') + '</select>' : '')
+      + (s.listing ? '<button type="button" class="pfchip" data-pfrlisting="" aria-pressed="true">' + icon('house') + esc(s.listingName || s.listing) + icon('times') + '</button>' : '')
+      + '<button type="button" class="btn small line" data-pfrclear>' + Hx('SayClearFilters', "Clear filters") + '</button></div>';
+  }
+  function pfResSums(r) {
+    const parts = Object.entries(r.sums || {}).map(([cur, x]) => Hx('SayBookingsNightsPayout1xj6', "{}: {} bookings, {} nights, {} (payout {})", esc(cur || '–'), n(x.n), n(x.nights), pfMoney(x.total, cur), pfMoney(x.payout, cur)));
+    return '<p class="pfrsum">' + Hx('SayBookings1nhn', "{} bookings", '<b>' + n(r.total) + '</b>') + (parts.length > 1 ? '<span class="pfcur">' + parts.join('</span><span class="pfcur">') + '</span>' : parts.length ? ' · ' + parts[0] : '') + ' <span class="dim">· ' + Hx('SayGenieOnListings11d4', "Genie on {} listings", n(r.activated)) + '</span></p>';
+  }
+  function pfResRow(b, mini) {
+    return '<li><button type="button" class="pfr" data-pfbook="' + esc(b.h) + '"><span class="pfrd"><b>' + esc(pfDay(b.in)) + ' → ' + esc(pfDay(b.out)) + '</b><small>' + (b.nights !== null ? Hx('SayNights2p49', "{} nights", n(b.nights)) : '') + (b.guests ? ' · ' + Hx('SayGuests4wwl', "{} guests", n(b.guests)) : '') + '</small></span>'
+      + '<span class="pfm"><b>' + esc(b.guest || b.code || '') + '</b><small>' + esc(b.listing ? b.listing.t + (b.listing.parent ? ' · ' + b.listing.parent : '') : '') + '</small></span>'
+      + (mini ? '' : '<span class="pfrc">' + (b.ch ? '<span class="pfch">' + esc(b.ch) + '</span>' : '') + '<small>' + esc(b.code) + '</small></span>')
+      + '<span class="pfst' + (/cancel|declin|expir|inquir|clos/i.test(b.status) ? ' off' : '') + '">' + esc(b.status) + '</span>'
+      + '<span class="pfrt"><b>' + esc(pfMoney(b.total, b.cur)) + '</b>' + (b.night !== null ? '<small>' + Hx('SayANight0z88', "{} a night", pfMoney(b.night, b.cur)) + '</small>' : '') + '</span></button></li>';
+  }
+  function pfResOut(r) {
+    if (!r.activated) return '<div class="empty"><b>' + Hx('SayGenieIsOnForNoListingYet', "Genie is on for no listing yet") + '</b>' + Hx('SayTurnItOnInAndTheirBookingsShowHere30hj', "Turn it on in {} and their bookings show here.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>';
+    if (r.view === 'calendar') return pfResSums(r) + pfCal(r);
+    return pfResSums(r) + (pf.r.rows.length ? '<ul class="pfrs">' + pf.r.rows.map(b => pfResRow(b)).join('') + '</ul>' + (r.more ? '<p class="pfmore"><button type="button" class="btn small line" data-pfrmore>' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
+      : '<div class="empty"><b>' + Hx('SayNoBookingFitsTheseFilters', "No booking fits these filters") + '</b></div>');
+  }
+  // the calendar: a row for each listing, a column for each day, each booking a bar from its check-in to its check-out
+  function pfCal(r) {
+    const days = r.days, from = r.from, today = pfToday(), cols = [];
+    for (let i = 0; i < days; i++) cols.push(pfShift(from, i));
+    const at = d => { const i = Math.round((Date.parse(d + 'T12:00:00') - Date.parse(from + 'T12:00:00')) / 86400000); return i; };
+    const head = cols.map(d => { const t = new Date(d + 'T12:00:00'), w = t.getDay(); return '<span class="pfcd' + (d === today ? ' now' : '') + (w === 0 || w === 6 ? ' we' : '') + '"><small>' + esc(t.toLocaleDateString(undefined, { weekday: 'narrow' })) + '</small>' + t.getDate() + '</span>'; }).join('');
+    const lane = l => '<div class="pfcl"><button type="button" class="pfcn" data-pfrlist="' + esc(l.h) + '" data-name="' + esc(l.t) + '" title="' + esc(Tx('SayOnlyTheBookingsOf57ej', "Only the bookings of {}", l.t + (l.parent ? ' · ' + l.parent : ''))) + '"><b>' + esc(l.t || '@' + l.h) + '</b>' + (l.parent ? '<small>' + esc(l.parent) + '</small>' : '') + '</button><div class="pfcb">'
+      + l.bars.map(b => { const a = Math.max(0, at(b.in)) + (at(b.in) >= 0 ? .5 : 0), z = Math.min(days, at(b.out) + .5), w = Math.max(.6, z - a);
+        return '<button type="button" class="pfbar2' + (/cancel|declin|expir|inquir|clos/i.test(b.status) ? ' off' : '') + '" data-pfbook="' + esc(b.h) + '" style="left:calc(' + a + ' * var(--pfday));width:calc(' + w + ' * var(--pfday))" title="' + esc(b.guest + ' · ' + pfDay(b.in) + ' → ' + pfDay(b.out) + (b.ch ? ' · ' + b.ch : '') + (b.total !== null ? ' · ' + pfMoney(b.total, b.cur) : '')) + '"><span>' + esc(b.guest || b.code) + '</span></button>'; }).join('') + '</div></div>';
+    return '<div class="pfcalnav"><button type="button" class="btn small line" data-pfrshift="-1" aria-label="' + Hx('SayEarlier', "Earlier") + '">' + icon('chevron-left') + '</button><b>' + esc(pfDay(from, true)) + ' – ' + esc(pfDay(pfShift(from, days - 1), true)) + '</b>'
+      + '<button type="button" class="btn small line" data-pfrshift="1" aria-label="' + Hx('SayLater', "Later") + '">' + icon('chevron-right') + '</button><button type="button" class="btn small line" data-pfrtoday>' + Hx('SayToday', "Today") + '</button>'
+      + '<select class="field" data-pfrdays aria-label="' + Hx('SayDaysShown', "Days shown") + '">' + [14, 30, 60].map(d => '<option value="' + d + '"' + (d === days ? ' selected' : '') + '>' + Hx('SayDays8xns', "{} days", d) + '</option>').join('') + '</select></div>'
+      + (r.lanes.length ? '<div class="pfcal" style="--pfdays:' + days + '"><div class="pfch2"><span class="pfcn"></span><div class="pfcds">' + head + '</div></div>' + r.lanes.map(lane).join('') + '</div>' : '<div class="empty"><b>' + Hx('SayNoBookingInTheseDays', "No booking in these days") + '</b></div>');
+  }
+  async function pfResLoad(more) {
+    const s = pf.r, seq = ++s.seq, skip = more ? s.skip + 60 : 0, r = await ask('/api/reservations?' + pfResQuery() + '&skip=' + skip);
+    if (seq !== s.seq || !r || !$('pfrout')) return;
+    if (r.loading) { setTimeout(() => { if (seq === s.seq) pfResLoad(more); }, 1200); return; }
+    if (!r.ok) return toast(r.error || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    s.last = r; s.rows = more ? [...s.rows, ...(r.rows || [])] : (r.rows || []); s.skip = skip;
+    $('pfrout').innerHTML = pfResOut(r);
+  }
+  const pfResRedraw = () => { const f = $('pfrf'); if (f && pf.r.last) f.innerHTML = pfResForm(pf.r.last); pfResLoad(false); };
+  async function pfBookOpen(h) {
+    dialog(Tx('SayOpening961o', "Opening…"), '', '<p class="hint">' + Hx('SayOpeningTheBooking7s89', "Opening the booking…") + '</p>');
+    const r = await ask('/api/reservations/one?booking=' + encodeURIComponent(h));
+    if (!r || !r.ok || !r.booking) return dialog(Tx('SayNotFound', "Not found"), '', '<p class="hint">' + esc((r && r.error) || Tx('SayThatBookingCouldNotBeOpened3wx1', "That booking could not be opened.")) + '</p>');
+    const b = r.booking;
+    dialog((b.guest || b.code) + (b.code && b.guest ? ' · ' + b.code : ''), '', pfX() + '<p class="pfrsum"><b>' + esc(pfDay(b.in, true)) + ' → ' + esc(pfDay(b.out, true)) + '</b>' + (b.listing ? ' · <a href="/@' + esc(b.listing.h) + '">' + esc(b.listing.t) + '</a>' : '') + (b.status ? ' · ' + esc(b.status) : '') + (b.ch ? ' · ' + esc(b.ch) : '') + '</p>'
+      + (b.gh ? '<p><button type="button" class="btn small line" data-pfperson="' + esc(b.gh) + '">' + icon('user') + '<span>' + Hx('SayOpenTheGuest', "Open the guest") + '</span></button></p>' : '') + pfFields(r.fields));
+  }
+  document.addEventListener('input', e => {
+    const f = e.target.closest('#pfrf'); if (!f || e.target.name !== 'q') return;
+    pf.r.q = e.target.value; clearTimeout(pf.r.timer); pf.r.timer = setTimeout(() => pfResLoad(false), 250);
+  });
+  document.addEventListener('change', e => {
+    if (e.target.matches('[data-pfrdays]')) { pf.r.days = Number(e.target.value) || 30; return pfResLoad(false); }
+    const f = e.target.closest('#pfrf'); if (!f || !e.target.name || e.target.name === 'q') return;
+    pf.r[e.target.name] = e.target.value; pfResLoad(false);
+  });
+  document.addEventListener('submit', e => { if (e.target.id === 'pfrf') { e.preventDefault(); pfResLoad(false); } });
+  document.addEventListener('click', e => {
+    const v = e.target.closest('[data-pfrview]'), more = e.target.closest('[data-pfrmore]'), book = e.target.closest('[data-pfbook]'), shift = e.target.closest('[data-pfrshift]'), today = e.target.closest('[data-pfrtoday]'), clear = e.target.closest('[data-pfrclear]'), place = e.target.closest('[data-pfrlisting]');
+    if (v) { pf.r.view = v.dataset.pfrview; return pfResRedraw(); }
+    if (more) { more.disabled = true; return pfResLoad(true); }
+    if (book) return pfBookOpen(book.dataset.pfbook);
+    if (shift) { pf.r.from = pfShift(pf.r.from || pfToday(), Number(shift.dataset.pfrshift) * Math.max(7, Math.round(pf.r.days / 2))); return pfResLoad(false); }
+    if (today) { pf.r.from = ''; return pfResLoad(false); }
+    if (place) { pf.r.listing = ''; pf.r.listingName = ''; return pfResRedraw(); }
+    const lane = e.target.closest('[data-pfrlist]');
+    if (lane) { pf.r.listing = lane.dataset.pfrlist; pf.r.listingName = lane.dataset.name || ''; return pfResRedraw(); }
+    if (clear) { Object.assign(pf.r, { q: '', status: 'booked', channel: '', listing: '', listingName: '', inA: '', inB: '', outA: '', outB: '', min: '', max: '', per: 'total', sort: '' }); return pfResRedraw(); }
+  });
+
+  /* Channels */
+  views.channels = async () => {
+    document.title = W('Channels') + ' | ' + SITE.name;
+    if (!ME) return signInFirst();
+    const r = await get('/api/channels');
+    if (r && r.loading) return pfLoading('Channels', 'channels', r);
+    if (!r || r.none) return pfNone('Channels');
+    if (!r.listings.length) return appHead('Channels') + '<div class="empty"><b>' + Hx('SayGenieIsOnForNoListingYet', "Genie is on for no listing yet") + '</b>' + Hx('SayTurnItOnInAndTheBookingSitesOfThoseListingsS4vkf', "Turn it on in {} and the booking sites of those listings show here.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>';
+    const names = r.totals.map(t => t.name), stars = (site, v, n$) => v === null ? '' : '<span class="pfstar">' + esc(pfRate(site, v)) + '<small>' + Hx('SayReviews6etb', "{} reviews", n(n$)) + '</small></span>';
+    const cards = '<ul class="pfcards">' + r.totals.map(t => '<li><b>' + esc(t.name) + '</b><span class="pfbig">' + n(t.listings) + '</span><small>' + (t.listings === 1 ? Hx('SayListing7nr0', "listing") : Hx('SayListings6vyr', "listings")) + '</small>' + stars(t.name, t.rating, t.reviews) + '</li>').join('') + '</ul>';
+    const cell = (x, c) => { const e = x.channels.find(y => y.name === c); if (!e) return '<td class="no" aria-label="' + Hx('SayNotOnIt', "Not on it") + '">–</td>';
+      const page = e.page && e.page.url ? '<a href="' + esc(e.page.url) + '" target="_blank" rel="noopener noreferrer">' + Hx('SayPage', "Page") + icon('arrow-up-right-from-square') + '</a>' : e.page && e.page.id ? '<small class="dim">' + esc(Tx('SayID2p11', "ID {}", e.page.id)) + '</small>' : '<small class="dim">' + Hx('SayOnIt', "On it") + '</small>';
+      return '<td>' + page + (e.rating !== null ? '<span class="pfstar">' + esc(pfRate(c, e.rating)) + '<small>' + n(e.reviews) + '</small></span>' : '') + '</td>'; };
+    return appHead('Channels') + '<div class="pf"><p class="pfrsum">' + Hx('SayGenieListingsOnBookingSitesListingsInAllAcro325g', "{} Genie listings on {} booking sites: {} listings in all, across the channels.", '<b>' + n(r.listings.length) + '</b>', n(names.length), '<b>' + n(r.presences) + '</b>') + '</p>' + cards
+      + (r.reviewed ? '' : '<p class="hint pfnote">' + icon('star') + ' ' + Hx('SayRatingsComeFromTheGuestReviewsYourConnection9y94', "Ratings come from the guest reviews your connections bring in, and none has been brought in yet. Set Guest Reviews to Read for your connections in {} to see them here.", '<a class="at" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>') + '</p>')
+      + '<div class="pftable"><table><thead><tr><th scope="col">' + esc(W('Listings')) + '</th>' + names.map(c => '<th scope="col">' + esc(c) + '</th>').join('') + '<th scope="col">' + Hx('SayAllReviews', "All reviews") + '</th></tr></thead><tbody>'
+      + r.listings.map(x => '<tr><th scope="row"><a href="/@' + esc(x.h) + '">' + esc(x.t || '@' + x.h) + '</a><small>' + esc([x.where, x.type === 'multi' ? Tx('SayMultiUnitUnits7ohd', "Multi-unit · {} units", n(x.units)) : ''].filter(Boolean).join(' · ')) + '</small></th>' + names.map(c => cell(x, c)).join('')
+        + '<td>' + (x.rating !== null ? '<span class="pfstar">' + esc((Math.round(x.rating * 10) / 10).toFixed(1)) + '/10<small>' + n(x.reviews) + '</small></span>' : '<small class="dim">' + Hx('SayNoneYet', "None yet") + '</small>') + '</td></tr>').join('') + '</tbody></table></div></div>';
+  };
+
   views.notifications = async () => {
     if (!ME) return signInFirst();
     document.title = W('Notifications') + ' | ' + SITE.name;
@@ -6160,7 +6460,7 @@
      place. Nothing is touched while someone is typing, pressing or selecting, and a list the reader lengthened with
      "Show more" is not pulled from under them: they are offered the latest instead. The site's own name and pictures and
      the signed-in member's name are read again the same way. */
-  const QUIET = new Set(['login', 'explore', 'stats', 'about', 'ledger', 'feed', 'api', 'agents']);    // pages someone types on, and the three that already keep themselves current
+  const QUIET = new Set(['login', 'explore', 'stats', 'about', 'ledger', 'feed', 'api', 'agents', 'listings', 'people', 'reservations', 'channels']);      // the last four are read again by their own filters and switches: a sync writes often, and a whole list should not be read again each time    // pages someone types on, and the three that already keep themselves current
   let pulseSeen = '', stale = false, syncing = false, pressed = false, siteSeen = JSON.stringify(window.MENCH_SITE || null);
   document.addEventListener('pointerdown', () => { pressed = true; }, true);
   for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { pressed = false; }, true);

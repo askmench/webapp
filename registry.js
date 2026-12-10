@@ -362,6 +362,15 @@ WANT.push(
     under: [['Loops', 2]] });
 // New Models (Shervin, 9 December, 10:07 pm): a loop that references it adds the AI models each company's key offers that Mench does not list yet.
 WANT.push(
+  // Shervin, 9 December, 9:35 pm: apps over what PMS connections brought in (portfolio.js). @Listings, @Reservations and
+  // @Channels are the users the import already places listings, bookings and booking sites under: each is placed under
+  // @apps as well, and its page is the app (PLACE below)
+  { handle: 'GenieActivated', name: 'Genie Activated', cover: 'far fa-wand-magic-sparkles', by: 'Shervin',
+    bio: 'Placed over a listing a PMS brought in, by a member who reads that listing: Genie is on for it, and for the units of a multi-unit it is placed over. A link from anyone else counts for nothing. Turned on and off in the Listings app, one listing at a time or every listing a filter shows; turning it off is confirmed in a second step.',
+    under: [['PMSImporter', 40]] },
+  { handle: 'People', name: 'People', cover: 'far fa-address-book', by: 'Shervin',
+    bio: 'Everyone your PMS connections brought in: guests, team users, home owners, vendors and contacts. Search them by name, email or phone, and open one for their bookings, the tasks given to them and the listings they own.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   { handle: 'NewModels', name: 'New AI Models', cover: 'far fa-sparkles', by: 'Shervin',
     bio: 'Reference @NewModels in a loop: each run asks every AI app its writer connected, with their own key, which models it offers, and adds each one Mench does not list yet as a version of its app (or a picture or video model), ready to reference. The writer is emailed what was added; a run that finds nothing sends nothing.',
     under: [['Loops', 3]] });
@@ -575,7 +584,8 @@ const ARRANGE = [['SourceLoadingOrder', ['Followers', 'Followings'], ['posts', '
 // Users the ledger held already that the site serves a page or an address for: each is listed under @apps, once, so the
 // page it stands for is an app like the others. [the list, the user to place under it]
 // A third name is who asked for it: the link is then written as that user (Shervin, 7 December: Tasks among the featured apps).
-const PLACE = [['DynamicInputField', 'Appearance', 'Shervin'], ['RequireMemberApps', 'calendar', 'Shervin'], ['InputsNothing', 'calendar', 'Shervin'], ['apps', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media'], ['FeaturedApps', 'tasks', 'Shervin'], ['RequireMemberApps', 'Messages', 'Shervin'], ...require('./agents').PLACE];      // and All AI Agents: a page of its own that asks for nothing, for members
+const PLACE = [...['Listings', 'Reservations', 'Channels'].flatMap(h => [['apps', h, 'Shervin'], ['InputsNothing', h, 'Shervin'], ['RequireMemberApps', h, 'Shervin']]),      // apps over what PMS connections brought in (Shervin, 9 December, 9:35 pm)
+  ['DynamicInputField', 'Appearance', 'Shervin'], ['RequireMemberApps', 'calendar', 'Shervin'], ['InputsNothing', 'calendar', 'Shervin'], ['apps', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media'], ['FeaturedApps', 'tasks', 'Shervin'], ['RequireMemberApps', 'Messages', 'Shervin'], ...require('./agents').PLACE];      // and All AI Agents: a page of its own that asks for nothing, for members
 
 // The first line of every version of every user that was ever written: "@handle". A handle found here has been held by
 // someone, whatever became of it since, so it is not made again.
@@ -700,7 +710,9 @@ async function place(pool, { domain, creator, pairs = PLACE, log = () => {} }) {
 // Management's site leaves Saved, Feed and Apps out of its menu, by blocking them as its own user.
 // Shervin, 8 December: Talk To Genie's site keeps PMS Importer in its menu, by following it as its own user. What is
 // brought in through PMS Importer there is placed under @TalkToGenieAI (pms.js).
-const LINK = [['saved', 'SuperhostManagement', 'Block', 'Shervin'], ['feed', 'SuperhostManagement', 'Block', 'Shervin'], ['apps', 'SuperhostManagement', 'Block', 'Shervin'], ['PMSImporter', 'TalkToGenieAI', 'Follow', 'Shervin']];
+const LINK = [['saved', 'SuperhostManagement', 'Block', 'Shervin'], ['feed', 'SuperhostManagement', 'Block', 'Shervin'], ['apps', 'SuperhostManagement', 'Block', 'Shervin'], ['PMSImporter', 'TalkToGenieAI', 'Follow', 'Shervin'],
+  // the four apps in the left menu: on Talk to Genie, as Connectors is, and of Shervin's own wherever he is (9 December, 9:35 pm)
+  ...['Listings', 'People', 'Reservations', 'Channels'].flatMap(h => [[h, 'TalkToGenieAI', 'Follow', 'Shervin'], [h, 'Shervin', 'Follow', 'Shervin']])];
 const TYPES = { Block: 3484679, Follow: 3453406 };
 async function link(pool, { domain, creator, links = LINK, log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
