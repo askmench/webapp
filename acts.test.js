@@ -100,7 +100,7 @@ const me = { id: 1, handle: 'Shervin' }, post = { id: 900 }, by = { id: 3000, ha
     assert.strictEqual(many.proposed(), acts.MOST.proposals); assert.ok(/more than 6 proposals on one answer/.test(many.said()));
   });
 
-  await test('a proposal is a line of the lead and a sealed note written by the model, found by the answer', async () => {
+  await test('a proposal is a line of the lead and a note written by the model, found by the answer', async () => {
     const { A, notes } = world(), t = await A.acting(me, post, { signs: 'Proposed by @ModelX.' });
     await t.round([{ do: 'change', on: 'host', with: { to: '#7 @all' } }]);
     assert.deepStrictEqual(await t.lines(), ['@AIActions Change the thing to 7 all'], 'a reference to the list, and words a post reads as words');

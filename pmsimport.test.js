@@ -61,7 +61,7 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
   await test('a value is written as it reads: Yes or No, a number, a list with commas, nothing for what holds nothing', () => {
     assert.deepStrictEqual([say(true), say(false), say(0), say(12.5), say(''), say(null), say(undefined), say({ a: 1 }), say(['a', '', 'b', 3]), say('  two\r\nlines ')], ['Yes', 'No', '0', '12.5', '', '', '', '', 'a, b, 3', 'two\nlines']);
     assert.strictEqual(say('x'.repeat(20000)).length, 16000);
-    // a cut never leaves half a character, and a zero byte never reaches a sealed value
+    // a cut never leaves half a character, and a zero byte never reaches a value
     const cut = say('a'.repeat(15999) + '🏡');
     assert.ok(cut.length === 15999 && !/[\ud800-\udfff]/.test(cut));
     assert.strictEqual(say('a\u0000b'), 'ab');

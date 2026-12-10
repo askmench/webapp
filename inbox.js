@@ -35,18 +35,11 @@ function read(text) {
   return { title: head.split('\n')[0].trim(), way: way || 'out', who: parts[timed ? 1 : 0] || '', via: parts.slice(timed ? 2 : 1).join(' · '), words: body.trim() };
 }
 
-module.exports = ({ q, pool, pub, seal, keys, engine, pms, moved = () => {}, log = () => {}, now = () => Date.now() }) => {
+module.exports = ({ q, pool, pub, engine, pms, moved = () => {}, log = () => {}, now = () => Date.now() }) => {
   const Say = pub.Say;
   const threadKinds = Object.keys(M.KINDS).filter(k => M.KINDS[k].thread);
-  const keyring = new Map();                                 // the key of an author, kept while the server runs
-  async function keyOf(id) {
-    if (keyring.has(id)) return keyring.get(id);
-    const key = await seal.memberKey(q, await keys(), id, false);
-    if (key) { if (keyring.size > 4000) keyring.clear(); keyring.set(id, key); }
-    return key;
-  }
-  // the words of a post, opened with its author's key
-  const open = async p => { try { return seal.isSealed(p.body) ? String(seal.open(await keyOf(N(p.creator)), 'post', N(p.creator), p.body) || '') : String(p.body || ''); } catch (e) { return ''; } };
+  // the words of a post
+  const open = async p => String(p.body || '');
 
   // Every thread a member reads, newest first: [{ post, source, kind, last, tail, done }], and how many each source still
   // holds in the one-post form of before threads (`old`). Read from the links alone, nothing opened; kept five seconds for
@@ -127,7 +120,7 @@ module.exports = ({ q, pool, pub, seal, keys, engine, pms, moved = () => {}, log
     for (const l of await q(`SELECT l.user_in, l.user_out, l.creator, l.value FROM mench.links l WHERE l.user_out = ANY($1::bigint[]) AND l.user_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = 4230 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id DESC`, [ids, fields, trusted])) {
       const rank = fields.indexOf(N(l.user_in)), had = out.get(N(l.user_out));
       if (had && had.rank <= rank) continue;
-      try { const text = seal.open(await keyOf(N(l.creator)), N(l.user_in), N(l.user_out), l.value); if (text) out.set(N(l.user_out), { rank, text: String(text) }); } catch (e) { /* stays unnamed */ }
+      if (l.value) out.set(N(l.user_out), { rank, text: String(l.value) });
     }
     return out;
   }

@@ -1,5 +1,5 @@
 // Twilio, the first messaging app Connectors speaks to (pms.js; Shervin, 9 December 2026, 3:30 pm). Like guesty.js,
-// this file knows how to ask one service and nothing about the ledger: the pair is handed in, and pms.js keeps it sealed
+// this file knows how to ask one service and nothing about the ledger: the pair is handed in, and pms.js keeps it as a private value
 // on the connection.
 //
 //   What it is     a phone service. An account holds phone numbers; a text or a call leaves from one of them and
@@ -17,7 +17,7 @@
 //                  another. messaging.js sends them, for a person signed in on the site, and it alone changes where a
 //                  number answers: only when its member switches that number over, and it is given back the same way
 //   The pair       an Account SID and its Auth Token, sent with every request (HTTP Basic). There is no token to ask
-//                  for and none to keep: `keyed` tells pms.js to read the sealed pair each time. The Auth Token is also
+//                  for and none to keep: `keyed` tells pms.js to read the kept pair each time. The Auth Token is also
 //                  what Twilio signs its calls to Mench with (signature, below)
 //   The limits     Twilio allows an account about a hundred requests at once; one at a time is asked here, a moment
 //                  apart, and a refusal for asking too often is waited out
@@ -131,7 +131,7 @@ function callOf(c, their) {
     text: '[' + [stamped(at), inbound ? their : 'To ' + their, 'Call'].filter(Boolean).join(' · ') + ']\n' + callWords(c) };
 }
 // A thread as gathered, in the one shape a thread is written from. Its id is the pair; its first post keeps the two
-// addresses (sealed, as every value of a limited post is), which is what an answer from Mench is sent by.
+// addresses (private, as every value of a limited post is), which is what an answer from Mench is sent by.
 function thread(raw) {
   if (!raw || !raw.id || !raw.our || !raw.their) return null;
   const msgs = [...(raw.texts || []).flatMap(m => textOf(m, raw.their, !!raw.all)), ...(raw.calls || []).map(c => callOf(c, raw.their))];

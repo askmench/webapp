@@ -59,7 +59,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
 
   // What this member has already left in the tree that starts at `root`, among the posts `ids`:
   // { started, done: { postId: { value?, file?, skipped?, picks?: [postId] } } }. Their own answers, back to them alone.
-  async function mine(me, root, ids, sealed) {
+  async function mine(me, root, ids) {
     const out = { started: false, done: {} };
     if (!me || !ids.length) return out;
     const rows = await q(`SELECT l.type, l.post_in, l.post_out, l.value, f.handle AS file FROM mench.links l LEFT JOIN mench.users f ON f.id = l.user_out
@@ -71,7 +71,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       if (t === TYPE.choose) { (d.picks = d.picks || []).includes(String(r.post_out)) || d.picks.push(String(r.post_out)); continue; }
       d.skipped = t === TYPE.skip;
       const v = String(r.value || '');
-      if (v && !sealed(v) && !QUIET.test(v)) d.value = v; else delete d.value;
+      if (v && !QUIET.test(v)) d.value = v; else delete d.value;
       if (r.file) d.file = r.file; else delete d.file;
     }
     if (out.started && !out.done[String(root)]) out.done[String(root)] = {};

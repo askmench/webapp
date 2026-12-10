@@ -1,10 +1,10 @@
 -- Mench: migrate the 2017-2026 ledger (public.ideachains, public.posts, public.users) into the new one.
 -- Run in a database that holds those three tables and db/schema.sql:
 --   psql -d <db> -f db/schema.sql -f db/migrate_legacy.sql
--- Every chain is re-entered through mench.append(), so every hash is computed from scratch.
+-- Every chain is re-entered through mench.append(), in order.
 -- Nothing in the three old tables is changed.
--- Emails and phone numbers arrive as they were. db/seal_contacts.js seals them afterwards, with the site's own keys,
--- and recomputes the hashes: run it (or start the server once) before the ledger is shown to anyone.
+-- Emails and phone numbers arrive as they were, and stay as they read: they are private values, never shown in a list
+-- (server.js hiddenValue), and the database is kept private to whoever runs it.
 \set ON_ERROR_STOP on
 \pset pager off
 SET client_min_messages = warning;
@@ -113,7 +113,6 @@ RESET mench.bulk;
 ANALYZE;
 
 -- 4. Proof ---------------------------------------------------------------------
-SELECT * FROM mench.verify();                       -- every hash recomputed: bad must be 0
 SELECT (SELECT count(*) FROM mench.chains) AS chains, (SELECT count(*) FROM mench.users) AS users, (SELECT count(*) FROM public.users WHERE uservoid = 0) AS users_before,
        (SELECT count(*) FROM mench.posts) AS posts, (SELECT count(*) FROM public.posts WHERE postvoid = 0) AS posts_before, (SELECT count(*) FROM mench.links) AS links;
 SELECT (SELECT count(*) FROM mench.users n FULL JOIN (SELECT userid FROM public.users WHERE uservoid = 0) o ON o.userid = n.id WHERE n.id IS NULL OR o.userid IS NULL) AS users_not_matching,

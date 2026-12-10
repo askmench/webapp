@@ -1,6 +1,6 @@
 // GitHub, the first coding app Connectors speaks to (pms.js; Shervin, 9 December 2026, 11:03 pm). Like guesty.js, this
 // file knows how to ask one service and nothing about the ledger: the client and the tokens are handed in, and pms.js
-// keeps them sealed on the connection.
+// keeps them on the connection as private values.
 //
 //   What it is     where code is kept. An account reaches repositories; a repository holds branches, commits and
 //                  pull requests. Nothing here is a listing, a guest or a booking

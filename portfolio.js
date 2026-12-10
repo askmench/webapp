@@ -12,8 +12,8 @@
                     multi-unit parent or a single unit, their listings and ratings": how much exposure there is in all
 
    Who reads what: a member reads what their own connections brought in and what those of the companies they belong to
-   did (pms.readable), with the earlier connections to the same account each took over. Values are sealed under the
-   connection that wrote them (seal.js) and opened here with its key, for that member's page alone; nothing opened is
+   did (pms.readable), with the earlier connections to the same account each took over. Values are what the
+   connection that wrote them keeps, private values, read here for that member's page alone; nothing read is
    written anywhere or logged.
 
    Genie on a listing: a link from @GenieActivated to it, written by a member who reads the listing. A link written by
@@ -58,15 +58,8 @@ const totalOf = f => {
 };
 const TYPE = { 'single unit': 'single', 'multi-unit': 'multi', 'sub-unit': 'sub' };
 
-module.exports = ({ q, pool, seal, keys, engine, readable, admins = new Set(), Say, Refuse, tasks = null, log = () => {} }) => {
+module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, tasks = null, log = () => {} }) => {
   const stores = new Map();                                  // by the connections read: what they brought in, opened
-  const keyring = new Map();                                 // a connection's key, kept while the server runs
-  async function keyOf(id) {
-    if (keyring.has(id)) return keyring.get(id);
-    const key = await seal.memberKey(q, await keys(), id);
-    if (key) { if (keyring.size > 300) keyring.clear(); keyring.set(id, key); }
-    return key;
-  }
 
   /* ---------- who reads what ---------- */
   const readers = new Map();                                 // a member → the connections they read, for half a minute
@@ -148,12 +141,10 @@ module.exports = ({ q, pool, seal, keys, engine, readable, admins = new Set(), S
       if (fieldIds.size) for (const l of await q(`SELECT l.user_in, l.user_out, l.creator, l.value FROM mench.links l WHERE l.user_out = ANY($1::bigint[]) AND l.user_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id DESC`,
         [got, [...fieldIds.keys()], keep, INCLUDE])) {
         const o = recs.get(N(l.user_out)), key = fieldIds.get(N(l.user_in)), by = N(l.creator);
-        if (!o || !key || !seal.isSealed(l.value)) continue;
+        if (!o || !key || l.value === null || l.value === '') continue;
         const at = o.id + ':' + key, had = from.get(at);
         if (had !== undefined && (had === o.by || by !== o.by)) continue;
-        let text = '';
-        try { text = String(seal.open(await keyOf(by), N(l.user_in), o.id, l.value) || ''); } catch (e) { text = ''; }
-        if (!text) continue;
+        const text = String(l.value);
         o.f[key] = text; from.set(at, by);
         if (++work % 1500 === 0) await breathe();
       }
@@ -310,8 +301,8 @@ module.exports = ({ q, pool, seal, keys, engine, readable, admins = new Set(), S
     const vals = new Map();
     for (const l of links) {
       const key = byId.get(N(l.user_in));
-      if (!key || vals.has(key) || !seal.isSealed(l.value)) continue;
-      try { const t = String(seal.open(await keyOf(N(l.creator)), N(l.user_in), o.id, l.value) || ''); if (t) vals.set(key, t); } catch (e) { /* stays unread */ }
+      if (!key || vals.has(key) || !l.value) continue;
+      vals.set(key, String(l.value));
     }
     const names = await peopleById([...vals.keys()].map(k => E.field.get(k))), order = M.keysOf(o.kind);
     return [...vals].sort((a, b) => ((order.indexOf(a[0]) + 1) || 999) - ((order.indexOf(b[0]) + 1) || 999))
@@ -460,7 +451,7 @@ module.exports = ({ q, pool, seal, keys, engine, readable, admins = new Set(), S
     const seen = new Set();
     for (const r of rows) {
       if (seen.has(String(r.post))) continue; seen.add(String(r.post));
-      const value = seal.isSealed(r.value) ? null : num(r.value);
+      const value = num(r.value);
       if (value === null || value < 0 || value > 10) continue;
       const to = new Set((r.names || []).map(N).map(id => units.get(id) || id).filter(id => wanted.has(id)));
       if (!to.size) continue;
@@ -486,7 +477,7 @@ module.exports = ({ q, pool, seal, keys, engine, readable, admins = new Set(), S
           AND EXISTS (SELECT 1 FROM mench.links w WHERE w.post_in = r.post_in AND w.user_in = ANY($4::bigint[]) AND w.user_out IS NULL AND w.post_out IS NULL)
         ORDER BY r.post_in, r.id DESC`, [rating, kind, sites, st.keepers]);
       for (const r of rows) {
-        const value = seal.isSealed(r.value) ? null : num(r.value);
+        const value = num(r.value);
         if (value === null || value < 0 || value > 10) continue;
         const name = (opts.get(N(r.site)) || {}).name || '', t = per.get(name) || { name, reviews: 0, sum: 0 };
         t.reviews++; t.sum += value; per.set(name, t); v.reviews++; v.sum += value;

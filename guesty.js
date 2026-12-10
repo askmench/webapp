@@ -1,6 +1,6 @@
 // Guesty, the first PMS the PMS Importer speaks to (pms.js). This file knows how to ask Guesty, and how not to ask too
 // often. It never touches the ledger and keeps nothing: the pair, and the token Guesty gives for it, are handed in and
-// handed back, and pms.js keeps them sealed on the connection.
+// handed back, and pms.js keeps them on the connection as private values.
 //
 //   The pair     a client ID and a client secret, made in Guesty under Integrations. There is one scope, and it reads and
 //                writes the whole account.

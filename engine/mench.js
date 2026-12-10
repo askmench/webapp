@@ -1,41 +1,11 @@
 /* Mench protocol engine: the grammar, the ledger and the reader, with no DOM.
-   The hash and the four tables follow db/schema.sql exactly. Runs in a browser and in Node.
-   A chain's kind is never stored or hashed: it follows from its type. */
+   The four tables follow db/schema.sql exactly. Runs in a browser and in Node.
+   A chain's kind is never stored: it follows from its type. No chain carries a hash (Shervin, 10 December 2026): a
+   chain, once written, is never changed (here it is frozen; in the database a guard refuses the change). */
 const Mench = (() => {
   'use strict';
 
   /* ---------- SHA-256 (synchronous) ---------- */
-  const K = new Uint32Array([
-    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
-    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
-    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
-    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
-  const enc = new TextEncoder();
-  function sha256(text) {
-    const data = enc.encode(text), l = data.length;
-    const size = ((l + 9 + 63) >> 6) << 6;
-    const buf = new Uint8Array(size); buf.set(data); buf[l] = 0x80;
-    const dv = new DataView(buf.buffer);
-    dv.setUint32(size - 8, Math.floor(l / 0x20000000)); dv.setUint32(size - 4, (l << 3) >>> 0);
-    let h0=0x6a09e667,h1=0xbb67ae85,h2=0x3c6ef372,h3=0xa54ff53a,h4=0x510e527f,h5=0x9b05688c,h6=0x1f83d9ab,h7=0x5be0cd19;
-    const w = new Uint32Array(64);
-    for (let i = 0; i < size; i += 64) {
-      for (let t = 0; t < 16; t++) w[t] = dv.getUint32(i + t * 4);
-      for (let t = 16; t < 64; t++) {
-        const a = w[t-15], b = w[t-2];
-        w[t] = (w[t-16] + ((a>>>7|a<<25)^(a>>>18|a<<14)^(a>>>3)) + w[t-7] + ((b>>>17|b<<15)^(b>>>19|b<<13)^(b>>>10))) >>> 0;
-      }
-      let a=h0,b=h1,c=h2,d=h3,e=h4,f=h5,g=h6,h=h7;
-      for (let t = 0; t < 64; t++) {
-        const t1 = (h + ((e>>>6|e<<26)^(e>>>11|e<<21)^(e>>>25|e<<7)) + ((e&f)^(~e&g)) + K[t] + w[t]) >>> 0;
-        const t2 = (((a>>>2|a<<30)^(a>>>13|a<<19)^(a>>>22|a<<10)) + ((a&b)^(a&c)^(b&c))) >>> 0;
-        h=g; g=f; f=e; e=(d+t1)>>>0; d=c; c=b; b=a; a=(t1+t2)>>>0;
-      }
-      h0=(h0+a)>>>0; h1=(h1+b)>>>0; h2=(h2+c)>>>0; h3=(h3+d)>>>0; h4=(h4+e)>>>0; h5=(h5+f)>>>0; h6=(h6+g)>>>0; h7=(h7+h)>>>0;
-    }
-    return [h0,h1,h2,h3,h4,h5,h6,h7].map(x => x.toString(16).padStart(8, '0')).join('');
-  }
-
   /* ---------- the seven kinds ---------- */
   const KINDS = [null,
     { id: 1, key: 'user',    name: 'User',    shape: 'at',       says: 'creates a @user' },
@@ -128,7 +98,6 @@ const Mench = (() => {
   const PREFIXES = '+-!?:;.,|=_~^*';
   const NAME = /^[A-Za-z0-9]{1,55}$/;                             // a #hashtag: one global namespace
   const HANDLE = /^[A-Za-z0-9]{1,55}(\.[A-Za-z0-9_]+)*$/;         // an @handle, or @Scope.handle for a user of another platform
-  const ZERO = '0'.repeat(64);
 
   /* ---------- a ledger ---------- */
   function createLedger() {
@@ -141,10 +110,6 @@ const Mench = (() => {
     let seq = 0, clock = 0;
     const listeners = [];
 
-    const line = (c, vhash) => [c.id, c.time, c.domain, c.creator, c.type,
-      c.user_in ?? '', c.user_out ?? '', c.post_in ?? '', c.post_out ?? '', c.num ?? '', c.voids ?? '', vhash].join('|');
-    const valueHash = v => (v === null || v === undefined) ? '' : sha256(v);
-    const hashOf = (c, vhash, before) => sha256(before + '\n' + line(c, vhash));   // before: the hash of the chain before, or 64 zeros
 
     function check(c) {
       const has = k => c[k] !== null && c[k] !== undefined;
@@ -168,14 +133,14 @@ const Mench = (() => {
         user_in: input.user_in ?? null, user_out: input.user_out ?? null,
         post_in: input.post_in ?? null, post_out: input.post_out ?? null,
         num: input.num ?? null, voids: input.voids ?? null,
-        kind: input.kind, hash: '', value: input.value ?? null
+        kind: input.kind, value: input.value ?? null
       };
       if (c.kind === 1 && c.user_in === null) c.user_in = c.id;      // a new node points at itself
       if (c.kind === 2 && c.post_in === null) c.post_in = c.id;
       check(c);
       if (c.kind === 1 || c.kind === 2) guardName(c);
-      c.hash = hashOf(c, valueHash(c.value), chains.length ? chains[chains.length - 1].hash : ZERO);
       seq = c.id;
+      Object.freeze(c);                                          // written once, never changed
       chains.push(c); byChain.set(c.id, c);
       project(c);
       listeners.forEach(fn => fn(c));
@@ -235,17 +200,12 @@ const Mench = (() => {
       }
     }
 
-    /* recompute every hash and every link to the chain before */
+    /* every chain after the one before it, and a void only of a chain written before it */
     function verify() {
-      const bad = []; let before = ZERO;
+      const bad = []; let before = 0;
       for (const c of chains) {
-        let vhash = valueHash(c.value);
-        if (c.value === null) {                                   // blanked by a takedown: use the receipt
-          const r = chains.find(x => x.kind === 7 && x.voids === c.id && /^[0-9a-f]{64}/.test(x.value || ''));
-          if (r) vhash = r.value.slice(0, 64);
-        }
-        if (hashOf(c, vhash, before) !== c.hash) bad.push(c.id);
-        before = c.hash;
+        if (!(c.id > before) || (c.voids !== null && !(c.voids < c.id)) || !Object.isFrozen(c)) bad.push(c.id);
+        before = c.id;
       }
       return { chains: chains.length, bad };
     }
@@ -255,7 +215,7 @@ const Mench = (() => {
     const type = handle => typeId[handle];
     const typeOf = id => { const u = users.get(id); return u ? TYPES.find(t => t.handle === u.handle) || { handle: u.handle, label: u.name, kind: 0 } : null; };
 
-    return { chains, users, posts, links, byChain, typeId, append, verify, user, post, type, typeOf, line, valueHash, hashOf,
+    return { chains, users, posts, links, byChain, typeId, append, verify, user, post, type, typeOf,
              onAppend: fn => listeners.push(fn) };
   }
 
@@ -530,13 +490,13 @@ const Mench = (() => {
     const sys = (handle, name, cover, bio) => (L.typeId[handle] = node(home, home, userType, '@' + handle + '\n' + cover + '\n' + name + '\n' + bio));
     TYPES.slice(2).forEach(t => sys(t.handle, t.label, t.prefix === null ? '>' : (t.prefix + (t.kind === 6 ? '#' : '@')), t.effect));
     SETTINGS.forEach(s => sys(s.handle, s.label, '=', s.effect));
-    sys('Private', 'Private', '*', 'Fields and types under this user are stored as ciphertext and sealed in the open copy.');
+    sys('Private', 'Private', '*', 'Fields and types under this user hold private values: never shown in a list, read only by the member they belong to.');
     sys('ApiKey', 'API key', 'K', 'An API key is a private chain from this user to its owner. The value is the SHA-256 of the key.');
     L.append({ domain: home, creator: home, kind: 3, type: L.type('Include'), user_in: L.type('Private'), user_out: L.type('ApiKey') });
     L.home = home;
     return L;
   }
 
-  return { sha256, KINDS, TYPES, SETTINGS, PREFIXES, ZERO, createLedger, genesis, tokenize, read, canonical, display, publish, reader, suggestHashtag };
+  return { KINDS, TYPES, SETTINGS, PREFIXES, createLedger, genesis, tokenize, read, canonical, display, publish, reader, suggestHashtag };
 })();
 if (typeof module !== 'undefined') module.exports = Mench;

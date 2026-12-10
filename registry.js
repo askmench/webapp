@@ -251,7 +251,7 @@ const ICONS = [
   ['arrow-left', 'Go back'],
   ['times', 'Close'],
   ['check', 'Done'],
-  ['lock', 'Sealed'],
+  ['lock', 'Locked'],
   ['play', 'Play'],
   ['chevron-right', 'Next'],
   ['redo', 'Again'],
@@ -340,10 +340,10 @@ WANT.push(
 // Drafts and scheduling (Shervin, 8 December, from the thirty ideas he checked).
 WANT.push(
   { handle: 'Draft', name: 'Draft', cover: 'far fa-file-pen', by: 'Shervin',
-    bio: 'A post a member is still writing, or one set to be published later. A link at the member, with its words sealed so only they read them and, for a scheduled post, its time as the number; one of the hidden types.',
+    bio: 'A post a member is still writing, or one set to be published later. A link at the member, with its words, which only they read, and, for a scheduled post, its time as the number; one of the hidden types.',
     under: ['Follows', 'HiddenTransaction'] },
   { handle: 'Drafts', name: 'Drafts', cover: 'far fa-clock', by: 'Shervin',
-    bio: 'Keep a post to finish later, or set the time it is published. Your drafts are sealed: only you read them.',
+    bio: 'Keep a post to finish later, or set the time it is published. Your drafts are yours alone: only you read them.',
     under: [['NewIdea', 2]] },
   { handle: 'SchedulePost', name: 'Schedule', cover: 'far fa-calendar-clock', by: 'Shervin',
     bio: 'Publishes a post at the time you set. Until then it waits among your drafts, where you can change it or take it back.',
@@ -380,7 +380,7 @@ WANT.push(
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   // Shervin, 10 December, 1:05 am: one public page to share with an AI that joins the work (relaunch.js)
   { handle: 'Relaunch', name: 'Relaunch', cover: 'far fa-rocket-launch', by: 'Shervin',
-    bio: 'A briefing for whoever joins the work, an AI or a person: what Mench is, the rules it is built by, how to read and write it, how private values are sealed, what the connectors are and what is still open. Open to everyone, with nothing private in it. As plain text at /relaunch.md.',
+    bio: 'A briefing for whoever joins the work, an AI or a person: what Mench is, the rules it is built by, how to read and write it, how private values are kept, what the connectors are and what is still open. Open to everyone, with nothing private in it. As plain text at /relaunch.md.',
     under: ['apps', 'InputsNothing'] },
   // Shervin, 9 December, 11:09 pm: @AllModels is the index of every model as well (models.js): what is known of each
   // version is a link to it from the user that names the measure, as its prices are; and the two sources it reads
@@ -400,10 +400,18 @@ WANT.push(
   { handle: 'NewModels', name: 'New AI Models', cover: 'far fa-sparkles', by: 'Shervin',
     bio: 'Reference @NewModels in a loop: each run asks every AI app its writer connected, with their own key, which models it offers, and adds each one Mench does not list yet as a version of its app (or a picture or video model), ready to reference. The writer is emailed what was added; a run that finds nothing sends nothing.',
     under: [['Loops', 3]] });
+// Private values (Shervin, 10 December 2026: "remove the entire seal logic"). Nothing on the ledger is encrypted: a value is
+// written as it reads, and the database stays private to whoever runs it. Some values are still nobody else's to see (a
+// key, a password, a draft, what a connection brought in): their fields and link types are listed under @PrivateValues,
+// and the site never shows a value of one of them in a list, the history or a download (server.js hiddenValue).
+WANT.push(
+  { handle: 'PrivateValues', name: 'Private Values', cover: 'far fa-eye-slash', by: 'Shervin',
+    bio: 'The fields and link types whose values stay private. A value under one of them is never shown in a list, the history or a download: only the member it belongs to, and the part of Mench that uses it, read it. Emails and phone numbers are kept the same way.',
+    under: ['PlatformDefault'] });
 // Passkeys (Shervin, 8 December, from the thirty ideas he checked).
 WANT.push(
   { handle: 'Passkey', name: 'Passkey', cover: 'far fa-key', by: 'Shervin',
-    bio: 'A member can sign in with a passkey of their own device. A link at the member that holds the public half of the passkey, sealed; the private half never leaves the device. One of the hidden types.',
+    bio: 'A member can sign in with a passkey of their own device. A link at the member that holds the public half of the passkey, a private value; the private half never leaves the device. One of the hidden types.',
     under: ['Follows', 'HiddenTransaction'] },
   { handle: 'Passkeys', name: 'Passkeys', cover: 'far fa-key', by: 'Shervin',
     bio: 'Sign in with the fingerprint, face or PIN of your own device instead of a code. A passkey never leaves your device: Mench keeps only its public half.',
@@ -435,7 +443,7 @@ WANT.push({ handle: 'Interface', name: 'Interface', cover: 'far fa-icons', by: '
 // a cover, all as @Shervin, who asked for it. The lists first, since their entries are placed under them:
 //   @PMSApps          the PMSs, in order. @Guesty was on the ledger already and is placed under it, first
 //   @PMSConnections   every connection a member made: a connection is a user, and what it imports is written as that user
-//   @PMSCredentials   the fields a PMS asks for. A PMS lists the ones it needs (under itself), and what is typed is sealed
+//   @PMSCredentials   the fields a PMS asks for. A PMS lists the ones it needs (under itself), and what is typed is kept as a private value
 //   @PMSObjects       the kinds of things a PMS holds, in the order a preview reads them
 // A PMS this code can speak to is found by the handle it was born with (guesty.js for @Guesty).
 const PMS_LIST = [                                           // [handle, name, cover, what it is]
@@ -509,18 +517,18 @@ const PMS_KINDS = [                                          // what a PMS holds
 // was read from its own API documentation and its partners' setup guides in December 2026; it is corrected on the ledger,
 // where a field is unlinked from a PMS or linked to it like any other user.
 // A field whose handle ends in ID, Username, Domain or Scope is typed in the open; every other one is typed as a password.
-// All of them are sealed alike once they are sent.
+// All of them are kept alike once they are sent: as private values (@PrivateValues), never shown again.
 const PMS_FIELDS = [                                         // [handle, name, cover, what it is]: placed under @PMSCredentials after the three it held
-  ['PMSAPIKey', 'API Key', 'far fa-key', 'A key a PMS gives an account for its API. It is sealed before it is written and never shown again.'],
-  ['PMSAPISecret', 'API Secret', 'far fa-lock-keyhole', 'The private half that goes with an API key. It is sealed before it is written and never shown again.'],
-  ['PMSAccountID', 'Account ID', 'far fa-building', 'The number or code that names an account in a PMS. Sealed on the ledger like every other answer.'],
-  ['PMSPersonalToken', 'Access Token', 'far fa-ticket', 'A token made inside a PMS that lets another application read that account. It is sealed before it is written and never shown again.'],
-  ['PMSUsername', 'Username', 'far fa-user', 'The name or email an account signs in to a PMS with. Sealed on the ledger like every other answer.'],
-  ['PMSPassword', 'Password', 'far fa-lock', 'The password that goes with a username, for the PMSs whose API takes nothing else. It is sealed before it is written and never shown again.'],
+  ['PMSAPIKey', 'API Key', 'far fa-key', 'A key a PMS gives an account for its API. It is a private value: never shown again once it is written.'],
+  ['PMSAPISecret', 'API Secret', 'far fa-lock-keyhole', 'The private half that goes with an API key. It is a private value: never shown again once it is written.'],
+  ['PMSAccountID', 'Account ID', 'far fa-building', 'The number or code that names an account in a PMS. A private value, like every other answer.'],
+  ['PMSPersonalToken', 'Access Token', 'far fa-ticket', 'A token made inside a PMS that lets another application read that account. It is a private value: never shown again once it is written.'],
+  ['PMSUsername', 'Username', 'far fa-user', 'The name or email an account signs in to a PMS with. A private value, like every other answer.'],
+  ['PMSPassword', 'Password', 'far fa-lock', 'The password that goes with a username, for the PMSs whose API takes nothing else. It is a private value: never shown again once it is written.'],
   ['PMSDomain', 'Domain', 'far fa-globe', 'The address an account of a PMS is reached at, for the PMSs that give each customer its own.'],
-  ['PMSTokenKey', 'Token Key', 'far fa-key', 'The first half of a token pair a PMS gives for a connection. It is sealed before it is written and never shown again.'],
-  ['PMSTokenSecret', 'Token Secret', 'far fa-lock-keyhole', 'The second half of a token pair. It is sealed before it is written and never shown again.'],
-  ['PMSClientToken', 'Client Token', 'far fa-ticket', 'A token that names the application asking a PMS. It is sealed before it is written and never shown again.'],
+  ['PMSTokenKey', 'Token Key', 'far fa-key', 'The first half of a token pair a PMS gives for a connection. It is a private value: never shown again once it is written.'],
+  ['PMSTokenSecret', 'Token Secret', 'far fa-lock-keyhole', 'The second half of a token pair. It is a private value: never shown again once it is written.'],
+  ['PMSClientToken', 'Client Token', 'far fa-ticket', 'A token that names the application asking a PMS. It is a private value: never shown again once it is written.'],
   ['PMSPropertyID', 'Property ID', 'far fa-hotel', 'The code that names one property inside an account of a PMS.'],
   ['PMSScope', 'Scope', 'far fa-bullseye', 'What a connection is allowed to read, for the PMSs that ask for it by name.']];
 const PMS_ASKS = {                                           // a PMS → what it asks, in order: [the field, the question in that PMS's words, where the answer is found]
@@ -577,12 +585,12 @@ WANT.push(
   { handle: 'InSync', name: 'In Sync', cover: 'far fa-circle-check', by: 'Shervin',
     bio: 'A connection that is in sync: what its app holds was read, and is kept in step by itself. Its icon stands beside the connection in Connections.', under: [['PMSImporter', 9]] },
   { handle: 'PMSCredentials', name: 'PMS Credentials', cover: 'far fa-key', by: 'Shervin',
-    bio: 'The fields a PMS asks for when it is connected. Each PMS lists the ones it needs, and what a member enters is sealed before it is written.', under: [['PMSImporter', 3]] },
+    bio: 'The fields a PMS asks for when it is connected. Each PMS lists the ones it needs, and what a member enters is kept as a private value.', under: [['PMSImporter', 3]] },
   { handle: 'PMSObjects', name: 'PMS Objects', cover: 'far fa-shapes', by: 'Shervin',
     bio: 'The kinds of things a PMS holds, in the order they are read.', under: [['PMSImporter', 4]] },
   // what the page's three buttons are called
   { handle: 'PMSConnect', name: 'Connect', cover: 'far fa-link', by: 'Shervin',
-    bio: 'Connect a PMS: its credentials are tried with the PMS, then sealed on the ledger.', under: [['PMSImporter', 5]] },
+    bio: 'Connect a PMS: its credentials are tried with the PMS, then kept on the ledger as private values.', under: [['PMSImporter', 5]] },
   { handle: 'PMSPreview', name: 'Preview', cover: 'far fa-eye', by: 'Shervin',
     bio: 'Count what a connection holds, and which fields it fills, without writing anything.', under: [['PMSImporter', 6]] },
   { handle: 'PMSRemove', name: 'Remove Connection', cover: 'far fa-link-slash', by: 'Shervin',
@@ -591,9 +599,9 @@ WANT.push(
   { handle: 'ClientID', name: 'Client ID', cover: 'far fa-id-badge', by: 'Shervin',
     bio: 'The public half of an API pair: it names the application that is asking.', under: [['PMSCredentials', 1], ['Guesty', 1]] },
   { handle: 'ClientSecret', name: 'Client Secret', cover: 'far fa-lock-keyhole', by: 'Shervin',
-    bio: 'The private half of an API pair. It is sealed before it is written and never shown again.', under: [['PMSCredentials', 2], ['Guesty', 2]] },
+    bio: 'The private half of an API pair. It is a private value: never shown again once it is written.', under: [['PMSCredentials', 2], ['Guesty', 2]] },
   { handle: 'PMSAccessToken', name: 'PMS Access Token', cover: 'far fa-ticket', by: 'Shervin',
-    bio: 'The token a PMS gives a connection for a limited time. It is kept sealed on the connection and used until it ends.', under: [['PMSCredentials', 3]] },
+    bio: 'The token a PMS gives a connection for a limited time. It is kept on the connection as a private value and used until it ends.', under: [['PMSCredentials', 3]] },
   ...PMS_LIST.map(([handle, name, cover, bio], i) => ({ handle, name, cover, bio, by: 'Shervin', under: [['PMSApps', i + 2]] })),
   ...PMS_KINDS.map(([handle, name, cover, bio], i) => ({ handle, name, cover, bio, by: 'Shervin', under: [['PMSObjects', i + 1]] })));
 // All AI Agents (Shervin, 8 December): the two ways an agent is connected, and where agents send a member back to (agents.js)
@@ -605,7 +613,8 @@ const DESCRIBE = [['Guesty', 'Property management software and channel manager f
 // A name this registry gave and was later asked to change. It is changed only while the user still carries exactly the
 // name written here: once anyone has renamed it on the ledger, the ledger's name stands. [handle, the name given, the new name]
 const RENAME = [['WhoToFollow', 'Suggested Users to Follow', 'Who to Follow'],
-  ['PMSConnections', 'PMS Connections', 'Connections']];      // Shervin, 10 December: a connection can be to any app, not only a PMS
+  ['PMSConnections', 'PMS Connections', 'Connections'],      // Shervin, 10 December: a connection can be to any app, not only a PMS
+  ['IconLock', 'Sealed', 'Locked']];      // Shervin, 10 December: nothing is sealed any more; the lock says a thing is locked to its readers
 // A list this registry was asked to put in a new order: [the list, its entries as they stood, its entries as asked].
 // It is changed only while the list still holds exactly the entries it held then, in that order: once anyone has
 // reordered it on the ledger, the ledger's order stands. Entries are placed by the number on the links that list them.
@@ -624,7 +633,11 @@ const KINDED = [['Follows', 'Draft', 'Shervin'], ['Follows', 'Passkey', 'Shervin
 // Users the ledger held already that the site serves a page or an address for: each is listed under @apps, once, so the
 // page it stands for is an app like the others. [the list, the user to place under it]
 // A third name is who asked for it: the link is then written as that user (Shervin, 7 December: Tasks among the featured apps).
-const PLACE = [...KINDED, ...['Listings', 'Reservations', 'Channels'].flatMap(h => [['apps', h, 'Shervin'], ['InputsNothing', h, 'Shervin'], ['RequireMemberApps', h, 'Shervin']]),      // apps over what PMS connections brought in (Shervin, 9 December, 9:35 pm)
+// what stays private (@PrivateValues): the answers a PMS asks for, what a connection keeps on itself, a member's API keys,
+// drafts and passkeys
+const PRIVATE = [...PMS_FIELDS.map(f => f[0]), 'ClientSecret', 'PMSAccessToken', 'PMSAccount', 'PMSWebhook', 'PMSLines', 'PMSRunning', 'PMSImportReports',
+  'PMSPriceChanges', 'PMSChanges', 'PMSActions', 'APIKeys', 'Draft', 'Passkey'].map(h => ['PrivateValues', h, 'Shervin']);
+const PLACE = [...KINDED, ...PRIVATE, ...['Listings', 'Reservations', 'Channels'].flatMap(h => [['apps', h, 'Shervin'], ['InputsNothing', h, 'Shervin'], ['RequireMemberApps', h, 'Shervin']]),      // apps over what PMS connections brought in (Shervin, 9 December, 9:35 pm)
   ['apps', 'AllModels', 'Shervin'], ['InputsNothing', 'AllModels', 'Shervin'],      // the index of every model: a page of its own, open to everyone (9 December, 11:09 pm)
   ['DynamicInputField', 'Appearance', 'Shervin'], ['RequireMemberApps', 'calendar', 'Shervin'], ['InputsNothing', 'calendar', 'Shervin'], ['apps', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media'], ['FeaturedApps', 'tasks', 'Shervin'], ['RequireMemberApps', 'Messages', 'Shervin'], ...require('./agents').PLACE];      // and All AI Agents: a page of its own that asks for nothing, for members
 
@@ -847,6 +860,47 @@ async function review(pool, { domain, creator, by = 'Shervin', rows, log = () =>
 // A description this registry gave and was later asked to change. It is changed only while the user still reads exactly
 // as written here: once anyone has described it otherwise on the ledger, the ledger's words stand. [handle, as it read, as it reads]
 const REWORD = [['AIUsage', 'The tokens your AI answers took and what they cost at list price: by app, by version and by month.', 'The tokens your AI answers took and what they cost at list price, by app and version, over the stretch of time you choose.']];
+// Nothing on the ledger is sealed any more (Shervin, 10 December 2026): the descriptions that said a value was sealed say
+// how it is kept now. Each is changed only while the user still carries the description written before.
+REWORD.push(
+  ["APIKeys", "The keys members made for the Mench API. A key is never written here: only a sealed mark of it, by which the server knows the key when it is sent. Revoking a key voids its link.", "The keys members made for the Mench API. A key is never written here: only a fingerprint of it, by which the server knows the key when it is sent. Revoking a key voids its link."],
+  ["Draft", "A post a member is still writing, or one set to be published later. A link at the member, with its words sealed so only they read them and, for a scheduled post, its time as the number; one of the hidden types.", "A post a member is still writing, or one set to be published later. A link at the member, with its words, which only they read, and, for a scheduled post, its time as the number; one of the hidden types."],
+  ["Drafts", "Keep a post to finish later, or set the time it is published. Your drafts are sealed: only you read them.", "Keep a post to finish later, or set the time it is published. Your drafts are yours alone: only you read them."],
+  ["Relaunch", "A briefing for whoever joins the work, an AI or a person: what Mench is, the rules it is built by, how to read and write it, how private values are sealed, what the connectors are and what is still open. Open to everyone, with nothing private in it. As plain text at /relaunch.md.", "A briefing for whoever joins the work, an AI or a person: what Mench is, the rules it is built by, how to read and write it, how private values are kept, what the connectors are and what is still open. Open to everyone, with nothing private in it. As plain text at /relaunch.md."],
+  ["Passkey", "A member can sign in with a passkey of their own device. A link at the member that holds the public half of the passkey, sealed; the private half never leaves the device. One of the hidden types.", "A member can sign in with a passkey of their own device. A link at the member that holds the public half of the passkey, a private value; the private half never leaves the device. One of the hidden types."],
+  ["PMSAPIKey", "A key a PMS gives an account for its API. It is sealed before it is written and never shown again.", "A key a PMS gives an account for its API. It is a private value: never shown again once it is written."],
+  ["PMSAPISecret", "The private half that goes with an API key. It is sealed before it is written and never shown again.", "The private half that goes with an API key. It is a private value: never shown again once it is written."],
+  ["PMSAccountID", "The number or code that names an account in a PMS. Sealed on the ledger like every other answer.", "The number or code that names an account in a PMS. A private value, like every other answer."],
+  ["PMSPersonalToken", "A token made inside a PMS that lets another application read that account. It is sealed before it is written and never shown again.", "A token made inside a PMS that lets another application read that account. It is a private value: never shown again once it is written."],
+  ["PMSUsername", "The name or email an account signs in to a PMS with. Sealed on the ledger like every other answer.", "The name or email an account signs in to a PMS with. A private value, like every other answer."],
+  ["PMSPassword", "The password that goes with a username, for the PMSs whose API takes nothing else. It is sealed before it is written and never shown again.", "The password that goes with a username, for the PMSs whose API takes nothing else. It is a private value: never shown again once it is written."],
+  ["PMSTokenKey", "The first half of a token pair a PMS gives for a connection. It is sealed before it is written and never shown again.", "The first half of a token pair a PMS gives for a connection. It is a private value: never shown again once it is written."],
+  ["PMSTokenSecret", "The second half of a token pair. It is sealed before it is written and never shown again.", "The second half of a token pair. It is a private value: never shown again once it is written."],
+  ["PMSClientToken", "A token that names the application asking a PMS. It is sealed before it is written and never shown again.", "A token that names the application asking a PMS. It is a private value: never shown again once it is written."],
+  ["PMSCredentials", "The fields a PMS asks for when it is connected. Each PMS lists the ones it needs, and what a member enters is sealed before it is written.", "The fields a PMS asks for when it is connected. Each PMS lists the ones it needs, and what a member enters is kept as a private value."],
+  ["PMSConnect", "Connect a PMS: its credentials are tried with the PMS, then sealed on the ledger.", "Connect a PMS: its credentials are tried with the PMS, then kept on the ledger as private values."],
+  ["ClientSecret", "The private half of an API pair. It is sealed before it is written and never shown again.", "The private half of an API pair. It is a private value: never shown again once it is written."],
+  ["PMSAccessToken", "The token a PMS gives a connection for a limited time. It is kept sealed on the connection and used until it ends.", "The token a PMS gives a connection for a limited time. It is kept on the connection as a private value and used until it ends."],
+  ["PMSEmail", "A person's main email address in a PMS. Sealed, with a blind index so the same person is found again.", "A person's main email address in a PMS. A private value, with a fingerprint so the same person is found again."],
+  ["PMSPhone", "A person's main phone number in a PMS. Sealed, with a blind index so the same person is found again.", "A person's main phone number in a PMS. A private value, with a fingerprint so the same person is found again."],
+  ["HomeOwners", "An owner of a property a PMS manages. Who they are is sealed: it opens for the connection that brought them in.", "An owner of a property a PMS manages. Who they are is shown to the members of the connection that brought them in, and to nobody else."],
+  ["TeamUsers", "A person who works in a PMS account. Who they are is sealed: it opens for the connection that brought them in.", "A person who works in a PMS account. Who they are is shown to the members of the connection that brought them in, and to nobody else."],
+  ["PhoneBook", "A contact a PMS account keeps. Who they are is sealed: it opens for the connection that brought them in.", "A contact a PMS account keeps. Who they are is shown to the members of the connection that brought them in, and to nobody else."],
+  ["Vendors", "An outside service provider of a PMS account. Who they are is sealed: it opens for the connection that brought them in.", "An outside service provider of a PMS account. Who they are is shown to the members of the connection that brought them in, and to nobody else."],
+  ["Listings", "A property a PMS holds. What it is called, where it is and everything else about it are sealed: they open for the connection that brought it in.", "A property a PMS holds. What it is called, where it is and everything else about it are shown to the members of the connection that brought it in."],
+  ["Complexes", "A building or a group of listings in a PMS. Its name is sealed: it opens for the connection that brought it in.", "A building or a group of listings in a PMS. Its name is shown to the members of the connection that brought it in."],
+  ["Guests", "A guest in a PMS. Who they are is sealed: it opens for the connection that brought them in.", "A guest in a PMS. Who they are is shown to the members of the connection that brought them in, and to nobody else."],
+  ["Reservations", "A booking in a PMS. Its guest, its dates and its money are sealed: they open for the connection that brought it in.", "A booking in a PMS. Its guest, its dates and its money are shown to the members of the connection that brought it in."],
+  ["PhoneNumbers", "A phone number of a messaging account. The number itself and where what it receives goes are sealed: they open for the connection that brought it in.", "A phone number of a messaging account. The number itself and where what it receives goes are shown to the members of the connection that brought it in."],
+  ["PMSServices", "A service of a hosting account. What it is called and where it runs are sealed: they open for the connection that brought it in.", "A service of a hosting account. What it is called and where it runs are shown to the members of the connection that brought it in."],
+  ["PMSRepositories", "A repository of a code account. What it is called and what it holds are sealed: they open for the connection that brought it in.", "A repository of a code account. What it is called and what it holds are shown to the members of the connection that brought it in."],
+  ["PMSImportReports", "What each import of a connection brought in: kept on the connection, sealed, newest last.", "What each import of a connection brought in: kept on the connection, newest last."],
+  ["PMSPriceChanges", "Every change to a listing's prices that an administrator approved and Mench sent to its pricing tool. Each is a link from here to the listing, written by the administrator who approved it; its value, sealed, says what changed.", "Every change to a listing's prices that an administrator approved and Mench sent to its pricing tool. Each is a link from here to the listing, written by the administrator who approved it; its value says what changed."],
+  ["PMSChanges", "Every change a member made on Mench to something a connection keeps. Each is a link from here to the thing changed, written by the member who changed it. Its number says where it stands: 1 waiting to be sent to the PMS, 2 taken by the PMS, 3 not taken by it. Its value, sealed, says what changed.", "Every change a member made on Mench to something a connection keeps. Each is a link from here to the thing changed, written by the member who changed it. Its number says where it stands: 1 waiting to be sent to the PMS, 2 taken by the PMS, 3 not taken by it. Its value says what changed."],
+  ["PMSWebhook", "The address a PMS calls the moment something changes there, so the change is read and written here at once. Kept on the connection, sealed, with the key its calls are signed with. Its member switches it on and off.", "The address a PMS calls the moment something changes there, so the change is read and written here at once. Kept on the connection, with the key its calls are signed with: a private value. Its member switches it on and off."],
+  ["PMSLines", "Which numbers of a messaging connection are answered on Mench: its texts, its calls or its chat messages come here the moment they arrive, and not to the service that took them before. Kept on the connection, sealed, with the address its service calls and what each number answered at before, so that it can be given back. Its member switches each number over and back.", "Which numbers of a messaging connection are answered on Mench: its texts, its calls or its chat messages come here the moment they arrive, and not to the service that took them before. Kept on the connection as a private value, with the address its service calls and what each number answered at before, so that it can be given back. Its member switches each number over and back."],
+  ["PMSActions", "What an AI app proposed to change through a connection, at the request of the member who asked it in a post. Each is a link from here to the connection, written by the model that proposed it; its value, sealed, says what would be done, and where it stands: waiting for its member, carried out, not taken by the service, or declined. Nothing is carried out until the member who asked has read it and approved it, signed in on the site.", "What an AI app proposed to change through a connection, at the request of the member who asked it in a post. Each is a link from here to the connection, written by the model that proposed it; its value says what would be done, and where it stands: waiting for its member, carried out, not taken by the service, or declined. Nothing is carried out until the member who asked has read it and approved it, signed in on the site."],
+  ["PriceLabs", "Dynamic pricing and revenue management for short-term rentals. Connectors keeps a PriceLabs API key sealed; its importer is not built yet.", "Dynamic pricing and revenue management for short-term rentals. Connectors keeps a PriceLabs API key as a private value; its importer is not built yet."]);
 // Give a user the registry described its new description, as a new version of that user (the old one is voided, nothing is edited).
 async function reword(pool, { domain, creator, by = 'Shervin', said = REWORD, log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
@@ -995,7 +1049,10 @@ const RETIRE = [
   ['HandleLocked', 'ClaudeOpus55'],
   // Shervin, 9 December 2026: writing several posts at once as a thread overlapped with referencing posts by hashtag, which
   // is how posts are joined. The button is gone from the writing window and its user leaves the ledger, as he asked.
-  ['AddToThread', 'Shervin']
+  ['AddToThread', 'Shervin'],
+  // Shervin, 10 December 2026: "delete the chain hash as well since we don't need to prove anything to anyone". A chain no
+  // longer carries a hash or the one before it, so the two fields that named them leave the list of what a chain holds
+  ['chainhash', 'Shervin'], ['chainprevious', 'Shervin']
 ];
 const VOID = 44395;
 async function retire(pool, { domain, creator, gone = RETIRE, log = () => {} }) {

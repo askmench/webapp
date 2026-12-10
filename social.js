@@ -223,7 +223,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
         (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time
       FROM mench.links l JOIN mench.posts p ON p.id = l.post_in JOIN mench.users a ON a.id = p.creator LEFT JOIN mench.users u ON u.id = l.user_in LEFT JOIN mench.posts x ON x.id = l.post_out
       WHERE l.type = ANY($1) ORDER BY l.id DESC LIMIT 200`, [[TYPE.reportUser, TYPE.reportPost]]);
-    // a report is limited to the moderators, so it is sealed: its words are opened for a moderator who reads it
+    // a report is limited to the moderators, so its words are read only by a moderator
     if (bodies) { const open = await bodies(rows.map(r => ({ id: r.pid, body: r.body, creator: r.creator })), me); for (const r of rows) if (r.title === null) r.title = String(open.get(String(r.pid)) || '').split('\n')[0] || '#' + r.hashtag; }
     const names = await lookup(rows.map(r => r.title));
     return { reports: rows.map(r => ({ id: String(r.id), time: r.time, hashtag: r.hashtag, title: named(r.title, names), by: { handle: r.by_handle, name: r.by_name || '' }, about: r.about_user ? '@' + r.about_user : r.about_post ? '#' + r.about_post : 'something that was removed' })) };

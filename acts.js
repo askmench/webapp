@@ -11,12 +11,12 @@
 //                  carried out, what it found is put before the model, and it is asked again: a few rounds at most,
 //                  then it has to answer. What it read is passed to the model and kept nowhere
 //   a change       is never carried out because a model asked for it. It is looked up, said in one line with the
-//                  lines that would go and come, and kept as a proposal: a sealed note on the connection under
+//                  lines that would go and come, and kept as a proposal: a note on the connection, a private value, under
 //                  @PMSActions, written by the model that proposed it, found again by the post that carries it. The
 //                  answer's lead references @PMSActions on a line for each proposal, which is how a page knows to ask
 //   approving      the member who asked reads the proposal on the answer and approves or declines it, signed in on the
 //                  site: never through an API key, an agent or a schedule. Approved, it is carried out with the
-//                  connection's sealed credentials, and the note is replaced by what came of it: carried out, or not
+//                  connection's credentials, and the note is replaced by what came of it: carried out, or not
 //                  taken by the service, with what it said. A proposal is carried out once, and only while the service
 //                  still holds what it was shown against (github.js)
 //   secrets        nothing here opens a credential: pms.js hands this file a way to ask. A service's secret values (an
@@ -143,7 +143,7 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
       proposed: () => proposed.length,
       // The lines its lead carries: one for each proposal, a reference to @PMSActions and what was proposed in plain words.
       async lines() { if (!proposed.length) return []; const u = await listUser(conns[0].at); return u ? proposed.map(p => '@' + u.handle + ' ' + plain(p.says)) : []; },
-      // The proposals kept, once the answer that carries them is published: each a sealed note on its connection, written by the model.
+      // The proposals kept, once the answer that carries them is published: each a note on its connection (a private value), written by the model.
       async keep(by, answer) {
         let n = 0;
         for (const p of proposed) {

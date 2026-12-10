@@ -1,6 +1,6 @@
 // WhatsApp, the second messaging app Connectors speaks to (pms.js; Shervin, 9 December 2026, 3:30 pm): Meta's WhatsApp
 // Business Platform, asked through its Cloud API. Like guesty.js, this file knows how to ask one service and nothing
-// about the ledger: the three answers are handed in, and pms.js keeps them sealed on the connection.
+// about the ledger: the three answers are handed in, and pms.js keeps them on the connection as private values.
 //
 //   What it is     a business's own number on WhatsApp. People write to it; the business answers. An account (a
 //                  "WhatsApp Business Account") holds one number or several

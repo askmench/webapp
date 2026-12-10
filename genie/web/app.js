@@ -52,7 +52,7 @@
     },
     async people() {
       const d = await get('/api/people');
-      return '<header><h1>People</h1><p>Everyone the ledger places under one of Genie\'s sites, newest first, with how each is placed. Emails and phone numbers are sealed on the ledger and are not shown here.</p></header>'
+      return '<header><h1>People</h1><p>Everyone the ledger places under one of Genie\'s sites, newest first, with how each is placed. Emails and phone numbers are private values and are not shown here.</p></header>'
         + '<h2>' + n(d.people.length) + (d.people.length === 1 ? ' person' : ' people') + '</h2>'
         + (d.people.length ? '<div class="list">' + d.people.map(p => '<a class="item" href="' + esc(MENCH + '/@' + p.handle) + '" target="_blank" rel="noopener">' + avatar(p) + '<div><div class="t">' + esc(p.name || p.handle) + (p.admin ? '<span class="tag">Admin</span>' : '') + '</div>'
           + '<div class="s">@' + esc(p.handle) + ' · ' + esc(p.ways.map(w => w.how).filter((x, i, a) => a.indexOf(x) === i).join(', ')) + '</div></div><div class="r"><b>' + esc(day(p.since)) + '</b>since</div></a>').join('') + '</div>'

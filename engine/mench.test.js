@@ -1,24 +1,8 @@
 const M = require('./mench.js');
-const crypto = require('crypto');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => { cond ? pass++ : (fail++, console.log('FAIL', name, extra)); };
 
-// 1. sha256 against Node's own, including multi-byte and block-boundary lengths
-for (const t of ['', 'abc', 'é🙂 mench', 'a'.repeat(55), 'a'.repeat(56), 'a'.repeat(64), 'a'.repeat(119), 'x'.repeat(1000)])
-  ok('sha256 ' + t.length, M.sha256(t) === crypto.createHash('sha256').update(t, 'utf8').digest('hex'));
-
-// 2. the hash matches PostgreSQL: two chains written by mench.append() in db/schema.sql
-{
-  const L = M.createLedger(), V = require('./pg-vector.json');
-  let before = M.ZERO;
-  for (const v of V) {
-    ok('line ' + v.id, L.line(v, L.valueHash(v.value)) === v.line, L.line(v, L.valueHash(v.value)));
-    ok('hash = postgres ' + v.id, L.hashOf(v, L.valueHash(v.value), before) === v.hash);
-    before = v.hash;
-  }
-}
-
-// 3. genesis and a small conversation
+// 1. genesis and a small conversation
 const L = M.genesis(), R = M.reader(L), home = L.home;
 ok('genesis verifies', L.verify().bad.length === 0);
 const U = (h, n, c, b) => L.append({ domain: home, creator: home, kind: 1, type: L.type('User'), value: `@${h}\n${c}\n${n}\n${b}` }).user_in;
@@ -93,10 +77,9 @@ threw = ''; try { U('ADA', 'x', 'x', ''); } catch (e) { threw = e.message; } ok(
 threw = ''; try { pub(ada, 'x', '12345'); } catch (e) { threw = e.message; } ok('name needs a letter', /not a valid name/.test(threw), threw);
 threw = ''; try { L.append({ domain: home, creator: ada, kind: 6, type: L.type('NextPost'), post_in: J.id }); } catch (e) { threw = e.message; } ok('shape enforced', /missing a slot/.test(threw), threw);
 
-// tamper: change one value, verify names the chain
-const victim = L.chains[40]; const keep = victim.value; victim.value = (victim.value || '') + ' (edited)';
-ok('tampering is detected at that chain', L.verify().bad.join() === String(victim.id), L.verify().bad.join());
-victim.value = keep; ok('restored', L.verify().bad.length === 0);
+// a written chain is never changed
+const victim = L.chains[40]; const keep = victim.value; try { victim.value = (victim.value || '') + ' (edited)'; } catch (e) { /* refused */ }
+ok('a written chain cannot be changed', victim.value === keep && L.verify().bad.length === 0);
 
 // grammar edge cases
 const g = t => M.read(L, t).refs.map(r => r.prefix + r.sign + r.name).join(' ');

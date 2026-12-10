@@ -5,7 +5,6 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const health = require('./health');
-const seal = require('./seal');
 
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
@@ -18,14 +17,12 @@ function world(over = {}) {
   let t = T0;
   const x = {
     now: () => t, started: T0 - 3600000, tick: ms => { t += ms; },
-    state: { ready: true, trouble: '', verified: { chains: 1000, bad: 0, at: new Date(T0 - 3500000).toISOString() } },
-    seal,
+    state: { ready: true, trouble: '' },
     q: async (sql, args) => {
       asked.q.push({ sql, args });
-      if (/FROM mench\.chains WHERE time <= \$1/.test(sql)) return [{ id: 500 }];
-      if (/AS chains, coalesce\(max/.test(sql)) return [{ chains: 7, last: Number(args[0]) + 7, bad: 0 }];
+      if (/pg_trigger/.test(sql)) return [{ on: 'O' }];
       if (/FROM \(SELECT id FROM mench\.links ORDER BY id DESC LIMIT 3000\)/.test(sql)) return [{ links: 0, users: 0, posts: 0 }];
-      if (/pg_proc/.test(sql)) return [{ there: 4, held: 0 }];
+      if (/pg_proc/.test(sql)) return [{ there: 3, held: 0 }];
       if (/SELECT id, time FROM mench\.chains ORDER BY id DESC LIMIT 1/.test(sql)) return [{ id: 507, time: new Date(T0 - 60000).toISOString() }];
       if (/NOT i\.indisvalid/.test(sql)) return [];
       if (/count\(\*\) AS n FROM pg_index/.test(sql)) return [{ n: 31 }];
@@ -48,9 +45,8 @@ function world(over = {}) {
       if (p === '/loops') return { status: 302, type: '', bytes: 0, ms: 1, text: '', data: null, location: '/login?next=%2Floops' };
       return page();
     },
-    keys: async () => ({ locked: true }), room: () => ({ total: 4, idle: 3, waiting: 0, most: 8 }),
-    contacts: async () => ({ sealed: 13213, open: 0 }),
-    secrets: async () => ({ 'connector credential': { sealed: 4, open: 0 }, 'AI key': { sealed: 9, open: 0 }, 'API key': { sealed: 2, open: 0 } }),
+    keys: async () => ({ root: Buffer.alloc(32, 1) }), limits: [43513], room: () => ({ total: 4, idle: 3, waiting: 0, most: 8 }),
+    sealedLeft: async () => 0, privates: async () => ({ id: 3600001, fields: 41 }),
     words: () => ({ want: 1087, held: 1087, lists: 47 }), icons: async () => ({ want: 57, missing: [] }), names: async () => ({ want: 240, missing: [] }), types: async () => ({ want: 30, missing: [] }),
     menu: async () => [{ says: {} }, { says: { follow: true } }, { says: { profile: true } }, { says: { button: true } }, { says: { button: true, visitor: true } }],
     importer: async () => ({ ready: true, lacks: [], connections: 2, running: 0, troubled: [], looked: t - 60000, every: 300000 }),
@@ -89,10 +85,10 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     const { x, asked } = world(), h = health(x), r = await h.run({ me: { id: 1 } });
     const failing = r.groups.flatMap(g => g.cases).filter(c => !c.ok).map(c => c.handle + ': ' + c.says);
     assert.deepStrictEqual(failing, []);
-    assert.strictEqual(r.total, 32 + 3 + 6 + 2); assert.strictEqual(r.passed, r.total); assert.strictEqual(r.failed, 0); assert.strictEqual(r.healthy, 100);
+    assert.strictEqual(r.total, 31 + 3 + 6 + 2); assert.strictEqual(r.passed, r.total); assert.strictEqual(r.failed, 0); assert.strictEqual(r.healthy, 100);
     assert.deepStrictEqual(r.groups.map(g => g.handle), health.GROUPS.map(g => g[0]));
     assert.strictEqual(r.groups[0].name, 'The Chain, renamed', 'a group is called what the ledger calls it today');
-    assert.strictEqual(caseOf(r, 'TestChainFollows').name, 'the ledger\'s name for TestChainFollows');
+    assert.strictEqual(caseOf(r, 'TestChainKept').name, 'the ledger\'s name for TestChainKept');
     assert.strictEqual(caseOf(r, 'TestChainRead').name, 'What the pages read is what the chain says', 'until the ledger holds a case it is called what the code calls it');
     assert.ok(asked.get.every(g => !g.method || g.method === 'GET' || /^\/(mcp|api\/v1\/)/.test(g.path)), 'only the API and the connector are asked with anything but GET');
     assert.ok(asked.q.every(c => !/\b(INSERT|UPDATE|DELETE|mench\.append)\b/i.test(c.sql)), 'nothing is written');
@@ -102,44 +98,29 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     const { x } = world(), h = health(x), b = h.brief(await h.run());
     assert.deepStrictEqual(Object.keys(b), ['ok', 'at', 'total', 'passed', 'failed', 'healthy', 'groups']);
     assert.ok(b.groups.every(g => !('cases' in g) && !('about' in g) && typeof g.passed === 'number'));
-    assert.ok(!JSON.stringify(b).includes('checked in full'));
+    assert.ok(!JSON.stringify(b).includes('never changed or deleted'));
   });
 
-  await test('the chain: checked in full at the start, and every chain since checked once', async () => {
-    const { x, asked } = world(), h = health(x, { keep: 0 });
-    let r = await h.run(), c = caseOf(r, 'TestChainFollows');
-    assert.ok(c.ok && /1000 chains checked in full at the last start, 58 minutes ago; 7 chains written since, each checked/.test(c.says), c.says);
-    const tails = () => asked.q.filter(a => /AS chains, coalesce\(max/.test(a.sql)).map(a => a.args[0]);
-    assert.deepStrictEqual(tails(), [500], 'from the newest chain the full check saw');
-    x.tick(5000); r = await h.run({ fresh: true });
-    assert.deepStrictEqual(tails(), [500, 507], 'the next run goes on from where this one ended');
-    assert.ok(/14 chains written since/.test(caseOf(r, 'TestChainFollows').says));
-    assert.strictEqual(asked.q.filter(a => /time <= \$1/.test(a.sql)).length, 1, 'where to start is found once');
-  });
-
-  await test('the chain: a chain that does not follow fails the case, at the start or since', async () => {
-    let w = world(); w.x.state.verified.bad = 2;
-    assert.ok(/2 of 1000 chains did not follow/.test(caseOf(await health(w.x).run(), 'TestChainFollows').says));
-    w = world(); const q = w.x.q; w.x.q = async (sql, args) => /AS chains, coalesce\(max/.test(sql) ? [{ chains: 7, last: 507, bad: 1 }] : q(sql, args);
-    const c = caseOf(await health(w.x).run(), 'TestChainFollows');
-    assert.ok(!c.ok && /1 of the 7 chains written since the server started do not follow/.test(c.says), c.says);
-  });
-
-  await test('the chain: a server that has just started says its full check is under way, and one that never finished it fails', async () => {
-    let w = world({ started: 1765270000000 - 40000 }); w.x.state.verified = null;
-    let c = caseOf(await health(w.x).run(), 'TestChainFollows');
-    assert.ok(c.ok && /is checking every chain now/.test(c.says), c.says);
-    w = world(); w.x.state.verified = null;
-    c = caseOf(await health(w.x).run(), 'TestChainFollows');
-    assert.ok(!c.ok && /has not been checked since the server started/.test(c.says), c.says);
+  await test('the chain: the guard that keeps a written chain as it is has to be there and on', async () => {
+    let c = caseOf(await health(world().x).run(), 'TestChainKept');
+    assert.ok(c.ok && /a chain, once written, is never changed or deleted/.test(c.says), c.says);
+    let w = world(); let q = w.x.q; w.x.q = async (sql, args) => /pg_trigger/.test(sql) ? [] : q(sql, args);
+    c = caseOf(await health(w.x).run(), 'TestChainKept');
+    assert.ok(!c.ok && /is not on the ledger/.test(c.says), c.says);
+    w = world(); q = w.x.q; w.x.q = async (sql, args) => /pg_trigger/.test(sql) ? [{ on: 'D' }] : q(sql, args);
+    c = caseOf(await health(w.x).run(), 'TestChainKept');
+    assert.ok(!c.ok && /is switched off/.test(c.says), c.says);
+    w = world(); q = w.x.q; w.x.q = async (sql, args) => /pg_proc/.test(sql) ? [{ there: 2, held: 0 }] : q(sql, args);
+    c = caseOf(await health(w.x).run(), 'TestChainWriter');
+    assert.ok(!c.ok && /2 of append, takedown and chains_guard were found/.test(c.says), c.says);
   });
 
   await test('each part that does not hold fails its own case, and says what it found', async () => {
     const fails = async (over, handle, says) => { const { x } = world(over), c = caseOf(await health(x).run({ me: { id: 1 } }), handle); assert.ok(!c.ok, handle + ' passed'); assert.ok(says.test(c.says), handle + ': ' + c.says); };
-    await fails({ contacts: async () => ({ sealed: 10, open: 3 }) }, 'TestContactsSealed', /3 email or phone values are readable/);
-    await fails({ secrets: async () => ({ 'AI key': { sealed: 9, open: 1 }, 'API key': { sealed: 2, open: 0 } }) }, 'TestSecretsSealed', /^1 AI key is kept in the open$/);
-    await fails({ keys: async () => ({ locked: false }) }, 'TestKeyringOpens', /MENCH_SECRET is not set/);
-    await fails({ keys: async () => null }, 'TestKeyringOpens', /could not be opened/);
+    await fails({ sealedLeft: async () => 3 }, 'TestNothingSealed', /3 member keys are still kept: something written before 10 December is still encrypted/);
+    await fails({ sealedLeft: async () => 1 }, 'TestNothingSealed', /^1 member key is still kept/);
+    await fails({ keys: async () => null }, 'TestSiteKeyReady', /could not be read from the database/);
+    await fails({ privates: async () => ({ id: 0, fields: 0 }) }, 'TestPrivateListed', /@PrivateValues is not on the ledger yet/);
     await fails({ room: () => ({ total: 8, idle: 0, waiting: 3, most: 8 }) }, 'TestDatabaseRoom', /3 pages are waiting for a connection: all 8 are taken/);
     await fails({ words: () => ({ want: 1087, held: 1080, lists: 47 }) }, 'TestWordsHeld', /7 of the 1087 texts/);
     await fails({ icons: async () => ({ want: 57, missing: ['IconLock'] }) }, 'TestIconsHeld', /1 icon has no user on the ledger: @IconLock/);
@@ -169,12 +150,16 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     assert.ok(c.ok && /3 of 200 in the last day\. The account is still in the sandbox/.test(c.says), c.says);
   });
 
-  await test('sealing is tried for real: sealed, opened, and refused to another key and another place', async () => {
-    const c = caseOf(await health(world().x).run(), 'TestSealHolds');
-    assert.ok(c.ok && /refused to another key and to another place/.test(c.says), c.says);
-    const broken = { ...seal, open: (key, a, b, v) => seal.open(key, 1, 2, v) };      // a seal that forgets where a value was sealed for
-    const bad = caseOf(await health(world({ seal: broken }).x).run(), 'TestSealHolds');
-    assert.ok(!bad.ok && /opened in a place it was not sealed for/.test(bad.says), bad.says);
+  await test('private values: nothing encrypted is left, the site key is read, and what stays private is listed', async () => {
+    const r = await health(world().x).run();
+    assert.ok(/Nothing on the ledger is encrypted/.test(caseOf(r, 'TestNothingSealed').says));
+    assert.ok(/Kept in the database/.test(caseOf(r, 'TestSiteKeyReady').says));
+    assert.ok(/@PrivateValues lists 41 fields and link types/.test(caseOf(r, 'TestPrivateListed').says));
+  });
+  await test('the post a visitor is shown is one everyone may read: a limited post is never asked for', async () => {
+    const { x, asked } = world(); await health(x).run();
+    const a = asked.q.find(k => /SELECT p\.hashtag FROM mench\.posts/.test(k.sql));
+    assert.ok(a && /NOT EXISTS \(SELECT 1 FROM mench\.links l WHERE l\.post_in = p\.id AND l\.type = ANY\(\$1::bigint\[\]\)\)/.test(a.sql) && a.args[0][0] === 43513, a && a.sql);
   });
 
   await test('a page is its address answered as a page, or leading a visitor on', async () => {
@@ -226,9 +211,9 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
   });
 
   await test('a case that does not come back, or breaks, fails by itself and stops nothing else', async () => {
-    const { x } = world({ contacts: () => new Promise(() => {}), icons: async () => { throw new Error('relation "mench.users" does not exist'); } });
+    const { x } = world({ sealedLeft: () => new Promise(() => {}), icons: async () => { throw new Error('relation "mench.users" does not exist'); } });
     const r = await health(x, { each: 60 }).run();
-    assert.ok(/did not come back within/.test(caseOf(r, 'TestContactsSealed').says) && !caseOf(r, 'TestContactsSealed').ok);
+    assert.ok(/did not come back within/.test(caseOf(r, 'TestNothingSealed').says) && !caseOf(r, 'TestNothingSealed').ok);
     assert.ok(/The check itself failed: relation "mench.users" does not exist/.test(caseOf(r, 'TestIconsHeld').says));
     assert.strictEqual(r.failed, 2); assert.strictEqual(r.healthy, Math.floor((r.total - 2) * 1000 / r.total) / 10);
     assert.ok(r.healthy < 100, 'two failures are never rounded up to whole');

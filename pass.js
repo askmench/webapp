@@ -8,8 +8,8 @@
 //   3. The app checks the signature with the key at /pass/key, that the pass is made out to its own host, that it has
 //      not run out (a minute), and that the number is the one it made up. Then it keeps its own session.
 //
-// The key is an Ed25519 pair worked out from MENCH_SECRET, so there is nothing more to keep safe or to share: the app
-// needs only the public half, which anyone may read. A pass is made out to hosts this server knows: the ones named in
+// The key is an Ed25519 pair worked out from the site key (sitekey.js; until 10 December 2026, from MENCH_SECRET), so there
+// is nothing more to keep safe or to share: the app needs only the public half, which anyone may read. A pass is made out to hosts this server knows: the ones named in
 // PASS_HOSTS, and "app." in front of the domain of any site on the ledger.
 'use strict';
 const crypto = require('crypto');
@@ -17,8 +17,8 @@ const crypto = require('crypto');
 const b64 = b => Buffer.from(b).toString('base64url');
 const PKCS8 = Buffer.from('302e020100300506032b657004220420', 'hex');      // how every Ed25519 private key opens when written as PKCS#8
 
-function keyFrom(secret) {
-  const seed = Buffer.from(crypto.hkdfSync('sha256', Buffer.from(String(secret)), Buffer.from('mench'), Buffer.from('pass v1'), 32));
+function keyFrom(secret) {                                  // secret: the bytes of the site key, or a text
+  const seed = Buffer.from(crypto.hkdfSync('sha256', Buffer.isBuffer(secret) ? secret : Buffer.from(String(secret)), Buffer.from('mench'), Buffer.from('pass v1'), 32));
   const priv = crypto.createPrivateKey({ key: Buffer.concat([PKCS8, seed]), format: 'der', type: 'pkcs8' });
   return { priv, x: crypto.createPublicKey(priv).export({ format: 'jwk' }).x };      // x: the public half, as 43 letters
 }

@@ -1,8 +1,8 @@
 -- Mench ledger: test scenario. Run on an empty scratch database, never on production:
 --   psql -d scratch -f db/schema.sql -f db/schema.test.sql
 -- It writes a small conversation, edits a post, voids a link and a post, takes content down,
--- verifies the hash chain, rebuilds the caches and checks they come back identical.
--- The last block must be refused ten times, and the ledger must be unchanged afterwards.
+-- rebuilds the caches and checks they come back identical.
+-- The last block must be refused eleven times, and the ledger must be unchanged afterwards.
 \set ON_ERROR_STOP on
 \pset pager off
 -- types and people (ids 1, 2, 3, ...). The first chain names itself.
@@ -49,12 +49,10 @@ SELECT count(*) AS live_links FROM mench.links;
 SELECT t.depth, p.hashtag FROM mench.tree(14, ARRAY[4]::bigint[]) t JOIN mench.posts p ON p.id = t.id ORDER BY t.depth, t.num;
 \echo '== the feed is "posts that mention a user": here, posts mentioning @SingleChoice =='
 SELECT p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = 6 ORDER BY l.post_in DESC;
-\echo '== verify =='
-SELECT * FROM mench.verify();
-\echo '== takedown: content gone, name kept, chain still verifies =='
+\echo '== takedown: content gone, name kept, the receipt says why =='
 SELECT mench.takedown(17, 3, 10, 'test takedown') AS receipt;
 SELECT id, version, hashtag, body FROM mench.posts WHERE id = 17;
-SELECT * FROM mench.verify();
+SELECT value FROM mench.chains WHERE voids = 17 AND num_nonnulls(user_in, user_out, post_in, post_out) = 0;
 \echo '== rebuild the caches from the ledger alone =='
 CREATE TEMP TABLE before AS SELECT
   (SELECT md5(string_agg(u::text, '|' ORDER BY id)) FROM mench.users u) AS users,
@@ -67,6 +65,7 @@ SELECT b.users = (SELECT md5(string_agg(u::text, '|' ORDER BY id)) FROM mench.us
 \set ON_ERROR_STOP off
 \echo '== each of these must be refused =='
 UPDATE mench.chains SET creator = 99 WHERE id = 14;
+UPDATE mench.chains SET value = E'#Edited\nIn place' WHERE id = 14;            -- a value is never rewritten (only a sealed one was written back, once)
 DELETE FROM mench.chains WHERE id = 14;
 SELECT mench.append(3, 12, 4, p_post_out => 14);                         -- one slot that is not a node
 SELECT mench.append(3, 12, 10);                                          -- no slots and nothing to void
@@ -78,4 +77,3 @@ SELECT mench.append(3, 3, 1, p_value => E'@Instagram.\nx\nx\n');          -- a s
 SELECT mench.append(3, 3, 1, p_value => E'@bad_name\nx\nx\n');            -- underscores only after a scope
 \echo '== ledger unchanged by the failures =='
 SELECT count(*) AS chains FROM mench.chains;
-SELECT * FROM mench.verify();

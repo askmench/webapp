@@ -7,9 +7,9 @@
 //   an object        a user with a random handle, its kind's cover and name, and a description of what it is. It is
 //                    placed under its kind, which gives it the kind's profiles (profiles.js)
 //   its identity     that link under the kind: its num is a blind index of the PMS, the account and the record's id
-//                    there, so the same record is found again and never written twice; its value, sealed, is that id
+//                    there, so the same record is found again and never written twice; its value is that id
 //                    and a fingerprint of the record as last written
-//   its values       the value of the link that places it under each field, sealed under the connection's key
+//   its values       the value of the link that places it under each field, a private value, read only by the members of the connection
 //   its choices      it is placed under the option (a status, a channel, a tag, an amenity): a link with no value
 //   what it is of    it is placed under what it belongs to: a booking under its listing and its guest, a listing
 //                    under its owners, a sub-unit under its listing
@@ -35,7 +35,7 @@
 //                    with its messages, a guest's review, a saved reply. It is written by the connection through the site's
 //                    own way of publishing (publish.js), so it is a post like any other: its words, then a line for each
 //                    thing it names. It names its site and its company with a plain @; it is limited to the connection's
-//                    own user with ;@, which seals it; and the member the run is made for is added to it with +@. That
+//                    own user with ;@, which keeps it to the connection's members; and the member the run is made for is added to it with +@. That
 //                    member is placed under the connection, once, by the connection: the members under the user a post
 //                    is limited to are the ones the site opens it for. (Naming the member with _@ on every post would
 //                    open it too, and would also tell them of each one: thousands of notifications.) The company's
@@ -43,9 +43,9 @@
 //                    would open to whoever signed up on the company's own site.
 //                    The objects it is about (its booking, its listing, its guest) are named with a plain @, and each
 //                    value it carries (a rating, a status) is the value of a line that opens with the field. Its identity
-//                    is the line that names its kind, whose value is the same blind index an object's link carries, and
-//                    @PMSRecordPrint holds a number that changes when the record does. Both are numbers, which a sealed
-//                    post leaves in the open; neither says anything about the record. Words that came from a PMS are made
+//                    is the line that names its kind, whose value is the same fingerprint an object's link carries, and
+//                    @PMSRecordPrint holds a number that changes when the record does. Both are numbers, which a limited
+//                    post shows in a list; neither says anything about the record. Words that came from a PMS are made
 //                    inert first: an @ or a # in what a guest wrote names nobody and makes no post. A saved reply too
 //                    long for one post goes on in parts, each answering the first
 //   a thread         (Shervin, 9 December.) A conversation is not one post but a thread of them: each message is a post of
@@ -144,7 +144,7 @@ function weigh(born, rec) {
   return { users: 1, links: 1 + filled + chosen + tied, held: 1 };
 }
 
-module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {}, moved = () => {}, batch = 10, rest = 20 }) => {
+module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => {}, moved = () => {}, batch = 10, rest = 20 }) => {
   class Stop extends Error {}
   // `batch`: how many records one change holds (some three hundred chains, written in well under a second); `rest`: the
   // milliseconds left between two of them, so the site's own writes and reads get through while an import goes on
@@ -170,13 +170,6 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     if (lost.length) for (const r of await q(`SELECT lower(handle) AS h, min(id) AS id FROM mench.users WHERE lower(handle) = ANY($1) GROUP BY 1`, [lost])) gotX[r.h] = N(r.id);
     for (const h of wantX) extra[low(h)] = N(gotX[low(h)]) || 0;
     return { field, choice, kind, extra, running: id('PMSRunning'), reports: id('PMSImportReports'), connections: id('PMSConnections'), done: id('PMSConversationDone'), ready: !lacks.length && !!id('PMSRunning') && !!id('PMSImportReports'), lacks };
-  }
-  const keyring = new Map();                                 // the key of a connection, kept while the server runs
-  async function keyOf(run, id, create = false) {
-    if (keyring.has(id)) return keyring.get(id);
-    const key = await seal.memberKey(run, await keys(), id, create);
-    if (key) { if (keyring.size > 200) keyring.clear(); keyring.set(id, key); }
-    return key;
   }
 
   /* ---------- writing ---------- */
@@ -205,7 +198,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
   async function open({ site, me, conn, company = 0, pmsId, account, others = [], kin = [], state, wanted: picked = null, adopt = null, few = false }) {
     const at = await ids();
     if (!at.ready) throw new Error('The ledger does not hold the PMS model yet: ' + at.lacks.slice(0, 5).join(', '));
-    const k = await keys(), key = await keyOf(q, conn.id, true);
+    const k = await keys();
     const covers = new Map((await q(`SELECT id, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...at.kind.values()]])).map(r => [N(r.id), r.cover]));
     // what this run brings in is placed under its connection, and under nothing else (Shervin, 9 December): the connection
     // is what sits under its site, its company and its member
@@ -222,13 +215,13 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     if (N(me && me.id) && (!picked || [...picked].some(b => (M.KINDS[b] || {}).as === 'post')) && !(await q(`SELECT 1 FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [conn.id, N(me.id), INCLUDE])).length)
       await write(run => addMany(run, site.id, conn.id, [link(conn.id, N(me.id))]));
     // `others`: the member's other connections, whose people may be the same people. `kin`: the member's earlier connections to this same account, removed since: what they brought in is taken up, not written again
-    return { site: site.id, company: N(company) || 0, me, conn, by: conn.id, pmsId, account: String(account), mine: mineAll, kin: [...new Set(kin)].filter(id => id !== conn.id), at, k, key, covers, state,
+    return { site: site.id, company: N(company) || 0, me, conn, by: conn.id, pmsId, account: String(account), mine: mineAll, kin: [...new Set(kin)].filter(id => id !== conn.id), at, k, covers, state,
       ident: new Map(), elder: new Map(), opts: new Map(), cf: null, people: new Map(), posts: new Map(), space: 0, chains: 0, placed: 0, holders, under, stop: () => !!(state && state.stop),
       adopt: Array.isArray(adopt) ? adopt : null, unmet: [], few: !!few, said: { in: 0, team: 0, own: 0, lost: 0 },
       // a kind left unticked is not brought in through another: no tags on a listing when tags were left out
       left: new Set(picked ? Object.keys(M.KINDS).filter(k => !picked.has(k)) : []) };
   }
-  const blindOf = (c, kindId, id) => seal.blind(c.k, kindId, c.pmsId + ':' + c.account + ':' + id);
+  const blindOf = (c, kindId, id) => sitekey.blind(c.k, kindId, c.pmsId + ':' + c.account + ':' + id);
   // The links that place these users under each holder of the run, where it does not hold them yet: each once.
   const lacks = (c, id) => !!id && c.holders.some(h => !c.under.get(h).has(id));
   const sited = (c, list) => { const out = []; for (const id of list) if (id) for (const h of c.holders) { const has = c.under.get(h); if (!has.has(id)) { has.add(id); out.push(link(h, id)); } } c.placed += out.length; return out; };
@@ -247,7 +240,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     if (c.ident.has(born)) return c.ident.get(born);
     const kindId = c.at.kind.get(born), map = new Map(), all = new Set();
     for (const r of await q(`SELECT l.id, l.user_out, l.num, l.value FROM mench.links l WHERE l.user_in = $1 AND l.creator = $2 AND l.type = $3 AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [kindId, c.by, INCLUDE])) {
-      let fp = ''; try { fp = String(seal.open(c.key, kindId, N(r.user_out), r.value) || '').split('\n')[1] || ''; } catch (e) { fp = ''; }
+      const fp = String(r.value || '').split('\n')[1] || '';
       map.set(String(r.num), { id: N(r.user_out), link: N(r.id), fp }); all.add(N(r.user_out));
     }
     const held = { map, all };
@@ -283,7 +276,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     const at = rec && rec.at;
     if (!at || at.id === undefined || at.id === null || at.id === '') return null;
     const named = at.pms ? sources.filter(s => (s.names || []).includes(plain(at.pms))) : [];
-    for (const s of named.length ? named : sources) { const obj = (by.get(N(s.id)) || new Map()).get(String(seal.blind(k, kindId, s.pmsId + ':' + s.account + ':' + at.id))); if (obj) return { obj, source: N(s.id) }; }
+    for (const s of named.length ? named : sources) { const obj = (by.get(N(s.id)) || new Map()).get(String(sitekey.blind(k, kindId, s.pmsId + ':' + s.account + ':' + at.id))); if (obj) return { obj, source: N(s.id) }; }
     return null;
   }
   const adoptOf = async (c, born) => { if (!c.adopted) c.adopted = new Map(); if (!c.adopted.has(born)) c.adopted.set(born, await heldBy(c.at.kind.get(born), c.adopt.map(s => s.id))); return c.adopted.get(born); };
@@ -359,7 +352,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
       if (N(r.maker) === c.by) cf.made.add(N(r.id));
       if (N(r.creator) !== c.by) continue;
       cf.ids.add(N(r.id));
-      try { const at = seal.open(c.key, list, N(r.id), r.value); if (at) cf.byId.set(String(at), N(r.id)); } catch (e) { /* not one of this connection's */ }
+      if (r.value) cf.byId.set(String(r.value), N(r.id));
     }
     c.cf = cf;
     return cf;
@@ -380,7 +373,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
           await addMany(run, c.site, c.by, [link(FORM, user), link(d.type, user), ...placing]);
           cf.byName.set(low(d.name), user); cf.made.add(user); out.made++; c.chains += 3 + placing.length;
         } else out.marked++;
-        await addMany(run, c.site, c.by, [link(cf.list, user, seal.seal(c.key, cf.list, user, d.id))]);
+        await addMany(run, c.site, c.by, [link(cf.list, user, d.id)]);
         cf.byId.set(d.id, user); cf.ids.add(user); c.chains++;
       }
     });
@@ -446,28 +439,28 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     for (const [key, v] of Object.entries(rec.fields || {})) {
       const f = c.at.field.get(key), text = say(v);
       if (!f || text === '') continue;
-      const norm = key === 'Email' ? seal.email(text) : key === 'Phone' ? seal.phone(text) : null;
-      out.push({ a: f, b: obj, text, n: norm ? seal.blind(c.k, f, norm) : null });
+      const norm = key === 'Email' ? sitekey.email(text) : key === 'Phone' ? sitekey.phone(text) : null;
+      out.push({ a: f, b: obj, text, n: norm ? sitekey.blind(c.k, f, norm) : null });
     }
     if (customs(c, rec).length) { const cf = await customOf(c); for (const x of customs(c, rec)) { const f = cf.byId.get(String(x.id)), text = say(x.value); if (f && text !== '') out.push({ a: f, b: obj, text }); } }
     for (const list of Object.values(s.opt)) for (const o of list) out.push({ a: o, b: obj });
     for (const [target, list] of Object.entries(s.rel)) for (const t of list) out.push(spec.rel[target].over ? { a: obj, b: t } : { a: t, b: obj });
     return out;
   }
-  const sealed = (c, w) => link(w.a, w.b, w.text === undefined ? null : seal.seal(c.key, w.a, w.b, w.text), w.n);
+  const valued = (c, w) => link(w.a, w.b, w.text === undefined ? null : w.text, w.n);
 
   // Someone already on the ledger with one of these emails or phones and a name that can be theirs, among the member's own
   // connections. Looked up for a whole page at once, then kept for the run.
   async function knownPeople(c, recs) {
     const fe = c.at.field.get('Email'), fp = c.at.field.get('Phone'), fn = c.at.field.get('FullName'), asks = new Map();
-    const blinds = rec => [...new Set((rec.emails || []).map(e => seal.email(e)).filter(realEmail))].map(e => seal.blind(c.k, fe, e)).concat([...new Set((rec.phones || []).map(p => seal.phone(p)).filter(realPhone))].map(p => seal.blind(c.k, fp, p)));
+    const blinds = rec => [...new Set((rec.emails || []).map(e => sitekey.email(e)).filter(realEmail))].map(e => sitekey.blind(c.k, fe, e)).concat([...new Set((rec.phones || []).map(p => sitekey.phone(p)).filter(realPhone))].map(p => sitekey.blind(c.k, fp, p)));
     for (const rec of recs) { rec.blinds = blinds(rec); for (const b of rec.blinds) if (!c.people.has(b)) asks.set(b, null); }
     if (!asks.size) return;
     const rows = await q(`SELECT l.user_out AS id, l.num FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.num = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id`, [[fe, fp], [...asks.keys()], c.mine, INCLUDE]);
     const who = [...new Set(rows.map(r => N(r.id)))], called = new Map();
     if (who.length) for (const r of await q(`SELECT l.user_out AS id, l.creator, l.value FROM mench.links l WHERE l.user_in = $1 AND l.user_out = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id DESC`, [fn, who, c.mine, INCLUDE])) {
       if (called.has(N(r.id))) continue;
-      try { called.set(N(r.id), seal.open(await keyOf(q, N(r.creator)), fn, N(r.id), r.value) || ''); } catch (e) { /* a name that does not open is no name */ }
+      called.set(N(r.id), r.value || '');
     }
     for (const r of rows) if (!c.people.has(String(r.num))) c.people.set(String(r.num), { id: N(r.id), name: called.get(N(r.id)) || '' });
   }
@@ -533,14 +526,14 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
                 return false;
               };
               for (const w of want) {
-                const same = now.find(l => !keep.has(N(l.id)) && N(l.user_in) === w.a && N(l.user_out) === w.b && (w.text === undefined ? !l.value : (() => { try { return seal.open(c.key, w.a, w.b, l.value) === w.text; } catch (e) { return false; } })()));
-                if (same) keep.add(N(same.id)); else rows.push(sealed(c, w));
+                const same = now.find(l => !keep.has(N(l.id)) && N(l.user_in) === w.a && N(l.user_out) === w.b && (w.text === undefined ? !l.value : l.value === w.text));
+                if (same) keep.add(N(same.id)); else rows.push(valued(c, w));
               }
               for (const l of now) if (!keep.has(N(l.id)) && mine(l) && !(shared && l.value && !says.has(N(l.user_in)))) rows.push(gone(N(l.id)));
-            } else for (const w of want) rows.push(sealed(c, w));
+            } else for (const w of want) rows.push(valued(c, w));
             if (t.had) rows.push(gone(t.had.link));
             marks.push([t, rows.length]);
-            rows.push(link(kindId, obj, seal.seal(c.key, kindId, obj, String(t.rec.id) + '\n' + t.fp), t.blind));
+            rows.push(link(kindId, obj, (String(t.rec.id) + '\n' + t.fp), t.blind));
           }
           const ids = await addMany(run, c.site, c.by, rows);
           return { chains: made.length + rows.length, placed: c.placed - before, marks: marks.map(([t, at]) => [t, ids[at]]) };
@@ -591,7 +584,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
       const wrote = await write(async run => {
         const now = (await run(`SELECT l.id, l.user_in, l.value FROM mench.links l WHERE l.user_out = $1 AND l.creator = $1 AND l.type = $2 AND l.user_in = ANY($3::bigint[]) AND ${LIVE('l')} ORDER BY l.id`, [c.by, INCLUDE, [...mineIds]]));
         const rows = [], keep = new Set();
-        for (const w of want) { const same = now.find(l => N(l.user_in) === w.a && (() => { try { return seal.open(c.key, w.a, w.b, l.value) === w.text; } catch (e) { return false; } })()); if (same) keep.add(N(same.id)); else rows.push(sealed(c, w)); }
+        for (const w of want) { const same = now.find(l => N(l.user_in) === w.a && l.value === w.text); if (same) keep.add(N(same.id)); else rows.push(valued(c, w)); }
         for (const l of now) if (!keep.has(N(l.id))) rows.push(gone(N(l.id)));
         await addMany(run, c.site, c.by, rows);
         return { chains: rows.length, first: !now.length };
@@ -644,25 +637,25 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     const at = await ids(), kindId = at.kind.get(born);
     const [r] = kindId ? await q(`SELECT l.value FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.creator = $3 AND l.type = $4 AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id DESC LIMIT 1`, [kindId, N(objId), N(connId), INCLUDE]) : [];
     if (!r) return '';
-    try { return String(seal.open(await keyOf(q, N(connId)), kindId, N(objId), r.value) || '').split('\n')[0]; } catch (e) { return ''; }
+    return String(r.value || '').split('\n')[0];
   }
   // What a connection holds on a user under these fields, opened: { field id → text }. The newest of each.
   async function valuesOf(connId, objId, fieldIds) {
     const out = new Map();
     for (const l of fieldIds.length ? await q(`SELECT l.user_in, l.value FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.creator = $3 AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id DESC`, [N(objId), fieldIds.map(N), N(connId), INCLUDE]) : []) {
-      if (out.has(N(l.user_in)) || !seal.isSealed(l.value)) continue;
-      try { out.set(N(l.user_in), String(seal.open(await keyOf(q, N(connId)), N(l.user_in), N(objId), l.value) || '')); } catch (e) { /* stays unread */ }
+      if (out.has(N(l.user_in)) || l.value === null || l.value === '') continue;
+      out.set(N(l.user_in), String(l.value));
     }
     return out;
   }
-  // And the sealed values these links hold on it, opened with the key of the connection that wrote each, for the
+  // And the values these links hold on it, as the connection that wrote each keeps them, for the
   // connections given (the ones the reader may read). links: [{ id, field, creator, value }]. Gives { link id → { value, by } }.
   // A link someone else wrote is never opened here, whatever it is on: a connection's own credentials are its member's links.
   async function opens(conns, objId, links) {
     const out = new Map(), may = new Set(conns.map(N));
     for (const l of links) {
-      if (!may.has(N(l.creator)) || !seal.isSealed(l.value)) continue;
-      try { const text = seal.open(await keyOf(q, N(l.creator)), N(l.field), N(objId), l.value); if (text) out.set(String(l.id), { value: String(text), by: N(l.creator) }); } catch (e) { /* does not open with this connection's key */ }
+      if (!may.has(N(l.creator)) || l.value === null || l.value === '') continue;
+      out.set(String(l.id), { value: String(l.value), by: N(l.creator) });
     }
     return out;
   }
@@ -673,12 +666,12 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     if (!spec || spec.as !== 'object' || !kindId || !handle) return null;
     const [r] = await q(`SELECT l.user_out AS obj, l.value, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.creator = $2 AND l.type = $3 AND lower(u.handle) = lower($4) AND ${LIVE('l')} ORDER BY l.id DESC LIMIT 1`, [kindId, connId, INCLUDE, String(handle)]);
     if (!r) return null;
-    let id = ''; try { id = String(seal.open(await keyOf(q, N(connId)), kindId, N(r.obj), r.value) || '').split('\n')[0]; } catch (e) { id = ''; }
+    const id = String(r.value || '').split('\n')[0];
     return id ? { obj: N(r.obj), handle: r.handle, id } : null;
   }
   // What the PMS's own list says of a record, as twelve digits kept after the print: when it reads the same on a later
   // run, the record is not asked for again (a conversation's messages take a request of their own).
-  const stampOf = (c, kindId, stamp) => stamp === undefined || stamp === null || stamp === '' ? '' : seal.blind(c.k, kindId, 'stamp:' + String(stamp)).padStart(12, '0').slice(0, 12);
+  const stampOf = (c, kindId, stamp) => stamp === undefined || stamp === null || stamp === '' ? '' : sitekey.blind(c.k, kindId, 'stamp:' + String(stamp)).padStart(12, '0').slice(0, 12);
   // Is this record on the ledger, and does the PMS's list still say of it what it said? 'new', 'same' or 'changed'.
   // A thread keeps what the list said on the link that holds its latest; one brought in before threads has no such link, so
   // it is read again once and written as a thread.
@@ -696,7 +689,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     const spec = M.KINDS[born], kindId = c.at.kind.get(born), lines = [];
     lines.push((oneLine(rec.title, 160) || spec.one) + (k > 1 ? ', part ' + k : ''));
     // it names its connection, and nothing else of whose it is: the connection is what sits under its site, its company and
-    // its member. Limited to the connection's own user, which is what seals it, and who is under that user reads it
+    // its member. Limited to the connection's own user, which is what keeps it to them, and who is under that user reads it
     lines.push(';@' + c.by);
     const X = c.at.extra;
     for (const id of new Set((spec.names || []).map(h => X[low(h)]).filter(Boolean).slice(0, 1))) lines.push('@' + id);      // what it is known for: a saved reply is a skill
@@ -742,7 +735,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
       if (!c.at.extra.todo || !c.at.extra.workspace) throw new Error('The ledger does not hold the task engine\'s users yet');
       await spaceOf(c);
     }
-    const printOf = text => seal.blind(c.k, kindId, 'print:' + hash(text));
+    const printOf = text => sitekey.blind(c.k, kindId, 'print:' + hash(text));
     for await (const recs of pages) {
       row.read += recs.length;
       for (let i = 0; i < recs.length; i += size) {
@@ -769,14 +762,14 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
                 const had = held.get(part.blind), text = postLines(c, born, t.rec, t.s, part.k, part.body, part.blind, head);
                 const print = printOf(text) + (part.k === 1 && t.stamp ? '.' + t.stamp : '');
                 if (had && had.print === print) { if (part.k === 1) head = had.post; continue; }
-                // written the way a member's post is: read, sealed for its limit, and wired by the site's own publishing. One brought in by an earlier connection to this account is changed in place
+                // written the way a member's post is: read, limited, and wired by the site's own publishing. One brought in by an earlier connection to this account is changed in place
                 // A task someone took (Shervin, 9 December): being given a task is a _@ line on its post, added by the member, not
                 // by the connection. When the PMS changes the task and it is written again, those lines are written with it, at
                 // its end where they were, so who has it stays as it was. They are no part of its print.
                 const given = spec.task && had && part.k === 1 ? (await run(`SELECT l.user_in FROM mench.links l WHERE l.post_in = $1 AND l.type = $2 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.creator <> ALL($3::bigint[]) ORDER BY l.num NULLS LAST, l.id`, [had.post, ADMIN_USER, [c.by, ...c.kin]])).map(r => '_@' + N(r.user_in)) : [];
                 const lineAt = text.indexOf('\n\n'), whole$ = (lineAt < 0 ? text : text.slice(0, lineAt)) + '\n@' + printField + ' ' + print + (lineAt < 0 ? '' : text.slice(lineAt)) + (given.length ? '\n' + [...new Set(given)].join('\n') : '');
                 const res = await pub.writeOne(run, { site: { id: c.site }, me: { id: c.by, admin: true }, text: whole$, edit: had ? had.post : undefined, language: t.rec.lang || undefined });
-                if (!res.sealed) throw new Error('A post from a PMS was not sealed');      // never written in the open: the change is taken back
+                if (!res.limited) throw new Error('A post from a PMS was not limited to its readers');      // never written in the open: the change is taken back
                 if (part.k === 1) head = res.id;
                 wrote.chains += res.chains; if (had) wrote.changed++; else wrote.made++;
                 wrote.keep.push([part.blind, { post: res.id, tag: res.hashtag, author: had ? had.author : c.by, own: true, print }]);
@@ -846,14 +839,14 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
   // Whoever an email names, by their address (Shervin, 9 December: an email has no booking to go by, so its sender is looked
   // for on the ledger). Someone one of the member's connections already holds under that address is that same user: a
   // guest a PMS connection brought in who writes to the mailbox, a team member, an owner. Nobody is made twice. Someone
-  // the ledger does not hold yet becomes a contact of this connection's own, with the address sealed as a guest's is.
+  // the ledger does not hold yet becomes a contact of this connection's own, with the address kept as a guest's is.
   async function mailed(c, ref) {
-    const email = seal.email(ref.email);
+    const email = sitekey.email(ref.email);
     if (!email) return 0;
     if (!c.mailed) c.mailed = new Map();
     if (c.mailed.has(email)) return c.mailed.get(email);
     const fe = c.at.field.get('Email'), kindId = c.at.kind.get('PhoneBook');
-    let [r] = await q(`SELECT l.user_out AS id FROM mench.links l WHERE l.user_in = $1 AND l.num = $2 AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id LIMIT 1`, [fe, seal.blind(c.k, fe, email), c.mine, INCLUDE]);
+    let [r] = await q(`SELECT l.user_out AS id FROM mench.links l WHERE l.user_in = $1 AND l.num = $2 AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id LIMIT 1`, [fe, sitekey.blind(c.k, fe, email), c.mine, INCLUDE]);
     if (!r && kindId) {
       const id = 'mail:' + email, name = whole(String(ref.name || '').replace(/\s+/g, ' ').trim().slice(0, 80)), row = { read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, placed: 0, chains: 0 };
       await objects(c, 'PhoneBook', row, (async function* () { yield [{ id, name, emails: [email], phones: [], fields: { FullName: name || undefined, Email: email }, options: {}, links: {} }]; })());
@@ -866,18 +859,18 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
   // Whoever a text, a call or a chat message names, by their number (Shervin, 9 December: Twilio and WhatsApp). As with an
   // email: someone one of the member's connections already holds under that number (a guest a PMS brought in, a contact)
   // is that same user, and nobody is made twice. Someone the ledger does not hold becomes a contact of this connection's
-  // own, the number sealed as a guest's is. Where WhatsApp does not share a person's number, the contact is kept by the
+  // own, the number kept as a guest's is. Where WhatsApp does not share a person's number, the contact is kept by the
   // id WhatsApp gives that person for this business (`wa`), so their chat stays one person's.
   // A number is never matched to a member of Mench here: who signs in with a number is not something an import may learn
   // from writing to it. Whether whoever wrote in is a member is looked up when it is asked (messaging.js), and kept nowhere.
   async function phoned(c, ref) {
-    const phone = seal.phone(ref.phone), real = !!phone && realPhone(phone), wa = String(ref.wa || '').trim().slice(0, 160), key = real ? phone : wa ? 'wa:' + wa : '';
+    const phone = sitekey.phone(ref.phone), real = !!phone && realPhone(phone), wa = String(ref.wa || '').trim().slice(0, 160), key = real ? phone : wa ? 'wa:' + wa : '';
     if (!key) return 0;
     if (!c.phoned) c.phoned = new Map();
     if (c.phoned.has(key)) return c.phoned.get(key);
     const fp = c.at.field.get('Phone'), kindId = c.at.kind.get('PhoneBook');
     let id = 0;
-    if (real && fp) { const [r] = await q(`SELECT l.user_out AS id FROM mench.links l WHERE l.user_in = $1 AND l.num = $2 AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id LIMIT 1`, [fp, seal.blind(c.k, fp, phone), c.mine, INCLUDE]); id = r ? N(r.id) : 0; }
+    if (real && fp) { const [r] = await q(`SELECT l.user_out AS id FROM mench.links l WHERE l.user_in = $1 AND l.num = $2 AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id LIMIT 1`, [fp, sitekey.blind(c.k, fp, phone), c.mine, INCLUDE]); id = r ? N(r.id) : 0; }
     if (!id && kindId) {
       const rec = real ? 'tel:' + phone : 'wa:' + wa, b = blindOf(c, kindId, rec), name = whole(String(ref.name || '').replace(/\s+/g, ' ').trim().slice(0, 80));
       // one the connection made before, by the same id, is found again and left as it is: a name is not written over by a later message
@@ -920,12 +913,11 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     if (!at.done) throw new Error('The ledger does not hold @PMSConversationDone yet');
     const [p] = await run(`SELECT id, creator, body FROM mench.posts WHERE id = $1`, [N(post)]);
     if (!p || !p.body || (await doneOn(run, post)) === !!on) return 0;
-    const text = seal.isSealed(p.body) ? String(seal.open(await keyOf(run, N(p.creator)), 'post', N(p.creator), p.body) || '') : String(p.body);
-    if (!text) throw new Error('A post of a thread did not open');
+    const text = String(p.body);
     const cutAt = text.indexOf('\n\n'), line = '@' + at.done, lines = (cutAt < 0 ? text : text.slice(0, cutAt)).split('\n').filter(l => l.trim() !== line);
     if (on) lines.push(line);
     const res = await pub.writeOne(run, { site: { id: N(site) }, me: { id: N(by), admin: true }, text: lines.join('\n') + (cutAt < 0 ? '' : text.slice(cutAt)), edit: N(post), language: 'en' });
-    if (!res.sealed) throw new Error('A post from a PMS was not sealed');
+    if (!res.limited) throw new Error('A post from a PMS was not limited to its readers');
     return res.chains;
   }
   // A post of a thread and every link to it and from it, taken back: the one post a conversation was before threads.
@@ -941,7 +933,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
   function threadText(c, born, rec, s, m, { first = '', prev = 0, to = [], done = false }) {
     const spec = M.KINDS[born], kindId = c.at.kind.get(born), X = c.at.extra, lines = [];
     lines.push(first ? oneLine(rec.title, 160) || spec.one : saidBy(m.body) || spec.one);      // a later post is titled by who wrote it and how, which its own first line says in brackets
-    lines.push(';@' + c.by);                                    // limited to the connection, which is what seals it and what says where it came from
+    lines.push(';@' + c.by);                                    // limited to the connection, which is what keeps it to them and what says where it came from
     if (first) { for (const id of new Set((spec.names || []).map(h => X[low(h)]).filter(Boolean).slice(0, 1))) lines.push('@' + id); lines.push('@' + kindId + ' ' + first); }
     lines.push('@' + c.at.field.get('MessageAt') + ' ' + m.at + '.' + m.blind);
     const named = new Set(first ? Object.values(s.rel).flat() : []);
@@ -952,7 +944,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
       for (const list of Object.values(s.opt)) for (const o of list) lines.push('@' + o);
       for (const key of M.keysOf(born)) { const f = c.at.field.get(key), v = key === 'RecordPrint' || key === 'MessageAt' ? '' : oneLine(say((rec.fields || {})[key])); if (f && v !== '') lines.push('@' + f + ' ' + v); }
     } else lines.push('+#' + prev);
-    const head = lines.join('\n'), print = first ? seal.blind(c.k, kindId, 'print:' + hash(head + '\n\n' + m.body)) : '';
+    const head = lines.join('\n'), print = first ? sitekey.blind(c.k, kindId, 'print:' + hash(head + '\n\n' + m.body)) : '';
     return { print, text: head + (first ? '\n@' + c.at.field.get('RecordPrint') + ' ' + print : '') + (first && done && c.at.done ? '\n@' + c.at.done : '') + '\n\n' + m.body };
   }
   // Write one record as a thread. What the ledger holds of it already is left as it is: only the messages it lacks are
@@ -998,9 +990,9 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
           try {
             if (!o.edit && !o.first && !tail) throw new pub.Say(Sx('SayThePostThatStartsItsThreadWasNotWritten', "The post that starts its thread was not written"));
             const t = o.text ? o : threadText(c, born, rec, s, o.m, o.first ? { first, to: o.m.side === 'out' ? o.m.toIds : [] } : { prev: tail, to: o.m.side === 'out' ? o.m.toIds : [] });
-            // written the way a member's post is: read, sealed for its limit, and wired by the site's own publishing; in the name of whoever sent it, the links the connection's own
+            // written the way a member's post is: read, limited, and wired by the site's own publishing; in the name of whoever sent it, the links the connection's own
             const res = await pub.writeOne(run, { site: { id: c.site }, me: { id: c.by, admin: true }, as: o.edit || o.m.by === c.by ? undefined : o.m.by, text: t.text, edit: o.edit || undefined, language: o.first ? rec.lang || 'en' : 'en' });
-            if (!res.sealed) throw new Error('A post from a PMS was not sealed');      // never written in the open: the change is taken back
+            if (!res.limited) throw new Error('A post from a PMS was not limited to its readers');      // never written in the open: the change is taken back
             await run('RELEASE SAVEPOINT pms_post');
             add(res.chains); wrote++;
             if (!o.edit) { made++; o.m.post = res.id; if (o.first) { head = res.id; held.set(first, { post: res.id, tag: res.hashtag, author: o.m.by, own: true, print: t.print, act: 0, last: 0, tail: 0, stamp: '' }); } tail = res.id; if (o.m.side === 'in' && done && !o.first) reopened = true; }
@@ -1125,7 +1117,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     if (far.length) for (const l of await q(`SELECT l.user_in, l.user_out, l.creator, l.value FROM mench.links l WHERE l.user_out = ANY($1::bigint[]) AND l.user_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id DESC`, [far, titleFields, mine, INCLUDE])) {
       const rank = titleFields.indexOf(N(l.user_in)), had = titles.get(N(l.user_out));
       if (had && had.rank <= rank) continue;
-      try { const text = seal.open(await keyOf(q, N(l.creator)), N(l.user_in), N(l.user_out), l.value); if (text) titles.set(N(l.user_out), { rank, text }); } catch (e) { /* stays unnamed */ }
+      if (l.value) titles.set(N(l.user_out), { rank, text: l.value });
     }
     const handles = new Map((await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [ids$])).map(u => [N(u.id), u.handle]));
     const rows = [];
@@ -1134,9 +1126,9 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
       for (const l of links) {
         const a = N(l.user_in), b = N(l.user_out);
         if (b === id && !l.value && sites.has(a)) { const u = users.get(a); if (u && !under.some(x => x.handle === u.handle)) under.push({ handle: u.handle, name: u.name || u.handle, cover: u.cover }); }
-        else if (b === id && l.value && seal.isSealed(l.value)) {
+        else if (b === id && l.value) {
           if (kindOf.has(a)) continue;                         // its identity
-          let text = ''; try { text = seal.open(await keyOf(q, N(l.creator)), a, id, l.value) || ''; } catch (e) { text = ''; }
+          const text = l.value || '';
           const u = users.get(a);
           // the newest link of a field wins, but what the connection being read wrote itself is not replaced by another's: a PMS and a pricing tool each hold a base price of the same listing
           const own = N(l.creator) === N(connId), had = values.get(a);
@@ -1166,7 +1158,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     const heads = got.slice(0, PAGE), ids$ = heads.map(r => N(r.id));
     if (!ids$.length) return { rows: [], more: false };
     // a post's words, opened with its author's key; what the site's publishing added (a line for each name) is left out
-    const words = async r => { try { return String(seal.open(await keyOf(q, N(r.creator)), 'post', N(r.creator), r.body) || ''); } catch (e) { return ''; } };
+    const words = async r => String(r.body || '');
     const split = text => { const at$ = text.indexOf('\n\n'), head = at$ < 0 ? text : text.slice(0, at$), body = at$ < 0 ? '' : text.slice(at$ + 2).replace(/\n@\d+\s*$/, '');      // the last line may name the language the site read it in
       return { title: head.split('\n')[0].replace(/\u2060/g, ''), body: body.replace(/\u2060/g, '').trim() }; };
     const more = await q(`SELECT l.post_out AS head, p.id, p.creator, p.body, (SELECT x.value FROM mench.links x WHERE x.post_in = p.id AND x.user_in = $3 AND x.type = $4 AND x.user_out IS NULL AND x.post_out IS NULL ORDER BY x.id DESC LIMIT 1) AS n
@@ -1180,7 +1172,7 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
     if (far.length) for (const l of await q(`SELECT l.user_in, l.user_out, l.creator, l.value FROM mench.links l WHERE l.user_out = ANY($1::bigint[]) AND l.user_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id DESC`, [far, titleFields, mine, INCLUDE])) {
       const rank = titleFields.indexOf(N(l.user_in)), had = titles.get(N(l.user_out));
       if (had && had.rank <= rank) continue;
-      try { const text = seal.open(await keyOf(q, N(l.creator)), N(l.user_in), N(l.user_out), l.value); if (text) titles.set(N(l.user_out), { rank, text }); } catch (e) { /* stays unnamed */ }
+      if (l.value) titles.set(N(l.user_out), { rank, text: l.value });
     }
     const rows = [], order = M.keysOf(born);
     for (const r of heads) {
@@ -1196,7 +1188,6 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
         if (held.has(a) || N(l.type) !== MENTION) { if (held.has(a) && !under.some(x => x.handle === u.handle)) under.push({ handle: u.handle, name: u.name || u.handle, cover: u.cover }); continue; }
         if (fieldKey.has(a)) {
           let text = String(l.value ?? '');
-          if (seal.isSealed(text)) { try { text = String(seal.open(await keyOf(q, N(r.creator)), 'link', N(r.creator), text) || ''); } catch (e) { text = ''; } }
           if (text) values.push({ key: fieldKey.get(a), handle: u.handle, name: u.name || u.handle, cover: u.cover, value: text.replace(/\u2060/g, '') });
         } else if (/^S[0-9a-f]{14}$/.test(u.handle)) tied.push({ handle: u.handle, name: u.name || '', cover: u.cover, title: (titles.get(a) || {}).text || '' });
         else chosen.push({ handle: u.handle, name: u.name || u.handle, cover: u.cover });
@@ -1213,14 +1204,14 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
   const keptOf = async (connId, field) => {
     const [l] = await q(`SELECT l.id, l.creator, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id DESC LIMIT 1`, [field, connId, INCLUDE]);
     if (!l) return null;
-    try { return { link: N(l.id), by: N(l.creator), time: l.time, data: JSON.parse(seal.open(await keyOf(q, connId), field, connId, l.value)) }; } catch (e) { return { link: N(l.id), by: N(l.creator), time: l.time, data: null }; }
+    try { return { link: N(l.id), by: N(l.creator), time: l.time, data: JSON.parse(l.value) }; } catch (e) { return { link: N(l.id), by: N(l.creator), time: l.time, data: null }; }
   };
   // The mark of an import under way: { site, kinds, tries, by }. Written by the member who started it, replaced as it is taken up again.
   async function mark(site, by, connId, data) {
-    const at = await ids(), key = await keyOf(q, connId, true);
+    const at = await ids();
     await write(async run => {
       for (const l of await run(`SELECT id FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} ORDER BY id`, [at.running, connId, INCLUDE])) await addMany(run, site, by, [gone(N(l.id))]);
-      if (data) await addMany(run, site, by, [link(at.running, connId, seal.seal(key, at.running, connId, JSON.stringify(data)))]);
+      if (data) await addMany(run, site, by, [link(at.running, connId, (JSON.stringify(data)))]);
     });
   }
   const marked = async connId => keptOf(connId, (await ids()).running);
@@ -1231,8 +1222,8 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
   }
   // What an import brought, kept on the connection, written as the connection.
   async function report(site, connId, data) {
-    const at = await ids(), key = await keyOf(q, connId, true);
-    await write(run => addMany(run, site, connId, [link(at.reports, connId, seal.seal(key, at.reports, connId, JSON.stringify(data).slice(0, MOST)))]));
+    const at = await ids();
+    await write(run => addMany(run, site, connId, [link(at.reports, connId, (JSON.stringify(data).slice(0, MOST)))]));
   }
   const lastReport = async connId => { const at = await ids(); return at.reports ? keptOf(connId, at.reports) : null; };
   // The options of the update schedule, as the ledger names them: [{ id, born, handle, name, cover, every: milliseconds }].

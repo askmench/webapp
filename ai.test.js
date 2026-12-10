@@ -66,7 +66,7 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
   });
 
   // New Models (Shervin, 9 December): what a key offers that counts as new, and what a new model is called
-  const nm = require('./ai')({ pool: null, q: async () => [], pub: { Say: class extends Error {} }, seal: {}, keys: async () => ({}), LIMITS: [], OPEN: '' });
+  const nm = require('./ai')({ pool: null, q: async () => [], pub: { Say: class extends Error {} }, LIMITS: [], OPEN: '' });
   const fresh = (offered, listed) => nm.newOnes(offered, listed).map(m => m.id);
   await test('a model newer than the newest one listed is new; an older one, a snapshot and a -latest name are not', async () => {
     assert.deepStrictEqual(fresh([{ id: 'gpt-6.2-astra', created: 100 }, { id: 'gpt-4o', created: 10 }, { id: 'gpt-6.3-sol', created: 120 }, { id: 'gpt-6.3-sol-2026-12-08', created: 121 }, { id: 'chatgpt-6-latest', created: 130 }], ['gpt-6.2-astra', 'gpt-6.2-sol']), ['gpt-6.3-sol']);

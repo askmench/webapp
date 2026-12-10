@@ -13,10 +13,10 @@
 //                     calls Mench the moment a text, a call or a chat message arrives, and it is written at once.
 //                     Before that nothing at the service is changed: connecting, previewing and importing only read.
 //                     Switching a number over says where it answered until then and has to be confirmed; for Twilio
-//                     that address is kept, sealed, and put back when the number is switched back
+//                     that address is kept, a private value, and put back when the number is switched back
 //   its calls         a call to a Twilio number answered on Mench is passed on to the phone its member gave, which
 //                     sees who is calling; when nobody answers, the caller is told to send a text
-//   the calls to Mench each connection has an address of its own, made of a long random word that is kept sealed on the
+//   the calls to Mench each connection has an address of its own, made of a long random word that is kept as a private value on the
 //                     connection and found by a blind index. A call to it is believed only when it is signed: by Twilio
 //                     with the account's Auth Token, by Meta with the app's secret. Anything else is refused
 //   the assistant     an AI app answers what people write to a WhatsApp number (@PMSAssistant), when its member switched
@@ -41,13 +41,13 @@ const T = require('./twilio');
 const W = require('./whatsapp');
 const { PmsError } = require('./guesty');
 const N = Number;
-const MENTION = 31835, MEMBER_PHONE = 4783;                 // (MEMBER_PHONE: the field a member's own number is kept under, sealed: what they sign in with)
+const MENTION = 31835, MEMBER_PHONE = 4783;                 // (MEMBER_PHONE: the field a member's own number is kept under: what they sign in with)
 const LIST = 'pmslines';
 const TWIML = body => ({ status: 200, type: 'text/xml; charset=utf-8', body: '<?xml version="1.0" encoding="UTF-8"?><Response>' + body + '</Response>' });
 const realPhone = p => /^\+[1-9]\d{6,14}$/.test(String(p || '')) && !/^\+?(\d)\1+$/.test(p) && !/^\+?1?(0{7,}|1234567890|5555555555)$/.test(p);
 const tidy = (v, most) => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, most);
 
-module.exports = ({ q, pool, pub, seal, keys, pms, inbox, ai, admins = new Set(), log = () => {}, now = Date.now, moved = () => {}, hookBase = 'https://mench.com', wait = 4000, pace = 1, later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t) }) => {
+module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, pms, inbox, ai, admins = new Set(), log = () => {}, now = Date.now, moved = () => {}, hookBase = 'https://mench.com', wait = 4000, pace = 1, later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t) }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   const engine = pms.engine;
@@ -59,7 +59,7 @@ module.exports = ({ q, pool, pub, seal, keys, pms, inbox, ai, admins = new Set()
   const hookAt = (token, part = '') => base() + '/api/msg/hook/' + token + (part ? '/' + part : '');
   const isOurs = url => { try { const u = new URL(String(url || '')); return u.origin === new URL(base()).origin && u.pathname.startsWith('/api/msg/hook/'); } catch (e) { return false; } };
 
-  /* ---------- what a connection keeps of its numbers (@PMSLines), sealed ---------- */
+  /* ---------- what a connection keeps of its numbers (@PMSLines) ---------- */
   // { t: the word its address is made of, v: the word Meta is to repeat when it checks the address,
   //   n: { '+16045551234': { sms, smsWas, voice, voiceTo, voiceWas, wa, waWas, ai, app, about } } }
   async function keptOf(connId) {
@@ -91,7 +91,7 @@ module.exports = ({ q, pool, pub, seal, keys, pms, inbox, ai, admins = new Set()
   async function headOf(r, born, recordId) {
     const at = await engine.ids(), kindId = at.kind.get(born), acct = await pms.keptOf(r.conn.id, 'pmsaccount');
     if (!kindId || !acct) return null;
-    const blind = seal.blind(await keys(), kindId, r.conn.pms.id + ':' + acct.text.split('\n')[0] + ':' + recordId);
+    const blind = sitekey.blind(await keys(), kindId, r.conn.pms.id + ':' + acct.text.split('\n')[0] + ':' + recordId);
     const [p] = await q(`SELECT p.id, p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.type = $2 AND l.value = $3 AND l.creator = $4 AND l.user_out IS NULL AND l.post_out IS NULL AND p.body IS NOT NULL ORDER BY l.id DESC LIMIT 1`, [kindId, MENTION, blind, r.conn.id]);
     return p ? { id: N(p.id), tag: p.hashtag } : null;
   }
@@ -114,7 +114,7 @@ module.exports = ({ q, pool, pub, seal, keys, pms, inbox, ai, admins = new Set()
   // Does a member of Mench sign in with this number? Looked up when asked, for a number that wrote in itself. { handle, name, cover } or null.
   async function memberBy(phone) {
     if (!realPhone(phone)) return null;
-    let id = 0; try { id = N(await seal.findBy(q, await keys(), MEMBER_PHONE, phone)) || 0; } catch (e) { id = 0; }
+    let id = 0; try { id = N(await findMember(MEMBER_PHONE, phone)) || 0; } catch (e) { id = 0; }
     if (!id) return null;
     const [u] = await q(`SELECT handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [id]);
     return u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover } : null;
@@ -150,7 +150,7 @@ module.exports = ({ q, pool, pub, seal, keys, pms, inbox, ai, admins = new Set()
       const want = String(body.connection || '').replace(/^@/, '').toLowerCase(), src = (await pms.readable(me)).find(s => s.handle.toLowerCase() === want);
       r = src ? await pms.reach(src.id) : null; driver = r ? driverOf(r.conn) : '';
       if (!r || driver !== 'twilio') throw new Say(Sx('SayChooseOneOfYourPhoneConnectionsToSendThrough', "Choose one of your phone connections to send through"));
-      our = T.addr(body.from); their = seal.phone(String(body.to || ''));
+      our = T.addr(body.from); their = sitekey.phone(String(body.to || ''));
       if (!realPhone(their)) throw new Say(Sx('SayEnterTheNumberToWriteToWithItsCountryCodeSuc1w09', "Enter the number to write to with its country code, such as +1 604 555 0123"));
     }
     await maySend(r.conn.id, threadKind(driver));
@@ -184,7 +184,7 @@ module.exports = ({ q, pool, pub, seal, keys, pms, inbox, ai, admins = new Set()
   // A call (Twilio): the member's own phone rings first, then the other side. body: { thread, my: the member's own number }.
   async function call(site, me, body) {
     person(me);
-    const t = await threadFor(me, body.thread), my = seal.phone(String(body.my || ''));
+    const t = await threadFor(me, body.thread), my = sitekey.phone(String(body.my || ''));
     if (t.driver !== 'twilio') throw new Say(Sx('SayCallsGoThroughAPhoneConnectionThisConversati2n67', "Calls go through a phone connection: this conversation is not one"));
     const { our, their } = t.wires, to = T.phoneOf(their);
     if (!to) throw new Say(Sx('SayThisConversationHasNoNumberToCall', "This conversation has no number to call"));
@@ -289,7 +289,7 @@ module.exports = ({ q, pool, pub, seal, keys, pms, inbox, ai, admins = new Set()
       const K = texts ? { on: 'sms', was: 'smsWas', Url: 'SmsUrl', Method: 'SmsMethod', App: 'SmsApplicationSid' } : { on: 'voice', was: 'voiceWas', Url: 'VoiceUrl', Method: 'VoiceMethod', App: 'VoiceApplicationSid' };
       let st = await keptOf(conn.id);
       if (on) {
-        const to = texts ? '' : seal.phone(String(body.to || ''));
+        const to = texts ? '' : sitekey.phone(String(body.to || ''));
         if (!texts && (!realPhone(to) || to === number)) throw new Say(Sx('SayEnterThePhoneNumberItsCallsArePassedOnToWith5lkc', "Enter the phone number its calls are passed on to, with its country code"));
         if (!texts && raw.trunk_sid) throw new Say(Sx('SayThisNumbersCallsGoToASIPTrunkAtTwilioTakeItO9vh1', "This number's calls go to a SIP trunk at Twilio. Take it off the trunk at Twilio first"));
         // it answers somewhere else today: said before it is taken from there

@@ -7,7 +7,7 @@
 //                                        member is one of the people of (they made it, are placed under it, or follow
 //                                        it), was written by someone else, and is neither done nor put away: one line a
 //                                        workspace, with how many wait there (Shervin, 9 December). Taken, it is gone.
-//   a message                            a sealed post limited with ;@ to a chat they are in, by someone else (the newest per chat)
+//   a message                            a post limited with ;@ to a chat they are in, by someone else (the newest per chat)
 //   a mention                            any other post that references them, by someone else (not a message of a
 //                                        conversation a connection carries: that is read in Messages, and an AI assistant's
 //                                        answer there names the member whose key it was asked with, every time)

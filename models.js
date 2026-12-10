@@ -16,7 +16,7 @@
                           source lists both its prices at nothing
    A price is written only where the version has none yet (from Artificial Analysis's list price); one set by hand stays.
    Read once a day by the loop that adds new models (server.js, as Shervin), and once at the start when nothing was
-   ever read. Artificial Analysis is asked with the key of the member the loop runs as, kept sealed on their link to
+   ever read. Artificial Analysis is asked with the key of the member the loop runs as, kept as a private value on their link to
    @ArtificialAnalysis; Arena's leaderboard is a public dataset (Hugging Face, lmarena-ai/leaderboard-dataset).
    Both are credited on the page, as Artificial Analysis asks of its free API.
 
@@ -36,7 +36,7 @@ const keyOf = s => String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').repl
 const num = v => { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '')); return Number.isFinite(n) ? n : null; };
 const short = (v, d = 2) => v === null || v === undefined ? '' : String(Math.round(v * 10 ** d) / 10 ** d);
 
-module.exports = ({ q, pool, seal, keys, ai, log = () => {}, Say, Refuse }) => {
+module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
   async function get(url, headers = {}, ms = 20000) {
     const stop = new AbortController(), t = setTimeout(() => stop.abort(), ms);
     try { const r = await fetch(url, { headers: { accept: 'application/json', ...headers }, signal: stop.signal }); return { status: r.status, data: r.ok ? await r.json().catch(() => null) : null }; }
@@ -47,14 +47,14 @@ module.exports = ({ q, pool, seal, keys, ai, log = () => {}, Say, Refuse }) => {
   /* ---------- the Artificial Analysis key ---------- */
   async function keyLink(run, me, at) {
     const rows = await run(`SELECT id, value FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND ${LIVE('mench.links')} ORDER BY id DESC`, [FOLLOW, at.artificialanalysis, me.id]);
-    return rows.filter(r => seal.isSealed(r.value));
+    return rows.filter(r => { try { const j = JSON.parse(r.value); return !!(j && j.k); } catch (e) { return false; } });
   }
   async function keyFor(me) {
     const at = await ids(); if (!at.artificialanalysis) return null;
     const [row] = await keyLink(q, me, at); if (!row) return null;
-    try { const mk = await seal.memberKey(q, await keys(), me.id); const j = JSON.parse(seal.open(mk, at.artificialanalysis, me.id, row.value)); return j && j.k ? String(j.k) : null; } catch (e) { return null; }
+    return String(JSON.parse(row.value).k);
   }
-  // Connect: tried with Artificial Analysis first, and kept only when it answers; sealed with the member's key on their
+  // Connect: tried with Artificial Analysis first, and kept only when it answers; a private value on their
   // link to @ArtificialAnalysis. An administrator's, for the index the whole site reads. { ok } or a refusal in words
   async function connect(site, me, body) {
     if (!me || !me.admin) throw new Refuse(Sx('SayOnlyAnAdministratorConnectsTheSourcesOfTheIn5cnx', "Only an administrator connects the sources of the index"));
@@ -68,7 +68,7 @@ module.exports = ({ q, pool, seal, keys, ai, log = () => {}, Say, Refuse }) => {
     const r = await get(AA + '?page=1', { 'x-api-key': key });
     if (r.status === 401 || r.status === 403) throw new Say(Sx('SayArtificialAnalysisDidNotAcceptThatKeyCheckTh11qo', "Artificial Analysis did not accept that key. Check that it is copied whole and still active"));
     if (r.status !== 200 || !r.data) throw new Say(Sx('SayArtificialAnalysisCouldNotBeReachedTryAgainI5azj', "Artificial Analysis could not be reached. Try again in a moment"));
-    const mk = await seal.memberKey(q, await keys(), me.id, true), value = seal.seal(mk, at.artificialanalysis, me.id, JSON.stringify({ k: key }));
+    const value = JSON.stringify({ k: key });
     await write(async run => {
       for (const old of await keyLink(run, me, at)) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, old.id]);
       await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, FOLLOW, at.artificialanalysis, me.id, value]);

@@ -1,11 +1,14 @@
 -- ============================================================================
 -- Mench ledger: the append-only chain and its three caches     PostgreSQL 14+ (tested on 16)
 --
---   mench.chains   the ledger          13 columns   append-only, the only source of truth
+--   mench.chains   the ledger          12 columns   append-only, the only source of truth
 --   mench.users    cache of @users      8 columns   live users only
 --   mench.posts    cache of #posts      6 columns   live posts only
 --   mench.links    cache of links       9 columns   live links only
---   mench.keyring  the keys             2 columns   the one thing a chain cannot hold
+--   mench.keyring  the site key         2 columns   the one secret a chain cannot hold (row 0)
+--
+-- Every value is written as it reads: nothing is encrypted and nothing is hashed (Shervin, 10 December 2026). The
+-- database is private to whoever runs it; it is not published, so there is nothing to prove to anyone.
 --
 -- The database knows nothing about types. Kind, limits and settings are read
 -- from the type tree by the application, exactly as the memory cache does today.
@@ -38,8 +41,7 @@ CREATE TABLE mench.chains (
   post_out  bigint,                        -- chainpostoutput
   num       bigint,                        -- chainkey
   voids     bigint,                        -- chainvoid, written once on the NEW chain: the chain it replaces or cancels
-  hash      bytea        NOT NULL,         -- chainhash, SHA-256. chainprevious is gone: it always equalled the hash of the row before
-  value     text,                          -- chainvalue, the only content column
+  value     text,                          -- chainvalue, the only content column, as it reads
 
   CONSTRAINT chains_shape CHECK (
        (num_nonnulls(user_in, user_out, post_in, post_out) = 0 AND voids IS NOT NULL)
@@ -70,33 +72,18 @@ CREATE INDEX chains_post_out ON mench.chains (post_out) WHERE post_out IS NOT NU
 CREATE INDEX chains_size     ON mench.chains (octet_length(value), id) WHERE value IS NOT NULL;
 CREATE INDEX chains_old_name ON mench.chains (lower(left(split_part(value, E'\n', 1), 130))) WHERE type IN (12273, 12274);   -- the name each chain of a user or a post was written under: an old handle or hashtag still leads to it
 
--- Append-only. The single sanctioned edit is blanking a value (mench.takedown).
+-- Append-only. Two edits are sanctioned, and both change the value alone: blanking it (mench.takedown), and writing back
+-- as it reads a value that was sealed before 10 December 2026 (db/unseal.js).
 CREATE FUNCTION mench.chains_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF TG_OP = 'UPDATE' AND NEW.value IS NULL AND (to_jsonb(NEW) - 'value') = (to_jsonb(OLD) - 'value') THEN RETURN NEW; END IF;
+  IF TG_OP = 'UPDATE' AND (to_jsonb(NEW) - 'value') = (to_jsonb(OLD) - 'value')
+     AND (NEW.value IS NULL OR OLD.value ~ '(^|\n)enc:1:[A-Za-z0-9_-]{16}:[A-Za-z0-9_-]{22,}$') THEN RETURN NEW; END IF;
   RAISE EXCEPTION 'mench.chains is append-only';
 END $$;
 CREATE TRIGGER chains_guard BEFORE UPDATE OR DELETE ON mench.chains FOR EACH ROW EXECUTE FUNCTION mench.chains_guard();
 
 -- ---------------------------------------------------------------------------
--- 2. THE HASH
--- ---------------------------------------------------------------------------
--- hash = sha256( hex(hash of the chain before) + "\n" + line )
--- line = id|time|domain|creator|type|user_in|user_out|post_in|post_out|num|voids|vhash
---        time = microseconds since 1970-01-01 UTC · NULL = empty · vhash = hex(sha256(value)) or empty
--- The first chain follows 64 zeros. Hashing the value on its own lets it be blanked later.
-CREATE FUNCTION mench.value_hash(value text) RETURNS text LANGUAGE sql IMMUTABLE AS $$
-  SELECT CASE WHEN value IS NULL THEN '' ELSE encode(sha256(convert_to(value, 'UTF8')), 'hex') END
-$$;
-CREATE FUNCTION mench.chain_hash(before bytea, c mench.chains, vhash text) RETURNS bytea LANGUAGE sql IMMUTABLE AS $$
-  SELECT sha256(convert_to(encode(coalesce(before, decode(repeat('00', 32), 'hex')), 'hex') || E'\n' || concat_ws('|',
-    c.id, (extract(epoch FROM c.time) * 1000000)::bigint, c.domain, c.creator, c.type,
-    coalesce(c.user_in::text, ''), coalesce(c.user_out::text, ''), coalesce(c.post_in::text, ''), coalesce(c.post_out::text, ''),
-    coalesce(c.num::text, ''), coalesce(c.voids::text, ''), vhash), 'UTF8'))
-$$;
-
--- ---------------------------------------------------------------------------
--- 3. THE THREE CACHES   (live rows only: a voided user, post or link is deleted)
+-- 2. THE THREE CACHES   (live rows only: a voided user, post or link is deleted)
 -- ---------------------------------------------------------------------------
 CREATE TABLE mench.users (
   id       bigint PRIMARY KEY,            -- the chain that created the user
@@ -155,7 +142,7 @@ CREATE INDEX posts_name_search ON mench.posts USING gin (to_tsvector('simple', m
 CREATE INDEX posts_text_search ON mench.posts USING gin (to_tsvector('simple', coalesce(body, '')));                                                        -- a post by the words in it
 
 -- ---------------------------------------------------------------------------
--- 4. PROJECTION: ledger -> caches
+-- 3. PROJECTION: ledger -> caches
 -- ---------------------------------------------------------------------------
 CREATE FUNCTION mench.bump(stats jsonb, type bigint, delta int) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
   SELECT CASE WHEN coalesce((stats ->> type::text)::bigint, 0) + delta > 0
@@ -221,7 +208,7 @@ CREATE FUNCTION mench.recount() RETURNS void LANGUAGE sql AS $$
 $$;
 
 -- ---------------------------------------------------------------------------
--- 5. THE ONLY WRITE PATH
+-- 4. THE ONLY WRITE PATH
 -- ---------------------------------------------------------------------------
 -- New user or post:  append(domain, creator, type, p_value => '@handle...' or '#hashtag...')
 -- Edit one:          the same, with its id in p_user_in or p_post_in and p_voids => its current version
@@ -237,10 +224,9 @@ CREATE FUNCTION mench.append(
   p_id      bigint DEFAULT NULL, p_time timestamptz DEFAULT NULL
 ) RETURNS bigint LANGUAGE plpgsql AS $$
 DECLARE
-  c mench.chains; before bytea;
+  c mench.chains;
 BEGIN
-  PERFORM pg_advisory_xact_lock(64167);                 -- one writer at a time, held until commit
-  SELECT hash INTO before FROM mench.chains ORDER BY id DESC LIMIT 1;
+  PERFORM pg_advisory_xact_lock(64167);                 -- one writer at a time, held until commit: chains are numbered in the order they are written
 
   c.id   := coalesce(p_id, nextval('mench.chains_id_seq'));
   c.time := date_trunc('microseconds', coalesce(p_time, clock_timestamp()));
@@ -264,13 +250,12 @@ BEGIN
     IF c.voids    IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.chains WHERE id = c.voids)   THEN RAISE EXCEPTION 'chain % does not exist', c.voids;   END IF;
   END IF;
 
-  c.hash := mench.chain_hash(before, c, mench.value_hash(c.value));
   INSERT INTO mench.chains SELECT c.*;
   PERFORM mench.project(c);
   RETURN c.id;
 END $$;
 
--- Remove content, keep the proof: a receipt chain holds the fingerprint, then the value is blanked.
+-- Remove content: a receipt chain says who took it down and why, then the value is blanked.
 -- A live user or post keeps its name: an emptied version is appended first.
 CREATE FUNCTION mench.takedown(p_chain bigint, p_creator bigint, p_type bigint, p_reason text DEFAULT NULL)
 RETURNS bigint LANGUAGE plpgsql AS $$
@@ -283,13 +268,13 @@ BEGIN
   ELSIF EXISTS (SELECT 1 FROM mench.users WHERE version = t.id) THEN
     PERFORM mench.append(t.domain, t.creator, t.type, p_user_in => t.user_in, p_voids => t.id, p_value => split_part(t.value, E'\n', 1));
   END IF;
-  receipt := mench.append(t.domain, p_creator, p_type, p_voids => t.id, p_value => mench.value_hash(t.value) || coalesce(E'\n' || p_reason, ''));
+  receipt := mench.append(t.domain, p_creator, p_type, p_voids => t.id, p_value => p_reason);
   UPDATE mench.chains SET value = NULL WHERE id = t.id;
   RETURN receipt;
 END $$;
 
 -- ---------------------------------------------------------------------------
--- 6. READS AND CHECKS
+-- 5. READS
 -- ---------------------------------------------------------------------------
 -- A whole conversation in one round trip. p_types = the idea types that sequence posts.
 CREATE FUNCTION mench.tree(p_root bigint, p_types bigint[], p_max_depth int DEFAULT 64)
@@ -304,21 +289,10 @@ RETURNS TABLE (id bigint, parent bigint, depth int, num bigint) LANGUAGE sql STA
   SELECT id, parent, depth, num FROM t
 $$;
 
--- Recompute every hash against the chain before it. A blanked value is checked against its takedown receipt.
-CREATE FUNCTION mench.verify() RETURNS TABLE (chains bigint, bad bigint) LANGUAGE sql STABLE AS $$
-  SELECT count(*), count(*) FILTER (WHERE (s.c).hash <> mench.chain_hash(s.before, s.c, coalesce(
-      (SELECT left(r.value, 64) FROM mench.chains r
-        WHERE (s.c).value IS NULL AND r.voids = (s.c).id AND r.value ~ '^[0-9a-f]{64}'
-          AND num_nonnulls(r.user_in, r.user_out, r.post_in, r.post_out) = 0 ORDER BY r.id LIMIT 1),
-      mench.value_hash((s.c).value))))
-  FROM (SELECT x AS c, lag(x.hash) OVER (ORDER BY x.id) AS before FROM mench.chains x) s
-$$;
-
 -- The ledger as a person reads it. Ids are the names of things and never change, so they have gaps:
--- position counts every chain from 1, and previous is the hash each chain was built on (the first follows 64 zeros).
+-- position counts every chain from 1.
 CREATE VIEW mench.ledger AS
-  SELECT row_number() OVER (ORDER BY id) AS position, id, time, domain, creator, type, user_in, user_out, post_in, post_out, num, voids,
-         encode(coalesce(lag(hash) OVER (ORDER BY id), decode(repeat('00', 32), 'hex')), 'hex') AS previous, encode(hash, 'hex') AS hash, value
+  SELECT row_number() OVER (ORDER BY id) AS position, id, time, domain, creator, type, user_in, user_out, post_in, post_out, num, voids, value
     FROM mench.chains;
 
 -- Empty the three caches and rebuild them from the ledger alone.
@@ -335,13 +309,12 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------
--- 7. THE KEYRING
+-- 6. THE SITE KEY
 -- ---------------------------------------------------------------------------
--- Row 0 is the site key, locked with a secret the host keeps outside the database (MENCH_SECRET).
--- Every other row is one person's key, locked with the site key. Values that must stay private
--- (an email, a phone number, a service credential) are sealed with it before they reach
--- mench.append(), so the ledger holds only ciphertext, with a blind index in num. See seal.js.
--- Deleting a row here erases that person's private values for good. No chain changes.
+-- Row 0 is the site key: 32 random bytes made at the first start, kept here as they are. It signs sessions and sign-in
+-- codes, makes the fingerprint an import finds its records by, and locks the files of limited posts in the public file
+-- store. It protects no value on the ledger. See sitekey.js. (Until 10 December 2026 the other rows held the keys values
+-- were sealed with; db/unseal.js opens what they sealed and then deletes them.)
 CREATE TABLE mench.keyring (
   user_id bigint PRIMARY KEY,
   key     bytea  NOT NULL

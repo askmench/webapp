@@ -30,7 +30,7 @@ const BULK = {
 const BULK_ALSO = { users: [[42649, 'removeUser']], posts: [[42648, 'removePost']], links: [[10673, 'unlink']] };
 const MANY = 200;                                            // the most one bulk action takes
 const DOMAINS = 14870;                                       // @chainuserdomain: a user listed here with a host name is a site
-const CONTACT = [3288, 4783];                                // @EmailAddress, @Phone: a member's sealed contact, written when they sign in or sign up
+const CONTACT = [3288, 4783];                                // @EmailAddress, @Phone: a member's contact, written when they sign in or sign up
 const SECRET = [30860, 30859, 44355, 44354];                 // fields that once held service secrets. Those live in the server's settings; nothing is written here
 const OWN = new Set([DROPDOWNS, DOMAINS, ...CONTACT, ...SECRET, ...Object.keys(WHERE).map(Number), ...Object.keys(DOES).map(Number), ...Object.keys(BULK).map(Number), ...Object.values(BULK_LISTS)]);   // the users this file finds by id
 const MOST = 3000;                                           // the most links one removal may void
@@ -41,7 +41,7 @@ const isEmoji = c => c.length <= 16 && !/[\w<>&"'\s]/.test(c);
 const line = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const N = Number;
 
-module.exports = ({ idsOf = null, pool, q, pub, seal, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null }) => {
+module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null }) => {
   const { Say } = pub;
   class Refuse extends Say {}                                // not theirs to do: answered as 403 rather than 400
   const admin = me => { if (!me || !me.admin) throw new Refuse(Sx('SayOnlyAnAdministratorCanDoThat', "Only an administrator can do that")); };
@@ -129,14 +129,15 @@ module.exports = ({ idsOf = null, pool, q, pub, seal, under, legend, freeHandle,
       const [l] = await q(`SELECT l.id, l.type, l.user_in, l.user_out, l.num, l.value, i.handle AS above, i.name AS above_name, o.handle AS below, o.name AS below_name
         FROM mench.links l JOIN mench.users i ON i.id = l.user_in JOIN mench.users o ON o.id = l.user_out WHERE l.id = $1 AND l.post_in IS NULL AND l.post_out IS NULL`, [linkId]);
       if (l && (N(l.user_in) === N(u.id) || N(l.user_out) === N(u.id))) {
-        const fixed = CONTACT.includes(N(l.user_in)), kept = fixed || seal.isSealed(l.value) || SECRET.includes(N(l.user_in));
-        out.link = { id: String(l.id), type: N(l.type), num: fixed || l.num === null ? '' : String(l.num), value: kept ? '' : l.value || '', sealed: seal.isSealed(l.value), fixed, kept,
+        const fixed = CONTACT.includes(N(l.user_in)), kept = fixed || (await hidden(l)) || SECRET.includes(N(l.user_in));
+        out.link = { id: String(l.id), type: N(l.type), num: fixed || l.num === null ? '' : String(l.num), value: kept ? '' : l.value || '', hidden: kept && !!l.value || undefined, fixed, kept,
           above: { handle: l.above, name: l.above_name || '' }, below: { handle: l.below, name: l.below_name || '' }, types: await followTypes() };
       }
       // ...or the link of a post that references this user: the value is what the post says after "@handle" on that line
-      const [m] = l ? [] : await q(`SELECT l.id, l.type, l.value, p.hashtag, t.name AS type_name FROM mench.links l JOIN mench.posts p ON p.id = l.post_in LEFT JOIN mench.users t ON t.id = l.type
+      const [m] = l ? [] : await q(`SELECT l.id, l.type, l.value, l.post_in, p.hashtag, t.name AS type_name FROM mench.links l JOIN mench.posts p ON p.id = l.post_in LEFT JOIN mench.users t ON t.id = l.type
         WHERE l.id = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_out IS NULL`, [linkId, u.id]);
-      if (m) out.link = { id: String(m.id), type: N(m.type), typeName: m.type_name || '', post: m.hashtag, value: seal.isSealed(m.value) ? '' : m.value || '', sealed: seal.isSealed(m.value), kept: seal.isSealed(m.value) };
+      const shut = m ? await limited(m.post_in) : false;      // the words of a limited post, and so the values of its links, are read by its own readers alone
+      if (m) out.link = { id: String(m.id), type: N(m.type), typeName: m.type_name || '', post: m.hashtag, value: shut ? '' : m.value || '', hidden: shut || undefined, kept: shut };
     }
     return out;
   }
@@ -167,7 +168,7 @@ module.exports = ({ idsOf = null, pool, q, pub, seal, under, legend, freeHandle,
     const [l] = await q(`SELECT l.id, l.type, l.value, l.post_in, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_in
       WHERE l.id = $1 AND l.user_in = $2 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL`, [String(want.id), user]);
     if (!l) throw new Say(Sx('SayThatLinkNoLongerExists', "That link no longer exists"));
-    if (seal.isSealed(l.value)) throw new Say(Sx('SayASealedValueIsNotChangedHere', "A sealed value is not changed here"));
+    if (await limited(l.post_in)) throw new Say(Sx('SayAValueOfALimitedPostIsChangedByItsOwnReaders180a', "A value of a limited post is changed by its own readers, not here"));
     const value = String(want.value ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim().slice(0, 4000), was = (l.value || '').trim();
     if (value === was) return 0;
     const pid = String(l.post_in), src = await sourceOf(pid), rows = src.split('\n');
@@ -188,14 +189,14 @@ module.exports = ({ idsOf = null, pool, q, pub, seal, under, legend, freeHandle,
     if (!l) throw new Say(Sx('SayThatLinkNoLongerExists', "That link no longer exists"));
     if (l.post_in !== null || l.post_out !== null || l.user_in === null || l.user_out === null) throw new Say(Sx('SayOnlyALinkBetweenTwoUsersIsChangedHere', "Only a link between two users is changed here"));
     if (N(l.user_in) !== user && N(l.user_out) !== user) throw new Say(Sx('SayThatLinkIsNotThisUsers86u6', "That link is not this user's"));
-    const fixed = CONTACT.includes(N(l.user_in)), kept = fixed || seal.isSealed(l.value) || SECRET.includes(N(l.user_in));
+    const fixed = CONTACT.includes(N(l.user_in)), kept = fixed || (await hidden(l)) || SECRET.includes(N(l.user_in));
     const type = want.type === undefined || want.type === null || want.type === '' ? N(l.type) : N(want.type);
     if (!(await followTypes()).some(t => t.id === type) && type !== N(l.type)) throw new Say(Sx('SayThatIsNotATypeOfLinkBetweenTwoUsers', "That is not a type of link between two users"));
     const typedNum = String(want.num ?? '').trim();
     if (typedNum && !/^-?\d{1,15}$/.test(typedNum)) throw new Say(Sx('SayTheNumberOfALinkIsAWholeNumber', "The number of a link is a whole number"));
     const num = fixed ? l.num : typedNum === '' ? null : typedNum;
     const value = kept ? l.value : (String(want.value ?? '').replace(/\r/g, '').trim().slice(0, 4000) || null);
-    if (fixed && type !== N(l.type)) throw new Say(Sx('SayAMembersSealedContactIsNotChangedHere9kzo', "A member's sealed contact is not changed here"));
+    if (fixed && type !== N(l.type)) throw new Say(Sx('SayAMembersContactIsNotChangedHereTheyChangeItB9g14', "A member's contact is not changed here: they change it by signing in"));
     if (type === N(l.type) && String(num ?? '') === String(l.num ?? '') && (value ?? '') === (l.value ?? '')) return 0;
     await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [site.id, me.id, type, l.user_in, l.user_out, num, value, l.id]);
     return 1;

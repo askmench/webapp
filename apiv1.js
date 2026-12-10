@@ -6,7 +6,7 @@
 // text, and /openapi.json says it in the form tools read.
 //
 // An endpoint does nothing of its own to the ledger. Each one calls the same address the site's own pages call, as the
-// member the key belongs to, so every right, limit and seal that holds on the site holds here. `c.inner` is that call.
+// member the key belongs to, so every right and limit that holds on the site holds here. `c.inner` is that call.
 //
 // Names follow the rule of the site: every endpoint, scope, use case and label of the API app is a user on the ledger
 // (registry.js writes them once, as @Shervin, from SEED below). What is written here is only what they are born with;
@@ -32,12 +32,12 @@ const postOf = (p, c) => p && p.hashtag ? { hashtag: p.hashtag, url: c.where + '
 // A row of a list that is not a list of posts. Most are links: the number of the link, its type by the name the ledger
 // gives it, when it was written, and what it joins (a user, a post, or one of each). `from` is the post a link between
 // two posts starts at, `chose` the post picked where a link names two, `other` the handle of the second user where a link
-// joins two. A row without a type is a user and nothing more. A sealed value is never sent: `sealed` says there is one.
+// joins two. A row without a type is a user and nothing more. A private value is never sent: `hidden` says there is one.
 const rowOf = (r, c) => {
   const user = r.handle ? userOf(r, c) : undefined, post = r.hashtag ? { hashtag: r.hashtag, url: c.where + '/' + r.hashtag, title: r.title || '' } : undefined;
   if (!r.type) return { time: r.time || null, user, post };
   return { link: String(r.id), type: r.type.name || '', mark: r.type.mark || undefined, time: r.time || null, user, post, from: r.from || undefined, chose: r.chose || undefined, other: r.other || undefined,
-    value: r.value || undefined, sealed: r.sealed ? true : undefined };
+    value: r.value || undefined, hidden: r.hidden ? true : undefined };
 };
 const listsOf = tabs => (tabs || []).filter(t => !t.closed).map(t => ({ list: t.key, name: t.name, about: t.about || undefined, count: num(t.count) }));
 const said = tabs => listsOf(tabs).map(l => String(l.name).toLowerCase() === String(l.list).toLowerCase() ? l.list : l.list + ' (' + l.name + ')').join(', ') || 'none';
@@ -259,7 +259,7 @@ const SEED = [
   { handle: 'APIEndpoints', name: 'Endpoints', cover: 'far fa-list-tree', under: ['API'], bio: 'Every address the Mench API answers at, in the order the API page lists them. Each is a user: rename one here, or change its description, and the page and /api.md follow.' },
   { handle: 'APIScopes', name: 'What a key may do', cover: 'far fa-sliders', under: ['API'], bio: 'The scopes a member chooses from when they make an API key.' },
   { handle: 'APIUseCases', name: 'Use cases', cover: 'far fa-lightbulb', under: ['API'], bio: 'Who the Mench API is for, and what each of them does with it.' },
-  { handle: 'APIKeys', name: 'API keys', cover: 'far fa-key', under: ['API'], bio: 'The keys members made for the Mench API. A key is never written here: only a sealed mark of it, by which the server knows the key when it is sent. Revoking a key voids its link.' },
+  { handle: 'APIKeys', name: 'API keys', cover: 'far fa-key', under: ['API'], bio: 'The keys members made for the Mench API. A key is never written here: only a fingerprint of it, by which the server knows the key when it is sent. Revoking a key voids its link.' },
   { handle: 'APIWords', name: 'API: its words', cover: 'far fa-font', under: ['API'], bio: 'The titles, labels and sentences of the API app. Change one here and the page says the new words. {} is where the page puts a value.' },
   ...ENDPOINTS.map((e, i) => ({ handle: e.key, name: e.name, cover: e.cover, bio: e.about, under: [['APIEndpoints', i + 1]] })),
   ...SCOPES.map(([, handle, name, cover, bio], i) => ({ handle, name, cover, bio, under: [['APIScopes', i + 1]] })),
@@ -315,7 +315,7 @@ function markdown(d) {
     ('3. ' + Sx('SayOneCharacterInFrontOfOrSaysWhatTheReferenceM8a4t', "One character in front of `@` or `#` says what the reference means: its mark. A reference with no mark is the plain type of its kind.")),
     ('4. ' + Sx('SayALineThatOpensWithAnReferenceGivesTheRestOfT9oho', "A line that opens with an `@` reference gives the rest of that line to the link as its value: `@DueDate 2026-12-31` sets a date.")),
     ('5. ' + Sx('SayNamingAPostWithAPlainHashtagMakesThisPostLea0dtc', "Naming a post with a plain `#hashtag` makes this post lead to it. That is how a sequence is built: write the steps, then write the post that names them in order.")),
-    ('6. ' + Sx('SayALimitMarkInFrontOfANameKeepsAPostForSomeRea27ti', "A limit mark in front of a name keeps a post for some readers. `;@handle` limits it to that user and the users under it; written on several lines, to anyone under at least one of them. The words of a limited post are sealed on the ledger: only its author and the members its limits name can open it. That it is limited, and by what, stays in the open.")),
+    ('6. ' + Sx('SayALimitMarkInFrontOfANameKeepsAPostForSomeRea60pv', "A limit mark in front of a name keeps a post for some readers. `;@handle` limits it to that user and the users under it; written on several lines, to anyone under at least one of them. The words of a limited post are given only to its author and the members its limits name. That it is limited, and by what, stays in the open.")),
     ('7. ' + Sx('SayNamingAnAIAppAsksThatAIToAnswerWithTheAuthor8wgl', "Naming an AI app{} asks that AI to answer, with the author's own key for it, when the author has connected one. Do not name one unless an answer is wanted.", d.aiApps && d.aiApps.length ? ' (' + d.aiApps.map(h => '`@' + h + '`').join(', ') + ')' : '')),
     ('8. ' + Sx('SayAPhotoOrAVideoInAPostIsAUserAsWellThePostNam059z', "A photo or a video in a post is a user as well: the post names it with `@`, and that user's cover is the address of the file. Files are sent on the site; this API reads them and does not take them yet.")), '',
     '```', 'How to brew filter coffee', 'Six steps, about four minutes.', '@CoffeeClub', '#GrindTheBeans', '```', '',      // an example of a post, not words of the site

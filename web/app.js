@@ -262,10 +262,10 @@
       + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '">' + Hx('SayTheLatestMessages', "The latest messages") + '</a></p>' : '')
       + (r.messages.length ? '<ol class="msgs">' + r.messages.map(msg).join('') + '</ol>' : '<p class="dim chatfirst">' + Hx('SayNothingHasBeenSaidInItYet59wn', "Nothing has been said in it yet.") + '</p>')
       + (can.text ? '<form class="insend" data-insend="' + esc(r.tag) + '"><textarea class="field" name="text" rows="2" maxlength="' + esc(a.most || 1600) + '" placeholder="' + (r.kind === 'PMSWhatsApp' ? Hx('SayWriteAWhatsAppMessage2249', "Write a WhatsApp message") : Hx('SayWriteAText', "Write a text")) + '" aria-label="' + Hx('SayYourAnswer', "Your answer") + '" required>' + esc(inDraft.text) + '</textarea>'
-          + '<div class="insendrow"><span class="dim">' + icon('lock') + ' ' + Hx('SaySentThroughAndWrittenHereAsYourPostSealed71cd', "Sent through {} and written here as your post, sealed.", '<b>' + esc(a.through || r.source.name) + '</b>') + (a.assistant ? ' ' + icon('robot') + ' ' + Hx('SayAnAIAssistantAnswersThisNumberToo253o', "An AI assistant answers this number too.") : '') + '</span>'
+          + '<div class="insendrow"><span class="dim">' + icon('lock') + ' ' + Hx('SaySentThroughAndWrittenHereAsYourPostReadOnlyB70tc', "Sent through {} and written here as your post, read only by the members of this connection.", '<b>' + esc(a.through || r.source.name) + '</b>') + (a.assistant ? ' ' + icon('robot') + ' ' + Hx('SayAnAIAssistantAnswersThisNumberToo253o', "An AI assistant answers this number too.") : '') + '</span>'
           + (can.call ? '<button type="button" class="btn small line" data-incall="' + esc(r.tag) + '" data-with="' + esc(a.with || '') + '">' + pic('PMSCall', 'microphone') + '<span>' + esc(W('PMSCall')) + '</span></button>' : '')
           + '<button type="submit" class="btn small">' + pic('PMSSendMessage', 'arrow-right') + '<span>' + esc(W('PMSSendMessage')) + '</span></button></div></form>'
-        : '<div class="inreply"><p class="dim">' + icon('lock') + ' ' + (a ? Hx('SaySealedReadByWhoeverMadeThisConnectionAndTheM013p', "Sealed: read by whoever made this connection and the members of its company.") + (a.why ? ' ' + esc(a.why) + '.' : '') : Hx('SaySealedReadByWhoeverMadeThisConnectionAndTheM8r8t', "Sealed: read by whoever made this connection and the members of its company. It is answered where it came from for now: answering from here is not built yet.")) + '</p>' + inDoneBtn(r.tag, r.done) + '</div>');
+        : '<div class="inreply"><p class="dim">' + icon('lock') + ' ' + (a ? Hx('SayPrivateReadByWhoeverMadeThisConnectionAndThe36uw', "Private: read by whoever made this connection and the members of its company.") + (a.why ? ' ' + esc(a.why) + '.' : '') : Hx('SayPrivateReadByWhoeverMadeThisConnectionAndThe9l3g', "Private: read by whoever made this connection and the members of its company. It is answered where it came from for now: answering from here is not built yet.")) + '</p>' + inDoneBtn(r.tag, r.done) + '</div>');
   }
   // what is being written in answer to a thread, kept while the page is open: drawing the page again does not lose it
   const inDraft = { key: '', text: '' };
@@ -367,7 +367,7 @@
     const msg = m => { const body = rich((m.title ? m.title + '\n' : '') + String(m.text || ''), m.known, m.files, 'task');      // read as a conversation: the lines that only wire a post (its ideas, the post it answers) are left out; the post itself has them all
       return '<li class="msg' + (m.mine ? ' own' : '') + '" data-mid="' + esc(m.hashtag) + '">' + (!m.mine ? '<a class="msgav" href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + avatar(m.by) + '</a>' : '')
         + '<div class="bubble">' + (!m.mine ? '<b class="msgby">' + esc(m.by.name || m.by.handle) + '</b>' : '')
-        + (m.closed ? '<p class="dim">' + icon('lock') + ' ' + Hx('SaySealed', "Sealed") + '</p>' : body.html + mediaOf({ files: body.media }, body.media))
+        + (m.closed ? '<p class="dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</p>' : body.html + mediaOf({ files: body.media }, body.media))
         + '<a class="msgwhen" href="/' + esc(m.hashtag) + '" title="' + esc(new Date(m.time).toLocaleString()) + '">' + (m.public ? icon('hashtag') + ' ' + Hx('SayPublicPost3nhr', "Public post ·") + ' ' : icon('lock') + ' ') + ago(m.time) + '</a></div></li>'; };
     return '<div class="chathead">' + back + '<a href="/@' + esc(r.app.handle) + '" data-glance="@' + esc(r.app.handle) + '">' + avatar(r.app) + '</a><div><b>' + esc(r.app.name) + ' <i class="aitag">' + Hx('SayAI7ibg', "AI") + '</i></b><small class="dim">' + Hx('SayYourQuestionsToAndItsAnswersPrivateAndPublic3rkq', "Your questions to @{} and its answers, private and public", esc(r.app.handle)) + '</small></div></div>'
       + (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '?before=' + esc(r.older) + '">' + Hx('SayEarlier', "Earlier") + '</a></p>' : '')
@@ -396,7 +396,7 @@
       return '<li class="msg' + (m.mine ? ' own' : '') + '" data-mid="' + esc(m.hashtag) + '" data-mby="' + esc(m.by.name || m.by.handle) + '" data-msnip="' + esc(snip || 'A photo or a video') + '">' + (group && !m.mine ? '<a class="msgav" href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + avatar(m.by) + '</a>' : '')
         + '<div class="bubble">' + (group && !m.mine ? '<b class="msgby">' + esc(m.by.name || m.by.handle) + '</b>' : '')
         + (m.answers ? '<button type="button" class="msgq" data-mgo="' + esc(m.answers.hashtag) + '"><b>' + esc(m.answers.name) + '</b><span>' + esc(m.answers.text) + '</span></button>' : '')
-        + (m.closed ? '<p class="dim">' + icon('lock') + ' ' + Hx('SaySealed', "Sealed") + '</p>' : (m.task ? '<a class="msgtask" href="' + esc(urlOf('tasks') + '?task=' + encodeURIComponent(m.hashtag)) + '">' + pic('tasks', 'list-check') + esc(W('todo')) + '</a>' : '') + body.html + mediaOf({ files: body.media }, body.media))
+        + (m.closed ? '<p class="dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</p>' : (m.task ? '<a class="msgtask" href="' + esc(urlOf('tasks') + '?task=' + encodeURIComponent(m.hashtag)) + '">' + pic('tasks', 'list-check') + esc(W('todo')) + '</a>' : '') + body.html + mediaOf({ files: body.media }, body.media))
         + '<a class="msgwhen" href="/' + esc(m.hashtag) + '" title="' + esc(new Date(m.time).toLocaleString()) + '">' + ago(m.time) + '</a>'
         + reactsOf(m.reactions) + '</div>'
         + (m.closed ? '' : '<span class="msgacts"><button type="button" data-mreply aria-label="' + Hx('SayAnswerThisMessage', "Answer this message") + '" title="' + Hx('SayAnswerThisMessage', "Answer this message") + '">' + icon('comment') + '</button><button type="button" data-mreact aria-haspopup="menu" aria-label="' + Hx('SayReactWithAnEmoji', "React with an emoji") + '" title="' + Hx('SayReactWithAnEmoji', "React with an emoji") + '">' + icon('face-smile') + '</button></span>')
@@ -406,7 +406,7 @@
     const asking = !r.request ? '' : '<div class="chatask" role="status">' + pic('MessageRequests', 'comment') + '<span><b>@' + esc(r.request.from) + '</b> ' + Hx('SayIsNotSomeoneYouFollowAcceptToKeepThisChatWit31v6', "is not someone you follow. Accept to keep this chat with your messages. Answering accepts it too.") + '</span>'
       + '<span class="row"><button type="button" class="btn small" data-maccept="' + esc(r.request.from) + '">' + Hx('SayAccept', "Accept") + '</button><button type="button" class="btn line small" data-mblock="' + esc(r.request.from) + '">' + Hx('SayBlock', "Block") + '</button></span></div>';
     return '<div class="chathead">' + back + others.slice(0, 4).map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u) + '</a>').join('') + '<div><b>' + (others.length ? people(others) : Hx('SayNotesToYourself', "Notes to yourself")) + '</b><small class="dim">'
-        + icon('lock') + ' ' + Hx('SaySealedOnlyCanReadThisChat7l27', "Sealed: only {} can read this chat", (others.length ? Hx('SayYouAnd3nfc', "you and {}", (group ? Hx('SayThesePeople3vyy', "these {} people", others.length) : '@' + esc(others[0].handle))) : Hx('SayYou8pmq', "you"))) + '</small></div></div>'
+        + icon('lock') + ' ' + Hx('SayPrivateOnlyCanReadThisChat0epm', "Private: only {} can read this chat", (others.length ? Hx('SayYouAnd3nfc', "you and {}", (group ? Hx('SayThesePeople3vyy', "these {} people", others.length) : '@' + esc(others[0].handle))) : Hx('SayYou8pmq', "you"))) + '</small></div></div>'
       + asking
       + (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(r.key)) + '?before=' + esc(r.older) + '">' + Hx('SayEarlierMessages', "Earlier messages") + '</a></p>' : '')
       + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(r.key)) + '">' + Hx('SayTheLatestMessages', "The latest messages") + '</a></p>' : '')
@@ -575,8 +575,8 @@
     : '<span class="tchk" aria-hidden="true">' + chkIcon(on) + '</span>';
   // the eye with a slash: a post or a task kept to its author, and to whoever else it names with ;@
   // The lock (Shervin, 8 December): open by default; shut, it limits what is written to its writer with ;@ and their
-  // handle, so it is sealed. It shuts by itself when what is written already carries a limit, and says on hover why and to whom.
-  const lockSay = on => on ? Tx('SayLockedSealedSoOnlyYouAndWhoeverItNamesWithCa3ap1', "Locked: sealed, so only you and whoever it names with ;@ can read it. Press to unlock it.") : Tx('SayUnlockedAnyoneCanReadItPressToLockItToYou9lta', "Unlocked: anyone can read it. Press to lock it to you{}.", (ME ? ' (;@' + ME.handle + ')' : ''));
+  // handle, so only they read it. It shuts by itself when what is written already carries a limit, and says on hover why and to whom.
+  const lockSay = on => on ? Tx('SayLockedOnlyYouAndWhoeverItNamesWithCanReadItP1qnq', "Locked: only you and whoever it names with ;@ can read it. Press to unlock it.") : Tx('SayUnlockedAnyoneCanReadItPressToLockItToYou9lta', "Unlocked: anyone can read it. Press to lock it to you{}.", (ME ? ' (;@' + ME.handle + ')' : ''));
   const privBtn = (attr, on, why) => '<button type="button" class="ins priv" ' + attr + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(why || lockSay(on)) + '" title="' + esc(why || lockSay(on)) + '">' + icon(on ? 'lock' : 'unlock') + '</button>';
   // One field of a task, in the list and in its window alike: a press on it opens what changes it (a list of
   // workspaces, the people on it, a calendar). Whoever may not change the task sees the same thing, without the press.
@@ -634,7 +634,7 @@
       + '<div class="ta"><textarea class="tin" id="tadd" name="text" rows="1" maxlength="8000" placeholder="' + Hx('SayAddATask', "Add a task") + '" aria-label="' + Hx('SayANewTaskItsTitleOnTheFirstLineThenAnythingEl0wea', "A new task: its title on the first line, then anything else about it. _@ gives it to someone, # names a step") + '" aria-autocomplete="list" aria-controls="tsug" autocomplete="off"></textarea>'
       + '<ul class="sug" id="tsug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div></div>'
       + '<div class="taddrow" data-taddrow></div>'
-      + '<p class="hint tprivsay" data-tprivsay hidden>' + icon('lock') + ' ' + Hx('SayPrivateSealedOnTheLedgerReadOnlyByYouThePeop1gn5', "Private: sealed on the ledger, read only by you, the people you put on it and the members of its {}.", (esc(ws.toLowerCase()))) + '</p>'
+      + '<p class="hint tprivsay" data-tprivsay hidden>' + icon('lock') + ' ' + Hx('SayPrivateReadOnlyByYouThePeopleYouPutOnItAndTh2o18', "Private: read only by you, the people you put on it and the members of its {}.", (esc(ws.toLowerCase()))) + '</p>'
       + '<p class="err" data-msg role="alert"></p></form>';
   }
   function tasksHtml(r) {
@@ -1501,9 +1501,9 @@
       + (bare === true || p.locked ? '' : dd(typeof menu === 'string' ? menu : 'post', { post: p.hashtag, mine: !!ME && ME.id === p.author.id, ...(p.link && p.of ? { user: p.of, own: !!ME && ME.handle === p.of, link: p.link, on: true } : {}) }))
       + (p.via ? '<div class="ctx">' + via(p.via) + '</div>' : '')
       + (p.why ? '<div class="ctx why">' + pic('WhyThisPost', 'circle-question') + '<span>' + esc(p.why) + '</span>' + (p.fewer ? '<button type="button" class="linkish" data-fewer="' + esc(p.hashtag) + '">' + esc(W('ShowFewer')) + '</button>' : '') + '</div>' : '')
-      + (p.sealed ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SaySealed', "Sealed") + '</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the user
+      + (p.hidden ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the user
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p) + (p.pinned ? ' ' + Hx('SayPinned6pov', "· Pinned") : '') + (p.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div>'
-      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SaySealedOnlyItsAuthorAndThePeopleItNamesCanRea3op8', "Sealed: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>' + mediaOf(p, body.media) + pollOf(p) + askedOf(p) + quotesOf(p)
+      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorAndThePeopleItNamesCanRe02r7', "Private: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>' + mediaOf(p, body.media) + pollOf(p) + askedOf(p) + quotesOf(p)
       // what it leads on to, by title: an AI's answer shows the ideas it was divided into, each a post of its own
       + (p.leads && p.leads.length ? '<ol class="leads">' + p.leads.map(x => '<li><a class="tag" href="/' + esc(x.hashtag) + '">' + esc(x.title) + '</a></li>').join('') + '</ol>' : '')
       + (bare === true || p.locked ? '' : actsOf(p))
@@ -1515,7 +1515,7 @@
   function homeCard(p) {
     const body = rich(p.text, p.known, p.files, 'home'), walk = !!(p.starts && p.counts && p.counts.next), title = p.title || '#' + p.hashtag;
     return '<article class="post hpost" data-go="/' + esc(p.hashtag) + '"' + (walk ? ' data-start="' + esc(p.hashtag) + '"' : '') + ' tabindex="0" role="link" aria-label="' + esc((walk ? W('start') + ': ' : '') + title) + '">'
-      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(title) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SaySealedOnlyItsAuthorAndThePeopleItNamesCanRea3op8', "Sealed: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>'
+      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(title) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorAndThePeopleItNamesCanRe02r7', "Private: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>'
       + mediaOf(p, body.media) + (walk ? '<span class="hgo">' + icon('play') + '<span>' + esc(W('start')) + '</span></span>' : '') + '</article>';
   }
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('article.hpost')) { e.preventDefault(); e.target.click(); } });
@@ -1738,7 +1738,7 @@
 
   /* ---------- a profile's lists: posts, the posts that mention it, what it did, and the users above and below it ---------- */
   const storedAs = r => r.stored ? '<code class="dim" title="' + Hx('SayHowTheLedgerStoresIt', "How the ledger stores it") + '">' + esc(r.stored) + '</code>' : '';
-  const valOf = r => r.sealed ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SaySealed', "Sealed") + '</div>' : r.value ? '<div class="val">' + esc(r.value) + '</div>' : '';
+  const valOf = r => r.hidden ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</div>' : r.value ? '<div class="val">' + esc(r.value) + '</div>' : '';
   // A row about a user, and a row about a post. `menu` is the dropdown the ledger gives a row of that kind and `c` what it
   // acts on; a row someone may change is wrapped so the dropdown sits beside the link, not inside it.
   const beside = (row, menu) => menu ? '<div class="row' + (menu.includes(' rfol"') ? ' hasfol' : '') + '">' + row + menu + '</div>' : row;
@@ -2039,12 +2039,12 @@
           + coverField('ec', u, u.pictures)
           + fl('eb', W('UserBio'), '<textarea class="field" id="eb" name="bio" rows="4" maxlength="5000">' + esc(u.bio) + '</textarea>')
           + (l && l.post ? '<fieldset class="lk"><div class="lkhead"><span>' + esc(W('chainusertype')) + '</span><b>' + esc(l.typeName || String(l.type)) + '</b><span>#' + esc(l.post) + '</span><b>@' + esc(u.handle) + '</b></div>'
-            + fl('lv', W('chainvalue'), l.kept ? '<input class="field" id="lv" value="Sealed" disabled>' : '<input class="field" id="lv" name="lvalue" maxlength="4000" autocomplete="off" value="' + esc(l.value) + '">',
-              l.kept ? Tx('SayASealedValueIsOpenedOnlyForItsMember7nss', "A sealed value is opened only for its member.") : Tx('SayWhatSaysAfterOnTheLineThatReferencesItSaving8qtm', "What #{} says after @{} on the line that references it. Saving writes it into that post.", esc(l.post), esc(u.handle))) + '</fieldset>'
+            + fl('lv', W('chainvalue'), l.kept ? '<input class="field" id="lv" value="' + esc(Tx('SayPrivate', "Private")) + '" disabled>' : '<input class="field" id="lv" name="lvalue" maxlength="4000" autocomplete="off" value="' + esc(l.value) + '">',
+              l.kept ? Tx('SayTheWordsOfALimitedPostAndSoTheValuesOfItsLin1r1i', "The words of a limited post, and so the values of its links, are read by its own readers alone.") : Tx('SayWhatSaysAfterOnTheLineThatReferencesItSaving8qtm', "What #{} says after @{} on the line that references it. Saving writes it into that post.", esc(l.post), esc(u.handle))) + '</fieldset>'
           : !l ? '' : '<fieldset class="lk"><div class="lkhead"><span>' + esc(W('chainuserinput')) + '</span><b>@' + esc(l.above.handle) + '</b><span>' + esc(W('chainuseroutput')) + '</span><b>@' + esc(l.below.handle) + '</b></div>'
             + fl('lt', W('chainusertype'), '<select class="field" id="lt" name="ltype"' + (l.fixed ? ' disabled' : '') + '>' + types.map(t => '<option value="' + t.id + '"' + (t.id === l.type ? ' selected' : '') + '>' + esc((t.mark ? t.mark + '  ' : '') + t.name) + '</option>').join('') + '</select>')
-            + fl('lv', W('chainvalue'), l.kept ? '<input class="field" id="lv" value="' + (l.sealed ? 'Sealed' : '') + '" disabled>' : '<textarea class="field" id="lv" name="lvalue" rows="2" maxlength="4000">' + esc(l.value) + '</textarea>',
-              l.sealed ? Tx('SayASealedValueIsOpenedOnlyForItsMember7nss', "A sealed value is opened only for its member.") : l.kept ? Tx('SayKeptInTheServersSettingsNotOnTheLedger5q4s', "Kept in the server's settings, not on the ledger.") : '')
+            + fl('lv', W('chainvalue'), l.kept ? '<input class="field" id="lv" value="' + (l.hidden ? esc(Tx('SayPrivate', "Private")) : '') + '" disabled>' : '<textarea class="field" id="lv" name="lvalue" rows="2" maxlength="4000">' + esc(l.value) + '</textarea>',
+              l.hidden ? Tx('SayAPrivateValueItIsNotShownOrChangedHere0adi', "A private value: it is not shown or changed here.") : l.kept ? Tx('SayKeptInTheServersSettingsNotOnTheLedger5q4s', "Kept in the server's settings, not on the ledger.") : '')
             + fl('ln', W('chainkey'), '<input class="field" id="ln" name="lnum" inputmode="numeric" value="' + esc(l.num) + '"' + (l.fixed ? ' disabled' : '') + '>', l.fixed ? '' : Tx('SayAWholeNumberAListIsKeptInItsOrder4wyd', "A whole number. A list is kept in its order.")) + '</fieldset>')
           + dpHtml(ed.profile)
           + dlgEnd(W('ApplyChanges'), false, pic('ApplyChanges', 'check')),
@@ -2347,7 +2347,7 @@
      picture here is a user's own, read from the ledger. Only the fields someone changed are sent when the editor is saved. */
   const dpDate = (f, v) => f.input === 'date' ? (!v || /^\d{4}-\d{2}-\d{2}$/.test(v) ? 'date' : 'text') : f.input === 'datetime-local' ? (!v || /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) ? 'datetime-local' : 'text')
     : f.input === 'time' ? (!v || /^\d{2}:\d{2}/.test(v) ? 'time' : 'text') : f.input === 'month' ? (!v || /^\d{4}-\d{2}$/.test(v) ? 'month' : 'text') : f.input;      // a value kept in another shape is shown as it is, not as an empty date
-  const dpBox = (f, v) => { const at = ' data-dpv data-link="' + esc(v.link || '') + '" data-was="' + esc(v.value) + '" placeholder="' + esc(f.hint || f.type.name) + '" aria-label="' + esc(f.name) + '" maxlength="4000" autocomplete="off"' + (f.locked || v.sealed ? ' disabled' : '');
+  const dpBox = (f, v) => { const at = ' data-dpv data-link="' + esc(v.link || '') + '" data-was="' + esc(v.value) + '" placeholder="' + esc(f.hint || f.type.name) + '" aria-label="' + esc(f.name) + '" maxlength="4000" autocomplete="off"' + (f.locked || v.fixed ? ' disabled' : '');
     return f.input === 'text' ? '<textarea class="field dpta" rows="1"' + at + '>' + esc(v.value) + '</textarea>'      // words: one line that grows as more is written
       : '<input class="field" type="' + dpDate(f, v.value) + '"' + at + ' value="' + esc(v.value) + '"' + (f.input === 'number' ? ' step="any" inputmode="decimal"' : '') + '>'; };
   const dpField = f => {
@@ -2519,7 +2519,7 @@
     allU: ['are under', 'are under all of'], anyU: ['are under', 'are under any of'], notAllU: ['are not under', 'are not under all of'], notAnyU: ['are not under', 'are under none of'] };
   const ruleOf = s => !s.rule.length ? Tx('SayMembersWhoWentThroughThisPost99ws', "Members who went through this post.")
     : Tx('SayMembersWho63f4', "Members who {}.", (s.rule.map(r => HOW[r.how][r.names.length > 1 ? 1 : 0] + ' ' + r.names.map(x => '<a class="at" href="/' + esc(x[0] === '#' ? x.slice(1) : x) + '">' + esc(x) + '</a>').join(', ')).join(', and ')));
-  const cellText = c => c === undefined ? '' : c === 1 ? '✓' : c.s ? 'sealed' : c.u ? c.u : [c.t, ...(c.c || [])].filter(Boolean).join(' · ');
+  const cellText = c => c === undefined ? '' : c === 1 ? '✓' : c.s ? 'private' : c.u ? c.u : [c.t, ...(c.c || [])].filter(Boolean).join(' · ');
   function sheetRows(s) {
     if (!sheet.by) return s.rows;
     const col = s.columns.find(c => c.key === sheet.by), dir = sheet.down ? -1 : 1;
@@ -2542,7 +2542,7 @@
     const td = (c, col) => {
       if (c === undefined) return '<td></td>';
       if (c === 1) return '<td class="on">' + (col.kind === 'user' && isEmoji(col.cover) ? esc(col.cover) : '✓') + '</td>';
-      if (c.s) return '<td class="dim" title="' + Hx('SaySealedKeptOnTheLedgerAndNotShownHere5hos', "Sealed: kept on the ledger, and not shown here") + '">' + icon('lock') + '</td>';
+      if (c.s) return '<td class="dim" title="' + Hx('SayPrivateKeptOnTheLedgerAndNotShownHere6d2d', "Private: kept on the ledger, and not shown here") + '">' + icon('lock') + '</td>';
       if (c.u) return '<td><a class="at" href="' + esc(c.u) + '" target="_blank" rel="noopener nofollow" title="' + esc(c.u) + '">' + icon('link') + '</a></td>';
       const text = cellText(c);
       return '<td><span class="tx" title="' + esc(text) + '">' + esc(text) + '</span></td>';
@@ -2640,7 +2640,7 @@
   });
   const appHead = (handle, extra = '') => '<div class="head"><h1><span class="apn">' + pic(handle) + esc(W(handle)) + '</span>' + extra + '</h1></div>';     // an app's own name and icon over its page
   const statsPage = s => { statsDrawn = statShape(s); document.title = (s.app ? s.app.name : W('stats')) + ' | ' + SITE.name;
-    return '<div class="head"><h1><span class="apn">' + (s.app ? coverIcon(s.app.cover) + esc(s.app.name) : esc(W('stats'))) + '</span><a class="btn line small" href="' + urlOf('ledger') + '">' + esc(W('chainhash')) + '</a></h1></div>' + statsHtml(s); };
+    return '<div class="head"><h1><span class="apn">' + (s.app ? coverIcon(s.app.cover) + esc(s.app.name) : esc(W('stats'))) + '</span><a class="btn line small" href="' + urlOf('ledger') + '">' + esc(W('history')) + '</a></h1></div>' + statsHtml(s); };
   async function tick() {
     if (document.hidden || route()[0] !== 'stats') return;
     let s; try { s = await get('/api/stats'); } catch (e) { return; }
@@ -2725,13 +2725,10 @@
   const KIND_SHOWS = { views: ['start', 'continue', 'reply'] };   // the types named first as examples of a kind (by handle); the rest follow by how often they are used
   const DIR = { follows: '@ \u2192 @', views: '@ \u2192 #', mentions: '# \u2192 @', ideas: '# \u2192 #' };
   const KIND_FROM = { ideas: 'from a post to a post', mentions: 'from a post to a user', views: 'from a user to a post', follows: 'from a user to a user' };
-  const aboutValues = a => { const v = { chains: a.chains, users: a.users, posts: a.posts, links: a.links, voided: a.voided, sites: a.sites, apps: a.apps, sealed: a.sealed }; for (const k of a.kinds) v['k_' + k.key] = k.count; return v; };
-  const shortHash = h => String(h || '').slice(0, 6) + '…' + String(h || '').slice(-4);
-  // The newest chains, each showing the hash it follows and its own. A hash wears the same colour where it is made and where the next chain repeats it.
-  const chainFig = a => '<ol class="chainfig" id="chainfig" data-at="' + esc(a.last.id) + '" aria-label="' + Hx('SayTheThreeNewestChainsOnTheLedger', "The three newest chains on the ledger") + '">' + a.tail.slice(1).map((c, i) =>
-    '<li><code class="id">' + esc(c.id) + '</code><span>' + Hx('SayFollows3db3', "follows") + ' <code class="h' + (i ? ' p' + ((i - 1) % 3) : '') + '">' + esc(shortHash(a.tail[i].hash)) + '</code></span><span>' + Hx('SayHash1dfs', "hash") + ' <code class="h p' + (i % 3) + '">' + esc(shortHash(c.hash)) + '</code></span></li>').join('') + '</ol>';
-  const checkedLine = a => !a.verified ? Tx('SayEveryHashIsRecomputedWhenTheServerStarts9xj8', "Every hash is recomputed when the server starts.") : a.verified.bad ? Tx('SayHashesDidNotFollowAtTheLastCheck025o', "{} hashes did not follow at the last check.", n(a.verified.bad))
-    : Tx('SayAtTheLastCheckAllHashesFollowed4obx', "At the last check, {}, all {} hashes followed.", (ago(a.verified.at) === 'now' ? 'just now' : ago(a.verified.at) + ' ago'), n(a.verified.chains));
+  const aboutValues = a => { const v = { chains: a.chains, users: a.users, posts: a.posts, links: a.links, voided: a.voided, sites: a.sites, apps: a.apps }; for (const k of a.kinds) v['k_' + k.key] = k.count; return v; };
+  // The newest chains, each with its number and when it was written: one after another, never changed once written.
+  const chainFig = a => '<ol class="chainfig" id="chainfig" data-at="' + esc(a.last.id) + '" aria-label="' + Hx('SayTheThreeNewestChainsOnTheLedger', "The three newest chains on the ledger") + '">' + a.tail.map(c =>
+    '<li><code class="id">' + esc(c.id) + '</code><span>' + esc(ago(c.time) === 'now' ? Tx('SayJustNow7at0', "just now") : Tx('SayAgo072k', "{} ago", ago(c.time))) + '</span></li>').join('') + '</ol>';
   const SEQ_FIG = (() => {                                  // a sequence drawn: three posts in a row, then a choice between two ways on
     const node = (x, y, label) => '<rect class="nd" x="' + x + '" y="' + y + '" width="36" height="36" rx="10"/><text class="ng" x="' + (x + 18) + '" y="' + (y + 24) + '">#</text><text class="nl" x="' + (x + 18) + '" y="' + (y + 54) + '">' + label + '</text>';
     const arrow = (x, y) => '<path class="e" d="M' + (x - 7) + ' ' + (y - 4.5) + 'L' + x + ' ' + y + 'L' + (x - 7) + ' ' + (y + 4.5) + '"/>';
@@ -2849,7 +2846,7 @@
         + '<dl class="pts">' + pt(Tx('SayFourStates', "Four states"), esc(['Pending', 'Working', 'Finished', 'Cancelled'].map(W).join(', ')) + '. Each is a type of link, written by whoever sets it, and the one it replaces is voided, so the history of a task is on the ledger: who took it on, who checked off each step, and when.')
         + pt(Tx('SayWorkspaces', "Workspaces"), Tx('SayAWorkspaceIsAUserPlacedUnderAGroupOfTasksIts2gqp', "A workspace is a user placed under {}: a group of tasks. Its maker and its members see its tasks, and so does anyone who follows it, for the tasks open to them.", keyAt('workspace')))
         + pt(Tx('SayYoursByWhenTheyAreDue8me6', "Yours, by when they are due"), '<a class="u" href="' + urlOf('tasks') + '">' + esc(W('tasks')) + '</a> ' + Hx('SayListsTheTasksYouWroteTheOnesThatNameYouAndTh9e6r', "lists the tasks you wrote, the ones that name you, and the ones in your workspaces: today, this week, later, past due, and with no date. A task opens with its steps to check off, its comments and its history."))
-        + pt(Tx('SayPrivateWhenYouWant', "Private when you want"), Tx('SayTheLockWhenYouWriteKeepsATaskOrAPostToYouItA8lyi', "The lock, when you write, keeps a task or a post to you: it adds {} and your handle. Add others with {} too. A private task is sealed, and so are its comments.", (c(';@')), (c(';@')))) + '</dl>')
+        + pt(Tx('SayPrivateWhenYouWant', "Private when you want"), Tx('SayTheLockWhenYouWriteKeepsATaskOrAPostToYouItA8tk4', "The lock, when you write, keeps a task or a post to you: it adds {} and your handle. Add others with {} too. A private task is read only by the people it names, and so are its comments.", (c(';@')), (c(';@')))) + '</dl>')
       + sec('media', Tx('SayPhotosAndVideo', "Photos and video"),
         '<p>' + Hx('SayEveryPhotoAndVideoOnMenchIsAUserOfItsOwnUnde8tw1', "Every photo and video on Mench is a user of its own, under {} or {}, named by the start of its SHA-256. A post shows one by referencing it on a line of its own; the rest of that line is its caption.", keyAt('image'), keyAt('video')) + '</p><dl class="pts">'
         + pt(Tx('SayWhereItIsReferenced', "Where it is referenced"), Tx('SayAPhotoStandsWhereItsPostReferencesItReferenc7jht', "A photo stands where its post references it. Referenced one after another, photos stand together as a grid; with words between them, each stands in its place."))
@@ -2864,7 +2861,7 @@
           + (allM ? wrote('@', '@' + allM.handle, allM.name, Tx('SayEveryVersionOfEveryAIAppYouHaveConnected3tv5', "Every version of every AI app you have connected.")) : '') + '</ul></div>' : '')
         + '<dl class="pts">'
         + pt(Tx('SayInTheSameProtocol', "In the same protocol"), Tx('SayEachAnswerIsALeadPostThatRepliesToYoursAndLe1q80', "Each answer is a lead post that replies to yours and leads on to one post per idea. An idea can be answered, referenced or disputed on its own, and two AIs can be compared idea by idea. See {} and {}.", to('sequences', 'sequences'), to('links', 'links')))
-        + pt(Tx('SayWithYourOwnKey', "With your own key"), Tx('SayYouConnectAnAIAppWithAKeyFromItsMakerTheKeyI039q', "You connect an AI app with a key from its maker. The key is sealed on the ledger under your own key: nobody can read it back, you included. You pay its maker for the answers, at the maker's price."))
+        + pt(Tx('SayWithYourOwnKey', "With your own key"), Tx('SayYouConnectAnAIAppWithAKeyFromItsMakerTheKeyI76jv', "You connect an AI app with a key from its maker. The key is kept on the ledger as a private value: it is never shown again, to you included. You pay its maker for the answers, at the maker's price."))
         + (T ? pt(Tx('SayWhatItTookOnTheAnswer9qrw', "What it took, on the answer"), Hx('SayEveryAnswerReferencesAndWithTheCountsItsMake0a6x', "Every answer references {} and {} with the counts its maker reported, and a cost user in the currency its version is priced in{}. {} adds yours up, by app, version and month.", (c('@' + T.input.handle)), (c('@' + T.output.handle)), (T.costs.length ? ' (' + T.costs.map(x => c('@' + x.handle)).join(', ') + ')' : ''), '' + (T.answers ? Hx('SayOnThisLedgerTookTokensInAndOut8ar4', "{} on this ledger took {} tokens in and {} out.", n(T.answers) + (T.answers === 1 ? ' ' + Hx('SayAnswer3mty', "answer") : ' ' + Hx('SayAnswers40m8', "answers")), n(T.input.total), n(T.output.total)) + ' ' : '') + '<a class="u" href="' + urlOf('usage') + '">' + (esc(W('AIUsage'))) + '</a>')) : '')
         + pt(Tx('SayWhatItSees', "What it sees"), Tx('SayThePostItsPhotosAndVideosAndTheUsersAndPosts18w2', "The post, its photos and videos, and the users and posts around it. An answer to a limited post keeps the same limits: see {}.", to('privacy', 'who reads what'))) + '</dl>'
         + (bots.length ? '<p class="dim">' + Hx('SayTheListIsOnTheLedgerAndSoIsEveryVersion3hfi', "{}. The list is {} on the ledger, and so is every version.", (bots.map(x => at(x) + ' ' + n(x.versions) + (x.versions === 1 ? ' version' : ' versions')).join(' · ')), (c('@' + A.handle))) + '</p>' : ''))
@@ -2877,10 +2874,10 @@
         + pt(Tx('SayYourMakersBillIsTheFinalWord25jx', "Your maker's bill is the final word"), Tx('SayCachingBatchPricesAndTaxesCanMakeABillDiffer0gz5', "Caching, batch prices and taxes can make a bill differ from the list price.")) + '</dl>')
       + sec('privacy', Tx('SayWhoReadsWhat', "Who reads what"),
         '<dl class="pts">' + pt(Tx('SayPostsAreOpen', "Posts are open"), Tx('SayAnyoneCanReadAPostUnlessItsAuthorLimitsIt6foy', "Anyone can read a post unless its author limits it."))
-        + pt(Tx('SayALimitedPostIsSealed', "A limited post is sealed"), Tx('SayAPostWithALimitOnItIsWrittenToTheLedgerSeale1nad', "A post with a limit on it is written to the ledger sealed, under its author's own key, the way an email or a phone number is: its words, and the words on its links. Only its author and the people its limits name can read it: not even the site's administrators. Its hashtag is made at random, so its name says nothing either. What stays readable is that it is there, and whom it names: that is how the ledger knows who may open it."))
-        + pt('<a class="u" href="' + urlOf('messages') + '">' + esc(W('Messages')) + '</a>', Tx('SayADirectOrGroupMessageIsAPostLimitedWithToThe9bjq', "A direct or group message is a post limited with {} to the people in its chat, the sender among them. A chat is every such post that names the same people, oldest first. Photos and videos in a message are sealed too, and open only for the people who may read it. The {} lines are not shown inside a message.", (c(';@')), (c(';@'))))
-        + pt(Tx('SayPrivateInOnePress', "Private in one press"), Tx('SayWhenYouWriteTheLockAddsAndYourOwnHandleOnALi4jx6', "When you write, the lock adds {} and your own handle on a line of its own: the post is sealed, and only you read it, with anyone else you name with {}. It shuts by itself whenever a post names anyone or anything that limits it, and its hover says why and to whom. Press it again and the post is public.", (c(';@')), (c(';@'))))
-        + pt(Tx('SayContactDetailsAreSealed', "Contact details are sealed"), Tx('SayAnEmailOrAPhoneNumberIsEncryptedBeforeItIsWr5jgm', "An email or a phone number is encrypted before it is written, under its member's own key.") + (a.sealed ? ' ' + Tx('SayAreSealedOnThisLedgerAndACopyOfItSaysNothing0acj', "{} are sealed on this ledger, and a copy of it says nothing about how to reach anyone.", b('sealed')) : ''))
+        + pt(Tx('SayALimitedPostIsKeptToItsReaders', "A limited post is kept to its readers"), Tx('SayOnlyItsAuthorAndThePeopleItsLimitsNameCanRea170w', "Only its author and the people its limits name can read a post with a limit on it: its words, and the words on its links. Not even the site's administrators. Its hashtag is made at random, so its name says nothing either. What anyone can see is that it is there, and whom it names: that is how the ledger knows who may open it."))
+        + pt('<a class="u" href="' + urlOf('messages') + '">' + esc(W('Messages')) + '</a>', Tx('SayADirectOrGroupMessageIsAPostLimitedWithToThe6mem', "A direct or group message is a post limited with {} to the people in its chat, the sender among them. A chat is every such post that names the same people, oldest first. Photos and videos in a message are kept encrypted in the store of files, and open only for the people who may read it. The {} lines are not shown inside a message.", (c(';@')), (c(';@'))))
+        + pt(Tx('SayPrivateInOnePress', "Private in one press"), Tx('SayWhenYouWriteTheLockAddsAndYourOwnHandleOnALi05aa', "When you write, the lock adds {} and your own handle on a line of its own: the post is limited, and only you read it, with anyone else you name with {}. It shuts by itself whenever a post names anyone or anything that limits it, and its hover says why and to whom. Press it again and the post is public.", (c(';@')), (c(';@'))))
+        + pt(Tx('SayContactDetailsArePrivate', "Contact details are private"), Tx('SayAnEmailOrAPhoneNumberIsNeverShownInAListTheH9ztj', "An email or a phone number is never shown in a list, the history or a download: only its member reads it, and the site uses it to send sign-in codes."))
         + pt(Tx('SayYourActivityIsYours', "Your activity is yours"), Tx('SayTheListOfWhoViewedAPostIsShownToItsAuthorThe6if4', "The list of who viewed a post is shown to its author. The list of what you viewed is shown to you. Administrators of the site can see both."))
         + pt(Tx('SayNoPasswords', "No passwords"), Tx('SayYouSignInWithASixDigitCodeSentByEmailOrText96tz', "You sign in with a six-digit code sent by email or text.")) + '</dl>'
         + (LIM.length ? '<h3>' + Hx('SayLimitsWrittenOnThePost2cuv', "Limits, written on the post") + '</h3><p>' + Hx('SayAPostSaysWhoMayReadItWithAMarkInFrontOfAName5v8g', "A post says who may read it with a mark in front of a name: the ledger's restrictors. They are part of the post and stay in the open, so anyone can see that a post is limited, and by what, without seeing what it says.") + '</p>'
@@ -2908,10 +2905,10 @@
         + pt(Tx('SayReadWithoutAI3o4d', "Read without AI"), Tx('SayTheLanguageOfANewPostIsWorkedOutOnTheServerF40on', "The language of a new post is worked out on the server, from the words alone, without any AI: Mench pays for no AI.")) + '</dl>'
         + (G.used.length ? '<p class="dim">' + Hx('SayOnThisLedgerNow9vx1', "On this ledger now: {}.", (G.used.map(x => at(x) + ' ' + n(x.posts)).join(' · '))) + '</p>' : ''))
       + sec('ledger', Tx('SayOneLedger', "One ledger"),
-        '<p>' + Hx('SayEveryPostEveryLinkAndEveryViewIsOneRecordCal88av', "Every post, every link and every view is one record, called a chain. A chain carries a hash worked out from its own content and from the hash of the chain before it. Change anything, anywhere, and every hash after it stops matching.") + '</p>'
+        '<p>' + Hx('SayEveryPostEveryLinkAndEveryViewIsOneRecordCal1z7d', "Every post, every link and every view is one record, called a chain, written after the one before it. Once written, a chain is never changed or deleted: the database itself refuses to.") + '</p>'
         + chainFig(a)
         + '<dl class="pts">' + pt(Tx('SayNothingIsErased', "Nothing is erased"), Tx('SayAnEditIsANewVersionARemovalIsANewChainThatVo87e5', "An edit is a new version. A removal is a new chain that voids an earlier one. {} chains have been voided, and every one of them is still there to read.", b('voided')))
-        + pt(Tx('SayItChecksItself', "It checks itself"), '<span data-checked>' + checkedLine(a) + '</span>')
+        + pt(Tx('SayOneWayIn', "One way in"), Tx('SayOneFunctionWritesEveryChainOneAtATimeAndAGua5u7q', "One function writes every chain, one at a time, and a guard in the database refuses to change or delete one. A correction is a new chain."))
         + pt(Tx('SayItReadsFast', "It reads fast"), Tx('SayThreeTablesHoldThePostsUsersAndLinksAsTheySt2gfo', "Three tables hold the posts, users and links as they stand now. They are a convenience: drop them and they rebuild from the ledger.")) + '</dl>'
         + '<h3>' + Hx('SayWhatAChainHolds', "What a chain holds") + '</h3><p>' + Hx('SayEveryChainHasTheSameFewFieldsWhetherItWrites9ate', "Every chain has the same few fields, whether it writes a post, a user, a link or a void. That is all the ledger is.") + '</p><dl class="pts">'
         + pt(c('id') + ' and ' + c('time'), Tx('SayItsNumberOneMoreThanTheChainBeforeItAndWhenI2bnt', "Its number, one more than the chain before it, and when it was written."))
@@ -2919,10 +2916,10 @@
         + pt(c('creator'), Tx('SayTheUserWhoWroteItAMemberASiteOrTheAIVersionT2lpq', "The user who wrote it: a member, a site, or the AI version that answered. Every change can be traced to who made it."))
         + pt(c('type'), Tx('SayWhatKindOfChainItIsAUserAPostAVoidOrOneOfThe54sq', "What kind of chain it is: a user, a post, a void, or one of the types of link. A type is itself a user."))
         + pt(c('user_in') + ', ' + c('user_out') + ', ' + c('post_in') + ', ' + c('post_out'), Tx('SayWhatALinkJoinsTwoOfTheseAreFilledAndWhichTwo1f58', "What a link joins: two of these are filled, and which two says the kind of link. A post or a user names itself in the first of them when it is edited."))
-        + pt(c('num') + ' and ' + c('value'), Tx('SayAPlaceInAListAndWordsAPostsTextAUsersHandleA1w8x', "A place in a list, and words: a post's text, a user's handle and name, an answer, a price, a caption. A value can be sealed, so only its owner reads it."))
+        + pt(c('num') + ' and ' + c('value'), Tx('SayAPlaceInAListAndWordsAPostsTextAUsersHandleA4ez4', "A place in a list, and words: a post's text, a user's handle and name, an answer, a price, a caption. A value is written as it reads. A private one (a key, a draft, an email) is never shown in a list: only its owner, and the part of Mench that uses it, read it."))
         + pt(c('voids'), Tx('SayTheEarlierChainThisOneReplacesOrRemovesTheEa278h', "The earlier chain this one replaces or removes. The earlier one stays, to read."))
-        + pt(c('hash'), Tx('SayWorkedOutFromAllOfTheAboveAndTheHashOfTheCha2pwv', "Worked out from all of the above and the hash of the chain before it.")) + '</dl>'
-        + '<p class="row"><a class="btn line" href="' + urlOf('ledger') + '">' + esc(W('chainhash')) + '</a><a class="btn line" href="' + urlOf('stats') + '">' + b('chains') + '&nbsp;' + esc(W('ideachains')) + '</a></p>')
+        + '</dl>'
+        + '<p class="row"><a class="btn line" href="' + urlOf('ledger') + '">' + esc(W('history')) + '</a><a class="btn line" href="' + urlOf('stats') + '">' + b('chains') + '&nbsp;' + esc(W('ideachains')) + '</a></p>')
       + sec('keys', Tx('SayTheUsersThatRunIt', "The users that run it"),
         '<p>' + Hx('SayMenchsLogicIsNotHiddenInItsCodeTheListsItRea5p8q', "Mench's logic is not hidden in its code. The lists it reads, the measures it keeps and the menus it draws are users on the ledger, with links between them, and changing one changes the site. These are the ones that matter most, with how many users each lists and how many posts reference it, read live.") + '</p>'
         + (a.keys || []).map(g => '<h3>' + esc(KEY_GROUP[g.group] || g.group) + '</h3>' + keyList(g.group)).join(''))
@@ -2935,7 +2932,7 @@
       + sec('apps', Tx('SayApps', "Apps"),
         '<p>' + Hx('SayAnAppIsAPageThatReadsTheLedgerInItsOwnWayEac68vy', "An app is a page that reads the ledger in its own way. Each app is a user under {}, so the list of apps is on the ledger too.", (c('@apps'))) + '</p>'
         + '<dl class="pts">' + pt('<a class="u" href="' + urlOf('stats') + '">' + esc(W('stats')) + '</a>', Tx('SayTheLedgerInNumbersByKindAndTypeCountedLive8vyy', "The ledger in numbers, by kind and type, counted live."))
-        + pt('<a class="u" href="' + urlOf('ledger') + '">' + esc(W('chainhash')) + '</a>', Tx('SayTheNewestChainItsHashAndTheResultOfTheLastFu7ezz', "The newest chain, its hash, and the result of the last full check."))
+        + pt('<a class="u" href="' + urlOf('ledger') + '">' + esc(W('history')) + '</a>', Tx('SayEveryChainNewestFirstWithWhatEachOneHolds09qd', "Every chain, newest first, with what each one holds."))
         + pt(esc(W('doc')), Tx('SayAPostAndEverythingItLeadsToAsOnePageAt34d8', "A post and everything it leads to as one page, at {}.", (c(urlOf('doc') + '/hashtag'))))
         + pt(esc(W('JSON')), Tx('SayTheSameAsDataAt35qf', "The same as data, at {}.", (c(urlOf('json') + '/hashtag'))))
         + pt(esc(W('sheet')), Tx('SayForAPostsAuthorItsMembersAndTheirAnswersAsAT5ze9', "For a post's author: its members and their answers as a table, at {}.", (c(urlOf('sheet') + '/hashtag'))))
@@ -2971,14 +2968,14 @@
         + pt(Tx('SaySite', "Site"), Tx('SayAUserThatADomainPointsAtManySitesShareOneLed03y3', "A user that a domain points at. Many sites share one ledger."))
         + pt('App', Tx('SayAPageThatReadsTheLedgerInItsOwnWayEachIsAUse6ufc', "A page that reads the ledger in its own way. Each is a user under {}.", keyAt('apps')))
         + pt(Tx('SayAIAppAndVersion7zo5', "AI app and version"), Tx('SayAMakersAIAndEachOfItsModelsAsUsersAMemberCon46in', "A maker's AI, and each of its models, as users. A member connects an app with their own key."))
-        + pt(Tx('SayKey', "Key"), Tx('SayAnAIMakersKeyAMemberConnectsWithItIsSealedUn4lar', "An AI maker's key a member connects with. It is sealed under the member's own key and never shown again."))
-        + pt('Sealed', Tx('SayEncryptedUnderAMembersOwnKeyBeforeItIsWritte9rk8', "Encrypted under a member's own key before it is written: contact details, AI keys, private values."))
+        + pt(Tx('SayKey', "Key"), Tx('SayAnAIMakersKeyAMemberConnectsWithItIsKeptAsAP9mzi', "An AI maker's key a member connects with. It is kept as a private value and never shown again."))
+        + pt(Tx('SayPrivateValue', "Private value"), Tx('SayAValueThatIsNeverShownInAListTheHistoryOrADo4vt5', "A value that is never shown in a list, the history or a download: contact details, keys, drafts. The fields that hold one are listed under @PrivateValues."))
         + pt(Tx('SayPulse', "Pulse"), Tx('SayTheNewestChainsNumberEveryOpenPageListensToI9ob5', "The newest chain's number. Every open page listens to it and redraws what changed.")) + '</dl>')
       + sec('faq', Tx('SayQuestionsPeopleAsk', "Questions people ask"),
         '<dl class="pts">'
         + pt(Tx('SayDoINeedAnAIKeyToUseMench5flh', "Do I need an AI key to use Mench?"), Tx('SayNoReadingWritingFollowingSequencesFormsAndSe8wbx', "No. Reading, writing, following, sequences, forms and search need nothing but an account. A key is only for asking an AI, translating with one, or having one make pictures and video, and then it is your own key, paid to its maker."))
         + pt(Tx('SayWhyDoesMenchNotPayForAIItself9noq', "Why does Mench not pay for AI itself?"), Tx('SaySoThatNothingOnMenchHasToBePaidForBySellingA5jah', "So that nothing on Mench has to be paid for by selling attention, data or advertising. Each member decides which AIs to use and what to spend, and every cost is written where they can see it."))
-        + pt(Tx('SayCanAnyoneReadMyAIKey7b89', "Can anyone read my AI key?"), Tx('SayNoItIsTriedWithItsMakerThenSealedOnTheLedger24op', "No. It is tried with its maker, then sealed on the ledger under your own key. The page that connected it never sees it again, and it is never sent to a browser or written to a log. You can change or remove it at any time."))
+        + pt(Tx('SayCanAnyoneReadMyAIKey7b89', "Can anyone read my AI key?"), Tx('SayNoItIsTriedWithItsMakerThenKeptOnTheLedgerAs10e4', "No. It is tried with its maker, then kept on the ledger as a private value. The page that connected it never sees it again, and it is never sent to a browser or written to a log. You can change or remove it at any time."))
         + pt(Tx('SayWhoCanSeeWhatAnAIAnsweredMe7s0l', "Who can see what an AI answered me?"), Tx('SayTheSamePeopleWhoCanReadYourPostAnAnswerToAnO5vh8', "The same people who can read your post. An answer to an open post is open; an answer to a limited post keeps its limits and names you, so you can read it."))
         + pt(Tx('SayCanICompareTwoVersionsOfTheSameAI3i40', "Can I compare two versions of the same AI?"), Tx('SayYesReferenceEachVersionsUserInOnePostOrAndEa8cxw', "Yes. Reference each version's user in one post, or {}, and each answers in a reply of its own, in the same shape, with what it cost.", (allM ? c('@' + allM.handle) : 'all of them')))
         + pt(Tx('SayWhatHappensWhenIEditOrRemoveSomething5p52', "What happens when I edit or remove something?"), Tx('SayANewChainIsWrittenThatReplacesOrVoidsTheOldO7tja', "A new chain is written that replaces or voids the old one. The old one stays on the ledger, so the history of anything can be read, and its hashes still check."))
@@ -2997,7 +2994,7 @@
       + '</article>';
   }
   let aboutShape = '', aboutForest = null, spy = null;
-  const shapeOfAbout = a => JSON.stringify([a.kinds.map(k => [k.name, k.about, k.types.map(t => [t.name, t.mark])]), a.example, a.works, a.soon, !!a.sealed, (a.ai || {}).apps, (a.limits || []).map(x => [x.name, x.mark]), (a.languages || {}).count]);
+  const shapeOfAbout = a => JSON.stringify([a.kinds.map(k => [k.name, k.about, k.types.map(t => [t.name, t.mark])]), a.example, a.works, a.soon, (a.ai || {}).apps, (a.limits || []).map(x => [x.name, x.mark]), (a.languages || {}).count]);
   async function aboutTick() {
     if (document.hidden || route()[0] !== 'about') return;
     const a = await ask('/api/about');
@@ -3005,7 +3002,6 @@
     if (shapeOfAbout(a) !== aboutShape) return render();     // a kind or a type was renamed, or the example changed: draw the page again
     paint(aboutValues(a));
     const fig = $('chainfig'); if (fig && fig.dataset.at !== String(a.last.id)) fig.outerHTML = chainFig(a);
-    const chk = document.querySelector('[data-checked]'); if (chk) chk.textContent = checkedLine(a);
   }
   // The row of parts under the title: a press goes to that part, and the part being read is the one marked.
   function watchParts() {
@@ -3115,7 +3111,7 @@
       + (r.voids !== null && r.is !== 'void' ? '<em title="' + Hx('SayItTookThePlaceOfChain5yrj', "It took the place of chain {}", esc(r.voids)) + '">' + Hx('SayReplaces69gj', "replaces {}", esc(r.voids)) + '</em>' : '');
     return '<details class="chain' + (alone ? ' one' : '') + '" data-chain="' + r.id + '"' + (opened ? ' open' : '') + '><summary>' + badge + '<div><div class="who"><b>' + title + '</b><span title="' + esc(when.toLocaleString()) + '">' + ago(when) + '</span></div>'
       + '<div class="ctx">' + via({ name: t.name || String(r.type), mark: r.is === 'link' ? t.mark : '' }) + '<span class="dim">' + facts + '</span>' + flags + '</div>'
-      + (r.sealed ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SaySealed', "Sealed") + '</div>' : r.empty ? '<div class="val dim">' + Hx('SayItsContentWasTakenDown', "Its content was taken down") + '</div>' : sub ? '<div class="val">' + esc(sub) + '</div>' : '')
+      + (r.hidden ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</div>' : r.empty ? '<div class="val dim">' + Hx('SayItsContentWasTakenDown', "Its content was taken down") + '</div>' : sub ? '<div class="val">' + esc(sub) + '</div>' : '')
       + '</div></summary><div class="cbody">' + (opened ? chainBody(r, alone) : '') + '</div></details>';
   }
   // Every field of one chain, each under the name the ledger gives it, in the ledger's order. Drawn when the chain is opened.
@@ -3131,11 +3127,10 @@
       site: () => user(r.site), by: () => user(r.by),
       ui: () => r.ui === null ? '' : user(r.ui), uo: () => r.uo === null ? '' : user(r.uo), pi: () => r.pi === null ? '' : post(r.pi), po: () => r.po === null ? '' : post(r.po),
       num: () => r.num === null ? '' : '<code>' + esc(r.num) + '</code>',
-      value: () => r.sealed ? '<span class="dim">' + icon('lock') + ' ' + Hx('SaySealedItIsKeptOnTheLedgerUnderItsMembersOwnK9pml', "Sealed. It is kept on the ledger under its member's own key and is not shown here.") + '</span>'
-        : r.value === undefined ? (r.empty ? '<span class="dim">' + Hx('SayItsContentWasTakenDownTheHashStillCoversWhat5gi7', "Its content was taken down. The hash still covers what it was.") + '</span>' : '')
+      value: () => r.hidden ? '<span class="dim">' + icon('lock') + ' ' + Hx('SayAPrivateValueItIsKeptOnTheLedgerAndIsNotShow5c1o', "A private value. It is kept on the ledger and is not shown here.") + '</span>'
+        : r.value === undefined ? (r.empty ? '<span class="dim">' + Hx('SayItsContentWasTakenDown', "Its content was taken down") + '</span>' : '')
         : '<pre>' + esc(r.value) + '</pre>' + (r.cut ? '<a class="at" href="' + urlOf('ledger') + '/' + r.id + '">' + Hx('SayTheValueGoesOnOpenTheChainOnItsOwnToReadAllO5mzf', "The value goes on. Open the chain on its own to read all of it.") + '</a>' : '') + '<span class="sub">' + n(r.size) + (r.size === 1 ? ' ' + Hx('SayByte3kza', "byte") : ' ' + Hx('SayBytes0viy', "bytes")) + '</span>',
-      previous: () => '<code class="hash">' + esc(r.previous) + '</code><span class="sub">' + (r.before === null ? Hx('SayTheFirstChainFollows64Zeros4v1e', "The first chain follows 64 zeros.") : Hx('SayTheHashOfChainTheOneBeforeIt77ru', "The hash of chain {}, the one before it.", lgChain(r.before))) + '</span>',
-      hash: () => '<code class="hash">' + esc(r.hash) + '</code><span class="chk" data-chk></span>' };
+    };
     // the same chain, looked for from each of its fields: one press narrows the list to the chains that share it (what is left out stays left out)
     const stay = !alone && lgParams().not ? { not: lgParams().not } : {};
     const u = x => (lg.users[x] || [])[0], p = x => lg.posts[x], near = [], add = (label, q) => near.push('<a href="' + esc(lgHref({ ...q, ...stay })) + '">' + esc(label) + '</a>');
@@ -3154,29 +3149,9 @@
       + (near.length ? '<div class="near"><span>' + pic('FilterBy') + ' ' + esc(W('FilterBy')) + '</span>' + near.join('') + '</div>' : '')
       + (out.length ? '<div class="near out"><span>' + esc(W('ExcludesAny')) + '</span>' + out.join('') + '</div>' : '');
   }
-  // The same sum the ledger makes, made again in the browser: the hash of the chain before, a new line, and this chain's own
-  // fields joined by bars, ending with the fingerprint of its value. When the value is shown whole, its fingerprint is made again too.
-  async function chainCheck(r) {
-    if (r.vhash === undefined || !(window.crypto && crypto.subtle && window.TextEncoder)) return null;
-    const hex = async text => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, '0')).join('');
-    const f = v => v === null || v === undefined ? '' : v;
-    const line = [r.id, r.us, r.site, r.by, r.type, f(r.ui), f(r.uo), f(r.pi), f(r.po), f(r.num), f(r.voids), r.vhash].join('|');
-    const follows = await hex(r.previous + '\n' + line) === r.hash;
-    const whole = r.value !== undefined && !r.cut ? await hex(r.value) === r.vhash : null;
-    return { ok: follows && whole !== false, whole };
-  }
   async function chainOpened(d) {
     const r = lg.rows.get(Number(d.dataset.chain)), body = d.querySelector('.cbody');
-    if (!r || !body) return;
-    if (!body.firstChild) body.innerHTML = chainBody(r, d.classList.contains('one'));
-    const out = body.querySelector('[data-chk]');
-    if (!out || out.dataset.done) return;
-    out.dataset.done = '1';
-    let c = null; try { c = await chainCheck(r); } catch (e) { /* this browser cannot make the sum */ }
-    if (!c) return;
-    out.className = 'chk ' + (c.ok ? 'yes' : 'no');
-    out.innerHTML = c.ok ? icon('check') + ' ' + Hx('SayCheckedInYourBrowserItFollowsFromTheHashBefo1vzm', "Checked in your browser: it follows from the hash before it and this chain's own fields") + (c.whole ? Hx('SayAndTheValueShownIsTheValueItCovers4hh8', ", and the value shown is the value it covers.") : '.')
-      : Hx('SayThisHashDoesNotFollowFromWhatIsShownHere9zyc', "This hash does not follow from what is shown here.");
+    if (r && body && !body.firstChild) body.innerHTML = chainBody(r, d.classList.contains('one'));
   }
   document.addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('details.chain') && d.open) chainOpened(d); }, true);
 
@@ -3186,10 +3161,8 @@
   function lgSummary(l) {
     const tile = (key, handle) => '<a href="/@' + esc(H(handle)) + '"' + ((word(handle) || {}).about ? ' title="' + esc(word(handle).about) + '"' : '') + '><b data-n="' + key + '">' + n(l[key]) + '</b>' + esc(W(handle)) + '</a>';
     return '<div class="lsum"><div class="tiles">' + tile('chains', 'ideachains') + tile('users', 'users') + tile('posts', 'posts') + tile('links', 'links') + '</div>'
-      + '<p class="hint"><span class="pulse"></span>' + Hx('SayOneChainOfRecordsEachCarryingTheHashOfTheOne4t8t', "One chain of records, each carrying the hash of the one before it, so nothing can be changed without it showing.") + ' <span data-last>' + lgLast(l) + '</span>'
-      + (l.verified ? ' ' + (l.verified.bad ? Hx('SayHashesDoNotFollow2jkc', "{} hashes do not follow", n(l.verified.bad)) : Hx('SayAllHashesFollow3bt7', "All {} hashes follow", n(l.verified.chains))) + (since(l.verified.at) ? Hx('SayChecked6v24', ", checked {}", since(l.verified.at)) : '') + '.' : '')
-      + (l.contacts ? ' ' + Hx('SayEmailsAndPhoneNumbersAreSealedEachUnderItsMe64tf', "{} emails and phone numbers are sealed, each under its member's own key{}, so a copy of the ledger says nothing about how to reach anyone.", n(l.contacts.sealed), (l.contacts.open ? ' ' + Hx('SayNotYet59ib', "({} not yet)", n(l.contacts.open)) : '')) : '') + '</p>'
-      + (l.last ? '<p class="hint">' + esc(W('chainhash')) + ' <code class="hash" data-hash>' + esc(l.last.hash) + '</code></p>' : '') + '</div>';
+      + '<p class="hint"><span class="pulse"></span>' + Hx('SayOneChainOfRecordsEachWrittenAfterTheOneBefor97rs', "One chain of records, each written after the one before it and never changed once written.") + ' <span data-last>' + lgLast(l) + '</span>'
+      + '</p></div>';
   }
   // The bar over the list. First what a chain is: users, posts and the kinds of link, as chips. Then, behind one button, a
   // filter for each field the ledger lists, in its order. What is on shows as chips that can be taken off one by one.
@@ -3249,9 +3222,9 @@
     const side = '<span class="btns"><a class="btn line small" href="' + urlOf('stats') + '">' + esc(W('stats')) + '</a><a class="btn line small" href="' + urlOf('apps') + '">' + esc(W('apps')) + '</a></span>';
     lg.pulse = '';
     if (r.locked) {                                          // the numbers alone: the list is for administrators
-      document.title = W('chainhash') + ' | ' + SITE.name;
+      document.title = W('history') + ' | ' + SITE.name;
       ready = () => { live = setInterval(lgTick, 5000); };
-      return appHead('chainhash', side) + lgSummary(l);
+      return appHead('history', side) + lgSummary(l);
     }
     lgKeep(r, true); lg.order = r.order;
     document.title = W('history') + ' | ' + SITE.name;
@@ -3263,7 +3236,7 @@
     };
     const timed = (r.order === 'late' || r.order === 'early') && (p.from || p.to) && !['late', 'early'].includes(p.order || '');
     return appHead('history', side) + lgSummary(l) + lgFilters(p, r)
-      + '<div class="sample lgnote"><span>' + icon('lock') + ' ' + Hx('SayOnlyAdministratorsSeeThisListEmailsAndPhoneN5le7', "Only administrators see this list. Emails and phone numbers stay sealed.") + (timed ? ' ' + Hx('SayWithDatesSetTheListFollowsTheTimeEachChainCa2c9c', "With dates set, the list follows the time each chain carries.") : '') + '</span><b id="lgtotal"></b></div>'
+      + '<div class="sample lgnote"><span>' + icon('lock') + ' ' + Hx('SayOnlyAdministratorsSeeThisListEmailsPhoneNumb8pg0', "Only administrators see this list. Emails, phone numbers and other private values are never shown in it.") + (timed ? ' ' + Hx('SayWithDatesSetTheListFollowsTheTimeEachChainCa2c9c', "With dates set, the list follows the time each chain carries.") : '') + '</span><b id="lgtotal"></b></div>'
       + '<div id="chains">' + (r.rows.length ? r.rows.map(x => chainRow(x)).join('') : lgEmpty(p, r)) + '</div>'
       + (r.more ? moreAt(lgQuery(p, { before: r.more }), 'chains') : '');
   }
@@ -3293,8 +3266,8 @@
     if (r && r.locked) return render();                     // signed out meanwhile: the list is no longer this reader's to see
     if (l) {
       for (const el of document.querySelectorAll('.lsum [data-n]')) { const text = n(l[el.dataset.n]); if (el.textContent !== text) { el.textContent = text; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } }
-      const last = document.querySelector('.lsum [data-last]'), hash = document.querySelector('.lsum [data-hash]');
-      if (last) last.innerHTML = lgLast(l); if (hash && l.last) hash.textContent = l.last.hash;
+      const last = document.querySelector('.lsum [data-last]');
+      if (last) last.innerHTML = lgLast(l);
     }
     const fresh = r && r.rows ? r.rows.filter(x => !lg.rows.has(x.id)) : [];
     if (!box || !box.isConnected || !fresh.length) return;
@@ -3632,7 +3605,7 @@
      and closes back onto it: the page underneath is not left. The composer has no address of its own. */
   const replyMark = () => { const mark = ((word('PublicReply') || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : '+#'; };
   // The lock makes a post private (Shervin, 8 December): shut, it writes ;@ and the writer's own handle on a line of its
-  // own, which seals the post and leaves it to its author (and to anyone else it names with ;@). It is shut whenever the
+  // own, which limits the post and leaves it to its author (and to anyone else it names with ;@). It is shut whenever the
   // post carries any limit (the writer named, or any other user or post that limits who reads it), as the preview of the
   // post finds them, and its hover says which. Opened, it takes away every line that is only limits.
   const privLine = () => ';@' + (ME ? ME.handle : '');
@@ -3645,8 +3618,8 @@
     if (privOn(text) && !by.some(x => x.mark.toLowerCase() === mine)) by.unshift({ mark: privLine(), type: '' });
     const on = by.length > 0, others = by.filter(x => x.mark.toLowerCase() !== mine);
     const list = xs => xs.length < 2 ? xs[0] : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
-    const why = !on ? lockSay(false) : !others.length ? Tx('SayLockedToYouItIsSealedSoOnlyYouCanReadItPress6mgw', "Locked to you ({}): it is sealed, so only you can read it. Press to unlock it.", privLine())
-      : Tx('SayLockedByItIsSealedSoOnlyYouAndWhoeverCanRead9xw2', "Locked by {}: it is sealed, so only you and whoever {} can read it. Press to unlock it.", (list(by.map(x => x.mark + (x.type ? ' (' + x.type + ')' : '')))), (by.length === 1 ? 'it names' : 'these name'));
+    const why = !on ? lockSay(false) : !others.length ? Tx('SayLockedToYouOnlyYouCanReadItPressToUnlockIt9b36', "Locked to you ({}): only you can read it. Press to unlock it.", privLine())
+      : Tx('SayLockedByOnlyYouAndWhoeverCanReadItPressToUnl8m62', "Locked by {}: only you and whoever {} can read it. Press to unlock it.", (list(by.map(x => x.mark + (x.type ? ' (' + x.type + ')' : '')))), (by.length === 1 ? 'it names' : 'these name'));
     b.setAttribute('aria-pressed', String(on)); b.title = why; b.setAttribute('aria-label', why);
     if (b.dataset.on !== String(on)) { b.dataset.on = String(on); b.innerHTML = icon(on ? 'lock' : 'unlock'); }
     return on;
@@ -3682,7 +3655,7 @@
         + '<input type="file" id="upfile" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden>' : '')
       + refBtns()      // @, #, the form builder and the AI apps: each opens its own short menu under itself (Shervin, 9 December)
       + '<button type="button" class="ins emob" data-emoji aria-expanded="false" aria-controls="emo" aria-label="' + Hx('SayEmoji', "Emoji") + '" title="' + Hx('SayEmoji', "Emoji") + '">' + icon('face-smile') + '</button>'
-      + privBtn('data-private', privOn(draft.text))      // private: a ;@ line for the writer, so the post is sealed and only they (and whoever else it names with ;@) read it
+      + privBtn('data-private', privOn(draft.text))      // private: a ;@ line for the writer, so the post is limited and only they (and whoever else it names with ;@) read it
       + '<button class="btn" id="pub">' + (draft.edit ? Hx('SaySave', "Save") : draft.reply ? esc(W('PublicReply')) : Hx('SayPublish', "Publish")) + '</button></div>'
       + '<div class="wdrop" id="wdrop" role="menu" hidden></div><div class="wsets" id="wsets" hidden></div>'
       // a new post is named when it is done: the hashtag and the posts that may say the same come up under this row at the first press of Publish
@@ -3743,7 +3716,7 @@
     if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotGoThroughYourTextIsStillHereTryAga6oqy', "That did not go through. Your text is still here: try again in a moment."); return; }
     const box = $('tag'), typed = box.value.trim() && box.value.trim() !== f.dataset.auto;
     if (!typed) { box.value = r.hashtag; draft.hashtag = r.hashtag; f.dataset.auto = r.hashtag; }
-    $('similar').innerHTML = r.sealed ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayThisPostHasALimitOnItSoItIsSealedOnlyItsAuth4sx5', "This post has a limit on it, so it is sealed: only its author and the people its limits name can read what it says, and its hashtag is made at random unless you give one. Who it names stays on the ledger.") + '</p>'
+    $('similar').innerHTML = r.limited ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayThisPostHasALimitOnItOnlyItsAuthorAndThePeop5161', "This post has a limit on it: only its author and the people its limits name can read what it says, and its hashtag is made at random unless you give one. Who it names stays on the ledger.") + '</p>'
       : r.similar.length
       ? '<h3>' + (r.similar.length === 1 ? Hx('SayOnePostMaySayTheSame', "One post may say the same") : Hx('SayPostsMaySayTheSame99kr', "{} posts may say the same", r.similar.length)) + '</h3><p class="hint">' + Hx('SayRestOnOneToLookAtItItOpensInANewTabSoYourPos85a9', "Rest on one to look at it{}. It opens in a new tab, so your post stays here.", (window.matchMedia('(hover: hover)').matches ? '' : ' ' + Hx('SayTheEye019h', "(the eye)"))) + '</p>'
         + r.similar.map(x => '<div class="gref simr"><div class="simb" tabindex="0" data-glance="#' + esc(x.hashtag) + '"><b>#' + esc(x.hashtag) + '</b><span>' + esc(x.title) + '</span><small>@' + esc(x.by) + '</small></div><button type="button" class="eye" data-eye aria-label="' + Hx('SayAbout1mrr', "About #{}", esc(x.hashtag)) + '">' + icon('eye') + '</button></div>').join('')
@@ -3752,7 +3725,7 @@
     msg.textContent = ''; btn.focus(); $('naming').scrollIntoView({ block: 'nearest' });
   }
   /* Drafts and scheduling (Shervin, 8 December). A new post can be kept for later or given a time to be published. Both
-     are kept on the ledger, sealed for their writer; the list opens under the writing bar. */
+     are kept on the ledger, read by their writer alone; the list opens under the writing bar. */
   // (Drafts were taken out of the New Post window on 9 December, at Shervin's word: a post is written and published.)
   async function composer(o = {}) {
     if (!ME) return go(loginFor());
@@ -3802,7 +3775,7 @@
     const r = await ask('/api/order/' + encodeURIComponent(handle)).catch(() => null);
     if (!r || r.error) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     if (r.too) return toast(Tx('SayMoreThan34FollowTooManyToSortByHand3wa3', "More than 34 follow @{}: too many to sort by hand", r.user.handle));
-    if (r.sealed) return toast(Tx('SaySomeOfTheseFollowsHoldPrivateValuesSoThisLis9i1m', "Some of these follows hold private values, so this list is not sorted by hand"));
+    if (r.hidden) return toast(Tx('SaySomeOfTheseFollowsHoldPrivateValuesSoThisLis9i1m', "Some of these follows hold private values, so this list is not sorted by hand"));
     let list = r.rows.slice();
     const d = document.createElement('dialog'); d.className = 'dlg wr sortdlg'; d.setAttribute('aria-label', 'Sort the followers of @' + r.user.handle);
     const draw = () => {
@@ -4379,7 +4352,7 @@
 
   /* ---------- AI apps: connecting one with your own key ----------
      Following an AI app (a user under @AIApps) opens this window. The member pastes an API key of their own; the server
-     tries it with the service and, if it is accepted, seals it on the member's Follow link. From then on a post of theirs
+     tries it with the service and, if it is accepted, keeps it on the member's Follow link, a private value. From then on a post of theirs
      that references the app is answered by it, in public, as a reply written by the exact model. The same window, opened
      from the app's profile, changes the model, replaces the key, or removes the connection (the follow stays). */
   async function aiOpen(handle, fresh) {
@@ -4391,7 +4364,7 @@
     // the other way to connect it, and every other agent, are on a page of their own
     const allAgents = '<p class="hint aiall">' + Hx('SayEveryAgentAndHowToBringMenchIntoEachOneWhere4b2v', "Every agent, and how to bring Mench into each one where it knows you: {}", '<a class="u" href="' + urlOf('agents') + '" data-close>' + esc(W('AllAIAgents')) + '</a>') + '</p>';
     const keyField = label => fl('aikey', label, '<input class="field" id="aikey" name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="400" placeholder="' + esc(ai.who) + ' ' + Hx('SayAPIKey67x3', "API key") + '">',
-      Tx('SayCreateOneAtItIsTriedWithOnceThenSealedOnTheL8frk', "Create one at {}. It is tried with {} once, then sealed on the ledger with your own key: nobody can read it back, you included.", esc(ai.where), esc(ai.who)));
+      Tx('SayCreateOneAtItIsTriedWithOnceThenKeptOnTheLed5xjv', "Create one at {}. It is tried with {} once, then kept on the ledger as a private value: it is never shown again, to you included.", esc(ai.where), esc(ai.who)));
     if (!ai.connectable) d.innerHTML = '<form novalidate>' + top + '<p class="say">' + (fresh ? Hx('SayYouNowFollow33up', "You now follow @{}.", esc(u.handle)) + ' ' : '') + (ai.makes ? Hx('SayItNeedsNoKeyOfItsOwnReferenceInAPostThatSays4tuc', "It needs no key of its own: reference @{} in a post that says what to show, and every AI app you have connected that makes {} makes one, each in a reply of its own.", esc(u.handle), ai.makes === 'video' ? Hx('SayVideo4m90', "video") : Hx('SayPictures89pj', "pictures")) : ai.every ? Hx('SayItNeedsNoKeyOfItsOwnReferenceInAPostAndEvery8y0n', "It needs no key of its own: reference @{} in a post and every version of every AI app you have connected answers it, each in a reply of its own.", esc(u.handle)) : ai.all ? Hx('SayItNeedsNoKeyOfItsOwnReferenceInAPostAndTheNe2q4z', "It needs no key of its own: reference @{} in a post and the newest version of every AI app you have connected answers it.", esc(u.handle)) : Hx('SayItCannotBeConnectedWithAKeyYetWhenItCanThisI2d93', "It cannot be connected with a key yet. When it can, this is where you will do it.")) + '</p>' + allAgents + '<div class="dlgbtns"><button type="button" class="btn" data-close>' + Hx('SayDone', "Done") + '</button></div></form>';
     else if (!ai.connected) d.innerHTML = '<form novalidate data-aiform="connect" data-app="' + esc(u.handle) + '">' + top
       + '<p class="say">' + (fresh ? Hx('SayYouNowFollow33up', "You now follow @{}.", esc(u.handle)) + ' ' : '') + Hx('SayConnectItWithYourOwnKeyAndItAnswersThePostsW9q03', "Connect it with your own {} key and it answers the posts where you reference {}: in public, as a reply written by the model that answered, at your key's cost.", esc(ai.who), '<b>@' + esc(u.handle) + '</b>') + '</p>'
@@ -4417,7 +4390,7 @@
     if (!d.open) d.showModal();
     const first = d.querySelector('form[data-aiform=connect] #aikey, [data-close], [data-go]'); if (first) first.focus();
   }
-  const aiDone = (d, handle, model, changed) => { d.innerHTML = '<form novalidate><h2>' + icon('check') + '<span>' + Hx('SayIsConnected20we', "@{} is connected", esc(handle)) + '</span></h2><p class="say" data-aidone>' + (changed || Hx('SayYourKeyWasAcceptedAndSealed4ar9', "Your key was accepted and sealed.")) + ' ' + Hx('SayReferencedAloneItAnswersWithItsNewestVersion4c3g', "Referenced alone, it answers with its newest version your key can use: {}.", '<b>' + esc(model) + '</b>') + '</p><p class="say">' + Hx('SayWriteAPostReferenceInItAndItsReplyAppearsUnd6cmo', "Write a post, reference {} in it, and its reply appears under your post.", '<b>@' + esc(handle) + '</b>') + '</p><div class="dlgbtns"><button type="button" class="btn" data-close>' + Hx('SayDone', "Done") + '</button></div></form>'; d.querySelector('[data-close]').focus(); firstTick(); };
+  const aiDone = (d, handle, model, changed) => { d.innerHTML = '<form novalidate><h2>' + icon('check') + '<span>' + Hx('SayIsConnected20we', "@{} is connected", esc(handle)) + '</span></h2><p class="say" data-aidone>' + (changed || Hx('SayYourKeyWasAcceptedAndKept60ds', "Your key was accepted and kept.")) + ' ' + Hx('SayReferencedAloneItAnswersWithItsNewestVersion4c3g', "Referenced alone, it answers with its newest version your key can use: {}.", '<b>' + esc(model) + '</b>') + '</p><p class="say">' + Hx('SayWriteAPostReferenceInItAndItsReplyAppearsUnd6cmo', "Write a post, reference {} in it, and its reply appears under your post.", '<b>@' + esc(handle) + '</b>') + '</p><div class="dlgbtns"><button type="button" class="btn" data-close>' + Hx('SayDone', "Done") + '</button></div></form>'; d.querySelector('[data-close]').focus(); firstTick(); };
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches('[data-aiform]')) return;
     e.preventDefault();
@@ -4787,7 +4760,7 @@
     },
     // PMS Importer (Shervin, 8 December): the PMSs the ledger lists under @PMSApps, as a shelf like the apps', the member's
     // own connections, and for each what it has brought in, a preview of what it holds, and the import of what is left
-    // ticked there. A connection's credentials are typed into a window, sent once and sealed by the server: nothing here
+    // ticked there. A connection's credentials are typed into a window and sent once, and the server keeps them as private values: nothing here
     // keeps them, and nothing the server answers holds one.
     /* All AI Agents (Shervin, 8 December): every AI agent the ledger lists under @AIApps, with what this member has with
        each. Do they follow it, does it answer with a key of theirs (@PartialAccess), is Mench connected inside it
@@ -4910,12 +4883,12 @@
       return appHead('PMSImporter') + about
         + here + '<h2 class="sec"><span>' + pic('PMSConnect', 'link') + esc(W('PMSConnect')) + '</span><b>' + n(r.pmss.length) + '</b></h2><div class="pmsdds">' + groups.map(dropdown).join('') + '</div>'
         + '<p class="hint pad">' + Hx('SayOpenAGroupChooseAnAppAndConnectItFromThenOnI9xxk', "Open a group, choose an app, and connect it: from then on it stays in sync by itself. Come back to the same group, or to another, for the next one: as many connections as you like.")
-          + (reads.length ? ' ' + Hx('SayReadFromToday8ndv', "Read from today: {}.", esc(reads.join(', '))) : '') + (waits ? ' ' + Hx('SayMoreKeepWhatYouEnterSealedUntilTheirImporter7uby', "{} more keep what you enter sealed until their importers are built.", n(waits)) : '')
+          + (reads.length ? ' ' + Hx('SayReadFromToday8ndv', "Read from today: {}.", esc(reads.join(', '))) : '') + (waits ? ' ' + Hx('SayMoreKeepWhatYouEnterUntilTheirImportersAreBu9g9p', "{} more keep what you enter until their importers are built.", n(waits)) : '')
           + (later === 1 ? ' ' + Hx('SayOneIsListedAndCannotBeConnectedYet0qui', "One is listed and cannot be connected yet.") : later ? ' ' + Hx('SayAreListedAndCannotBeConnectedYet6dfa', "{} are listed and cannot be connected yet.", n(later)) : '') + '</p>'
         + '<h2 class="sec"><span>' + pic('PMSConnections', 'link') + esc(W('PMSConnections')) + '</span><b>' + n(r.connections.length) + '</b></h2>'
         + (r.connections.length ? '<div class="pmscs">' + pmsHead() + r.connections.map(conn).join('') + '</div>' : empty(Tx('SayNoConnectionsYet', "No connections yet"), Tx('SayOpenAGroupAboveChooseAnAppAndConnectItYouCan3w9m', "Open a group above, choose an app and connect it. You can connect as many as you like.")))
         + shared
-        + '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsSealedOnTheLedgerUnderTheConne4sb0', "What you enter is sealed on the ledger under the connection's own key, after it is tried with the app where Mench can ask it. A key, a secret, a token or a password is never shown again, here or anywhere. A connection reads and changes only what you gave it, and removing it keeps what it brought in.") + '</p>';
+        + '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsKeptOnTheLedgerAsPrivateValues9mry', "What you enter is kept on the ledger as private values, after it is tried with the app where Mench can ask it. A key, a secret, a token or a password is never shown again, here or anywhere. A connection reads and changes only what you gave it, and removing it keeps what it brought in.") + '</p>';
     },
     // restored (8 December): these views were lost by mistake in 8557d94
     // The apps that read what the ledger already holds (built 7 December): one table each, read live, with the app's own
@@ -4930,7 +4903,7 @@
     async userorphans(arg) { return reportPage('SourceOrphaned', arg); },
     async iconsearch(arg) { return reportPage('IconSearch', arg); },
     // Messages: direct and group chats. A chat is the posts limited with ;@ to the same members; a message is one of them,
-    // sealed, read by its members alone. /messages lists the chats; /messages/Ana+Bo is the chat with @Ana and @Bo.
+    // read by its members alone. /messages lists the chats; /messages/Ana+Bo is the chat with @Ana and @Bo.
     async messages(arg) {
       document.title = W('Messages') + ' | ' + SITE.name;
       if (!ME) return signInFirst();
@@ -4941,7 +4914,7 @@
       const [list, box, main] = await Promise.all([get('/api/messages'), get('/api/inbox?source=' + encodeURIComponent(src) + '&state=' + (chatState.done ? 'done' : '')).catch(() => null), key ? (/^ai:/i.test(key) ? aiThreadPage(key.slice(3)) : /^in:/i.test(key) ? inThreadPage(key.slice(3)) : chatPage(key)) : Promise.resolve('')]);
       return appHead('Messages', (box && (box.sources || []).some(x => x.lines === 'twilio') ? '<button type="button" class="btn small line" data-innewtext>' + pic('PMSNewThread', 'comment') + '<span>' + esc(W('PMSNewThread')) + '</span></button>' : '') + '<button type="button" class="btn small" data-chatnew>New message</button>')
         + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"' + sideStyle('messages') + '>' + sideGrip('messages') + '<nav class="mside" aria-label="' + Hx('SayYourConversations', "Your conversations") + '">' + fold2Btn('messages') + chatList(list, at, box) + '</nav><section class="mmain">'
-        + (main || '<div class="mnone">' + icon('comment') + '<b>' + Hx('SayYourConversations', "Your conversations") + '</b><span class="dim">' + icon('lock') + ' ' + Hx('SayAMessageIsAPostLimitedWithToThePeopleInItsCh1ql8', "A message is a post limited with {} to the people in its chat, and sealed: only they can read it. A conversation with an AI holds everything you asked it and everything it answered you.", '<code>;@</code>') + '</span></div>') + '</section></div>';
+        + (main || '<div class="mnone">' + icon('comment') + '<b>' + Hx('SayYourConversations', "Your conversations") + '</b><span class="dim">' + icon('lock') + ' ' + Hx('SayAMessageIsAPostLimitedWithToThePeopleInItsCh401f', "A message is a post limited with {} to the people in its chat: only they can read it. A conversation with an AI holds everything you asked it and everything it answered you.", '<code>;@</code>') + '</span></div>') + '</section></div>';
     },
     async ledger(id) { return /^\d{1,18}$/.test(id || '') ? chainPage(id) : ledgerPage(); },
 
@@ -5637,7 +5610,7 @@
     if (mk) { am.maker = mk.dataset.ammaker; return amDraw(); }
     if (key) {
       const on = am.data && am.data.sources.aa.connected;
-      return dialog(W('ArtificialAnalysis'), pic('ArtificialAnalysis', 'key'), '<p class="hint">' + Hx('SayTheIntelligenceIndexCostPerTaskLatencyAndSpe6vit', "The Intelligence Index, cost per task, latency and speed come from Artificial Analysis's free API. Make a key in their Insights Platform and paste it here. It is kept sealed on the ledger, never shown again, and used once a day by the loop that adds new models.") + '</p>'
+      return dialog(W('ArtificialAnalysis'), pic('ArtificialAnalysis', 'key'), '<p class="hint">' + Hx('SayTheIntelligenceIndexCostPerTaskLatencyAndSpe7wl4', "The Intelligence Index, cost per task, latency and speed come from Artificial Analysis's free API. Make a key in their Insights Platform and paste it here. It is kept on the ledger as a private value, never shown again, and used once a day by the loop that adds new models.") + '</p>'
         + fl('amk', Tx('SayAPIKey67x3', "API key"), '<input class="field" id="amk" name="key" type="password" autocomplete="off" spellcheck="false" required>')
         + (on ? '<p><button type="button" class="u bad" data-amkeyrm>' + Hx('SayRemoveTheConnectedKey', "Remove the connected key") + '</button></p>' : '') + dlgEnd(Tx('SayConnect', "Connect")), { amkeyform: '1' });
     }
@@ -5719,7 +5692,7 @@
     // a run the clock started is not news: the line says so only while something is brought in for the first time
     if (run && run.state === 'running' && run.how !== 'sync') return '<span class="pmsdot"></span> ' + (run.what !== 'import' ? Hx('SayReadingOfKinds9ka4', "Reading: {} of {} kinds", of[0], of[1]) : Hx('SayBringingInOfKinds60cg', "Bringing in: {} of {} kinds", of[0], of[1]));
     if (!shared && c.signin && c.company) return '<button type="button" class="u bad" data-pmssignin="' + esc(c.handle) + '">' + Hx('SaySignInAtToFinish6jsn', "Sign in at {} to finish", (esc(c.pms ? c.pms.name : ''))) + '</button>';
-    if (!shared && !c.reads) return icon('lock') + ' ' + Hx('SaySealedNotReadFromYet66a0', "Sealed. Not read from yet");
+    if (!shared && !c.reads) return icon('lock') + ' ' + Hx('SayKeptNotReadFromYet0v2b', "Kept. Not read from yet");
     if (!shared && !c.company) return '<button type="button" class="u bad" data-pmscompany="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button>';
     if (run && run.state === 'failed') return bad(esc(run.error || Tx('SayItCouldNotBeReadJustNowItIsTriedAgainByItsel80he', "It could not be read just now. It is tried again by itself")));
     const t = c.totals, reads = shared ? null : (c.elements || []).filter(e => e.perm !== 'none');
@@ -5764,7 +5737,7 @@
       // made before a company was asked for: it is chosen here, and nothing is previewed or brought in before it is
       + (c.company ? '' : '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + Hx('SayThisConnectionHasNoCompanyYetAConnectionIsPl6r6w', "This connection has no company yet. A connection is placed under its site, its company and you before it brings anything in, so the company comes first.") + ' <button type="button" class="btn small" data-pmscompany="' + h + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button></span></p>')
       // a PMS Mench cannot read from yet: its credentials are kept, and that is all there is to show
-      + (!c.reads ? '<p class="pmsrun">' + icon('lock') + ' <span>' + Hx('SayItsCredentialsAreSealedOnTheLedgerTheyWereNo6ypb', "Its credentials are sealed on the ledger. They were not tried with {}: Mench cannot read from it yet, so nothing is previewed or imported until its importer is built.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS")))) + '</span></p>'
+      + (!c.reads ? '<p class="pmsrun">' + icon('lock') + ' <span>' + Hx('SayItsCredentialsAreKeptOnTheLedgerAsPrivateVal19tr', "Its credentials are kept on the ledger as private values. They were not tried with {}: Mench cannot read from it yet, so nothing is previewed or imported until its importer is built.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS")))) + '</span></p>'
         : pmsElements(c)
         + (c.changes && (c.changes.waiting || c.changes.refused) ? '<p class="pmsev"><span>' + pic('PMSChanges', 'right-left') + ' ' + Hx('SayChangedHereWaitingToBeSentNotTaken0565', "Changed here: {} waiting to be sent, {} not taken.", String(c.changes.waiting), String(c.changes.refused)) + '</span></p>' : '')
         + (c.lines ? pmsLines(c) : '')
@@ -5989,7 +5962,7 @@
   const pmsTicked = (handle, r) => { const off = pmsOff.get(String(handle).toLowerCase()) || new Set(); return r.kinds.filter(k => k.can && k.state === 'read' && !off.has(k.handle)); };
   const pmsSum = (handle, r) => { const ks = pmsTicked(handle, r), sum = key => ks.reduce((t, k) => t + ((k.est || {})[key] || 0), 0);
     const held = ((r && r.holders) || []).map((h, i) => ks.reduce((t, k) => t + (((k.est || {}).held || [])[i] || 0), 0));
-    return ks.some(k => !k.required) ? Hx('SayWhatIsTickedComesToAboutUsersPostsAndLinksOn6vil', "What is ticked comes to about {} users, {} posts and {} links on the ledger, written as @{} and sealed.", '<b>' + (n(sum('users'))) + '</b>', '<b>' + (n(sum('posts'))) + '</b>', '<b>' + (n(sum('links'))) + '</b>', esc(handle))
+    return ks.some(k => !k.required) ? Hx('SayWhatIsTickedComesToAboutUsersPostsAndLinksOn3byb', "What is ticked comes to about {} users, {} posts and {} links on the ledger, written as @{} and kept to its readers.", '<b>' + (n(sum('users'))) + '</b>', '<b>' + (n(sum('posts'))) + '</b>', '<b>' + (n(sum('links'))) + '</b>', esc(handle))
       + (pmsHeld(held, r) ? ' ' + Hx('SayOfThoseLinksPlaceWhatItBringsInUnderTheConne78em', "Of those links, {} place what it brings in under the connection.", '<b>' + (esc(pmsHeld(held, r))) + '</b>') : '') : Tx('SayNothingIsTicked0ba2', "Nothing is ticked."); };
   function pmsHtml(handle, r) {
     if (r.run.what === 'import') return pmsImportHtml(handle, r);
@@ -6011,7 +5984,7 @@
       + '<span class="pmsk">' + coverIcon(k.cover, 'cube') + '<a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + esc(k.name) + '</a></span><span class="pmsn">' + (k.state === 'waiting' ? '' : n(k.read) + (live && k.state === 'reading' && k.total ? ' / ' + n(k.total) : '')) + '</span>'
       + '<span class="pmsw dim">' + esc(k.note || said(k) || (k.state === 'done' ? Tx('SayNothingThere', "Nothing there") : '')) + (k.opens && !live && (k.made || k.same || k.changed || k.matched) ? ' · <button type="button" class="u" data-pmsbrowse="' + esc(handle) + '" data-kind="' + esc(k.handle) + '">' + Hx('SayReadThem', "Read them") + '</button>' : '') + '</span></div>' + pmsLeft(k);
     return pmsRunLine(r.run, handle) + '<div class="pmsks">' + r.kinds.map(row).join('') + '</div>'
-      + (live ? '' : '<p class="hint">' + Hx('SayNewAlreadyOnTheLedgerChangedUnchangedWritten1e7e', "{} new, {} already on the ledger, {} changed, {} unchanged{}. Written as {}, sealed.{} From here on it stays in step by itself.", '<b>' + (n(sum('made'))) + '</b>', '<b>' + (n(sum('matched'))) + '</b>', '<b>' + (n(sum('changed'))) + '</b>', '<b>' + (n(sum('same'))) + '</b>', (sum('failed') ? Hx('SayFailed08db', ", {} failed", '<b>' + (n(sum('failed'))) + '</b>') : ''), '<a href="/@' + esc(handle) + '">@' + esc(handle) + '</a>', (t ? ' ' + Hx('SayThisConnectionNowHolds7px0', "This connection now holds {}.", pmsHolds(t)) : '')) + '</p>');
+      + (live ? '' : '<p class="hint">' + Hx('SayNewAlreadyOnTheLedgerChangedUnchangedWritten0e03', "{} new, {} already on the ledger, {} changed, {} unchanged{}. Written as {}, kept to its readers.{} From here on it stays in step by itself.", '<b>' + (n(sum('made'))) + '</b>', '<b>' + (n(sum('matched'))) + '</b>', '<b>' + (n(sum('changed'))) + '</b>', '<b>' + (n(sum('same'))) + '</b>', (sum('failed') ? Hx('SayFailed08db', ", {} failed", '<b>' + (n(sum('failed'))) + '</b>') : ''), '<a href="/@' + esc(handle) + '">@' + esc(handle) + '</a>', (t ? ' ' + Hx('SayThisConnectionNowHolds7px0', "This connection now holds {}.", pmsHolds(t)) : '')) + '</p>');
   }
   function pmsDraw(handle, r) {
     if (!r || !r.run) return;
@@ -6069,8 +6042,8 @@
       + (o.post && o.text ? '<div class="pmswords">' + esc(o.text) + '</div>' : '') + '<dl>'
       + o.values.map(v => '<dt>' + coverIcon(v.cover, '') + esc(v.name) + '</dt><dd>' + esc(v.value) + '</dd>').join('') + '</dl>' + chips(o.chosen) + chips(o.tied, true)
       + (r.sets && !o.post ? '<p class="pmsset"><button type="button" class="btn small" data-pmsset="' + esc(handle) + '" data-listing="' + esc(o.handle) + '" data-title="' + esc(o.title || '@' + o.handle) + '" data-kind="' + esc(kind) + '">' + pic('PMSChangePrices', 'chart-bar') + esc(W('PMSChangePrices')) + '</button></p>' : '')
-      + (o.post ? '<p class="hint">' + Hx('SayOnTheLedgerAsThePostItsWordsAreSealedThereAn3ei9', "On the ledger as the post {}: its words are sealed there, and open here for you.", '<a href="/' + esc(o.post) + '">#' + esc(o.post) + '</a>' + (o.under && o.under.length ? Hx('SayWhichNames0671', ", which names {}", (o.under.map(pmsAt).join(', '))) : '')) + '</p></details>'
-        : '<p class="hint">' + Hx('SayOnTheLedgerAsWhatItIsCalledAndEveryValueAbov5pa6', "On the ledger as {}: what it is called and every value above are sealed there, and open here for you.", '<a href="/@' + esc(o.handle) + '">@' + esc(o.handle) + '</a>' + (o.under && o.under.length ? Hx('SayUnder5zep', ", under {}", (o.under.map(pmsAt).join(' and '))) : '')) + '</p></details>');
+      + (o.post ? '<p class="hint">' + Hx('SayOnTheLedgerAsThePostItsWordsAreReadThereByIt7r55', "On the ledger as the post {}: its words are read there by its readers alone, you among them.", '<a href="/' + esc(o.post) + '">#' + esc(o.post) + '</a>' + (o.under && o.under.length ? Hx('SayWhichNames0671', ", which names {}", (o.under.map(pmsAt).join(', '))) : '')) + '</p></details>'
+        : '<p class="hint">' + Hx('SayOnTheLedgerAsWhatItIsCalledAndEveryValueAbov4wav', "On the ledger as {}: what it is called and every value above are private values there, shown here for you.", '<a href="/@' + esc(o.handle) + '">@' + esc(o.handle) + '</a>' + (o.under && o.under.length ? Hx('SayUnder5zep', ", under {}", (o.under.map(pmsAt).join(' and '))) : '')) + '</p></details>');
     const more = r.more ? '<button type="button" class="btn line small" data-pmsmore="' + esc(handle) + '" data-kind="' + esc(kind) + '" data-skip="' + ((skip || 0) + r.rows.length) + '">' + esc(W('SeeMore')) + '</button>' : '';
     if (into) { into.insertAdjacentHTML('beforebegin', r.rows.map(one).join('')); if (r.more) into.dataset.skip = (skip || 0) + r.rows.length; else into.remove(); return; }
     dialog(r.kind.name, coverIcon(r.kind.cover, 'cube'), '<p class="hint">' + icon('lock') + ' ' + Hx('SayBroughtInByNewestFirstReadByWhoeverMadeTheCo6292', "Brought in by @{}, newest first. Read by whoever made the connection and by the members of the company it imports for.", esc(handle)) + '</p><div class="pmsobjs">' + (r.rows.length ? r.rows.map(one).join('') + more : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayThisConnectionHasBroughtInNoneOfThese30c9', "This connection has brought in none of these."))) + '</div>' + dlgEnd(''));
@@ -6378,8 +6351,8 @@
       + (p.back ? '<fieldset class="pmsback"><legend>' + Hx('SayHowFarBackShouldIGo8g2b', "How far back should I go?") + '</legend>' + p.back.map(d => '<label><input type="radio" name="back" value="' + d + '" required><span>' + (d === 1 ? Hx('Say1Day0k2j', "1 day") : d === 7 ? Hx('Say1Week8i14', "1 week") : d === 30 ? Hx('Say1Month20j8', "1 month") : Hx('SayDays8xns', "{} days", esc(d))) + '</span></label>').join('') + '<small>' + (p.lines ? Hx('SayTextsAndCallsSinceThenAreBroughtInWhenItIsCo5pif', "Texts and calls since then are brought in when it is connected. What comes after follows by itself.") : Hx('SayMailSinceThenIsBroughtInOnceYouHaveSignedInN0ga1', "Mail since then is brought in once you have signed in. New mail then follows by itself.")) + '</small></fieldset>' : '')
       + (p.reads && p.kinds && p.kinds.length ? '<fieldset class="pmsel pmself"><legend>' + Hx('SayWhatShouldItSync552j', "What should it sync?") + '</legend><small class="dim">' + Hx('SayChooseForEachWhatMenchMayDoWithItYouCanChang07rq', "Choose for each what Mench may do with it. You can change this at any time. Once connected, it is brought in and kept in step by itself.") + '</small>'
         + p.kinds.map(k => '<label class="pmselr"><span class="pmseli">' + coverIcon(k.cover, 'cube') + '</span><span class="pmseln"><b>' + esc(k.name) + '</b><small>' + esc(k.about || '') + '</small></span>' + pmsPermPick(k, 'read', 'name="perm" data-kind="' + esc(k.handle) + '"') + '</label>').join('') + '</fieldset>' : '')
-      + (p.signs ? '<p class="hint">' + icon('lock') + ' ' + Hx('SaySealedAsSoonAsItIsSentYouAreThenTakenToToSig1btf', "Sealed as soon as it is sent. You are then taken to {} to sign in as the mailbox: no password of it is ever seen here, and it is read only, never sent from or changed.", esc(p.name)) + '</p>' : p.reads ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayTriedWithFirstThenSealedWhatYouGaveItToReadI4p3m', "Tried with {} first, then sealed. What you gave it to read is then brought in, and kept in step from there on.", esc(p.name)) + '</p>'
-        : '<p class="hint">' + icon('lock') + ' ' + Hx('SaySealedAsSoonAsItIsSentAndKeptForWhenMenchCan74rh', "Sealed as soon as it is sent, and kept for when Mench can read from {}: its importer is not built yet. It is not tried with {}, so a mistake in it will not show until then.", esc(p.name), esc(p.name)) + '</p>')
+      + (p.signs ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayKeptAsAPrivateValueAsSoonAsItIsSentYouAreThe2zxc', "Kept as a private value as soon as it is sent. You are then taken to {} to sign in as the mailbox: no password of it is ever seen here, and it is read only, never sent from or changed.", esc(p.name)) + '</p>' : p.reads ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayTriedWithFirstThenKeptAsAPrivateValueWhatYou3we5', "Tried with {} first, then kept as a private value. What you gave it to read is then brought in, and kept in step from there on.", esc(p.name)) + '</p>'
+        : '<p class="hint">' + icon('lock') + ' ' + Hx('SayKeptAsAPrivateValueAsSoonAsItIsSentForWhenMe70iz', "Kept as a private value as soon as it is sent, for when Mench can read from {}: its importer is not built yet. It is not tried with {}, so a mistake in it will not show until then.", esc(p.name), esc(p.name)) + '</p>')
       + dlgEnd(W('PMSConnect')), { pmsform: p.handle });
   }
   document.addEventListener('submit', async e => {
@@ -6391,7 +6364,7 @@
     if (!f.company.value) return sayIn(f, Tx('SaySearchForTheCompanyThisConnectionImportsForA43z5', "Search for the company this connection imports for, and choose it"));
     if (Object.values(values).some(v => !v)) return sayIn(f, Tx('SayFillInEveryField', "Fill in every field"));
     const pms = pmsSeen && pmsSeen.pmss.find(x => x.handle === f.dataset.pmsform), called = pms ? pms.name : f.dataset.pmsform;
-    sayIn(f, ''); go.disabled = true; const was = go.textContent; go.textContent = pms && !pms.reads ? Tx('SaySealing0vcy', "Sealing…") : Tx('SayCheckingWith3wj2', "Checking with {}…", called);
+    sayIn(f, ''); go.disabled = true; const was = go.textContent; go.textContent = pms && !pms.reads ? Tx('SayKeepingIt1rjp', "Keeping it…") : Tx('SayCheckingWith3wj2', "Checking with {}…", called);
     try {
       const back = f.querySelector('input[name=back]:checked');
       if (f.querySelector('input[name=back]') && !back) { go.disabled = false; go.textContent = was; return sayIn(f, Tx('SaySayHowFarBackToGo', "Say how far back to go")); }
@@ -6401,7 +6374,7 @@
       if (!r.ok) { sayIn(f, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); go.disabled = false; go.textContent = was; return; }
       if (r.signin) { go.textContent = Tx('SayTakingYouToSignIn7rel', "Taking you to sign in…"); location.href = r.signin; return; }      // on to the app's maker, to sign in there: it sends the member back to Connectors
       if (r.connection && r.reads !== false) pmsWide.add(String(r.connection).toLowerCase());      // its details stand open, so what is being brought in shows as it goes
-      $('dlg').close(); toast(r.reads === false ? Tx('SayIsKeptSealedCannotBeReadFromYet5oj7', "@{} is kept, sealed. {} cannot be read from yet", r.connection, called) : Tx('SayIsConnected20we', "@{} is connected", r.connection) + (r.account ? ' ' + Tx('SayTo8yns', "to {}", r.account) : '')); render();
+      $('dlg').close(); toast(r.reads === false ? Tx('SayIsKeptCannotBeReadFromYet178j', "@{} is kept. {} cannot be read from yet", r.connection, called) : Tx('SayIsConnected20we', "@{} is connected", r.connection) + (r.account ? ' ' + Tx('SayTo8yns', "to {}", r.account) : '')); render();
     } catch (err) { sayIn(f, Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); go.disabled = false; go.textContent = was; }
   });
   document.addEventListener('click', async e => {

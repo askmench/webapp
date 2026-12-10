@@ -1,10 +1,10 @@
 // AI apps: a member's own connection to an AI, and the answers it gives on the ledger.
 //
 // The AI apps are the users the ledger lists under @AIApps. A member follows one like any user. A member who also gives
-// it an API key of their own has a connected follow: the Follow link carries the key as its value, sealed with that
+// it an API key of their own has a connected follow: the Follow link carries the key as its value, a private value of that
 // member's key, so the ledger holds it and nobody reads it. With no value the link is a plain follow again.
 //
-//   Follow   user_in = the AI app, user_out = the member, value = sealed { k: the key, m: the model chosen }
+//   Follow   user_in = the AI app, user_out = the member, value = { k: the key, m: the model chosen }, a private value
 //
 // When a member publishes a post that references an AI app they are connected to (or one exact model of it, by the user
 // that stands for that model), the server asks that AI with the member's key. The AI is shown the post as it reads, the
@@ -355,7 +355,7 @@ function planOf(raw) {
 }
 const clock = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
 
-module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, context, settings, keepFile, openBody = async row => row.body, acts = null, log = () => {} }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, settings, keepFile, openBody = async row => row.body, acts = null, log = () => {} }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   const last = new Map();                                    // member:app → how the latest answer went, for the member's own eyes (kept in memory only)
@@ -403,13 +403,15 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     const v = can ? vs.find(x => has(can, x.model)) : vs[0];
     return v ? v.model : h.model;
   }
+  // a Follow link that keeps a key: its value is {"k": the key, "m": the model}
+  const keyed = v => { try { const j = JSON.parse(v); return !!(j && j.k); } catch (e) { return false; } };
   const follows = (run, me, appId) => run(`SELECT id, value FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [FOLLOW, appId, me.id]);
-  // The member's key and model for an app, opened. Null when they are not connected (or the value does not open here).
+  // The member's key and model for an app. Null when they are not connected.
   async function held(run, me, appId) {
-    const rows = (await follows(run, me, appId)).filter(r => seal.isSealed(r.value));
+    const rows = (await follows(run, me, appId)).filter(r => keyed(r.value));
     if (!rows.length) return null;
-    try { const mk = await seal.memberKey(run, await keys(), me.id); const j = JSON.parse(seal.open(mk, appId, me.id, rows[rows.length - 1].value)); return j && j.k ? { key: String(j.k), model: String(j.m || '') } : null; }
-    catch (e) { return null; }
+    const j = JSON.parse(rows[rows.length - 1].value);
+    return { key: String(j.k), model: String(j.m || '') };
   }
   // What a member sees of an app: do they follow it, is it connected, with which model, and how the last answer went. Never the key.
   async function state(me, app) {
@@ -440,9 +442,9 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, FOLLOW, appId, me.id, value]);
     return chains + 1;
   });
-  const sealed = async (me, appId, key, model) => { const k = await keys(), mk = await seal.memberKey(q, k, me.id, true); return seal.seal(mk, appId, me.id, JSON.stringify({ k: key, m: model })); };
+  const kept = (key, model) => JSON.stringify({ k: key, m: model });
 
-  // Connect: try the key with the service, and only when it is accepted keep it, sealed, on the member's Follow link.
+  // Connect: try the key with the service, and only when it is accepted keep it, a private value, on the member's Follow link.
   async function connect(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const app = await appFor(body.app);
@@ -456,7 +458,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     offers.set(me.id + ':' + app.id, { at: Date.now(), key, models: got.models });
     const top = (await versions(app)).find(v => has(got.models, v.model));                 // what the app alone answers with: its latest version this key can use
     const model = got.models.includes(String(body.model || '')) ? String(body.model) : top ? top.model : got.first;
-    await relink(site, me, app.id, await sealed(me, app.id, key, model));
+    await relink(site, me, app.id, kept(key, model));
     last.delete(me.id + ':' + app.id);
     log('[ai] member ' + me.id + ' connected @' + app.handle + ' (' + model + ')');
     return { ok: true, app: app.handle, connected: true, model, models: got.models.slice(0, 60) };
@@ -480,14 +482,14 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     if (got.error) throw new Say(got.error);
     const model = String(body.model || '');
     if (!got.models.includes(model)) throw new Say(Sx('SayDoesNotOfferThatModelToYourKey4r9y', "{} does not offer that model to your key", app.service.who));
-    if (model !== h.model) await relink(site, me, app.id, await sealed(me, app.id, h.key, model));
+    if (model !== h.model) await relink(site, me, app.id, kept(h.key, model));
     return { ok: true, app: app.handle, connected: true, model };
   }
   // Remove the connection: the key leaves the ledger's live links and the follow stays, plain.
   async function disconnect(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const app = await appFor(body.app);
-    if (!(await follows(q, me, app.id)).some(r => seal.isSealed(r.value))) return { ok: true, app: app.handle, connected: false };
+    if (!(await follows(q, me, app.id)).some(r => keyed(r.value))) return { ok: true, app: app.handle, connected: false };
     await relink(site, me, app.id, null);
     last.delete(me.id + ':' + app.id);
     log('[ai] member ' + me.id + ' removed the connection to @' + app.handle);
@@ -821,7 +823,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     if (!refs.length) return [];
     const [p] = await q(`SELECT p.id, p.hashtag, p.body, p.creator FROM mench.posts p WHERE p.id = $1`, [post.id]);
     if (!p || N(p.creator) !== me.id) return [];
-    p.body = await openBody(p, me);                                                  // a sealed post (a message, a limited post) is opened for its own author
+    p.body = await openBody(p, me);                                                  // a limited post (a message, say) is read only by those it is for
     if (p.body === null) return [];
     // which models: an app referenced by its own user answers with the model the member chose; a model referenced by the
     // user that stands for it answers as that model; @AllAIAgents asks every app the member has connected
@@ -863,7 +865,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     const m = await marks();
     const limits = await q(`SELECT l.type, l.value, u.handle, b.hashtag FROM mench.links l LEFT JOIN mench.users u ON u.id = l.user_in LEFT JOIN mench.posts b ON b.id = l.post_out
       WHERE l.post_in = $1 AND l.type = ANY($2) ORDER BY l.id`, [p.id, LIMITS]);
-    const keep = limits.map(l => { const mark = m.mark(N(l.type)), name = l.handle || l.hashtag; return mark && name && mark.endsWith(l.handle ? '@' : '#') ? mark + name + (l.value && !seal.isSealed(l.value) ? ' ' + String(l.value).replace(/\s+/g, ' ').slice(0, 400) : '') : null; });
+    const keep = limits.map(l => { const mark = m.mark(N(l.type)), name = l.handle || l.hashtag; return mark && name && mark.endsWith(l.handle ? '@' : '#') ? mark + name + (l.value ? ' ' + String(l.value).replace(/\s+/g, ' ').slice(0, 400) : '') : null; });
     if (keep.includes(null) || (keep.length && !m.mark(GRANT))) {     // a limit this code cannot write again is not dropped: nothing is answered rather than more than the post allows
       for (const r of [...ready, ...makers]) last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayThisPostCarriesALimitAnAnswerCouldNotKeepSoN85ri', "This post carries a limit an answer could not keep, so nothing was asked") });
       return [];
@@ -1059,7 +1061,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       level = next;
     }
     if (!rows.size) return { text: '', files: [], ids: [], posts: 0, levels: 0 };
-    // the words of every post that may be shown, opened where sealed, with the names put back
+    // the words of every post that may be shown, read as each reader may read it, with the names put back
     const bodies = new Map();
     for (const [id, r] of rows) if (r.open || (limited && r.mine)) { const b = await openBody({ id: r.id, body: r.body, creator: r.creator }, me); if (b !== null && b !== undefined) bodies.set(id, String(b)); }
     const names = await pub.lookup(q, [...bodies.values()], []);
@@ -1214,7 +1216,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     if (got.used && got.used.searches) { const p = await searchPrice(f); spentOn.push({ kind: 'search', use: { searches: got.used.searches }, price: p }); }
     let took = [];
     try { took = tally(f, { used: got.used, price: textPrice }, spentOn); } catch (e) { log('[ai] what an answer to #' + p.hashtag + ' took could not be worked out: ' + e.message); }
-    // what it proposed through a connection: a line of the lead for each, which references @PMSActions; kept, sealed, once the lead is written
+    // what it proposed through a connection: a line of the lead for each, which references @PMSActions; kept, a private value, once the lead is written
     const proposes = through && through.proposed() ? await through.lines().catch(() => []) : [];
     const done = await writeOne(plan.title || plan.summary.split('\n')[0], leadText, tail, [picsOf(-1), ...proposes, ...took].filter(Boolean).join('\n'));
     if (proposes.length) await through.keep(by, done);

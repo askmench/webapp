@@ -7,12 +7,12 @@
 //                takes on its profiles (profiles.js)
 //   a profile    the fields a kind is asked: a user under @DynamicProfiles that lists them in order
 //   a field      a user under @FormSettings with a data type. Its value on one object is the value of the link that
-//                places the object under the field, sealed. A field is one user whatever kind uses it: a listing's
+//                places the object under the field, a private value. A field is one user whatever kind uses it: a listing's
 //                city and a guest's city are the same @PMSCity
 //   a choice     a field whose answers are users (a status, a channel, a tag, an amenity): the object is placed under
 //                the option. Options a PMS brings that the ledger does not hold yet are written as they are met
 //   an object    a user with a random handle and its kind's name, cover and description: what it is called, who it is
-//                and every detail are sealed values, so the ledger says that a guest exists and nothing about them
+//                and every detail are private values, so a list of the ledger says that a guest exists and nothing about them
 'use strict';
 
 const TYPE = { text: 4255, url: 4256, decimal: 4319, time: 4318, date: 43939, phone: 42181, email: 32097, one: 33331, many: 33332 };
@@ -46,9 +46,9 @@ const FIELDS = [
   ['FullName', 'PMSFullName', 'Full Name', '🪪', 'text', 'A person\'s full name, as the PMS holds it.'],
   ['FirstName', 'PMSFirstName', 'First Name', '🪪', 'text', 'A person\'s first name.'],
   ['LastName', 'PMSLastName', 'Last Name', '🪪', 'text', 'A person\'s last name.'],
-  ['Email', 'PMSEmail', 'Email', '📧', 'email', 'A person\'s main email address in a PMS. Sealed, with a blind index so the same person is found again.'],
+  ['Email', 'PMSEmail', 'Email', '📧', 'email', 'A person\'s main email address in a PMS. A private value, with a fingerprint so the same person is found again.'],
   ['OtherEmails', 'PMSOtherEmails', 'Other Emails', '📨', 'text', 'The other email addresses a PMS holds for a person.'],
-  ['Phone', 'PMSPhone', 'Phone', '📞', 'phone', 'A person\'s main phone number in a PMS. Sealed, with a blind index so the same person is found again.'],
+  ['Phone', 'PMSPhone', 'Phone', '📞', 'phone', 'A person\'s main phone number in a PMS. A private value, with a fingerprint so the same person is found again.'],
   ['OtherPhones', 'PMSOtherPhones', 'Other Phones', '☎️', 'text', 'The other phone numbers a PMS holds for a person.'],
   ['Company', 'PMSCompany', 'Company', '🏢', 'text', 'The company a person works for or stands for.'],
   ['JobTitle', 'PMSJobTitle', 'Job Title', '💼', 'text', 'A person\'s role or title at their company.'],
@@ -319,27 +319,27 @@ const KINDS = {
   Amenities: { as: 'option', choice: 'Amenities' },
   Channels: { as: 'option', choice: 'Channels' },
   HomeOwners: { as: 'object', one: 'Home Owner', people: true, group: 'people', profiles: ['PMSPersonProfile', 'PMSOwnerProfile'], title: ['FullName', 'BusinessName', 'Email'], sub: ['Email', 'Phone'],
-    about: 'An owner of a property a PMS manages. Who they are is sealed: it opens for the connection that brought them in.' },
+    about: 'An owner of a property a PMS manages. Who they are is shown to the members of the connection that brought them in, and to nobody else.' },
   TeamUsers: { as: 'object', one: 'Team User', people: true, group: 'people', profiles: ['PMSPersonProfile'], title: ['FullName', 'Email'], sub: ['JobTitle', 'Email'],
-    about: 'A person who works in a PMS account. Who they are is sealed: it opens for the connection that brought them in.' },
+    about: 'A person who works in a PMS account. Who they are is shown to the members of the connection that brought them in, and to nobody else.' },
   PhoneBook: { as: 'object', one: 'Contact', people: true, group: 'people', profiles: ['PMSPersonProfile'], title: ['FullName', 'Company', 'Email'], sub: ['Company', 'Phone'],
-    about: 'A contact a PMS account keeps. Who they are is sealed: it opens for the connection that brought them in.' },
+    about: 'A contact a PMS account keeps. Who they are is shown to the members of the connection that brought them in, and to nobody else.' },
   Vendors: { as: 'object', one: 'Vendor', people: true, group: 'people', profiles: ['PMSPersonProfile'], title: ['Company', 'FullName', 'Email'], sub: ['FullName', 'Phone'],
-    about: 'An outside service provider of a PMS account. Who they are is sealed: it opens for the connection that brought them in.' },
+    about: 'An outside service provider of a PMS account. Who they are is shown to the members of the connection that brought them in, and to nobody else.' },
   Listings: { as: 'object', one: 'Listing', group: 'properties', profiles: ['PMSListingProfile'], title: ['Nickname', 'Title'], sub: ['City', 'Title'], custom: true,
     rel: { HomeOwners: {}, Listings: {} },
-    about: 'A property a PMS holds. What it is called, where it is and everything else about it are sealed: they open for the connection that brought it in.' },
+    about: 'A property a PMS holds. What it is called, where it is and everything else about it are shown to the members of the connection that brought it in.' },
   Complexes: { as: 'object', one: 'Complex', profiles: ['PMSComplexProfile'], title: ['Title', 'Nickname'], sub: ['Nickname'], rel: { Listings: { over: true } },
-    about: 'A building or a group of listings in a PMS. Its name is sealed: it opens for the connection that brought it in.' },
+    about: 'A building or a group of listings in a PMS. Its name is shown to the members of the connection that brought it in.' },
   Guests: { as: 'object', one: 'Guest', people: true, group: 'people', profiles: ['PMSPersonProfile', 'PMSGuestProfile'], title: ['FullName', 'Email', 'Phone'], sub: ['Email', 'Phone'],
-    about: 'A guest in a PMS. Who they are is sealed: it opens for the connection that brought them in.' },
+    about: 'A guest in a PMS. Who they are is shown to the members of the connection that brought them in, and to nobody else.' },
   Reservations: { as: 'object', one: 'Reservation', group: 'reservations', profiles: ['PMSReservationProfile'], title: ['ConfirmationCode', 'GuestName'], sub: ['GuestName', 'CheckInDate', 'CheckOutDate'], custom: true,
     rel: { Listings: {}, Guests: {} },
-    about: 'A booking in a PMS. Its guest, its dates and its money are sealed: they open for the connection that brought it in.' },
+    about: 'A booking in a PMS. Its guest, its dates and its money are shown to the members of the connection that brought it in.' },
   // a task kept in a PMS is a task here (Shervin, 8 December, 11:06 pm): a post that references @todo, in a workspace of its
   // connection's own, with the state the PMS gives it and when it is due. The task engine (tasks.js) reads it as any other
   PMSTasks: { as: 'post', one: 'PMS Task', group: 'posts', task: true, profiles: ['PMSTaskProfile'], rel: { Listings: {}, Reservations: {}, TeamUsers: {} } },
-  // a post: its words sealed, limited to the connection, open to the members of the connection's company and the member
+  // a post: limited to the connection, open to the members of the connection's company and the member
   // the import is made for. `rel`: the objects it names. `fields`: the values it carries, each on a line of its own.
   // `thread` (Shervin, 9 December): each message is a post of its own, written in the name of whoever sent it, and each
   // answers the one before it. The first message starts the thread and stands for the whole: it names what the thread is
@@ -350,19 +350,19 @@ const KINDS = {
   // found on the ledger by their address; what the mailbox sent is the connection's own, and names whom it was sent to
   PMSEmails: { as: 'post', one: 'Email', group: 'posts', thread: true, profiles: ['PMSEmailProfile'], rel: {} },
   // messaging apps (Shervin, 9 December). A number of the account is an object like any other: what it is and where it answers
-  // are sealed values on it. What is said through it is a thread for each person it talks with, every text, call or chat
+  // are private values on it. What is said through it is a thread for each person it talks with, every text, call or chat
   // message a post in the name of whoever sent it: someone one of the member's connections already holds under that
   // number (a guest a PMS brought in), or a contact of the connection; and, for what was sent from Mench, the member or
   // the AI model that sent it. A thread names the number it runs through
   PhoneNumbers: { as: 'object', one: 'Phone Number', profiles: ['PMSPhoneNumberProfile'], title: ['Nickname', 'VerifiedName', 'Phone'], sub: ['Phone', 'NumberType'],
-    about: 'A phone number of a messaging account. The number itself and where what it receives goes are sealed: they open for the connection that brought it in.' },
+    about: 'A phone number of a messaging account. The number itself and where what it receives goes are shown to the members of the connection that brought it in.' },
   // DevOps apps and coding apps (Shervin, 9 December, 11:03 pm). A service and a repository are objects like any other: what each
-  // is called and where it stands are sealed values on it. Nothing of what a repository holds is written on the ledger: its
+  // is called and where it stands are private values on it. Nothing of what a repository holds is written on the ledger: its
   // code is read from its service when an AI app is asked about it, through the connection (acts.js)
   PMSServices: { as: 'object', one: 'Service', profiles: ['PMSServiceProfile'], title: ['Title'], sub: ['ServiceType', 'Region'],
-    about: 'A service of a hosting account. What it is called and where it runs are sealed: they open for the connection that brought it in.' },
+    about: 'A service of a hosting account. What it is called and where it runs are shown to the members of the connection that brought it in.' },
   PMSRepositories: { as: 'object', one: 'Repository', profiles: ['PMSRepositoryProfile'], title: ['Title'], sub: ['Visibility', 'CodeLanguage'],
-    about: 'A repository of a code account. What it is called and what it holds are sealed: they open for the connection that brought it in.' },
+    about: 'A repository of a code account. What it is called and what it holds are shown to the members of the connection that brought it in.' },
   PMSTexts: { as: 'post', one: 'Text Thread', group: 'posts', thread: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
   // (`arrives`: its service keeps no list of them to ask for. A chat is written as it arrives, so none is ever counted as gone from the service)
   PMSWhatsApp: { as: 'post', one: 'WhatsApp Chat', group: 'posts', thread: true, arrives: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
@@ -381,29 +381,29 @@ const OWN = [
   ['PMSUpdate', 'Update', 'far fa-rotate', 'Bring in what changed in the PMS since the last import, for the same kinds, without a preview. A run with nothing changed writes nothing.', 12],
   ['PMSStop', 'Stop Import', 'far fa-circle-stop', 'Stop an import where it stands. What it wrote stays, and the next import goes on from there.', 9],
   ['PMSRunning', 'PMS Running', 'far fa-spinner', 'An import that is under way: kept on the connection until it ends, so a server that restarts goes on with it.', 10],
-  ['PMSImportReports', 'PMS Import Reports', 'far fa-clipboard-list', 'What each import of a connection brought in: kept on the connection, sealed, newest last.', 11],
+  ['PMSImportReports', 'PMS Import Reports', 'far fa-clipboard-list', 'What each import of a connection brought in: kept on the connection, newest last.', 11],
   // Shervin, 8 December, 8:35 pm: a connection imports for a company, chosen before anything is brought in
   ['PMSCompanyOf', 'Company', 'far fa-building', 'The company a PMS connection imports for. The connection is placed under that company, and everything it brings in is placed under the connection, so the members of the company read it too. It is chosen before the first import and kept.', 13],
   // Shervin, 9 December: a pricing tool's key settings are changed from here, once an administrator has approved the change
   ['PMSChangePrices', 'Change Prices', 'far fa-sliders', 'Ask a pricing tool what it holds for a listing right now, and change its base, minimum and maximum price there. Nothing is sent until an administrator has read the change, old beside new, and confirmed it.', 14],
-  ['PMSPriceChanges', 'Price Changes', 'far fa-clipboard-check', 'Every change to a listing\'s prices that an administrator approved and Mench sent to its pricing tool. Each is a link from here to the listing, written by the administrator who approved it; its value, sealed, says what changed.', 15],
+  ['PMSPriceChanges', 'Price Changes', 'far fa-clipboard-check', 'Every change to a listing\'s prices that an administrator approved and Mench sent to its pricing tool. Each is a link from here to the listing, written by the administrator who approved it; its value says what changed.', 15],
   // Shervin, 9 December: both ways. A change made on Mench to what a connection keeps is sent to its PMS; the PMS calls when something changes there
-  ['PMSChanges', 'Changes', 'far fa-right-left', 'Every change a member made on Mench to something a connection keeps. Each is a link from here to the thing changed, written by the member who changed it. Its number says where it stands: 1 waiting to be sent to the PMS, 2 taken by the PMS, 3 not taken by it. Its value, sealed, says what changed.', 16],
+  ['PMSChanges', 'Changes', 'far fa-right-left', 'Every change a member made on Mench to something a connection keeps. Each is a link from here to the thing changed, written by the member who changed it. Its number says where it stands: 1 waiting to be sent to the PMS, 2 taken by the PMS, 3 not taken by it. Its value says what changed.', 16],
   // Shervin, 9 December: a conversation is pending until a person says it is done
   ['PMSConversationDone', 'Conversation Done', 'far fa-circle-check', 'A conversation, an email thread or a review that a person has dealt with. Its first post references this user, and taking the reference away makes it pending again. Only a person sets it, in Messages: never an AI, and never anything that runs by itself.', 18],
   // Shervin, 9 December: a mailbox asks how far back to go when it is connected
   ['PMSHowFarBack', 'How Far Back', 'far fa-clock-rotate-left', 'How far back a mailbox was read from when it was connected, said by the member who connected it: the number of the link that places the connection here is that many days (1, 7 or 30).', 19],
-  ['PMSWebhook', 'Live Updates', 'far fa-bolt', 'The address a PMS calls the moment something changes there, so the change is read and written here at once. Kept on the connection, sealed, with the key its calls are signed with. Its member switches it on and off.', 17],
+  ['PMSWebhook', 'Live Updates', 'far fa-bolt', 'The address a PMS calls the moment something changes there, so the change is read and written here at once. Kept on the connection, with the key its calls are signed with: a private value. Its member switches it on and off.', 17],
   // Shervin, 9 December, 12:46 pm: the listings of a tag that are syncing, from the least booked over the next 30 days, across every pricing tool connection
   ['PMSOccupancy', 'Occupancy', 'far fa-chart-line', 'The listings your pricing tools price, read from them as they stand: how booked the next 30 days are beside their market, whether each is syncing, its tags and when it was last booked, from the least booked up, each beside the listing its PMS brought in. Read when it is opened, and never written on the ledger.', 20],
   // Shervin, 9 December, 3:30 pm: messaging apps. A number answers on Mench only once its member switches it over, and is given back the same way
-  ['PMSLines', 'Answered on Mench', 'far fa-phone-volume', 'Which numbers of a messaging connection are answered on Mench: its texts, its calls or its chat messages come here the moment they arrive, and not to the service that took them before. Kept on the connection, sealed, with the address its service calls and what each number answered at before, so that it can be given back. Its member switches each number over and back.', 30],
+  ['PMSLines', 'Answered on Mench', 'far fa-phone-volume', 'Which numbers of a messaging connection are answered on Mench: its texts, its calls or its chat messages come here the moment they arrive, and not to the service that took them before. Kept on the connection as a private value, with the address its service calls and what each number answered at before, so that it can be given back. Its member switches each number over and back.', 30],
   ['PMSAssistant', 'AI Assistant', 'far fa-robot', 'An AI app that answers what people write to a number of a messaging connection. It is asked with the AI key of the member who switched it on, is told who is writing when their number is theirs on Mench, and every answer it gives is a post of the thread, written by the model that gave it with what it took. Its member switches it on and off for each number and says what it is there for.', 31],
   ['PMSSendMessage', 'Send', 'far fa-paper-plane', 'Answer a thread of a messaging connection from Messages: a text through the number the thread runs through, or a chat message. Only a person signed in on the site sends one; it is written as their post, and the thread says whether its service took it.', 32],
   ['PMSCall', 'Call', 'far fa-phone', 'Call the person of a thread. The phone service rings your own phone first, then theirs, and shows them the number the thread runs through, never yours. The call is written in the thread when it ends.', 33],
   ['PMSNewThread', 'New Text', 'far fa-comment-plus', 'Write to a phone number through a number of a messaging connection. A thread with that number starts, or the one there is goes on.', 34],
   // Shervin, 9 December, 11:03 pm: an AI app acts through a connection. It reads at once; what changes something waits for its member
-  ['PMSActions', 'AI Actions', 'far fa-wand-magic-sparkles', 'What an AI app proposed to change through a connection, at the request of the member who asked it in a post. Each is a link from here to the connection, written by the model that proposed it; its value, sealed, says what would be done, and where it stands: waiting for its member, carried out, not taken by the service, or declined. Nothing is carried out until the member who asked has read it and approved it, signed in on the site.', 35]
+  ['PMSActions', 'AI Actions', 'far fa-wand-magic-sparkles', 'What an AI app proposed to change through a connection, at the request of the member who asked it in a post. Each is a link from here to the connection, written by the model that proposed it; its value says what would be done, and where it stands: waiting for its member, carried out, not taken by the service, or declined. Nothing is carried out until the member who asked has read it and approved it, signed in on the site.', 35]
 ];
 
 // What a field said it was when the ledger was first given it, and what it says now (Shervin, 9 December: every rating of a

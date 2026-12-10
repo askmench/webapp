@@ -1,6 +1,6 @@
 // Gmail for a company on its own domain (Google Workspace): a mailbox read as threads (Shervin, 9 December 2026).
 //
-// pms.js connects it and keeps what it needs sealed; this file asks Google; pmsimport.js writes what it answers as
+// pms.js connects it and keeps what it needs as private values; this file asks Google; pmsimport.js writes what it answers as
 // threads of posts, one post an email, each answering the one before it in its thread.
 //
 //   how it connects   through an application the company makes in its own Google Cloud (its consent screen set to

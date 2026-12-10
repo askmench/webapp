@@ -1,5 +1,5 @@
 // PriceLabs, the first pricing tool Connectors speaks to (pms.js; Shervin, 9 December 2026). Like guesty.js, this file
-// knows how to ask one service and nothing about the ledger: the key is handed in, and pms.js keeps it sealed on the
+// knows how to ask one service and nothing about the ledger: the key is handed in, and pms.js keeps it as a private value on the
 // connection.
 //
 //   What it is     a pricing tool prices the listings of a PMS. It has no listings of its own: each one it holds is a
@@ -18,9 +18,9 @@
 //                  pms.js sends it only after an administrator has read the change and confirmed it, then reads the
 //                  listing again, so the ledger holds what PriceLabs holds and not what was asked for
 //   The key        one API key for the account, sent with every request as X-API-Key. There is no token to ask for and
-//                  none to keep: `keyed` tells pms.js to read the sealed key each time and to keep no second copy
+//                  none to keep: `keyed` tells pms.js to read the kept key each time and to keep no second copy
 //   The account    PriceLabs does not say whose key it is, so an account is told apart by a digest of its key. The
-//                  digest is kept sealed, as the key is, and is never logged or shown
+//                  digest is kept as a private value, as the key is, and is never logged or shown
 //   The limits     PriceLabs publishes none for reading; one request at a time, a second apart, is asked of it here
 //
 // Read from PriceLabs' own description of its Customer API (developers.pricelabs.co), December 2026:

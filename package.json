@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node engine/mench.test.js && node seal.test.js && node mail.test.js && node pass.test.js && node media.test.js && node web/icons.test.js && node profiles.test.js && node guesty.test.js && node pricelabs.test.js && node pms.test.js && node pmsimport.test.js && node apiv1.test.js && node words.test.js && node oauth.test.js && node cron.test.js && node connectors.test.js && node ai.test.js && node ranges.test.js && node fonts.test.js && node leftmenu.test.js && node health.test.js && node sources.test.js && node twilio.test.js && node whatsapp.test.js && node messaging.test.js && node render.test.js && node github.test.js && node acts.test.js && node cleaning.test.js && node menucount.test.js && node linkkinds.test.js && node tasksdates.test.js && node naming.test.js"
+    "test": "node engine/mench.test.js && node sitekey.test.js && node db/unseal.test.js && node mail.test.js && node pass.test.js && node media.test.js && node web/icons.test.js && node profiles.test.js && node guesty.test.js && node pricelabs.test.js && node pms.test.js && node pmsimport.test.js && node apiv1.test.js && node words.test.js && node oauth.test.js && node cron.test.js && node connectors.test.js && node ai.test.js && node ranges.test.js && node fonts.test.js && node leftmenu.test.js && node health.test.js && node sources.test.js && node twilio.test.js && node whatsapp.test.js && node messaging.test.js && node render.test.js && node github.test.js && node acts.test.js && node cleaning.test.js && node menucount.test.js && node linkkinds.test.js && node tasksdates.test.js && node naming.test.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1185.0",

@@ -12,7 +12,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
 // what the site answers at each of its own addresses
 const SITE = [
   [/^\/api\/user\//, { id: 7, handle: 'Cora', name: 'Cora Mendes', cover: '', bio: 'Hello', tabs: [{ key: 'posts', name: 'Prompts', count: 2 }, { key: 'Followers', name: 'Followers', about: 'The users under this one', count: 1 }, { key: 'Views', name: 'Views', count: 3, closed: true }],
-    posts: [], rows: [{ id: '55', uid: 8, type: { name: 'Follow', mark: '+@' }, time: '2026-12-08T00:00:00.000Z', handle: 'Oz', name: 'Oz', cover: '', sealed: true, value: '' }], more: 54, social: { followers: 1, following: 2 } }],
+    posts: [], rows: [{ id: '55', uid: 8, type: { name: 'Follow', mark: '+@' }, time: '2026-12-08T00:00:00.000Z', handle: 'Oz', name: 'Oz', cover: '', hidden: true, value: '' }], more: 54, social: { followers: 1, following: 2 } }],
   [/^\/api\/post\//, { id: 9, hashtag: 'Tag', title: 'A title', text: 'Its words', time: '2026-12-08T00:00:00.000Z', author: { handle: 'Cora', name: 'Cora Mendes' }, counts: { views: 1, next: 1, likes: 2, saves: 0, replies: 1, reposts: 0 },
     menu: [{ key: 'Quoted', name: 'Replies', count: 1 }], list: { posts: [{ hashtag: 'Reply', title: 'A reply' }], rows: [], more: null }, nexts: [{ hashtag: 'Next', title: 'Next step' }], above: [] }],
   [/^\/api\/search/, { q: 'coffee', users: [{ handle: 'Cora', name: 'Cora Mendes' }], posts: [{ hashtag: 'Tag', title: 'A title' }] }],
@@ -158,7 +158,7 @@ const bodyOf = e => Object.fromEntries(e.params.filter(p => p.in === 'body').map
   await test('a list is asked for by its name on the ledger, and a closed one is not offered', async () => {
     let r = request('GET', '/users/Cora/followers'); let out = await r.run();
     assert.strictEqual(r.calls[1].path, '/api/user/Cora?tab=Followers'); assert.strictEqual(out.list, 'Followers'); assert.strictEqual(out.next, '54');
-    assert.deepStrictEqual(out.rows[0], { link: '55', type: 'Follow', mark: '+@', time: '2026-12-08T00:00:00.000Z', user: { handle: 'Oz', url: 'https://mench.com/@Oz', name: 'Oz', cover: '', about: '', counts: undefined }, post: undefined, from: undefined, chose: undefined, other: undefined, value: undefined, sealed: true });
+    assert.deepStrictEqual(out.rows[0], { link: '55', type: 'Follow', mark: '+@', time: '2026-12-08T00:00:00.000Z', user: { handle: 'Oz', url: 'https://mench.com/@Oz', name: 'Oz', cover: '', about: '', counts: undefined }, post: undefined, from: undefined, chose: undefined, other: undefined, value: undefined, hidden: true });
     r = request('GET', '/users/Cora/PROMPTS', { query: 'next=54' }); await r.run(); assert.strictEqual(r.calls[1].path, '/api/user/Cora?tab=posts&before=54', 'found by the name it is shown under, too');
     for (const list of ['Views', 'nothing']) { const e = await refused(request('GET', '/users/Cora/' + list).run, 404); assert.ok(/posts \(Prompts\), Followers/.test(e.message) && !/Views/.test(e.message.split('It has:')[1]), e.message); }
     await refused(request('GET', '/users/Cora/Followers', { query: 'next=1;drop' }).run, 400);

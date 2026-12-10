@@ -46,11 +46,11 @@ function world(opts = {}) {
     found: async (me, tag) => { const t = threads.get(tag); return t ? { row: { kind: t.kind, post: 1 }, post: { id: 1, body: t.head }, source: { id: t.conn, kin: [] } } : null; } };
   const ai = { mine: async () => opts.noAi ? [] : [{ handle: 'Claude', name: 'Claude', cover: '' }],
     converse: async (site, me, x) => { asked.push({ me: me.id, ...x }); return opts.aiError ? { error: 'no key' } : { text: 'From 1 pm, usually.', by: { id: 4242, handle: 'ClaudeX' }, model: 'claude-x', app: { handle: 'Claude', name: 'Claude' }, lines: ['@Shervin asked, with their own key', '@InputTokens 10'] }; } };
-  const seal = { phone: require('./seal').phone, blind: (k, f, t) => 'b:' + f + ':' + t, findBy: async (q, k, field, text) => members.get(text) || null };
+  const sitekey = { phone: require('./sitekey').phone, blind: (k, f, t) => 'b:' + f + ':' + t };
   const NAMES = { 77: 'Atlas Stays', 501: 'Texts and Calls', 502: 'WhatsApp Chats', 500: 'Phone Numbers' };
   const q = async (sql, args) => /FROM mench\.users WHERE id/.test(sql) ? [{ handle: 'U' + args[0], name: NAMES[args[0]] || 'User ' + args[0], cover: '' }] : /JOIN mench\.posts p ON p\.id = l\.post_in/.test(sql) ? [{ id: 1, hashtag: 'Shead' }] : /FROM mench\.posts WHERE id = ANY/.test(sql) ? w.posts : [];
   const later = (fn, ms) => { const t = { fn, ms, off: false }; timers.push(t); return t; };
-  w.m = messaging({ q, pool: null, pub: { Say }, seal, keys: async () => ({}), pms, inbox, ai, log: l => logs.push(l), now: () => NOW, hookBase: 'https://mench.com', wait: 4000, later, cancel: t => { t.off = true; } });
+  w.m = messaging({ q, pool: null, pub: { Say }, sitekey, keys: async () => ({}), findMember: async (field, text) => members.get(text) || null, pms, inbox, ai, log: l => logs.push(l), now: () => NOW, hookBase: 'https://mench.com', wait: 4000, later, cancel: t => { t.off = true; } });
   // every timer that was not called off, in the order they were set, and whatever each started given the time to finish
   w.run = async () => { let n = 0; for (let quiet = 0; quiet < 2;) { if (!timers.length) { quiet++; await new Promise(r => setTimeout(r, 5)); continue; } quiet = 0; const t = timers.shift(); if (!t.off) { await t.fn(); n++; await new Promise(r => setTimeout(r, 5)); } } return n; };
   w.timers = timers;

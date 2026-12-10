@@ -17,28 +17,26 @@
 //                Nothing is written and nothing is sent: a case reads the database, asks this same server for a page
 //                or for what a page reads, or asks a service whether it is there. A run is kept for twenty seconds,
 //                so two readers do not run it twice; Run Again runs it afresh. Nobody else starts one
-//   the chain    is checked in full when the server starts (every hash, against the one before). A run checks every
-//                chain written since then the same way, so between them no chain goes unchecked, and none is
-//                checked twice
+//   the chain    is kept by the database itself: a guard refuses to change or delete a chain once it is written, and
+//                one function writes, one chain at a time. A run looks that both are in place
 //   who          the ledger says: the app sits under the Administration superpower, so administrators read the cases
 //                and what each found. Everyone else is told how many pass, as /healthz tells whether the server is up
 //
-// This file holds the cases and how each is checked. What it needs to know of the server (the database, the keyring, a
+// This file holds the cases and how each is checked. What it needs to know of the server (the database, the site key, a
 // way to ask the server for a page) is handed in by server.js, so the cases can be tried without one (health.test.js).
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
-const crypto = require('crypto');
 
 const APP = { handle: 'TestCases', name: 'Test Cases', cover: 'far fa-vial',
-  bio: 'Everything that has to hold for Mench and its chain to work, checked each time this is opened: the chain, the database, what is sealed, the ledger\'s own lists, every page, every endpoint of the API, every site, the services outside and what runs by itself. When every case passes, the site is whole.' };
+  bio: 'Everything that has to hold for Mench and its chain to work, checked each time this is opened: the chain, the database, what is private, the ledger\'s own lists, every page, every endpoint of the API, every site, the services outside and what runs by itself. When every case passes, the site is whole.' };
 const AGAIN = { handle: 'TestRunAgain', name: 'Run Again', cover: 'far fa-rotate', bio: 'Checks every test case afresh, now, without waiting for the last run to grow old.' };
 const COPY = { handle: 'TestCopyFailures', name: 'Copy What Failed', cover: 'far fa-copy', bio: 'Copies the cases that did not pass, each with what it found, as plain text: for whoever will put them right, a person or an AI.' };
 
 // [handle, name, cover, what it holds, its cases: [handle, name, cover, what is looked at]]. A group with `rows` takes
 // its cases from a list the ledger already holds, after any cases of its own.
 const GROUPS = [
-  ['TestChain', 'The Chain', '⛓️', 'Whether the ledger itself holds: every chain built on the one before, and the pages reading what the chain says.', [
-    ['TestChainFollows', 'Every chain follows the one before it', '🔗', 'Each chain\'s hash is made again from the hash before it and the chain\'s own fields. Every chain is checked when the server starts, and each one written since is checked here.'],
+  ['TestChain', 'The Chain', '⛓️', 'Whether the ledger itself holds: nothing written on it changes or goes, it is written one chain at a time, and the pages read what the chain says.', [
+    ['TestChainKept', 'Nothing written on the ledger is changed or deleted', '🔒', 'The database itself refuses to change or delete a chain once it is written. The guard that refuses is looked at: it has to be there and switched on.'],
     ['TestChainRead', 'What the pages read is what the chain says', '📖', 'The newest users, posts and links the pages read are each looked up on the chain they were written by.'],
     ['TestChainWriter', 'The one way of writing to the ledger is in place and free', '✍️', 'The ledger is written through one function, one writer at a time. The function has to be there, and no writer may have held its turn for more than a minute.'],
     ['TestChainNewest', 'The newest chain is told to everyone as it is', '📣', 'What the site tells everyone about the ledger (how many chains, and the newest) is set beside the ledger itself.']]],
@@ -47,11 +45,10 @@ const GROUPS = [
     ['TestDatabaseRoom', 'No page is waiting for a connection', '🚪', 'The server keeps a few connections to the database. A page that has to wait for one means they are all taken.'],
     ['TestDatabaseIndexes', 'Every index of the ledger is whole', '📇', 'An index that was left half built is not used, and the pages that read by it grow slow.'],
     ['TestDatabaseQuick', 'No question has been running for long', '🐢', 'A question to the database that is still running after half a minute is holding a connection, and often a page.']]],
-  ['TestSealed', 'Sealed Values', '🔐', 'Whether what is private is sealed on the ledger, and can still be opened by whom it belongs to.', [
-    ['TestKeyringOpens', 'The keyring opens with the server\'s secret', '🗝️', 'Every member\'s key is kept locked with a secret only the server holds. Without it nothing sealed can be opened.'],
-    ['TestSealHolds', 'What is sealed opens again, and only with its own key', '🧪', 'A value is sealed and opened again with a key made for this check, and another key is tried on it.'],
-    ['TestContactsSealed', 'No email or phone number is readable on the ledger', '📵', 'Every value under the email and phone fields is counted: sealed, and readable.'],
-    ['TestSecretsSealed', 'No credential, token or key is readable on the ledger', '🙈', 'What a member typed to connect a service, the tokens kept for those connections, the keys of AI apps and the marks of API keys are each looked at: none may be kept in the open.']]],
+  ['TestPrivate', 'Private Values', '🙈', 'Whether what is private stays private now that every value is written as it reads: nothing is encrypted, and what is nobody else\'s to see is never shown.', [
+    ['TestNothingSealed', 'Every value on the ledger reads as it was written', '📖', 'Until 10 December 2026 some values were encrypted on the ledger. The server opened each one at its start and wrote it back as it reads; the member keys that opened them are deleted once none is left.'],
+    ['TestSiteKeyReady', 'The site key is ready', '🗝️', 'One key is left, kept in the database itself: it signs sessions and sign-in codes, and makes the fingerprints an import finds its records by. It never hides a value on the ledger.'],
+    ['TestPrivateListed', 'What stays private is listed on the ledger', '🗂️', 'The fields and link types whose values are never shown in a list, the history or a download are the users under @PrivateValues.']]],
   ['TestLists', 'The Ledger\'s Own Lists', '🗂️', 'Whether the ledger holds every user this code reads its names, pictures and structure from.', [
     ['TestWordsHeld', 'Every text the page writes is a user on the ledger', '💬', 'Each label, heading and sentence of the page is a user under @Words. The texts in the code are counted against the users the ledger holds.'],
     ['TestIconsHeld', 'Every icon the page draws is a user on the ledger', '🎨', 'Each icon is the cover of a user born @Icon and its name. The icons the code names are looked up.'],
@@ -74,7 +71,7 @@ const GROUPS = [
     ['TestFilesKept', 'Photos and videos can be kept', '🖼️', 'Whether this server could write to the store of files and read back from it when it last tried, at its start.'],
     ['TestVideoRead', 'A video can be read frame by frame', '🎞️', 'ffmpeg has to be on the server for a video to be measured, and shown to an AI that cannot watch one.']]],
   ['TestRunning', 'What Runs by Itself', '⏱️', 'Whether the server started whole, and whether what it does on its own keeps being done.', [
-    ['TestStartedWhole', 'The server started whole and sign-in is open', '🟢', 'At its start the server reads the ledger, opens its keys and seals what must be sealed. Sign-in opens only when all of it went well.'],
+    ['TestStartedWhole', 'The server started whole and sign-in is open', '🟢', 'At its start the server reads the ledger, opens the site key and makes sure every value on the ledger reads as it was written. Sign-in opens only when all of it went well.'],
     ['TestLoopsLooked', 'Loops are looked at every minute', '🔁', 'A loop runs when its minute comes, so the server has to have looked within the last minute and a half.'],
     ['TestUpdatesLooked', 'Connections set to update by themselves are looked at', '🔄', 'Every few minutes the server looks for connections whose update is due.'],
     ['TestImportsWhole', 'No import is stuck or stopped on an error', '📥', 'Every connection\'s last import: one that failed, or was cut short and not taken up again, is named.']]]
@@ -100,27 +97,13 @@ function spec() {
 }
 const HANDLES = [APP.handle, AGAIN.handle, COPY.handle, ...GROUPS.flatMap(g => [g[0], ...g[4].map(c => c[0])])];
 
-// The chains written after `from`, each checked against the one before it, as mench.verify() checks them all.
-const TAIL = `SELECT count(*) AS chains, coalesce(max((s.c).id), $1) AS last, count(*) FILTER (WHERE (s.c).hash <> mench.chain_hash(s.before, s.c, coalesce(
-      (SELECT left(r.value, 64) FROM mench.chains r WHERE (s.c).value IS NULL AND r.voids = (s.c).id AND r.value ~ '^[0-9a-f]{64}' AND num_nonnulls(r.user_in, r.user_out, r.post_in, r.post_out) = 0 ORDER BY r.id LIMIT 1),
-      mench.value_hash((s.c).value)))) AS bad
-  FROM (SELECT x AS c, lag(x.hash) OVER (ORDER BY x.id) AS before FROM mench.chains x WHERE x.id >= $1) s WHERE (s.c).id > $1`;
-
 /* ---------- the cases, each as it is checked ---------- */
 // x: what server.js hands in. m: what this run has already read, so two cases do not ask the same thing twice.
 const RUN = {
-  async TestChainFollows(x, m, kept) {
-    const v = x.state.verified;
-    // the full check starts half a minute after the server does and reads every chain: until it is through, that is said, and is no failure
-    if (!v) return x.now() - x.started < 300000 ? pass(Sx('SayTheServerStartedAndIsCheckingEveryChainNowIt1hbl', "The server started {} and is checking every chain now: its count comes within a couple of minutes", (ago(x.started, x.now()))))
-      : fail(Sx('SayTheWholeChainHasNotBeenCheckedSinceTheServer0vl5', "The whole chain has not been checked since the server started, {}: the check that runs at each start did not finish", (ago(x.started, x.now()))));
-    if (v.bad) return fail(Sx('SayOfChainsDidNotFollowTheOneBeforeWhenTheServe6w60', "{} of {} chains did not follow the one before when the server started, {}", v.bad, v.chains, (ago(v.at, x.now()))));
-    // from the newest chain the full check saw, onwards: found once by its time, then kept as far as each run has come
-    if (!kept.tail) kept.tail = { from: N((await x.q(`SELECT coalesce(max(id), 0) AS id FROM mench.chains WHERE time <= $1`, [v.at]))[0].id), chains: 0, bad: 0 };
-    const [t] = await x.q(TAIL, [kept.tail.from]);
-    kept.tail = { from: N(t.last), chains: kept.tail.chains + N(t.chains), bad: kept.tail.bad + N(t.bad) };
-    return kept.tail.bad ? fail(Sx('SayOfTheChainsWrittenSinceTheServerStartedDoNot10ng', "{} of the {} chains written since the server started do not follow the one before. The ledger page names each chain and checks its hash", kept.tail.bad, kept.tail.chains))
-      : pass((kept.tail.chains === 1 ? Sx('SayChainsCheckedInFullAtTheLastStart1ChainWritt4a2a', "{} chains checked in full at the last start, {}; 1 chain written since, each checked", v.chains, ago(v.at, x.now())) : Sx('SayChainsCheckedInFullAtTheLastStartChainsWritt2e03', "{} chains checked in full at the last start, {}; {} chains written since, each checked", v.chains, ago(v.at, x.now()), kept.tail.chains)));
+  async TestChainKept(x) {
+    const [g] = await x.q(`SELECT t.tgenabled AS on FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'mench' AND c.relname = 'chains' AND t.tgname = 'chains_guard'`);
+    return !g ? fail(Sx('SayTheGuardThatKeepsAWrittenChainFromBeingChang8x55', "The guard that keeps a written chain from being changed or deleted is not on the ledger")) : g.on === 'D' ? fail(Sx('SayTheGuardThatKeepsAWrittenChainFromBeingChang4kf0', "The guard that keeps a written chain from being changed or deleted is switched off"))
+      : pass(Sx('SayTheGuardIsOnAChainOnceWrittenIsNeverChangedO6zqr', "The guard is on: a chain, once written, is never changed or deleted"));
   },
   async TestChainRead(x) {
     const [r] = await x.q(`SELECT (SELECT count(*) FROM (SELECT id FROM mench.links ORDER BY id DESC LIMIT 3000) l WHERE NOT EXISTS (SELECT 1 FROM mench.chains c WHERE c.id = l.id)) AS links,
@@ -131,8 +114,8 @@ const RUN = {
   },
   async TestChainWriter(x) {
     const [f] = await x.q(`SELECT (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'mench' AND p.proname = ANY($1)) AS there,
-      (SELECT coalesce(max(extract(epoch FROM now() - a.xact_start)), 0) FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid WHERE l.locktype = 'advisory' AND l.objid = 64167 AND l.granted) AS held`, [['append', 'verify', 'chain_hash', 'value_hash']]);
-    if (N(f.there) < 4) return fail(Sx('SayTheLedgersOwnFunctionsAreNotAllInTheDatabase10bb', "The ledger's own functions are not all in the database: {} of append, verify, chain_hash and value_hash were found", f.there));
+      (SELECT coalesce(max(extract(epoch FROM now() - a.xact_start)), 0) FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid WHERE l.locktype = 'advisory' AND l.objid = 64167 AND l.granted) AS held`, [['append', 'takedown', 'chains_guard']]);
+    if (N(f.there) < 3) return fail(Sx('SayTheLedgersOwnFunctionsAreNotAllInTheDatabase7h07', "The ledger's own functions are not all in the database: {} of append, takedown and chains_guard were found", f.there));
     return N(f.held) > 60 ? fail(Sx('SayAWriterHasHeldTheLedgersOneTurnForSecondsNot4thc', "A writer has held the ledger's one turn for {} seconds. Nothing else can be written until it lets go", (Math.round(N(f.held))))) : pass(N(f.held) > 0 ? Sx('SayTheFunctionIsThereAndTheWriterAtWorkHasHeldI5aal', "The function is there, and the writer at work has held its turn for {} seconds", N(f.held).toFixed(1)) : Sx('SayTheFunctionIsThereAndNoWriterHoldsItsTurn4wi2', "The function is there, and no writer holds its turn"));
   },
   async TestChainNewest(x) {
@@ -158,31 +141,24 @@ const RUN = {
   },
   async TestDatabaseQuick(x) {
     const rows = await x.q(`SELECT round(extract(epoch FROM now() - query_start)) AS s, left(regexp_replace(query, '\\s+', ' ', 'g'), 80) AS asks FROM pg_stat_activity
-      WHERE datname = current_database() AND usename = current_user AND state = 'active' AND pid <> pg_backend_pid() AND now() - query_start > interval '30 seconds' AND query NOT ILIKE '%mench.verify()%' ORDER BY query_start LIMIT 5`);      // but for the check of every chain at a start, which reads the whole ledger
+      WHERE datname = current_database() AND usename = current_user AND state = 'active' AND pid <> pg_backend_pid() AND now() - query_start > interval '30 seconds' ORDER BY query_start LIMIT 5`);      // but for the check of every chain at a start, which reads the whole ledger
     // only the opening words of a question are said: enough to find it, and it holds no value
     return rows.length ? fail((rows.length === 1 ? Sx('Say1QuestionHasBeenRunningForMoreThanHalfAMinut25sy', "1 question has been running for more than half a minute: {}", rows.map(r => r.s + ' s, "' + String(r.asks).replace(/'[^']*'/g, '\'…\'').slice(0, 60) + '…"').join('; ')) : Sx('SayQuestionsHaveBeenRunningForMoreThanHalfAMinu0voi', "{} questions have been running for more than half a minute: {}", rows.length, rows.map(r => r.s + ' s, "' + String(r.asks).replace(/'[^']*'/g, '\'…\'').slice(0, 60) + '…"').join('; ')))) : pass(Sx('SayNoneIsRunningForLong', "None is running for long"));
   },
 
-  async TestKeyringOpens(x) {
+  async TestNothingSealed(x) {
+    const n = await x.sealedLeft();
+    return n ? fail(n === 1 ? Sx('Say1MemberKeyIsStillKeptSomethingWrittenBefore15k9c', "1 member key is still kept: something written before 10 December is still encrypted. The server opens it at its next start, or names in its log what does not open") : Sx('SayMemberKeysAreStillKeptSomethingWrittenBefore9xft', "{} member keys are still kept: something written before 10 December is still encrypted. The server opens it at its next start, or names in its log what does not open", n))
+      : pass(Sx('SayNothingOnTheLedgerIsEncryptedAndNoKeyThatCou0grv', "Nothing on the ledger is encrypted, and no key that could encrypt it is kept"));
+  },
+  async TestSiteKeyReady(x) {
     const k = await x.keys();
-    return !k ? fail(Sx('SayTheKeyringCouldNotBeOpened', "The keyring could not be opened")) : !k.locked ? fail(Sx('SayTheKeyringIsNotLockedMENCHSECRETIsNotSetSoTh2diy', "The keyring is not locked: MENCH_SECRET is not set, so the keys of members are kept in the open")) : pass(Sx('SayItOpensAndIsLockedWithTheServersSecret4quy', "It opens, and is locked with the server's secret"));
+    return !k ? fail(Sx('SayTheSiteKeyCouldNotBeReadFromTheDatabase', "The site key could not be read from the database")) : pass(Sx('SayKeptInTheDatabaseSessionsSignInCodesAndFinge6m31', "Kept in the database: sessions, sign-in codes and fingerprints are made from it"));
   },
-  async TestSealHolds(x) {
-    const key = crypto.randomBytes(32), other = crypto.randomBytes(32), word = 'a value sealed at ' + x.now(), sealed = x.seal.seal(key, 1, 2, word);      // keys made for this check, and gone with it
-    if (!x.seal.isSealed(sealed) || sealed.includes(word)) return fail(Sx('SayAValueThatWasSealedCanStillBeRead', "A value that was sealed can still be read"));
-    if (x.seal.open(key, 1, 2, sealed) !== word) return fail(Sx('SayASealedValueDidNotOpenAgainAsItWas', "A sealed value did not open again as it was"));
-    let opened = false; try { opened = x.seal.open(other, 1, 2, sealed) === word; } catch (e) { opened = false; }
-    let moved = false; try { moved = x.seal.open(key, 1, 3, sealed) === word; } catch (e) { moved = false; }
-    return opened ? fail(Sx('SayASealedValueOpenedWithAKeyThatIsNotItsOwn', "A sealed value opened with a key that is not its own")) : moved ? fail(Sx('SayASealedValueOpenedInAPlaceItWasNotSealedFor', "A sealed value opened in a place it was not sealed for")) : pass(Sx('SaySealedOpenedAgainUnchangedAndRefusedToAnothe3x00', "Sealed, opened again unchanged, and refused to another key and to another place"));
-  },
-  async TestContactsSealed(x) {
-    const c = await x.contacts();
-    return c.open ? fail((c.open === 1 ? Sx('Say1EmailOrPhoneValueIsReadableOnTheLedgerBesid9dkk', "1 email or phone value is readable on the ledger, beside {} sealed", c.sealed) : Sx('SayEmailOrPhoneValuesAreReadableOnTheLedgerBesi9xgt', "{} email or phone values are readable on the ledger, beside {} sealed", c.open, c.sealed))) : pass(Sx('SaySealedNoneReadable10f3', "{} sealed, none readable", c.sealed));
-  },
-  async TestSecretsSealed(x) {
-    const r = await x.secrets(), open = Object.entries(r).filter(([, v]) => v.open > 0);
-    const total = Object.values(r).reduce((n, v) => n + v.sealed, 0);
-    return open.length ? fail(open.map(([what, v]) => many(v.open, what + ' is', what + 's are') + ' kept in the open').join('; ')) : pass(Sx('SayKeptEachSealed8zza', "{} kept, each sealed: {}", total, (Object.entries(r).map(([what, v]) => many(v.sealed, what, what + 's')).join(', '))));
+  async TestPrivateListed(x) {
+    const p = await x.privates();
+    return !p.id ? fail(Sx('SayPrivateValuesIsNotOnTheLedgerYetNothingBeyon67tt', "@PrivateValues is not on the ledger yet: nothing beyond the contacts and the old service secrets is kept from lists"))
+      : pass(Sx('SayPrivateValuesListsFieldsAndLinkTypesEmailsPh13sw', "@PrivateValues lists {} fields and link types; emails, phone numbers and the old service secrets are kept the same way", p.fields));
   },
 
   async TestWordsHeld(x) {
@@ -220,7 +196,7 @@ const RUN = {
     return shell(got, '/@' + site.handle);
   },
   async TestPagePost(x) {
-    const [p] = await x.q(`SELECT p.hashtag FROM mench.posts p WHERE p.body IS NOT NULL AND p.body !~ '^enc:1:' AND p.hashtag ~ '^[A-Za-z0-9_]+$' ORDER BY p.id DESC LIMIT 1`);
+    const [p] = await x.q(`SELECT p.hashtag FROM mench.posts p WHERE p.body IS NOT NULL AND p.hashtag ~ '^[A-Za-z0-9_]+$' AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.post_in = p.id AND l.type = ANY($1::bigint[])) ORDER BY p.id DESC LIMIT 1`, [x.limits || []]);
     if (!p) return pass(Sx('SayTheLedgerHoldsNoPostEveryoneMayRead', "The ledger holds no post everyone may read"));
     return shell(await x.get('/' + encodeURIComponent(p.hashtag)), '/' + p.hashtag);
   },
@@ -400,4 +376,11 @@ module.exports = (x, { keep = 20000, each = 6000, atOnce = 5 } = {}) => {
   const brief = r => ({ ok: true, at: r.at, total: r.total, passed: r.passed, failed: r.failed, healthy: r.healthy, groups: r.groups.map(g => ({ handle: g.handle, name: g.name, cover: g.cover, passed: g.passed, failed: g.failed })) });
   return { run, last, brief };
 };
-Object.assign(module.exports, { APP, AGAIN, COPY, GROUPS, HANDLES, RUN, ROWS, spec, shell, within, TAIL });
+// Nothing on the ledger is sealed and no chain carries a hash (Shervin, 10 December 2026): the cases that checked them leave
+// @TestCases, and the descriptions that spoke of them say what is checked now.
+const RETIRE = ['TestSealed', 'TestKeyringOpens', 'TestSealHolds', 'TestContactsSealed', 'TestSecretsSealed', 'TestChainFollows'].map(h => [h, 'Shervin']);
+const REWORD = [
+  ["TestCases", "Everything that has to hold for Mench and its chain to work, checked each time this is opened: the chain, the database, what is sealed, the ledger's own lists, every page, every endpoint of the API, every site, the services outside and what runs by itself. When every case passes, the site is whole.", "Everything that has to hold for Mench and its chain to work, checked each time this is opened: the chain, the database, what is private, the ledger's own lists, every page, every endpoint of the API, every site, the services outside and what runs by itself. When every case passes, the site is whole."],
+  ["TestChain", "Whether the ledger itself holds: every chain built on the one before, and the pages reading what the chain says.", "Whether the ledger itself holds: nothing written on it changes or goes, it is written one chain at a time, and the pages read what the chain says."],
+  ["TestStartedWhole", "At its start the server reads the ledger, opens its keys and seals what must be sealed. Sign-in opens only when all of it went well.", "At its start the server reads the ledger, opens the site key and makes sure every value on the ledger reads as it was written. Sign-in opens only when all of it went well."]];
+Object.assign(module.exports, { APP, AGAIN, COPY, GROUPS, HANDLES, RUN, ROWS, spec, shell, within, RETIRE, REWORD });

@@ -82,7 +82,7 @@ const TAGS = { claude: 'Claude', chatgpt: 'ChatGPT', grok: 'Grok', geminiai: 'Ge
 const partial = (a, s) => ['Give ' + a.name + ' a key of your own',
   '1. Open ' + s.where + ', sign in, and create an API key. Copy it.',
   '2. On Mench, open {app} and press Connect beside ' + a.name + '. Following @' + a.handle + ' anywhere on Mench opens the same window.',
-  '3. Paste the key. Mench tries it with ' + s.who + ' once, then seals it on the ledger with your own key: nobody can read it back, you included.',
+  '3. Paste the key. Mench tries it with ' + s.who + ' once, then keeps it on the ledger as a private value: it is never shown again, to you included.',
   'From then on, reference @' + a.handle + ' in a post and it replies in public, as the version of ' + a.name + ' that answered, at your key\'s cost. Reference one of its versions to choose that one.',
   'This is partial access. ' + a.name + ' is shown the post, its photos and videos, and the users and posts on Mench that bear on it. It is not shown your chats with ' + a.name + ' in its own app, and what it remembers of you there does not come with it.',
   'To end it, open the same window and remove the connection. Revoke the key with ' + s.who + ' as well if you no longer use it.'];

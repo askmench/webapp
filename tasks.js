@@ -30,13 +30,13 @@
 //                   A task with no state yet is Pending, and only a member moves it: nothing moves a task by itself.
 //                   A step is checked off when it is Finished; checking it off again writes Pending.
 //   its comments    the posts that answer it (Public Reply, Community Notes, Private Reply)
-// A task is private when it carries a limit, as every post with a limit is: sealed, and opened only by its author and the
+// A task is private when it carries a limit, as every post with a limit is: read only by its author and the
 // people its limits name (;@me makes it private to its author alone). Its comments carry the same limits, and the people
 // it is given to read them (named ;@ there, since _@ on a comment would make them its admins).
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, openSealed, seal, freeHandle, idsOf, social, wake, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], source, read, ruleFrom = 0 }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, wake, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], source, read, ruleFrom = 0 }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   const N = Number;
@@ -87,7 +87,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
 
   // The terms of a task (Shervin, 10 December: what it pays, how long it should take): the users placed under @TaskTerms,
   // in its order, read again at most once a minute. A task or a step names one on a line of its own, with its value after
-  // it ("@EstimatedMinutes 30"); the value is read from the words as the reader is shown them, so a sealed task reads too.
+  // it ("@EstimatedMinutes 30"); the value is read from the words as the reader is shown them, so a private task reads too.
   let termsMemo = { at: 0, list: [] };
   async function termsList() {
     if (Date.now() - termsMemo.at < 60000) return termsMemo.list;
@@ -295,8 +295,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
       const whenOf = async field => {
         const l = field ? own.find(x => N(x.user_in) === field) : null;
         if (!l || !l.value) return '';
-        const v = seal.isSealed(l.value) ? await openSealed(creator, 'link', l.value) : l.value;
-        const m = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}:\d{2}))?/.exec(String(v || '').trim());
+        const m = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}:\d{2}))?/.exec(String(l.value).trim());
         return m && !isNaN(Date.parse(m[1])) ? m[1] + (m[2] ? ' ' + m[2].padStart(5, '0') : '') : '';
       };
       const due = await whenOf(k.due), start = await whenOf(k.start);
@@ -582,8 +581,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
   //   @DueDate …      when it is due, and @StartAfter … when it may be started: a day, with an hour if you like
   //   #hashtag        a step. One that nobody has yet is started here, as a task of its own in the same workspace and
   //                   open to the same people, so a task written with its steps is a tree of tasks from the start
-  //   private         true: every member and workspace on a line of its own is written ;@, which seals the task. One
-  //                   that names nobody that way is sealed to its author alone (;@ and their own handle)
+  //   private         true: every member and workspace on a line of its own is written ;@, which limits the task to them. One
+  //                   that names nobody that way is limited to its author alone (;@ and their own handle)
   //   under           the hashtag of a task this one is a step of: this task takes its workspace, its limits and the
   //                   people it is given to, and is added to it as a step. The people that task is given to, and its
   //                   creator, add a step to it.
@@ -647,7 +646,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
       const refs = lines.map(refOf), plain = r => !!r && r.mark === '' && !r.rest, asked = [...new Set(refs.filter(plain).map(r => r.handle))];
       const members = new Set(asked.length ? (await q(`SELECT lower(u.handle) AS h FROM mench.users u WHERE lower(u.handle) = ANY($1) AND ${MEMBER}`, [asked])).map(r => r.h) : []);
       lines = lines.map((l, i) => plain(refs[i]) && (members.has(refs[i].handle) || byHandle.has(refs[i].handle)) ? ';' + l.trim() : l);
-      // sealed by whatever it names with a limit. One that names nothing that way is its author's alone. (Their own ;@
+      // limited by whatever it names with a limit. One that names nothing that way is its author's alone. (Their own ;@
       // line gives the task to nobody: it is given to the members it names with _@.)
       if (!lines.some(l => { const r = refOf(l); return !!r && SEAL_MARKS.includes(r.mark) && !r.rest; })) add(';@' + me.handle);
     }
@@ -808,7 +807,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
         const still = [...byHandle.keys()].find(h => named(lines.join('\n'), h));
         if (still && still !== want) throw new Say(Sx('SayIsNamedInTheWordsOfTheTaskItselfOpenEditToTa8x7j', "@{} is named in the words of the task itself. Open Edit to take it out", (byHandle.get(still).handle)));
         if (w && !named(lines.join('\n'), want)) lines.push(mark + w.handle);
-        // a private task stays sealed when the workspace that sealed it goes: to its author, until it is opened to others again
+        // a private task stays private when the workspace that limited it goes: to its author, until it is opened to others again
         if (stand.priv && !lines.some(l => { const r = refOf(l); return !!r && SEAL_MARKS.includes(r.mark) && !r.rest; })) { const [au] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [post.creator]); if (au) lines.push(';@' + au.handle); }
       }
       if (body.addStep !== undefined) {
@@ -869,7 +868,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
       const still = gone.find(h => adminIn(words, h) || (old && !asked.length && namedIn(words, h)));
       if (still) throw new Say(Sx('SayIsNamedInTheWordsOfTheTaskItselfOpenEditToTa1pa2', "@{} is named in the words of the task itself. Open Edit to take them out", still));
       for (const f of found) if (!adminIn(lines.join('\n'), f.handle.toLowerCase())) lines.push('_@' + f.handle);
-      // a private task stays sealed when a line that sealed it goes: to its author, who reads it anyway
+      // a private task stays private when a line that limited it goes: to its author, who reads it anyway
       if (stand.priv && !lines.some(l => { const r = refOf(l); return !!r && SEAL_MARKS.includes(r.mark) && !r.rest; })) { const [au] = await run(`SELECT handle FROM mench.users WHERE id = $1`, [post.creator]); if (au) lines.push(';@' + au.handle); }
       const text = pub.clean(lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, ''));
       await social.guard(me, text);

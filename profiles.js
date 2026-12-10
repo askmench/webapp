@@ -40,7 +40,7 @@ const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 const SECRETISH = /(secret|token|password|passcode|api ?key|\bauth\b|credential|private ?key|\bsid\b)/i;      // a field that reads like a credential is shown locked and its value is never sent, whoever asks
 const MOST = 400;                                              // the most options one choice offers, and the most fields one profile shows
 
-module.exports = ({ q, pub, seal, under, contact = [], kept = [], reveal = async () => [], open = null, change = null }) => {
+module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () => [], open = null, change = null }) => {
   const { Say } = pub;
   class Ask extends Error { constructor(list) { super('ask'); this.list = list; } }      // a save that takes something back: asked once more before it is written
   const first = s => String(s || '').split('\n')[0].trim();
@@ -104,7 +104,7 @@ module.exports = ({ q, pub, seal, under, contact = [], kept = [], reveal = async
       const input = /^(text|number|url|email|tel|date|time|datetime-local|month|color)$/.test(html.get(type) || '') ? html.get(type)
         : type === TYPE.decimal || type === TYPE.percent ? 'number' : type === TYPE.url ? 'url' : type === TYPE.email ? 'email' : type === TYPE.phone ? 'tel' : type === TYPE.date ? 'date' : 'text';
       ready.push({ ...f, type: { id: type, handle: t.handle, name: t.name || t.handle }, kind: choice ? 'choice' : type === TYPE.flag ? 'flag' : 'value', multi: type === MULTI, input,
-        hint: seal.isSealed(t.value) ? '' : first(t.value), required: required.has(f.id), locked: (locked.has(f.id) && !me.admin) || kept$.has(f.id) || SECRETISH.test(f.name + ' ' + f.handle), kept: kept$.has(f.id) || SECRETISH.test(f.name + ' ' + f.handle), options: [], values: [], on: false });
+        hint: first(t.value), required: required.has(f.id), locked: (locked.has(f.id) && !me.admin) || kept$.has(f.id) || SECRETISH.test(f.name + ' ' + f.handle), kept: kept$.has(f.id) || SECRETISH.test(f.name + ' ' + f.handle), options: [], values: [], on: false });
     }
     // what a choice offers: the users under the field, in its order. An option placed under a superpower is offered to administrators only
     const choices = ready.filter(f => f.kind === 'choice').map(f => f.id);
@@ -121,19 +121,19 @@ module.exports = ({ q, pub, seal, under, contact = [], kept = [], reveal = async
     // what the others hold: the value on each link that places this user under the field
     const held = await run(`SELECT l.id, l.user_in AS field, l.value, l.creator FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = ANY($3) AND ${LIVE('l')} ORDER BY l.id`,
       [id, ready.filter(f => f.kind !== 'choice').map(f => f.id), PLACED]);
-    // a user an import keeps (a listing, a booking, a guest): its values are sealed under its connection's key, and are opened
-    // for a reader who may read that connection. Its profile is read here and changed in the PMS (pms.js profileOf)
-    const fromPms = open ? await open(me, id, held.filter(h => seal.isSealed(h.value)).map(h => ({ id: h.id, field: N(h.field), creator: N(h.creator), value: h.value }))).catch(e => { console.error('[profiles] what a connection keeps was not opened: ' + String(e && e.message).slice(0, 200)); return null; }) : null;
-    const opened = (fromPms && fromPms.values) || new Map();
+    // a user an import keeps (a listing, a booking, a guest): its values are what its connection wrote, shown to a reader
+    // who may read that connection and to nobody else. Its profile is read here and changed in the PMS (pms.js profileOf)
+    const fromPms = open ? await open(me, id, held.filter(h => h.value !== null && h.value !== '').map(h => ({ id: h.id, field: N(h.field), creator: N(h.creator), value: h.value }))).catch(e => { console.error('[profiles] what a connection keeps was not opened: ' + String(e && e.message).slice(0, 200)); return null; }) : null;
+    const opened = (fromPms && fromPms.values) || new Map(), shut = (fromPms && fromPms.hidden) || new Set();
     for (const f of ready) if (f.kind !== 'choice') {
       const mine = held.filter(h => N(h.field) === f.id);
       f.on = mine.length > 0;
       f.values = mine.filter(h => f.kind === 'value' && String(h.value || '') !== '').map(h => { const o = f.kept ? null : opened.get(String(h.id));
-        return o ? { link: String(h.id), value: o.value, sealed: true, by: o.by } : seal.isSealed(h.value) || f.kept ? { link: String(h.id), value: '', sealed: true } : { link: String(h.id), value: String(h.value) }; });      // a sealed value, and a field that held a service secret, are never sent: but for what a connection this reader may read holds
-      if (f.values.some(v => v.by)) f.values = f.values.filter(v => v.by || !v.sealed);      // beside what is opened, what another connection holds sealed on the same field is left out
+        return o ? { link: String(h.id), value: o.value, fixed: true, by: o.by } : shut.has(String(h.id)) || f.kept ? { link: String(h.id), value: '', fixed: true, hidden: true } : { link: String(h.id), value: String(h.value) }; });      // what a connection the reader does not read wrote, and a field that held a service secret, are never sent: but for what a connection this reader may read holds
+      if (f.values.some(v => v.by)) f.values = f.values.filter(v => v.by || !v.hidden);      // beside what the reader's connection holds, what another one holds on the same field is left out
       f.links = mine.map(h => String(h.id));
-      // a member's sealed email and phone are opened for the member alone, to read: they are changed by signing in, not here
-      if (contact.map(N).includes(f.id)) f.values = me.id === id ? (await reveal(id, f.id)).map(v => ({ link: '', value: v, sealed: true })) : f.values.slice(0, 1);
+      // a member's email and phone are shown to the member alone, to read: they are changed by signing in, not here
+      if (contact.map(N).includes(f.id)) f.values = me.id === id ? (await reveal(id, f.id)).map(v => ({ link: '', value: v, fixed: true })) : f.values.slice(0, 1);
     }
     for (const f of ready) profiles.get(f.profile).fields.push(f);
     const list = [...profiles.values()].filter(p => p.fields.length);
@@ -154,7 +154,7 @@ module.exports = ({ q, pub, seal, under, contact = [], kept = [], reveal = async
       const by = fromPms.kept.by, pms = named([...new Set(by.map(c => c.pms).filter(Boolean))]) || Sx('SayItsPMS1vmy', "its PMS");
       const note = by.length ? Sx('SayKeptByWhatItHoldsIsOpenedHereForYou8hj0', "Kept by {}: what it holds is opened here for you.", named(by.map(c => '@' + c.handle))) + (writes.size ? ' ' + Sx('SayAFieldThatIsOpenIsChangedHereSavingSendsItTo1sih', "A field that is open is changed here: saving sends it to {}, and the ledger takes what {} then holds. The others are changed in {}.", pms, pms, pms)
           : ' ' + Sx('SayItIsChangedInAndTheNextUpdateBringsTheChange5a5u', "It is changed in {}, and the next update brings the change here.", pms))
-        : Sx('SayKeptByAConnectionYouDoNotReadItsValuesStaySe1978', "Kept by a connection you do not read: its values stay sealed.");
+        : Sx('SayKeptByAConnectionYouDoNotReadItsValuesAreNot4ysr', "Kept by a connection you do not read: its values are not shown.");
       for (const p of list) if (!p.universal) p.about = [p.about, note].filter(Boolean).join(' ');
       out.kept = fromPms.kept;
     }
@@ -213,7 +213,7 @@ module.exports = ({ q, pub, seal, under, contact = [], kept = [], reveal = async
         for (const v of typed) {
           const was = v.link ? f.values.find(x => x.link === v.link) : null;
           if (v.link && !was) continue;                        // not a link of this field and this user
-          if (was && was.sealed) continue;
+          if (was && was.fixed) continue;
           if (v.value) { const no = fits(f.type.id, v.value, f.name); if (no) throw new Say(no); }
           if (was && v.value === was.value) continue;
           if (was && !v.value) { gone.push(was.link); lost.push(f.name + ': ' + was.value.slice(0, 60)); left.delete(was.value); }

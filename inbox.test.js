@@ -23,7 +23,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   });
 
   await test('a conversation is said to be done by a person signed in, never through a key', async () => {
-    const asked = [], inbox = inboxOf({ q: async sql => { asked.push(sql); return []; }, pool: null, pub, seal: {}, keys: async () => ({}), engine: { ids: async () => ({ ready: true, done: 1 }) }, pms: { readable: async () => [] } });
+    const asked = [], inbox = inboxOf({ q: async sql => { asked.push(sql); return []; }, pool: null, pub, engine: { ids: async () => ({ ready: true, done: 1 }) }, pms: { readable: async () => [] } });
     await assert.rejects(() => inbox.mark({ id: 1 }, null, { thread: 'Sabc' }), pub.Say);
     await assert.rejects(() => inbox.mark({ id: 1 }, { id: 5, viaKey: true, scope: 'admin' }, { thread: 'Sabc' }), e => e instanceof pub.Say && /API key/.test(e.message));
     assert.strictEqual(asked.length, 0);                        // refused before the ledger is asked anything

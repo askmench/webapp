@@ -1,5 +1,5 @@
 // Render, the first DevOps app Connectors speaks to (pms.js; Shervin, 9 December 2026, 11:03 pm). Like guesty.js, this
-// file knows how to ask one service and nothing about the ledger: the key is handed in, and pms.js keeps it sealed on
+// file knows how to ask one service and nothing about the ledger: the key is handed in, and pms.js keeps it as a private value on
 // the connection.
 //
 //   What it is     hosting. An account runs services: web services, static sites, private services, background workers
@@ -18,7 +18,7 @@
 //                  money or cannot be undone, and are done at Render
 //   The key        an API key made in the Render Dashboard, sent with every request. It opens every workspace its
 //                  maker belongs to. There is no token to ask for and none to keep: `keyed` tells pms.js to read the
-//                  sealed key each time
+//                  kept key each time
 //   The limits     Render refuses an account that asks too often (429); one request at a time is asked here, a moment
 //                  apart, and a refusal is waited out
 //

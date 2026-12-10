@@ -34,9 +34,15 @@ const named = (text, { pn, un }, seen) => String(text || '').replace(REF, (all, 
 // The search index on a post's name (db/schema.sql, posts_name_search) was built on the older rule, where no line that
 // opens with a reference is a title. Search keeps to that expression so the index answers it; everything shown uses TITLE.
 const TITLE_INDEXED = col => `btrim(substring(left(${col}, 4000) from '(?n)^(?![ \\t]*[-+!?:;.,|=_~^*]?[@#][0-9]+(?![A-Za-z0-9]))[ \\t]*([^ \\t\\n].*)$'), E' \\t\\r')`;
-// A sealed post (one with a limit on it: see sealWith below) has no title the database can read: it answers null, and the
-// page names it by its hashtag, or opens it for a reader who may read it.
-const TITLE = col => `CASE WHEN ${col} ~ '^enc:1:' THEN NULL ELSE btrim(substring(left(${col}, 4000) from '(?n)^(?![ \\t]*[-+!?:;.,|=_~^*]?[@#][0-9]+[ \\t]*$)[ \\t]*([^ \\t\\n].*)$'), E' \\t\\r') END`;
+// TITLE_PLAIN: what a post's words say first, for a query that itself keeps a limited post from whoever may not read it.
+// TITLE: the same, and nothing for a post with a limit on it (see limitWith below), so a list that names posts never names
+// what a limited one says: the page names it by its hashtag, or opens it for a reader who may read it. `col` is <alias>.body.
+const TITLE_PLAIN = col => `btrim(substring(left(${col}, 4000) from '(?n)^(?![ \\t]*[-+!?:;.,|=_~^*]?[@#][0-9]+[ \\t]*$)[ \\t]*([^ \\t\\n].*)$'), E' \\t\\r')`;
+const TITLE = col => {
+  if (!limiter || !limiter.limits.length) return TITLE_PLAIN(col);
+  const at = col.includes('.') ? col.slice(0, col.lastIndexOf('.')) : 'mench.posts';
+  return `CASE WHEN EXISTS (SELECT 1 FROM mench.links lim WHERE lim.post_in = ${at}.id AND lim.type = ANY(ARRAY[${limiter.limits.map(Number).join(',')}]::bigint[])) THEN NULL ELSE ${TITLE_PLAIN(col)} END`;
+};
 
 /* ---------- the type tree: kinds, their types, and the prefix each type is written with ---------- */
 // The tree is read from the ledger and kept until the server sees the ledger change (forget), or five minutes at the most.
@@ -228,7 +234,7 @@ const num = x => x === null || x === undefined ? null : Number(x);
 async function linksOf(run, post, t) {
   return (await run(`SELECT id, type, user_in, post_out, num, value FROM mench.links
     WHERE post_in = $1 AND type = ANY($2) AND user_out IS NULL AND num_nonnulls(user_in, post_out) = 1 ORDER BY num NULLS LAST, id`, [post, t.refIds]))
-    .map(l => ({ id: Number(l.id), type: Number(l.type), user_in: num(l.user_in), post_out: num(l.post_out), num: num(l.num), value: l.value, raw: l.value }));
+    .map(l => ({ id: Number(l.id), type: Number(l.type), user_in: num(l.user_in), post_out: num(l.post_out), num: num(l.num), value: l.value }));
 }
 const wantOf = (r, post) => ({ type: r.as.id, post_in: post, user_in: r.sign === '@' ? r.node.id : null, post_out: r.sign === '#' ? r.node.id : null, value: r.value || null });
 const keyOf = l => l.type + ':' + (l.user_in ?? '') + ':' + (l.post_out ?? '') + ':' + (l.value ?? '');
@@ -251,7 +257,7 @@ async function preview(q, text, me, edit) {
     return { sign: s.sign, prefix: s.prefix, type: s.as.name, about: s.as.about, group: s.as.group, creates: !!s.creates, value: s.value || '',
       id: s.creates ? null : s.node.id, name: s.creates ? s.name : s.sign === '@' ? s.node.handle : s.node.hashtag, title: s.creates ? '' : s.sign === '@' ? s.node.name : s.node.title,
       hidden: !!parsed.lines[s.line].bare && s.sign === '#', state: !current ? '' : same ? 'kept' : 'new',
-      limit: !!(sealer && !s.creates && s.as && sealer.limits.includes(s.as.id)) || undefined };      // a reference that limits who reads the post: the writer's lock shuts on it
+      limit: !!(limiter && !s.creates && s.as && limiter.limits.includes(s.as.id)) || undefined };      // a reference that limits who reads the post: the writer's lock shuts on it
   });
   const gone = before.filter(l => !kept.has(l.id));
   const [gu, gp] = await Promise.all([
@@ -259,22 +265,20 @@ async function preview(q, text, me, edit) {
     gone.some(l => l.post_out) ? q(`SELECT id, hashtag FROM mench.posts WHERE id = ANY($1)`, [gone.filter(l => l.post_out).map(l => l.post_out)]) : []]);
   const removes = gone.map(l => { const ty = t.byId.get(l.type), row = l.user_in ? gu.find(x => Number(x.id) === l.user_in) : gp.find(x => Number(x.id) === l.post_out);
     return { sign: ty.sign, prefix: ty.prefix, type: ty.name, name: row ? row.handle || row.hashtag : String(l.user_in ?? l.post_out), value: l.value || '' }; });
-  const sealed = isLimited(parsed);
-  return { title: parsed.title, hashtag: current ? current.hashtag : sealed ? '' : parsed.title ? await freeTag(q, intentTag(text, parsed.title).base) : '', sealed: sealed || undefined, problems: parsed.problems, refs, removes, editing: !!current,
+  const limited = isLimited(parsed);
+  return { title: parsed.title, hashtag: current ? current.hashtag : limited ? '' : parsed.title ? await freeTag(q, intentTag(text, parsed.title).base) : '', limited: limited || undefined, problems: parsed.problems, refs, removes, editing: !!current,
     language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined };
 }
 
-/* ---------- sealing: a post with a limit on it is written sealed ---------- */
-// The server hands publish its sealer once (server.js): the types that limit a post, and how to seal and open the words of
-// a post and the values of its links for its author. A post that carries any of those types is sealed whoever writes it (a
-// member, a reply, an AI's answer): its message is written to the ledger as one sealed value, the values on its links too
-// (numbers aside, and the fixed words an AI answer names its asker with), and its hashtag, unless its author chose one,
-// says nothing about it. The links themselves stay readable: they are what says who may open it.
-let sealer = null;
-const sealWith = s => { sealer = s; };
+/* ---------- a post with a limit on it ---------- */
+// The server names the types that limit who reads a post (limitWith, server.js). A post that carries any of them (a message,
+// a private task, a report, what a connection brings in) is written as it reads, like every post: the server gives its
+// words, and the values on its links, only to its author and to whoever its limits name. Its hashtag, unless its author
+// chose one, is made at random, so its name, which anyone can look up, says nothing about it.
+let limiter = null;
+const limitWith = l => { limiter = l; };
 const randomTag = () => 'S' + require('crypto').randomBytes(7).toString('hex');
-const sealable = v => v !== null && v !== undefined && v !== '' && !/^-?\d+(\.\d+)?$/.test(String(v)) && !(sealer && sealer.plain && sealer.plain.has(String(v)));
-const isLimited = parsed => !!sealer && parsed.refs.some(r => !r.creates && r.as && sealer.limits.includes(r.as.id));
+const isLimited = parsed => !!limiter && parsed.refs.some(r => !r.creates && r.as && limiter.limits.includes(r.as.id));
 
 // A reference only a person adds (Shervin, 9 December: a conversation is done when a person says so, never an AI). The
 // server names the users that are such tags (guardWith): a post written through an API key that would gain a reference
@@ -297,7 +301,7 @@ const editWith = r => { editRules = { ...editRules, ...r }; };
 // connection, so a post written a moment before in this transaction is found when the next one references it.
 // `as` (Shervin, 9 December; given by an import alone, never by a request): the user a new post is written in the name of,
 // when that is not its writer: a message a guest sent, brought in by a connection. The post is theirs: it reads as their
-// post and is sealed under their key. Every link of it is the writer's own chain, which is how the ledger still says who
+// post. Every link of it is the writer's own chain, which is how the ledger still says who
 // brought it in. An edit never changes whose a post is.
 async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi, as, trusted = false }) {
   text = clean(text);
@@ -341,8 +345,8 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
       if (!current) throw new Say(Sx('SayThatPostNoLongerExists', "That post no longer exists"));
       if (Number(current.creator) !== me.id && !me.admin && !trusted && !(editRules.editors && await editRules.editors(run, me, current))) throw new Say(Sx('SayOnlyItsAuthorOrAnAdministratorCanChangeAPost', "Only its author or an administrator can change a post"));
     }
-    const sealed = isLimited(parsed), author = current ? Number(current.creator) : Number(as) || me.id;
-    if (!tag) tag = current ? current.hashtag : sealed ? randomTag() : await freeTag(run, intentTag(text, parsed.title).base);      // named from its title, as the first press of Publish names it
+    const limited = isLimited(parsed), author = current ? Number(current.creator) : Number(as) || me.id;
+    if (!tag) tag = current ? current.hashtag : limited ? randomTag() : await freeTag(run, intentTag(text, parsed.title).base);      // named from its title, as the first press of Publish names it
     const holder = (await run(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]))[0];
     if (holder && (!current || Number(holder.id) !== Number(current.id))) throw taken(Sx('SayIsTakenChooseAnotherHashtag9lms', "#{} is taken. Choose another hashtag", tag));
     if ((!current || String(current.hashtag).toLowerCase() !== tag.toLowerCase()) && await appNamed(run, tag)) throw new Say(Sx('SayIsTheAddressOfAnAppChooseAnotherHashtag4fqb', "#{} is the address of an app. Choose another hashtag", tag));
@@ -356,22 +360,19 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
       r.node = made.get(key);
     }
     const plainBody = Mench.canonical(parsed, s => s.node.id);                        // every name replaced by its id
-    const body = sealed ? await sealer.body(author, plainBody) : plainBody;
-    const chain = await add({ type: POST, post_in: current ? Number(current.id) : null, voids: current ? Number(current.version) : null, value: '#' + tag + '\n' + body }, current ? 0 : author);
+    const chain = await add({ type: POST, post_in: current ? Number(current.id) : null, voids: current ? Number(current.version) : null, value: '#' + tag + '\n' + plainBody }, current ? 0 : author);
     const post = current ? Number(current.id) : chain;
 
-    // links: keep the ones that still stand, add the new ones, void the ones that left. On a sealed post a value is compared
-    // as it reads, and written sealed: a link whose words have not changed is kept as it is.
+    // links: keep the ones that still stand, add the new ones, void the ones that left: a link whose words have not changed is kept as it is.
     const before = current ? await linksOf(run, post, t) : [], kept = new Set();
     if (current && !trusted && editRules.guard) await editRules.guard(run, { me, post: current, before, want: parsed.refs.map(r => wantOf(r, post)) });
-    if (sealer) for (const l of before) if (sealer.isSealed(l.value)) l.value = await sealer.openValue(author, l.value).catch(() => l.value);
     let n = 0, written = 1 + made.size;
     for (const r of parsed.refs) {
       const want = { ...wantOf(r, post), num: ++n };
       if (want.post_out === post) throw new Say(Sx('SayAPostCannotReferenceItself', "A post cannot reference itself"));
       const same = before.find(l => !kept.has(l.id) && keyOf(l) === keyOf(want));
-      const write = async w => add(sealed && sealable(w.value) ? { ...w, value: await sealer.value(author, w.value) } : w);
-      if (same) { kept.add(same.id); if (same.num !== n || (sealed && sealable(want.value) && !sealer.isSealed((before.find(x => x.id === same.id) || {}).raw))) { await write({ ...want, voids: same.id }); written++; } }
+      const write = async w => add(w);
+      if (same) { kept.add(same.id); if (same.num !== n) { await write({ ...want, voids: same.id }); written++; } }
       else {
         if (guarded && me.viaKey && want.user_in && await guarded(want.user_in)) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteAddsThatReferenc35px', "Only a person signed in on the site adds that reference: it cannot be added through an API key"));
         await write(want); written++;
@@ -380,7 +381,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     for (const l of before) if (!kept.has(l.id)) { await add({ type: VOID, voids: l.id }); written++; }
     const holderOf = await run(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) AND id <> $2 LIMIT 1`, [tag, post]);
     if (holderOf.length) throw taken(Sx('SayIsTakenChooseAnotherHashtag9lms', "#{} is taken. Choose another hashtag", tag));
-    return { id: post, hashtag: tag, chains: written, sealed: sealed || undefined, created: [...made.values()].map(m => m.hashtag), language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined };
+    return { id: post, hashtag: tag, chains: written, limited: limited || undefined, created: [...made.values()].map(m => m.hashtag), language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined };
   }
 }
 // A post, written in one transaction. (For a day, 8 December, several posts could be written here at once as a thread;
@@ -421,4 +422,4 @@ async function suggest(q, sign, text, me, openSql, limits, skip = '') {      // 
   return rows.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
 }
 
-module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_INDEXED, LANGUAGES, intentTag, titleTag, freeTag, clean, lookup, named, types, forget, parse, preview, publish, writeOne, appNamed, suggest, languages, sealWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };
+module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag, freeTag, clean, lookup, named, types, forget, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };

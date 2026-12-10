@@ -1,5 +1,5 @@
 // Relaunch (Shervin, 10 December 2026): one public page that brings an AI, or a person, joining the work up to date:
-// what Mench is, the rules it is built by, how to read and write it, how private values are sealed, what the
+// what Mench is, the rules it is built by, how to read and write it, how private values are kept, what the
 // connectors are and what is still open. The same text is served three ways: as markdown at /relaunch.md, inside the
 // HTML of the app's page (so a reader that runs no script still gets it), and drawn by the page itself.
 //
@@ -12,7 +12,7 @@ const Sx = require('./say');
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const n = x => Number(x || 0).toLocaleString('en-US');
 
-// { where, site, ledger: { chains, users, posts, links, verified }, build, texts, groups: [{ name, apps: [name] }], path }
+// { where, site, ledger: { chains, users, posts, links }, build, texts, groups: [{ name, apps: [name] }], path }
 function text(c) {
   const w = c.where, L = c.ledger || {}, out = [];
   const h = t => out.push('', '## ' + t, ''), p = t => out.push(t, ''), li = t => out.push('- ' + t);
@@ -26,7 +26,6 @@ function text(c) {
 
   h(Sx('SayWhereItStandsRightNow', "Where it stands right now"));
   li(Sx('SayTheLedgerHoldsChainsUsersPostsAndLinks8qda', "The ledger holds {} chains: {} users, {} posts and {} links.", n(L.chains), n(L.users), n(L.posts), n(L.links)));
-  if (L.verified && L.verified.chains) li(Sx('SayTheLastFullCheckOfTheChainWalkedChainsAndFou5oxr', "The last full check of the chain walked {} chains and found {} that do not follow.", n(L.verified.chains), n(L.verified.bad || 0)));
   if (c.texts) li(Sx('SayTextsOfTheSiteAreUsersOnTheLedger717z', "{} texts of the site are users on the ledger.", n(c.texts)));
   if (c.build) li(Sx('SayTheCodeThatIsRunningIsCommit8muv', "The code that is running is commit `{}`.", c.build));
   for (const g of c.groups || []) if (g.apps.length) li(Sx('SayConnectors34cy', "Connectors, {}: {}.", g.name, g.apps.join(', ')));
@@ -41,7 +40,7 @@ function text(c) {
   li(Sx('SayEveryTextIsOnTheLedgerWhatThePageOrTheServer5mlp', "**Every text is on the ledger.** What the page or the server says to a person is a user born with that text as its name, under `@Words`. What an AI is told stays in the code, since rewording it changes what the AI answers."));
   li(Sx('SayWhatAnAIChangesIsWrittenAsThatAIDownToTheExa78dx', "**What an AI changes is written as that AI**, down to the exact version, with the person who asked named, so who did what can always be traced."));
   li(Sx('SayMenchPaysForNoAIMembersConnectTheirOwnKeysEv3fjn', "**Mench pays for no AI.** Members connect their own keys. Every AI cost (text, pictures, video) is tracked and written on the answer itself."));
-  li(Sx('SayPrivateValuesAreSealedAndAreNeverShownOrLogg8ehs', "**Private values are sealed** and are never shown or logged: emails, phone numbers, keys, credentials, and the words of every post with a restriction."));
+  li(Sx('SayPrivateValuesAreNeverShownOrLoggedEmailsPhon9iyd', "**Private values are never shown or logged**: emails, phone numbers, keys, credentials, and the words of every post with a restriction. Nothing on the ledger is encrypted: the database is kept private to whoever runs it, and the server decides who reads what."));
   li(Sx('SayTakingSomethingBackIsConfirmedInASecondStepA4fdj', "**Taking something back is confirmed in a second step.** A removal, a disconnection or turning something off is asked once more before it is done."));
   li(Sx('SayEnglishIsTheDefaultLanguageAndIsNeverWritten30pc', "**English is the default language and is never written.** A post in another language references that language."));
   li(Sx('SayPrivateOrPublicIsTheWritersChoiceOnEveryPost5pho', "**Private or public is the writer's choice on every post**, and a direct message is a post like any other."));
@@ -52,7 +51,7 @@ function text(c) {
   li(Sx('SayEverythingIsWrittenThroughOneFunctionMenchAp131s', "Everything is written through one function, `mench.append()`, under one lock, so chains have one order. Nothing is edited or deleted: a change is a new chain, and a removal is a chain that voids an earlier one."));
   li(Sx('SayAListIsTheUsersPlacedUnderAnotherUserInTheOr3yox', "A list is the users placed under another user, in the order of the number on the links that place them. Reordering a list is changing those numbers on the chain."));
   li(Sx('SayTheCodeFindsTheUsersItDependsOnByTheHandleTh1no3', "The code finds the users it depends on by the handle they were born with, so any user can be renamed on the ledger and the site follows with no deploy."));
-  li(Sx('SayEveryHashIsCheckedWhenTheServerStartsTheChai8hv3', "Every hash is checked when the server starts. The chain can be read by anyone in numbers, and chain by chain by administrators."));
+  li(Sx('SayAChainCarriesNoHashTheLedgerIsNotPublishedSo2ki7', "A chain carries no hash: the ledger is not published, so nothing has to be proved to anyone. The database itself refuses to change or delete a chain once it is written. The chain can be read by anyone in numbers, and chain by chain by administrators."));
   li(Sx('SayHowAPostIsWrittenWithEveryMarkTheProtocolHas549a', "How a post is written, with every mark the protocol has today: {}", w + '/api.md'));
   out.push('');
 
@@ -65,20 +64,21 @@ function text(c) {
   li(Sx('SayRemovingSomethingThroughTheAPIIsAskedTwiceLi4jmu', "Removing something through the API is asked twice. Limits are counted by key and, without one, by address."));
   out.push('');
 
-  h(Sx('SaySealedValuesHowSealingWorksAndWhatAnAICanOpe2ow2', "Sealed values: how sealing works, and what an AI can open"));
-  li(Sx('SayASealedValueIsEncryptedWithAES256GCMBeforeIt7fa7', "A sealed value is encrypted with AES-256-GCM before it is written on the ledger. Each member has a key of their own, and so does each connection. Those keys are kept in a keyring that is itself locked with one secret, which only the running server holds."));
-  li(Sx('SaySealedTodayEveryEmailAndPhoneNumberEveryAIKe9rpj', "Sealed today: every email and phone number, every AI key, every connection's credentials, what a connection brings in about a guest, a booking or a listing, and the words, link values and files of every post with a restriction (direct messages and private tasks are such posts)."));
-  li(Sx('SayAValueThatHasToBeFoundAgainWithoutBeingOpene5hum', "A value that has to be found again without being opened (an email at sign-in, an API key) is kept beside a blind index: a keyed digest that says \"the same value\" and nothing else."));
-  li(Sx('SayNobodyUnsealsFromOutsideAndNoDocumentOrEndpo3rtb', "**Nobody unseals from outside, and no document or endpoint hands out a key.** The server opens a sealed post for a reader who may read it: its author, the members it names, and the members of the groups it names. Administrators are not among them."));
-  li(Sx('SaySoAnAIReadsASealedPostTheSameWayAPersonDoesA5wq5', "**So an AI reads a sealed post the same way a person does: as a member.** With that member's API key, or connected through `/mcp`, it is given the posts that member may open, already opened. To write a sealed post it writes a post with a restriction, and the server seals it."));
+  h(Sx('SayPrivateValuesHowTheyAreKeptAndWhatAnAICanRea07df', "Private values: how they are kept, and what an AI can read"));
+  li(Sx('SayEveryValueIsWrittenOnTheLedgerAsItReadsSoUse3bd4', "Every value is written on the ledger as it reads, so users and posts are indexed and searched in one way. Until 10 December 2026 private values were encrypted; they were opened and written back in place, and the keys that encrypted them were deleted."));
+  li(Sx('SayPrivateTodayEveryEmailAndPhoneNumberEveryAIK3obs', "Private today: every email and phone number, every AI key, every connection's credentials, drafts, passkeys, what a connection brings in about a guest, a booking or a listing, and the words, link values and files of every post with a restriction (direct messages and private tasks are such posts)."));
+  li(Sx('SayTheFieldsAndLinkTypesWhoseValuesArePrivateAr88wo', "The fields and link types whose values are private are the users under `@PrivateValues`. A value under one of them is never shown in a list, the history or a download; emails and phone numbers are kept the same way."));
+  li(Sx('SayARecordAnImportBroughtInAndTheMemberAnAPIKey0v6y', "A record an import brought in, and the member an API key belongs to, are found again by a fingerprint: a keyed digest, kept as the link's number, that says \"the same value\" and nothing else. The one key it is made with is the site key, kept in the database itself."));
+  li(Sx('SayTheServerGivesAPostWithARestrictionOnlyToARe80z8', "**The server gives a post with a restriction only to a reader who may read it:** its author, the members it names, and the members of the groups it names. Administrators are not among them. Its words are never matched by a search of anyone else."));
+  li(Sx('SaySoAnAIReadsSuchAPostTheSameWayAPersonDoesAsA4g17', "**So an AI reads such a post the same way a person does: as a member.** With that member's API key, or connected through `/mcp`, it is given the posts that member may open. To write one it writes a post with a restriction."));
   li(Sx('SayAMembersEmailPhoneNumberAndKeysAreNeverSentT4f88', "A member's email, phone number and keys are never sent to anyone, an AI included. If a task seems to need the secret itself, the task is wrong."));
   out.push('');
 
   h(Sx('SayConnectors', "Connectors"));
   li(Sx('SayConnectorsIsTheAppThatTiesAMembersOutsideSer01ft', "Connectors is the app that ties a member's outside services to Mench. Its groups and their apps are lists on the ledger, named under \"Where it stands\" above. Guesty, PriceLabs, Gmail, Twilio, WhatsApp, Render and GitHub are built; an app that is only listed says on its own page what it waits for."));
-  li(Sx('SayAConnectionIsMadeByAMemberSignedInOnTheSiteW318i', "A connection is made by a member signed in on the site, who gives its credentials there. They are sealed at once and are never shown again, logged or told to an AI."));
+  li(Sx('SayAConnectionIsMadeByAMemberSignedInOnTheSiteW0kov', "A connection is made by a member signed in on the site, who gives its credentials there. They are kept as private values and are never shown again, logged or told to an AI."));
   li(Sx('SayWhatAConnectionMayReadAndChangeIsSetPerKindO4hyu', "What a connection may read and change is set per kind of thing (none, read, or read and write) by the member who made it."));
-  li(Sx('SayAPropertyManagementConnectionImportsListings3vfq', "A property-management connection imports listings, bookings, guests, owners, conversations, reviews and tasks as users and sealed posts, tied to each other, and keeps them current. A second source of a listing writes onto the listing that is already there."));
+  li(Sx('SayAPropertyManagementConnectionImportsListings3uoa', "A property-management connection imports listings, bookings, guests, owners, conversations, reviews and tasks as users and posts limited to the connection, tied to each other, and keeps them current. A second source of a listing writes onto the listing that is already there."));
   li(Sx('SayAnAIActsThroughAConnectionOnlyWhenItsMemberA35r4', "**An AI acts through a connection only when its member asks it on Mench.** The AI app reads through the connection at once. A change (a deploy, a restart, a commit, a merge, a price) is proposed on the answer and is carried out only after the member who made the connection approves it, signed in on the site."));
   li(Sx('SayWhatAKeyCannotDoOnPurposeMakeOrEndAConnectio9to8', "**What a key cannot do**, on purpose: make or end a connection, change what a connection may do, approve a change, or send a change to a pricing tool. The API has no endpoint of its own for connectors yet, so an outside AI does not reach a connection directly."));
   li(Sx('SayNeverReadByAnImportAGuestsPassportOrIdentity7gbo', "Never read by an import: a guest's passport or identity numbers, an owner's tax number, a bank account, a payment method, a channel's own sign-in tokens."));
@@ -107,7 +107,7 @@ function text(c) {
   li(Sx('SayEveryApp93xu', "Every app: {}", w + '/apps'));
   li(Sx('SayEveryAIModelMenchListsRanked4g4s', "Every AI model Mench lists, ranked: {}", w + '/allmodels'));
   li(Sx('SayTheHealthOfTheSiteCaseByCaseACountForEveryon6u7u', "The health of the site, case by case (a count for everyone, the cases for administrators): {}", w + '/testcases'));
-  li(Sx('SayTheLedgerInNumbersAndItsNewestHash52ik', "The ledger in numbers and its newest hash: {}", w + '/history'));
+  li(Sx('SayTheLedgerInNumbersAndItsNewestChain6rqo', "The ledger in numbers and its newest chain: {}", w + '/history'));
   out.push('');
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
 }
