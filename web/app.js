@@ -5135,7 +5135,7 @@
      are many, so the server filters them and sends a page at a time. While the server is still opening them the first
      time, the page says how far it has come and asks again. */
   const pf = {
-    l: { data: null, q: '', tags: new Set(), every: false, type: 'main', genie: '', src: '', more: false },
+    l: { data: null, q: '', tags: new Set(), every: false, type: 'main', genie: '', src: '', active: '', listed: '', more: false },
     p: { q: '', kind: '', rows: [], total: 0, more: false, kinds: [], skip: 0, seq: 0 },
     r: { view: 'list', q: '', status: 'booked', channel: '', listing: '', inA: '', inB: '', outA: '', outB: '', min: '', max: '', per: 'total', sort: '', from: '', days: 30, rows: [], skip: 0, seq: 0 }
   };
@@ -5179,6 +5179,9 @@
     if (s.genie === 'on' && !x.genie) return false;
     if (s.genie === 'off' && x.genie) return false;
     if (s.src && !x.src.includes(s.src)) return false;
+    // active in its PMS, and listed on its channels: the two switches a PMS keeps on a listing (Shervin, 9 December, 11:49 pm). One the PMS did not say counts as off
+    if (s.active && (x.active === true) !== (s.active === 'on')) return false;
+    if (s.listed && (x.listed === true) !== (s.listed === 'on')) return false;
     if (s.tags.size) { const want = [...s.tags]; if (s.every ? !want.every(t => pfListHas(x, t)) : !want.some(t => pfListHas(x, t))) return false; }
     const q = s.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (q.length) { const hay = [x.t, x.full, x.where, x.ptype, x.parent && x.parent.t, ...x.tags, ...x.ch].join(' ').toLowerCase(); if (!q.every(w => hay.includes(w))) return false; }
@@ -5191,15 +5194,20 @@
     for (const x of fit) for (const t of x.tags) { const k = t.toLowerCase(), had = tags.get(k); if (had) had.n++; else tags.set(k, { name: t, n: 1 }); }
     const list = [...tags.entries()].sort((a, b) => b[1].n - a[1].n || a[1].name.localeCompare(b[1].name)), shown = s.more ? list : list.slice(0, 24);
     const srcs = [...new Set(all.flatMap(x => x.src))];
-    return '<div class="pfchips" role="group" aria-label="' + Hx('SayKindOfListing', "Kind of listing") + '">' + chip('data-pfltype="main"', s.type === 'main', Hx('SaySingleAndMultiUnit8o3x', "Single and multi-unit"), by(x => x.type !== 'sub'))
-      + chip('data-pfltype="single"', s.type === 'single', Hx('SaySingleUnits', "Single units"), by(x => x.type === 'single')) + chip('data-pfltype="multi"', s.type === 'multi', Hx('SayMultiUnits0rbm', "Multi-units"), by(x => x.type === 'multi'))
-      + chip('data-pfltype="sub"', s.type === 'sub', Hx('SayUnitsOfMultiUnits8q1h', "Units of multi-units"), by(x => x.type === 'sub')) + '<span class="pfsep"></span>'
-      + chip('data-pflgenie=""', !s.genie, Hx('SayGenieOnOrOff', "Genie on or off")) + chip('data-pflgenie="on"', s.genie === 'on', icon('wand-magic-sparkles') + Hx('SayGenieOn', "Genie on"), by(x => !!x.genie)) + chip('data-pflgenie="off"', s.genie === 'off', Hx('SayGenieOff', "Genie off"), by(x => !x.genie))
-      + (srcs.length > 1 ? '<span class="pfsep"></span>' + srcs.map(c => chip('data-pflsrc="' + esc(c) + '"', s.src === c, icon('plug') + esc(c))).join('') : '') + '</div>'
-      + (list.length ? '<div class="pfchips pftagchips" role="group" aria-label="' + Hx('SayTags', "Tags") + '">' + shown.map(([k, t]) => chip('data-pfltag="' + esc(k) + '"', s.tags.has(k), icon('tag') + esc(t.name), t.n)).join('')
+    // six groups, each a row under its own name and each narrowing what the others left (Shervin, 9 December, 11:49 pm): the tags, Genie,
+    // the kind of unit, the source it came from, whether it is active in its PMS, and whether it is listed on its channels
+    const group = (name, chips, more = '') => '<div class="pfgroup' + more + '" role="group" aria-label="' + name + '"><span class="pfgname">' + name + '</span><div class="pfchips">' + chips + '</div></div>';
+    return (list.length ? group(Hx('SayTags', "Tags"), shown.map(([k, t]) => chip('data-pfltag="' + esc(k) + '"', s.tags.has(k), icon('tag') + esc(t.name), t.n)).join('')
         + (list.length > 24 ? '<button type="button" class="pfchip more" data-pflmore>' + (s.more ? Hx('SayFewerTags', "Fewer tags") : Hx('SayAllTags9kb8', "All {} tags", n(list.length))) + '</button>' : '')
         + (s.tags.size > 1 ? '<span class="pfsep"></span>' + chip('data-pflevery="0"', !s.every, Hx('SayAnyOfTheseTags', "Any of these tags")) + chip('data-pflevery="1"', s.every, Hx('SayAllOfTheseTags', "All of these tags")) : '')
-        + (s.tags.size ? '<button type="button" class="pfchip clear" data-pflclear>' + icon('times') + Hx('SayClearTags', "Clear tags") + '</button>' : '') + '</div>' : '');
+        + (s.tags.size ? '<button type="button" class="pfchip clear" data-pflclear>' + icon('times') + Hx('SayClearTags', "Clear tags") + '</button>' : ''), ' pftagchips') : '')
+      + group(Hx('SayGenie', "Genie"), chip('data-pflgenie=""', !s.genie, Hx('SayGenieOnOrOff', "Genie on or off")) + chip('data-pflgenie="on"', s.genie === 'on', icon('wand-magic-sparkles') + Hx('SayGenieOn', "Genie on"), by(x => !!x.genie)) + chip('data-pflgenie="off"', s.genie === 'off', Hx('SayGenieOff', "Genie off"), by(x => !x.genie)))
+      + group(Hx('SayTypeOfUnit', "Type of unit"), chip('data-pfltype="main"', s.type === 'main', Hx('SaySingleAndMultiUnit8o3x', "Single and multi-unit"), by(x => x.type !== 'sub'))
+        + chip('data-pfltype="single"', s.type === 'single', Hx('SaySingleUnits', "Single units"), by(x => x.type === 'single')) + chip('data-pfltype="multi"', s.type === 'multi', Hx('SayMultiUnits0rbm', "Multi-units"), by(x => x.type === 'multi'))
+        + chip('data-pfltype="sub"', s.type === 'sub', Hx('SayUnitsOfMultiUnits8q1h', "Units of multi-units"), by(x => x.type === 'sub')))
+      + (srcs.length ? group(Hx('SaySource', "Source"), chip('data-pflsrc=""', !s.src, Hx('SayAllSources', "All sources")) + srcs.map(c => chip('data-pflsrc="' + esc(c) + '"', s.src === c, icon('plug') + esc(c), by(x => x.src.includes(c)))).join('')) : '')
+      + group(Hx('SayActiveInThePMS5w2k', "Active in the PMS"), chip('data-pflactive=""', !s.active, Hx('SayActiveOrNot', "Active or not")) + chip('data-pflactive="on"', s.active === 'on', Hx('SayActive', "Active"), by(x => x.active === true)) + chip('data-pflactive="off"', s.active === 'off', Hx('SayNotActive', "Not active"), by(x => x.active !== true)))
+      + group(Hx('SayListedOnChannels', "Listed on channels"), chip('data-pfllisted=""', !s.listed, Hx('SayListedOrNot', "Listed or not")) + chip('data-pfllisted="on"', s.listed === 'on', Hx('SayListed', "Listed"), by(x => x.listed === true)) + chip('data-pfllisted="off"', s.listed === 'off', Hx('SayNotListed', "Not listed"), by(x => x.listed !== true)));
   }
   function pfListRow(x) {
     const g = x.genie, via = g && g.via, meta = [x.where, [x.beds !== null ? Tx('SayBd3l67', "{} bd", x.beds) : '', x.baths !== null ? Tx('SayBa0gvp', "{} ba", x.baths) : '', x.guests !== null ? Tx('SayGuests4wwl', "{} guests", x.guests) : ''].filter(Boolean).join(' · '), x.price !== null ? Tx('SayANight0z88', "{} a night", pfMoney(x.price, x.cur)) : ''].filter(Boolean);
@@ -5238,12 +5246,14 @@
     if (e.target.id === 'pflq') { pf.l.q = e.target.value; clearTimeout(pf.l.timer); pf.l.timer = setTimeout(pfListDraw, 120); }
   });
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-pfltype],[data-pflgenie],[data-pflsrc],[data-pfltag],[data-pflmore],[data-pflevery],[data-pflclear],[data-pfgenie],[data-pfbulk]');
+    const t = e.target.closest('[data-pfltype],[data-pflgenie],[data-pflsrc],[data-pflactive],[data-pfllisted],[data-pfltag],[data-pflmore],[data-pflevery],[data-pflclear],[data-pfgenie],[data-pfbulk]');
     if (!t || !pf.l.data) return;
     const s = pf.l, d = t.dataset;
     if (d.pfltype !== undefined) s.type = d.pfltype;
     else if (d.pflgenie !== undefined) s.genie = d.pflgenie;
     else if (d.pflsrc !== undefined) s.src = s.src === d.pflsrc ? '' : d.pflsrc;
+    else if (d.pflactive !== undefined) s.active = d.pflactive;
+    else if (d.pfllisted !== undefined) s.listed = d.pfllisted;
     else if (d.pfltag !== undefined) { if (s.tags.has(d.pfltag)) s.tags.delete(d.pfltag); else s.tags.add(d.pfltag); }
     else if (d.pflmore !== undefined) s.more = !s.more;
     else if (d.pflevery !== undefined) s.every = d.pflevery === '1';
