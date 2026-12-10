@@ -22,7 +22,7 @@ const KINDS = {
   apps: 'total',            // the apps live on the Apps page
   allaiagents: 'total',     // the AI agents they have connected (with their own key, or Mench inside the agent)
   myprofile: 'total',       // their own posts: what their profile opens on
-  pmsimporter: 'total',     // Connectors: the apps that can be connected today, the AI models first
+  pmsimporter: 'total',     // Connectors: every connection the member has, of every kind (AI ones and agents that bring Mench in included)
   listings: 'total',        // the listings their connections brought in
   people: 'total',          // the people their connections brought in
   reservations: 'total',    // confirmed reservations that will check out in the future: guests staying now and still to arrive (Shervin, 10 December)

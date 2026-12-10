@@ -518,8 +518,9 @@ const menuCount = require('./menucount')({
   apps: async (site, me) => { const r = await api.apps(site, me); return (r && r.apps ? r.apps : []).filter(a => a.status === 'live' && !a.hidden).length; },
   allaiagents: async (site, me) => { const r = await agents.list(me, ''); return (r && r.agents ? r.agents : []).filter(a => (a.key && a.key.on) || (a.connections && a.connections.length)).length; },
   myprofile: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.posts WHERE creator = $1`, [me.id]))[0].n),
-  pmsimporter: async (site, me) => { const r = await pms.state(site, me), models = (await ai.apps()).filter(a => a.service && !a.all && !a.every && !a.makes).length;      // AI Models first (Shervin, 10 December), then the other apps
-    return models + (r && r.pmss ? r.pmss : []).filter(p => p.connectable).length; },
+  // Connectors: every connection the member has, of every kind, as its page lists them (Shervin, 10 December, 2:40 pm)
+  pmsimporter: async (site, me) => { const r = await pms.state(site, me), a = await agents.list(me, '');
+    return ((r && r.connections) || []).length + (a && a.agents ? a.agents.reduce((t, x) => t + (x.key && x.key.conn ? 1 : 0) + x.connections.length, 0) + a.connections.length : 0); },
   listings: async (site, me) => { const r = await portfolio.listings(me); return r && Array.isArray(r.listings) ? r.listings.length : null; },
   people: async (site, me) => { const r = await portfolio.people(me, {}); return r && !r.loading && Number.isFinite(r.total) ? r.total : null; },
   reservations: async (site, me, { day }) => portfolio.counts(me, 'reservations', { day }),      // confirmed, checking out after the member's today (Shervin, 10 December, 2:14 pm)
@@ -3502,7 +3503,7 @@ const health = require('./health')({
   named: async handles => { const at = await born.idsOf(q, handles), rows = Object.keys(at).length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\n', 1) AS about FROM mench.users WHERE id = ANY($1::bigint[])`, [Object.values(at)]) : [];
     const byId = new Map(rows.map(r => [Number(r.id), r])); return Object.fromEntries(Object.entries(at).filter(([, id]) => byId.has(id)).map(([h, id]) => { const r = byId.get(id); return [h, { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about }]; })); }
 });
-const ai = require('./ai')({ pool, q, pub, LIMITS, OPEN, acts, log: m => console.log(m),
+const ai = require('./ai')({ pool, q, pub, LIMITS, OPEN, acts, freeHandle, log: m => console.log(m),
   media: { read: (...a) => media.read(...a), shrink: (...a) => media.shrink(...a), frames: (...a) => media.frames(...a) },      // made further down: asked for when an answer is written
   // a picture an AI made: kept like a member's, and written as a file user by the AI version that made it
   keepFile: async (site, by, bytes, sealed) => { if (sealed) await keys(); const kept = await media.takeBytes(bytes, 'https://' + site.host + await pathOf('Media'), sealed ? { name: sha => siteKey.fileName(keyring, sha), key: name => siteKey.fileKey(keyring, name) } : null), as = await fileUser(site, { id: by.id }, kept); beat.at = 0; return { ...as, url: kept.url, kind: kept.kind }; },
@@ -3895,6 +3896,10 @@ async function start() {
       const said = await registry.describe(pool, { domain: HOME.id, creator: HOME.id, said: connectors.DESCRIBE, log: line => console.log('[connectors] ' + line) });
       if (said.length) beat.at = 0;
     })().catch(e => console.error('[connectors] the groups were not written: ' + e.message));
+    // AI keys kept on follows until 10 December become connections of their own (ai.js; Shervin, 10 December, 2:40 pm), written as
+    // each member; and once more a few minutes later, for what the server this one replaced wrote meanwhile
+    await ai.moveKeys().catch(e => console.error('[ai] the keys on follows were not made connections: ' + e.message));
+    { const t = setTimeout(() => ai.moveKeys().catch(e => console.error('[ai] the keys on follows were not made connections: ' + e.message)), 150000); if (t.unref) t.unref(); }
     // Test Cases (health.js; Shervin, 9 December): the app, its groups and its cases, written once as @Shervin. Before the left menu is looked at, which lists every app that is a page
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./health').spec(), log: line => console.log('[tests] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[tests] the test cases: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[tests] the test cases were not written: ' + e.message));
@@ -4051,16 +4056,18 @@ const keyMemo = new Map(), apiSeen = new Map();
 const keyDigest = token => crypto.createHash('sha256').update(String(token)).digest('hex');
 const keyField = async () => (await born.idsOf(q, ['apikeys'])).apikeys || 0;
 const keyOpen = value => { try { const v = JSON.parse(value); return v && typeof v.d === 'string' ? v : null; } catch (e) { return null; } };
+// when each key was last used, while this server runs: what Connectors says of an agent's connection (Shervin, 10 December)
+const keyUsed = new Map();
 async function keyOwner(token) {
   if (!/^mench_[A-Za-z0-9_-]{43}$/.test(String(token))) return null;
   const d = keyDigest(token), hit = keyMemo.get(d);
-  if (hit && Date.now() - hit.at < 20000) return hit.member ? hit : null;      // remembered for twenty seconds: a key revoked here stops at once (keyDrop), one whose link was voided by hand within that time
+  if (hit && Date.now() - hit.at < 20000) { if (hit.member) { if (keyUsed.size > 20000) keyUsed.clear(); keyUsed.set(hit.link, Date.now()); } return hit.member ? hit : null; }      // remembered for twenty seconds: a key revoked here stops at once (keyDrop), one whose link was voided by hand within that time
   if (keyMemo.size > 5000) keyMemo.clear();
   const field = await keyField(), k = field ? await keys() : null;
   const rows = field ? await q(`SELECT l.id, l.user_out AS member, l.value FROM mench.links l WHERE l.user_in = $1 AND l.num = $2 AND l.type = $3 AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id LIMIT 8`, [field, siteKey.blind(k, field, d), pub.INCLUDE]) : [];
   for (const r of rows) {
     const v = keyOpen(r.value);
-    if (v && v.d.length === d.length && crypto.timingSafeEqual(Buffer.from(v.d), Buffer.from(d))) { const out = { member: Number(r.member), link: String(r.id), scope: ['read', 'write', 'admin'].includes(v.s) ? v.s : 'read', name: String(v.n || ''), aud: typeof v.a === 'string' ? v.a : '', at: Date.now() }; keyMemo.set(d, out); return out; }
+    if (v && v.d.length === d.length && crypto.timingSafeEqual(Buffer.from(v.d), Buffer.from(d))) { const out = { member: Number(r.member), link: String(r.id), scope: ['read', 'write', 'admin'].includes(v.s) ? v.s : 'read', name: String(v.n || ''), aud: typeof v.a === 'string' ? v.a : '', at: Date.now() }; keyMemo.set(d, out); keyUsed.set(out.link, Date.now()); return out; }
   }
   keyMemo.set(d, { at: Date.now() });
   return null;
@@ -4070,7 +4077,7 @@ async function keyList(me) {
   for (const r of field ? await q(`SELECT l.id, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id DESC LIMIT 50`, [field, me.id, pub.INCLUDE]) : []) {
     const v = keyOpen(r.value);
     const back = v && v.a ? oauth.parseBack(v.r) : null;
-    if (v) out.push({ id: String(r.id), name: String(v.n || ''), may: v.s, ends: String(v.t || ''), time: r.time, ...(v.a ? { via: 'agent', back: back ? (back.loop ? '' : back.host) : '', returns: back ? back.shown : '' } : {}) });
+    if (v) out.push({ id: String(r.id), name: String(v.n || ''), may: v.s, ends: String(v.t || ''), time: r.time, used: keyUsed.has(String(r.id)) ? new Date(keyUsed.get(String(r.id))).toISOString() : undefined, ...(v.a ? { via: 'agent', back: back ? (back.loop ? '' : back.host) : '', returns: back ? back.shown : '' } : {}) });
   }
   return { ok: true, keys: out, most: KEY_MAX, admin: !!me.admin, ready: !!field };
 }
@@ -4568,10 +4575,10 @@ http.createServer(async (req, res) => {
             console.error('[pms] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
           }
         }
-        if (url === '/api/ai/connect' || url === '/api/ai/model' || url === '/api/ai/disconnect' || url === '/api/ai/order') {      // a member's own keys for an AI app: tried, kept, changed, removed, put in order
+        if (url === '/api/ai/connect' || url === '/api/ai/model' || url === '/api/ai/disconnect') {      // a member's connection to an AI app: made with a key, given another, its model changed, removed
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try {
-            const done = url === '/api/ai/connect' ? await ai.connect(site, me, body) : url === '/api/ai/model' ? await ai.setModel(site, me, body) : url === '/api/ai/order' ? await ai.reorder(site, me, body) : await ai.disconnect(site, me, body);
+            const done = url === '/api/ai/connect' ? await ai.connect(site, me, body) : url === '/api/ai/model' ? await ai.setModel(site, me, body) : await ai.disconnect(site, me, body);
             beat.at = 0; return json(res, 200, done);
           } catch (e) {
             if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message });
@@ -4830,7 +4837,7 @@ http.createServer(async (req, res) => {
         : name === 'timeline' ? await api.timeline(site, me, arg)
         : name === 'order' ? await orderRead(me, decodeURIComponent(rest[0] || '')).catch(e => ({ error: e.message }))
         : name === 'handle' ? { handle: String(arg('name') || '').trim() ? await freeHandle(q, String(arg('name')).slice(0, 233)) : '' }      // a handle made from a name, free on the ledger: what a new user or workspace is offered
-        : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app'), arg('conn')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") })) : name === 'ai' && rest[0] === 'usage' ? await usageOf(me, { range: arg('range'), from: arg('from'), to: arg('to'), tz: arg('tz') }) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await homeFeed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
+        : name === 'tofollow' ? await api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined) : name === 'ai' && rest[0] === 'models' ? await ai.models(me, arg('app')).catch(e => ({ ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") })) : name === 'ai' && rest[0] === 'usage' ? await usageOf(me, { range: arg('range'), from: arg('from'), to: arg('to'), tz: arg('tz') }) : name === 'names' ? await api.names(site, { q: arg('q'), kind: arg('kind') }, me) : name === 'glance' ? await api.glance(site, { post: arg('post'), user: arg('user') }, me) : name === 'peek' ? await api.peek(site, { post: arg('post'), user: arg('user'), what: arg('what') }, me) : name === 'feed' ? await homeFeed(site, arg('before')) : name === 'forest' ? await api.forest(site) : name === 'post' ? await api.post(site, rest.join('/'), me, arg('links'), arg('before'), arg('type'))
         : name === 'source' ? await api.source(site, rest.join('/'), me)
         : name === 'user' ? await api.user(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'))
         : name === 'messages' ? (me ? (rest[0] && /^ai:/i.test(decodeURIComponent(rest[0])) ? await api.aiThread(site, me, decodeURIComponent(rest[0]).slice(3), arg('before'))

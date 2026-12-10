@@ -408,6 +408,12 @@ WANT.push(
   { handle: 'PrivateValues', name: 'Private Values', cover: 'far fa-eye-slash', by: 'Shervin',
     bio: 'The fields and link types whose values stay private. A value under one of them is never shown in a list, the history or a download: only the member it belongs to, and the part of Mench that uses it, read it. Emails and phone numbers are kept the same way.',
     under: ['PlatformDefault'] });
+// A connection to an AI app is a user of its own, as every connection in Connectors is (Shervin, 10 December, 2:40 pm):
+// its key is the value of its link under this field, a private value (ai.js).
+WANT.push(
+  { handle: 'AIAPIKey', name: 'AI API Key', cover: 'far fa-key', by: 'Shervin',
+    bio: 'The key of a connection to an AI app, made at the app\'s maker and given by the member who named the connection. Tried with the app once, then kept as a private value: never shown again, to its member included.',
+    under: ['PMSCredentials', 'PrivateValues'] });
 // Passkeys (Shervin, 8 December, from the thirty ideas he checked).
 WANT.push(
   { handle: 'Passkey', name: 'Passkey', cover: 'far fa-key', by: 'Shervin',

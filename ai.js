@@ -363,7 +363,7 @@ const connsOf = v => { let j = null; try { j = JSON.parse(v); } catch (e) { retu
   if (!j) return [];
   if (Array.isArray(j.c)) return j.c.filter(c => c && c.k).map((c, n) => ({ i: String(c.i || n + 1), k: String(c.k), m: String(c.m || ''), n: String(c.n || ''), t: Number(c.t) || 0 }));
   return j.k ? [{ i: '1', k: String(j.k), m: String(j.m || ''), n: '', t: 0 }] : []; };
-module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, settings, keepFile, openBody = async row => row.body, acts = null, log = () => {} }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, settings, keepFile, openBody = async row => row.body, acts = null, freeHandle, log = () => {} }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   const last = new Map();                                    // member:app → how the latest answer went, for the member's own eyes (kept in memory only)
@@ -411,25 +411,49 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     const v = can ? vs.find(x => has(can, x.model)) : vs[0];
     return v ? v.model : h.model;
   }
-  const keyed = v => connsOf(v).length > 0;
-  const MOST_KEYS = 10;                                      // connections a member keeps to one AI app
-  // a connection whose key was refused lately: the next one answers in its place for a quarter of an hour (kept in memory)
-  const failing = new Map();
-  const fail = (me, app, h, error) => { if (h && h.i && h.n > 1) { if (failing.size > 5000) failing.clear(); failing.set(me.id + ':' + app.id + ':' + h.i, { at: Date.now(), error: String(error || '') }); } };
-  const isFailing = (me, appId, i) => { const f = failing.get(me.id + ':' + appId + ':' + i); return !!f && Date.now() - f.at < 900000; };
+  /* A member's connection to an AI app (Shervin, 10 December, 2:40 pm: "create a new user for that connection, so all
+     the connections are consistent"). A user of its own that its member names, made as every connection in Connectors
+     is: placed under @PMSConnections (Connections), under the AI app and under the site it was made on. Its key is the
+     value of its link under @AIAPIKey, a private value; the model it answers with, the value of its link under the app.
+     One for each AI app a member connects. Following the app is a thing apart: unfollowing it leaves the connection be.
+     Until 10 December the key was the value of the member's Follow of the app; moveKeys() makes those into connections. */
   const follows = (run, me, appId) => run(`SELECT id, value FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [FOLLOW, appId, me.id]);
-  // The member's connections to an app, in their order: none when they are not connected
-  async function connections(run, me, appId) {
-    const rows = (await follows(run, me, appId)).filter(r => keyed(r.value));
-    return rows.length ? connsOf(rows[rows.length - 1].value) : [];
+  const at = async () => idsOf(q, ['PMSConnections', 'AIAPIKey']);
+  const add = async (run, site, by, type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`,
+    [N(site.id), by, type, c.user_in ?? null, c.user_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
+  const live = (run, inId, outId) => run(`SELECT id FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [inId, outId, INCLUDE]);
+  // the member's connections, one for each AI app they connected (the newest, should there be two): { id, handle, name, cover, app, key, model, since }
+  async function connections(run, me) {
+    const a = await at(), all = (await apps()).filter(x => x.service);
+    if (!me || !a.pmsconnections || !a.aiapikey || !all.length) return [];
+    const rows = await run(`SELECT c.id, c.handle, c.name, coalesce(c.cover, '') AS cover, p.user_in AS app, p.value AS model, k.value AS key, (SELECT bc.time FROM mench.chains bc WHERE bc.id = c.id) AS since
+      FROM mench.links l JOIN mench.users c ON c.id = l.user_out AND c.creator = $3
+        JOIN mench.links p ON p.user_out = c.id AND p.user_in = ANY($4::bigint[]) AND p.type = $2 AND p.post_in IS NULL AND p.post_out IS NULL
+        JOIN mench.links k ON k.user_out = c.id AND k.user_in = $5 AND k.type = $2 AND k.post_in IS NULL AND k.post_out IS NULL AND coalesce(k.value, '') <> ''
+      WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY c.id DESC, k.id DESC`, [a.pmsconnections, INCLUDE, me.id, all.map(x => x.id), a.aiapikey]);
+    const seen = new Set(), out = [];
+    for (const r of rows) { if (seen.has(N(r.app))) continue; seen.add(N(r.app)); out.push({ id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, app: N(r.app), key: String(r.key), model: String(r.model || ''), since: r.since }); }
+    return out;
   }
-  // The connection an answer is asked with: the first in the member's order whose key was not refused lately, or the
-  // one named (`i`). { key, model, i, name, n: how many there are }. Null when they are not connected.
-  async function held(run, me, appId, i = '') {
-    const all = await connections(run, me, appId);
-    if (!all.length) return null;
-    const c = i ? all.find(x => x.i === String(i)) : all.find(x => !isFailing(me, appId, x.i)) || all[0];
-    return c ? { key: c.k, model: c.m, i: c.i, name: c.n, n: all.length } : null;
+  // The member's key and model for an app, from their connection to it: { key, model, conn, handle, name }. Null when they have none.
+  async function held(run, me, appId) {
+    const c = (await connections(run, me)).find(x => x.app === N(appId));
+    return c ? { key: c.key, model: c.model, conn: c.id, handle: c.handle, name: c.name } : null;
+  }
+  // When each AI app last answered this member, from the answers on the ledger: app id → time. Kept a minute.
+  const usedMemo = new Map();
+  async function usedAt(me) {
+    const had = usedMemo.get(me.id); if (had && Date.now() - had.at < 60000) return had.v;
+    const all = await apps(), v = new Map();
+    const rows = all.length ? await q(`WITH versions AS (SELECT lu.user_out AS id, lv.user_in AS app FROM mench.links lv JOIN mench.users x ON x.id = lv.user_out AND ${BORN('x')} LIKE '%versions'
+          JOIN mench.links lu ON lu.user_in = x.id AND lu.type = $3 AND lu.post_in IS NULL AND lu.post_out IS NULL
+          WHERE lv.user_in = ANY($4) AND lv.type = $3 AND lv.post_in IS NULL AND lv.post_out IS NULL)
+      SELECT (SELECT app FROM versions WHERE id = a.creator LIMIT 1) AS app, max(c.time) AS at FROM mench.links k JOIN mench.posts a ON a.id = k.post_in JOIN mench.chains c ON c.id = a.id
+      WHERE k.user_in = $1 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = $2 AND a.creator IN (SELECT id FROM versions) GROUP BY 1`, [me.id, ASKED, INCLUDE, all.map(a => a.id)]) : [];
+    for (const r of rows) if (r.app) v.set(N(r.app), r.at);
+    if (usedMemo.size > 5000) usedMemo.clear();
+    usedMemo.set(me.id, { at: Date.now(), v });
+    return v;
   }
   // What a member sees of an app: do they follow it, is it connected, with which model, and how the last answer went. Never the key.
   async function state(me, app) {
@@ -437,16 +461,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     if (!me) return out;
     const rows = await follows(q, me, app.id);
     out.following = rows.length > 0;
-    if (app.service) { const all = await connections(q, me, app.id); if (all.length) {
-      const vs = await versions(app), first = (await held(q, me, app.id)) || { i: all[0].i };
-      // each connection as its member sees it: its name, the version it answers with, when it was made, how it did lately. Never its key
-      out.connections = all.map((c, n) => {
-        const had = offers.get(me.id + ':' + app.id + ':' + c.k), can = had ? had.models : null, v = can ? vs.find(x => has(can, x.model)) : vs[0], f = failing.get(me.id + ':' + app.id + ':' + c.i);
-        return { i: c.i, name: c.n || Sx('SayKey', "Key") + ' ' + c.i, model: v ? v.model : c.m, version: v ? { handle: v.handle, name: v.name } : undefined, since: c.t || undefined,
-          answers: c.i === first.i || undefined, refused: f && Date.now() - f.at < 900000 ? f.error : undefined };
-      });
-      const top = out.connections.find(c => c.answers) || out.connections[0];
-      out.connected = true; out.model = top.model; out.version = top.version;
+    if (app.service) { const c = (await connections(q, me)).find(x => x.app === app.id); if (c) {
+      const had = offers.get(me.id + ':' + app.id + ':' + c.key), can = had ? had.models : null, vs = await versions(app), v = can ? vs.find(x => has(can, x.model)) : vs[0];
+      const used = (await usedAt(me)).get(app.id);
+      out.connected = true; out.model = v ? v.model : c.model; out.version = v ? { handle: v.handle, name: v.name } : undefined;
+      // the connection as its member sees it: its user, since when, when the app last answered them. Never its key
+      out.connection = { handle: c.handle, name: c.name, cover: c.cover, since: c.since, used: used || undefined };      // when the app last answered them: their one connection to it
     } }
     const l = last.get(me.id + ':' + app.id); if (l) out.last = l;
     return out;
@@ -459,85 +479,118 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
     catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
-  // the Follow link, written again with a new value (or none): the old one is voided, nothing is edited
-  const relink = (site, me, appId, value) => write(async run => {
-    let chains = 0;
-    for (const r of await follows(run, me, appId)) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, r.id]); chains++; }
-    await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, FOLLOW, appId, me.id, value]);
-    return chains + 1;
-  });
-  const kept = list => list.length ? JSON.stringify({ c: list.map(c => ({ i: c.i, k: c.k, m: c.m, ...(c.n ? { n: c.n } : {}), ...(c.t ? { t: c.t } : {}) })) }) : null;
   const nameOk = v => String(v || '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const coverOf = app => app.cover && !/^https?:/i.test(app.cover) ? app.cover : 'far fa-robot';
+  const about = app => 'A ' + app.name + ' key connected to Mench by its member, who named it. Their posts that reference @' + app.handle + ' are answered with it. Its key is a private value.';
+  // the model it answers with: the value of its link under its app, written again when it changes
+  async function modelLink(run, site, by, appId, connId, model) {
+    for (const r of await live(run, appId, connId)) await add(run, site, by, VOID, { voids: N(r.id) });
+    await add(run, site, by, INCLUDE, { user_in: appId, user_out: connId, value: model });
+  }
+  // the user of a connection, with its places: under Connections, its app and its site, and its key under @AIAPIKey
+  async function makeConnection(run, site, by, a, app, name, key, model) {
+    const handle = await freeHandle(run, name);
+    const id = await add(run, site, by, USER, { value: '@' + handle + '\n' + coverOf(app) + '\n' + name + '\n' + about(app) });
+    await add(run, site, by, INCLUDE, { user_in: a.pmsconnections, user_out: id });
+    await add(run, site, by, INCLUDE, { user_in: app.id, user_out: id, value: model });
+    await add(run, site, by, INCLUDE, { user_in: N(site.id), user_out: id });      // under the site it was made on, as every connection is
+    await add(run, site, by, INCLUDE, { user_in: a.aiapikey, user_out: id, value: key });
+    return { id, handle };
+  }
 
-  // Connect: try the key with the service, and only when it is accepted keep it, a private value, on the member's Follow
-  // link: as one more connection, or in place of the key of the one named (body.conn). body.name: what the member calls it.
+  // Connect: the member names a connection and gives its key; the key is tried with the service, and only when it is
+  // accepted is the connection made, a user of its own. body.conn: the handle of the member's connection to this app, to
+  // give it a new key instead. One connection to each AI app: a second is refused until the first is removed.
   async function connect(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const app = await appFor(body.app);
     if (!app.service) throw new Say(Sx('SayCannotBeConnectedYet2t1g', "@{} cannot be connected yet", app.handle));
+    const a = await at();
+    if (!a.pmsconnections || !a.aiapikey) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
     const key = String(body.key || '').trim();
     if (key.length < 12 || key.length > 400 || /\s/.test(key)) throw new Say(Sx('SayThatDoesNotLookLikeAnAPIKey0i93', "That does not look like an API key"));
+    const had = (await connections(q, me)).find(x => x.app === app.id), conn = String(body.conn || '').replace(/^@/, '').toLowerCase();
+    if (had && conn !== had.handle.toLowerCase()) throw new Say(Sx('SayYouHaveAConnectionToAlreadyGiveItANewKeyTher4to7', "You have a connection to @{} already, @{}: give it a new key there, or remove it first", app.handle, had.handle));
+    if (!had && conn) throw new Say(Sx('SayThatConnectionIsNotThereAnyMore', "That connection is not there any more"));
+    const name = nameOk(body.name);
+    if (!had && name.length < 2) throw new Say(Sx('SayGiveTheConnectionANameSuchAsWork3fsb', "Give the connection a name, such as \"{} Work\"", app.name));
     if (!within(tries, me.id, 12)) throw new Say(Sx('SayThatIsALotOfKeysInOneHourTryAgainALittleLate4lsj', "That is a lot of keys in one hour. Try again a little later"));
-    const had = await connections(q, me, app.id), conn = String(body.conn || ''), was = conn ? had.find(c => c.i === conn) : null;
-    if (conn && !was) throw new Say(Sx('SayThatConnectionIsNotThereAnyMore', "That connection is not there any more"));
-    if (had.some(c => c.k === key && c !== was)) throw new Say(Sx('SayThatKeyIsConnectedAlready', "That key is connected already"));
-    if (!was && had.length >= MOST_KEYS) throw new Say(Sx('SayYouHaveConnectedKeysToAlreadyRemoveOneFirst02hd', "You have connected {} keys to @{} already. Remove one first", MOST_KEYS, app.handle));
     const got = await app.service.models(key);
     if (got.error) throw new Say(got.error);
     if (!got.models.length) throw new Say(Sx('SayAcceptedTheKeyButOffersItNoModelThatAnswersI11c5', "{} accepted the key but offers it no model that answers in text", app.service.who));
     offers.set(me.id + ':' + app.id + ':' + key, { at: Date.now(), key, models: got.models });
     const top = (await versions(app)).find(v => has(got.models, v.model));                 // what the app alone answers with: its latest version this key can use
     const model = got.models.includes(String(body.model || '')) ? String(body.model) : top ? top.model : got.first;
-    const name = nameOk(body.name) || (was ? was.n : '');
-    const fresh = { i: was ? was.i : String(Math.max(0, ...had.map(c => Number(c.i) || 0)) + 1), k: key, m: model, n: name, t: was ? was.t : Date.now() };
-    const list = was ? had.map(c => c === was ? fresh : c) : [...had, fresh];
-    await relink(site, me, app.id, kept(list));
-    failing.delete(me.id + ':' + app.id + ':' + fresh.i); last.delete(me.id + ':' + app.id);
-    log('[ai] member ' + me.id + (was ? ' replaced the key of connection ' + fresh.i + ' to @' : ' connected @') + app.handle + ' (' + model + '; ' + list.length + ' connection' + (list.length === 1 ? '' : 's') + ')');
-    return { ok: true, app: app.handle, connected: true, conn: fresh.i, connections: list.length, model, models: got.models.slice(0, 60) };
+    const made = await write(async run => {
+      if (!had) return makeConnection(run, site, me.id, a, app, name, key, model);
+      // a new key for the same connection: the old key's link is voided, nothing is edited
+      for (const r of await live(run, a.aiapikey, had.id)) await add(run, site, me.id, VOID, { voids: N(r.id) });
+      await add(run, site, me.id, INCLUDE, { user_in: a.aiapikey, user_out: had.id, value: key });
+      if (model !== had.model) await modelLink(run, site, me.id, app.id, had.id, model);
+      return { id: had.id, handle: had.handle };
+    });
+    last.delete(me.id + ':' + app.id); usedMemo.delete(me.id);
+    log('[ai] member ' + me.id + (had ? ' gave @' + made.handle + ' a new key' : ' connected @' + app.handle + ' as @' + made.handle + ' (user ' + made.id + ')') + ' (' + model + ')');
+    return { ok: true, app: app.handle, connected: true, connection: made.handle, model, models: got.models.slice(0, 60) };
   }
-  // The models one of the member's keys can use, for choosing another: the connection named (conn), or the one that answers.
-  async function models(me, name, conn = '') {
+  // The models the member's key can use, for choosing another.
+  async function models(me, name) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const app = await appFor(name), h = app.service ? await held(q, me, app.id, conn) : null;
-    if (!h) throw new Say(conn ? Sx('SayThatConnectionIsNotThereAnyMore', "That connection is not there any more") : Sx('SayIsNotConnected3uws', "@{} is not connected", app.handle));
+    const app = await appFor(name), h = app.service ? await held(q, me, app.id) : null;
+    if (!h) throw new Say(Sx('SayIsNotConnected3uws', "@{} is not connected", app.handle));
     const got = await app.service.models(h.key);
     if (got.error) throw new Say(got.error);
     offers.set(me.id + ':' + app.id + ':' + h.key, { at: Date.now(), key: h.key, models: got.models });
     const vs = (await versions(app)).map(v => ({ handle: v.handle, name: v.name, cover: v.cover, model: v.model, can: has(got.models, v.model) })), top = vs.find(v => v.can);
-    return { ok: true, app: app.handle, conn: h.i, model: top ? top.model : h.model, latest: top ? top.handle : undefined, versions: vs, models: got.models.slice(0, 60) };
+    return { ok: true, app: app.handle, connection: h.handle, model: top ? top.model : h.model, latest: top ? top.handle : undefined, versions: vs, models: got.models.slice(0, 60) };
   }
   async function setModel(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const app = await appFor(body.app), h = app.service ? await held(q, me, app.id, String(body.conn || '')) : null;
+    const app = await appFor(body.app), h = app.service ? await held(q, me, app.id) : null;
     if (!h) throw new Say(Sx('SayIsNotConnected3uws', "@{} is not connected", app.handle));
     const got = await app.service.models(h.key);
     if (got.error) throw new Say(got.error);
     const model = String(body.model || '');
     if (!got.models.includes(model)) throw new Say(Sx('SayDoesNotOfferThatModelToYourKey4r9y', "{} does not offer that model to your key", app.service.who));
-    if (model !== h.model) await relink(site, me, app.id, kept((await connections(q, me, app.id)).map(c => c.i === h.i ? { ...c, m: model } : c)));
-    return { ok: true, app: app.handle, connected: true, conn: h.i, model };
+    if (model !== h.model) await write(run => modelLink(run, site, me.id, app.id, h.conn, model));
+    return { ok: true, app: app.handle, connected: true, connection: h.handle, model };
   }
-  // Remove a connection (body.conn), or every one: its key leaves the ledger's live links, and the follow stays, plain once none is left.
-  // body.order: the connections' ids in the order the member wants them tried
+  // Remove the connection: its places on the lists and its key are voided, as for every connection. The user stays, with
+  // what it was; the member's follow of the app is not touched.
   async function disconnect(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const app = await appFor(body.app), had = await connections(q, me, app.id), conn = String(body.conn || '');
-    if (!had.length || (conn && !had.some(c => c.i === conn))) return { ok: true, app: app.handle, connected: had.length > 0, connections: had.length };
-    const left = conn ? had.filter(c => c.i !== conn) : [];
-    await relink(site, me, app.id, kept(left));
-    for (const c of had) if (!left.includes(c)) failing.delete(me.id + ':' + app.id + ':' + c.i);
-    last.delete(me.id + ':' + app.id);
-    log('[ai] member ' + me.id + ' removed ' + (conn ? 'connection ' + conn + ' to @' + app.handle + ' (' + left.length + ' left)' : 'every connection to @' + app.handle));
-    return { ok: true, app: app.handle, connected: left.length > 0, connections: left.length };
+    const app = await appFor(body.app), a = await at(), h = await held(q, me, app.id);
+    if (!h) return { ok: true, app: app.handle, connected: false };
+    await write(async run => { for (const from of [a.pmsconnections, app.id, a.aiapikey]) for (const r of await live(run, from, h.conn)) await add(run, site, me.id, VOID, { voids: N(r.id) }); });
+    last.delete(me.id + ':' + app.id); usedMemo.delete(me.id);
+    log('[ai] member ' + me.id + ' removed their connection to @' + app.handle + ', @' + h.handle);
+    return { ok: true, app: app.handle, connected: false, connection: h.handle };
   }
-  // Put the member's connections to an app in another order: the first that works answers (body.order: their ids)
-  async function reorder(site, me, body) {
-    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const app = await appFor(body.app), had = await connections(q, me, app.id), order = (Array.isArray(body.order) ? body.order : []).map(String);
-    const list = [...order.map(i => had.find(c => c.i === i)).filter(Boolean), ...had.filter(c => !order.includes(c.i))];
-    if (list.map(c => c.i).join() !== had.map(c => c.i).join()) await relink(site, me, app.id, kept(list));
-    return { ok: true, app: app.handle, order: list.map(c => c.i) };
+
+  // The keys kept on a Follow of an AI app until 10 December, made into connections: for each member's Follow that keeps
+  // one, a connection named after the app ("ChatGPT key"), written as that member on the site the follow was made on,
+  // with the first key it kept (the one that answered) and its model; then the follow is written again, plain, so they
+  // still follow the app. Done at a start, and again a few minutes later for what the server it replaced wrote meanwhile.
+  async function moveKeys() {
+    const a = await at(), all = (await apps()).filter(x => x.service);
+    if (!a.pmsconnections || !a.aiapikey || !all.length) return { moved: 0, dropped: 0 };
+    const rows = await q(`SELECT l.id, l.user_in AS app, l.user_out AS member, l.value, (SELECT c.domain FROM mench.chains c WHERE c.id = l.id) AS site FROM mench.links l
+      WHERE l.type = $1 AND l.user_in = ANY($2::bigint[]) AND l.post_in IS NULL AND l.post_out IS NULL AND l.value LIKE '{%' ORDER BY l.id`, [FOLLOW, all.map(x => x.id)]);
+    let moved = 0, dropped = 0;
+    for (const r of rows) {
+      const list = connsOf(r.value), app = all.find(x => x.id === N(r.app)), me = { id: N(r.member) }, site = { id: N(r.site) };
+      if (!list.length || !app || !site.id) continue;
+      try {
+        await write(async run => {
+          const [still] = await run(`SELECT id FROM mench.links WHERE id = $1`, [N(r.id)]); if (!still) return;      // moved by another server meanwhile
+          if (!(await connections(run, me)).some(x => x.app === app.id)) { await makeConnection(run, site, me.id, a, app, app.name + ' key', list[0].k, list[0].m); moved++; dropped += list.length - 1; }
+          await add(run, site, me.id, VOID, { voids: N(r.id) });
+          await add(run, site, me.id, FOLLOW, { user_in: app.id, user_out: me.id });
+        });
+      } catch (e) { log('[ai] the key on follow ' + r.id + ' was not made a connection: ' + String(e && e.message).slice(0, 160)); }
+    }
+    if (moved || dropped) log('[ai] keys kept on follows made into connections: ' + moved + (dropped ? '; ' + dropped + ' more keys on the same follows were not kept (one connection to each AI app)' : ''));
+    return { moved, dropped };
   }
 
   // The user that stands for one exact model: found by its name in the app's list of versions, or by its handle, or
@@ -902,7 +955,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
         else if (can && !has(can, m)) last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: Sx('SayYourKeyCannotUseSoItWasNotAsked6895', "Your {} key cannot use {}, so it was not asked", app.service.who, m) });
         else list.add(m);
       }
-      for (const model of list) ready.push({ app, h: { key: h.key, model, i: h.i, n: h.n } });
+      for (const model of list) ready.push({ app, h: { key: h.key, model, conn: h.conn } });
     }
     if (!ready.length && !makers.length) return [];
     // the limits the answer must keep: every restriction on the post that asked, written as the post writes it
@@ -1186,18 +1239,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       await through.round(wants);
     }
     if (through && spent && !got.error) got.used = spent;
-    if (got.error) {
-      last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: got.error }); fail(me, app, h, got.error);
-      log('[ai] @' + app.handle + ' did not answer #' + p.hashtag + ' for member ' + me.id + (h.n > 1 ? ' with connection ' + h.i : ''));
-      // a member with more keys to it: the next that was not refused lately answers this post now, and the next ones for a quarter of an hour
-      const tried = new Set([...(h.tried || []), h.i]), next = h.n > 1 ? await held(q, me, app.id) : null;
-      if (next && !tried.has(next.i)) {
-        const can = await offered(me, app, next.key), model = !can || has(can, h.model) ? h.model : await latest(me, app, next);
-        log('[ai] @' + app.handle + ' is asked #' + p.hashtag + ' again with connection ' + next.i + ' of member ' + me.id);
-        return answer(site, me, p, app, { key: next.key, model, i: next.i, n: next.n, tried: [...tried] }, { m, keep });
-      }
-      return;
-    }
+    if (got.error) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: got.error }); log('[ai] @' + app.handle + ' did not answer #' + p.hashtag + ' for member ' + me.id); return; }
     const plan = planOf(got.text);
     if (!plan.title && !plan.summary) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: Sx('SaySentBackAnEmptyAnswer6ylp', "{} sent back an empty answer", app.service.who) }); return; }
 
@@ -1419,7 +1461,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     return { text: String(got.text).trim(), by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines };
   }
 
-  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, reorder, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.drawModel = drawModel;

@@ -148,13 +148,13 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admi
     }
     const how = (id, kind) => (kind && said.get(id + ':' + kind.id)) || null;
     const mine = me ? (await keyList(me)).keys.filter(k => k.via === 'agent') : [];
-    const held = mine.map(k => ({ id: k.id, name: k.name, may: k.may, time: k.time, back: k.back, agent: agentAt(g.returns, k.returns) }));
+    const held = mine.map(k => ({ id: k.id, name: k.name, may: k.may, time: k.time, used: k.used, back: k.back, agent: agentAt(g.returns, k.returns) }));
     const out = [];
     for (const a of apps) {
       const st = await ai.stateOf(me, a.id);
       out.push({ handle: a.handle, name: a.name, cover: a.cover, about: String(a.about || '').split('\n')[0], who: st.who || '', following: !!st.following,
-        // each of the member's connections to it with a key of theirs (Shervin, 10 December: one or more each), never the key
-        key: { can: !!st.connectable, on: !!st.connected, version: st.version || undefined, list: st.connections || [] },
+        // the member's connection to it with a key of theirs, a user they named (Shervin, 10 December, 2:40 pm): never the key
+        key: { can: !!st.connectable, on: !!st.connected, version: st.version || undefined, conn: st.connection || undefined },
         // how its key last did, while this server runs: its latest answer, or the daily look at its models (ai.js)
         last: st.last ? { ok: !!st.last.ok, at: st.last.at || 0, error: st.last.ok ? '' : String(st.last.error || '') } : undefined,
         steps: { partial: how(a.id, g.partial), full: how(a.id, g.full) }, connections: held.filter(k => k.agent === a.id).map(({ agent, ...k }) => k) });
