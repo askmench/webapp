@@ -2262,9 +2262,10 @@ const api = {
     }
     return { users: [...top, ...rest].slice(0, mine ? 12 : 40).map(({ at: place, ...x }) => lean(x)), pinned: top.length, signed: !!me };
   },
-  // Before a new post is published: a hashtag that says what the post is about, free to take, and the posts already on
-  // the ledger that may say the same thing, so the writer can look before adding another. The words come from the whole
-  // post (see intentTag); the posts are the ones that share the most of them, by hashtag, title and text.
+  // Before a new post is published: a hashtag that says what the post is for, free to take, and the posts already on the
+  // ledger that may say the same thing, so the writer can look before adding another. The hashtag is made from the title
+  // with simple rules and no AI (pub.titleTag; Shervin, 10 December: no tokens are spent naming a post); the posts that
+  // may say the same are found by the words the whole post keeps coming back to, by hashtag, title and text.
   async naming(site, body, me) {
     const text = pub.clean(String(body.text || '')).slice(0, 20000);
     if (!text.trim()) return { hashtag: '', words: [], similar: [] };

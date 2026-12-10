@@ -117,7 +117,7 @@ const baseTag = title => {
 const SMALL = new Set(`a about above after again against all am an and any are as at be because been before being below between both but by can could did do does doing down during each few for from further had has have having he her here hers herself him himself his how i if in into is it its itself just let me more most my myself no nor not now of off on once only or other our ours ourselves out over own same she should so some such than that the their theirs them themselves then there these they this those through to too under until up very was we were what when where which while who whom why will with would you your yours yourself yourselves
   also get got one two three new want wants need needs make makes made like really thing things way ways lot lots much many going still even ever every us im ive dont cant please thanks thank hello hi hey using use used
   first last next best good great big small little long short old looking look looks think thinks thought share shared sharing know known knows see seen say said says tell told feel feels find found give given gives take taken takes come comes go goes went try tried tries help helps start started starts
-  today tomorrow yesterday week weeks day days year years time times people everyone someone something anything nothing below near around include includes including got getting put keep keeps kept let lets may might must shall yes yeah okay ok`.split(/\s+/));
+  today tomorrow yesterday week weeks day days year years time times people everyone someone anyone anybody somebody something anything nothing below near around include includes including got getting put keep keeps kept let lets may might must shall yes yeah okay ok`.split(/\s+/));
 function intentWords(text, title) {
   const strip = t => String(t || '').replace(/https?:\/\/\S+/g, ' ').replace(/(^|[^A-Za-z0-9])[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]+/g, '$1 ');
   const wordsOf = t => (strip(t).match(/[A-Za-z][A-Za-z0-9']{2,}/g) || []).map(w => w.replace(/'s$|'/g, '')).filter(w => w.length > 2 && !SMALL.has(w.toLowerCase()));
@@ -131,9 +131,56 @@ function intentWords(text, title) {
   const top = [...score.keys()].sort((a, b) => score.get(b) - score.get(a) || first.get(a) - first.get(b)).slice(0, 3).sort((a, b) => first.get(a) - first.get(b));
   return top.map(k => [...forms.get(k).entries()].sort((a, b) => b[1] - a[1])[0][0]);
 }
+// The hashtag of a post, made from its title alone, with no AI and no tokens (Shervin, 10 December: "use simple logic to
+// detect the hashtag from the title text"). One way of naming for every post, so the same intent comes out under the same
+// name: the title's own words in its own order, without the small words that only hold a sentence together, each word
+// capitalised as written (GST stays GST), up to 40 characters of whole words. Words that say what the writer wants are
+// kept (find, share, need, help, plan); a title that opens by asking for something says it in one word: "Does anyone know a
+// reliable cleaner…" is Find…, "Can someone help me move…" is Help…, "How do I register…" is How…, "I want to learn…" is Learn….
+const TITLE_SMALL = new Set(`a an the i me my mine myself we us our ours ourselves you your yours yourself yourselves he him his she her hers it its they them their theirs this that these those
+  anyone anybody someone somebody everyone everybody am is are was were be been being do does did have has had will would shall should can could may might must
+  of to in on at by for with from into onto about as than via per near around and or but nor so if then please pls plz thanks thank thx hi hey hello just really very any some there here
+  im ive id ill youre were weve theyre thats whats theres its`.split(/\s+/));
+const TITLE_OPENS = [
+  [/^(?:hi|hey|hello)(?:\s+(?:all|everyone|everybody|folks|guys|team|there))?[\s,!.:-]+/, ''],
+  [/^(?:(?:does|do)\s+)?(?:anyone|anybody|someone|somebody|you\s+guys|y'?all|you)\s+(?:know|recommend|have|got)(?:\s+of)?\b/, 'find'],
+  [/^(?:(?:i'?m|i\s+am|we'?re|we\s+are)\s+)?(?:looking|searching)\s+for\b/, 'find'],
+  [/^(?:in\s+search\s+of|seeking)\b/, 'find'],
+  [/^(?:is|are)\s+there\b/, 'find'],
+  [/^(?:can|could|would|will)\s+(?:someone|anyone|somebody|anybody|you)\s+(?:please\s+)?(?:recommend|suggest)\b/, 'find'],
+  [/^(?:can|could|would|will)\s+(?:someone|anyone|somebody|anybody|you)\s+(?:please\s+)?(?:help|assist)(?:\s+(?:me|us))?(?:\s+(?:with|to))?\b/, 'help'],
+  [/^how\s+(?:do|can|should|would|could|to)(?:\s+(?:i|we|you|one))?\b/, 'how'],
+  [/^(?:what'?s|what\s+is|what\s+are|which\s+is|which\s+are)\s+the\s+best\b/, 'best'],
+  [/^(?:i|we)(?:\s+really)?\s+(?:want|need|would\s+like|'?d\s+like|wanna|have|got)\s+to\b/, ''],
+  [/^let'?s\b/, ''],
+  [/^please\b/, '']];
+function titleTag(title) {
+  let t = String(title || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')                       // café is cafe
+    .replace(/https?:\/\/\S+/g, ' ').replace(/(^|[^A-Za-z0-9])[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]+/g, '$1 ')      // no addresses, no references
+    .replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim();
+  for (let turn = 0; turn < 3; turn++) {                    // "Hi all, does anyone know…": the greeting, then the asking
+    const low = t.toLowerCase(), hit = TITLE_OPENS.find(([re]) => re.test(low));
+    if (!hit) break;
+    const m = low.match(hit[0]); t = (hit[1] ? hit[1] + ' ' : '') + t.slice(m[0].length).replace(/^[\s,:;.!?-]+/, '');
+    if (hit[1]) break;
+  }
+  const words = t.replace(/'s\b/gi, '').replace(/'/g, '').replace(/([A-Za-z0-9])-([A-Za-z0-9])/g, (m, a, b) => a + b.toUpperCase()).match(/[A-Za-z0-9]+/g) || [];
+  let tag = '';
+  for (const w of words) {
+    if (TITLE_SMALL.has(w.toLowerCase())) continue;
+    const next = tag + w[0].toUpperCase() + w.slice(1);
+    if (next.length > 40) break;
+    tag = next;
+  }
+  return tag.length >= 3 && /[A-Za-z]/.test(tag) ? tag : '';
+}
+// The hashtag (base) comes from the title; the words (what the post keeps coming back to) are for finding the posts that
+// may say the same, and the users and posts an AI may refer to. A title with nothing to name it by (a picture, or words
+// in another alphabet) is named from those words, then from its letters as they are.
 const intentTag = (text, title) => {
   const words = intentWords(text, title);
-  let tag = ''; for (const w of words) { const next = tag + w[0].toUpperCase() + w.slice(1); if (next.length > 40) break; tag = next; }
+  let tag = titleTag(title);
+  if (!tag) for (const w of words) { const next = tag + w[0].toUpperCase() + w.slice(1); if (next.length > 40) break; tag = next; }
   return { words, base: tag.length >= 3 ? tag : baseTag(title) };
 };
 // The names of posts and of apps are one space (Shervin, 9 December): /name opens the app whose handle it is, or else the
@@ -213,7 +260,7 @@ async function preview(q, text, me, edit) {
   const removes = gone.map(l => { const ty = t.byId.get(l.type), row = l.user_in ? gu.find(x => Number(x.id) === l.user_in) : gp.find(x => Number(x.id) === l.post_out);
     return { sign: ty.sign, prefix: ty.prefix, type: ty.name, name: row ? row.handle || row.hashtag : String(l.user_in ?? l.post_out), value: l.value || '' }; });
   const sealed = isLimited(parsed);
-  return { title: parsed.title, hashtag: current ? current.hashtag : sealed ? '' : parsed.title ? await freeTag(q, baseTag(parsed.title)) : '', sealed: sealed || undefined, problems: parsed.problems, refs, removes, editing: !!current,
+  return { title: parsed.title, hashtag: current ? current.hashtag : sealed ? '' : parsed.title ? await freeTag(q, intentTag(text, parsed.title).base) : '', sealed: sealed || undefined, problems: parsed.problems, refs, removes, editing: !!current,
     language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined };
 }
 
@@ -295,7 +342,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
       if (Number(current.creator) !== me.id && !me.admin && !trusted && !(editRules.editors && await editRules.editors(run, me, current))) throw new Say(Sx('SayOnlyItsAuthorOrAnAdministratorCanChangeAPost', "Only its author or an administrator can change a post"));
     }
     const sealed = isLimited(parsed), author = current ? Number(current.creator) : Number(as) || me.id;
-    if (!tag) tag = current ? current.hashtag : sealed ? randomTag() : await freeTag(run, baseTag(parsed.title));
+    if (!tag) tag = current ? current.hashtag : sealed ? randomTag() : await freeTag(run, intentTag(text, parsed.title).base);      // named from its title, as the first press of Publish names it
     const holder = (await run(`SELECT id FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tag]))[0];
     if (holder && (!current || Number(holder.id) !== Number(current.id))) throw taken(Sx('SayIsTakenChooseAnotherHashtag9lms', "#{} is taken. Choose another hashtag", tag));
     if ((!current || String(current.hashtag).toLowerCase() !== tag.toLowerCase()) && await appNamed(run, tag)) throw new Say(Sx('SayIsTheAddressOfAnAppChooseAnotherHashtag4fqb', "#{} is the address of an app. Choose another hashtag", tag));
@@ -374,4 +421,4 @@ async function suggest(q, sign, text, me, openSql, limits, skip = '') {      // 
   return rows.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
 }
 
-module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_INDEXED, LANGUAGES, intentTag, freeTag, clean, lookup, named, types, forget, parse, preview, publish, writeOne, appNamed, suggest, languages, sealWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };
+module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_INDEXED, LANGUAGES, intentTag, titleTag, freeTag, clean, lookup, named, types, forget, parse, preview, publish, writeOne, appNamed, suggest, languages, sealWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };
