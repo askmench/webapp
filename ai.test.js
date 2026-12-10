@@ -86,6 +86,13 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     assert.strictEqual(nm.nameOf({ id: 'claude-opus-5-6-20261208', name: 'Claude Opus 5.6' }), 'Claude Opus 5.6');
   });
 
+  await test('a Google picture model is new by its own number: Nano Banana 3 and 2.1 after Nano Banana 2, never the older ones or the same one renamed', async () => {
+    const listed = ['gemini-3.1-flash-image', 'gemini-3-pro-image', 'gemini-3.1-flash-lite-image'];
+    assert.deepStrictEqual(fresh([{ id: 'gemini-nano-banana-3', created: 0 }, { id: 'gemini-nano-banana-2.1', created: 0 }, { id: 'gemini-2.5-flash-image', created: 0 }, { id: 'gemini-3.1-flash-image', created: 0 }, { id: 'gemini-3-pro-image-preview', created: 0 }, { id: 'gemini-nano-banana-2', created: 0 }], listed), ['gemini-nano-banana-3', 'gemini-nano-banana-2.1']);
+    assert.deepStrictEqual(nm.arrange(listed.map(model => ({ model })), [{ model: 'gemini-nano-banana-2.1' }, { model: 'gemini-nano-banana-3' }]).map(x => x.model), ['gemini-nano-banana-3', 'gemini-nano-banana-2.1', 'gemini-3.1-flash-image', 'gemini-3-pro-image', 'gemini-3.1-flash-lite-image']);
+    assert.strictEqual(nm.SERVICES[3455007].chat('gemini-nano-banana-3'), false);
+    assert.deepStrictEqual(nm.arrange(['gpt-image-2.5-flare', 'gpt-image-2.5-sunburst'].map(model => ({ model })), [{ model: 'gpt-image-2.6-sunburst' }, { model: 'gpt-image-2.6-flare' }]).map(x => x.model)[0], 'gpt-image-2.6-flare');
+  });
   const order = (rows, made) => nm.arrange(rows.map(model => ({ model })), made.map(model => ({ model }))).map(x => x.model);
   await test('a new model takes the first place only as the next version of the same model, and never a small one', async () => {
     assert.deepStrictEqual(order(['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra'], ['gpt-6.3-luna', 'gpt-6.3-astra']), ['gpt-6.3-astra', 'gpt-6.3-luna', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra']);

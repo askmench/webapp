@@ -539,7 +539,9 @@ async function newModelsRepair() {
   const sh = await born.idOf(q, 'Shervin').catch(() => 0); if (!sh) return;
   const [u] = await q(`SELECT id, handle FROM mench.users WHERE id = $1`, [sh]); if (!u) return;
   const site = await siteFor({ headers: { host: 'mench.com' } });
-  await ai.repairFirstRun(site, { id: Number(u.id), handle: u.handle, admin: ADMINS.has(Number(u.id)) });
+  const me = { id: Number(u.id), handle: u.handle, admin: ADMINS.has(Number(u.id)) };
+  await ai.repairFirstRun(site, me);
+  await ai.catchUp(site, me).catch(e => console.error('[models] the picture models were not caught up: ' + quiet(e)));
 }
 // every loop whose time is this minute, once a minute (a minute the server was down for is not made up, as with cron)
 async function loopsDue() {

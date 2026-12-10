@@ -124,7 +124,16 @@ const clip = s => Math.min(SECONDS.most, Math.max(SECONDS.least, Math.round(N(s)
 // A model that speaks or listens rather than writes (a voice or live model, speech to text) answers no post: GPT-Live 1.1 is
 // OpenAI's voice model, offered by the same list as its writing models, and asked to write it only refuses
 const SPOKEN = /(^|[-_.])(live|voice|speech|realtime|audio|tts|transcribe|transcription)([-_.]|$)/i;
-const geminiWrites = id => /^gemini/.test(id) && !/(embedding|tts|image|live|audio|transcribe|robotics|computer-use|aqa)/.test(id);
+const geminiWrites = id => /^gemini/.test(id) && !/(embedding|tts|image|banana|live|audio|transcribe|robotics|computer-use|aqa)/.test(id);
+// Google's picture models were first named after the Gemini they are made from ("gemini-3.1-flash-image" is Nano Banana 2) and
+// carry their own number since ("gemini-nano-banana-3", 8 December 2026). A picture model is told by either name, and the older
+// ids are read as the line they belong to, so a new one is known as newer than the one listed and takes its place.
+const geminiDraws = id => /(image|banana)/.test(id) && !/(embedding|tts|live|audio)/.test(id);
+const BANANA = { 'gemini-2.5-flash-image': 'gemini-nano-banana-1', 'gemini-3.1-flash-image': 'gemini-nano-banana-2', 'gemini-3.1-flash-lite-image': 'gemini-nano-banana-2-lite', 'gemini-3-pro-image': 'gemini-nano-banana-pro' };
+// What a picture costs where its maker's price list is known when the model is first met (US dollars, at 1K, as Mench asks):
+// written under @ImagePrice with the model, so its pictures are costed from the first one. Any other new model has no price
+// until one is set on the ledger.
+const EACH = { 'gemini-nano-banana-3': '0.0336', 'gemini-nano-banana-2.1': '0.0336' };
 const openaiLike = (who, env, url, keep, order, tokens, draws, films) => ({
   who, video: false, inline: 15 * MB, total: 24 * MB, url: true, formats: null, draws: !!draws, films: !!films,
   chat: id => keep(String(id)),          // whether a model of this service answers posts
@@ -226,7 +235,7 @@ const SERVICES = {
     where: 'dev.meta.ai, under API keys', starts: '' },
   3455007: {                                                 // @GeminiAI: the one that watches video
     who: 'Google', where: 'aistudio.google.com, under Get API key', starts: 'AIza', video: true, inline: 15 * MB, total: 15 * MB, url: false, formats: null,
-    chat: id => geminiWrites(String(id)), mute: id => /(embedding|tts|image|live|audio|transcribe|robotics|computer-use|aqa)/.test(String(id)),
+    chat: id => geminiWrites(String(id)), mute: id => /(embedding|tts|image|banana|live|audio|transcribe|robotics|computer-use|aqa)/.test(String(id)),
     async models(key) {
       const r = await call(base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta') + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
       if (r.status !== 200 || !r.data || !Array.isArray(r.data.models)) return { error: why(r.status === 400 ? 401 : r.status || 500, 'Google') };
@@ -237,13 +246,13 @@ const SERVICES = {
       const r = await call(base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta') + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
       if (r.status !== 200 || !r.data || !Array.isArray(r.data.models)) return { error: why(r.status === 400 ? 401 : r.status || 500, 'Google') };
       const all = r.data.models.filter(m => m && m.name && (m.supportedGenerationMethods || []).includes('generateContent')).map(m => ({ id: String(m.name).replace(/^models\//, ''), created: 0, name: String(m.displayName || '') })).filter(m => /^gemini/.test(m.id));
-      return { chat: all.filter(m => geminiWrites(m.id)), image: all.filter(m => /image/.test(m.id) && !/(embedding|tts|live|audio)/.test(m.id)), video: [] };
+      return { chat: all.filter(m => geminiWrites(m.id)), image: all.filter(m => geminiDraws(m.id)), video: [] };
     },
     draws: true, films: true,
     async pickMedia(key, kind, ledger) {
       const root = base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta');
       const list = async () => { const r = await call(root + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } }); return r.status === 200 && r.data && Array.isArray(r.data.models) ? r.data.models.map(m => String(m.name).replace(/^models\//, '')) : null; };
-      return drawModel('Google:' + kind, key, list, kind === 'video' ? [/omni(?!.*lite)/, /omni/, /veo/] : [/flash-image(?!.*lite)/, /-image(?!.*lite)/, /image/], ledger);
+      return drawModel('Google:' + kind, key, list, kind === 'video' ? [/omni(?!.*lite)/, /omni/, /veo/] : [/nano-banana-\d(?!.*lite)/, /flash-image(?!.*lite)/, /-image(?!.*lite)/, /image|banana/], ledger);
     },
     async draw(key, prompt, model) {
       const root = base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta');
@@ -518,12 +527,13 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
        its price    none: answers by it are costed once a price is set under @InputPrice and @OutputPrice (or @ImagePrice) */
   const SMALL = /(^|[-_. ])(mini|nano|lite|flash|flash-lite|luna|terra|ember|hydrogen|haiku|small|tiny|micro|fast)([-_. ]|$)/i;
   const snapOf = id => String(id).toLowerCase().replace(/[-_](\d{4}-\d{2}-\d{2}|\d{8}|\d{6}|\d{4}|\d{3}|\d{2}-\d{2})$/, '');
-  const genOf = id => { const m = /(\d+(?:\.\d+)?)/.exec(String(id).replace(/^[a-z]+-/i, '')); return m ? N(m[1]) : 0; };
+  const canon = id => BANANA[snapOf(id).replace(/-(preview|exp|experimental)$/, '')] || String(id);      // an id read as the line it belongs to
+  const genOf = id => { const m = /(\d+(?:\.\d+)?)/.exec(canon(id).replace(/^[a-z]+-/i, '')); return m ? N(m[1]) : 0; };
   // a model's version as numbers ("gpt-6.2-astra" 6.2, "claude-opus-5-5" 5.5), its line as its name without them ("gpt-#-astra")
-  const verOf = id => (snapOf(id).match(/\d+/g) || []).map(Number);
+  const verOf = id => (snapOf(canon(id)).match(/\d+/g) || []).map(Number);
   const cmpVer = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] || 0) - (b[i] || 0); if (d) return d; } return 0; };
-  const lineOf = id => snapOf(id).replace(/\d+(?:[._-]\d+)*/g, '#');
-  const isSmall = id => SMALL.test(String(id));
+  const lineOf = id => snapOf(canon(id)).replace(/\d+(?:[._-]\d+)*/g, '#');
+  const isSmall = id => SMALL.test(String(id).replace(/nano-banana/i, 'banana'));      // Nano Banana is a name, not a size
   const succeeds = (id, first) => !!first && lineOf(id) === lineOf(first) && cmpVer(verOf(id), verOf(first)) > 0 && !isSmall(id);
   // The order of a list of versions with new ones placed in it (each { model }): the first keeps its place unless a new one
   // succeeds it; any other goes below the first, before the first version with a lower number, a small one after its equals
@@ -538,7 +548,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     return out;
   }
   function newOnes(offered, listed) {
-    const known = new Set(listed.flatMap(m => [String(m).toLowerCase(), snapOf(m)])), plain = new Set(offered.map(m => String(m.id).toLowerCase()));
+    const known = new Set(listed.flatMap(m => [String(m).toLowerCase(), snapOf(m), canon(m).toLowerCase()])), plain = new Set(offered.map(m => String(m.id).toLowerCase()));
     const onLedger = m => known.has(String(m.id).toLowerCase()) || known.has(snapOf(m.id));
     const fresh = offered.filter(m => {
       const id = String(m.id).toLowerCase(), base = snapOf(id), preview = id.replace(/-(preview|exp|experimental)(-.*)?$/, '');
@@ -576,6 +586,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
   // more as a new one is placed; and a version whose model does not write (see SPOKEN) is taken off a list of versions.
   // { made: [{ handle, name, model, kind, place, list, first, lead }], gone: [{ handle, model }], moved: [{ handle, model, place }] }
   async function settle(site, me, app, kind, list, { fresh = [], again = [] } = {}) {
+    const imgPrice = kind === 'image' && fresh.some(m => EACH[snapOf(m.id)]) ? (await fields()).imgPrice : null;
     return write(async run => {
       const rows = (await run(`SELECT l.id, l.user_out, l.num, l.value, u.handle, u.name FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [list.id, INCLUDE]))
         .map(r => ({ ...r, model: String(r.value || r.name || '') }));
@@ -594,10 +605,12 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
           : name + ', made by ' + maker + ' (' + m.id + '). It makes the ' + (kind === 'image' ? 'pictures' : 'video') + ' in the answers of @' + app.handle + ', with your own key.';
         const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, USER, '@' + handle + '\n' + cover + '\n' + name + '\n' + bio]);
         made.push({ id: N(id), handle, name, model: String(m.id), created: m.created || 0 });
+        const each = kind === 'image' && imgPrice ? EACH[snapOf(m.id)] : '';
+        if (each) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, INCLUDE, imgPrice.id, N(id), each]);
       }
       if (!made.length && !gone.length && !moved.length) return { made: [], gone: [], moved: [] };
       for (const r of gone) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, r.id]);
-      const order = kind !== 'chat' ? [...kept, ...moved, ...made] : arrange(kept, [...moved, ...made]);
+      const order = arrange(kept, [...moved, ...made]);      // a picture or video model is placed as a version is: the next one of the model that is first takes its place
       for (const [i, x] of order.entries()) {
         const place = i + 1;
         x.place = place;
@@ -674,6 +687,26 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       log('[ai] the first run of New Models, set right for @' + app.handle + ': first now @' + (r.lead ? r.lead.handle : '-') + (r.moved.length ? '; placed again ' + r.moved.map(m => '@' + m.handle + ' (' + m.place + ')').join(', ') : '') + (r.gone.length ? '; taken off ' + r.gone.map(g => '@' + g.handle).join(', ') : ''));
     }
     return out;
+  }
+
+  // Once (10 December 2026): until that day a new picture or video model was put at the end of its list, so GPT Image 2.6 stood
+  // below 2.5 and pictures were still made with the older one, and a Google picture model was only known by "image" in its id,
+  // so Nano Banana 3 (gemini-nano-banana-3) was never seen. The 2.6 models are placed again as a run places them now, and where
+  // @GeminiAI lists no model of the new naming yet the services are asked once more. Until 13 December only.
+  const LAST_PLACED = ['GPTImage26Sunburst', 'GPTImage26Flare'];
+  async function catchUp(site, me) {
+    if (Date.now() > Date.parse('2026-12-13T00:00:00Z')) return null;
+    let ask = false; const low = h => String(h).toLowerCase();
+    for (const app of (await apps()).filter(a => a.service && typeof a.service.catalog === 'function')) {
+      const list = await listOf(app, 'image'); if (!list) continue;
+      const ms = await mediaOf(app, 'image'), late = ms.slice(1).filter(v => LAST_PLACED.some(h => low(h) === low(v.handle)));
+      if (late.length && ms[0] && late.some(v => lineOf(v.model) === lineOf(ms[0].model) && cmpVer(verOf(v.model), verOf(ms[0].model)) > 0)) {
+        const r = await settle(site, me, app, 'image', list, { again: late.map(v => v.handle) });
+        log('[ai] picture models of @' + app.handle + ' placed again: first now @' + (r.lead ? r.lead.handle : '-') + (r.moved.length ? '; ' + r.moved.map(m => '@' + m.handle + ' (' + m.place + ')').join(', ') : ''));
+      }
+      if (app.service.who === 'Google' && ms.length && !ms.some(v => /banana/.test(v.model))) ask = true;
+    }
+    return ask ? discover(site, me) : null;
   }
 
   // How the ledger writes each kind of link, read from its own type tree: the mark ("+#"), the name, the line about it.
@@ -1278,7 +1311,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
     return { text: String(got.text).trim(), by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines };
   }
 
-  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, repairFirstRun, newOnes, nameOf, arrange, SERVICES };
+  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, wake, planOf, converse, discover, repairFirstRun, catchUp, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.drawModel = drawModel;
