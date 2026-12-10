@@ -61,8 +61,23 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     assert.strictEqual(await drawModel('t3', 'key-z', gone, ORDER, []), '');
   });
   await test('a refusal is said in words a member can act on, and payment is said as payment', async () => {
-    assert.ok(/asks for payment/.test(why(402, 'Meta')) && /Meta/.test(why(402, 'Meta')) && !/Try again/.test(why(402, 'Meta')));
-    assert.ok(/did not accept that key/.test(why(401, 'xAI')) && /over its limit/.test(why(429, 'xAI')) && /could not be reached/.test(why(0, 'xAI')) && /\(500\)/.test(why(500, 'xAI')));
+    assert.ok(/out of credit/.test(why(402, 'Meta')) && /Meta/.test(why(402, 'Meta')) && !/Try again/.test(why(402, 'Meta')));
+    assert.ok(/did not accept that key/.test(why(401, 'xAI')) && /no more requests/.test(why(429, 'xAI')) && /could not be reached/.test(why(0, 'xAI')) && /\(500\)/.test(why(500, 'xAI')));
+  });
+  // Shervin, 10 December, 4:02 pm: Grok was said not to accept his key when the xAI credits behind it had run out
+  await test('a service out of credit is said to be out of credit, never a bad key; its own words are read, never repeated', async () => {
+    const credit = (status, data, who = 'xAI') => { const w = why(status, who, data); assert.ok(/out of credit or has reached its spending limit/.test(w) && /The key itself is fine/.test(w) && w.startsWith(who), status + ': ' + w); assert.ok(!/xai-|sk-|team 12/.test(w), 'nothing the service said is repeated'); };
+    credit(403, { code: 'The caller does not have permission to execute the specified operation', error: 'Your team 12ab-xai-key-xai-SECRET has either used all available credits or reached its monthly spending limit. To continue making API requests, please purchase more credits or raise your spending limit.' });
+    credit(429, { error: { message: 'You exceeded your current quota, please check your plan and billing details.', type: 'insufficient_quota', code: 'insufficient_quota' } }, 'OpenAI');
+    credit(429, { error: { message: 'Your organization has no prepaid credits remaining.', type: 'insufficient_quota', code: 'credit_balance_exhausted' } }, 'OpenAI');
+    credit(400, { type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.' } }, 'Anthropic');
+    credit(402, null, 'Meta');
+    const key = why(401, 'xAI', { error: 'Incorrect API key provided: xa***yz. You can obtain an API key from https://console.x.ai.' });
+    assert.ok(/did not accept that key/.test(key) && !/xa\*\*\*/.test(key));
+    assert.ok(/did not accept that key/.test(why(403, 'xAI', { error: 'This key is blocked' })), 'a 403 that says nothing of credit is still the key');
+    assert.ok(/no more requests/.test(why(429, 'OpenAI', { error: { message: 'Rate limit reached for gpt-6 in organization org-1 on requests per min (RPM): Limit 500', type: 'requests', code: 'rate_limit_exceeded' } })));
+    assert.ok(/no more requests/.test(why(429, 'Google', { error: { code: 429, message: 'You exceeded your current quota, please check your plan and billing details. Quota exceeded for metric: generate_content_requests_per_minute, limit: 15. Please retry in 37s.', status: 'RESOURCE_EXHAUSTED' } })), 'a limit per minute is busy, though Google names billing in it');
+    assert.ok(/out of credit/.test(why(429, 'Google', { error: { code: 429, message: 'You exceeded your current quota, please check your plan and billing details. Quota exceeded for metric: generate_content_free_tier_requests per day, limit: 0', status: 'RESOURCE_EXHAUSTED' } })));
   });
 
   // New Models (Shervin, 9 December): what a key offers that counts as new, and what a new model is called
