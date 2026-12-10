@@ -586,7 +586,9 @@
       : what === 'people' ? (!t.people.length ? nobody() : wide ? '<span class="tfolk">' + t.people.map(u => '<span>' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></span>').join('') + '</span>' : peopleOf(t.people))
       : t[what] ? '<time datetime="' + esc(t[what]) + '" title="' + esc(dueLabel(t[what]) + ' · ' + t[what]) + '">' + esc(wide ? dueLabel(t[what]) : rowDate(t[what])) + '</time>' + (wide ? '<small class="dim">' + esc(t[what]) + '</small>' : '') : '';
     const cls = 'tcell f-' + what + (late ? ' late' : '') + (inner ? '' : ' none') + (wide ? ' wide' : '');
-    const blank = (icon('plus') || '+') + (wide ? '<span>' + (what === 'workspace' ? Hx('SayChooseOne', "Choose one") : what === 'people' ? Hx('SayAddPeople', "Add people") : Hx('SaySetADate', "Set a date")) + '</span>' : '<span class="tlab">' + esc(T_FIELD[what]()) + '</span>');
+    // a task with no due date shows a calendar with a star in its place, in the list and in its window: a press opens the calendar that sets one (Shervin, 9 December)
+    const blank = what === 'due' ? (icon('calendar-star') || icon('calendar') || '+') + (wide ? '<span>' + Hx('SaySetADate', "Set a date") + '</span>' : '')
+      : (icon('plus') || '+') + (wide ? '<span>' + (what === 'workspace' ? Hx('SayChooseOne', "Choose one") : what === 'people' ? Hx('SayAddPeople', "Add people") : Hx('SaySetADate', "Set a date")) + '</span>' : '<span class="tlab">' + esc(T_FIELD[what]()) + '</span>');
     // who it is given to is changed by the people it is given to (its creator, while that is nobody); its dates and workspace by them and its creator
     return (what === 'people' ? t.give : t.set) ? '<button type="button" class="' + cls + '" data-tfield="' + what + '" data-task="' + esc(t.hashtag) + '" aria-haspopup="dialog" aria-expanded="false" aria-label="' + esc(Tx('SayChange1r2d', "{}: change", (T_FIELD[what]()))) + '" title="' + esc(T_FIELD[what]()) + '">' + (inner || blank) + '</button>'
       : '<span class="' + cls + '">' + inner + '</span>';
@@ -614,12 +616,13 @@
       // two lines (Shervin, 8 December): the check and the title across the whole first, everything else on the second
       + '<button type="button" class="tdots trdots" data-trowmenu="' + esc(t.hashtag) + '" aria-haspopup="menu" aria-expanded="false" aria-label="' + Hx('SayMoreFor5o70', "More for {}", (esc(t.title || '#' + t.hashtag))) + '">' + icon('ellipsis-h') + '</button>'
       // the second line in columns of one width on every row (Shervin, 8 December): the people (room for three), the
-      // status, the due date, then the start and the time where there are any, and last the workspace
+      // status, the due date, then the time where there is any, and last the workspace. A task that is not to be started
+      // before a day says that day first, before when it is due (Shervin, 9 December): the two dates read in the order they come
       + '<div class="tinfo">'
       + '<span class="tp">' + fieldCell(t, 'people') + '</span>'
       + '<span class="ts">' + stateBtn(t, t.hashtag) + '</span>'
-      + '<span class="td" title="' + esc(T_FIELD.due()) + '">' + (t.due || t.set ? (t.due ? '<span class="tkey">' + pic('DueDate', 'calendar') + '</span>' : '') + fieldCell(t, 'due', late) : '') + '</span>'
       + (t.start ? '<span class="tsa" title="' + esc(T_FIELD.start()) + '"><span class="tkey">' + pic('StartAfter', 'clock') + '</span>' + fieldCell(t, 'start') + '</span>' : t.set ? '<span class="tsa">' + fieldCell(t, 'start') + '</span>' : '')
+      + '<span class="td" title="' + esc(T_FIELD.due()) + '">' + (t.due || t.set ? (t.due ? '<span class="tkey">' + pic('DueDate', 'calendar') + '</span>' : '') + fieldCell(t, 'due', late) : '') + '</span>'
       + (t.tracked ? '<span class="tti">' + timeChip(t) + '</span>' : '')
       + (t.workspace || t.set ? '<span class="tw">' + fieldCell(t, 'workspace') + '</span>' : '')
       + '</div></li>';
@@ -930,7 +933,7 @@
       return dotsMenu(rb, [t.edit && ['edit', pic('IdeaEditor', 'feather'), Tx('SayEditTask', "Edit task")], ['duplicate', icon('plus'), Tx('SayDuplicate', "Duplicate")], ['copyHashtag', pic('CopyHashtag', 'copy'), W('CopyHashtag') || Tx('SayCopyHashtag', "Copy hashtag")],
         t.forMe && ['leave', icon('right-from-bracket'), Tx('SayStepOffThisTask', "Step off this task")],
         t.set && ['workspace', wsIcon({ cover: 'far fa-folder-open', name: '' }), t.workspace ? Tx('SayChange963h', "Change {}", (W('workspace').toLowerCase())) : Tx('SaySet3cs3', "Set {}", (W('workspace').toLowerCase()))],
-        t.give && ['people', icon('user'), Tx('SayGivenTo', "Given to")], t.set && ['due', pic('DueDate', 'calendar'), (t.due ? Tx('SayChange', "Change") + ' ' : Tx('SaySet', "Set") + ' ') + W('DueDate').toLowerCase()], t.set && ['start', pic('StartAfter', 'clock'), (t.start ? Tx('SayChange', "Change") + ' ' : Tx('SaySet', "Set") + ' ') + W('StartAfter').toLowerCase()],
+        t.give && ['people', icon('user'), Tx('SayGivenTo', "Given to")], t.set && ['start', pic('StartAfter', 'clock'), (t.start ? Tx('SayChange', "Change") + ' ' : Tx('SaySet', "Set") + ' ') + W('StartAfter').toLowerCase()], t.set && ['due', pic('DueDate', 'calendar'), (t.due ? Tx('SayChange', "Change") + ' ' : Tx('SaySet', "Set") + ' ') + W('DueDate').toLowerCase()],
         t.shelve && (t.archived ? ['unarchive', pic('ArchivedTasks', 'box-archive'), Tx('SayBringBack', "Bring back")] : ['archive', pic('ArchivedTasks', 'box-archive'), Tx('SayArchive', "Archive")]), (t.mine || (ME && ME.admin)) && ['delete', icon('times'), Tx('SayDelete', "Delete"), true]]); }
     if (wb) { e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === wb) return taskMenuClose();
       const w = wsBy(wb.dataset.twsmenu); if (!w) return;

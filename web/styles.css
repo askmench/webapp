@@ -2878,3 +2878,28 @@ body.folded #nav .mnum { position: absolute; top: 0; left: 30px; order: 0; margi
 body.folded #nav .mnum.new { background: var(--red, #e0245e); color: #fff; }
 #tabbar .mnum.new { position: absolute; top: 2px; left: 50%; margin-left: 4px; min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; line-height: 18px; }
 body.folded #nav a { width: fit-content; }
+
+/* ---------- the left menu, tighter (Shervin, 9 December) ----------
+   Open, an entry is 15px with a 17px icon and five pixels of air above and below (32px a row where it was 39px), so the
+   numbers beside the entries stand one under another in a short column. The menu's button and the fold are a little
+   smaller to match. Folded, and on a phone, nothing changes. */
+.rail .brand { padding-block: 8px; }
+.rail .btn.big { min-height: 38px; margin-top: 8px; }
+.railtools { margin-top: 6px; }
+.railtools button { padding-block: 5px; }
+@media (min-width: 961px) {
+  body:not(.folded) #nav a { gap: 11px; padding: 5px 12px; font-size: 15px; }
+  body:not(.folded) #nav .ic, body:not(.folded) #nav i { font-size: 17px; }
+  body:not(.folded) #nav a > span:last-child { min-width: 0; }
+}
+
+/* ---------- a task with no due date (Shervin, 9 December) ----------
+   Where a task that is still to do has no due date, a calendar with a star stands in the date's place: a press opens the
+   calendar that sets one. It is there without hovering, on a phone too; a task that is done keeps its empty date quiet.
+   A day a task is not to be started before stands before when it is due, in a column as wide as the date's. */
+.tmain .trow:not(.fin):not(.off) > .tinfo > span.td:has(> .tcell.f-due.none), .tmain .trow:not(.fin):not(.off) > .tinfo > span.td:not(.show):has(> .tcell.f-due.none) { display: inline-flex; visibility: visible; }
+.tmain .trow:not(.fin):not(.off) > .tinfo > span.td > .tcell.f-due.none { display: inline-flex; opacity: 1; color: var(--muted); }
+.tmain .trow > .tinfo > span.td > .tcell.f-due.none:hover, .tmain .trow > .tinfo > span.td > .tcell.f-due.none[aria-expanded="true"] { color: var(--ink); }
+.tmain .trow > .tinfo > span.td > .tcell.f-due.none .ic, .tmain .trow > .tinfo > span.td > .tcell.f-due.none i { width: 15px; height: 15px; font-size: 15px; }
+.tmain .trow > .tinfo > span.tsa:has(time) { flex: none; width: var(--tcol-d, 74px); }
+.tmain .trow > .tinfo > span.tsa .tcell { max-width: none; white-space: nowrap; }

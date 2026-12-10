@@ -297,7 +297,9 @@ const ICONS = [
   ['copy', 'Copy'], ['square-poll-horizontal', 'Poll'], ['quote-left', 'Quote'], ['circle-question', 'Question'],
   ['microphone', 'Microphone'], ['stop', 'Stop'], ['key', 'Key'],
   // the picture of the form builder in the writing bar (9 December); the robot of the AI apps was here already
-  ['input-text', 'Text box']
+  ['input-text', 'Text box'],
+  // the button that gives a task its due date, where it has none (Shervin, 9 December: "a calendar star button")
+  ['calendar-star', 'Set a date']
 ];
 // One icon's user has a handle of its own: @IconSearch was already an app on the ledger (User Cover Search), so the
 // magnifying glass is @IconMagnifier.
