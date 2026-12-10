@@ -762,19 +762,26 @@
         : t.people.length ? '<span class="tfolk">' + t.people.map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></a>').join('') + '</span>' : nobody()],
       [W('StartAfter'), t.set ? fieldCell(t, 'start', false, true) : when(t.start)],
       [W('DueDate'), t.set ? fieldCell(t, 'due', late, true) : t.due ? '<span class="' + (late ? 'late' : '') + '">' + when(t.due) + '</span>' : none],
+      ...(t.terms || []).map(x => [x.name, '<a class="tterm" href="/@' + esc(x.handle) + '">' + coverIcon(x.cover, 'tag') + '<b>' + esc(termSays(x)) + '</b></a>']),
       ...(t.parents ? [[Tx('SayAStepOf', "A step of"), t.parents.map(p => '<a href="' + esc(taskHref(p.hashtag)) + '" data-topen="' + esc(p.hashtag) + '">' + icon('list-check') + esc(p.title || '#' + p.hashtag) + '</a>').join('')]] : []),
       [Tx('SayWhoReadsIt', "Who reads it"), t.private ? icon('lock') + ' ' + Tx('SayPrivateOnlyItsAuthorAndThePeopleItNames7su4', "Private: only its author and the people it names") : Tx('SayEveryone', "Everyone")]];
     const comment = c => '<li class="tcom"><a href="/@' + esc(c.author.handle) + '" aria-label="' + esc(c.author.name) + '">' + avatar(c.author, 's') + '</a><div><div class="who"><b>' + esc(c.author.name || c.author.handle) + '</b><span>@' + esc(c.author.handle) + ' · <a href="/' + esc(c.hashtag) + '">' + ago(c.time) + '</a></span></div>'
       + '<div class="text">' + (() => { const b = rich((c.title ? c.title + '\n' : '') + (c.text || ''), c.known, c.files, 'task'); return b.html + mediaOf({ files: b.media }, b.media); })() + '</div></div></li>';
     // A step. A plain post is checked off here, in this task. A step that is a task is the task it is: it opens in this
     // window, shows how far its own steps are, and is finished only after them.
-    const step = s => { const on = s.state === 'Finished' || s.state === 'Cancelled', left = s.task && s.steps ? s.steps[1] - s.steps[0] : 0, name = s.title || '#' + s.hashtag;
-      return '<li class="tstep' + (on ? ' on' : s.state === 'Cancelled' ? ' off' : '') + (s.task ? ' sub' : '') + '" style="--d:' + Math.min(6, s.depth - 1) + '">'
-        + checkBtn(on, 'data-tstep="' + esc(s.hashtag) + '" data-tin="' + esc(s.in) + '"' + (s.task ? ' data-tsub="1"' : '') + (left > 0 ? ' data-tleft="' + left + '"' : ''), (on ? Tx('SayTakeBack5r4m', "Take back:") + ' ' : W('Finished') + ': ') + name, s.may)
-        + '<div>' + (s.task ? '<a href="' + esc(taskHref(s.hashtag)) + '" data-topen="' + esc(s.hashtag) + '">' : '<a href="/' + esc(s.hashtag) + '">') + esc(name) + '</a>'
+    // A step that leads to steps of its own (an area and its items) is checked off after them. The next one to do is the
+    // first step still open with nothing open under it, so the way through reads from the top: an area's items, the area, the next area.
+    const isOn = s => s.state === 'Finished' || s.state === 'Cancelled';
+    const openUnder = i => { let n = 0; for (let j = i + 1; j < steps.length && steps[j].depth > steps[i].depth; j++) if (!steps[i].task && steps[j].in === steps[i].in && !isOn(steps[j])) n++; return n; };
+    const nextAt = taskClosed(t) ? -1 : steps.findIndex((s, i) => !isOn(s) && s.may && !(s.task && s.steps && s.steps[0] < s.steps[1]) && !openUnder(i));
+    const step = (s, i) => { const on = isOn(s), left = s.task && s.steps ? s.steps[1] - s.steps[0] : openUnder(i), name = s.title || '#' + s.hashtag, next = i === nextAt;
+      return '<li class="tstep' + (on ? ' on' : s.state === 'Cancelled' ? ' off' : '') + (s.task ? ' sub' : '') + (!s.task && i + 1 < steps.length && steps[i + 1].depth > s.depth ? ' area' : '') + (next ? ' next' : '') + '" style="--d:' + Math.min(6, s.depth - 1) + '"' + (next ? ' data-tnext' : '') + '>'
+        + checkBtn(on, 'data-tstep="' + esc(s.hashtag) + '" data-tin="' + esc(s.in) + '"' + (s.task ? ' data-tsub="1"' : '') + (left > 0 ? ' data-tleft="' + left + '"' + (s.task ? '' : ' data-titems="1"') : ''), (on ? Tx('SayTakeBack5r4m', "Take back:") + ' ' : W('Finished') + ': ') + name, s.may)
+        + '<div>' + (next ? '<small class="tnext">' + Hx('SayNext', "Next") + '</small>' : '') + (s.task ? '<a href="' + esc(taskHref(s.hashtag)) + '" data-topen="' + esc(s.hashtag) + '">' : '<a href="/' + esc(s.hashtag) + '">') + esc(name) + '</a>'
+        + (s.terms || []).map(x => '<small class="dim tterm" title="' + esc(x.name) + '">' + coverIcon(x.cover, 'tag') + esc(termSays(x)) + '</small>').join('')
         + (s.task ? (s.steps ? '<small class="tprog' + (left ? '' : ' all') + '" title="' + Hx('SayItsOwnStepsCheckedOff', "Its own steps checked off") + '">' + icon('list-check') + s.steps[0] + '/' + s.steps[1] + '</small>' : '')
             + (s.due ? '<small class="' + (!on && s.state !== 'Cancelled' && taskGroup(s) === 'past' ? 'late' : 'dim') + '">' + esc(dueLabel(s.due)) + '</small>' : '') : '')
-        + (s.by && s.state !== 'Pending' ? '<small class="' + (s.state === 'Working' ? 'tworking' : 'dim') + '">' + Hx('SayBy91sr', "{} by @{} · {}", '' + (s.clock ? '<i class="tdot"></i>' : '') + (esc(W(s.state))), esc(s.by.handle), ago(s.at)) + '</small>' : '') + '</div></li>'; };
+        + (s.by && s.state !== 'Pending' ? '<small class="' + (s.state === 'Working' ? 'tworking' : 'dim') + '"' + (s.at ? ' title="' + esc(new Date(s.at).toLocaleString()) + '"' : '') + '>' + Hx('SayBy91sr', "{} by @{} · {}", '' + (s.clock ? '<i class="tdot"></i>' : '') + (esc(W(s.state))), esc(s.by.handle), (s.at ? esc(new Date(s.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })) + ', ' : '') + ago(s.at)) + '</small>' : '') + '</div></li>'; };
     const whenAgo = h => '<time class="dim" datetime="' + esc(h.time) + '" title="' + esc(new Date(h.time).toLocaleString()) + '">' + ago(h.time) + '</time>';
     const did = h => h.what === 'created' ? 'wrote the task' : h.what === 'edited' ? 'changed the task' : h.what === 'comment' ? 'commented'
       : h.what === 'state' ? Hx('SaySetItTo31po', "set it to {}", '<b>' + (esc(W(h.state))) + '</b>')
@@ -826,8 +833,13 @@
     if (route()[0] !== 'tasks') return;
     tk.noOpen = true;
     try { await render(); } finally { tk.noOpen = false; }
-    if (tk.open && $('tdlg') && $('tdlg').open) await taskOpen(tk.open);
+    if (tk.open && $('tdlg') && $('tdlg').open) { await taskOpen(tk.open); const nx = document.querySelector('#tdlg [data-tnext]'); if (nx) nx.scrollIntoView({ block: 'nearest' }); }      // the next thing to do stays in sight
   }
+  // what a term of a task says: its value, and for minutes the hours they make
+  const termSays = x => { const v = String(x.value || '').trim(), n = Number(v), h = String(x.handle || '').toLowerCase();
+    if (/minutes$/.test(h) && n > 0) return n >= 60 ? Tx('SayMinHMin46q3', "{} min ({} h {} min)", n, Math.floor(n / 60), n % 60) : Tx('SayMin1ukc', "{} min", n);
+    const cur = /payout(cad|usd)$/.exec(h); return cur && n >= 0 && v !== '' ? n.toLocaleString(undefined, { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' ' + cur[1].toUpperCase() : v; };
+  const itemsSay = n => n === 1 ? Tx('SayOneItemUnderItIsStillOpenCheckItOffFirst7jf8', "One item under it is still open. Check it off first") : Tx('SayItemsUnderItAreStillOpenCheckThemOffFirst1d5j', "{} items under it are still open. Check them off first", n);
   const leftSay = n => (n === 1 ? Tx('SayOneOfItsStepsIsStillOpen', "One of its steps is still open") : n + ' of its steps are still open') + '. A task is finished after its steps';
   async function taskSet(body) {
     let r = await post('/api/tasks/state', body).catch(() => null);
@@ -1235,7 +1247,7 @@
     if (sc && tk.open) {
       e.preventDefault();
       const on = sc.getAttribute('aria-pressed') === 'true', left = Number(sc.dataset.tleft || 0);
-      if (!on && left > 0) return toast(leftSay(left));
+      if (!on && left > 0) { toast(sc.dataset.titems ? itemsSay(left) : leftSay(left)); const nx = document.querySelector('#tdlg [data-tnext]'); if (nx) nx.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
       sc.setAttribute('aria-pressed', String(!on)); sc.innerHTML = chkIcon(!on); sc.closest('.tstep').classList.toggle('on', !on);
       return taskSet(sc.dataset.tsub ? { task: sc.dataset.tstep, state: on ? 'Pending' : 'Finished' } : { task: sc.dataset.tin, step: sc.dataset.tstep, state: on ? 'Pending' : 'Finished' });
     }

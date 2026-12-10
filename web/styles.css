@@ -1528,6 +1528,12 @@ dialog.wr.tdlg { width: min(760px, calc(100vw - 16px)); }
 .tstep > div > a { font-weight: 500; }
 .tstep > div > a:hover { text-decoration: underline; }
 .tstep.sub > div > a { font-weight: 700; }
+.tstep.area > div > a { font-weight: 700; }
+.tstep.next { background: color-mix(in srgb, var(--accent, #1d9bf0) 9%, transparent); border-radius: 8px; }
+.tnext { display: inline-flex; align-items: center; padding: 0 7px; border-radius: 999px; background: var(--accent, #1d9bf0); color: #fff; font: 600 11px/18px var(--mono); }
+.tterm { display: inline-flex; align-items: center; gap: 5px; }
+.tterm .ic, .tterm i, .tterm .cve { width: 13px; height: 13px; font-size: 13px; line-height: 1; }
+dd .tterm b { font-weight: 600; }
 .tstep small.late { color: var(--red); }
 .tworking { display: inline-flex; align-items: center; gap: 5px; color: var(--blue); font-weight: 500; }
 .tbar { height: 6px; margin: -2px 0 10px; border-radius: 999px; background: var(--soft); overflow: hidden; }

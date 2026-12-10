@@ -3805,6 +3805,14 @@ async function start() {
     await agents.settle(HOME).then(done => { if (done) { console.log('[agents] the app asks for nothing when it opens: ' + done.voided + ' older links voided' + (done.said ? ', and it says what its page is' : '')); beat.at = 0; } }, e => console.error('[agents] the app was not settled: ' + e.message));
     await agents.write(HOME, await legend().then(l => { const m = String((l.words.publicreply || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(m) ? m : '+#'; }, () => '+#'))
       .then(made => { if (made) { console.log('[agents] ' + made + ' posts that say how to connect an agent were written'); beat.at = 0; } }, e => console.error('[agents] the posts that say how were not written: ' + e.message));
+    // The studio cleaning template (cleaning.js; Shervin, 10 December): the terms of a task (@TaskTerms), then the template's
+    // areas and items and the task that leads to them, in @CleanVancouver and given to him, written once as @Shervin
+    await (async () => {
+      const made = await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./cleaning').SPEC, log: line => console.log('[cleaning] ' + line) });
+      if (made.users || made.links) { console.log('[cleaning] the terms of a task: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; }
+      const done = await require('./cleaning')({ pool, q, pub, tasks, born, log: line => console.log('[cleaning] ' + line) }).write(HOME);
+      if (done) { console.log('[cleaning] the studio cleaning template: ' + done.posts + ' posts written, and the task #' + done.task); beat.at = 0; }
+    })().catch(e => console.error('[cleaning] the studio cleaning template was not written: ' + (e instanceof pub.Say ? e.message : e.message)));
     await registry.order(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] the versions were not put in order: ' + e.message));
     // the types of link the presses of the thirty ideas write (Shervin, 8 December), found by the handles they were born with
     social.extend(Object.fromEntries(await Promise.all(Object.entries({ fewer: 'ShowFewer', repost: 'Reposted' }).map(async ([verb, h]) => [verb, await born.idOf(q, h).catch(() => 0)]))),

@@ -85,6 +85,25 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
   }
   const ready = async () => { const k = await ids(); if (!k) throw new Say(Sx('SayTasksAreBeingPreparedTryAgainInAMinute8rmy', "Tasks are being prepared. Try again in a minute")); return k; };
 
+  // The terms of a task (Shervin, 10 December: what it pays, how long it should take): the users placed under @TaskTerms,
+  // in its order, read again at most once a minute. A task or a step names one on a line of its own, with its value after
+  // it ("@EstimatedMinutes 30"); the value is read from the words as the reader is shown them, so a sealed task reads too.
+  let termsMemo = { at: 0, list: [] };
+  async function termsList() {
+    if (Date.now() - termsMemo.at < 60000) return termsMemo.list;
+    const got = await idsOf(q, ['TaskTerms']).catch(() => ({})), list = got.taskterms ? await q(`SELECT u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out
+      WHERE l.type = ${INCLUDE} AND l.user_in = $1 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [got.taskterms]) : [];
+    termsMemo = { at: Date.now(), list: list.map(u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover })) };
+    return termsMemo.list;
+  }
+  const termsIn = (list, text) => {
+    if (!list.length || !text) return undefined;
+    const said = new Map();
+    for (const l of String(text).split('\n')) { const r = refOf(l); if (r && !r.mark && r.rest && !said.has(r.handle)) said.set(r.handle, r.rest.slice(0, 60)); }
+    const out = list.filter(t => said.has(t.handle.toLowerCase())).map(t => ({ ...t, value: said.get(t.handle.toLowerCase()) }));
+    return out.length ? out : undefined;
+  };
+
   // Limits on how fast one member writes: comments and new tasks, and states set
   const logs = { made: new Map(), set: new Map() };
   function allowed(kind, id, most, now = Date.now()) {
@@ -378,11 +397,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
     const who = new Map((await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set([...states.values()].map(x => x.by))]]))
       .map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }]));
     const tagOf = id => id === String(row.id) ? row.hashtag : (stepCards.get(id) || {}).hashtag || '', onOf = id => id === String(row.id) ? t.on : !!(subs.get(id) || {}).on;
+    const terms = await termsList().catch(() => []);
     const stepsList = nest.map(x => {
       const c = stepCards.get(x.id), d = x.task ? subs.get(x.id) : null, l = states.get(x.task ? x.id + ':' + x.id : x.in + ':' + x.id);
       return !c ? null : { hashtag: c.hashtag, title: c.title, depth: x.depth, in: tagOf(x.in), task: x.task || undefined, may: (x.task ? !!(d && d.on) : onOf(x.in)) || undefined,
         state: l ? l.state : 'Pending', by: l ? who.get(l.by) : undefined, at: l ? l.at : undefined,
-        due: d && d.due ? d.due : undefined, steps: d ? d.steps : undefined, clock: d && d.tracked && d.tracked.live.length ? { mine: !!d.tracked.mine } : undefined };
+        due: d && d.due ? d.due : undefined, steps: d ? d.steps : undefined, clock: d && d.tracked && d.tracked.live.length ? { mine: !!d.tracked.mine } : undefined,
+        terms: termsIn(terms, c.text) };
     }).filter(Boolean);
     const own = states.get(String(row.id) + ':' + String(row.id));
     // the tasks it is a step of: every task that leads straight to it and that this member may open
@@ -406,7 +427,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
     const stepsTime = below.length ? { spent: below.reduce((sum, x) => sum + secondsOf(x.start, x.end), 0), since: below.filter(x => !x.end).map(x => x.start) } : undefined;
     return { ...t, isTask, text: card.text, known: card.known, files: card.files, may: { state: t.on, set: t.set, edit: t.edit, give: !!t.give, pick: !!t.pick, time: t.on && !!k.time }, entries, stepsTime,
       stateBy: own ? who.get(own.by) : undefined, stateAt: own ? own.at : undefined, parents: parents.length ? parents : undefined,
-      progress: t.steps, steps: stepsList, comments, history: await historyOf(row, me, k, stepsList, comments, [...subIds]) };
+      progress: t.steps, steps: stepsList, terms: termsIn(terms, card.text), comments, history: await historyOf(row, me, k, stepsList, comments, [...subIds]) };
   }
 
   // What happened to a task, the newest first: written, changed, each state set on it or on a step, each comment
@@ -479,6 +500,17 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
         const own = (await stepsOf(run, [task.id], me, k)).get(String(task.id));
         if (!node || !own.list.includes(String(node.id))) throw new Say(Sx('SayThatIsNotAStepOfThisTask', "That is not a step of this task"));
         if (own.tasks.has(String(node.id))) task = node;            // a step that is a task: its state is its own, wherever it is a step
+        // a step that leads to steps of its own (an area of a cleaning and its items) is checked off after them, as a task is
+        // after its steps (Shervin, 10 December): its items first, then the area, then the task
+        else if (want === 'Finished') {
+          const under = own.kids.get(String(node.id)) || [];
+          const all = under.length ? await statesOf(run, [String(task.id), ...under.filter(c => own.tasks.has(c))], k) : null;
+          const left = under.filter(c => !isClosed(stepState(all, task.id, c, own.tasks.has(c)))).length;
+          if (left) {
+            await client.query('ROLLBACK');
+            return { ok: false, open: left, step: node.hashtag, error: left === 1 ? Sx('SayOneItemUnderItIsStillOpenCheckItOffFirst7jf8', "One item under it is still open. Check it off first") : Sx('SayItemsUnderItAreStillOpenCheckThemOffFirst1d5j', "{} items under it are still open. Check them off first", left) };
+          }
+        }
       }
       const stand = await standing(run, me, task, k);
       if (!stand.may.state) throw await notYours(run, stand, Sx('SayChangeItsStatus7oi6', "change its status"));
@@ -621,7 +653,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, op
     }
     const text = lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
     await social.guard(me, text);
-    const done = await pub.publish(pool, q, { site, me, text });
+    // a hashtag of its own is chosen only by the server, for a task it writes as an administrator (cleaning.js); everyone else's is made
+    const done = await pub.publish(pool, q, { site, me, text, hashtag: body.importing && me.admin && body.hashtag ? String(body.hashtag) : undefined });
     let chains = done.chains;
     // A hashtag nobody had yet was started as a post of its own. Here it starts as a task of its own: in the workspace of
     // the task that names it, behind the same limits when that task is private, and given to the same people.
