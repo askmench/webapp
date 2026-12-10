@@ -643,7 +643,8 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       const h = await held(q, me, app.id);
       if (!h) { row.note = Sx('SayNotConnected3fnt', "not connected"); continue; }
       let cat = null; try { cat = await app.service.catalog(h.key); } catch (e) { cat = null; }
-      if (!cat || cat.error) { row.note = String((cat && cat.error) || Sx('SayNoAnswer6mnp', "no answer")); continue; }
+      if (!cat || cat.error) { row.note = String((cat && cat.error) || Sx('SayNoAnswer6mnp', "no answer")); last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: row.note }); continue; }
+      { const l = last.get(me.id + ':' + app.id); if (!l || !l.ok) last.set(me.id + ':' + app.id, { ok: true, at: Date.now() }); }      // its key answered: what All Agents says of it
       for (const kind of ['chat', 'image', 'video']) {
         const offered = (cat[kind] || []).filter(m => m && /^[\w.:/-]{1,120}$/.test(String(m.id)));
         for (const m of offered) if (m.created > 0) out.made.set(String(m.id).toLowerCase(), new Date(m.created * 1000).toISOString().slice(0, 10));      // when its maker says it was made: the index's release date where nothing better is known

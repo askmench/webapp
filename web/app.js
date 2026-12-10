@@ -4799,6 +4799,16 @@
       // a connection an agent holds: what it calls itself, what it may do, where it sent the member back to, and the way to end it
       const conn = k => '<li><span><b>' + esc(k.name) + '</b><small>' + esc(mayName(k.may)) + (k.back ? ' ' + Hx('SayReturnsTo0tln', "· returns to {}", esc(k.back)) : '') + ' ' + Hx('SaySince2u1b', "· since {}", esc(day(k.time))) + '</small></span>'
         + '<button type="button" class="btn small line bad" data-keydrop="' + esc(k.id) + '" data-ask="' + Hx('SayEndTheConnectionTheAgentStopsReachingMenchAt3swc', "End the connection {}? The agent stops reaching Mench at once.", esc(k.name)) + '" data-word="' + Hx('SayEnd', "End") + '" data-failed="' + Hx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again") + '">' + Hx('SayEnd', "End") + '</button></li>';
+      const agKey = a => a.key.on ? (a.last && !a.last.ok ? '<span class="agbad" title="' + esc(a.last.error) + '">' + icon('circle-xmark') + '<small>' + esc(a.last.error) + '</small></span>'
+          : '<span class="pmsok" title="' + esc(Tx('SayConnectedWithYourKey', "Connected with your key") + (a.last ? ' · ' + ago(a.last.at) : '')) + '">' + pic('InSync', 'circle-check') + '</span>' + (a.key.version ? '<small>' + esc(a.key.version.name) + '</small>' : ''))
+        : a.key.can ? '<button type="button" class="btn small" data-aiopen="' + esc(a.handle) + '">' + Hx('SayConnect', "Connect") + '</button>' : '<span class="dim">–</span>';
+      const agRow = a => { const k = 'ag-' + a.handle.toLowerCase(), open = pmsWide.has(k);
+        return '<article class="pmsc' + (open ? ' open' : '') + '" data-pmskey="' + esc(k) + '"><div class="pmsl">'
+          + '<span class="pmsnm"><a class="pmsln" href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '"><span class="pmsci">' + avatar(a, 's') + '</span><b>' + esc(a.name) + '</b></a><span class="pmsls">' + esc(a.who) + '</span></span>'
+          + '<span class="agk">' + agKey(a) + '</span><span class="pmsn" title="' + esc(d.full ? d.full.name : '') + '">' + (a.connections.length ? n(a.connections.length) : '<span class="dim">–</span>') + '</span>'
+          + '<span class="pmsb"><button type="button" class="pmsib pmstg" data-pmswide="' + esc(k) + '" aria-expanded="' + open + '"' + pmsTip(Hx('SayDetails', "Details")) + '>' + icon('chevron-down') + '</button></span></div>'
+          + '<div class="pmsd"' + (open ? '' : ' hidden') + '>' + agent(a) + '</div></article>'; };
+      const agHead = () => '<div class="pmsth" aria-hidden="true"><span></span><span title="' + esc(d.partial ? d.partial.name : '') + '">' + (d.partial ? coverIcon(d.partial.cover, 'key') : '') + '</span><span title="' + esc(d.full ? d.full.name : '') + '">' + (d.full ? coverIcon(d.full.cover, 'plug') : '') + '</span><span></span></div>';
       const agent = a => '<article class="agent" id="ag-' + esc(a.handle.toLowerCase()) + '">'
         + '<header><a href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + avatar(a) + '<span><b>' + esc(a.name) + '</b><small>@' + esc(a.handle) + (a.who ? ' · ' + esc(a.who) : '') + '</small></span></a>'
         + '<button type="button" class="btn small' + (a.following ? ' line' : '') + '" data-act="follow" data-user="' + esc(a.handle) + '"' + (a.key.can && !a.key.on ? ' data-ai' : '') + ' aria-pressed="' + !!a.following + '">' + (a.following ? icon('check') : '') + esc(W('Follow')) + '</button></header>'
@@ -4814,7 +4824,7 @@
         + '<p class="lead">' + esc((d.app && d.app.about) || '') + '</p>'
         + '<div class="agkinds">' + [d.partial, d.full].filter(Boolean).map(u => '<section><h2>' + kind(u) + '</h2><p>' + esc(u.about) + '</p></section>').join('') + '</div>'
         + '<p class="agaddr"><span>' + Hx('SayConnectorAddress', "Connector address") + '</span><code>' + esc(d.address) + '</code><button type="button" class="btn small" data-agcopy="' + esc(d.address) + '" data-said="' + Hx('SayCopied', "Copied") + '">' + Hx('SayCopy', "Copy") + '</button></p>'
-        + '<h2 class="sec"><span>' + pic('AIApps', 'robot') + esc(W('AIApps')) + '</span><b>' + n(d.agents.length) + '</b></h2>' + d.agents.map(agent).join('')
+        + '<h2 class="sec"><span>' + pic('AIApps', 'robot') + esc(W('AIApps')) + '</span><b>' + n(d.agents.length) + '</b></h2><div class="pmscs agtab">' + agHead() + d.agents.map(agRow).join('') + '</div>'
         + '<h2 class="sec"><span>' + icon('cube') + Hx('SayOtherAgentsAndTools', "Other agents and tools") + '</span>' + (d.connections.length ? '<b>' + n(d.connections.length) + '</b>' : '') + '</h2>'
         + (d.connections.length ? '<ul class="apkl agcl">' + d.connections.map(conn).join('') + '</ul>' : '') + steps(d.other) + '</div>';
     },

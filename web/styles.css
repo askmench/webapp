@@ -2855,3 +2855,12 @@ body.ink-dark .nav a > span:last-child, body.ink-dark .rail .brand > span:not(.a
 .pflink:hover { text-decoration: underline; }
 .pfbtns { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .pfl[data-pfone] { cursor: pointer; }
+
+/* All Agents as a table, like Connections: one line an agent (its key, its connections from inside it), which opens to the rest */
+.agtab .pmsth, .agtab .pmsl { grid-template-columns: minmax(0, 1fr) 150px 56px 36px; }
+.agtab .pmsci .avatar, .agtab .pmsci img { width: 26px; height: 26px; font-size: 12px; }
+.agk { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; color: var(--muted); font-size: 12.5px; }
+.agk small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agk .agbad { display: flex; align-items: center; gap: 4px; min-width: 0; color: var(--red); }
+.agtab .pmsd .agent { margin: 0; border: 0; padding: 0; }
+@media (max-width: 480px) { .agtab .pmsth, .agtab .pmsl { grid-template-columns: minmax(0, 1fr) 92px 40px 32px; } .agk small { display: none; } }
