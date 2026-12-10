@@ -3352,10 +3352,21 @@ function healthGet(path, { host, method = 'GET', body, api, me = null } = {}) {
 }
 // Who reads the cases: administrators, and every member once the ledger no longer keeps the app under a superpower. Everyone
 // else is told how many pass, from a run that may be a few minutes old, so a stranger cannot make the server run it over and over.
+let testCasesLogged = '';
 async function testCases(me, fresh) {
   const app = Number(await born.idOf(q, 'TestCases').catch(() => 0)) || 0, admin = isAdmin(me);
   const gated = !app || (await q(`SELECT 1 FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = $1 AND x.type = $2 AND x.post_in IS NULL AND x.post_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%' LIMIT 1`, [app, pub.INCLUDE])).length > 0;
-  if (admin || (me && !me.viaKey && !gated)) return { ...(await health.run({ fresh: fresh && admin, me })), full: true };
+  if (admin || (me && !me.viaKey && !gated)) {
+    const r = await health.run({ fresh: fresh && admin, me });
+    // each run once in the log, with what failed and what it found (a case says what it found, never a private value), so a failure can be read from the logs too
+    if (r && r.at && r.at !== testCasesLogged) {
+      testCasesLogged = r.at;
+      const bad = [], walk = o => { if (Array.isArray(o)) return o.forEach(walk); if (o && typeof o === 'object') { if (o.handle && o.ok === false && typeof o.says === 'string') bad.push('@' + o.handle + ': ' + o.says.slice(0, 300)); Object.values(o).forEach(v => { if (v && typeof v === 'object') walk(v); }); } };
+      walk(r.groups || []);
+      console.log('[testcases] ' + r.passed + ' of ' + r.total + ' pass, in ' + r.took + ' ms' + (bad.length ? '; failing: ' + [...new Set(bad)].join(' | ') : ''));
+    }
+    return { ...r, full: true };
+  }
   const last = health.last();                              // nobody else starts a run: they are told what the last one found, in numbers
   return last ? { ...health.brief(last), locked: true } : { ok: true, locked: true, never: true };
 }
