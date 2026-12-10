@@ -623,7 +623,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
   }
   // For each AI app: { app, name, who, added: [{ handle, name, model, kind, place, list, first }], offered, note }. note: why it was not asked, or what went wrong
   async function discover(site, me) {
-    const out = [];
+    const out = []; out.made = new Map();
     for (const app of (await apps()).filter(a => a.service && typeof a.service.catalog === 'function')) {
       const row = { app: app.handle, name: app.name, who: app.service.who || '', added: [], failed: [], gone: [], offered: 0, note: '' };
       out.push(row);
@@ -633,6 +633,7 @@ module.exports = ({ pool, q, pub, seal, keys, LIMITS, OPEN, media, filesOf, cont
       if (!cat || cat.error) { row.note = String((cat && cat.error) || Sx('SayNoAnswer6mnp', "no answer")); continue; }
       for (const kind of ['chat', 'image', 'video']) {
         const offered = (cat[kind] || []).filter(m => m && /^[\w.:/-]{1,120}$/.test(String(m.id)));
+        for (const m of offered) if (m.created > 0) out.made.set(String(m.id).toLowerCase(), new Date(m.created * 1000).toISOString().slice(0, 10));      // when its maker says it was made: the index's release date where nothing better is known
         row.offered += offered.length;
         if (!offered.length) continue;
         const list = await listOf(app, kind); if (!list) continue;

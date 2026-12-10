@@ -128,7 +128,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { Listings: 0, People: 0, Reservations: 0, Channels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+const WORDS = { ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, chainhash: 1579321, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -452,11 +452,13 @@ async function loopRun(loop, minute, byHand) {
 // added is said on the loop, and emailed to the writer at the address they keep on the ledger. Nothing found, no email.
 async function newModelsRun(site, me, loop) {
   const found = await ai.discover(site, me), added = found.flatMap(r => r.added.map(a => ({ ...a, app: r.app, appName: r.name, who: r.who })));
+  const facts = await models.collect(site, me, { catalogs: found.made }).catch(e => { console.error('[models] the index was not read: ' + quiet(e)); return null; });      // and what is known of every version (models.js)
   const asked = found.filter(r => !r.note || r.offered).map(r => '@' + r.app), missed = found.filter(r => r.note && !r.offered);
   const failed = found.flatMap(r => r.failed.map(m => m + ' (@' + r.app + ')')), gone = found.flatMap(r => r.gone.map(g => '@' + g.handle + ' (' + g.model + ')'));
   const said = (added.length ? 'added ' + added.map(a => '@' + a.handle + ' (' + a.model + ')').join(', ') : 'no new model') + (asked.length ? ' at ' + asked.join(' ') : '')
     + (failed.length ? '; offered but did not answer in writing, so not added: ' + failed.join(', ') : '') + (gone.length ? '; taken off its list, as it does not write: ' + gone.join(', ') : '')
-    + (missed.length ? '; not asked: ' + missed.map(r => '@' + r.app + ' (' + r.note + ')').join(', ') : '');
+    + (missed.length ? '; not asked: ' + missed.map(r => '@' + r.app + ' (' + r.note + ')').join(', ') : '')
+    + (facts && !facts.error ? '; index: ' + facts.wrote + ' facts written (Artificial Analysis ' + (facts.aa.error || facts.aa.met + ' met') + ', Arena ' + (facts.arena.error || facts.arena.met + ' met') + ')' : '');
   if (added.length) await newModelsEmail(site, me, loop, found, added).catch(e => console.error('[models] the report for member ' + me.id + ' was not emailed: ' + quiet(e)));
   return { said: said.slice(0, 1500), added };
 }
@@ -500,6 +502,39 @@ async function newModelsLoop() {
   if (loop) { const r = await loopRun(loop, Math.floor(Date.now() / 60000), false); console.log('[models] its first run: ' + (r ? r.value : 'not run')); }
 }
 // Once, as Shervin (see ai.js, repairFirstRun): the lists the first run of New Models put a smaller or a non-writing model first on
+// The index as search engines and anyone without the page's code read it: its own title and description, the ranked
+// table in the page itself, and the list as structured data. Kept five minutes; the page draws its own over it.
+const allModelsMemo = { at: 0, key: '', body: null };
+async function allModelsPage(html, site) {
+  const origin = 'https://' + (/\./.test(String(site.host || '')) ? site.host : 'mench.com'), path = await pathOf('AllModels'), key = origin + path;
+  if (!allModelsMemo.body || allModelsMemo.key !== key || Date.now() - allModelsMemo.at > 300000) {
+    const r = await models.index(null), list = r.models, n$ = v => v === null || v === undefined ? '–' : String(v), money = v => v === null ? '–' : '$' + (Math.round(v * 100) / 100);
+    const rows = list.map(m => '<tr><td>' + n$(m.rank) + '</td><th scope="row"><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><br><small>' + esc(m.app.who || m.app.name) + ' · ' + esc(m.model) + '</small></th><td>' + n$(m.score) + '</td><td>' + esc(m.released || '–') + '</td><td>' + n$(m.index) + '</td><td>' + n$(m.arena) + '</td>'
+      + '<td>' + money(m.input) + ' / ' + money(m.output) + '</td><td>' + (m.perTask === null ? '–' : '$' + m.perTask) + '</td><td>' + (m.latency === null ? '–' : m.latency + ' s') + '</td><td>' + (m.speed === null ? '–' : m.speed) + '</td></tr>').join('');
+    const promos = list.filter(m => m.promo);
+    const title = 'All AI models, ranked: prices, release dates and scores', about = list.length + ' AI models on ' + site.name + ', ranked by total score, with their input and output prices, release dates, Artificial Analysis Intelligence Index, latency, cost per task and Arena score.';
+    const body = '<div class="head"><h1>' + esc(title) + '</h1></div><div class="amseo"><p>' + esc(about) + '</p>'
+      + (promos.length ? '<h2>Free periods and promotions</h2><ul>' + promos.map(m => '<li><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a>: ' + esc(m.promo) + '</li>').join('') + '</ul>' : '')
+      + '<table><thead><tr><th>Rank</th><th>Model</th><th>Total score</th><th>Released</th><th>Intelligence Index</th><th>Arena score</th><th>Price per 1M tokens, in / out</th><th>Cost per task</th><th>Latency</th><th>Tokens a second</th></tr></thead><tbody>' + rows + '</tbody></table>'
+      + '<p>Intelligence Index, cost per task, latency and speed: <a href="https://artificialanalysis.ai/">Artificial Analysis</a>. Arena score: <a href="https://arena.ai/leaderboard/text">Arena</a>, text, with style control.</p></div>';
+    const ld = { '@context': 'https://schema.org', '@type': 'ItemList', name: title, description: about, url: key, numberOfItems: list.length,
+      itemListElement: list.slice(0, 200).map((m, i) => ({ '@type': 'ListItem', position: i + 1, item: { '@type': 'SoftwareApplication', name: m.name, applicationCategory: 'AI model', url: origin + '/@' + m.h, ...(m.released ? { datePublished: m.released } : {}), ...(m.app.who ? { author: { '@type': 'Organization', name: m.app.who } } : {}),
+        ...(m.input !== null ? { offers: { '@type': 'Offer', price: String(m.input), priceCurrency: 'USD', description: 'per million input tokens' } } : {}) } })) };
+    allModelsMemo.at = Date.now(); allModelsMemo.key = key;
+    allModelsMemo.body = { title: title + ' | ' + site.name, about, main: body, head: '<link rel="canonical" href="' + esc(key) + '">\n<script type="application/ld+json">' + JSON.stringify(ld).replace(/</g, '\\u003c') + '</script>\n' };
+  }
+  const b = allModelsMemo.body, at = s => s.replace(/\$/g, '$$$$');
+  return html.replace(/<title>[^<]*<\/title>/, '<title>' + at(esc(b.title)) + '</title>').replace(/(<meta name="description" content=")[^"]*(")/, '$1' + at(esc(b.about)) + '$2')
+    .replace(/(<meta property="og:title" content=")[^"]*(")/, '$1' + at(esc(b.title)) + '$2').replace(/(<meta property="og:description" content=")[^"]*(")/, '$1' + at(esc(b.about)) + '$2')
+    .replace('</head>', at(b.head) + '</head>').replace('<main id="main"></main>', '<main id="main">' + at(b.main) + '</main>');
+}
+// Once at the start, as Shervin, while the index has never been read: Arena needs no key, so its scores are there from the first day
+async function modelsFirst() {
+  const [sh, arena] = await Promise.all(['Shervin', 'ArenaScore'].map(h => born.idOf(q, h).catch(() => 0)));
+  if (!sh || !arena || (await q(`SELECT 1 FROM mench.links WHERE user_in = $1 LIMIT 1`, [arena])).length) return;
+  const [u] = await q(`SELECT id, handle FROM mench.users WHERE id = $1`, [sh]); if (!u) return;
+  await models.collect(await siteFor({ headers: { host: 'mench.com' } }), { id: Number(u.id), handle: u.handle, admin: ADMINS.has(Number(u.id)) });
+}
 async function newModelsRepair() {
   const sh = await born.idOf(q, 'Shervin').catch(() => 0); if (!sh) return;
   const [u] = await q(`SELECT id, handle FROM mench.users WHERE id = $1`, [sh]); if (!u) return;
@@ -1133,7 +1168,8 @@ const INPUTS = { 42922: '', 42905: 'user', 42911: 'post', 44329: 'post post', 44
 const APP_OPEN = { doc: '/doc/{post}', json: '/json/{post}', list: '/list/{post}', sheet: '/sheet/{post}', tree: '/{post}', treemap: 'map:{post}', up: '/@{user}?tab={Followings}', community: '/@{user}?tab={Followers}' };
 const APPS_HOME = 6287, WAIT = { steps: () => Sx('SayWaitsForRecordingAReadersStepsAndAnswers0bhv', "Waits for recording a reader's steps and answers"), send: () => Sx('SayWaitsForScheduledSendingByEmailAndText', "Waits for scheduled sending by email and text"), pay: () => Sx('SayWaitsForPayPal9gmg', "Waits for PayPal"),
   power: () => Sx('SayWaitsForSuperpowersSinceItOpensOrChangesPriv2lay', "Waits for superpowers, since it opens or changes private values"), ai: () => Sx('SayWaitsForAKeyFromTheAIProvider8s11', "Waits for a key from the AI provider"), new: () => Sx('SayRegisteredOnTheOldLedgerWithoutAPageOfItsOwn', "Registered on the old ledger without a page of its own") };
-const APP_STATE = { listings: ['live', 'self', () => Sx('SayEveryListingYourPMSConnectionsBroughtInFilte8jrc', "Every listing your PMS connections brought in, filtered by tag, with Genie turned on or off for one or many")],
+const APP_STATE = { allmodels: ['live', 'self', () => Sx('SayEveryAIModelOnMenchRankedPricesReleaseDatesI0k9v', "Every AI model on Mench, ranked: prices, release dates, Intelligence Index, latency, cost per task and Arena score")],
+  listings: ['live', 'self', () => Sx('SayEveryListingYourPMSConnectionsBroughtInFilte8jrc', "Every listing your PMS connections brought in, filtered by tag, with Genie turned on or off for one or many")],
   people: ['live', 'self', () => Sx('SayTheGuestsTeamOwnersVendorsAndContactsYourPMS5215', "The guests, team, owners, vendors and contacts your PMS connections brought in, each with their bookings and tasks")],
   reservations: ['live', 'self', () => Sx('SayTheBookingsOfTheListingsGenieIsOnForAsAListA7z9a', "The bookings of the listings Genie is on for, as a list and on a calendar")],
   channels: ['live', 'self', () => Sx('SayTheBookingSitesYourGenieListingsAreOnWithThe7dyk', "The booking sites your Genie listings are on, with their pages and ratings there")],
@@ -3258,7 +3294,7 @@ const healthPassed = req => !!req.headers['x-mench-health'] && fromHere(req) && 
 // administrator who opened Test Cases, since most pages are for members. null: the page reads nothing until its reader
 // does something (the sign-in form; a report, which is worked out only when it is asked for), or reading it would write
 // (Who to Follow notes what it showed). A page with no line here fails health.test.js: a new app says what it reads.
-const PAGE_DATA = { listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
+const PAGE_DATA = { allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
   whotofollow: null, namesearch: '/api/names?q=mench&kind=users', login: null, logout: null, stats: '/api/stats', apps: '/api/apps', about: '/api/about', search: '/api/search?full=1&q=mench', saved: '/api/saved',
   moderation: '/api/reports', history: '/api/chains', flattentree: null, treelister: null, discoverytreeinfo: null, monthlytokens: null, ideaduplicates: null, ideaorphaned: null, sourceduplicates: null, sourceorphaned: null,
   iconsearch: null, messages: '/api/messages', tasks: '/api/tasks', notifications: '/api/notifications', calendar: () => { const d = new Date(), ymd = x => x.toISOString().slice(0, 10); return '/api/calendar?from=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) + '&to=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))); } };
@@ -3431,6 +3467,8 @@ const tasks = require('./tasks')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, pr
   idsOf: born.idsOf, social, wake: (...a) => ai.wake(...a), ACTIVE, NOTIFY, members, ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // (ruleFrom: a local check alone; on Render it is never set)
 // Listings, People, Reservations and Channels (Shervin, 9 December, 9:35 and 10:28 pm): what a member's PMS connections brought in, opened for them
 const portfolio = require('./portfolio')({ q, pool, seal, keys, engine: pms.engine, readable: pms.readable, admins: ADMINS, Say: pub.Say, Refuse: pms.Refuse, tasks, log: m => console.log(m) });
+// All Models, the index of every model (Shervin, 9 December, 11:09 pm): what is known of each version, read daily from Artificial Analysis and Arena
+const models = require('./models')({ q, pool, seal, keys, ai, Say: pub.Say, Refuse: pms.Refuse, log: m => console.log(m) });
 const sizeSaid = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 async function fileUser(site, me, kept) {
   const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
@@ -3766,7 +3804,7 @@ async function start() {
     social.TYPE.reaction = (await born.idOf(q, 'MessageReaction').catch(() => 0)) || 0;
     pms.resume().catch(e => console.error('[pms] imports were not taken up again: ' + e.message));      // an import a restart cut short goes on; not awaited: the site opens meanwhile
     setInterval(() => { loopsDue().catch(e => console.error('[loops] ' + quiet(e))); }, 20000).unref();          // loops run when their minute comes
-    newModelsRepair().then(() => newModelsLoop()).catch(e => console.error('[models] the loop that adds new AI models was not written or set right: ' + quiet(e)));      // once, as Shervin, and run at once (9 December)
+    newModelsRepair().then(() => newModelsLoop()).then(() => modelsFirst()).catch(e => console.error('[models] the loop that adds new AI models was not written or set right: ' + quiet(e)));      // once, as Shervin, and run at once (9 December)
     pms.watch();                                                                                    // and the connections a member set to update by themselves are looked at every few minutes
     if (process.env.IMPORT_MEMBERS) await importMembers().catch(e => console.error('[import] ' + e.message));
     trimImportedNames().catch(e => console.error('[monday] ' + quiet(e)));
@@ -4402,6 +4440,20 @@ http.createServer(async (req, res) => {
             return json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") });
           } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
         }
+        if (url === '/api/allmodels/key' || url === '/api/allmodels/read') {           // the index's sources: an administrator connects Artificial Analysis, or has them read again now
+          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
+          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
+          try {
+            if (url === '/api/allmodels/key') { const done = await models.connect(site, me, body); if (done.ok && !body.remove) models.collect(site, me).catch(e => console.error('[models] ' + quiet(e))); beat.at = 0; return json(res, 200, done); }
+            if (!me.admin) return json(res, 403, { ok: false, error: Sx('SayOnlyAnAdministratorHasTheSourcesReadAgain', "Only an administrator has the sources read again") });
+            if (Date.now() - (models.readAt || 0) < 600000) return json(res, 400, { ok: false, error: Sx('SayTheyWereReadLessThanTenMinutesAgoTryAgainALi37kl', "They were read less than ten minutes ago. Try again a little later") });
+            models.readAt = Date.now(); const done = await models.collect(site, me); beat.at = 0; return json(res, 200, { ok: !done.error, ...done });
+          } catch (e) {
+            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
+            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
+            throw e;
+          }
+        }
         if (url === '/api/listings/genie') {                                           // Genie on or off for listings (portfolio.js): by a member signed in on the site, never through a key
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
           if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
@@ -4568,6 +4620,7 @@ http.createServer(async (req, res) => {
           throw e;
         }
       }
+      if (name === 'allmodels') return json(res, 200, await models.index(me));        // the index of every model: open to everyone, as its page is
       if (name === 'listings' || name === 'people' || name === 'reservations' || name === 'channels') {     // the apps over what PMS connections brought in (portfolio.js)
         if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
         try {
@@ -4666,7 +4719,9 @@ http.createServer(async (req, res) => {
           const worn = fontsOf.head(fontsOf.resolve(site.design, reader ? await fonts.pieces(reader.id).catch(() => null) : null));
           const fillIn = { name: esc(site.name), tagline: esc(site.tagline || site.name), icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? site.logo : '/apple-touch-icon.png'),
             site: JSON.stringify(site).replace(/</g, '\\u003c'), words: JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD, design: worn };
-          const [out, enc] = await squeeze(req, Buffer.from(data.toString('utf8').replace(/\{\{(name|tagline|icon|touch|site|words|v|design)\}\}/g, (all, key) => fillIn[key])), 5);
+          let page$ = data.toString('utf8').replace(/\{\{(name|tagline|icon|touch|site|words|v|design)\}\}/g, (all, key) => fillIn[key]);
+          if (pool && state.ledger && decodeURIComponent(u.pathname).toLowerCase() === String(await pathOf('AllModels').catch(() => '')).toLowerCase()) page$ = await allModelsPage(page$, site).catch(e => { console.error('[models] the index page was not filled: ' + quiet(e)); return page$; });
+          const [out, enc] = await squeeze(req, Buffer.from(page$), 5);
           if (enc) head['content-encoding'] = enc;
           head['content-length'] = out.length; res.writeHead(200, head); return res.end(out);
         }

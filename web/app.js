@@ -34,9 +34,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels' };
+  const APP_VIEWS = { api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms', 'listings', 'people', 'reservations', 'channels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms', 'allmodels', 'listings', 'people', 'reservations', 'channels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
@@ -5396,6 +5396,82 @@
       + r.listings.map(x => '<tr><th scope="row"><a href="/@' + esc(x.h) + '">' + esc(x.t || '@' + x.h) + '</a><small>' + esc([x.where, x.type === 'multi' ? Tx('SayMultiUnitUnits7ohd', "Multi-unit · {} units", n(x.units)) : ''].filter(Boolean).join(' · ')) + '</small></th>' + names.map(c => cell(x, c)).join('')
         + '<td>' + (x.rating !== null ? '<span class="pfstar">' + esc((Math.round(x.rating * 10) / 10).toFixed(1)) + '/10<small>' + n(x.reviews) + '</small></span>' : '<small class="dim">' + Hx('SayNoneYet', "None yet") + '</small>') + '</td></tr>').join('') + '</tbody></table></div></div>';
   };
+
+  /* All Models, the index (Shervin, 9 December, 11:09 pm): every model on Mench in one table, ranked by total score,
+     open to everyone. What is known of each is read from the ledger (models.js); Artificial Analysis and Arena are named
+     as the sources. An administrator connects the Artificial Analysis key here, and can have the sources read again. */
+  const am = { sort: 'score', dir: -1, maker: '', data: null };
+  const AM_COLS = [['rank', () => Tx('SayRank', "Rank")], ['name', () => Tx('SayModel', "Model")], ['score', () => Tx('SayTotalScore', "Total score")], ['released', () => W('ReleasedOn')], ['index', () => W('IntelligenceIndex')], ['arena', () => W('ArenaScore')],
+    ['input', () => Tx('SayPricePer1MTokens1s2u', "Price per 1M tokens")], ['perTask', () => W('CostPerTask')], ['latency', () => W('FirstTokenSeconds')], ['speed', () => W('OutputSpeed')]];
+  const amMoney = v => v === null || v === undefined ? '–' : '$' + (v >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100);
+  views.allmodels = async () => {
+    document.title = W('AllModels') + ' | ' + SITE.name;
+    const r = await get('/api/allmodels');
+    am.data = r;
+    ready = () => amDraw();
+    const makers = [...new Set(r.models.map(m => m.app.who || m.app.name))];
+    return appHead('AllModels', r.admin ? '<span class="btns"><button type="button" class="btn small line" data-amkey>' + icon('key') + '<span>' + (r.sources.aa.connected ? Hx('SayArtificialAnalysisConnected0csd', "Artificial Analysis connected") : Hx('SayConnectArtificialAnalysis7dic', "Connect Artificial Analysis")) + '</span></button>'
+        + '<button type="button" class="btn small line" data-amread>' + icon('redo') + '<span>' + Hx('SayReadTheSourcesNow', "Read the sources now") + '</span></button></span>' : '')
+      + '<div class="am"><p class="amlead">' + Hx('SayAIModelsOnRankedByTotalScoreWhatEachCostsWhe0fgl', "{} AI models on {}, ranked by total score: what each costs, when it came out, how it scores and how fast it answers. Reference {} in a post and every version you have connected answers it.", '<b>' + n(r.models.length) + '</b>', esc(SITE.name), '<a class="at" href="/@' + esc(H('AllModels')) + '">@' + esc(H('AllModels')) + '</a>') + '</p>'
+      + '<div id="ampromo"></div>'
+      + '<div class="pfchips amchips" role="group" aria-label="' + Hx('SayMaker', "Maker") + '"><button type="button" class="pfchip" data-ammaker="" aria-pressed="true">' + Hx('SayEveryMaker', "Every maker") + '</button>' + makers.map(m => '<button type="button" class="pfchip" data-ammaker="' + esc(m) + '" aria-pressed="false">' + esc(m) + '</button>').join('') + '</div>'
+      + '<div class="pftable amtable" id="amtable"></div>'
+      + '<p class="hint amsrc">' + Hx('SayTotalScoreTheIntelligenceIndexAndTheArenaSco8ro1', "Total score: the Intelligence Index and the Arena score, each as a share of the best on this list (the Arena score from 1,000 up), then their mean; a model with one of them has that one.") + '</p>'
+      + '<p class="hint amsrc">' + Hx('SayIntelligenceIndexCostPerTaskLatencyAndSpeedR3z18', "Intelligence Index, cost per task, latency and speed: {}, read {}. Arena score: {}, text leaderboard with style control, read {}. Prices are the makers' list prices in US dollars.", '<a class="at" href="https://artificialanalysis.ai/" target="_blank" rel="noopener">Artificial Analysis</a>', esc(r.sources.aa.at ? ago(r.sources.aa.at) : Tx('SayNotYet2nm1', "not yet")), '<a class="at" href="https://arena.ai/leaderboard/text" target="_blank" rel="noopener">Arena</a>', esc(r.sources.arena.at ? ago(r.sources.arena.at) : Tx('SayNotYet2nm1', "not yet"))) + '</p></div>';
+  };
+  function amDraw() {
+    const r = am.data; if (!r || !$('amtable')) return;
+    const list = r.models.filter(m => !am.maker || (m.app.who || m.app.name) === am.maker), key = am.sort;
+    const val = m => key === 'name' ? m.name.toLowerCase() : key === 'rank' ? (m.rank ?? 1e9) : m[key];
+    list.sort((a, b) => { const x = val(a), y = val(b); if (x === null || x === undefined || x === '') return 1; if (y === null || y === undefined || y === '') return -1; return (x < y ? -1 : x > y ? 1 : 0) * (key === 'rank' ? 1 : am.dir) || ((a.rank ?? 1e9) - (b.rank ?? 1e9)); });
+    const promos = r.models.filter(m => m.promo);
+    $('ampromo').innerHTML = promos.length ? '<section class="ampromo"><h2>' + icon('badge-percent') + Hx('SayFreePeriodsAndPromotions', "Free periods and promotions") + '</h2><ul>' + promos.map(m => '<li><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><span>' + esc(m.promo) + '</span></li>').join('') + '</ul></section>' : '';
+    const th = ([k, label]) => '<th scope="col"' + (am.sort === k ? ' aria-sort="' + (am.dir < 0 && k !== 'rank' ? 'descending' : 'ascending') + '"' : '') + '><button type="button" data-amsort="' + k + '">' + esc(label()) + (am.sort === k ? (am.dir < 0 && k !== 'rank' ? ' ↓' : ' ↑') : '') + '</button></th>';
+    const best = Math.max(0, ...list.map(m => m.score || 0));
+    $('amtable').innerHTML = '<table><thead><tr>' + AM_COLS.map(th).join('') + '</tr></thead><tbody>' + list.map(m => '<tr' + (m.first ? ' class="amfirst"' : '') + '>'
+      + '<td class="amrank">' + (m.rank ?? '–') + '</td>'
+      + '<th scope="row"><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><small>' + esc(m.app.who || m.app.name) + ' · <code>' + esc(m.model) + '</code></small>' + (m.first ? '<small class="amnow">' + Hx('SayAnswersWithIt7w18', "{} answers with it", '@' + esc(m.app.handle)) + '</small>' : '') + (m.promo ? '<small class="ampr">' + icon('badge-percent') + esc(m.promo) + '</small>' : '') + '</th>'
+      + '<td>' + (m.score === null ? '–' : '<span class="amscore"><b>' + m.score + '</b><i style="width:' + Math.round(m.score / Math.max(1, best) * 100) + '%"></i></span>') + '</td>'
+      + '<td>' + esc(m.released ? pfDay(m.released, true) : '–') + '</td><td>' + (m.index ?? '–') + '</td><td>' + (m.arena ?? '–') + '</td>'
+      + '<td>' + amMoney(m.input) + ' <span class="dim">/</span> ' + amMoney(m.output) + '</td><td>' + (m.perTask === null ? '–' : '$' + m.perTask) + '</td>'
+      + '<td>' + (m.latency === null ? '–' : Hx('SayS4n1c', "{} s", m.latency)) + '</td><td>' + (m.speed === null ? '–' : n(m.speed)) + '</td></tr>').join('') + '</tbody></table>';
+    document.querySelectorAll('[data-ammaker]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ammaker === am.maker)));
+  }
+  document.addEventListener('click', async e => {
+    const s = e.target.closest('[data-amsort]'), mk = e.target.closest('[data-ammaker]'), key = e.target.closest('[data-amkey]'), read = e.target.closest('[data-amread]');
+    if (s) { const k = s.dataset.amsort; if (am.sort === k) am.dir = -am.dir; else { am.sort = k; am.dir = ['name', 'released', 'latency', 'input', 'perTask'].includes(k) ? (k === 'released' ? -1 : 1) : -1; } return amDraw(); }
+    if (mk) { am.maker = mk.dataset.ammaker; return amDraw(); }
+    if (key) {
+      const on = am.data && am.data.sources.aa.connected;
+      return dialog(W('ArtificialAnalysis'), pic('ArtificialAnalysis', 'key'), '<p class="hint">' + Hx('SayTheIntelligenceIndexCostPerTaskLatencyAndSpe6vit', "The Intelligence Index, cost per task, latency and speed come from Artificial Analysis's free API. Make a key in their Insights Platform and paste it here. It is kept sealed on the ledger, never shown again, and used once a day by the loop that adds new models.") + '</p>'
+        + fl('amk', Tx('SayAPIKey67x3', "API key"), '<input class="field" id="amk" name="key" type="password" autocomplete="off" spellcheck="false" required>')
+        + (on ? '<p><button type="button" class="u bad" data-amkeyrm>' + Hx('SayRemoveTheConnectedKey', "Remove the connected key") + '</button></p>' : '') + dlgEnd(Tx('SayConnect', "Connect")), { amkeyform: '1' });
+    }
+    if (e.target.closest('[data-amkeyrm]')) {
+      e.preventDefault();
+      if (!(await sure(Tx('SayRemoveTheArtificialAnalysisKey2hf7', "Remove the Artificial Analysis key?"), Tx('SayRemove', "Remove"), Tx('SayTheIndexKeepsWhatItReadAndIsNotReadFromArtif8uje', "The index keeps what it read, and is not read from Artificial Analysis again until a key is connected.")))) return;
+      const r = await post('/api/allmodels/key', { remove: true, confirmed: true });
+      if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+      const d = $('dlg'); if (d) d.close(); toast(Tx('SayTheKeyIsRemoved', "The key is removed")); return render();
+    }
+    if (read) {
+      read.disabled = true; toast(Tx('SayReadingArtificialAnalysisAndArena3ao9', "Reading Artificial Analysis and Arena…"));
+      const r = await post('/api/allmodels/read', {});
+      read.disabled = false;
+      if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+      toast(Tx('SayFactsWritten3kcb', "{} facts written", n(r.wrote))); return render();
+    }
+  });
+  document.addEventListener('submit', async e => {
+    const f = e.target; if (!f.matches('form[data-amkeyform]')) return;
+    e.preventDefault();
+    const b = f.querySelector('button[type=submit]'); if (b) b.disabled = true;
+    const r = await post('/api/allmodels/key', { key: f.elements.key.value });
+    if (b) b.disabled = false;
+    if (!r || !r.ok) return sayIn(f, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    const d = $('dlg'); if (d) { d.dataset.dirty = ''; d.close(); }
+    toast(Tx('SayConnectedTheIndexIsBeingReadFromArtificialAn0icj', "Connected. The index is being read from Artificial Analysis")); setTimeout(() => { if (route()[0] === 'allmodels') render(); }, 8000);
+  });
 
   views.notifications = async () => {
     if (!ME) return signInFirst();

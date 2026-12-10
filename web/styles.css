@@ -2739,3 +2739,26 @@ button.pfcn:hover b { text-decoration: underline; }
 .pfx:hover { background: var(--hover); }
 .pfx svg, .pfx i { width: 14px; height: 14px; font-size: 14px; fill: currentColor; }
 .pfcur { display: block; color: var(--muted); font-size: 13px; }
+
+/* All Models, the index (models.js; Shervin, 9 December, 11:09 pm) */
+.am { padding-bottom: 40px; }
+.amlead { margin: 0; padding: 12px 16px; font-size: 15px; }
+.amchips { padding: 0 16px 10px; }
+.ampromo { margin: 0 16px 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
+.ampromo h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 15px; }
+.ampromo ul { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.ampromo li span { margin-left: 8px; color: var(--muted); }
+.amtable th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.amtable th button:hover { color: var(--ink); text-decoration: underline; }
+.amtable td { font-variant-numeric: tabular-nums; }
+.amtable tbody th small { display: block; }
+.amtable code { font-size: 11.5px; }
+.amrank { color: var(--muted); }
+.amnow { color: var(--blue) !important; }
+.ampr { display: inline-flex !important; align-items: center; gap: 4px; color: var(--green, #1a9b5b) !important; }
+.amscore { position: relative; display: inline-grid; min-width: 64px; }
+.amscore i { height: 3px; margin-top: 3px; border-radius: 2px; background: var(--blue); }
+.amsrc { margin: 0; padding: 4px 16px; }
+.amseo { padding: 12px 16px; }
+.amseo table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.amseo th, .amseo td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }

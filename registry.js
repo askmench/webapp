@@ -371,6 +371,21 @@ WANT.push(
   { handle: 'People', name: 'People', cover: 'far fa-address-book', by: 'Shervin',
     bio: 'Everyone your PMS connections brought in: guests, team users, home owners, vendors and contacts. Search them by name, email or phone, and open one for their bookings, the tasks given to them and the listings they own.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  // Shervin, 9 December, 11:09 pm: @AllModels is the index of every model as well (models.js): what is known of each
+  // version is a link to it from the user that names the measure, as its prices are; and the two sources it reads
+  { handle: 'ArtificialAnalysis', name: 'Artificial Analysis', cover: 'far fa-chart-scatter', by: 'Shervin',
+    bio: 'Independent benchmarks of AI models: the Intelligence Index, cost per task, latency and speed in the All Models index come from Artificial Analysis (artificialanalysis.ai), read every day with the free API key an administrator connected.',
+    under: [['AllModels', 1]] },
+  { handle: 'ArenaAI', name: 'Arena', cover: 'far fa-ranking-star', by: 'Shervin',
+    bio: 'Arena (arena.ai) ranks AI models by people\'s votes between two answers. The Arena score in the All Models index is from its text leaderboard with style control, read every day from its public dataset.',
+    under: [['AllModels', 2]] },
+  { handle: 'ReleasedOn', name: 'Released', cover: 'far fa-calendar-star', by: 'Shervin', bio: 'The day an AI model came out, as the value of the link from here to its version: from Artificial Analysis, or the day its maker\'s list says it was made.', under: [['AllModels', 3]] },
+  { handle: 'IntelligenceIndex', name: 'Intelligence Index', cover: 'far fa-brain', by: 'Shervin', bio: 'Artificial Analysis\'s Intelligence Index of an AI model, from 0 to 100: the value of the link from here to its version.', under: [['AllModels', 4]] },
+  { handle: 'CostPerTask', name: 'Cost per Task', cover: 'far fa-coins', by: 'Shervin', bio: 'What one task of the Intelligence Index cost to run on an AI model, in US dollars, as Artificial Analysis measured it: the value of the link from here to its version.', under: [['AllModels', 5], 'USDollars'] },
+  { handle: 'FirstTokenSeconds', name: 'Latency', cover: 'far fa-stopwatch', by: 'Shervin', bio: 'Seconds from asking an AI model to its first token, the mean Artificial Analysis measured: the value of the link from here to its version.', under: [['AllModels', 6]] },
+  { handle: 'OutputSpeed', name: 'Output Speed', cover: 'far fa-gauge-high', by: 'Shervin', bio: 'Tokens an AI model writes a second, the mean Artificial Analysis measured: the value of the link from here to its version.', under: [['AllModels', 7]] },
+  { handle: 'ArenaScore', name: 'Arena Score', cover: 'far fa-trophy', by: 'Shervin', bio: 'An AI model\'s score on Arena\'s text leaderboard, with style control: the value of the link from here to its version.', under: [['AllModels', 8]] },
+  { handle: 'ModelPromo', name: 'Promotion', cover: 'far fa-badge-percent', by: 'Shervin', bio: 'A free period or a promotion of an AI model, in words, as the value of the link from here to its version. Written by hand, or "Free" where a source lists both its prices at nothing. The All Models index shows each in a section of its own.', under: [['AllModels', 9]] },
   { handle: 'NewModels', name: 'New AI Models', cover: 'far fa-sparkles', by: 'Shervin',
     bio: 'Reference @NewModels in a loop: each run asks every AI app its writer connected, with their own key, which models it offers, and adds each one Mench does not list yet as a version of its app (or a picture or video model), ready to reference. The writer is emailed what was added; a run that finds nothing sends nothing.',
     under: [['Loops', 3]] });
@@ -585,6 +600,7 @@ const ARRANGE = [['SourceLoadingOrder', ['Followers', 'Followings'], ['posts', '
 // page it stands for is an app like the others. [the list, the user to place under it]
 // A third name is who asked for it: the link is then written as that user (Shervin, 7 December: Tasks among the featured apps).
 const PLACE = [...['Listings', 'Reservations', 'Channels'].flatMap(h => [['apps', h, 'Shervin'], ['InputsNothing', h, 'Shervin'], ['RequireMemberApps', h, 'Shervin']]),      // apps over what PMS connections brought in (Shervin, 9 December, 9:35 pm)
+  ['apps', 'AllModels', 'Shervin'], ['InputsNothing', 'AllModels', 'Shervin'],      // the index of every model: a page of its own, open to everyone (9 December, 11:09 pm)
   ['DynamicInputField', 'Appearance', 'Shervin'], ['RequireMemberApps', 'calendar', 'Shervin'], ['InputsNothing', 'calendar', 'Shervin'], ['apps', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media'], ['FeaturedApps', 'tasks', 'Shervin'], ['RequireMemberApps', 'Messages', 'Shervin'], ...require('./agents').PLACE];      // and All AI Agents: a page of its own that asks for nothing, for members
 
 // The first line of every version of every user that was ever written: "@handle". A handle found here has been held by

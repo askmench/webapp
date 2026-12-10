@@ -1,0 +1,178 @@
+'use strict';
+/* All Models (@AllModels), the index (Shervin, 9 December 2026, 11:09 pm): "collect different metadata about the models,
+   including their price for input and output tokens and their release date; a free period or a promotion in a section
+   of its own; a leaderboard of all the models that are supported, ranked by total score; their latency and cost per task
+   from Artificial Analysis, with its Intelligence Index, and their Arena score. Publicly available and indexable."
+
+   Every version of every AI app on the ledger is a row. What is known of it is kept on the ledger as links to the
+   version's user, the way its prices already are (@InputPrice, @OutputPrice), each from a user that names the measure:
+     @ReleasedOn          the day it came out: from Artificial Analysis, else the day its maker's list says it was made
+     @IntelligenceIndex   Artificial Analysis's Intelligence Index (0 to 100)
+     @CostPerTask         what one Intelligence Index task cost to run, in US dollars (Artificial Analysis)
+     @FirstTokenSeconds   seconds to the first token, the mean Artificial Analysis measured (its latency)
+     @OutputSpeed         output tokens a second, the mean Artificial Analysis measured
+     @ArenaScore          its score on Arena's text leaderboard, with style control (arena.ai)
+     @ModelPromo          a free period or a promotion, in words: written by hand on the ledger, or "Free" where a
+                          source lists both its prices at nothing
+   A price is written only where the version has none yet (from Artificial Analysis's list price); one set by hand stays.
+   Read once a day by the loop that adds new models (server.js, as Shervin), and once at the start when nothing was
+   ever read. Artificial Analysis is asked with the key of the member the loop runs as, kept sealed on their link to
+   @ArtificialAnalysis; Arena's leaderboard is a public dataset (Hugging Face, lmarena-ai/leaderboard-dataset).
+   Both are credited on the page, as Artificial Analysis asks of its free API.
+
+   Total score: each of the Intelligence Index and the Arena score taken as a share of the best on the list (the Arena
+   score from 1000 up), then the mean of the two; a version with one of them has that one. */
+const born = require('./born');
+const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const N = x => Number(x) || 0;
+const INCLUDE = 4230, VOID = 44395, FOLLOW = 3453406;
+const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
+const FACTS = ['ReleasedOn', 'IntelligenceIndex', 'CostPerTask', 'FirstTokenSeconds', 'OutputSpeed', 'ArenaScore', 'ModelPromo'];
+const AA = process.env.MODELS_AA_URL || 'https://artificialanalysis.ai/api/v2/language/models/free',      // (each read from a stand-in on the local test site only)
+  ARENA = process.env.MODELS_ARENA_URL || 'https://datasets-server.huggingface.co/rows?dataset=lmarena-ai%2Fleaderboard-dataset&config=text_style_control&split=latest';
+const VARIANT = new Set(['max', 'xhigh', 'high', 'medium', 'low', 'minimal', 'thinking', 'reasoning', 'nonreasoning', 'non', 'adaptive', 'preview', 'latest', 'instruct', 'chat', 'experimental', 'exp', 'beta', 'style', 'control']);
+// what a model is called, reduced so the same model is met under each source's spelling: "GPT-6.2 Astra (max)", "gpt-6-2-astra" and "gpt-6.2-astra" are one
+const keyOf = s => String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[-_](\d{4}-?\d{2}-?\d{2}|\d{8})\b/g, ' ').split(/[^a-z0-9]+/).filter(w => w && !VARIANT.has(w)).join('');
+const num = v => { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '')); return Number.isFinite(n) ? n : null; };
+const short = (v, d = 2) => v === null || v === undefined ? '' : String(Math.round(v * 10 ** d) / 10 ** d);
+
+module.exports = ({ q, pool, seal, keys, ai, log = () => {}, Say, Refuse }) => {
+  async function get(url, headers = {}, ms = 20000) {
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), ms);
+    try { const r = await fetch(url, { headers: { accept: 'application/json', ...headers }, signal: stop.signal }); return { status: r.status, data: r.ok ? await r.json().catch(() => null) : null }; }
+    catch (e) { return { status: 0, data: null }; } finally { clearTimeout(t); }
+  }
+  const ids = async () => born.idsOf(q, ['AllModels', 'ArtificialAnalysis', 'ArenaAI', 'InputPrice', 'OutputPrice', ...FACTS]);
+
+  /* ---------- the Artificial Analysis key ---------- */
+  async function keyLink(run, me, at) {
+    const rows = await run(`SELECT id, value FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND ${LIVE('mench.links')} ORDER BY id DESC`, [FOLLOW, at.artificialanalysis, me.id]);
+    return rows.filter(r => seal.isSealed(r.value));
+  }
+  async function keyFor(me) {
+    const at = await ids(); if (!at.artificialanalysis) return null;
+    const [row] = await keyLink(q, me, at); if (!row) return null;
+    try { const mk = await seal.memberKey(q, await keys(), me.id); const j = JSON.parse(seal.open(mk, at.artificialanalysis, me.id, row.value)); return j && j.k ? String(j.k) : null; } catch (e) { return null; }
+  }
+  // Connect: tried with Artificial Analysis first, and kept only when it answers; sealed with the member's key on their
+  // link to @ArtificialAnalysis. An administrator's, for the index the whole site reads. { ok } or a refusal in words
+  async function connect(site, me, body) {
+    if (!me || !me.admin) throw new Refuse(Sx('SayOnlyAnAdministratorConnectsTheSourcesOfTheIn5cnx', "Only an administrator connects the sources of the index"));
+    const at = await ids(); if (!at.artificialanalysis) throw new Say(Sx('SayArtificialAnalysisIsNotOnThisLedgerYet2qlv', "Artificial Analysis is not on this ledger yet"));
+    const key = String(body.key || '').trim();
+    if (body.remove === true) {
+      if (body.confirmed !== true) throw new Say(Sx('SayRemovingTheKeyIsConfirmedInASecondStep', "Removing the key is confirmed in a second step"));
+      return write(async run => { let n = 0; for (const r of await keyLink(run, me, at)) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, r.id]); n++; } return { ok: true, removed: n }; });
+    }
+    if (!/^[\w.:-]{16,200}$/.test(key)) throw new Say(Sx('SayThatDoesNotLookLikeAnArtificialAnalysisKey2nur', "That does not look like an Artificial Analysis key"));
+    const r = await get(AA + '?page=1', { 'x-api-key': key });
+    if (r.status === 401 || r.status === 403) throw new Say(Sx('SayArtificialAnalysisDidNotAcceptThatKeyCheckTh11qo', "Artificial Analysis did not accept that key. Check that it is copied whole and still active"));
+    if (r.status !== 200 || !r.data) throw new Say(Sx('SayArtificialAnalysisCouldNotBeReachedTryAgainI5azj', "Artificial Analysis could not be reached. Try again in a moment"));
+    const mk = await seal.memberKey(q, await keys(), me.id, true), value = seal.seal(mk, at.artificialanalysis, me.id, JSON.stringify({ k: key }));
+    await write(async run => {
+      for (const old of await keyLink(run, me, at)) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, old.id]);
+      await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, FOLLOW, at.artificialanalysis, me.id, value]);
+    });
+    log('[models] member ' + me.id + ' connected Artificial Analysis');
+    return { ok: true };
+  }
+  async function write(work) {
+    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); const out = await work(run); await client.query('COMMIT'); return out; }
+    catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+
+  /* ---------- reading the sources ---------- */
+  async function readAA(key) {
+    const out = [];
+    for (let page = 1; page <= 20; page++) {
+      const r = await get(AA + '?page=' + page, { 'x-api-key': key });
+      if (r.status !== 200 || !r.data || !Array.isArray(r.data.data)) return out.length ? out : { error: r.status === 401 || r.status === 403 ? Sx('SayTheKeyWasNotAccepted80ts', "the key was not accepted") : r.status === 429 ? Sx('SayOverItsLimitForNow1lzu', "over its limit for now") : Sx('SayNoAnswer9qfn', "no answer ({})", r.status) };
+      for (const m of r.data.data) {
+        if (!m || !m.slug) continue;
+        const ev = m.evaluations || {}, pr = m.pricing || {}, pf = m.performance_v3 || {}, old = m.performance || {}, cost = m.artificial_analysis_intelligence_index_cost || {};
+        out.push({ slug: String(m.slug), name: String(m.name || m.slug), maker: m.model_creator && m.model_creator.name ? String(m.model_creator.name) : '', released: /^\d{4}-\d{2}-\d{2}/.test(String(m.release_date || '')) ? String(m.release_date).slice(0, 10) : '',
+          index: num(ev.artificial_analysis_intelligence_index), perTask: num(cost.cost_per_task && typeof cost.cost_per_task === 'object' ? cost.cost_per_task.total_cost : cost.cost_per_task),
+          input: num(pr.price_1m_input_tokens), output: num(pr.price_1m_output_tokens), latency: num(pf.mean_time_to_first_token_seconds ?? old.median_time_to_first_token_seconds), speed: num(pf.mean_output_tokens_per_second ?? old.median_output_tokens_per_second) });
+      }
+      if (!(r.data.pagination && r.data.pagination.has_more)) break;
+    }
+    return out;
+  }
+  async function readArena() {
+    const out = [];
+    for (let at = 0; at < 2000; at += 100) {
+      const r = await get(ARENA + '&offset=' + at + '&length=100');
+      if (r.status !== 200 || !r.data || !Array.isArray(r.data.rows)) return out.length ? out : { error: Sx('SayNoAnswer9qfn', "no answer ({})", r.status) };
+      for (const x of r.data.rows) { const row = x && x.row; if (row && row.model_name && (!row.category || row.category === 'overall')) out.push({ name: String(row.model_name), score: num(row.rating), rank: num(row.rank), on: String(row.leaderboard_publish_date || '').slice(0, 10), maker: String(row.organization || '') }); }
+      if (r.data.rows.length < 100 || (r.data.num_rows_total && at + 100 >= r.data.num_rows_total)) break;
+    }
+    return out;
+  }
+  // the best of a source's rows for each model (a model measured at several efforts is taken at its best)
+  const byKey = (rows, score) => { const m = new Map(); for (const r of rows) { const k = keyOf(r.slug || r.name); if (!k) continue; const had = m.get(k); if (!had || (score(r) ?? -1) > (score(had) ?? -1)) m.set(k, r); } return m; };
+  // a version's row of a source: by its model id, then by its name
+  const meet = (m, v) => m.get(keyOf(v.model)) || m.get(keyOf(v.name)) || null;
+
+  // Every chat version of every AI app, with what the ledger holds on it now
+  async function rows() {
+    const at = await ids(), out = [];
+    for (const app of await ai.apps()) {
+      if (!app.service) continue;
+      for (const [i, v] of (await ai.versions(app)).entries()) out.push({ app: { handle: app.handle, name: app.name, who: app.service.who || '' }, place: i + 1, ...v });
+    }
+    const users = out.map(v => v.id), measures = ['InputPrice', 'OutputPrice', ...FACTS].map(h => [h, at[h.toLowerCase()]]).filter(x => x[1]);
+    const facts = new Map();
+    if (users.length && measures.length) for (const l of await q(`SELECT l.id, l.user_in, l.user_out, l.value FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.user_out = ANY($2::bigint[]) AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id`, [measures.map(x => x[1]), users, INCLUDE])) {
+      const h = (measures.find(x => x[1] === N(l.user_in)) || [])[0]; if (!h) continue;
+      const f = facts.get(N(l.user_out)) || {}; f[h] = { id: N(l.id), value: String(l.value ?? '') }; facts.set(N(l.user_out), f);
+    }
+    for (const v of out) v.facts = facts.get(v.id) || {};
+    return { at, versions: out };
+  }
+
+  // Read the sources and write what changed, as this member. { aa: { read, met } | { error }, arena: ..., wrote }
+  async function collect(site, me, { catalogs = null } = {}) {
+    const { at, versions } = await rows();
+    if (!at.allmodels || !FACTS.every(h => at[h.toLowerCase()])) return { error: Sx('SayTheIndexIsNotOnThisLedgerYet9sfm', "the index is not on this ledger yet") };
+    const key = await keyFor(me), aa = key ? await readAA(key) : { error: Sx('SayNotConnected3fnt', "not connected") }, arena = await readArena();
+    const aaRows = Array.isArray(aa) ? byKey(aa, r => r.index) : new Map(), arenaRows = Array.isArray(arena) ? byKey(arena, r => r.score) : new Map();
+    const want = [], said = { aa: Array.isArray(aa) ? { read: aa.length, met: 0 } : aa, arena: Array.isArray(arena) ? { read: arena.length, met: 0 } : arena };
+    for (const v of versions) {
+      const a = meet(aaRows, v), r = meet(arenaRows, v), made = catalogs && catalogs.get(String(v.model).toLowerCase());
+      if (a) said.aa.met++; if (r) said.arena.met++;
+      const set = (h, value) => { if (value === '' || value === null || value === undefined) return; const had = v.facts[h]; if (!had || had.value !== String(value)) want.push({ v: v.id, h, value: String(value), old: had ? had.id : null }); };
+      if (a) { set('ReleasedOn', a.released); set('IntelligenceIndex', short(a.index, 1)); set('CostPerTask', short(a.perTask, 4)); set('FirstTokenSeconds', short(a.latency, 2)); set('OutputSpeed', short(a.speed, 1)); }
+      if (!v.facts.ReleasedOn && !(a && a.released) && made) set('ReleasedOn', made);
+      if (r) set('ArenaScore', short(r.score, 0));
+      if (a && a.input !== null && !v.facts.InputPrice) set('InputPrice', short(a.input, 4));
+      if (a && a.output !== null && !v.facts.OutputPrice) set('OutputPrice', short(a.output, 4));
+      if (a && a.input === 0 && a.output === 0 && !v.facts.ModelPromo) set('ModelPromo', 'Free: Artificial Analysis lists both its prices at nothing');
+    }
+    if (want.length) await write(async run => {
+      for (const w of want) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6, p_voids => $7)`, [site.id, me.id, INCLUDE, at[w.h.toLowerCase()], w.v, w.value, w.old]);
+    });
+    log('[models] the index read as member ' + me.id + ': Artificial Analysis ' + (said.aa.error ? '(' + said.aa.error + ')' : said.aa.read + ' rows, ' + said.aa.met + ' versions met') + '; Arena ' + (said.arena.error ? '(' + said.arena.error + ')' : said.arena.read + ' rows, ' + said.arena.met + ' versions met') + '; ' + want.length + ' facts written');
+    return { ...said, wrote: want.length };
+  }
+
+  /* ---------- the index ---------- */
+  async function index(me) {
+    const { at, versions } = await rows();
+    const f = (v, h) => v.facts[h] ? v.facts[h].value : '', n = (v, h) => num(f(v, h));
+    const best = { index: Math.max(0, ...versions.map(v => n(v, 'IntelligenceIndex') || 0)), arena: Math.max(0, ...versions.map(v => n(v, 'ArenaScore') || 0)) };
+    const list = versions.map(v => {
+      const index = n(v, 'IntelligenceIndex'), arena = n(v, 'ArenaScore'), parts = [];
+      if (index !== null && best.index) parts.push(index / best.index * 100);
+      if (arena !== null && best.arena > 1000) parts.push(Math.max(0, arena - 1000) / (best.arena - 1000) * 100);
+      return { h: v.handle, name: v.name, model: v.model, app: v.app, first: v.place === 1 || undefined, released: f(v, 'ReleasedOn'), index, arena, perTask: n(v, 'CostPerTask'), latency: n(v, 'FirstTokenSeconds'), speed: n(v, 'OutputSpeed'),
+        input: n(v, 'InputPrice'), output: n(v, 'OutputPrice'), promo: f(v, 'ModelPromo'), score: parts.length ? Math.round(parts.reduce((s, x) => s + x, 0) / parts.length * 10) / 10 : null };
+    }).sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || String(b.released).localeCompare(String(a.released)) || a.name.localeCompare(b.name));
+    list.forEach((x, i) => { x.rank = x.score === null ? null : i + 1; });
+    const when = async h => { const id = at[h.toLowerCase()]; if (!id) return null; const [r] = await q(`SELECT max(c.time) AS t FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.user_in = $1 AND l.type = $2`, [id, INCLUDE]); return r && r.t ? new Date(r.t).toISOString() : null; };
+    const aaOn = me && me.admin ? !!(await keyFor(me)) : undefined;
+    return { ok: true, models: list, sources: { aa: { at: await when('IntelligenceIndex'), connected: aaOn }, arena: { at: await when('ArenaScore') } }, admin: !!(me && me.admin) || undefined };
+  }
+
+  return { connect, collect, index, keyOf, FACTS };
+};
