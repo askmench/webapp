@@ -121,6 +121,10 @@ function secondsOf(bytes) {
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const clip = s => Math.min(SECONDS.most, Math.max(SECONDS.least, Math.round(N(s) || SECONDS.usual)));
 
+// A model that speaks or listens rather than writes (a voice or live model, speech to text) answers no post: GPT-Live 1.1 is
+// OpenAI's voice model, offered by the same list as its writing models, and asked to write it only refuses
+const SPOKEN = /(^|[-_.])(live|voice|speech|realtime|audio|tts|transcribe|transcription)([-_.]|$)/i;
+const geminiWrites = id => /^gemini/.test(id) && !/(embedding|tts|image|live|audio|transcribe|robotics|computer-use|aqa)/.test(id);
 const openaiLike = (who, env, url, keep, order, tokens, draws, films) => ({
   who, video: false, inline: 15 * MB, total: 24 * MB, url: true, formats: null, draws: !!draws, films: !!films,
   // the model a key makes pictures or video with: the ledger's list first (see drawModel)
@@ -210,26 +214,26 @@ const SERVICES = {
       return text.trim() ? { text, used: used(N(u.input_tokens || 0) + N(u.cache_creation_input_tokens || 0) + N(u.cache_read_input_tokens || 0), u.output_tokens) } : { error: why(r.status === 200 ? 500 : r.status, 'Anthropic') };
     }
   },
-  42858: { ...openaiLike('OpenAI', 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', id => /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|image|tts|transcribe|embedding|moderation|search|instruct|codex)/.test(id), [/^gpt-5(?!.*(mini|nano))/, /^gpt-4o$/, /^gpt-/], 'max_completion_tokens', [/^gpt-image.*flare/, /^gpt-image-(?!.*mini)/, /^gpt-image/, /^dall-e-3/]),
+  42858: { ...openaiLike('OpenAI', 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', id => /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|image|tts|transcribe|embedding|moderation|search|instruct|codex)/.test(id) && !SPOKEN.test(id), [/^gpt-5(?!.*(mini|nano))/, /^gpt-4o$/, /^gpt-/], 'max_completion_tokens', [/^gpt-image.*flare/, /^gpt-image-(?!.*mini)/, /^gpt-image/, /^dall-e-3/]),
     where: 'platform.openai.com, under API keys', starts: 'sk-' },      // @ChatGPT
-  3423948: { ...openaiLike('xAI', 'AI_BASE_GROK', 'https://api.x.ai/v1', id => /^grok/.test(id) && !/(image|imagine|vision)/.test(id), [/^grok-(?!.*(mini|fast))/, /^grok/], 'max_tokens', [/^grok-imagine-image(?!.*video)/, /^grok-.*image/], [/^grok-imagine-video(?!.*lite)/, /^grok-imagine-video/, /^grok-.*video/]),
+  3423948: { ...openaiLike('xAI', 'AI_BASE_GROK', 'https://api.x.ai/v1', id => /^grok/.test(id) && !/(image|imagine|vision)/.test(id) && !SPOKEN.test(id), [/^grok-(?!.*(mini|fast))/, /^grok/], 'max_tokens', [/^grok-imagine-image(?!.*video)/, /^grok-.*image/], [/^grok-imagine-video(?!.*lite)/, /^grok-imagine-video/, /^grok-.*video/]),
     where: 'console.x.ai, under API keys', starts: 'xai-', formats: ['image/jpeg', 'image/png'] },      // @Grok: JPEG and PNG only
   // @Muse: Meta's Muse models, through the Meta Model API, which speaks OpenAI's Chat Completions. Pictures by Muse Image.
-  muse: { ...openaiLike('Meta', 'AI_BASE_MUSE', 'https://api.meta.ai/v1', id => /^muse-(spark|wonder|ember)/.test(id) && !/(contributor|image|voice|transcribe)/.test(id), [/^muse-wonder/, /^muse-spark/, /^muse/], 'max_completion_tokens', [/^muse-image/]),
+  muse: { ...openaiLike('Meta', 'AI_BASE_MUSE', 'https://api.meta.ai/v1', id => /^muse-(spark|wonder|ember)/.test(id) && !/(contributor|image|voice|transcribe)/.test(id) && !SPOKEN.test(id), [/^muse-wonder/, /^muse-spark/, /^muse/], 'max_completion_tokens', [/^muse-image/]),
     where: 'dev.meta.ai, under API keys', starts: '' },
   3455007: {                                                 // @GeminiAI: the one that watches video
     who: 'Google', where: 'aistudio.google.com, under Get API key', starts: 'AIza', video: true, inline: 15 * MB, total: 15 * MB, url: false, formats: null,
     async models(key) {
       const r = await call(base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta') + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
       if (r.status !== 200 || !r.data || !Array.isArray(r.data.models)) return { error: why(r.status === 400 ? 401 : r.status || 500, 'Google') };
-      const ids = r.data.models.filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).replace(/^models\//, '')).filter(id => /^gemini/.test(id) && !/(embedding|tts|image|live|audio)/.test(id));
+      const ids = r.data.models.filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).replace(/^models\//, '')).filter(geminiWrites);
       return { models: ids, first: pick(ids, [/pro(?!.*(preview|exp))/, /flash(?!.*(lite|preview|exp))/, /^gemini/]) };
     },
     async catalog(key) {      // Google says nothing of when a model came out: New Models goes by the number in its name
       const r = await call(base('AI_BASE_GEMINI', 'https://generativelanguage.googleapis.com/v1beta') + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
       if (r.status !== 200 || !r.data || !Array.isArray(r.data.models)) return { error: why(r.status === 400 ? 401 : r.status || 500, 'Google') };
       const all = r.data.models.filter(m => m && m.name && (m.supportedGenerationMethods || []).includes('generateContent')).map(m => ({ id: String(m.name).replace(/^models\//, ''), created: 0, name: String(m.displayName || '') })).filter(m => /^gemini/.test(m.id));
-      return { chat: all.filter(m => !/(embedding|tts|image|live|audio)/.test(m.id)), image: all.filter(m => /image/.test(m.id) && !/(embedding|tts|live|audio)/.test(m.id)), video: [] };
+      return { chat: all.filter(m => geminiWrites(m.id)), image: all.filter(m => /image/.test(m.id) && !/(embedding|tts|live|audio)/.test(m.id)), video: [] };
     },
     draws: true, films: true,
     async pickMedia(key, kind, ledger) {
