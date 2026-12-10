@@ -5329,7 +5329,7 @@
      12:25 pm), except on an icon's corner (the folded menu, a phone's bar), where a 0 would only crowd the icon. A number
      that could not be read shows nothing. A large number is shortened, whole where the pointer rests.
      Messages: the messages others sent since the member last wrote in that chat, less those they have looked at in this browser. */
-  let menuNumsGot = { counts: {}, kinds: {}, chats: null }, menuNumsAt = 0, menuNumsWho = 0;
+  let menuNumsGot = { counts: {}, kinds: {}, means: {}, chats: null }, menuNumsAt = 0, menuNumsWho = 0;
   const chatSeen = () => { try { return JSON.parse(localStorage.getItem('mench.chatseen') || '{}') || {}; } catch (e) { return {}; } };
   function chatLooked(key, msgs) {                           // a chat opened: what it showed is looked at, in this browser
     const top = Math.max(0, ...(msgs || []).map(m => Number(m.id) || 0)); if (!key || !top) return;
@@ -5347,19 +5347,21 @@
       b.hidden = !Number.isFinite(v) || (inBar && (!isNew || !v)) || (k === 'notifications' && inBar);      // the bar keeps the bell's own badge
       if (b.hidden) return;
       b.textContent = isNew && v > 99 ? '99+' : shortNum(v); b.classList.toggle('new', isNew); b.classList.toggle('zero', !v);
-      b.title = Number(v).toLocaleString();
+      // where the pointer rests: what the number is, in words (Shervin, 10 December, 4:21 pm), and the whole number
+      const said = g.means[k] ? g.means[k] + ': ' + Number(v).toLocaleString() : Number(v).toLocaleString();
+      b.title = said; b.setAttribute('aria-label', said);
     });
   }
   async function menuNums(force) {
     if (!ME) return;
-    if (menuNumsWho !== ME.id) { menuNumsGot = { counts: {}, kinds: {}, chats: null }; menuNumsWho = ME.id; }
+    if (menuNumsWho !== ME.id) { menuNumsGot = { counts: {}, kinds: {}, means: {}, chats: null }; menuNumsWho = ME.id; }
     if (!force && Date.now() - menuNumsAt < 20000) return;
     menuNumsAt = Date.now();
     const keys = [...new Set([...document.querySelectorAll('[data-mkey]')].map(a => a.dataset.mkey).filter(k => k && k !== 'notifications'))];
     if (!keys.length) return;
     const who = ME.id, r = await ask('/api/menucounts?for=' + keys.map(encodeURIComponent).join(',') + '&day=' + pfToday()).catch(() => null);
     if (!r || !r.counts || !ME || ME.id !== who) return;
-    Object.assign(menuNumsGot.counts, r.counts); Object.assign(menuNumsGot.kinds, r.kinds || {}); if (r.chats) menuNumsGot.chats = r.chats;
+    Object.assign(menuNumsGot.counts, r.counts); Object.assign(menuNumsGot.kinds, r.kinds || {}); Object.assign(menuNumsGot.means, r.means || {}); if (r.chats) menuNumsGot.chats = r.chats;
     menuPaint();
   }
   setInterval(() => { if (document.visibilityState === 'visible') menuNums(); }, 60000);

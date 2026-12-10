@@ -35,11 +35,34 @@ const KINDS = {
   ideaduplicates: null, ideaorphaned: null, sourceduplicates: null, sourceorphaned: null, iconsearch: null, login: null, logout: null,
 };
 
+// What each number is, in words a member understands, shown where the pointer rests on it (Shervin, 10 December, 4:21 pm:
+// "not just the count, but what that count represents"). Texts of the ledger, read when they are said.
+const Sx = require('./say');
+const MEANS = {
+  search: () => Sx('SayActiveUsersAndPostsOnMench5yvi', "Active users and posts on Mench"),
+  notifications: () => Sx('SayUnreadNotifications', "Unread notifications"),
+  messages: () => Sx('SayUnreadMessagesFromOthersInYourChats', "Unread messages from others in your chats"),
+  saved: () => Sx('SayPostsYouSaved', "Posts you saved"),
+  tasks: () => Sx('SayYourOpenTasksNotFinishedOrCancelled37yx', "Your open tasks, not finished or cancelled"),
+  apps: () => Sx('SayAppsYouCanOpen', "Apps you can open"),
+  allaiagents: () => Sx('SayAIAgentsYouHaveConnected92kq', "AI agents you have connected"),
+  myprofile: () => Sx('SayPostsYouHaveWritten', "Posts you have written"),
+  pmsimporter: () => Sx('SayYourConnectionsOfEveryKind7q77', "Your connections, of every kind"),
+  listings: () => Sx('SayListingsFromYourConnectedAccounts', "Listings from your connected accounts"),
+  people: () => Sx('SayGuestsOwnersTeamVendorsAndContactsFromYourCo2ghi', "Guests, owners, team, vendors and contacts from your connected accounts"),
+  reservations: () => Sx('SayUpcomingConfirmedReservationsGuestsStayingNo9wz8', "Upcoming confirmed reservations, guests staying now included"),
+  channels: () => Sx('SayGuestRatingsFromEveryChannel', "Guest ratings from every channel"),
+  loops: () => Sx('SayYourLoopsPostsThatRunOnASchedule5rvo', "Your loops: posts that run on a schedule"),
+  allmodels: () => Sx('SayAIModelsListedAndRanked64ur', "AI models listed and ranked"),
+  testcases: () => Sx('SayTestCasesThatFailedAtTheLastRun', "Test cases that failed at the last run"),
+};
+const meansAll = () => Object.fromEntries(Object.keys(MEANS).map(k => [k, MEANS[k]()]));
+
 // readers: { [key]: async (site, me, ctx) => number | null | { chats } }, given by the server, which knows where each number lives
 module.exports = readers => {
   const memo = new Map();                                    // member → { at, site, day, counts }
   async function read(site, me, asked, day) {
-    if (!me) return { counts: {} };
+    if (!me) return { counts: {}, means: meansAll() };
     const want = [...new Set(String(asked || '').toLowerCase().split(',').map(s => s.trim()).filter(k => KINDS[k] && readers[k]))].slice(0, 40);
     const key = me.id + '|' + site.id + '|' + (day || ''), had = memo.get(key), fresh = had && Date.now() - had.at < 60000 ? had : { at: Date.now(), counts: {}, chats: null };
     const counts = {};
@@ -52,9 +75,10 @@ module.exports = readers => {
     }
     if (memo.size > 300) memo.clear();
     memo.set(key, fresh);
-    return { counts, kinds: Object.fromEntries(want.map(k => [k, KINDS[k]])), chats: want.includes('messages') ? fresh.chats : undefined };
+    return { counts, kinds: Object.fromEntries(want.map(k => [k, KINDS[k]])), means: meansAll(), chats: want.includes('messages') ? fresh.chats : undefined };
   }
   const forget = me => { for (const k of memo.keys()) if (k.startsWith(me.id + '|')) memo.delete(k); };
-  return { read, forget, KINDS };
+  return { read, forget, KINDS, MEANS };
 };
 module.exports.KINDS = KINDS;
+module.exports.MEANS = MEANS;

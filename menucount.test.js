@@ -34,5 +34,13 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     await mc.read(site, me, 'saved', '2026-12-10'); assert.strictEqual(calls, 1, 'read again within the minute');
     assert.deepStrictEqual((await mc.read(site, null, 'saved')).counts, {});
   });
+  // Shervin, 10 December, 4:21 pm: where the pointer rests, a number says what it is
+  await test('every number says in words what it counts, and the page shows it where the pointer rests', async () => {
+    for (const k of Object.keys(menucount.KINDS).filter(k => menucount.KINDS[k])) { const m = menucount.MEANS[k]; assert.ok(m && String(m()).trim().length > 5, 'no words for ' + k); }
+    assert.ok(/Upcoming confirmed reservations/.test(menucount.MEANS.reservations()) && /Active users and posts/.test(menucount.MEANS.search()));
+    const r = await menucount({ saved: async () => 3 }).read({ id: 2 }, { id: 1 }, 'saved', '2026-12-10');
+    assert.strictEqual(r.means.saved, menucount.MEANS.saved()); assert.ok(r.means.notifications, 'the bell is counted on the page, and still said');
+    assert.ok(/g\.means\[k\] \? g\.means\[k\] \+ ': ' \+ Number\(v\)\.toLocaleString\(\)/.test(page) && /b\.title = said; b\.setAttribute\('aria-label', said\)/.test(page));
+  });
   console.log(passed + ' menucount tests passed');
 })();
