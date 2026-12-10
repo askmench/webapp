@@ -73,6 +73,7 @@ const M = require('./pmsmodel');
 const { idsOf } = require('./born');
 const N = Number;
 const INCLUDE = 4230, VOID = 44395, USER = 12274, FORM = 42179;
+const ADMIN_USER = 3453361;                                    // a post names a member with _@: on a task, the member it is given to (tasks.js)
 const MENTION = 31835, REPLY = 31834, ONLY = 27984;          // a post names a user with a plain @; a post answers another with +#; a post is limited to those under a user with ;@
 // A post belongs to the connection it is limited to, whoever wrote it first: one an earlier connection to the same account
 // brought in is taken up by the next, which changes it in place and limits it to itself.
@@ -769,7 +770,11 @@ module.exports = ({ pool, q, pub = null, seal, keys, freeHandle, log = () => {},
                 const print = printOf(text) + (part.k === 1 && t.stamp ? '.' + t.stamp : '');
                 if (had && had.print === print) { if (part.k === 1) head = had.post; continue; }
                 // written the way a member's post is: read, sealed for its limit, and wired by the site's own publishing. One brought in by an earlier connection to this account is changed in place
-                const lineAt = text.indexOf('\n\n'), whole$ = (lineAt < 0 ? text : text.slice(0, lineAt)) + '\n@' + printField + ' ' + print + (lineAt < 0 ? '' : text.slice(lineAt));
+                // A task someone took (Shervin, 9 December): being given a task is a _@ line on its post, added by the member, not
+                // by the connection. When the PMS changes the task and it is written again, those lines are written with it, at
+                // its end where they were, so who has it stays as it was. They are no part of its print.
+                const given = spec.task && had && part.k === 1 ? (await run(`SELECT l.user_in FROM mench.links l WHERE l.post_in = $1 AND l.type = $2 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.creator <> ALL($3::bigint[]) ORDER BY l.num NULLS LAST, l.id`, [had.post, ADMIN_USER, [c.by, ...c.kin]])).map(r => '_@' + N(r.user_in)) : [];
+                const lineAt = text.indexOf('\n\n'), whole$ = (lineAt < 0 ? text : text.slice(0, lineAt)) + '\n@' + printField + ' ' + print + (lineAt < 0 ? '' : text.slice(lineAt)) + (given.length ? '\n' + [...new Set(given)].join('\n') : '');
                 const res = await pub.writeOne(run, { site: { id: c.site }, me: { id: c.by, admin: true }, text: whole$, edit: had ? had.post : undefined, language: t.rec.lang || undefined });
                 if (!res.sealed) throw new Error('A post from a PMS was not sealed');      // never written in the open: the change is taken back
                 if (part.k === 1) head = res.id;

@@ -1435,6 +1435,16 @@ button.tchk:hover { color: var(--green); background: var(--hover); }
 .tstate.s-cancelled span { text-decoration: line-through; }
 .tstate.on { color: var(--red); background: color-mix(in srgb, var(--red) 8%, var(--bg)); border-color: color-mix(in srgb, var(--red) 38%, var(--bg)); }
 .tstate[disabled] { cursor: default; }
+/* a task nobody has taken: the press that takes it stands where its status would, and says so */
+.ttake { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--accent, currentColor); border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--accent, inherit); background: transparent; white-space: nowrap; cursor: pointer; }
+.ttake:hover { background: var(--hover); }
+.ttake.wide { margin-left: 8px; }
+.ttake[data-busy] { opacity: .6; pointer-events: none; }
+.tfree { color: var(--muted); font-style: italic; font-size: 13px; white-space: nowrap; }
+.tlock { display: block; margin-top: 4px; }
+.tleave { margin-left: 10px; font-size: 13px; }
+.tchip[aria-pressed="true"] { border-color: var(--accent, currentColor); background: var(--hover); font-weight: 600; }
+
 .tstate:not([disabled]):hover { border-color: var(--muted); }
 .tsmenu { min-width: 210px; }
 .tsmenu button > span { display: grid; line-height: 1.25; }

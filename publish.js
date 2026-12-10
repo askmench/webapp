@@ -195,7 +195,7 @@ async function preview(q, text, me, edit) {
   const said = await spoken(q, text.slice(0, 20000), parsed);                           // a post not in English that names no language is given its language
   if (said.added) parsed = await parse(q, said.text);
   let current = null;
-  if (edit && me) { [current] = await q(`SELECT id, hashtag, creator FROM mench.posts WHERE id = $1`, [edit]); if (!current || (Number(current.creator) !== me.id && !me.admin)) current = null; }
+  if (edit && me) { [current] = await q(`SELECT id, hashtag, creator FROM mench.posts WHERE id = $1`, [edit]); if (!current || (Number(current.creator) !== me.id && !me.admin && !(editRules.editors && await editRules.editors(q, me, current)))) current = null; }
   const before = current ? await linksOf(q, Number(current.id), t) : [], kept = new Set();
   const refs = parsed.refs.map(s => {
     const want = s.creates ? null : wantOf(s, current ? Number(current.id) : 0);
@@ -234,6 +234,15 @@ const isLimited = parsed => !!sealer && parsed.refs.some(r => !r.creates && r.as
 // to one is refused, whatever its key may otherwise do. An AI app writes as its own user and changes no post but its own.
 let guarded = null;
 const guardWith = g => { guarded = g; };
+// Who else changes a post, and what a change of it may not do (Shervin, 9 December: a task is changed by its creator and
+// by the members it names with _@, and who a task is given to is changed only by the people it is given to). The server
+// names both (editWith), and nothing here knows what a task is:
+//   editors(run, me, post)                  true when this member may change the post though they did not write it
+//   guard(run, { me, post, before, want })  throws a Say when this change may not be made: `before` the references the
+//                                           post has, `want` the ones it would have
+// `trusted` (given by the server's own code alone, never by a request) says the caller has settled both already.
+let editRules = { editors: null, guard: null };
+const editWith = r => { editRules = { ...editRules, ...r }; };
 
 /* ---------- publishing: one post chain, one link chain for every reference ---------- */
 // One post, written inside a transaction already open (run is its connection, the writer lock already taken), so a
@@ -243,7 +252,7 @@ const guardWith = g => { guarded = g; };
 // when that is not its writer: a message a guest sent, brought in by a connection. The post is theirs: it reads as their
 // post and is sealed under their key. Every link of it is the writer's own chain, which is how the ledger still says who
 // brought it in. An edit never changes whose a post is.
-async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi, as }) {
+async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi, as, trusted = false }) {
   text = clean(text);
   if (!text.trim()) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
   if (text.length > 20000) throw new Say(Sx('SayThatIsTooLong20000CharactersAtMost0rbs', "That is too long: 20,000 characters at most"));
@@ -283,7 +292,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     if (edit) {
       [current] = await run(`SELECT id, version, hashtag, creator FROM mench.posts WHERE id = $1`, [edit]);
       if (!current) throw new Say(Sx('SayThatPostNoLongerExists', "That post no longer exists"));
-      if (Number(current.creator) !== me.id && !me.admin) throw new Say(Sx('SayOnlyItsAuthorOrAnAdministratorCanChangeAPost', "Only its author or an administrator can change a post"));
+      if (Number(current.creator) !== me.id && !me.admin && !trusted && !(editRules.editors && await editRules.editors(run, me, current))) throw new Say(Sx('SayOnlyItsAuthorOrAnAdministratorCanChangeAPost', "Only its author or an administrator can change a post"));
     }
     const sealed = isLimited(parsed), author = current ? Number(current.creator) : Number(as) || me.id;
     if (!tag) tag = current ? current.hashtag : sealed ? randomTag() : await freeTag(run, baseTag(parsed.title));
@@ -307,6 +316,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     // links: keep the ones that still stand, add the new ones, void the ones that left. On a sealed post a value is compared
     // as it reads, and written sealed: a link whose words have not changed is kept as it is.
     const before = current ? await linksOf(run, post, t) : [], kept = new Set();
+    if (current && !trusted && editRules.guard) await editRules.guard(run, { me, post: current, before, want: parsed.refs.map(r => wantOf(r, post)) });
     if (sealer) for (const l of before) if (sealer.isSealed(l.value)) l.value = await sealer.openValue(author, l.value).catch(() => l.value);
     let n = 0, written = 1 + made.size;
     for (const r of parsed.refs) {
@@ -328,13 +338,13 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
 }
 // A post, written in one transaction. (For a day, 8 December, several posts could be written here at once as a thread;
 // Shervin retired that on 9 December: posts are joined by referencing each other with hashtags, as the protocol has it.)
-async function publish(pool, q, { site, me, text, hashtag, edit, language, options, multi }) {
+async function publish(pool, q, { site, me, text, hashtag, edit, language, options, multi, trusted }) {
   const client = await pool.connect();
   const run = async (sql, args) => (await client.query(sql, args)).rows;
   try {
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock(64167)');                       // the ledger's writer lock, taken first so the checks stay true
-    const out = await writeOne(run, { site, me, text: clean(String(text || '')), hashtag, edit, language, options, multi });
+    const out = await writeOne(run, { site, me, text: clean(String(text || '')), hashtag, edit, language, options, multi, trusted: trusted === true });
     await client.query('COMMIT');
     return out;
   } catch (e) {
@@ -364,4 +374,4 @@ async function suggest(q, sign, text, me, openSql, limits, skip = '') {      // 
   return rows.map(p => ({ sign: '#', name: p.hashtag, title: named(p.title || '', names).slice(0, 80) }));
 }
 
-module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_INDEXED, LANGUAGES, intentTag, freeTag, clean, lookup, named, types, forget, parse, preview, publish, writeOne, appNamed, suggest, languages, sealWith, guardWith, isLimited: parsed => isLimited(parsed) };
+module.exports = { KIND, POST, VOID, INCLUDE, Say, REF, TITLE, TITLE_INDEXED, LANGUAGES, intentTag, freeTag, clean, lookup, named, types, forget, parse, preview, publish, writeOne, appNamed, suggest, languages, sealWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };
