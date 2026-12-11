@@ -6,11 +6,11 @@ let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 const DECIMAL = 4319, SINGLE = 33331, PROFILES = 42145, FORM = 42179;
 const spec = harness.spec(), by = new Map(spec.users.map(u => [u.handle, u]));
-const under = (u, parent) => u.under.find(x => x[0] === parent);
+const under = (u, parent) => (u.under || []).find(x => x[0] === parent);
 
 test('everything is a user: @Auto under @AIApps, a profile, its five fields and their options', () => {
-  assert.strictEqual(spec.users.length, 25);
-  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 25, 'no handle twice');
+  assert.strictEqual(spec.users.length, 30);
+  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 30, 'no handle twice');
   for (const u of spec.users) { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,30}$/.test(u.handle), u.handle); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover), u.handle + ' has a name, a cover and what it is'); }
   assert.ok(under(by.get('Auto'), 'AIApps'), '@Auto is an AI app');
   assert.ok(under(by.get('AIHarness'), PROFILES), 'the profile is a dynamic profile');

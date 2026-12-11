@@ -1947,7 +1947,14 @@
     } catch (err) { tell(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } finally { into.disabled = false; }
   });
   document.addEventListener('click', async e => {
-    const fresh = e.target.closest('[data-loopnew]'), run = e.target.closest('[data-looprun]');
+    const fresh = e.target.closest('[data-loopnew]'), run = e.target.closest('[data-looprun]'), told = e.target.closest('[data-briefnew]');
+    if (told) {                                              // a new post of a kind an AI is told (instructions, a skill, a memory, a document): its line in place, the caret above it
+      e.preventDefault();
+      draft = BLANK(); await composer();
+      const ta = $('ta'); if (!ta) return;
+      ta.value = '\n@' + told.dataset.briefnew + '\n'; ta.setSelectionRange(0, 0);
+      ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); return;
+    }
     if (fresh) {                                             // a new loop: a new post with its line in place, the caret above it
       e.preventDefault();
       draft = BLANK(); await composer();
@@ -4864,13 +4871,17 @@
           + '<button type="button" class="btn small line" data-uharness="' + esc(B.profile.handle) + '">' + coverIcon(edits.cover, 'pen') + '<span>' + (edits.name ? esc(edits.name) : Hx('SayEdit', "Edit")) + '</span></button></h2>'
         + cap('day', 'AIBudgetDaily') + cap('month', 'AIBudgetMonthly')
         + '<p class="uopts">' + opt('AIRouting', B.policy === 'lowest' ? 'RouteLowestCost' : B.policy === 'best' ? 'RouteBestQuality' : 'RouteBalanced') + opt('AIFallback', B.fallback ? 'FallbackOn' : 'FallbackOff') + opt('AIBudgetSpent', B.over === 'cheapest' ? 'BudgetCheapest' : 'BudgetStop') + '</p>'
+        // what their AIs are told beyond a post (brief.js): the four kinds, how many posts of each they wrote, and the way to write one
+        + ((B.told || []).length ? '<p class="utold"><span class="utn" data-glance="@' + esc((word('AIContext') || {}).handle || 'AIContext') + '">' + pic('AIContext', 'list-ul') + esc(W('AIContext')) + '</span>'
+          + B.told.map(k => '<span class="utk"><a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + coverIcon(k.cover, 'list-ul') + '<span>' + esc(k.name) + '</span><b>' + n(k.count) + '</b></a>'
+            + '<button type="button" class="btn small line" data-briefnew="' + esc(k.handle) + '" aria-label="' + Hx('SayWriteOne8u41', "Write one: {}", esc(k.name)) + '">' + icon('plus') + '</button></span>').join('') + '</p>' : '')
         + (B.auto ? '<p class="hint">' + Hx('SayReferenceInAPostAndTheRulesAboveChooseWhichO680m', "Reference {}@{}{} in a post and the rules above choose which of your connected models answers. Choosing spends no tokens, and the answer says which model was chosen and why.", '<a class="at" href="/@' + esc(B.auto.handle) + '" data-glance="@' + esc(B.auto.handle) + '">', esc(B.auto.handle), '</a>') + '</p>' : '') + '</section>';
       // a cost is kept in the currency it was priced in: one line for each currency, never added together
       const t = r.total, money = x => (r.currencies.length ? r.currencies : [{ cost: '', currency: { name: '', cover: '' } }]).filter(c => !c.cost || x.cost[c.cost] !== undefined || r.currencies.length === 1)
         .map(c => '<span class="um" title="' + esc(c.currency.name) + '">' + (c.currency.cover && r.currencies.length > 1 ? esc(c.currency.cover) + ' ' : '') + cash(x.cost[c.cost] || 0) + '</span>').join('')
         + (x.answers > x.priced ? '<small title="' + Hx('SayAnswersByVersionsTheLedgerHasNoPriceFor', "Answers by versions the ledger has no price for") + '">' + Hx('SayUnpriced6ib2', "+{} unpriced", (n(x.answers - x.priced))) + '</small>' : '');
       const media = t.images > 0 || t.seconds > 0;      // the columns for pictures and video show once an answer has made one
-      const cells = x => '<td>' + n(x.answers) + '</td><td>' + n(x.input) + (x.cached ? '<small title="' + esc(W('CachedInputTokens')) + '">' + Hx('SayFromCache9mag', "{} from cache", n(x.cached)) + '</small>' : '') + '</td><td>' + n(x.output) + '</td>' + (media ? '<td>' + n(x.images || 0) + '</td><td>' + secs(x.seconds || 0) + '</td>' : '') + '<td>' + money(x) + '</td>';
+      const cells = x => '<td>' + n(x.answers) + '</td><td>' + n(x.input) + (x.cached ? '<small title="' + esc(W('CachedInputTokens')) + '">' + Hx('SayCached1njm', "{} cached", num(x.cached)) + '</small>' : '') + '</td><td>' + n(x.output) + '</td>' + (media ? '<td>' + n(x.images || 0) + '</td><td>' + secs(x.seconds || 0) + '</td>' : '') + '<td>' + money(x) + '</td>';
       const costName = r.currencies.length === 1 ? r.currencies[0].name : Tx('SayCost', "Cost");
       const head = first => '<thead><tr><th scope="col">' + first + '</th><th scope="col">' + Hx('SayAnswers', "Answers") + '</th><th scope="col">' + esc(W('InputTokens')) + '</th><th scope="col">' + esc(W('OutputTokens')) + '</th>'
         + (media ? '<th scope="col">' + esc(W('ImagesMade')) + '</th><th scope="col">' + esc(W('VideoSeconds')) + '</th>' : '') + '<th scope="col">' + esc(costName) + '</th></tr></thead>';

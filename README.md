@@ -19,6 +19,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `ai.js` | AI apps: a member's own key for one, kept on their Follow link as a private value, and the public reply it writes when they reference it. |
 | `route.js` | `@Auto`'s rules: which of a member's connected models answers a post, by fixed tests on the post, each model's price and score, and the member's choice. No AI is asked and no token is spent to choose. |
 | `harness.js` | The harness as the ledger holds it: `@Auto` under `@AIApps`, the dynamic profile `@AIHarness` with its fields and options, `@OpenRouter`, the profile every AI app takes (`@AIEndpoint`), the cache's counts and price lists, and what an answer says of a choice made for its member. |
+| `brief.js` | What an AI is told beyond the post it answers: its member's instructions, the skills that fit, what they asked it to remember, and the parts of their documents that bear on the question. Each is a post that mentions `@AIInstructions`, `@AISkills`, `@AIMemory` or `@AIKnowledge`; what applies is found by fixed rules, with no AI asked. Also reads and writes a skill as `SKILL.md`. |
 | `outbound.js` | A request to an address somebody typed (an AI app's endpoint): https and a public host name only, the name looked up first, and the request sent to exactly the address that was checked. No address inside the site's own network is ever asked. |
 | `discover.js` | Walking a tree of posts: what each post asks, what a member has left in it, and the one step that writes Start, Next, Skip and Choose. |
 | `manage.js` | Changing the ledger by hand: editing and removing users and posts, and adding, changing and removing the links between users. |
@@ -542,6 +543,24 @@ Anthropic and OpenAI each answer for half their list price when the answer may t
 - **Taken up when it comes back.** Once a minute every `@BatchRun` link is looked at (`batchesDue` in `server.js`): the maker is asked, with the member's own key, whether the batch has come back, which costs no tokens. When it has, the link is voided under the ledger's writer lock, so two servers never answer one batch twice, and the answer is written as any answer is, by the model that was asked. Its lead says `@Batch Answered through the batch service of Anthropic, at 50% of list price. It came back after 42 minutes.` and its cost is the version's prices times that share (the cache's prices too).
 - **Let go.** A batch that comes back without an answer, or has not come back after 26 hours, or whose connection is gone, is voided and its member told on the app.
 - A post that acts through a connection is not sent this way (a batch cannot go round after round), and the web is not searched for it. A loop may reference `@Batch`: a nightly loop then costs half. A budget counts a batch when its answer is written, not while it is away.
+
+### What an AI is told: instructions, skills, memory, knowledge
+
+A harness is mostly what it puts in front of the model. On Mench all of that is posts, and what kind of thing a post is, is the user it mentions on a line of its own (`brief.js`; 10 December). The four users are placed under `@AIContext`:
+
+| A post that mentions | Is | Told to the AI that answers a post when |
+| --- | --- | --- |
+| `@AIInstructions` | instructions: how to write, what to keep to | always. One that also mentions a workspace, written by the workspace's maker, for every post that names that workspace; one that mentions the site, written by an administrator, for every post on that site |
+| `@AISkills` | a skill: its first line the name, the lines up to the first empty line when to use it, the rest how | the post shares words with the skill's name and when to use it (two words, or one that stands in its name), or the post references the skill. Told whole, two at the most besides those referenced |
+| `@AIMemory` | something its writer asked AIs to remember | it shares a word with the post. Six at the most |
+| `@AIKnowledge` | a document; every post its tree leads to is a part of it | a part shares words with the post. Four parts at the most, each under its hashtag, and the answer references the parts it drew on |
+
+- **Whose.** A member's own posts, and the posts of others they saved: a skill somebody published works for whoever saves it.
+- **Who reads it.** A post that is limited is told to an AI only when the answer will be read by the same people: when the post that asks carries the same limits, or is limited to its writer alone (`;@` themselves and nothing else). So a private memory is used for a private question and never for an answer everyone reads.
+- **Finding costs nothing.** What applies is found by fixed rules: the words two texts share, without their endings, in any script; the rarer a word is among the candidates the more it counts, and a word in a title counts twice. No AI is asked and no tokens are spent to choose what an AI is told. What is told is part of the question, so its tokens are counted with it.
+- **On the chain.** The answer says what it was told, kind by kind: a mention with the names of the posts as its value (`@AISkills Guest refund reply`), beside its token counts. So each kind's mentions list every answer that drew on it.
+- **SKILL.md.** A skill has the shape of an Agent Skill. `GET /api/skill?post=` hands a skill out as `SKILL.md` (a head with `name` and `description`, then the instructions) to whoever may read its post; `POST /api/skills/import` `{ md, private? }` writes one somebody brings as a post of theirs.
+- **AI Usage** lists the four kinds with how many posts of each the member wrote, and a button that starts one in the writing window.
 
 ## Naming a post when it is done
 

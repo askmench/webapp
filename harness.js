@@ -32,6 +32,12 @@
 //   @BatchRun               a hidden type of link, a view: the member at the post, while its batch is at the maker.
 //                           Its number is the AI app, its value the model and the maker's id for the batch. It is voided
 //                           the moment the batch comes back and is answered
+//   @AIContext              a list: what an AI is told beyond the post it answers (brief.js). Under it, four users that a
+//                           post mentions to become that kind of thing:
+//     @AIInstructions       told to every AI that answers its writer (or a workspace's posts, or a site's)
+//     @AISkills             a skill: a name, when to use it, how. Told whole when it fits the post
+//     @AIMemory             something its writer asked AIs to remember. Told when it bears on the post
+//     @AIKnowledge          a document; every post its tree leads to is a part. The parts that bear on a post are told
 //
 // What the code decides for a member is said where it happened: the answer's lead references @Auto, @AIFallback or a
 // budget with the reason after it, as it references @InputTokens with a count. A mention with a value, like any other.
@@ -99,6 +105,18 @@ const BATCH_RUN = { handle: 'BatchRun', name: 'Batch Run', cover: 'far fa-layer-
   bio: 'A post whose answer is with an AI maker\'s batch service: a link from its member at the post, its number the AI app, its value the model and the maker\'s name for the batch. Voided when the batch comes back and is answered. One of the hidden types.' };
 // the makers that answer in batches, and the share of the list price a batch costs at each: read from each maker's own pages on 10 December 2026
 const BATCHES = [['Claude', '50%'], ['ChatGPT', '50%']];
+// What an AI is told beyond the post it answers (brief.js; 10 December): a list, and the four users a post mentions to be one
+const CONTEXT = { handle: 'AIContext', name: 'AI Context', cover: 'far fa-book-open',
+  bio: 'What an AI is told beyond the post it answers: your instructions, the skills that fit, what you asked it to remember, and the parts of your documents that bear on the question. Each is a post of yours, or one you saved, that mentions one of the users here. What applies is found by fixed rules, with no AI asked and no tokens spent, and the answer says what it was told. A limited post is told only for a post with the same limits, or one for you alone.' };
+const KINDS = [
+  { handle: 'AIInstructions', name: 'AI Instructions', cover: 'far fa-list-check',
+    bio: 'Mention it in a post and every AI that answers you is told that post first: how to write, what to keep to, what never to do. A post that also mentions a workspace, written by the workspace\'s maker, is told to every AI that answers a post naming that workspace; one that mentions the site, written by an administrator, to every AI that answers there.' },
+  { handle: 'AISkills', name: 'AI Skills', cover: 'far fa-wand-magic-sparkles',
+    bio: 'Mention it in a post and the post is a skill: its first line the name, the lines up to the first empty line when to use it, the rest how to do it. A skill is told whole to the AI that answers a post it fits, by the words the two share, or a post that references it. Save a skill somebody published and it works for you too. The same shape as an Agent Skill: it is read from, and written as, SKILL.md.' },
+  { handle: 'AIMemory', name: 'AI Memory', cover: 'far fa-brain',
+    bio: 'Mention it in a post and AIs are asked to remember that post: a fact about you, a choice you made, how something is done. What shares words with a post you write is told to the AI that answers it. A memory limited to you is told only for a post that is limited to you too.' },
+  { handle: 'AIKnowledge', name: 'AI Knowledge', cover: 'far fa-books',
+    bio: 'Mention it in a post and the post is a document, with every post its tree leads to a part of it. The parts that share words with a post you write are told to the AI that answers it, each under its hashtag, and the answer references the parts it drew on.' }];
 // the order the profile lists its fields in
 const ORDER = ['AIRouting', 'AIFallback', 'AIBudgetDaily', 'AIBudgetMonthly', 'AIBudgetSpent'];
 
@@ -121,6 +139,8 @@ function spec() {
   // work that can wait: @Batch, the apps whose makers answer in batches, and the hidden link of a batch in flight
   users.push({ ...BATCH, under: [['AIApps', 8]] }, { ...BATCH_RUN, under: [['Views'], ['HiddenTransaction']] });
   for (const [app, share] of BATCHES) placed.push([BATCH.handle, app, null, share]);
+  // what an AI is told beyond the post: the list, and the four kinds a post mentions to be one
+  users.push({ ...CONTEXT }, ...KINDS.map((k, i) => ({ ...k, under: [[CONTEXT.handle, i + 1]] })));
   return { users, place: placed };
 }
 // every handle above, as it was born: what ai.js looks up
@@ -166,4 +186,4 @@ const lostSays = (who, why) => why === 'late' ? Sx('SayTheBatchSentToDidNotComeB
 const spentSays = (b, profile) => Sx('SayYourAIBudgetIsSpentOfInNothingMoreIsAskedUnt1sbp', "Your AI budget is spent: {} of {} in {}. Nothing more is asked until that stretch of time moves on, or you raise the budget under {} in your profile", money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which), profile || PROFILE.name);
 const noneSays = handle => Sx('SayConnectAnAIAppWithYourOwnKeyFirstChoosesAmon8tjb', "Connect an AI app with your own key first: @{} chooses among the apps you have connected", handle);
 
-module.exports = { spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, MEMBERS, CACHE_PRICES, BATCHES, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
+module.exports = { spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, MEMBERS, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };

@@ -552,9 +552,11 @@ function ownAddress(who) {
   return svc;
 }
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, settings, keepFile, openBody = async row => row.body, acts = null, freeHandle, scores = null, log = () => {} }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, settings, keepFile, openBody = async row => row.body, acts = null, freeHandle, scores = null, admins = () => [], log = () => {} }) => {
   const { Say } = pub;
   class Refuse extends Say {}
+  // what an AI is told beyond the post it answers: its member's instructions, skills, memory and knowledge, each a post (brief.js)
+  const brief = require('./brief')({ q, pub, idsOf, LIMITS, openBody, admins, log });
   const last = new Map();                                    // member:app → how the latest answer went, for the member's own eyes (kept in memory only)
   const asked = new Map();                                   // answers an hour for one member
   const tries = new Map();                                   // keys tried an hour for one member: a wrong key is not guessed at
@@ -1490,7 +1492,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     const named = async id => id ? (await q(`SELECT handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [id]))[0] || null : null;
     return { ok: true, policy: set.policy, fallback: set.fallback, over: set.over, caps: b.caps, spent: { day: Math.round(b.spent.day * 1e6) / 1e6, month: Math.round(b.spent.month * 1e6) / 1e6 }, state: b.state, which: b.which,
       profile: await named(at[harness.PROFILE.handle.toLowerCase()]), auto: await named(at[harness.BORN.auto]),
-      fields: { day: f.dayCap ? { handle: f.dayCap.handle } : null, month: f.monthCap ? { handle: f.monthCap.handle } : null } };
+      fields: { day: f.dayCap ? { handle: f.dayCap.handle } : null, month: f.monthCap ? { handle: f.monthCap.handle } : null },
+      told: await brief.counts(me).catch(() => []) };      // what their AIs are told beyond a post: how many posts of each kind they wrote (brief.js)
   }
   // each version's score, as All Models adds it up (models.js): asked for at most every ten minutes
   let rated = { at: 0, by: new Map() };
@@ -1659,12 +1662,16 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     for (const id of tree.ids) threadIds.add(id);
     const files = [...(await filesOf(p.id)).slice(0, 12), ...tree.files], shown = await seeable(app.service, h.key, files, 12 + TREE_FILES);
     const around = await context(site, me, say(p.body), p.id);
+    // the harness's context (brief.js): the instructions, skills, memory and knowledge of its member that apply to this post, found by fixed rules
+    const told = await brief.gather({ site, me, p, text: say(p.body) }).catch(e => { log('[ai] what #' + p.hashtag + ' is told beyond itself could not be read: ' + String(e && e.message).slice(0, 160)); return { text: '', ids: [], used: {}, chars: 0 }; });
+    for (const id of told.ids) threadIds.add(id);
     const question = 'The post, #' + p.hashtag + ' by @' + me.handle + ':\n' + say(p.body).slice(0, 8000)
       + (thread.length ? '\n\nIt answers these posts, oldest first:\n\n' + thread.join('\n\n') : '')
       + (tree.text ? '\n\n' + tree.text : '')
       + (shown.said.length ? '\n\nWhat the post' + (tree.files.length ? ' and the posts of its tree show' : ' shows') + ', in order:\n' + shown.said.map(x => '- ' + x).join('\n') : '')
       + '\n\nUsers on Mench you may refer to:\n' + (around.users.length ? around.users.map(u => '@' + u.handle + ' (' + u.name + ')' + (u.about ? ': ' + u.about : '')).join('\n') : '(none found)')
       + '\n\nPosts on Mench you may refer to:\n' + (around.posts.length ? around.posts.map(x => '#' + x.hashtag + ': ' + x.title).join('\n') : '(none found)')
+      + (told.text ? '\n\n' + told.text : '')
       + '\n\nAnswer in the Mench protocol, as one JSON object.';
     // The apps its writer connected, when the post names one (acts.js; Shervin, 9 December): the model may read through the
     // connection at once, in rounds, and propose what would change something, which its member approves on the answer.
@@ -1676,7 +1683,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     let through = null;
     if (acts && !me.viaKey && !me.viaLoop && !via.batch) { try { through = await acts.acting(me, p, { model: by.handle, signs: 'Proposed by @' + by.handle + ' on Mench, asked by @' + me.handle + '.' }); } catch (e) { through = null; log('[ai] the connections #' + p.hashtag + ' names could not be read: ' + String(e && e.message).slice(0, 160)); } }
     // what this answer is taken to cost, at this version's price, counts against the member's budgets until it is written
-    const f = await fields(), shape = shapeOf(me, say(p.body), { tree, files, thread: thread.length, through: !!through });
+    const f = await fields(), shape = shapeOf(me, say(p.body) + (told.text ? '\n' + ' '.repeat(Math.min(told.chars, 60000)) : ''), { tree, files, thread: thread.length, through: !!through });
     { const at = await listPrice(f, by.id), cost = route.costOf(at, shape.est); if (cost) { air.cost = cost; flying.set(me.id, (flying.get(me.id) || 0) + cost); } }
     // @Batch: the question goes to the maker's batch service, and a hidden link at the post (@BatchRun: the member at the
     // post, its number the app, its value the model and the maker's name for the batch) says it is there. The answer is
@@ -1729,6 +1736,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     // what the answer may point to: the users and posts it was shown, and those that are open to everyone
     // (the users an answer is measured by are the platform's to reference, not the AI's: in its own words they stay words)
     const mine = [f.input, f.output, f.cached, f.wrote, f.inPrice, f.outPrice, f.cachedPrice, f.writePrice, f.image, f.video, f.imgPrice, f.vidPrice, f.auto, f.batch, f.fell, f.dayCap, f.monthCap, f.overCap, ...f.costs].filter(Boolean).map(x => N(x.id));
+    for (const k of Object.values(told.kinds || {})) mine.push(k.id);
     const ok = { marks: new Set(AI_LINKS.map(id => m.mark(id)).filter(Boolean)), settings: new Set([...await settings(), ...mine]), posts: threadIds, answered: N(p.id), reply: m.mark(REPLY) };
     // a line of the model's that only says it replies to the post it answers says nothing a reader needs: the lead replies to it
     const wiring = new RegExp('^[ \\t]*[-+!?:;.,|=_~^*]?#' + p.hashtag + '[ \\t]*$', 'gim'), unwired = t => String(t || '').replace(wiring, '').replace(/^\n+/, '');
@@ -1807,6 +1815,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     try {
       if (via.auto && f.auto) said.push('@' + f.auto.handle + ' ' + via.auto);
       if (via.fell && f.fell) said.push('@' + f.fell.handle + ' ' + harness.fellSays(via.fell.from, via.fell.trouble, await called()));
+      said.push(...brief.lines(told));
       if (via.batch && via.got && f.batch) said.push('@' + f.batch.handle + ' ' + harness.batchSays(app.service.who, via.batch, Date.now() - (via.since || Date.now())));
       if (via.over && f.overCap) said.push('@' + f.overCap.handle + ' ' + harness.overSays(via.over.b, await called()));
       const set = await harnessOf(me);
@@ -1999,7 +2008,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     return 'answered';
   }
   const reread = () => { ends.at = 0; batches.at = 0; };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, batchRuns, batchLook, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, batchRuns, batchLook, brief, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.drawModel = drawModel;

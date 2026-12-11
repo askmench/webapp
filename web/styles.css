@@ -2985,3 +2985,14 @@ body.lit.folded #nav .mnum, body.lit #tabbar .mnum.new { background: #fff; color
 .aipick { display: flex; gap: 8px; align-items: center; margin: 6px 0 4px; }
 .aipick .field { flex: 1 1 auto; min-width: 0; }
 .aipick .btn { flex: 0 0 auto; }
+
+/* AI Usage: what the member's AIs are told beyond a post (10 December): the four kinds, a count each, and the way to write one */
+.utold { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0 0; padding: 4px 16px 0; font-size: 14px; }
+.utold .utn { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.utold .utk { display: inline-flex; align-items: center; gap: 4px; }
+.utold .utk a { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); text-decoration: none; }
+.utold .utk a b { font-variant-numeric: tabular-nums; }
+.utold .utk .btn { padding: 4px 8px; min-height: 0; }
+
+/* AI Usage: the tiles take what room there is, so a fifth (what was read from the cache) stays on the row (10 December) */
+.utiles { grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); }
