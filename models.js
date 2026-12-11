@@ -161,12 +161,14 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
     const { at, versions } = await rows();
     const f = (v, h) => v.facts[h] ? v.facts[h].value : '', n = (v, h) => num(f(v, h));
     const best = { index: Math.max(0, ...versions.map(v => n(v, 'IntelligenceIndex') || 0)), arena: Math.max(0, ...versions.map(v => n(v, 'ArenaScore') || 0)) };
+    // how often a model's answer was picked as the best by the member who asked (@BestAnswer; the harness, 10 December): shown, and no part of the total score
+    const picks = ai.picksAll ? await ai.picksAll().catch(() => new Map()) : new Map();
     const list = versions.map(v => {
       const index = n(v, 'IntelligenceIndex'), arena = n(v, 'ArenaScore'), parts = [];
       if (index !== null && best.index) parts.push(index / best.index * 100);
       if (arena !== null && best.arena > 1000) parts.push(Math.max(0, arena - 1000) / (best.arena - 1000) * 100);
       return { h: v.handle, name: v.name, model: v.model, app: v.app, first: v.place === 1 || undefined, released: f(v, 'ReleasedOn'), index, arena, perTask: n(v, 'CostPerTask'), latency: n(v, 'FirstTokenSeconds'), speed: n(v, 'OutputSpeed'),
-        input: n(v, 'InputPrice'), output: n(v, 'OutputPrice'), promo: f(v, 'ModelPromo'), score: parts.length ? Math.round(parts.reduce((s, x) => s + x, 0) / parts.length * 10) / 10 : null };
+        input: n(v, 'InputPrice'), output: n(v, 'OutputPrice'), promo: f(v, 'ModelPromo'), picked: picks.get(v.id) || 0, score: parts.length ? Math.round(parts.reduce((s, x) => s + x, 0) / parts.length * 10) / 10 : null };
     }).sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || String(b.released).localeCompare(String(a.released)) || a.name.localeCompare(b.name));
     list.forEach((x, i) => { x.rank = x.score === null ? null : i + 1; });
     const when = async h => { const id = at[h.toLowerCase()]; if (!id) return null; const [r] = await q(`SELECT max(c.time) AS t FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.user_in = $1 AND l.type = $2`, [id, INCLUDE]); return r && r.t ? new Date(r.t).toISOString() : null; };

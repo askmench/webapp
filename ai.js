@@ -560,6 +560,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   const last = new Map();                                    // member:app → how the latest answer went, for the member's own eyes (kept in memory only)
   const asked = new Map();                                   // answers an hour for one member
   const tries = new Map();                                   // keys tried an hour for one member: a wrong key is not guessed at
+  const picking = new Map();                                 // answers picked as the best, or let go, an hour for one member
   const within = (map, id, most) => { const now = Date.now(), log = (map.get(id) || []).filter(t => now - t < 3600000); if (log.length >= most) return false; if (map.size > 5000) map.clear(); map.set(id, [...log, now]); return true; };
 
   // The AI apps the ledger gives an address: app id → the address under @AIEndpoint, or '' where the app is placed under
@@ -1262,7 +1263,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       ready.length = 0; makers.length = 0;
       if (r) ready.push({ app: r.pick.the, h: r.pick.h, via: { over: { b, name: r.pick.name } }, direct: true, policy: 'lowest' });      // and where that one cannot answer, the next lowest cost does (@AIFallback)
     } else if (auto) {
-      const s = await shape(), r = route.choose(await candidates(me, f), { policy: set.policy, weight: s.w.weight, need: s.need, est: s.est });
+      const s = await shape(), mine = set.policy === 'picks' ? await picksOf(me, route.kindOf(p.hashtag)) : null;      // My Picks: the answers this member picked as best, for posts of this kind where there are any
+      const r = route.choose(await candidates(me, f), { policy: set.policy, weight: s.w.weight, need: s.need, est: s.est, picks: mine ? mine.by : null, picksFor: mine ? mine.kind : '' });
       if (!r) last.set(me.id + ':' + auto.id, { ok: false, at: Date.now(), error: harness.noneSays(auto.handle) });
       else {
         last.set(me.id + ':' + auto.id, { ok: true, at: Date.now(), post: p.hashtag });
@@ -1297,7 +1299,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   // the user listed both under @AIUsage and under that currency. All of these are users and links on the ledger (registry.js).
   // Pictures and video are measured the same way (@ImagesMade, @VideoSeconds) and priced from @ImagePrice (a picture) and
   // @VideoPrice (a second), or by the token for a picture model priced that way; their cost is added to the answer's.
-  const FIELD = { input: 'inputtokens', output: 'outputtokens', app: 'aiusage', inPrice: 'inputprice', outPrice: 'outputprice', image: 'imagesmade', video: 'videoseconds', imgPrice: 'imageprice', vidPrice: 'videoprice', search: 'websearches', searchPrice: 'websearchprice', usd: 'usdollars',
+  const FIELD = { input: 'inputtokens', output: 'outputtokens', app: 'aiusage', inPrice: 'inputprice', outPrice: 'outputprice', image: 'imagesmade', video: 'videoseconds', imgPrice: 'imageprice', vidPrice: 'videoprice', search: 'websearches', searchPrice: 'websearchprice', usd: 'usdollars', time: harness.BORN.seconds, rounds: harness.BORN.rounds,
     cached: 'cachedinputtokens', wrote: 'cachewritetokens', cachedPrice: 'cachedinputprice', writePrice: 'cachewriteprice',
     auto: harness.BORN.auto, batch: harness.BORN.batch, fell: harness.BORN.fallback, dayCap: harness.BORN.day, monthCap: harness.BORN.month, overCap: harness.BORN.spent }, CURRENCIES = 26661;      // @PaymentCurrency lists the currencies
   async function fields() {
@@ -1393,7 +1395,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   // time zone whose days and months they are counted by. Without one: everything, by the days of UTC.
   async function spent(me, range = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const f = await fields(), all = await apps(), zero = () => ({ answers: 0, input: 0, output: 0, cached: 0, images: 0, seconds: 0, priced: 0, cost: {} });
+    const f = await fields(), all = await apps(), zero = () => ({ answers: 0, input: 0, output: 0, cached: 0, images: 0, seconds: 0, took: 0, timed: 0, priced: 0, cost: {} });
     if (!f.input || !f.output) return { ok: true, apps: [], months: [], days: [], total: zero(), currencies: [] };
     const rows = await q(`WITH versions AS (SELECT lu.user_out AS id, lv.user_in AS app FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out AND ${BORN('v')} LIKE '%versions'
           JOIN mench.links lu ON lu.user_in = v.id AND lu.type = $4 AND lu.post_in IS NULL AND lu.post_out IS NULL
@@ -1404,13 +1406,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
         JOIN mench.links l ON l.post_in = a.id AND l.user_in = ANY($3) AND l.user_out IS NULL AND l.post_out IS NULL
       WHERE k.user_in = $1 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = $2 AND a.creator IN (SELECT id FROM versions)
         AND ($7::timestamptz IS NULL OR c.time >= $7) AND ($8::timestamptz IS NULL OR c.time < $8)
-      GROUP BY 1, 2, 3, 4 ORDER BY 3 DESC`, [me.id, ASKED, [f.input.id, f.output.id, ...[f.image, f.video, f.cached].filter(Boolean).map(x => x.id), ...f.costs.map(c => c.id)], INCLUDE, all.map(a => a.id), range.tz || 'UTC', range.from || null, range.to || null]);
+      GROUP BY 1, 2, 3, 4 ORDER BY 3 DESC`, [me.id, ASKED, [f.input.id, f.output.id, ...[f.image, f.video, f.cached, f.time].filter(Boolean).map(x => x.id), ...f.costs.map(c => c.id)], INCLUDE, all.map(a => a.id), range.tz || 'UTC', range.from || null, range.to || null]);
     const ids = [...new Set(rows.map(r => N(r.version)))];
     const who = ids.length ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)`, [ids]) : [];
     const plus = (t, r) => {
       const field = N(r.field), c = f.costs.find(x => x.id === field);
       if (field === N(f.input.id)) { t.answers += r.n; t.input += r.total; } else if (field === N(f.output.id)) t.output += r.total;
       else if (f.cached && field === N(f.cached.id)) t.cached += r.total;      // of the input: what its maker read from its cache, at a lower price
+      else if (f.time && field === N(f.time.id)) { t.took = Math.round((t.took + r.total) * 10) / 10; t.timed += r.n; }      // how long its answers took, and how many said so
       else if (f.image && field === N(f.image.id)) t.images += r.total; else if (f.video && field === N(f.video.id)) t.seconds = Math.round((t.seconds + r.total) * 10) / 10;
       else if (c) { t.priced += r.n; t.cost[c.handle] = Math.round(((t.cost[c.handle] || 0) + r.total) * 1e6) / 1e6; }
     };
@@ -1432,17 +1435,113 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       months: [...months.entries()].map(([month, m]) => ({ month, ...m })), days: [...days.entries()].slice(0, 370).map(([day, d]) => ({ day, ...d })) };
   }
 
+  /* ---------- traces, and the answer its asker picks (Shervin, 10 December) ----------
+     A run is already posts and links: the answer, by the model that wrote it, with what it took, why it was chosen and
+     what it was told on its own lines; an app that did not answer, a link of the hidden type @FailedAnswer at the post.
+     These read them back for the member whose keys paid: each answer in a stretch of time, and how each model did. */
+  // each answer a member's keys paid for, newest first, with what it says of itself; and the apps that did not answer
+  async function traces(me, range = {}, most = 60) {
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const f = await fields(), all = await apps(), K = await brief.kinds().catch(() => ({})), B = harness.BORN, T = await idsOf(q, [B.failed, B.bestAnswer]);
+    const empty = { answers: [], failed: [], models: [] };
+    if (!f.input || !all.length) return empty;
+    const rows = await q(`WITH versions AS (SELECT lu.user_out AS id, lv.user_in AS app FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out AND ${BORN('v')} LIKE '%versions'
+          JOIN mench.links lu ON lu.user_in = v.id AND lu.type = $3 AND lu.post_in IS NULL AND lu.post_out IS NULL
+          WHERE lv.user_in = ANY($4) AND lv.type = $3 AND lv.post_in IS NULL AND lv.post_out IS NULL)
+      SELECT a.id, a.hashtag, a.creator AS version, (SELECT app FROM versions WHERE id = a.creator LIMIT 1) AS app, c.time,
+        (SELECT b.hashtag FROM mench.links r JOIN mench.posts b ON b.id = r.post_out WHERE r.post_in = a.id AND r.type = $7 AND r.user_in IS NULL AND r.user_out IS NULL ORDER BY r.id LIMIT 1) AS question
+      FROM mench.links k JOIN mench.posts a ON a.id = k.post_in JOIN mench.chains c ON c.id = a.id
+      WHERE k.user_in = $1 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = $2 AND a.creator IN (SELECT id FROM versions)
+        AND ($5::timestamptz IS NULL OR c.time >= $5) AND ($6::timestamptz IS NULL OR c.time < $6)
+      ORDER BY a.id DESC LIMIT ${Number(most) || 60}`, [me.id, ASKED, INCLUDE, all.map(a => a.id), range.from || null, range.to || null, REPLY]);
+    const ids = rows.map(r => N(r.id)), who = ids.length ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)`, [[...new Set(rows.map(r => N(r.version)))]]) : [];
+    // what each says of itself: the values of its lines that name a measure, a choice of the harness, or a kind it was told
+    const measures = { input: f.input, output: f.output, cached: f.cached, wrote: f.wrote, seconds: f.time, rounds: f.rounds, searches: f.search, images: f.image, auto: f.auto, fell: f.fell, batch: f.batch, over: f.overCap };
+    const name = new Map(); for (const [k, u] of Object.entries(measures)) if (u) name.set(N(u.id), k);
+    for (const [k, u] of Object.entries(K)) name.set(u.id, 'told:' + k);
+    for (const c of f.costs) name.set(c.id, 'cost:' + c.handle);
+    const lines = ids.length ? await q(`SELECT post_in, user_in, value FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL ORDER BY id`, [ids, [...name.keys()]]) : [];
+    const best = new Set(ids.length && T[B.bestAnswer] ? (await q(`SELECT post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = ANY($3::bigint[]) AND post_in IS NULL AND user_out IS NULL`, [T[B.bestAnswer], me.id, ids])).map(r => N(r.post_out)) : []);
+    const num = v => { const x = Number(String(v || '').replace(/[$,\s]/g, '')); return Number.isFinite(x) ? x : 0; };
+    const answers = rows.map(r => {
+      const v = who.find(x => N(x.id) === N(r.version)) || {}, app = all.find(a => a.id === N(r.app)) || {}, out = { post: r.hashtag, question: r.question || '', at: r.time, version: { handle: v.handle || '', name: v.name || v.handle || '', cover: v.cover || '' }, app: app.handle || '', best: best.has(N(r.id)), cost: {}, told: {} };
+      for (const l of lines) if (N(l.post_in) === N(r.id)) { const k = name.get(N(l.user_in)) || '';
+        if (k.startsWith('cost:')) out.cost[k.slice(5)] = num(l.value); else if (k.startsWith('told:')) out.told[k.slice(5)] = String(l.value || ''); else if (['auto', 'fell', 'batch', 'over'].includes(k)) out[k] = String(l.value || ''); else if (k) out[k] = num(l.value); }
+      return out;
+    });
+    // the apps that were asked and did not answer, in the same stretch of time
+    const failed = T[B.failed] ? (await q(`SELECT p.hashtag, l.num AS app, l.value, c.time FROM mench.links l JOIN mench.posts p ON p.id = l.post_out JOIN mench.chains c ON c.id = l.id
+      WHERE l.type = $1 AND l.user_in = $2 AND l.post_in IS NULL AND l.user_out IS NULL AND ($3::timestamptz IS NULL OR c.time >= $3) AND ($4::timestamptz IS NULL OR c.time < $4) ORDER BY l.id DESC LIMIT 200`, [T[B.failed], me.id, range.from || null, range.to || null]))
+      .map(r => { const v = String(r.value || ''), i = v.lastIndexOf(' '), app = all.find(a => a.id === N(r.app)) || {}; return { question: r.hashtag, at: r.time, app: app.handle || '', appName: app.name || '', model: i > 0 ? v.slice(0, i) : v, why: i > 0 ? v.slice(i + 1) : '' }; }) : [];
+    return { answers, failed };
+  }
+  // How each model did for a member over a stretch of time: how often its answer was picked as the best, and how often it
+  // was asked and did not answer. { picked: Map(version user → times), failed: Map(app id:model → times) }
+  async function standing(me, range = {}) {
+    const B = harness.BORN, T = await idsOf(q, [B.failed, B.bestAnswer]), picked = new Map(), failed = new Map();
+    if (T[B.bestAnswer]) for (const r of await q(`SELECT a.creator AS version, count(*)::int AS n FROM mench.links b JOIN mench.posts a ON a.id = b.post_out JOIN mench.chains c ON c.id = a.id
+      WHERE b.type = $1 AND b.user_in = $2 AND b.post_in IS NULL AND b.user_out IS NULL AND ($3::timestamptz IS NULL OR c.time >= $3) AND ($4::timestamptz IS NULL OR c.time < $4) GROUP BY 1`, [T[B.bestAnswer], me.id, range.from || null, range.to || null])) picked.set(N(r.version), r.n);
+    if (T[B.failed]) for (const r of await q(`SELECT l.num AS app, split_part(l.value, ' ', 1) AS model, count(*)::int AS n FROM mench.links l JOIN mench.chains c ON c.id = l.id
+      WHERE l.type = $1 AND l.user_in = $2 AND l.post_in IS NULL AND l.user_out IS NULL AND ($3::timestamptz IS NULL OR c.time >= $3) AND ($4::timestamptz IS NULL OR c.time < $4) GROUP BY 1, 2`, [T[B.failed], me.id, range.from || null, range.to || null])) failed.set(N(r.app) + ':' + r.model, r.n);
+    // by the handles a page knows them by: a version's user, or (for a model that never answered) its app and its own name
+    const all = await apps(), users = picked.size ? await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[...picked.keys()]]) : [], out = { picked: [], failed: [] };
+    for (const [id, n] of picked) { const u = users.find(x => N(x.id) === id); if (u) out.picked.push({ version: u.handle, n }); }
+    const lists = new Map();
+    for (const [k, n] of failed) { const i = k.indexOf(':'), app = all.find(a => a.id === N(k.slice(0, i))), model = k.slice(i + 1);
+      if (app && !lists.has(app.id)) lists.set(app.id, await versions(app));
+      const v = app ? lists.get(app.id).find(x => x.model === model) : null;
+      out.failed.push({ app: app ? app.handle : '', appName: app ? app.name : '', model, version: v ? v.handle : '', name: v ? v.name : model, n }); }
+    return out;
+  }
+  // Every member's picks, by the version that wrote the answer: for the index of every model (models.js). Read at most once a minute.
+  let pickedAll = { at: 0, by: new Map() };
+  async function picksAll() {
+    if (Date.now() - pickedAll.at < 60000) return pickedAll.by;
+    const type = (await idsOf(q, [harness.BORN.bestAnswer]))[harness.BORN.bestAnswer], by = new Map();
+    if (type) for (const r of await q(`SELECT a.creator AS version, count(*)::int AS n FROM mench.links b JOIN mench.posts a ON a.id = b.post_out
+      WHERE b.type = $1 AND b.post_in IS NULL AND b.user_out IS NULL AND b.user_in IS NOT NULL GROUP BY 1`, [type])) by.set(N(r.version), r.n);
+    pickedAll = { at: Date.now(), by };
+    return by;
+  }
+  // The answer its asker picks as the best of those their post was given (@BestAnswer): a link from the member at the
+  // answer. One for each question: picking another moves it, and picking the same again takes it back.
+  async function pickBest(site, me, body) {
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const type = (await idsOf(q, [harness.BORN.bestAnswer]))[harness.BORN.bestAnswer];
+    if (!type) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
+    if (!within(picking, me.id, 240)) throw new Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
+    // an answer: a post by a version of an AI app, that says it was written for this member (the line that names who asked)
+    const [a] = await q(`SELECT a.id, a.hashtag FROM mench.posts a WHERE lower(a.hashtag) = lower($1)
+      AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = a.id AND k.user_in = $2 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = $3)
+      AND EXISTS (SELECT 1 FROM mench.links lu JOIN mench.users v ON v.id = lu.user_in AND ${BORN('v')} LIKE '%versions'
+          JOIN mench.links lv ON lv.user_out = v.id AND lv.user_in = ANY($5::bigint[]) AND lv.type = $4 AND lv.post_in IS NULL AND lv.post_out IS NULL
+        WHERE lu.user_out = a.creator AND lu.type = $4 AND lu.post_in IS NULL AND lu.post_out IS NULL)`, [String(body.post || '').replace(/^#/, '').slice(0, 80), me.id, ASKED, INCLUDE, (await apps()).map(x => x.id)]);
+    if (!a) throw new Say(Sx('SayOnlyTheMemberAnAnswerWasWrittenForPicksItAsT8x20', "Only the member an answer was written for picks it as the best"));
+    return write(async run => {
+      const has = await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = $3 AND post_in IS NULL AND user_out IS NULL`, [type, me.id, a.id]);
+      pickedAll.at = 0;
+      if (has.length) { for (const l of has) await add(run, site, me.id, VOID, { voids: N(l.id) }); return { ok: true, post: a.hashtag, on: false }; }
+      // the other answers to the same question that this member picked before: let go, so each question has one
+      const others = await run(`SELECT b.id FROM mench.links b JOIN mench.links r1 ON r1.post_in = b.post_out AND r1.type = $4 AND r1.user_in IS NULL AND r1.user_out IS NULL
+          JOIN mench.links r0 ON r0.post_in = $3 AND r0.type = $4 AND r0.post_out = r1.post_out AND r0.user_in IS NULL AND r0.user_out IS NULL
+        WHERE b.type = $1 AND b.user_in = $2 AND b.post_in IS NULL AND b.user_out IS NULL AND b.post_out <> $3`, [type, me.id, a.id, REPLY]);
+      for (const l of others) await add(run, site, me.id, VOID, { voids: N(l.id) });
+      await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5)`, [site.id, me.id, type, me.id, a.id]);
+      return { ok: true, post: a.hashtag, on: true, moved: others.length };
+    });
+  }
+
   /* ---------- the harness (harness.js, route.js; Shervin, 10 December) ----------
      Which model answers, what answers may cost, and who answers when an app cannot: each a choice its member makes under
      @AIHarness, read here from the links that place them under its options and fields, and each thing decided for them
      said on the answer it was decided for. Nothing below asks an AI anything. */
   // What a member chose: { policy: balanced | lowest | best, fallback, day, month (US dollars, or null), over: stop | cheapest }
   async function harnessOf(me) {
-    const B = harness.BORN, at = await idsOf(q, [B.lowest, B.best, B.fallbackOff, B.day, B.month, B.cheapest]), ids = Object.values(at);
+    const B = harness.BORN, at = await idsOf(q, [B.lowest, B.best, B.picks, B.fallbackOff, B.day, B.month, B.cheapest]), ids = Object.values(at);
     const rows = ids.length ? await q(`SELECT l.user_in, l.value FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = ANY($3) AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id`, [me.id, ids, PLACED]) : [];
     const on = h => !!at[h] && rows.some(r => N(r.user_in) === at[h]);
     const amount = h => { const r = rows.filter(x => N(x.user_in) === at[h]).pop(), v = r ? Number(String(r.value || '').replace(/[$,\s]/g, '')) : NaN; return Number.isFinite(v) && v > 0 ? v : null; };
-    return { policy: on(B.lowest) ? 'lowest' : on(B.best) ? 'best' : 'balanced', fallback: !on(B.fallbackOff), day: amount(B.day), month: amount(B.month), over: on(B.cheapest) ? 'cheapest' : 'stop' };
+    return { policy: on(B.lowest) ? 'lowest' : on(B.best) ? 'best' : on(B.picks) ? 'picks' : 'balanced', fallback: !on(B.fallbackOff), day: amount(B.day), month: amount(B.month), over: on(B.cheapest) ? 'cheapest' : 'stop' };
   }
   // What a member's answers cost in the last 24 hours and the last 30 days, in US dollars: the @AICostUSD values on the
   // posts an AI's own users wrote (a version, a picture or video model, an app) that name the member as the one who
@@ -1473,7 +1572,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     for (const b of borns) { const r = rows.find(x => N(x.id) === at[b]); out[b] = r ? (r.name || r.handle) : ''; }
     return out;
   }
-  const POLICY = { balanced: harness.BORN.balanced, lowest: harness.BORN.lowest, best: harness.BORN.best }, HARNESS = harness.PROFILE.handle.toLowerCase();
+  const POLICY = { balanced: harness.BORN.balanced, lowest: harness.BORN.lowest, best: harness.BORN.best, picks: harness.BORN.picks }, HARNESS = harness.PROFILE.handle.toLowerCase();
   const spentSays = async b => harness.spentSays(b, (await titles([HARNESS]))[HARNESS]);
   // Where a member's budgets stand: { caps, spent, which, share, state }. state: none (no budget set), ok, near (four
   // fifths of one spent) or spent; `which` is the budget nearest its end, day or month.
@@ -1515,6 +1614,22 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     }
     const hit = twins.by.get(plainId(model));
     return hit === undefined ? null : hit;
+  }
+  // The answers a member picked as best in the last 180 days (@BestAnswer), counted for each model as @Auto names its
+  // candidates (app id:model id): { by: Map, kind }. For posts of one kind (the first word of the question's hashtag)
+  // where the member has picks of that kind, else over all their picks, with kind ''.
+  async function picksOf(me, kind) {
+    const type = (await idsOf(q, [harness.BORN.bestAnswer]))[harness.BORN.bestAnswer], none = { by: new Map(), kind: '' };
+    if (!type) return none;
+    const rows = await q(`SELECT a.creator AS version, qp.hashtag FROM mench.links b JOIN mench.posts a ON a.id = b.post_out JOIN mench.chains c ON c.id = b.id
+        LEFT JOIN mench.links r ON r.post_in = a.id AND r.type = $3 AND r.user_in IS NULL AND r.user_out IS NULL LEFT JOIN mench.posts qp ON qp.id = r.post_out
+      WHERE b.type = $1 AND b.user_in = $2 AND b.post_in IS NULL AND b.user_out IS NULL AND c.time >= now() - interval '180 days'`, [type, me.id, REPLY]);
+    if (!rows.length) return none;
+    const idOf = new Map();                                  // a version's user → the candidate it is
+    for (const a of (await apps()).filter(x => x.service)) for (const v of await versions(a)) idOf.set(v.id, a.id + ':' + v.model);
+    const count = list => { const by = new Map(); for (const r of list) { const id = idOf.get(N(r.version)); if (id) by.set(id, (by.get(id) || 0) + 1); } return by; };
+    const same = kind ? rows.filter(r => route.kindOf(r.hashtag) === kind) : [], ofKind = count(same);
+    return ofKind.size ? { by: ofKind, kind } : { by: count(rows), kind: '' };
   }
   // a version's list price as the rules read it: looked up at most every five minutes (an answer is costed at the price of that moment, priceOf)
   const listed = new Map();
@@ -1698,6 +1813,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       return;
     }
     let got = null, spent = null, rounds = 0;
+    const began = Date.now();
     for (;;) {
       // an answer that acts is asked round after round: the rules and the question stay the same and are marked for the
       // maker's cache (where it keeps one on request), and what its actions found so far follows as a part of its own
@@ -1716,9 +1832,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       await through.round(wants);
     }
     if (through && spent && !got.error) got.used = spent;
+    const seconds = via.got ? 0 : Math.max(0.1, Math.round((Date.now() - began) / 100) / 10);      // how long the answer took to come, every round included; a batch says its own wait
+    // an app that was asked and did not answer leaves a link of the hidden type @FailedAnswer at the post: the member at
+    // the post, its number the app, its value the model and the kind of trouble. Never the service's own words
+    const failed = async kind => { try { const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed];
+      if (type) await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, p.id, app.id, (String(h.model).replace(/\s+/g, '') + ' ' + kind).slice(0, 200)]); } catch (e) { log('[ai] an app that did not answer #' + p.hashtag + ' was not noted: ' + String(e && e.message).slice(0, 120)); } };
     const called = async () => ((await versions(app)).find(v => v.model === h.model) || {}).name || h.model;      // what this version is called on the ledger
     if (got.error) {
       last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: got.error, ...(got.trouble ? { trouble: got.trouble } : {}) }); log('[ai] @' + app.handle + ' did not answer #' + p.hashtag + ' for member ' + me.id);
+      await failed(got.trouble || 'error');
       // @AIFallback: another app the member connected answers in its place, the one the rules choose among the rest. Not
       // once something was read through a connection, and not in place of an app the same post asks anyway.
       if (via.fallback && !spent) {
@@ -1731,11 +1853,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       return;
     }
     const plan = planOf(got.text);
-    if (!plan.title && !plan.summary) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: Sx('SaySentBackAnEmptyAnswer6ylp', "{} sent back an empty answer", app.service.who) }); return; }
+    if (!plan.title && !plan.summary) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: Sx('SaySentBackAnEmptyAnswer6ylp', "{} sent back an empty answer", app.service.who) }); await failed('empty'); return; }
 
     // what the answer may point to: the users and posts it was shown, and those that are open to everyone
     // (the users an answer is measured by are the platform's to reference, not the AI's: in its own words they stay words)
-    const mine = [f.input, f.output, f.cached, f.wrote, f.inPrice, f.outPrice, f.cachedPrice, f.writePrice, f.image, f.video, f.imgPrice, f.vidPrice, f.auto, f.batch, f.fell, f.dayCap, f.monthCap, f.overCap, ...f.costs].filter(Boolean).map(x => N(x.id));
+    const mine = [f.input, f.output, f.cached, f.wrote, f.inPrice, f.outPrice, f.cachedPrice, f.writePrice, f.image, f.video, f.imgPrice, f.vidPrice, f.auto, f.batch, f.fell, f.dayCap, f.monthCap, f.overCap, f.time, f.rounds, ...f.costs].filter(Boolean).map(x => N(x.id));
     for (const k of Object.values(told.kinds || {})) mine.push(k.id);
     const ok = { marks: new Set(AI_LINKS.map(id => m.mark(id)).filter(Boolean)), settings: new Set([...await settings(), ...mine]), posts: threadIds, answered: N(p.id), reply: m.mark(REPLY) };
     // a line of the model's that only says it replies to the post it answers says nothing a reader needs: the lead replies to it
@@ -1815,6 +1937,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     try {
       if (via.auto && f.auto) said.push('@' + f.auto.handle + ' ' + via.auto);
       if (via.fell && f.fell) said.push('@' + f.fell.handle + ' ' + harness.fellSays(via.fell.from, via.fell.trouble, await called()));
+      if (seconds > 0 && f.time) said.push('@' + f.time.handle + ' ' + seconds);
+      if (rounds > 0 && f.rounds) said.push('@' + f.rounds.handle + ' ' + rounds);
       said.push(...brief.lines(told));
       if (via.batch && via.got && f.batch) said.push('@' + f.batch.handle + ' ' + harness.batchSays(app.service.who, via.batch, Date.now() - (via.since || Date.now())));
       if (via.over && f.overCap) said.push('@' + f.overCap.handle + ' ' + harness.overSays(via.over.b, await called()));
@@ -1991,7 +2115,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   async function batchLook(site, me, run) {
     const app = (await apps()).find(a => a.id === run.app), k = me.id + ':' + run.app, who = (app && app.service && app.service.who) || (app ? app.name : 'its maker');
     const take = () => write(async wr => { const [still] = await wr(`SELECT id FROM mench.links WHERE id = $1`, [run.link]); if (!still) return false; await add(wr, site, me.id, VOID, { voids: run.link }); return true; });
-    const drop = async why => { if (await take()) { last.set(k, { ok: false, at: Date.now(), error: harness.lostSays(who, why) }); log('[ai] the batch of member ' + me.id + ' at ' + who + ' was let go (' + why + ')'); } return 'dropped'; };
+    const drop = async why => { if (await take()) { last.set(k, { ok: false, at: Date.now(), error: harness.lostSays(who, why) });
+      try { const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed]; if (type) await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, run.post, run.app, (String(run.model).replace(/\s+/g, '') + ' batch').slice(0, 200)]); } catch (e) { /* the member is told either way */ }
+      log('[ai] the batch of member ' + me.id + ' at ' + who + ' was let go (' + why + ')'); } return 'dropped'; };
     const h = app && app.service && app.service.batch ? await held(q, me, app.id) : null;
     if (!h) return drop('gone');
     const got = await app.service.batch.poll(h.key, run.id);
@@ -2008,7 +2134,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     return 'answered';
   }
   const reread = () => { ends.at = 0; batches.at = 0; };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, batchRuns, batchLook, brief, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, batchRuns, batchLook, brief, traces, standing, pickBest, picksAll, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.drawModel = drawModel;

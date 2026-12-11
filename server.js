@@ -128,7 +128,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { AIContext: 0, AIInstructions: 0, AISkills: 0, AIMemory: 0, AIKnowledge: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
+const WORDS = { AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, AIInstructions: 0, AISkills: 0, AIMemory: 0, AIKnowledge: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
   InSync: 0, Relaunch: 0, fork: 0, PMSActions: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
@@ -3603,7 +3603,9 @@ async function usageOf(me, asked) {
     const at = await ranges.resolve(q, born, asked);
     if (!at.ok) return { ok: false, error: at.error, ranges: at.options };
     const { from, to, tz, ...range } = at.range;
-    return { ...(await ai.spent(me, { from, to, tz })), ranges: at.options, range: { ...range, tz }, budget: await ai.budget(me).catch(() => null) };
+    // with a stretch of time: each answer in it and how each model did (traces), beside the sums
+    return { ...(await ai.spent(me, { from, to, tz })), ranges: at.options, range: { ...range, tz }, budget: await ai.budget(me).catch(() => null),
+      traces: await ai.traces(me, { from, to }).catch(() => ({ answers: [], failed: [] })), standing: await ai.standing(me, { from, to }).catch(() => ({ picked: [], failed: [] })) };
   } catch (e) { return { ok: false, error: e instanceof pub.Say ? e.message : Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") }; }
 }
 const calendar = require('./calendar')({ q, LIMITS, OPEN, GRANTED, CARD, present, born });      // every date that bears on a member
@@ -4637,6 +4639,15 @@ http.createServer(async (req, res) => {
             if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
             if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
             console.error('[pms] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
+          }
+        }
+        if (url === '/api/ai/best') {      // the answer its asker picks as the best of those their post was given (@BestAnswer)
+          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
+          try { const done = await ai.pickBest(site, me, body); beat.at = 0; return json(res, 200, done); }
+          catch (e) {
+            if (e instanceof ai.Refuse) return json(res, 403, { ok: false, error: e.message });
+            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
+            console.error('[ai] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
           }
         }
         if (url === '/api/skills/import') {      // a SKILL.md somebody brings (brief.js): written as a post of theirs that mentions @AISkills, as if they had typed it

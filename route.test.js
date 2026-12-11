@@ -73,4 +73,24 @@ test('choosing asks no AI: route.js reaches no service and no ledger', () => {
   const src = fs.readFileSync(path.join(__dirname, 'route.js'), 'utf8');
   assert.ok(!/require\(|fetch\(|\.ask\(|mench\./.test(src.replace(/^\/\/.*$/gm, '')), 'route.js reaches outside itself');
 });
+test('My Picks takes the model the member picked as best most often, and Balanced where nothing was picked', () => {
+  const picks = new Map([['sonnet', 3], ['astra', 3], ['haiku', 1]]);
+  const r = route.choose(KEYS, { policy: 'picks', weight: 'light', est: est('light'), picks, picksFor: 'Find' });
+  assert.strictEqual(r.pick.id, 'astra', 'of two picked as often, the better scored');
+  assert.deepStrictEqual([r.policy, r.picked.times, r.picked.of, r.picked.kind], ['picks', 3, 7, 'Find']);
+  const none = route.choose(KEYS, { policy: 'picks', weight: 'light', est: est('light'), picks: new Map() });
+  assert.deepStrictEqual([none.policy, none.pick.id, none.picked], ['balanced', 'haiku', undefined], 'nothing picked yet: Balanced');
+  const elsewhere = route.choose(KEYS, { policy: 'picks', weight: 'heavy', est: est('heavy'), picks: { 'a-model-not-offered': 9 } });
+  assert.strictEqual(elsewhere.policy, 'balanced', 'picks of models the keys no longer offer do not count');
+  const video = route.choose(KEYS, { policy: 'picks', weight: 'standard', est: est('standard'), picks, need: { video: true } });
+  assert.ok(video.pick.video && video.policy === 'balanced', 'what the post needs comes first: none of the picked models watches video');
+});
+test('the kind of post a hashtag names is its first word', () => {
+  assert.strictEqual(route.kindOf('FindReliableCleanerStudioYaletown'), 'Find');
+  assert.strictEqual(route.kindOf('HowLongToBoilAnEgg'), 'How');
+  assert.strictEqual(route.kindOf('howlong'), 'Howlong');
+  assert.strictEqual(route.kindOf('AIBudgetCheck'), 'Ai');
+  assert.strictEqual(route.kindOf('2026Plan'), '2026');
+  assert.strictEqual(route.kindOf(''), '');
+});
 console.log('route: ' + passed + ' tests passed');

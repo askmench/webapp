@@ -38,6 +38,13 @@
 //     @AISkills             a skill: a name, when to use it, how. Told whole when it fits the post
 //     @AIMemory             something its writer asked AIs to remember. Told when it bears on the post
 //     @AIKnowledge          a document; every post its tree leads to is a part. The parts that bear on a post are told
+//   @AnswerSeconds, @ActionRounds   counts under @AIUsage: how long an answer took to come, and how many rounds it
+//                           acted through a connection. An answer says them beside its other counts
+//   @FailedAnswer           a hidden type of link, a view: the member at the post an AI app was asked and did not answer.
+//                           Its number is the app, its value the model and the kind of trouble. Never the service's words
+//   @BestAnswer             a type of link, a view: the member at the answer they picked as the best of those their post
+//                           was given. One for each question
+//   @RouteMyPicks           a fourth choice of @AIRouting: the model picked as best most often answers
 //
 // What the code decides for a member is said where it happened: the answer's lead references @Auto, @AIFallback or a
 // budget with the reason after it, as it references @InputTokens with a count. A mention with a value, like any other.
@@ -58,7 +65,8 @@ const CHOICES = [
   ['AIRouting', 'AI Routing', 'far fa-route', 'Which model @Auto chooses for a post that references it, among the AI apps you have connected.', [
     ['RouteBalanced', 'Balanced', 'far fa-scale-balanced', 'The lowest cost model that scores near the best your keys offer: at least 60% of the best score for a light post, 85% for a standard one, 97% for a heavy one. Chosen where nothing is.'],
     ['RouteLowestCost', 'Lowest Cost', 'far fa-piggy-bank', 'Always the lowest cost model that can do what the post needs.'],
-    ['RouteBestQuality', 'Best Quality', 'far fa-trophy', 'Always the best scored model your keys offer, the cheaper of equals.']]],
+    ['RouteBestQuality', 'Best Quality', 'far fa-trophy', 'Always the best scored model your keys offer, the cheaper of equals.'],
+    ['RouteMyPicks', 'My Picks', 'far fa-award', 'The model whose answers you picked as the best most often: among your picks on posts of the same kind (the first word of their hashtag) where there are any, else among all of them. Until you have picked one, Balanced chooses.']]],
   ['AIFallback', 'AI Fallback', 'far fa-arrows-turn-right', 'What happens when the AI app a post asks cannot answer: it is out of credit, refuses the key, takes no more requests or cannot be reached.', [
     ['FallbackOn', 'Try My Other AI Apps', 'far fa-shuffle', 'The next model @Auto would choose among your other connections answers instead, and the answer says what it stands in for. Chosen where nothing is.'],
     ['FallbackOff', 'Do Not Fall Back', 'far fa-ban', 'Nothing answers until the app that was asked can.']]],
@@ -117,6 +125,16 @@ const KINDS = [
     bio: 'Mention it in a post and AIs are asked to remember that post: a fact about you, a choice you made, how something is done. What shares words with a post you write is told to the AI that answers it. A memory limited to you is told only for a post that is limited to you too.' },
   { handle: 'AIKnowledge', name: 'AI Knowledge', cover: 'far fa-books',
     bio: 'Mention it in a post and the post is a document, with every post its tree leads to a part of it. The parts that share words with a post you write are told to the AI that answers it, each under its hashtag, and the answer references the parts it drew on.' }];
+// Traces, and the answer its asker picks (10 December): what an answer took in time, what failed, and which was best
+const TRACES = [
+  { handle: 'AnswerSeconds', name: 'Answer Seconds', cover: 'far fa-stopwatch', under: [['AIUsage']],
+    bio: 'How long an answer took to come, in seconds, from the question being sent to its last word, every round it acted through a connection included. The answer references this user, with the seconds after it.' },
+  { handle: 'ActionRounds', name: 'Action Rounds', cover: 'far fa-arrows-rotate', under: [['AIUsage']],
+    bio: 'How many rounds an answer read or proposed through a connection before it was written. The answer references this user, with the count after it.' },
+  { handle: 'FailedAnswer', name: 'Failed Answer', cover: 'far fa-circle-xmark', under: [['Views'], ['HiddenTransaction']],
+    bio: 'An AI app that was asked and did not answer: a link from the member at the post, its number the AI app, its value the model and the kind of trouble (credit, busy, key, error, empty). Never the service\'s own words. One of the hidden types.' },
+  { handle: 'BestAnswer', name: 'Best Answer', cover: 'far fa-award', under: [['Views']],
+    bio: 'The answer its asker picked as the best of those the AIs gave their post: a link from the member at the answer. One for each question: picking another moves it. AI Usage adds the picks up for each model, and My Picks routes by them.' }];
 // the order the profile lists its fields in
 const ORDER = ['AIRouting', 'AIFallback', 'AIBudgetDaily', 'AIBudgetMonthly', 'AIBudgetSpent'];
 
@@ -139,12 +157,14 @@ function spec() {
   // work that can wait: @Batch, the apps whose makers answer in batches, and the hidden link of a batch in flight
   users.push({ ...BATCH, under: [['AIApps', 8]] }, { ...BATCH_RUN, under: [['Views'], ['HiddenTransaction']] });
   for (const [app, share] of BATCHES) placed.push([BATCH.handle, app, null, share]);
+  // traces and picks: two counts on the answer, a hidden link for an app that did not answer, the link of the answer its asker picks
+  users.push(...TRACES);
   // what an AI is told beyond the post: the list, and the four kinds a post mentions to be one
   users.push({ ...CONTEXT }, ...KINDS.map((k, i) => ({ ...k, under: [[CONTEXT.handle, i + 1]] })));
   return { users, place: placed };
 }
 // every handle above, as it was born: what ai.js looks up
-const BORN = { auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost', best: 'routebestquality', fallback: 'aifallback', fallbackOff: 'fallbackoff',
+const BORN = { auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost', best: 'routebestquality', picks: 'routemypicks', seconds: 'answerseconds', rounds: 'actionrounds', failed: 'failedanswer', bestAnswer: 'bestanswer', fallback: 'aifallback', fallbackOff: 'fallbackoff',
   day: 'aibudgetdaily', month: 'aibudgetmonthly', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown', batch: 'batch', batchRun: 'batchrun' };
 
 /* ---------- what an answer says of a choice made for its member: each the value of a mention on its lead ---------- */
@@ -161,6 +181,9 @@ const needSays = kept => kept.map(k => ({ video: Sx('SayWatchesVideo5pah', "watc
 function autoSays(r, w, name, tree, label) {
   const cost = r.cost === null || r.cost === undefined ? '' : ' ' + Sx('SayAboutForThisAnswer9j8t', "About {} for this answer.", money(r.cost)), can = needSays(r.kept);
   const narrowed = can.length ? ' ' + Sx('SayKeptToTheModelsThatCanDoWhatThePostNeeds5zrd', "Kept to the models that can do what the post needs: {}.", can.join(', ')) : '';
+  const byPicks = r.picked ? (r.picked.kind ? Sx('SayIsTheModelYouPickedAsBestMostOftenOnPostsTha58qt', "{}: {} is the model you picked as best most often on posts that begin with {}: {} of your {} picks there.", label, name, r.picked.kind, r.picked.times, r.picked.of)
+    : Sx('SayIsTheModelYouPickedAsBestMostOftenOfYourPick1rmx', "{}: {} is the model you picked as best most often: {} of your {} picks.", label, name, r.picked.times, r.picked.of)) : '';
+  if (byPicks) return (byPicks + narrowed + cost).replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 400);
   const how = r.among === 1 ? Sx('SayIsTheOneModelYourKeysOffer645k', "{}: {} is the one model your keys offer.", label, name)
     : !r.priced ? Sx('SayNoneOfTheModelsYourKeysOfferHasAPriceOnTheLe49hm', "{}: none of the {} models your keys offer has a price on the ledger, so {}, the best listed, answers.", label, r.among, name)
     : r.policy === 'lowest' ? Sx('SayIsTheLowestCostOfTheModelsYourKeysOffer2m64', "{}: {} is the lowest cost of the {} models your keys offer.", label, name, r.among)

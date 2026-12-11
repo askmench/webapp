@@ -9,8 +9,8 @@ const spec = harness.spec(), by = new Map(spec.users.map(u => [u.handle, u]));
 const under = (u, parent) => (u.under || []).find(x => x[0] === parent);
 
 test('everything is a user: @Auto under @AIApps, a profile, its five fields and their options', () => {
-  assert.strictEqual(spec.users.length, 30);
-  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 30, 'no handle twice');
+  assert.strictEqual(spec.users.length, 35);
+  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 35, 'no handle twice');
   for (const u of spec.users) { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,30}$/.test(u.handle), u.handle); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover), u.handle + ' has a name, a cover and what it is'); }
   assert.ok(under(by.get('Auto'), 'AIApps'), '@Auto is an AI app');
   assert.ok(under(by.get('AIHarness'), PROFILES), 'the profile is a dynamic profile');
@@ -65,6 +65,15 @@ test('work that can wait: @Batch, the makers that answer in batches with their s
   assert.ok(/after a minute\.$/.test(harness.batchSays('OpenAI', 0.5, 20000)) && /after 7\.4 hours\.$/.test(harness.batchSays('OpenAI', 0.5, 7.4 * 3600000)) && /after 89 minutes\.$/.test(harness.batchSays('OpenAI', 0.5, 89 * 60000)) && /after 1\.5 hours\.$/.test(harness.batchSays('OpenAI', 0.5, 90 * 60000)));
   for (const t of [harness.batchSays('@An#thropic', 0.5, 1), harness.sentSays('Anthropic'), harness.lostSays('Anthropic', 'late'), harness.lostSays('Anthropic', 'gone'), harness.lostSays('Anthropic', 'failed')]) assert.ok(t && t.length < 300, t);
   assert.ok(!/[@#]/.test(harness.batchSays('@An#thropic', 0.5, 1)));
+});
+test('traces and picks: two counts on the answer, a hidden link for an app that did not answer, the answer its asker picks, and routing by picks', () => {
+  for (const h of ['AnswerSeconds', 'ActionRounds']) assert.ok(under(by.get(h), 'AIUsage'), h + ' is a count on the answer');
+  assert.ok(under(by.get('FailedAnswer'), 'Views') && under(by.get('FailedAnswer'), 'HiddenTransaction'), 'an app that did not answer is a hidden view');
+  assert.ok(under(by.get('BestAnswer'), 'Views') && !under(by.get('BestAnswer'), 'HiddenTransaction'), 'the best answer is a view everyone may see');
+  assert.deepStrictEqual(by.get('RouteMyPicks').under, [['AIRouting', 4]], 'My Picks is the fourth choice of routing');
+  const said = harness.autoSays({ policy: 'picks', picked: { times: 3, of: 7, kind: 'Find' }, among: 4, within: 4, cost: 0.012, kept: [], priced: true }, { weight: 'light', why: 'short' }, 'Claude @Opus 5.5', 0, 'My Picks');
+  assert.strictEqual(said, 'My Picks: Claude Opus 5.5 is the model you picked as best most often on posts that begin with Find: 3 of your 7 picks there. About US$0.012 for this answer.');
+  assert.ok(/^My Picks: Grok 4\.7 is the model you picked as best most often: 2 of your 2 picks\.$/.test(harness.autoSays({ policy: 'picks', picked: { times: 2, of: 2, kind: '' }, among: 3, within: 3, cost: null, kept: [], priced: true }, { weight: 'light', why: 'short' }, 'Grok 4.7', 0, 'My Picks')));
 });
 test('what ai.js looks up by birth handle is what the ledger is asked to hold', () => {
   for (const h of Object.values(harness.BORN)) assert.ok(spec.users.some(u => u.handle.toLowerCase() === h), h);

@@ -4870,7 +4870,7 @@
       const harness = !B ? '' : '<section class="uhar"><h2 class="sec"><span data-glance="@' + esc(B.profile.handle) + '">' + coverIcon(B.profile.cover, 'gauge-high') + ' ' + esc(B.profile.name) + '</span>'
           + '<button type="button" class="btn small line" data-uharness="' + esc(B.profile.handle) + '">' + coverIcon(edits.cover, 'pen') + '<span>' + (edits.name ? esc(edits.name) : Hx('SayEdit', "Edit")) + '</span></button></h2>'
         + cap('day', 'AIBudgetDaily') + cap('month', 'AIBudgetMonthly')
-        + '<p class="uopts">' + opt('AIRouting', B.policy === 'lowest' ? 'RouteLowestCost' : B.policy === 'best' ? 'RouteBestQuality' : 'RouteBalanced') + opt('AIFallback', B.fallback ? 'FallbackOn' : 'FallbackOff') + opt('AIBudgetSpent', B.over === 'cheapest' ? 'BudgetCheapest' : 'BudgetStop') + '</p>'
+        + '<p class="uopts">' + opt('AIRouting', B.policy === 'lowest' ? 'RouteLowestCost' : B.policy === 'best' ? 'RouteBestQuality' : B.policy === 'picks' ? 'RouteMyPicks' : 'RouteBalanced') + opt('AIFallback', B.fallback ? 'FallbackOn' : 'FallbackOff') + opt('AIBudgetSpent', B.over === 'cheapest' ? 'BudgetCheapest' : 'BudgetStop') + '</p>'
         // what their AIs are told beyond a post (brief.js): the four kinds, how many posts of each they wrote, and the way to write one
         + ((B.told || []).length ? '<p class="utold"><span class="utn" data-glance="@' + esc((word('AIContext') || {}).handle || 'AIContext') + '">' + pic('AIContext', 'list-ul') + esc(W('AIContext')) + '</span>'
           + B.told.map(k => '<span class="utk"><a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + coverIcon(k.cover, 'list-ul') + '<span>' + esc(k.name) + '</span><b>' + n(k.count) + '</b></a>'
@@ -4886,6 +4886,32 @@
       const head = first => '<thead><tr><th scope="col">' + first + '</th><th scope="col">' + Hx('SayAnswers', "Answers") + '</th><th scope="col">' + esc(W('InputTokens')) + '</th><th scope="col">' + esc(W('OutputTokens')) + '</th>'
         + (media ? '<th scope="col">' + esc(W('ImagesMade')) + '</th><th scope="col">' + esc(W('VideoSeconds')) + '</th>' : '') + '<th scope="col">' + esc(costName) + '</th></tr></thead>';
       const tile = (label, value) => '<div class="ut"><b>' + value + '</b><span>' + esc(label) + '</span></div>';
+      /* Traces (Shervin, 10 December): how each model did over the stretch of time, each answer in it with what it says of
+         itself, and the apps that were asked and did not answer. Every figure is read back from the ledger: a count or a
+         reason on an answer's own lines, a link of the type @FailedAnswer, a link of the type @BestAnswer. The star picks an
+         answer as the best its question was given: one for each question. */
+      const TR = r.traces || { answers: [], failed: [] }, ST = r.standing || { picked: [], failed: [] };
+      const when = at => { const d = new Date(at); return isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+      const sec1 = x => (Math.round(Number(x || 0) * 10) / 10) + ' s';
+      const allVersions = r.apps.flatMap(a => a.versions.map(v => ({ ...v, app: a.name })));
+      const picks = v => (ST.picked.find(x => x.version === v.handle) || {}).n || 0, fails = v => ST.failed.filter(x => x.version && x.version === v.handle).reduce((t, x) => t + x.n, 0);
+      const strangers = ST.failed.filter(x => !x.version || !allVersions.some(v => v.handle === x.version));      // a model that never answered has no row of its own above
+      const did = !allVersions.length && !strangers.length ? '' : '<h2 class="sec"><span>' + Hx('SayHowEachModelDid', "How each model did") + '</span></h2><div class="utw"><table class="utab udid"><thead><tr><th scope="col">' + Hx('SayModel', "Model") + '</th><th scope="col">' + Hx('SayAnswers', "Answers") + '</th><th scope="col">' + esc(W('BestAnswer')) + '</th><th scope="col">' + esc(W('AnswerSeconds')) + '</th><th scope="col">' + esc(W('FailedAnswer')) + '</th><th scope="col">' + Hx('SayCostAnAnswer', "Cost an answer") + '</th></tr></thead><tbody>'
+        + allVersions.map(v => '<tr><th scope="row">' + (v.handle ? '<a href="/@' + esc(v.handle) + '" data-glance="@' + esc(v.handle) + '">' + coverIcon(v.cover, 'robot') + ' ' + esc(v.name) + '</a>' : esc(v.name || '?')) + (v.app && !String(v.name || '').toLowerCase().startsWith(String(v.app).toLowerCase()) ? '<small>' + esc(v.app) + '</small>' : '') + '</th><td>' + n(v.answers) + '</td><td>' + (picks(v) ? n(picks(v)) : '<span class="dim">0</span>') + '</td><td>' + (v.timed ? sec1(v.took / v.timed) : '<span class="dim">' + Hx('SayNotTimed14h0', "not timed") + '</span>') + '</td><td>' + (fails(v) ? '<span class="ufail">' + n(fails(v)) + '</span>' : '<span class="dim">0</span>') + '</td><td>'
+          + (v.priced ? (r.currencies.length ? r.currencies : []).filter(c => v.cost[c.cost] !== undefined).map(c => '<span class="um">' + cash((v.cost[c.cost] || 0) / v.priced) + '</span>').join('') : '<span class="dim">' + Hx('SayNoPrice5imx', "no price") + '</span>') + '</td></tr>').join('')
+        + strangers.map(x => '<tr><th scope="row">' + (x.version ? '<a href="/@' + esc(x.version) + '" data-glance="@' + esc(x.version) + '">' + esc(x.name) + '</a>' : esc(x.name) + (x.appName ? ' <small>' + esc(x.appName) + '</small>' : '')) + '</th><td>0</td><td><span class="dim">0</span></td><td></td><td><span class="ufail">' + n(x.n) + '</span></td><td></td></tr>').join('')
+        + '</tbody></table></div>';
+      const why = a => [a.auto ? [W('Auto'), a.auto] : null, a.fell ? [W('AIFallback'), a.fell] : null, a.batch ? [(word('Batch') || {}).name || 'Batch', a.batch] : null, a.over ? [W('AIBudgetSpent'), a.over] : null,
+        ...Object.entries(a.told || {}).map(([k, v]) => [((B && B.told || []).find(t => t.kind === k) || {}).name || k, v])].filter(Boolean);
+      const each = !TR.answers.length ? '' : '<h2 class="sec"><span>' + Hx('SayEachAnswer', "Each answer") + '</span><small class="dim">' + Hx('SayTheLatest5304', "the latest {}", n(TR.answers.length)) + '</small></h2><ul class="utr">'
+        + TR.answers.map(a => '<li><div class="utr1"><button type="button" class="ustar' + (a.best ? ' on' : '') + '" data-aibest="' + esc(a.post) + '" aria-pressed="' + !!a.best + '" title="' + esc(W('BestAnswer')) + '" aria-label="' + esc(W('BestAnswer')) + '">' + pic('BestAnswer', 'check') + '</button>'
+            + '<a class="utq" href="/' + esc(a.post) + '">' + (a.question ? '#' + esc(a.question) : '#' + esc(a.post)) + '</a><span class="utm">' + (a.version.handle ? '<a href="/@' + esc(a.version.handle) + '" data-glance="@' + esc(a.version.handle) + '">' + esc(a.version.name) + '</a>' : '') + '</span><time class="dim">' + esc(when(a.at)) + '</time></div>'
+          + '<div class="utr2">' + [a.seconds ? sec1(a.seconds) : '', (a.input || a.output) ? Hx('SayInOut2jj3', "{} in, {} out", num(a.input || 0), num(a.output || 0)) : '', a.cached ? Hx('SayCached1njm', "{} cached", num(a.cached)) : '', a.rounds ? Hx('SayRounds6clm', "{} rounds", n(a.rounds)) : '', a.searches ? Hx('SaySearches51hh', "{} searches", n(a.searches)) : '',
+              ...r.currencies.filter(c => a.cost[c.cost] !== undefined).map(c => cash(a.cost[c.cost]))].filter(Boolean).map(x => '<span>' + x + '</span>').join('') + '</div>'
+          + (why(a).length ? '<details class="utd"><summary>' + why(a).map(([k]) => '<span>' + esc(k) + '</span>').join('') + '</summary>' + why(a).map(([k, v]) => '<p class="utw1"><b>' + esc(k) + '</b> ' + esc(v) + '</p>').join('') + '</details>' : '') + '</li>').join('') + '</ul>';
+      const TROUBLE = { credit: Hx('SayOutOfCredit7esj', "out of credit"), busy: Hx('SayTakingNoMoreRequests5yt4', "taking no more requests"), key: Hx('SayItsKeyWasRefused1bsx', "its key was refused"), empty: Hx('SayAnEmptyAnswer7rg4', "an empty answer"), batch: Hx('SayItsBatchDidNotComeBack2z0y', "its batch did not come back"), error: Hx('SayAnError2pk5', "an error") };
+      const lost = !TR.failed.length ? '' : '<h2 class="sec"><span>' + esc(W('FailedAnswer')) + '</span><small class="dim">' + n(TR.failed.length) + '</small></h2><ul class="utr">'
+        + TR.failed.map(x => '<li><div class="utr1"><a class="utq" href="/' + esc(x.question) + '">#' + esc(x.question) + '</a><span class="utm">' + esc(x.model) + (x.app ? ' · <a href="/@' + esc(x.app) + '" data-glance="@' + esc(x.app) + '">' + esc(x.appName) + '</a>' : '') + '</span><time class="dim">' + esc(when(x.at)) + '</time></div><div class="utr2"><span class="ufail">' + (TROUBLE[x.why] || TROUBLE.error) + '</span></div></li>').join('') + '</ul>';
       // a stretch of up to three months is laid out by its days, a longer one (and everything) by its months
       const whole = !on || on.kind === 'all', span = on && on.since && on.until ? Math.round((new Date(on.until + 'T12:00:00') - new Date(on.since + 'T12:00:00')) / 86400000) + 1 : 0, byDay = !whole && span > 1 && span <= 92;
       return appHead('AIUsage') + '<p class="note dim">' + esc((word('AIUsage') || {}).about || '') + '</p>' + harness + picker
@@ -4897,10 +4923,11 @@
           + '<h2 class="sec"><span>' + Hx('SayByAppAndVersion', "By app and version") + '</span></h2><div class="utw"><table class="utab">' + head(Tx('SayApp', "App")) + '<tbody>'
           + r.apps.map(a => '<tr class="uapp"><th scope="row">' + (a.handle ? '<a href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + coverIcon(a.cover, 'robot') + ' ' + esc(a.name) + '</a>' : esc(a.name)) + '</th>' + cells(a) + '</tr>'
             + a.versions.map(v => '<tr class="uver"><th scope="row">' + (v.handle ? '<a href="/@' + esc(v.handle) + '" data-glance="@' + esc(v.handle) + '">' + coverIcon(v.cover) + ' ' + esc(v.name) + '</a>' : esc(v.name || '?')) + '</th>' + cells(v) + '</tr>').join('')).join('')
-          + '</tbody></table></div>'
+          + '</tbody></table></div>' + did
           + (byDay ? '<h2 class="sec"><span>' + Hx('SayByDay', "By day") + '</span></h2><div class="utw"><table class="utab">' + head(Tx('SayDay', "Day")) + '<tbody>' + (r.days || []).map(d => '<tr><th scope="row">' + esc(new Date(d.day + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })) + '</th>' + cells(d) + '</tr>').join('') + '</tbody></table></div>'
             : whole || span > 92 ? '<h2 class="sec"><span>' + Hx('SayByMonth', "By month") + '</span></h2><div class="utw"><table class="utab">' + head(Tx('SayMonth', "Month")) + '<tbody>' + r.months.map(m => '<tr><th scope="row">' + esc(new Date(m.month + '-15').toLocaleDateString(undefined, { year: 'numeric', month: 'long' })) + '</th>' + cells(m) + '</tr>').join('') + '</tbody></table></div>' : '')
-          + '<p class="hint pad">' + Hx('SayEveryAnswerSaysOnItsOwnPostWhatItTookItRefer1jht', "Every answer says on its own post what it took: it references {}@InputTokens{} and {}@OutputTokens{} with the counts its provider reported, {}@ImagesMade{} and {}@VideoSeconds{} for the pictures and video it made, and a cost user in the currency its models are priced in: one total for the words, pictures and video together. The cost is at list price on the day of the answer, from {}@InputPrice{}, {}@OutputPrice{}, {}@ImagePrice{} and {}@VideoPrice{}. Your provider's bill is the final word: caching, batch prices and taxes can change it.", '<a class="u" href="/@InputTokens">', '</a>', '<a class="u" href="/@OutputTokens">', '</a>', '<a class="u" href="/@ImagesMade">', '</a>', '<a class="u" href="/@VideoSeconds">', '</a>', '<a class="u" href="/@InputPrice">', '</a>', '<a class="u" href="/@OutputPrice">', '</a>', '<a class="u" href="/@ImagePrice">', '</a>', '<a class="u" href="/@VideoPrice">', '</a>') + '</p>');
+          + each + lost
+          + '<p class="hint pad">' + Hx('SayEveryAnswerSaysOnItsOwnPostWhatItTookItRefer8rs5', "Every answer says on its own post what it took: it references {}@InputTokens{} and {}@OutputTokens{} with the counts its provider reported, {}@ImagesMade{} and {}@VideoSeconds{} for the pictures and video it made, and a cost user in the currency its models are priced in: one total for the words, pictures and video together. The cost is at list price on the day of the answer, from {}@InputPrice{}, {}@OutputPrice{}, {}@ImagePrice{} and {}@VideoPrice{}. What was read from a maker's cache, and an answer that came through a batch, are priced as the maker prices them where the ledger holds those prices. Your provider's bill is the final word: taxes, and a price the ledger does not hold, can change it.", '<a class="u" href="/@InputTokens">', '</a>', '<a class="u" href="/@OutputTokens">', '</a>', '<a class="u" href="/@ImagesMade">', '</a>', '<a class="u" href="/@VideoSeconds">', '</a>', '<a class="u" href="/@InputPrice">', '</a>', '<a class="u" href="/@OutputPrice">', '</a>', '<a class="u" href="/@ImagePrice">', '</a>', '<a class="u" href="/@VideoPrice">', '</a>') + '</p>');
     },
     // PMS Importer (Shervin, 8 December): the PMSs the ledger lists under @PMSApps, as a shelf like the apps', the member's
     // own connections, and for each what it has brought in, a preview of what it holds, and the import of what is left
@@ -5614,6 +5641,15 @@
   // A listing's window: its key details, its units or its multi-unit, and the way on to its user, where everything is
   const pfEditBtn = h => { const e = entryOf('user', 'editUser'); return '<button type="button" class="btn small line" data-pfedit="' + esc(h) + '">' + coverIcon(e.cover, 'pen') + '<span>' + (e.name ? esc(e.name) : Hx('SayEdit', "Edit")) + '</span></button>'; };
   document.addEventListener('click', e => { const b = e.target.closest('[data-pfedit]'); if (!b) return; e.preventDefault(); act('editUser', { k: 'user', user: b.dataset.pfedit }); });
+  // AI Usage: the star on an answer picks it as the best its question was given (@BestAnswer); pressed again, it is taken back
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-aibest]'); if (!b || b.disabled) return;
+    e.preventDefault(); b.disabled = true;
+    const r = await post('/api/ai/best', { post: b.dataset.aibest }).catch(() => null);
+    b.disabled = false;
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
+    render();
+  });
   // AI Usage: the member's own editor, opened on the profile the button names (the AI Harness)
   document.addEventListener('click', e => { const b = e.target.closest('[data-uharness]'); if (!b || !ME) return; e.preventDefault(); act('editUser', { k: 'user', user: ME.handle, own: true, open: b.dataset.uharness }); });
   async function pfListingOpen(h) {
@@ -5706,7 +5742,7 @@
      open to everyone. What is known of each is read from the ledger (models.js); Artificial Analysis and Arena are named
      as the sources. An administrator connects the Artificial Analysis key here, and can have the sources read again. */
   const am = { sort: 'score', dir: -1, maker: '', data: null };
-  const AM_COLS = [['rank', () => Tx('SayRank', "Rank")], ['name', () => Tx('SayModel', "Model")], ['score', () => Tx('SayTotalScore', "Total score")], ['released', () => W('ReleasedOn')], ['index', () => W('IntelligenceIndex')], ['arena', () => W('ArenaScore')],
+  const AM_COLS = [['rank', () => Tx('SayRank', "Rank")], ['name', () => Tx('SayModel', "Model")], ['score', () => Tx('SayTotalScore', "Total score")], ['released', () => W('ReleasedOn')], ['index', () => W('IntelligenceIndex')], ['arena', () => W('ArenaScore')], ['picked', () => W('BestAnswer')],
     ['input', () => Tx('SayPricePer1MTokens1s2u', "Price per 1M tokens")], ['perTask', () => W('CostPerTask')], ['latency', () => W('FirstTokenSeconds')], ['speed', () => W('OutputSpeed')]];
   const amMoney = v => v === null || v === undefined ? '–' : '$' + (v >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100);
   /* Relaunch: the briefing for whoever joins the work, as the server wrote it (relaunch.js) */
@@ -5756,6 +5792,7 @@
       + '<div class="pfchips amchips" role="group" aria-label="' + Hx('SayMaker', "Maker") + '"><button type="button" class="pfchip" data-ammaker="" aria-pressed="true">' + Hx('SayEveryMaker', "Every maker") + '</button>' + makers.map(m => '<button type="button" class="pfchip" data-ammaker="' + esc(m) + '" aria-pressed="false">' + esc(m) + '</button>').join('') + '</div>'
       + '<div class="pftable amtable" id="amtable"></div>'
       + '<p class="hint amsrc">' + Hx('SayTotalScoreTheIntelligenceIndexAndTheArenaSco8ro1', "Total score: the Intelligence Index and the Arena score, each as a share of the best on this list (the Arena score from 1,000 up), then their mean; a model with one of them has that one.") + '</p>'
+      + '<p class="hint amsrc">' + Hx('SayHowManyOfAModelsAnswersOnTheMemberWhoAskedPi4ci9', "{}: how many of a model's answers on {} the member who asked picked as the best. It is shown beside the scores and is no part of the total score.", esc(W('BestAnswer')), esc(SITE.name)) + '</p>'
       + '<p class="hint amsrc">' + Hx('SayIntelligenceIndexCostPerTaskLatencyAndSpeedR3z18', "Intelligence Index, cost per task, latency and speed: {}, read {}. Arena score: {}, text leaderboard with style control, read {}. Prices are the makers' list prices in US dollars.", '<a class="at" href="https://artificialanalysis.ai/" target="_blank" rel="noopener">Artificial Analysis</a>', esc(r.sources.aa.at ? ago(r.sources.aa.at) : Tx('SayNotYet2nm1', "not yet")), '<a class="at" href="https://arena.ai/leaderboard/text" target="_blank" rel="noopener">Arena</a>', esc(r.sources.arena.at ? ago(r.sources.arena.at) : Tx('SayNotYet2nm1', "not yet"))) + '</p></div>';
   };
   function amDraw() {
@@ -5771,7 +5808,7 @@
       + '<td class="amrank">' + (m.rank ?? '–') + '</td>'
       + '<th scope="row"><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><small>' + esc(m.app.who || m.app.name) + ' · <code>' + esc(m.model) + '</code></small>' + (m.first ? '<small class="amnow">' + Hx('SayAnswersWithIt7w18', "{} answers with it", '@' + esc(m.app.handle)) + '</small>' : '') + (m.promo ? '<small class="ampr">' + icon('badge-percent') + esc(m.promo) + '</small>' : '') + '</th>'
       + '<td>' + (m.score === null ? '–' : '<span class="amscore"><b>' + m.score + '</b><i style="width:' + Math.round(m.score / Math.max(1, best) * 100) + '%"></i></span>') + '</td>'
-      + '<td>' + esc(m.released ? pfDay(m.released, true) : '–') + '</td><td>' + (m.index ?? '–') + '</td><td>' + (m.arena ?? '–') + '</td>'
+      + '<td>' + esc(m.released ? pfDay(m.released, true) : '–') + '</td><td>' + (m.index ?? '–') + '</td><td>' + (m.arena ?? '–') + '</td><td>' + (m.picked ? n(m.picked) : '–') + '</td>'
       + '<td>' + amMoney(m.input) + ' <span class="dim">/</span> ' + amMoney(m.output) + '</td><td>' + (m.perTask === null ? '–' : '$' + m.perTask) + '</td>'
       + '<td>' + (m.latency === null ? '–' : Hx('SayS4n1c', "{} s", m.latency)) + '</td><td>' + (m.speed === null ? '–' : n(m.speed)) + '</td></tr>').join('') + '</tbody></table>';
     document.querySelectorAll('[data-ammaker]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ammaker === am.maker)));

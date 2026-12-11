@@ -495,7 +495,7 @@ Mench is a harness for any AI a member brings a key for, and the harness is kept
 | --- | --- |
 | `@Auto` | under `@AIApps`. A post that references it is answered by one model, chosen by fixed rules among the AI apps its writer has connected |
 | `@AIHarness` | a dynamic profile (see Dynamic profiles), for every member. The editor draws it like any other profile |
-| `@AIRouting` | a field, one choice: `@RouteBalanced`, `@RouteLowestCost`, `@RouteBestQuality` |
+| `@AIRouting` | a field, one choice: `@RouteBalanced`, `@RouteLowestCost`, `@RouteBestQuality`, `@RouteMyPicks` |
 | `@AIFallback` | a field, one choice: `@FallbackOn`, `@FallbackOff` |
 | `@AIBudgetDaily`, `@AIBudgetMonthly` | fields, a decimal each: US dollars the member's answers may cost in any 24 hours, and in any 30 days |
 | `@AIBudgetSpent` | a field, one choice: `@BudgetStop`, `@BudgetCheapest` |
@@ -507,7 +507,7 @@ A member's answer is the link that places them under an option, or the value of 
 - *What the post needs.* A post that shows a video is kept to the models that watch video; one that asks for a picture or a video to be made, to those that make them; for an administrator who asks about something current, to those that search the web. Where no connected model can, all stay.
 - *How heavy it is.* Heavy: it acts through a connection, starts a tree of six posts or more, is long (6,000 characters with its tree), shows a video, holds code, or asks for work that takes thought (two such words, or one in a post of 600 characters). Light: short (400 characters) with no files, tree or thread, or a request to reword up to 1,500. Otherwise standard.
 - *Price and score.* Every version the member's keys can use is a candidate, with its list price (the values of its links under `@InputPrice` and `@OutputPrice`) and its score as All Models adds it up. What the answer is taken to cost is worked out from the size of the post.
-- *The member's choice.* Balanced takes the lowest cost model that scores at least 60% of the best for a light post, 85% for a standard one, 97% for a heavy one. Lowest Cost takes the cheapest that can do what the post needs. Best Quality takes the best scored, the cheaper of equals.
+- *The member's choice.* Balanced takes the lowest cost model that scores at least 60% of the best for a light post, 85% for a standard one, 97% for a heavy one. Lowest Cost takes the cheapest that can do what the post needs. Best Quality takes the best scored, the cheaper of equals. My Picks takes the model whose answers the member picked as the best most often (see Traces, and the answer you pick): among their picks on posts of the same kind, the first word of a hashtag (`#FindReliableCleaner` is a Find), where there are any, else among all their picks of the last 180 days; until a member has picked one, Balanced chooses.
 
 **The answer says why.** The lead of the answer references `@Auto` with the reason after it, as it references `@InputTokens` with a count: `@Auto Balanced: Claude Opus 5.5 is the lowest cost of the 2 models that score at least 85% of the best, among the 4 your keys offer. The post is of standard weight. About US$0.012 for this answer.` It is a mention with a value, so every choice `@Auto` ever made is listed under `@Auto`'s mentions, for whoever may read the answer.
 
@@ -561,6 +561,24 @@ A harness is mostly what it puts in front of the model. On Mench all of that is 
 - **On the chain.** The answer says what it was told, kind by kind: a mention with the names of the posts as its value (`@AISkills Guest refund reply`), beside its token counts. So each kind's mentions list every answer that drew on it.
 - **SKILL.md.** A skill has the shape of an Agent Skill. `GET /api/skill?post=` hands a skill out as `SKILL.md` (a head with `name` and `description`, then the instructions) to whoever may read its post; `POST /api/skills/import` `{ md, private? }` writes one somebody brings as a post of theirs.
 - **AI Usage** lists the four kinds with how many posts of each the member wrote, and a button that starts one in the writing window.
+
+### Traces, and the answer you pick
+
+A run is already posts and links, so a trace is a reading of the ledger and nothing is kept beside it (`ai.js`: `traces`, `standing`, `pickBest`; 10 December).
+
+| User | Is |
+| --- | --- |
+| `@AnswerSeconds` | under `@AIUsage`. An answer references it with how long it took to come, every round included |
+| `@ActionRounds` | under `@AIUsage`. An answer that read through a connection references it with how many rounds it took |
+| `@FailedAnswer` | a hidden type of link, a view: the member at the post an AI app was asked and did not answer. Its number is the app; its value the model and the kind of trouble (`credit`, `key`, `busy`, `error`, `empty`, `batch`), never the service's own words |
+| `@BestAnswer` | a type of link, a view: the member at the answer they picked as the best their post was given |
+| `@RouteMyPicks` | the fourth choice of `@AIRouting` |
+
+- **Each answer.** AI Usage lists the latest answers a member's keys paid for in the stretch of time it shows: the question, the model, when, the seconds, the tokens in and out and from the cache, the rounds, the cost, and under one line why the model was chosen (`@Auto`, `@AIFallback`, `@Batch`, `@AIBudgetSpent`) and what it was told (`@AIInstructions`, `@AISkills`, `@AIMemory`, `@AIKnowledge`). Every figure is a value the answer references on its own post.
+- **An app that did not answer** leaves no post, so it leaves a link: `@FailedAnswer`. It is hidden: the member whose key was asked sees it on AI Usage, and a reader of the post does not.
+- **Compare, and pick.** A post that references two AI apps, or two versions, is answered by each: the same question, side by side. The member who asked presses the star on one (`POST /api/ai/best` `{ post }`), which writes their `@BestAnswer` link at that answer. One for each question: picking another moves it, and picking the same again takes it back. Only the member an answer was written for picks, and only an answer an AI version wrote.
+- **How each model did.** For each model over the stretch of time: its answers, how many were picked as the best, the seconds an answer, how often it was asked and did not answer, and the cost an answer. All Models shows every member's picks for each model in a column of its own, which is no part of the total score.
+- **Picks route.** With `@RouteMyPicks`, `@Auto` asks the model the member picked most, and says so: `@Auto My Picks: Claude Opus 5.5 is the model you picked as best most often on posts that begin with Find: 3 of your 7 picks there.` Counting picks asks no AI and spends no tokens.
 
 ## Naming a post when it is done
 

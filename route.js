@@ -64,7 +64,10 @@ function scored(cands) {
 // Choose one. cands: [{ id, app, name, price: { input, output } | null, score, video, draws, films, web }] (id: anything that
 // tells them apart; app: whose it is). Returns { pick, policy, weight, share, among, within, cost, kept: [what was needed
 // and found], priced } or null when there is nobody to choose.
-function choose(cands, { policy = 'balanced', weight = 'standard', need = {}, est = estimate('standard', 0) } = {}) {
+// `picks` (My Picks): how often the member picked each candidate's answer as the best ({ candidate id → times }, and
+// `picksFor`, the kind of post those picks were made on, when they are for one kind). The model picked most often is
+// chosen, the better scored of equals; where none of the candidates was ever picked, Balanced chooses, and says so.
+function choose(cands, { policy = 'balanced', weight = 'standard', need = {}, est = estimate('standard', 0), picks = null, picksFor = '' } = {}) {
   let pool = (cands || []).slice();
   if (!pool.length) return null;
   const kept = [];
@@ -75,10 +78,20 @@ function choose(cands, { policy = 'balanced', weight = 'standard', need = {}, es
   const cheaper = (a, b) => (a.cost ?? Infinity) - (b.cost ?? Infinity) || b.rate - a.rate, better = (a, b) => b.rate - a.rate || (a.cost ?? Infinity) - (b.cost ?? Infinity);
   const best = Math.max(...pool.map(c => c.rate));
   let pick = null, within = pool.length, share = null;
-  if (policy === 'lowest') pick = pool.slice().sort(cheaper)[0];
+  let picked = null;
+  if (policy === 'picks') {
+    const times = c => N((picks && (picks instanceof Map ? picks.get(c.id) : picks[c.id])) || 0), most = Math.max(0, ...pool.map(times));
+    if (most > 0) { pick = pool.filter(c => times(c) === most).sort(better)[0]; picked = { times: most, of: pool.reduce((t, c) => t + times(c), 0), kind: picksFor || '' }; }
+    else policy = 'balanced';                                // nothing picked yet among these: Balanced chooses
+  }
+  if (pick) { /* chosen by the member's own picks */ }
+  else if (policy === 'lowest') pick = pool.slice().sort(cheaper)[0];
   else if (policy === 'best') pick = pool.slice().sort(better)[0];
   else { share = SHARE[weight] || SHARE.standard; const ok = pool.filter(c => c.rate >= best * share - 1e-9); within = ok.length; pick = ok.slice().sort(cheaper)[0]; }
-  return { pick, policy, weight, share, among: pool.length, within, cost: pick.cost, kept, priced };
+  return { pick, policy: picked ? 'picks' : policy, weight, share, among: pool.length, within, cost: pick.cost, kept, priced, ...(picked ? { picked } : {}) };
 }
 
-module.exports = { needs, weigh, estimate, costOf, choose, scored, SHARE, WRITES };
+// The kind of post a hashtag names: its first word ("FindReliableCleanerYaletown" is Find, "HowLongToBoilAnEgg" is How).
+const kindOf = hashtag => { const m = /^[A-Z]?[a-z]+|^[A-Z]+(?![a-z])|^\d+/.exec(String(hashtag || '')); return m ? m[0][0].toUpperCase() + m[0].slice(1).toLowerCase() : ''; };
+
+module.exports = { needs, weigh, estimate, costOf, choose, scored, kindOf, SHARE, WRITES };

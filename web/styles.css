@@ -2996,3 +2996,36 @@ body.lit.folded #nav .mnum, body.lit #tabbar .mnum.new { background: #fff; color
 
 /* AI Usage: the tiles take what room there is, so a fifth (what was read from the cache) stays on the row (10 December) */
 .utiles { grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); }
+
+/* AI Usage: traces (10 December). Each answer a row: a star that picks it as the best, the question, the model, when;
+   under it what it took, and why it was chosen and what it was told. An app that did not answer reads in red. */
+.utr { list-style: none; margin: 0; padding: 0 16px; }
+.utr li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.utr1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.utr1 .utq { flex: 1 1 auto; min-width: 0; font-weight: 600; color: var(--ink); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.utr1 .utm { flex: 0 1 auto; min-width: 0; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.utr1 .utm a { color: inherit; }
+.utr1 time { flex: 0 0 auto; font-size: 12.5px; white-space: nowrap; }
+.utr2 { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 4px 0 0 36px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.utd { margin: 4px 0 0 36px; font-size: 13px; }
+.utd summary { cursor: pointer; color: var(--muted); list-style: none; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.utd summary::-webkit-details-marker { display: none; }
+.utd summary span { border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; font-size: 12px; color: var(--ink); }
+.utd[open] summary { margin-bottom: 2px; }
+.utw1 { margin: 4px 0 0; color: var(--muted); overflow-wrap: anywhere; }
+.utw1 b { color: var(--ink); font-weight: 600; }
+/* how each model did: six columns that fit the page; a model's name may break, its figures do not */
+.utab.udid th, .utab.udid td { padding: 8px 7px; }
+.utab.udid th[scope=row] { white-space: normal; min-width: 130px; }
+.utab.udid thead th { white-space: normal; vertical-align: bottom; }
+.utab.udid th[scope=row] a { font-weight: 600; color: inherit; }
+@media (max-width: 600px) {
+  .utr1 { flex-wrap: wrap; row-gap: 2px; }
+  .utr1 .utq { flex: 1 1 calc(100% - 40px); }
+  .utr1 .utm { margin-left: 36px; flex: 1 1 auto; }
+}
+.ustar { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.ustar.on { background: var(--yellow); border-color: var(--yellow); color: #000; }
+.ustar:disabled { opacity: .5; }
+.ufail { color: var(--red); }
+.sec > small { font-size: 13px; font-weight: 400; }
