@@ -3161,3 +3161,33 @@ body.folded .railtools .mcog { display: none; }
 .slist.mmlist .mmx { opacity: .55; }
 .mmsay { font-size: 12.5px; }
 dialog.sortdlg.mmdlg { height: min(700px, calc(100dvh - 24px)); }
+
+/* ---------- Channels: each listing with the channels it is on, and each channel over every listing ---------- */
+.chhead p b { color: var(--ink); }
+.chtab { border-bottom: 1px solid var(--line); }
+.chtab .chname { font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; text-align: left; padding: 0; }
+.chtab .chname:hover { text-decoration: underline; }
+.chtab td.chgood { color: var(--green); font-weight: 600; }
+.chtab td.chbad { color: var(--red); font-weight: 600; }
+.chtab td.chwarn { color: #b7791f; font-weight: 600; }
+.pfl.chl { align-items: start; }
+.chpic { padding: 0; border-radius: 8px; cursor: pointer; }
+.chcs { display: flex; flex-wrap: wrap; gap: 6px; margin: 7px 0 0; }
+.chc { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; color: var(--ink); white-space: nowrap; text-decoration: none; }
+a.chc:hover { background: var(--hover); }
+.chc b { font-weight: 600; }
+.chc small { color: var(--muted); font-size: 12px; }
+.chdot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none; }
+.chc.quiet .chdot { background: var(--yellow); }
+.chc.off { border-color: color-mix(in srgb, var(--red) 45%, var(--line)); }
+.chc.off .chdot { background: var(--red); }
+.chc.off small { color: var(--red); }
+.chc.none { border-style: dashed; color: var(--muted); }
+.chc.none .ic { width: 9px; height: 9px; fill: currentColor; }
+.chc.none i { font-size: 9px; }
+.chn { display: grid; justify-items: center; min-width: 58px; padding-top: 2px; line-height: 1.1; }
+.chn b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.chn small { color: var(--muted); font-size: 11.5px; }
+.chn.zero b { color: var(--red); }
+@media (max-width: 560px) { .pfl.chl { grid-template-columns: 48px minmax(0, 1fr) auto; } .chl .pfpic { width: 48px; height: 40px; } }
+.chtab tbody th { min-width: 132px; }

@@ -383,6 +383,11 @@ WANT.push(
   { handle: 'People', name: 'People', cover: 'far fa-address-book', by: 'Shervin',
     bio: 'Everyone your PMS connections brought in: guests, team users, home owners, vendors and contacts. Search them by name, email or phone, and open one for their bookings, the tasks given to them and the listings they own.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  // Channels (Shervin, 11 December, 1:06 pm): a new app. The user born @Channels is the kind the booking sites are listed
+  // under, and its page is Ratings now, so this one is born with a handle of its own; its name is Channels.
+  { handle: 'ListingChannels', name: 'Channels', cover: 'far fa-tower-broadcast', by: 'Shervin',
+    bio: 'The channels each of your Genie listings is live on: Airbnb, Booking.com, Vrbo and the rest. For each listing, every channel it is connected to, whether it is live there and taking reservations, its page and its rating on that channel. Its number is every live channel of every Genie listing, added up: the more it grows, the more your listings are seen.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   // Shervin, 10 December, 1:05 am: one public page to share with an AI that joins the work (relaunch.js)
   { handle: 'Relaunch', name: 'Relaunch', cover: 'far fa-rocket-launch', by: 'Shervin',
     bio: 'A briefing for whoever joins the work, an AI or a person: what Mench is, the rules it is built by, how to read and write it, how private values are kept, what the connectors are and what is still open. Open to everyone, with nothing private in it. As plain text at /relaunch.md.',
@@ -806,6 +811,35 @@ async function link(pool, { domain, creator, links = LINK, log = () => {} }) {
   return made;
 }
 
+// A user the registry wrote under a handle of its own because the one it was meant to have was the birth handle of another
+// user (the code finds users by the handle they were born with, so two cannot be born alike). It is given the handle it
+// was meant to have, as a new version of that user, once: only while it still carries the handle it was born with, and
+// only while no user and no post holds the new one (an app's address and a post's hashtag are one namespace). Where the
+// handle is held it keeps its own, and nothing is written. [the handle it was born with, the handle to take, who asked]
+//   Shervin, 11 December, 1:06 pm: the new Channels app. @Channels is the birth of the kind the booking sites are listed
+//   under, whose page is Ratings now and whose handle he changed to Ratings, so the address /channels can be the new app's.
+const REHANDLE = [['ListingChannels', 'Channels', 'Shervin']];
+async function rehandle(pool, { domain, creator, moves = REHANDLE, log = () => {} }) {
+  const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
+  for (const [was, now, by] of moves) {
+    const free = async run => !(await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1) UNION ALL SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) LIMIT 1`, [now])).length;
+    if (!(await q(`SELECT 1 FROM mench.users WHERE handle = $1`, [was])).length || !(await free(q))) continue;
+    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(64167)');
+      const [u] = await run(`SELECT id, version, handle, name, cover, bio FROM mench.users WHERE handle = $1`, [was]);
+      const [w] = by ? await run(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [by]) : [];
+      if (u && await free(run)) {
+        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [domain, w ? Number(w.id) : creator, USER, u.id, u.version, '@' + now + '\n' + line(u.cover) + '\n' + line(u.name) + (u.bio ? '\n' + String(u.bio).trim() : '')]);
+        made.push([was, now]); log('@' + was + ' has the handle @' + now + ' now: its address is /' + now.toLowerCase());
+      }
+      await client.query('COMMIT');
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+  return made;
+}
+
 // Give a user the registry wrote its new name, as a new version of that user (the old one is voided, nothing is edited).
 async function rename(pool, { domain, creator, names = RENAME, log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
@@ -1178,4 +1212,4 @@ async function model(pool, { domain, creator, by = 'Shervin', spec, log = () => 
   return { users, links };
 }
 
-module.exports = { KINDED, ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, PMS_FIELDS, PMS_ASKS, pmsAsks, seed, place, rename, review, describe, REWORD, reword, revalue, order, arrange, unlist, model };
+module.exports = { REHANDLE, rehandle, KINDED, ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, PMS_FIELDS, PMS_ASKS, pmsAsks, seed, place, rename, review, describe, REWORD, reword, revalue, order, arrange, unlist, model };

@@ -13,7 +13,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.deepStrictEqual(pages.filter(p => !lines.includes(p)), [], 'a page with no line in KINDS (menucount.js): say what its main count is, or null');
   });
   await test('the entries Shervin named have a number, and what is new is an alert', async () => {
-    for (const k of ['search', 'notifications', 'messages', 'saved', 'tasks', 'apps', 'allaiagents', 'myprofile', 'pmsimporter', 'listings', 'people', 'reservations']) assert.ok(menucount.KINDS[k], k);
+    for (const k of ['search', 'notifications', 'messages', 'saved', 'tasks', 'apps', 'allaiagents', 'myprofile', 'pmsimporter', 'listings', 'people', 'reservations', 'listingchannels']) assert.ok(menucount.KINDS[k], k);
     assert.deepStrictEqual(Object.keys(menucount.KINDS).filter(k => menucount.KINDS[k] === 'new').sort(), ['messages', 'notifications', 'testcases']);
   });
   await test('the server reads each number it names, and the page asks for the entries it drew', async () => {

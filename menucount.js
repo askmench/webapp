@@ -26,6 +26,7 @@ const KINDS = {
   listings: 'total',        // the listings Genie is on for, of those their connections brought in (Shervin, 11 December)
   people: 'total',          // the people their connections brought in
   reservations: 'total',    // confirmed reservations that will check out in the future: guests staying now and still to arrive (Shervin, 10 December)
+  listingchannels: 'total', // Channels (born @ListingChannels): every channel live on a listing Genie is on for, added up: the more, the more the listings are seen (Shervin, 11 December)
   channels: 'total',        // @Ratings (born @Channels): the rolling average, their last 100 ratings received out of 10, to one decimal (Shervin, 11 December)
   loops: 'total',           // their loops
   allmodels: 'total',       // the AI versions Mench lists and ranks
@@ -51,6 +52,7 @@ const MEANS = {
   listings: () => Sx('SayListingsWithGenieOn3k17', "Listings with Genie on"),
   people: () => Sx('SayGuestsAndOwnersOfYourGenieListingsAndYourTea0l89', "Guests and owners of your Genie listings, and your team, vendors and contacts"),
   reservations: () => Sx('SayUpcomingConfirmedReservationsOfYourGenieList4syw', "Upcoming confirmed reservations of your Genie listings, guests staying now included"),
+  listingchannels: () => Sx('SayChannelsLiveAcrossYourGenieListingsAddedUp9ywi', "Channels live across your Genie listings, added up"),
   channels: () => Sx('SayAverageOfTheLast100RatingsOfYourGenieListing2788', "Average of the last 100 ratings of your Genie listings, out of 10"),
   loops: () => Sx('SayYourLoopsPostsThatRunOnASchedule5rvo', "Your loops: posts that run on a schedule"),
   allmodels: () => Sx('SayAIModelsListedAndRanked64ur', "AI models listed and ranked"),

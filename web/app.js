@@ -34,9 +34,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels' };
+  const APP_VIEWS = { api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
@@ -6019,6 +6019,89 @@
   document.addEventListener('change', e => { const f = e.target.closest && e.target.closest('#rtf'); if (!f) return; const d = new FormData(f); go(urlOf('channels') + rtQuery({ tab: 'ratings', channel: d.get('channel') || '', connection: d.get('connection') || '', property: d.get('property') || '' }), true); });
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-rtclear]')) { e.preventDefault(); go(urlOf('channels'), true); } });
 
+  /* Channels, the app born @ListingChannels (Shervin, 11 December, 1:06 pm): how far the listings Genie is on for are
+     seen. Its number is every live channel of every one of them, added up. Under it, each channel: how many listings
+     are live on it, how many are connected and not live, how many are not on it, and its rating. Then each listing with
+     the channels it is on: a green dot where it is live, amber where it is live and no reservation came for a while,
+     red where it is connected and takes none, with its rating there; a dashed one for a channel it is not on yet. The
+     line of filters narrows the list to a channel, to what needs attention, and puts it in order. */
+  const chx = { data: null, q: '', channel: '', state: '', sort: '', tries: 0 };
+  const chWhy = c => c.state === 'off' ? (c.why === 'inactive' ? Tx('SayInactiveInThePMS6syx', "Inactive in the PMS") : Tx('SayUnlistedInThePMS32mt', "Unlisted in the PMS")) : c.state === 'quiet' ? Tx('SayNoReservationInDays0xq4', "No reservation in {} days", chx.data.quietDays) : '';
+  function chFit(x) {
+    const s = chx, c = s.channel, has = c ? x.channels.find(k => k.name === c) : null, of = c ? (has ? [has] : []) : x.channels;
+    if (s.state === 'missing') { if (c ? !x.missing.includes(c) : !x.missing.length) return false; }
+    else {
+      if (c && !has) return false;
+      if (s.state === 'none' && x.channels.length) return false;
+      if ((s.state === 'off' || s.state === 'quiet' || s.state === 'live') && !of.some(k => k.state === s.state)) return false;
+    }
+    const q = s.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return !q.length || q.every(w => [x.t, x.where, ...x.channels.map(k => k.name), ...x.src].join(' ').toLowerCase().includes(w));
+  }
+  function chRow(x) {
+    const say = c => [c.state === 'off' ? Tx('SayNotLive', "Not live") : Tx('SayLive', "Live"), chWhy(c), c.unit ? Tx('SayThroughItsUnit8nzx', "through its unit {}", c.unit) : '', c.last ? Tx('SayLastReservation3lrr', "last reservation {}", pfDay(c.last, true)) : '', c.ahead ? Tx('SayConfirmedStaysAhead7nv4', "{} confirmed stays ahead", n(c.ahead)) : '',
+      c.ratings ? Tx('SayRatings19bj', "{} ratings", n(c.ratings)) : Tx('SayNoRatingYet3p7d', "no rating yet"), c.page && c.page.id ? Tx('SayItsIdThere809n', "its id there: {}", c.page.id) : ''].filter(Boolean).join(' · ');
+    const chip = c => { const inner = '<i class="chdot" aria-hidden="true"></i><span>' + esc(c.name) + '</span>' + (c.rating !== null ? '<b>' + esc(pfRate(c.name, c.rating)) + '</b>' : '') + (chWhy(c) ? '<small>' + esc(chWhy(c)) + '</small>' : '');
+      return c.page && c.page.url ? '<a class="chc ' + c.state + '" href="' + esc(c.page.url) + '" target="_blank" rel="noopener" title="' + esc(say(c)) + '">' + inner + '</a>' : '<span class="chc ' + c.state + '" title="' + esc(say(c)) + '">' + inner + '</span>'; };
+    const meta = [x.where, x.type === 'multi' ? Tx('SayMultiUnitUnits7ohd', "Multi-unit · {} units", n(x.units)) : '', x.rating !== null ? (x.ratings === 1 ? Tx('SayOver1Rating7xl0', "{} over 1 rating", rtTen(x.rating) + '/10') : Tx('SayOverRatings7amf', "{} over {} ratings", rtTen(x.rating) + '/10', n(x.ratings))) : ''].filter(Boolean);
+    return '<li class="pfl chl"><button type="button" class="chpic" data-pfone="' + esc(x.h) + '" aria-label="' + esc(Tx('SayOpen3uj6', "Open {}", x.t)) + '">' + pfPic(x.pic, 'pfpic') + '</button>'
+      + '<div class="pfm"><a class="pft" href="/@' + esc(x.h) + '" data-pfone="' + esc(x.h) + '">' + esc(x.t) + '</a><p class="pfmeta">' + meta.map(m => '<span>' + esc(m) + '</span>').join('') + '</p>'
+      + '<p class="chcs">' + x.channels.map(chip).join('') + x.missing.map(c => '<span class="chc none" title="' + esc(Tx('SayNotOnYet9c49', "Not on {} yet", c)) + '">' + icon('plus') + '<span>' + esc(c) + '</span></span>').join('')
+      + (x.channels.length || x.missing.length ? '' : '<span class="dim">' + Hx('SayNoChannelConnected', "No channel connected") + '</span>') + '</p></div>'
+      + '<span class="chn' + (x.live ? '' : ' zero') + '" title="' + esc(Tx('SayOfItsChannelsAreLive4ol6', "{} of its {} channels are live", x.live, x.channels.length)) + '"><b>' + n(x.live) + '</b><small>' + (x.live === 1 ? Hx('SayChannel8yeu', "channel") : Hx('SayChannels9gce', "channels")) + '</small></span></li>';
+  }
+  function chFilters() {
+    const s = chx, r = s.data, by = f => r.rows.filter(f).length;
+    return '<div class="fline" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">'
+      + pfPill('data-chsel="channel"', Hx('SayChannel', "Channel"), [['', Hx('SayAllChannels', "All channels")], ...r.channels.map(c => [c.name, esc(c.name), c.listings])], s.channel)
+      + pfPill('data-chsel="state"', Hx('SayShow', "Show"), [['', Hx('SayEveryListing', "Every listing"), r.rows.length], ['live', Hx('SayWithALiveChannel', "With a live channel"), by(x => x.channels.some(c => c.state === 'live'))], ['off', Hx('SayWithAChannelNotLive', "With a channel not live"), by(x => x.channels.some(c => c.state === 'off'))],
+        ['quiet', Hx('SayWithAQuietChannel', "With a quiet channel"), by(x => x.channels.some(c => c.state === 'quiet'))], ['missing', Hx('SayNotOnEveryChannel', "Not on every channel"), by(x => x.missing.length > 0)], ['none', Hx('SayWithNoChannel', "With no channel"), by(x => !x.channels.length)]], s.state)
+      + pfPill('data-chsel="sort"', Hx('SayOrder', "Order"), [['', Hx('SayByName', "By name")], ['few', Hx('SayFewestLiveChannelsFirst', "Fewest live channels first")], ['many', Hx('SayMostLiveChannelsFirst', "Most live channels first")], ['low', Hx('SayLowestRatingFirst', "Lowest rating first")]], s.sort)
+      + (s.channel || s.state ? '<button type="button" class="pfchip clear" data-chclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>';
+  }
+  function chDraw() {
+    const s = chx, r = s.data; if (!r || !$('chlist')) return;
+    const shown = r.rows.filter(chFit), cmp = (a, b) => a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' });
+    if (s.sort === 'few') shown.sort((a, b) => a.live - b.live || cmp(a, b)); else if (s.sort === 'many') shown.sort((a, b) => b.live - a.live || cmp(a, b));
+    else if (s.sort === 'low') shown.sort((a, b) => (a.rating === null) - (b.rating === null) || (a.rating ?? 0) - (b.rating ?? 0) || cmp(a, b));
+    const line = $('chfilters').querySelector('.fline'), left = line ? line.scrollLeft : 0, held = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.chsel : '';
+    $('chfilters').innerHTML = chFilters();
+    const now = $('chfilters').querySelector('.fline'); if (now) now.scrollLeft = left;
+    if (held) { const again = $('chfilters').querySelector('[data-chsel="' + held + '"]'); if (again) again.focus({ preventScroll: true }); }
+    $('chlist').innerHTML = '<div class="pfbulk"><span>' + Hx('SayListingsShown9mv1', "{} listings shown", '<b>' + n(shown.length) + '</b>') + ' · ' + Hx('SayLiveChannels1kdb', "{} live channels", n(shown.reduce((t, x) => t + x.live, 0))) + '</span></div>'
+      + (shown.length ? '<ul class="pfls">' + shown.map(chRow).join('') + '</ul>' : '<div class="empty"><b>' + Hx('SayNoListingFitsTheseFilters', "No listing fits these filters") + '</b></div>');
+  }
+  views.listingchannels = async () => {
+    document.title = W('ListingChannels') + ' | ' + SITE.name;
+    if (!ME) return signInFirst();
+    const r = await get('/api/listingchannels?day=' + pfToday());
+    if (r && r.loading) return pfLoading('ListingChannels', 'listingchannels', r);
+    if (!r || r.none) return pfNone('ListingChannels');
+    chx.data = r;
+    // the reservations say which channels bring them: while they are still being opened the page asks again, a few times
+    if (!r.booked && chx.tries < 6) { chx.tries++; setTimeout(() => { if (route()[0] === 'listingchannels') render(); }, 3000); } else if (r.booked) chx.tries = 0;
+    const off = r.connected - r.total, quiet = r.channels.reduce((t, c) => t + c.quiet, 0);
+    const headline = '<div class="rthead chhead"><span class="rtscore big">' + n(r.total) + '</span><p>' + (r.genie
+        ? Hx('SayLiveChannelsAcrossTheListingsGenieIsOnForALi8eaj', "live channels across the {} listings Genie is on for: {} a listing. The more are live, the more your listings are seen.", '<b>' + n(r.genie) + '</b>', r.average === null ? '0' : r.average.toFixed(1))
+          + (off ? ' ' + Hx('SayMoreAreConnectedAndNotLive5nib', "{} more are connected and not live.", '<b>' + n(off) + '</b>') : '') + (quiet ? ' ' + Hx('SayAreLiveWithNoReservationInDays2uxz', "{} are live with no reservation in {} days.", '<b>' + n(quiet) + '</b>', r.quietDays) : '')
+        : Hx('SayGenieIsOnForNoListingYetTurnItOnInChannelsAr77ul', "Genie is on for no listing yet. Turn it on in {}: channels are counted for the listings Genie is on for.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>')) + '</p></div>';
+    const cell = (v, cls) => '<td class="num' + (v && cls ? ' ' + cls : '') + '">' + (v ? n(v) : '<span class="dim">0</span>') + '</td>';
+    const table = r.channels.length ? '<div class="pftable rttab chtab"><table><thead><tr><th scope="col">' + Hx('SayChannel', "Channel") + '</th><th scope="col" class="num">' + Hx('SayLive', "Live") + '</th><th scope="col" class="num">' + Hx('SayNotLive', "Not live") + '</th><th scope="col" class="num" title="' + Hx('SayOfTheLiveOnesNoReservationInDaysAndNoneAhead117z', "Of the live ones: no reservation in {} days and none ahead", r.quietDays) + '">' + Hx('SayQuiet', "Quiet")
+        + '</th><th scope="col" class="num">' + Hx('SayNotOnIt', "Not on it") + '</th><th scope="col" class="num">' + Hx('SayStaysAhead', "Stays ahead")  + '</th><th scope="col" class="num">' + Hx('SayRating', "Rating") + '</th></tr></thead><tbody>'
+      + r.channels.map(c => '<tr><th scope="row"><button type="button" class="chname" data-chpick="' + esc(c.name) + '">' + esc(c.name) + '</button><small>' + Hx('SayOfListings11mx', "{} of {} listings", n(c.listings), n(r.genie)) + '</small></th>' + cell(c.live + c.quiet, 'chgood') + cell(c.off, 'chbad') + cell(c.quiet, 'chwarn') + cell(c.missing)
+        + cell(c.ahead) + '<td class="num">' + (c.rating !== null ? '<b>' + esc(pfRate(c.name, c.rating)) + '</b> <small class="dim">' + n(c.ratings) + '</small>' : '<span class="dim">–</span>') + '</td></tr>').join('') + '</tbody></table></div>' : '';
+    ready = () => { chDraw(); const i = $('chq'); if (i) i.value = chx.q; };
+    return appHead('ListingChannels') + '<div class="pf rt">' + headline + table + (r.genie ? '<div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input type="search" id="chq" class="field" placeholder="' + Hx('SaySearchByListingCityOrChannel3yv3', "Search by listing, city or channel") + '" aria-label="' + Hx('SaySearchTheListings', "Search the listings") + '" autocomplete="off"></div>'
+      + '<div id="chfilters"></div></div><div id="chlist"></div>' : '') + '</div>';
+  };
+  document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.chsel; if (!k || !chx.data) return; chx[k] = e.target.value; chDraw(); });
+  document.addEventListener('input', e => { if (e.target.id === 'chq') { chx.q = e.target.value; clearTimeout(chx.timer); chx.timer = setTimeout(chDraw, 120); } });
+  document.addEventListener('click', e => {
+    const pick = e.target.closest('[data-chpick]');
+    if (pick && chx.data) { chx.channel = chx.channel === pick.dataset.chpick ? '' : pick.dataset.chpick; chDraw(); const l = $('chlist'); if (l) l.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }      // a channel of the table narrows the list to it
+    if (e.target.closest('[data-chclear]') && chx.data) { chx.channel = ''; chx.state = ''; chDraw(); }
+  });
+
   /* All Models, the index (Shervin, 9 December, 11:09 pm): every model on Mench in one table, ranked by total score,
      open to everyone. What is known of each is read from the ledger (models.js); Artificial Analysis and Arena are named
      as the sources. An administrator connects the Artificial Analysis key here, and can have the sources read again. */
@@ -7239,7 +7322,7 @@
      place. Nothing is touched while someone is typing, pressing or selecting, and a list the reader lengthened with
      "Show more" is not pulled from under them: they are offered the latest instead. The site's own name and pictures and
      the signed-in member's name are read again the same way. */
-  const QUIET = new Set(['login', 'explore', 'stats', 'about', 'ledger', 'feed', 'api', 'agents', 'listings', 'people', 'reservations', 'channels']);      // the last four are read again by their own filters and switches: a sync writes often, and a whole list should not be read again each time    // pages someone types on, and the three that already keep themselves current
+  const QUIET = new Set(['login', 'explore', 'stats', 'about', 'ledger', 'feed', 'api', 'agents', 'listings', 'people', 'reservations', 'channels', 'listingchannels']);      // the last four are read again by their own filters and switches: a sync writes often, and a whole list should not be read again each time    // pages someone types on, and the three that already keep themselves current
   let pulseSeen = '', stale = false, syncing = false, pressed = false, siteSeen = JSON.stringify(window.MENCH_SITE || null);
   document.addEventListener('pointerdown', () => { pressed = true; }, true);
   for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { pressed = false; }, true);

@@ -41,7 +41,7 @@ function laneOf({ perMinute, atOnce, sleep, now }) {
 }
 
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN_URL, perMinute = 60, atOnce = 2,
-  sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) => {
+  sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now, note = () => {} } = {}) => {
   const lanes = new Map();                                   // one lane for each account, for as long as the server runs
   const laneFor = key => { if (!lanes.has(key)) lanes.set(key, laneOf({ perMinute, atOnce, sleep, now })); return lanes.get(key); };
 
@@ -220,10 +220,21 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     MarketingConsent: first(g.marketingConsent, pick(g, 'policy', 'marketing', 'isAccepted')), LastCommunication: first(g.lastCommunicationDate, g.lastCommunication), ChannelProfile: first(pick(g, 'otaLinks', 0, 'url'), pick(g, 'airbnb2', 'url')), CreatedAt: g.createdAt });
   // A listing's page on each booking site, from its connections to them. Airbnb's and Vrbo's are made from the listing's id
   // there when Guesty keeps no address; Booking.com's cannot be, so its id stands in.
+  // What Guesty says of a listing's connection to a booking site, by the names of its fields alone, never a value: told
+  // once for each shape met, so the state a channel is in there can be read once it is known which field says it
+  // (the Channels app; Shervin, 11 December, 1:06 pm). A name that is not plain letters and digits is left out.
+  const shapes = new Set(), fieldNames = o => Object.keys(o).filter(k => /^[A-Za-z0-9_]{1,40}$/.test(k)).sort().slice(0, 40);
+  function shapeSeen(ig) {
+    if (shapes.size >= 12) return;
+    const inner = typeof ig.platform === 'string' && ig[ig.platform] && typeof ig[ig.platform] === 'object' ? fieldNames(ig[ig.platform]) : [];
+    const shape = (channel(ig.platform) || 'a channel') + ': ' + fieldNames(ig).join(', ') + (inner.length ? '; inside its own part: ' + inner.join(', ') : '');
+    if (!shapes.has(shape)) { shapes.add(shape); note('[guesty] a listing\'s connection to a booking site carries these fields (names only): ' + shape); }
+  }
   function channelLinks(l) {
     const out = {};
     for (const ig of list(l.integrations)) {
       if (!ig || typeof ig !== 'object') continue;
+      shapeSeen(ig);
       const name = channel(ig.platform), key = name === 'Airbnb' ? 'airbnb' : name === 'Booking.com' ? 'booking' : name === 'VRBO' ? 'vrbo' : null;
       if (!key || out[key]) continue;
       const direct = first(ig.listingUrl, ig.externalUrl, ig.url, pick(ig, 'airbnb2', 'listingUrl'), pick(ig, 'airbnb2', 'url'), pick(ig, 'homeaway2', 'listingUrl'), pick(ig, 'homeaway2', 'url'), pick(ig, 'bookingCom', 'listingUrl'), pick(ig, 'bookingCom', 'url'));

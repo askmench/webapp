@@ -564,6 +564,71 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
         ratings: t.n, rating: AVG(t.sum, t.n), last: iso(t.last), channels: [...t.per].map(([name, c]) => ({ name, ratings: c.n, rating: AVG(c.sum, c.n) })).sort((a, b) => b.ratings - a.ratings || a.name.localeCompare(b.name)) }; })
       .sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || b.ratings - a.ratings || a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' })) };
   }
+  /* Channels (the app born @ListingChannels; Shervin, 11 December, 1:06 pm): the booking sites each listing Genie is on for
+     is connected to, and whether each is live there and taking reservations. The more channels are live, the more the
+     listings are seen, so the app's number is their total.
+
+     A property is a listing Genie is on for that is not a unit of one it is on for too; a channel a unit is connected to
+     counts for its property, and a channel counts once for a property however many connections lead to it. What is known
+     of a channel on a property, from what the connections brought in:
+       live    connected, and its listing is active in the PMS and listed on its channels (one the PMS did not say counts as on)
+       off     connected, but its listing is not active in the PMS, or not listed: it takes no reservations there
+       quiet   live, but no reservation came from it in the last QUIET_DAYS days and none is ahead: one to look at
+     with its page there, its rating (the average of that property's ratings from that channel, out of 10), when it last
+     brought a reservation and how many confirmed stays are still ahead. `missing`: the channels other properties are
+     on and this one is not. */
+  const QUIET_DAYS = 90;
+  const pageOn = (o, c) => { const v = c === 'Airbnb' ? o.f.AirbnbLink : c === 'Booking.com' ? o.f.BookingLink : c === 'VRBO' ? o.f.VrboLink : ''; return /^https:\/\//.test(v || '') ? { url: v } : v ? { id: String(v).replace(/^ID:\s*/, '') } : null; };
+  // the properties Genie is on for, each with its units, and every listing of them by the property it counts for
+  function propertiesOf(st, on) {
+    const props = [...st.objs.values()].filter(o => { if (o.kind !== 'Listings' || !on.has(o.id)) return false; const p = parentOf(st, o); return !(p && on.has(p.id)); });
+    const mine = new Map(props.map(o => [o.id, o])), units = new Map(props.map(o => [o.id, []]));
+    for (const o of st.objs.values()) { if (o.kind !== 'Listings' || mine.has(o.id)) continue; const p = parentOf(st, o); if (p && units.has(p.id) && props.some(x => x.id === p.id)) { units.get(p.id).push(o); mine.set(o.id, p); } }
+    return { props, units, mine };
+  }
+  // the channels a property is connected to: name → the listing that holds the connection (the property itself before a unit)
+  const channelsOf = (o, units) => { const out = new Map(); for (const x of [o, ...units]) for (const c of x.o.Channels || []) if (c && !out.has(c)) out.set(c, x); return out; };
+  const offWhy = x => yes(x.f.Active) === false ? 'inactive' : yes(x.f.Listed) === false ? 'unlisted' : '';
+  async function exposure(me, opts = {}) {
+    const { r, st } = await begin(me);
+    if (!st) return { ok: true, none: true };
+    if (!(await ensure(st, ['listings']))) return waiting(st);
+    const booked = await ensure(st, ['bookings'], 2500);      // the reservations say which channels bring them; without them yet, the page says so and asks again
+    const on = await genieOf(st), { props, units, mine } = propertiesOf(st, on), today = day(opts.day) || vancouverDay();
+    const since = new Date(Date.parse(today + 'T00:00:00Z') - QUIET_DAYS * 86400000).toISOString().slice(0, 10);
+    const key = (id, c) => id + '|' + low(c), came = new Map(); let anyBooking = false;
+    if (booked) for (const o of st.objs.values()) {
+      if (o.kind !== 'Reservations') continue;
+      const p = o.rel.map(id => mine.get(id)).find(Boolean), c = (o.o.Channels || [])[0], status = low((o.o.ReservationStatus || [])[0] || '');
+      if (!p || !c || !isBooked(status)) continue;
+      anyBooking = true;
+      const t = came.get(key(p.id, c)) || { last: '', ahead: 0, n: 0 }, at = day(o.f.BookedAt) || day(o.f.CheckInDate), out = day(o.f.CheckOutDate);
+      t.n++; if (at && at > t.last && at <= today) t.last = at; if (CONFIRMED.has(status) && out && out > today) t.ahead++;
+      came.set(key(p.id, c), t);
+    }
+    const rated = new Map(), all = new Map();                // property and channel → { n, sum }; property → { n, sum } over every channel
+    for (const x of await ratingRows(st)) { const p = x.listing && mine.get(x.listing); if (!p) continue;
+      const a = all.get(p.id) || { n: 0, sum: 0 }; a.n++; a.sum += x.value; all.set(p.id, a);
+      if (x.site) { const t = rated.get(key(p.id, x.site)) || { n: 0, sum: 0 }; t.n++; t.sum += x.value; rated.set(key(p.id, x.site), t); } }
+    const sums = new Map(), sumOf = c => { let t = sums.get(c); if (!t) sums.set(c, t = { name: c, listings: 0, live: 0, quiet: 0, off: 0, ratings: 0, sum: 0, ahead: 0, last: '' }); return t; };
+    const rows = props.map(o => {
+      const us = units.get(o.id) || [], chans = [...channelsOf(o, us)].map(([name, holder]) => {
+        const why = offWhy(holder), b = came.get(key(o.id, name)) || { last: '', ahead: 0, n: 0 }, rt = rated.get(key(o.id, name)) || { n: 0, sum: 0 };
+        const fresh = day(holder.f.CreatedAt) > since;      // a listing made in these days has had no time to be booked
+        const state = why ? 'off' : booked && anyBooking && !fresh && !b.ahead && (!b.last || b.last < since) ? 'quiet' : 'live', t = sumOf(name);
+        t.listings++; t[state]++; t.ratings += rt.n; t.sum += rt.sum; t.ahead += b.ahead; if (b.last > t.last) t.last = b.last;
+        return { name, state, why: why || undefined, page: pageOn(holder, name), ratings: rt.n, rating: AVG(rt.sum, rt.n), last: b.last, ahead: b.ahead, bookings: b.n, unit: holder.id !== o.id ? titleOf(holder) : undefined };
+      }).sort((a, b) => a.name.localeCompare(b.name));
+      const a = all.get(o.id) || { n: 0, sum: 0 };
+      return { h: o.handle, t: titleOf(o) || '@' + o.handle, pic: /^https:\/\//.test(o.f.Picture || '') ? o.f.Picture : '', where: [o.f.City, o.f.State || o.f.Country].filter(Boolean).join(', '), type: kindOfListing(o), units: us.length,
+        active: yes(o.f.Active), listed: yes(o.f.Listed), src: sources(r, o), channels: chans, live: chans.filter(c => c.state !== 'off').length, ratings: a.n, rating: AVG(a.sum, a.n) };
+    }).sort((a, b) => a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' }));
+    const names = [...sums.keys()].sort((a, b) => sums.get(b).listings - sums.get(a).listings || a.localeCompare(b));
+    for (const x of rows) { const has = new Set(x.channels.map(c => c.name)); x.missing = names.filter(c => !has.has(c)); }
+    const total = rows.reduce((t, x) => t + x.live, 0);
+    return { ok: true, genie: props.length, total, connected: rows.reduce((t, x) => t + x.channels.length, 0), average: props.length ? Math.round(total / props.length * 10) / 10 : null, quietDays: QUIET_DAYS, booked: booked || undefined,
+      channels: names.map(c => { const t = sums.get(c); return { name: c, listings: t.listings, live: t.live, quiet: t.quiet, off: t.off, missing: props.length - t.listings, ratings: t.ratings, rating: AVG(t.sum, t.ratings), ahead: t.ahead, last: t.last }; }), rows };
+  }
   // The main count of an app, for the number beside it in the left menu (menucount.js): null while it is still being read
   async function counts(me, what, opts = {}) {
     const { st } = await begin(me);
@@ -588,10 +653,14 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     if (what === 'listings') { if (!(await ensure(st, ['listings'], 3000))) return null; const on = await genieOf(st); let n = 0;
       for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (on.has(o.id) || (p && on.has(p.id))) n++; }
       return n; }
+    // Channels: every channel live on a listing Genie is on for, added up (Shervin, 11 December, 1:06 pm): a property on three booking sites counts three
+    if (what === 'exposure') { if (!(await ensure(st, ['listings'], 3000))) return null; const { props, units } = propertiesOf(st, await genieOf(st)); let n = 0;
+      for (const o of props) for (const [, holder] of channelsOf(o, units.get(o.id) || [])) if (!offWhy(holder)) n++;
+      return n; }
     return null;
   }
 
   // for the health page and the log: how much is kept, never what
   const stats = () => ({ stores: stores.size, objects: [...stores.values()].reduce((s, x) => s + x.objs.size, 0) });
-  return { listings, listing, setGenie, people, person, reservations, reservation, ratings, counts, stats, SECTIONS };
+  return { listings, listing, setGenie, people, person, reservations, reservation, ratings, exposure, counts, stats, SECTIONS };
 };

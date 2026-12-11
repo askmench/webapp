@@ -809,6 +809,17 @@ A page has an address only if the ledger holds something by that name. There are
 
 The code knows each app by its id and reads the handle when it builds a link, so renaming `@history` on the ledger moves the page with it, and the menu on the left is those users under their own names and covers. Nothing in the menu, and no page, is named by this code.
 
+### Channels
+
+**Channels** (`portfolio.js`, `exposure`; 11 December) shows how far the listings Genie is on for are seen. Its number, on the page and beside it in the left menu, is every live channel of every one of those listings, added up: a property live on Airbnb, Booking.com and Vrbo counts three.
+
+- A **property** is a listing Genie is on for that is not a unit of one it is on for too. A channel a unit is connected to counts for its property, once.
+- A channel on a property is **live** when the listing is connected to it and is active in its PMS and listed on its channels; **not live** when it is connected but inactive or unlisted; **quiet** when it is live and no reservation came from it in 90 days and none is ahead. Quiet is read from the reservations, not said by the PMS: it marks a channel to look at.
+- Each channel shows its page there, its rating (the average of that property's guest ratings from that channel) and, in its tooltip, when it last brought a reservation and how many confirmed stays are ahead. Channels other properties are on and this one is not are shown dashed.
+- Above the list, each channel over every property: live, not live, quiet, not on it, stays ahead, rating.
+
+The app's user is born `@ListingChannels`, because `@Channels` is the birth of the kind the booking sites are listed under (its page is Ratings). `registry.rehandle` gives it the handle `@Channels`, so its address is `/channels`, where no user and no post holds that name.
+
 ### The left menu
 
 **The left menu is the users the ledger places under `@LeftMenu`, in the order of the numbers on those links** (`leftmenu.js`; 9 December). The page holds no list of its own. Open `@LeftMenu` and every entry and button of the menu is there; open any of them (All Agents, say) and `@LeftMenu` is among the users it is placed under. So the menu is changed on the ledger: place an app under `@LeftMenu` and it is offered, take it away and it is gone from every menu (its page still opens by its address), change the number on its link and it moves, rename it or change its cover and the menu follows.
