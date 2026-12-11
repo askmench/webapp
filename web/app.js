@@ -4650,8 +4650,8 @@
       const c = a.key.conn;
       if (c) {
         const bad = a.last && !a.last.ok;
-        out.push({ at: c.used || c.since || 0, html: row('ai-' + c.handle.toLowerCase(), coverIcon(c.cover, 'robot') || avatar(a, 's'), c.name, '/@' + c.handle, esc(a.name),
-          bad ? '<span class="agbad" title="' + esc(a.last.error) + '">' + icon('circle-xmark') + '</span>' : ok(Tx('SayConnectedWithYourKey', "Connected with your key")),
+        out.push({ at: c.used || c.since || 0, bad: !!bad, html: row('ai-' + c.handle.toLowerCase(), coverIcon(c.cover, 'robot') || avatar(a, 's'), c.name, '/@' + c.handle, esc(a.name),
+          bad ? '<span class="agbad" title="' + esc(a.last.error) + '">' + icon('circle-xmark') + ' <span>' + esc(a.last.error) + '</span></span>' : ok(Tx('SayConnectedWithYourKey', "Connected with your key")),
           c.used ? cnxWhen('used', c.used) : '<span class="dim">' + Hx('SayNotUsedYet94fi', "not used yet") + '</span>',
           '<p class="pmsm"><a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '">@' + esc(c.handle) + '</a> · <a href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + esc(a.name) + '</a> ' + Hx('SayConnected7q58', "· connected {}", pmsAgo(c.since)) + '</p>'
           + (a.key.version ? '<p class="pmsev">' + icon('robot') + '<span>' + Hx('SayItAnswersWithTheNewestVersionYourKeyCanUseWh6dnr', "It answers with {}, the newest version your key can use, when a post references @{}.", '<a href="/@' + esc(a.key.version.handle) + '" data-glance="@' + esc(a.key.version.handle) + '">' + esc(a.key.version.name) + '</a>', esc(a.handle)) + '</span></p>' : '')
@@ -5057,29 +5057,30 @@
       // an agent sends a member here to be let in (?connect=): the page asks that and nothing else (Shervin, 10 December:
       // agents are connected in Connectors, under AI Models, no longer in All AI Agents)
       const at = new URLSearchParams(location.search), asking = at.get('connect') || '';      // (not `word`: that reads the ledger's words here)
+      const fresh = !$('cnq'), typing = !fresh && document.activeElement === $('cnq'); if (fresh) { cnQ = ''; cnG = ''; cnP = 0; }      // arriving starts on every connector; a page drawn again keeps what was chosen
       if (asking) return appHead('PMSImporter') + agentAsk(asking, await get('/api/connect?r=' + encodeURIComponent(asking)).catch(() => null));
       const [r, ag] = await Promise.all([get('/api/pms'), get('/api/agents').catch(() => null)]);
       // AI Models, the first group, for every member: what the ledger names it, and every AI app as its models
       const aiG = ((r && r.groups) || []).find(g => g.born === 'aimodels') || { handle: 'AIModels', name: Tx('SayAIModels9f7d', "AI Models"), cover: '', about: '', apps: [] };
       agSeen = ag && ag.agents ? ag : null;
-      // One list of every connection, whatever its app (Shervin, 10 December, 2:40 pm): the member's own of the apps Mench
-      // reads, their AI connections and the agents that bring Mench in, the latest active first, with how many in all
+      // Live Connections (Shervin, 11 December): one list of every connection, whatever its app, the latest active first.
+      // Each is live, so no column says so. One with something wrong (a sign-in to finish, a key refused, a reading that
+      // failed) stands in a list of its own above, Connection Errors, which is not there when nothing is wrong.
       const why = agentRefused(at.get('refused') || ''), refused = why ? '<p class="agno" role="status">' + icon('circle-xmark') + '<span>' + why + '</span></p>' : '';
-      const list = (mine = []) => { const rows = [...mine.map(c => ({ at: pmsAt$(c), html: pmsCard(c, r) })), ...(agSeen ? agentRows(agSeen) : [])].sort((x, y) => (new Date(y.at || 0) - new Date(x.at || 0)));
-        return '<h2 class="sec" id="connections"><span>' + pic('PMSConnections', 'link') + esc(W('PMSConnections')) + '</span><b>' + n(rows.length) + '</b></h2>'
-          + (rows.length ? '<div class="pmscs cnx">' + pmsHead() + rows.map(x => x.html).join('') + '</div>' : empty(Tx('SayNoConnectionsYet', "No connections yet"), Tx('SayOpenAGroupAboveChooseAnAppAndConnectIt3o9x', "Open a group above, choose an app and connect it.")))
+      const list = (mine = []) => { const rows = [...mine.map(c => ({ at: pmsAt$(c), html: pmsCard(c, r), bad: pmsBad(c) })), ...(agSeen ? agentRows(agSeen) : [])].sort((x, y) => (new Date(y.at || 0) - new Date(x.at || 0)));
+        const wrong = rows.filter(x => x.bad), live = rows.filter(x => !x.bad);
+        return (wrong.length ? '<h2 class="sec cnxbadh" id="connectionerrors"><span>' + icon('circle-xmark') + Hx('SayConnectionErrors8wyc', "Connection Errors") + '</span><b>' + n(wrong.length) + '</b></h2><div class="pmscs cnx cnxbad">' + wrong.map(x => x.html).join('') + '</div>' : '')
+          + '<h2 class="sec" id="connections"><span>' + pic('PMSConnections', 'link') + Hx('SayLiveConnections6h2o', "Live Connections") + '</span><b>' + n(live.length) + '</b></h2>'
+          + (live.length ? '<div class="pmscs cnx">' + pmsHead() + live.map(x => x.html).join('') + '</div>' : rows.length ? '' : empty(Tx('SayNoConnectionsYet', "No connections yet"), Tx('SayChooseAConnectorAboveToAddYourFirstConnectio29sx', "Choose a connector above to add your first connection.")))
           + (agSeen ? agentAddress(agSeen) : ''); };
-      const many = g => g.born === 'aimodels' ? (agSeen ? agSeen.agents.length : 0) : g.apps.length;      // AI Models: every AI app
-      const dropdown = g => '<button type="button" class="pmsdd" data-pmsgroup="' + esc(g.handle) + '"' + (g.born === 'aimodels' ? ' data-pmsai' : '') + ' aria-haspopup="listbox" aria-expanded="false"' + (g.about ? ' title="' + esc(g.about) + '"' : '') + '><span class="pmsddi">' + coverIcon(g.cover, g.born === 'aimodels' ? 'robot' : 'cube') + '</span>'
-        + '<span class="pmsddn"><b>' + esc(g.name) + '</b><small>' + Hx('SayToChooseFrom3rvx', "{} to choose from", n(many(g))) + '</small></span>' + icon('chevron-down') + '</button>';
       // a member who may not connect the other apps yet: AI Models, which every member connects, and their connections
-      const aiOnly = () => (agSeen ? '<h2 class="sec"><span>' + pic('PMSConnect', 'link') + esc(W('PMSConnect')) + '</span><b>' + n(agSeen.agents.length) + '</b></h2><div class="pmsdds">' + dropdown({ ...aiG, born: 'aimodels' }) + '</div>' : '') + refused + list();
+      const aiOnly = () => { cnSet(null, agSeen, aiG); ready = cnReady(fresh); return (agSeen ? cnBar() + '<div id="cnshelf">' + cnShelf() + '</div>' : '') + refused + list(); };
       const about = '<p class="note dim">' + esc((word('PMSImporter') || {}).about || '') + '</p>';
       // which site this is: a connection belongs to the site it is made on, and what it imports is placed under that site's user
       const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>' + Hx('SayYouAreOnAConnectionMadeHereBelongsToThisSite651a', "You are on {}. A connection made here belongs to this site for good, and imports for a company you choose when you make it. The connection is placed under three users: this site ({}), that company, and you ({}). Everything it brings in is placed under the connection alone. The members of the company read it too. Your connections are listed and managed from every site you sign in on; each stays with the site it was made on.", '<b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : ''), pmsAt(r.site), pmsAt(ME)) + '</span></p>' : '';
       // what the companies this member belongs to brought in through other members' connections: read here, nothing else
       const sharedCard = c => pmsCard(c, r, true);
-      const shared = r && r.shared && r.shared.length ? '<h2 class="sec"><span>' + pic('PMSCompanyOf', 'user') + Hx('SayFromYourCompanies', "From your companies") + '</span><b>' + n(r.shared.length) + '</b></h2><div class="pmscs">' + pmsHead() + r.shared.map(sharedCard).join('') + '</div>' : '';
+      const shared = r && r.shared && r.shared.length ? '<h2 class="sec"><span>' + pic('PMSCompanyOf', 'user') + Hx('SayFromYourCompanies', "From your companies") + '</span><b>' + n(r.shared.length) + '</b></h2><div class="pmscs cnx">' + pmsHead() + r.shared.map(sharedCard).join('') + '</div>' : '';
       if (r && r.ready) pmsSeen = r;
       if (!r || !r.ready) return appHead('PMSImporter') + about + aiOnly() + empty(Tx('SayNotReadyYet', "Not ready yet"), Tx('SayTheLedgerDoesNotHoldThisAppsListsYetTheyAreW34zs', "The ledger does not hold this app's lists yet. They are written when the server next starts."));
       if (!r.allowed) return appHead('PMSImporter') + about + aiOnly() + (shared || empty(Tx('SayForAdministratorsForNow5hhi', "For administrators, for now"), Tx('SayPMSImporterOpensToEveryMemberOnceItsFirstImp49cw', "PMS Importer opens to every member once its first imports are checked.")))
@@ -5089,19 +5090,20 @@
       // back from signing in at an app's maker: what came of it is said once, and that connection's details stand open
       if (new URLSearchParams(location.search).has('signed')) history.replaceState(null, '', location.pathname);
       if (r.came && r.came.at !== pmsCame) { pmsCame = r.came.at; if (r.came.connection) pmsWide.add(String(r.came.connection).toLowerCase()); const say = r.came.say; if (say) setTimeout(() => toast(say), 50); }
-      ready = () => { for (const c of r.connections) if (c.run && c.run.how !== 'sync') pmsReport(c.handle); const oq = new URLSearchParams(location.search), d = $('dlg'); if (oq.has('occupancy') && !pmsOccAuto && r.connections.some(c => c.perf) && !(d && d.open)) { pmsOccAuto = true; pmsOccOpen({ tag: oq.get('occupancy') || '', syncing: oq.get('syncing') !== '0' }); } };
-      // One dropdown for each group of apps (Shervin, 9 December): the group as the ledger names it, and behind it its apps in
-      // the ledger's order. Choosing one opens its connection; the dropdown is there again for the next, the same app or another
-      const groups = r.groups && r.groups.length ? r.groups : [{ handle: 'PMSApps', name: W('PMSApps'), cover: (word('PMSApps') || {}).cover || '', about: '', apps: r.pmss.map(p => p.handle) }];
+      cnSet(r, agSeen, aiG);
+      const shelfReady = cnReady(fresh || typing);
+      ready = () => { shelfReady(); for (const c of r.connections) if (c.run && c.run.how !== 'sync') pmsReport(c.handle); const oq = new URLSearchParams(location.search), d = $('dlg'); if (oq.has('occupancy') && !pmsOccAuto && r.connections.some(c => c.perf) && !(d && d.open)) { pmsOccAuto = true; pmsOccOpen({ tag: oq.get('occupancy') || '', syncing: oq.get('syncing') !== '0' }); } };
+      // Every connector on one shelf, as the apps are (Shervin, 11 December): mixed together whatever their group, a filter
+      // that opens on All Connectors, a box to find one by its name, and a page at a time. Pressing one opens its window.
       const reads = r.pmss.filter(p => p.reads).map(p => p.name), waits = r.pmss.filter(p => p.connectable && !p.reads).length, later = r.pmss.filter(p => !p.connectable).length;
-      const conn = c => pmsCard(c, r);
       return appHead('PMSImporter') + about
-        + here + '<h2 class="sec"><span>' + pic('PMSConnect', 'link') + esc(W('PMSConnect')) + '</span><b>' + n(r.pmss.length + (agSeen ? agSeen.agents.length : 0)) + '</b></h2><div class="pmsdds">' + groups.filter(g => g.born !== 'aimodels' || agSeen).map(dropdown).join('') + '</div>'
-        + '<p class="hint pad">' + Hx('SayOpenAGroupChooseAnAppAndConnectItFromThenOnI9xxk', "Open a group, choose an app, and connect it: from then on it stays in sync by itself. Come back to the same group, or to another, for the next one: as many connections as you like.")
+        + cnBar() + '<div id="cnshelf">' + cnShelf() + '</div>'
+        + '<p class="hint pad">' + Hx('SayChooseAConnectorToAddAConnectionFromThenOnIt78sq', "Choose a connector to add a connection: from then on it stays in sync by itself. Add as many connections as you like, of the same connector or of another.")
           + (reads.length ? ' ' + Hx('SayReadFromToday8ndv', "Read from today: {}.", esc(reads.join(', '))) : '') + (waits ? ' ' + Hx('SayMoreKeepWhatYouEnterUntilTheirImportersAreBu9g9p', "{} more keep what you enter until their importers are built.", n(waits)) : '')
           + (later === 1 ? ' ' + Hx('SayOneIsListedAndCannotBeConnectedYet0qui', "One is listed and cannot be connected yet.") : later ? ' ' + Hx('SayAreListedAndCannotBeConnectedYet6dfa', "{} are listed and cannot be connected yet.", n(later)) : '') + '</p>'
         + refused + list(r.connections)
         + shared
+        + here
         + '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsKeptOnTheLedgerAsPrivateValues9mry', "What you enter is kept on the ledger as private values, after it is tried with the app where Mench can ask it. A key, a secret, a token or a password is never shown again, here or anywhere. A connection reads and changes only what you gave it, and removing it keeps what it brought in.") + '</p>';
     },
     // restored (8 December): these views were lost by mistake in 8557d94
@@ -6045,7 +6047,10 @@
   };
   // the head of the list of connections (Shervin, 10 December, 2:40 pm): whether each is live, and when it was last synced
   // or used. What one holds (its properties, its people) is said under it: not every connection holds such things
-  const pmsHead = () => '<div class="pmsth" aria-hidden="true"><span></span><span>' + Hx('SayLive', "Live") + '</span><span>' + Hx('SayLastSyncedOrUsed', "Last synced or used") + '</span><span></span></div>';
+  // (11 December: in Connectors every connection listed is live, so the column that said so is gone there; a PMS's own page keeps it)
+  const pmsHead = (live = false) => '<div class="pmsth" aria-hidden="true"><span></span><span>' + (live ? Hx('SayLive', "Live") : '') + '</span><span>' + Hx('SayLastSyncedOrUsed', "Last synced or used") + '</span><span></span></div>';
+  // whether something is wrong with a connection: what its line says is said as an error
+  const pmsBad = (c, run) => /class="(?:u )?bad"/.test(pmsState(c, run));
   // when a connection of an app Mench reads was last in step with it: its last look, or its last report; else when it was made
   const pmsWhen = c => c.checked ? cnxWhen('synced', c.checked) : c.last && c.last.at ? cnxWhen('synced', c.last.at) : cnxWhen('connected', c.since);
   const pmsAt$ = c => c.checked || (c.last && c.last.at) || c.since || 0;
@@ -6107,8 +6112,12 @@
   // The line of a connection says how its run stands, as its report does under it.
   const pmsSay = (handle, run) => {
     const key = String(handle).toLowerCase(), c = ((pmsSeen && pmsSeen.connections) || []).find(x => x.handle.toLowerCase() === key);
-    for (const a of document.querySelectorAll('.pmsc[data-pmsconn]')) { const at = a.dataset.pmskey === key ? a.querySelector('[data-pmsstate]') : null; if (at && c) at.innerHTML = pmsMark(c, run); }
+    let moved = false;
+    for (const a of document.querySelectorAll('.pmsc[data-pmsconn]')) { const at = a.dataset.pmskey === key ? a.querySelector('[data-pmsstate]') : null; if (at && c) { at.innerHTML = pmsMark(c, run); if (a.closest('.cnx') && pmsBad(c, run) !== !!a.closest('.cnxbad')) moved = true; } }
+    // one that went wrong, or came right, belongs in the other list: the page is drawn again, once
+    if (moved && !pmsMoving) { pmsMoving = true; setTimeout(() => { pmsMoving = false; if (route()[0] === 'pms') render(); }, 400); }
   };
+  let pmsMoving = false;
   const pmsHere = () => route()[0] === 'pms' || !!document.querySelector('.pmsc');
   document.addEventListener('change', async e => {
     const sel = e.target.closest && e.target.closest('select[data-pmsperm]'); if (!sel) return;
@@ -6135,7 +6144,7 @@
     for (const c of mine) if (!c.run) pmsKept.delete(c.handle.toLowerCase());
     ready = () => { for (const c of mine) if (c.run && c.run.how !== 'sync') pmsReport(c.handle); };
     return '<section class="pmsat"><h2 class="sec"><span>' + pic('PMSConnections', 'link') + esc(W('PMSConnections')) + '</span><b>' + n(mine.length) + '</b></h2>'
-      + (mine.length ? '<div class="pmscs">' + pmsHead() + mine.map(c => pmsCard(c, r)).join('') + '</div>' : '')
+      + (mine.length ? '<div class="pmscs">' + pmsHead(true) + mine.map(c => pmsCard(c, r)).join('') + '</div>' : '')
       + (r.allowed && p.connectable ? '<p class="pad"><button type="button" class="btn small" data-pmsopen="' + esc(p.handle) + '">' + pic('PMSConnect', 'plus') + esc(W('PMSConnect')) + '</button></p>' : '') + '</section>';
   }
   const pmsKept = new Map(), pmsOpened = new Map();           // by connection: its latest report, and the kinds standing open in it (kept while the page is open, so a page drawn again shows it as it was)
@@ -6615,62 +6624,54 @@
     if (from > to) return toast(Tx('SayTheFirstDateComesBeforeTheSecond', "The first date comes before the second"));
     go(urlOf('usage') + '?from=' + from + '&to=' + to, true);
   });
-  // The dropdown of a group (Shervin, 9 December): its apps as the ledger lists them, each with its picture and what
-  // pressing it does. A long list has a box to find one by its name. One menu is open at a time, drawn over the page
-  // like the other dropdowns, and closed by a press anywhere, Escape, or a choice.
-  let pmsMenu = null;                                       // the one that is open: its button and its list
-  function pmsGroupClose(back) { if (!pmsMenu) return; pmsMenu.menu.remove(); pmsMenu.btn.setAttribute('aria-expanded', 'false'); if (back && pmsMenu.btn.isConnected) pmsMenu.btn.focus(); pmsMenu = null; }
-  function pmsGroupOpen(btn) {
-    pmsGroupClose();
-    const g = ((pmsSeen && pmsSeen.groups) || []).find(x => x.handle === btn.dataset.pmsgroup), isAI = btn.hasAttribute('data-pmsai');
-    const apps = isAI ? (agSeen ? agSeen.agents.map(a => ({ handle: a.handle, name: a.name, cover: a.cover, ai: true, conn: a.key.conn, connectable: a.key.can })) : [])
-      : g ? g.apps.map(h => pmsSeen.pmss.find(p => p.handle === h)).filter(Boolean) : ((pmsSeen && pmsSeen.pmss) || []);
-    if (!apps.length) return;
-    const does = p => p.ai ? (!p.connectable ? Hx('SayCannotBeConnectedWithAKeyYet', "Cannot be connected with a key yet") : p.conn ? Hx('SayConnectedAs4hhy', "Connected, as {}", esc(p.conn.name)) : Hx('SayConnectWithYourOwnKey', "Connect with your own key"))
-      : p.reads ? Hx('SayConnectAndItStaysInSync3vwg', "Connect, and it stays in sync") : p.connectable ? Hx('SayConnectItsImportIsNotBuiltYet72ri', "Connect: its import is not built yet") : Hx('SayCannotBeConnectedYet', "Cannot be connected yet");
-    const menu = document.createElement('div');
-    menu.className = 'ddmenu pmsmenu'; menu.setAttribute('role', 'listbox'); menu.setAttribute('aria-label', btn.querySelector('b') ? btn.querySelector('b').textContent : '');
-    menu.innerHTML = (apps.length > 10 ? '<input class="field" type="search" data-pmsfind placeholder="' + Hx('SayFindOneByItsName', "Find one by its name") + '" aria-label="' + Hx('SayFindOneByItsName', "Find one by its name") + '" autocomplete="off" autocapitalize="off" spellcheck="false">' : '')
-      + '<div class="pmsopts">' + apps.map(p => '<button type="button" role="option" ' + (p.ai ? 'data-aiopen' : p.connectable ? 'data-pmsopen' : 'data-pmswait') + '="' + esc(p.handle) + '" data-find="' + esc((p.name + ' ' + p.handle).toLowerCase()) + '"' + (p.connectable ? '' : ' class="off"') + '>'
-        + '<span class="pmsoi">' + (coverIcon(p.cover, '') || avatar({ cover: p.cover, name: p.name })) + '</span><span class="pmson"><b>' + esc(p.name) + '</b><small>' + does(p) + '</small></span></button>').join('')
-      + '<p class="hint" data-pmsnone hidden>' + Hx('SayNoneByThatName4w8v', "None by that name.") + '</p></div>';
-    document.body.appendChild(menu);
-    const r = btn.getBoundingClientRect(), w = Math.min(Math.max(r.width, 300), innerWidth - 16);
-    menu.style.width = w + 'px'; menu.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
-    const h = menu.offsetHeight, under = innerHeight - r.bottom - 14, over = r.top - 14;
-    if (h <= under || under >= over) { menu.style.top = (r.bottom + 6) + 'px'; menu.style.maxHeight = Math.max(180, under) + 'px'; }
-    else { menu.style.maxHeight = Math.max(180, over) + 'px'; menu.style.top = Math.max(8, r.top - 6 - Math.min(h, Math.max(180, over))) + 'px'; }
-    btn.setAttribute('aria-expanded', 'true');
-    pmsMenu = { btn, menu };
-    (menu.querySelector('[data-pmsfind]') || menu.querySelector('.pmsopts button')).focus({ preventScroll: true });
+  // The shelf of connectors (Shervin, 11 December): every connector the ledger lists, of every group, drawn as the apps
+  // are. The filter opens on All Connectors and narrows to a group; the box finds one by its name; 24 show at a time,
+  // with the next page a press away. The pointer on one fades it under a plus: pressing it opens its window to add a
+  // connection. The ones Mench reads from today come first, then by name.
+  const CN_PAGE = 24;
+  let cnAll = [], cnGroups = [], cnQ = '', cnG = '', cnP = 0;
+  function cnSet(r, ag, aiG) {
+    const by = new Map(), groups = [];
+    const put = (g, it) => { const had = by.get(it.key); if (had) { if (g && !had.groups.includes(g.handle)) had.groups.push(g.handle); return; } by.set(it.key, { ...it, groups: g ? [g.handle] : [], find: (it.name + ' ' + it.handle + (g ? ' ' + g.name : '')).toLowerCase() }); };
+    const ai = g => { for (const a of (ag ? ag.agents : [])) put(g, { key: 'a:' + a.handle, handle: a.handle, name: a.name, cover: a.cover, ai: true, connectable: !!a.key.can, rank: a.key.can ? 0 : 2, about: '' }); };
+    for (const g of (r && r.groups) || []) {
+      if (g.born === 'aimodels') { if (ag) { groups.push(g); ai(g); } continue; }
+      groups.push(g);
+      for (const h of g.apps) { const p = r.pmss.find(x => x.handle === h); if (p) put(g, { key: 'p:' + p.handle, handle: p.handle, name: p.name, cover: p.cover, ai: false, connectable: !!p.connectable, rank: p.reads ? 0 : p.connectable ? 1 : 2, about: p.about || '' }); }
+    }
+    if (ag && !groups.some(g => g.born === 'aimodels')) { groups.unshift(aiG); ai(aiG); }
+    for (const p of (r && r.pmss) || []) put(null, { key: 'p:' + p.handle, handle: p.handle, name: p.name, cover: p.cover, ai: false, connectable: !!p.connectable, rank: p.reads ? 0 : p.connectable ? 1 : 2, about: p.about || '' });      // one no group lists
+    cnAll = [...by.values()].sort((x, y) => x.rank - y.rank || x.name.localeCompare(y.name, undefined, { sensitivity: 'base' }));
+    cnGroups = groups.map(g => ({ handle: g.handle, name: g.name, n: cnAll.filter(x => x.groups.includes(g.handle)).length })).filter(g => g.n);
+    if (cnG && !cnGroups.some(g => g.handle === cnG)) cnG = '';
   }
-  // heard before the page's other presses: a press on the group opens or closes its list, a choice closes it and goes on
-  // to what the choice does (the connection's window), and a press anywhere else closes it
+  const cnBar = () => '<div class="cnbar">'
+    + (cnGroups.length > 1 ? '<label class="cnpick">' + icon('link') + '<select id="cng" aria-label="' + Hx('SayShowWhichConnectors', "Show which connectors") + '"><option value="">' + Hx('SayAllConnectors44cw', "All Connectors") + ' (' + n(cnAll.length) + ')</option>' + cnGroups.map(g => '<option value="' + esc(g.handle) + '"' + (g.handle === cnG ? ' selected' : '') + '>' + esc(g.name) + ' (' + n(g.n) + ')</option>').join('') + '</select>' + icon('chevron-down') + '</label>' : '')
+    + '<label class="appqin cnqin">' + pic('Search', 'search') + '<input id="cnq" type="search" placeholder="' + Hx('SaySearchConnectors', "Search connectors") + '" aria-label="' + Hx('SaySearchConnectors', "Search connectors") + '" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label></div>';
+  function cnShelf() {
+    const words = cnQ.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const hits = cnAll.filter(x => (!cnG || x.groups.includes(cnG)) && words.every(w => x.find.includes(w)));
+    const pages = Math.max(1, Math.ceil(hits.length / CN_PAGE)); cnP = Math.min(Math.max(0, cnP), pages - 1);
+    const add = Tx('SayAddConnection076m', "Add Connection"), not = Tx('SayCannotBeConnectedYet', "Cannot be connected yet");
+    const tile = x => '<button type="button" class="app cnt' + (x.connectable ? '' : ' off') + '" ' + (!x.connectable ? 'data-pmswait' : x.ai ? 'data-aiopen' : 'data-pmsopen') + '="' + esc(x.handle) + '" title="' + esc((x.connectable ? add : not) + ': ' + x.name) + '" aria-label="' + esc((x.connectable ? add : not) + ': ' + x.name) + '">'
+      + '<span class="appic">' + (coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name })) + (x.connectable ? '<span class="cnplus" aria-hidden="true">' + icon('plus') + '</span>' : '') + '</span><b>' + esc(x.name) + '</b></button>';
+    if (!hits.length) return '<p class="appnone dim cnnone">' + Hx('SayNoConnectorIsCalledThat3b99', "No connector is called that.") + '</p>';
+    return '<div class="shelf cnshelf">' + hits.slice(cnP * CN_PAGE, (cnP + 1) * CN_PAGE).map(tile).join('') + '</div>'
+      + (pages > 1 ? '<nav class="cnpages" aria-label="' + Hx('SayPagesOfConnectors', "Pages of connectors") + '"><button type="button" class="btn small line" data-cnpage="-1"' + (cnP ? '' : ' disabled') + '>' + icon('chevron-left') + '<span>' + Hx('SayPrevious', "Previous") + '</span></button>'
+        + '<span class="dim" aria-live="polite">' + Hx('SayPageOf3lh9', "Page {} of {}", n(cnP + 1), n(pages)) + ' · ' + n(hits.length) + '</span>'
+        + '<button type="button" class="btn small line" data-cnpage="1"' + (cnP < pages - 1 ? '' : ' disabled') + '><span>' + Hx('SayNext', "Next") + '</span>' + icon('chevron-right') + '</button></nav>' : '');
+  }
+  const cnDraw = () => { const at = $('cnshelf'); if (at) at.innerHTML = cnShelf(); };
+  // once the page stands: what was typed is in its box again, and the box is ready to type in
+  const cnReady = focus => () => { const b = $('cnq'); if (!b) return; b.value = cnQ; const d = $('dlg'); if (focus && !(d && d.open) && document.activeElement === document.body && matchMedia('(hover: hover)').matches) b.focus({ preventScroll: true }); };      // (not on a phone, where its keyboard would cover the shelf)
+  document.addEventListener('input', e => { if (e.target.id !== 'cnq') return; cnQ = e.target.value; cnP = 0; cnDraw(); });
+  document.addEventListener('change', e => { if (e.target.id !== 'cng') return; cnG = e.target.value; cnP = 0; cnDraw(); });
   document.addEventListener('click', e => {
-    const btn = e.target.closest && e.target.closest('[data-pmsgroup]');
-    if (btn) { e.preventDefault(); return pmsMenu && pmsMenu.btn === btn ? pmsGroupClose() : pmsGroupOpen(btn); }
-    if (!pmsMenu) return;
-    if (e.target.closest('.pmsmenu') && !e.target.closest('[data-pmsopen], [data-pmswait], [data-aiopen]')) return;      // the box that finds one, or the space between two
-    const wait = e.target.closest('.pmsmenu [data-pmswait]');
-    pmsGroupClose(!!wait);
-    if (wait) pmsWait(wait.dataset.pmswait);
-  }, true);
-  document.addEventListener('keydown', e => {
-    if (!pmsMenu) return;
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return pmsGroupClose(true); }
-    if (e.key === 'Tab') return pmsGroupClose();
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    e.preventDefault(); e.stopPropagation();
-    const all = [...pmsMenu.menu.querySelectorAll('.pmsopts button:not([hidden])')], at = all.indexOf(document.activeElement);
-    if (all.length) all[at < 0 ? (e.key === 'ArrowDown' ? 0 : all.length - 1) : (at + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus();
-  }, true);
-  document.addEventListener('input', e => {
-    const box = e.target.closest && e.target.closest('.pmsmenu [data-pmsfind]'); if (!box || !pmsMenu) return;
-    const typed = box.value.trim().toLowerCase(); let left = 0;
-    for (const o of pmsMenu.menu.querySelectorAll('.pmsopts button')) { o.hidden = !!typed && !o.dataset.find.includes(typed); if (!o.hidden) left++; }
-    pmsMenu.menu.querySelector('[data-pmsnone]').hidden = left > 0;
+    const pg = e.target.closest && e.target.closest('[data-cnpage]');
+    if (pg) { e.preventDefault(); cnP += Number(pg.dataset.cnpage) || 0; cnDraw(); const bar = document.querySelector('.cnbar'); if (bar && bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: 'start' }); return; }
+    const wait = e.target.closest && e.target.closest('.cnt[data-pmswait]');
+    if (wait) { e.preventDefault(); pmsWait(wait.dataset.pmswait); }
   });
-  window.addEventListener('resize', () => pmsGroupClose());
   // An app the ledger lists that cannot be connected yet: what it is and what it waits for, in the ledger's own words
   function pmsWait(handle) {
     const p = pmsSeen && pmsSeen.pmss.find(x => x.handle === handle);

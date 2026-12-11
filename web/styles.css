@@ -2230,33 +2230,32 @@ button.pmschip { cursor: pointer; }
 .pmscochosen small{flex-basis:100%;color:var(--muted);font-size:13px}
 .pmssite{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:14px;line-height:1.45}
 .pmssite>i,.pmssite>img,.pmssite>.emo{flex:0 0 auto;margin-top:2px}
-/* Connectors: one dropdown for each group of apps (Shervin, 9 December). The button is the group; its list is drawn over the page like the other dropdowns */
-.pmsdds { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; padding: 6px 16px 12px; }
-.pmsdd { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 64px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg); color: inherit; text-align: left; transition: border-color .12s, background-color .12s; }
-.pmsdd:hover, .pmsdd[aria-expanded="true"] { background: var(--soft); border-color: var(--muted); }
-.pmsdd:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-.pmsddi { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--soft); font-size: 18px; overflow: hidden; }
-.pmsddi img { width: 100%; height: 100%; object-fit: cover; }
-.pmsddn { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.pmsddn b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pmsddn small { color: var(--muted); font-size: 13px; }
-.pmsdd > i:last-child, .pmsdd > .ic:last-child { flex: none; color: var(--muted); transition: transform .15s; }
-.pmsdd[aria-expanded="true"] > i:last-child, .pmsdd[aria-expanded="true"] > .ic:last-child { transform: rotate(180deg); }
-.ddmenu.pmsmenu { display: flex; flex-direction: column; gap: 6px; padding: 8px; overflow: hidden; }
-.pmsmenu .field { flex: none; padding: 8px 12px; }
-.pmsopts { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 2px; }
-.pmsmenu .pmsopts button { min-height: 52px; padding: 6px 10px; }
-.pmsmenu .pmsopts button[hidden] { display: none; }
-.pmsoi { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); background: var(--soft); font-size: 18px; overflow: hidden; }
-.pmsoi img { width: 100%; height: 100%; object-fit: cover; }
-.pmsoi .av { width: 100%; height: 100%; border-radius: 0; background: none; color: inherit; font-size: 16px; font-weight: 700; }
-.pmson { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.pmson b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pmson small { color: var(--muted); font-size: 12.5px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pmsmenu .pmsopts button.off .pmsoi, .pmsmenu .pmsopts button.off b { opacity: .55; }
-.pmsmenu .hint { margin: 0; padding: 10px 12px; }
-@media (max-width: 560px) { .pmsdds { grid-template-columns: 1fr; padding: 6px 12px 10px; } }
-@media (prefers-reduced-motion: reduce) { .pmsdd, .pmsdd > i:last-child, .pmsdd > .ic:last-child { transition: none; } }
+/* Connectors: every connector on one shelf, as the apps are (Shervin, 11 December): a filter and a box to find one above
+   it, a page of them at a time. The pointer on one fades it under a plus: pressing it adds a connection */
+.cnbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 14px 16px 4px; }
+.cnpick { position: relative; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--muted); }
+.cnpick:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 10%, transparent); }
+.cnpick select { appearance: none; -webkit-appearance: none; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; font-weight: 600; height: 42px; padding: 0 22px 0 0; max-width: 62vw; outline: 0; cursor: pointer; text-overflow: ellipsis; }
+.cnpick select option { color: #111; background: #fff; font-weight: 400; }
+.cnpick > .ic, .cnpick > i { width: 16px; height: 16px; font-size: 15px; flex: none; }
+.cnpick > .ic:last-child, .cnpick > i:last-child { position: absolute; right: 12px; width: 13px; height: 13px; font-size: 12px; pointer-events: none; }
+.cnqin { flex: 1 1 240px; max-width: 440px; }
+.cnshelf { padding-bottom: 12px; }
+.cnt { width: 100%; cursor: pointer; }
+.cnt .appic { position: relative; }
+.cnt .appic > :not(.cnplus) { transition: opacity .15s; }
+.cnplus { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity .15s; color: var(--ink); }
+.cnplus svg.ic, .cnplus i { width: 30px; height: 30px; font-size: 28px; }
+.cnt:not(.off):hover .appic > :not(.cnplus), .cnt:not(.off):focus-visible .appic > :not(.cnplus) { opacity: .16; }
+.cnt:not(.off):hover .cnplus, .cnt:not(.off):focus-visible .cnplus { opacity: 1; }
+.cnt:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.cnpages { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 0 12px 16px; font-size: 13px; }
+.cnpages .btn { display: inline-flex; align-items: center; gap: 6px; }
+.cnpages .btn[disabled] { opacity: .35; cursor: default; }
+.cnpages .btn .ic, .cnpages .btn i { width: 12px; height: 12px; font-size: 12px; }
+.cnnone { margin: 0; padding: 26px 16px 30px; text-align: center; }
+@media (max-width: 560px) { .cnbar { padding: 12px 12px 2px; } .cnpick, .cnqin { flex: 1 1 100%; max-width: none; } .cnpick select { flex: 1; max-width: none; } }
+@media (prefers-reduced-motion: reduce) { .cnt .appic > *, .cnplus { transition: none; } }
 .pmsev { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 14px 10px 62px; margin: 0; font-size: 13px; }
 .pmsev label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .pmsev select.field { width: auto; min-width: 150px; padding: 4px 8px; font-size: 13px; }
@@ -2945,6 +2944,18 @@ body.folded #nav a { width: fit-content; }
 .cnx .pmsnm .pmsls { color: var(--muted); font-size: 13px; }
 .cnx .pmsst .agbad { color: var(--red, #e0245e); }
 @media (max-width: 480px) { .cnx .pmsth, .cnx .pmsl { grid-template-columns: minmax(0, 1fr) 36px 92px 32px; } }
+/* Live Connections (Shervin, 11 December): every one listed is live, so no column says so. What stands in one's way is
+   said in words before its time; the ones with something wrong stand in a list of their own above, in red */
+.cnx .pmsth, .cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 130px 36px; }
+.cnx .pmsst { justify-content: flex-end; max-width: min(340px, 38vw); overflow: hidden; white-space: nowrap; color: var(--muted); }
+.cnx .pmsst .pmsok { display: none; }
+.cnx .pmsst > span, .cnx .pmsst > button { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cnx .pmsst .agbad { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.cnx .pmsst .agbad span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cnx .pmsst .ic, .cnx .pmsst i { flex: none; width: 13px; height: 13px; font-size: 13px; vertical-align: -2px; }
+.cnxbad .pmsst, .cnxbad .pmsst .bad, .cnxbadh > span > .ic, .cnxbadh > span > i { color: var(--red, #e0245e); }
+.cnxbad { border-color: color-mix(in srgb, var(--red, #e0245e) 35%, var(--line)); }
+@media (max-width: 480px) { .cnx .pmsth, .cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 92px 32px; } .cnx .pmsst { max-width: 30vw; } }
 .pmsholds { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .cnx .pmsth span:nth-child(3) { white-space: nowrap; justify-items: end; place-items: center end; font-size: 13px; }
 .cnx .pmsth span:nth-child(2) { font-size: 13px; }
