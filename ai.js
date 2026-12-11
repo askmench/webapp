@@ -22,7 +22,7 @@
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const { BORN, idsOf } = require('./born');                      // users this file knows by name are found by the handles they were born with
-const route = require('./route'), harness = require('./harness'), outbound = require('./outbound');      // the harness (Shervin, 10 December): @Auto's rules, and the users a member's choices are kept under
+const route = require('./route'), harness = require('./harness'), outbound = require('./outbound'), guardRules = require('./guard');      // the harness (Shervin, 10 December): @Auto's rules, and the users a member's choices are kept under
 
 const ASKED = 'asked, with their own key';                  // what the line that names the asker says, on every post of an answer
 const MAKES = { allphotoagents: 'image', allvideoagents: 'video' };      // the two agents that make instead of answering (Shervin, 9 December), by the handles they were born with
@@ -557,6 +557,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   class Refuse extends Say {}
   // what an AI is told beyond the post it answers: its member's instructions, skills, memory and knowledge, each a post (brief.js)
   const brief = require('./brief')({ q, pub, idsOf, LIMITS, openBody, admins, log });
+  // Guardrails (guard.js; Shervin, 10 December): what a member set in their @AIGuardrails profile, and the masks of one
+  // answer. Read before anything is sent for them. Where it cannot be read nothing is sent: a rule is not skipped.
+  const guard = guardRules({ q, idsOf, PLACED, log });
+  const guardOf = async me => { const set = await guard.of(me); return { set, mask: guardRules.masker({ kinds: set.kinds, words: set.words }), field: k => (set.users[k] || {}).name || '', born: k => guardRules.BORN[k] }; };
+  // a link of the hidden type @FailedAnswer: the member at the post an app was asked and did not answer, or a rule stopped
+  const failedAt = async (site, me, postId, appId, model, kind) => { try { const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed];
+    if (type) await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, postId, appId, ((String(model || '').replace(/\s+/g, '') || '-') + ' ' + kind).slice(0, 200)]); } catch (e) { log('[ai] what stopped an answer to post ' + postId + ' was not noted: ' + String(e && e.message).slice(0, 120)); } };
   const last = new Map();                                    // member:app → how the latest answer went, for the member's own eyes (kept in memory only)
   const asked = new Map();                                   // answers an hour for one member
   const tries = new Map();                                   // keys tried an hour for one member: a wrong key is not guessed at
@@ -1238,6 +1245,19 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       for (const r of [...ready, ...makers, ...(auto ? [{ app: auto }] : [])]) last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayThisPostCarriesALimitAnAnswerCouldNotKeepSoN85ri', "This post carries a limit an answer could not keep, so nothing was asked") });
       return [];
     }
+    // Guardrails (guard.js): a post that holds a word its writer never sends is sent to no AI. Said at once to whoever
+    // published it (the page shows `stopped`), noted at the post, and nothing is spent. The posts it answers and leads
+    // to are checked when each answer is prepared.
+    const g = await guardOf(me);
+    { const names = await pub.lookup(q, [p.body], []), word = g.set.never.length ? guardRules.holds(pub.named(String(p.body || ''), names), g.set.never) : '';
+      if (word) {
+        const stopped = [...ready, ...makers, ...(auto ? [{ app: auto, h: { model: '' } }] : [])];
+        for (const r of stopped) last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: harness.neverSays(r.app.service ? r.app.service.who : r.app.name, word, g.field('never')), guard: true });
+        for (const r of stopped.slice(0, 6)) await failedAt(site, me, p.id, r.app.id, (r.h && r.h.model) || '', g.born('never'));
+        log('[ai] nothing was asked for #' + p.hashtag + ': it holds a word member ' + me.id + ' never sends to an AI');
+        const out = []; out.batched = []; out.stopped = { field: g.field('never'), word };
+        return out;
+      } }
     /* The harness (Shervin, 10 December). The member's budgets come first: once one is spent nothing is asked, or, where
        they chose so, the lowest cost model answers alone. Then @Auto: the rules choose one model among every version the
        member's keys can use. What is decided here is handed to the answer, which says it on its own post. */
@@ -1253,10 +1273,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       const names = await pub.lookup(q, [p.body], []), files = [...(await filesOf(p.id)).slice(0, 12), ...tree.files];
       const [up] = await q(`SELECT 1 AS n FROM mench.links WHERE post_in = $1 AND type = $2 AND post_out IS NOT NULL AND user_in IS NULL AND user_out IS NULL LIMIT 1`, [p.id, REPLY]);
       const through = acts && !me.viaKey && !me.viaLoop ? (await acts.named(me, p.id).catch(() => [])).length > 0 : false;
-      return shapeOf(me, pub.named(String(p.body || ''), names).trim(), { tree, files, thread: up ? 1 : 0, through });
+      const text = pub.named(String(p.body || ''), names).trim(), told = await toldFor(site, me, p, text, g);      // what it will be told is part of what it costs
+      return shapeOf(me, text, { tree, files, thread: up ? 1 : 0, through, extra: Math.min(told.chars, 60000) });
     };
     if (b.state === 'spent') {                               // spent, and they chose to go on with the lowest cost model: it answers alone, and no picture or video is made
-      const s = await shape(), r = route.choose(await candidates(me, f), { policy: 'lowest', weight: s.w.weight, need: s.need, est: s.est });
+      const s = await shape(), r0 = route.choose(await candidates(me, f), { policy: 'lowest', weight: s.w.weight, need: s.need, est: s.est, cap: set.answer }), r = r0 && r0.pick ? r0 : null;
       const told = await spentSays(b);
       for (const x of [...makers, ...(auto ? [{ app: auto }] : [])]) last.set(me.id + ':' + x.app.id, r && x.app.auto ? { ok: true, at: Date.now(), post: p.hashtag } : { ok: false, at: Date.now(), error: told, budget: true });
       for (const x of ready) if (!r) last.set(me.id + ':' + x.app.id, { ok: false, at: Date.now(), error: told, budget: true });
@@ -1264,9 +1285,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       if (r) ready.push({ app: r.pick.the, h: r.pick.h, via: { over: { b, name: r.pick.name } }, direct: true, policy: 'lowest' });      // and where that one cannot answer, the next lowest cost does (@AIFallback)
     } else if (auto) {
       const s = await shape(), mine = set.policy === 'picks' ? await picksOf(me, route.kindOf(p.hashtag)) : null;      // My Picks: the answers this member picked as best, for posts of this kind where there are any
-      const r = route.choose(await candidates(me, f), { policy: set.policy, weight: s.w.weight, need: s.need, est: s.est, picks: mine ? mine.by : null, picksFor: mine ? mine.kind : '' });
+      const r = route.choose(await candidates(me, f), { policy: set.policy, weight: s.w.weight, need: s.need, est: s.est, picks: mine ? mine.by : null, picksFor: mine ? mine.kind : '', cap: set.answer });
       if (!r) last.set(me.id + ':' + auto.id, { ok: false, at: Date.now(), error: harness.noneSays(auto.handle) });
-      else {
+      else if (!r.pick) {      // every model would cost more than the member allows for one answer (@AIBudgetAnswer)
+        last.set(me.id + ':' + auto.id, { ok: false, at: Date.now(), error: harness.capNoneSays(r.capped.cap, r.capped.least, (await titles([harness.BORN.answerCap]))[harness.BORN.answerCap] || ''), guard: true });
+        await failedAt(site, me, p.id, auto.id, '', harness.BORN.answerCap);
+      } else {
         last.set(me.id + ':' + auto.id, { ok: true, at: Date.now(), post: p.hashtag });
         const label = (await titles([POLICY[r.policy]]))[POLICY[r.policy]], via = { auto: harness.autoSays(r, s.w, r.pick.name, s.tree, label) }, same = ready.find(x => x.app.id === r.pick.app && x.h.model === r.pick.h.model);
         if (same) { same.via = via; same.direct = true; } else ready.push({ app: r.pick.the, h: r.pick.h, via, direct: true });
@@ -1472,9 +1496,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     // the apps that were asked and did not answer, in the same stretch of time
     const failed = T[B.failed] ? (await q(`SELECT p.hashtag, l.num AS app, l.value, c.time FROM mench.links l JOIN mench.posts p ON p.id = l.post_out JOIN mench.chains c ON c.id = l.id
       WHERE l.type = $1 AND l.user_in = $2 AND l.post_in IS NULL AND l.user_out IS NULL AND ($3::timestamptz IS NULL OR c.time >= $3) AND ($4::timestamptz IS NULL OR c.time < $4) ORDER BY l.id DESC LIMIT 200`, [T[B.failed], me.id, range.from || null, range.to || null]))
-      .map(r => { const v = String(r.value || ''), i = v.lastIndexOf(' '), app = all.find(a => a.id === N(r.app)) || {}; return { question: r.hashtag, at: r.time, app: app.handle || '', appName: app.name || '', model: i > 0 ? v.slice(0, i) : v, why: i > 0 ? v.slice(i + 1) : '' }; }) : [];
+      .map(r => { const v = String(r.value || ''), i = v.lastIndexOf(' '), app = all.find(a => a.id === N(r.app)) || {}; return { question: r.hashtag, at: r.time, app: app.handle || '', appName: app.name || '', model: i > 0 && v.slice(0, i) !== '-' ? v.slice(0, i) : '', why: i > 0 ? v.slice(i + 1) : v }; }) : [];
     return { answers, failed };
   }
+  const RULE_STOPS = [guardRules.BORN.never, harness.BORN.answerCap];      // a post one of its member's own rules stopped: noted like an app that did not answer, and not a failure of a model
   // How each model did for a member over a stretch of time: how often its answer was picked as the best, and how often it
   // was asked and did not answer. { picked: Map(version user → times), failed: Map(app id:model → times) }
   async function standing(me, range = {}) {
@@ -1482,7 +1507,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     if (T[B.bestAnswer]) for (const r of await q(`SELECT a.creator AS version, count(*)::int AS n FROM mench.links b JOIN mench.posts a ON a.id = b.post_out JOIN mench.chains c ON c.id = a.id
       WHERE b.type = $1 AND b.user_in = $2 AND b.post_in IS NULL AND b.user_out IS NULL AND ($3::timestamptz IS NULL OR c.time >= $3) AND ($4::timestamptz IS NULL OR c.time < $4) GROUP BY 1`, [T[B.bestAnswer], me.id, range.from || null, range.to || null])) picked.set(N(r.version), r.n);
     if (T[B.failed]) for (const r of await q(`SELECT l.num AS app, split_part(l.value, ' ', 1) AS model, count(*)::int AS n FROM mench.links l JOIN mench.chains c ON c.id = l.id
-      WHERE l.type = $1 AND l.user_in = $2 AND l.post_in IS NULL AND l.user_out IS NULL AND ($3::timestamptz IS NULL OR c.time >= $3) AND ($4::timestamptz IS NULL OR c.time < $4) GROUP BY 1, 2`, [T[B.failed], me.id, range.from || null, range.to || null])) failed.set(N(r.app) + ':' + r.model, r.n);
+      WHERE l.type = $1 AND l.user_in = $2 AND l.post_in IS NULL AND l.user_out IS NULL AND ($3::timestamptz IS NULL OR c.time >= $3) AND ($4::timestamptz IS NULL OR c.time < $4)
+        AND NOT (split_part(l.value, ' ', 2) = ANY($5)) GROUP BY 1, 2`, [T[B.failed], me.id, range.from || null, range.to || null, RULE_STOPS])) failed.set(N(r.app) + ':' + r.model, r.n);
     // by the handles a page knows them by: a version's user, or (for a model that never answered) its app and its own name
     const all = await apps(), users = picked.size ? await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [[...picked.keys()]]) : [], out = { picked: [], failed: [] };
     for (const [id, n] of picked) { const u = users.find(x => N(x.id) === id); if (u) out.picked.push({ version: u.handle, n }); }
@@ -1537,11 +1563,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
      said on the answer it was decided for. Nothing below asks an AI anything. */
   // What a member chose: { policy: balanced | lowest | best, fallback, day, month (US dollars, or null), over: stop | cheapest }
   async function harnessOf(me) {
-    const B = harness.BORN, at = await idsOf(q, [B.lowest, B.best, B.picks, B.fallbackOff, B.day, B.month, B.cheapest]), ids = Object.values(at);
+    const B = harness.BORN, at = await idsOf(q, [B.lowest, B.best, B.picks, B.fallbackOff, B.day, B.month, B.cheapest, B.answerCap, B.loopEvery]), ids = Object.values(at);
     const rows = ids.length ? await q(`SELECT l.user_in, l.value FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = ANY($3) AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id`, [me.id, ids, PLACED]) : [];
     const on = h => !!at[h] && rows.some(r => N(r.user_in) === at[h]);
     const amount = h => { const r = rows.filter(x => N(x.user_in) === at[h]).pop(), v = r ? Number(String(r.value || '').replace(/[$,\s]/g, '')) : NaN; return Number.isFinite(v) && v > 0 ? v : null; };
-    return { policy: on(B.lowest) ? 'lowest' : on(B.best) ? 'best' : on(B.picks) ? 'picks' : 'balanced', fallback: !on(B.fallbackOff), day: amount(B.day), month: amount(B.month), over: on(B.cheapest) ? 'cheapest' : 'stop' };
+    return { policy: on(B.lowest) ? 'lowest' : on(B.best) ? 'best' : on(B.picks) ? 'picks' : 'balanced', fallback: !on(B.fallbackOff), day: amount(B.day), month: amount(B.month), over: on(B.cheapest) ? 'cheapest' : 'stop', answer: amount(B.answerCap), loopEvery: amount(B.loopEvery) };
   }
   // What a member's answers cost in the last 24 hours and the last 30 days, in US dollars: the @AICostUSD values on the
   // posts an AI's own users wrote (a version, a picture or video model, an app) that name the member as the one who
@@ -1587,11 +1613,16 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   // what a member is shown of their budgets and choices (AI Usage): never a key
   async function budget(me) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const set = await harnessOf(me), f = await fields(), b = await budgetOf(me, f, set, true), at = await idsOf(q, [harness.PROFILE.handle, harness.BORN.auto]);
+    const set = await harnessOf(me), f = await fields(), b = await budgetOf(me, f, set, true), at = await idsOf(q, [harness.PROFILE.handle, harness.BORN.auto, harness.BORN.guard]);
     const named = async id => id ? (await q(`SELECT handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [id]))[0] || null : null;
+    // the member's guardrails (guard.js), as AI Usage says them: which masks are on by the names the ledger gives them, and how many words each list holds (never the words)
+    const gs = await guard.of(me).catch(() => null), gu = gs ? gs.users : {};
+    const rules = !gs ? null : { profile: await named(at[harness.BORN.guard]), masks: guardRules.KINDS.filter(k => gs.kinds.has(k) && gu[k]).map(k => ({ handle: gu[k].handle, name: gu[k].name })),
+      lists: [['words', gs.words], ['never', gs.never], ['neverAnswer', gs.neverAnswer]].filter(([k]) => gu[k]).map(([k, list]) => ({ handle: gu[k].handle, name: gu[k].name, count: list.length })), mask: gu.mask ? { handle: gu.mask.handle, name: gu.mask.name } : null };
     return { ok: true, policy: set.policy, fallback: set.fallback, over: set.over, caps: b.caps, spent: { day: Math.round(b.spent.day * 1e6) / 1e6, month: Math.round(b.spent.month * 1e6) / 1e6 }, state: b.state, which: b.which,
       profile: await named(at[harness.PROFILE.handle.toLowerCase()]), auto: await named(at[harness.BORN.auto]),
       fields: { day: f.dayCap ? { handle: f.dayCap.handle } : null, month: f.monthCap ? { handle: f.monthCap.handle } : null },
+      answer: set.answer, loopEvery: set.loopEvery, rules,
       told: await brief.counts(me).catch(() => []) };      // what their AIs are told beyond a post: how many posts of each kind they wrote (brief.js)
   }
   // each version's score, as All Models adds it up (models.js): asked for at most every ten minutes
@@ -1661,10 +1692,24 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   }
   // What the rules are told of a post: its words as they read, what it and its tree show, the tree it starts, the thread
   // it answers, and whether it acts through a connection. { w: { weight, why }, need, est, tree }
-  function shapeOf(me, text, { tree = null, files = [], thread = 0, through = false }) {
+  // `extra`: the characters of what the post is told beyond itself (brief.js). They are part of what is sent, so they count
+  // toward what the answer is taken to cost; how heavy the post is, is the post's own.
+  function shapeOf(me, text, { tree = null, files = [], thread = 0, through = false, extra = 0 }) {
     const videos = files.filter(x => x.kind === 'video').length, chars = String(text).length + (tree ? tree.text.length : 0);
     const w = route.weigh({ text, chars, files: files.length, videos, tree: tree ? tree.posts : 0, thread, acts: through });
-    return { w, need: route.needs(text, { videos, admin: !!me.admin }), est: route.estimate(w.weight, chars, files.length), tree: tree ? tree.posts : 0 };
+    return { w, need: route.needs(text, { videos, admin: !!me.admin }), est: route.estimate(w.weight, chars + (N(extra) || 0), files.length), tree: tree ? tree.posts : 0 };
+  }
+  // What a post is told beyond itself, read once for the choosing and the answering of one post (brief.js): kept twenty seconds.
+  // A guardrail's words never sent (guard.js) leave out what holds one.
+  const toldMemo = new Map();
+  async function toldFor(site, me, p, text, g) {
+    const k = me.id + ':' + p.id, had = toldMemo.get(k);
+    if (had && Date.now() - had.at < 20000) return had.told;
+    const never = g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null;
+    const told = await brief.gather({ site, me, p, text, skip: never }).catch(e => { log('[ai] what #' + p.hashtag + ' is told beyond itself could not be read: ' + String(e && e.message).slice(0, 160)); return { text: '', ids: [], used: {}, chars: 0 }; });
+    if (toldMemo.size > 500) toldMemo.clear();
+    toldMemo.set(k, { at: Date.now(), told });
+    return told;
   }
 
   // The protocol, as the AI is told it: live from the ledger's own names for each kind of link.
@@ -1775,10 +1820,21 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     }
     const tree = read || await treeOf(me, p, limited);                                 // every post this one leads on to, to the end
     for (const id of tree.ids) threadIds.add(id);
+    // Guardrails (guard.js): a post that holds a word its member never sends, or answers or leads to a post that does, is
+    // sent to no AI. A batch that is coming back was sent before: its answer is written.
+    const g = await guardOf(me), never = t => (g.set.never.length ? guardRules.holds(t, g.set.never) : '');
+    { const word = via.got ? '' : never(say(p.body) + '\n' + thread.join('\n') + '\n' + (tree.text || ''));
+      if (word) {
+        last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.neverSays(app.service.who, word, g.field('never')), guard: true });
+        await failedAt(site, me, p.id, app.id, h.model, g.born('never'));
+        log('[ai] #' + p.hashtag + ' was not sent to @' + app.handle + ' for member ' + me.id + ': it holds a word they never send');
+        return;
+      } }
     const files = [...(await filesOf(p.id)).slice(0, 12), ...tree.files], shown = await seeable(app.service, h.key, files, 12 + TREE_FILES);
     const around = await context(site, me, say(p.body), p.id);
+    if (g.set.never.length) { around.users = around.users.filter(u => !never(u.handle + ' ' + u.name + ' ' + (u.about || ''))); around.posts = around.posts.filter(x => !never(x.hashtag + ' ' + x.title)); }      // nor is anything around it that holds one
     // the harness's context (brief.js): the instructions, skills, memory and knowledge of its member that apply to this post, found by fixed rules
-    const told = await brief.gather({ site, me, p, text: say(p.body) }).catch(e => { log('[ai] what #' + p.hashtag + ' is told beyond itself could not be read: ' + String(e && e.message).slice(0, 160)); return { text: '', ids: [], used: {}, chars: 0 }; });
+    const told = await toldFor(site, me, p, say(p.body), g);
     for (const id of told.ids) threadIds.add(id);
     const question = 'The post, #' + p.hashtag + ' by @' + me.handle + ':\n' + say(p.body).slice(0, 8000)
       + (thread.length ? '\n\nIt answers these posts, oldest first:\n\n' + thread.join('\n\n') : '')
@@ -1798,16 +1854,26 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     let through = null;
     if (acts && !me.viaKey && !me.viaLoop && !via.batch) { try { through = await acts.acting(me, p, { model: by.handle, signs: 'Proposed by @' + by.handle + ' on Mench, asked by @' + me.handle + '.' }); } catch (e) { through = null; log('[ai] the connections #' + p.hashtag + ' names could not be read: ' + String(e && e.message).slice(0, 160)); } }
     // what this answer is taken to cost, at this version's price, counts against the member's budgets until it is written
-    const f = await fields(), shape = shapeOf(me, say(p.body) + (told.text ? '\n' + ' '.repeat(Math.min(told.chars, 60000)) : ''), { tree, files, thread: thread.length, through: !!through });
-    { const at = await listPrice(f, by.id), cost = route.costOf(at, shape.est); if (cost) { air.cost = cost; flying.set(me.id, (flying.get(me.id) || 0) + cost); } }
+    const f = await fields(), shape = shapeOf(me, say(p.body), { tree, files, thread: thread.length, through: !!through, extra: Math.min(told.chars, 60000) });
+    { const at = await listPrice(f, by.id), cost = route.costOf(at, shape.est), cap = via.got ? null : (await harnessOf(me)).answer;
+      // the member's budget for one answer (@AIBudgetAnswer): a model that would cost more is not asked
+      if (cap && cost && cost > cap) {
+        last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.capSays(((await versions(app)).find(v => v.model === h.model) || {}).name || h.model, cost, cap, (await titles([harness.BORN.answerCap]))[harness.BORN.answerCap] || ''), guard: true });
+        await failedAt(site, me, p.id, app.id, h.model, harness.BORN.answerCap);
+        log('[ai] #' + p.hashtag + ' was not asked of @' + app.handle + ' for member ' + me.id + ': over their budget for one answer');
+        return;
+      }
+      if (cost) { air.cost = cost; flying.set(me.id, (flying.get(me.id) || 0) + cost); } }
+    // the masks (guard.js): what is sent holds a stand-in for what the member masks; what comes back has each put back
+    const sending = g.mask.out(question);
     // @Batch: the question goes to the maker's batch service, and a hidden link at the post (@BatchRun: the member at the
     // post, its number the app, its value the model and the maker's name for the batch) says it is there. The answer is
     // written when the batch comes back, by this same function, handed what came back (via.got).
     if (via.batch && !via.got) {
       const type = (await idsOf(q, [harness.BORN.batchRun]))[harness.BORN.batchRun];
-      const sent = type && app.service.batch ? await app.service.batch.submit(h.key, h.model, rules(app, h.model, me, m), [{ text: question }, ...shown.parts]) : { error: Sx('SayCannotBeSentABatchFromHereYet0vtz', "{} cannot be sent a batch from here yet", app.service.who) };
+      const sent = type && app.service.batch ? await app.service.batch.submit(h.key, h.model, rules(app, h.model, me, m), [{ text: sending }, ...shown.parts]) : { error: Sx('SayCannotBeSentABatchFromHereYet0vtz', "{} cannot be sent a batch from here yet", app.service.who) };
       if (sent.error) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: sent.error, ...(sent.trouble ? { trouble: sent.trouble } : {}) }); log('[ai] #' + p.hashtag + ' was not sent to the batch service of ' + app.service.who + ' for member ' + me.id); return; }
-      await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, p.id, app.id, h.model + ' ' + sent.id]);
+      await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, p.id, app.id, h.model + ' ' + sent.id + (g.mask.mark() ? '~' + g.mask.mark() : '')]);
       last.set(me.id + ':' + app.id, { ok: true, at: Date.now(), batch: true, note: harness.sentSays(app.service.who) });
       log('[ai] #' + p.hashtag + ' was sent to the batch service of ' + app.service.who + ' (' + h.model + '), for member ' + me.id);
       return;
@@ -1817,9 +1883,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     for (;;) {
       // an answer that acts is asked round after round: the rules and the question stay the same and are marked for the
       // maker's cache (where it keeps one on request), and what its actions found so far follows as a part of its own
-      const said = through ? through.said() : '', fixed = [{ text: question }, ...shown.parts];
+      const said = through ? g.mask.out(through.said()) : '', fixed = [{ text: sending }, ...shown.parts];
       if (through) fixed[fixed.length - 1] = { ...fixed[fixed.length - 1], cache: true };      // the mark goes on the last part that stays the same, so what the post shows is kept with it
-      got = via.got ? via.got : await app.service.ask(h.key, h.model, rules(app, h.model, me, m) + (web ? WEB_RULE : '') + (through ? through.rules : ''), said ? [...fixed, { text: said }] : fixed, { web, cache: !!through });
+      got = via.got ? via.got : await app.service.ask(h.key, h.model, rules(app, h.model, me, m) + (web ? WEB_RULE : '') + (through ? g.mask.out(through.rules) : ''), said ? [...fixed, { text: said }] : fixed, { web, cache: !!through });
       if (!through) break;
       if (got.error) {      // it stopped part way: what the rounds before it took is still said, on an answer that says so
         if (spent) got = { text: JSON.stringify({ title: Sx('SayStoppedAnsweringBeforeItHadFinished995z', "{} stopped answering before it had finished", app.service.who), summary: Sx('SayItReadThroughYourConnectionForRoundsAndThenS42mm', "It read through your connection for {} rounds and then stopped answering: {}. Nothing was changed. Ask again.", rounds, String(got.error).slice(0, 300)) }), used: null };
@@ -1829,14 +1895,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       const wants = through.wants(got.text);
       if (!wants) break;
       rounds++;
-      await through.round(wants);
+      await through.round(g.mask.on ? g.mask.backIn(wants) : wants);
     }
     if (through && spent && !got.error) got.used = spent;
     const seconds = via.got ? 0 : Math.max(0.1, Math.round((Date.now() - began) / 100) / 10);      // how long the answer took to come, every round included; a batch says its own wait
     // an app that was asked and did not answer leaves a link of the hidden type @FailedAnswer at the post: the member at
     // the post, its number the app, its value the model and the kind of trouble. Never the service's own words
-    const failed = async kind => { try { const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed];
-      if (type) await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, p.id, app.id, (String(h.model).replace(/\s+/g, '') + ' ' + kind).slice(0, 200)]); } catch (e) { log('[ai] an app that did not answer #' + p.hashtag + ' was not noted: ' + String(e && e.message).slice(0, 120)); } };
+    const failed = kind => failedAt(site, me, p.id, app.id, h.model, kind);
     const called = async () => ((await versions(app)).find(v => v.model === h.model) || {}).name || h.model;      // what this version is called on the ledger
     if (got.error) {
       last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: got.error, ...(got.trouble ? { trouble: got.trouble } : {}) }); log('[ai] @' + app.handle + ' did not answer #' + p.hashtag + ' for member ' + me.id);
@@ -1844,21 +1909,33 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       // @AIFallback: another app the member connected answers in its place, the one the rules choose among the rest. Not
       // once something was read through a connection, and not in place of an app the same post asks anyway.
       if (via.fallback && !spent) {
-        const tried = new Set([...(via.tried || []), app.id]), r = route.choose(await candidates(me, f, new Set([...tried, ...(via.together || [])])), { policy: via.policy || 'balanced', weight: shape.w.weight, need: shape.need, est: shape.est });
-        if (r) {
+        const tried = new Set([...(via.tried || []), app.id]), r = route.choose(await candidates(me, f, new Set([...tried, ...(via.together || [])])), { policy: via.policy || 'balanced', weight: shape.w.weight, need: shape.need, est: shape.est, cap: (await harnessOf(me)).answer });
+        if (r && r.pick) {
           log('[ai] @' + r.pick.the.handle + ' (' + r.pick.name + ') answers #' + p.hashtag + ' in place of @' + app.handle + ', for member ' + me.id);
           return answer(site, me, p, r.pick.the, r.pick.h, { m, keep, tree, via: { ...via, tried, fell: via.fell || { from: await called(), trouble: got.trouble || '' } } });
         }
       }
       return;
     }
-    const plan = planOf(got.text);
+    let plan = planOf(got.text);
     if (!plan.title && !plan.summary) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: Sx('SaySentBackAnEmptyAnswer6ylp', "{} sent back an empty answer", app.service.who) }); await failed('empty'); return; }
+    // Guardrails (guard.js). The masks: each stand-in for an address, a number or a word is put back, so the answer reads
+    // as if nothing was hidden. For a batch only when what would be masked now is what was masked when it was sent (the
+    // mark on its link): otherwise its stand-ins stay, since which stood for what can no longer be said for sure.
+    if (g.mask.on && (!via.got || (via.mark || '') === g.mask.mark())) plan = g.mask.backIn(plan);
+    // An answer that holds a word its member never wants in one is held back: in its place the answer says which word.
+    // What it took is counted as for any answer, and nothing it asked to be drawn is made.
+    let held = '';
+    if (g.set.neverAnswer.length) {
+      held = guardRules.holds([plan.title, plan.summary, ...plan.ideas.flatMap(x => [x.title, x.text]), ...plan.pictures.map(x => x.caption), ...plan.videos.map(x => x.caption)].join('\n'), g.set.neverAnswer);
+      if (held) { plan = { ...plan, title: harness.heldTitle(await called()), summary: harness.heldSays(held, g.field('neverAnswer')), ideas: [], pictures: [], videos: [] }; log('[ai] an answer of @' + app.handle + ' to #' + p.hashtag + ' was held back for member ' + me.id + ': it holds a word they never want in one'); }
+    }
 
     // what the answer may point to: the users and posts it was shown, and those that are open to everyone
     // (the users an answer is measured by are the platform's to reference, not the AI's: in its own words they stay words)
     const mine = [f.input, f.output, f.cached, f.wrote, f.inPrice, f.outPrice, f.cachedPrice, f.writePrice, f.image, f.video, f.imgPrice, f.vidPrice, f.auto, f.batch, f.fell, f.dayCap, f.monthCap, f.overCap, f.time, f.rounds, ...f.costs].filter(Boolean).map(x => N(x.id));
     for (const k of Object.values(told.kinds || {})) mine.push(k.id);
+    for (const u of Object.values(g.set.users)) mine.push(u.id);
     const ok = { marks: new Set(AI_LINKS.map(id => m.mark(id)).filter(Boolean)), settings: new Set([...await settings(), ...mine]), posts: threadIds, answered: N(p.id), reply: m.mark(REPLY) };
     // a line of the model's that only says it replies to the post it answers says nothing a reader needs: the lead replies to it
     const wiring = new RegExp('^[ \\t]*[-+!?:;.,|=_~^*]?#' + p.hashtag + '[ \\t]*$', 'gim'), unwired = t => String(t || '').replace(wiring, '').replace(/^\n+/, '');
@@ -1905,7 +1982,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     }
     const results = await Promise.all(go.map(async x => {
       let r = null;
-      try { r = x.kind === 'video' ? await app.service.film(h.key, x.prompt, x.model, x.seconds) : await app.service.draw(h.key, x.prompt, x.model); } catch (e) { r = null; }
+      try { r = x.kind === 'video' ? await app.service.film(h.key, g.mask.out(x.prompt), x.model, x.seconds) : await app.service.draw(h.key, g.mask.out(x.prompt), x.model); } catch (e) { r = null; }
       if (!r || !r.bytes) return { ...x, error: (r && r.error) || (x.kind === 'video' ? Sx('SayTheVideoCouldNotBeMade', "The video could not be made") : Sx('SayThePictureCouldNotBeMade', "The picture could not be made")) };
       // what it cost is counted once it is made, kept or not: the member's key paid for it
       const use = x.kind === 'video' ? { seconds: Math.round(N(r.seconds) * 10) / 10 } : r.used ? { ...r.used, images: 1 } : { images: 1 };
@@ -1940,6 +2017,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       if (seconds > 0 && f.time) said.push('@' + f.time.handle + ' ' + seconds);
       if (rounds > 0 && f.rounds) said.push('@' + f.rounds.handle + ' ' + rounds);
       said.push(...brief.lines(told));
+      { const what = guard.masked(g.set, g.mask.counts()); if (what && g.set.users.mask) said.push('@' + g.set.users.mask.handle + ' ' + harness.maskSays(app.service.who, what)); }
+      if (held && g.set.users.neverAnswer) said.push('@' + g.set.users.neverAnswer.handle + ' ' + harness.heldLine(held));
       if (via.batch && via.got && f.batch) said.push('@' + f.batch.handle + ' ' + harness.batchSays(app.service.who, via.batch, Date.now() - (via.since || Date.now())));
       if (via.over && f.overCap) said.push('@' + f.overCap.handle + ' ' + harness.overSays(via.over.b, await called()));
       const set = await harnessOf(me);
@@ -1969,7 +2048,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     const names = await pub.lookup(q, [p.body], []);
     const words = pub.named(String(p.body || ''), names).replace(new RegExp('[^\\sA-Za-z0-9@#]{0,3}@' + agent.handle + '(?![A-Za-z0-9])', 'gi'), ' ').split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).filter(l => l && !/^(?:[^\sA-Za-z0-9@#]{0,3}[@#][A-Za-z0-9]+\s*)+$/.test(l)).join('\n').slice(0, 3000).trim();
     if (!words) return fail(kind === 'video' ? Sx('SaySayInThePostWhatTheVideoShouldShow', "Say in the post what the video should show") : Sx('SaySayInThePostWhatThePictureShouldShow', "Say in the post what the picture should show"));
-    const tree = await treeOf(me, p, limited), prompt = (tree.text ? words.slice(0, 1500) + '\n\nFor context, ' + tree.text.replace(/^The whole tree this post starts/, 'the whole tree this post starts') : words).slice(0, 3000);      // the tree it starts goes with it, as far as a model that makes pictures takes words
+    const tree = await treeOf(me, p, limited), words0 = (tree.text ? words.slice(0, 1500) + '\n\nFor context, ' + tree.text.replace(/^The whole tree this post starts/, 'the whole tree this post starts') : words).slice(0, 3000);      // the tree it starts goes with it, as far as a model that makes pictures takes words
+    // Guardrails (guard.js): the words a picture is made from are sent to a model too
+    const g = await guardOf(me), barred = g.set.never.length ? guardRules.holds(words0, g.set.never) : '';
+    if (barred) { await failedAt(site, me, p.id, app.id, '', g.born('never')); last.set(k, { ok: false, at: Date.now(), error: harness.neverSays(app.service.who, barred, g.field('never')), guard: true }); return; }
+    const prompt = g.mask.out(words0);
     if (!keepFile) return fail(kind === 'video' ? Sx('SayDoesNotMakeVideoHere8tgv', "{} does not make video here", app.service.who) : Sx('SayDoesNotMakePicturesHere033w', "{} does not make pictures here", app.service.who));
     const list = await mediaOf(app, kind);
     let model = ''; try { model = await app.service.pickMedia(h.key, kind, list.map(v => v.model)); } catch (e) { model = ''; }
@@ -2046,9 +2129,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       + 'The post is a title line followed by its text. Translate both faithfully: the same meaning, tone and line breaks, nothing added, nothing left out, no notes. '
       + 'Keep every @handle and #hashtag exactly as written, with the one character in front of it, and do not translate them. Plain text only, no markdown.\n'
       + 'Reply with one JSON object and nothing else: {"title": "the title line, translated", "text": "the rest of the post, translated"}';
-    let got = null; try { got = await app.service.ask(h.key, model, system, [{ text: 'Translate this post, #' + p.hashtag + ', into ' + to.name + ':\n\n' + source }]); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
+    // Guardrails (guard.js): the post's words are sent to a model, so the member's rules hold here too. A stand-in is put back in the translation.
+    const g = await guardOf(me), barred = g.set.never.length ? guardRules.holds(source, g.set.never) : '';
+    if (barred) throw new Say(harness.neverSays(app.service.who, barred, g.field('never')));
+    let got = null; try { got = await app.service.ask(h.key, model, system, [{ text: 'Translate this post, #' + p.hashtag + ', into ' + to.name + ':\n\n' + g.mask.out(source) }]); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
     if (got.error) throw new Say(got.error);
-    const plan = planOf(got.text);
+    const plan = g.mask.on ? g.mask.backIn(planOf(got.text)) : planOf(got.text);
     if (!plan.title) throw new Say(Sx('SaySentBackAnEmptyTranslation7ku1', "{} sent back an empty translation", app.service.who));
     let text = '';
     try { const j = JSON.parse(String(got.text).slice(String(got.text).indexOf('{'), String(got.text).lastIndexOf('}') + 1)); text = String(j.text || '').replace(/\r/g, '').trim().slice(0, 15000); } catch (e) { text = plan.summary; }
@@ -2089,12 +2175,22 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     if (!within(talked, me.id, 400)) return { error: Sx('SayTheAssistantHasAnswered400TimesInTheLastHour62d0', "The assistant has answered 400 times in the last hour: it rests until the hour is over"), rest: true };
     { const set = await harnessOf(me), b = await budgetOf(me, await fields(), set); if (b.state === 'spent' && set.over === 'stop') return { error: await spentSays(b), rest: true }; }      // a budget that is spent rests the assistant too
     const model = await latest(me, app, h);
-    let got = null; try { got = await app.service.ask(h.key, model, String(system || ''), [{ text: String(text || '') }]); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
+    // Guardrails (guard.js): the conversation is sent to a model, and its answer goes out to someone. A message that holds
+    // a word its member never sends is not sent to the AI; what they mask is masked both ways; and an answer that holds
+    // a word they never want in one is not sent on, though what it took is counted (`held`: the lines say so).
+    const g = await guardOf(me), barred = g.set.never.length ? guardRules.holds(String(text || ''), g.set.never) : '';
+    if (barred) return { error: harness.neverSays(app.service.who, barred, g.field('never')), guard: true };
+    let got = null; try { got = await app.service.ask(h.key, model, g.mask.out(String(system || '')), [{ text: g.mask.out(String(text || '')) }]); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
     if (!got || got.error || !String(got.text || '').trim()) return { error: (got && got.error) || Sx('SaySentBackNothing9ia0', "{} sent back nothing", app.service.who) };
+    got.text = g.mask.back(String(got.text));
+    const held = g.set.neverAnswer.length ? guardRules.holds(got.text, g.set.neverAnswer) : '';
     const by = await modelUser(site, app, model, h.key), f = await fields(), price = await priceOf(f, by.id);
     const [asker] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [me.id]);
-    const lines = [...(asker ? ['@' + asker.handle + ' ' + ASKED] : []), ...(got.used ? tally(f, { used: got.used, price }, []) : [])];
-    log('[ai] @' + by.handle + ' answered in a conversation of member ' + me.id + "'s assistant" + (got.used ? ': ' + got.used.input + ' tokens in, ' + got.used.output + ' out' : ''));
+    const what = guard.masked(g.set, g.mask.counts());
+    const lines = [...(asker ? ['@' + asker.handle + ' ' + ASKED] : []), ...(got.used ? tally(f, { used: got.used, price }, []) : []),
+      ...(what && g.set.users.mask ? ['@' + g.set.users.mask.handle + ' ' + harness.maskSays(app.service.who, what)] : []), ...(held && g.set.users.neverAnswer ? ['@' + g.set.users.neverAnswer.handle + ' ' + harness.heldLine(held)] : [])];
+    log('[ai] @' + by.handle + ' answered in a conversation of member ' + me.id + "'s assistant" + (got.used ? ': ' + got.used.input + ' tokens in, ' + got.used.output + ' out' : '') + (held ? '; held back by a rule of theirs' : ''));
+    if (held) return { error: harness.heldTalk(held, g.field('neverAnswer')), guard: true, held: true, by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines };
     return { text: String(got.text).trim(), by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines };
   }
 
@@ -2108,7 +2204,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     const type = (await idsOf(q, [harness.BORN.batchRun]))[harness.BORN.batchRun]; if (!type) return [];
     return (await q(`SELECT l.id, l.user_in AS member, l.post_out AS post, l.num AS app, l.value, c.domain, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id
       WHERE l.type = $1 AND l.user_in IS NOT NULL AND l.post_out IS NOT NULL AND l.post_in IS NULL AND l.user_out IS NULL ORDER BY l.id LIMIT 200`, [type]))
-      .map(r => { const v = String(r.value || ''), i = v.lastIndexOf(' '); return { link: N(r.id), member: N(r.member), post: N(r.post), app: N(r.app), model: i > 0 ? v.slice(0, i) : '', id: i > 0 ? v.slice(i + 1) : '', site: N(r.domain), since: new Date(r.time).getTime() }; })
+      .map(r => { const v = String(r.value || ''), i = v.lastIndexOf(' '), [id, mark = ''] = (i > 0 ? v.slice(i + 1) : '').split('~'); return { link: N(r.id), member: N(r.member), post: N(r.post), app: N(r.app), model: i > 0 ? v.slice(0, i) : '', id, mark, site: N(r.domain), since: new Date(r.time).getTime() }; })
       .filter(r => r.model && /^[\w-]{3,200}$/.test(r.id));
   }
   // one batch looked at: 'answered', 'dropped', or '' while it is still away
@@ -2130,11 +2226,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     if (keep === null) return drop('failed');
     if (!(await take())) return '';                                                    // another server took it up a moment ago
     const share = (await batchOf()).get(app.id) || 1;
-    await answer(site, me, p, app, { key: h.key, model: run.model, conn: h.conn }, { m, keep, via: { batch: share, got: { text: got.text, used: got.used }, since: run.since } });
+    await answer(site, me, p, app, { key: h.key, model: run.model, conn: h.conn }, { m, keep, via: { batch: share, got: { text: got.text, used: got.used }, since: run.since, mark: run.mark || '' } });
     return 'answered';
   }
-  const reread = () => { ends.at = 0; batches.at = 0; };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, batchRuns, batchLook, brief, traces, standing, pickBest, picksAll, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  const reread = () => { ends.at = 0; batches.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
+  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, batchRuns, batchLook, brief, traces, standing, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.drawModel = drawModel;

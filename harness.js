@@ -48,10 +48,22 @@
 //
 // What the code decides for a member is said where it happened: the answer's lead references @Auto, @AIFallback or a
 // budget with the reason after it, as it references @InputTokens with a count. A mention with a value, like any other.
+//
+// Guardrails (guard.js; 10 December). A second profile, @AIGuardrails, for every member:
+//   @AIMask                 a field, a choice of several: @MaskKeys, @MaskCards, @MaskEmails, @MaskPhones. What is
+//                           replaced by a stand-in before a model sees it, and put back in what comes back
+//   @AIMaskWords            a field, text: words of the member's own, masked the same way
+//   @AINeverSend            a field, text: a post that holds one of these words is sent to no AI
+//   @AINeverAnswer          a field, text: an answer that holds one is held back
+// and two more fields of @AIHarness:
+//   @AIBudgetAnswer         a decimal: the most one answer may be taken to cost, in US dollars
+//   @AILoopEvery            a decimal: the least minutes between two runs of one of the member's loops
+// Each is a fixed test. The answer says what a mask did; a post that was stopped has a link of the hidden type
+// @FailedAnswer whose value names the field that stopped it.
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 
-const DECIMAL = 4319, SINGLE = 33331, PROFILES = 42145, FORM = 42179;      // @Decimal, @SingleChoiceSources, @DynamicProfiles, @DynamicInputField (profiles.js)
+const DECIMAL = 4319, TEXT = 4255, MULTI = 33332, SINGLE = 33331, PROFILES = 42145, FORM = 42179;      // @Decimal, @SingleChoiceSources, @DynamicProfiles, @DynamicInputField (profiles.js)
 const URL_TYPE = 4256, FLAG = 43940, DYNAMIC_USERS = 42178, AI_APPS = 3467924;      // the data types of a link and of a flag; the users whose members take a profile; @AIApps
 // the members a profile of the harness is for: the lists a member is placed under (@ActiveUsers, @EmailOnlyNoSMS and the three snoozes), as @LoginCommunication is
 const MEMBERS = [4430, 28909, 28906, 28907, 28908];
@@ -76,7 +88,9 @@ const CHOICES = [
 // [handle, name, cover, what it is, what the empty box says]
 const NUMBERS = [
   ['AIBudgetDaily', 'AI Budget for 24 Hours', 'far fa-hourglass-half', 'The most your AI answers may cost in any 24 hours, in US dollars at list price. Left empty, there is no limit.', 'US dollars, such as 2.50'],
-  ['AIBudgetMonthly', 'AI Budget for 30 Days', 'far fa-calendar-days', 'The most your AI answers may cost in any 30 days, in US dollars at list price. Left empty, there is no limit.', 'US dollars, such as 25']];
+  ['AIBudgetMonthly', 'AI Budget for 30 Days', 'far fa-calendar-days', 'The most your AI answers may cost in any 30 days, in US dollars at list price. Left empty, there is no limit.', 'US dollars, such as 25'],
+  ['AIBudgetAnswer', 'AI Budget for One Answer', 'far fa-coins', 'The most one answer may be taken to cost before it is asked, in US dollars at list price, worked out from the size of the post. @Auto chooses among the models that stay under it; a model asked by name that would cost more is not asked, and you are told. Left empty, there is no limit. A model with no price on the ledger cannot be checked.', 'US dollars, such as 0.25'],
+  ['AILoopEvery', 'Least Minutes Between Runs of a Loop', 'far fa-hourglass-start', 'The least time between two runs of any one of your loops, in minutes, whatever its schedule says. A loop asks your AI apps with your own keys each time it runs. Left empty, a loop runs as often as its schedule says.', 'Minutes, such as 60']];
 // Any model, one key (10 December)
 const OPENROUTER = { handle: 'OpenRouter', name: 'OpenRouter', cover: 'far fa-shuffle',
   bio: 'The models of every maker through one key of your own, by OpenRouter. Connect it, choose the model it answers with among all your key can use, and reference it in a post. A model becomes a version here the first time it answers, with its prices from OpenRouter\'s own list, and each answer says what OpenRouter charged for it.' };
@@ -125,6 +139,9 @@ const KINDS = [
     bio: 'Mention it in a post and AIs are asked to remember that post: a fact about you, a choice you made, how something is done. What shares words with a post you write is told to the AI that answers it. A memory limited to you is told only for a post that is limited to you too.' },
   { handle: 'AIKnowledge', name: 'AI Knowledge', cover: 'far fa-books',
     bio: 'Mention it in a post and the post is a document, with every post its tree leads to a part of it. The parts that share words with a post you write are told to the AI that answers it, each under its hashtag, and the answer references the parts it drew on.' }];
+// Packs (brief.js; 10 December): a bundle of the four kinds above under one name, used by saving it and copied in one press
+const PACKS = { handle: 'AIPacks', name: 'AI Packs', cover: 'far fa-box-open',
+  bio: 'Mention it in a post and the post is a pack: the instructions, skills, memories and documents it leads to, bundled under one name. Save a pack and everything it leads to works for you as its maker keeps it. Copy a pack and each post in it is written again as yours, joined to its original, for you to change. A pack limited to a workspace is a set of skills for that team.' };
 // Traces, and the answer its asker picks (10 December): what an answer took in time, what failed, and which was best
 const TRACES = [
   { handle: 'AnswerSeconds', name: 'Answer Seconds', cover: 'far fa-stopwatch', under: [['AIUsage']],
@@ -136,7 +153,21 @@ const TRACES = [
   { handle: 'BestAnswer', name: 'Best Answer', cover: 'far fa-award', under: [['Views']],
     bio: 'The answer its asker picked as the best of those the AIs gave their post: a link from the member at the answer. One for each question: picking another moves it. AI Usage adds the picks up for each model, and My Picks routes by them.' }];
 // the order the profile lists its fields in
-const ORDER = ['AIRouting', 'AIFallback', 'AIBudgetDaily', 'AIBudgetMonthly', 'AIBudgetSpent'];
+const ORDER = ['AIRouting', 'AIFallback', 'AIBudgetDaily', 'AIBudgetMonthly', 'AIBudgetSpent', 'AIBudgetAnswer', 'AILoopEvery'];
+// Guardrails (guard.js; 10 December): a profile of its own, for every member
+const GUARD = { handle: 'AIGuardrails', name: 'AI Guardrails', cover: 'far fa-shield-halved',
+  bio: 'What an AI may be sent, and what it may say to you. Each rule is a fixed test, run before your post is sent and before an answer is written: no AI is asked and no tokens are spent to check. The answer says what a rule changed, and a post a rule stopped is listed on AI Usage.' };
+const MASK = ['AIMask', 'Mask Before a Model Sees It', 'far fa-mask', 'What is replaced by a stand-in, such as [email 1], in everything an AI is sent for you: your post, the posts around it, what it is told, and what it reads through a connection. An address, a number or a word is put back in the answer, so it reads as if nothing was hidden and the model\'s maker never saw it. A key and a card number are not put back.', [
+  ['MaskKeys', 'Keys and Passwords', 'far fa-key', 'API keys and tokens in the shapes their makers give them, private keys, and what follows a word such as "password:" or "api_key =".'],
+  ['MaskCards', 'Card Numbers', 'far fa-credit-card', 'Numbers of 13 to 19 digits that pass the check every card number passes.'],
+  ['MaskEmails', 'Email Addresses', 'far fa-at', 'Every email address.'],
+  ['MaskPhones', 'Phone Numbers', 'far fa-phone', 'Numbers of 9 to 15 digits written as a phone number is. A date, a time, an amount and an id are left as they are.']]];
+// [handle, name, cover, what it is, what the empty box says]
+const LISTS = [
+  ['AIMaskWords', 'Words to Mask', 'far fa-eye-slash', 'Words or phrases of your own, separated by commas: a name, an address, a client. Each is replaced by a stand-in in everything an AI is sent for you, and put back in the answer.', 'Blue Heron Suites, unit 1204'],
+  ['AINeverSend', 'Never Send to an AI', 'far fa-ban', 'Words or phrases, separated by commas. A post of yours that holds one, or that answers or leads to a post that does, is sent to no AI: you are told which word, and nothing is spent. What your AIs are told beyond the post is left out where it holds one.', 'passport, bank account'],
+  ['AINeverAnswer', 'Never Answer With', 'far fa-comment-slash', 'Words or phrases, separated by commas. An answer that holds one is held back: in its place the answer says which word, and what it took is still counted. For an assistant that answers your messages, nothing is sent.', 'guaranteed, refund approved']];
+const GUARD_ORDER = ['AIMask', 'AIMaskWords', 'AINeverSend', 'AINeverAnswer'];
 
 // What the ledger is asked to hold, in the shape registry.model() takes.
 function spec() {
@@ -147,6 +178,13 @@ function spec() {
   }
   for (const [handle, name, cover, bio, hint] of NUMBERS) { users.push({ handle, name, cover, bio, under: [[PROFILE.handle, place(handle)], [FORM]] }); placed.push([DECIMAL, handle, null, hint]); }
   for (const id of MEMBERS) placed.push([PROFILE.handle, id]);
+  // guardrails: a profile of its own for the same members, with a choice of several and three lists of words
+  users.push({ ...GUARD, under: [[PROFILES, 10]] });
+  { const [handle, name, cover, bio, options] = MASK;
+    users.push({ handle, name, cover, bio, under: [[GUARD.handle, GUARD_ORDER.indexOf(handle) + 1], [FORM], [MULTI]] });
+    options.forEach(([h, n, c, b], i) => users.push({ handle: h, name: n, cover: c, bio: b, under: [[handle, i + 1]] })); }
+  for (const [handle, name, cover, bio, hint] of LISTS) { users.push({ handle, name, cover, bio, under: [[GUARD.handle, GUARD_ORDER.indexOf(handle) + 1], [FORM]] }); placed.push([TEXT, handle, null, hint]); }
+  for (const id of MEMBERS) placed.push([GUARD.handle, id]);
   // any model, one key: @OpenRouter; the profile every AI app takes, with the address a service is spoken to at; a service of a member's own
   users.push({ ...OPENROUTER, under: [['AIApps', 7]] }, { ...APP_PROFILE, under: [[PROFILES, 9]] },
     { ...ENDPOINT, under: [[APP_PROFILE.handle, 1], [FORM]] }, { ...ENDPOINT_OWN, under: [[APP_PROFILE.handle, 2], [FORM]] }, { ...COMPATIBLE, under: [['AIApps', 7], [ENDPOINT_OWN.handle]] });
@@ -160,12 +198,13 @@ function spec() {
   // traces and picks: two counts on the answer, a hidden link for an app that did not answer, the link of the answer its asker picks
   users.push(...TRACES);
   // what an AI is told beyond the post: the list, and the four kinds a post mentions to be one
-  users.push({ ...CONTEXT }, ...KINDS.map((k, i) => ({ ...k, under: [[CONTEXT.handle, i + 1]] })));
+  users.push({ ...CONTEXT }, ...KINDS.map((k, i) => ({ ...k, under: [[CONTEXT.handle, i + 1]] })), { ...PACKS, under: [[CONTEXT.handle, KINDS.length + 1]] });
   return { users, place: placed };
 }
 // every handle above, as it was born: what ai.js looks up
 const BORN = { auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost', best: 'routebestquality', picks: 'routemypicks', seconds: 'answerseconds', rounds: 'actionrounds', failed: 'failedanswer', bestAnswer: 'bestanswer', fallback: 'aifallback', fallbackOff: 'fallbackoff',
-  day: 'aibudgetdaily', month: 'aibudgetmonthly', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown', batch: 'batch', batchRun: 'batchrun' };
+  day: 'aibudgetdaily', month: 'aibudgetmonthly', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown', batch: 'batch', batchRun: 'batchrun',
+  answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', guard: 'aiguardrails' };
 
 /* ---------- what an answer says of a choice made for its member: each the value of a mention on its lead ---------- */
 const money = x => 'US$' + (x >= 1 ? (Math.round(x * 100) / 100).toFixed(2) : x >= 0.01 ? (Math.round(x * 1000) / 1000).toFixed(3) : (Math.round(x * 100000) / 100000).toFixed(5).replace(/0+$/, '').replace(/\.$/, '.0'));
@@ -180,7 +219,8 @@ const needSays = kept => kept.map(k => ({ video: Sx('SayWatchesVideo5pah', "watc
 // ledger calls the member's choice of routing at this moment (the option's name, which is its to change).
 function autoSays(r, w, name, tree, label) {
   const cost = r.cost === null || r.cost === undefined ? '' : ' ' + Sx('SayAboutForThisAnswer9j8t', "About {} for this answer.", money(r.cost)), can = needSays(r.kept);
-  const narrowed = can.length ? ' ' + Sx('SayKeptToTheModelsThatCanDoWhatThePostNeeds5zrd', "Kept to the models that can do what the post needs: {}.", can.join(', ')) : '';
+  const narrowed = (can.length ? ' ' + Sx('SayKeptToTheModelsThatCanDoWhatThePostNeeds5zrd', "Kept to the models that can do what the post needs: {}.", can.join(', ')) : '')
+    + (r.capped && r.capped.out ? ' ' + (r.capped.out === 1 ? Sx('SayOneMoreWouldCostOverTheYouAllowForOneAnswerA54br', "One more would cost over the {} you allow for one answer, and was left out.", money(r.capped.cap)) : Sx('SayMoreWouldCostOverTheYouAllowForOneAnswerAndW7yeo', "{} more would cost over the {} you allow for one answer, and were left out.", r.capped.out, money(r.capped.cap))) : '');
   const byPicks = r.picked ? (r.picked.kind ? Sx('SayIsTheModelYouPickedAsBestMostOftenOnPostsTha58qt', "{}: {} is the model you picked as best most often on posts that begin with {}: {} of your {} picks there.", label, name, r.picked.kind, r.picked.times, r.picked.of)
     : Sx('SayIsTheModelYouPickedAsBestMostOftenOfYourPick1rmx', "{}: {} is the model you picked as best most often: {} of your {} picks.", label, name, r.picked.times, r.picked.of)) : '';
   if (byPicks) return (byPicks + narrowed + cost).replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 400);
@@ -194,6 +234,16 @@ function autoSays(r, w, name, tree, label) {
 }
 // what the answer stands in for, and why the first did not answer
 const TROUBLE = t => t === 'credit' ? Sx('SayWasOutOfCredit2dld', "was out of credit") : t === 'busy' ? Sx('SayWasTakingNoMoreRequests082q', "was taking no more requests") : t === 'key' ? Sx('SayDidNotAcceptItsKey00pm', "did not accept its key") : Sx('SayDidNotAnswer9isv', "did not answer");
+// Guardrails (guard.js): what a rule that stopped or changed something says. `field` is the rule's name as the ledger has it.
+const plainName = t => String(t ?? '').replace(/[@#]/g, '').replace(/\s+/g, ' ').trim();
+const neverSays = (who, word, field) => Sx('SayNotSentToThePostOrOneItAnswersOrLeadsToHolds3ncs', "Not sent to {}: the post, or one it answers or leads to, holds \u201c{}\u201d, and {} in your profile says such a post is sent to no AI.", plainName(who), plainName(word).slice(0, 80), plainName(field)).slice(0, 400);
+const capSays = (who, cost, cap, field) => Sx('SayNotAskedOfThisAnswerIsTakenToCostAboutMoreTh33xw', "Not asked of {}: this answer is taken to cost about {}, more than the {} that {} in your profile allows for one answer.", plainName(who), money(cost), money(cap), plainName(field)).slice(0, 400);
+const capNoneSays = (cap, least, field) => Sx('SayNotAskedTheLowestCostModelYourKeysOfferIsTak1wrv', "Not asked: the lowest cost model your keys offer is taken to cost about {} for this answer, more than the {} that {} in your profile allows for one answer.", money(least), money(cap), plainName(field)).slice(0, 400);
+const maskSays = (who, what) => Sx('SayMaskedBeforeSawThisPost6j5s', "Masked before {} saw this post: {}.", plainName(who), plainName(what)).slice(0, 300);
+const heldTitle = who => Sx('SayAnAnswerByWasHeldBack4lsy', "An answer by {} was held back", plainName(who));
+const heldSays = (word, field) => Sx('SayItHoldsAndInYourProfileSaysAnAnswerToYouNeve8rbj', "It holds \u201c{}\u201d, and {} in your profile says an answer to you never does. Nothing of it is shown here. Reword the post, or change the list in your profile.", plainName(word).slice(0, 80), plainName(field));
+const heldLine = word => Sx('SayHeldBackTheAnswerHolds387n', "Held back: the answer holds \u201c{}\u201d.", plainName(word).slice(0, 80));
+const heldTalk = (word, field) => Sx('SayTheAnswerWasNotSentItHoldsAndInTheProfileOfT4x55', "The answer was not sent: it holds \u201c{}\u201d, and {} in the profile of the assistant's member says an answer never does.", plainName(word).slice(0, 80), plainName(field));
 const fellSays = (from, trouble, name) => Sx('SaySoAnsweredInItsPlace0agt', "{} {}, so {} answered in its place.", from, TROUBLE(trouble), name).replace(/[@#]/g, '').slice(0, 300);
 // a budget that is spent, and an answer that crossed four fifths of one
 const stretch = which => which === 'day' ? Sx('SayTheLast24Hours3jvl', "the last 24 hours") : Sx('SayTheLast30Days0qm1', "the last 30 days");
@@ -209,4 +259,4 @@ const lostSays = (who, why) => why === 'late' ? Sx('SayTheBatchSentToDidNotComeB
 const spentSays = (b, profile) => Sx('SayYourAIBudgetIsSpentOfInNothingMoreIsAskedUnt1sbp', "Your AI budget is spent: {} of {} in {}. Nothing more is asked until that stretch of time moves on, or you raise the budget under {} in your profile", money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which), profile || PROFILE.name);
 const noneSays = handle => Sx('SayConnectAnAIAppWithYourOwnKeyFirstChoosesAmon8tjb', "Connect an AI app with your own key first: @{} chooses among the apps you have connected", handle);
 
-module.exports = { spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, MEMBERS, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
+module.exports = { PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };

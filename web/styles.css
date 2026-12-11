@@ -3029,3 +3029,12 @@ body.lit.folded #nav .mnum, body.lit #tabbar .mnum.new { background: #fff; color
 .ustar:disabled { opacity: .5; }
 .ufail { color: var(--red); }
 .sec > small { font-size: 13px; font-weight: 400; }
+
+/* AI Usage: the guardrails under the harness (10 December): the same chips, under a smaller heading of their own */
+.uhar .sec.ugh { margin-top: 14px; }
+.uhar .ubo b + b { margin-left: 6px; }
+/* a page's head on a phone: a long hashtag is one word, and is cut short rather than making the whole page wider than the screen */
+@media (max-width: 600px) {
+  .head h1 > span:not([class]) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .head h1 > .btn, .head h1 > .btns, .head h1 > .dd { flex: 0 0 auto; }
+}

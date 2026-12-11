@@ -1538,6 +1538,24 @@
   const transBar = p => (!p.translations || !p.translations.length) && !(p.translators || []).length ? '' : '<div class="trn">' + icon('language')
     + (p.translations.length ? '<span>' + (p.translations.length === 1 ? Hx('SayTranslation', "Translation") : Hx('SayTranslations', "Translations")) + ': ' + p.translations.map(t => '<a href="/' + esc(t.hashtag) + '" lang="' + esc(t.lang.code || '') + '" title="' + Hx('SayBy2a9v', "By @{}", esc(t.by.handle)) + '">' + esc(t.lang.name) + '</a>').join(', ') + '</span>' : '')
     + ((p.translators || []).length ? '<button type="button" class="btn line small" data-translate="' + esc(p.hashtag) + '">' + Hx('SayTranslate', "Translate") + '</button>' : '') + '</div>';
+  // A pack (brief.js; Shervin, 10 December): a post that mentions @AIPacks bundles the instructions, skills, memories and
+  // documents it leads to. Under it: how many of each, by the names the ledger gives the kinds, and one press that
+  // writes a copy of each as the reader's own. Saving the pack, with the button every post has, uses it as its maker keeps it.
+  const packKinds = items => { const by = new Map(); for (const x of items) by.set(x.name, (by.get(x.name) || 0) + 1); return [...by].map(([name, c]) => n(c) + ' ' + name).join(', '); };
+  const packBar = p => !p.pack || !p.pack.items.length ? '' : '<div class="trn pkb">' + pic('AIPacks', 'box-open') + '<span>' + esc(W('AIPacks')) + ': ' + esc(packKinds(p.pack.items)) + '</span>'
+    + (ME && !p.pack.mine ? '<button type="button" class="btn line small" data-packcopy="' + esc(p.hashtag) + '">' + Hx('SayCopyThisPack', "Copy this pack") + '</button>' : '') + '</div>';
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-packcopy]'); if (!b || !ME || b.disabled) return;
+    e.preventDefault();
+    const p = transFor && transFor.hashtag === b.dataset.packcopy ? transFor : null; if (!p || !p.pack) return;
+    const todo = p.pack.items.filter(x => !x.own && !x.copy), have = p.pack.items.length - todo.length;
+    if (!(await sure(Tx('SayCopyThisPack4s3v', "Copy this pack?"), Tx('SayCopy', "Copy"), (todo.length ? Tx('SayWrittenAsYoursEachJoinedToItsOriginal6sqr', "Written as yours, each joined to its original: {}.", packKinds(todo)) : Tx('SayEveryPostInItIsYoursAlreadyOnlyThePackItself85j1', "Every post in it is yours already: only the pack itself is written.")) + (have && todo.length ? ' ' + Tx('SayYouHaveAlready03x5', "{} you have already.", n(have)) : '')))) return;
+    b.disabled = true;
+    const r = await post('/api/packs/copy', { post: p.hashtag }).catch(() => null);
+    b.disabled = false;
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
+    go('/' + r.hashtag); toast(Tx('SayCopiedPostsWrittenAsYours5h58', "Copied: {} posts written as yours", n(r.wrote)), '/' + r.hashtag, '#' + r.hashtag);
+  });
   function translateAsk(p) {
     const d = document.createElement('dialog'); d.className = 'sheet trnd'; d.setAttribute('aria-label', 'Translate #' + p.hashtag);
     const have = new Set((p.translations || []).map(t => t.lang.handle)), own = p.lang ? p.lang.handle : 'English', nav = String(navigator.language || 'en').slice(0, 2).toLowerCase();
@@ -4773,7 +4791,7 @@
         + (up.length ? '<div class="thread" aria-label="' + Hx('SayTheConversationAboveThisPost', "The conversation above this post") + '">' + (p.aboveMore ? '<a class="upmore" href="/' + esc((up[0] || {}).hashtag || '') + '">' + icon('ellipsis') + ' ' + Hx('SayMoreOfTheConversationAbove', "More of the conversation above") + '</a>' : '') + up.map(upRow).join('') + '</div>' : '')
         + (p.previous ? '<div class="prog">' + icon('link') + '<span>' + Hx('SayFollows', "Follows") + ' <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
         + '<div class="now' + (up.length ? ' replied' : '') + '" data-view="' + esc(p.hashtag) + '"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p, true) + (p.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div></div>'
-        + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + mediaOf(p, body.media) + pollOf(p) + askedOf(p) + quotesOf(p) + transBar(p)
+        + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + mediaOf(p, body.media) + pollOf(p) + askedOf(p) + quotesOf(p) + packBar(p) + transBar(p)
         + (choice ? '<div class="opts">' + p.nexts.map(x => '<a class="opt" href="/' + esc(x.hashtag) + '" data-focus="' + esc(p.hashtag) + '" data-pick-first="' + esc(x.hashtag) + '">' + esc(x.title || x.hashtag) + '</a>').join('') + '</div>' : '')
         + '<div class="go">' + (views.focusTag ? '<button type="button" class="btn" data-focus="' + esc(p.hashtag) + '">' + esc(p.start || !p.previous ? W('start') : W('NextStep')) + '</button>' : '')
         + '<span class="hint">' + (p.tree > 1 ? Hx('SayASequenceOfPostsBy4m3a', "A sequence of {} posts by @{}.", p.tree, esc(p.author.handle)) + ' <a class="at" href="' + urlOf('doc') + '/' + esc(p.hashtag) + '">' + Hx('SayReadItAsOneDocument1ltl', "Read it as one document.") + '</a>' : '') + (views.focusTag ? ' ' + Hx('SaySwipeUpOrPressToGoThroughItOnePostAtATime9f1f', "Swipe up or press ↓ to go through it one post at a time.") : '') + (p.closedNexts ? ' ' + Hx('SayFurtherLimited9oup', "{} further {} limited.", p.closedNexts, (p.closedNexts === 1 ? Hx('SayStepIs3l9l', "step is") : Hx('SayStepsAre41t5', "steps are"))) : '') + '</span></div>'
@@ -4866,11 +4884,19 @@
       const cap = (k, h) => { const c = B.caps[k], s = B.spent[k], at = c ? Math.round(s / c * 100) : 0;
         return '<div class="ubud"><span class="ubn" data-glance="@' + esc((word(h) || {}).handle || h) + '">' + pic(h, 'gauge-high') + '<b>' + esc(W(h)) + '</b></span><span class="ubv">' + cash(s) + (c ? ' / ' + cash(c) : '') + '</span>'
           + (c ? '<span class="ubar' + (s >= c ? ' over' : s >= c * 0.8 ? ' near' : '') + '" role="img" aria-label="' + at + '%"><i style="width:' + Math.min(100, at) + '%"></i></span>' : '<small class="dim">' + Hx('SayNoLimit', "No limit") + '</small>') + '</div>'; };
+      const G = B && B.rules ? B.rules : null;
+      const val = (field, value) => '<span class="ubo"><span data-glance="@' + esc((word(field) || {}).handle || field) + '">' + esc(W(field)) + '</span> <b>' + value + '</b></span>';
       const opt = (field, option) => '<span class="ubo"><span data-glance="@' + esc((word(field) || {}).handle || field) + '">' + esc(W(field)) + '</span> <b data-glance="@' + esc((word(option) || {}).handle || option) + '">' + pic(option, 'check') + esc(W(option)) + '</b></span>';
       const harness = !B ? '' : '<section class="uhar"><h2 class="sec"><span data-glance="@' + esc(B.profile.handle) + '">' + coverIcon(B.profile.cover, 'gauge-high') + ' ' + esc(B.profile.name) + '</span>'
           + '<button type="button" class="btn small line" data-uharness="' + esc(B.profile.handle) + '">' + coverIcon(edits.cover, 'pen') + '<span>' + (edits.name ? esc(edits.name) : Hx('SayEdit', "Edit")) + '</span></button></h2>'
         + cap('day', 'AIBudgetDaily') + cap('month', 'AIBudgetMonthly')
-        + '<p class="uopts">' + opt('AIRouting', B.policy === 'lowest' ? 'RouteLowestCost' : B.policy === 'best' ? 'RouteBestQuality' : B.policy === 'picks' ? 'RouteMyPicks' : 'RouteBalanced') + opt('AIFallback', B.fallback ? 'FallbackOn' : 'FallbackOff') + opt('AIBudgetSpent', B.over === 'cheapest' ? 'BudgetCheapest' : 'BudgetStop') + '</p>'
+        + '<p class="uopts">' + opt('AIRouting', B.policy === 'lowest' ? 'RouteLowestCost' : B.policy === 'best' ? 'RouteBestQuality' : B.policy === 'picks' ? 'RouteMyPicks' : 'RouteBalanced') + opt('AIFallback', B.fallback ? 'FallbackOn' : 'FallbackOff') + opt('AIBudgetSpent', B.over === 'cheapest' ? 'BudgetCheapest' : 'BudgetStop')
+          + (B.answer ? val('AIBudgetAnswer', cash(B.answer)) : '') + (B.loopEvery ? val('AILoopEvery', n(B.loopEvery)) : '') + '</p>'
+        // the member's guardrails (guard.js): which masks are on and how many words each list holds, by the ledger's names. The words themselves are in the editor, and nowhere else.
+        + (G && G.profile ? '<h2 class="sec ugh"><span data-glance="@' + esc(G.profile.handle) + '">' + coverIcon(G.profile.cover, 'shield') + ' ' + esc(G.profile.name) + '</span>'
+            + '<button type="button" class="btn small line" data-uharness="' + esc(G.profile.handle) + '">' + coverIcon(edits.cover, 'pen') + '<span>' + (edits.name ? esc(edits.name) : Hx('SayEdit', "Edit")) + '</span></button></h2>'
+          + '<p class="uopts">' + (G.mask ? '<span class="ubo"><span data-glance="@' + esc(G.mask.handle) + '">' + esc(G.mask.name) + '</span> ' + (G.masks.length ? G.masks.map(m => '<b data-glance="@' + esc(m.handle) + '">' + icon('check') + esc(m.name) + '</b>').join(' ') : '<small class="dim">' + Hx('SayNothing', "Nothing") + '</small>') + '</span>' : '')
+            + G.lists.map(l => '<span class="ubo"><span data-glance="@' + esc(l.handle) + '">' + esc(l.name) + '</span> ' + (l.count ? '<b>' + n(l.count) + '</b>' : '<small class="dim">' + Hx('SayNone', "None") + '</small>') + '</span>').join('') + '</p>' : '')
         // what their AIs are told beyond a post (brief.js): the four kinds, how many posts of each they wrote, and the way to write one
         + ((B.told || []).length ? '<p class="utold"><span class="utn" data-glance="@' + esc((word('AIContext') || {}).handle || 'AIContext') + '">' + pic('AIContext', 'list-ul') + esc(W('AIContext')) + '</span>'
           + B.told.map(k => '<span class="utk"><a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + coverIcon(k.cover, 'list-ul') + '<span>' + esc(k.name) + '</span><b>' + n(k.count) + '</b></a>'
@@ -4910,8 +4936,9 @@
               ...r.currencies.filter(c => a.cost[c.cost] !== undefined).map(c => cash(a.cost[c.cost]))].filter(Boolean).map(x => '<span>' + x + '</span>').join('') + '</div>'
           + (why(a).length ? '<details class="utd"><summary>' + why(a).map(([k]) => '<span>' + esc(k) + '</span>').join('') + '</summary>' + why(a).map(([k, v]) => '<p class="utw1"><b>' + esc(k) + '</b> ' + esc(v) + '</p>').join('') + '</details>' : '') + '</li>').join('') + '</ul>';
       const TROUBLE = { credit: Hx('SayOutOfCredit7esj', "out of credit"), busy: Hx('SayTakingNoMoreRequests5yt4', "taking no more requests"), key: Hx('SayItsKeyWasRefused1bsx', "its key was refused"), empty: Hx('SayAnEmptyAnswer7rg4', "an empty answer"), batch: Hx('SayItsBatchDidNotComeBack2z0y', "its batch did not come back"), error: Hx('SayAnError2pk5', "an error") };
+      const RULE = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer' };      // stopped by a rule of the member's own: named as the ledger names the rule
       const lost = !TR.failed.length ? '' : '<h2 class="sec"><span>' + esc(W('FailedAnswer')) + '</span><small class="dim">' + n(TR.failed.length) + '</small></h2><ul class="utr">'
-        + TR.failed.map(x => '<li><div class="utr1"><a class="utq" href="/' + esc(x.question) + '">#' + esc(x.question) + '</a><span class="utm">' + esc(x.model) + (x.app ? ' · <a href="/@' + esc(x.app) + '" data-glance="@' + esc(x.app) + '">' + esc(x.appName) + '</a>' : '') + '</span><time class="dim">' + esc(when(x.at)) + '</time></div><div class="utr2"><span class="ufail">' + (TROUBLE[x.why] || TROUBLE.error) + '</span></div></li>').join('') + '</ul>';
+        + TR.failed.map(x => '<li><div class="utr1"><a class="utq" href="/' + esc(x.question) + '">#' + esc(x.question) + '</a><span class="utm">' + esc(x.model) + (x.app ? (x.model ? ' · ' : '') + '<a href="/@' + esc(x.app) + '" data-glance="@' + esc(x.app) + '">' + esc(x.appName) + '</a>' : '') + '</span><time class="dim">' + esc(when(x.at)) + '</time></div><div class="utr2"><span class="ufail">' + (RULE[x.why] ? esc(W(RULE[x.why])) : TROUBLE[x.why] || TROUBLE.error) + '</span></div></li>').join('') + '</ul>';
       // a stretch of up to three months is laid out by its days, a longer one (and everything) by its months
       const whole = !on || on.kind === 'all', span = on && on.since && on.until ? Math.round((new Date(on.until + 'T12:00:00') - new Date(on.since + 'T12:00:00')) / 86400000) + 1 : 0, byDay = !whole && span > 1 && span <= 92;
       return appHead('AIUsage') + '<p class="note dim">' + esc((word('AIUsage') || {}).about || '') + '</p>' + harness + picker
@@ -7212,8 +7239,9 @@
         if (saved && was && decodeURIComponent(location.pathname.slice(1)).toLowerCase() === was.toLowerCase() && was.toLowerCase() !== r.hashtag.toLowerCase()) history.replaceState(null, '', '/' + r.hashtag + location.search);      // the page underneath is this post, under the hashtag it had
         render(); toast((saved ? Tx('SaySaved', "Saved") : replied ? W('PublicReply') : Tx('SayPublished', "Published")) + (() => { const later = r.batched || [], now = (r.asks || []).filter(a => !later.includes(a));      // an answer through a maker's batch service comes when the batch does (@Batch)
           return (now.length ? Tx('SayAnswering7aht', ". {} answering", '' + (now.map(a => '@' + a).join(' and ')) + (now.length > 1 ? ' ' + Tx('SayAre90sa', "are") : ' ' + Tx('SayIs3rzp', "is"))) : '')
+            + (r.stopped ? Tx('SayNotSentToAnAIItHolds16zj', ". Not sent to an AI: it holds \u201c{}\u201d ({})", r.stopped.word, r.stopped.field) : '')
             + (later.length ? Tx('SayWhenItsBatchComesBackWithinADay5uld', ". {} when its batch comes back, within a day", later.map(a => '@' + a).join(' and ') + ' ' + (later.length > 1 ? Tx('SayAnswer3mty', "answer") : Tx('SayAnswers40m8', "answers"))) : ''); })(), '/' + r.hashtag, '#' + r.hashtag); }      // written over a page: the page stays, with the way to the post
-      else { go('/' + r.hashtag); toast(saved ? Tx('SaySaved', "Saved") : Tx('SayPublished', "Published"), '/' + r.hashtag, '#' + r.hashtag); }
+      else { go('/' + r.hashtag); toast((saved ? Tx('SaySaved', "Saved") : Tx('SayPublished', "Published")) + (r.stopped ? Tx('SayNotSentToAnAIItHolds16zj', ". Not sent to an AI: it holds \u201c{}\u201d ({})", r.stopped.word, r.stopped.field) : ''), '/' + r.hashtag, '#' + r.hashtag); }
     } catch (err) { msg.textContent = Tx('SayThatDidNotGoThroughYourTextIsStillHereTryAga6oqy', "That did not go through. Your text is still here: try again in a moment."); btn.disabled = false; }
   });
 

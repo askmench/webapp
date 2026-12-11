@@ -67,7 +67,10 @@ function scored(cands) {
 // `picks` (My Picks): how often the member picked each candidate's answer as the best ({ candidate id → times }, and
 // `picksFor`, the kind of post those picks were made on, when they are for one kind). The model picked most often is
 // chosen, the better scored of equals; where none of the candidates was ever picked, Balanced chooses, and says so.
-function choose(cands, { policy = 'balanced', weight = 'standard', need = {}, est = estimate('standard', 0), picks = null, picksFor = '' } = {}) {
+// `cap` (the member's budget for one answer, in dollars): the models this answer is taken to cost more at are left out
+// before anything is chosen. Where every one of them costs more, nothing is chosen: { pick: null, capped: { cap, least } }.
+// A model with no price cannot be checked, and stays.
+function choose(cands, { policy = 'balanced', weight = 'standard', need = {}, est = estimate('standard', 0), picks = null, picksFor = '', cap = null } = {}) {
   let pool = (cands || []).slice();
   if (!pool.length) return null;
   const kept = [];
@@ -75,6 +78,13 @@ function choose(cands, { policy = 'balanced', weight = 'standard', need = {}, es
   const priced = pool.some(c => c.price);
   if (priced) pool = pool.filter(c => c.price);               // a model with no price is not chosen while a priced one can answer
   pool = scored(pool).map(c => ({ ...c, cost: costOf(c.price, est) }));
+  let capped = null;
+  if (N(cap) > 0) {
+    const under = pool.filter(c => c.cost === null || c.cost <= N(cap));
+    if (!under.length) return { pick: null, policy, weight, among: pool.length, kept, priced, capped: { cap: N(cap), least: Math.min(...pool.map(c => c.cost)) } };
+    if (under.length < pool.length) capped = { cap: N(cap), out: pool.length - under.length };
+    pool = under;
+  }
   const cheaper = (a, b) => (a.cost ?? Infinity) - (b.cost ?? Infinity) || b.rate - a.rate, better = (a, b) => b.rate - a.rate || (a.cost ?? Infinity) - (b.cost ?? Infinity);
   const best = Math.max(...pool.map(c => c.rate));
   let pick = null, within = pool.length, share = null;
@@ -88,7 +98,7 @@ function choose(cands, { policy = 'balanced', weight = 'standard', need = {}, es
   else if (policy === 'lowest') pick = pool.slice().sort(cheaper)[0];
   else if (policy === 'best') pick = pool.slice().sort(better)[0];
   else { share = SHARE[weight] || SHARE.standard; const ok = pool.filter(c => c.rate >= best * share - 1e-9); within = ok.length; pick = ok.slice().sort(cheaper)[0]; }
-  return { pick, policy: picked ? 'picks' : policy, weight, share, among: pool.length, within, cost: pick.cost, kept, priced, ...(picked ? { picked } : {}) };
+  return { pick, policy: picked ? 'picks' : policy, weight, share, among: pool.length, within, cost: pick.cost, kept, priced, ...(picked ? { picked } : {}), ...(capped ? { capped } : {}) };
 }
 
 // The kind of post a hashtag names: its first word ("FindReliableCleanerYaletown" is Find, "HowLongToBoilAnEgg" is How).

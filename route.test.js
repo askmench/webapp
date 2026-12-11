@@ -93,4 +93,19 @@ test('the kind of post a hashtag names is its first word', () => {
   assert.strictEqual(route.kindOf('2026Plan'), '2026');
   assert.strictEqual(route.kindOf(''), '');
 });
+test('a budget for one answer leaves out the models that would cost more, and chooses nothing where all would', () => {
+  const cands = [{ id: 'a', app: 1, name: 'Dear', price: { input: 10, output: 50 }, score: 90 }, { id: 'b', app: 2, name: 'Mid', price: { input: 2, output: 10 }, score: 80 }, { id: 'c', app: 3, name: 'Cheap', price: { input: 0.1, output: 0.5 }, score: 40 }];
+  const est = route.estimate('standard', 4000), costs = cands.map(c => route.costOf(c.price, est));
+  const best = route.choose(cands, { policy: 'best', weight: 'standard', est, cap: (costs[0] + costs[1]) / 2 });
+  assert.strictEqual(best.pick.id, 'b', 'the best of those under the limit');
+  assert.deepStrictEqual(best.capped, { cap: (costs[0] + costs[1]) / 2, out: 1 });
+  assert.strictEqual(best.among, 2);
+  const none = route.choose(cands, { policy: 'balanced', weight: 'standard', est, cap: costs[2] / 2 });
+  assert.strictEqual(none.pick, null);
+  assert.ok(Math.abs(none.capped.least - costs[2]) < 1e-12 && none.capped.cap === costs[2] / 2);
+  const free = route.choose(cands, { policy: 'best', weight: 'standard', est });
+  assert.strictEqual(free.pick.id, 'a'); assert.strictEqual(free.capped, undefined);
+  const unpriced = route.choose([{ id: 'x', app: 9, name: 'No price', price: null, score: null }], { policy: 'balanced', est, cap: 0.000001 });
+  assert.strictEqual(unpriced.pick.id, 'x', 'a model with no price cannot be checked, and stays');
+});
 console.log('route: ' + passed + ' tests passed');

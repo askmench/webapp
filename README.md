@@ -20,6 +20,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `route.js` | `@Auto`'s rules: which of a member's connected models answers a post, by fixed tests on the post, each model's price and score, and the member's choice. No AI is asked and no token is spent to choose. |
 | `harness.js` | The harness as the ledger holds it: `@Auto` under `@AIApps`, the dynamic profile `@AIHarness` with its fields and options, `@OpenRouter`, the profile every AI app takes (`@AIEndpoint`), the cache's counts and price lists, and what an answer says of a choice made for its member. |
 | `brief.js` | What an AI is told beyond the post it answers: its member's instructions, the skills that fit, what they asked it to remember, and the parts of their documents that bear on the question. Each is a post that mentions `@AIInstructions`, `@AISkills`, `@AIMemory` or `@AIKnowledge`; what applies is found by fixed rules, with no AI asked. Also reads and writes a skill as `SKILL.md`. |
+| `guard.js` | Guardrails: what a member masks before a model sees it, the words a post is never sent with, and the words an answer is held back for. Fixed tests on a text, with no AI asked; the masks go both ways. |
 | `outbound.js` | A request to an address somebody typed (an AI app's endpoint): https and a public host name only, the name looked up first, and the request sent to exactly the address that was checked. No address inside the site's own network is ever asked. |
 | `discover.js` | Walking a tree of posts: what each post asks, what a member has left in it, and the one step that writes Start, Next, Skip and Choose. |
 | `manage.js` | Changing the ledger by hand: editing and removing users and posts, and adding, changing and removing the links between users. |
@@ -499,6 +500,8 @@ Mench is a harness for any AI a member brings a key for, and the harness is kept
 | `@AIFallback` | a field, one choice: `@FallbackOn`, `@FallbackOff` |
 | `@AIBudgetDaily`, `@AIBudgetMonthly` | fields, a decimal each: US dollars the member's answers may cost in any 24 hours, and in any 30 days |
 | `@AIBudgetSpent` | a field, one choice: `@BudgetStop`, `@BudgetCheapest` |
+| `@AIBudgetAnswer` | a field, a decimal: the most one answer may be taken to cost, in US dollars |
+| `@AILoopEvery` | a field, a decimal: the least minutes between two runs of one of the member's loops |
 
 A member's answer is the link that places them under an option, or the value of their link under a budget, as with every profile. Where a member has chosen nothing: Balanced, fall back, no budget, stop when a budget is spent.
 
@@ -514,6 +517,10 @@ A member's answer is the link that places them under an option, or the value of 
 **Fallback.** When the app a post asks cannot answer (out of credit, a refused key, too many requests, not reachable) and the member has not chosen `@FallbackOff`, the rules choose again among their other connections and that model answers, saying `@AIFallback Gemini 4 Carbon was out of credit, so Claude Opus 5.5 answered in its place.` It applies where one app was asked by its own name or through `@Auto`: an exact version, and apps asked together, are not stood in for, and nothing stands in once something was read through a connection. An app that refused for its credit or its key is left out of the choice for ten minutes.
 
 **Budgets.** What a member's answers cost is already on the ledger: the `@AICostUSD` value on each answer. The budget adds those up over the last 24 hours and the last 30 days, for the posts an AI's own users wrote that name the member as the one who asked, and adds what the answers being written right now are taken to cost. Once a budget is spent nothing more is asked (the member is told why on the app), or, with `@BudgetCheapest`, the lowest cost model answers alone and says `@AIBudgetSpent US$2.61 of US$2.50 spent in the last 24 hours: ...`; pictures and video are not made. The answer that takes a budget past four fifths says so: `@AIBudgetDaily 86% spent: ...`. A budget also stops translations and the assistant that answers calls and texts. Costs are list prices in US dollars; an answer with no price on the ledger counts as nothing.
+
+**One answer.** `@AIBudgetAnswer` is checked before anything is sent, against what the answer is taken to cost: the size of the post, the tree it starts and what it will be told (see What an AI is told), at the model's list price. `@Auto` chooses among the models that stay under it and says how many were left out; a model asked by name that would cost more is not asked, and a link of the hidden type `@FailedAnswer` at the post names the field. A model with no price on the ledger cannot be checked.
+
+**Loops.** With `@AILoopEvery` set, a run that comes sooner than that many minutes after the last run of the same loop is passed over, whatever the loop's schedule says. A run by hand is not held.
 
 **AI Usage** shows where the budgets stand, what the member chose, and opens the editor on the profile (`budget` in `GET /api/ai/usage`).
 
@@ -555,12 +562,40 @@ A harness is mostly what it puts in front of the model. On Mench all of that is 
 | `@AIMemory` | something its writer asked AIs to remember | it shares a word with the post. Six at the most |
 | `@AIKnowledge` | a document; every post its tree leads to is a part of it | a part shares words with the post. Four parts at the most, each under its hashtag, and the answer references the parts it drew on |
 
-- **Whose.** A member's own posts, and the posts of others they saved: a skill somebody published works for whoever saves it.
+- **Whose.** A member's own posts, the posts of others they saved, and what a pack they wrote or saved leads to (see Packs): a skill somebody published works for whoever saves it.
 - **Who reads it.** A post that is limited is told to an AI only when the answer will be read by the same people: when the post that asks carries the same limits, or is limited to its writer alone (`;@` themselves and nothing else). So a private memory is used for a private question and never for an answer everyone reads.
 - **Finding costs nothing.** What applies is found by fixed rules: the words two texts share, without their endings, in any script; the rarer a word is among the candidates the more it counts, and a word in a title counts twice. No AI is asked and no tokens are spent to choose what an AI is told. What is told is part of the question, so its tokens are counted with it.
 - **On the chain.** The answer says what it was told, kind by kind: a mention with the names of the posts as its value (`@AISkills Guest refund reply`), beside its token counts. So each kind's mentions list every answer that drew on it.
 - **SKILL.md.** A skill has the shape of an Agent Skill. `GET /api/skill?post=` hands a skill out as `SKILL.md` (a head with `name` and `description`, then the instructions) to whoever may read its post; `POST /api/skills/import` `{ md, private? }` writes one somebody brings as a post of theirs.
 - **AI Usage** lists the four kinds with how many posts of each the member wrote, and a button that starts one in the writing window.
+
+### Packs: a set of skills under one name
+
+A post that mentions `@AIPacks` on a line of its own is a pack: the instructions, skills, memories and documents it leads to (`#`), bundled under one name (`brief.js`; 10 December). `@AIPacks` is the fifth user under `@AIContext`. A pack is not told to an AI itself; what it leads to is.
+
+- **Save it to use it.** Whoever wrote a pack, or saved it with the button every post has, draws on everything it leads to, as its maker keeps it: a skill the maker adds to the pack later works for everyone who saved it, with no step of theirs. Letting the pack go ends it. One link, the member's Save at the pack, is all that is kept.
+- **Copy it to make it yours.** `POST /api/packs/copy` `{ post }` writes each post of the pack again as the member's own, with a Post Copy link (`=#`) to its original, and then the pack itself, leading to the copies. A post that is theirs already, or that they copied before, is not written twice, so copying a pack again brings only what its maker added since. The page asks first, saying what will be written.
+- **Who reads what.** A post in a pack keeps its own limits: one that is limited is told only for a post with the same limits, as everywhere. A pack limited to a workspace is a set of skills for that team.
+- **Its page** says what the pack bundles, by the names the ledger gives the kinds, with the button that copies it. **AI Usage** counts a member's packs beside the four kinds.
+
+### Guardrails: what an AI is sent, and what it may say
+
+A second dynamic profile, `@AIGuardrails`, for every member (`guard.js`, `harness.js`; 10 December). Each rule is a field the editor draws like any other, and each is a fixed test on a text: a pattern or a word. No AI is asked and no tokens are spent to check.
+
+| User | Is |
+| --- | --- |
+| `@AIMask` | a field, a choice of several: `@MaskKeys`, `@MaskCards`, `@MaskEmails`, `@MaskPhones`. What is replaced by a stand-in before a model sees it |
+| `@AIMaskWords` | a field, text: words or phrases of the member's own, separated by commas, masked the same way |
+| `@AINeverSend` | a field, text: a post that holds one of these words is sent to no AI |
+| `@AINeverAnswer` | a field, text: an answer that holds one is held back |
+
+- **A mask goes both ways.** Everything sent for the member (the post, the posts around it, what it is told, what a connection found, the words a picture is made from) holds `[email 1]` where an address stood, the same stand-in for the same thing throughout one answer. What comes back, the answer and what a model asks a connection for, has each stand-in for an address, a phone number or a word put back: the answer reads as if nothing was hidden, and the model's maker never saw it. A key and a card number are not put back. The answer says so on a line of its own: `@AIMask Masked before Anthropic saw this post: Email Addresses 2, Phone Numbers 1.`
+- **What is found.** Keys: the shapes the well-known makers give theirs, a signed web token, a private key, what follows `Bearer`, and what follows a word such as `password:` or `api_key =`. Card numbers: 13 to 19 digits that pass the check every card number passes. Phone numbers: 9 to 15 digits written as one is; a date, a time, an amount, an id and a network address are left alone. A word of the member's is found whole, in any case and any script.
+- **Never send.** A post that holds a word of `@AINeverSend`, or that answers or leads to a post that does, is sent to no AI: whoever publishes it is told at once which word (`stopped` in what `POST /api/posts` answers), nothing is spent, and a link of the hidden type `@FailedAnswer` at the post names the field. What the AIs are told beyond the post (an instruction, a skill, a memory, a part of a document) is left out where it holds one.
+- **Never answer with.** An answer that holds a word of `@AINeverAnswer` is held back: its post says which word in place of the answer, with `@AINeverAnswer Held back: ...` on a line of its own, and what it took is counted as for any answer. Nothing it asked to be drawn is made.
+- **Everywhere a member's words go to a model.** An answer, a batch (its stand-ins are put back only when what would be masked now is what was masked when it was sent: the mark on its `@BatchRun` link), a picture or a video, a translation, and the assistant that answers a member's messages: a message that holds a word never sent is left to a person, and an answer that holds a word never wanted is not sent on, though a note of the thread says what it took.
+- **Where the rules cannot be read, nothing is sent.** A rule is never skipped because it could not be looked up.
+- **AI Usage** says which masks are on and how many words each list holds, never the words, and lists a post a rule stopped with the rule as the reason.
 
 ### Traces, and the answer you pick
 
@@ -570,7 +605,7 @@ A run is already posts and links, so a trace is a reading of the ledger and noth
 | --- | --- |
 | `@AnswerSeconds` | under `@AIUsage`. An answer references it with how long it took to come, every round included |
 | `@ActionRounds` | under `@AIUsage`. An answer that read through a connection references it with how many rounds it took |
-| `@FailedAnswer` | a hidden type of link, a view: the member at the post an AI app was asked and did not answer. Its number is the app; its value the model and the kind of trouble (`credit`, `key`, `busy`, `error`, `empty`, `batch`), never the service's own words |
+| `@FailedAnswer` | a hidden type of link, a view: the member at the post an AI app was asked and did not answer. Its number is the app; its value the model and the kind of trouble (`credit`, `key`, `busy`, `error`, `empty`, `batch`), never the service's own words. A post one of the member's own rules stopped is noted the same way, the kind being the rule's field (`aineversend`, `aibudgetanswer`), and is not counted against a model |
 | `@BestAnswer` | a type of link, a view: the member at the answer they picked as the best their post was given |
 | `@RouteMyPicks` | the fourth choice of `@AIRouting` |
 
