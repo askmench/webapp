@@ -9,8 +9,8 @@ const spec = harness.spec(), by = new Map(spec.users.map(u => [u.handle, u]));
 const under = (u, parent) => (u.under || []).find(x => x[0] === parent);
 
 test('everything is a user: @Auto under @AIApps, a profile, its five fields and their options', () => {
-  assert.strictEqual(spec.users.length, 49);
-  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 49, 'no handle twice');
+  assert.strictEqual(spec.users.length, 51);
+  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 51, 'no handle twice');
   for (const u of spec.users) { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,30}$/.test(u.handle), u.handle); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover), u.handle + ' has a name, a cover and what it is'); }
   assert.ok(under(by.get('Auto'), 'AIApps'), '@Auto is an AI app');
   assert.ok(under(by.get('AIHarness'), PROFILES), 'the profile is a dynamic profile');
@@ -108,6 +108,15 @@ test('shared keys: who an answer is billed to is a list of lists, and a workspac
   assert.strictEqual(harness.BORN.billedTo, 'aibilledto');
   assert.strictEqual(harness.sharedSpentSays('@Clean Vancouver', { spent: { day: 2.61 }, caps: { day: 2.5 }, which: 'day' }), "Not asked: Clean Vancouver has spent its AI budget, US$2.61 of US$2.50 in the last 24 hours. Its maker sets it in the workspace's profile.");
   assert.strictEqual(harness.sharedOwnerSays('Clean Vancouver'), 'Not asked: the member whose key Clean Vancouver shares has spent their own AI budget.');
+});
+test('a workflow is an AI app beside the team, a run of one a hidden view, and both say what they did', () => {
+  assert.deepStrictEqual(by.get('AIWorkflow').under, [['AIApps', 8]]);
+  assert.ok(under(by.get('WorkflowRun'), 'Views') && under(by.get('WorkflowRun'), 'HiddenTransaction'), 'a run is a hidden view');
+  assert.strictEqual(harness.BORN.flow, 'aiworkflow'); assert.strictEqual(harness.BORN.flowRun, 'workflowrun');
+  assert.strictEqual(harness.flowStepSays(2, 3, 'Draft a reply to the #guest', '#GuestMessageWorkflow'), 'Step 2 of 3 of the workflow GuestMessageWorkflow: Draft a reply to the guest.');
+  assert.strictEqual(harness.flowRunSays('#FormFilledIn', false, 3, 3, ''), 'Set off by FormFilledIn: all 3 steps answered');
+  assert.strictEqual(harness.flowRunSays('#Workflow', true, 1, 3, harness.flowStopSays(2)), 'Run on its own post: 1 of 3 steps answered. Step 2 was not answered, so the run ended there');
+  assert.ok(/leads to none/.test(harness.flowNoneSays('AIWorkflow')) && !/[@#]/.test(harness.flowNoneSays('@AIWorkflow')));
 });
 test('two more fields of the harness: a budget for one answer and the least minutes between runs of a loop', () => {
   assert.deepStrictEqual(under(by.get('AIBudgetAnswer'), 'AIHarness'), ['AIHarness', 6]);

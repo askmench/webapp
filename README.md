@@ -589,6 +589,17 @@ A member shares a connection to an AI app with a workspace, and the workspace's 
 
 Nothing is asked of a model to split the work or to choose who does what: the parts are the posts the member's post leads to, and the choosing is the router's, so a team spends no tokens beyond its answers. Each answer is a post like any other: it says what it took, keeps the limits of the post it answers, passes the member's guardrails and counts against their budgets. A part that is not answered is said by the lead; where none is, the post is not answered. In a post that leads nowhere, `@AITeam` is one model, chosen as `@Auto` chooses.
 
+### A workflow: `@AIWorkflow`
+
+`@AIWorkflow` is a user under `@AIApps` (`ai.js`: `flowRun`, `flowAbove`, `flowOf`; 10 December). A post that references it and leads to other posts (`#`) is a workflow, and the posts it leads to are its steps, eight at the most.
+
+- **A run** does the steps in order. Each is answered in a reply to the post that set the run off, told the workflow, the step's own words and what the steps before it came to, each under its own hashtag. A step is answered by the AI app the workflow names beside `@AIWorkflow`, or the model the rules choose for that step. The run ends at the first step that is not answered. Each answer says `@AIWorkflow Step 2 of 3 of the workflow GuestMessageWorkflow: Draft a reply to the guest.`
+- **What sets one off.** Publishing it runs it once, on its own post. A schedule runs it then: reference `@Loops` in it, as in any loop. And every reply its writer writes to it runs it on that reply: on the site, or through the API with a key of theirs (`POST /api/v1/posts/{hashtag}/replies`), which is how something outside Mench calls a workflow and reads the answers back. A reply by anyone else runs nothing.
+- **Nothing is asked of a model to decide what a run does.** The steps are posts and their order is the ledger's, so a workflow is changed by editing posts.
+- **Connections.** A step that names a connection of its member reads through it, and proposes changes for approval, in a run a person started signed in on the site: never in one a loop, an agent or an API key set off, as for every answer.
+- **The log.** Each run is a link of the hidden type `@WorkflowRun` at the workflow: the member at the post, its number the minute it began, its value what set it off and how far it came. The workflow's page says how many steps it has and, to its writer, what its latest run came to.
+- Every answer of a run is a post like any other: it says what it took, keeps the limits of the post it answers, passes the member's guardrails and counts against their budgets.
+
 ### Packs: a set of skills under one name
 
 A post that mentions `@AIPacks` on a line of its own is a pack: the instructions, skills, memories and documents it leads to (`#`), bundled under one name (`brief.js`; 10 December). `@AIPacks` is the fifth user under `@AIContext`. A pack is not told to an AI itself; what it leads to is.

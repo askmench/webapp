@@ -608,7 +608,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   async function apps() {
     const named = await endpoints(), given = u => named.has(N(u.id)) ? (named.get(N(u.id)) ? compatible(u.name || u.handle, named.get(N(u.id))) : ownAddress(u.name || u.handle)) : null;
     return (await q(`SELECT u.id, u.handle, ${BORN('u')} AS born, u.name, u.cover, u.bio FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.type = $2 AND l.user_in = $1 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [AI_APPS, INCLUDE]))
-      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, makes: MAKES[u.born] || undefined, auto: u.born === harness.BORN.auto || undefined, batch: u.born === harness.BORN.batch || undefined, team: u.born === harness.BORN.team || undefined, born: u.born, service: SERVICES[N(u.id)] || SERVICES[u.born] || given(u) }));
+      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, makes: MAKES[u.born] || undefined, auto: u.born === harness.BORN.auto || undefined, batch: u.born === harness.BORN.batch || undefined, team: u.born === harness.BORN.team || undefined, flow: u.born === harness.BORN.flow || undefined, born: u.born, service: SERVICES[N(u.id)] || SERVICES[u.born] || given(u) }));
   }
   // The versions of an app, as the ledger lists them: the users under its list of versions (the user under the app whose
   // handle ends in "Versions"), in the list's order, newest first. Each answers as one model: the model id is the value of
@@ -768,7 +768,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   }
   // What a member sees of an app: do they follow it, is it connected, with which model, and how the last answer went. Never the key.
   async function state(me, app) {
-    const out = { ai: true, connectable: !!app.service, all: app.all || undefined, every: app.every || undefined, makes: app.makes || undefined, auto: app.auto || undefined, batch: app.batch || undefined, team: app.team || undefined, who: app.service ? app.service.who : '', where: app.service ? app.service.where : '', open: (app.service && app.service.open) || undefined, own: (app.service && app.service.own) || undefined, following: false, connected: false, model: '' };
+    const out = { ai: true, connectable: !!app.service, all: app.all || undefined, every: app.every || undefined, makes: app.makes || undefined, auto: app.auto || undefined, batch: app.batch || undefined, team: app.team || undefined, flow: app.flow || undefined, who: app.service ? app.service.who : '', where: app.service ? app.service.where : '', open: (app.service && app.service.open) || undefined, own: (app.service && app.service.own) || undefined, following: false, connected: false, model: '' };
     if (!me) return out;
     const rows = await follows(q, me, app.id);
     out.following = rows.length > 0;
@@ -1350,6 +1350,91 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     log('[ai] the team for #' + p.hashtag + ' answered ' + done.length + ' of ' + total + ' parts and the post itself, for member ' + me.id);
   }
 
+  /* ---------- a workflow (Shervin, 10 December): @AIWorkflow ----------
+     A post that references @AIWorkflow and leads to other posts is a workflow: the posts it leads to are its steps.
+     A run does them in order. Each step is answered in a reply to the post that set the run off (the workflow itself,
+     or a reply its writer wrote to it: on the site, or through the API, which is how something outside Mench calls
+     it), with the answers of the steps before it in view. A step is answered by the AI app the workflow names beside
+     @AIWorkflow, or the model the rules choose for that step. It ends at the first step that is not answered.
+     What sets one off: publishing it; its @Loops schedule, as any loop; and every reply of its writer to it. Nothing
+     is asked of a model to decide what a run does: the steps are posts, their order is the ledger's. A step that names a
+     connection of its member reads through it, and proposes changes for approval, only in a run a person started
+     signed in on the site: never in one a loop, an agent or an API key set off (as for every answer).
+     Each run is a link of the hidden type @WorkflowRun at the workflow: the member at the post, its number the minute
+     it began, its value what set it off and how far it came. */
+  // the workflow a post replies to, when both are this member's: { id, hashtag, body, creator } or null
+  async function flowAbove(me, postId, flowId) {
+    const [w] = await q(`SELECT o.id, o.hashtag, o.body, o.creator FROM mench.links l JOIN mench.posts o ON o.id = l.post_out
+      WHERE l.post_in = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND o.creator = $3
+        AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = o.id AND k.user_in = $4 AND k.user_out IS NULL AND k.post_out IS NULL AND coalesce(k.value, '') = '') ORDER BY l.id LIMIT 1`, [postId, REPLY, me.id, flowId]);
+    if (!w) return null;
+    const body = await openBody({ id: w.id, body: w.body, creator: w.creator }, me);
+    return body === null || body === undefined ? null : { id: N(w.id), hashtag: w.hashtag, body: String(body), creator: N(w.creator) };
+  }
+  // the AI apps a post names that this member can ask, each with the model that answers for them: [{ app, h }]
+  async function leadsOf(me, postId, shared) {
+    const all = await apps(), refs = new Set((await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL`, [postId])).map(r => N(r.user_in))), out = [];
+    for (const a of all) { if (!a.service || !refs.has(a.id)) continue; const h = (shared && shared.get(a.id)) || await held(q, me, a.id); if (h) out.push({ app: a, h: { key: h.key, model: await latest(me, a, h), conn: h.conn, ...(h.shared ? { shared: h.shared } : {}) } }); }
+    return out;
+  }
+  const flowing = new Set();                                 // the runs under way: one post sets off one run at a time
+  async function flowRun(site, me, w, input, { m, set, f, steps, flowApp, spaces = [], shared = null }) {
+    const key = me.id + ':' + input.id; if (flowing.has(key)) return; flowing.add(key);
+    const minute = Math.floor(Date.now() / 60000), total = steps.length, own = input.id === w.id, done = [];
+    let why = '';
+    try {
+      const g = await guardOf(me, spaces), keep = await keepOf(input.id, m), leads = await leadsOf(me, w.id, shared);
+      if (keep === null) { why = Sx('SayThisPostCarriesALimitAnAnswerCouldNotKeepSoN85ri', "This post carries a limit an answer could not keep, so nothing was asked"); return; }
+      const names = await pub.lookup(q, [w.body, ...steps.map(x => x.body)], []), wTitle = (pub.named(String(w.body || ''), names).split('\n').find(l => l.trim()) || '').slice(0, 140);
+      for (const [i, step] of steps.entries()) {
+        if (!within(asked, me.id, 60)) { why = Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later"); break; }
+        const words = pub.named(String(step.body || ''), names).trim(), title = (words.split('\n').find(l => l.trim()) || '').slice(0, 140), began = Date.now();
+        // what this step is told: the workflow, its own words, and what the steps before it came to
+        const also = 'This post set off a run of the workflow #' + w.hashtag + ' ("' + wTitle + '") of @' + me.handle + ': ' + total + ' steps, done in order, each a post the workflow leads to.\n'
+          + 'You are doing step ' + (i + 1) + ' of ' + total + ', #' + step.hashtag + '. It says:\n' + words.slice(0, 6000)
+          + (done.length ? '\n\nThe steps before it came to this (each is what one model wrote):\n\n' + done.map(d => 'Step ' + d.n + ', #' + d.step.hashtag + ' ("' + d.title + '"), answered by @' + d.by + ' in #' + d.hashtag + ':\n' + d.words).join('\n\n') : '')
+          + '\n\nDo this step now, for the post above, and nothing beyond it: the steps after it are done next, by whoever answers them. Reference an earlier step\'s answer by its #hashtag where you rely on it.';
+        // who answers it: the app the workflow names, or the model the rules choose for this step's own words
+        let app = null, h = null, auto = '', policy = set.policy;
+        if (leads.length) ({ app, h } = leads[0]);
+        else {
+          const told = await toldFor(site, me, input, pub.named(String(input.body || ''), await pub.lookup(q, [input.body], [])).trim(), g), s = shapeOf(me, words + '\n' + String(input.body || ''), { tree: null, files: [], thread: 1, through: false, extra: Math.min(told.chars, 60000) + also.length });
+          const mine = set.policy === 'picks' ? await picksOf(me, route.kindOf(step.hashtag)) : null;
+          const r = route.choose(await candidates(me, f, new Set(), shared), { policy: set.policy, weight: s.w.weight, need: s.need, est: s.est, picks: mine ? mine.by : null, picksFor: mine ? mine.kind : '', cap: set.answer });
+          if (!r || !r.pick) { if (r && r.capped) await failedAt(site, me, input.id, flowApp.id, '', harness.BORN.answerCap); why = harness.flowStopSays(i + 1); break; }
+          app = r.pick.the; h = r.pick.h; policy = r.policy; auto = harness.autoSays(r, s.w, r.pick.name, 0, (await titles([POLICY[r.policy]]))[POLICY[r.policy]]);
+        }
+        if (await sharedStop(h, f)) { await failedAt(site, me, input.id, app.id, h.model, harness.BORN.spent); why = harness.flowStopSays(i + 1); break; }
+        await answer(site, me, input, app, h, { m, keep, via: { teamSaid: also, teamIds: done.map(d => d.id), flow: harness.flowStepSays(i + 1, total, title, '#' + w.hashtag), actPost: step, ...(auto ? { auto } : {}), fallback: set.fallback, policy } })
+          .catch(e => log('[ai] step ' + (i + 1) + ' of the workflow #' + w.hashtag + ' was not answered: ' + String(e && e.message || e).slice(0, 160)));
+        // what it came to: the newest answer an AI wrote to the post that set the run off, for this member, since this step began
+        const [a] = await q(`SELECT a.id, a.hashtag, a.body, u.handle FROM mench.links l JOIN mench.posts a ON a.id = l.post_in JOIN mench.users u ON u.id = a.creator JOIN mench.chains c ON c.id = a.id
+          WHERE l.post_out = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND c.time >= $5
+            AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = a.id AND k.user_in = $3 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($4)) ORDER BY a.id DESC LIMIT 1`, [input.id, REPLY, me.id, ASKS, new Date(began - 2000)]);
+        if (!a) { why = harness.flowStopSays(i + 1); break; }
+        const an = await pub.lookup(q, [a.body], []), text = pub.named(String(a.body || ''), an).split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+(?:[ \t]|$)/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+        done.push({ n: i + 1, step, id: N(a.id), hashtag: a.hashtag, by: a.handle, title, words: text.slice(0, 3500) });
+      }
+    } catch (e) { why = why || Sx('SayItCouldNotBeRun0nh6', "it could not be run"); log('[ai] the workflow #' + w.hashtag + ' failed for member ' + me.id + ': ' + String(e && e.message || e).slice(0, 200)); }
+    finally {
+      flowing.delete(key);
+      const type = (await idsOf(q, [harness.BORN.flowRun]).catch(() => ({})))[harness.BORN.flowRun], says = harness.flowRunSays('#' + input.hashtag, own, done.length, total, why);
+      if (type) await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, w.id, minute, says]).catch(e => log('[ai] a run of the workflow #' + w.hashtag + ' was not noted: ' + String(e && e.message).slice(0, 120)));
+      last.set(me.id + ':' + flowApp.id, done.length === total ? { ok: true, at: Date.now(), post: input.hashtag } : { ok: false, at: Date.now(), error: says });
+      log('[ai] the workflow #' + w.hashtag + ' ran for member ' + me.id + (own ? '' : ', set off by #' + input.hashtag) + ': ' + done.length + ' of ' + total + ' steps answered');
+    }
+  }
+  // A workflow as its page says it: how many steps, and for its writer its latest runs: { steps, runs: [{ at, says }] } or null when the post is none
+  async function flowOf(me, postId) {
+    const B = harness.BORN, at = await idsOf(q, [B.flow, B.flowRun]); if (!at[B.flow]) return null;
+    const [is] = await q(`SELECT p.creator, (SELECT count(*)::int FROM mench.links n WHERE n.post_in = p.id AND n.type = 4228 AND n.user_in IS NULL AND n.user_out IS NULL) AS steps FROM mench.posts p WHERE p.id = $1
+      AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = p.id AND k.user_in = $2 AND k.user_out IS NULL AND k.post_out IS NULL AND coalesce(k.value, '') = '')`, [postId, at[B.flow]]);
+    if (!is || !is.steps) return null;
+    const mine = !!me && N(is.creator) === me.id;
+    const runs = mine && at[B.flowRun] ? (await q(`SELECT l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.post_out = $2 AND l.user_in = $3 ORDER BY l.id DESC LIMIT 5`, [at[B.flowRun], postId, me.id])).map(r => ({ at: r.time, says: String(r.value || '') })) : [];
+    return { steps: Math.min(N(is.steps), TEAM_MOST), mine, runs };
+  }
+
   async function wake(site, me, post) {
     const t = await pub.types(q), kinds = t.kinds.find(k => k.key === MENTION_KIND).types.map(x => x.id), all = await apps();
     const refs = (await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND type = ANY($2) AND user_out IS NULL`, [post.id, kinds])).map(r => N(r.user_in));
@@ -1357,7 +1442,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     // wrote it, or the app. As with any reference, only when the member who replies has that AI connected with their own key.
     for (const r of await q(`SELECT DISTINCT o.creator FROM mench.links l JOIN mench.posts o ON o.id = l.post_out WHERE l.post_in = $1 AND l.type = ANY($2) AND l.user_in IS NULL AND l.user_out IS NULL`, [post.id, [31834, 42337, 1734047]]))
       if (!refs.includes(N(r.creator))) refs.push(N(r.creator));
-    if (!refs.length) return [];
+    // @AIWorkflow: a reply its writer writes to a workflow of theirs sets off a run on that reply (flowRun)
+    const flowApp = all.find(a => a.flow), above = flowApp ? await flowAbove(me, post.id, flowApp.id) : null;
+    if (!refs.length && !above) return [];
     const [p] = await q(`SELECT p.id, p.hashtag, p.body, p.creator FROM mench.posts p WHERE p.id = $1`, [post.id]);
     if (!p || N(p.creator) !== me.id) return [];
     p.body = await openBody(p, me);                                                  // a limited post (a message, say) is read only by those it is for
@@ -1406,7 +1493,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     const teamApp = all.find(a => a.team && refs.includes(a.id)), parts = teamApp ? await teamParts(me, p) : [];
     const auto = all.find(a => a.auto && refs.includes(a.id)) || (teamApp && !parts.length && !ready.length ? teamApp : undefined);      // @Auto: one model answers, chosen by fixed rules (route.js)
     if (ready.length > 1 || (auto && ready.length)) for (const r of ready) r.direct = false;      // apps asked together are each asked for their own answer: none of them is stood in for
-    if (!ready.length && !makers.length && !auto && !(teamApp && parts.length)) return [];
+    if (!ready.length && !makers.length && !auto && !(teamApp && parts.length) && !(flowApp && (refs.includes(flowApp.id) || above))) return [];
     // the limits the answer must keep: every restriction on the post that asked, written as the post writes it
     const m = await marks(), keep = await keepOf(p.id, m);
     if (keep === null) {     // a limit this code cannot write again is not dropped: nothing is answered rather than more than the post allows
@@ -1444,6 +1531,16 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       const text = pub.named(String(p.body || ''), names).trim(), told = await toldFor(site, me, p, text, g);      // what it will be told is part of what it costs
       return shapeOf(me, text, { tree, files, thread: up ? 1 : 0, through, extra: Math.min(told.chars, 60000) });
     };
+    // a workflow: the post itself is one (it references @AIWorkflow and leads to its steps), or it replies to one of its writer's
+    { const isFlow = flowApp && refs.includes(flowApp.id), w = isFlow ? p : above, steps = w ? await teamParts(me, w) : [];
+      if (w && steps.length && b.state !== 'spent') {
+        if (!within(asked, me.id, 60)) { last.set(me.id + ':' + flowApp.id, { ok: false, at: Date.now(), error: Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later") }); return []; }
+        last.set(me.id + ':' + flowApp.id, { ok: true, at: Date.now(), post: p.hashtag });
+        const wSpaces = w === p ? spaces : await spacesFor(me, w.id), wShared = w === p ? shared : (me.viaKey || me.viaLoop ? new Map() : await sharedFor(me, wSpaces));
+        flowRun(site, me, w, p, { m, set, f, steps, flowApp, spaces: wSpaces, shared: wShared }).catch(e => log('[ai] the workflow #' + w.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)));
+        const out = [flowApp.handle]; out.batched = []; return out;
+      } }
+    if (flowApp && refs.includes(flowApp.id) && !ready.length && !auto && !(teamApp && parts.length)) { last.set(me.id + ':' + flowApp.id, { ok: false, at: Date.now(), error: harness.flowNoneSays(flowApp.handle) }); return []; }      // a workflow with no steps does nothing, and says why
     if (teamApp && parts.length && b.state !== 'spent') {    // a team: its parts are answered, then the post itself with them in view. Whoever published does not wait
       if (!within(asked, me.id, 60)) { last.set(me.id + ':' + teamApp.id, { ok: false, at: Date.now(), error: Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later") }); return []; }
       last.set(me.id + ':' + teamApp.id, { ok: true, at: Date.now(), post: p.hashtag });
@@ -1501,7 +1598,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   // @VideoPrice (a second), or by the token for a picture model priced that way; their cost is added to the answer's.
   const FIELD = { input: 'inputtokens', output: 'outputtokens', app: 'aiusage', inPrice: 'inputprice', outPrice: 'outputprice', image: 'imagesmade', video: 'videoseconds', imgPrice: 'imageprice', vidPrice: 'videoprice', search: 'websearches', searchPrice: 'websearchprice', usd: 'usdollars', time: harness.BORN.seconds, rounds: harness.BORN.rounds,
     cached: 'cachedinputtokens', wrote: 'cachewritetokens', cachedPrice: 'cachedinputprice', writePrice: 'cachewriteprice',
-    auto: harness.BORN.auto, batch: harness.BORN.batch, team: harness.BORN.team, fell: harness.BORN.fallback, dayCap: harness.BORN.day, monthCap: harness.BORN.month, overCap: harness.BORN.spent }, CURRENCIES = 26661;      // @PaymentCurrency lists the currencies
+    auto: harness.BORN.auto, batch: harness.BORN.batch, team: harness.BORN.team, flow: harness.BORN.flow, fell: harness.BORN.fallback, dayCap: harness.BORN.day, monthCap: harness.BORN.month, overCap: harness.BORN.spent }, CURRENCIES = 26661;      // @PaymentCurrency lists the currencies
   async function fields() {
     // found by the handles they were born with, so each can be renamed on the ledger
     const ids = await idsOf(q, Object.values(FIELD)), rows = await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1)`, [Object.values(ids)]);
@@ -1656,7 +1753,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       ORDER BY a.id DESC LIMIT ${Number(most) || 60}`, [me.id, PAYS, INCLUDE, all.map(a => a.id), range.from || null, range.to || null, REPLY]);
     const ids = rows.map(r => N(r.id)), who = ids.length ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)`, [[...new Set(rows.map(r => N(r.version)))]]) : [];
     // what each says of itself: the values of its lines that name a measure, a choice of the harness, or a kind it was told
-    const measures = { input: f.input, output: f.output, cached: f.cached, wrote: f.wrote, seconds: f.time, rounds: f.rounds, searches: f.search, images: f.image, auto: f.auto, fell: f.fell, batch: f.batch, over: f.overCap, team: f.team };
+    const measures = { input: f.input, output: f.output, cached: f.cached, wrote: f.wrote, seconds: f.time, rounds: f.rounds, searches: f.search, images: f.image, auto: f.auto, fell: f.fell, batch: f.batch, over: f.overCap, team: f.team, flow: f.flow };
     const name = new Map(); for (const [k, u] of Object.entries(measures)) if (u) name.set(N(u.id), k);
     for (const [k, u] of Object.entries(K)) name.set(u.id, 'told:' + k);
     for (const c of f.costs) name.set(c.id, 'cost:' + c.handle);
@@ -1668,7 +1765,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     const answers = rows.map(r => {
       const v = who.find(x => N(x.id) === N(r.version)) || {}, app = all.find(a => a.id === N(r.app)) || {}, out = { post: r.hashtag, question: r.question || '', at: r.time, version: { handle: v.handle || '', name: v.name || v.handle || '', cover: v.cover || '' }, app: app.handle || '', best: best.has(N(r.id)), cost: {}, told: {} };
       for (const l of lines) if (N(l.post_in) === N(r.id)) { const k = name.get(N(l.user_in)) || '';
-        if (k.startsWith('cost:')) out.cost[k.slice(5)] = num(l.value); else if (k.startsWith('told:')) out.told[k.slice(5)] = String(l.value || ''); else if (['auto', 'fell', 'batch', 'over', 'team'].includes(k)) out[k] = String(l.value || ''); else if (k) out[k] = num(l.value); }
+        if (k.startsWith('cost:')) out.cost[k.slice(5)] = num(l.value); else if (k.startsWith('told:')) out.told[k.slice(5)] = String(l.value || ''); else if (['auto', 'fell', 'batch', 'over', 'team', 'flow'].includes(k)) out[k] = String(l.value || ''); else if (k) out[k] = num(l.value); }
       const mine = people.filter(x => N(x.post_in) === N(r.id)), asker = mine.find(x => x.value === ASKED_SHARED && N(x.id) !== me.id);
       out.billed = mine.filter(x => x.value === BILLED).map(x => ({ handle: x.handle, name: x.name || x.handle }));
       if (asker) out.asker = { handle: asker.handle, name: asker.name || asker.handle };
@@ -2037,7 +2134,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     // who an answer is for (a workspace, a listing, an owner the post names), and whose key pays: the member's own, or one shared with a workspace
     const billed = await billedOf(p.id).catch(() => []), payer = payerOf(me, h);
     air.ids = [...new Set([payer, ...(h.shared ? [h.shared.workspace.id] : [])])];
-    { const word = via.got ? '' : never(say(p.body) + '\n' + thread.join('\n') + '\n' + (tree.text || ''));
+    { const word = via.got ? '' : never(say(p.body) + '\n' + thread.join('\n') + '\n' + (tree.text || '') + '\n' + (via.teamSaid || ''));
       if (word) {
         last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.neverSays(app.service.who, word, g.field('never')), guard: true });
         await failedAt(site, me, p.id, app.id, h.model, g.born('never'));
@@ -2068,7 +2165,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     // the web: for an administrator's answers, for now (Shervin, 10 December), at their own key's cost
     const web = !!(app.service && app.service.web && me.admin && !via.batch);
     let through = null;
-    if (acts && !me.viaKey && !me.viaLoop && !via.batch) { try { through = await acts.acting(me, p, { model: by.handle, signs: 'Proposed by @' + by.handle + ' on Mench, asked by @' + me.handle + '.' }); } catch (e) { through = null; log('[ai] the connections #' + p.hashtag + ' names could not be read: ' + String(e && e.message).slice(0, 160)); } }
+    if (acts && !me.viaKey && !me.viaLoop && !via.batch) { try { through = await acts.acting(me, via.actPost || p, { model: by.handle, signs: 'Proposed by @' + by.handle + ' on Mench, asked by @' + me.handle + '.' }); } catch (e) { through = null; log('[ai] the connections #' + p.hashtag + ' names could not be read: ' + String(e && e.message).slice(0, 160)); } }
     // what this answer is taken to cost, at this version's price, counts against the member's budgets until it is written
     const f = await fields(), shape = shapeOf(me, say(p.body), { tree, files, thread: thread.length, through: !!through, extra: Math.min(told.chars, 60000) });
     { const at = await listPrice(f, by.id), cost = route.costOf(at, shape.est), cap = via.got ? null : (await harnessOf(h.shared ? h.shared.workspace : me)).answer;      // a shared key answers under its workspace's budget for one answer
@@ -2149,7 +2246,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
 
     // what the answer may point to: the users and posts it was shown, and those that are open to everyone
     // (the users an answer is measured by are the platform's to reference, not the AI's: in its own words they stay words)
-    const mine = [f.input, f.output, f.cached, f.wrote, f.inPrice, f.outPrice, f.cachedPrice, f.writePrice, f.image, f.video, f.imgPrice, f.vidPrice, f.auto, f.batch, f.team, f.fell, f.dayCap, f.monthCap, f.overCap, f.time, f.rounds, ...f.costs].filter(Boolean).map(x => N(x.id));
+    const mine = [f.input, f.output, f.cached, f.wrote, f.inPrice, f.outPrice, f.cachedPrice, f.writePrice, f.image, f.video, f.imgPrice, f.vidPrice, f.auto, f.batch, f.team, f.flow, f.fell, f.dayCap, f.monthCap, f.overCap, f.time, f.rounds, ...f.costs].filter(Boolean).map(x => N(x.id));
     for (const k of Object.values(told.kinds || {})) mine.push(k.id);
     for (const u of Object.values(g.set.users)) mine.push(u.id);
     for (const u of billed) mine.push(u.id);
@@ -2231,6 +2328,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     try {
       if (via.auto && f.auto) said.push('@' + f.auto.handle + ' ' + via.auto);
       if (via.team && f.team) said.push('@' + f.team.handle + ' ' + via.team);
+      if (via.flow && f.flow) said.push('@' + f.flow.handle + ' ' + via.flow);
       if (via.fell && f.fell) said.push('@' + f.fell.handle + ' ' + harness.fellSays(via.fell.from, via.fell.trouble, await called()));
       if (seconds > 0 && f.time) said.push('@' + f.time.handle + ' ' + seconds);
       if (rounds > 0 && f.rounds) said.push('@' + f.rounds.handle + ' ' + rounds);
@@ -2449,7 +2547,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     return 'answered';
   }
   const reread = () => { ends.at = 0; batches.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, batchRuns, batchLook, brief, traces, standing, split, share, shares, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, batchRuns, batchLook, brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.drawModel = drawModel;

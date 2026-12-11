@@ -149,6 +149,11 @@ const BILLED_LISTS = ['workspace', 'Listings', 'HomeOwners'];      // the lists 
 // A team (10 December): the posts a post leads to are its parts, each answered by the model the rules choose for it
 const TEAM = { handle: 'AITeam', name: 'AI Team', cover: 'far fa-people-group',
   bio: 'Reference it in a post that leads to other posts, and a team works on it: each post it leads to is a part, answered in a reply by the model fixed rules choose for that part among the AI apps you have connected, a light part by a low cost model and a heavy one by a strong one. Then the post itself is answered with every part\'s answer in view, by the AI app the post names beside it, or the model the rules choose. Every answer says what it took. In a post that leads nowhere, one model answers, as with @Auto.' };
+// A workflow (10 December): the posts a post leads to are its steps, done in order, each with the steps before it in view
+const FLOW = { handle: 'AIWorkflow', name: 'AI Workflow', cover: 'far fa-diagram-next',
+  bio: 'Reference it in a post that leads to other posts, and the post is a workflow: the posts it leads to are its steps, done in order, each answered with the answers of the steps before it in view, by the AI app the post names beside it or the model fixed rules choose for that step. Publishing it runs it once. Reference @Loops in it with a schedule and it runs then. And every reply you write to it, on the site or through the API, runs it on that reply: the reply is what the steps work on. A step that names a connection of yours reads through it in a run you started signed in. Each run is noted at the workflow, and every answer says which step it is and what it took.' };
+const FLOW_RUN = { handle: 'WorkflowRun', name: 'Workflow Run', cover: 'far fa-diagram-next', under: [['Views'], ['HiddenTransaction']],
+  bio: 'One run of a workflow: a link from its member at the workflow\'s post, its number the minute it began, its value what set it off and how far it came. One of the hidden types.' };
 // Traces, and the answer its asker picks (10 December): what an answer took in time, what failed, and which was best
 const TRACES = [
   { handle: 'AnswerSeconds', name: 'Answer Seconds', cover: 'far fa-stopwatch', under: [['AIUsage']],
@@ -209,6 +214,8 @@ function spec() {
   users.push({ ...BILLED_TO });
   for (const l of BILLED_LISTS) placed.push([BILLED_TO.handle, l]);
   placed.push([DYNAMIC_USERS, 'workspace'], [PROFILE.handle, 'workspace'], [GUARD.handle, 'workspace']);
+  // a workflow: one more user under @AIApps, and the hidden link of a run
+  users.push({ ...FLOW, under: [['AIApps', 8]] }, { ...FLOW_RUN });
   // a team: one more user under @AIApps, beside @Auto and @Batch
   users.push({ ...TEAM, under: [['AIApps', 8]] });
   // what an AI is told beyond the post: the list, and the four kinds a post mentions to be one
@@ -218,7 +225,7 @@ function spec() {
 // every handle above, as it was born: what ai.js looks up
 const BORN = { auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost', best: 'routebestquality', picks: 'routemypicks', seconds: 'answerseconds', rounds: 'actionrounds', failed: 'failedanswer', bestAnswer: 'bestanswer', fallback: 'aifallback', fallbackOff: 'fallbackoff',
   day: 'aibudgetdaily', month: 'aibudgetmonthly', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown', batch: 'batch', batchRun: 'batchrun',
-  answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', guard: 'aiguardrails', team: 'aiteam', billedTo: 'aibilledto' };
+  answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', guard: 'aiguardrails', team: 'aiteam', billedTo: 'aibilledto', flow: 'aiworkflow', flowRun: 'workflowrun' };
 
 /* ---------- what an answer says of a choice made for its member: each the value of a mention on its lead ---------- */
 const money = x => 'US$' + (x >= 1 ? (Math.round(x * 100) / 100).toFixed(2) : x >= 0.01 ? (Math.round(x * 1000) / 1000).toFixed(3) : (Math.round(x * 100000) / 100000).toFixed(5).replace(/0+$/, '').replace(/\.$/, '.0'));
@@ -261,6 +268,12 @@ const heldTalk = (word, field) => Sx('SayTheAnswerWasNotSentItHoldsAndInTheProfi
 // A key shared with a workspace does not answer once a budget is spent: the workspace's own, or that of the member whose key it is
 const sharedSpentSays = (workspace, b) => Sx('SayNotAskedHasSpentItsAIBudgetOfInItsMakerSetsI9sob', "Not asked: {} has spent its AI budget, {} of {} in {}. Its maker sets it in the workspace's profile.", plainName(workspace), money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which)).slice(0, 400);
 const sharedOwnerSays = workspace => Sx('SayNotAskedTheMemberWhoseKeySharesHasSpentTheir79xg', "Not asked: the member whose key {} shares has spent their own AI budget.", plainName(workspace)).slice(0, 300);
+// A workflow (@AIWorkflow): what a step's answer says, and what a run's link says of the run
+const flowStepSays = (n, total, title, root) => Sx('SayStepOfOfTheWorkflow5rio', "Step {} of {} of the workflow {}: {}.", n, total, plainName(root), plainName(title).slice(0, 100)).slice(0, 320);
+const flowRunSays = (input, own, answered, total, why) => ((own ? Sx('SayRunOnItsOwnPost', "Run on its own post") : Sx('SaySetOffBy3urn', "Set off by {}", plainName(input))) + ': '
+  + (answered === total ? Sx('SayAllStepsAnswered8b1t', "all {} steps answered", total) : Sx('SayOfStepsAnswered4v4c', "{} of {} steps answered", answered, total)) + (why ? '. ' + plainName(why) : '')).slice(0, 400);
+const flowNoneSays = handle => Sx('SayAWorkflowsStepsAreThePostsItLeadsToAndThisPo2lks', "A workflow's steps are the posts it leads to, and this post leads to none: write each step as a post, then lead to it from the post that references {}.", plainName(handle));
+const flowStopSays = n => Sx('SayStepWasNotAnsweredSoTheRunEndedThere0bs3', "Step {} was not answered, so the run ended there", n);
 // A team (@AITeam): what a part's answer and the lead's answer say of it
 const teamPartSays = (n, total, root) => Sx('SayPartOfOfTheTeamsWorkOn2weo', "Part {} of {} of the team's work on {}.", n, total, plainName(root)).slice(0, 300);
 const teamLeadSays = (answered, total, names) => (answered === total ? Sx('SayAnsweredWithTheTeamsPartsInViewEachAnsweredB1kmu', "Answered with the team's {} parts in view, each answered by: {}.", total, plainName(names)) : Sx('SayAnsweredWithOfTheTeamsPartsInViewEachAnswere45a0', "Answered with {} of the team's {} parts in view, each answered by: {}. The rest were not answered.", answered, total, plainName(names))).slice(0, 400);
@@ -280,4 +293,4 @@ const lostSays = (who, why) => why === 'late' ? Sx('SayTheBatchSentToDidNotComeB
 const spentSays = (b, profile) => Sx('SayYourAIBudgetIsSpentOfInNothingMoreIsAskedUnt1sbp', "Your AI budget is spent: {} of {} in {}. Nothing more is asked until that stretch of time moves on, or you raise the budget under {} in your profile", money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which), profile || PROFILE.name);
 const noneSays = handle => Sx('SayConnectAnAIAppWithYourOwnKeyFirstChoosesAmon8tjb', "Connect an AI app with your own key first: @{} chooses among the apps you have connected", handle);
 
-module.exports = { BILLED_TO, BILLED_LISTS, sharedSpentSays, sharedOwnerSays, TEAM, teamPartSays, teamLeadSays, teamNoneSays, PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
+module.exports = { FLOW, FLOW_RUN, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, BILLED_TO, BILLED_LISTS, sharedSpentSays, sharedOwnerSays, TEAM, teamPartSays, teamLeadSays, teamNoneSays, PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
