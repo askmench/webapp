@@ -108,7 +108,7 @@ function posts(apps, w, mark = '+#') {
   // a post's hashtag is made from the handle its agent was born with, so a renamed agent is not written about twice
   const out = [[ROOT, FIRST(w)]], tail = (agent, kind) => ['@' + agent, '@' + kind, mark + ROOT], tag = a => TAGS[a.born] || String(a.born || a.handle).replace(/[^A-Za-z0-9]/g, '').replace(/^./, c => c.toUpperCase());
   for (const a of apps) {
-    if (a.all || a.every || a.makes || a.auto) continue;
+    if (a.all || a.every || a.makes || a.auto || a.batch) continue;
     if (a.service) out.push(['GiveAKeyTo' + tag(a), [...partial(a, a.service), ...tail(a.handle, w.partial)]]);
     const how = HOW[KNOWN[a.id] || String(a.born || a.handle).toLowerCase()];
     if (how) out.push(['BringMenchInto' + tag(a), [...how(a), ...tail(a.handle, w.full)]]);
@@ -140,7 +140,7 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admi
 
   // The page: every agent with what this member has with it, and the post that says how to connect it each way.
   async function list(me, where) {
-    const g = await ground(), apps = (await ai.apps()).filter(a => !a.all && !a.every && !a.makes && !a.auto), kinds = [g.partial, g.full].filter(Boolean).map(k => k.id);
+    const g = await ground(), apps = (await ai.apps()).filter(a => !a.all && !a.every && !a.makes && !a.auto && !a.batch), kinds = [g.partial, g.full].filter(Boolean).map(k => k.id);
     const said = new Map();
     const about = [...apps.map(a => a.id), ...(g.app ? [g.app.id] : [])];
     if (kinds.length && about.length) {

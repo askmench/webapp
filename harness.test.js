@@ -9,8 +9,8 @@ const spec = harness.spec(), by = new Map(spec.users.map(u => [u.handle, u]));
 const under = (u, parent) => u.under.find(x => x[0] === parent);
 
 test('everything is a user: @Auto under @AIApps, a profile, its five fields and their options', () => {
-  assert.strictEqual(spec.users.length, 23);
-  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 23, 'no handle twice');
+  assert.strictEqual(spec.users.length, 25);
+  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 25, 'no handle twice');
   for (const u of spec.users) { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,30}$/.test(u.handle), u.handle); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover), u.handle + ' has a name, a cover and what it is'); }
   assert.ok(under(by.get('Auto'), 'AIApps'), '@Auto is an AI app');
   assert.ok(under(by.get('AIHarness'), PROFILES), 'the profile is a dynamic profile');
@@ -54,6 +54,17 @@ test('the cache is counted and priced on the ledger: two counts under @AIUsage, 
     assert.ok(Number(read) < input.get(version) * 0.3, version + ' reads from the cache for much less than its input price');
     if (wrote) assert.ok(Math.abs(Number(wrote) / input.get(version) - 1.25) < 0.001, version + ' writes to the cache at 1.25 times its input price');
   }
+});
+test('work that can wait: @Batch, the makers that answer in batches with their share, and the hidden link of a batch in flight', () => {
+  assert.ok(under(by.get('Batch'), 'AIApps'), '@Batch is found among the AI apps');
+  assert.ok(under(by.get('BatchRun'), 'Views') && under(by.get('BatchRun'), 'HiddenTransaction'), 'a batch in flight is a hidden view: the member at the post');
+  const makers = spec.place.filter(p => p[0] === 'Batch');
+  assert.deepStrictEqual(makers.map(p => [p[1], p[3]]), harness.BATCHES);
+  for (const [, , , share] of makers) assert.ok(/^\d{1,3}%$/.test(share) && Number(share.slice(0, -1)) > 0 && Number(share.slice(0, -1)) <= 100, share);
+  assert.strictEqual(harness.batchSays('Anthropic', 0.5, 42 * 60000), 'Answered through the batch service of Anthropic, at 50% of list price. It came back after 42 minutes.');
+  assert.ok(/after a minute\.$/.test(harness.batchSays('OpenAI', 0.5, 20000)) && /after 7\.4 hours\.$/.test(harness.batchSays('OpenAI', 0.5, 7.4 * 3600000)) && /after 89 minutes\.$/.test(harness.batchSays('OpenAI', 0.5, 89 * 60000)) && /after 1\.5 hours\.$/.test(harness.batchSays('OpenAI', 0.5, 90 * 60000)));
+  for (const t of [harness.batchSays('@An#thropic', 0.5, 1), harness.sentSays('Anthropic'), harness.lostSays('Anthropic', 'late'), harness.lostSays('Anthropic', 'gone'), harness.lostSays('Anthropic', 'failed')]) assert.ok(t && t.length < 300, t);
+  assert.ok(!/[@#]/.test(harness.batchSays('@An#thropic', 0.5, 1)));
 });
 test('what ai.js looks up by birth handle is what the ledger is asked to hold', () => {
   for (const h of Object.values(harness.BORN)) assert.ok(spec.users.some(u => u.handle.toLowerCase() === h), h);

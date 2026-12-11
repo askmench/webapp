@@ -533,6 +533,16 @@ A maker that has read part of a question before reads it again for less. Until 1
 - **Asked for where it pays.** OpenAI, Google, xAI and Meta keep a cache on their own. Anthropic keeps one on request, and charges a little more to write it: the rules and the question are marked for it only where the same question is sent again within minutes, which is an answer that acts through a connection, round after round. A question asked once is not marked and pays nothing more.
 - **AI Usage** shows what was read from the cache beside the input of each app and version.
 
+### Work that can wait: `@Batch`
+
+Anthropic and OpenAI each answer for half their list price when the answer may take up to a day. `@Batch`, a user under `@AIApps`, is how a post asks for that: `@Claude @Batch` on a post that can wait.
+
+- **Which makers, and for how much, is on the ledger.** The AI apps placed under `@Batch` are the ones whose makers answer in batches, and the value of that link is the share of its list price a batch costs there (`50%` for `@Claude` and `@ChatGPT`, read from each maker's own pages on 10 December). An app that is not under it, or whose maker this code cannot send a batch to, is asked at once as always.
+- **Sent.** The question is built as for any answer and handed to the maker's batch service with the member's own key (Anthropic's Message Batches; OpenAI's Batch API, which takes a file of requests: one question, one line). Nothing is answered yet. A link of the hidden type `@BatchRun` is written at the post: a view, the member at the post, its number the AI app, its value the model and the maker's name for the batch. The page says the answer comes when its batch does.
+- **Taken up when it comes back.** Once a minute every `@BatchRun` link is looked at (`batchesDue` in `server.js`): the maker is asked, with the member's own key, whether the batch has come back, which costs no tokens. When it has, the link is voided under the ledger's writer lock, so two servers never answer one batch twice, and the answer is written as any answer is, by the model that was asked. Its lead says `@Batch Answered through the batch service of Anthropic, at 50% of list price. It came back after 42 minutes.` and its cost is the version's prices times that share (the cache's prices too).
+- **Let go.** A batch that comes back without an answer, or has not come back after 26 hours, or whose connection is gone, is voided and its member told on the app.
+- A post that acts through a connection is not sent this way (a batch cannot go round after round), and the web is not searched for it. A loop may reference `@Batch`: a nightly loop then costs half. A budget counts a batch when its answer is written, not while it is away.
+
 ## Naming a post when it is done
 
 A new post has no hashtag line while it is written. Publishing is two presses:

@@ -192,7 +192,7 @@ const BANANA = { 'gemini-2.5-flash-image': 'gemini-nano-banana-1', 'gemini-3.1-f
 // written under @ImagePrice with the model, so its pictures are costed from the first one. Any other new model has no price
 // until one is set on the ledger.
 const EACH = { 'gemini-nano-banana-3': '0.0336', 'gemini-nano-banana-2.1': '0.0336' };
-const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: call = call0, exact = false } = {}) => ({
+const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: call = call0, exact = false, batches = false } = {}) => ({
   who, video: false, inline: 15 * MB, total: 24 * MB, url: true, formats: null, draws: !!draws, films: !!films,
   chat: id => keep(String(id)),          // whether a model of this service answers posts
   mute: id => SPOKEN.test(String(id)),   // one that plainly does not write (New Models takes it off a list of versions)
@@ -247,6 +247,40 @@ const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: cal
     const all = r.data.data.filter(m => m && m.id).map(m => ({ id: String(m.id), created: N(m.created) || 0, name: '' })), any = (pats, id) => !!pats && pats.some(x => x.test(id));
     return { chat: all.filter(m => keep(m.id)), image: all.filter(m => any(draws, m.id)), video: all.filter(m => any(films, m.id)) };
   },
+  // A question that can wait (@Batch): OpenAI's Batch API takes a file of requests, one a line, and hands back a file of
+  // answers within a day, at its batch price. One question is one line. { id } or { error }; then { pending }, { text, used } or { error }
+  ...(batches ? { batch: {
+    async submit(key, model, system, parts) {
+      const content = parts.map(p => p.text !== undefined ? { type: 'text', text: p.text } : { type: 'image_url', image_url: { url: p.b64 ? b64url(p) : p.url } });
+      const line = JSON.stringify({ custom_id: 'mench', method: 'POST', url: '/v1/chat/completions', body: { model, messages: [{ role: 'system', content: system }, { role: 'user', content }], [tokens]: 6000, response_format: { type: 'json_object' } } });
+      let up = null, file = null;
+      try {
+        const form = new FormData(); form.append('purpose', 'batch'); form.append('file', new Blob([line + '\n'], { type: 'application/jsonl' }), 'mench.jsonl');
+        up = await fetch(base(env, url) + '/files', { method: 'POST', headers: { authorization: 'Bearer ' + key }, body: form, signal: AbortSignal.timeout(60000) });
+        file = await up.json().catch(() => null);
+      } catch (e) { return fault(0, who, null); }
+      if (!up.ok || !file || !/^[\w-]{3,200}$/.test(String(file.id || ''))) return fault(up.ok ? 500 : up.status, who, file);
+      const r = await call(base(env, url) + '/batches', { method: 'POST', ms: 60000, headers: { authorization: 'Bearer ' + key }, body: { input_file_id: file.id, endpoint: '/v1/chat/completions', completion_window: '24h' } });
+      const id = r.status === 200 && r.data ? String(r.data.id || '') : '';
+      return /^[\w-]{3,200}$/.test(id) ? { id } : fault(r.status === 200 ? 500 : r.status, who, r && r.data);
+    },
+    async poll(key, id) {
+      const auth = { authorization: 'Bearer ' + key }, r = await call(base(env, url) + '/batches/' + encodeURIComponent(id), { headers: auth });
+      if (r.status === 404) return { error: 'gone' };
+      if (r.status !== 200 || !r.data) return { pending: true };                       // a look that failed says nothing of the batch
+      const st = String(r.data.status || '');
+      if (['failed', 'expired', 'cancelled', 'cancelling'].includes(st)) return { error: st };
+      if (st !== 'completed') return { pending: true };
+      const fid = String(r.data.output_file_id || r.data.error_file_id || '');
+      if (!/^[\w-]{3,200}$/.test(fid)) return { error: 'empty' };
+      const out = await call(base(env, url) + '/files/' + encodeURIComponent(fid) + '/content', { headers: auth, ms: 60000 });      // one request, so one line: it reads as JSON
+      if (out.status !== 200 || !out.data) return { pending: true };
+      const body = out.data.response && N(out.data.response.status_code) === 200 ? out.data.response.body : null;
+      const text = body && body.choices && body.choices[0] && body.choices[0].message ? String(body.choices[0].message.content || '') : '';
+      if (!text.trim()) return { error: 'empty' };
+      const u = body.usage || {}, d = u.prompt_tokens_details || u.input_tokens_details || {};
+      return { text, used: used(u.prompt_tokens ?? u.input_tokens, u.completion_tokens ?? u.output_tokens, { cached: d.cached_tokens, wrote: d.cache_write_tokens ?? d.cache_creation_tokens }) };
+    } } } : {}),
   async ask(key, model, system, parts) {
     const content = parts.map(p => p.text !== undefined ? { type: 'text', text: p.text } : { type: 'image_url', image_url: { url: p.b64 ? b64url(p) : p.url } });
     const body = { model, messages: [{ role: 'system', content: system }, { role: 'user', content }], [tokens]: 6000, response_format: { type: 'json_object' } };      // room for a model that thinks before it writes: its thinking is counted against the same number
@@ -278,6 +312,32 @@ const SERVICES = {
       if (r.status !== 200 || !r.data || !Array.isArray(r.data.data)) return fault(r.status || 500, 'Anthropic', r && r.data);
       return { chat: r.data.data.filter(m => m && m.id).map(m => ({ id: String(m.id), created: Math.floor((Date.parse(m.created_at || '') || 0) / 1000), name: String(m.display_name || '') })), image: [], video: [] };
     },
+    // A question that can wait (@Batch): Anthropic's Message Batches take the same request as a message does and answer
+    // within a day, at the batch price. One question is one request, so its results are one line. { id } or { error };
+    // then { pending }, { text, used } or { error }
+    batch: {
+      async submit(key, model, system, parts) {
+        const content = parts.map(p => p.text !== undefined ? { type: 'text', text: p.text } : { type: 'image', source: p.b64 ? { type: 'base64', media_type: p.type, data: p.b64 } : { type: 'url', url: p.url } });
+        const r = await call(base('AI_BASE_CLAUDE', 'https://api.anthropic.com/v1') + '/messages/batches', { method: 'POST', ms: 60000, headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+          body: { requests: [{ custom_id: 'mench', params: { model, max_tokens: 6000, system, messages: [{ role: 'user', content }] } }] } });
+        const id = r.status === 200 && r.data ? String(r.data.id || '') : '';
+        return /^[\w-]{3,200}$/.test(id) ? { id } : fault(r.status === 200 ? 500 : r.status, 'Anthropic', r && r.data);
+      },
+      async poll(key, id) {
+        const root = base('AI_BASE_CLAUDE', 'https://api.anthropic.com/v1'), auth = { 'x-api-key': key, 'anthropic-version': '2023-06-01' };
+        const r = await call(root + '/messages/batches/' + encodeURIComponent(id), { headers: auth });
+        if (r.status === 404) return { error: 'gone' };
+        if (r.status !== 200 || !r.data) return { pending: true };                     // a look that failed says nothing of the batch
+        if (r.data.processing_status !== 'ended') return { pending: true };
+        const out = await call(root + '/messages/batches/' + encodeURIComponent(id) + '/results', { headers: auth, ms: 60000 });      // one request, so one line: it reads as JSON
+        if (out.status !== 200 || !out.data) return { pending: true };
+        const res = out.data.result || {}, msg = res.type === 'succeeded' ? res.message : null;
+        if (!msg) return { error: String(res.type || 'empty') };
+        const text = (Array.isArray(msg.content) ? msg.content : []).filter(c => c.type === 'text').map(c => c.text).join(''), u = msg.usage || {};
+        if (!text.trim()) return { error: 'empty' };
+        return { text, used: used(N(u.input_tokens || 0) + N(u.cache_creation_input_tokens || 0) + N(u.cache_read_input_tokens || 0), u.output_tokens, { cached: u.cache_read_input_tokens, wrote: u.cache_creation_input_tokens }) };
+      }
+    },
     web: true,                                               // it can search the web and read pages itself (Anthropic's own tools)
     async ask(key, model, system, parts, opts = {}) {
       const content = parts.map(p => p.text !== undefined ? { type: 'text', text: p.text } : { type: 'image', source: p.b64 ? { type: 'base64', media_type: p.type, data: p.b64 } : { type: 'url', url: p.url } });
@@ -306,7 +366,7 @@ const SERVICES = {
       return text.trim() ? { text, used: got } : fault(r && r.status === 200 ? 500 : r ? r.status : 0, 'Anthropic', r && r.data);
     }
   },
-  42858: { ...openaiLike('OpenAI', 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', id => /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|image|tts|transcribe|embedding|moderation|search|instruct|codex)/.test(id) && !SPOKEN.test(id), [/^gpt-5(?!.*(mini|nano))/, /^gpt-4o$/, /^gpt-/], 'max_completion_tokens', [/^gpt-image.*flare/, /^gpt-image-(?!.*mini)/, /^gpt-image/, /^dall-e-3/]),
+  42858: { ...openaiLike('OpenAI', 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', id => /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|image|tts|transcribe|embedding|moderation|search|instruct|codex)/.test(id) && !SPOKEN.test(id), [/^gpt-5(?!.*(mini|nano))/, /^gpt-4o$/, /^gpt-/], 'max_completion_tokens', [/^gpt-image.*flare/, /^gpt-image-(?!.*mini)/, /^gpt-image/, /^dall-e-3/], null, { batches: true }),
     where: 'platform.openai.com, under API keys', starts: 'sk-' },      // @ChatGPT
   3423948: { ...openaiLike('xAI', 'AI_BASE_GROK', 'https://api.x.ai/v1', id => /^grok/.test(id) && !/(image|imagine|vision)/.test(id) && !SPOKEN.test(id), [/^grok-(?!.*(mini|fast))/, /^grok/], 'max_tokens', [/^grok-imagine-image(?!.*video)/, /^grok-.*image/], [/^grok-imagine-video(?!.*lite)/, /^grok-imagine-video/, /^grok-.*video/]),
     where: 'console.x.ai, under API keys', starts: 'xai-', formats: ['image/jpeg', 'image/png'] },      // @Grok: JPEG and PNG only
@@ -515,11 +575,24 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     ends = { at: Date.now(), by };
     return by;
   }
+  // The AI apps whose makers answer in batches (@Batch): app id → the share of its list price a batch costs, read from
+  // the value of the link that places the app under @Batch ("50%"). Read at most once a minute.
+  let batches = { at: 0, by: new Map() };
+  async function batchOf() {
+    if (Date.now() - batches.at < 60000) return batches.by;
+    const id = (await idsOf(q, [harness.BORN.batch]))[harness.BORN.batch], by = new Map();
+    if (id) for (const r of await q(`SELECT user_out, value FROM mench.links WHERE user_in = $1 AND type = ANY($2) AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [id, PLACED])) {
+      const m = /^\s*(\d{1,3}(?:\.\d+)?)\s*%/.exec(String(r.value || '')), share = m ? N(m[1]) / 100 : NaN;
+      if (share > 0 && share <= 1) by.set(N(r.user_out), share);
+    }
+    batches = { at: Date.now(), by };
+    return by;
+  }
   // The AI apps as the ledger lists them, in its order, with whether this code can speak to each.
   async function apps() {
     const named = await endpoints(), given = u => named.has(N(u.id)) ? (named.get(N(u.id)) ? compatible(u.name || u.handle, named.get(N(u.id))) : ownAddress(u.name || u.handle)) : null;
     return (await q(`SELECT u.id, u.handle, ${BORN('u')} AS born, u.name, u.cover, u.bio FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.type = $2 AND l.user_in = $1 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [AI_APPS, INCLUDE]))
-      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, makes: MAKES[u.born] || undefined, auto: u.born === harness.BORN.auto || undefined, born: u.born, service: SERVICES[N(u.id)] || SERVICES[u.born] || given(u) }));
+      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, makes: MAKES[u.born] || undefined, auto: u.born === harness.BORN.auto || undefined, batch: u.born === harness.BORN.batch || undefined, born: u.born, service: SERVICES[N(u.id)] || SERVICES[u.born] || given(u) }));
   }
   // The versions of an app, as the ledger lists them: the users under its list of versions (the user under the app whose
   // handle ends in "Versions"), in the list's order, newest first. Each answers as one model: the model id is the value of
@@ -603,7 +676,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   }
   // What a member sees of an app: do they follow it, is it connected, with which model, and how the last answer went. Never the key.
   async function state(me, app) {
-    const out = { ai: true, connectable: !!app.service, all: app.all || undefined, every: app.every || undefined, makes: app.makes || undefined, auto: app.auto || undefined, who: app.service ? app.service.who : '', where: app.service ? app.service.where : '', open: (app.service && app.service.open) || undefined, own: (app.service && app.service.own) || undefined, following: false, connected: false, model: '' };
+    const out = { ai: true, connectable: !!app.service, all: app.all || undefined, every: app.every || undefined, makes: app.makes || undefined, auto: app.auto || undefined, batch: app.batch || undefined, who: app.service ? app.service.who : '', where: app.service ? app.service.where : '', open: (app.service && app.service.open) || undefined, own: (app.service && app.service.own) || undefined, following: false, connected: false, model: '' };
     if (!me) return out;
     const rows = await follows(q, me, app.id);
     out.following = rows.length > 0;
@@ -1097,6 +1170,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   // user that stands for it, under the app's "Versions"), each is asked, and each answer is published in the Mench
   // protocol (see the top of this file). Nothing is awaited by the reader: the answers arrive when they are written.
   // Returns at once the handles that will answer.
+  // The limits an answer must keep: every restriction on the post that asked, written as the post writes it. Null when one
+  // of them cannot be written again, and then nothing is answered.
+  async function keepOf(postId, m) {
+    const limits = await q(`SELECT l.type, l.value, u.handle, b.hashtag FROM mench.links l LEFT JOIN mench.users u ON u.id = l.user_in LEFT JOIN mench.posts b ON b.id = l.post_out
+      WHERE l.post_in = $1 AND l.type = ANY($2) ORDER BY l.id`, [postId, LIMITS]);
+    const keep = limits.map(l => { const mark = m.mark(N(l.type)), name = l.handle || l.hashtag; return mark && name && mark.endsWith(l.handle ? '@' : '#') ? mark + name + (l.value ? ' ' + String(l.value).replace(/\s+/g, ' ').slice(0, 400) : '') : null; });
+    return keep.includes(null) || (keep.length && !m.mark(GRANT)) ? null : keep;
+  }
   async function wake(site, me, post) {
     const t = await pub.types(q), kinds = t.kinds.find(k => k.key === MENTION_KIND).types.map(x => x.id), all = await apps();
     const refs = (await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND type = ANY($2) AND user_out IS NULL`, [post.id, kinds])).map(r => N(r.user_in));
@@ -1149,11 +1230,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     if (ready.length > 1 || (auto && ready.length)) for (const r of ready) r.direct = false;      // apps asked together are each asked for their own answer: none of them is stood in for
     if (!ready.length && !makers.length && !auto) return [];
     // the limits the answer must keep: every restriction on the post that asked, written as the post writes it
-    const m = await marks();
-    const limits = await q(`SELECT l.type, l.value, u.handle, b.hashtag FROM mench.links l LEFT JOIN mench.users u ON u.id = l.user_in LEFT JOIN mench.posts b ON b.id = l.post_out
-      WHERE l.post_in = $1 AND l.type = ANY($2) ORDER BY l.id`, [p.id, LIMITS]);
-    const keep = limits.map(l => { const mark = m.mark(N(l.type)), name = l.handle || l.hashtag; return mark && name && mark.endsWith(l.handle ? '@' : '#') ? mark + name + (l.value ? ' ' + String(l.value).replace(/\s+/g, ' ').slice(0, 400) : '') : null; });
-    if (keep.includes(null) || (keep.length && !m.mark(GRANT))) {     // a limit this code cannot write again is not dropped: nothing is answered rather than more than the post allows
+    const m = await marks(), keep = await keepOf(p.id, m);
+    if (keep === null) {     // a limit this code cannot write again is not dropped: nothing is answered rather than more than the post allows
       for (const r of [...ready, ...makers, ...(auto ? [{ app: auto }] : [])]) last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayThisPostCarriesALimitAnAnswerCouldNotKeepSoN85ri', "This post carries a limit an answer could not keep, so nothing was asked") });
       return [];
     }
@@ -1192,6 +1270,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       }
     }
     if (!ready.length && !makers.length) return [];
+    // @Batch (Shervin, 10 December): a post that can wait is sent to the batch service of each maker that has one, for less,
+    // and answered when the batch comes back (batchLook). An app whose maker has none is asked now, as always.
+    const batchApp = all.find(a => a.batch && refs.includes(a.id)), shares = batchApp ? await batchOf() : new Map(), batched = [];
+    if (batchApp) for (const r of ready) if (shares.has(r.app.id) && r.app.service.batch && !(r.via && r.via.over)) { r.via = { ...(r.via || {}), batch: shares.get(r.app.id) }; r.direct = false; batched.push(r.app.handle); }
     const together = new Set(ready.map(r => r.app.id));          // the apps this post is asked of: none of them stands in for another
     for (const r of ready) {
       if (!within(asked, me.id, 60)) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later") }); continue; }
@@ -1201,7 +1283,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       if (!within(asked, me.id, 60)) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later") }); continue; }
       make(site, me, p, r.app, r.h, r.kind, { m, keep, agent: r.agent }).catch(e => { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: r.kind === 'video' ? Sx('SayTheVideoCouldNotBeWritten', "The video could not be written") : Sx('SayThePictureCouldNotBeWritten', "The picture could not be written") }); log('[ai] making a ' + r.kind + ' for #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
     }
-    return [...new Set([...ready, ...makers].map(r => r.app.handle))];
+    const out = [...new Set([...ready, ...makers].map(r => r.app.handle))];
+    out.batched = [...new Set(batched)];                    // those of them whose answer comes when its batch does
+    return out;
   }
 
   // What an answer took, kept on the ledger by the answer itself: its lead post references the user that stands for each
@@ -1213,7 +1297,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   // @VideoPrice (a second), or by the token for a picture model priced that way; their cost is added to the answer's.
   const FIELD = { input: 'inputtokens', output: 'outputtokens', app: 'aiusage', inPrice: 'inputprice', outPrice: 'outputprice', image: 'imagesmade', video: 'videoseconds', imgPrice: 'imageprice', vidPrice: 'videoprice', search: 'websearches', searchPrice: 'websearchprice', usd: 'usdollars',
     cached: 'cachedinputtokens', wrote: 'cachewritetokens', cachedPrice: 'cachedinputprice', writePrice: 'cachewriteprice',
-    auto: harness.BORN.auto, fell: harness.BORN.fallback, dayCap: harness.BORN.day, monthCap: harness.BORN.month, overCap: harness.BORN.spent }, CURRENCIES = 26661;      // @PaymentCurrency lists the currencies
+    auto: harness.BORN.auto, batch: harness.BORN.batch, fell: harness.BORN.fallback, dayCap: harness.BORN.day, monthCap: harness.BORN.month, overCap: harness.BORN.spent }, CURRENCIES = 26661;      // @PaymentCurrency lists the currencies
   async function fields() {
     // found by the handles they were born with, so each can be renamed on the ledger
     const ids = await idsOf(q, Object.values(FIELD)), rows = await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1)`, [Object.values(ids)]);
@@ -1588,19 +1672,31 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     // as any post is, and told nothing of the connection. What every round took is added up: the member's key paid for each.
     const by = await modelUser(site, app, h.model, h.key);
     // the web: for an administrator's answers, for now (Shervin, 10 December), at their own key's cost
-    const web = !!(app.service && app.service.web && me.admin);
+    const web = !!(app.service && app.service.web && me.admin && !via.batch);
     let through = null;
-    if (acts && !me.viaKey && !me.viaLoop) { try { through = await acts.acting(me, p, { model: by.handle, signs: 'Proposed by @' + by.handle + ' on Mench, asked by @' + me.handle + '.' }); } catch (e) { through = null; log('[ai] the connections #' + p.hashtag + ' names could not be read: ' + String(e && e.message).slice(0, 160)); } }
+    if (acts && !me.viaKey && !me.viaLoop && !via.batch) { try { through = await acts.acting(me, p, { model: by.handle, signs: 'Proposed by @' + by.handle + ' on Mench, asked by @' + me.handle + '.' }); } catch (e) { through = null; log('[ai] the connections #' + p.hashtag + ' names could not be read: ' + String(e && e.message).slice(0, 160)); } }
     // what this answer is taken to cost, at this version's price, counts against the member's budgets until it is written
     const f = await fields(), shape = shapeOf(me, say(p.body), { tree, files, thread: thread.length, through: !!through });
     { const at = await listPrice(f, by.id), cost = route.costOf(at, shape.est); if (cost) { air.cost = cost; flying.set(me.id, (flying.get(me.id) || 0) + cost); } }
+    // @Batch: the question goes to the maker's batch service, and a hidden link at the post (@BatchRun: the member at the
+    // post, its number the app, its value the model and the maker's name for the batch) says it is there. The answer is
+    // written when the batch comes back, by this same function, handed what came back (via.got).
+    if (via.batch && !via.got) {
+      const type = (await idsOf(q, [harness.BORN.batchRun]))[harness.BORN.batchRun];
+      const sent = type && app.service.batch ? await app.service.batch.submit(h.key, h.model, rules(app, h.model, me, m), [{ text: question }, ...shown.parts]) : { error: Sx('SayCannotBeSentABatchFromHereYet0vtz', "{} cannot be sent a batch from here yet", app.service.who) };
+      if (sent.error) { last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: sent.error, ...(sent.trouble ? { trouble: sent.trouble } : {}) }); log('[ai] #' + p.hashtag + ' was not sent to the batch service of ' + app.service.who + ' for member ' + me.id); return; }
+      await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, p.id, app.id, h.model + ' ' + sent.id]);
+      last.set(me.id + ':' + app.id, { ok: true, at: Date.now(), batch: true, note: harness.sentSays(app.service.who) });
+      log('[ai] #' + p.hashtag + ' was sent to the batch service of ' + app.service.who + ' (' + h.model + '), for member ' + me.id);
+      return;
+    }
     let got = null, spent = null, rounds = 0;
     for (;;) {
       // an answer that acts is asked round after round: the rules and the question stay the same and are marked for the
       // maker's cache (where it keeps one on request), and what its actions found so far follows as a part of its own
       const said = through ? through.said() : '', fixed = [{ text: question }, ...shown.parts];
       if (through) fixed[fixed.length - 1] = { ...fixed[fixed.length - 1], cache: true };      // the mark goes on the last part that stays the same, so what the post shows is kept with it
-      got = await app.service.ask(h.key, h.model, rules(app, h.model, me, m) + (web ? WEB_RULE : '') + (through ? through.rules : ''), said ? [...fixed, { text: said }] : fixed, { web, cache: !!through });
+      got = via.got ? via.got : await app.service.ask(h.key, h.model, rules(app, h.model, me, m) + (web ? WEB_RULE : '') + (through ? through.rules : ''), said ? [...fixed, { text: said }] : fixed, { web, cache: !!through });
       if (!through) break;
       if (got.error) {      // it stopped part way: what the rounds before it took is still said, on an answer that says so
         if (spent) got = { text: JSON.stringify({ title: Sx('SayStoppedAnsweringBeforeItHadFinished995z', "{} stopped answering before it had finished", app.service.who), summary: Sx('SayItReadThroughYourConnectionForRoundsAndThenS42mm', "It read through your connection for {} rounds and then stopped answering: {}. Nothing was changed. Ask again.", rounds, String(got.error).slice(0, 300)) }), used: null };
@@ -1632,7 +1728,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
 
     // what the answer may point to: the users and posts it was shown, and those that are open to everyone
     // (the users an answer is measured by are the platform's to reference, not the AI's: in its own words they stay words)
-    const mine = [f.input, f.output, f.cached, f.wrote, f.inPrice, f.outPrice, f.cachedPrice, f.writePrice, f.image, f.video, f.imgPrice, f.vidPrice, f.auto, f.fell, f.dayCap, f.monthCap, f.overCap, ...f.costs].filter(Boolean).map(x => N(x.id));
+    const mine = [f.input, f.output, f.cached, f.wrote, f.inPrice, f.outPrice, f.cachedPrice, f.writePrice, f.image, f.video, f.imgPrice, f.vidPrice, f.auto, f.batch, f.fell, f.dayCap, f.monthCap, f.overCap, ...f.costs].filter(Boolean).map(x => N(x.id));
     const ok = { marks: new Set(AI_LINKS.map(id => m.mark(id)).filter(Boolean)), settings: new Set([...await settings(), ...mine]), posts: threadIds, answered: N(p.id), reply: m.mark(REPLY) };
     // a line of the model's that only says it replies to the post it answers says nothing a reader needs: the lead replies to it
     const wiring = new RegExp('^[ \\t]*[-+!?:;.,|=_~^*]?#' + p.hashtag + '[ \\t]*$', 'gim'), unwired = t => String(t || '').replace(wiring, '').replace(/^\n+/, '');
@@ -1658,7 +1754,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     // its caption the rest of the line, so it shows to everyone who can read that post. What each is taken to cost is
     // added to the answer's: the model that made it is priced on the ledger (@ImagePrice a picture, @VideoPrice a
     // second, or by the token for a picture model priced that way, from the tokens the service reported).
-    const textPrice = await priceOf(f, by.id);
+    // what the text costs a million tokens: the version's prices, and for an answer that came through a batch the share of them its maker charges for one
+    const listed = await priceOf(f, by.id), cut = via.batch && via.got ? via.batch : 1;
+    const textPrice = listed && cut !== 1 ? { ...listed, ...Object.fromEntries(['input', 'output', 'cached', 'wrote'].filter(k => listed[k] !== undefined).map(k => [k, listed[k] * cut])) } : listed;
     const many = plan.ideas.length > 1, pics = new Map(), drawn = [], spentOn = [], missed = [];      // pics: idea index (-1 the lead) → the lines that reference its pictures and video
     const wanted = [...plan.pictures.map(x => ({ ...x, kind: 'image' })), ...(plan.videos || []).map(x => ({ ...x, kind: 'video' }))], chosen = {};
     const go = [];
@@ -1709,6 +1807,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     try {
       if (via.auto && f.auto) said.push('@' + f.auto.handle + ' ' + via.auto);
       if (via.fell && f.fell) said.push('@' + f.fell.handle + ' ' + harness.fellSays(via.fell.from, via.fell.trouble, await called()));
+      if (via.batch && via.got && f.batch) said.push('@' + f.batch.handle + ' ' + harness.batchSays(app.service.who, via.batch, Date.now() - (via.since || Date.now())));
       if (via.over && f.overCap) said.push('@' + f.overCap.handle + ' ' + harness.overSays(via.over.b, await called()));
       const set = await harnessOf(me);
       if (!via.over && (set.day || set.month)) {
@@ -1866,8 +1965,41 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     return { text: String(got.text).trim(), by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines };
   }
 
-  const reread = () => { ends.at = 0; };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  /* ---------- @Batch: the batches in flight, and what is done when one comes back ----------
+     A batch in flight is a link of the hidden type @BatchRun at its post. The server looks at each once a minute
+     (server.js, batchesDue): it asks the maker, with the member's own key, whether the batch has come back, which costs
+     no tokens. When it has, the link is voided under the ledger's writer lock, so two servers never answer one batch
+     twice, and the answer is written as any answer is, at the batch's price. One that failed, or did not come back
+     within 26 hours, is let go and its member told on the app. */
+  async function batchRuns() {
+    const type = (await idsOf(q, [harness.BORN.batchRun]))[harness.BORN.batchRun]; if (!type) return [];
+    return (await q(`SELECT l.id, l.user_in AS member, l.post_out AS post, l.num AS app, l.value, c.domain, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id
+      WHERE l.type = $1 AND l.user_in IS NOT NULL AND l.post_out IS NOT NULL AND l.post_in IS NULL AND l.user_out IS NULL ORDER BY l.id LIMIT 200`, [type]))
+      .map(r => { const v = String(r.value || ''), i = v.lastIndexOf(' '); return { link: N(r.id), member: N(r.member), post: N(r.post), app: N(r.app), model: i > 0 ? v.slice(0, i) : '', id: i > 0 ? v.slice(i + 1) : '', site: N(r.domain), since: new Date(r.time).getTime() }; })
+      .filter(r => r.model && /^[\w-]{3,200}$/.test(r.id));
+  }
+  // one batch looked at: 'answered', 'dropped', or '' while it is still away
+  async function batchLook(site, me, run) {
+    const app = (await apps()).find(a => a.id === run.app), k = me.id + ':' + run.app, who = (app && app.service && app.service.who) || (app ? app.name : 'its maker');
+    const take = () => write(async wr => { const [still] = await wr(`SELECT id FROM mench.links WHERE id = $1`, [run.link]); if (!still) return false; await add(wr, site, me.id, VOID, { voids: run.link }); return true; });
+    const drop = async why => { if (await take()) { last.set(k, { ok: false, at: Date.now(), error: harness.lostSays(who, why) }); log('[ai] the batch of member ' + me.id + ' at ' + who + ' was let go (' + why + ')'); } return 'dropped'; };
+    const h = app && app.service && app.service.batch ? await held(q, me, app.id) : null;
+    if (!h) return drop('gone');
+    const got = await app.service.batch.poll(h.key, run.id);
+    if (got.pending) return Date.now() - run.since > 26 * 3600000 ? drop('late') : '';
+    if (got.error) return drop('failed');
+    const [p] = await q(`SELECT p.id, p.hashtag, p.body, p.creator FROM mench.posts p WHERE p.id = $1`, [run.post]);
+    if (!p || N(p.creator) !== me.id) return drop('failed');                            // the post is gone: nothing to answer
+    p.body = await openBody(p, me);
+    const m = await marks(), keep = p.body === null ? null : await keepOf(p.id, m);
+    if (keep === null) return drop('failed');
+    if (!(await take())) return '';                                                    // another server took it up a moment ago
+    const share = (await batchOf()).get(app.id) || 1;
+    await answer(site, me, p, app, { key: h.key, model: run.model, conn: h.conn }, { m, keep, via: { batch: share, got: { text: got.text, used: got.used }, since: run.since } });
+    return 'answered';
+  }
+  const reread = () => { ends.at = 0; batches.at = 0; };      // the ledger was just given users this file reads at most once a minute: read them again at once
+  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, batchRuns, batchLook, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.drawModel = drawModel;

@@ -615,6 +615,23 @@ async function loopsDue() {
   const now = new Date(minute * 60000);
   for (const loop of await loopLinks()) if (loop.spec && cron.matches(loop.spec, now)) await loopRun(loop, minute, false).catch(e => console.error('[loops] ' + quiet(e)));
 }
+// @Batch (ai.js; Shervin, 10 December): a post that can wait is with its maker's batch service, and a hidden link at the
+// post says so. Once a minute every such link is looked at: the maker is asked, with its member's own key, whether the
+// batch has come back (no tokens), and when it has the answer is written. AI_BATCH_SECONDS: how often, for a test.
+const batchState = { busy: false };
+async function batchesDue() {
+  if (!state.ready || batchState.busy) return;
+  batchState.busy = true;
+  try {
+    for (const run of await ai.batchRuns()) {
+      const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [run.member]); if (!u) continue;
+      const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) };
+      const home = (await loadSites().catch(() => [])).find(x => Number(x.id) === run.site), site = await siteFor({ headers: { host: (home && home.hosts && home.hosts[0]) || 'mench.com' } });
+      const did = await ai.batchLook(site, me, run).catch(e => { console.error('[ai] a batch of member ' + me.id + ' was not looked at: ' + quiet(e)); return ''; });
+      if (did) beat.at = 0;
+    }
+  } finally { batchState.busy = false; }
+}
 // the connections among these users, as the Loops app and a connection's card name them
 const connsOf = async users => { const list = await born.idOf(q, 'PMSConnections').catch(() => 0);
   return list && users.length ? (await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.user_out = ANY($2::bigint[]) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY u.id`, [list, users, pub.INCLUDE])).map(u => ({ id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover })) : []; };
@@ -2158,7 +2175,7 @@ const api = {
     try {
       const bots = await ai.apps(), [home] = await q(`SELECT handle, name FROM mench.users WHERE id = $1`, [ai.AI_APPS]);
       data.ai = { handle: home ? home.handle : '', name: home ? home.name : '', took: await ai.totals(), apps: [] };
-      for (const a of bots) { const vs = a.service ? await ai.versions(a) : []; data.ai.apps.push({ handle: a.handle, name: a.name, answers: !!a.service, all: !!a.all, every: !!a.every, auto: !!a.auto, makes: a.makes || undefined, versions: vs.length, newest: vs[0] ? { handle: vs[0].handle, name: vs[0].name } : null, second: vs[1] ? { handle: vs[1].handle, name: vs[1].name } : null }); }
+      for (const a of bots) { const vs = a.service ? await ai.versions(a) : []; data.ai.apps.push({ handle: a.handle, name: a.name, answers: !!a.service, all: !!a.all, every: !!a.every, auto: !!a.auto, batch: !!a.batch, makes: a.makes || undefined, versions: vs.length, newest: vs[0] ? { handle: vs[0].handle, name: vs[0].name } : null, second: vs[1] ? { handle: vs[1].handle, name: vs[1].name } : null }); }
       const every = s.kinds.flatMap(k => k.types.map(t => ({ ...t, kind: k.key })));
       data.limits = every.filter(t => LIMITS.includes(t.id)).map(t => ({ handle: t.handle, name: t.name, mark: t.mark, about: t.about, count: t.count, on: t.kind === 'ideas' ? 'post' : 'user' }));
       const g = every.find(t => t.id === GRANT); data.grant = g ? { handle: g.handle, name: g.name, mark: g.mark, count: g.count } : null;
@@ -2908,7 +2925,7 @@ async function aboutText(site, where) {
     (Sx('SayAPostThatReferencesAnotherPostLeadsOnToItPos55al', "A post that references another post leads on to it. Posts joined this way are a sequence, and a sequence can branch: a post that mentions @SingleChoice asks the reader to take one of the posts it leads to, @MultipleChoice any of them. A reader walks a sequence one post at a time; their steps and answers are links they write. The whole of a sequence reads as one page at `/doc/hashtag` and as data at `/json/hashtag`.{}", a.example ? (' ' + Sx('SayTryOnePosts94dg', "Try one: {}/{} ({}, {} posts).", where, a.example.hashtag, a.example.title, n(a.example.posts))) : '')),
     ('## ' + Sx('SayAskingAIManyAtOnce9lxu', "Asking AI, many at once")),
     (Sx('SayAnAIIsAUserReferenceOneInAPostAndItAnswersIn4a4z', "An AI is a user. Reference one in a post and it answers in public, as a reply written by the exact version that answered. Each answer is a lead post that replies to the question and leads on to one post per idea, so answers from different AIs line up and can be compared idea by idea.")),
-    A.apps.length ? (Sx('SayTheAIAppsAreTheUsersUnder7197', "The AI apps are the users under @{}:", A.handle) + '\n\n' + (A.apps.map(x => `- @${x.handle} (${x.name})` + (x.all ? (Sx('SayAsksTheNewestVersionOfEveryAIAppTheMemberHas5j7a', ": asks the newest version of every AI app the member has connected")) : x.auto ? (Sx('SayOneModelAnswersTheOneFixedRulesChooseAmongTh0ohl', ": one model answers, the one fixed rules choose among the AI apps the member has connected, by what the post needs, each model's price and score, and the member's budget; choosing spends no tokens")) : x.every ? (Sx('SayAsksEveryVersionOfEveryAIAppTheMemberHasConn307o', ": asks every version of every AI app the member has connected")) : x.makes ? (Sx('SayEveryAIAppTheMemberHasConnectedThatMakesMake9vct', ": every AI app the member has connected that makes {} makes one from the post that references it", x.makes === 'video' ? ('video') : ('pictures'))) : x.answers ? (Sx('SayVersions42ek', ": {} versions{}", n(x.versions), x.newest ? (Sx('SayNewest29as', ", newest @{} ({})", x.newest.handle, x.newest.name)) : '')) : (Sx('SayNotConnectedYet70vz', ": not connected yet")))).join('\n'))) : '',
+    A.apps.length ? (Sx('SayTheAIAppsAreTheUsersUnder7197', "The AI apps are the users under @{}:", A.handle) + '\n\n' + (A.apps.map(x => `- @${x.handle} (${x.name})` + (x.all ? (Sx('SayAsksTheNewestVersionOfEveryAIAppTheMemberHas5j7a', ": asks the newest version of every AI app the member has connected")) : x.batch ? (Sx('SayReferencedBesideAnAIAppInAPostThatCanWaitThe6cp8', ": referenced beside an AI app in a post that can wait, the answer comes through the maker's batch service for less, when the batch comes back, within a day")) : x.auto ? (Sx('SayOneModelAnswersTheOneFixedRulesChooseAmongTh0ohl', ": one model answers, the one fixed rules choose among the AI apps the member has connected, by what the post needs, each model's price and score, and the member's budget; choosing spends no tokens")) : x.every ? (Sx('SayAsksEveryVersionOfEveryAIAppTheMemberHasConn307o', ": asks every version of every AI app the member has connected")) : x.makes ? (Sx('SayEveryAIAppTheMemberHasConnectedThatMakesMake9vct', ": every AI app the member has connected that makes {} makes one from the post that references it", x.makes === 'video' ? ('video') : ('pictures'))) : x.answers ? (Sx('SayVersions42ek', ": {} versions{}", n(x.versions), x.newest ? (Sx('SayNewest29as', ", newest @{} ({})", x.newest.handle, x.newest.name)) : '')) : (Sx('SayNotConnectedYet70vz', ": not connected yet")))).join('\n'))) : '',
     one ? (Sx('SayReferenceAndItsNewestVersionThatTheMembersKe4038', "Reference `@{}` and its newest version that the member's key can use answers. Reference a version (`@{}`) and that version answers; reference several to compare them.{}{}", one.handle, (one.newest || {}).handle || one.handle, all ? (' ' + Sx('SayAsksTheNewestOfEachConnectedApp2eto', "`@{}` asks the newest of each connected app.", all.handle)) : '', every ? (' ' + Sx('SayAsksEveryVersionOfEach6ivt', "`@{}` asks every version of each.", every.handle)) : '')) : '',
     (Sx('SayAMemberConnectsAnAIAppWithTheirOwnKeyFromIts2t8o', "A member connects an AI app with their own key from its maker. The key is kept on the ledger as a private value and is never shown again. The member pays the maker for the answers.")),
     T ? (Sx('SayEveryAnswerSaysOnItsOwnPostWhatItTookItRefer0gq9', "Every answer says on its own post what it took: it references @{} and @{} with the counts its maker reported, and a cost user in the currency its version is priced in ({}). Prices are links on the ledger ({}).{}", T.input.handle, T.output.handle, T.costs.map(c => '@' + c.handle + ', ' + c.currency).join('; '), T.prices.map(h => '@' + h).join(', '), T.answers ? (' ' + Sx('SaySoFarAnswersTokensInOut8x7m', "So far: {} answers, {} tokens in, {} out.", n(T.answers), n(T.input.total), n(T.output.total))) : '')) : '',
@@ -4009,6 +4026,7 @@ async function start() {
     social.TYPE.reaction = (await born.idOf(q, 'MessageReaction').catch(() => 0)) || 0;
     pms.resume().catch(e => console.error('[pms] imports were not taken up again: ' + e.message));      // an import a restart cut short goes on; not awaited: the site opens meanwhile
     setInterval(() => { loopsDue().catch(e => console.error('[loops] ' + quiet(e))); }, 20000).unref();          // loops run when their minute comes
+    setInterval(() => { batchesDue().catch(e => console.error('[ai] the batches in flight were not looked at: ' + quiet(e))); }, Math.max(3, Number(process.env.AI_BATCH_SECONDS) || 60) * 1000).unref();      // a batch is answered when it comes back
     newModelsRepair().then(() => newModelsLoop()).then(() => modelsFirst()).catch(e => console.error('[models] the loop that adds new AI models was not written or set right: ' + quiet(e)));      // once, as Shervin, and run at once (9 December)
     pms.watch();                                                                                    // and the connections a member set to update by themselves are looked at every few minutes
     if (process.env.IMPORT_MEMBERS) await importMembers().catch(e => console.error('[import] ' + e.message));
@@ -4551,7 +4569,7 @@ http.createServer(async (req, res) => {
             const done = await pub.publish(pool, q, { site, me, text: body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi });
             beat.at = 0;                                                             // the server's own write: read the pulse again for the very next answer
             console.log('[post] member ' + me.id + ' ' + (edit ? 'changed' : 'published') + ' #' + done.hashtag + ' in ' + done.chains + ' chains');
-            if (!edit) { try { done.asks = await ai.wake(site, me, done); } catch (e) { console.error('[ai] ' + quiet(e)); } }      // an AI app the author is connected to, referenced in the post, answers it; the reader does not wait
+            if (!edit) { try { done.asks = await ai.wake(site, me, done); if (done.asks.batched && done.asks.batched.length) done.batched = done.asks.batched; } catch (e) { console.error('[ai] ' + quiet(e)); } }      // an AI app the author is connected to, referenced in the post, answers it; the reader does not wait
             return json(res, 200, { ok: true, ...done });
           } catch (e) {
             if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });

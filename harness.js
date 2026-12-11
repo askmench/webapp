@@ -26,6 +26,12 @@
 //                           its cache, and the part it wrote to it. An answer says them beside its other counts
 //   @CachedInputPrice, @CacheWritePrice       price lists under @USDollars, as @InputPrice is: the value of the link
 //                           that lists a version is its price for a million of those tokens
+//   @Batch                  a user under @AIApps. Referenced beside an AI app in a post that can wait, the answer comes
+//                           through the maker's batch service, for less. The apps that can are the users placed under
+//                           @Batch, each with the share of its list price a batch costs as the value of that link
+//   @BatchRun               a hidden type of link, a view: the member at the post, while its batch is at the maker.
+//                           Its number is the AI app, its value the model and the maker's id for the batch. It is voided
+//                           the moment the batch comes back and is answered
 //
 // What the code decides for a member is said where it happened: the answer's lead references @Auto, @AIFallback or a
 // budget with the reason after it, as it references @InputTokens with a count. A mention with a value, like any other.
@@ -86,6 +92,13 @@ const CACHE_PRICES = [
   ['GPT62Astra', '0.4', '10'], ['GPT62Sol', '0.1', '2.5'], ['GPT61Sol', '0.1', '2.5'], ['GPT6Astra', '1', '12.5'], ['Grok47', '0.5'],
   ['Gemini4Carbon', '0.2'], ['Gemini4Hydrogen', '0.075'], ['Gemini4Argon', '0.2'], ['Gemini36Flash', '0.075'], ['Gemini35FlashLite', '0.03'], ['Gemini31FlashLite', '0.025'],
   ['MuseWonder10', '0.2'], ['MuseSpark13', '0.15'], ['MuseSpark12', '0.15'], ['MuseSpark11', '0.15']];
+// Work that can wait (10 December)
+const BATCH = { handle: 'Batch', name: 'Batch', cover: 'far fa-layer-group',
+  bio: 'Reference it beside an AI app in a post that can wait, and the answer comes through the maker\'s batch service at a share of its list price: when the batch comes back, most often within the hour and always within a day. The apps placed under it can, each with that share. The answer says so. A post that acts through a connection is not sent this way.' };
+const BATCH_RUN = { handle: 'BatchRun', name: 'Batch Run', cover: 'far fa-layer-group',
+  bio: 'A post whose answer is with an AI maker\'s batch service: a link from its member at the post, its number the AI app, its value the model and the maker\'s name for the batch. Voided when the batch comes back and is answered. One of the hidden types.' };
+// the makers that answer in batches, and the share of the list price a batch costs at each: read from each maker's own pages on 10 December 2026
+const BATCHES = [['Claude', '50%'], ['ChatGPT', '50%']];
 // the order the profile lists its fields in
 const ORDER = ['AIRouting', 'AIFallback', 'AIBudgetDaily', 'AIBudgetMonthly', 'AIBudgetSpent'];
 
@@ -105,11 +118,14 @@ function spec() {
   // the cache: its two counts, its two price lists, and the makers' prices for the versions the ledger lists
   users.push(...CACHE);
   for (const [version, read, wrote] of CACHE_PRICES) { placed.push(['CachedInputPrice', version, null, read]); if (wrote) placed.push(['CacheWritePrice', version, null, wrote]); }
+  // work that can wait: @Batch, the apps whose makers answer in batches, and the hidden link of a batch in flight
+  users.push({ ...BATCH, under: [['AIApps', 8]] }, { ...BATCH_RUN, under: [['Views'], ['HiddenTransaction']] });
+  for (const [app, share] of BATCHES) placed.push([BATCH.handle, app, null, share]);
   return { users, place: placed };
 }
 // every handle above, as it was born: what ai.js looks up
 const BORN = { auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost', best: 'routebestquality', fallback: 'aifallback', fallbackOff: 'fallbackoff',
-  day: 'aibudgetdaily', month: 'aibudgetmonthly', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown' };
+  day: 'aibudgetdaily', month: 'aibudgetmonthly', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown', batch: 'batch', batchRun: 'batchrun' };
 
 /* ---------- what an answer says of a choice made for its member: each the value of a mention on its lead ---------- */
 const money = x => 'US$' + (x >= 1 ? (Math.round(x * 100) / 100).toFixed(2) : x >= 0.01 ? (Math.round(x * 1000) / 1000).toFixed(3) : (Math.round(x * 100000) / 100000).toFixed(5).replace(/0+$/, '').replace(/\.$/, '.0'));
@@ -140,8 +156,14 @@ const fellSays = (from, trouble, name) => Sx('SaySoAnsweredInItsPlace0agt', "{} 
 const stretch = which => which === 'day' ? Sx('SayTheLast24Hours3jvl', "the last 24 hours") : Sx('SayTheLast30Days0qm1', "the last 30 days");
 const overSays = (b, name) => Sx('SayOfSpentInAnsweredByTheLowestCostModelYourKey7far', "{} of {} spent in {}: answered by {}, the lowest cost model your keys offer.", money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which), name).replace(/[@#]/g, '').slice(0, 300);
 const nearSays = (which, spent, cap) => Sx('SaySpentOfIn1czi', "{} spent: {} of {} in {}.", pct(spent / cap), money(spent), money(cap), stretch(which)).replace(/[@#]/g, '');
+// what an answer that came through a batch says: who made it, what share of the list price it cost, how long it was away
+const awaySays = ms => { const min = Math.max(1, Math.round(ms / 60000)); return min === 1 ? Sx('SayAMinute0p0y', "a minute") : min < 90 ? Sx('SayMinutes2lp1', "{} minutes", min) : Sx('SayHours4y4x', "{} hours", Math.round(min / 6) / 10); };
+const batchSays = (who, share, ms) => Sx('SayAnsweredThroughTheBatchServiceOfAtOfListPric5kej', "Answered through the batch service of {}, at {} of list price. It came back after {}.", who, pct(share), awaySays(ms)).replace(/[@#]/g, '').slice(0, 300);
+// what a member is told of a batch: sent, and what became of one that did not come back
+const sentSays = who => Sx('SaySentToTheBatchServiceOfTheAnswerIsWrittenWhe8kgo', "Sent to the batch service of {}. The answer is written when the batch comes back: most often within the hour, always within a day", who);
+const lostSays = (who, why) => why === 'late' ? Sx('SayTheBatchSentToDidNotComeBackWithinADaySoItWa81tp', "The batch sent to {} did not come back within a day, so it was let go. Ask again", who) : why === 'gone' ? Sx('SayTheConnectionThatSentABatchToIsNoLongerThere6pb7', "The connection that sent a batch to {} is no longer there, so its answer was not fetched", who) : Sx('SayTheBatchSentToCameBackWithoutAnAnswerAskAgai29ki', "The batch sent to {} came back without an answer. Ask again", who);
 // what a member is told when nothing is asked. `profile`: what the ledger calls @AIHarness at this moment
 const spentSays = (b, profile) => Sx('SayYourAIBudgetIsSpentOfInNothingMoreIsAskedUnt1sbp', "Your AI budget is spent: {} of {} in {}. Nothing more is asked until that stretch of time moves on, or you raise the budget under {} in your profile", money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which), profile || PROFILE.name);
 const noneSays = handle => Sx('SayConnectAnAIAppWithYourOwnKeyFirstChoosesAmon8tjb', "Connect an AI app with your own key first: @{} chooses among the apps you have connected", handle);
 
-module.exports = { spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, MEMBERS, CACHE_PRICES, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
+module.exports = { spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, MEMBERS, CACHE_PRICES, BATCHES, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
