@@ -10,8 +10,8 @@ const under = (u, parent) => (u.under || []).find(x => x[0] === parent);
 const SECRETISH_OF = () => eval(/const SECRETISH = (\/.+?\/i);/.exec(fs.readFileSync(path.join(__dirname, 'profiles.js'), 'utf8'))[1]);
 
 test('everything is a user: @Auto under @AIApps, a profile, its five fields and their options', () => {
-  assert.strictEqual(spec.users.length, 55);
-  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 55, 'no handle twice');
+  assert.strictEqual(spec.users.length, 58);
+  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 58, 'no handle twice');
   for (const u of spec.users) { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,30}$/.test(u.handle), u.handle); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover), u.handle + ' has a name, a cover and what it is'); }
   assert.ok(under(by.get('Auto'), 'AIApps'), '@Auto is an AI app');
   assert.ok(under(by.get('AIHarness'), PROFILES), 'the profile is a dynamic profile');
@@ -30,7 +30,7 @@ test('no field reads like a credential, which profiles.js would lock', () => {
   assert.ok(m, 'profiles.js still says what reads like a credential');
   const secretish = eval(m[1]);
   const fields = spec.users.filter(u => under(u, FORM));
-  assert.strictEqual(fields.length, 13);      // five of the harness and two more, two of an AI app, four of the guardrails
+  assert.strictEqual(fields.length, 14);      // five of the harness and two more, who goes first in a ranking, two of an AI app, four of the guardrails
   for (const u of fields) assert.ok(!secretish.test(u.name + ' ' + u.handle), u.handle + ' would be locked');
 });
 test('any service that speaks Chat Completions is an AI app by an address on the ledger', () => {

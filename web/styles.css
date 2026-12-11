@@ -3191,3 +3191,25 @@ a.chc:hover { background: var(--hover); }
 .chn.zero b { color: var(--red); }
 @media (max-width: 560px) { .pfl.chl { grid-template-columns: 48px minmax(0, 1fr) auto; } .chl .pfpic { width: 48px; height: 40px; } }
 .chtab tbody th { min-width: 132px; }
+
+/* A ranking (rank.js): the things several AI apps were asked to rank, each answer's place for each, and the average */
+.rkc { margin: 14px 16px 4px; }
+.rkc h2 { display: flex; align-items: center; gap: 8px; }
+.rkc h2 i, .rkc h2 svg { color: var(--muted); font-size: .9em; }
+.rkc .rkn { margin: 0; padding: 8px 16px 12px; font-size: 13px; line-height: 1.45; }
+.rkc .rkn + .utw { margin-top: -4px; }
+.utab.rkt th, .utab.rkt td { padding: 8px 9px; text-align: center; vertical-align: middle; }
+.utab.rkt th[scope=row], .utab.rkt thead th:first-child { text-align: left; white-space: normal; min-width: 170px; max-width: 320px; }
+.utab.rkt th[scope=row] a { font-weight: 600; color: inherit; }
+.utab.rkt th[scope=row] small { font-weight: 400; white-space: normal; }
+.utab.rkt thead th { vertical-align: bottom; }
+.utab.rkt thead th a { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; color: inherit; width: 88px; }
+.utab.rkt thead th a span:not(.av) { display: block; width: 88px; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+.utab.rkt td.rkp b { display: inline-block; min-width: 26px; padding: 2px 6px; border-radius: 999px; background: var(--line); }
+.utab.rkt tr.top td.rkp b { background: var(--ink); color: var(--bg); }
+.utab.rkt tr.top th[scope=row] a { text-decoration: underline; text-underline-offset: 3px; }
+.utab.rkt td.rkm { min-width: 74px; }
+.utab.rkt .rkb { display: block; height: 4px; margin-top: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.utab.rkt .rkb i { display: block; height: 100%; border-radius: 2px; background: var(--blue); }
+.utab.rkt td.one { font-weight: 700; }
+.utab.rkt .here { background: color-mix(in srgb, var(--blue) 9%, transparent); }

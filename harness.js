@@ -173,6 +173,22 @@ const TRACES = [
     bio: 'An AI app that was asked and did not answer: a link from the member at the post, its number the AI app, its value the model and the kind of trouble (credit, busy, key, error, empty). Never the service\'s own words. One of the hidden types.' },
   { handle: 'BestAnswer', name: 'Best Answer', cover: 'far fa-award', under: [['Views']],
     bio: 'The answer its asker picked as the best of those the AIs gave their post: a link from the member at the answer. One for each question: picking another moves it. AI Usage adds the picks up for each model, and My Picks routes by them.' }];
+// A ranking (rank.js; 11 December): several models asked in one post rank the same things, each a user made once
+const RANKING = { handle: 'AIRanking', name: 'AI Ranking', cover: 'far fa-ranking-star',
+  bio: 'Ask two or more AI apps to rank things in one post and they rank the very same things: the word rank in the post is enough, or reference this user. One model goes first. It reads the post and what it shows and lists the things, each a user on Mench, made once or found again by its name. Then every model asked ranks those users, and its answer ends with one line for each: the user and its place. Then the model that listed answers the post itself with every order in view. The post shows all of it as one table, with each thing\'s average place. The model that goes first is the AI app the post names first, else your AI Orchestrator under AI Harness in your profile, else the best scored of those asked. Reply with lines of your own, a user and a place, and your order is read with theirs. Referenced with no AI app beside it, every app you have connected ranks. A limited post, and one written through a key or a loop, is answered as any post is.' };
+const RANKED = { handle: 'RankedThings', name: 'Ranked Things', cover: 'far fa-list-ol',
+  bio: 'Things an AI put on the ledger so that several models could rank the very same ones: a product, a place, a service. Each is a user made once, by the model that listed it, and found again by its name the next time it is ranked. A list of things to rank references this user, then each thing on a line of its own, with what the post said of it as the rest of the line.' };
+// which of a member\'s AI apps goes first: a field of @AIHarness, a choice of one. What it offers is a choice for every AI app that answers (leadOptions), written when the server starts (server.js)
+const LEAD = ['AIOrchestrator', 'AI Orchestrator', 'far fa-wand-magic-sparkles', 'Which of your AI apps goes first when a post asks several of them to rank the same things: it lists the things, each a user on Mench, and sums the rankings up at the end. It goes first when it is one of the apps the post asks. An AI app the post names itself goes first instead. With nothing chosen here, the best scored model of those asked does.'];
+// The choices @AIOrchestrator offers: one for each AI app that answers, a user of its own placed under the field and
+// under its app. So choosing one places a member under a choice, never under an AI app: what is placed under an AI app
+// stays what the ledger's keeper put there. The handle is made from the handle the app was born with, which never
+// changes, so an app that is renamed keeps its choice. apps: [{ id, born, name }]
+const leadHandle = born => { const b = String(born || '').replace(/[^A-Za-z0-9]/g, ''); return b ? b[0].toUpperCase() + b.slice(1) + 'GoesFirst' : ''; };
+const leadOptions = apps => (apps || []).filter(a => a && Number(a.id) > 0 && leadHandle(a.born)).map((a, i) => ({ handle: leadHandle(a.born), name: String(a.name || a.born).replace(/\s+/g, ' ').trim().slice(0, 60) + ' Goes First', cover: 'far fa-flag-checkered',
+  bio: 'Choose it under AI Orchestrator in your profile and ' + String(a.name || a.born).replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) + ' goes first when a post asks several AI apps to rank the same things, where it is one of those asked: it lists the things, each a user on Mench, and sums the rankings up.',
+  under: [[LEAD[0], i + 1], [Number(a.id)]] }));
+const LEAD_PLACE = 2;
 // the order the profile lists its fields in
 const ORDER = ['AIRouting', 'AIFallback', 'AIBudgetDaily', 'AIBudgetMonthly', 'AIBudgetSpent', 'AIBudgetAnswer', 'AILoopEvery'];
 // Guardrails (guard.js; 10 December): a profile of its own, for every member
@@ -199,6 +215,9 @@ function spec() {
   }
   for (const [handle, name, cover, bio, hint] of NUMBERS) { users.push({ handle, name, cover, bio, under: [[PROFILE.handle, place(handle)], [FORM]] }); placed.push([DECIMAL, handle, null, hint]); }
   for (const id of MEMBERS) placed.push([PROFILE.handle, id]);
+  // who goes first in a ranking: a choice of one among the AI apps, which are placed under it when the server starts
+  // (its place is 2, the place @AIFallback has: of two fields at one place the profile lists the later written first, so it comes right after @AIRouting and no field that was there moves)
+  users.push({ handle: LEAD[0], name: LEAD[1], cover: LEAD[2], bio: LEAD[3], under: [[PROFILE.handle, LEAD_PLACE], [FORM], [SINGLE]] });
   // guardrails: a profile of its own for the same members, with a choice of several and three lists of words
   users.push({ ...GUARD, under: [[PROFILES, 10]] });
   { const [handle, name, cover, bio, options] = MASK;
@@ -232,6 +251,8 @@ function spec() {
   users.push({ ...require('./a2a').TASK });
   // and the other way (a2aout.js): the hidden link a message this site sent an agent leaves, at the post that asked and then at the answer
   users.push({ ...require('./a2aout').RECORD });
+  // a ranking: one more user under @AIApps, and the list the things an AI makes for one are placed under
+  users.push({ ...RANKING, under: [['AIApps', 8]] }, { ...RANKED });
   // a team: one more user under @AIApps, beside @Auto and @Batch
   users.push({ ...TEAM, under: [['AIApps', 8]] });
   // what an AI is told beyond the post: the list, and the four kinds a post mentions to be one
@@ -241,7 +262,7 @@ function spec() {
 // every handle above, as it was born: what ai.js looks up
 const BORN = { auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost', best: 'routebestquality', picks: 'routemypicks', seconds: 'answerseconds', rounds: 'actionrounds', failed: 'failedanswer', bestAnswer: 'bestanswer', fallback: 'aifallback', fallbackOff: 'fallbackoff',
   day: 'aibudgetdaily', month: 'aibudgetmonthly', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown', batch: 'batch', batchRun: 'batchrun',
-  answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', guard: 'aiguardrails', team: 'aiteam', billedTo: 'aibilledto', flow: 'aiworkflow', flowRun: 'workflowrun', sandbox: 'codesandbox', runs: 'coderuns' };
+  answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', guard: 'aiguardrails', team: 'aiteam', billedTo: 'aibilledto', flow: 'aiworkflow', flowRun: 'workflowrun', sandbox: 'codesandbox', runs: 'coderuns', rank: 'airanking', things: 'rankedthings', lead: 'aiorchestrator' };
 
 /* ---------- what an answer says of a choice made for its member: each the value of a mention on its lead ---------- */
 const money = x => 'US$' + (x >= 1 ? (Math.round(x * 100) / 100).toFixed(2) : x >= 0.01 ? (Math.round(x * 1000) / 1000).toFixed(3) : (Math.round(x * 100000) / 100000).toFixed(5).replace(/0+$/, '').replace(/\.$/, '.0'));
@@ -297,6 +318,16 @@ const flowStopSays = n => Sx('SayStepWasNotAnsweredSoTheRunEndedThere0bs3', "Ste
 const teamPartSays = (n, total, root) => Sx('SayPartOfOfTheTeamsWorkOn2weo', "Part {} of {} of the team's work on {}.", n, total, plainName(root)).slice(0, 300);
 const teamLeadSays = (answered, total, names) => (answered === total ? Sx('SayAnsweredWithTheTeamsPartsInViewEachAnsweredB1kmu', "Answered with the team's {} parts in view, each answered by: {}.", total, plainName(names)) : Sx('SayAnsweredWithOfTheTeamsPartsInViewEachAnswere45a0', "Answered with {} of the team's {} parts in view, each answered by: {}. The rest were not answered.", answered, total, plainName(names))).slice(0, 400);
 const teamNoneSays = total => Sx('SayNoneOfTheTeamsPartsWasAnsweredSoThisPostWasN2bgy', "None of the team's {} parts was answered, so this post was not answered either.", total);
+// A ranking (@AIRanking): what the list, each ranking and the sum-up say of it. Each is the value of a mention, so nothing in it reads as a reference
+const rankListSays = (n, made, found) => (made && found ? Sx('SayThingsForEveryModelAskedToRankEachAUserOnMen1iju', "{} things for every model asked to rank, each a user on Mench: {} new, {} found there already.", n, made, found) : made ? Sx('SayThingsForEveryModelAskedToRankEachANewUserOn1oe0', "{} things for every model asked to rank, each a new user on Mench.", n) : Sx('SayThingsForEveryModelAskedToRankEachAUserFound5dsf', "{} things for every model asked to rank, each a user found on Mench already.", n)).slice(0, 300);
+const rankLeadSays = (why, name, more) => ((why === 'named' ? Sx('SayListedTheThingsToRankThePostNamesItFirst9kxi', "{} listed the things to rank: the post names it first.", plainName(name)) : why === 'chosen' ? Sx('SayListedTheThingsToRankItIsYour7fzz', "{} listed the things to rank: it is your {}.", plainName(name), plainName(more)) : why === 'next' ? Sx('SayListedTheThingsToRankTheModelThatGoesFirstDi23fk', "{} listed the things to rank: the model that goes first did not answer.", plainName(name)) : why === 'only' ? Sx('SayListedTheThingsToRankTheOneModelAsked3mop', "{} listed the things to rank: the one model asked.", plainName(name)) : Sx('SayListedTheThingsToRankTheBestScoredOfTheModel0yad', "{} listed the things to rank: the best scored of the {} models asked.", plainName(name), more))).slice(0, 300);
+const rankWordSays = word => Sx('SayAskedAsARankingBecauseThePostSays0bjd', "Asked as a ranking because the post says \u201c{}\u201d.", plainName(word).slice(0, 40));
+const rankSays = (n, of, list) => (n === of ? Sx('SayRankedTheThingsListedIn666i', "Ranked the {} things listed in {}.", of, plainName(list)) : Sx('SayRankedOfTheThingsListedIn12cv', "Ranked {} of the {} things listed in {}.", n, of, plainName(list))).slice(0, 300);
+const rankNoneSays = list => Sx('SayGaveNoOrderForTheThingsListedIn2r14', "Gave no order for the things listed in {}.", plainName(list)).slice(0, 300);
+const rankSumSays = (k, n, list) => Sx('SaySummedUpFromRankingsOfTheThingsListedInEachP02t6', "Summed up from {} rankings of the {} things listed in {}. Each place is by average place.", k, n, plainName(list)).slice(0, 300);
+const rankPlaceSays = (place, n, mean, k) => Sx('SayPlaceOfAverageAcrossRankings262w', "Place {} of {}: average {} across {} rankings", place, n, mean, k);
+const rankNothingSays = () => Sx('SayFoundNoSetOfThingsToRankInThisPostSoEachMode26a8', "Found no set of things to rank in this post, so each model asked answers it as any post.");
+const rankFewSays = () => Sx('SayOnlyOneModelGaveAnOrderSoThereIsNothingToSum2sdj', "Only one model gave an order, so there is nothing to sum up");
 const fellSays = (from, trouble, name) => Sx('SaySoAnsweredInItsPlace0agt', "{} {}, so {} answered in its place.", from, TROUBLE(trouble), name).replace(/[@#]/g, '').slice(0, 300);
 // a budget that is spent, and an answer that crossed four fifths of one
 const stretch = which => which === 'day' ? Sx('SayTheLast24Hours3jvl', "the last 24 hours") : Sx('SayTheLast30Days0qm1', "the last 30 days");
@@ -312,4 +343,4 @@ const lostSays = (who, why) => why === 'late' ? Sx('SayTheBatchSentToDidNotComeB
 const spentSays = (b, profile) => Sx('SayYourAIBudgetIsSpentOfInNothingMoreIsAskedUnt1sbp', "Your AI budget is spent: {} of {} in {}. Nothing more is asked until that stretch of time moves on, or you raise the budget under {} in your profile", money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which), profile || PROFILE.name);
 const noneSays = handle => Sx('SayConnectAnAIAppWithYourOwnKeyFirstChoosesAmon8tjb', "Connect an AI app with your own key first: @{} chooses among the apps you have connected", handle);
 
-module.exports = { SANDBOX, SANDBOX_APPS, CODE_RUNS, sandboxNoneSays, sandboxBatchSays, FLOW, FLOW_RUN, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, BILLED_TO, BILLED_LISTS, sharedSpentSays, sharedOwnerSays, TEAM, teamPartSays, teamLeadSays, teamNoneSays, PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
+module.exports = { RANKING, RANKED, LEAD, leadOptions, leadHandle, rankListSays, rankLeadSays, rankWordSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankFewSays, SANDBOX, SANDBOX_APPS, CODE_RUNS, sandboxNoneSays, sandboxBatchSays, FLOW, FLOW_RUN, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, BILLED_TO, BILLED_LISTS, sharedSpentSays, sharedOwnerSays, TEAM, teamPartSays, teamLeadSays, teamNoneSays, PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };

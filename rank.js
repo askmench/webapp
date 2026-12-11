@@ -1,0 +1,112 @@
+// A ranking (Shervin, 11 December 2026): several models rank the same things, and the ledger holds every order.
+//
+// "Because all these different models are trying to rank the same eight products, one of them would first go and create
+// these eight products on the Mench chain as users, because that's what they are... then each model would simply output
+// the ranks of those users, with a number next to them... What we don't want to happen is that they each go and, at
+// the same time, create different users for the same vacuum."
+//
+// So a ranking is three kinds of post under the post that asked, each written in the Mench protocol and nothing else:
+//
+//   the list      one model goes first (ai.js chooses which). It reads the post and what it shows, and names the things
+//                 to rank. Each becomes a user, made once, or is found again by its name. Its post references @RankedThings,
+//                 then each thing on a line of its own with what the post says of it as the rest of the line, then
+//                 @AIRanking with who listed them and why.
+//   a ranking     every model asked ranks those same users. Its answer ends with one line for each: the user, a space,
+//                 its place ("@DysonR2 1"). That is a mention with a value, as any post may write: so a person may
+//                 reply with an order of their own in the same lines, and theirs is read with the models'.
+//   the sum-up    the model that listed answers the post itself with every order in view. The places by average are
+//                 worked out here, by arithmetic, and written under it.
+//
+// Nothing in this file reads the ledger or asks a service: it is handed what a model wrote, or what the ledger holds,
+// and hands back what it means. ai.js does the reading and the writing.
+'use strict';
+const N = Number;
+const MOST = { things: 12, name: 120, about: 240, facts: 200, place: 999, handleWords: 5, handle: 40 };
+
+// Does a post ask for a ranking? A fixed test on its own words: rank, ranks, ranked, ranking, rankings. No AI is asked
+// and no token is spent to find out. References are left out first, so a handle such as @AIRanking or a hashtag such
+// as #RankMyOptions says nothing by itself. Returns the word that says so, or ''.
+const ASKS = /(?:^|[^A-Za-z0-9_])(rank(?:s|ed|ing|ings)?)(?![A-Za-z0-9_])/i;
+function asksFor(text) {
+  const words = String(text || '').replace(/[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9_]+/g, ' ');
+  const m = ASKS.exec(words);
+  return m ? m[1].toLowerCase() : '';
+}
+
+// One line of plain words: nothing a post would read as a reference, no line breaks, no more than `most` characters.
+const plain = (v, most) => String(v ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029]+/g, ' ').replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, most).trim();
+// What two names share when they name the same thing: their letters and digits, whatever the spacing, case and marks.
+const key = name => String(name ?? '').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+// What a new thing's handle is made from: the first five words of its name, their letters and digits alone, forty
+// characters at most. A store names a thing at length ("... with PowerBoost Charging and 30,000 Pa Suction Power"); its
+// first words tell it apart, and a handle is written on every line that places it. ai.js takes the next free number
+// where somebody holds the handle already.
+const handleFor = name => String(name ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').split(/[^A-Za-z0-9]+/).filter(Boolean).slice(0, MOST.handleWords).join('').slice(0, MOST.handle);
+
+// the JSON a model wrote, or null: it may stand in a code fence, or between words
+function read(raw) {
+  const words = String(raw || '').replace(/\r/g, '').trim(), bare = words.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''), a = bare.indexOf('{'), b = bare.lastIndexOf('}');
+  if (a < 0 || b <= a) return null;
+  try { const j = JSON.parse(bare.slice(a, b + 1)); return j && typeof j === 'object' && !Array.isArray(j) ? j : null; } catch (e) { return null; }
+}
+
+// The things a model listed: [{ name, about, facts, handle }], each once, twelve at most, in the order it gave them.
+// `handle` is set only where the model says the post itself names that thing with an @handle; ai.js checks it against
+// the users the post really references. A thing needs a name with a letter or a digit in it.
+function thingsOf(raw) {
+  const j = typeof raw === 'string' ? read(raw) : raw, list = j && Array.isArray(j.things) ? j.things : [], seen = new Set(), out = [];
+  for (const x of list) {
+    if (!x || typeof x !== 'object') continue;
+    const name = plain(x.name, MOST.name), k = key(name);
+    if (k.length < 2 || seen.has(k)) continue;
+    seen.add(k);
+    const handle = String(x.handle ?? '').trim().replace(/^@/, '');
+    out.push({ name, about: plain(x.about, MOST.about), facts: plain(x.facts, MOST.facts), handle: /^[A-Za-z0-9]{1,60}$/.test(handle) && /[A-Za-z]/.test(handle) ? handle : '' });
+    if (out.length >= MOST.things) break;
+  }
+  return out;
+}
+
+// The order a model gave: [{ handle, n }] with n from 1, for the handles that are on the list, each once, in its order.
+// `handles`: the things' handles as the ledger has them. A name the list does not hold is passed over; so is a
+// second mention of one. A model may write a handle with its @, or the thing's own name: `names` (handle → name).
+function ranksOf(raw, handles, names = {}) {
+  const j = typeof raw === 'string' ? read(raw) : raw, given = j && Array.isArray(j.ranks) ? j.ranks : [];
+  const byLow = new Map(handles.map(h => [String(h).toLowerCase(), h])), byName = new Map(Object.entries(names).map(([h, n]) => [key(n), h]).filter(([k]) => k));
+  const seen = new Set(), out = [];
+  for (const x of given) {
+    const said = String((x && typeof x === 'object' ? x.handle ?? x.thing ?? x.name : x) ?? '').trim().replace(/^@/, '');
+    const h = byLow.get(said.toLowerCase()) || byName.get(key(said));
+    if (!h || seen.has(h)) continue;
+    seen.add(h);
+    out.push({ handle: h, n: out.length + 1 });
+  }
+  return out;
+}
+
+// A place a post wrote for a thing: the whole value of the mention is a whole number from 1. Anything else (a price,
+// a sentence, "1 of 8") is not a place. Returns the number, or null.
+const placeOf = value => { const m = /^\s*(\d{1,3})\s*$/.exec(String(value ?? '')); const n = m ? N(m[1]) : 0; return n >= 1 && n <= MOST.place ? n : null; };
+
+// The table of a ranking. things: [{ id, ... }] in the list's order. columns: [{ ..., ranks: Map(thing id → place) }].
+// Each thing is given the places each column gave it (null where one gave none), how many ranked it, and its average
+// place. The order is by average place, lowest first; of equals, the one placed first more often, then the one with the
+// better best place, then the list's own order. Two things with the same average and the same record share a place
+// (1, 2, 2, 4). A thing nobody ranked comes last and has no place.
+function tableOf(things, columns) {
+  const rows = things.map((t, at) => {
+    const got = columns.map(c => { const n = c.ranks instanceof Map ? c.ranks.get(t.id) : (c.ranks || {})[t.id]; return Number.isFinite(N(n)) && N(n) >= 1 ? N(n) : null; });
+    const had = got.filter(n => n !== null), mean = had.length ? had.reduce((a, b) => a + b, 0) / had.length : null;
+    return { ...t, at, ranks: got, count: had.length, mean, firsts: had.filter(n => n === 1).length, best: had.length ? Math.min(...had) : null };
+  });
+  const same = (a, b) => a.mean !== null && b.mean !== null && Math.abs(a.mean - b.mean) < 1e-9 && a.firsts === b.firsts && a.best === b.best;
+  rows.sort((a, b) => (a.mean === null) - (b.mean === null) || (a.mean ?? 0) - (b.mean ?? 0) || b.firsts - a.firsts || (a.best ?? 0) - (b.best ?? 0) || a.at - b.at);
+  let place = 0;
+  rows.forEach((r, i) => { if (r.mean === null) { r.place = null; return; } place = i && same(rows[i - 1], r) ? rows[i - 1].place : i + 1; r.place = place; });
+  return rows.map(({ at, firsts, best, ...r }) => ({ ...r, mean: r.mean === null ? null : Math.round(r.mean * 100) / 100 }));
+}
+// an average place as it is said: one decimal, always ("1.0", "2.5"), so it is never read as a place itself
+const meanSays = mean => (Math.round(N(mean) * 10) / 10).toFixed(1);
+
+module.exports = { MOST, asksFor, plain, key, handleFor, read, thingsOf, ranksOf, placeOf, tableOf, meanSays };
