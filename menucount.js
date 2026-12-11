@@ -23,10 +23,10 @@ const KINDS = {
   allaiagents: 'total',     // the AI agents they have connected (with their own key, or Mench inside the agent)
   myprofile: 'total',       // their own posts: what their profile opens on
   pmsimporter: 'total',     // Connectors: every connection the member has, of every kind (AI ones and agents that bring Mench in included)
-  listings: 'total',        // the listings their connections brought in
+  listings: 'total',        // the listings Genie is on for, of those their connections brought in (Shervin, 11 December)
   people: 'total',          // the people their connections brought in
   reservations: 'total',    // confirmed reservations that will check out in the future: guests staying now and still to arrive (Shervin, 10 December)
-  channels: 'total',        // @Ratings (born @Channels): every rating on file, from every channel, of every listing the member reads
+  channels: 'total',        // @Ratings (born @Channels): the rolling average, their last 100 ratings received out of 10, to one decimal (Shervin, 11 December)
   loops: 'total',           // their loops
   allmodels: 'total',       // the AI versions Mench lists and ranks
   testcases: 'new',         // the cases failing at the last run: an alert
@@ -48,16 +48,17 @@ const MEANS = {
   allaiagents: () => Sx('SayAIAgentsYouHaveConnected92kq', "AI agents you have connected"),
   myprofile: () => Sx('SayPostsYouHaveWritten', "Posts you have written"),
   pmsimporter: () => Sx('SayYourConnectionsOfEveryKind7q77', "Your connections, of every kind"),
-  listings: () => Sx('SayListingsFromYourConnectedAccounts', "Listings from your connected accounts"),
+  listings: () => Sx('SayListingsWithGenieOn3k17', "Listings with Genie on"),
   people: () => Sx('SayGuestsOwnersTeamVendorsAndContactsFromYourCo2ghi', "Guests, owners, team, vendors and contacts from your connected accounts"),
   reservations: () => Sx('SayUpcomingConfirmedReservationsGuestsStayingNo9wz8', "Upcoming confirmed reservations, guests staying now included"),
-  channels: () => Sx('SayGuestRatingsFromEveryChannel', "Guest ratings from every channel"),
+  channels: () => Sx('SayAverageOfYourLast100RatingsOutOf109gz6', "Average of your last 100 ratings, out of 10"),
   loops: () => Sx('SayYourLoopsPostsThatRunOnASchedule5rvo', "Your loops: posts that run on a schedule"),
   allmodels: () => Sx('SayAIModelsListedAndRanked64ur', "AI models listed and ranked"),
   testcases: () => Sx('SayTestCasesThatFailedAtTheLastRun', "Test cases that failed at the last run"),
 };
 const meansAll = () => Object.fromEntries(Object.keys(MEANS).map(k => [k, MEANS[k]()]));
 
+const DECIMAL = new Set(['channels']);                     // an average, kept to one decimal: every other number is a count
 // readers: { [key]: async (site, me, ctx) => number | null | { chats } }, given by the server, which knows where each number lives
 module.exports = readers => {
   const memo = new Map();                                    // member → { at, site, day, counts }
@@ -71,7 +72,7 @@ module.exports = readers => {
       let v = null;
       try { v = await readers[k](site, me, { day }); } catch (e) { v = null; }
       if (k === 'messages') { fresh.chats = v && Array.isArray(v.chats) ? v.chats : null; v = null; }      // not read: no number, rather than 0
-      fresh.counts[k] = counts[k] = Number.isFinite(v) && v >= 0 ? Math.round(v) : null;
+      fresh.counts[k] = counts[k] = Number.isFinite(v) && v >= 0 ? (DECIMAL.has(k) ? Math.round(v * 10) / 10 : Math.round(v)) : null;
     }
     if (memo.size > 300) memo.clear();
     memo.set(key, fresh);

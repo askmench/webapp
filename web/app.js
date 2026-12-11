@@ -5346,7 +5346,7 @@
       const v = ME ? val(k) : null, isNew = g.kinds[k] === 'new', inBar = !!a.closest('#tabbar');
       b.hidden = !Number.isFinite(v) || (inBar && (!isNew || !v)) || (k === 'notifications' && inBar);      // the bar keeps the bell's own badge
       if (b.hidden) return;
-      b.textContent = isNew && v > 99 ? '99+' : shortNum(v); b.classList.toggle('new', isNew); b.classList.toggle('zero', !v);
+      b.textContent = isNew && v > 99 ? '99+' : k === 'channels' ? Number(v).toFixed(1) : shortNum(v); b.classList.toggle('new', isNew); b.classList.toggle('zero', !v);      // Ratings: an average out of 10, to one decimal
       // where the pointer rests: what the number is, in words (Shervin, 10 December, 4:21 pm), and the whole number
       const said = g.means[k] ? g.means[k] + ': ' + Number(v).toLocaleString() : Number(v).toLocaleString();
       b.title = said; b.setAttribute('aria-label', said);
@@ -5775,28 +5775,85 @@
   });
 
   /* Channels */
+  /* Ratings, the app born @Channels (Shervin, 11 December, 10:45 am). Its main number is the rolling average: the last 100
+     ratings received, whatever the channel, out of 10. Four tabs: every rating, the latest first (more are read as the
+     list is scrolled; narrowed by channel, connection or property from three short menus), then the same ratings added
+     up by connection, by channel and by property. A tab or a filter is part of the address, so it can be kept or sent. */
+  const rt = { q: { tab: 'ratings', channel: '', connection: '', property: '' }, eye: null, turn: 0 };
+  const rtTen = v => v === null || v === undefined ? '–' : (Math.round(v * 10) / 10).toFixed(1);
+  const rtScore = (v, cls) => '<span class="rtscore' + (cls ? ' ' + cls : '') + (v === null || v === undefined ? ' none' : v >= 9 ? ' hi' : v >= 8 ? ' mid' : ' lo') + '">' + rtTen(v) + '</span>';
+  const rtDay = t => { if (!t) return ''; try { return new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); } catch (e) { return ''; } };
+  const rtQuery = (extra = {}) => { const o = { ...rt.q, ...extra }, sp = new URLSearchParams(); for (const k of ['tab', 'channel', 'connection', 'property', 'skip']) if (o[k] && !(k === 'tab' && o[k] === 'ratings')) sp.set(k, o[k]); const t = sp.toString(); return t ? '?' + t : ''; };
+  const rtRow = x => '<li><a class="rtrow" href="/' + esc(x.tag) + '">' + rtScore(x.rating) + '<span class="rtwho"><b>' + esc(x.property ? x.property.t : Tx('SayNoPropertyNamed', "No property named")) + '</b>'
+    + '<small>' + [x.channel, x.guest, rtDay(x.at)].filter(Boolean).map(esc).join(' · ') + '</small>' + (x.words ? '<span class="rtwords">' + esc(x.words) + '</span>' : '') + '</span></a></li>';
+  const rtMore = r => r.more ? '<div class="rtmore" data-rtmore="' + r.more + '" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>' : '';
+  function rtList(r) {
+    const any = rt.q.channel || rt.q.connection || rt.q.property;
+    return '<p class="pfrsum rtsum">' + (any ? Hx('SayRatingsFitAveraging6das', "{} ratings fit, averaging {}.", '<b>' + n(r.total) + '</b>', '<b>' + rtTen(r.average) + '</b>') : Hx('SayRatingsTheLatestFirst9fex', "{} ratings, the latest first.", '<b>' + n(r.total) + '</b>')) + '</p>'
+      + (r.rows.length ? '<ul class="rtlist" id="rtlist">' + r.rows.map(rtRow).join('') + '</ul>' + rtMore(r) : empty(Tx('SayNoRatingsHere', "No ratings here"), any ? Tx('SayNoRatingFitsTheseFilters18gu', "No rating fits these filters.") : Tx('SayRatingsComeFromTheGuestReviewsYourConnection6ouh', "Ratings come from the guest reviews your connections bring in.")));
+  }
+  function rtFilters(r) {
+    const f = r.filters || { channels: [], connections: [], properties: [] }, opt = (v, label, on) => '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + label + '</option>';
+    const sel = (name, every, list, now) => '<select class="field" name="' + name + '" aria-label="' + every + '">' + opt('', every, !now) + list.map(x => opt(x.v, esc(x.label) + ' (' + n(x.n) + ')', low(now) === low(x.v))).join('') + '</select>';
+    return '<form class="pfbarq rtf" id="rtf" autocomplete="off"><div class="pfrow">'
+      + sel('channel', Hx('SayEveryChannel', "Every channel"), f.channels.map(x => ({ v: x.name || '-', label: x.name || Tx('SayNoChannelNamed', "No channel named"), n: x.n })), rt.q.channel)
+      + sel('connection', Hx('SayEveryConnection', "Every connection"), f.connections.map(x => ({ v: x.h, label: x.name, n: x.n })), rt.q.connection)
+      + sel('property', Hx('SayEveryProperty', "Every property"), f.properties.map(x => ({ v: x.h, label: x.name, n: x.n })), rt.q.property)
+      + (rt.q.channel || rt.q.connection || rt.q.property ? '<button type="button" class="btn small line" data-rtclear>' + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div></form>';
+  }
+  const low = v => String(v || '').toLowerCase();
+  function rtTable(r) {
+    const last = x => x.last ? rtDay(x.last) : '<span class="dim">–</span>', num$ = x => x.ratings ? n(x.ratings) : '<span class="dim">0</span>';
+    const th = list => '<thead><tr>' + list.map(c => '<th scope="col"' + (c[1] ? ' class="num"' : '') + '>' + c[0] + '</th>').join('') + '</tr></thead>';
+    const avg = Hx('SayAverageOutOf106uz6', "Average, out of 10"), tot = Hx('SayRatings', "Ratings"), latest = Hx('SayLatestRating', "Latest rating");
+    // a row leads to its ratings: the first tab, narrowed to it
+    const to = (key, v, label) => '<a href="' + urlOf('channels') + '?' + new URLSearchParams({ [key]: v }) + '">' + esc(label) + '</a>';
+    if (r.tab === 'connections') return '<div class="pftable rttab"><table>' + th([[esc(W('PMSConnections'))], [tot, 1], [avg, 1], [latest, 1]]) + '<tbody>'
+      + r.rows.map(x => '<tr><th scope="row">' + to('connection', x.h, x.name) + '<small>' + esc(x.app) + '</small></th><td class="num">' + num$(x) + '</td><td class="num">' + rtScore(x.rating) + '</td><td class="num">' + last(x) + '</td></tr>').join('') + '</tbody></table></div>';
+    if (r.tab === 'channels') return '<div class="pftable rttab"><table>' + th([[Hx('SayChannel', "Channel")], [Hx('SayActiveListings', "Active listings"), 1], [tot, 1], [avg, 1], [latest, 1]]) + '<tbody>'
+      + r.rows.map(x => '<tr><th scope="row">' + to('channel', x.name || '-', x.name || Tx('SayNoChannelNamed', "No channel named")) + '</th><td class="num">' + n(x.listings) + '</td><td class="num">' + num$(x) + '</td><td class="num">' + rtScore(x.rating) + '</td><td class="num">' + last(x) + '</td></tr>').join('') + '</tbody></table></div>';
+    return '<div class="pftable rttab"><table>' + th([[Hx('SayProperty', "Property")], [tot, 1], [avg, 1], [Hx('SayAverageOnEachChannel', "Average on each channel")], [latest, 1]]) + '<tbody>'
+      + r.rows.map(x => '<tr' + (x.active ? '' : ' class="off"') + '><th scope="row">' + to('property', x.h, x.t) + '<small>' + esc([x.where, x.multi ? Tx('SayMultiUnit5nk1', "Multi-unit") : '', x.active ? '' : Tx('SayNotActive', "Not active")].filter(Boolean).join(' · ')) + '</small></th><td class="num">' + num$(x) + '</td><td class="num">' + rtScore(x.rating) + '</td>'
+        + '<td><span class="rtper">' + (x.channels.length ? x.channels.map(c => '<span>' + esc(c.name || Tx('SayNoChannelNamed', "No channel named")) + ' <b>' + rtTen(c.rating) + '</b> <small>' + n(c.ratings) + '</small></span>').join('') : '<span class="dim">' + Hx('SayNoneYet', "None yet") + '</span>') + '</span></td><td class="num">' + last(x) + '</td></tr>').join('')
+      + '</tbody></table></div>' + (r.unplaced ? '<p class="hint pad">' + Hx('SayRatingsNameNoPropertyYourConnectionsBroughtI9y73', "{} ratings name no property your connections brought in. They are in the list, and count in the average.", n(r.unplaced)) + '</p>' : '');
+  }
+  // more of the list, read when its end comes near the screen
+  function rtWatch() {
+    if (rt.eye) { rt.eye.disconnect(); rt.eye = null; }
+    const el = document.querySelector('[data-rtmore]'); if (!el) return;
+    const more = async () => {
+      if (el.dataset.busy) return; el.dataset.busy = '1';
+      const mine = rt.turn; let r = null;
+      try { r = await ask('/api/channels' + rtQuery({ skip: el.dataset.rtmore })); } catch (e) { r = null; }
+      if (mine !== rt.turn || !el.isConnected) return;
+      if (!r || !r.rows) { delete el.dataset.busy; return; }
+      const list = $('rtlist'); if (list) list.insertAdjacentHTML('beforeend', r.rows.map(rtRow).join(''));
+      grown = true; el.outerHTML = rtMore(r); rtWatch();
+    };
+    if (!('IntersectionObserver' in window)) { el.innerHTML = '<button type="button" class="btn line">' + esc(W('SeeMore')) + '</button>'; el.onclick = more; return; }
+    rt.eye = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) more(); }, { rootMargin: '0px 0px ' + Math.max(600, window.innerHeight) + 'px 0px' });
+    rt.eye.observe(el);
+  }
   views.channels = async () => {
     document.title = W('Channels') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
-    const r = await get('/api/channels');
+    const at = new URLSearchParams(location.search);
+    rt.q = { tab: ['connections', 'channels', 'properties'].includes(at.get('tab')) ? at.get('tab') : 'ratings', channel: at.get('channel') || '', connection: at.get('connection') || '', property: at.get('property') || '' };
+    rt.turn++;
+    const r = await get('/api/channels' + rtQuery());
     if (r && r.loading) return pfLoading('Channels', 'channels', r);
     if (!r || r.none) return pfNone('Channels');
-    // every rating on file, from every channel, whatever its listing (Shervin, 10 December, 12:25 pm): what the number
-    // beside Ratings in the menu counts. The cards and the table below are the listings Genie is on for.
-    const f = r.onFile, onFile = f && f.reviews ? '<div class="pfonfile"><p class="pfrsum">' + Hx('SayRatingsOnFileFromEveryChannelAveraging0zs6', "{} ratings on file, from every channel, averaging {}.", '<b>' + n(f.reviews) + '</b>', '<b>' + esc((Math.round(f.rating * 10) / 10).toFixed(1)) + '/10</b>') + '</p>'
-      + '<ul class="pfchips">' + f.channels.map(c => '<li><b>' + esc(c.name || Tx('SayNoChannelNamed', "No channel named")) + '</b><span class="pfstar">' + esc(pfRate(c.name, c.rating)) + '<small>' + Hx('SayRatings19bj', "{} ratings", n(c.reviews)) + '</small></span></li>').join('') + '</ul></div>' : '';
-    if (!r.listings.length) return appHead('Channels') + onFile + '<div class="empty"><b>' + Hx('SayGenieIsOnForNoListingYet', "Genie is on for no listing yet") + '</b>' + Hx('SayTurnItOnInAndTheBookingSitesOfThoseListingsS4vkf', "Turn it on in {} and the booking sites of those listings show here.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>';
-    const names = r.totals.map(t => t.name), stars = (site, v, n$) => v === null ? '' : '<span class="pfstar">' + esc(pfRate(site, v)) + '<small>' + Hx('SayReviews6etb', "{} reviews", n(n$)) + '</small></span>';
-    const cards = '<ul class="pfcards">' + r.totals.map(t => '<li><b>' + esc(t.name) + '</b><span class="pfbig">' + n(t.listings) + '</span><small>' + (t.listings === 1 ? Hx('SayListing7nr0', "listing") : Hx('SayListings6vyr', "listings")) + '</small>' + stars(t.name, t.rating, t.reviews) + '</li>').join('') + '</ul>';
-    const cell = (x, c) => { const e = x.channels.find(y => y.name === c); if (!e) return '<td class="no" aria-label="' + Hx('SayNotOnIt', "Not on it") + '">–</td>';
-      const page = e.page && e.page.url ? '<a href="' + esc(e.page.url) + '" target="_blank" rel="noopener noreferrer">' + Hx('SayPage', "Page") + icon('arrow-up-right-from-square') + '</a>' : e.page && e.page.id ? '<small class="dim">' + esc(Tx('SayID2p11', "ID {}", e.page.id)) + '</small>' : '<small class="dim">' + Hx('SayOnIt', "On it") + '</small>';
-      return '<td>' + page + (e.rating !== null ? '<span class="pfstar">' + esc(pfRate(c, e.rating)) + '<small>' + n(e.reviews) + '</small></span>' : '') + '</td>'; };
-    return appHead('Channels') + '<div class="pf">' + onFile + '<p class="pfrsum">' + Hx('SayGenieListingsOnBookingSitesListingsInAllAcro325g', "{} Genie listings on {} booking sites: {} listings in all, across the channels.", '<b>' + n(r.listings.length) + '</b>', n(names.length), '<b>' + n(r.presences) + '</b>') + '</p>' + cards
-      + (r.reviewed ? '' : '<p class="hint pfnote">' + icon('star') + ' ' + Hx('SayRatingsComeFromTheGuestReviewsYourConnection9y94', "Ratings come from the guest reviews your connections bring in, and none has been brought in yet. Set Guest Reviews to Read for your connections in {} to see them here.", '<a class="at" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>') + '</p>')
-      + '<div class="pftable"><table><thead><tr><th scope="col">' + esc(W('Listings')) + '</th>' + names.map(c => '<th scope="col">' + esc(c) + '</th>').join('') + '<th scope="col">' + Hx('SayAllReviews', "All reviews") + '</th></tr></thead><tbody>'
-      + r.listings.map(x => '<tr><th scope="row"><a href="/@' + esc(x.h) + '">' + esc(x.t || '@' + x.h) + '</a><small>' + esc([x.where, x.type === 'multi' ? Tx('SayMultiUnitUnits7ohd', "Multi-unit · {} units", n(x.units)) : ''].filter(Boolean).join(' · ')) + '</small></th>' + names.map(c => cell(x, c)).join('')
-        + '<td>' + (x.rating !== null ? '<span class="pfstar">' + esc((Math.round(x.rating * 10) / 10).toFixed(1)) + '/10<small>' + n(x.reviews) + '</small></span>' : '<small class="dim">' + Hx('SayNoneYet', "None yet") + '</small>') + '</td></tr>').join('') + '</tbody></table></div></div>';
+    const roll = r.rolling || {}, tabs = [['ratings', Hx('SayRatings', "Ratings")], ['connections', esc(W('PMSConnections'))], ['channels', Hx('SayChannels', "Channels")], ['properties', Hx('SayProperties', "Properties")]];
+    const headline = '<div class="rthead">' + rtScore(roll.rating, 'big') + '<span class="rtof">/10</span><p>' + (roll.of ? (roll.of < r.window ? Hx('SayTheAverageOfYourRatingsSoFarItBecomesTheAver3o1n', "The average of your {} ratings so far. It becomes the average of the last {} once there are more.", n(roll.of), n(r.window))
+        : Hx('SayTheAverageOfYourLastRatingsFromEveryChannelR7ymq', "The average of your last {} ratings, from every channel. {} ratings in all.", n(r.window), n(roll.total)))
+      : Hx('SayNoRatingsYetTheyComeFromTheGuestReviewsYourC1809', "No ratings yet. They come from the guest reviews your connections bring in: set Guest Reviews to Read for them in {}.", '<a class="at" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>')) + '</p></div>';
+    const bar = '<div class="tabs rttabs" role="tablist">' + tabs.map(t => '<a data-keep role="tab" href="' + urlOf('channels') + (t[0] === 'ratings' ? '' : '?tab=' + t[0]) + '"' + (t[0] === r.tab ? ' aria-current="page"' : '') + '><span>' + t[1] + '</span></a>').join('') + '</div>';
+    ready = rtWatch;
+    return appHead('Channels') + '<div class="pf rt">' + headline + bar + (r.tab === 'ratings' ? rtFilters(r) + '<div id="rtout">' + rtList(r) + '</div>' : r.rows.length ? rtTable(r) : empty(Tx('SayNothingHere', "Nothing here"), '')) + '</div>';
   };
+  // a filter chosen: the page at that address, so it can be kept, sent, and gone back from
+  document.addEventListener('change', e => { const f = e.target.closest && e.target.closest('#rtf'); if (!f) return; const d = new FormData(f); go(urlOf('channels') + rtQuery({ tab: 'ratings', channel: d.get('channel') || '', connection: d.get('connection') || '', property: d.get('property') || '' }), true); });
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-rtclear]')) { e.preventDefault(); go(urlOf('channels'), true); } });
 
   /* All Models, the index (Shervin, 9 December, 11:09 pm): every model on Mench in one table, ranked by total score,
      open to everyone. What is known of each is read from the ledger (models.js); Artificial Analysis and Arena are named

@@ -416,81 +416,115 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     return { ok: true, booking: bookingRow(st, o), fields: await opened(st, o) };
   }
 
-  // Channels: each listing Genie is on for that is a single unit or a multi-unit, the booking sites it is on, its page on
-  // each, and its ratings there from the guest reviews these connections brought in (1 to 10, as they were brought in)
-  async function channels(me) {
-    const { r, st } = await begin(me);
-    if (!st) return { ok: true, none: true, listings: [], totals: [] };
-    if (!(await ensure(st, ['listings']))) return waiting(st);
-    const on = await genieOf(st), lists = [...st.objs.values()].filter(o => o.kind === 'Listings' && on.has(o.id) && kindOfListing(o) !== 'sub');
-    const rated = await ratingsOf(st, lists.map(o => o.id));
-    const link = (o, c) => { const v = c === 'Airbnb' ? o.f.AirbnbLink : c === 'Booking.com' ? o.f.BookingLink : c === 'VRBO' ? o.f.VrboLink : ''; return /^https:\/\//.test(v || '') ? { url: v } : v ? { id: String(v).replace(/^ID:\s*/, '') } : null; };
-    const totals = new Map(), add = (c, n, sum) => { const t = totals.get(c) || { name: c, listings: 0, reviews: 0, sum: 0 }; t.listings++; t.reviews += n; t.sum += sum; totals.set(c, t); };
-    const rows = lists.map(o => {
-      const units = [...st.objs.values()].filter(x => x.kind === 'Listings' && parentOf(st, x) && parentOf(st, x).id === o.id).length;
-      const chans = [...new Set([...(o.o.Channels || []), ...[...(rated.get(o.id) || new Map()).keys()]])].filter(Boolean);
-      const each = chans.map(c => { const rt = (rated.get(o.id) || new Map()).get(c) || { n: 0, sum: 0 }; add(c, rt.n, rt.sum); return { name: c, page: link(o, c), reviews: rt.n, rating: rt.n ? Math.round(rt.sum / rt.n * 100) / 100 : null }; });
-      const all = each.reduce((s, x) => ({ n: s.n + x.reviews, sum: s.sum + (x.rating || 0) * x.reviews }), { n: 0, sum: 0 });
-      return { h: o.handle, t: titleOf(o), pic: /^https:\/\//.test(o.f.Picture || '') ? o.f.Picture : '', where: [o.f.City, o.f.State || o.f.Country].filter(Boolean).join(', '), type: kindOfListing(o), units,
-        channels: each, reviews: all.n, rating: all.n ? Math.round(all.sum / all.n * 100) / 100 : null };
-    }).sort((a, b) => a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' }));
-    const sum = [...totals.values()].map(t => ({ name: t.name, listings: t.listings, reviews: t.reviews, rating: t.reviews ? Math.round(t.sum / t.reviews * 100) / 100 : null })).sort((a, b) => b.listings - a.listings || a.name.localeCompare(b.name));
-    return { ok: true, listings: rows, totals: sum, presences: rows.reduce((s, x) => s + x.channels.length, 0), reviewed: rated.size > 0 || undefined, reviewsRead: rated.read, onFile: await ratingsOnFile(st) };
-  }
-  // The guest reviews these connections brought in on these listings: listing id → channel → { n, sum } (ratings 1 to 10).
-  // A review is a post in its guest's name, limited to its connection (pmsimport.js): it names its listing, its booking
-  // site and its rating with links, the rating's value plain. A review of a unit counts for its multi-unit as well
-  async function ratingsOf(st, listingIds) {
-    const out = new Map(); out.read = 0;
-    const E = await engine.ids(), kind = N(E.kind.get('GuestReviews')), rating = N(E.field.get('ReviewRating'));
-    if (!kind || !rating || !listingIds.length) return out;
-    const opts = await optionsOf(st, E), sites = [...opts].filter(([, o]) => o.choice === 'Channels').map(([id]) => id), wanted = new Set(listingIds);
-    const units = new Map(); for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p && wanted.has(p.id)) units.set(o.id, p.id); }
-    const names = [...listingIds, ...units.keys()];
-    const rows = await q(`SELECT r.post_in AS post, r.value, (SELECT array_agg(n.user_in) FROM mench.links n WHERE n.post_in = r.post_in AND n.user_in = ANY($3::bigint[]) AND n.user_out IS NULL AND n.post_out IS NULL) AS names,
-        (SELECT array_agg(c.user_in) FROM mench.links c WHERE c.post_in = r.post_in AND c.user_in = ANY($4::bigint[]) AND c.user_out IS NULL AND c.post_out IS NULL) AS sites
-      FROM mench.links r WHERE r.user_in = $1 AND r.post_in IS NOT NULL AND r.user_out IS NULL AND r.post_out IS NULL
-        AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = r.post_in AND k.user_in = $2 AND k.user_out IS NULL AND k.post_out IS NULL)
-        AND EXISTS (SELECT 1 FROM mench.links w WHERE w.post_in = r.post_in AND w.user_in = ANY($5::bigint[]) AND w.user_out IS NULL AND w.post_out IS NULL)`, [rating, kind, names, sites, st.keepers]);
-    const seen = new Set();
-    for (const r of rows) {
-      if (seen.has(String(r.post))) continue; seen.add(String(r.post));
-      const value = num(r.value);
-      if (value === null || value < 0 || value > 10) continue;
-      const to = new Set((r.names || []).map(N).map(id => units.get(id) || id).filter(id => wanted.has(id)));
-      if (!to.size) continue;
-      out.read++;
-      const site = ((r.sites || []).map(N).map(id => (opts.get(id) || {}).name).find(Boolean)) || '';
-      for (const id of to) { const per = out.get(id) || new Map(); const t = per.get(site) || { n: 0, sum: 0 }; t.n++; t.sum += value; per.set(site, t); out.set(id, per); }
-    }
-    return out;
-  }
-
-  // Every rating on file (Shervin, 10 December, 12:25 pm: Ratings, the app born @Channels, counts all of them): each guest
-  // review these connections brought in that carries a rating, whatever listing it is of and whether Genie is on for it,
-  // in all and by booking site. Read again at most once a minute for a store.
-  async function ratingsOnFile(st) {
-    if (st.onFile && Date.now() - st.onFile.at < 60000) return st.onFile.v;
-    const E = await engine.ids(), kind = N(E.kind.get('GuestReviews')), rating = N(E.field.get('ReviewRating')), v = { reviews: 0, sum: 0, channels: [] };
-    if (kind && rating) {
-      const opts = await optionsOf(st, E), sites = [...opts].filter(([, o]) => o.choice === 'Channels').map(([id]) => id), per = new Map();
-      const rows = await q(`SELECT DISTINCT ON (r.post_in) r.post_in, r.value,
-          (SELECT min(c.user_in) FROM mench.links c WHERE c.post_in = r.post_in AND c.user_in = ANY($3::bigint[]) AND c.user_out IS NULL AND c.post_out IS NULL) AS site
-        FROM mench.links r WHERE r.user_in = $1 AND r.post_in IS NOT NULL AND r.user_out IS NULL AND r.post_out IS NULL
-          AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = r.post_in AND k.user_in = $2 AND k.user_out IS NULL AND k.post_out IS NULL)
-          AND EXISTS (SELECT 1 FROM mench.links w WHERE w.post_in = r.post_in AND w.user_in = ANY($4::bigint[]) AND w.user_out IS NULL AND w.post_out IS NULL)
-        ORDER BY r.post_in, r.id DESC`, [rating, kind, sites, st.keepers]);
-      for (const r of rows) {
-        const value = num(r.value);
-        if (value === null || value < 0 || value > 10) continue;
-        const name = (opts.get(N(r.site)) || {}).name || '', t = per.get(name) || { name, reviews: 0, sum: 0 };
-        t.reviews++; t.sum += value; per.set(name, t); v.reviews++; v.sum += value;
+  /* Ratings, the app born @Channels (Shervin, 11 December, 10:45 am). Its main number is the rolling average: the mean of
+     the last 100 ratings received, whatever the channel, out of 10 (every rating is kept from 1 to 10 whatever its booking
+     site: five stars are doubled when a review is brought in). Four tabs:
+       ratings      every rating received, the latest first, a batch at a time, narrowed by channel, connection or property
+       connections  each connection read: how many ratings it brought in, and their average
+       channels     each channel in use: how many active listings are on it, its ratings and their average
+       properties   each active property (a single unit or a multi-unit, whose units' ratings count for it): its ratings,
+                    their average, and the average on each channel
+     A rating is a guest review these connections brought in that carries one: a post in its guest's name, limited to its
+     connection (pmsimport.js), which names its listing, its booking site, its rating and when it was given with links. */
+  const AVG = (sum, n) => n ? Math.round(sum / n * 100) / 100 : null;
+  const ROLLING = 100;
+  // what the guest wrote: the post without its first line, the lines that name things, and the line that says who wrote it when
+  const wordsOf = body => { const lines = String(body || '').split('\n'), at = lines.findIndex((l, i) => i > 0 && /^\[.*\]$/.test(l.trim()));
+    const rest = (at >= 0 ? lines.slice(at + 1) : lines.slice(1).filter(l => !/^[;:.,_]?@\S/.test(l.trim()))).join('\n').trim();
+    return /^\d+(\.\d+)? out of 10$/.test(rest) || rest === '(no words)' ? '' : rest.replace(/\n{3,}/g, '\n\n').slice(0, 700); };
+  // Every rating these connections brought in, the latest first: read again at most once a minute for a store
+  async function ratingRows(st) {
+    if (st.rated && Date.now() - st.rated.at < 60000) return st.rated.rows;
+    if (st.rating) return st.rating;
+    st.rating = (async () => {
+      const E = await engine.ids(), kind = N(E.kind.get('GuestReviews')), rating = N(E.field.get('ReviewRating')), when = N(E.field.get('ReviewedAt')), rows = [];
+      if (kind && rating) {
+        const opts = await optionsOf(st, E), keeps = new Set(st.keepers);
+        const got = await q(`SELECT DISTINCT ON (r.post_in) r.post_in AS post, r.value, p.hashtag, p.creator, left(p.body, 2400) AS body, (SELECT c.time FROM mench.chains c WHERE c.id = r.post_in) AS time,
+            (SELECT json_agg(json_build_array(n.user_in, n.value)) FROM mench.links n WHERE n.post_in = r.post_in AND n.user_in IS NOT NULL AND n.user_out IS NULL AND n.post_out IS NULL) AS names
+          FROM mench.links r JOIN mench.posts p ON p.id = r.post_in
+          WHERE r.user_in = $1 AND r.post_in IS NOT NULL AND r.user_out IS NULL AND r.post_out IS NULL
+            AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = r.post_in AND k.user_in = $2 AND k.user_out IS NULL AND k.post_out IS NULL)
+            AND EXISTS (SELECT 1 FROM mench.links w WHERE w.post_in = r.post_in AND w.user_in = ANY($3::bigint[]) AND w.user_out IS NULL AND w.post_out IS NULL)
+          ORDER BY r.post_in, r.id DESC`, [rating, kind, st.keepers]);
+        let work = 0;
+        for (const r of got) {
+          const value = num(r.value);
+          if (value === null || value < 0 || value > 10) continue;
+          const row = { post: N(r.post), tag: r.hashtag, value, at: 0, site: '', keeper: 0, listing: 0, booking: 0, guest: N(r.creator), words: wordsOf(r.body) };
+          for (const [id, v] of r.names || []) {
+            const u = N(id), o = st.objs.get(u);
+            if (u === when) { const t = Date.parse(v); if (Number.isFinite(t)) row.at = t; }
+            else if (keeps.has(u)) row.keeper = row.keeper || u;
+            else if (opts.has(u) && opts.get(u).choice === 'Channels') row.site = row.site || opts.get(u).name;
+            else if (o && o.kind === 'Listings') row.listing = row.listing || u;
+            else if (o && o.kind === 'Reservations') row.booking = row.booking || u;
+          }
+          if (!row.at) row.at = new Date(r.time).getTime() || 0;      // one with no day of its own: when it was brought in
+          rows.push(row);
+          if (++work % 2000 === 0) await breathe();
+        }
+        rows.sort((a, b) => b.at - a.at || b.post - a.post);
       }
-      v.channels = [...per.values()].map(t => ({ name: t.name, reviews: t.reviews, rating: Math.round(t.sum / t.reviews * 100) / 100 })).sort((a, b) => b.reviews - a.reviews || a.name.localeCompare(b.name));
+      st.rated = { at: Date.now(), rows };
+      return rows;
+    })().finally(() => { st.rating = null; });
+    return st.rating;
+  }
+  // the property a rating counts for: its listing, or the multi-unit that listing is a unit of
+  const propertyOf = (st, id) => { const o = st.objs.get(id); if (!o || o.kind !== 'Listings') return null; return parentOf(st, o) || o; };
+  // the connection a keeper stands for: itself, or the one that took an earlier connection to the same account over
+  const connOf = r => { const m = new Map(); for (const c of r.conns) { m.set(N(c.id), c); for (const k of c.kin || []) if (!m.has(N(k))) m.set(N(k), c); } return m; };
+  // the rolling average: the mean of the last hundred ratings received
+  const rollingOf = rows => { const last = rows.slice(0, ROLLING); return { rating: AVG(last.reduce((t, x) => t + x.value, 0), last.length), of: last.length, total: rows.length }; };
+
+  async function ratings(me, query = {}) {
+    const { r, st } = await begin(me);
+    if (!st) return { ok: true, none: true };
+    if (!(await ensure(st, ['listings']))) return waiting(st);
+    const rows = await ratingRows(st), conns = connOf(r), tab = ['connections', 'channels', 'properties'].includes(query.tab) ? query.tab : 'ratings';
+    const head = { ok: true, tab, rolling: rollingOf(rows), window: ROLLING };
+    const prop = new Map(); for (const x of rows) if (x.listing && !prop.has(x.listing)) prop.set(x.listing, propertyOf(st, x.listing));
+    const propOf = x => (x.listing && prop.get(x.listing)) || null;
+    if (tab === 'ratings') {
+      // what the list can be narrowed by, each with how many ratings it holds
+      const tally = (key, label) => { const m = new Map(); for (const x of rows) { const k = key(x); if (k === null) continue; const t = m.get(k) || { ...label(x), n: 0 }; t.n++; m.set(k, t); } return [...m.values()]; };
+      const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+      const filters = { channels: tally(x => x.site, x => ({ name: x.site })).sort((a, b) => b.n - a.n || byName(a, b)),
+        connections: tally(x => (conns.get(x.keeper) || {}).handle || null, x => { const c = conns.get(x.keeper); return { h: c.handle, name: c.name }; }).sort(byName),
+        properties: tally(x => (propOf(x) || {}).handle || null, x => { const o = propOf(x); return { h: o.handle, name: titleOf(o) || '@' + o.handle }; }).sort(byName) };
+      const ch = low(query.channel), cn = low(String(query.connection || '').replace(/^@/, '')), pr = low(String(query.property || '').replace(/^@/, ''));
+      const fit = rows.filter(x => (!query.channel || low(x.site) === (ch === '-' ? '' : ch)) && (!cn || low((conns.get(x.keeper) || {}).handle) === cn) && (!pr || low((propOf(x) || {}).handle) === pr));
+      const skip = Math.max(0, Math.floor(N(query.skip))), PAGE = 40, page = fit.slice(skip, skip + PAGE);
+      const guestOf = x => { const g = st.objs.get(x.guest), b = st.objs.get(x.booking); return (g && g.f.FullName) || (b && b.f.GuestName) || ''; };
+      return { ...head, filters, total: fit.length, average: AVG(fit.reduce((t, x) => t + x.value, 0), fit.length), skip, more: skip + page.length < fit.length ? skip + page.length : undefined,
+        rows: page.map(x => { const o = propOf(x), c = conns.get(x.keeper); return { tag: x.tag, rating: x.value, at: x.at ? new Date(x.at).toISOString() : '', channel: x.site, guest: guestOf(x), words: x.words,
+          property: o ? { h: o.handle, t: titleOf(o) || '@' + o.handle } : null, connection: c ? { h: c.handle, name: c.name } : null }; }) };
     }
-    const out = { reviews: v.reviews, rating: v.reviews ? Math.round(v.sum / v.reviews * 100) / 100 : null, channels: v.channels };
-    st.onFile = { at: Date.now(), v: out };
-    return out;
+    const sums = key => { const m = new Map(); for (const x of rows) { const k = key(x); if (k === null || k === undefined) continue; const t = m.get(k) || { n: 0, sum: 0, last: 0 }; t.n++; t.sum += x.value; if (x.at > t.last) t.last = x.at; m.set(k, t); } return m; };
+    const iso = t => t ? new Date(t).toISOString() : '';
+    if (tab === 'connections') {
+      const by = sums(x => (conns.get(x.keeper) || {}).id ? N(conns.get(x.keeper).id) : null);
+      return { ...head, rows: r.conns.map(c => { const t = by.get(N(c.id)) || { n: 0, sum: 0, last: 0 }; return { h: c.handle, name: c.name, app: c.app ? c.app.name : '', ratings: t.n, rating: AVG(t.sum, t.n), last: iso(t.last) }; })
+        .sort((a, b) => b.ratings - a.ratings || a.name.localeCompare(b.name)) };
+    }
+    // the properties: every listing that is not a unit of another, as its PMS says it stands
+    const props = [...st.objs.values()].filter(o => o.kind === 'Listings' && kindOfListing(o) !== 'sub' && !parentOf(st, o)), active = o => yes(o.f.Active) !== false;
+    if (tab === 'channels') {
+      const by = sums(x => x.site), on = new Map();
+      for (const o of props) if (active(o)) for (const c of new Set(o.o.Channels || [])) if (c) on.set(c, (on.get(c) || 0) + 1);
+      const names = [...new Set([...on.keys(), ...by.keys()])];
+      return { ...head, rows: names.map(c => { const t = by.get(c) || { n: 0, sum: 0, last: 0 }; return { name: c, listings: on.get(c) || 0, ratings: t.n, rating: AVG(t.sum, t.n), last: iso(t.last) }; })
+        .sort((a, b) => b.ratings - a.ratings || b.listings - a.listings || a.name.localeCompare(b.name)) };
+    }
+    const by = new Map();                                    // property id → { n, sum, last, per: channel → { n, sum } }
+    for (const x of rows) { const o = propOf(x); if (!o) continue; const t = by.get(o.id) || { n: 0, sum: 0, last: 0, per: new Map() }; t.n++; t.sum += x.value; if (x.at > t.last) t.last = x.at;
+      const c = t.per.get(x.site) || { n: 0, sum: 0 }; c.n++; c.sum += x.value; t.per.set(x.site, c); by.set(o.id, t); }
+    const shown = props.filter(o => active(o) || by.has(o.id));      // an active property, and one no longer active that was rated
+    return { ...head, unplaced: rows.filter(x => !propOf(x)).length || undefined, rows: shown.map(o => { const t = by.get(o.id) || { n: 0, sum: 0, last: 0, per: new Map() };
+      return { h: o.handle, t: titleOf(o) || '@' + o.handle, where: [o.f.City, o.f.State || o.f.Country].filter(Boolean).join(', '), active: active(o) || undefined, multi: kindOfListing(o) === 'multi' || undefined,
+        ratings: t.n, rating: AVG(t.sum, t.n), last: iso(t.last), channels: [...t.per].map(([name, c]) => ({ name, ratings: c.n, rating: AVG(c.sum, c.n) })).sort((a, b) => b.ratings - a.ratings || a.name.localeCompare(b.name)) }; })
+      .sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || b.ratings - a.ratings || a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' })) };
   }
   // The main count of an app, for the number beside it in the left menu (menucount.js): null while it is still being read
   async function counts(me, what, opts = {}) {
@@ -510,11 +544,16 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       }
       return n;
     }
-    if (what === 'ratings') return (await ratingsOnFile(st)).reviews;
+    // Ratings: the rolling average, the last hundred ratings received out of 10, to one decimal; no number before the first rating
+    if (what === 'ratings') { const v = rollingOf(await ratingRows(st)).rating; return v === null ? null : Math.round(v * 10) / 10; }
+    // Listings: the ones Genie is on for (Shervin, 11 December, 10:47 am), a unit of an activated multi-unit included, as the page's own "Genie on" counts
+    if (what === 'listings') { if (!(await ensure(st, ['listings'], 3000))) return null; const on = await genieOf(st); let n = 0;
+      for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (on.has(o.id) || (p && on.has(p.id))) n++; }
+      return n; }
     return null;
   }
 
   // for the health page and the log: how much is kept, never what
   const stats = () => ({ stores: stores.size, objects: [...stores.values()].reduce((s, x) => s + x.objs.size, 0) });
-  return { listings, listing, setGenie, people, person, reservations, reservation, channels, counts, stats, SECTIONS };
+  return { listings, listing, setGenie, people, person, reservations, reservation, ratings, counts, stats, SECTIONS };
 };

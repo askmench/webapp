@@ -525,10 +525,10 @@ const menuCount = require('./menucount')({
   // Connectors: every connection the member has, of every kind, as its page lists them (Shervin, 10 December, 2:40 pm)
   pmsimporter: async (site, me) => { const r = await pms.state(site, me), a = await agents.list(me, '');
     return ((r && r.connections) || []).length + (a && a.agents ? a.agents.reduce((t, x) => t + (x.key && x.key.conn ? 1 : 0) + x.connections.length, 0) + a.connections.length : 0); },
-  listings: async (site, me) => { const r = await portfolio.listings(me); return r && Array.isArray(r.listings) ? r.listings.length : null; },
+  listings: async (site, me) => portfolio.counts(me, 'listings'),               // the listings Genie is on for (Shervin, 11 December, 10:47 am)
   people: async (site, me) => { const r = await portfolio.people(me, {}); return r && !r.loading && Number.isFinite(r.total) ? r.total : null; },
   reservations: async (site, me, { day }) => portfolio.counts(me, 'reservations', { day }),      // confirmed, checking out after the member's today (Shervin, 10 December, 2:14 pm)
-  channels: async (site, me) => portfolio.counts(me, 'ratings'),                // Ratings (born @Channels): every rating on file, from every channel
+  channels: async (site, me) => portfolio.counts(me, 'ratings'),                // Ratings (born @Channels): the average of the last 100 ratings received, out of 10 (Shervin, 11 December)
   loops: async (site, me) => (await loopLinks(me.admin ? null : me.id)).length,
   allmodels: async (site, me) => { const r = await models.index(me); return r && Array.isArray(r.models) ? r.models.length : null; },
   testcases: async (site, me) => { const r = health.last(); return isAdmin(me) && r ? r.failed : null; },
@@ -5019,7 +5019,7 @@ http.createServer(async (req, res) => {
           const got = name === 'listings' ? (rest[0] === 'one' ? await portfolio.listing(me, arg('listing')) : await portfolio.listings(me))
             : name === 'people' ? (rest[0] === 'one' ? await portfolio.person(me, arg('person')) : await portfolio.people(me, { q: arg('q'), kind: arg('kind'), skip: arg('skip') }))
             : name === 'reservations' ? (rest[0] === 'one' ? await portfolio.reservation(me, arg('booking')) : await portfolio.reservations(me, Object.fromEntries(['view', 'in', 'out', 'min', 'max', 'per', 'status', 'channel', 'listing', 'q', 'sort', 'skip', 'from', 'days'].map(k => [k, arg(k)]))))
-            : await portfolio.channels(me);
+            : await portfolio.ratings(me, Object.fromEntries(['tab', 'channel', 'connection', 'property', 'skip'].map(k => [k, arg(k)])));
           return json(res, 200, got);
         } catch (e) {
           if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
