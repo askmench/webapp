@@ -10,8 +10,8 @@ const under = (u, parent) => (u.under || []).find(x => x[0] === parent);
 const SECRETISH_OF = () => eval(/const SECRETISH = (\/.+?\/i);/.exec(fs.readFileSync(path.join(__dirname, 'profiles.js'), 'utf8'))[1]);
 
 test('everything is a user: @Auto under @AIApps, a profile, its five fields and their options', () => {
-  assert.strictEqual(spec.users.length, 53);
-  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 53, 'no handle twice');
+  assert.strictEqual(spec.users.length, 54);
+  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 54, 'no handle twice');
   for (const u of spec.users) { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,30}$/.test(u.handle), u.handle); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover), u.handle + ' has a name, a cover and what it is'); }
   assert.ok(under(by.get('Auto'), 'AIApps'), '@Auto is an AI app');
   assert.ok(under(by.get('AIHarness'), PROFILES), 'the profile is a dynamic profile');

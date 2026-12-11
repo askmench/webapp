@@ -1,0 +1,314 @@
+// Mench as an agent other agents call, by the Agent2Agent (A2A) protocol (Shervin, 10 December 2026: "A2A agent cards").
+//
+// Another agent finds this site's Agent Card at /.well-known/agent-card.json, sends a message to /a2a with an API key of a
+// member, and gets a task back. Nothing of that is kept anywhere but on the ledger:
+//
+//   the card       is made from the ledger each time it is asked for: the site's own name, and a skill for each AI app
+//                  the ledger lists under @AIApps, called what its user is called and described by what its user says
+//   a message      is a post, written as the member the key belongs to, through the site's own way of publishing
+//                  (the same door as the API). The AI apps the post names answer it with that member's own keys, as
+//                  they answer any post. A message that names no AI app is answered by @Auto: an agent that is sent
+//                  a message is asked a question, and @Auto is the one model the member's own rules choose
+//   a task         is that post. Its id is the post's id. Its record is a link of the hidden type @A2ATask: the member
+//                  at the post, its number the context, its value the id the sender gave its message, who was asked,
+//                  and how. A message with the same id from the same member is the same task: nothing is posted twice
+//   a context      is a thread. Its id is the id of the post that began it. A message sent with a contextId is a
+//                  reply to the newest answer of that thread, so the AI that answers reads what came before
+//   its state      is read from the ledger when it is asked for: the answers to the post that this member asked for
+//                  (each an artifact, in the words of the answer and of the ideas it leads to), the answers that
+//                  failed (@FailedAnswer), and for a workflow its run (@WorkflowRun). Nothing is remembered in between
+//   who reads it   the member whose key made it, and nobody else: another member's task is not found
+//
+// Not offered, and said so in the card and by the protocol's own errors: streaming, push notifications, an extended
+// card, cancelling (a post that was asked cannot be unasked), files and structured data in a message, and a further
+// message to a task (a task takes one message; the next one starts a new task in the same context).
+//
+// Read from the protocol's own repository (github.com/a2aproject/A2A: docs/specification.md and specification/a2a.proto,
+// releases 1.0.0 of 12 March 2026 and 1.0.1 of 26 May 2026), 10 December 2026. The JSON-RPC binding of version 1.0:
+//   every request   POST, application/json, with the header A2A-Version: 1.0 (or ?A2A-Version=1.0). A request without one
+//                   is version 0.3, which is not spoken here: VersionNotSupportedError
+//   SendMessage     { message: { messageId, role: ROLE_USER, parts: [{ text }], contextId?, taskId? },
+//                     configuration?: { returnImmediately?, historyLength?, acceptedOutputModes? } } → { task }
+//                   it waits for the task to end unless returnImmediately is true
+//   GetTask         { id, historyLength? } → the task        CancelTask { id } → TaskNotCancelableError
+//   ListTasks       { contextId?, status?, pageSize?, pageToken?, historyLength?, statusTimestampAfter?, includeArtifacts? }
+//                   → { tasks, nextPageToken, pageSize, totalSize }
+//   a task          { id, contextId, status: { state, message?, timestamp }, artifacts?, history?, metadata? }
+//   its states      TASK_STATE_WORKING, _COMPLETED, _FAILED, _REJECTED, _CANCELED (its post was removed)
+//   errors          -32001 TaskNotFound, -32002 TaskNotCancelable, -32003 PushNotificationNotSupported, -32004
+//                   UnsupportedOperation, -32005 ContentTypeNotSupported, -32009 VersionNotSupported; each with
+//                   data: [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason, domain: "a2a-protocol.org" }]
+'use strict';
+const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+
+const VERSION = '1.0', DOMAIN = 'a2a-protocol.org', PATH = '/a2a', CARD = '/.well-known/agent-card.json';
+const TASK = { handle: 'A2ATask', name: 'A2A Task', cover: 'far fa-handshake', under: [['Views'], ['HiddenTransaction']],
+  bio: 'One message another agent sent this site by the Agent2Agent (A2A) protocol, with a key of the member it was sent for: a link from that member at the post the message became, its number the context it belongs to, its value the id its sender gave it and who was asked. One of the hidden types.' };
+const BORN = { task: 'a2atask', failed: 'failedanswer', flowRun: 'workflowrun' };
+const CODE = { parse: -32700, request: -32600, method: -32601, params: -32602, internal: -32603, taskNotFound: -32001, notCancelable: -32002, noPush: -32003, unsupported: -32004, contentType: -32005, version: -32009 };
+const REASON = { [-32001]: 'TASK_NOT_FOUND', [-32002]: 'TASK_NOT_CANCELABLE', [-32003]: 'PUSH_NOTIFICATION_NOT_SUPPORTED', [-32004]: 'UNSUPPORTED_OPERATION', [-32005]: 'CONTENT_TYPE_NOT_SUPPORTED', [-32009]: 'VERSION_NOT_SUPPORTED' };
+const STATE = { working: 'TASK_STATE_WORKING', completed: 'TASK_STATE_COMPLETED', failed: 'TASK_STATE_FAILED', canceled: 'TASK_STATE_CANCELED', rejected: 'TASK_STATE_REJECTED' };
+const STATES = new Set(['TASK_STATE_UNSPECIFIED', 'TASK_STATE_SUBMITTED', 'TASK_STATE_WORKING', 'TASK_STATE_COMPLETED', 'TASK_STATE_FAILED', 'TASK_STATE_CANCELED', 'TASK_STATE_INPUT_REQUIRED', 'TASK_STATE_REJECTED', 'TASK_STATE_AUTH_REQUIRED']);
+const ENDED = new Set([STATE.completed, STATE.failed, STATE.canceled, STATE.rejected]);
+const STREAMS = new Set(['SendStreamingMessage', 'SubscribeToTask']), PUSHES = new Set(['CreateTaskPushNotificationConfig', 'GetTaskPushNotificationConfig', 'ListTaskPushNotificationConfigs', 'DeleteTaskPushNotificationConfig']);
+// how long a send waits for its task, how long a task may be quiet before it is taken to be over, and the sizes of things
+const MOST = { wait: 50000, look: 700, quiet: 600000, give: 900000, batch: 26 * 3600000, settle: 2500, flowQuiet: 120000, text: 20000, id: 200, words: 12000, ideas: 12, list: 500 };
+const N = Number, REPLY = 31834, NEXT = 4228;
+const plainObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const iso = t => new Date(t).toISOString();
+
+// An error as the protocol's JSON-RPC binding says it: a code, a message, and for the protocol's own errors what kind it is.
+class Fail extends Error { constructor(code, message, meta) { super(message); this.code = code; this.meta = meta; } }
+const errorOf = (id, e) => ({ jsonrpc: '2.0', ...(id === undefined ? {} : { id }), error: { code: e.code, message: e.message,
+  ...(REASON[e.code] ? { data: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: REASON[e.code], domain: DOMAIN, ...(e.meta ? { metadata: e.meta } : {}) }] } : {}) } });
+
+// The version a request says it speaks: Major.Minor. A request that says none is 0.3, as the protocol has it.
+const versionOf = said => { const m = /^\s*(\d+)\.(\d+)(?:\.\d+)?\s*$/.exec(String(said ?? '')); return m ? m[1] + '.' + m[2] : String(said ?? '').trim() ? 'unknown' : '0.3'; };
+
+// The words of a message: its text parts, in order. A part that is a file or structured data is not taken.
+function wordsOf(message) {
+  if (!plainObject(message)) throw new Fail(CODE.params, Sx('SayAMessageIsNeededMessageIdRoleParts0e4m', "A message is needed: { messageId, role, parts }"));
+  if (typeof message.messageId !== 'string' || !message.messageId.trim() || message.messageId.length > MOST.id || /[\n\r]/.test(message.messageId)) throw new Fail(CODE.params, Sx('SayAMessageHasAMessageIdOneLineOfTextCharacters01dd', "A message has a messageId: one line of text, {} characters at most", MOST.id));
+  if (message.role !== 'ROLE_USER') throw new Fail(CODE.params, Sx('SayAMessageSentToAnAgentHasTheRoleROLEUSER1x38', "A message sent to an agent has the role ROLE_USER"));
+  if (!Array.isArray(message.parts) || !message.parts.length) throw new Fail(CODE.params, Sx('SayAMessageHasAtLeastOnePart', "A message has at least one part"));
+  const words = [];
+  for (const p of message.parts) {
+    if (!plainObject(p)) throw new Fail(CODE.params, Sx('SayEachPartOfAMessageIsAnObject', "Each part of a message is an object"));
+    const kinds = ['text', 'raw', 'url', 'data'].filter(k => p[k] !== undefined);
+    if (kinds.length !== 1) throw new Fail(CODE.params, Sx('SayEachPartHoldsExactlyOneOfTextRawUrlOrData7022', "Each part holds exactly one of text, raw, url or data"));
+    if (kinds[0] !== 'text' || typeof p.text !== 'string' || (p.mediaType !== undefined && !/^text\/(plain|markdown)\b/i.test(String(p.mediaType)))) throw new Fail(CODE.contentType, Sx('SayThisAgentReadsPlainTextAPartThatIsAFileOrStr0mxp', "This agent reads plain text: a part that is a file or structured data is not taken"), { mediaType: String(p.mediaType || (kinds[0] === 'text' ? 'text' : kinds[0])).slice(0, 80) });
+    words.push(p.text);
+  }
+  const text = words.join('\n').replace(/\r\n?/g, '\n').trim();
+  if (!text) throw new Fail(CODE.params, Sx('SayTheMessageSaysNothing', "The message says nothing"));
+  if (text.length > MOST.text) throw new Fail(CODE.params, Sx('SayAMessageIsCharactersAtMost94g8', "A message is {} characters at most", MOST.text));
+  return text;
+}
+// What a send asks for beside its message: whether to wait, how much history, and what it can read back.
+function configOf(c) {
+  if (c === undefined || c === null) return { now: false, history: undefined };
+  if (!plainObject(c)) throw new Fail(CODE.params, Sx('SayConfigurationIsAnObject5b1q', "configuration is an object"));
+  if (c.returnImmediately !== undefined && typeof c.returnImmediately !== 'boolean') throw new Fail(CODE.params, Sx('SayReturnImmediatelyIsTrueOrFalse900l', "returnImmediately is true or false"));
+  if (c.acceptedOutputModes !== undefined && (!Array.isArray(c.acceptedOutputModes) || (c.acceptedOutputModes.length && !c.acceptedOutputModes.some(m => /^\s*(text\/plain\b|text\/\*|\*\/\*)/i.test(String(m)))))) throw new Fail(CODE.contentType, Sx('SayThisAgentAnswersInPlainTextWhichTheSenderDoe8qq7', "This agent answers in plain text, which the sender does not accept"), { mediaType: 'text/plain' });
+  if (c.taskPushNotificationConfig !== undefined && c.taskPushNotificationConfig !== null) throw new Fail(CODE.noPush, Sx('SayThisAgentSendsNoPushNotificationsAskForTheTa33es', "This agent sends no push notifications: ask for the task with GetTask"));
+  return { now: c.returnImmediately === true, history: historyOf(c.historyLength) };
+}
+const historyOf = h => { if (h === undefined || h === null) return undefined; if (!Number.isInteger(h) || h < 0) throw new Fail(CODE.params, Sx('SayHistoryLengthIsAWholeNumber0OrMore8djc', "historyLength is a whole number, 0 or more")); return h; };
+// Whether a text names one of these users by its handle.
+const names = (text, handles) => handles.some(h => new RegExp('(^|[^A-Za-z0-9_])@' + String(h).replace(/[^A-Za-z0-9_]/g, '') + '(?![A-Za-z0-9_])', 'i').test(text));
+// The words of a post, without the lines that only reference something: what a reader would read out.
+const spoken = text => String(text || '').split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+(?:[ \t]|$)/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+
+// Where a task stands, from what the ledger holds of it. `asked`: how many were asked; `answers` and `failures`: how
+// many answered and how many failed; `flow`: it runs a workflow, and `ran` says its run was noted; `every`: more
+// answers may come than were counted when it was asked; `batch`: its answers come when their batch does;
+// `age` and `quiet`: how long ago it was sent, and how long ago anything last came of it (milliseconds).
+function stateOf({ asked = 0, answers = 0, failures = 0, flow = false, ran = false, every = false, batch = false, removed = false, age = 0, quiet = 0 }) {
+  if (removed) return STATE.canceled;
+  if (!asked) return failures ? STATE.failed : STATE.rejected;
+  const over = answers ? STATE.completed : STATE.failed;
+  if (flow) return ran ? over : answers && quiet > MOST.flowQuiet ? STATE.completed : age > MOST.give && quiet > MOST.quiet ? over : STATE.working;
+  if (answers + failures >= asked && (!every || quiet > MOST.settle)) return over;
+  if (batch) return age > MOST.batch ? over : STATE.working;
+  return age > MOST.give && quiet > MOST.quiet ? over : STATE.working;
+}
+
+// The Agent Card: who this agent is, where it is asked, how a sender proves who it sends for, and what it can be asked.
+// `apps`: the AI apps of the ledger, as ai.apps() lists them. Every word in it is the ledger's or a text of the site.
+function card({ name, where, page, version, apps = [] }) {
+  const tagsOf = a => ['ai', a.auto ? 'router' : a.all || a.every ? 'every-model' : a.makes === 'image' ? 'pictures' : a.makes === 'video' ? 'video' : a.batch ? 'batch' : a.team ? 'team' : a.flow ? 'workflow' : a.sandbox ? 'code' : 'model'];
+  return {
+    name: String(name), description: Sx('SayIsASocialNetworkKeptAsAnOpenLedgerOfUsersAnd6yg4', "{} is a social network kept as an open ledger of users and posts. As an agent, it publishes each message it is sent as a post written by the member whose API key came with it, and the AI apps that post names answer it with that member's own AI keys. Name an app with @ and its handle, as each skill says. A message that names none is answered by @Auto, the one model that member's own rules choose. The answers are the task's artifacts.", String(name)),
+    supportedInterfaces: [{ url: where + PATH, protocolBinding: 'JSONRPC', protocolVersion: VERSION }],
+    provider: { organization: String(name), url: where },
+    version: String(version || '1.0.0'), documentationUrl: where + page,
+    capabilities: { streaming: false, pushNotifications: false, extendedAgentCard: false },
+    securitySchemes: { memberKey: { httpAuthSecurityScheme: { scheme: 'Bearer', description: Sx('SayAnAPIKeyOfAMemberMadeByThatMemberAtAKeyThatM7e2c', "An API key of a member, made by that member at {}. A key that may write sends messages; any key reads the tasks it made.", where + page) } } },
+    securityRequirements: [{ schemes: { memberKey: { list: [] } } }],
+    defaultInputModes: ['text/plain'], defaultOutputModes: ['text/plain'],
+    skills: apps.map(a => ({ id: a.handle, name: a.name || a.handle, description: (String(a.about || '').replace(/\s+/g, ' ').trim() || (a.name || a.handle)).slice(0, 700), tags: tagsOf(a),
+      examples: [Sx('SayWhatShouldAHostCheckBeforeAGuestArrives4j6o', "@{} What should a host check before a guest arrives?", a.handle)] }))
+  };
+}
+
+module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)) }) => {
+  const types = async () => { const at = await idsOf(q, Object.values(BORN)); return { task: at[BORN.task] || 0, failed: at[BORN.failed] || 0, flowRun: at[BORN.flowRun] || 0 }; };
+  // The record of one task, as its link keeps it: { link, post, context, at, messageId, asked: [handles], flags }.
+  const recordOf = r => { const [messageId = '', asked = '', flags = ''] = String(r.value || '').split('\n'); return { link: N(r.id), post: N(r.post_out), context: N(r.num) || N(r.post_out), at: new Date(r.time).getTime(), messageId, asked: asked ? asked.split(',') : [], flags }; };
+  const ROWS = `SELECT l.id, l.post_out, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_in IS NULL`;
+  async function recordBy(me, postId) { const t = await types(); if (!t.task || !/^\d{1,18}$/.test(String(postId))) return null; const [r] = await q(ROWS + ` AND l.post_out = $3 ORDER BY l.id LIMIT 1`, [t.task, me.id, N(postId)]); return r ? recordOf(r) : null; }
+  async function recordSent(me, messageId) { const t = await types(); if (!t.task) return null; const [r] = await q(ROWS + ` AND split_part(l.value, E'\\n', 1) = $3 ORDER BY l.id LIMIT 1`, [t.task, me.id, messageId]); return r ? recordOf(r) : null; }
+  // A post's words as a reader reads them: the users and posts it names by what they are called now.
+  const said = async body => pub.named(String(body || ''), await pub.lookup(q, [body], []));
+
+  // One task, read whole from the ledger. `history`: how many of its messages to give (a task has one); `artifacts`: whether to give its answers.
+  async function taskOf(me, rec, where, { history, artifacts = true } = {}) {
+    const t = await types(), [post] = await q(`SELECT p.id, p.hashtag, p.body FROM mench.posts p WHERE p.id = $1 AND p.creator = $2`, [rec.post, me.id]);
+    // the answers this member asked for, oldest first; and the answers that failed
+    const answers = post ? await q(`SELECT a.id, a.hashtag, a.body, u.handle, u.name, c.time FROM mench.links l JOIN mench.posts a ON a.id = l.post_in JOIN mench.users u ON u.id = a.creator JOIN mench.chains c ON c.id = a.id
+      WHERE l.post_out = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL
+        AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = a.id AND k.user_in = $3 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value LIKE 'asked%') ORDER BY a.id LIMIT 40`, [rec.post, REPLY, me.id]) : [];
+    const failures = post && t.failed ? await q(`SELECT l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.post_out = $2 AND l.user_in = $3 ORDER BY l.id LIMIT 40`, [t.failed, rec.post, me.id]) : [];
+    const flow = rec.flags.includes('w');
+    // a run is noted at its workflow when it ends: on this post when the message was the workflow itself, otherwise naming this post as what set it off
+    const ran = flow && post && t.flowRun ? (await q(`SELECT 1 FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.type = $1 AND l.user_in = $2 AND c.time >= $3 AND (l.post_out = $5 OR position($4 in l.value) > 0) LIMIT 1`, [t.flowRun, me.id, new Date(rec.at - 5000), post.hashtag, rec.post])).length > 0 : false;
+    const last = Math.max(rec.at, ...answers.map(a => new Date(a.time).getTime()), ...failures.map(f => new Date(f.time).getTime()));
+    const state = stateOf({ asked: rec.asked.length, answers: answers.length, failures: failures.length, flow, ran, every: rec.flags.includes('e'), batch: rec.flags.includes('b'), removed: !post, age: now() - rec.at, quiet: now() - last });
+    const by = [...new Set(answers.map(a => a.name || a.handle))].slice(0, 6).join(', ');
+    const says = state === STATE.canceled ? Sx('SayThePostThisTaskWasIsNoLongerThere6m0g', "The post this task was is no longer there.")
+      : state === STATE.rejected ? (rec.flags.includes('s') ? Sx('SayTheMessageWasPublishedAndSentToNoAIARuleItsM7d1w', "The message was published, and sent to no AI: a rule its member set held it back.") : Sx('SayTheMessageWasPublishedAndNobodyCouldBeAskedI4s0v', "The message was published, and nobody could be asked: its member has no AI app connected with a key that could answer it."))
+      : state === STATE.failed ? (failures.length ? Sx('SayNobodyAnsweredDidNot1wpf', "Nobody answered: {} did not.", failures.length === 1 ? Sx('SayTheOneThatWasAsked6yrf', "the one that was asked") : Sx('SayTheThatWereAsked4kjj', "the {} that were asked", failures.length)) : Sx('SayNoAnswerCame0ags', "No answer came."))
+      : state === STATE.completed ? (answers.length === 1 ? Sx('SayAnsweredBy1ex2', "Answered by {}.", by) : Sx('SayAnswersBy70sr', "{} answers, by {}.", answers.length, by))
+      : answers.length ? Sx('SaySoFarByMoreAreOnTheirWay6xdm', "{} so far, by {}. More are on their way.", answers.length === 1 ? Sx('Say1Answer4hl9', "1 answer") : Sx('SayAnswers0bff', "{} answers", answers.length), by) : Sx('SayAskedOfNoAnswerYet7l32', "Asked of {}. No answer yet.", rec.asked.map(h => '@' + h).join(', '));
+    const id = String(rec.post), contextId = String(rec.context);
+    const out = { id, contextId, status: { state, message: { messageId: 'status-' + id + '-' + answers.length + '-' + failures.length, role: 'ROLE_AGENT', parts: [{ text: says }], contextId, taskId: id }, timestamp: iso(last) } };
+    if (artifacts && answers.length) {
+      out.artifacts = [];
+      for (const a of answers) {
+        // an answer is its lead and the ideas the lead leads to, each a post of the same writer
+        const ideas = await q(`SELECT b.body FROM mench.links l JOIN mench.posts b ON b.id = l.post_out JOIN mench.posts lead ON lead.id = l.post_in WHERE l.post_in = $1 AND l.type = $2 AND b.creator = lead.creator ORDER BY l.id LIMIT $3`, [a.id, NEXT, MOST.ideas]);
+        const lead = spoken(await said(a.body)), rest = []; for (const i of ideas) rest.push(spoken(await said(i.body)));
+        const words = [lead, ...rest].filter(Boolean).join('\n\n').slice(0, MOST.words);
+        out.artifacts.push({ artifactId: String(a.id), name: (lead.split('\n')[0] || '#' + a.hashtag).slice(0, 200), description: Sx('SayAnsweredBy4uj7', "Answered by {} (@{})", a.name || a.handle, a.handle), parts: [{ text: words || '#' + a.hashtag, mediaType: 'text/plain' }],
+          metadata: { hashtag: a.hashtag, url: where + '/' + a.hashtag, by: '@' + a.handle, at: iso(a.time) } });
+      }
+    }
+    if (history !== 0 && post) out.history = [{ messageId: rec.messageId, role: 'ROLE_USER', parts: [{ text: spoken(await said(post.body)) || '#' + post.hashtag }], contextId, taskId: id }];
+    if (post) out.metadata = { hashtag: post.hashtag, url: where + '/' + post.hashtag, asked: rec.asked.map(h => '@' + h) };
+    return out;
+  }
+
+  // The post a new message in a context answers: the newest answer of the context's newest task, or that task's own post.
+  async function tipOf(me, context) {
+    const t = await types(), [r] = t.task ? await q(ROWS + ` AND l.num = $3 ORDER BY l.id DESC LIMIT 1`, [t.task, me.id, N(context)]) : [];
+    if (!r) return null;
+    const [a] = await q(`SELECT a.hashtag FROM mench.links l JOIN mench.posts a ON a.id = l.post_in WHERE l.post_out = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL
+      AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = a.id AND k.user_in = $3 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value LIKE 'asked%') ORDER BY a.id DESC LIMIT 1`, [N(r.post_out), REPLY, me.id]);
+    if (a) return a.hashtag;
+    const [p] = await q(`SELECT hashtag FROM mench.posts WHERE id = $1 AND creator = $2`, [N(r.post_out), me.id]);
+    return p ? p.hashtag : null;
+  }
+
+  /* ---------- the operations ---------- */
+  // ctx: { me, site: { id, name }, where, apps, publish(text) → { status, data }, replyMark() }
+  async function send(params, ctx) {
+    const { me } = ctx;
+    if (me.scope === 'read') throw Object.assign(new Fail(CODE.request, Sx('SayThisKeyMayReadAndNothingElseAMessageIsSentWi1cwu', "This key may read and nothing else: a message is sent with a key that may write")), { status: 403 });
+    if (!plainObject(params)) throw new Fail(CODE.params, Sx('SayAMessageIsNeededMessageIdRoleParts0e4m', "A message is needed: { messageId, role, parts }"));
+    const text = wordsOf(params.message), conf = configOf(params.configuration), m = params.message, t = await types();
+    if (!t.task) throw new Fail(CODE.internal, Sx('SayThisLedgerIsNotReadyForTasksYet', "This ledger is not ready for tasks yet"));
+    for (const k of ['taskId', 'contextId']) if (m[k] !== undefined && (typeof m[k] !== 'string' || !m[k].trim() || m[k].length > MOST.id)) throw new Fail(CODE.params, Sx('SayIsText8u2t', "{} is text", k));
+    // the same message from the same member is the same task: it is not posted a second time
+    const had = await recordSent(me, m.messageId);
+    if (had) return { task: await settled(me, had, ctx.where, conf) };
+    if (m.taskId !== undefined) {
+      const on = await recordBy(me, m.taskId);
+      if (!on) throw new Fail(CODE.taskNotFound, Sx('SayTaskNotFound', "Task not found"), { taskId: m.taskId.slice(0, 80) });
+      if (m.contextId !== undefined && String(on.context) !== m.contextId) throw new Fail(CODE.params, Sx('SayThatTaskBelongsToAnotherContextThanTheOneNam9z4z', "That task belongs to another context than the one named"));
+      throw new Fail(CODE.unsupported, Sx('SayATaskHereTakesOneMessageSendTheNextOneWithou3e6h', "A task here takes one message. Send the next one without a taskId and with its contextId: it starts a new task in the same conversation"), { taskId: m.taskId.slice(0, 80) });
+    }
+    let reply = '';
+    if (m.contextId !== undefined) { reply = /^\d{1,18}$/.test(m.contextId) ? await tipOf(me, m.contextId) : null; if (!reply) throw new Fail(CODE.params, Sx('SayThatContextIsNotOneThisKeyBeganLeaveContextI4zgx', "That context is not one this key began: leave contextId out to begin a new one")); }
+    // an agent that is sent a message is asked a question: one that names no AI app is answered by @Auto
+    // (one that answers a post with a line of its own, as a reply to a workflow of its member does, is published as it is)
+    const apps = ctx.apps || [], auto = apps.find(a => a.auto), asksSomeone = names(text, apps.map(a => a.handle)) || /^[ \t]*\+#[A-Za-z0-9_]/m.test(text);
+    const body = text + (asksSomeone || !auto ? '' : '\n@' + auto.handle) + (reply ? '\n' + (await ctx.replyMark()) + reply : '');
+    const r = await ctx.publish(body), d = (r && r.data) || {};
+    if (!r || r.status >= 400 || d.ok === false || !d.id) throw Object.assign(new Fail(r && r.status >= 500 ? CODE.internal : CODE.params, String(d.error || Sx('SayTheMessageCouldNotBePublished', "The message could not be published")).slice(0, 300)), r && r.status === 429 ? { status: 429 } : {});
+    const asked = (Array.isArray(d.asks) ? d.asks : []).map(String).filter(h => /^[A-Za-z0-9_]{1,60}$/.test(h)), of = h => apps.find(a => String(a.handle).toLowerCase() === h.toLowerCase()) || {};
+    // how it was asked, for reading its state later: a workflow, every model, a batch, or held back by a rule of its member
+    const flow = apps.find(a => a.flow), ranFlow = (flow && names(body, [flow.handle])) || asked.some(h => of(h).flow);
+    const flags = (ranFlow ? 'w' : '') + (apps.some(a => (a.all || a.every) && names(body, [a.handle])) ? 'e' : '') + (Array.isArray(d.batched) && d.batched.length ? 'b' : '') + (d.stopped ? 's' : '');
+    const context = m.contextId !== undefined ? N(m.contextId) : N(d.id);
+    await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [ctx.site.id, me.id, t.task, me.id, N(d.id), context, [m.messageId, asked.join(','), flags].join('\n')]);
+    log('[a2a] member ' + me.id + ' sent a message: post ' + N(d.id) + ', context ' + context + ', asked ' + (asked.join(', ') || 'nobody'));      // who was asked, never what was said
+    return { task: await settled(me, await recordBy(me, d.id), ctx.where, conf) };
+  }
+  // A task as a send answers with it: at once when asked to, otherwise once it has ended, or as it stands when the wait is up.
+  async function settled(me, rec, where, conf) {
+    let task = await taskOf(me, rec, where, { history: conf.history });
+    for (const until = now() + MOST.wait; !conf.now && !ENDED.has(task.status.state) && now() < until;) { await sleep(MOST.look); task = await taskOf(me, rec, where, { history: conf.history }); }
+    return task;
+  }
+  async function get(params, ctx) {
+    if (!plainObject(params) || typeof params.id !== 'string' || !params.id.trim()) throw new Fail(CODE.params, Sx('SayGetTaskTakesTheIdOfATask3l9h', "GetTask takes the id of a task"));
+    const rec = await recordBy(ctx.me, params.id);
+    if (!rec) throw new Fail(CODE.taskNotFound, Sx('SayTaskNotFound', "Task not found"), { taskId: params.id.slice(0, 80) });      // another member's task is not found either: nothing says it exists
+    return taskOf(ctx.me, rec, ctx.where, { history: historyOf(params.historyLength) });
+  }
+  async function cancel(params, ctx) {
+    if (!plainObject(params) || typeof params.id !== 'string' || !params.id.trim()) throw new Fail(CODE.params, Sx('SayCancelTaskTakesTheIdOfATask5hvm', "CancelTask takes the id of a task"));
+    const rec = await recordBy(ctx.me, params.id);
+    if (!rec) throw new Fail(CODE.taskNotFound, Sx('SayTaskNotFound', "Task not found"), { taskId: params.id.slice(0, 80) });
+    throw new Fail(CODE.notCancelable, Sx('SayATaskHereIsAPostThatWasPublishedAndAskedItCa8n74', "A task here is a post that was published and asked: it cannot be cancelled. Its member removes the post on the site"), { taskId: params.id.slice(0, 80) });
+  }
+  async function list(params, ctx) {
+    const p = plainObject(params) ? params : {}, t = await types(), me = ctx.me;
+    if (p.pageSize !== undefined && (!Number.isInteger(p.pageSize) || p.pageSize < 1 || p.pageSize > 100)) throw new Fail(CODE.params, Sx('SayPageSizeIsAWholeNumberFrom1To1005y6m', "pageSize is a whole number from 1 to 100"));
+    if (p.status !== undefined && !STATES.has(p.status)) throw new Fail(CODE.params, Sx('SayStatusIsOneOfTheTaskStatesSuchAsTASKSTATECOM4391', "status is one of the task states, such as TASK_STATE_COMPLETED"));
+    if (p.contextId !== undefined && (typeof p.contextId !== 'string' || !/^\d{1,18}$/.test(p.contextId))) return { tasks: [], nextPageToken: '', pageSize: p.pageSize || 50, totalSize: 0 };
+    const after = p.statusTimestampAfter === undefined ? 0 : Date.parse(String(p.statusTimestampAfter));
+    if (Number.isNaN(after)) throw new Fail(CODE.params, Sx('SayStatusTimestampAfterIsATimeSuchAs20261210T103h8g', "statusTimestampAfter is a time, such as 2026-12-10T10:00:00Z"));
+    let from = 0; if (p.pageToken !== undefined && p.pageToken !== '') { from = N(Buffer.from(String(p.pageToken), 'base64url').toString('utf8')); if (!Number.isInteger(from) || from < 1) throw new Fail(CODE.params, Sx('SayThatPageTokenIsNotOneThisAgentGave9ufp', "That pageToken is not one this agent gave")); }
+    const size = p.pageSize || 50, history = historyOf(p.historyLength), filtered = p.status !== undefined || after > 0;
+    if (!t.task) return { tasks: [], nextPageToken: '', pageSize: size, totalSize: 0 };
+    const where = (p.contextId !== undefined ? ` AND l.num = ${N(p.contextId)}` : '');
+    const [{ n: total }] = await q(`SELECT count(*)::int AS n FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_in IS NULL` + where, [t.task, me.id]);
+    // newest first. Filtered by state or by time, the newest MOST.list are all read: what fits is counted, and a page of it is given
+    const rows = await q(ROWS + where + (from && !filtered ? ` AND l.id < ${from}` : '') + ` ORDER BY l.id DESC LIMIT $3`, [t.task, me.id, filtered ? MOST.list : size + 1]);
+    const tasks = []; let next = '', fits = 0, lastId = 0;
+    for (const r of rows) {
+      if (!filtered && tasks.length >= size) { next = Buffer.from(String(lastId)).toString('base64url'); break; }
+      const task = await taskOf(me, recordOf(r), ctx.where, { history: history === undefined ? 0 : history, artifacts: p.includeArtifacts === true });
+      if ((p.status !== undefined && task.status.state !== p.status) || (after && Date.parse(task.status.timestamp) < after)) continue;
+      fits++;
+      if (from && filtered && N(r.id) >= from) continue;                 // given on an earlier page
+      if (tasks.length >= size) { if (!next) next = Buffer.from(String(lastId)).toString('base64url'); continue; }
+      tasks.push(task); lastId = N(r.id);
+    }
+    return { tasks, nextPageToken: next, pageSize: size, totalSize: filtered ? fits : N(total) };
+  }
+
+  // One request. `said`: the version it says it speaks (its A2A-Version header, or the same in its address).
+  // Answers { status, body }.
+  async function handle(msg, said, ctx) {
+    // An error of the protocol is an answer like any other: HTTP 200 with the error in it, as the protocol's reference
+    // server gives it and its clients expect it. Only who may ask is said by the HTTP status (a key that only reads: 403).
+    const bad = (status, id, e) => ({ status, body: errorOf(id, e) });
+    if (!plainObject(msg) || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return bad(200, undefined, new Fail(CODE.request, Sx('SayThisAddressSpeaksJSONRPC20Jsonrpc20Id1Method06tf', "This address speaks JSON-RPC 2.0: {\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"GetTask\",\"params\":{\"id\":\"…\"}}")));
+    const id = msg.id;
+    if (id === undefined || id === null || (typeof id !== 'string' && !Number.isInteger(id))) return bad(200, undefined, new Fail(CODE.request, Sx('SayTheIdOfARequestIsTextOrAWholeNumber', "The id of a request is text or a whole number")));
+    const version = versionOf(said);
+    if (version !== VERSION) return bad(200, id, new Fail(CODE.version, version === '0.3' ? Sx('SayThisAgentSpeaksVersionOfTheProtocolSaySoWith651d', "This agent speaks version {} of the protocol. Say so with the header A2A-Version: {}; a request that names no version is taken as 0.3", VERSION, VERSION) : Sx('SayThisAgentSpeaksVersionOfTheProtocol50iz', "This agent speaks version {} of the protocol", VERSION), { requested: version, supported: VERSION }));
+    try {
+      const m = msg.method, params = msg.params;
+      if (STREAMS.has(m)) throw new Fail(CODE.unsupported, Sx('SayThisAgentDoesNotStreamSendWithSendMessageAnd5gs1', "This agent does not stream: send with SendMessage and ask for the task with GetTask"));
+      if (PUSHES.has(m)) throw new Fail(CODE.noPush, Sx('SayThisAgentSendsNoPushNotificationsAskForTheTa33es', "This agent sends no push notifications: ask for the task with GetTask"));
+      if (m === 'GetExtendedAgentCard') throw new Fail(CODE.unsupported, Sx('SayThisAgentHasOneCardThePublicOne2oou', "This agent has one card, the public one"));
+      const result = m === 'SendMessage' ? await send(params, ctx) : m === 'GetTask' ? await get(params, ctx) : m === 'ListTasks' ? await list(params, ctx) : m === 'CancelTask' ? await cancel(params, ctx) : null;
+      if (result === null) return bad(200, id, new Fail(CODE.method, Sx('SayMethodNotFound30p0', "Method not found: {}", m.slice(0, 60))));
+      return { status: 200, body: { jsonrpc: '2.0', id, result } };
+    } catch (e) {
+      if (e instanceof Fail) return bad(e.status || 200, id, e);
+      throw e;
+    }
+  }
+  return { handle, taskOf, recordBy };
+};
+module.exports.card = card;
+module.exports.stateOf = stateOf;
+module.exports.wordsOf = wordsOf;
+module.exports.configOf = configOf;
+module.exports.versionOf = versionOf;
+module.exports.errorOf = errorOf;
+module.exports.names = names;
+module.exports.spoken = spoken;
+module.exports.Fail = Fail;
+module.exports.TASK = TASK;
+module.exports.BORN = BORN;
+module.exports.CODE = CODE;
+module.exports.STATE = STATE;
+module.exports.VERSION = VERSION;
+module.exports.PATH = PATH;
+module.exports.CARD = CARD;
+module.exports.MOST = MOST;

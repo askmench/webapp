@@ -41,6 +41,7 @@ const Sx = require('./say');                                  // ...and the serv
 const apiv1 = require('./apiv1');                           // the API: one table of endpoints, read by the gateway, the API app's page, /api.md and /openapi.json
 const oauth = require('./oauth');                           // signing an AI agent in to this site: OAuth 2.1, as the Model Context Protocol asks for it
 const mcp = require('./mcp');                               // /mcp: the same endpoints as tools inside an agent
+const a2aOf = require('./a2a');                             // /a2a and its Agent Card: this site as an agent other agents call (Shervin, 10 December)
 const leftmenu = require('./leftmenu');                    // the left menu: the users the ledger places under @LeftMenu, in its order
 const fontsOf = require('./fonts');                          // the header font, the body font and the size of the text, as the ledger says
 const ranges = require('./ranges');                          // "over what time": the choices the ledger lists under @TimeRange, and the stretch a page asks for
@@ -3428,6 +3429,8 @@ const pms = require('./pms')({ pool, q, pub, sitekey: siteKey, keys, freeHandle,
 // AI actions (Shervin, 9 December, 11:03 pm): an AI app a member asks in a post acts through the connections that post names. It reads
 // at once, and what would change something waits on the answer for that member to approve it, signed in on the site (acts.js).
 const acts = require('./acts')({ q, pms, pub, log: m => console.log(m) });
+// This site as an agent other agents call, by the A2A protocol: a message is a post written as the member whose key came with it, and its task is that post (a2a.js; Shervin, 10 December).
+const a2a = a2aOf({ q, pub, idsOf: born.idsOf, log: m => console.log(m) });
 // The inbox (Shervin, 9 December): every conversation a connection brought in, read in Messages, pending until a person says it is done.
 const inbox = require('./inbox')({ q, pool, pub, engine: pms.engine, pms, log: m => console.log(m), moved: () => { beat.at = 0; } });
 // a conversation is done when a person says so: no post gains a reference to that tag through an API key
@@ -4294,7 +4297,7 @@ const agents = agentsOf({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention
   scopes: async () => { const n = await apiNames(); return apiv1.SCOPES.filter(x => x[0] !== 'admin').map(([key, h]) => ({ key, handle: n(h).handle, name: n(h).name, about: n(h).about })); } });
 const box = async () => oauth.boxer((await keys()).session);                    // the boxed values of a sign-in (oauth.js) are made from the site's own key
 const OPEN_TO_ALL = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-max-age': '86400',
-  'access-control-allow-headers': 'authorization, content-type, accept, mcp-protocol-version, mcp-method, mcp-name, mcp-session-id, last-event-id', 'access-control-expose-headers': 'www-authenticate' };
+  'access-control-allow-headers': 'authorization, content-type, accept, mcp-protocol-version, mcp-method, mcp-name, mcp-session-id, last-event-id, a2a-version, a2a-extensions', 'access-control-expose-headers': 'www-authenticate' };
 // what an agent posted as a form (the token and the revocation addresses), or as JSON: 20 KB at the most
 const readForm = req => new Promise((resolve, reject) => {
   let size = 0; const parts = [];
@@ -4366,6 +4369,53 @@ async function signIn(req, res, u, site) {
     return send(500, { error: 'server_error', error_description: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
   }
 }
+// The Agent Card (a2a.js; Shervin, 10 December): what another agent reads to learn that this site is an agent, where it is
+// asked and what it can be asked. Public, and made from the ledger each time: the site's name and its AI apps.
+async function agentCard(req, res, u, site) {
+  req.resume();
+  if (req.method === 'OPTIONS') { res.writeHead(204, OPEN_TO_ALL); return res.end(); }
+  const send = (code, body, more) => { const buf = Buffer.from(body); res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'x-powered-by': PLATFORM, ...OPEN_TO_ALL, ...(more || {}), ...(code === 304 ? {} : { 'content-length': buf.length }) }); res.end(req.method === 'HEAD' || code === 304 ? undefined : buf); };
+  if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, JSON.stringify({ error: Sx('SayThisAddressIsReadWithGET5u79', "This address is read with GET") }), { allow: 'GET, HEAD' });
+  if (!pool || !state.ledger) return send(503, JSON.stringify({ error: Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The ledger is not ready yet. Try again in a moment") }), { 'cache-control': 'no-store' });
+  const body = JSON.stringify(a2aOf.card({ name: site.name, where: whereOf(req), page: await pathOf('API'), version: require('./package.json').version, apps: await ai.apps().catch(() => []) }), null, 2);
+  const tag = '"' + crypto.createHash('sha256').update(body).digest('base64url').slice(0, 27) + '"', caching = { 'cache-control': 'public, max-age=300', etag: tag };
+  if (String(req.headers['if-none-match'] || '').split(',').map(x => x.trim()).includes(tag)) return send(304, '', caching);
+  return send(200, body, caching);
+}
+// /a2a: this site as an agent, by the A2A protocol's JSON-RPC binding (a2a.js). A key of a member comes with every
+// request, as at /mcp: the message it sends is a post written as that member, and the task it gets back is that post.
+async function agentDoor(req, res, u, site) {
+  const where = whereOf(req), from = callerOf(req);
+  const send = (code, body, more) => { const buf = Buffer.from(JSON.stringify(body)); res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-powered-by': PLATFORM, 'content-length': buf.length, ...OPEN_TO_ALL, ...(more || {}) }); res.end(buf); };
+  const rpc = (code, message) => ({ jsonrpc: '2.0', error: { code, message } });
+  if (req.method === 'OPTIONS') { req.resume(); res.writeHead(204, OPEN_TO_ALL); return res.end(); }
+  if (req.method !== 'POST') {
+    req.resume();
+    if (req.method === 'GET' && /text\/html/.test(req.headers.accept || '')) { res.writeHead(302, { location: await pathOf('API'), 'cache-control': 'no-store' }); return res.end(); }      // a person who opens the address is shown the page that says what it is for
+    return send(405, rpc(a2aOf.CODE.request, Sx('SayThisAddressTakesPOSTOneJSONRPCMessageInEachR80cp', "This address takes POST: one JSON-RPC message in each request. Its card is at {}", where + a2aOf.CARD)), { allow: 'POST' });
+  }
+  if (!pool || !state.ledger) { req.resume(); return send(503, rpc(a2aOf.CODE.internal, Sx('SayTheLedgerIsNotReadyYetTryAgainInAMoment27fo', "The ledger is not ready yet. Try again in a moment"))); }
+  const sent = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.authorization || ''), page = await pathOf('API');
+  const wall = say => { req.resume(); return send(401, rpc(a2aOf.CODE.request, say), { 'www-authenticate': 'Bearer realm="' + where + a2aOf.PATH + '"' }); };
+  if (!sent) return wall(Sx('SaySendAnAPIKeyOfAMemberWithEachRequestAuthoriz727p', "Send an API key of a member with each request: Authorization: Bearer <key>. A member makes one at {}", where + page));
+  const k = await keyOwner(sent[1]), [usr] = k && !k.aud ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [k.member]) : [];      // a key a member made by hand: one an agent was given for /mcp opens that address alone
+  if (!usr) { const slow = apiMay('unknown ' + from, 120); if (slow) { req.resume(); return send(429, rpc(a2aOf.CODE.request, Sx('SayTooManyKeysThatAreNotKnownHereTryAgainInSeco64k3', "Too many keys that are not known here. Try again in {} seconds", slow)), { 'retry-after': String(slow) }); }
+    return wall(Sx('SayThatKeyIsNotKnownHereAMemberMakesOneAt0s8r', "That key is not known here. A member makes one at {}", where + page)); }
+  const me = keyMember(usr, k), wait = apiMay('key ' + me.keyLink, API_LIMIT.key);
+  if (wait) { req.resume(); return send(429, rpc(a2aOf.CODE.request, Sx('SayThatIsRequestsInAMinuteTheMostAConnectionMak5e0m', "That is {} requests in a minute, the most a connection makes. Try again in {} seconds", API_LIMIT.key, wait)), { 'retry-after': String(wait) }); }
+  let msg;
+  // a body that cannot be read is an error of the protocol, answered as its reference server answers it: HTTP 200 with the error in it
+  try { msg = await readJson(req); } catch (e) { return send(200, e.status === 413 ? rpc(a2aOf.CODE.request, Sx('SayThatIsTooLongToSend', "That is too long to send")) : rpc(a2aOf.CODE.parse, Sx('SayTheBodyWasNotJSON4khj', "The body was not JSON"))); }
+  try {
+    const out = await a2a.handle(msg, req.headers['a2a-version'] ?? u.searchParams.get('A2A-Version') ?? '', { me, site: { id: site.id, name: site.name }, where, apps: await ai.apps().catch(() => []),
+      publish: text => inner(req, me, 'POST', '/api/posts', { text }),
+      replyMark: async () => { const mark = String((((await legend()).words.publicreply) || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : '+#'; } });
+    return send(out.status, out.body);
+  } catch (e) {
+    console.error('[a2a] ' + quiet(e));
+    return send(500, { jsonrpc: '2.0', ...(msg && (typeof msg.id === 'string' || Number.isInteger(msg.id)) ? { id: msg.id } : {}), error: { code: a2aOf.CODE.internal, message: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") } });
+  }
+}
 // /mcp: one address, POST alone. A key comes with every request: one an agent was given when a member allowed it, or
 // one the member made by hand on the API page. Without one the agent is told where to sign in.
 async function connector(req, res, u, site) {
@@ -4426,6 +4476,8 @@ http.createServer(async (req, res) => {
     }
     if (u.pathname === apiv1.BASE || u.pathname.startsWith(apiv1.BASE + '/')) return await gateway(req, res, u, site);      // the API: a key, never a cookie
     if (u.pathname === oauth.MCP || u.pathname === oauth.MCP + '/') return await connector(req, res, u, site);              // the same API as tools inside an AI agent: a key as well
+    if (u.pathname === a2aOf.CARD) return await agentCard(req, res, u, site);                                                 // this site as an agent other agents call: its card,
+    if (u.pathname === a2aOf.PATH || u.pathname === a2aOf.PATH + '/') return await agentDoor(req, res, u, site);              // and where they send it a message, with a key of a member
     if (u.pathname.startsWith('/oauth/') || u.pathname.startsWith(oauth.PATHS.resource) || u.pathname.startsWith(oauth.PATHS.server) || u.pathname === '/.well-known/openid-configuration') return await signIn(req, res, u, site);      // an agent signing in
     if ((url === '/api.md' || url === '/protocol.md' || url === '/openapi.json') && pool && state.ledger) {      // the protocol and its API for a reader that is not a person, made from the same table the gateway answers from
       const d = await apiDocs(req, site), md = url !== '/openapi.json', text = md ? apiv1.markdown(d) : JSON.stringify(apiv1.openapi(d), null, 2);

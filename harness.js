@@ -228,6 +228,8 @@ function spec() {
   for (const a of SANDBOX_APPS) placed.push([SANDBOX.handle, a]);
   // a workflow: one more user under @AIApps, and the hidden link of a run
   users.push({ ...FLOW, under: [['AIApps', 8]] }, { ...FLOW_RUN });
+  // Mench as an agent other agents call (a2a.js): the hidden link each message another agent sent leaves at the post it became
+  users.push({ ...require('./a2a').TASK });
   // a team: one more user under @AIApps, beside @Auto and @Batch
   users.push({ ...TEAM, under: [['AIApps', 8]] });
   // what an AI is told beyond the post: the list, and the four kinds a post mentions to be one
