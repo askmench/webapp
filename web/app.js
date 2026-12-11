@@ -5717,6 +5717,8 @@
     const r = await ask('/api/listings/one?listing=' + encodeURIComponent(h));
     if (r && r.loading) { setTimeout(() => { if ($('dlg') && $('dlg').open) pfListingOpen(h); }, 1500); return; }
     if (!r || !r.ok || !r.listing) return dialog(Tx('SayNotFound', "Not found"), '', '<p class="hint">' + esc((r && r.error) || Tx('SayThatListingCouldNotBeOpened4pow', "That listing could not be opened.")) + '</p>');
+    const pfAgo$ = t => { const a = ago(t); return a === 'now' ? 'just now' : a + ' ago'; };
+    const act = (on, name, says) => '<li><span class="pfon' + (on ? ' on' : '') + '">' + icon(on ? 'circle-check' : 'circle-xmark') + '</span><b>' + name + '</b><span>' + says + '</span></li>';
     const x = r.listing, g = x.genie, sec = (title, body) => '<section class="pfsec"><h3>' + title + '</h3>' + body + '</section>', yn = v => v === true ? Hx('SayYes', "Yes") : v === false ? Hx('SayNo', "No") : '–';
     const rows = [[Hx('SayWhere', "Where"), esc(x.where)], [Hx('SayKind', "Kind"), x.type === 'multi' ? Hx('SayMultiUnitUnits7ohd', "Multi-unit · {} units", n(x.units)) : x.type === 'sub' && x.parent ? Hx('SayUnitOf2cb5', "Unit of {}", '<button type="button" class="pflink" data-pfone="' + esc(x.parent.h) + '">' + esc(x.parent.t) + '</button>') : esc(x.ptype)],
       [Hx('SayActiveInThePMS5w2k', "Active in the PMS"), yn(x.active)], [Hx('SayListedOnChannels', "Listed on channels"), yn(x.listed)],
@@ -5727,6 +5729,10 @@
       + '<p class="pfbtns"><a class="btn small" href="/@' + esc(x.h) + '">' + icon('arrow-up-right-from-square') + '<span>' + Hx('SayOpenTheListingsUser3ebu', "Open the listing's user") + '</span></a>' + pfEditBtn(x.h)
       + '<button type="button" class="btn small line" data-pfonebook="' + esc(x.h) + '" data-name="' + esc(x.t) + '">' + icon('calendar') + '<span>' + Hx('SayItsBookings', "Its bookings") + '</span></button></p>'
       + '<dl class="pfdl">' + rows.map(k => '<dt>' + k[0] + '</dt><dd>' + k[1] + '</dd>').join('') + '</dl>'
+      + sec(Hx('SayActivatedOn', "Activated on"), '<ul class="pfact">' + act(!!g, Hx('SayGenie', "Genie"), g ? (g.via ? Hx('SayOnThroughItsMultiUnit17g9', "On, through its multi-unit") : Hx('SayOn', "On")) + (g.by ? ' · ' + esc(g.by.name) : '') + (g.at ? ' · ' + esc(pfAgo$(g.at)) : '') : Hx('SayOff', "Off"))
+        + (r.activated || []).map(c => act(c.on, esc(c.name) + (c.app && c.app !== c.name ? ' <small class="dim">' + esc(c.app) + '</small>' : ''),
+          !c.has ? Hx('SayThisListingIsNotOnIt', "This listing is not on it") : [c.sync !== null ? (c.sync ? Hx('SaySendingPrices', "Sending prices") : Hx('SayNotSendingPrices', "Not sending prices")) : '', c.active !== null ? (c.active ? Hx('SayActive', "Active") : Hx('SayInactive', "Inactive")) : '', c.listed !== null ? (c.listed ? Hx('SayListed', "Listed") : Hx('SayNotListed', "Not listed")) : '',
+            c.sync === null && c.active === null ? Hx('SayOnIt', "On it") : '', c.at ? Hx('SayRecorded5lwn', "recorded {}", esc(pfAgo$(c.at))) : ''].filter(Boolean).join(' · '))).join('') + '</ul>')
       + (r.units.length ? sec(Hx('SayItsUnits', "Its units"), '<ul class="pftk">' + r.units.map(u => '<li><button type="button" class="pflink" data-pfone="' + esc(u.h) + '">' + esc(u.t || '@' + u.h) + '</button><small class="dim">' + (u.active === false ? Hx('SayInactiveInThePMS6syx', "Inactive in the PMS") : '') + '</small></li>').join('') + '</ul>') : '')
       + (r.fields.length ? sec(Hx('SayEverythingItsProfileHolds', "Everything its profile holds"), pfFields(r.fields)) : ''));
   }
@@ -5845,7 +5851,8 @@
     if (!r || r.none) return pfNone('Channels');
     const roll = r.rolling || {}, tabs = [['ratings', Hx('SayRatings', "Ratings")], ['connections', esc(W('PMSConnections'))], ['channels', Hx('SayChannels', "Channels")], ['properties', Hx('SayProperties', "Properties")]];
     const headline = '<div class="rthead">' + rtScore(roll.rating, 'big') + '<span class="rtof">/10</span><p>' + (roll.of ? (roll.of < r.window ? Hx('SayTheAverageOfYourRatingsSoFarItBecomesTheAver3o1n', "The average of your {} ratings so far. It becomes the average of the last {} once there are more.", n(roll.of), n(r.window))
-        : Hx('SayTheAverageOfYourLastRatingsFromEveryChannelR7ymq', "The average of your last {} ratings, from every channel. {} ratings in all.", n(r.window), n(roll.total)))
+        : Hx('SayTheAverageOfTheLastRatingsOfTheListingsGenie28pe', "The average of the last {} ratings of the listings Genie is on for, from every channel. {} ratings in all.", n(r.window), n(roll.total)))
+      : r.genie === 0 ? Hx('SayGenieIsOnForNoListingYetTurnItOnInRatingsAre90uv', "Genie is on for no listing yet. Turn it on in {}: ratings are counted for the listings Genie is on for.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>')
       : Hx('SayNoRatingsYetTheyComeFromTheGuestReviewsYourC1809', "No ratings yet. They come from the guest reviews your connections bring in: set Guest Reviews to Read for them in {}.", '<a class="at" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>')) + '</p></div>';
     const bar = '<div class="tabs rttabs" role="tablist">' + tabs.map(t => '<a data-keep role="tab" href="' + urlOf('channels') + (t[0] === 'ratings' ? '' : '?tab=' + t[0]) + '"' + (t[0] === r.tab ? ' aria-current="page"' : '') + '><span>' + t[1] + '</span></a>').join('') + '</div>';
     ready = rtWatch;

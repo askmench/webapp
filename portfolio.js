@@ -208,6 +208,10 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     }
     return out;
   }
+  // Genie first (Shervin, 11 December, 11:21 am): "the first step is for Genie to activate listings. Then, for those
+  // related listings, you would generate all these other statistics." Ratings, Reservations and People count and show
+  // only what belongs to a listing Genie is on for: itself, or the multi-unit it is a unit of.
+  const liveOf = (st, on) => id => { if (on.has(id)) return true; const x = st.objs.get(id), p = x && x.kind === 'Listings' ? parentOf(st, x) : null; return !!(p && on.has(p.id)); };
   // and whom those are, by name
   async function peopleById(ids) {
     const list = [...new Set(ids.map(N).filter(Boolean))];
@@ -279,12 +283,16 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const { r, st } = await begin(me);
     const kinds = PEOPLE.map(k => ({ kind: k, n: 0 }));
     if (!st) return { ok: true, none: true, rows: [], total: 0, kinds };
-    if (!(await ensure(st, ['people']))) return waiting(st);
+    if (!(await ensure(st, ['people', 'listings', 'bookings']))) return waiting(st);
+    // Genie first: a guest is one who booked a listing Genie is on for, an owner one who owns such a listing. Team members,
+    // vendors and the phone book belong to the account and to no listing, so they stay
+    const live = liveOf(st, await genieOf(st)), tied = new Set();
+    for (const o of st.objs.values()) { if (o.kind === 'Reservations' ? o.rel.some(live) : o.kind === 'Listings' && live(o.id)) for (const id of o.rel) tied.add(id); }
     const want = PEOPLE.includes(String(query.kind || '')) ? String(query.kind) : '', asked = words(String(query.q || '').slice(0, 120)), skip = Math.max(0, N(query.skip)), PAGE = 60;
-    const bookings = st.loaded.has('bookings') ? bookedBy(st) : null, counted = new Map(kinds.map(k => [k.kind, k]));
+    const bookings = bookedBy(st), counted = new Map(kinds.map(k => [k.kind, k]));
     const fit = [];
     for (const o of st.objs.values()) {
-      if (!PEOPLE.includes(o.kind)) continue;
+      if (!PEOPLE.includes(o.kind) || ((o.kind === 'Guests' || o.kind === 'HomeOwners') && !tied.has(o.id))) continue;
       const f = o.f, name = f.FullName || f.BusinessName || f.Company || f.Email || f.Phone || '';
       if (asked.length) { const hay = words([f.FullName, f.BusinessName, f.Company, f.Email, f.Phone, String(f.Phone || '').replace(/\D/g, ''), f.JobTitle].filter(Boolean).join(' ')).join(' '); if (!asked.every(w => hay.includes(w))) continue; }
       counted.get(o.kind).n++;
@@ -405,7 +413,26 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const want = low(String(handle || '').replace(/^@/, '')), row = all.listings.find(x => low(x.h) === want);
     if (!row) throw new Say(Sx('SayThatIsNotAListingYourConnectionsBroughtIn', "That is not a listing your connections brought in"));
     const { st } = await begin(me), o = [...st.objs.values()].find(x => x.kind === 'Listings' && low(x.handle) === want);
-    return { ok: true, listing: row, fields: o ? await opened(st, o) : [], units: all.listings.filter(x => x.parent && low(x.parent.h) === want).map(x => ({ h: x.h, t: x.t, active: x.active, listed: x.listed })) };
+    return { ok: true, listing: row, fields: o ? await opened(st, o) : [], activated: o ? await activatedOn(st, await readerOf(me), o) : [], units: all.listings.filter(x => x.parent && low(x.parent.h) === want).map(x => ({ h: x.h, t: x.t, active: x.active, listed: x.listed })) };
+  }
+  // Where a listing is activated (Shervin, 11 December, 11:21 am), read from the ledger: for each connection that holds
+  // listings, what its last sync wrote on this one. A PMS writes whether the listing is active and listed; a pricing tool
+  // (PriceLabs) is on a listing once it has written its values on it, and writes whether it is sending prices. A
+  // connection that wrote nothing on this listing does not have it. Each is a link by that connection, with its time.
+  async function activatedOn(st, r, o) {
+    const E = await engine.ids(), F = k => N(E.field.get(k)), kind = N(E.kind.get('Listings')), ids = [kind, F('Active'), F('Listed'), F('PriceSync')].filter(Boolean);
+    if (!st.listers || Date.now() - st.listers.at > 300000) st.listers = { at: Date.now(), ids: new Set((await q(`SELECT DISTINCT l.creator FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND l.user_out IS NOT NULL AND ${LIVE('l')}`, [[kind, F('PriceSync')].filter(Boolean), st.keepers, INCLUDE])).map(x => N(x.creator))) };
+    const conns = connOf(r), per = new Map();
+    for (const l of await q(`SELECT l.user_in, l.creator, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.creator = ANY($3::bigint[]) AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id DESC`, [o.id, ids, st.keepers, INCLUDE])) {
+      const c = conns.get(N(l.creator)); if (!c) continue;
+      const t = per.get(N(c.id)) || { at: l.time }; per.set(N(c.id), t);
+      const key = N(l.user_in) === F('Active') ? 'active' : N(l.user_in) === F('Listed') ? 'listed' : N(l.user_in) === F('PriceSync') ? 'sync' : '';
+      if (key && t[key] === undefined) t[key] = yes(l.value);
+    }
+    const holds = c => [N(c.id), ...(c.kin || []).map(N)].some(k => st.listers.ids.has(k));
+    return r.conns.filter(c => per.has(N(c.id)) || holds(c)).map(c => { const t = per.get(N(c.id));
+      return { h: c.handle, name: c.name, app: c.app ? c.app.name : '', has: !!t, active: t ? t.active ?? null : null, listed: t ? t.listed ?? null : null, sync: t ? t.sync ?? null : null, at: t ? t.at : undefined,
+        on: !t ? false : t.sync !== undefined ? t.sync === true : t.active !== false }; });
   }
   async function reservation(me, handle) {
     const { st } = await begin(me);
@@ -482,8 +509,8 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const { r, st } = await begin(me);
     if (!st) return { ok: true, none: true };
     if (!(await ensure(st, ['listings']))) return waiting(st);
-    const rows = await ratingRows(st), conns = connOf(r), tab = ['connections', 'channels', 'properties'].includes(query.tab) ? query.tab : 'ratings';
-    const head = { ok: true, tab, rolling: rollingOf(rows), window: ROLLING };
+    const on = await genieOf(st), live = liveOf(st, on), rows = (await ratingRows(st)).filter(x => x.listing && live(x.listing)), conns = connOf(r), tab = ['connections', 'channels', 'properties'].includes(query.tab) ? query.tab : 'ratings';
+    const head = { ok: true, tab, rolling: rollingOf(rows), window: ROLLING, genie: on.size };
     const prop = new Map(); for (const x of rows) if (x.listing && !prop.has(x.listing)) prop.set(x.listing, propertyOf(st, x.listing));
     const propOf = x => (x.listing && prop.get(x.listing)) || null;
     if (tab === 'ratings') {
@@ -509,7 +536,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
         .sort((a, b) => b.ratings - a.ratings || a.name.localeCompare(b.name)) };
     }
     // the properties: every listing that is not a unit of another, as its PMS says it stands
-    const props = [...st.objs.values()].filter(o => o.kind === 'Listings' && kindOfListing(o) !== 'sub' && !parentOf(st, o)), active = o => yes(o.f.Active) !== false;
+    const props = [...st.objs.values()].filter(o => o.kind === 'Listings' && kindOfListing(o) !== 'sub' && !parentOf(st, o) && on.has(o.id)), active = o => yes(o.f.Active) !== false;
     if (tab === 'channels') {
       const by = sums(x => x.site), on = new Map();
       for (const o of props) if (active(o)) for (const c of new Set(o.o.Channels || [])) if (c) on.set(c, (on.get(c) || 0) + 1);
@@ -532,20 +559,20 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     if (!st) return 0;
     if (what === 'reservations') {
       // Confirmed reservations that will check out in the future (Shervin, 10 December, 2:14 pm): every guest staying now
-      // and every guest still to arrive, of every listing on file. A guest checking out today has left by the count's
+      // and every guest still to arrive, of the listings Genie is on for (11 December). A guest checking out today has left by the count's
       // reckoning, as a night count has it; a stay checked in is still a confirmed one.
-      if (!(await ensure(st, ['bookings'], 3000))) return null;
-      const today = day(opts.day) || vancouverDay();
+      if (!(await ensure(st, ['listings', 'bookings'], 3000))) return null;
+      const today = day(opts.day) || vancouverDay(), live = liveOf(st, await genieOf(st));
       let n = 0;
       for (const o of st.objs.values()) {
-        if (o.kind !== 'Reservations') continue;
+        if (o.kind !== 'Reservations' || !o.rel.some(live)) continue;      // of a listing Genie is on for, as the page lists them
         const status = low((o.o.ReservationStatus || [])[0] || ''), out = day(o.f.CheckOutDate);
         if (CONFIRMED.has(status) && out && out > today) n++;
       }
       return n;
     }
     // Ratings: the rolling average, the last hundred ratings received out of 10, to one decimal; no number before the first rating
-    if (what === 'ratings') { const v = rollingOf(await ratingRows(st)).rating; return v === null ? null : Math.round(v * 10) / 10; }
+    if (what === 'ratings') { if (!(await ensure(st, ['listings'], 3000))) return null; const live = liveOf(st, await genieOf(st)), v = rollingOf((await ratingRows(st)).filter(x => x.listing && live(x.listing))).rating; return v === null ? null : Math.round(v * 10) / 10; }
     // Listings: the ones Genie is on for (Shervin, 11 December, 10:47 am), a unit of an activated multi-unit included, as the page's own "Genie on" counts
     if (what === 'listings') { if (!(await ensure(st, ['listings'], 3000))) return null; const on = await genieOf(st); let n = 0;
       for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (on.has(o.id) || (p && on.has(p.id))) n++; }

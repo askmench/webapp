@@ -3069,3 +3069,8 @@ body.lit.folded #nav .mnum, body.lit #tabbar .mnum.new { background: #fff; color
 .rttab tbody th a:hover { text-decoration: underline; }
 .rtper { display: flex; flex-wrap: wrap; gap: 4px 14px; white-space: normal; }
 .rtper small { color: var(--muted); }
+.pfact { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pfact li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 14px; }
+.pfact li > span:last-child { color: var(--muted); }
+.pfon { color: var(--muted); align-self: center; display: inline-flex; }
+.pfon.on { color: var(--green, #17bf63); }
