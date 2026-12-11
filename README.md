@@ -569,6 +569,17 @@ A harness is mostly what it puts in front of the model. On Mench all of that is 
 - **SKILL.md.** A skill has the shape of an Agent Skill. `GET /api/skill?post=` hands a skill out as `SKILL.md` (a head with `name` and `description`, then the instructions) to whoever may read its post; `POST /api/skills/import` `{ md, private? }` writes one somebody brings as a post of theirs.
 - **AI Usage** lists the four kinds with how many posts of each the member wrote, and a button that starts one in the writing window.
 
+### Shared keys, and who an answer is billed to
+
+A member shares a connection to an AI app with a workspace, and the workspace's people are answered with it (`ai.js`: `share`, `sharedFor`, `billedOf`, `split`; 10 December). Nothing is kept but links.
+
+- **Sharing is one link.** The workspace is placed under the connection, by the connection's own maker: a link anyone else writes is not a share, so nobody shares a key that is not theirs. `POST /api/ai/share` `{ app, workspace, on }`, signed in on the site and never through an API key; `GET /api/ai/shares?app=` lists the workspaces a member made or is a member of, each with whether the connection is shared with it. The AI connection window has a press for each.
+- **Who it answers.** A post that names the workspace, written by its maker or a member placed under it, is answered with the shared connection where the post asks for that app, or for `@Auto` or `@AITeam`, which choose among the shared connections. A post that does not name the workspace, or whose writer is no member, is not. Somebody else's key answers what a person wrote signed in: never their loop, agent or API key. The key stays on the server and is never shown, to the workspace's people least of all.
+- **The answer says who.** `@lea asked, with a shared key`; `@Shervin paid, with a key they share`; `@CleanVancouver is billed for this answer`. On a limited answer the line of the member who paid is an Admin User link, as the asker's is: who pays may read what they paid for.
+- **Whose cost.** Every sum of what a member's answers cost counts the posts that name them as asking with their own key or as the one whose shared key paid: their AI Usage, their budgets. The member who asked with a shared key has none of it on theirs.
+- **Who it is billed to.** `@AIBilledTo` lists the lists whose users an answer's cost is split by: `@workspace`, `@Listings`, `@HomeOwners` to begin with, and any list placed there later. Every answer, whoever's key paid, references each such user its post names (three at the most) with `is billed for this answer`. AI Usage adds what a member's keys paid up by each of them (`split.billed` in `GET /api/ai/usage`), and, where somebody else asked with a key the member shares, by who asked (`split.askers`).
+- **A workspace has budgets and guardrails of its own.** A workspace takes the `@AIHarness` and `@AIGuardrails` profiles as a member does, filled by its maker in the editor. A shared key answers only while two budgets hold: the workspace's (everything billed to it) and the own budget of the member whose key it is; and under the workspace's `@AIBudgetAnswer`. The workspace's guardrails hold beside each member's own for every post that names it: what either masks is masked, what either never sends is not sent.
+
 ### A team: `@AITeam`
 
 `@AITeam` is a user under `@AIApps`, beside `@Auto` (`ai.js`: `teamParts`, `teamRun`; 10 December). A post that references it and leads to other posts (`#`) is worked on by a team:

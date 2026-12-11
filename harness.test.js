@@ -9,8 +9,8 @@ const spec = harness.spec(), by = new Map(spec.users.map(u => [u.handle, u]));
 const under = (u, parent) => (u.under || []).find(x => x[0] === parent);
 
 test('everything is a user: @Auto under @AIApps, a profile, its five fields and their options', () => {
-  assert.strictEqual(spec.users.length, 48);
-  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 48, 'no handle twice');
+  assert.strictEqual(spec.users.length, 49);
+  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 49, 'no handle twice');
   for (const u of spec.users) { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,30}$/.test(u.handle), u.handle); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover), u.handle + ' has a name, a cover and what it is'); }
   assert.ok(under(by.get('Auto'), 'AIApps'), '@Auto is an AI app');
   assert.ok(under(by.get('AIHarness'), PROFILES), 'the profile is a dynamic profile');
@@ -99,6 +99,15 @@ test('a team is an AI app beside @Auto, and its answers say which part they are 
   assert.strictEqual(harness.teamLeadSays(3, 3, 'Claude Opus 5.5, @Gemini 4 Hydrogen'), "Answered with the team's 3 parts in view, each answered by: Claude Opus 5.5, Gemini 4 Hydrogen.");
   assert.strictEqual(harness.teamLeadSays(2, 3, 'Claude Opus 5.5'), "Answered with 2 of the team's 3 parts in view, each answered by: Claude Opus 5.5. The rest were not answered.");
   assert.strictEqual(harness.teamNoneSays(3), "None of the team's 3 parts was answered, so this post was not answered either.");
+});
+test('shared keys: who an answer is billed to is a list of lists, and a workspace takes both profiles', () => {
+  const DYNAMIC_USERS = 42178;
+  assert.ok(by.get('AIBilledTo') && !by.get('AIBilledTo').under, '@AIBilledTo stands by itself');
+  for (const l of ['workspace', 'Listings', 'HomeOwners']) assert.ok(spec.place.some(p => p[0] === 'AIBilledTo' && p[1] === l), l + ' is a list costs are split by');
+  for (const parent of [DYNAMIC_USERS, 'AIHarness', 'AIGuardrails']) assert.ok(spec.place.some(p => p[0] === parent && p[1] === 'workspace'), 'a workspace takes ' + parent);
+  assert.strictEqual(harness.BORN.billedTo, 'aibilledto');
+  assert.strictEqual(harness.sharedSpentSays('@Clean Vancouver', { spent: { day: 2.61 }, caps: { day: 2.5 }, which: 'day' }), "Not asked: Clean Vancouver has spent its AI budget, US$2.61 of US$2.50 in the last 24 hours. Its maker sets it in the workspace's profile.");
+  assert.strictEqual(harness.sharedOwnerSays('Clean Vancouver'), 'Not asked: the member whose key Clean Vancouver shares has spent their own AI budget.');
 });
 test('two more fields of the harness: a budget for one answer and the least minutes between runs of a loop', () => {
   assert.deepStrictEqual(under(by.get('AIBudgetAnswer'), 'AIHarness'), ['AIHarness', 6]);

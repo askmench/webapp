@@ -3038,3 +3038,8 @@ body.lit.folded #nav .mnum, body.lit #tabbar .mnum.new { background: #fff; color
   .head h1 > span:not([class]) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .head h1 > .btn, .head h1 > .btns, .head h1 > .dd { flex: 0 0 auto; }
 }
+
+/* the AI connection window: the workspaces a connection is shared with (10 December) */
+.aishare h3 { margin: 14px 0 4px; font-size: 15px; }
+.aiws { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+.utab.usplit th[scope=row] a { font-weight: 600; color: inherit; }

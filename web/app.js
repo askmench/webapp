@@ -4439,9 +4439,16 @@
       d.innerHTML = '<form novalidate data-aiform="edit" data-app="' + esc(u.handle) + '" data-conn="' + esc(mine.handle) + '" data-name="' + esc(mine.name) + '">' + top
         + '<p class="aiok big">' + icon('check') + '<span>' + Hx('SayYourKeyIsConnected6m9h', "Your {} key is connected", esc(ai.who)) + '<small>' + (mine.handle ? Hx('SayAsTheConnection6e81', "As the connection {}.", '<a href="/@' + esc(mine.handle) + '" data-glance="@' + esc(mine.handle) + '" data-close>@' + esc(mine.handle) + '</a>') + ' ' : '')
           + Hx('SayReferenceInAPostAndItRepliesInPublic2xif', "Reference @{} in a post and it replies in public.", esc(u.handle)) + '</small></span></p>'
-        + '<p class="aiuse" data-aiuse></p><div class="aivers" data-aivers><p class="dim">' + Hx('SayReadingTheVersionsYourKeyCanUse2gu8', "Reading the versions your key can use…") + '</p></div>'
+        + '<p class="aiuse" data-aiuse></p><div class="aishare" data-aishare></div><div class="aivers" data-aivers><p class="dim">' + Hx('SayReadingTheVersionsYourKeyCanUse2gu8', "Reading the versions your key can use…") + '</p></div>'
         + '<details class="aimore"><summary>' + Hx('SayReplaceTheKey', "Replace the key") + '</summary>' + addressField(true) + keyField(Tx('SayANewAPIKey3a0j', "A new {} API key", ai.who)) + '</details><p class="err" data-msg role="alert"></p>' + allAgents
         + '<div class="dlgbtns"><button type="button" class="btn line danger" data-airemove>' + Hx('SayRemoveTheConnection', "Remove the connection") + '</button><button class="btn" data-go>' + Hx('SaySaveTheNewKey', "Save the new key") + '</button></div></form>';
+      // Shared keys (Shervin, 10 December): the workspaces this member made or is a member of, each a press that shares this
+      // connection with it or stops. A post that names a workspace it is shared with is answered with this key for that
+      // workspace's people, who never see the key; the answer says whose key paid, and the cost is this member's.
+      const shareDraw = () => get('/api/ai/shares?app=' + encodeURIComponent(u.handle)).then(r => { const box = d.querySelector('[data-aishare]'); if (!box || !r || !r.ok || !(r.workspaces || []).length) return;
+        box.innerHTML = '<h3>' + Hx('SayShareWithAWorkspace', "Share with a workspace") + '</h3><p class="hint">' + Hx('SayItsPeopleAreAnsweredWithThisKeyOnThePostsTha8n6i', "Its people are answered with this key on the posts that name the workspace. They never see the key. Each answer says who asked and that your key paid, and its cost counts against your budgets and the workspace's own.") + '</p>'
+          + '<p class="aiws">' + r.workspaces.map(w => '<button type="button" class="pfchip" data-aishare-ws="' + esc(w.handle) + '" data-app="' + esc(u.handle) + '" aria-pressed="' + (w.shared ? 'true' : 'false') + '">' + coverIcon(w.cover, 'users') + '<span>' + esc(w.name) + '</span></button>').join('') + '</p>'; }).catch(() => {});
+      shareDraw();
       get('/api/ai/models?app=' + encodeURIComponent(u.handle)).then(r => {
         const box = d.querySelector('[data-aivers]'); if (!box) return;
         if (!r || !r.ok) { box.innerHTML = '<p class="err">' + esc((r && r.error) || Tx('SayTheVersionsCouldNotBeRead', "The versions could not be read")) + '</p>'; return; }
@@ -4916,7 +4923,13 @@
          itself, and the apps that were asked and did not answer. Every figure is read back from the ledger: a count or a
          reason on an answer's own lines, a link of the type @FailedAnswer, a link of the type @BestAnswer. The star picks an
          answer as the best its question was given: one for each question. */
-      const TR = r.traces || { answers: [], failed: [] }, ST = r.standing || { picked: [], failed: [] };
+      const TR = r.traces || { answers: [], failed: [] }, ST = r.standing || { picked: [], failed: [] }, SP = r.split || { billed: [], askers: [] };
+      // The split (shared keys): what this member's keys paid, by who each answer says it is billed to (a workspace, a listing,
+      // an owner), and, where somebody else asked with a key this member shares, by who asked. Read back from the answers' own lines.
+      const splitRows = list => list.map(x => '<tr><th scope="row"><a href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '">' + coverIcon(x.cover, 'user') + ' ' + esc(x.name) + '</a></th><td>' + n(x.answers) + '</td><td>'
+        + ((r.currencies || []).filter(c => x.cost[c.cost] !== undefined).map(c => '<span class="um">' + cash(x.cost[c.cost] || 0) + '</span>').join('') || '<span class="dim">' + Hx('SayNoPrice5imx', "no price") + '</span>') + '</td></tr>').join('');
+      const splitTable = (title, first, list) => !list.length ? '' : '<h2 class="sec"><span>' + title + '</span></h2><div class="utw"><table class="utab usplit"><thead><tr><th scope="col">' + first + '</th><th scope="col">' + Hx('SayAnswers', "Answers") + '</th><th scope="col">' + Hx('SayCost', "Cost") + '</th></tr></thead><tbody>' + splitRows(list) + '</tbody></table></div>';
+      const splits = splitTable(esc(W('AIBilledTo')), Hx('SayWhoItWasFor', "Who it was for"), SP.billed) + splitTable(Hx('SayAskedWithAKeyYouShare', "Asked with a key you share"), Hx('SayWhoAsked', "Who asked"), SP.askers);
       const when = at => { const d = new Date(at); return isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
       const sec1 = x => (Math.round(Number(x || 0) * 10) / 10) + ' s';
       const allVersions = r.apps.flatMap(a => a.versions.map(v => ({ ...v, app: a.name })));
@@ -4933,10 +4946,12 @@
         + TR.answers.map(a => '<li><div class="utr1"><button type="button" class="ustar' + (a.best ? ' on' : '') + '" data-aibest="' + esc(a.post) + '" aria-pressed="' + !!a.best + '" title="' + esc(W('BestAnswer')) + '" aria-label="' + esc(W('BestAnswer')) + '">' + pic('BestAnswer', 'check') + '</button>'
             + '<a class="utq" href="/' + esc(a.post) + '">' + (a.question ? '#' + esc(a.question) : '#' + esc(a.post)) + '</a><span class="utm">' + (a.version.handle ? '<a href="/@' + esc(a.version.handle) + '" data-glance="@' + esc(a.version.handle) + '">' + esc(a.version.name) + '</a>' : '') + '</span><time class="dim">' + esc(when(a.at)) + '</time></div>'
           + '<div class="utr2">' + [a.seconds ? sec1(a.seconds) : '', (a.input || a.output) ? Hx('SayInOut2jj3', "{} in, {} out", num(a.input || 0), num(a.output || 0)) : '', a.cached ? Hx('SayCached1njm', "{} cached", num(a.cached)) : '', a.rounds ? Hx('SayRounds6clm', "{} rounds", n(a.rounds)) : '', a.searches ? Hx('SaySearches51hh', "{} searches", n(a.searches)) : '',
-              ...r.currencies.filter(c => a.cost[c.cost] !== undefined).map(c => cash(a.cost[c.cost]))].filter(Boolean).map(x => '<span>' + x + '</span>').join('') + '</div>'
+              ...r.currencies.filter(c => a.cost[c.cost] !== undefined).map(c => cash(a.cost[c.cost]))].filter(Boolean).map(x => '<span>' + x + '</span>').join('')
+              + (a.asker ? '<span>' + Hx('SayAskedBy2dox', "asked by {}", '<a href="/@' + esc(a.asker.handle) + '" data-glance="@' + esc(a.asker.handle) + '">' + esc(a.asker.name) + '</a>') + '</span>' : '')
+              + (a.billed || []).map(b => '<span>' + Hx('SayFor6xk3', "for {}", '<a href="/@' + esc(b.handle) + '" data-glance="@' + esc(b.handle) + '">' + esc(b.name) + '</a>') + '</span>').join('') + '</div>'
           + (why(a).length ? '<details class="utd"><summary>' + why(a).map(([k]) => '<span>' + esc(k) + '</span>').join('') + '</summary>' + why(a).map(([k, v]) => '<p class="utw1"><b>' + esc(k) + '</b> ' + esc(v) + '</p>').join('') + '</details>' : '') + '</li>').join('') + '</ul>';
       const TROUBLE = { credit: Hx('SayOutOfCredit7esj', "out of credit"), busy: Hx('SayTakingNoMoreRequests5yt4', "taking no more requests"), key: Hx('SayItsKeyWasRefused1bsx', "its key was refused"), empty: Hx('SayAnEmptyAnswer7rg4', "an empty answer"), batch: Hx('SayItsBatchDidNotComeBack2z0y', "its batch did not come back"), error: Hx('SayAnError2pk5', "an error") };
-      const RULE = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer' };      // stopped by a rule of the member's own: named as the ledger names the rule
+      const RULE = { aineversend: 'AINeverSend', aibudgetanswer: 'AIBudgetAnswer', aibudgetspent: 'AIBudgetSpent' };      // stopped by a rule of the member's own: named as the ledger names the rule
       const lost = !TR.failed.length ? '' : '<h2 class="sec"><span>' + esc(W('FailedAnswer')) + '</span><small class="dim">' + n(TR.failed.length) + '</small></h2><ul class="utr">'
         + TR.failed.map(x => '<li><div class="utr1"><a class="utq" href="/' + esc(x.question) + '">#' + esc(x.question) + '</a><span class="utm">' + esc(x.model) + (x.app ? (x.model ? ' · ' : '') + '<a href="/@' + esc(x.app) + '" data-glance="@' + esc(x.app) + '">' + esc(x.appName) + '</a>' : '') + '</span><time class="dim">' + esc(when(x.at)) + '</time></div><div class="utr2"><span class="ufail">' + (RULE[x.why] ? esc(W(RULE[x.why])) : TROUBLE[x.why] || TROUBLE.error) + '</span></div></li>').join('') + '</ul>';
       // a stretch of up to three months is laid out by its days, a longer one (and everything) by its months
@@ -4950,7 +4965,7 @@
           + '<h2 class="sec"><span>' + Hx('SayByAppAndVersion', "By app and version") + '</span></h2><div class="utw"><table class="utab">' + head(Tx('SayApp', "App")) + '<tbody>'
           + r.apps.map(a => '<tr class="uapp"><th scope="row">' + (a.handle ? '<a href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + coverIcon(a.cover, 'robot') + ' ' + esc(a.name) + '</a>' : esc(a.name)) + '</th>' + cells(a) + '</tr>'
             + a.versions.map(v => '<tr class="uver"><th scope="row">' + (v.handle ? '<a href="/@' + esc(v.handle) + '" data-glance="@' + esc(v.handle) + '">' + coverIcon(v.cover) + ' ' + esc(v.name) + '</a>' : esc(v.name || '?')) + '</th>' + cells(v) + '</tr>').join('')).join('')
-          + '</tbody></table></div>' + did
+          + '</tbody></table></div>' + did + splits
           + (byDay ? '<h2 class="sec"><span>' + Hx('SayByDay', "By day") + '</span></h2><div class="utw"><table class="utab">' + head(Tx('SayDay', "Day")) + '<tbody>' + (r.days || []).map(d => '<tr><th scope="row">' + esc(new Date(d.day + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })) + '</th>' + cells(d) + '</tr>').join('') + '</tbody></table></div>'
             : whole || span > 92 ? '<h2 class="sec"><span>' + Hx('SayByMonth', "By month") + '</span></h2><div class="utw"><table class="utab">' + head(Tx('SayMonth', "Month")) + '<tbody>' + r.months.map(m => '<tr><th scope="row">' + esc(new Date(m.month + '-15').toLocaleDateString(undefined, { year: 'numeric', month: 'long' })) + '</th>' + cells(m) + '</tr>').join('') + '</tbody></table></div>' : '')
           + each + lost
@@ -5668,6 +5683,19 @@
   // A listing's window: its key details, its units or its multi-unit, and the way on to its user, where everything is
   const pfEditBtn = h => { const e = entryOf('user', 'editUser'); return '<button type="button" class="btn small line" data-pfedit="' + esc(h) + '">' + coverIcon(e.cover, 'pen') + '<span>' + (e.name ? esc(e.name) : Hx('SayEdit', "Edit")) + '</span></button>'; };
   document.addEventListener('click', e => { const b = e.target.closest('[data-pfedit]'); if (!b) return; e.preventDefault(); act('editUser', { k: 'user', user: b.dataset.pfedit }); });
+  // the AI connection window: share the connection with a workspace, or stop. Stopping is asked once more first.
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-aishare-ws]'); if (!b || b.disabled) return;
+    e.preventDefault();
+    const on = b.getAttribute('aria-pressed') !== 'true';
+    if (!on && !(await sure(Tx('SayStopSharingThisKeyWith9684', "Stop sharing this key with {}?", b.innerText.trim()), Tx('SayStopSharing', "Stop sharing"), Tx('SayItsPeopleAreNoLongerAnsweredWithYourKeyWhatI32bz', "Its people are no longer answered with your key. What it paid for so far stays on your AI Usage.")))) return;
+    b.disabled = true;
+    const r = await post('/api/ai/share', { app: b.dataset.app, workspace: b.dataset.aishareWs, on }).catch(() => null);
+    b.disabled = false;
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
+    b.setAttribute('aria-pressed', r.on ? 'true' : 'false');
+    toast(r.on ? Tx('SaySharedWith6c4p', "Shared with @{}", r.workspace) : Tx('SayNoLongerSharedWith0zz8', "No longer shared with @{}", r.workspace));
+  });
   // AI Usage: the star on an answer picks it as the best its question was given (@BestAnswer); pressed again, it is taken back
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-aibest]'); if (!b || b.disabled) return;

@@ -25,6 +25,12 @@ const { BORN, idsOf } = require('./born');                      // users this fi
 const route = require('./route'), harness = require('./harness'), outbound = require('./outbound'), guardRules = require('./guard');      // the harness (Shervin, 10 December): @Auto's rules, and the users a member's choices are kept under
 
 const ASKED = 'asked, with their own key';                  // what the line that names the asker says, on every post of an answer
+// Shared keys (Shervin, 10 December). When the key of a connection shared with a workspace paid, the asker's line says
+// so, a second line names the member whose key it is, and the cost is theirs: every sum of what a member's answers
+// cost counts the posts that name them with either of PAYS. A third kind of line names who an answer is for (a
+// workspace, a listing, an owner): what AI Usage splits costs by.
+const ASKED_SHARED = 'asked, with a shared key', PAID = 'paid, with a key they share', BILLED = 'is billed for this answer';
+const PAYS = [ASKED, PAID], ASKS = [ASKED, ASKED_SHARED];
 const MAKES = { allphotoagents: 'image', allvideoagents: 'video' };      // the two agents that make instead of answering (Shervin, 9 December), by the handles they were born with
 const AI_APPS = 3467924, ALL = 3467947, EVERY = 'allmodels', FOLLOW = 3453406, MENTION_KIND = 'mentions', INCLUDE = 4230, USER = 12274, VOID = 44395, N = Number;
 // the kinds of link an AI may write in its answer, by their ids on the ledger: Mention, Repost (leads to), Public Reply,
@@ -560,7 +566,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   // Guardrails (guard.js; Shervin, 10 December): what a member set in their @AIGuardrails profile, and the masks of one
   // answer. Read before anything is sent for them. Where it cannot be read nothing is sent: a rule is not skipped.
   const guard = guardRules({ q, idsOf, PLACED, log });
-  const guardOf = async me => { const set = await guard.of(me); return { set, mask: guardRules.masker({ kinds: set.kinds, words: set.words }), field: k => (set.users[k] || {}).name || '', born: k => guardRules.BORN[k] }; };
+  const guardOf = async (me, spaces = []) => { const set = await guard.of(me, spaces.map(w => w.id)); return { set, mask: guardRules.masker({ kinds: set.kinds, words: set.words }), field: k => (set.users[k] || {}).name || '', born: k => guardRules.BORN[k] }; };
   // a link of the hidden type @FailedAnswer: the member at the post an app was asked and did not answer, or a rule stopped
   const failedAt = async (site, me, postId, appId, model, kind) => { try { const type = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed];
     if (type) await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, postId, appId, ((String(model || '').replace(/\s+/g, '') || '-') + ' ' + kind).slice(0, 200)]); } catch (e) { log('[ai] what stopped an answer to post ' + postId + ' was not noted: ' + String(e && e.message).slice(0, 120)); } };
@@ -669,6 +675,82 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     const c = (await connections(run, me)).find(x => x.app === N(appId));
     return c ? { key: c.key, model: c.model, conn: c.id, handle: c.handle, name: c.name } : null;
   }
+  /* ---------- shared keys, and who an answer is billed to (Shervin, 10 December) ----------
+     A member shares a connection of theirs with a workspace by placing the workspace under the connection: a link only
+     the connection's own maker writes, so nobody shares a key that is not theirs. A post that names that workspace,
+     written by one of its people (its maker, or a member placed under it), is then answered with the shared key where
+     its writer asks for that app or for @Auto. The key never leaves the server and is never shown, to the people of the
+     workspace least of all. The answer says who asked, whose key paid, and who it is billed to, on its own post: the cost
+     counts against the budgets of the member whose key it is, and of the workspace. */
+  // the workspaces a post names of which this member is one of the people: [{ id, handle, name, maker }]
+  async function spacesFor(me, postId) {
+    const ws = (await idsOf(q, ['workspace'])).workspace; if (!me || !ws) return [];
+    return (await q(`SELECT DISTINCT w.id, w.handle, w.name, w.creator FROM mench.links m JOIN mench.users w ON w.id = m.user_in
+        JOIN mench.links wl ON wl.user_in = $2 AND wl.user_out = w.id AND wl.type = $3 AND wl.post_in IS NULL AND wl.post_out IS NULL
+      WHERE m.post_in = $1 AND m.user_out IS NULL AND m.post_out IS NULL
+        AND (w.creator = $4 OR EXISTS (SELECT 1 FROM mench.links mm WHERE mm.user_in = w.id AND mm.user_out = $4 AND mm.type = $3 AND mm.post_in IS NULL AND mm.post_out IS NULL)) ORDER BY w.id LIMIT 4`, [postId, ws, INCLUDE, me.id]))
+      .map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, maker: N(r.creator) }));
+  }
+  // the connections shared with those workspaces: app id → { key, model, conn, handle, name, shared: { owner: { id, handle }, workspace: { id, handle, name } } }.
+  // The member's own shared connection comes first, then the oldest share.
+  async function sharedFor(me, spaces) {
+    const out = new Map(), a = await at(), all = (await apps()).filter(x => x.service);
+    if (!me || !spaces.length || !a.pmsconnections || !a.aiapikey || !all.length) return out;
+    const rows = await q(`SELECT s.user_out AS wid, c.id, c.handle, c.name, c.creator, o.handle AS oh, p.user_in AS app, p.value AS model, k.value AS key
+      FROM mench.links s JOIN mench.users c ON c.id = s.user_in AND s.creator = c.creator
+        JOIN mench.links cl ON cl.user_in = $2 AND cl.user_out = c.id AND cl.type = $3 AND cl.post_in IS NULL AND cl.post_out IS NULL
+        JOIN mench.links p ON p.user_out = c.id AND p.user_in = ANY($4::bigint[]) AND p.type = $3 AND p.post_in IS NULL AND p.post_out IS NULL
+        JOIN mench.links k ON k.user_out = c.id AND k.user_in = $5 AND k.type = $3 AND k.post_in IS NULL AND k.post_out IS NULL AND coalesce(k.value, '') <> ''
+        JOIN mench.users o ON o.id = c.creator
+      WHERE s.user_out = ANY($1::bigint[]) AND s.type = $3 AND s.post_in IS NULL AND s.post_out IS NULL ORDER BY (c.creator = $6) DESC, s.id, k.id DESC`, [spaces.map(w => w.id), a.pmsconnections, INCLUDE, all.map(x => x.id), a.aiapikey, me.id]);
+    for (const r of rows) { if (out.has(N(r.app))) continue; const w = spaces.find(x => x.id === N(r.wid));
+      out.set(N(r.app), { key: String(r.key), model: String(r.model || ''), conn: N(r.id), handle: r.handle, name: r.name || r.handle, app: N(r.app), id: N(r.id), shared: { owner: { id: N(r.creator), handle: r.oh }, workspace: { id: w.id, handle: w.handle, name: w.name } } }); }
+    return out;
+  }
+  // the workspaces a member may share a connection with (those they made, and those they are a member of), each with whether this connection is shared with it
+  async function shares(me, name) {
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const app = await appFor(name), h = app.service ? await held(q, me, app.id) : null, ws = (await idsOf(q, ['workspace'])).workspace;
+    if (!h || !ws) return { ok: true, connected: !!h, workspaces: [] };
+    const rows = await q(`SELECT w.id, w.handle, w.name, coalesce(w.cover, '') AS cover, (w.creator = $2) AS mine,
+        EXISTS (SELECT 1 FROM mench.links s WHERE s.user_in = $4 AND s.user_out = w.id AND s.type = $3 AND s.creator = $2 AND s.post_in IS NULL AND s.post_out IS NULL) AS shared
+      FROM mench.links wl JOIN mench.users w ON w.id = wl.user_out
+      WHERE wl.user_in = $1 AND wl.type = $3 AND wl.post_in IS NULL AND wl.post_out IS NULL
+        AND (w.creator = $2 OR EXISTS (SELECT 1 FROM mench.links mm WHERE mm.user_in = w.id AND mm.user_out = $2 AND mm.type = $3 AND mm.post_in IS NULL AND mm.post_out IS NULL)) ORDER BY w.name, w.id LIMIT 200`, [ws, me.id, INCLUDE, h.conn]);
+    return { ok: true, connected: true, connection: { handle: h.handle, name: h.name }, workspaces: rows.map(r => ({ handle: r.handle, name: r.name || r.handle, cover: r.cover, mine: !!r.mine, shared: !!r.shared })) };
+  }
+  // share a connection with a workspace, or stop: { app, workspace, on }
+  async function share(site, me, body) {
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    if (me.viaKey) throw new Refuse(Sx('SayAKeyIsSharedByItsMemberSignedInOnTheSite3wg9', "A key is shared by its member, signed in on the site"));
+    const app = await appFor(body.app), h = app.service ? await held(q, me, app.id) : null, ws = (await idsOf(q, ['workspace'])).workspace;
+    if (!h) throw new Say(Sx('SayConnectWithYourOwnKeyFirst1k31', "Connect @{} with your own key first", app.handle));
+    const [w] = ws ? await q(`SELECT w.id, w.handle, w.name FROM mench.users w JOIN mench.links wl ON wl.user_in = $1 AND wl.user_out = w.id AND wl.type = $3 AND wl.post_in IS NULL AND wl.post_out IS NULL
+      WHERE lower(w.handle) = lower($4) AND (w.creator = $2 OR EXISTS (SELECT 1 FROM mench.links mm WHERE mm.user_in = w.id AND mm.user_out = $2 AND mm.type = $3 AND mm.post_in IS NULL AND mm.post_out IS NULL))`, [ws, me.id, INCLUDE, String(body.workspace || '').replace(/^@/, '').slice(0, 60)]) : [];
+    if (!w) throw new Say(Sx('SayShareAKeyWithAWorkspaceYouMadeOrOneYouAreAMe6dpg', "Share a key with a workspace you made, or one you are a member of"));
+    const on = body.on !== false;
+    return write(async run => {
+      const has = await run(`SELECT id FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND creator = $4 AND post_in IS NULL AND post_out IS NULL`, [h.conn, w.id, INCLUDE, me.id]);
+      if (on && !has.length) await add(run, site, me.id, INCLUDE, { user_in: h.conn, user_out: N(w.id) });
+      if (!on) for (const l of has) await add(run, site, me.id, VOID, { voids: N(l.id) });
+      log('[ai] member ' + me.id + (on ? ' shares' : ' no longer shares') + ' their connection to @' + app.handle + ' with the workspace @' + w.handle);
+      return { ok: true, on, workspace: w.handle };
+    });
+  }
+  // Who an answer is billed to: the users its post names that are placed under one of the lists under @AIBilledTo (a
+  // workspace, a listing, an owner), three at the most: [{ id, handle, name }]
+  async function billedOf(postId) {
+    const top = (await idsOf(q, [harness.BORN.billedTo]))[harness.BORN.billedTo]; if (!top) return [];
+    return (await q(`SELECT u.id, u.handle, u.name, min(m.id) AS first FROM mench.links m JOIN mench.users u ON u.id = m.user_in
+        JOIN mench.links pl ON pl.user_out = u.id AND pl.type = ANY($3) AND pl.post_in IS NULL AND pl.post_out IS NULL
+        JOIN mench.links tl ON tl.user_out = pl.user_in AND tl.user_in = $2 AND tl.type = ANY($3) AND tl.post_in IS NULL AND tl.post_out IS NULL
+      WHERE m.post_in = $1 AND m.user_out IS NULL AND m.post_out IS NULL GROUP BY 1, 2, 3 ORDER BY 4 LIMIT 3`, [postId, top, PLACED])).map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle }));
+  }
+  // the lines every post of an answer names its people with: who asked, and, when the key of a connection somebody else shared paid, whose key it is
+  const peopleLines = (me, h, limited, m) => { const mark = limited ? m.mark(GRANT) : m.mark(AI_LINKS[0]), other = h && h.shared && h.shared.owner.id !== me.id ? h.shared.owner : null;
+    return mark + me.handle + ' ' + (other ? ASKED_SHARED : ASKED) + (other ? '\n' + mark + other.handle + ' ' + PAID : ''); };
+  const payerOf = (me, h) => (h && h.shared && h.shared.owner.id !== me.id ? h.shared.owner.id : me.id);
+
   // When each AI app last answered this member, from the answers on the ledger: app id → time. Kept a minute.
   const usedMemo = new Map();
   async function usedAt(me) {
@@ -678,7 +760,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
           JOIN mench.links lu ON lu.user_in = x.id AND lu.type = $3 AND lu.post_in IS NULL AND lu.post_out IS NULL
           WHERE lv.user_in = ANY($4) AND lv.type = $3 AND lv.post_in IS NULL AND lv.post_out IS NULL)
       SELECT (SELECT app FROM versions WHERE id = a.creator LIMIT 1) AS app, max(c.time) AS at FROM mench.links k JOIN mench.posts a ON a.id = k.post_in JOIN mench.chains c ON c.id = a.id
-      WHERE k.user_in = $1 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = $2 AND a.creator IN (SELECT id FROM versions) GROUP BY 1`, [me.id, ASKED, INCLUDE, all.map(a => a.id)]) : [];
+      WHERE k.user_in = $1 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($2) AND a.creator IN (SELECT id FROM versions) GROUP BY 1`, [me.id, ASKS, INCLUDE, all.map(a => a.id)]) : [];
     for (const r of rows) if (r.app) v.set(N(r.app), r.at);
     if (usedMemo.size > 5000) usedMemo.clear();
     usedMemo.set(me.id, { at: Date.now(), v });
@@ -1188,6 +1270,17 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     const keep = limits.map(l => { const mark = m.mark(N(l.type)), name = l.handle || l.hashtag; return mark && name && mark.endsWith(l.handle ? '@' : '#') ? mark + name + (l.value ? ' ' + String(l.value).replace(/\s+/g, ' ').slice(0, 400) : '') : null; });
     return keep.includes(null) || (keep.length && !m.mark(GRANT)) ? null : keep;
   }
+  // A key shared with a workspace answers only while two budgets hold: its owner's own (everything their keys pay for) and
+  // the workspace's (everything billed to it), each read from that user's @AIHarness profile. '' when it may answer, else what to say.
+  async function sharedStop(h, f) {
+    if (!h || !h.shared) return '';
+    const { owner, workspace } = h.shared;
+    const bo = await budgetOf(owner, f, await harnessOf(owner)), bw = await budgetOf(workspace, f, await harnessOf(workspace), false, [BILLED]);
+    if (bw.state === 'spent') return harness.sharedSpentSays(workspace.name, bw);
+    if (bo.state === 'spent') return harness.sharedOwnerSays(workspace.name);
+    return '';
+  }
+
   /* ---------- a team (Shervin, 10 December): @AITeam ----------
      A post that references @AITeam and leads to other posts is worked on by a team. Each post it leads to is a part,
      answered in a reply by the model the rules choose for that part (route.js, by the member's own choice of routing and
@@ -1207,8 +1300,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     for (const r of rows) { const body = await openBody({ id: r.id, body: r.body, creator: r.creator }, me); if (body !== null && body !== undefined) out.push({ id: N(r.id), hashtag: r.hashtag, body: String(body), creator: N(r.creator) }); }
     return out;
   }
-  async function teamRun(site, me, p, { m, keep, set, f, parts, leads, teamApp }) {
-    const g = await guardOf(me), began = Date.now(), total = parts.length;
+  async function teamRun(site, me, p, { m, keep, set, f, parts, leads, teamApp, spaces = [], shared = null }) {
+    const g = await guardOf(me, spaces), began = Date.now(), total = parts.length;
     // what one post weighs and is taken to cost, as wake works it out for the post that was published
     const shapeFor = async (post, kept) => {
       const tree = await treeOf(me, post, kept.length > 0), names = await pub.lookup(q, [post.body], []), files = [...(await filesOf(post.id)).slice(0, 12), ...tree.files];
@@ -1216,7 +1309,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       return { tree, s: shapeOf(me, text, { tree, files, thread: 0, through: false, extra: Math.min(told.chars, 60000) }) };
     };
     const pick = async (post, kept, skip) => { const { tree, s } = await shapeFor(post, kept), mine = set.policy === 'picks' ? await picksOf(me, route.kindOf(post.hashtag)) : null;
-      const r = route.choose(await candidates(me, f, skip), { policy: set.policy, weight: s.w.weight, need: s.need, est: s.est, picks: mine ? mine.by : null, picksFor: mine ? mine.kind : '', cap: set.answer });
+      const r = route.choose(await candidates(me, f, skip, shared), { policy: set.policy, weight: s.w.weight, need: s.need, est: s.est, picks: mine ? mine.by : null, picksFor: mine ? mine.kind : '', cap: set.answer });
       return { tree, s, r }; };
     // 1. the parts, at once: each by the model the rules choose for it
     const rootName = '#' + p.hashtag;
@@ -1225,6 +1318,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       if (!within(asked, me.id, 60)) return;
       const { tree, s, r } = await pick(part, kept, new Set());
       if (!r || !r.pick) { if (r && r.capped) await failedAt(site, me, part.id, teamApp.id, '', harness.BORN.answerCap); return; }
+      if (await sharedStop(r.pick.h, f)) { await failedAt(site, me, part.id, r.pick.the.id, r.pick.h.model, harness.BORN.spent); return; }
       const label = (await titles([POLICY[r.policy]]))[POLICY[r.policy]];
       await answer(site, me, part, r.pick.the, r.pick.h, { m, keep: kept, tree, via: { auto: harness.autoSays(r, s.w, r.pick.name, s.tree, label), team: harness.teamPartSays(i + 1, total, rootName), fallback: set.fallback, policy: r.policy } })
         .catch(e => log('[ai] part ' + (i + 1) + ' of the team for #' + p.hashtag + ' was not answered: ' + String(e && e.message || e).slice(0, 160)));
@@ -1234,7 +1328,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     for (const [i, part] of parts.entries()) {
       const [a] = await q(`SELECT a.id, a.hashtag, a.body, a.creator, u.handle, u.name FROM mench.links l JOIN mench.posts a ON a.id = l.post_in JOIN mench.users u ON u.id = a.creator JOIN mench.chains c ON c.id = a.id
         WHERE l.post_out = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND c.time >= $5
-          AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = a.id AND k.user_in = $3 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = $4) ORDER BY a.id DESC LIMIT 1`, [part.id, REPLY, me.id, ASKED, new Date(began - 2000)]);
+          AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = a.id AND k.user_in = $3 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($4)) ORDER BY a.id DESC LIMIT 1`, [part.id, REPLY, me.id, ASKS, new Date(began - 2000)]);
       if (!a) continue;
       const names = await pub.lookup(q, [a.body, part.body], []), words = pub.named(String(a.body || ''), names).split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+(?:[ \t]|$)/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();      // its words, without the lines that reference
       done.push({ n: i + 1, part, id: N(a.id), hashtag: a.hashtag, by: a.handle, name: a.name || a.handle, words: words.slice(0, 3500), title: (pub.named(String(part.body || ''), names).split('\n').find(l => l.trim()) || '').slice(0, 140) });
@@ -1246,12 +1340,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       + '\n\nNow answer the post itself, drawing the parts together. Reference a part\'s answer by its #hashtag where you rely on it.';
     const team = harness.teamLeadSays(done.length, total, [...new Set(done.map(d => d.name))].join(', ')), view = { teamSaid: said, teamIds: done.map(d => d.id), team };
     // 3. the post itself: by the apps it names beside @AITeam, or the model the rules choose for it
-    if (leads.length) { for (const r of leads) { if (!within(asked, me.id, 60)) continue; await answer(site, me, p, r.app, r.h, { m, keep, via: { ...view, fallback: set.fallback && leads.length === 1, policy: set.policy } }).catch(e => log('[ai] the lead of the team for #' + p.hashtag + ' did not answer: ' + String(e && e.message || e).slice(0, 160))); } }
+    if (leads.length) { for (const r of leads) { if (!within(asked, me.id, 60) || await sharedStop(r.h, f)) continue; await answer(site, me, p, r.app, r.h, { m, keep, via: { ...view, fallback: set.fallback && leads.length === 1, policy: set.policy } }).catch(e => log('[ai] the lead of the team for #' + p.hashtag + ' did not answer: ' + String(e && e.message || e).slice(0, 160))); } }
     else {
       const { tree, s, r } = await pick(p, keep, new Set());
       if (!r || !r.pick) { last.set(me.id + ':' + teamApp.id, { ok: false, at: Date.now(), error: r && r.capped ? harness.capNoneSays(r.capped.cap, r.capped.least, (await titles([harness.BORN.answerCap]))[harness.BORN.answerCap] || '') : harness.noneSays(teamApp.handle), ...(r && r.capped ? { guard: true } : {}) }); return; }
       const label = (await titles([POLICY[r.policy]]))[POLICY[r.policy]];
-      if (within(asked, me.id, 60)) await answer(site, me, p, r.pick.the, r.pick.h, { m, keep, tree, via: { ...view, auto: harness.autoSays(r, s.w, r.pick.name, s.tree, label), fallback: set.fallback, policy: r.policy } });
+      if (within(asked, me.id, 60) && !(await sharedStop(r.pick.h, f))) await answer(site, me, p, r.pick.the, r.pick.h, { m, keep, tree, via: { ...view, auto: harness.autoSays(r, s.w, r.pick.name, s.tree, label), fallback: set.fallback, policy: r.policy } });
     }
     log('[ai] the team for #' + p.hashtag + ' answered ' + done.length + ' of ' + total + ' parts and the post itself, for member ' + me.id);
   }
@@ -1282,17 +1376,21 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       if (each) add(a.id, EACH);
     }
     for (const v of named) add(N(v.app), String(v.name));
+    // Shared keys: a post that names a workspace of its writer's is answered with the connections shared with that
+    // workspace, for the apps they cover; with the writer's own for the rest
+    const spaces = await spacesFor(me, p.id), shared = await sharedFor(me, spaces), heldX = async appId => shared.get(N(appId)) || held(q, me, appId);
+    if (me.viaKey || me.viaLoop) for (const [k, c] of shared) if (c.shared.owner.id !== me.id) shared.delete(k);      // somebody else's key answers what a person wrote signed in on the site: never a loop, an agent or an API key of theirs
     // @AllPhotoAgents and @AllVideoAgents: every connected app that makes pictures (or video) makes one from the post
     const makers = [];
     for (const kind of ['image', 'video']) {
       const agent = all.find(a => a.makes === kind && refs.includes(a.id)); if (!agent) continue;
       let any = false;
-      for (const a of all) if (a.service && (kind === 'video' ? a.service.films : a.service.draws)) { const h = await held(q, me, a.id); if (h) { makers.push({ app: a, h, kind, agent }); any = true; } }
+      for (const a of all) if (a.service && (kind === 'video' ? a.service.films : a.service.draws)) { const h = await heldX(a.id); if (h) { makers.push({ app: a, h, kind, agent }); any = true; } }
       last.set(me.id + ':' + agent.id, any ? { ok: true, at: Date.now(), post: p.hashtag } : { ok: false, at: Date.now(), error: kind === 'video' ? Sx('SayNoneOfTheAIAppsYouHaveConnectedMakesVideo3hu0', "None of the AI apps you have connected makes video") : Sx('SayNoneOfTheAIAppsYouHaveConnectedMakesPictures3m20', "None of the AI apps you have connected makes pictures") });
     }
     const ready = [];
     for (const [appId, asks] of want) {
-      const app = all.find(a => a.id === appId), h = app && app.service ? await held(q, me, appId) : null;
+      const app = all.find(a => a.id === appId), h = app && app.service ? await heldX(appId) : null;
       if (!h) continue;
       const can = await offered(me, app, h.key), list = new Set();
       for (const m of asks) {
@@ -1302,7 +1400,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
         else list.add(m);
       }
       // an app referenced by its own user may be stood in for by another when it cannot answer (@AIFallback); an exact version, and everyone asked at once, may not
-      for (const model of list) ready.push({ app, h: { key: h.key, model, conn: h.conn }, direct: refs.includes(app.id) && asks.has(LATEST) && list.size === 1 });
+      for (const model of list) ready.push({ app, h: { key: h.key, model, conn: h.conn, ...(h.shared ? { shared: h.shared } : {}) }, direct: refs.includes(app.id) && asks.has(LATEST) && list.size === 1 });
     }
     // @AITeam: the posts this one leads to are its parts (teamRun). In a post that leads nowhere it is one model, chosen as @Auto chooses.
     const teamApp = all.find(a => a.team && refs.includes(a.id)), parts = teamApp ? await teamParts(me, p) : [];
@@ -1318,7 +1416,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     // Guardrails (guard.js): a post that holds a word its writer never sends is sent to no AI. Said at once to whoever
     // published it (the page shows `stopped`), noted at the post, and nothing is spent. The posts it answers and leads
     // to are checked when each answer is prepared.
-    const g = await guardOf(me);
+    const g = await guardOf(me, spaces);
     { const names = await pub.lookup(q, [p.body], []), word = g.set.never.length ? guardRules.holds(pub.named(String(p.body || ''), names), g.set.never) : '';
       if (word) {
         const stopped = [...ready, ...makers, ...(auto ? [{ app: auto, h: { model: '' } }] : [])];
@@ -1349,11 +1447,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     if (teamApp && parts.length && b.state !== 'spent') {    // a team: its parts are answered, then the post itself with them in view. Whoever published does not wait
       if (!within(asked, me.id, 60)) { last.set(me.id + ':' + teamApp.id, { ok: false, at: Date.now(), error: Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later") }); return []; }
       last.set(me.id + ':' + teamApp.id, { ok: true, at: Date.now(), post: p.hashtag });
-      teamRun(site, me, p, { m, keep, set, f, parts, leads: ready.slice(0, 2), teamApp }).catch(e => { last.set(me.id + ':' + teamApp.id, { ok: false, at: Date.now(), error: Sx('SayTheAnswerCouldNotBeWritten', "The answer could not be written") }); log('[ai] the team for #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
+      teamRun(site, me, p, { m, keep, set, f, parts, leads: ready.slice(0, 2), teamApp, spaces, shared }).catch(e => { last.set(me.id + ':' + teamApp.id, { ok: false, at: Date.now(), error: Sx('SayTheAnswerCouldNotBeWritten', "The answer could not be written") }); log('[ai] the team for #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
       const out = [teamApp.handle]; out.batched = []; return out;
     }
     if (b.state === 'spent') {                               // spent, and they chose to go on with the lowest cost model: it answers alone, and no picture or video is made
-      const s = await shape(), r0 = route.choose(await candidates(me, f), { policy: 'lowest', weight: s.w.weight, need: s.need, est: s.est, cap: set.answer }), r = r0 && r0.pick ? r0 : null;
+      const s = await shape(), r0 = route.choose(await candidates(me, f, new Set(), shared), { policy: 'lowest', weight: s.w.weight, need: s.need, est: s.est, cap: set.answer }), r = r0 && r0.pick ? r0 : null;
       const told = await spentSays(b);
       for (const x of [...makers, ...(auto ? [{ app: auto }] : [])]) last.set(me.id + ':' + x.app.id, r && x.app.auto ? { ok: true, at: Date.now(), post: p.hashtag } : { ok: false, at: Date.now(), error: told, budget: true });
       for (const x of ready) if (!r) last.set(me.id + ':' + x.app.id, { ok: false, at: Date.now(), error: told, budget: true });
@@ -1361,7 +1459,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       if (r) ready.push({ app: r.pick.the, h: r.pick.h, via: { over: { b, name: r.pick.name } }, direct: true, policy: 'lowest' });      // and where that one cannot answer, the next lowest cost does (@AIFallback)
     } else if (auto) {
       const s = await shape(), mine = set.policy === 'picks' ? await picksOf(me, route.kindOf(p.hashtag)) : null;      // My Picks: the answers this member picked as best, for posts of this kind where there are any
-      const r = route.choose(await candidates(me, f), { policy: set.policy, weight: s.w.weight, need: s.need, est: s.est, picks: mine ? mine.by : null, picksFor: mine ? mine.kind : '', cap: set.answer });
+      const r = route.choose(await candidates(me, f, new Set(), shared), { policy: set.policy, weight: s.w.weight, need: s.need, est: s.est, picks: mine ? mine.by : null, picksFor: mine ? mine.kind : '', cap: set.answer });
       if (!r) last.set(me.id + ':' + auto.id, { ok: false, at: Date.now(), error: harness.noneSays(auto.handle) });
       else if (!r.pick) {      // every model would cost more than the member allows for one answer (@AIBudgetAnswer)
         last.set(me.id + ':' + auto.id, { ok: false, at: Date.now(), error: harness.capNoneSays(r.capped.cap, r.capped.least, (await titles([harness.BORN.answerCap]))[harness.BORN.answerCap] || ''), guard: true });
@@ -1381,9 +1479,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     const together = new Set(ready.map(r => r.app.id));          // the apps this post is asked of: none of them stands in for another
     for (const r of ready) {
       if (!within(asked, me.id, 60)) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later") }); continue; }
+      { const no = await sharedStop(r.h, f); if (no) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: no, budget: true }); await failedAt(site, me, p.id, r.app.id, r.h.model, harness.BORN.spent); continue; } }
       answer(site, me, p, r.app, r.h, { m, keep, tree, via: { ...(r.via || {}), fallback: set.fallback && !!r.direct, policy: r.policy || set.policy, together } }).catch(e => { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayTheAnswerCouldNotBeWritten', "The answer could not be written") }); log('[ai] answering #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
     }
     for (const r of makers) {
+      { const no = await sharedStop(r.h, f); if (no) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: no, budget: true }); continue; } }
       if (!within(asked, me.id, 60)) { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later") }); continue; }
       make(site, me, p, r.app, r.h, r.kind, { m, keep, agent: r.agent }).catch(e => { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: r.kind === 'video' ? Sx('SayTheVideoCouldNotBeWritten', "The video could not be written") : Sx('SayThePictureCouldNotBeWritten', "The picture could not be written") }); log('[ai] making a ' + r.kind + ' for #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
     }
@@ -1504,9 +1604,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
         sum(CASE WHEN l.value ~ '^[0-9]+(\.[0-9]+)?$' THEN l.value::numeric ELSE 0 END)::float8 AS total
       FROM mench.links k JOIN mench.posts a ON a.id = k.post_in JOIN mench.chains c ON c.id = a.id
         JOIN mench.links l ON l.post_in = a.id AND l.user_in = ANY($3) AND l.user_out IS NULL AND l.post_out IS NULL
-      WHERE k.user_in = $1 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = $2 AND a.creator IN (SELECT id FROM versions)
+      WHERE k.user_in = $1 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($2) AND a.creator IN (SELECT id FROM versions)
         AND ($7::timestamptz IS NULL OR c.time >= $7) AND ($8::timestamptz IS NULL OR c.time < $8)
-      GROUP BY 1, 2, 3, 4 ORDER BY 3 DESC`, [me.id, ASKED, [f.input.id, f.output.id, ...[f.image, f.video, f.cached, f.time].filter(Boolean).map(x => x.id), ...f.costs.map(c => c.id)], INCLUDE, all.map(a => a.id), range.tz || 'UTC', range.from || null, range.to || null]);
+      GROUP BY 1, 2, 3, 4 ORDER BY 3 DESC`, [me.id, PAYS, [f.input.id, f.output.id, ...[f.image, f.video, f.cached, f.time].filter(Boolean).map(x => x.id), ...f.costs.map(c => c.id)], INCLUDE, all.map(a => a.id), range.tz || 'UTC', range.from || null, range.to || null]);
     const ids = [...new Set(rows.map(r => N(r.version)))];
     const who = ids.length ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)`, [ids]) : [];
     const plus = (t, r) => {
@@ -1551,9 +1651,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       SELECT a.id, a.hashtag, a.creator AS version, (SELECT app FROM versions WHERE id = a.creator LIMIT 1) AS app, c.time,
         (SELECT b.hashtag FROM mench.links r JOIN mench.posts b ON b.id = r.post_out WHERE r.post_in = a.id AND r.type = $7 AND r.user_in IS NULL AND r.user_out IS NULL ORDER BY r.id LIMIT 1) AS question
       FROM mench.links k JOIN mench.posts a ON a.id = k.post_in JOIN mench.chains c ON c.id = a.id
-      WHERE k.user_in = $1 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = $2 AND a.creator IN (SELECT id FROM versions)
+      WHERE k.user_in = $1 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($2) AND a.creator IN (SELECT id FROM versions)
         AND ($5::timestamptz IS NULL OR c.time >= $5) AND ($6::timestamptz IS NULL OR c.time < $6)
-      ORDER BY a.id DESC LIMIT ${Number(most) || 60}`, [me.id, ASKED, INCLUDE, all.map(a => a.id), range.from || null, range.to || null, REPLY]);
+      ORDER BY a.id DESC LIMIT ${Number(most) || 60}`, [me.id, PAYS, INCLUDE, all.map(a => a.id), range.from || null, range.to || null, REPLY]);
     const ids = rows.map(r => N(r.id)), who = ids.length ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)`, [[...new Set(rows.map(r => N(r.version)))]]) : [];
     // what each says of itself: the values of its lines that name a measure, a choice of the harness, or a kind it was told
     const measures = { input: f.input, output: f.output, cached: f.cached, wrote: f.wrote, seconds: f.time, rounds: f.rounds, searches: f.search, images: f.image, auto: f.auto, fell: f.fell, batch: f.batch, over: f.overCap, team: f.team };
@@ -1563,10 +1663,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     const lines = ids.length ? await q(`SELECT post_in, user_in, value FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL ORDER BY id`, [ids, [...name.keys()]]) : [];
     const best = new Set(ids.length && T[B.bestAnswer] ? (await q(`SELECT post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = ANY($3::bigint[]) AND post_in IS NULL AND user_out IS NULL`, [T[B.bestAnswer], me.id, ids])).map(r => N(r.post_out)) : []);
     const num = v => { const x = Number(String(v || '').replace(/[$,\s]/g, '')); return Number.isFinite(x) ? x : 0; };
+    // who each was for, and who asked where it was somebody else with a key this member shares: the lines that say so
+    const people = ids.length ? await q(`SELECT l.post_in, l.value, u.id, u.handle, u.name FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = ANY($1::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL AND l.value = ANY($2) ORDER BY l.id`, [ids, [BILLED, ASKED_SHARED]]) : [];
     const answers = rows.map(r => {
       const v = who.find(x => N(x.id) === N(r.version)) || {}, app = all.find(a => a.id === N(r.app)) || {}, out = { post: r.hashtag, question: r.question || '', at: r.time, version: { handle: v.handle || '', name: v.name || v.handle || '', cover: v.cover || '' }, app: app.handle || '', best: best.has(N(r.id)), cost: {}, told: {} };
       for (const l of lines) if (N(l.post_in) === N(r.id)) { const k = name.get(N(l.user_in)) || '';
         if (k.startsWith('cost:')) out.cost[k.slice(5)] = num(l.value); else if (k.startsWith('told:')) out.told[k.slice(5)] = String(l.value || ''); else if (['auto', 'fell', 'batch', 'over', 'team'].includes(k)) out[k] = String(l.value || ''); else if (k) out[k] = num(l.value); }
+      const mine = people.filter(x => N(x.post_in) === N(r.id)), asker = mine.find(x => x.value === ASKED_SHARED && N(x.id) !== me.id);
+      out.billed = mine.filter(x => x.value === BILLED).map(x => ({ handle: x.handle, name: x.name || x.handle }));
+      if (asker) out.asker = { handle: asker.handle, name: asker.name || asker.handle };
       return out;
     });
     // the apps that were asked and did not answer, in the same stretch of time
@@ -1575,7 +1680,33 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       .map(r => { const v = String(r.value || ''), i = v.lastIndexOf(' '), app = all.find(a => a.id === N(r.app)) || {}; return { question: r.hashtag, at: r.time, app: app.handle || '', appName: app.name || '', model: i > 0 && v.slice(0, i) !== '-' ? v.slice(0, i) : '', why: i > 0 ? v.slice(i + 1) : v }; }) : [];
     return { answers, failed };
   }
-  const RULE_STOPS = [guardRules.BORN.never, harness.BORN.answerCap];      // a post one of its member's own rules stopped: noted like an app that did not answer, and not a failure of a model
+  const RULE_STOPS = [guardRules.BORN.never, harness.BORN.answerCap, harness.BORN.spent];      // a post one of its member's own rules stopped: noted like an app that did not answer, and not a failure of a model
+  // The split (shared keys, and who an answer is billed to): what this member's keys paid for over a stretch of time, added
+  // up by each user an answer says it is billed to (a workspace, a listing, an owner) and, where somebody else asked with
+  // a key this member shares, by who asked. { billed: [{ handle, name, cover, answers, cost: { cost user's handle: sum } }], askers: [...] }
+  async function split(me, range = {}) {
+    const f = await fields(), all = await apps(), none = { billed: [], askers: [] };
+    if (!me || !f.costs.length || !all.length) return none;
+    const rows = await q(`WITH makers AS (SELECT lu.user_out AS id FROM mench.links lv JOIN mench.users x ON x.id = lv.user_out AND (${BORN('x')} LIKE '%versions' OR ${BORN('x')} LIKE '%models')
+          JOIN mench.links lu ON lu.user_in = x.id AND lu.type = $4 AND lu.post_in IS NULL AND lu.post_out IS NULL
+          WHERE lv.user_in = ANY($5::bigint[]) AND lv.type = $4 AND lv.post_in IS NULL AND lv.post_out IS NULL UNION SELECT unnest($5::bigint[])),
+        mine AS (SELECT DISTINCT a.id FROM mench.links k JOIN mench.posts a ON a.id = k.post_in JOIN mench.chains c ON c.id = a.id
+          WHERE k.user_in = $1 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($2) AND a.creator IN (SELECT id FROM makers)
+            AND ($6::timestamptz IS NULL OR c.time >= $6) AND ($7::timestamptz IS NULL OR c.time < $7))
+      SELECT t.value AS kind, t.user_in AS who, n.user_in AS cost, count(DISTINCT m.id)::int AS answers, coalesce(sum(CASE WHEN n.value ~ '^[0-9]+([.][0-9]+)?$' THEN n.value::numeric ELSE 0 END), 0)::float8 AS total
+      FROM mine m JOIN mench.links t ON t.post_in = m.id AND t.user_out IS NULL AND t.post_out IS NULL AND t.value = ANY($8) AND t.user_in <> $1
+        LEFT JOIN mench.links n ON n.post_in = m.id AND n.user_in = ANY($3::bigint[]) AND n.user_out IS NULL AND n.post_out IS NULL
+      GROUP BY 1, 2, 3`, [me.id, PAYS, f.costs.map(c => c.id), INCLUDE, all.map(a => a.id), range.from || null, range.to || null, [BILLED, ASKED_SHARED]]);
+    if (!rows.length) return none;
+    const users = await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set(rows.map(r => N(r.who)))]]);
+    const by = { [BILLED]: new Map(), [ASKED_SHARED]: new Map() };
+    for (const r of rows) { const u = users.find(x => N(x.id) === N(r.who)); if (!u) continue;
+      const row = by[r.kind].get(N(r.who)) || { handle: u.handle, name: u.name || u.handle, cover: u.cover, answers: 0, cost: {} }; by[r.kind].set(N(r.who), row);
+      row.answers = Math.max(row.answers, r.answers);
+      const c = f.costs.find(x => x.id === N(r.cost)); if (c) row.cost[c.handle] = Math.round(((row.cost[c.handle] || 0) + N(r.total)) * 1e6) / 1e6; }
+    const sorted = m => [...m.values()].sort((a, b) => Object.values(b.cost).reduce((t, x) => t + x, 0) - Object.values(a.cost).reduce((t, x) => t + x, 0) || b.answers - a.answers).slice(0, 60);
+    return { billed: sorted(by[BILLED]), askers: sorted(by[ASKED_SHARED]) };
+  }
   // How each model did for a member over a stretch of time: how often its answer was picked as the best, and how often it
   // was asked and did not answer. { picked: Map(version user → times), failed: Map(app id:model → times) }
   async function standing(me, range = {}) {
@@ -1614,10 +1745,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     if (!within(picking, me.id, 240)) throw new Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
     // an answer: a post by a version of an AI app, that says it was written for this member (the line that names who asked)
     const [a] = await q(`SELECT a.id, a.hashtag FROM mench.posts a WHERE lower(a.hashtag) = lower($1)
-      AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = a.id AND k.user_in = $2 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = $3)
+      AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = a.id AND k.user_in = $2 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($3))
       AND EXISTS (SELECT 1 FROM mench.links lu JOIN mench.users v ON v.id = lu.user_in AND ${BORN('v')} LIKE '%versions'
           JOIN mench.links lv ON lv.user_out = v.id AND lv.user_in = ANY($5::bigint[]) AND lv.type = $4 AND lv.post_in IS NULL AND lv.post_out IS NULL
-        WHERE lu.user_out = a.creator AND lu.type = $4 AND lu.post_in IS NULL AND lu.post_out IS NULL)`, [String(body.post || '').replace(/^#/, '').slice(0, 80), me.id, ASKED, INCLUDE, (await apps()).map(x => x.id)]);
+        WHERE lu.user_out = a.creator AND lu.type = $4 AND lu.post_in IS NULL AND lu.post_out IS NULL)`, [String(body.post || '').replace(/^#/, '').slice(0, 80), me.id, ASKS, INCLUDE, (await apps()).map(x => x.id)]);
     if (!a) throw new Say(Sx('SayOnlyTheMemberAnAnswerWasWrittenForPicksItAsT8x20', "Only the member an answer was written for picks it as the best"));
     return write(async run => {
       const has = await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND post_out = $3 AND post_in IS NULL AND user_out IS NULL`, [type, me.id, a.id]);
@@ -1649,8 +1780,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   // posts an AI's own users wrote (a version, a picture or video model, an app) that name the member as the one who
   // asked. A post anyone else wrote does not count, whatever it says. Kept twenty seconds; an answer written clears it.
   const paid = new Map(), flying = new Map();                // flying: what the answers being written right now are taken to cost, for each member
-  async function paidBy(me, f) {
-    const had = paid.get(me.id); if (had && Date.now() - had.at < 20000) return had.v;
+  // `kinds`: the lines that count a post to this user: PAYS for a member (they asked with their own key, or their shared key paid), BILLED for a workspace
+  async function paidBy(me, f, kinds = PAYS) {
+    const pk = kinds === PAYS ? me.id : me.id + ':' + kinds.join('|');
+    const had = paid.get(pk); if (had && Date.now() - had.at < 20000) return had.v;
     const usd = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null, all = await apps();
     let v = { day: 0, month: 0 };
     if (usd && all.length) {
@@ -1660,11 +1793,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
         SELECT coalesce(sum(CASE WHEN c.time >= now() - interval '24 hours' THEN n.v ELSE 0 END), 0)::float8 AS day, coalesce(sum(n.v), 0)::float8 AS month
         FROM mench.links k JOIN mench.posts a ON a.id = k.post_in JOIN mench.chains c ON c.id = a.id
           JOIN LATERAL (SELECT sum(CASE WHEN l.value ~ '^[0-9]+([.][0-9]+)?$' THEN l.value::numeric ELSE 0 END) AS v FROM mench.links l WHERE l.post_in = a.id AND l.user_in = $3 AND l.user_out IS NULL AND l.post_out IS NULL) n ON true
-        WHERE k.user_in = $1 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = $2 AND c.time >= now() - interval '30 days' AND a.creator IN (SELECT id FROM makers)`, [me.id, ASKED, usd.id, INCLUDE, all.map(a => a.id)]);
+        WHERE k.user_in = $1 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = ANY($2) AND c.time >= now() - interval '30 days' AND a.creator IN (SELECT id FROM makers)`, [me.id, kinds, usd.id, INCLUDE, all.map(a => a.id)]);
       v = { day: N(r.day), month: N(r.month) };
     }
     if (paid.size > 5000) paid.clear();
-    paid.set(me.id, { at: Date.now(), v });
+    paid.set(pk, { at: Date.now(), v });
     return v;
   }
   // What the ledger calls users of the harness at this moment, by the handles they were born with: every name the harness
@@ -1678,10 +1811,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   const spentSays = async b => harness.spentSays(b, (await titles([HARNESS]))[HARNESS]);
   // Where a member's budgets stand: { caps, spent, which, share, state }. state: none (no budget set), ok, near (four
   // fifths of one spent) or spent; `which` is the budget nearest its end, day or month.
-  async function budgetOf(me, f, set, always = false) {
+  async function budgetOf(me, f, set, always = false, kinds = PAYS) {
     const caps = { day: set.day, month: set.month };
     if (!caps.day && !caps.month && !always) return { caps, spent: { day: 0, month: 0 }, which: '', share: 0, state: 'none' };      // with no budget set, an answer does not wait for the sum
-    const had = await paidBy(me, f), air = flying.get(me.id) || 0, spent = { day: had.day + air, month: had.month + air };
+    const had = await paidBy(me, f, kinds), air = flying.get(me.id) || 0, spent = { day: had.day + air, month: had.month + air };
     if (!caps.day && !caps.month) return { caps, spent, which: '', share: 0, state: 'none' };
     const [which, share] = ['day', 'month'].filter(k => caps[k]).map(k => [k, spent[k] / caps[k]]).sort((a, b) => b[1] - a[1])[0];
     return { caps, spent, which, share, state: share >= 1 ? 'spent' : share >= 0.8 ? 'near' : 'ok' };
@@ -1750,9 +1883,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   // Every model a member's keys can answer with: for each AI app they connected, the versions the ledger lists that the
   // key can use, each with its price and score. An app that refused a moment ago (its credit, its key) is left out
   // until that clears; `skip`: apps left out besides.
-  async function candidates(me, f, skip = new Set()) {
+  // `shared`: the connections shared with a workspace the post names (sharedFor): each stands in place of the member's own for its app
+  async function candidates(me, f, skip = new Set(), shared = null) {
     const all = await apps(), by = await ratings(), out = [];
-    for (const c of await connections(q, me)) {
+    const conns = shared && shared.size ? [...shared.values(), ...(await connections(q, me)).filter(c => !shared.has(c.app))] : await connections(q, me);
+    for (const c of conns) {
       const app = all.find(a => a.id === c.app);
       if (!app || !app.service || skip.has(app.id)) continue;
       const l = last.get(me.id + ':' + app.id);
@@ -1761,7 +1896,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       // a key whose models the ledger does not list answers with the one its member chose; a service the ledger does not mirror offers that one beside the versions that have answered
       if (c.model && !vs.some(v => v.model === c.model) && (!vs.length || app.service.open)) vs.push({ id: 0, handle: '', name: c.model, model: c.model });
       for (const v of vs)
-        out.push({ id: app.id + ':' + v.model, app: app.id, the: app, h: { key: c.key, model: v.model, conn: c.id }, name: v.name || v.model, price: v.id ? await listPrice(f, v.id) : null,
+        out.push({ id: app.id + ':' + v.model, app: app.id, the: app, h: { key: c.key, model: v.model, conn: c.id, ...(c.shared ? { shared: c.shared } : {}) }, name: v.name || v.model, price: v.id ? await listPrice(f, v.id) : null,
           score: v.handle && by.has(v.handle.toLowerCase()) ? by.get(v.handle.toLowerCase()) : app.service.open ? await sameModel(all, by, v.model) : null, video: !!app.service.video, draws: !!app.service.draws, films: !!app.service.films, web: !!app.service.web });
     }
     return out;
@@ -1875,9 +2010,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   // answer (@Auto's reason, a budget that is spent) and may still decide (whether another app answers when this one cannot).
   // What an answer is taken to cost counts against its member's budgets while it is being written.
   async function answer(site, me, p, app, h, opts) {
-    const air = { cost: 0 };
+    const air = { cost: 0, ids: [me.id] };
     try { return await answerNow(site, me, p, app, h, opts, air); }
-    finally { if (air.cost) { const left = (flying.get(me.id) || 0) - air.cost; if (left > 1e-9) flying.set(me.id, left); else flying.delete(me.id); } paid.delete(me.id); }
+    finally { for (const id of air.ids) { if (air.cost) { const left = (flying.get(id) || 0) - air.cost; if (left > 1e-9) flying.set(id, left); else flying.delete(id); } for (const k of [...paid.keys()]) if (k === id || String(k).startsWith(id + ':')) paid.delete(k); } }
   }
   async function answerNow(site, me, p, app, h, { m, keep, tree: read = null, via = {} }, air) {
     const limited = keep.length > 0;
@@ -1898,7 +2033,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     for (const id of tree.ids) threadIds.add(id);
     // Guardrails (guard.js): a post that holds a word its member never sends, or answers or leads to a post that does, is
     // sent to no AI. A batch that is coming back was sent before: its answer is written.
-    const g = await guardOf(me), never = t => (g.set.never.length ? guardRules.holds(t, g.set.never) : '');
+    const spaces = await spacesFor(me, p.id), g = await guardOf(me, spaces), never = t => (g.set.never.length ? guardRules.holds(t, g.set.never) : '');
+    // who an answer is for (a workspace, a listing, an owner the post names), and whose key pays: the member's own, or one shared with a workspace
+    const billed = await billedOf(p.id).catch(() => []), payer = payerOf(me, h);
+    air.ids = [...new Set([payer, ...(h.shared ? [h.shared.workspace.id] : [])])];
     { const word = via.got ? '' : never(say(p.body) + '\n' + thread.join('\n') + '\n' + (tree.text || ''));
       if (word) {
         last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.neverSays(app.service.who, word, g.field('never')), guard: true });
@@ -1933,7 +2071,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     if (acts && !me.viaKey && !me.viaLoop && !via.batch) { try { through = await acts.acting(me, p, { model: by.handle, signs: 'Proposed by @' + by.handle + ' on Mench, asked by @' + me.handle + '.' }); } catch (e) { through = null; log('[ai] the connections #' + p.hashtag + ' names could not be read: ' + String(e && e.message).slice(0, 160)); } }
     // what this answer is taken to cost, at this version's price, counts against the member's budgets until it is written
     const f = await fields(), shape = shapeOf(me, say(p.body), { tree, files, thread: thread.length, through: !!through, extra: Math.min(told.chars, 60000) });
-    { const at = await listPrice(f, by.id), cost = route.costOf(at, shape.est), cap = via.got ? null : (await harnessOf(me)).answer;
+    { const at = await listPrice(f, by.id), cost = route.costOf(at, shape.est), cap = via.got ? null : (await harnessOf(h.shared ? h.shared.workspace : me)).answer;      // a shared key answers under its workspace's budget for one answer
       // the member's budget for one answer (@AIBudgetAnswer): a model that would cost more is not asked
       if (cap && cost && cost > cap) {
         last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.capSays(((await versions(app)).find(v => v.model === h.model) || {}).name || h.model, cost, cap, (await titles([harness.BORN.answerCap]))[harness.BORN.answerCap] || ''), guard: true });
@@ -1941,7 +2079,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
         log('[ai] #' + p.hashtag + ' was not asked of @' + app.handle + ' for member ' + me.id + ': over their budget for one answer');
         return;
       }
-      if (cost) { air.cost = cost; flying.set(me.id, (flying.get(me.id) || 0) + cost); } }
+      if (cost) { air.cost = cost; for (const id of air.ids) flying.set(id, (flying.get(id) || 0) + cost); } }
     // the masks (guard.js): what is sent holds a stand-in for what the member masks; what comes back has each put back
     const sending = g.mask.out(question);
     // @Batch: the question goes to the maker's batch service, and a hidden link at the post (@BatchRun: the member at the
@@ -1987,8 +2125,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       // @AIFallback: another app the member connected answers in its place, the one the rules choose among the rest. Not
       // once something was read through a connection, and not in place of an app the same post asks anyway.
       if (via.fallback && !spent) {
-        const tried = new Set([...(via.tried || []), app.id]), r = route.choose(await candidates(me, f, new Set([...tried, ...(via.together || [])])), { policy: via.policy || 'balanced', weight: shape.w.weight, need: shape.need, est: shape.est, cap: (await harnessOf(me)).answer });
-        if (r && r.pick) {
+        const tried = new Set([...(via.tried || []), app.id]), r = route.choose(await candidates(me, f, new Set([...tried, ...(via.together || [])]), me.viaKey || me.viaLoop ? null : await sharedFor(me, spaces)), { policy: via.policy || 'balanced', weight: shape.w.weight, need: shape.need, est: shape.est, cap: (await harnessOf(me)).answer });
+        if (r && r.pick && !(await sharedStop(r.pick.h, f))) {
           log('[ai] @' + r.pick.the.handle + ' (' + r.pick.name + ') answers #' + p.hashtag + ' in place of @' + app.handle + ', for member ' + me.id);
           return answer(site, me, p, r.pick.the, r.pick.h, { m, keep, tree, via: { ...via, tried, fell: via.fell || { from: await called(), trouble: got.trouble || '' } } });
         }
@@ -2014,13 +2152,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     const mine = [f.input, f.output, f.cached, f.wrote, f.inPrice, f.outPrice, f.cachedPrice, f.writePrice, f.image, f.video, f.imgPrice, f.vidPrice, f.auto, f.batch, f.team, f.fell, f.dayCap, f.monthCap, f.overCap, f.time, f.rounds, ...f.costs].filter(Boolean).map(x => N(x.id));
     for (const k of Object.values(told.kinds || {})) mine.push(k.id);
     for (const u of Object.values(g.set.users)) mine.push(u.id);
+    for (const u of billed) mine.push(u.id);
     const ok = { marks: new Set(AI_LINKS.map(id => m.mark(id)).filter(Boolean)), settings: new Set([...await settings(), ...mine]), posts: threadIds, answered: N(p.id), reply: m.mark(REPLY) };
     // a line of the model's that only says it replies to the post it answers says nothing a reader needs: the lead replies to it
     const wiring = new RegExp('^[ \\t]*[-+!?:;.,|=_~^*]?#' + p.hashtag + '[ \\t]*$', 'gim'), unwired = t => String(t || '').replace(wiring, '').replace(/^\n+/, '');
     // Every post of the answer names the member who asked, so each can be traced on its own wherever it is met. On a
     // limited answer that line is an Admin User link, which is also what lets the member read it; and every post keeps
     // the limits of the post that asked.
-    const ask = (limited ? m.mark(GRANT) : m.mark(AI_LINKS[0])) + me.handle + ' ' + ASKED, rest = keep.join('\n');
+    const ask = peopleLines(me, h, limited, m), rest = keep.join('\n');
     const writeOne = async (title, text, tail, more) => {
       const budget = { left: MOST_REFS };
       const head = (await protocol(unwired(title), ok, { left: 0 })).replace(/\n/g, ' '), body = await protocol(unwired(text), ok, budget);
@@ -2096,12 +2235,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       if (seconds > 0 && f.time) said.push('@' + f.time.handle + ' ' + seconds);
       if (rounds > 0 && f.rounds) said.push('@' + f.rounds.handle + ' ' + rounds);
       said.push(...brief.lines(told));
+      for (const u of billed) said.push('@' + u.handle + ' ' + BILLED);      // who this answer is for: what AI Usage splits costs by
       { const what = guard.masked(g.set, g.mask.counts()); if (what && g.set.users.mask) said.push('@' + g.set.users.mask.handle + ' ' + harness.maskSays(app.service.who, what)); }
       if (held && g.set.users.neverAnswer) said.push('@' + g.set.users.neverAnswer.handle + ' ' + harness.heldLine(held));
       if (via.batch && via.got && f.batch) said.push('@' + f.batch.handle + ' ' + harness.batchSays(app.service.who, via.batch, Date.now() - (via.since || Date.now())));
       if (via.over && f.overCap) said.push('@' + f.overCap.handle + ' ' + harness.overSays(via.over.b, await called()));
       const set = await harnessOf(me);
-      if (!via.over && (set.day || set.month)) {
+      if (!via.over && payer === me.id && (set.day || set.month)) {
         const usd = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null, line = usd ? took.find(t => t.startsWith('@' + usd.handle + ' ')) : null, cost = line ? N(line.slice(usd.handle.length + 2)) || 0 : 0;
         paid.delete(me.id); const before = await paidBy(me, f);
         for (const [k, cap, to] of [['day', set.day, f.dayCap], ['month', set.month, f.monthCap]]) if (cap && to && cost > 0 && before[k] < cap * 0.8 && before[k] + cost >= cap * 0.8) said.push('@' + to.handle + ' ' + harness.nearSays(k, before[k] + cost, cap));
@@ -2129,7 +2269,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     if (!words) return fail(kind === 'video' ? Sx('SaySayInThePostWhatTheVideoShouldShow', "Say in the post what the video should show") : Sx('SaySayInThePostWhatThePictureShouldShow', "Say in the post what the picture should show"));
     const tree = await treeOf(me, p, limited), words0 = (tree.text ? words.slice(0, 1500) + '\n\nFor context, ' + tree.text.replace(/^The whole tree this post starts/, 'the whole tree this post starts') : words).slice(0, 3000);      // the tree it starts goes with it, as far as a model that makes pictures takes words
     // Guardrails (guard.js): the words a picture is made from are sent to a model too
-    const g = await guardOf(me), barred = g.set.never.length ? guardRules.holds(words0, g.set.never) : '';
+    const g = await guardOf(me, await spacesFor(me, p.id)), barred = g.set.never.length ? guardRules.holds(words0, g.set.never) : '';
     if (barred) { await failedAt(site, me, p.id, app.id, '', g.born('never')); last.set(k, { ok: false, at: Date.now(), error: harness.neverSays(app.service.who, barred, g.field('never')), guard: true }); return; }
     const prompt = g.mask.out(words0);
     if (!keepFile) return fail(kind === 'video' ? Sx('SayDoesNotMakeVideoHere8tgv', "{} does not make video here", app.service.who) : Sx('SayDoesNotMakePicturesHere033w', "{} does not make pictures here", app.service.who));
@@ -2148,8 +2288,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     // the title is the member's own words, written by the model's user: a reference in them stays words
     const ok = { marks: new Set(), settings: new Set(), posts: new Set() };
     const head = (await protocol(words.split('\n')[0].slice(0, 140), ok, { left: 0 })).replace(/\n/g, ' ').trim() || (kind === 'video' ? 'A video' : 'A picture');
-    const ask = (limited ? m.mark(GRANT) : m.mark(AI_LINKS[0])) + me.handle + ' ' + ASKED;
-    const full = [head, '@' + file.handle, m.mark(REPLY) + p.hashtag, ask, keep.join('\n'), ...took].filter(x => x && x.trim()).join('\n');
+    const ask = peopleLines(me, h, limited, m), billed = await billedOf(p.id).catch(() => []);
+    const full = [head, '@' + file.handle, m.mark(REPLY) + p.hashtag, ask, keep.join('\n'), ...took, ...billed.map(u => '@' + u.handle + ' ' + BILLED)].filter(x => x && x.trim()).join('\n');
     const base = pub.intentTag(head, head).base;
     let done = null;
     for (let turn = 0; !done; turn++) {
@@ -2309,7 +2449,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     return 'answered';
   }
   const reread = () => { ends.at = 0; batches.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, batchRuns, batchLook, brief, traces, standing, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, batchRuns, batchLook, brief, traces, standing, split, share, shares, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.drawModel = drawModel;

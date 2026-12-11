@@ -11,6 +11,8 @@
 //   @AIMaskWords       words or phrases of the member's own, masked the same way
 //   @AINeverSend       words or phrases: a post that holds one, or answers or leads to a post that does, is sent to no AI
 //   @AINeverAnswer     words or phrases: an answer that holds one is held back, and says so in its place
+// A workspace takes the same profile: its maker fills it, and its rules hold, beside each member's own, for every post
+// that names the workspace and is written by one of its people.
 //
 // A mask goes both ways. What is sent holds "[email 1]" where the address stood, the same stand-in for the same
 // address throughout one answer. What comes back (the answer, and what a model asks a connection for) has each
@@ -127,11 +129,13 @@ module.exports = ({ q, idsOf, PLACED = [4230, 41011], log = () => {} }) => {
   }
   const reread = () => { memo.at = 0; };
   // What a member set: { kinds: Set of keys|cards|emails|phones, words, never, neverAnswer, users, any }. One read of their links.
-  async function of(me) {
+  // `also`: the ids of the workspaces a post names. A workspace takes the same profile, filled by its maker, and its rules
+  // hold beside the member's own for a post that names it: what either masks is masked, what either never sends is not sent.
+  async function of(me, also = []) {
     const U = await users(), none = { kinds: new Set(), words: [], never: [], neverAnswer: [], users: U, any: false };
     const ids = Object.values(U).map(u => u.id);
     if (!me || !ids.length) return none;
-    const rows = await q(`SELECT l.user_in, l.value FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = ANY($3) AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id`, [me.id, ids, PLACED]);
+    const rows = await q(`SELECT l.user_in, l.value FROM mench.links l WHERE l.user_out = ANY($1::bigint[]) AND l.user_in = ANY($2::bigint[]) AND l.type = ANY($3) AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id`, [[me.id, ...also.map(N).filter(Boolean)], ids, PLACED]);
     const on = k => !!U[k] && rows.some(r => N(r.user_in) === U[k].id), list = k => U[k] ? listOf(rows.filter(r => N(r.user_in) === U[k].id).map(r => r.value || '').join('\n')) : [];
     const out = { kinds: new Set(KINDS.filter(on)), words: list('words'), never: list('never'), neverAnswer: list('neverAnswer'), users: U };
     out.any = out.kinds.size > 0 || out.words.length > 0 || out.never.length > 0 || out.neverAnswer.length > 0;
