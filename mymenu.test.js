@@ -1,0 +1,85 @@
+// Tests for mymenu.js: a member's own left menu on a site. Run: node mymenu.test.js
+// A stand-in for the ledger answers the questions the module asks, and keeps what it is told to append.
+'use strict';
+const assert = require('assert');
+const mymenu = require('./mymenu');
+
+let passed = 0;
+const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
+class Say extends Error {}
+const KIND = 900, SITE = { id: 50, host: 'talktogenie.ai', name: 'Talk To Genie' }, ME = { id: 7, handle: 'Shervin', name: 'Shervin Enayati' };
+const APPS = [{ id: 1, born: 'search', handle: 'Search', name: 'Search', cover: 'far fa-search', href: '/search' }, { id: 2, born: 'tasks', handle: 'tasks', name: 'Tasks', cover: '', href: '/tasks' },
+  { id: 3, born: 'listings', handle: 'Listings', name: 'Listings', cover: '🏠', href: '/listings' }];
+
+// the stand-in: users and links as the module reads them, and every chain it appends
+function ledger() {
+  const state = { users: [], links: [], chains: [], next: 1000 };
+  const run = async (sql, args) => {
+    if (/born|lower\(handle\) = ANY|handle = ANY/i.test(sql) && !/mench\.append/.test(sql) && !/JOIN mench\.links k/.test(sql) && !/FROM mench\.links l/.test(sql)) return [{ id: KIND, handle: mymenu.KIND, born: mymenu.KIND.toLowerCase(), h: mymenu.KIND.toLowerCase() }];
+    if (/JOIN mench\.links k/.test(sql)) { const [kind, site, me] = args; return state.users.filter(u => u.creator === me && state.links.some(l => l.user_in === kind && l.user_out === u.id) && state.links.some(l => l.user_in === site && l.user_out === u.id)); }
+    if (/FROM mench\.links l/.test(sql)) return state.links.filter(l => l.user_in === args[0]).sort((a, b) => (a.num ?? 1e9) - (b.num ?? 1e9) || a.id - b.id);
+    if (/mench\.append/.test(sql)) { const [domain, creator, type, user_in, user_out, num, value, voids] = args, id = state.next++;
+      state.chains.push({ id, domain, creator, type, user_in, user_out, num, value, voids });
+      if (voids) state.links = state.links.filter(l => l.id !== voids);
+      if (type === 12274) state.users.push({ id, creator, handle: /^@(\S+)/.exec(value)[1], name: value.split('\n')[2] });
+      else if (type === 4230) state.links.push({ id, user_in, user_out, num });
+      return [{ id }]; }
+    return [];
+  };
+  const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: /^(BEGIN|COMMIT|ROLLBACK|SELECT pg_advisory)/.test(sql) ? [] : await run(sql, args) }), release() {} }) };
+  return { state, run, pool };
+}
+const make = L => mymenu({ pool: L.pool, q: L.run, pub: { Say }, freeHandle: async (run, name) => name.replace(/[^A-Za-z0-9]/g, ''), offer: async () => APPS, pulse: async () => String(L.state.chains.length) });
+
+(async () => {
+  await test('a menu is named after its member and its site', () => {
+    assert.strictEqual(mymenu.titleOf(SITE, ME), 'Shervin Enayati talktogenie.ai Left Menu');
+    assert.strictEqual(mymenu.titleOf({ name: 'Mench' }, { handle: 'ada' }), 'ada Mench Left Menu');
+  });
+  await test('the kind every such menu is placed under is written as @Shervin, under @Interface', () => {
+    assert.deepStrictEqual(mymenu.SEED.map(w => [w.handle, w.by, w.under]), [['PersonalLeftMenus', 'Shervin', ['Interface']]]);
+  });
+  await test('until one is saved a member has the site\'s menu, and the window says what theirs would be named', async () => {
+    const L = ledger(), m = make(L);
+    assert.strictEqual(await m.own(SITE, ME), null);
+    const r = await m.read(SITE, ME);
+    assert.strictEqual(r.own, null); assert.strictEqual(r.user, null); assert.strictEqual(r.title, 'Shervin Enayati talktogenie.ai Left Menu'); assert.strictEqual(r.apps.length, 3);
+  });
+  await test('the first save writes the menu\'s user as the member, under the kind and the site, and its apps in order', async () => {
+    const L = ledger(), m = make(L), r = await m.save(SITE, ME, { apps: ['Listings', '@search'] });
+    assert.strictEqual(r.made, true); assert.strictEqual(r.chains, 5);
+    const [u, k, s, a, b] = L.state.chains;
+    assert.deepStrictEqual([u.type, u.creator, u.domain], [12274, 7, 50]); assert(u.value.startsWith('@ShervinEnayatitalktogenieaiLeftMenu\nfar fa-bars\nShervin Enayati talktogenie.ai Left Menu\n'));
+    assert.deepStrictEqual([k.user_in, k.user_out, s.user_in, s.user_out], [KIND, u.id, 50, u.id]);
+    assert.deepStrictEqual([[a.user_in, a.user_out, a.num], [b.user_in, b.user_out, b.num]], [[u.id, 3, 1], [u.id, 1, 2]]);
+    assert.deepStrictEqual((await m.own(SITE, ME)).map(x => x.handle), ['Listings', 'Search']);
+  });
+  await test('saving the same menu writes nothing; a move is written over the old link, and what is gone is voided', async () => {
+    const L = ledger(), m = make(L); await m.save(SITE, ME, { apps: ['Listings', 'Search', 'tasks'] });
+    assert.strictEqual((await m.save(SITE, ME, { apps: ['Listings', 'Search', 'tasks'] })).chains, 0);
+    const before = L.state.chains.length, r = await m.save(SITE, ME, { apps: ['Search', 'Listings'] }), wrote = L.state.chains.slice(before);
+    assert.strictEqual(r.chains, 3); assert.strictEqual(r.made, undefined);
+    assert.deepStrictEqual(wrote.map(c => [c.type, c.user_out, c.num, !!c.voids]), [[4230, 1, 1, true], [4230, 3, 2, true], [44395, null, null, true]]);
+    assert.deepStrictEqual((await m.own(SITE, ME)).map(x => x.handle), ['Search', 'Listings']);
+    assert.strictEqual(L.state.users.length, 1, 'the same user holds the menu');
+  });
+  await test('using the site\'s menu again empties it and keeps its user for the next one', async () => {
+    const L = ledger(), m = make(L); await m.save(SITE, ME, { apps: ['Search', 'tasks'] });
+    const r = await m.save(SITE, ME, { reset: true });
+    assert.strictEqual(r.chains, 2); assert.strictEqual(r.own, null); assert.strictEqual(await m.own(SITE, ME), null);
+    const again = await m.save(SITE, ME, { apps: ['tasks'] });
+    assert.strictEqual(again.made, undefined); assert.strictEqual(L.state.users.length, 1);
+  });
+  await test('each site and each member has their own', async () => {
+    const L = ledger(), m = make(L); await m.save(SITE, ME, { apps: ['Search'] });
+    assert.strictEqual(await m.own({ id: 51, host: 'mench.com' }, ME), null);
+    assert.strictEqual(await m.own(SITE, { id: 8, handle: 'ada' }), null);
+    assert.strictEqual(await m.own(SITE, { ...ME, viaKey: true }), null, 'a key is not shown a menu');
+  });
+  await test('what is refused: nothing, an app twice, an app that cannot be opened, too many', async () => {
+    const L = ledger(), m = make(L);
+    for (const apps of [[], ['Search', 'search'], ['Nope'], Array.from({ length: mymenu.MOST + 1 }, (_, i) => 'a' + i)]) await assert.rejects(() => m.save(SITE, ME, { apps }), Say);
+    assert.strictEqual(L.state.chains.length, 0);
+  });
+  console.log('mymenu: ' + passed + ' tests passed');
+})();

@@ -3644,6 +3644,21 @@ const notify = require('./notify')({ q, pool, LIMITS, OPEN, GRANTED, CARD, prese
 const tasks = require('./tasks')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), freeHandle,
   idsOf: born.idsOf, social, wake: (...a) => ai.wake(...a), ACTIVE, NOTIFY, members, ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // (ruleFrom: a local check alone; on Render it is never set)
 // Listings, People, Reservations and Channels (Shervin, 9 December, 9:35 and 10:28 pm): what a member's PMS connections brought in, opened for them
+// A member's own left menu on a site (mymenu.js). What can be put in one: the entries the ledger lists under @LeftMenu
+// that are pages of their own, then every app of @apps the member can open at an address of its own. An entry had by
+// following that sits under a superpower is an administrator's alone, as in the menu itself.
+async function menuOffer(site, me) {
+  const out = new Map(), page = b => { const st = APP_STATE[b]; return !!st && st[0] === 'live' && st[1] === 'self'; };
+  for (const e of await leftmenu.list(q).catch(() => [])) {
+    if (e.says.profile || e.says.button || e.says.fold || e.says.foot || !page(e.born) || (e.says.follow && e.gated && !me.admin)) continue;
+    out.set(e.id, { id: e.id, born: e.born, handle: e.handle, name: e.name, cover: e.cover, href: '/' + String(e.handle).toLowerCase() });
+  }
+  const apps = (await api.apps(site, me)).apps.filter(a => a.status === 'live' && a.href && !a.hidden && (!a.power || me.admin) && !out.has(a.id));
+  const borns = new Map((apps.length ? await q(`SELECT u.id, ${born.BORN('u')} AS born FROM mench.users u WHERE u.id = ANY($1::bigint[])`, [apps.map(a => a.id)]) : []).map(r => [Number(r.id), r.born]));
+  for (const a of apps) out.set(a.id, { id: a.id, born: borns.get(a.id) || String(a.handle).toLowerCase(), handle: a.handle, name: a.name, cover: a.cover, href: a.href });
+  return [...out.values()];
+}
+const mymenu = require('./mymenu')({ pool, q, pub, freeHandle, offer: menuOffer, pulse, moved: () => { beat.at = 0; }, log: m => console.log(m) });
 const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, admins: ADMINS, Say: pub.Say, Refuse: pms.Refuse, tasks, log: m => console.log(m) });
 // All Models, the index of every model (Shervin, 9 December, 11:09 pm): what is known of each version, read daily from Artificial Analysis and Arena
 const models = require('./models')({ q, pool, ai, Say: pub.Say, Refuse: pms.Refuse, log: m => console.log(m) });
@@ -4880,6 +4895,10 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
+        if (url === '/api/mymenu') {                                                 // the member's own left menu on this site: saved, or given up for the site's
+          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
+          try { return json(res, 200, await mymenu.save(site, me, body)); } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
+        }
         if (url === '/api/order') {                                                  // put who follows a user in order, or reset it
           try { return json(res, 200, await orderSave(site, me, body)); } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
         }
@@ -4972,7 +4991,7 @@ http.createServer(async (req, res) => {
         if (!me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
         return exportData(res, site, me, url.endsWith('.md') ? 'md' : 'json');
       }
-      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, menu: await menuOf(me.id).catch(() => ({ hide: [], add: [] })), appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), widths: await widthsOf(me.id).catch(() => ({})) } : me });
+      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), own: await mymenu.own(site, me).catch(e => { console.error('[menu] ' + e.message); return null; }) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), widths: await widthsOf(me.id).catch(() => ({})) } : me });
       if (url === '/api/legend') return json(res, 200, await legend());
       if ((url === '/api/search' || url === '/api/suggest') && !mayLook(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim())) return json(res, 429, { error: Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute") });
       const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);
@@ -5003,6 +5022,10 @@ http.createServer(async (req, res) => {
           if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
           throw e;
         }
+      }
+      if (name === 'mymenu') {                                                        // what the window of the member's own menu opens with
+        if (!me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
+        try { return json(res, 200, await mymenu.read(site, me)); } catch (e) { if (e instanceof pub.Say) return json(res, 200, { error: e.message }); throw e; }
       }
       if (name === 'menucounts') return json(res, 200, me && !me.viaKey ? await menuCount.read(site, me, arg('for'), arg('day')) : { counts: {} });      // the left menu's numbers, for the entries the page drew
       if (name === 'relaunch') {                                                      // the briefing, open to everyone, as its page is

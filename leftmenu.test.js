@@ -67,7 +67,7 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
 
   await test('the page holds no list of the menu but the one it falls back on, and reads the ledger\'s', async () => {
     const app = fs.readFileSync(path.join(__dirname, 'web', 'app.js'), 'utf8');
-    assert.ok(/const listed = LEDGER\.leftMenu \|\| \[\]/.test(app) && /chromeMenu = \{ ledgers, fold: role\('fold'\)\[0\] \|\| null, foot: footOf && \(!footOf\.says\.site \|\| adopted\.has\(footOf\.born\)\) \? footOf : null \}/.test(app));
+    assert.ok(/const listed = LEDGER\.leftMenu \|\| \[\]/.test(app) && /chromeMenu = \{ ledgers, fold: role\('fold'\)\[0\] \|\| null, foot: footOf && \(!footOf\.says\.site \|\| adopted\.has\(footOf\.born\)\) \? footOf : null, now: /.test(app));
     assert.strictEqual((app.match(/const NAV = \[/g) || []).length, 1);
     const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
     assert.ok(/leftMenu: \(await leftmenu\.list\(q\)/.test(server), 'the server sends the list with the ledger\'s words');

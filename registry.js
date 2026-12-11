@@ -625,6 +625,7 @@ WANT.push(
   ...PMS_KINDS.map(([handle, name, cover, bio], i) => ({ handle, name, cover, bio, by: 'Shervin', under: [['PMSObjects', i + 1]] })));
 // All AI Agents (Shervin, 8 December): the two ways an agent is connected, and where agents send a member back to (agents.js)
 WANT.push(...require('./agents').SEED);
+WANT.push(...require('./mymenu').SEED);      // a member's own left menu on a site (Shervin, 11 December, 12:32 pm)
 // A user the ledger held already with nothing said about it, given its description once: only while it still has none, so
 // what anyone writes there afterwards stands. [handle, the description, who asked]
 const DESCRIBE = [['Guesty', 'Property management software and channel manager for short-term rentals. PMS Importer can connect a Guesty account with a client ID and a client secret.', 'Shervin']];

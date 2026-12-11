@@ -3135,3 +3135,29 @@ dialog.dlg.fdlg { width: min(440px, calc(100vw - 24px)); }
 .fbody .err:empty { display: none; }
 @media (max-width: 560px) { .pfrf .pfrow { flex-wrap: wrap; } .pfrhead { flex-wrap: wrap; padding: 0 16px 8px 0; } .pfrhead select.field { margin-left: 16px; } }
 .pfbarq > * { min-width: 0; }      /* a long line of filters is moved along inside the page, and does not widen it */
+
+/* ---------- the cog beside the fold: a member's own menu for the site, in the open menu alone ---------- */
+.railtools { flex-direction: row; align-items: center; justify-content: space-between; }
+.railtools .mcog { padding: 9px; }
+.railtools .mcog .ic { width: 17px; height: 17px; }
+.railtools .mcog i { font-size: 17px; }
+body.folded .railtools .mcog { display: none; }
+@media (max-width: 960px) { .railtools .mcog { display: none; } }
+.mmdlg .mmfind.tfind { margin: 0 16px; }
+.mmfound { list-style: none; margin: 0; padding: 0 12px; display: grid; gap: 1px; }
+.mmfound:empty { display: none; }
+.mmfound button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border-radius: 8px; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.mmfound button:hover, .mmfound button:focus-visible { background: var(--hover); }
+.mmfound button > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mmfound button > .ic:last-child, .mmfound button > i:last-child { width: 12px; height: 12px; font-size: 12px; color: var(--muted); fill: currentColor; }
+.mmic { display: inline-flex; width: 20px; justify-content: center; flex: none; }
+.mmic .ic { width: 15px; height: 15px; }
+.mmic .cvi { width: 18px; height: 18px; border-radius: 4px; object-fit: cover; }
+.mmnone { padding: 8px; color: var(--muted); font-size: 13.5px; cursor: default !important; display: block !important; height: auto !important; }
+.slist.mmlist { border-top: 1px solid var(--line); padding-top: 6px; min-height: 120px; }
+.slist.mmlist li { grid-template-columns: 22px minmax(0, 1fr) 22px 22px 22px; height: 32px; font-size: 14.5px; line-height: 32px; }
+.slist.mmlist .sname b { font-weight: 500; }
+.slist.mmlist .tdots { width: 22px; height: 22px; }
+.slist.mmlist .mmx { opacity: .55; }
+.mmsay { font-size: 12.5px; }
+dialog.sortdlg.mmdlg { height: min(700px, calc(100dvh - 24px)); }

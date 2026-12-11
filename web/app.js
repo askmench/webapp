@@ -3869,6 +3869,63 @@
     d.addEventListener('drop', e => e.preventDefault());
     d.addEventListener('close', () => d.remove());
   }
+  /* Your own menu on this site (Shervin, 11 December, 12:32 pm), from the cog at the foot of the open menu. It opens on the
+     menu you have: your own, or the site's until you make one. Search the apps to add one, take one out with its ×, and
+     put them in order by dragging a row or with its arrows. Save writes it on the ledger as a user of its own, named
+     after you and the site, with the apps under it in your order. Using the site's menu again is asked once more first. */
+  async function menuEdit() {
+    if (!ME) return go(loginFor());
+    const r = await ask('/api/mymenu').catch(() => null);
+    if (!r || r.error) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    const can = new Map(r.apps.map(a => [a.handle.toLowerCase(), a]));
+    let list = (r.own || chromeMenu.now || []).map(x => can.get(String(x.handle).toLowerCase())).filter(Boolean), find = '';
+    const d = document.createElement('dialog'); d.className = 'dlg wr sortdlg mmdlg'; d.setAttribute('aria-label', Tx('SayYourMenuOn6rq2', "Your menu on {}", r.site));
+    const draw = () => {
+      d.querySelector('ol').innerHTML = list.map((x, i) => '<li draggable="true" data-h="' + esc(x.handle) + '" title="' + esc((i + 1) + '. ' + x.name) + '"><span class="mmic">' + coverIcon(x.cover, 'grid') + '</span>'
+        + '<span class="sname"><b>' + esc(x.name) + '</b></span>'
+        + '<button type="button" class="tdots" data-smove="-1" aria-label="' + Hx('SayMoveUp9hqu', "Move {} up", esc(x.name)) + '"' + (i ? '' : ' disabled') + '>' + icon('chevron-up') + '</button><button type="button" class="tdots" data-smove="1" aria-label="' + Hx('SayMoveDown4jvk', "Move {} down", esc(x.name)) + '"' + (i < list.length - 1 ? '' : ' disabled') + '>' + icon('chevron-down') + '</button>'
+        + '<button type="button" class="tdots mmx" data-mmdrop aria-label="' + Hx('SayTakeOutOfTheMenu780e', "Take {} out of the menu", esc(x.name)) + '" title="' + Hx('SayTakeOutOfTheMenu780e', "Take {} out of the menu", esc(x.name)) + '">' + icon('times') + '</button></li>').join('')
+        || '<li class="mmnone">' + Hx('SayNoAppInYourMenuYetSearchAboveToAddOne53t3', "No app in your menu yet. Search above to add one.") + '</li>';
+      const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean), have = new Set(list.map(x => x.handle));
+      const hits = words.length ? r.apps.filter(a => !have.has(a.handle) && words.every(w => (a.name + ' ' + a.handle).toLowerCase().includes(w))).slice(0, 8) : [];
+      d.querySelector('.mmfound').innerHTML = hits.map(a => '<li><button type="button" data-mmadd="' + esc(a.handle) + '"><span class="mmic">' + coverIcon(a.cover, 'grid') + '</span><span>' + esc(a.name) + '</span>' + icon('plus') + '</button></li>').join('')
+        || (words.length ? '<li class="mmnone">' + Hx('SayNoAppByThatNameIsLeftToAdd', "No app by that name is left to add") + '</li>' : '');
+      d.querySelector('[data-mmcount]').textContent = Tx('SayOfAtTheMost9y1l', "{} of {} at the most", list.length, r.most);
+    };
+    d.innerHTML = '<form method="dialog" class="sortform"><div class="dhead"><b>' + Hx('SayYourMenuOn6rq2', "Your menu on {}", esc(r.site)) + '</b><button type="button" class="tdots" data-sclose aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
+      + '<p class="dim">' + (r.own ? Hx('SayTheMenuYouMadeForThisSite7zxr', "The menu you made for this site.") : Hx('SayThisIsTheSitesMenuToStartFrom90jd', "This is the site's menu, to start from.")) + ' ' + Hx('SayAddAppsTakeThemOutAndDragARowOrUseItsArrowsT2fde', "Add apps, take them out, and drag a row or use its arrows to put them in order.") + '</p>'
+      + '<div class="tfind mmfind">' + icon('search') + '<input type="search" class="field" data-mmfind placeholder="' + Hx('SaySearchTheAppsToAddOne', "Search the apps to add one") + '" aria-label="' + Hx('SaySearchTheAppsToAddOne', "Search the apps to add one") + '" autocomplete="off"></div><ul class="mmfound" aria-live="polite"></ul>'
+      + '<ol class="slist mmlist"></ol><p class="dim mmsay"><span data-mmcount></span>' + (r.user ? ' · <a class="at" href="/@' + esc(r.user.handle) + '">@' + esc(r.user.handle) + '</a>' : ' · ' + Hx('SaySavedAs6a5d', "Saved as {}", '<b>' + esc(r.title) + '</b>')) + '</p><p class="err" data-msg role="status"></p>'
+      + '<div class="dfoot">' + (r.own ? '<button type="button" class="btn line" data-mmreset>' + Hx('SayUseTheSitesMenu9nt7', "Use the site's menu") + '</button>' : '<span></span>') + '<span><button type="button" class="btn line" data-sclose>' + Hx('SayCancel', "Cancel") + '</button> <button type="button" class="btn" data-ssave>' + Hx('SaySaveMenu', "Save menu") + '</button></span></div></form>';
+    document.body.appendChild(d); draw(); d.showModal();
+    let dragged = null;
+    const say = w => { d.querySelector('[data-msg]').textContent = w; };
+    const done = async body => { const b = d.querySelector('[data-ssave]'); b.disabled = true;
+      const res = await post('/api/mymenu', body).catch(() => null);
+      if (!res || !res.ok) { b.disabled = false; return say((res && res.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
+      d.close(); const me = await get('/api/me').catch(() => null); if (me && me.user) ME = me.user;
+      chrome(chromeAt); menuNums(true); toast(body.reset ? Tx('SayYouHaveTheSitesMenuAgain9972', "You have the site's menu again") : Tx('SayYourMenuIsSaved', "Your menu is saved")); };
+    d.addEventListener('input', e => { if (e.target.matches('[data-mmfind]')) { find = e.target.value; draw(); } });
+    d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-mmfind]')) { e.preventDefault(); const first = d.querySelector('[data-mmadd]'); if (first) first.click(); } });
+    d.addEventListener('click', async e => {
+      if (e.target.closest('[data-sclose]')) return d.close();
+      const addIt = e.target.closest('[data-mmadd]'), drop = e.target.closest('[data-mmdrop]'), mv = e.target.closest('[data-smove]');
+      if (addIt) { if (list.length >= r.most) return say(Tx('SayAMenuHoldsAppsAtTheMost4lkq', "A menu holds {} apps at the most", r.most)); const a = can.get(addIt.dataset.mmadd.toLowerCase()); if (a) list.push(a); find = ''; const box = d.querySelector('[data-mmfind]'); box.value = ''; say(''); draw(); box.focus(); return; }
+      if (drop) { const h = drop.closest('li').dataset.h; list = list.filter(x => x.handle !== h); say(''); return draw(); }
+      if (mv) { const li = mv.closest('li'), i = list.findIndex(x => x.handle === li.dataset.h), j = i + Number(mv.dataset.smove); if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; draw();
+        const again = d.querySelector('li[data-h="' + CSS.escape(list[j].handle) + '"] [data-smove="' + mv.dataset.smove + '"]'); if (again && !again.disabled) again.focus(); return; }
+      if (e.target.closest('[data-ssave]')) { if (!list.length) return say(Tx('SayAddAtLeastOneAppOrUseTheSitesMenu2vo8', "Add at least one app, or use the site's menu")); return done({ apps: list.map(x => x.handle) }); }
+      if (e.target.closest('[data-mmreset]')) { if (await sure(Tx('SayUseTheSitesMenuAgain0p8w', "Use the site's menu again?"), Tx('SayUseTheSitesMenu9nt7', "Use the site's menu"), Tx('SayTheMenuYouMadeForThisSiteIsEmptiedYouCanMake3bbb', "The menu you made for this site is emptied. You can make a new one at any time."))) done({ reset: true }); }
+    });
+    d.addEventListener('dragstart', e => { const li = e.target.closest('li[data-h]'); if (!li) return; dragged = li.dataset.h; li.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+    d.addEventListener('dragend', () => { dragged = null; d.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging')); });
+    d.addEventListener('dragover', e => { const li = e.target.closest('li[data-h]'); if (!li || !dragged) return; e.preventDefault();
+      const to = li.dataset.h; if (to === dragged) return; const i = list.findIndex(x => x.handle === dragged), j = list.findIndex(x => x.handle === to); const [m] = list.splice(i, 1); list.splice(j, 0, m); draw();
+      const now = d.querySelector('li[data-h="' + CSS.escape(dragged) + '"]'); if (now) now.classList.add('dragging'); });
+    d.addEventListener('drop', e => e.preventDefault());
+    d.addEventListener('close', () => d.remove());
+  }
+  document.addEventListener('click', e => { if (e.target.closest('[data-mymenu]')) { e.preventDefault(); menuEdit(); } });
   // A new workspace: a user like any other, in the same window as a new user, written by the member who makes it and
   // placed under @workspace with its maker as its first member.
   function newWorkspace() {
@@ -6893,7 +6950,7 @@
   /* The menu folds to its icons, and it stays as the reader left it on every page (Shervin, 11 December, 12:28 pm): open
      stays open and folded stays folded whichever entry is opened, Tasks and Messages among them. Only its own control
      changes it. A small screen shows it folded, or as the bar at the foot, whatever is kept here. Kept in this browser. */
-  let chromeAt = '', chromeMenu = { ledgers: false, fold: null, foot: null };      // what the ledger's list of the menu says of its fold and its foot, as last drawn
+  let chromeAt = '', chromeMenu = { ledgers: false, fold: null, foot: null, now: [] };      // what the ledger's list of the menu says of its fold and its foot, as last drawn
   const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* a browser that keeps nothing: the choice lasts the visit */ } };
   const stored = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const FOLD_KEY = 'mench.fold';
@@ -6955,8 +7012,10 @@
     const fe = chromeMenu.fold, none = chromeMenu.ledgers && !fe;
     if (none) document.body.classList.remove('folded');
     const f = document.body.classList.contains('folded');
-    box.innerHTML = none ? '' : '<button type="button" data-fold aria-expanded="' + !f + '" aria-label="' + (f ? Hx('SayOpenTheMenu', "Open the menu") : Hx('SayMinimizeTheMenuToItsIcons', "Minimize the menu to its icons")) + '" title="' + (f ? Hx('SayOpenTheMenu', "Open the menu") : Hx('SayMinimizeTheMenuToItsIcons', "Minimize the menu to its icons")) + '">'
-      + (fe ? '<b class="foldic">' + coverIcon(fe.cover, 'chevron-left') + '</b><span>' + esc(fe.name) + '</span>' : icon(f ? 'chevron-right' : 'chevron-left') + '<span>' + Hx('SayMinimizeMenu285r', "Minimize Menu") + '</span>') + '</button>';
+    // beside it, in the open menu alone, the cog: a member's own menu for this site (11 December, 12:32 pm)
+    const cog = ME && !ME.viaKey ? '<button type="button" class="mcog" data-mymenu aria-label="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '" title="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '">' + icon('gear') + '</button>' : '';
+    box.innerHTML = (none ? '' : '<button type="button" data-fold aria-expanded="' + !f + '" aria-label="' + (f ? Hx('SayOpenTheMenu', "Open the menu") : Hx('SayMinimizeTheMenuToItsIcons', "Minimize the menu to its icons")) + '" title="' + (f ? Hx('SayOpenTheMenu', "Open the menu") : Hx('SayMinimizeTheMenuToItsIcons', "Minimize the menu to its icons")) + '">'
+      + (fe ? '<b class="foldic">' + coverIcon(fe.cover, 'chevron-left') + '</b><span>' + esc(fe.name) + '</span>' : icon(f ? 'chevron-right' : 'chevron-left') + '<span>' + Hx('SayMinimizeMenu285r', "Minimize Menu") + '</span>') + '</button>') + cog;
     const old = document.querySelector('.mhead .mtheme'); if (old) old.remove();      // Appearance is in the member's profile now
   }
   document.addEventListener('click', e => {
@@ -7035,7 +7094,14 @@
     const entry = e => [e.href, '', 'grid', e.name, coverIcon(e.cover, spare[e.key] || 'grid'), e.key || e.born, e];
     const profile = role('profile')[0], mine = ME ? ['/@' + ME.handle, '', 'user', ME.name || ME.handle, profile ? coverIcon(profile.cover, 'user') : '', '', profile || null] : null;
     let menu, all;
-    if (ledgers) {
+    /* The member's own menu on this site (Shervin, 11 December, 12:32 pm): where they made one, from the cog at the foot of
+       the open menu, it is the menu: the apps they chose, in their order, then their profile. The big button, the fold
+       and the list at the foot stay as the ledger has them. An entry keeps what the ledger's own list calls it here. */
+    const own = ME && ME.menu && Array.isArray(ME.menu.own) && ME.menu.own.length ? ME.menu.own : null;
+    if (own) {
+      menu = own.map(o => { const known = listed.find(x => x.born === o.born); return entry({ ...o, key: known ? known.key : '', says: {} }); });
+      all = [...menu, ...(mine ? [mine] : [])];
+    } else if (ledgers) {
       // an entry of everyone's menu is offered to whoever can open it: a visitor is not offered one the ledger keeps for members. An entry had by
       // following is in the menu of whoever follows it (a site's follows are already held to who may open the app, above)
       const shown = e => opens(e) && !hide.has(e.born) && (e.says.follow ? follows.has(e.born) : (!!ME || !e.members));
@@ -7054,7 +7120,8 @@
     const button = k => role('button').find(e => (k === 'member' ? !e.says.visitor && !e.says.admin : e.says[k])) || null;      // the big button under the menu: a member's, a visitor's, an administrator's second one
     // the list at the foot: an entry that says "site" is offered only on a site that follows it (Who to Follow, on the four sites that adopted it)
     const adopted = new Set(((SITE.menu && SITE.menu.add) || []).map(a => a.born)), footOf = role('foot')[0] || null;
-    chromeMenu = { ledgers, fold: role('fold')[0] || null, foot: footOf && (!footOf.says.site || adopted.has(footOf.born)) ? footOf : null };
+    // `now`: the entries drawn, as what a member's own menu starts from
+    chromeMenu = { ledgers, fold: role('fold')[0] || null, foot: footOf && (!footOf.says.site || adopted.has(footOf.born)) ? footOf : null, now: menu.map(e => e[6]).filter(e => e && e.handle).map(e => ({ handle: e.handle, name: e.name, cover: e.cover })) };
     document.body.classList.toggle('at-home', name === 'home');
     // Every page keeps the site's one width, so nothing moves left or right from page to page (Shervin, 8 December). Only a
     // sheet takes the whole screen, over everything, with its back arrow to return; Focus is a window over the page.
