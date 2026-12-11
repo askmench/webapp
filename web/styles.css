@@ -2980,3 +2980,8 @@ body.lit.folded #nav .mnum, body.lit #tabbar .mnum.new { background: #fff; color
 .uopts .ubo b { color: var(--ink); font-weight: 500; display: inline-flex; align-items: center; gap: 5px; }
 .uhar .hint { padding: 6px 16px 0; margin: 0; }
 @media (max-width: 640px) { .ubud { grid-template-columns: minmax(0, 1fr) auto; } .ubud .ubar, .ubud small { grid-column: 1 / -1; } }
+
+/* the window of an AI connection whose service the ledger does not mirror (10 December): the model that answers, and the button beside it */
+.aipick { display: flex; gap: 8px; align-items: center; margin: 6px 0 4px; }
+.aipick .field { flex: 1 1 auto; min-width: 0; }
+.aipick .btn { flex: 0 0 auto; }

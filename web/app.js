@@ -4399,19 +4399,23 @@
     const nameField = () => fl('ainame', Tx('SayNameTheConnection', "Name the connection"), '<input class="field" id="ainame" name="label" maxlength="60" autocomplete="off" required value="' + esc(u.name) + '" placeholder="' + esc(u.name) + ' ' + Hx('SayWork', "Work") + '">',
       Tx('SayItIsAUserOfItsOwnYoursToManageInConnectorsUn6piz', "It is a user of its own, yours to manage in Connectors. Unfollowing @{} leaves it as it is.", u.handle));
     const keyField = label => fl('aikey', label, '<input class="field" id="aikey" name="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="400" placeholder="' + esc(ai.who) + ' ' + Hx('SayAPIKey67x3', "API key") + '">',
-      Tx('SayCreateOneAtItIsTriedWithOnceThenKeptOnTheLed5xjv', "Create one at {}. It is tried with {} once, then kept on the ledger as a private value: it is never shown again, to you included.", esc(ai.where), esc(ai.who)));
+      ai.where ? Tx('SayCreateOneAtItIsTriedWithOnceThenKeptOnTheLed5xjv', "Create one at {}. It is tried with {} once, then kept on the ledger as a private value: it is never shown again, to you included.", esc(ai.where), esc(ai.who))
+        : Tx('SayItIsTriedWithOnceThenKeptOnTheLedgerAsAPriva80vg', "It is tried with {} once, then kept on the ledger as a private value: it is never shown again, to you included.", esc(ai.who)));
+    // a service of the member's own (the app is placed under @AIEndpointOwn): where it is, kept with its key
+    const addressField = again => !ai.own ? '' : fl('aiaddr', again ? Tx('SayANewAddressIfItMoved14ci', "A new address, if it moved") : Tx('SayTheAddressOfYourService', "The address of your service"), '<input class="field" id="aiaddr" name="address" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="' + Hx('SayHttpsApiExampleComV15d0t', "https://api.example.com/v1") + '">',
+      again ? Tx('SayLeftEmptyTheAddressStaysAsItIs1uki', "Left empty, the address stays as it is{}.", ai.host ? ': ' + ai.host : '') : Tx('SayAnyServiceThatSpeaksOpenAIsChatCompletionsBy0r7l', "Any service that speaks OpenAI's Chat Completions, by its https address up to /v1. It is kept with your key, as one private value. An address inside a private network is not asked."));
     if (!ai.connectable) d.innerHTML = '<form novalidate>' + top + '<p class="say">' + (fresh ? Hx('SayYouNowFollow33up', "You now follow @{}.", esc(u.handle)) + ' ' : '') + (ai.auto ? Hx('SayItNeedsNoKeyOfItsOwnReferenceInAPostAndOneMo8jf4', "It needs no key of its own: reference @{} in a post and one model answers, the one fixed rules choose among the AI apps you have connected. Choosing spends no tokens, and the answer says which model was chosen and why.", esc(u.handle)) : ai.makes ? Hx('SayItNeedsNoKeyOfItsOwnReferenceInAPostThatSays4tuc', "It needs no key of its own: reference @{} in a post that says what to show, and every AI app you have connected that makes {} makes one, each in a reply of its own.", esc(u.handle), ai.makes === 'video' ? Hx('SayVideo4m90', "video") : Hx('SayPictures89pj', "pictures")) : ai.every ? Hx('SayItNeedsNoKeyOfItsOwnReferenceInAPostAndEvery8y0n', "It needs no key of its own: reference @{} in a post and every version of every AI app you have connected answers it, each in a reply of its own.", esc(u.handle)) : ai.all ? Hx('SayItNeedsNoKeyOfItsOwnReferenceInAPostAndTheNe2q4z', "It needs no key of its own: reference @{} in a post and the newest version of every AI app you have connected answers it.", esc(u.handle)) : Hx('SayItCannotBeConnectedWithAKeyYetWhenItCanThisI2d93', "It cannot be connected with a key yet. When it can, this is where you will do it.")) + '</p>' + allAgents + '<div class="dlgbtns"><button type="button" class="btn" data-close>' + Hx('SayDone', "Done") + '</button></div></form>';
     else if (adding) d.innerHTML = '<form novalidate data-aiform="connect" data-app="' + esc(u.handle) + '">' + top
       + '<p class="say">' + (fresh ? Hx('SayMakeAConnectionToItWithYourOwnKeyAndItAnswer81te', "Make a connection to it with your own {} key, and it answers the posts where you reference {}: in public, as a reply written by the model that answered, at your key's cost. Or follow it alone, and connect it later in Connectors.", esc(ai.who), '<b>@' + esc(u.handle) + '</b>')
           : Hx('SayConnectItWithYourOwnKeyAndItAnswersThePostsW9q03', "Connect it with your own {} key and it answers the posts where you reference {}: in public, as a reply written by the model that answered, at your key's cost.", esc(ai.who), '<b>@' + esc(u.handle) + '</b>')) + '</p>'
-      + nameField() + keyField(Tx('SayYourAPIKey11ic', "Your {} API key", ai.who)) + '<p class="err" data-msg role="alert"></p>' + allAgents
+      + nameField() + addressField(false) + keyField(Tx('SayYourAPIKey11ic', "Your {} API key", ai.who)) + '<p class="err" data-msg role="alert"></p>' + allAgents
       + '<div class="dlgbtns"><button type="button" class="btn line" data-close>' + (fresh ? Hx('SayNotNowJustFollow1d7u', "Not now, just follow") : Hx('SayCancel', "Cancel")) + '</button><button class="btn" data-go>' + Hx('SayCreateTheConnection', "Create the connection") + '</button></div></form>';
     else {
       d.innerHTML = '<form novalidate data-aiform="edit" data-app="' + esc(u.handle) + '" data-conn="' + esc(mine.handle) + '" data-name="' + esc(mine.name) + '">' + top
         + '<p class="aiok big">' + icon('check') + '<span>' + Hx('SayYourKeyIsConnected6m9h', "Your {} key is connected", esc(ai.who)) + '<small>' + (mine.handle ? Hx('SayAsTheConnection6e81', "As the connection {}.", '<a href="/@' + esc(mine.handle) + '" data-glance="@' + esc(mine.handle) + '" data-close>@' + esc(mine.handle) + '</a>') + ' ' : '')
           + Hx('SayReferenceInAPostAndItRepliesInPublic2xif', "Reference @{} in a post and it replies in public.", esc(u.handle)) + '</small></span></p>'
         + '<p class="aiuse" data-aiuse></p><div class="aivers" data-aivers><p class="dim">' + Hx('SayReadingTheVersionsYourKeyCanUse2gu8', "Reading the versions your key can use…") + '</p></div>'
-        + '<details class="aimore"><summary>' + Hx('SayReplaceTheKey', "Replace the key") + '</summary>' + keyField(Tx('SayANewAPIKey3a0j', "A new {} API key", ai.who)) + '</details><p class="err" data-msg role="alert"></p>' + allAgents
+        + '<details class="aimore"><summary>' + Hx('SayReplaceTheKey', "Replace the key") + '</summary>' + addressField(true) + keyField(Tx('SayANewAPIKey3a0j', "A new {} API key", ai.who)) + '</details><p class="err" data-msg role="alert"></p>' + allAgents
         + '<div class="dlgbtns"><button type="button" class="btn line danger" data-airemove>' + Hx('SayRemoveTheConnection', "Remove the connection") + '</button><button class="btn" data-go>' + Hx('SaySaveTheNewKey', "Save the new key") + '</button></div></form>';
       get('/api/ai/models?app=' + encodeURIComponent(u.handle)).then(r => {
         const box = d.querySelector('[data-aivers]'); if (!box) return;
@@ -4419,7 +4423,13 @@
         const vs = r.versions || [];
         get('/api/ai/usage').then(x => { const a = x && x.ok ? x.apps.find(y => y.handle.toLowerCase() === u.handle.toLowerCase()) : null, at = d.querySelector('[data-aiuse]');
           if (at) at.innerHTML = a ? icon('gauge-high') + ' <span>' + Hx('SayWithYourKeyTokensInOut4w6w', "{} with your key: {} tokens in, {} out{}.", '' + n(a.answers) + (a.answers === 1 ? ' ' + Hx('SayAnswer3mty', "answer") : ' ' + Hx('SayAnswers40m8', "answers")), n(a.input), n(a.output), (x.currencies.filter(c => a.cost[c.cost] !== undefined).map(c => ', ' + cash(a.cost[c.cost]) + ' in ' + esc(c.currency.name)).join(''))) + ' <a class="u" href="' + urlOf('usage') + '">' + esc(W('AIUsage')) + '</a></span>' : ''; }).catch(() => {});
-        box.innerHTML = '<h3>' + n(vs.length) + (vs.length === 1 ? ' ' + Hx('SayVersion34jm', "version") : ' ' + Hx('SayVersions2h81', "versions")) + '</h3><p class="hint">' + Hx('SayReferenceAloneAndTheNewestVersionYourKeyCanU1cns', "Reference {} alone and the newest version your key can use answers{}. Reference a version to choose it, or several to compare them.", '<b>@' + esc(u.handle) + '</b>', (r.latest ? ': <b>@' + esc(r.latest) + '</b>' : '')) + '</p>'
+        // a service whose list the ledger does not mirror (@OpenRouter, an address): the member chooses the model their connection answers with, among all their key can use
+        const chooser = !r.open ? '' : '<h3>' + Hx('SayTheModelThatAnswers', "The model that answers") + '</h3><p class="hint">' + Hx('SayReferenceAloneAndThisModelAnswersYourKeyCanU4u1w', "Reference {} alone and this model answers. Your key can use {} models: type a part of a name to find one.", '<b>@' + esc(u.handle) + '</b>', n((r.models || []).length)) + '</p>'
+          + '<div class="aipick"><input class="field" id="aimodel" list="aimodels" value="' + esc(r.model || '') + '" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" aria-label="' + Hx('SayTheModelThatAnswers', "The model that answers") + '"><datalist id="aimodels">' + (r.models || []).map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>'
+          + '<button type="button" class="btn small" data-aimodel="' + esc(u.handle) + '">' + Hx('SayUseThisModel', "Use this model") + '</button></div>'
+          + (vs.length ? '<h3>' + n(vs.length) + (vs.length === 1 ? ' ' + Hx('SayVersion34jm', "version") : ' ' + Hx('SayVersions2h81', "versions")) + '</h3><p class="hint">' + Hx('SayTheModelsThatHaveAnsweredOnMenchThroughEachA0zb5', "The models that have answered on Mench through {}, each a user of its own. Reference one to choose it, or several to compare them.", '<b>@' + esc(u.handle) + '</b>') + '</p>' : '');
+        box.innerHTML = r.open ? chooser + '<ul class="aivl">' + vs.map(v => '<li><a href="/@' + esc(v.handle) + '" data-glance="@' + esc(v.handle) + '">' + coverIcon(v.cover, 'robot') + '<span><b>' + esc(v.name) + '</b><small>@' + esc(v.handle) + ' · ' + esc(v.model) + '</small></span></a>' + (v.model === r.model ? '<em class="on">' + Hx('SayAnswers0v14', "answers @{}", esc(u.handle)) + '</em>' : '') + '</li>').join('') + '</ul>'
+        : '<h3>' + n(vs.length) + (vs.length === 1 ? ' ' + Hx('SayVersion34jm', "version") : ' ' + Hx('SayVersions2h81', "versions")) + '</h3><p class="hint">' + Hx('SayReferenceAloneAndTheNewestVersionYourKeyCanU1cns', "Reference {} alone and the newest version your key can use answers{}. Reference a version to choose it, or several to compare them.", '<b>@' + esc(u.handle) + '</b>', (r.latest ? ': <b>@' + esc(r.latest) + '</b>' : '')) + '</p>'
           + '<ul class="aivl">' + vs.map(v => '<li' + (v.can ? '' : ' class="off"') + '><a href="/@' + esc(v.handle) + '" data-glance="@' + esc(v.handle) + '">' + coverIcon(v.cover, 'robot') + '<span><b>' + esc(v.name) + '</b><small>@' + esc(v.handle) + ' · ' + esc(v.model) + '</small></span></a>'
             + (v.handle === r.latest ? '<em class="on">' + Hx('SayAnswers0v14', "answers @{}", esc(u.handle)) + '</em>' : v.can ? '<em>' + Hx('SayYourKeyCanUseIt9vcq', "your key can use it") + '</em>' : '<em class="no">' + Hx('SayNotOfferedToYourKey0lzf', "not offered to your key") + '</em>') + '</li>').join('') + '</ul>';
       }).catch(() => {});
@@ -4427,7 +4437,7 @@
     if (!d.open) d.showModal();
     const first = d.querySelector('form[data-aiform=connect] #aikey, [data-close], [data-go]'); if (first) first.focus();
   }
-  const aiDone = (d, handle, model, changed) => { d.innerHTML = '<form novalidate><h2>' + icon('check') + '<span>' + Hx('SayIsConnected20we', "@{} is connected", esc(handle)) + '</span></h2><p class="say" data-aidone>' + (changed || Hx('SayYourKeyWasAcceptedAndKept60ds', "Your key was accepted and kept.")) + ' ' + Hx('SayReferencedAloneItAnswersWithItsNewestVersion4c3g', "Referenced alone, it answers with its newest version your key can use: {}.", '<b>' + esc(model) + '</b>') + '</p><p class="say">' + Hx('SayWriteAPostReferenceInItAndItsReplyAppearsUnd6cmo', "Write a post, reference {} in it, and its reply appears under your post.", '<b>@' + esc(handle) + '</b>') + '</p><div class="dlgbtns"><button type="button" class="btn" data-close>' + Hx('SayDone', "Done") + '</button></div></form>'; d.querySelector('[data-close]').focus(); firstTick(); };
+  const aiDone = (d, handle, model, changed, open) => { d.innerHTML = '<form novalidate><h2>' + icon('check') + '<span>' + Hx('SayIsConnected20we', "@{} is connected", esc(handle)) + '</span></h2><p class="say" data-aidone>' + (changed || Hx('SayYourKeyWasAcceptedAndKept60ds', "Your key was accepted and kept.")) + ' ' + (open ? Hx('SayReferencedAloneItAnswersWithOpenThisConnecti7qpj', "Referenced alone, it answers with {}. Open this connection again to choose another of the models your key can use.", '<b>' + esc(model) + '</b>') : Hx('SayReferencedAloneItAnswersWithItsNewestVersion4c3g', "Referenced alone, it answers with its newest version your key can use: {}.", '<b>' + esc(model) + '</b>')) + '</p><p class="say">' + Hx('SayWriteAPostReferenceInItAndItsReplyAppearsUnd6cmo', "Write a post, reference {} in it, and its reply appears under your post.", '<b>@' + esc(handle) + '</b>') + '</p><div class="dlgbtns"><button type="button" class="btn" data-close>' + Hx('SayDone', "Done") + '</button></div></form>'; d.querySelector('[data-close]').focus(); firstTick(); };
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches('[data-aiform]')) return;
     e.preventDefault();
@@ -4437,15 +4447,26 @@
     if (!key) { msg.textContent = f.dataset.aiform === 'connect' ? Tx('SayPasteYourKeyFirst', "Paste your key first") : Tx('SayPasteANewKeyToReplaceTheOneYouHave', "Paste a new key to replace the one you have"); return; }
     go.disabled = true; const was = go.textContent; go.textContent = key ? Tx('SayCheckingTheKey1fh7', "Checking the key…") : Tx('SaySaving9f5e', "Saving…");
     try {
-      const r = await post('/api/ai/connect', { app, key, ...(conn ? { conn } : {}), ...(name ? { name } : {}) });
+      const address = f.elements.address ? f.elements.address.value.trim() : '';
+      const r = await post('/api/ai/connect', { app, key, ...(conn ? { conn } : {}), ...(name ? { name } : {}), ...(address ? { address } : {}) });
       if (f.key) f.key.value = '';                           // the key is not kept on the page a moment longer than it takes to send
       if (!r.ok) { msg.textContent = r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); go.disabled = false; go.textContent = was; return; }
-      aiDone(d, app, r.model, key ? '' : 'Saved.');
+      aiDone(d, app, r.model, key ? '' : 'Saved.', r.open);
     } catch (err) { msg.textContent = Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); go.disabled = false; go.textContent = was; }
   });
   document.addEventListener('click', async e => {
-    const open = e.target.closest('[data-aiopen]'), rm = e.target.closest('[data-airemove]');
+    const open = e.target.closest('[data-aiopen]'), rm = e.target.closest('[data-airemove]'), pick = e.target.closest('[data-aimodel]');
     if (open) { e.preventDefault(); return aiOpen(open.dataset.aiopen); }
+    if (pick) {                                              // the model an open service answers with: one of those the key can use
+      e.preventDefault();
+      const f = pick.closest('form'), box = f.querySelector('#aimodel'), msg = f.querySelector('[data-msg]'), model = box ? box.value.trim() : '';
+      if (!model || pick.disabled) return;
+      pick.disabled = true; msg.textContent = '';
+      const r = await post('/api/ai/model', { app: pick.dataset.aimodel, model }).catch(() => null);
+      pick.disabled = false;
+      if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); return; }
+      toast(Tx('SayNowAnswersWith82mq', "@{} now answers with {}", pick.dataset.aimodel, r.model)); return aiOpen(pick.dataset.aimodel);
+    }
     if (!rm) return;
     e.preventDefault();
     const f = rm.closest('form'), app = f.dataset.app;
@@ -4849,7 +4870,7 @@
         .map(c => '<span class="um" title="' + esc(c.currency.name) + '">' + (c.currency.cover && r.currencies.length > 1 ? esc(c.currency.cover) + ' ' : '') + cash(x.cost[c.cost] || 0) + '</span>').join('')
         + (x.answers > x.priced ? '<small title="' + Hx('SayAnswersByVersionsTheLedgerHasNoPriceFor', "Answers by versions the ledger has no price for") + '">' + Hx('SayUnpriced6ib2', "+{} unpriced", (n(x.answers - x.priced))) + '</small>' : '');
       const media = t.images > 0 || t.seconds > 0;      // the columns for pictures and video show once an answer has made one
-      const cells = x => '<td>' + n(x.answers) + '</td><td>' + n(x.input) + '</td><td>' + n(x.output) + '</td>' + (media ? '<td>' + n(x.images || 0) + '</td><td>' + secs(x.seconds || 0) + '</td>' : '') + '<td>' + money(x) + '</td>';
+      const cells = x => '<td>' + n(x.answers) + '</td><td>' + n(x.input) + (x.cached ? '<small title="' + esc(W('CachedInputTokens')) + '">' + Hx('SayFromCache9mag', "{} from cache", n(x.cached)) + '</small>' : '') + '</td><td>' + n(x.output) + '</td>' + (media ? '<td>' + n(x.images || 0) + '</td><td>' + secs(x.seconds || 0) + '</td>' : '') + '<td>' + money(x) + '</td>';
       const costName = r.currencies.length === 1 ? r.currencies[0].name : Tx('SayCost', "Cost");
       const head = first => '<thead><tr><th scope="col">' + first + '</th><th scope="col">' + Hx('SayAnswers', "Answers") + '</th><th scope="col">' + esc(W('InputTokens')) + '</th><th scope="col">' + esc(W('OutputTokens')) + '</th>'
         + (media ? '<th scope="col">' + esc(W('ImagesMade')) + '</th><th scope="col">' + esc(W('VideoSeconds')) + '</th>' : '') + '<th scope="col">' + esc(costName) + '</th></tr></thead>';
@@ -4859,7 +4880,7 @@
       return appHead('AIUsage') + '<p class="note dim">' + esc((word('AIUsage') || {}).about || '') + '</p>' + harness + picker
         + (!t.answers ? (whole ? empty(Tx('SayNoAIAnswersYet7y9j', "No AI answers yet"), Tx('SayConnectAnAIAppWithYourOwnKeyReferenceItInAPo7hz0', "Connect an AI app with your own key, reference it in a post, and what its answer took is counted here."))
             : empty(Tx('SayNoAIAnswersInThisTime9cc7', "No AI answers in this time"), Tx('SayNothingYourKeysPaidForWasWrittenInThisStretc4ct3', "Nothing your keys paid for was written in this stretch of time. Choose a longer one above.")))
-        : '<div class="utiles">' + tile(Tx('SayAnswers', "Answers"), n(t.answers)) + tile(W('InputTokens'), num(t.input)) + tile(W('OutputTokens'), num(t.output))
+        : '<div class="utiles">' + tile(Tx('SayAnswers', "Answers"), n(t.answers)) + tile(W('InputTokens'), num(t.input)) + (t.cached ? tile(W('CachedInputTokens'), num(t.cached)) : '') + tile(W('OutputTokens'), num(t.output))
             + (t.images ? tile(W('ImagesMade'), n(t.images)) : '') + (t.seconds ? tile(W('VideoSeconds'), secs(t.seconds)) : '')
             + (r.currencies.length ? r.currencies.map(c => tile(c.name, cash(t.cost[c.cost] || 0))).join('') : tile(Tx('SayCost', "Cost"), cash(0))) + '</div>'
           + '<h2 class="sec"><span>' + Hx('SayByAppAndVersion', "By app and version") + '</span></h2><div class="utw"><table class="utab">' + head(Tx('SayApp', "App")) + '<tbody>'

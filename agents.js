@@ -78,12 +78,17 @@ const HOW = {
     'Partial access works: give @' + a.handle + ' a key of your own and it answers the posts where you reference it.',
     'When Meta opens its app to connectors, the steps will be written here.']
 };
-const TAGS = { claude: 'Claude', chatgpt: 'ChatGPT', grok: 'Grok', geminiai: 'Gemini', muse: 'Muse' };
-const partial = (a, s) => ['Give ' + a.name + ' a key of your own',
-  '1. Open ' + s.where + ', sign in, and create an API key. Copy it.',
+const TAGS = { claude: 'Claude', chatgpt: 'ChatGPT', grok: 'Grok', geminiai: 'Gemini', muse: 'Muse', openrouter: 'OpenRouter', openaicompatible: 'OpenAICompatible' };
+// A service whose list of models the ledger does not mirror (@OpenRouter, an app the ledger gives an address, a service
+// of the member's own) answers with the model its member chooses; a service of one's own is connected by its address too.
+const partial = (a, s) => [s.own ? 'Connect a service of your own as ' + a.name : 'Give ' + a.name + ' a key of your own',
+  s.own ? '1. Have the https address of your service at hand, up to /v1, and a key for it. Any service that speaks OpenAI\'s Chat Completions will do: a model you host, a gateway, another maker.'
+    : s.where ? '1. Open ' + s.where + ', sign in, and create an API key. Copy it.' : '1. Create an API key where ' + s.who + ' gives out its keys. Copy it.',
   '2. On Mench, open {app} and press Connect beside ' + a.name + '. Following @' + a.handle + ' anywhere on Mench opens the same window.',
-  '3. Paste the key. Mench tries it with ' + s.who + ' once, then keeps it on the ledger as a private value: it is never shown again, to you included.',
-  'From then on, reference @' + a.handle + ' in a post and it replies in public, as the version of ' + a.name + ' that answered, at your key\'s cost. Reference one of its versions to choose that one.',
+  s.own ? '3. Type the address and paste the key. Mench tries them with your service once, then keeps them on the ledger as one private value: they are never shown again, to you included. An address inside a private network is not asked.'
+    : '3. Paste the key. Mench tries it with ' + s.who + ' once, then keeps it on the ledger as a private value: it is never shown again, to you included.',
+  s.open ? 'From then on, reference @' + a.handle + ' in a post and it replies in public, as the model that answered, at your key\'s cost. Open the connection again to choose which of the models your key can use answers. A model becomes a version on Mench the first time it answers: reference a version to choose that one.'
+    : 'From then on, reference @' + a.handle + ' in a post and it replies in public, as the version of ' + a.name + ' that answered, at your key\'s cost. Reference one of its versions to choose that one.',
   'This is partial access. ' + a.name + ' is shown the post, its photos and videos, and the users and posts on Mench that bear on it. It is not shown your chats with ' + a.name + ' in its own app, and what it remembers of you there does not come with it.',
   'To end it, open the same window and remove the connection. Revoke the key with ' + s.who + ' as well if you no longer use it.'];
 const OTHER = ['Bring Mench into any other agent',

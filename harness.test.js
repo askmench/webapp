@@ -9,8 +9,8 @@ const spec = harness.spec(), by = new Map(spec.users.map(u => [u.handle, u]));
 const under = (u, parent) => u.under.find(x => x[0] === parent);
 
 test('everything is a user: @Auto under @AIApps, a profile, its five fields and their options', () => {
-  assert.strictEqual(spec.users.length, 14);
-  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 14, 'no handle twice');
+  assert.strictEqual(spec.users.length, 23);
+  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 23, 'no handle twice');
   for (const u of spec.users) { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,30}$/.test(u.handle), u.handle); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover), u.handle + ' has a name, a cover and what it is'); }
   assert.ok(under(by.get('Auto'), 'AIApps'), '@Auto is an AI app');
   assert.ok(under(by.get('AIHarness'), PROFILES), 'the profile is a dynamic profile');
@@ -28,7 +28,32 @@ test('no field reads like a credential, which profiles.js would lock', () => {
   const src = fs.readFileSync(path.join(__dirname, 'profiles.js'), 'utf8'), m = /const SECRETISH = (\/.+?\/i);/.exec(src);
   assert.ok(m, 'profiles.js still says what reads like a credential');
   const secretish = eval(m[1]);
-  for (const u of spec.users) assert.ok(!secretish.test(u.name + ' ' + u.handle), u.handle + ' would be locked');
+  const fields = spec.users.filter(u => under(u, FORM));
+  assert.strictEqual(fields.length, 7);
+  for (const u of fields) assert.ok(!secretish.test(u.name + ' ' + u.handle), u.handle + ' would be locked');
+});
+test('any service that speaks Chat Completions is an AI app by an address on the ledger', () => {
+  const profile = by.get('AIAppProfile'), endpoint = by.get('AIEndpoint'), own = by.get('AIEndpointOwn');
+  assert.ok(under(profile, PROFILES), 'the profile of an AI app is a dynamic profile');
+  assert.ok(spec.place.some(p => p[0] === 'AIAppProfile' && p[1] === 3467924) && spec.place.some(p => p[0] === 42178 && p[1] === 3467924), 'every user under @AIApps takes it');
+  assert.deepStrictEqual(under(endpoint, 'AIAppProfile'), ['AIAppProfile', 1]); assert.ok(under(endpoint, FORM));
+  assert.ok(spec.place.some(p => p[0] === 4256 && p[1] === 'AIEndpoint' && /^https:\/\//.test(p[3])), 'the address is a link, and its empty box shows one');
+  assert.deepStrictEqual(under(own, 'AIAppProfile'), ['AIAppProfile', 2]); assert.ok(spec.place.some(p => p[0] === 43940 && p[1] === 'AIEndpointOwn'), 'a flag');
+  assert.ok(under(by.get('OpenRouter'), 'AIApps') && under(by.get('OpenAICompatible'), 'AIApps') && under(by.get('OpenAICompatible'), 'AIEndpointOwn'));
+});
+test('the cache is counted and priced on the ledger: two counts under @AIUsage, two price lists in US dollars', () => {
+  for (const h of ['CachedInputTokens', 'CacheWriteTokens']) assert.ok(under(by.get(h), 'AIUsage') && !under(by.get(h), 'USDollars'), h + ' is a count, not a cost');
+  for (const h of ['CachedInputPrice', 'CacheWritePrice']) assert.ok(under(by.get(h), 'USDollars') && !under(by.get(h), 'AIUsage'), h + ' is a price list');
+  const prices = spec.place.filter(p => p[0] === 'CachedInputPrice' || p[0] === 'CacheWritePrice');
+  assert.strictEqual(prices.length, harness.CACHE_PRICES.length + harness.CACHE_PRICES.filter(x => x[2]).length);
+  for (const [, version, , value] of prices) assert.ok(/^[A-Z][A-Za-z0-9]+$/.test(version) && /^\d+(\.\d+)?$/.test(value) && Number(value) > 0, version + ' ' + value);
+  // a maker reads from its cache for less than it reads anew, and writes to it for a little more: checked against the input prices the registry holds
+  const input = new Map(require('./registry').VERSIONS.flatMap(v => v[3]).filter(m => m[3]).map(m => [m[0], Number(m[3])]));
+  for (const [version, read, wrote] of harness.CACHE_PRICES) {
+    assert.ok(input.has(version), version + ' is a version the registry prices');
+    assert.ok(Number(read) < input.get(version) * 0.3, version + ' reads from the cache for much less than its input price');
+    if (wrote) assert.ok(Math.abs(Number(wrote) / input.get(version) - 1.25) < 0.001, version + ' writes to the cache at 1.25 times its input price');
+  }
 });
 test('what ai.js looks up by birth handle is what the ledger is asked to hold', () => {
   for (const h of Object.values(harness.BORN)) assert.ok(spec.users.some(u => u.handle.toLowerCase() === h), h);

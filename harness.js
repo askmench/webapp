@@ -15,12 +15,25 @@
 //     @AIBudgetMonthly      a number: US dollars their answers may cost in any 30 days
 //     @AIBudgetSpent        one choice: @BudgetStop, @BudgetCheapest. What happens once a budget is spent
 //
+//   @OpenRouter             a user under @AIApps: the models of every maker through one key (ai.js)
+//   @AIAppProfile           a profile every AI app takes (the users under @AIApps), drawn in an app's editor for an
+//                           administrator. Its fields:
+//     @AIEndpoint           a link: the address the app is spoken to at, as OpenAI's Chat Completions are. Any service
+//                           that speaks them becomes an AI app by adding a user under @AIApps and typing this
+//     @AIEndpointOwn        a flag: each member gives the address of a service of their own when they connect
+//   @OpenAICompatible       a user under @AIApps, placed under @AIEndpointOwn
+//   @CachedInputTokens, @CacheWriteTokens     counts under @AIUsage: the part of an answer's input its maker read from
+//                           its cache, and the part it wrote to it. An answer says them beside its other counts
+//   @CachedInputPrice, @CacheWritePrice       price lists under @USDollars, as @InputPrice is: the value of the link
+//                           that lists a version is its price for a million of those tokens
+//
 // What the code decides for a member is said where it happened: the answer's lead references @Auto, @AIFallback or a
 // budget with the reason after it, as it references @InputTokens with a count. A mention with a value, like any other.
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 
 const DECIMAL = 4319, SINGLE = 33331, PROFILES = 42145, FORM = 42179;      // @Decimal, @SingleChoiceSources, @DynamicProfiles, @DynamicInputField (profiles.js)
+const URL_TYPE = 4256, FLAG = 43940, DYNAMIC_USERS = 42178, AI_APPS = 3467924;      // the data types of a link and of a flag; the users whose members take a profile; @AIApps
 // the members a profile of the harness is for: the lists a member is placed under (@ActiveUsers, @EmailOnlyNoSMS and the three snoozes), as @LoginCommunication is
 const MEMBERS = [4430, 28909, 28906, 28907, 28908];
 
@@ -44,6 +57,35 @@ const CHOICES = [
 const NUMBERS = [
   ['AIBudgetDaily', 'AI Budget for 24 Hours', 'far fa-hourglass-half', 'The most your AI answers may cost in any 24 hours, in US dollars at list price. Left empty, there is no limit.', 'US dollars, such as 2.50'],
   ['AIBudgetMonthly', 'AI Budget for 30 Days', 'far fa-calendar-days', 'The most your AI answers may cost in any 30 days, in US dollars at list price. Left empty, there is no limit.', 'US dollars, such as 25']];
+// Any model, one key (10 December)
+const OPENROUTER = { handle: 'OpenRouter', name: 'OpenRouter', cover: 'far fa-shuffle',
+  bio: 'The models of every maker through one key of your own, by OpenRouter. Connect it, choose the model it answers with among all your key can use, and reference it in a post. A model becomes a version here the first time it answers, with its prices from OpenRouter\'s own list, and each answer says what OpenRouter charged for it.' };
+const COMPATIBLE = { handle: 'OpenAICompatible', name: 'OpenAI Compatible', cover: 'far fa-plug',
+  bio: 'A service of your own that speaks OpenAI\'s Chat Completions: a model you host, a gateway, another maker. Connect it with its https address and its key, kept together as one private value, and reference it in a post. An address inside a private network is not asked.' };
+const APP_PROFILE = { handle: 'AIAppProfile', name: 'AI App', cover: 'far fa-robot',
+  bio: 'What the ledger says of an AI app beyond its name. An app with an address here is spoken to as OpenAI\'s Chat Completions are, so a new maker is added by adding a user under AI Apps and typing its address.' };
+const ENDPOINT = { handle: 'AIEndpoint', name: 'AI Endpoint', cover: 'far fa-link',
+  bio: 'The https address an AI app is spoken to at, in the form OpenAI\'s Chat Completions take, up to /v1. Members then connect the app with a key of their own. An address inside a private network is not asked.' };
+const ENDPOINT_OWN = { handle: 'AIEndpointOwn', name: 'Each Member Gives Their Own Address', cover: 'far fa-user',
+  bio: 'On for an AI app that has no one address: each member gives the address of a service of their own when they connect, kept with their key as one private value.' };
+// What an answer's input took of its maker's cache (10 December): counted on the answer, priced by lists of their own
+const CACHE = [
+  { handle: 'CachedInputTokens', name: 'Cached Input Tokens', cover: 'far fa-arrow-right-to-bracket', under: [['AIUsage']],
+    bio: 'The part of an answer\'s input tokens that its maker read from its cache instead of reading them again, at a lower price. Counted within Input Tokens. The answer references this user, with the count after it.' },
+  { handle: 'CacheWriteTokens', name: 'Cache Write Tokens', cover: 'far fa-arrow-right-to-bracket', under: [['AIUsage']],
+    bio: 'The part of an answer\'s input tokens that its maker wrote to its cache, to read them for less the next time. Counted within Input Tokens. The answer references this user, with the count after it.' },
+  { handle: 'CachedInputPrice', name: 'Cached Input Price', cover: 'far fa-tag', under: [['USDollars']],
+    bio: 'The price of each AI version in US dollars per million input tokens read from its maker\'s cache: the value of the link that lists the version here. A version not listed pays its input price for them.' },
+  { handle: 'CacheWritePrice', name: 'Cache Write Price', cover: 'far fa-tag', under: [['USDollars']],
+    bio: 'The price of each AI version in US dollars per million input tokens written to its maker\'s cache: the value of the link that lists the version here. A version not listed pays its input price for them.' }];
+// The makers' list prices for the cache, in US dollars a million tokens, read on 10 December 2026: Anthropic's from its
+// own pricing table; the others from OpenRouter's public list of models, for the versions whose input and output prices
+// there are the ones the ledger holds. [version, read from the cache, written to it]
+const CACHE_PRICES = [
+  ['ClaudeFable52', '0.2', '10'], ['ClaudeOpus55', '0.2', '5'], ['ClaudeSonnet55', '0.1', '2.5'], ['ClaudeHaiku55', '0.01', '0.125'], ['ClaudeFable51', '0.25', '12.5'], ['ClaudeOpus5', '0.5', '6.25'], ['ClaudeSonnet5', '0.2', '2.5'],
+  ['GPT62Astra', '0.4', '10'], ['GPT62Sol', '0.1', '2.5'], ['GPT61Sol', '0.1', '2.5'], ['GPT6Astra', '1', '12.5'], ['Grok47', '0.5'],
+  ['Gemini4Carbon', '0.2'], ['Gemini4Hydrogen', '0.075'], ['Gemini4Argon', '0.2'], ['Gemini36Flash', '0.075'], ['Gemini35FlashLite', '0.03'], ['Gemini31FlashLite', '0.025'],
+  ['MuseWonder10', '0.2'], ['MuseSpark13', '0.15'], ['MuseSpark12', '0.15'], ['MuseSpark11', '0.15']];
 // the order the profile lists its fields in
 const ORDER = ['AIRouting', 'AIFallback', 'AIBudgetDaily', 'AIBudgetMonthly', 'AIBudgetSpent'];
 
@@ -56,11 +98,18 @@ function spec() {
   }
   for (const [handle, name, cover, bio, hint] of NUMBERS) { users.push({ handle, name, cover, bio, under: [[PROFILE.handle, place(handle)], [FORM]] }); placed.push([DECIMAL, handle, null, hint]); }
   for (const id of MEMBERS) placed.push([PROFILE.handle, id]);
+  // any model, one key: @OpenRouter; the profile every AI app takes, with the address a service is spoken to at; a service of a member's own
+  users.push({ ...OPENROUTER, under: [['AIApps', 7]] }, { ...APP_PROFILE, under: [[PROFILES, 9]] },
+    { ...ENDPOINT, under: [[APP_PROFILE.handle, 1], [FORM]] }, { ...ENDPOINT_OWN, under: [[APP_PROFILE.handle, 2], [FORM]] }, { ...COMPATIBLE, under: [['AIApps', 7], [ENDPOINT_OWN.handle]] });
+  placed.push([URL_TYPE, ENDPOINT.handle, null, 'https://api.example.com/v1'], [FLAG, ENDPOINT_OWN.handle], [DYNAMIC_USERS, AI_APPS], [APP_PROFILE.handle, AI_APPS]);
+  // the cache: its two counts, its two price lists, and the makers' prices for the versions the ledger lists
+  users.push(...CACHE);
+  for (const [version, read, wrote] of CACHE_PRICES) { placed.push(['CachedInputPrice', version, null, read]); if (wrote) placed.push(['CacheWritePrice', version, null, wrote]); }
   return { users, place: placed };
 }
 // every handle above, as it was born: what ai.js looks up
 const BORN = { auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost', best: 'routebestquality', fallback: 'aifallback', fallbackOff: 'fallbackoff',
-  day: 'aibudgetdaily', month: 'aibudgetmonthly', spent: 'aibudgetspent', cheapest: 'budgetcheapest' };
+  day: 'aibudgetdaily', month: 'aibudgetmonthly', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown' };
 
 /* ---------- what an answer says of a choice made for its member: each the value of a mention on its lead ---------- */
 const money = x => 'US$' + (x >= 1 ? (Math.round(x * 100) / 100).toFixed(2) : x >= 0.01 ? (Math.round(x * 1000) / 1000).toFixed(3) : (Math.round(x * 100000) / 100000).toFixed(5).replace(/0+$/, '').replace(/\.$/, '.0'));
@@ -95,4 +144,4 @@ const nearSays = (which, spent, cap) => Sx('SaySpentOfIn1czi', "{} spent: {} of 
 const spentSays = (b, profile) => Sx('SayYourAIBudgetIsSpentOfInNothingMoreIsAskedUnt1sbp', "Your AI budget is spent: {} of {} in {}. Nothing more is asked until that stretch of time moves on, or you raise the budget under {} in your profile", money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which), profile || PROFILE.name);
 const noneSays = handle => Sx('SayConnectAnAIAppWithYourOwnKeyFirstChoosesAmon8tjb', "Connect an AI app with your own key first: @{} chooses among the apps you have connected", handle);
 
-module.exports = { spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, MEMBERS, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
+module.exports = { spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, MEMBERS, CACHE_PRICES, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
