@@ -3574,6 +3574,7 @@ const ai = require('./ai')({ pool, q, pub, LIMITS, OPEN, acts, pms, freeHandle, 
   media: { read: (...a) => media.read(...a), shrink: (...a) => media.shrink(...a), frames: (...a) => media.frames(...a) },      // made further down: asked for when an answer is written
   // a picture an AI made: kept like a member's, and written as a file user by the AI version that made it
   keepFile: async (site, by, bytes, sealed) => { if (sealed) await keys(); const kept = await media.takeBytes(bytes, 'https://' + site.host + await pathOf('Media'), sealed ? { name: sha => siteKey.fileName(keyring, sha), key: name => siteKey.fileKey(keyring, name) } : null), as = await fileUser(site, { id: by.id }, kept); beat.at = 0; return { ...as, url: kept.url, kind: kept.kind }; },
+  filesAmong: ids => filesAmong(ids),                         // which of these users are files, for a post still being written
   filesOf: async postId => {                                  // the photos and videos a post shows, in the order it references them
     const ids = [...new Set((await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL ORDER BY id`, [postId])).map(r => Number(r.user_in)))];
     const files = await filesAmong(ids);
@@ -4694,6 +4695,14 @@ http.createServer(async (req, res) => {
           } catch (e) {
             if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
             throw e;
+          }
+        }
+        if (url === '/api/ai/read' || url === '/api/ai/things') {      // a post read before it is published, on its writer's own key: what it names; and what they chose of it, each a user to reference
+          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
+          try { const done = url === '/api/ai/read' ? await ai.readDraft(site, me, body) : await ai.draftThings(site, me, body); if (done.made) beat.at = 0; return json(res, 200, done); }
+          catch (e) {
+            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
+            console.error('[ai] a draft was not read: ' + quiet(e)); return json(res, 200, { ok: true, none: 'error', things: [], posts: [] });
           }
         }
         if (url === '/api/ai/translate') {                                            // a post put into another language by the member's own AI

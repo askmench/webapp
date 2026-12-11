@@ -3732,7 +3732,7 @@
       + '<button class="btn" id="pub">' + (draft.edit ? Hx('SaySave', "Save") : draft.reply ? esc(W('PublicReply')) : Hx('SayPublish', "Publish")) + '</button></div>'
       + '<div class="wdrop" id="wdrop" role="menu" hidden></div><div class="wsets" id="wsets" hidden></div>'
       // a new post is named when it is done: the hashtag and the posts that may say the same come up under this row at the first press of Publish
-      + (draft.edit ? '' : '<div class="naming" id="naming" hidden>' + tagLine() + '<div class="similar" id="similar"></div></div>')
+      + (draft.edit ? '' : '<div class="naming" id="naming" hidden>' + tagLine() + '<div class="refs" id="refs"></div><div class="similar" id="similar"></div></div>')
       + '<div class="emo" id="emo" hidden></div></div></div></form>';
   }
   // A poll's options, under the question: two to ten, one answer or several
@@ -3796,6 +3796,48 @@
       : '<p class="hint">' + Hx('SayNothingOnTheLedgerLooksLikeThisPostYet45sp', "Nothing on the ledger looks like this post yet.") + '</p>';
     f.dataset.named = '1'; $('naming').hidden = false; tagCheck(true);
     msg.textContent = ''; btn.focus(); $('naming').scrollIntoView({ block: 'nearest' });
+    readIt(f);      // and, meanwhile, an AI app the writer connected reads it for the users it names
+  }
+  /* The post read before it is published (Shervin, 11 December, 3:17 pm). While the post is named, one AI app its writer
+     connected reads the draft and its photos, on their own key, and names the particular things in it. Each is shown
+     with whether Mench holds it already: one that is there is a user to reference, one that is not can be made. What
+     is ticked is referenced in the post as it is published, each on a line of its own, so the AIs the post is sent to
+     are handed the same users from the start. Where the post asks to rank or compare them, all are ticked. Nothing
+     waits on it: the post can be published while it is still reading. A draft that was read is not read again until
+     its words change. */
+  let readTurn = 0;
+  async function readIt(f) {
+    const box = $('refs'); if (!box || draft.reply || draft.edit) return;
+    const text = fullText(f.text.value), mine = ++readTurn;
+    if (draft.read && draft.read.text === text) return readDraw(draft.read.r);
+    box.innerHTML = '<p class="hint refwait"><span class="pagespin" aria-hidden="true"></span>' + Hx('SayReadingYourPostForTheUsersItNames3ghc', "Reading your post for the users it names…") + '</p>';
+    let r = null; try { r = await post('/api/ai/read', { text }); } catch (e) { r = null; }
+    if (r && r.ok) draft.read = { text, r };
+    if (mine !== readTurn || !$('refs')) return;
+    readDraw(r);
+  }
+  function readDraw(r) {
+    const box = $('refs'); if (!box) return;
+    if (!r || !r.ok || r.none) { box.innerHTML = ''; return; }
+    if (!r.things.length && !r.posts.length) { box.innerHTML = '<p class="hint">' + Hx('SayReadYourPostAndFoundNothingMoreToReference7bqc', "{} read your post and found nothing more to reference.", '<b>' + esc(r.by.name) + '</b>') + '</p>'; return; }
+    const on = t => t.found ? (t.found.thing || r.set) : r.set;      // a thing Mench holds is referenced; where the post ranks or compares, every one is
+    const row = (t, i) => '<label class="refrow"><input type="checkbox" data-refthing="' + i + '"' + (on(t) ? ' checked' : '') + '><span class="refwho"><b>@' + esc(t.handle) + '</b><span>' + esc(t.name) + (t.facts ? ' · ' + esc(t.facts) : '') + '</span></span>'
+      + '<i class="' + (t.found ? 'refon' : 'refnew') + '">' + (t.found ? Hx('SayOnMench3uok', "On Mench") : Hx('SayNewUser', "New user")) + '</i></label>';
+    const fresh = r.things.filter(t => !t.found).length;
+    box.innerHTML = (r.things.length ? '<h3>' + (r.things.length === 1 ? Hx('SayOneThingThisPostNames', "One thing this post names") : Hx('SayThingsThisPostNames2lq9', "{} things this post names", r.things.length)) + '</h3>'
+        + '<p class="hint">' + Hx('SayReadByOnYourKeyWhatIsTickedIsReferencedInYou3gww', "Read by {}, on your key. What is ticked is referenced in your post when it is published{}", '<b>' + esc(r.by.name) + '</b>', fresh ? Hx('SayOneMarkedNewIsMadeAUserFirstSoEveryoneWhoAns64pi', "; one marked new is made a user first, so everyone who answers names the same one.") : '.') + '</p>'
+        + '<div class="reflist">' + r.things.map(row).join('') + '</div>' : '')
+      + (r.posts.length ? '<p class="hint refposts">' + Hx('SayPostsOfTheseNames8m5w', "Posts of these names:") + ' ' + r.posts.map((x, i) => '<label><input type="checkbox" data-refpost="' + i + '"> <a class="tag" href="/' + esc(x.hashtag) + '" target="_blank" rel="noopener">#' + esc(x.hashtag) + '</a></label>').join(' ') + '</p>' : '');
+  }
+  // what the writer ticked of the reading, as the lines to add to the post: users are made first where they are new
+  async function readLines() {
+    const box = $('refs'), r = draft.read && draft.read.r; if (!box || !r || !r.ok || r.none) return { lines: [] };
+    const names = [...box.querySelectorAll('[data-refthing]:checked')].map(c => r.things[Number(c.dataset.refthing)]).filter(Boolean).map(t => t.name);
+    const tags = [...box.querySelectorAll('[data-refpost]:checked')].map(c => r.posts[Number(c.dataset.refpost)]).filter(Boolean).map(x => '#' + x.hashtag);
+    if (!names.length) return { lines: tags };
+    const t = await post('/api/ai/things', { names });
+    if (!t || !t.ok) return { error: (t && t.error) || Tx('SayThatDidNotGoThroughYourTextIsStillHereTryAga6oqy', "That did not go through. Your text is still here: try again in a moment.") };
+    return { lines: [...t.handles.map(h => '@' + h), ...tags] };
   }
   /* Drafts and scheduling (Shervin, 8 December). A new post can be kept for later or given a time to be published. Both
      are kept on the ledger, read by their writer alone; the list opens under the writing bar. */
@@ -7596,7 +7638,11 @@
     try {
       const options = !draft.edit && draft.poll ? draft.poll.options.filter(o => o.trim()) : null;
       if (options && options.length < 2) { msg.textContent = Tx('SayAPollNeedsTwoOptionsAtLeast', "A poll needs two options at least"); btn.disabled = false; return; }
-      const r = await post('/api/posts', { text: fullText(f.text.value), hashtag: f.hashtag.value.trim(), edit: draft.edit, ...(options ? { options, multi: !!draft.poll.multi } : {}) });
+      // what the writer ticked of the reading of their post is referenced in it, each on a line of its own (readIt)
+      const add = draft.edit || draft.reply ? { lines: [] } : await readLines();
+      if (add.error) { msg.textContent = add.error; btn.disabled = false; return; }
+      const words = add.lines.length ? String(f.text.value).replace(/\s+$/, '') + '\n' + add.lines.join('\n') : f.text.value;
+      const r = await post('/api/posts', { text: fullText(words), hashtag: f.hashtag.value.trim(), edit: draft.edit, ...(options ? { options, multi: !!draft.poll.multi } : {}) });
       if (!r.ok) { msg.textContent = r.error || Tx('SayThatWasNotPublished', "That was not published"); btn.disabled = false; return; }
       const saved = !!draft.edit, replied = draft.reply, was = draft.tag || '', win = $('wr'); draft = BLANK();
       // an agent the post names that was not sent it (a2aout.js), and why: its connection may only be read, say

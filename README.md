@@ -825,6 +825,16 @@ A page has an address only if the ledger holds something by that name. There are
 
 The code knows each app by its id and reads the handle when it builds a link, so renaming `@history` on the ledger moves the page with it, and the menu on the left is those users under their own names and covers. Nothing in the menu, and no page, is named by this code.
 
+### A post read before it is published
+
+When a new post is named (the first press of Publish, where its hashtag is proposed and checked), one AI app its writer connected reads the draft and its photos, on the writer's own key, and names the particular things in it: products, companies, people, places (`ai.js`, `readDraft`; 11 December). Each is looked up: a thing of that name under `@RankedThings`, a user of that handle or name, a post of that hashtag. The window lists them, each marked On Mench or New user, with a tick. What is ticked is referenced in the post as it is published, each on a line of its own; one that is new is made a user first (`draftThings`, through the same `thingsMade` a ranking uses), by the model that read the draft. So a ranking that follows is handed the same users from the start, and every model answers with the same handles.
+
+- Where the post asks to rank, compare or choose among the things, all are ticked. Otherwise only a thing Mench holds already is.
+- Who reads: the AI app the draft names first, when it is connected; else the writer's `@AIOrchestrator`; else the best scored model they connected.
+- Never read: a reply, an edit, a limited post, a draft that holds a word its writer never sends, a draft once their budget is spent, and more than 60 drafts an hour. A member with no AI app connected sees nothing.
+- The post can be published while it is still being read. A draft is read again only when its words change.
+- The reading writes nothing on the ledger; what it took is said in the server's log, and is not yet counted against the writer's budgets.
+
 ### Channels
 
 **Channels** (`portfolio.js`, `exposure`; 11 December) shows how far the listings Genie is on for are seen. Its number, on the page and beside it in the left menu, is every live channel of every one of those listings, added up: a property live on Airbnb, Booking.com and Vrbo counts three.

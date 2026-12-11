@@ -3213,3 +3213,21 @@ a.chc:hover { background: var(--hover); }
 .utab.rkt .rkb i { display: block; height: 100%; border-radius: 2px; background: var(--blue); }
 .utab.rkt td.one { font-weight: 700; }
 .utab.rkt .here { background: color-mix(in srgb, var(--blue) 9%, transparent); }
+
+/* ---------- a post read before it is published: the things it names, each a user to reference ---------- */
+.refs:empty { display: none; }
+.refs h3 { margin: 12px 0 2px; font-size: 14.5px; }
+.refs .hint { margin: 0 0 8px; }
+.refwait { display: flex; align-items: center; gap: 8px; margin: 10px 0 !important; }
+.refwait .pagespin { width: 14px; height: 14px; border-width: 2px; margin: 0; flex: none; }
+.reflist { display: grid; gap: 2px; margin-bottom: 10px; }
+.refrow { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
+.refrow:hover { background: var(--hover); }
+.refrow input { margin: 3px 0 0; accent-color: var(--ink); }
+.refwho { display: grid; min-width: 0; }
+.refwho b { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.refwho span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.refrow i { font-style: normal; font-size: 12px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.refrow i.refon { color: var(--green); border: 1px solid color-mix(in srgb, var(--green) 40%, var(--line)); }
+.refrow i.refnew { color: var(--muted); border: 1px dashed var(--line); }
+.refposts label { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; }
