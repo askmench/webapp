@@ -574,7 +574,7 @@ function ownAddress(who) {
   return svc;
 }
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, settings, keepFile, openBody = async row => row.body, acts = null, freeHandle, scores = null, admins = () => [], log = () => {} }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, settings, keepFile, openBody = async row => row.body, acts = null, pms = null, freeHandle, scores = null, admins = () => [], log = () => {} }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   // what an AI is told beyond the post it answers: its member's instructions, skills, memory and knowledge, each a post (brief.js)
@@ -1467,7 +1467,21 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     return { steps: Math.min(N(is.steps), TEAM_MOST), mine, runs };
   }
 
+  // A2A agents (a2aout.js; Shervin, 10 December): a post that names an agent its writer connected is sent to that agent,
+  // and what the agent answers is a post like any answer. No AI app is asked for it, and no token is spent.
+  const agentsOut = pms ? require('./a2aout')({ q, pool, pub, pms, idsOf, log, write: work => write(work), add: (...a) => add(...a), protocol: (...a) => protocol(...a), keepOf: (...a) => keepOf(...a), marks: () => marks(),
+    guardOf: (...a) => guardOf(...a), spacesFor: (...a) => spacesFor(...a), failedAt: (...a) => failedAt(...a), mayAsk: me => within(asked, me.id, 60), openBody }) : null;
   async function wake(site, me, post) {
+    const out = await wakeApps(site, me, post);
+    if (!agentsOut || out.stopped) return out;               // a post one of its writer's own rules kept from every AI goes to no agent either
+    let more = null; try { more = await agentsOut.wake(site, me, post); } catch (e) { log('[a2a] the agents #' + (post && post.hashtag) + ' names were not asked: ' + String(e && e.message || e).slice(0, 200)); }
+    if (!more || (!more.length && !more.held.length && !more.stopped)) return out;
+    const all = [...new Set([...out, ...more])]; all.batched = out.batched || [];
+    if (more.stopped) all.stopped = more.stopped;
+    if (more.held.length) all.held = more.held;
+    return all;
+  }
+  async function wakeApps(site, me, post) {
     const t = await pub.types(q), kinds = t.kinds.find(k => k.key === MENTION_KIND).types.map(x => x.id), all = await apps();
     const refs = (await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND type = ANY($2) AND user_out IS NULL`, [post.id, kinds])).map(r => N(r.user_in));
     // A reply to a post an AI wrote is asked of that AI as if it were referenced (Shervin, 7 December): the version that
@@ -2593,7 +2607,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     return 'answered';
   }
   const reread = () => { ends.at = 0; batches.at = 0; boxes.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, batchRuns, batchLook, brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)

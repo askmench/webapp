@@ -56,7 +56,8 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.deepStrictEqual(asks.map(p => [p[0], p[1], p[2]]), [['PriceLabs', 'PMSAPIKey', 1], ['GoogleWorkspace', 'ClientID', 1], ['GoogleWorkspace', 'ClientSecret', 2],      // a mailbox of a company's own Google Workspace connects (gmail.js)
       ['twilio', 'TwilioAccountSID', 1], ['twilio', 'TwilioAuthToken', 2], ['WhatsApp', 'PMSAccountID', 1], ['WhatsApp', 'PMSPersonalToken', 2], ['WhatsApp', 'PMSAPISecret', 3],      // the messaging apps (twilio.js, whatsapp.js)
       ['Render', 'PMSAPIKey', 1], ['GitHub', 'ClientID', 1], ['GitHub', 'ClientSecret', 2],      // a hosting account by its key, a code account by an application of its member's own and a sign-in (render.js, github.js)
-      ['MCPServer', 'PMSDomain', 1], ['MCPServer', 'PMSPersonalToken', 2]]);      // any MCP server by its address, with a token where it asks for one (mcpserver.js)
+      ['MCPServer', 'PMSDomain', 1], ['MCPServer', 'PMSPersonalToken', 2],      // any MCP server by its address, with a token where it asks for one (mcpserver.js)
+      ['A2AAgent', 'PMSDomain', 1], ['A2AAgent', 'PMSPersonalToken', 2]]);      // and any A2A agent the same way (a2aagent.js)
     for (const [, field, , says] of asks) { assert.ok(fields.has(field.toLowerCase()), field); assert.ok(/^[^\n]+\n[^\n]+$/.test(says), 'a question, then where its answer is found'); }
     // @Github was on the ledger before Connectors listed it: it is placed as it is, and asked through its id
     const hub = await connectors.spec(async h => h.toLowerCase() === 'github' ? 3303 : 0);

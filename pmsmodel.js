@@ -300,7 +300,10 @@ const PROFILE_LIST = [
     ['Title', 'About', 'Visibility', 'CodeLanguage', 'Branch', 'WebAddress', 'Active', 'PushedAt', 'CreatedAt', 'UpdatedAt']],
   // AI tool apps (Shervin, 10 December): a tool of a connected MCP server
   ['PMSToolProfile', 'Tool Profile', '🧰', 'What a connected MCP server says about one of its tools: what it is called, what it does, its name at the server, and whether it only reads.',
-    ['Title', 'About', 'ToolName', 'ToolDoes']]
+    ['Title', 'About', 'ToolName', 'ToolDoes']],
+  // a skill of a connected A2A agent (Shervin, 10 December): what its card says of it
+  ['PMSAgentSkillProfile', 'Agent Skill Profile', '🧩', 'What a connected A2A agent says about one of its skills: what it is called, what it is for, and its tags.',
+    ['Title', 'About', 'Tags']]
 ];
 
 // What each kind is on the ledger. `as`: an object (an opaque user), an option (a named user under a choice), a field
@@ -375,6 +378,10 @@ const KINDS = {
   // app is asked, through the connection (acts.js, mcpserver.js)
   PMSTools: { as: 'object', one: 'Tool', profiles: ['PMSToolProfile'], title: ['Title'], sub: ['ToolDoes', 'ToolName'],
     about: 'A tool of a connected MCP server. What it is called and what it does are shown to the members of the connection that brought it in.' },
+  // A skill of an A2A agent is an object too: what its card says of it. What the agent answers is never an object: it is
+  // a post, published under the post that asked (a2aout.js)
+  PMSAgentSkills: { as: 'object', one: 'Agent Skill', profiles: ['PMSAgentSkillProfile'], title: ['Title'], sub: ['Tags'],
+    about: 'A skill of a connected A2A agent. What it is called and what it is for are shown to the members of the connection that brought it in.' },
   PMSTexts: { as: 'post', one: 'Text Thread', group: 'posts', thread: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
   // (`arrives`: its service keeps no list of them to ask for. A chat is written as it arrives, so none is ever counted as gone from the service)
   PMSWhatsApp: { as: 'post', one: 'WhatsApp Chat', group: 'posts', thread: true, arrives: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
@@ -384,7 +391,7 @@ const KINDS = {
 };
 // the order kinds are written in: what others point at comes first
 const ORDER = ['PMSAccount', 'ListingCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'Complexes', 'Guests', 'Reservations', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',
-  'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp', 'PMSServices', 'PMSRepositories', 'PMSTools'];
+  'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp', 'PMSServices', 'PMSRepositories', 'PMSTools', 'PMSAgentSkills'];
 // what a task is on the ledger, by the handles the task engine's users were born with
 const TASK = { todo: 'todo', workspace: 'workspace', due: 'DueDate', start: 'StartAfter', states: ['Pending', 'Working', 'Finished', 'Cancelled'] };
 // lists and buttons the import itself needs: [handle, name, cover, what it is, its place under @PMSImporter]

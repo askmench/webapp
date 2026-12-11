@@ -230,6 +230,8 @@ function spec() {
   users.push({ ...FLOW, under: [['AIApps', 8]] }, { ...FLOW_RUN });
   // Mench as an agent other agents call (a2a.js): the hidden link each message another agent sent leaves at the post it became
   users.push({ ...require('./a2a').TASK });
+  // and the other way (a2aout.js): the hidden link a message this site sent an agent leaves, at the post that asked and then at the answer
+  users.push({ ...require('./a2aout').RECORD });
   // a team: one more user under @AIApps, beside @Auto and @Batch
   users.push({ ...TEAM, under: [['AIApps', 8]] });
   // what an AI is told beyond the post: the list, and the four kinds a post mentions to be one

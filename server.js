@@ -635,6 +635,23 @@ async function batchesDue() {
     }
   } finally { batchState.busy = false; }
 }
+// A2A agents (a2aout.js; Shervin, 10 December): a task an agent is still working at is a hidden link at the post that
+// asked. Once a minute every such link is looked at: the agent is asked where its task stands (no tokens), and when it
+// has ended its answer is written. So a task that takes an hour, or outlives a deploy, is still answered.
+const agentState = { busy: false };
+async function agentsDue() {
+  if (!state.ready || agentState.busy) return;
+  agentState.busy = true;
+  try {
+    for (const run of await ai.agentRuns()) {
+      const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [run.member]); if (!u) continue;
+      const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) };
+      const home = (await loadSites().catch(() => [])).find(x => Number(x.id) === run.site), site = await siteFor({ headers: { host: (home && home.hosts && home.hosts[0]) || 'mench.com' } });
+      const did = await ai.agentLook(site, me, run).catch(e => { console.error('[a2a] a task an agent works at for member ' + me.id + ' was not looked at: ' + quiet(e)); return ''; });
+      if (did) beat.at = 0;
+    }
+  } finally { agentState.busy = false; }
+}
 // the connections among these users, as the Loops app and a connection's card name them
 const connsOf = async users => { const list = await born.idOf(q, 'PMSConnections').catch(() => 0);
   return list && users.length ? (await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.user_out = ANY($2::bigint[]) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY u.id`, [list, users, pub.INCLUDE])).map(u => ({ id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover })) : []; };
@@ -3425,7 +3442,9 @@ const pms = require('./pms')({ pool, q, pub, sitekey: siteKey, keys, freeHandle,
     // DevOps apps and coding apps: the services of a hosting account and the repositories of a code account, which an AI app a member asks reads and proposes changes through (render.js, github.js; Shervin, 9 December, 11:03 pm)
     require('./render')({ base: standIn('PMS_BASE_RENDER') }), require('./github')({ base: standIn('PMS_BASE_GITHUB'), tokenUrl: standIn('PMS_TOKEN_GITHUB'), authUrl: standIn('PMS_AUTH_GITHUB') }),
     // AI tool apps: any MCP server a member connects by its address. Its tools are what an AI app a member asks calls through the connection (mcpserver.js; Shervin, 10 December)
-    require('./mcpserver')({ standIn: standIn('PMS_BASE_MCP') || '', log: m => console.log(m) })] });
+    require('./mcpserver')({ standIn: standIn('PMS_BASE_MCP') || '', log: m => console.log(m) }),
+    // and any A2A agent a member connects by its address: a post that names the connection is sent to it, and its answer is a post (a2aagent.js, a2aout.js; Shervin, 10 December)
+    require('./a2aagent')({ standIn: standIn('PMS_BASE_A2A') || '', log: m => console.log(m) })] });
 // AI actions (Shervin, 9 December, 11:03 pm): an AI app a member asks in a post acts through the connections that post names. It reads
 // at once, and what would change something waits on the answer for that member to approve it, signed in on the site (acts.js).
 const acts = require('./acts')({ q, pms, pub, log: m => console.log(m) });
@@ -3547,7 +3566,7 @@ const health = require('./health')({
   named: async handles => { const at = await born.idsOf(q, handles), rows = Object.keys(at).length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\n', 1) AS about FROM mench.users WHERE id = ANY($1::bigint[])`, [Object.values(at)]) : [];
     const byId = new Map(rows.map(r => [Number(r.id), r])); return Object.fromEntries(Object.entries(at).filter(([, id]) => byId.has(id)).map(([h, id]) => { const r = byId.get(id); return [h, { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about }]; })); }
 });
-const ai = require('./ai')({ pool, q, pub, LIMITS, OPEN, acts, freeHandle, admins: () => [...ADMINS], log: m => console.log(m),
+const ai = require('./ai')({ pool, q, pub, LIMITS, OPEN, acts, pms, freeHandle, admins: () => [...ADMINS], log: m => console.log(m),
   media: { read: (...a) => media.read(...a), shrink: (...a) => media.shrink(...a), frames: (...a) => media.frames(...a) },      // made further down: asked for when an answer is written
   // a picture an AI made: kept like a member's, and written as a file user by the AI version that made it
   keepFile: async (site, by, bytes, sealed) => { if (sealed) await keys(); const kept = await media.takeBytes(bytes, 'https://' + site.host + await pathOf('Media'), sealed ? { name: sha => siteKey.fileName(keyring, sha), key: name => siteKey.fileKey(keyring, name) } : null), as = await fileUser(site, { id: by.id }, kept); beat.at = 0; return { ...as, url: kept.url, kind: kept.kind }; },
@@ -4040,6 +4059,7 @@ async function start() {
     pms.resume().catch(e => console.error('[pms] imports were not taken up again: ' + e.message));      // an import a restart cut short goes on; not awaited: the site opens meanwhile
     setInterval(() => { loopsDue().catch(e => console.error('[loops] ' + quiet(e))); }, 20000).unref();          // loops run when their minute comes
     setInterval(() => { batchesDue().catch(e => console.error('[ai] the batches in flight were not looked at: ' + quiet(e))); }, Math.max(3, Number(process.env.AI_BATCH_SECONDS) || 60) * 1000).unref();      // a batch is answered when it comes back
+    setInterval(() => { agentsDue().catch(e => console.error('[a2a] the tasks agents work at were not looked at: ' + quiet(e))); }, Math.max(3, Number(process.env.AI_BATCH_SECONDS) || 60) * 1000).unref();      // an agent's task is answered when it ends
     newModelsRepair().then(() => newModelsLoop()).then(() => modelsFirst()).catch(e => console.error('[models] the loop that adds new AI models was not written or set right: ' + quiet(e)));      // once, as Shervin, and run at once (9 December)
     pms.watch();                                                                                    // and the connections a member set to update by themselves are looked at every few minutes
     if (process.env.IMPORT_MEMBERS) await importMembers().catch(e => console.error('[import] ' + e.message));
@@ -4631,7 +4651,7 @@ http.createServer(async (req, res) => {
             const done = await pub.publish(pool, q, { site, me, text: body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi });
             beat.at = 0;                                                             // the server's own write: read the pulse again for the very next answer
             console.log('[post] member ' + me.id + ' ' + (edit ? 'changed' : 'published') + ' #' + done.hashtag + ' in ' + done.chains + ' chains');
-            if (!edit) { try { done.asks = await ai.wake(site, me, done); if (done.asks.batched && done.asks.batched.length) done.batched = done.asks.batched; if (done.asks.stopped) done.stopped = done.asks.stopped; } catch (e) { console.error('[ai] ' + quiet(e)); } }      // an AI app the author is connected to, referenced in the post, answers it; the reader does not wait
+            if (!edit) { try { done.asks = await ai.wake(site, me, done); if (done.asks.batched && done.asks.batched.length) done.batched = done.asks.batched; if (done.asks.stopped) done.stopped = done.asks.stopped; if (done.asks.held && done.asks.held.length) done.held = done.asks.held; } catch (e) { console.error('[ai] ' + quiet(e)); } }      // an AI app the author is connected to, referenced in the post, answers it; the reader does not wait
             return json(res, 200, { ok: true, ...done });
           } catch (e) {
             if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });

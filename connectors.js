@@ -35,6 +35,12 @@
 // an AI app a member asks in a post that names the connection, or one of its tools, calls them through it: at once
 // where the server says a tool only reads, and after the member's approval for every other (acts.js).
 //
+// @A2AAgent (Shervin, 10 December: "A2A agent cards") is the second app of that group: any agent that speaks the
+// Agent2Agent protocol. A member connects one by its address, with a token where it asks for one, and each connection
+// is one agent (a2aagent.js). The skills its card lists are brought in as users under the connection. A post its
+// member writes that names the connection is sent to the agent, and the agent's answer is published under the post in
+// the connection's own name (a2aout.js). No AI app is asked for that, and no token is spent.
+//
 // What each app would do once connected is in the project doc "Connectors email and finance apps proposal". Of the
 // apps below, PriceLabs alone lists a question (its API key) and is read from (pricelabs.js): onto the listings a PMS
 // brought in. The email apps, QuickBooks and Xero sign a member in at their makers, which this code cannot do yet.
@@ -49,7 +55,7 @@ const LISTS = [
   ['MessagingApps', 'Messaging Apps', 'far fa-comments', 'The texting, calling and chat services Connectors lists, in order: Twilio for texts and calls through its phone numbers, and WhatsApp for a business number an AI assistant answers. What is said through a connected number is read and answered in Messages.'],
   ['DevOpsApps', 'DevOps Apps', 'far fa-server', 'The services that run and deploy software, in order: Render first. A connected account brings its services onto Mench, and an AI app you ask in a post that names one can read how it stands and propose a deploy, a restart or a rollback, carried out once you approve it.'],
   ['CodingApps', 'Coding Apps', 'far fa-code', 'The services that keep code, in order: GitHub first. A connected account brings its repositories onto Mench, and an AI app you ask in a post that names one can read its code and propose a commit or a pull request, made once you approve it.'],
-  ['AIToolApps', 'AI Tool Apps', 'far fa-screwdriver-wrench', 'The tools an AI app reaches through an open protocol, in order: any MCP server first. A connected server brings its tools onto Mench, and an AI app you ask in a post that names it calls them: at once where the server says a tool only reads, and once you approve it for every other.']];
+  ['AIToolApps', 'AI Tool Apps', 'far fa-screwdriver-wrench', 'What Mench reaches through an open protocol, in order. Any MCP server: a connected server brings its tools onto Mench, and an AI app you ask in a post that names it calls them, at once where the server says a tool only reads, and once you approve it for every other. And any A2A agent: a connected agent brings its skills onto Mench, and a post you write that names it is sent to it, its answer published under the post.']];
 // The apps of each group, in order: [handle, name, cover, what it is]. One the ledger holds already under that handle
 // (@Gmail, @Quickbooks) is placed as it is, with its own name and picture; DESCRIBE says what it is where it says nothing.
 const APPS = {
@@ -78,7 +84,9 @@ const APPS = {
     ['GitHub', 'GitHub', 'fab fa-github', 'Where code is kept: repositories, branches and pull requests. On a profile it is the link to a member\'s own GitHub. In Connectors an account connects through a GitHub application of the member\'s own (a client ID and secret) and a sign-in at GitHub: its repositories are brought in, each a user a post can name. An AI app you ask in such a post reads the code through the connection, and proposes a commit or a pull request, which is made once you approve it.']],
   // any server that speaks the Model Context Protocol (mcpserver.js): connect it as many times as there are servers
   AIToolApps: [
-    ['MCPServer', 'MCP Server', 'far fa-plug-circle-bolt', 'Any server that speaks the Model Context Protocol (MCP), the open way an AI reaches tools: thousands of services offer one. Connect a server by the address of its MCP endpoint, with a token where it asks for one, once for each server. Its tools are brought in, each a user a post can name. An AI app you ask in a post that names the connection, or one of its tools, calls a tool its server says only reads at once, and proposes a call to any other, which is made once you approve it. What a server says its tools do is its own word: connect only a server you trust.']] };
+    ['MCPServer', 'MCP Server', 'far fa-plug-circle-bolt', 'Any server that speaks the Model Context Protocol (MCP), the open way an AI reaches tools: thousands of services offer one. Connect a server by the address of its MCP endpoint, with a token where it asks for one, once for each server. Its tools are brought in, each a user a post can name. An AI app you ask in a post that names the connection, or one of its tools, calls a tool its server says only reads at once, and proposes a call to any other, which is made once you approve it. What a server says its tools do is its own word: connect only a server you trust.'],
+    // any agent that speaks the Agent2Agent protocol (a2aagent.js, a2aout.js): connect it as many times as there are agents
+    ['A2AAgent', 'A2A Agent', 'far fa-handshake', 'Any agent that speaks the Agent2Agent (A2A) protocol, the open way one agent asks another. Connect an agent by its address, with a token where it asks for one, once for each agent. Its Agent Card is read: what it is called and the skills it says it has, each brought in as a user. Give its skills Read and write, and a post you write that names the connection is sent to the agent as you wrote it, with no AI app in between. What it answers is published under your post in the connection\'s own name, and a reply to that answer goes on in the same conversation with the agent.']] };
 // The first group (Shervin, 10 December, 2:16 pm: "a new category of AI models. That would be the very first category of
 // the Connectors app"): its models are the AI apps the ledger lists under @AIApps, read from there by the page, so nothing is
 // placed under it. A member connects each with keys of their own, one or more each (ai.js), and lets an agent into Mench here.
@@ -112,7 +120,10 @@ const ASKS = {
     ['ClientSecret', 'Client Secret', 'On the same page: press Generate a new client secret. It is shown once.']],
   // an MCP server (mcpserver.js): where it answers, and the token it takes, where it takes one
   MCPServer: [['PMSDomain', 'Server Address', 'The address of the server\'s MCP endpoint, as its maker gives it. It starts with https:// and often ends in /mcp.'],
-    ['PMSPersonalToken', 'Access Token', 'A token or an API key the server takes, where it asks for one. Leave it empty for a server that asks for none.']] };
+    ['PMSPersonalToken', 'Access Token', 'A token or an API key the server takes, where it asks for one. Leave it empty for a server that asks for none.']],
+  // an A2A agent (a2aagent.js): where it answers, and the token it takes, where it takes one
+  A2AAgent: [['PMSDomain', 'Agent Address', 'The address of the agent, as its maker gives it. It starts with https://. Its Agent Card is read at /.well-known/agent-card.json there; the address of the card itself works too.'],
+    ['PMSPersonalToken', 'Access Token', 'A token or an API key the agent takes, where its card asks for one. Leave it empty for an agent that asks for none.']] };
 // A field an app asks for that the ledger held before Connectors did: placed under @PMSCredentials too, where every
 // question an app asks is listed. [the handle it was born with, its place there]
 const FIELDS = [['TwilioAccountSID', 16], ['TwilioAuthToken', 17]];
@@ -140,7 +151,8 @@ async function spec(held = async () => 0) {
 
 // What an app said it was when the ledger was first given it, and what it says now that it is read from: brought up to
 // date only where the ledger still reads as it was written then (registry.js, reword). [handle, as it read, as it reads]
-const REWORD = [['PMSImporter', 'Connect the property management systems you use and bring what they hold onto Mench. Nothing is read from a PMS until you ask for it.', 'Connect the apps you run on, and what they hold is brought onto Mench and kept in sync by itself. For each kind of thing an app holds you choose what Mench may do with it: none, read, or read and write.'],      // connecting is all a member does, and it stays in sync (Shervin, 9 December, 3:35 pm)
+const REWORD = [['AIToolApps', 'The tools an AI app reaches through an open protocol, in order: any MCP server first. A connected server brings its tools onto Mench, and an AI app you ask in a post that names it calls them: at once where the server says a tool only reads, and once you approve it for every other.', 'What Mench reaches through an open protocol, in order. Any MCP server: a connected server brings its tools onto Mench, and an AI app you ask in a post that names it calls them, at once where the server says a tool only reads, and once you approve it for every other. And any A2A agent: a connected agent brings its skills onto Mench, and a post you write that names it is sent to it, its answer published under the post.'],
+  ['PMSImporter', 'Connect the property management systems you use and bring what they hold onto Mench. Nothing is read from a PMS until you ask for it.', 'Connect the apps you run on, and what they hold is brought onto Mench and kept in sync by itself. For each kind of thing an app holds you choose what Mench may do with it: none, read, or read and write.'],      // connecting is all a member does, and it stays in sync (Shervin, 9 December, 3:35 pm)
   ['GoogleWorkspace', 'Gmail for a company on its own domain, business and enterprise editions. Not connectable yet: a mailbox will connect through the company\'s own Google application and a Google sign-in, and each email will come in as a post its team can read.', 'Gmail for a company on its own domain, business and enterprise editions. A mailbox connects through the company\'s own Google application (a client ID and secret) and a Google sign-in as the mailbox. Each email comes in as a post, a thread at a time, and is read in Messages.'],
   ['PriceLabs', 'Dynamic pricing and revenue management for short-term rentals. Connectors keeps a PriceLabs API key as a private value; its importer is not built yet.', 'Dynamic pricing and revenue management for short-term rentals. Connectors reads the base, minimum and maximum price PriceLabs holds for each listing onto the listing a PMS brought in, and makes no listing of its own. A change of those prices is sent to PriceLabs from here once an administrator has confirmed it.']];
 

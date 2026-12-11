@@ -525,7 +525,9 @@ const PMS_KINDS = [                                          // what a PMS holds
   ['PMSServices', 'Services', '🖥️', 'The services a hosting account runs: web services, static sites, workers and cron jobs. Read brings them in and lets an AI app you ask read how each stands, its deploys and its logs. Read and write also lets it propose a deploy, a restart, a rollback or a suspension, carried out once you approve it.'],
   ['PMSRepositories', 'Repositories', '📦', 'The repositories a code account can reach. Read brings them in and lets an AI app you ask read their code, branches, commits and pull requests. Read and write also lets it propose a commit, a branch or a pull request, made once you approve it.'],
   // AI tool apps (Shervin, 10 December): the tools of an MCP server a member connected
-  ['PMSTools', 'Tools', '🧰', 'The tools a connected MCP server offers. Read brings them in and lets an AI app you ask call a tool its server says only reads. Read and write also lets it propose a call to any other tool, made once you approve it.']];
+  ['PMSTools', 'Tools', '🧰', 'The tools a connected MCP server offers. Read brings them in and lets an AI app you ask call a tool its server says only reads. Read and write also lets it propose a call to any other tool, made once you approve it.'],
+  // the skills of an A2A agent a member connected (a2aagent.js; Shervin, 10 December)
+  ['PMSAgentSkills', 'Agent Skills', '🧩', 'The skills a connected A2A agent says it has. Read brings them in. Read and write also lets you ask the agent: a post you write that names the connection is sent to it, and its answer is published under the post.']];
 // What each PMS asks for when it is connected (Shervin, 8 December: "allow a user to connect all of the PMSs, and for each
 // PMS, ask the appropriate questions to collect the credentials"). The questions are a few users under @PMSCredentials
 // that the PMSs share. A PMS lists the ones it asks for under itself, in the order they are asked, and the value of that
