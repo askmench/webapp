@@ -4793,10 +4793,10 @@
   // When a connection was last synced or used (Shervin, 11 December, 3:32 pm): the time alone, as short as it is said
   // ("38m", "23h"), so the column stays clean. The pointer on it says the whole of it, "Synced 38 minutes ago" or "Used
   // 23 hours ago", and the date. What the column is, is said once, by the clock on the line of Live Connections.
-  const agoWords = t => { const s = (Date.now() - new Date(t).getTime()) / 1000, of = (v, one, many) => v === 1 ? one : many.replace('{}', n(v));
+  const agoWords = t => { const s = (Date.now() - new Date(t).getTime()) / 1000, m = Math.floor(s / 60), h = Math.floor(s / 3600), d = Math.floor(s / 86400), y = Math.floor(s / 31536000);
     if (!(s >= 60)) return Tx('SayJustNow7at0', "just now");
-    return s < 3600 ? of(Math.floor(s / 60), Tx('Say1MinuteAgo90be', "1 minute ago"), Tx('SayMinutesAgo3j8p', "{} minutes ago")) : s < 86400 ? of(Math.floor(s / 3600), Tx('Say1HourAgo3kgw', "1 hour ago"), Tx('SayHoursAgo1d5r', "{} hours ago"))
-      : s < 31536000 ? of(Math.floor(s / 86400), Tx('Say1DayAgo1v9r', "1 day ago"), Tx('SayDaysAgo3c6z', "{} days ago")) : of(Math.floor(s / 31536000), Tx('Say1YearAgo4ak2', "1 year ago"), Tx('SayYearsAgo2xeu', "{} years ago")); };
+    return s < 3600 ? (m === 1 ? Tx('Say1MinuteAgo90be', "1 minute ago") : Tx('SayMinutesAgo3j8p', "{} minutes ago", n(m))) : s < 86400 ? (h === 1 ? Tx('Say1HourAgo3kgw', "1 hour ago") : Tx('SayHoursAgo1d5r', "{} hours ago", n(h)))
+      : s < 31536000 ? (d === 1 ? Tx('Say1DayAgo1v9r', "1 day ago") : Tx('SayDaysAgo3c6z', "{} days ago", n(d))) : (y === 1 ? Tx('Say1YearAgo4ak2', "1 year ago") : Tx('SayYearsAgo2xeu', "{} years ago", n(y))); };
   function cnxWhen(how, t) {
     if (!t) return '<span class="dim">–</span>';
     let full = ''; try { full = new Date(t).toLocaleString(); } catch (e) { full = ''; }
