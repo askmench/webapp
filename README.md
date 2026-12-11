@@ -600,6 +600,17 @@ Nothing is asked of a model to split the work or to choose who does what: the pa
 - **The log.** Each run is a link of the hidden type `@WorkflowRun` at the workflow: the member at the post, its number the minute it began, its value what set it off and how far it came. The workflow's page says how many steps it has and, to its writer, what its latest run came to.
 - Every answer of a run is a post like any other: it says what it took, keeps the limits of the post it answers, passes the member's guardrails and counts against their budgets.
 
+### The code sandbox: `@CodeSandbox`
+
+`@CodeSandbox` is a user under `@AIApps` (`ai.js`: `sandboxOf`, the `code` option of a service's `ask`; 10 December). Referenced in a post beside an AI app, it lets the model that answers write code and run it, for a post that needs computing. **Mench runs no code.** The code runs in the maker's own sandbox, asked for with the maker's own tool, in the same request and on the member's key.
+
+- **Which apps can** is on the ledger: the apps placed under `@CodeSandbox`. Today those are `@Claude` (Anthropic's code execution tool, `code_execution_20250825`) and `@GeminiAI` (the Gemini API's `codeExecution` tool). A service takes part when it is placed there and its code knows how to ask (`code: true` on the service). An app whose maker has no sandbox here answers as always, and its answer says so: `@CodeSandbox OpenAI has no sandbox this site can ask for, so it answered without running code.`
+- **Referenced alone**, with no AI app beside it, one model is chosen as `@Auto` chooses, kept to the models that can run code where the member has one. With `@Auto`, `@AITeam` or `@AIWorkflow` the same holds for every answer they give, and a workflow that references it runs code in every run, whatever set the run off. A model that stands in for one that failed (`@AIFallback`) runs code if its maker has a sandbox.
+- **What it took.** The answer references `@CodeRuns` with how many times it ran code (`@CodeRuns 2`), beside its tokens and its cost, and AI Usage shows the count on each answer. What the sandbox handed back to the model is counted as input tokens where the maker says so (Gemini). The cost on the answer is its tokens: a maker's own bill for the sandbox, where it has one (Anthropic bills its containers by the hour past a free monthly allowance), is on the member's account with the maker and is not counted here, because the maker does not say in its answer how long the code ran.
+- **Not with a batch.** An answer that waits in a batch (`@Batch`) runs no code, and says so.
+- **Files** a run makes are not brought back in this version: the answer is what the model says it found.
+- Every other rule of an answer holds: the member's masks and never-send words apply to what the model is sent, their budgets to what it costs, and the answer keeps the limits of the post it answers.
+
 ### Packs: a set of skills under one name
 
 A post that mentions `@AIPacks` on a line of its own is a pack: the instructions, skills, memories and documents it leads to (`#`), bundled under one name (`brief.js`; 10 December). `@AIPacks` is the fifth user under `@AIContext`. A pack is not told to an AI itself; what it leads to is.

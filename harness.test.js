@@ -7,10 +7,11 @@ const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('
 const DECIMAL = 4319, SINGLE = 33331, PROFILES = 42145, FORM = 42179;
 const spec = harness.spec(), by = new Map(spec.users.map(u => [u.handle, u]));
 const under = (u, parent) => (u.under || []).find(x => x[0] === parent);
+const SECRETISH_OF = () => eval(/const SECRETISH = (\/.+?\/i);/.exec(fs.readFileSync(path.join(__dirname, 'profiles.js'), 'utf8'))[1]);
 
 test('everything is a user: @Auto under @AIApps, a profile, its five fields and their options', () => {
-  assert.strictEqual(spec.users.length, 51);
-  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 51, 'no handle twice');
+  assert.strictEqual(spec.users.length, 53);
+  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 53, 'no handle twice');
   for (const u of spec.users) { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,30}$/.test(u.handle), u.handle); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover), u.handle + ' has a name, a cover and what it is'); }
   assert.ok(under(by.get('Auto'), 'AIApps'), '@Auto is an AI app');
   assert.ok(under(by.get('AIHarness'), PROFILES), 'the profile is a dynamic profile');
@@ -169,5 +170,14 @@ test('what an answer says holds nothing a post would read as a reference, and fi
 test('money reads to the cent, and finer under a cent', () => {
   assert.strictEqual(harness.money(12.345), 'US$12.35'); assert.strictEqual(harness.money(1), 'US$1.00');
   assert.strictEqual(harness.money(0.0123), 'US$0.012'); assert.strictEqual(harness.money(0.00042), 'US$0.00042');
+});
+test('the code sandbox is a user under @AIApps, the apps whose makers have one are placed under it, and an answer says its runs with a user under @AIUsage', () => {
+  assert.ok(under(by.get('CodeSandbox'), 'AIApps'), '@CodeSandbox is an AI app');
+  assert.deepStrictEqual(harness.SANDBOX_APPS.map(a => spec.place.some(p => p[0] === 'CodeSandbox' && p[1] === a)), harness.SANDBOX_APPS.map(() => true));
+  assert.ok(under(by.get('CodeRuns'), 'AIUsage'), '@CodeRuns is a measure of AI usage');
+  assert.deepStrictEqual([harness.BORN.sandbox, harness.BORN.runs], ['codesandbox', 'coderuns']);
+  assert.ok(/Mench runs no code/.test(by.get('CodeSandbox').bio) && /not counted here/.test(by.get('CodeSandbox').bio), 'its page says who runs the code and what the cost leaves out');
+  assert.ok(!SECRETISH_OF().test('Code Sandbox CodeSandbox') && !SECRETISH_OF().test('Code Runs CodeRuns'));
+  assert.strictEqual(harness.sandboxNoneSays('OpenAI'), 'OpenAI has no sandbox this site can ask for, so it answered without running code.');
 });
 if (!process.exitCode) console.log('harness: ' + passed + ' tests passed');

@@ -74,7 +74,7 @@ function choose(cands, { policy = 'balanced', weight = 'standard', need = {}, es
   let pool = (cands || []).slice();
   if (!pool.length) return null;
   const kept = [];
-  for (const k of ['video', 'films', 'draws', 'web']) if (need[k] && pool.some(c => c[k])) { pool = pool.filter(c => c[k]); kept.push(k); }      // what only some can do narrows the choice, where one of them can
+  for (const k of ['video', 'films', 'draws', 'web', 'code']) if (need[k] && pool.some(c => c[k])) { pool = pool.filter(c => c[k]); kept.push(k); }      // what only some can do narrows the choice, where one of them can
   const priced = pool.some(c => c.price);
   if (priced) pool = pool.filter(c => c.price);               // a model with no price is not chosen while a priced one can answer
   pool = scored(pool).map(c => ({ ...c, cost: costOf(c.price, est) }));

@@ -40,6 +40,12 @@ test('Lowest Cost leaves the score out, Best Quality takes the best', () => {
 test('what only some services do narrows the choice, where one of them can', () => {
   assert.strictEqual(route.choose(KEYS, { policy: 'lowest', weight: 'standard', need: { video: true }, est: est('standard') }).pick.id, 'flash');
   assert.strictEqual(route.choose(KEYS, { policy: 'lowest', weight: 'standard', need: { web: true }, est: est('standard') }).pick.id, 'haiku');
+  // the code sandbox: kept to the models whose makers have one, where the member has one of them
+  const BOXED = KEYS.map(c => ({ ...c, code: c.app === 'claude' || c.app === 'gemini' }));
+  const boxed = route.choose(BOXED, { policy: 'lowest', weight: 'standard', need: { code: true }, est: est('standard') });
+  assert.strictEqual(boxed.pick.id, 'haiku', 'the cheapest that can run code, not the cheapest of all');
+  assert.deepStrictEqual(boxed.kept, ['code']);
+  assert.strictEqual(route.choose(BOXED.filter(c => c.app === 'gpt'), { policy: 'lowest', weight: 'standard', need: { code: true }, est: est('standard') }).pick.id, 'luna', 'with no model that can, the post is still answered');
   const none = route.choose(KEYS.filter(c => c.app === 'claude'), { policy: 'lowest', weight: 'standard', need: { video: true }, est: est('standard') });
   assert.strictEqual(none.pick.id, 'haiku', 'with no service that watches video the post is still answered');
   assert.deepStrictEqual(none.kept, []);

@@ -142,5 +142,52 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     assert.deepStrictEqual([connsOf(null), connsOf(''), connsOf('not json'), connsOf('{"c":[]}')], [[], [], [], []]);
   });
 
+  // The code sandbox (Shervin, 10 December): each maker's own tool is asked for as its pages say, and what comes back is read as the answer
+  const fake = handler => new Promise(ready => { const seen = []; const s = http.createServer((req, res) => { let b = ''; req.on('data', c => b += c); req.on('end', () => { const body = b ? JSON.parse(b) : {}; seen.push({ url: req.url, headers: req.headers, body }); const out = handler(body, seen.length); res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(out)); }); });
+    s.listen(0, '127.0.0.1', () => ready({ root: 'http://127.0.0.1:' + s.address().port, seen, close: () => new Promise(done => { s.closeAllConnections(); s.close(done); }) })); });
+  const { SERVICES } = require('./ai'), CLAUDE = SERVICES[3467909], GEMINI = SERVICES[3455007];
+  await test('Claude runs code in Anthropic\'s sandbox: the tool is asked for by its name, a paused turn goes on in the same container, and the runs are counted', async () => {
+    const s = await fake((body, n) => n === 1
+      ? { stop_reason: 'pause_turn', container: { id: 'cont_1', expires_at: '2027-01-01T00:00:00Z' }, usage: { input_tokens: 100, output_tokens: 20, server_tool_use: { code_execution_requests: 1 } },
+          content: [{ type: 'text', text: 'Let me work it out.' }, { type: 'server_tool_use', id: 's1', name: 'bash_code_execution', input: { command: 'python a.py' } }] }
+      : { stop_reason: 'end_turn', container: { id: 'cont_1' }, usage: { input_tokens: 150, output_tokens: 40, server_tool_use: { code_execution_requests: 1 } },
+          content: [{ type: 'text', text: 'Let me work it out.' }, { type: 'server_tool_use', id: 's1', name: 'bash_code_execution', input: { command: 'python a.py' } },
+            { type: 'bash_code_execution_tool_result', tool_use_id: 's1', content: { type: 'bash_code_execution_result', stdout: '5050\n', stderr: '', return_code: 0, content: [] } }, { type: 'text', text: '{"title": "The sum is 5050", "summary": "Added up by running code."}' }] });
+    process.env.AI_BASE_CLAUDE = s.root;
+    const r = await CLAUDE.ask('key', 'claude-opus-5-5', 'rules', [{ text: 'Add 1 to 100' }], { code: true });
+    delete process.env.AI_BASE_CLAUDE;
+    assert.strictEqual(CLAUDE.code, true);
+    assert.deepStrictEqual(s.seen[0].body.tools, [{ type: 'code_execution_20250825', name: 'code_execution' }]);
+    assert.strictEqual(s.seen[0].headers['anthropic-beta'], undefined, 'no beta header is asked for');
+    assert.strictEqual(s.seen[0].body.container, undefined);
+    assert.strictEqual(s.seen[1].body.container, 'cont_1', 'the turn goes on in the container its code ran in');
+    assert.strictEqual(s.seen[1].body.messages[1].role, 'assistant');
+    assert.strictEqual(r.text, '{"title": "The sum is 5050", "summary": "Added up by running code."}', 'what it said before its last run is not the answer');
+    assert.deepStrictEqual(r.used, { input: 250, output: 60, runs: 2 });
+    const plain = await fake(() => ({ stop_reason: 'end_turn', usage: { input_tokens: 10, output_tokens: 5 }, content: [{ type: 'text', text: '{"title": "Hi"}' }] }));
+    process.env.AI_BASE_CLAUDE = plain.root;
+    const p = await CLAUDE.ask('key', 'claude-opus-5-5', 'rules', [{ text: 'Hello' }]);
+    delete process.env.AI_BASE_CLAUDE;
+    assert.strictEqual(plain.seen[0].body.tools, undefined, 'with no tool asked for, none is sent');
+    assert.deepStrictEqual(p.used, { input: 10, output: 5 });
+    await s.close(); await plain.close();
+  });
+  await test('Gemini runs code in Google\'s sandbox: the tool is asked for, the words after its last run are the answer, and what the tool handed back counts as input', async () => {
+    const s = await fake(() => ({ candidates: [{ content: { parts: [{ text: 'I will compute it.' }, { executableCode: { language: 'PYTHON', code: 'print(sum(range(101)))' } }, { codeExecutionResult: { outcome: 'OUTCOME_OK', output: '5050\n' } }, { text: '{"title": "The sum is 5050", "summary": "Added up by running code."}' }] } }],
+      usageMetadata: { promptTokenCount: 80, candidatesTokenCount: 30, thoughtsTokenCount: 10, toolUsePromptTokenCount: 25 } }));
+    process.env.AI_BASE_GEMINI = s.root;
+    const r = await GEMINI.ask('key', 'gemini-4-carbon', 'rules', [{ text: 'Add 1 to 100' }], { code: true });
+    assert.strictEqual(GEMINI.code, true);
+    assert.deepStrictEqual(s.seen[0].body.tools, [{ codeExecution: {} }]);
+    assert.strictEqual(s.seen[0].body.generationConfig.responseMimeType, undefined, 'a JSON-only reply is not asked for beside a tool');
+    assert.strictEqual(r.text, '{"title": "The sum is 5050", "summary": "Added up by running code."}');
+    assert.deepStrictEqual(r.used, { input: 105, output: 40, runs: 1 });
+    const plain = await GEMINI.ask('key', 'gemini-4-carbon', 'rules', [{ text: 'Hello' }]);
+    assert.strictEqual(s.seen[1].body.tools, undefined);
+    assert.strictEqual(s.seen[1].body.generationConfig.responseMimeType, 'application/json', 'without the sandbox it is asked as before');
+    assert.ok(plain.text);
+    delete process.env.AI_BASE_GEMINI;
+    await s.close();
+  });
   console.log(process.exitCode ? 'ai: some tests failed' : 'ai: ' + passed + ' tests passed');
 })();

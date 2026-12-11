@@ -154,6 +154,12 @@ const FLOW = { handle: 'AIWorkflow', name: 'AI Workflow', cover: 'far fa-diagram
   bio: 'Reference it in a post that leads to other posts, and the post is a workflow: the posts it leads to are its steps, done in order, each answered with the answers of the steps before it in view, by the AI app the post names beside it or the model fixed rules choose for that step. Publishing it runs it once. Reference @Loops in it with a schedule and it runs then. And every reply you write to it, on the site or through the API, runs it on that reply: the reply is what the steps work on. A step that names a connection of yours reads through it in a run you started signed in. Each run is noted at the workflow, and every answer says which step it is and what it took.' };
 const FLOW_RUN = { handle: 'WorkflowRun', name: 'Workflow Run', cover: 'far fa-diagram-next', under: [['Views'], ['HiddenTransaction']],
   bio: 'One run of a workflow: a link from its member at the workflow\'s post, its number the minute it began, its value what set it off and how far it came. One of the hidden types.' };
+// The code sandbox (10 December): an answer runs code in its maker's own sandbox, on the member's key. Mench runs none.
+const SANDBOX = { handle: 'CodeSandbox', name: 'Code Sandbox', cover: 'far fa-terminal',
+  bio: 'Reference it beside an AI app in a post that needs computing: figures to add up, data to analyse, something to work out step by step. The model that answers may then write code and run it in its maker\'s own sandbox, with your key, and answers from what the code found. Mench runs no code: the maker does, in a sandbox of its own. The apps placed here can. The answer says how many times it ran code. The cost on the answer is its tokens: what a maker bills for the sandbox itself, where it bills for it, is on your account with the maker and is not counted here. Files a run makes are not brought back yet.' };
+const SANDBOX_APPS = ['Claude', 'GeminiAI'];      // the makers with a sandbox of their own this code can ask for, by the handles their apps were born with
+const CODE_RUNS = { handle: 'CodeRuns', name: 'Code Runs', cover: 'far fa-terminal', under: [['AIUsage']],
+  bio: 'How many times an answer ran code in its maker\'s own sandbox before it was written. The answer references this user, with the count after it.' };
 // Traces, and the answer its asker picks (10 December): what an answer took in time, what failed, and which was best
 const TRACES = [
   { handle: 'AnswerSeconds', name: 'Answer Seconds', cover: 'far fa-stopwatch', under: [['AIUsage']],
@@ -214,6 +220,9 @@ function spec() {
   users.push({ ...BILLED_TO });
   for (const l of BILLED_LISTS) placed.push([BILLED_TO.handle, l]);
   placed.push([DYNAMIC_USERS, 'workspace'], [PROFILE.handle, 'workspace'], [GUARD.handle, 'workspace']);
+  // the code sandbox: one more user under @AIApps, the apps whose makers have one, and the count an answer says
+  users.push({ ...SANDBOX, under: [['AIApps', 8]] }, { ...CODE_RUNS });
+  for (const a of SANDBOX_APPS) placed.push([SANDBOX.handle, a]);
   // a workflow: one more user under @AIApps, and the hidden link of a run
   users.push({ ...FLOW, under: [['AIApps', 8]] }, { ...FLOW_RUN });
   // a team: one more user under @AIApps, beside @Auto and @Batch
@@ -225,7 +234,7 @@ function spec() {
 // every handle above, as it was born: what ai.js looks up
 const BORN = { auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost', best: 'routebestquality', picks: 'routemypicks', seconds: 'answerseconds', rounds: 'actionrounds', failed: 'failedanswer', bestAnswer: 'bestanswer', fallback: 'aifallback', fallbackOff: 'fallbackoff',
   day: 'aibudgetdaily', month: 'aibudgetmonthly', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown', batch: 'batch', batchRun: 'batchrun',
-  answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', guard: 'aiguardrails', team: 'aiteam', billedTo: 'aibilledto', flow: 'aiworkflow', flowRun: 'workflowrun' };
+  answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', guard: 'aiguardrails', team: 'aiteam', billedTo: 'aibilledto', flow: 'aiworkflow', flowRun: 'workflowrun', sandbox: 'codesandbox', runs: 'coderuns' };
 
 /* ---------- what an answer says of a choice made for its member: each the value of a mention on its lead ---------- */
 const money = x => 'US$' + (x >= 1 ? (Math.round(x * 100) / 100).toFixed(2) : x >= 0.01 ? (Math.round(x * 1000) / 1000).toFixed(3) : (Math.round(x * 100000) / 100000).toFixed(5).replace(/0+$/, '').replace(/\.$/, '.0'));
@@ -235,7 +244,7 @@ const weightSays = (w, tree) => ({
   acts: Sx('SayThePostIsHeavyItActsThroughAConnection5apn', "The post is heavy: it acts through a connection."), tree: Sx('SayThePostIsHeavyItStartsATreeOfPosts4zb1', "The post is heavy: it starts a tree of {} posts.", tree), long: Sx('SayThePostIsHeavyItIsLong06k7', "The post is heavy: it is long."),
   video: Sx('SayThePostIsHeavyItShowsAVideo0tuz', "The post is heavy: it shows a video."), code: Sx('SayThePostIsHeavyItHoldsCode1i6c', "The post is heavy: it holds code."), thought: Sx('SayThePostIsHeavyItAsksForWorkThatTakesThought2r74', "The post is heavy: it asks for work that takes thought."),
   short: Sx('SayThePostIsLightItIsShort13r8', "The post is light: it is short."), reword: Sx('SayThePostIsLightItAsksToRewordWhatIsThere3kb0', "The post is light: it asks to reword what is there.") })[w.why] || Sx('SayThePostIsOfStandardWeight45md', "The post is of standard weight.");
-const needSays = kept => kept.map(k => ({ video: Sx('SayWatchesVideo5pah', "watches video"), films: Sx('SayMakesVideo9sxv', "makes video"), draws: Sx('SayMakesPictures1shz', "makes pictures"), web: Sx('SaySearchesTheWeb84zs', "searches the web") })[k]).filter(Boolean);
+const needSays = kept => kept.map(k => ({ video: Sx('SayWatchesVideo5pah', "watches video"), films: Sx('SayMakesVideo9sxv', "makes video"), draws: Sx('SayMakesPictures1shz', "makes pictures"), web: Sx('SaySearchesTheWeb84zs', "searches the web"), code: Sx('SayRunsCode0y9g', "runs code") })[k]).filter(Boolean);
 // Why @Auto chose this model: a line or two, with nothing in it a post would read as a reference. `label`: what the
 // ledger calls the member's choice of routing at this moment (the option's name, which is its to change).
 function autoSays(r, w, name, tree, label) {
@@ -268,6 +277,9 @@ const heldTalk = (word, field) => Sx('SayTheAnswerWasNotSentItHoldsAndInTheProfi
 // A key shared with a workspace does not answer once a budget is spent: the workspace's own, or that of the member whose key it is
 const sharedSpentSays = (workspace, b) => Sx('SayNotAskedHasSpentItsAIBudgetOfInItsMakerSetsI9sob', "Not asked: {} has spent its AI budget, {} of {} in {}. Its maker sets it in the workspace's profile.", plainName(workspace), money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which)).slice(0, 400);
 const sharedOwnerSays = workspace => Sx('SayNotAskedTheMemberWhoseKeySharesHasSpentTheir79xg', "Not asked: the member whose key {} shares has spent their own AI budget.", plainName(workspace)).slice(0, 300);
+// The code sandbox: an app whose maker has none is asked without it, and its member is told
+const sandboxNoneSays = who => Sx('SayHasNoSandboxThisSiteCanAskForSoItAnsweredWit434a', "{} has no sandbox this site can ask for, so it answered without running code.", plainName(who));
+const sandboxBatchSays = () => Sx('SayAnAnswerThatWaitsInABatchRunsNoCode106o', "An answer that waits in a batch runs no code.");
 // A workflow (@AIWorkflow): what a step's answer says, and what a run's link says of the run
 const flowStepSays = (n, total, title, root) => Sx('SayStepOfOfTheWorkflow5rio', "Step {} of {} of the workflow {}: {}.", n, total, plainName(root), plainName(title).slice(0, 100)).slice(0, 320);
 const flowRunSays = (input, own, answered, total, why) => ((own ? Sx('SayRunOnItsOwnPost', "Run on its own post") : Sx('SaySetOffBy3urn', "Set off by {}", plainName(input))) + ': '
@@ -293,4 +305,4 @@ const lostSays = (who, why) => why === 'late' ? Sx('SayTheBatchSentToDidNotComeB
 const spentSays = (b, profile) => Sx('SayYourAIBudgetIsSpentOfInNothingMoreIsAskedUnt1sbp', "Your AI budget is spent: {} of {} in {}. Nothing more is asked until that stretch of time moves on, or you raise the budget under {} in your profile", money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which), profile || PROFILE.name);
 const noneSays = handle => Sx('SayConnectAnAIAppWithYourOwnKeyFirstChoosesAmon8tjb', "Connect an AI app with your own key first: @{} chooses among the apps you have connected", handle);
 
-module.exports = { FLOW, FLOW_RUN, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, BILLED_TO, BILLED_LISTS, sharedSpentSays, sharedOwnerSays, TEAM, teamPartSays, teamLeadSays, teamNoneSays, PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
+module.exports = { SANDBOX, SANDBOX_APPS, CODE_RUNS, sandboxNoneSays, sandboxBatchSays, FLOW, FLOW_RUN, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, BILLED_TO, BILLED_LISTS, sharedSpentSays, sharedOwnerSays, TEAM, teamPartSays, teamLeadSays, teamNoneSays, PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
