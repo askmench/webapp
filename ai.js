@@ -602,7 +602,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   async function apps() {
     const named = await endpoints(), given = u => named.has(N(u.id)) ? (named.get(N(u.id)) ? compatible(u.name || u.handle, named.get(N(u.id))) : ownAddress(u.name || u.handle)) : null;
     return (await q(`SELECT u.id, u.handle, ${BORN('u')} AS born, u.name, u.cover, u.bio FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.type = $2 AND l.user_in = $1 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [AI_APPS, INCLUDE]))
-      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, makes: MAKES[u.born] || undefined, auto: u.born === harness.BORN.auto || undefined, batch: u.born === harness.BORN.batch || undefined, born: u.born, service: SERVICES[N(u.id)] || SERVICES[u.born] || given(u) }));
+      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, makes: MAKES[u.born] || undefined, auto: u.born === harness.BORN.auto || undefined, batch: u.born === harness.BORN.batch || undefined, team: u.born === harness.BORN.team || undefined, born: u.born, service: SERVICES[N(u.id)] || SERVICES[u.born] || given(u) }));
   }
   // The versions of an app, as the ledger lists them: the users under its list of versions (the user under the app whose
   // handle ends in "Versions"), in the list's order, newest first. Each answers as one model: the model id is the value of
@@ -686,7 +686,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   }
   // What a member sees of an app: do they follow it, is it connected, with which model, and how the last answer went. Never the key.
   async function state(me, app) {
-    const out = { ai: true, connectable: !!app.service, all: app.all || undefined, every: app.every || undefined, makes: app.makes || undefined, auto: app.auto || undefined, batch: app.batch || undefined, who: app.service ? app.service.who : '', where: app.service ? app.service.where : '', open: (app.service && app.service.open) || undefined, own: (app.service && app.service.own) || undefined, following: false, connected: false, model: '' };
+    const out = { ai: true, connectable: !!app.service, all: app.all || undefined, every: app.every || undefined, makes: app.makes || undefined, auto: app.auto || undefined, batch: app.batch || undefined, team: app.team || undefined, who: app.service ? app.service.who : '', where: app.service ? app.service.where : '', open: (app.service && app.service.open) || undefined, own: (app.service && app.service.own) || undefined, following: false, connected: false, model: '' };
     if (!me) return out;
     const rows = await follows(q, me, app.id);
     out.following = rows.length > 0;
@@ -1188,6 +1188,74 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     const keep = limits.map(l => { const mark = m.mark(N(l.type)), name = l.handle || l.hashtag; return mark && name && mark.endsWith(l.handle ? '@' : '#') ? mark + name + (l.value ? ' ' + String(l.value).replace(/\s+/g, ' ').slice(0, 400) : '') : null; });
     return keep.includes(null) || (keep.length && !m.mark(GRANT)) ? null : keep;
   }
+  /* ---------- a team (Shervin, 10 December): @AITeam ----------
+     A post that references @AITeam and leads to other posts is worked on by a team. Each post it leads to is a part,
+     answered in a reply by the model the rules choose for that part (route.js, by the member's own choice of routing and
+     their budget for one answer): a light part goes to a low cost model, a heavy one to a strong one. Then the post
+     itself is answered with every part's answer in view: by the AI app the post names beside @AITeam, or the model the
+     rules choose. Nothing is asked of a model to split the work or to choose who does what: the parts are the posts the
+     member's post leads to, and the choosing is the router's. Every answer says what it took and that it is a team's,
+     on its own post, so the whole run is read back from the ledger like any other. */
+  const TEAM_MOST = 8;
+  // the parts of a post: the posts it leads to that its member may read, in its order
+  async function teamParts(me, p) {
+    const rows = await q(`SELECT b.id, b.hashtag, b.body, b.creator FROM mench.links l JOIN mench.posts b ON b.id = l.post_out
+      WHERE l.post_in = $1 AND l.type = $4 AND l.user_in IS NULL AND l.user_out IS NULL
+        AND ((${OPEN.replace('$L', '$2').replace(/p\.id/g, 'b.id')}) OR b.creator = $3 OR EXISTS (SELECT 1 FROM mench.links gr WHERE gr.post_in = b.id AND gr.type IN (${GRANT}, 27984) AND gr.user_in = $3 AND gr.user_out IS NULL AND gr.post_out IS NULL))
+      ORDER BY l.num NULLS LAST, l.id LIMIT ${TEAM_MOST}`, [p.id, LIMITS, me.id, 4228]);
+    const out = [];
+    for (const r of rows) { const body = await openBody({ id: r.id, body: r.body, creator: r.creator }, me); if (body !== null && body !== undefined) out.push({ id: N(r.id), hashtag: r.hashtag, body: String(body), creator: N(r.creator) }); }
+    return out;
+  }
+  async function teamRun(site, me, p, { m, keep, set, f, parts, leads, teamApp }) {
+    const g = await guardOf(me), began = Date.now(), total = parts.length;
+    // what one post weighs and is taken to cost, as wake works it out for the post that was published
+    const shapeFor = async (post, kept) => {
+      const tree = await treeOf(me, post, kept.length > 0), names = await pub.lookup(q, [post.body], []), files = [...(await filesOf(post.id)).slice(0, 12), ...tree.files];
+      const text = pub.named(String(post.body || ''), names).trim(), told = await toldFor(site, me, post, text, g);
+      return { tree, s: shapeOf(me, text, { tree, files, thread: 0, through: false, extra: Math.min(told.chars, 60000) }) };
+    };
+    const pick = async (post, kept, skip) => { const { tree, s } = await shapeFor(post, kept), mine = set.policy === 'picks' ? await picksOf(me, route.kindOf(post.hashtag)) : null;
+      const r = route.choose(await candidates(me, f, skip), { policy: set.policy, weight: s.w.weight, need: s.need, est: s.est, picks: mine ? mine.by : null, picksFor: mine ? mine.kind : '', cap: set.answer });
+      return { tree, s, r }; };
+    // 1. the parts, at once: each by the model the rules choose for it
+    const rootName = '#' + p.hashtag;
+    await Promise.all(parts.map(async (part, i) => {
+      const kept = await keepOf(part.id, m); if (kept === null) return;
+      if (!within(asked, me.id, 60)) return;
+      const { tree, s, r } = await pick(part, kept, new Set());
+      if (!r || !r.pick) { if (r && r.capped) await failedAt(site, me, part.id, teamApp.id, '', harness.BORN.answerCap); return; }
+      const label = (await titles([POLICY[r.policy]]))[POLICY[r.policy]];
+      await answer(site, me, part, r.pick.the, r.pick.h, { m, keep: kept, tree, via: { auto: harness.autoSays(r, s.w, r.pick.name, s.tree, label), team: harness.teamPartSays(i + 1, total, rootName), fallback: set.fallback, policy: r.policy } })
+        .catch(e => log('[ai] part ' + (i + 1) + ' of the team for #' + p.hashtag + ' was not answered: ' + String(e && e.message || e).slice(0, 160)));
+    }));
+    // 2. what each part came to: the newest answer an AI wrote to it for this member since the team began
+    const done = [];
+    for (const [i, part] of parts.entries()) {
+      const [a] = await q(`SELECT a.id, a.hashtag, a.body, a.creator, u.handle, u.name FROM mench.links l JOIN mench.posts a ON a.id = l.post_in JOIN mench.users u ON u.id = a.creator JOIN mench.chains c ON c.id = a.id
+        WHERE l.post_out = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND c.time >= $5
+          AND EXISTS (SELECT 1 FROM mench.links k WHERE k.post_in = a.id AND k.user_in = $3 AND k.user_out IS NULL AND k.post_out IS NULL AND k.value = $4) ORDER BY a.id DESC LIMIT 1`, [part.id, REPLY, me.id, ASKED, new Date(began - 2000)]);
+      if (!a) continue;
+      const names = await pub.lookup(q, [a.body, part.body], []), words = pub.named(String(a.body || ''), names).split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+(?:[ \t]|$)/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();      // its words, without the lines that reference
+      done.push({ n: i + 1, part, id: N(a.id), hashtag: a.hashtag, by: a.handle, name: a.name || a.handle, words: words.slice(0, 3500), title: (pub.named(String(part.body || ''), names).split('\n').find(l => l.trim()) || '').slice(0, 140) });
+    }
+    if (!done.length) { last.set(me.id + ':' + teamApp.id, { ok: false, at: Date.now(), error: harness.teamNoneSays(total) }); log('[ai] the team for #' + p.hashtag + ' answered none of its ' + total + ' parts, for member ' + me.id); return; }
+    const said = 'A team has answered the parts of this post, each a post it leads to. Their answers, in the post\'s order (each is what one model wrote: weigh them, and say where two of them disagree):\n\n'
+      + done.map(d => 'Part ' + d.n + ', #' + d.part.hashtag + ' ("' + d.title + '"), answered by @' + d.by + ' in #' + d.hashtag + ':\n' + d.words).join('\n\n')
+      + (done.length < total ? '\n\n' + (total - done.length) + ' of the ' + total + ' parts were not answered. Say so.' : '')
+      + '\n\nNow answer the post itself, drawing the parts together. Reference a part\'s answer by its #hashtag where you rely on it.';
+    const team = harness.teamLeadSays(done.length, total, [...new Set(done.map(d => d.name))].join(', ')), view = { teamSaid: said, teamIds: done.map(d => d.id), team };
+    // 3. the post itself: by the apps it names beside @AITeam, or the model the rules choose for it
+    if (leads.length) { for (const r of leads) { if (!within(asked, me.id, 60)) continue; await answer(site, me, p, r.app, r.h, { m, keep, via: { ...view, fallback: set.fallback && leads.length === 1, policy: set.policy } }).catch(e => log('[ai] the lead of the team for #' + p.hashtag + ' did not answer: ' + String(e && e.message || e).slice(0, 160))); } }
+    else {
+      const { tree, s, r } = await pick(p, keep, new Set());
+      if (!r || !r.pick) { last.set(me.id + ':' + teamApp.id, { ok: false, at: Date.now(), error: r && r.capped ? harness.capNoneSays(r.capped.cap, r.capped.least, (await titles([harness.BORN.answerCap]))[harness.BORN.answerCap] || '') : harness.noneSays(teamApp.handle), ...(r && r.capped ? { guard: true } : {}) }); return; }
+      const label = (await titles([POLICY[r.policy]]))[POLICY[r.policy]];
+      if (within(asked, me.id, 60)) await answer(site, me, p, r.pick.the, r.pick.h, { m, keep, tree, via: { ...view, auto: harness.autoSays(r, s.w, r.pick.name, s.tree, label), fallback: set.fallback, policy: r.policy } });
+    }
+    log('[ai] the team for #' + p.hashtag + ' answered ' + done.length + ' of ' + total + ' parts and the post itself, for member ' + me.id);
+  }
+
   async function wake(site, me, post) {
     const t = await pub.types(q), kinds = t.kinds.find(k => k.key === MENTION_KIND).types.map(x => x.id), all = await apps();
     const refs = (await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND type = ANY($2) AND user_out IS NULL`, [post.id, kinds])).map(r => N(r.user_in));
@@ -1236,9 +1304,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       // an app referenced by its own user may be stood in for by another when it cannot answer (@AIFallback); an exact version, and everyone asked at once, may not
       for (const model of list) ready.push({ app, h: { key: h.key, model, conn: h.conn }, direct: refs.includes(app.id) && asks.has(LATEST) && list.size === 1 });
     }
-    const auto = all.find(a => a.auto && refs.includes(a.id));      // @Auto: one model answers, chosen by fixed rules (route.js)
+    // @AITeam: the posts this one leads to are its parts (teamRun). In a post that leads nowhere it is one model, chosen as @Auto chooses.
+    const teamApp = all.find(a => a.team && refs.includes(a.id)), parts = teamApp ? await teamParts(me, p) : [];
+    const auto = all.find(a => a.auto && refs.includes(a.id)) || (teamApp && !parts.length && !ready.length ? teamApp : undefined);      // @Auto: one model answers, chosen by fixed rules (route.js)
     if (ready.length > 1 || (auto && ready.length)) for (const r of ready) r.direct = false;      // apps asked together are each asked for their own answer: none of them is stood in for
-    if (!ready.length && !makers.length && !auto) return [];
+    if (!ready.length && !makers.length && !auto && !(teamApp && parts.length)) return [];
     // the limits the answer must keep: every restriction on the post that asked, written as the post writes it
     const m = await marks(), keep = await keepOf(p.id, m);
     if (keep === null) {     // a limit this code cannot write again is not dropped: nothing is answered rather than more than the post allows
@@ -1276,6 +1346,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       const text = pub.named(String(p.body || ''), names).trim(), told = await toldFor(site, me, p, text, g);      // what it will be told is part of what it costs
       return shapeOf(me, text, { tree, files, thread: up ? 1 : 0, through, extra: Math.min(told.chars, 60000) });
     };
+    if (teamApp && parts.length && b.state !== 'spent') {    // a team: its parts are answered, then the post itself with them in view. Whoever published does not wait
+      if (!within(asked, me.id, 60)) { last.set(me.id + ':' + teamApp.id, { ok: false, at: Date.now(), error: Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl59xk', "That is a lot of questions in one hour. Try again a little later") }); return []; }
+      last.set(me.id + ':' + teamApp.id, { ok: true, at: Date.now(), post: p.hashtag });
+      teamRun(site, me, p, { m, keep, set, f, parts, leads: ready.slice(0, 2), teamApp }).catch(e => { last.set(me.id + ':' + teamApp.id, { ok: false, at: Date.now(), error: Sx('SayTheAnswerCouldNotBeWritten', "The answer could not be written") }); log('[ai] the team for #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)); });
+      const out = [teamApp.handle]; out.batched = []; return out;
+    }
     if (b.state === 'spent') {                               // spent, and they chose to go on with the lowest cost model: it answers alone, and no picture or video is made
       const s = await shape(), r0 = route.choose(await candidates(me, f), { policy: 'lowest', weight: s.w.weight, need: s.need, est: s.est, cap: set.answer }), r = r0 && r0.pick ? r0 : null;
       const told = await spentSays(b);
@@ -1325,7 +1401,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
   // @VideoPrice (a second), or by the token for a picture model priced that way; their cost is added to the answer's.
   const FIELD = { input: 'inputtokens', output: 'outputtokens', app: 'aiusage', inPrice: 'inputprice', outPrice: 'outputprice', image: 'imagesmade', video: 'videoseconds', imgPrice: 'imageprice', vidPrice: 'videoprice', search: 'websearches', searchPrice: 'websearchprice', usd: 'usdollars', time: harness.BORN.seconds, rounds: harness.BORN.rounds,
     cached: 'cachedinputtokens', wrote: 'cachewritetokens', cachedPrice: 'cachedinputprice', writePrice: 'cachewriteprice',
-    auto: harness.BORN.auto, batch: harness.BORN.batch, fell: harness.BORN.fallback, dayCap: harness.BORN.day, monthCap: harness.BORN.month, overCap: harness.BORN.spent }, CURRENCIES = 26661;      // @PaymentCurrency lists the currencies
+    auto: harness.BORN.auto, batch: harness.BORN.batch, team: harness.BORN.team, fell: harness.BORN.fallback, dayCap: harness.BORN.day, monthCap: harness.BORN.month, overCap: harness.BORN.spent }, CURRENCIES = 26661;      // @PaymentCurrency lists the currencies
   async function fields() {
     // found by the handles they were born with, so each can be renamed on the ledger
     const ids = await idsOf(q, Object.values(FIELD)), rows = await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1)`, [Object.values(ids)]);
@@ -1480,7 +1556,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
       ORDER BY a.id DESC LIMIT ${Number(most) || 60}`, [me.id, ASKED, INCLUDE, all.map(a => a.id), range.from || null, range.to || null, REPLY]);
     const ids = rows.map(r => N(r.id)), who = ids.length ? await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = ANY($1)`, [[...new Set(rows.map(r => N(r.version)))]]) : [];
     // what each says of itself: the values of its lines that name a measure, a choice of the harness, or a kind it was told
-    const measures = { input: f.input, output: f.output, cached: f.cached, wrote: f.wrote, seconds: f.time, rounds: f.rounds, searches: f.search, images: f.image, auto: f.auto, fell: f.fell, batch: f.batch, over: f.overCap };
+    const measures = { input: f.input, output: f.output, cached: f.cached, wrote: f.wrote, seconds: f.time, rounds: f.rounds, searches: f.search, images: f.image, auto: f.auto, fell: f.fell, batch: f.batch, over: f.overCap, team: f.team };
     const name = new Map(); for (const [k, u] of Object.entries(measures)) if (u) name.set(N(u.id), k);
     for (const [k, u] of Object.entries(K)) name.set(u.id, 'told:' + k);
     for (const c of f.costs) name.set(c.id, 'cost:' + c.handle);
@@ -1490,7 +1566,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     const answers = rows.map(r => {
       const v = who.find(x => N(x.id) === N(r.version)) || {}, app = all.find(a => a.id === N(r.app)) || {}, out = { post: r.hashtag, question: r.question || '', at: r.time, version: { handle: v.handle || '', name: v.name || v.handle || '', cover: v.cover || '' }, app: app.handle || '', best: best.has(N(r.id)), cost: {}, told: {} };
       for (const l of lines) if (N(l.post_in) === N(r.id)) { const k = name.get(N(l.user_in)) || '';
-        if (k.startsWith('cost:')) out.cost[k.slice(5)] = num(l.value); else if (k.startsWith('told:')) out.told[k.slice(5)] = String(l.value || ''); else if (['auto', 'fell', 'batch', 'over'].includes(k)) out[k] = String(l.value || ''); else if (k) out[k] = num(l.value); }
+        if (k.startsWith('cost:')) out.cost[k.slice(5)] = num(l.value); else if (k.startsWith('told:')) out.told[k.slice(5)] = String(l.value || ''); else if (['auto', 'fell', 'batch', 'over', 'team'].includes(k)) out[k] = String(l.value || ''); else if (k) out[k] = num(l.value); }
       return out;
     });
     // the apps that were asked and did not answer, in the same stretch of time
@@ -1836,9 +1912,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     // the harness's context (brief.js): the instructions, skills, memory and knowledge of its member that apply to this post, found by fixed rules
     const told = await toldFor(site, me, p, say(p.body), g);
     for (const id of told.ids) threadIds.add(id);
+    for (const id of via.teamIds || []) threadIds.add(id);      // a team's lead may point to each part's answer
     const question = 'The post, #' + p.hashtag + ' by @' + me.handle + ':\n' + say(p.body).slice(0, 8000)
       + (thread.length ? '\n\nIt answers these posts, oldest first:\n\n' + thread.join('\n\n') : '')
       + (tree.text ? '\n\n' + tree.text : '')
+      + (via.teamSaid ? '\n\n' + via.teamSaid : '')
       + (shown.said.length ? '\n\nWhat the post' + (tree.files.length ? ' and the posts of its tree show' : ' shows') + ', in order:\n' + shown.said.map(x => '- ' + x).join('\n') : '')
       + '\n\nUsers on Mench you may refer to:\n' + (around.users.length ? around.users.map(u => '@' + u.handle + ' (' + u.name + ')' + (u.about ? ': ' + u.about : '')).join('\n') : '(none found)')
       + '\n\nPosts on Mench you may refer to:\n' + (around.posts.length ? around.posts.map(x => '#' + x.hashtag + ': ' + x.title).join('\n') : '(none found)')
@@ -1933,7 +2011,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
 
     // what the answer may point to: the users and posts it was shown, and those that are open to everyone
     // (the users an answer is measured by are the platform's to reference, not the AI's: in its own words they stay words)
-    const mine = [f.input, f.output, f.cached, f.wrote, f.inPrice, f.outPrice, f.cachedPrice, f.writePrice, f.image, f.video, f.imgPrice, f.vidPrice, f.auto, f.batch, f.fell, f.dayCap, f.monthCap, f.overCap, f.time, f.rounds, ...f.costs].filter(Boolean).map(x => N(x.id));
+    const mine = [f.input, f.output, f.cached, f.wrote, f.inPrice, f.outPrice, f.cachedPrice, f.writePrice, f.image, f.video, f.imgPrice, f.vidPrice, f.auto, f.batch, f.team, f.fell, f.dayCap, f.monthCap, f.overCap, f.time, f.rounds, ...f.costs].filter(Boolean).map(x => N(x.id));
     for (const k of Object.values(told.kinds || {})) mine.push(k.id);
     for (const u of Object.values(g.set.users)) mine.push(u.id);
     const ok = { marks: new Set(AI_LINKS.map(id => m.mark(id)).filter(Boolean)), settings: new Set([...await settings(), ...mine]), posts: threadIds, answered: N(p.id), reply: m.mark(REPLY) };
@@ -2013,6 +2091,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, context, setting
     const said = [];
     try {
       if (via.auto && f.auto) said.push('@' + f.auto.handle + ' ' + via.auto);
+      if (via.team && f.team) said.push('@' + f.team.handle + ' ' + via.team);
       if (via.fell && f.fell) said.push('@' + f.fell.handle + ' ' + harness.fellSays(via.fell.from, via.fell.trouble, await called()));
       if (seconds > 0 && f.time) said.push('@' + f.time.handle + ' ' + seconds);
       if (rounds > 0 && f.rounds) said.push('@' + f.rounds.handle + ' ' + rounds);

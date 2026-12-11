@@ -142,6 +142,9 @@ const KINDS = [
 // Packs (brief.js; 10 December): a bundle of the four kinds above under one name, used by saving it and copied in one press
 const PACKS = { handle: 'AIPacks', name: 'AI Packs', cover: 'far fa-box-open',
   bio: 'Mention it in a post and the post is a pack: the instructions, skills, memories and documents it leads to, bundled under one name. Save a pack and everything it leads to works for you as its maker keeps it. Copy a pack and each post in it is written again as yours, joined to its original, for you to change. A pack limited to a workspace is a set of skills for that team.' };
+// A team (10 December): the posts a post leads to are its parts, each answered by the model the rules choose for it
+const TEAM = { handle: 'AITeam', name: 'AI Team', cover: 'far fa-people-group',
+  bio: 'Reference it in a post that leads to other posts, and a team works on it: each post it leads to is a part, answered in a reply by the model fixed rules choose for that part among the AI apps you have connected, a light part by a low cost model and a heavy one by a strong one. Then the post itself is answered with every part\'s answer in view, by the AI app the post names beside it, or the model the rules choose. Every answer says what it took. In a post that leads nowhere, one model answers, as with @Auto.' };
 // Traces, and the answer its asker picks (10 December): what an answer took in time, what failed, and which was best
 const TRACES = [
   { handle: 'AnswerSeconds', name: 'Answer Seconds', cover: 'far fa-stopwatch', under: [['AIUsage']],
@@ -197,6 +200,8 @@ function spec() {
   for (const [app, share] of BATCHES) placed.push([BATCH.handle, app, null, share]);
   // traces and picks: two counts on the answer, a hidden link for an app that did not answer, the link of the answer its asker picks
   users.push(...TRACES);
+  // a team: one more user under @AIApps, beside @Auto and @Batch
+  users.push({ ...TEAM, under: [['AIApps', 8]] });
   // what an AI is told beyond the post: the list, and the four kinds a post mentions to be one
   users.push({ ...CONTEXT }, ...KINDS.map((k, i) => ({ ...k, under: [[CONTEXT.handle, i + 1]] })), { ...PACKS, under: [[CONTEXT.handle, KINDS.length + 1]] });
   return { users, place: placed };
@@ -204,7 +209,7 @@ function spec() {
 // every handle above, as it was born: what ai.js looks up
 const BORN = { auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost', best: 'routebestquality', picks: 'routemypicks', seconds: 'answerseconds', rounds: 'actionrounds', failed: 'failedanswer', bestAnswer: 'bestanswer', fallback: 'aifallback', fallbackOff: 'fallbackoff',
   day: 'aibudgetdaily', month: 'aibudgetmonthly', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown', batch: 'batch', batchRun: 'batchrun',
-  answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', guard: 'aiguardrails' };
+  answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', guard: 'aiguardrails', team: 'aiteam' };
 
 /* ---------- what an answer says of a choice made for its member: each the value of a mention on its lead ---------- */
 const money = x => 'US$' + (x >= 1 ? (Math.round(x * 100) / 100).toFixed(2) : x >= 0.01 ? (Math.round(x * 1000) / 1000).toFixed(3) : (Math.round(x * 100000) / 100000).toFixed(5).replace(/0+$/, '').replace(/\.$/, '.0'));
@@ -244,6 +249,10 @@ const heldTitle = who => Sx('SayAnAnswerByWasHeldBack4lsy', "An answer by {} was
 const heldSays = (word, field) => Sx('SayItHoldsAndInYourProfileSaysAnAnswerToYouNeve8rbj', "It holds \u201c{}\u201d, and {} in your profile says an answer to you never does. Nothing of it is shown here. Reword the post, or change the list in your profile.", plainName(word).slice(0, 80), plainName(field));
 const heldLine = word => Sx('SayHeldBackTheAnswerHolds387n', "Held back: the answer holds \u201c{}\u201d.", plainName(word).slice(0, 80));
 const heldTalk = (word, field) => Sx('SayTheAnswerWasNotSentItHoldsAndInTheProfileOfT4x55', "The answer was not sent: it holds \u201c{}\u201d, and {} in the profile of the assistant's member says an answer never does.", plainName(word).slice(0, 80), plainName(field));
+// A team (@AITeam): what a part's answer and the lead's answer say of it
+const teamPartSays = (n, total, root) => Sx('SayPartOfOfTheTeamsWorkOn2weo', "Part {} of {} of the team's work on {}.", n, total, plainName(root)).slice(0, 300);
+const teamLeadSays = (answered, total, names) => (answered === total ? Sx('SayAnsweredWithTheTeamsPartsInViewEachAnsweredB1kmu', "Answered with the team's {} parts in view, each answered by: {}.", total, plainName(names)) : Sx('SayAnsweredWithOfTheTeamsPartsInViewEachAnswere45a0', "Answered with {} of the team's {} parts in view, each answered by: {}. The rest were not answered.", answered, total, plainName(names))).slice(0, 400);
+const teamNoneSays = total => Sx('SayNoneOfTheTeamsPartsWasAnsweredSoThisPostWasN2bgy', "None of the team's {} parts was answered, so this post was not answered either.", total);
 const fellSays = (from, trouble, name) => Sx('SaySoAnsweredInItsPlace0agt', "{} {}, so {} answered in its place.", from, TROUBLE(trouble), name).replace(/[@#]/g, '').slice(0, 300);
 // a budget that is spent, and an answer that crossed four fifths of one
 const stretch = which => which === 'day' ? Sx('SayTheLast24Hours3jvl', "the last 24 hours") : Sx('SayTheLast30Days0qm1', "the last 30 days");
@@ -259,4 +268,4 @@ const lostSays = (who, why) => why === 'late' ? Sx('SayTheBatchSentToDidNotComeB
 const spentSays = (b, profile) => Sx('SayYourAIBudgetIsSpentOfInNothingMoreIsAskedUnt1sbp', "Your AI budget is spent: {} of {} in {}. Nothing more is asked until that stretch of time moves on, or you raise the budget under {} in your profile", money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which), profile || PROFILE.name);
 const noneSays = handle => Sx('SayConnectAnAIAppWithYourOwnKeyFirstChoosesAmon8tjb', "Connect an AI app with your own key first: @{} chooses among the apps you have connected", handle);
 
-module.exports = { PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
+module.exports = { TEAM, teamPartSays, teamLeadSays, teamNoneSays, PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };

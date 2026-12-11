@@ -9,8 +9,8 @@ const spec = harness.spec(), by = new Map(spec.users.map(u => [u.handle, u]));
 const under = (u, parent) => (u.under || []).find(x => x[0] === parent);
 
 test('everything is a user: @Auto under @AIApps, a profile, its five fields and their options', () => {
-  assert.strictEqual(spec.users.length, 47);
-  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 47, 'no handle twice');
+  assert.strictEqual(spec.users.length, 48);
+  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 48, 'no handle twice');
   for (const u of spec.users) { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,30}$/.test(u.handle), u.handle); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover), u.handle + ' has a name, a cover and what it is'); }
   assert.ok(under(by.get('Auto'), 'AIApps'), '@Auto is an AI app');
   assert.ok(under(by.get('AIHarness'), PROFILES), 'the profile is a dynamic profile');
@@ -91,6 +91,14 @@ test('a pack is the fifth user under @AIContext, after the four kinds a post is 
   assert.deepStrictEqual(by.get('AIPacks').under, [['AIContext', 5]]);
   assert.strictEqual(require('./brief').PACK, 'aipacks');
   harness.KINDS.forEach((k, i) => assert.deepStrictEqual(by.get(k.handle).under, [['AIContext', i + 1]]));
+});
+test('a team is an AI app beside @Auto, and its answers say which part they are and what the lead had in view', () => {
+  assert.deepStrictEqual(by.get('AITeam').under, [['AIApps', 8]]);
+  assert.strictEqual(harness.BORN.team, 'aiteam');
+  assert.strictEqual(harness.teamPartSays(2, 3, '#PlanSpringOpening'), "Part 2 of 3 of the team's work on PlanSpringOpening.");
+  assert.strictEqual(harness.teamLeadSays(3, 3, 'Claude Opus 5.5, @Gemini 4 Hydrogen'), "Answered with the team's 3 parts in view, each answered by: Claude Opus 5.5, Gemini 4 Hydrogen.");
+  assert.strictEqual(harness.teamLeadSays(2, 3, 'Claude Opus 5.5'), "Answered with 2 of the team's 3 parts in view, each answered by: Claude Opus 5.5. The rest were not answered.");
+  assert.strictEqual(harness.teamNoneSays(3), "None of the team's 3 parts was answered, so this post was not answered either.");
 });
 test('two more fields of the harness: a budget for one answer and the least minutes between runs of a loop', () => {
   assert.deepStrictEqual(under(by.get('AIBudgetAnswer'), 'AIHarness'), ['AIHarness', 6]);

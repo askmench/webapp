@@ -569,6 +569,15 @@ A harness is mostly what it puts in front of the model. On Mench all of that is 
 - **SKILL.md.** A skill has the shape of an Agent Skill. `GET /api/skill?post=` hands a skill out as `SKILL.md` (a head with `name` and `description`, then the instructions) to whoever may read its post; `POST /api/skills/import` `{ md, private? }` writes one somebody brings as a post of theirs.
 - **AI Usage** lists the four kinds with how many posts of each the member wrote, and a button that starts one in the writing window.
 
+### A team: `@AITeam`
+
+`@AITeam` is a user under `@AIApps`, beside `@Auto` (`ai.js`: `teamParts`, `teamRun`; 10 December). A post that references it and leads to other posts (`#`) is worked on by a team:
+
+1. **The parts.** Each post it leads to that its writer may read is a part, eight at the most. Every part is answered at once, in a reply of its own, by the model the rules choose for that part alone (`route.js`, by the member's choice of routing and their budget for one answer): a light part goes to a low cost model, a heavy one to a strong one. The answer says `@AITeam Part 2 of 3 of the team's work on PlanSpringOpening.` beside `@Auto` and why that model was chosen.
+2. **The post itself.** Then the post is answered with every part's answer in view, each under the part's and the answer's own hashtags, so the lead can reference them: by the AI app the post names beside `@AITeam`, or the model the rules choose for the whole. It says `@AITeam Answered with the team's 3 parts in view, each answered by: ...`.
+
+Nothing is asked of a model to split the work or to choose who does what: the parts are the posts the member's post leads to, and the choosing is the router's, so a team spends no tokens beyond its answers. Each answer is a post like any other: it says what it took, keeps the limits of the post it answers, passes the member's guardrails and counts against their budgets. A part that is not answered is said by the lead; where none is, the post is not answered. In a post that leads nowhere, `@AITeam` is one model, chosen as `@Auto` chooses.
+
 ### Packs: a set of skills under one name
 
 A post that mentions `@AIPacks` on a line of its own is a pack: the instructions, skills, memories and documents it leads to (`#`), bundled under one name (`brief.js`; 10 December). `@AIPacks` is the fifth user under `@AIContext`. A pack is not told to an AI itself; what it leads to is.
