@@ -4769,7 +4769,7 @@
         const bad = a.last && !a.last.ok;
         out.push({ at: c.used || c.since || 0, bad: !!bad, html: row('ai-' + c.handle.toLowerCase(), coverIcon(c.cover, 'robot') || avatar(a, 's'), c.name, '/@' + c.handle, esc(a.name),
           bad ? '<span class="agbad" title="' + esc(a.last.error) + '">' + icon('circle-xmark') + ' <span>' + esc(a.last.error) + '</span></span>' : ok(Tx('SayConnectedWithYourKey', "Connected with your key")),
-          c.used ? cnxWhen('used', c.used) : '<span class="dim">' + Hx('SayNotUsedYet94fi', "not used yet") + '</span>',
+          c.used ? cnxWhen('used', c.used) : '<span class="dim cnxt" tabindex="0" title="' + Hx('SayNotUsedYet94fi', "not used yet") + '" aria-label="' + Hx('SayNotUsedYet94fi', "not used yet") + '">–</span>',
           '<p class="pmsm"><a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '">@' + esc(c.handle) + '</a> · <a href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + esc(a.name) + '</a> ' + Hx('SayConnected7q58', "· connected {}", pmsAgo(c.since)) + '</p>'
           + (a.key.version ? '<p class="pmsev">' + icon('robot') + '<span>' + Hx('SayItAnswersWithTheNewestVersionYourKeyCanUseWh6dnr', "It answers with {}, the newest version your key can use, when a post references @{}.", '<a href="/@' + esc(a.key.version.handle) + '" data-glance="@' + esc(a.key.version.handle) + '">' + esc(a.key.version.name) + '</a>', esc(a.handle)) + '</span></p>' : '')
           + (bad ? '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + esc(a.last.error) + '</span></p>' : '')
@@ -4790,13 +4790,21 @@
   }
   // the address an agent is given to bring Mench in, said once under the connections
   const agentAddress = d => '<p class="agaddr"><span>' + Hx('SayConnectorAddress', "Connector address") + '</span><code>' + esc(d.address) + '</code><button type="button" class="btn small" data-agcopy="' + esc(d.address) + '" data-said="' + Hx('SayCopied', "Copied") + '">' + Hx('SayCopy', "Copy") + '</button></p>';
-  // when a connection was last synced or used, as a time ago, the whole date where the pointer rests
+  // When a connection was last synced or used (Shervin, 11 December, 3:32 pm): the time alone, as short as it is said
+  // ("38m", "23h"), so the column stays clean. The pointer on it says the whole of it, "Synced 38 minutes ago" or "Used
+  // 23 hours ago", and the date. What the column is, is said once, by the clock on the line of Live Connections.
+  const agoWords = t => { const s = (Date.now() - new Date(t).getTime()) / 1000, of = (v, one, many) => v === 1 ? one : many.replace('{}', n(v));
+    if (!(s >= 60)) return Tx('SayJustNow7at0', "just now");
+    return s < 3600 ? of(Math.floor(s / 60), Tx('Say1MinuteAgo90be', "1 minute ago"), Tx('SayMinutesAgo3j8p', "{} minutes ago")) : s < 86400 ? of(Math.floor(s / 3600), Tx('Say1HourAgo3kgw', "1 hour ago"), Tx('SayHoursAgo1d5r', "{} hours ago"))
+      : s < 31536000 ? of(Math.floor(s / 86400), Tx('Say1DayAgo1v9r', "1 day ago"), Tx('SayDaysAgo3c6z', "{} days ago")) : of(Math.floor(s / 31536000), Tx('Say1YearAgo4ak2', "1 year ago"), Tx('SayYearsAgo2xeu', "{} years ago")); };
   function cnxWhen(how, t) {
     if (!t) return '<span class="dim">–</span>';
     let full = ''; try { full = new Date(t).toLocaleString(); } catch (e) { full = ''; }
-    const said = how === 'synced' ? Tx('SaySynced3re7', "synced {}", pmsAgoText(t)) : how === 'used' ? Tx('SayUsed443k', "used {}", pmsAgoText(t)) : Tx('SayConnected4ys0', "connected {}", pmsAgoText(t));
-    return '<span title="' + esc(full) + '">' + esc(said) + '</span>';
+    const said = (how === 'synced' ? Tx('SaySynced5jhu', "Synced {}", agoWords(t)) : how === 'used' ? Tx('SayUsed49u8', "Used {}", agoWords(t)) : Tx('SayConnected2qy5', "Connected {}", agoWords(t))) + (full ? ' · ' + full : '');
+    return '<span class="cnxt" tabindex="0" title="' + esc(said) + '" aria-label="' + esc(said) + '">' + esc(ago(t) || '–') + '</span>';
   }
+  // the clock that says what the times are, on the line of Live Connections: its name where the pointer rests
+  const cnxClock = () => { const name = W('LastSyncedOrUsed'); return '<span class="cnxclock" tabindex="0" title="' + esc(name) + '" aria-label="' + esc(name) + '">' + pic('LastSyncedOrUsed', 'clock') + '</span>'; };
   // the reason an agent's request to connect was turned away (?refused=), said where agents are connected
   const agentRefused = refused => refused === 'app' ? Hx('SayMenchDoesNotKnowTheAppThatSentYouHereRemoveM23w8', "Mench does not know the app that sent you here. Remove Mench in that app, add it again, and connect once more.")
     : refused === 'address' ? Hx('SayTheAppThatSentYouHereAskedToBeAnsweredAtAnAd3yth', "The app that sent you here asked to be answered at an address it did not register. Nothing was connected.")
@@ -5187,8 +5195,9 @@
       const list = (mine = []) => { const rows = [...mine.map(c => ({ at: pmsAt$(c), html: pmsCard(c, r), bad: pmsBad(c) })), ...(agSeen ? agentRows(agSeen) : [])].sort((x, y) => (new Date(y.at || 0) - new Date(x.at || 0)));
         const wrong = rows.filter(x => x.bad), live = rows.filter(x => !x.bad);
         return (wrong.length ? '<h2 class="sec cnxbadh" id="connectionerrors"><span>' + icon('circle-xmark') + Hx('SayConnectionErrors8wyc', "Connection Errors") + '</span><b>' + n(wrong.length) + '</b></h2><div class="pmscs cnx cnxbad">' + wrong.map(x => x.html).join('') + '</div>' : '')
-          + '<h2 class="sec" id="connections"><span>' + pic('PMSConnections', 'link') + Hx('SayLiveConnections6h2o', "Live Connections") + '</span><b>' + n(live.length) + '</b></h2>'
-          + (live.length ? '<div class="pmscs cnx">' + pmsHead() + live.map(x => x.html).join('') + '</div>' : rows.length ? '' : empty(Tx('SayNoConnectionsYet', "No connections yet"), Tx('SayChooseAConnectorAboveToAddYourFirstConnectio29sx', "Choose a connector above to add your first connection.")))
+          // the title, its number and the clock over the times are one line (Shervin, 11 December, 3:32 pm): the list has no line of column titles
+          + '<h2 class="sec cnxh" id="connections"><span>' + pic('PMSConnections', 'link') + Hx('SayLiveConnections6h2o', "Live Connections") + '<b>' + n(live.length) + '</b></span>' + (live.length ? cnxClock() : '') + '</h2>'
+          + (live.length ? '<div class="pmscs cnx">' + live.map(x => x.html).join('') + '</div>' : rows.length ? '' : empty(Tx('SayNoConnectionsYet', "No connections yet"), Tx('SayChooseAConnectorAboveToAddYourFirstConnectio29sx', "Choose a connector above to add your first connection.")))
           + (agSeen ? agentAddress(agSeen) : ''); };
       // a member who may not connect the other apps yet: AI Models, which every member connects, and their connections
       const aiOnly = () => { cnSet(null, agSeen, aiG); ready = cnReady(fresh); return (agSeen ? cnBar() + '<div id="cnshelf">' + cnShelf() + '</div>' : '') + refused + list(); };
@@ -5197,7 +5206,7 @@
       const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>' + Hx('SayYouAreOnAConnectionMadeHereBelongsToThisSite651a', "You are on {}. A connection made here belongs to this site for good, and imports for a company you choose when you make it. The connection is placed under three users: this site ({}), that company, and you ({}). Everything it brings in is placed under the connection alone. The members of the company read it too. Your connections are listed and managed from every site you sign in on; each stays with the site it was made on.", '<b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : ''), pmsAt(r.site), pmsAt(ME)) + '</span></p>' : '';
       // what the companies this member belongs to brought in through other members' connections: read here, nothing else
       const sharedCard = c => pmsCard(c, r, true);
-      const shared = r && r.shared && r.shared.length ? '<h2 class="sec"><span>' + pic('PMSCompanyOf', 'user') + Hx('SayFromYourCompanies', "From your companies") + '</span><b>' + n(r.shared.length) + '</b></h2><div class="pmscs cnx">' + pmsHead() + r.shared.map(sharedCard).join('') + '</div>' : '';
+      const shared = r && r.shared && r.shared.length ? '<h2 class="sec cnxh"><span>' + pic('PMSCompanyOf', 'user') + Hx('SayFromYourCompanies', "From your companies") + '<b>' + n(r.shared.length) + '</b></span>' + cnxClock() + '</h2><div class="pmscs cnx">' + r.shared.map(sharedCard).join('') + '</div>' : '';
       if (r && r.ready) pmsSeen = r;
       if (!r || !r.ready) return appHead('PMSImporter') + about + aiOnly() + empty(Tx('SayNotReadyYet', "Not ready yet"), Tx('SayTheLedgerDoesNotHoldThisAppsListsYetTheyAreW34zs', "The ledger does not hold this app's lists yet. They are written when the server next starts."));
       if (!r.allowed) return appHead('PMSImporter') + about + aiOnly() + (shared || empty(Tx('SayForAdministratorsForNow5hhi', "For administrators, for now"), Tx('SayPMSImporterOpensToEveryMemberOnceItsFirstImp49cw', "PMS Importer opens to every member once its first imports are checked.")))
@@ -6356,6 +6365,10 @@
   // What a connection does with each kind of thing its app holds (Shervin, 9 December, 3:35 pm): none, read, or read and
   // write, a dropdown for each. Read and write is offered only where Mench can change that kind at the app. How often a
   // kind is read is not a choice: the line under its name says what the server does.
+  // A new connection starts each kind at the most it allows (Shervin, 11 December, 3:30 pm: "always assume the maximum
+  // permission of read and write if available per connector. From there, if the user wants, they can reduce that"): read
+  // and write where Mench can change that kind at the app, read where it can only read. The window says so, and each
+  // can be lowered there before connecting or from the connection afterwards.
   const pmsPermPick = (k, perm, attrs) => '<select class="field pmsps" ' + attrs + ' aria-label="' + esc(k.name) + '">'
     + [['none', 'ConnectorNone'], ['read', 'ConnectorRead'], ...(k.sends ? [['write', 'ConnectorReadWrite']] : [])].map(([v, h]) => '<option value="' + v + '"' + (v === perm ? ' selected' : '') + '>' + esc(W(h)) + '</option>').join('') + '</select>';
   const pmsEveryWords = m => m % 60 ? Hx('SayEveryMinutes3667', "every {} minutes", n(m)) : m === 60 ? Hx('SayEveryHour29og', "every hour") : Hx('SayEveryHours5bdh', "every {} hours", n(m / 60));
@@ -6989,9 +7002,11 @@
       + p.asks.map((a, i) => fl('pmsv' + i, a.name, '<input class="field" id="pmsv' + i + '" name="v' + i + '" data-field="' + esc(a.handle) + '" type="' + (a.secret ? 'password' : 'text') + '" maxlength="' + (Number(a.most) || 400) + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"' + (a.optional ? '' : ' required') + '>', esc(a.about))).join('')
       // a mailbox asks how far back to go (Shervin, 9 December): a day, a week, or a month at the most
       + (p.back ? '<fieldset class="pmsback"><legend>' + Hx('SayHowFarBackShouldIGo8g2b', "How far back should I go?") + '</legend>' + p.back.map(d => '<label><input type="radio" name="back" value="' + d + '" required><span>' + (d === 1 ? Hx('Say1Day0k2j', "1 day") : d === 7 ? Hx('Say1Week8i14', "1 week") : d === 30 ? Hx('Say1Month20j8', "1 month") : Hx('SayDays8xns', "{} days", esc(d))) + '</span></label>').join('') + '<small>' + (p.lines ? Hx('SayTextsAndCallsSinceThenAreBroughtInWhenItIsCo5pif', "Texts and calls since then are brought in when it is connected. What comes after follows by itself.") : Hx('SayMailSinceThenIsBroughtInOnceYouHaveSignedInN0ga1', "Mail since then is brought in once you have signed in. New mail then follows by itself.")) + '</small></fieldset>' : '')
-      + (p.reads && p.kinds && p.kinds.length ? '<fieldset class="pmsel pmself"><legend>' + Hx('SayWhatShouldItSync552j', "What should it sync?") + '</legend><small class="dim">' + Hx('SayChooseForEachWhatMenchMayDoWithItYouCanChang07rq', "Choose for each what Mench may do with it. You can change this at any time. Once connected, it is brought in and kept in step by itself.") + '</small>'
-        + p.kinds.map(k => '<label class="pmselr"><span class="pmseli">' + coverIcon(k.cover, 'cube') + '</span><span class="pmseln"><b>' + esc(k.name) + '</b><small>' + esc(k.about || '') + '</small></span>' + pmsPermPick(k, 'read', 'name="perm" data-kind="' + esc(k.handle) + '"') + '</label>').join('') + '</fieldset>' : '')
-      + (p.signs ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayKeptAsAPrivateValueAsSoonAsItIsSentYouAreThe2zxc', "Kept as a private value as soon as it is sent. You are then taken to {} to sign in as the mailbox: no password of it is ever seen here, and it is read only, never sent from or changed.", esc(p.name)) + '</p>' : p.reads ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayTriedWithFirstThenKeptAsAPrivateValueWhatYou3we5', "Tried with {} first, then kept as a private value. What you gave it to read is then brought in, and kept in step from there on.", esc(p.name)) + '</p>'
+      + (p.reads && p.kinds && p.kinds.length ? '<fieldset class="pmsel pmself"><legend>' + Hx('SayWhatShouldItSync552j', "What should it sync?") + '</legend><small class="dim">' + Hx('SayEachStartsAtTheMostMenchCanDoWithItReadAndWr1kiz', "Each starts at the most Mench can do with it: read and write where it can change it at the app, read where it can only read. Lower any of them now, or at any time later. Once connected, it is brought in and kept in step by itself.") + '</small>'
+        + p.kinds.map(k => '<label class="pmselr"><span class="pmseli">' + coverIcon(k.cover, 'cube') + '</span><span class="pmseln"><b>' + esc(k.name) + '</b><small>' + esc(k.about || '') + '</small></span>' + pmsPermPick(k, k.sends ? 'write' : 'read', 'name="perm" data-kind="' + esc(k.handle) + '"') + '</label>').join('') + '</fieldset>' : '')
+      + (p.signs ? '<p class="hint">' + icon('lock') + ' ' + (p.kinds && p.kinds.some(k => k.sends)
+          ? Hx('SayKeptAsAPrivateValueAsSoonAsItIsSentYouAreThe397p', "Kept as a private value as soon as it is sent. You are then taken to {} to sign in as the mailbox: no password of it is ever seen here. With Read and write, an AI app you ask can propose an email, and it is sent from the mailbox only once you approve it; with Read it is only read. Nothing in it is changed or removed.", esc(p.name))
+          : Hx('SayKeptAsAPrivateValueAsSoonAsItIsSentYouAreThe2zxc', "Kept as a private value as soon as it is sent. You are then taken to {} to sign in as the mailbox: no password of it is ever seen here, and it is read only, never sent from or changed.", esc(p.name))) + '</p>' : p.reads ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayTriedWithFirstThenKeptAsAPrivateValueWhatYou3we5', "Tried with {} first, then kept as a private value. What you gave it to read is then brought in, and kept in step from there on.", esc(p.name)) + '</p>'
         : '<p class="hint">' + icon('lock') + ' ' + Hx('SayKeptAsAPrivateValueAsSoonAsItIsSentForWhenMe70iz', "Kept as a private value as soon as it is sent, for when Mench can read from {}: its importer is not built yet. It is not tried with {}, so a mistake in it will not show until then.", esc(p.name), esc(p.name)) + '</p>')
       + dlgEnd(W('PMSConnect')), { pmsform: p.handle });
   }

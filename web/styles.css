@@ -3231,3 +3231,14 @@ a.chc:hover { background: var(--hover); }
 .refrow i.refon { color: var(--green); border: 1px solid color-mix(in srgb, var(--green) 40%, var(--line)); }
 .refrow i.refnew { color: var(--muted); border: 1px dashed var(--line); }
 .refposts label { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; }
+
+/* Live Connections, its number and the clock over the times on one line; each time as short as it is said (Shervin, 11 December, 3:32 pm) */
+.cnx .pmsth, .cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 48px 36px; }
+.sec.cnxh { align-items: center; }
+.sec.cnxh > span { align-items: baseline; }
+.cnxclock { display: inline-flex; align-items: center; justify-content: flex-end; width: 48px; margin-right: 49px; color: var(--muted); cursor: help; border-radius: 6px; }      /* its right edge on the right edge of the times */
+.cnxclock .ic, .cnxclock i { width: 15px; height: 15px; font-size: 15px; fill: currentColor; }
+.cnxt { cursor: help; border-radius: 4px; }
+.cnxclock:focus-visible, .cnxt:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.cnx .pmsst { max-width: min(420px, 46vw); }
+@media (max-width: 480px) { .cnx .pmsth, .cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 40px 32px; } .cnxclock { width: 40px; margin-right: 45px; } .cnx .pmsst { max-width: 34vw; } }

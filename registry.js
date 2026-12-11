@@ -608,6 +608,9 @@ WANT.push(
   // Shervin, 10 December, 2:07 am: a connection that is in sync wears this user's icon beside its name, in Connections
   { handle: 'InSync', name: 'In Sync', cover: 'far fa-circle-check', by: 'Shervin',
     bio: 'A connection that is in sync: what its app holds was read, and is kept in step by itself. Its icon stands beside the connection in Connections.', under: [['PMSImporter', 9]] },
+  // Shervin, 11 December, 3:32 pm: what the times of Live Connections are, said by this user's icon alone on that line
+  { handle: 'LastSyncedOrUsed', name: 'Last synced or used', cover: 'far fa-clock', by: 'Shervin',
+    bio: 'When a connection was last synced or used. Its clock stands on the line of Live Connections in Connectors, over the times, and says its name where the pointer rests. Each time is as short as it can be said (38m, 23h); the pointer on one says the whole of it: synced 38 minutes ago, used 23 hours ago.', under: [['PMSImporter', 10]] },
   { handle: 'PMSCredentials', name: 'PMS Credentials', cover: 'far fa-key', by: 'Shervin',
     bio: 'The fields a PMS asks for when it is connected. Each PMS lists the ones it needs, and what a member enters is kept as a private value.', under: [['PMSImporter', 3]] },
   { handle: 'PMSObjects', name: 'PMS Objects', cover: 'far fa-shapes', by: 'Shervin',
