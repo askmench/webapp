@@ -157,7 +157,10 @@ const FLOW_RUN = { handle: 'WorkflowRun', name: 'Workflow Run', cover: 'far fa-d
 // The code sandbox (10 December): an answer runs code in its maker's own sandbox, on the member's key. Mench runs none.
 const SANDBOX = { handle: 'CodeSandbox', name: 'Code Sandbox', cover: 'far fa-terminal',
   bio: 'Reference it beside an AI app in a post that needs computing: figures to add up, data to analyse, something to work out step by step. The model that answers may then write code and run it in its maker\'s own sandbox, with your key, and answers from what the code found. Mench runs no code: the maker does, in a sandbox of its own. The apps placed here can. The answer says how many times it ran code. The cost on the answer is its tokens: what a maker bills for the sandbox itself, where it bills for it, is on your account with the maker and is not counted here. Files a run makes are not brought back yet.' };
-const SANDBOX_APPS = ['Claude', 'GeminiAI'];      // the makers with a sandbox of their own this code can ask for, by the handles their apps were born with
+// The makers with a sandbox of their own this code can ask for: @Claude and @GeminiAI, by their ids, as ai.js knows its
+// services. By id because an app may have been born with another handle than it has today (the first deploy looked for
+// the one born "GeminiAI" on mench.com and found none).
+const SANDBOX_APPS = [3467909, 3455007];
 const CODE_RUNS = { handle: 'CodeRuns', name: 'Code Runs', cover: 'far fa-terminal', under: [['AIUsage']],
   bio: 'How many times an answer ran code in its maker\'s own sandbox before it was written. The answer references this user, with the count after it.' };
 // Traces, and the answer its asker picks (10 December): what an answer took in time, what failed, and which was best
