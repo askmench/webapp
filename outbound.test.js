@@ -1,7 +1,7 @@
 // outbound.js: an address somebody typed is asked only when it is a public one, at exactly the address that was checked
 'use strict';
 const assert = require('assert');
-const { endpoint, call } = require('./outbound');
+const { endpoint, call, events, reader } = require('./outbound');
 let passed = 0; const waits = [];
 const test = (name, fn) => waits.push((async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } })());
 
@@ -36,6 +36,38 @@ test('a question that only reads tries a second address; one that writes is sent
   await call('https://llm.acme.io/v1/models', {}, { lookup, send: dead }); assert.strictEqual(n, 2);
   n = 0; await call('https://llm.acme.io/v1/chat/completions', { method: 'POST', body: { model: 'm' } }, { lookup, send: dead }); assert.strictEqual(n, 1);
   n = 0; await call('https://llm.acme.io/v1/models', {}, { lookup, send: async () => { n++; return { status: 0, data: null, late: true }; } }); assert.strictEqual(n, 1, 'one that took too long is not asked again');
+});
+test('a stream of events is read as its JSON messages, whatever ends its lines, and what has not all arrived waits', () => {
+  const a = events('event: message\ndata: {"jsonrpc":"2.0","method":"notifications/progress"}\n\n: keep-alive\n\ndata: {"jsonrpc":"2.0",\ndata: "id":7,"result":{}}\r\n\r\ndata: not json\n\ndata: {"id":8');
+  assert.deepStrictEqual(a.messages, [{ jsonrpc: '2.0', method: 'notifications/progress' }, { jsonrpc: '2.0', id: 7, result: {} }]);
+  assert.strictEqual(a.rest, 'data: {"id":8');
+  assert.deepStrictEqual(events('data:{"a":1}\r\rdata: {"b":2}\r\r').messages, [{ a: 1 }, { b: 2 }]);
+});
+test('a response is read as it arrives: JSON whole, a stream up to the message waited for', () => {
+  const B = t => Buffer.from(t, 'utf8'), json = reader({ status: 200, headers: { 'content-type': 'application/json' }, raw: true });
+  assert.strictEqual(json.take(B('{"id":1,"res')), null);
+  assert.strictEqual(json.take(B('ult":{"ok":true}}')), null);
+  assert.deepStrictEqual(json.end(), { status: 200, data: { id: 1, result: { ok: true } }, text: '{"id":1,"result":{"ok":true}}', headers: { 'content-type': 'application/json' } });
+  assert.deepStrictEqual(reader({ status: 502, headers: {} }).end(), { status: 502, data: null }, 'without raw, as before: a status and what was JSON');
+  // a stream: a notification first, then the answer, in pieces that cut a character and an event in two
+  const until = m => m.id === 'm2' && (m.result !== undefined || m.error !== undefined), all = B('data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"message":"hé"}}\n\ndata: {"jsonrpc":"2.0","id":"m2","result":{"content":[]}}\n\ndata: {"more":1}\n\n');
+  const cut = all.indexOf(0xc3) + 1, sse = reader({ status: 200, headers: { 'content-type': 'text/event-stream; charset=utf-8' }, raw: true, until });
+  assert.strictEqual(sse.take(all.subarray(0, cut)), null);
+  assert.strictEqual(sse.take(all.subarray(cut, cut + 40)), null);
+  const got = sse.take(all.subarray(cut + 40));
+  assert.deepStrictEqual([got.status, got.data], [200, { jsonrpc: '2.0', id: 'm2', result: { content: [] } }], 'it stops at the message waited for');
+  assert.strictEqual(sse.end(), got, 'and what follows changes nothing');
+  const none = reader({ status: 200, headers: { 'content-type': 'text/event-stream' }, raw: true, until });
+  none.take(B('data: {"jsonrpc":"2.0","method":"notifications/message"}\n\n'));
+  assert.strictEqual(none.end().data, null, 'a stream that ends without it answers nothing');
+  const last = reader({ status: 200, headers: { 'content-type': 'text/event-stream' }, raw: true });
+  last.take(B('data: {"a":1}\n\ndata: {"b":2}'));
+  assert.deepStrictEqual(last.end().data, { b: 2 }, 'with nothing waited for, the last message, even one the stream did not end with a blank line');
+  const big = reader({ status: 200, headers: {}, most: 10 });
+  assert.deepStrictEqual(big.take(Buffer.alloc(11)), { status: 0, data: null });
+  // a stream is read as one only when it was asked for raw: otherwise it is not JSON, and the status is all there is
+  const plain = reader({ status: 200, headers: { 'content-type': 'text/event-stream' } }); plain.take(B('data: {"a":1}\n\n'));
+  assert.deepStrictEqual(plain.end(), { status: 200, data: null });
 });
 test('a name that cannot be looked up answers nothing', async () => {
   const r = await call('https://nowhere.acme.io/v1/models', {}, { lookup: async () => { throw new Error('ENOTFOUND'); } });

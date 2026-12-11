@@ -14,7 +14,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.deepStrictEqual(users[0].under, [['PMSImporter', 20]]);
     assert.strictEqual(users[0].handle, 'ConnectorGroups');
     assert.deepStrictEqual(place[0], ['ConnectorGroups', 'PMSApps', 1]);
-    assert.deepStrictEqual(users.filter(u => u.under[0][0] === 'ConnectorGroups').map(u => [u.handle, u.under[0][1]]), [['AIModels', 0], ['EmailApps', 2], ['FinanceApps', 3], ['MessagingApps', 4], ['DevOpsApps', 5], ['CodingApps', 6]]);      // messaging apps are the fourth group; DevOps apps and coding apps the fifth and sixth (Shervin, 9 December)
+    assert.deepStrictEqual(users.filter(u => u.under[0][0] === 'ConnectorGroups').map(u => [u.handle, u.under[0][1]]), [['AIModels', 0], ['EmailApps', 2], ['FinanceApps', 3], ['MessagingApps', 4], ['DevOpsApps', 5], ['CodingApps', 6], ['AIToolApps', 7]]);      // messaging apps are the fourth group; DevOps apps and coding apps the fifth and sixth (Shervin, 9 December)
     assert.deepStrictEqual(users.filter(u => u.under[0][0] === 'ConnectorPermissions').map(u => [u.handle, u.name, u.under[0][1]]), [['ConnectorNone', 'None', 1], ['ConnectorRead', 'Read', 2], ['ConnectorReadWrite', 'Read and write', 3]]);      // what a connection may do with a kind (Shervin, 9 December)
     assert.deepStrictEqual(users.find(u => u.handle === 'ConnectorPermissions').under, [['PMSImporter', 21]]);
   });
@@ -47,7 +47,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.ok(place.some(p => p[0] === 'FinanceApps' && p[1] === 43026 && p[2] === 2));
     // and when every app is held, nothing but the lists is asked for
     const all = await connectors.spec(async () => 7);
-    assert.deepStrictEqual(all.users.map(u => u.handle), ['ConnectorGroups', 'ConnectorPermissions', 'AIModels', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'EmailApps', 'FinanceApps', 'MessagingApps', 'DevOpsApps', 'CodingApps']);
+    assert.deepStrictEqual(all.users.map(u => u.handle), ['ConnectorGroups', 'ConnectorPermissions', 'AIModels', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'EmailApps', 'FinanceApps', 'MessagingApps', 'DevOpsApps', 'CodingApps', 'AIToolApps']);
   });
 
   await test('what an app asks for is a field the PMSs share, with the question in the app\'s own words', async () => {
@@ -55,7 +55,8 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     const asks = place.filter(p => Object.keys(connectors.ASKS).includes(p[0]));
     assert.deepStrictEqual(asks.map(p => [p[0], p[1], p[2]]), [['PriceLabs', 'PMSAPIKey', 1], ['GoogleWorkspace', 'ClientID', 1], ['GoogleWorkspace', 'ClientSecret', 2],      // a mailbox of a company's own Google Workspace connects (gmail.js)
       ['twilio', 'TwilioAccountSID', 1], ['twilio', 'TwilioAuthToken', 2], ['WhatsApp', 'PMSAccountID', 1], ['WhatsApp', 'PMSPersonalToken', 2], ['WhatsApp', 'PMSAPISecret', 3],      // the messaging apps (twilio.js, whatsapp.js)
-      ['Render', 'PMSAPIKey', 1], ['GitHub', 'ClientID', 1], ['GitHub', 'ClientSecret', 2]]);      // a hosting account by its key, a code account by an application of its member's own and a sign-in (render.js, github.js)
+      ['Render', 'PMSAPIKey', 1], ['GitHub', 'ClientID', 1], ['GitHub', 'ClientSecret', 2],      // a hosting account by its key, a code account by an application of its member's own and a sign-in (render.js, github.js)
+      ['MCPServer', 'PMSDomain', 1], ['MCPServer', 'PMSPersonalToken', 2]]);      // any MCP server by its address, with a token where it asks for one (mcpserver.js)
     for (const [, field, , says] of asks) { assert.ok(fields.has(field.toLowerCase()), field); assert.ok(/^[^\n]+\n[^\n]+$/.test(says), 'a question, then where its answer is found'); }
     // @Github was on the ledger before Connectors listed it: it is placed as it is, and asked through its id
     const hub = await connectors.spec(async h => h.toLowerCase() === 'github' ? 3303 : 0);

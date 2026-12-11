@@ -21,6 +21,9 @@
 //                  still holds what it was shown against (github.js)
 //   secrets        nothing here opens a credential: pms.js hands this file a way to ask. A service's secret values (an
 //                  environment variable's) never reach this file at all (render.js)
+//   an app's own   actions are written in its file (render.js, github.js). An MCP server's are its tools, which differ
+//                  from one connection to the next: its app reads them from the server when a post asks (`actsFor`,
+//                  mcpserver.js). A post that names tools a connection keeps is offered those tools and no others
 //   what a model is told   stays in the code, not on the ledger: a reworded instruction changes what a model does. So what
 //                  an action found is handed to it under `problem` and `mind`, names the words tool does not take for
 //                  something said to a person (tools/words.js)
@@ -64,22 +67,38 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
     const refs = await q(`SELECT DISTINCT l.user_in AS id FROM mench.links l WHERE l.post_in = $1 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND ${LIVE('l')} LIMIT 60`, [N(postId)]);
     const out = new Map();
     for (const { id } of refs) {
-      let r = await pms.reach(N(id)).catch(() => null);
-      if (!r) {      // not a connection: something one keeps is placed under it, by the member who made the connection
-        const over = await q(`SELECT DISTINCT l.user_in AS id FROM mench.links l WHERE l.user_out = $1 AND l.type = $2 AND l.creator = $3 AND l.user_in <> l.user_out AND ${LIVE('l')} LIMIT 12`, [N(id), INCLUDE, N(me.id)]);
-        for (const o of over) { r = await pms.reach(N(o.id)).catch(() => null); if (r) break; }
+      let r = await pms.reach(N(id)).catch(() => null), thing = 0;
+      if (!r) {      // not a connection: something one keeps. An import places what it brings in under its connection, in the connection's own name (pmsimport.js); a member may place something under a connection of theirs too
+        const over = await q(`SELECT DISTINCT l.user_in AS id FROM mench.links l WHERE l.user_out = $1 AND l.type = $2 AND (l.creator = l.user_in OR l.creator = $3) AND l.user_in <> l.user_out AND ${LIVE('l')} LIMIT 12`, [N(id), INCLUDE, N(me.id)]);
+        for (const o of over) { r = await pms.reach(N(o.id)).catch(() => null); if (r) { thing = N(id); break; } }
       }
-      if (!r || N(r.conn.creator) !== N(me.id) || out.has(N(r.conn.id))) continue;
-      const adapter = pms.adapterOf(r.conn);
-      if (!actsOf(adapter).length) continue;
+      if (!r || N(r.conn.creator) !== N(me.id)) continue;
+      if (out.has(N(r.conn.id))) { if (thing) out.get(N(r.conn.id)).things.push(thing); continue; }
+      // an app whose actions are its service's own (an MCP server's tools) says the kinds they are of, and is asked for them only once an answer is being written
+      const adapter = pms.adapterOf(r.conn), own = !!(adapter && typeof adapter.actsFor === 'function');
+      if (!own && !actsOf(adapter).length) continue;
       const may = new Map();
-      for (const kind of new Set(actsOf(adapter).map(a => a.kind))) may.set(kind, await pms.permOf(r.conn.id, kind));
+      for (const kind of new Set(own ? adapter.actKinds || [] : actsOf(adapter).map(a => a.kind))) may.set(kind, await pms.permOf(r.conn.id, kind));
       if (![...may.values()].some(p => p === 'read' || p === 'write')) continue;
-      out.set(N(r.conn.id), { conn: r.conn, own: r.own, at: r.at, adapter, may });
+      out.set(N(r.conn.id), { conn: r.conn, own: r.own, at: r.at, adapter, may, things: thing ? [thing] : [], acts: own ? null : actsOf(adapter) });
     }
     return [...out.values()];
   }
-  const offered = c => actsOf(c.adapter).filter(a => { const p = c.may.get(a.kind); return a.changes ? p === 'write' : p === 'read' || p === 'write'; });
+  const offered = c => (c.acts || []).filter(a => { const p = c.may.get(a.kind); return a.changes ? p === 'write' : p === 'read' || p === 'write'; });
+  // The actions of a connection whose app reads them from its service: asked for now. Where the post names things the
+  // connection keeps that are such actions (the users an import made for an MCP server's tools), only those are offered.
+  async function actsNow(c) {
+    try {
+      const client = await pms.clientFor(c.conn.id), only = [];
+      if (c.things.length && pms.engine && typeof pms.engine.pmsIdOf === 'function') for (const kind of c.adapter.actKinds || []) for (const t of c.things.slice(0, 24)) { const id = await pms.engine.pmsIdOf(c.conn.id, kind, t).catch(() => ''); if (id) only.push(String(id)); }
+      c.only = only;
+      return await c.adapter.actsFor(client, { only });
+    } catch (e) {
+      if (!(e instanceof PmsError) && !(e instanceof Say)) log('[acts] the actions of connection ' + c.conn.id + ' could not be read: ' + String(e && e.message).slice(0, 160));
+      c.failed = e instanceof PmsError || e instanceof Say ? e.message : 'It could not be reached just now.';
+      return [];
+    }
+  }
 
   // One answer's dealings with the connections its post names: what the model is told, what it asked for and found, and
   // what it proposed. `signs` is said on what it proposes at a service that keeps a message (a commit, a pull request).
@@ -88,12 +107,14 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
     if (!conns.length) return null;
     const told = [], found = [], proposed = [];
     for (const c of conns) {
+      if (!c.acts) c.acts = await actsNow(c);
+      if (c.failed) { told.push('@' + c.conn.handle + ', a connection to ' + (c.adapter.whoIn || c.adapter.who) + '. It could not be asked just now (' + String(c.failed).slice(0, 200) + '), so nothing can be done through it for this answer. Say so in your answer.'); continue; }
       let holds = [];
-      try { holds = c.adapter.holds ? await c.adapter.holds(await pms.clientFor(c.conn.id)) : []; } catch (e) { holds = ['(it could not be read just now: ' + String(e.message).slice(0, 160) + ')']; }
+      try { holds = c.adapter.holds ? await c.adapter.holds(await pms.clientFor(c.conn.id), { only: c.only || [] }) : []; } catch (e) { holds = ['(it could not be read just now: ' + String(e.message).slice(0, 160) + ')']; }
       const can = offered(c);
-      told.push('@' + c.conn.handle + ', a connection to ' + c.adapter.who + '. It holds:\n' + (holds.length ? holds.map(h => '  ' + h).join('\n') : '  (nothing yet)') + '\nThrough it you may:\n'
+      told.push('@' + c.conn.handle + ', a connection to ' + (c.adapter.whoIn || c.adapter.who) + '. It holds:\n' + (holds.length ? holds.map(h => '  ' + h).join('\n') : '  (nothing yet)') + '\nThrough it you may:\n'
         + can.map(a => '  ' + a.key + (a.changes ? ' [changes something: proposed, not done]' : '') + ': ' + a.tells + ' with: {' + Object.entries(a.takes).map(([k, v]) => '"' + k.replace(/\?$/, '') + '": ' + (k.endsWith('?') ? 'optional, ' : '') + v).join('; ') + '}').join('\n')
-        + (actsOf(c.adapter).some(a => a.changes) && !can.some(a => a.changes) ? '\n  (@' + me.handle + ' gave this connection Read: you may read through it and may not propose a change. Say so if a change is asked for.)' : ''));
+        + ((c.acts || []).some(a => a.changes) && !can.some(a => a.changes) ? '\n  (@' + me.handle + ' gave this connection Read: you may read through it and may not propose a change. Say so if a change is asked for.)' : ''));
     }
     const rules = '\n\nActing for @' + me.handle + ' through the apps they connected.\n'
       + 'The post names ' + (conns.length === 1 ? 'a connection' : conns.length + ' connections') + ' of @' + me.handle + ' to a service they run. Before you answer you may act through ' + (conns.length === 1 ? 'it' : 'them') + ', in rounds:\n'
@@ -124,7 +145,7 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
         for (const w of wants) {
           const c = byHandle(w.on), act = c ? offered(c).find(a => a.key === w.do) : null, note = { round, do: w.do, on: c ? c.conn.handle : w.on || '?', with: w.with };
           if (!c) { found.push({ ...note, found: JSON.stringify({ problem: 'The post names no connection of @' + me.handle + ' called @' + (w.on || '') + '. The connections are: ' + conns.map(x => '@' + x.conn.handle).join(', ') }) }); continue; }
-          if (!act) { const known = actsOf(c.adapter).find(a => a.key === w.do); found.push({ ...note, found: JSON.stringify({ problem: known ? '@' + me.handle + ' gave this connection Read for that: a change cannot be proposed through it. Say so in your answer.' : 'There is no such action. The actions are: ' + offered(c).map(a => a.key).join(', ') }) }); continue; }
+          if (!act) { const known = (c.acts || []).find(a => a.key === w.do); found.push({ ...note, found: JSON.stringify({ problem: known ? '@' + me.handle + ' gave this connection Read for that: a change cannot be proposed through it. Say so in your answer.' : 'There is no such action. The actions are: ' + offered(c).map(a => a.key).join(', ') }) }); continue; }
           try {
             const client = await pms.clientFor(c.conn.id);
             if (!act.changes) { found.push({ ...note, found: cut(await act.run(client, w.with)) }); continue; }
@@ -195,7 +216,10 @@ module.exports = ({ q, pms, pub, log = () => {}, now = Date.now }) => {
     try {
       const closed = (s, said) => JSON.stringify({ v: 1, i: j.i, s, post: j.post, member: j.member, model: j.model, app: j.app, who: j.who, act: j.act, on: j.on, says: j.says, shows: j.shows, at: j.at, did: { at: now(), by: N(me.id), said: String(said || '').slice(0, 600) } });
       if (!approve) { await pms.note(r.own, N(me.id), r.conn.id, LIST, 'post:' + j.post, closed(STATE.declined, ''), nt.link); log('[acts] member ' + me.id + ' declined proposal ' + j.i + ' of post ' + j.post); return { ok: true, state: 'declined' }; }
-      const adapter = pms.adapterOf(r.conn), act = actsOf(adapter).find(a => a.key === j.act && a.changes);
+      const adapter = pms.adapterOf(r.conn);
+      let all = actsOf(adapter);
+      if (adapter && typeof adapter.actsFor === 'function') { try { all = await adapter.actsFor(await pms.clientFor(r.conn.id), { key: String(j.act || '') }); } catch (e) { if (e instanceof PmsError) throw new Say(e.message); throw e; } }
+      const act = all.find(a => a.key === j.act && a.changes);
       if (!act) throw new Say(Sx('SayThisCanNoLongerBeDoneFromHere', "This can no longer be done from here"));
       if ((await pms.permOf(r.conn.id, act.kind)) !== 'write') throw new Say(Sx('SayThisConnectionReadsAndDoesNotChangeAnythingI3mbj', "This connection reads and does not change anything. In Connectors, give it Read and write for this, then approve again"));
       let state = STATE.done, said = '';

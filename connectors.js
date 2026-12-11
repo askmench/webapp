@@ -6,7 +6,7 @@
 // group and every app is a user on the ledger, written once as @Shervin, and the page reads the ledger.
 //
 //   @ConnectorGroups   the groups, in order. A group is a list of apps: @PMSApps (which the ledger held already),
-//                      @EmailApps, @FinanceApps, @MessagingApps, @DevOpsApps, @CodingApps. Place another list under it
+//                      @EmailApps, @FinanceApps, @MessagingApps, @DevOpsApps, @CodingApps, @AIToolApps. Place another list under it
 //                      on the ledger and the page shows another dropdown, with no change here
 //   an app             a user under a group. It is connected as a PMS is (pms.js): by answering the questions it lists
 //                      under itself, among the fields of @PMSCredentials. An app that lists none cannot be connected yet
@@ -29,6 +29,12 @@
 // read through the connection, and propose a change that is carried out once its member approves it (acts.js). @Github
 // was a user on the ledger already (the link to a member's own GitHub, among the social networks) and is placed as it is.
 //
+// AI tool apps (Shervin, 10 December: "Connect any MCP server"): the seventh group, with one app in it for now. @MCPServer
+// is any server that speaks the Model Context Protocol: a member connects one by its address, with a token where it asks
+// for one, and each connection is one server (mcpserver.js). Its tools are brought in as users under the connection, and
+// an AI app a member asks in a post that names the connection, or one of its tools, calls them through it: at once
+// where the server says a tool only reads, and after the member's approval for every other (acts.js).
+//
 // What each app would do once connected is in the project doc "Connectors email and finance apps proposal". Of the
 // apps below, PriceLabs alone lists a question (its API key) and is read from (pricelabs.js): onto the listings a PMS
 // brought in. The email apps, QuickBooks and Xero sign a member in at their makers, which this code cannot do yet.
@@ -42,7 +48,8 @@ const LISTS = [
   ['FinanceApps', 'Hospitality Finance Apps', 'far fa-coins', 'The pricing, accounting and payment services Connectors lists, in order.'],
   ['MessagingApps', 'Messaging Apps', 'far fa-comments', 'The texting, calling and chat services Connectors lists, in order: Twilio for texts and calls through its phone numbers, and WhatsApp for a business number an AI assistant answers. What is said through a connected number is read and answered in Messages.'],
   ['DevOpsApps', 'DevOps Apps', 'far fa-server', 'The services that run and deploy software, in order: Render first. A connected account brings its services onto Mench, and an AI app you ask in a post that names one can read how it stands and propose a deploy, a restart or a rollback, carried out once you approve it.'],
-  ['CodingApps', 'Coding Apps', 'far fa-code', 'The services that keep code, in order: GitHub first. A connected account brings its repositories onto Mench, and an AI app you ask in a post that names one can read its code and propose a commit or a pull request, made once you approve it.']];
+  ['CodingApps', 'Coding Apps', 'far fa-code', 'The services that keep code, in order: GitHub first. A connected account brings its repositories onto Mench, and an AI app you ask in a post that names one can read its code and propose a commit or a pull request, made once you approve it.'],
+  ['AIToolApps', 'AI Tool Apps', 'far fa-screwdriver-wrench', 'The tools an AI app reaches through an open protocol, in order: any MCP server first. A connected server brings its tools onto Mench, and an AI app you ask in a post that names it calls them: at once where the server says a tool only reads, and once you approve it for every other.']];
 // The apps of each group, in order: [handle, name, cover, what it is]. One the ledger holds already under that handle
 // (@Gmail, @Quickbooks) is placed as it is, with its own name and picture; DESCRIBE says what it is where it says nothing.
 const APPS = {
@@ -68,7 +75,10 @@ const APPS = {
     ['Render', 'Render', '🚀', 'Hosting for web services, static sites, workers, cron jobs and databases. A Render account connects with an API key: its services are brought in, each a user a post can name. An AI app you ask in such a post reads a service, its deploys and its logs through the connection, and proposes a deploy, a restart, a rollback or a suspension, which is carried out once you approve it. The value of an environment variable is never read.']],
   // @Github was on the ledger before this, among the social networks (the link to a member's own GitHub), so it is placed as it is
   CodingApps: [
-    ['GitHub', 'GitHub', 'fab fa-github', 'Where code is kept: repositories, branches and pull requests. On a profile it is the link to a member\'s own GitHub. In Connectors an account connects through a GitHub application of the member\'s own (a client ID and secret) and a sign-in at GitHub: its repositories are brought in, each a user a post can name. An AI app you ask in such a post reads the code through the connection, and proposes a commit or a pull request, which is made once you approve it.']] };
+    ['GitHub', 'GitHub', 'fab fa-github', 'Where code is kept: repositories, branches and pull requests. On a profile it is the link to a member\'s own GitHub. In Connectors an account connects through a GitHub application of the member\'s own (a client ID and secret) and a sign-in at GitHub: its repositories are brought in, each a user a post can name. An AI app you ask in such a post reads the code through the connection, and proposes a commit or a pull request, which is made once you approve it.']],
+  // any server that speaks the Model Context Protocol (mcpserver.js): connect it as many times as there are servers
+  AIToolApps: [
+    ['MCPServer', 'MCP Server', 'far fa-plug-circle-bolt', 'Any server that speaks the Model Context Protocol (MCP), the open way an AI reaches tools: thousands of services offer one. Connect a server by the address of its MCP endpoint, with a token where it asks for one, once for each server. Its tools are brought in, each a user a post can name. An AI app you ask in a post that names the connection, or one of its tools, calls a tool its server says only reads at once, and proposes a call to any other, which is made once you approve it. What a server says its tools do is its own word: connect only a server you trust.']] };
 // The first group (Shervin, 10 December, 2:16 pm: "a new category of AI models. That would be the very first category of
 // the Connectors app"): its models are the AI apps the ledger lists under @AIApps, read from there by the page, so nothing is
 // placed under it. A member connects each with keys of their own, one or more each (ai.js), and lets an agent into Mench here.
@@ -99,7 +109,10 @@ const ASKS = {
   Render: [['PMSAPIKey', 'API Key', 'In the Render Dashboard, under Account Settings, API Keys: press Create API Key. It starts with rnd_ and is shown once.']],
   // GitHub (github.js): the client of an application the member makes at GitHub, then a sign-in there
   GitHub: [['ClientID', 'Client ID', 'At GitHub, under Settings, Developer settings, OAuth Apps: the application you made for Mench, with the return address shown below as its Authorization callback URL.'],
-    ['ClientSecret', 'Client Secret', 'On the same page: press Generate a new client secret. It is shown once.']] };
+    ['ClientSecret', 'Client Secret', 'On the same page: press Generate a new client secret. It is shown once.']],
+  // an MCP server (mcpserver.js): where it answers, and the token it takes, where it takes one
+  MCPServer: [['PMSDomain', 'Server Address', 'The address of the server\'s MCP endpoint, as its maker gives it. It starts with https:// and often ends in /mcp.'],
+    ['PMSPersonalToken', 'Access Token', 'A token or an API key the server takes, where it asks for one. Leave it empty for a server that asks for none.']] };
 // A field an app asks for that the ledger held before Connectors did: placed under @PMSCredentials too, where every
 // question an app asks is listed. [the handle it was born with, its place there]
 const FIELDS = [['TwilioAccountSID', 16], ['TwilioAuthToken', 17]];

@@ -523,7 +523,9 @@ const PMS_KINDS = [                                          // what a PMS holds
   ['PMSWhatsApp', 'WhatsApp Chats', '🟢', 'What people write to a WhatsApp business number, a thread for each person, from the moment the number is answered on Mench. Read and write also answers: from Messages, and by its AI assistant.'],
   // DevOps apps and coding apps (Shervin, 9 December, 11:03 pm): what an AI app is asked about through a connection
   ['PMSServices', 'Services', '🖥️', 'The services a hosting account runs: web services, static sites, workers and cron jobs. Read brings them in and lets an AI app you ask read how each stands, its deploys and its logs. Read and write also lets it propose a deploy, a restart, a rollback or a suspension, carried out once you approve it.'],
-  ['PMSRepositories', 'Repositories', '📦', 'The repositories a code account can reach. Read brings them in and lets an AI app you ask read their code, branches, commits and pull requests. Read and write also lets it propose a commit, a branch or a pull request, made once you approve it.']];
+  ['PMSRepositories', 'Repositories', '📦', 'The repositories a code account can reach. Read brings them in and lets an AI app you ask read their code, branches, commits and pull requests. Read and write also lets it propose a commit, a branch or a pull request, made once you approve it.'],
+  // AI tool apps (Shervin, 10 December): the tools of an MCP server a member connected
+  ['PMSTools', 'Tools', '🧰', 'The tools a connected MCP server offers. Read brings them in and lets an AI app you ask call a tool its server says only reads. Read and write also lets it propose a call to any other tool, made once you approve it.']];
 // What each PMS asks for when it is connected (Shervin, 8 December: "allow a user to connect all of the PMSs, and for each
 // PMS, ask the appropriate questions to collect the credentials"). The questions are a few users under @PMSCredentials
 // that the PMSs share. A PMS lists the ones it asks for under itself, in the order they are asked, and the value of that

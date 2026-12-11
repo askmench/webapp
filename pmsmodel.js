@@ -216,7 +216,11 @@ const FIELDS = [
   ['About', 'PMSAbout', 'About', '📝', 'text', 'What it says it is, in the words of whoever keeps it.'],
   ['Visibility', 'PMSVisibility', 'Visibility', '👁️', 'text', 'Who can see a repository at its service: public or private.'],
   ['CodeLanguage', 'PMSCodeLanguage', 'Main Language', '🔤', 'text', 'The programming language most of a repository is written in.'],
-  ['PushedAt', 'PMSPushedAt', 'Last Push', '⬆️', 'time', 'When code was last pushed to a repository.']
+  ['PushedAt', 'PMSPushedAt', 'Last Push', '⬆️', 'time', 'When code was last pushed to a repository.'],
+  // a tool of an MCP server (Shervin, 10 December: connect any MCP server). What it is called is kept under @PMSTitle and
+  // what it says it does under @PMSAbout; these two are its name at its server and its server's word on what it does
+  ['ToolName', 'PMSToolName', 'Tool Name', '🔧', 'text', 'The name a server calls one of its tools by. A tool is asked for by this name, letter for letter.'],
+  ['ToolDoes', 'PMSToolDoes', 'Does', '🚦', 'text', 'What a server says one of its tools does: Reads, when it says the tool only reads, and Changes for every other. A tool that changes something is called only once its member has approved the call.']
 ];
 
 // A choice: [key, handle, name, cover, one or many, what it is, { prefix of a new option's handle, its cover, what a new option is, the options it starts with }].
@@ -293,7 +297,10 @@ const PROFILE_LIST = [
   ['PMSServiceProfile', 'Service Profile', '🖥️', 'What a hosting account holds about one of its services: what it is, where it runs and what it is built from.',
     ['Title', 'ServiceType', 'ServicePlan', 'Region', 'Runtime', 'WebAddress', 'Repository', 'Branch', 'AutoDeploy', 'Active', 'CreatedAt', 'UpdatedAt']],
   ['PMSRepositoryProfile', 'Repository Profile', '📦', 'What a code account holds about one of its repositories: what it is, who can see it and the branch it opens on.',
-    ['Title', 'About', 'Visibility', 'CodeLanguage', 'Branch', 'WebAddress', 'Active', 'PushedAt', 'CreatedAt', 'UpdatedAt']]
+    ['Title', 'About', 'Visibility', 'CodeLanguage', 'Branch', 'WebAddress', 'Active', 'PushedAt', 'CreatedAt', 'UpdatedAt']],
+  // AI tool apps (Shervin, 10 December): a tool of a connected MCP server
+  ['PMSToolProfile', 'Tool Profile', '🧰', 'What a connected MCP server says about one of its tools: what it is called, what it does, its name at the server, and whether it only reads.',
+    ['Title', 'About', 'ToolName', 'ToolDoes']]
 ];
 
 // What each kind is on the ledger. `as`: an object (an opaque user), an option (a named user under a choice), a field
@@ -363,6 +370,11 @@ const KINDS = {
     about: 'A service of a hosting account. What it is called and where it runs are shown to the members of the connection that brought it in.' },
   PMSRepositories: { as: 'object', one: 'Repository', profiles: ['PMSRepositoryProfile'], title: ['Title'], sub: ['Visibility', 'CodeLanguage'],
     about: 'A repository of a code account. What it is called and what it holds are shown to the members of the connection that brought it in.' },
+  // AI tool apps (Shervin, 10 December). A tool of an MCP server is an object like any other: what it is called and what it
+  // does are private values on it. What a tool answers is never written on the ledger: it is read from the server when an AI
+  // app is asked, through the connection (acts.js, mcpserver.js)
+  PMSTools: { as: 'object', one: 'Tool', profiles: ['PMSToolProfile'], title: ['Title'], sub: ['ToolDoes', 'ToolName'],
+    about: 'A tool of a connected MCP server. What it is called and what it does are shown to the members of the connection that brought it in.' },
   PMSTexts: { as: 'post', one: 'Text Thread', group: 'posts', thread: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
   // (`arrives`: its service keeps no list of them to ask for. A chat is written as it arrives, so none is ever counted as gone from the service)
   PMSWhatsApp: { as: 'post', one: 'WhatsApp Chat', group: 'posts', thread: true, arrives: true, profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
@@ -372,7 +384,7 @@ const KINDS = {
 };
 // the order kinds are written in: what others point at comes first
 const ORDER = ['PMSAccount', 'ListingCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'Complexes', 'Guests', 'Reservations', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',
-  'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp', 'PMSServices', 'PMSRepositories'];
+  'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp', 'PMSServices', 'PMSRepositories', 'PMSTools'];
 // what a task is on the ledger, by the handles the task engine's users were born with
 const TASK = { todo: 'todo', workspace: 'workspace', due: 'DueDate', start: 'StartAfter', states: ['Pending', 'Working', 'Finished', 'Cancelled'] };
 // lists and buttons the import itself needs: [handle, name, cover, what it is, its place under @PMSImporter]

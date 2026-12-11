@@ -3422,7 +3422,9 @@ const pms = require('./pms')({ pool, q, pub, sitekey: siteKey, keys, freeHandle,
     // messaging apps: the numbers of a phone account and what is said through them, and a business's number on WhatsApp (twilio.js, whatsapp.js; Shervin, 9 December)
     require('./twilio')({ base: standIn('PMS_BASE_TWILIO') }), require('./whatsapp')({ base: standIn('PMS_BASE_WHATSAPP') }),
     // DevOps apps and coding apps: the services of a hosting account and the repositories of a code account, which an AI app a member asks reads and proposes changes through (render.js, github.js; Shervin, 9 December, 11:03 pm)
-    require('./render')({ base: standIn('PMS_BASE_RENDER') }), require('./github')({ base: standIn('PMS_BASE_GITHUB'), tokenUrl: standIn('PMS_TOKEN_GITHUB'), authUrl: standIn('PMS_AUTH_GITHUB') })] });
+    require('./render')({ base: standIn('PMS_BASE_RENDER') }), require('./github')({ base: standIn('PMS_BASE_GITHUB'), tokenUrl: standIn('PMS_TOKEN_GITHUB'), authUrl: standIn('PMS_AUTH_GITHUB') }),
+    // AI tool apps: any MCP server a member connects by its address. Its tools are what an AI app a member asks calls through the connection (mcpserver.js; Shervin, 10 December)
+    require('./mcpserver')({ standIn: standIn('PMS_BASE_MCP') || '', log: m => console.log(m) })] });
 // AI actions (Shervin, 9 December, 11:03 pm): an AI app a member asks in a post acts through the connections that post names. It reads
 // at once, and what would change something waits on the answer for that member to approve it, signed in on the site (acts.js).
 const acts = require('./acts')({ q, pms, pub, log: m => console.log(m) });

@@ -12,17 +12,25 @@ const refused = async (work, like) => { try { await work(); } catch (e) { assert
 
 // A pretend ledger and connection code: member 1 made connection 50 (@Host, read and write) and connection 51 (@Code, read);
 // member 2 made connection 60. Post 900 names all three, and thing 70, which connection 50 keeps.
-function world({ may = { 50: 'write', 51: 'read', 60: 'write' } } = {}) {
-  const ran = [], notes = [], logs = []; let link = 1000;
+// Connection 52 (@Tools, member 1's) is to an app that reads its actions from its service for each connection, as an
+// MCP server's tools are (mcpserver.js): post 902 names it, and post 903 names thing 71, a tool it keeps.
+function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, down = false } = {}) {
+  const ran = [], notes = [], logs = [], asked = []; let link = 1000;
+  const TOOLS = [{ key: 'peek', name: 'peek', kind: 'PMSTools', takes: { 'at?': 'what to look at' }, tells: 'Look, and change nothing.', run: async (client, given) => { ran.push(['peek', given]); return { answered: 'saw ' + (given.at || 'it') }; } },
+    { key: 'poke', name: 'poke', kind: 'PMSTools', changes: true, takes: { at: 'what to poke' }, tells: 'Poke something.', plan: async (client, given) => ({ on: 'Poke', with: { args: given }, says: 'Call Poke with ' + JSON.stringify(given), shows: [{ path: 'poke', what: 'given', lines: ['{}'] }] }), run: async (client, w) => { ran.push(['poke', w]); return { said: 'Poked' }; } }];
+  const tools = { who: 'The MCP server', whoIn: 'an MCP server', born: 'MCPServer', actKinds: ['PMSTools'], holds: async (client, { only = [] } = {}) => ['ToolBox, with 2 tools' + (only.length ? ': the post names ' + only.join(', ') : '')],
+    actsFor: async (client, { only = [], key = '' } = {}) => { asked.push({ only, key }); if (down) throw new PmsError('The MCP server did not answer', { kind: 'network' }); return key ? TOOLS.filter(t => t.key === key) : only.length ? TOOLS.filter(t => only.includes(t.name)) : TOOLS; } };
   const adapter = (who, born) => ({ who, born, holds: async () => [who + ' thing (id-1)'],
     acts: [{ key: 'look', kind: 'Things', takes: { 'what?': 'what to look at' }, tells: 'Look at a thing.', run: async (client, given) => { ran.push(['look', who, given]); if (given.what === 'boom') throw new PmsError('It is not there', { said: 'no such thing' }); if (given.what === 'fault') throw new Error('a fault with secret-detail'); return { saw: given.what || 'everything', big: given.what === 'big' ? 'x'.repeat(50000) : undefined }; } },
       { key: 'change', kind: 'Things', changes: true, takes: { to: 'what it becomes' }, tells: 'Change a thing.',
         plan: async (client, given, ctx) => { ran.push(['plan', who, given]); if (!given.to) throw new PmsError('Say what it becomes'); return { on: 'thing', with: { to: given.to, signs: ctx.signs }, says: 'Change the thing to ' + given.to, shows: [{ path: 'a.js', what: 'changed', lines: ['- old', '+ ' + given.to] }] }; },
         run: async (client, w) => { ran.push(['run', who, w]); if (w.to === 'refuse') throw new PmsError('The service said no', { kind: 'refused', said: 'not allowed' }); if (w.to === 'silent') throw new PmsError('It did not answer', { kind: 'network' }); if (w.to === 'slow') await new Promise(r => setTimeout(r, 40)); return { said: 'It is ' + w.to + ' now', address: 'https://example.test/1' }; } }] });
-  const conns = { 50: { id: 50, handle: 'Host', creator: 1, site: 2738, adapter: adapter('Render', 'Render') }, 51: { id: 51, handle: 'Code', creator: 1, site: 2738, adapter: adapter('GitHub', 'GitHub') }, 60: { id: 60, handle: 'Theirs', creator: 2, site: 2738, adapter: adapter('Render', 'Render') } };
+  const conns = { 50: { id: 50, handle: 'Host', creator: 1, site: 2738, adapter: adapter('Render', 'Render') }, 51: { id: 51, handle: 'Code', creator: 1, site: 2738, adapter: adapter('GitHub', 'GitHub') }, 60: { id: 60, handle: 'Theirs', creator: 2, site: 2738, adapter: adapter('Render', 'Render') },
+    52: { id: 52, handle: 'Tools', creator: 1, site: 2738, adapter: tools } };
   const q = async (sql, args) => {
-    if (/FROM mench\.links l WHERE l\.post_in = \$1/.test(sql)) return args[0] === 900 ? [{ id: 50 }, { id: 51 }, { id: 60 }, { id: 70 }, { id: 999 }] : args[0] === 901 ? [{ id: 70 }] : [];
-    if (/l\.user_out = \$1 AND l\.type = \$2 AND l\.creator = \$3/.test(sql)) return args[0] === 70 && args[2] === 1 ? [{ id: 12 }, { id: 50 }] : [];
+    if (/FROM mench\.links l WHERE l\.post_in = \$1/.test(sql)) return args[0] === 900 ? [{ id: 50 }, { id: 51 }, { id: 60 }, { id: 70 }, { id: 999 }] : args[0] === 901 ? [{ id: 70 }] : args[0] === 902 ? [{ id: 52 }] : args[0] === 903 ? [{ id: 71 }] : args[0] === 904 ? [{ id: 71 }, { id: 52 }] : [];
+    // a thing is under the connection that brought it in, by a link that connection wrote itself (pmsimport.js); or under one its member placed it under
+    if (/l\.user_out = \$1 AND l\.type = \$2 AND \(l\.creator = l\.user_in OR l\.creator = \$3\)/.test(sql)) return args[0] === 70 ? [{ id: 12 }, { id: 50 }] : args[0] === 71 ? [{ id: 52 }] : [];
     if (/FROM mench\.users WHERE id = \$1/.test(sql)) return [{ id: args[0], handle: args[0] === 4000 ? 'AIActions' : args[0] === 3000 ? 'ModelX' : 'U' + args[0], name: 'Name ' + args[0] }];
     throw new Error('not asked for here: ' + sql.slice(0, 80));
   };
@@ -30,10 +38,11 @@ function world({ may = { 50: 'write', 51: 'read', 60: 'write' } } = {}) {
     reach: async id => (conns[id] ? { conn: conns[id], own: { id: conns[id].site }, at: { pmsactions: 4000 }, me: { id: conns[id].creator } } : null),
     adapterOf: c => c.adapter, permOf: async id => may[id] || 'none', clientFor: async id => ({ of: id }),
     note: async (own, by, conn, list, mark, text, swap = 0) => { if (swap) { const i = notes.findIndex(n => n.link === swap); assert.ok(i >= 0, 'the note it takes the place of is there'); notes.splice(i, 1); } notes.push({ link: ++link, conn, by, at: 1, mark, text, list, own }); return link; },
-    notesOf: async (list, marks) => notes.filter(n => n.list === list && marks.includes(n.mark)).map(n => ({ ...n }))
+    notesOf: async (list, marks) => notes.filter(n => n.list === list && marks.includes(n.mark)).map(n => ({ ...n })),
+    engine: { pmsIdOf: async (connId, kind, objId) => (connId === 52 && kind === 'PMSTools' && objId === 71 ? 'peek' : '') }
   };
   const A = acts({ q, pms, pub: { Say }, log: l => logs.push(l), now: () => 1765000000000 });
-  return { A, ran, notes, logs, conns };
+  return { A, ran, notes, logs, conns, asked };
 }
 const me = { id: 1, handle: 'Shervin' }, post = { id: 900 }, by = { id: 3000, handle: 'ModelX' };
 
@@ -162,6 +171,40 @@ const me = { id: 1, handle: 'Shervin' }, post = { id: 900 }, by = { id: 3000, ha
     pmsRead.notes.push(...c.notes.map(n => ({ ...n })));
     await refused(() => pmsRead.A.decide(me, { post: 950, n: 1, approve: true }), /reads and does not change anything/);
     assert.ok(!pmsRead.ran.some(r => r[0] === 'run'));
+  });
+
+  await test('an app that reads its actions from its service is asked for them only when an answer is written, and they are told like any other', async () => {
+    const { A, ran, asked } = world();
+    assert.deepStrictEqual((await A.named(me, 902)).map(c => [c.conn.handle, c.acts]), [['Tools', null]], 'finding the connection asks its service nothing');
+    assert.strictEqual(asked.length, 0);
+    const t = await A.acting(me, { id: 902 }, { model: 'ModelX' });
+    assert.deepStrictEqual(asked, [{ only: [], key: '' }]);
+    assert.ok(/@Tools, a connection to an MCP server\. It holds:\n {2}ToolBox, with 2 tools\nThrough it you may:\n {2}peek: Look, and change nothing\. with: \{"at": optional, what to look at\}\n {2}poke \[changes something: proposed, not done\]: Poke something\./.test(t.rules), t.rules.slice(-400));
+    await t.round([{ do: 'peek', on: 'tools', with: { at: 'the door' } }, { do: 'poke', on: 'tools', with: { at: 'the bell' } }]);
+    assert.deepStrictEqual(ran, [['peek', { at: 'the door' }]], 'the one that only reads was run; the other was planned and not run');
+    assert.ok(/\{"answered":"saw the door"\}/.test(t.said()) && /"proposed":"Call Poke with \{\\"at\\":\\"the bell\\"\}"/.test(t.said()), t.said());
+    await t.keep(by, { id: 960 });
+    assert.deepStrictEqual(await A.decide(me, { post: 960, n: 1, approve: true }), { ok: true, state: 'done', said: 'Poked' });
+    assert.deepStrictEqual(asked[1], { only: [], key: 'poke' }, 'approving asks its service for that one action again');
+    assert.deepStrictEqual(ran[1], ['poke', { args: { at: 'the bell' } }]);
+    // at read, the one that changes is not offered, and approving is refused
+    const read = world({ may: { 52: 'read' } }), tr = await read.A.acting(me, { id: 902 });
+    assert.ok(/ {2}peek:/.test(tr.rules) && !/ {2}poke \[/.test(tr.rules) && /gave this connection Read/.test(tr.rules));
+    assert.deepStrictEqual(await world({ may: { 52: 'none' } }).A.named(me, 902), [], 'at none it is not offered at all');
+  });
+  await test('a post that names things such a connection keeps is offered those alone; one whose service cannot be read says so', async () => {
+    const { A, asked } = world(), t = await A.acting(me, { id: 903 });
+    assert.deepStrictEqual(asked, [{ only: ['peek'], key: '' }], 'the thing the post names is looked up as the action it is');
+    assert.ok(/ToolBox, with 2 tools: the post names peek/.test(t.rules) && / {2}peek:/.test(t.rules) && !/ {2}poke/.test(t.rules), t.rules.slice(-300));
+    const both = world(), tb = await both.A.acting(me, { id: 904 });
+    assert.deepStrictEqual([tb.conns, both.asked], [1, [{ only: ['peek'], key: '' }]], 'named with its connection, it is still that one alone, and the connection is told once');
+    const off = world({ down: true }), td = await off.A.acting(me, { id: 902 });
+    assert.ok(/@Tools, a connection to an MCP server\. It could not be asked just now \(The MCP server did not answer\), so nothing can be done through it for this answer\. Say so in your answer\./.test(td.rules), td.rules.slice(-300));
+    await td.round([{ do: 'peek', on: 'tools', with: {} }]);
+    assert.ok(/There is no such action/.test(td.said()));
+    const kept = world(), tk = await kept.A.acting(me, { id: 902 }); await tk.round([{ do: 'poke', on: 'tools', with: { at: 'x' } }]); await tk.keep(by, { id: 961 });
+    const gone = acts({ q: async () => [], pms: { ...kept.pmsOf, reach: async () => null, notesOf: async () => [] }, pub: { Say } });
+    await refused(() => gone.decide(me, { post: 961, n: 1, approve: true }), /That proposal is not there/);
   });
 
   console.log(process.exitCode ? 'acts: some tests failed' : 'acts: ' + passed + ' tests passed');
