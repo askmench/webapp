@@ -5422,9 +5422,9 @@
      are many, so the server filters them and sends a page at a time. While the server is still opening them the first
      time, the page says how far it has come and asks again. */
   const pf = {
-    l: { data: null, q: '', tags: new Set(), every: false, type: 'main', genie: '', src: '', active: '', listed: '', more: false },
+    l: { data: null, q: '', tag: '', type: 'main', genie: '', src: '', active: '', listed: '' },
     p: { q: '', kind: '', rows: [], total: 0, more: false, kinds: [], skip: 0, seq: 0 },
-    r: { view: 'list', q: '', status: 'booked', channel: '', listing: '', inA: '', inB: '', outA: '', outB: '', min: '', max: '', per: 'total', sort: '', from: '', days: 30, rows: [], skip: 0, seq: 0 }
+    r: { view: 'list', q: '', f: {}, sort: '', from: '', days: 30, rows: [], skip: 0, seq: 0 }
   };
   const PF_KIND = { Guests: 'user', TeamUsers: 'id-badge', HomeOwners: 'house-user', Vendors: 'screwdriver-wrench', PhoneBook: 'address-book' };
   const pfMoney = (v, cur) => { if (v === null || v === undefined || v === '') return ''; const x = Number(v); try { return cur ? new Intl.NumberFormat(undefined, { style: 'currency', currency: cur, maximumFractionDigits: Math.abs(x) >= 1000 || Number.isInteger(x) ? 0 : 2 }).format(x) : n(Math.round(x * 100) / 100); } catch (e) { return n(Math.round(x * 100) / 100) + ' ' + cur; } };
@@ -5469,32 +5469,35 @@
     // active in its PMS, and listed on its channels: the two switches a PMS keeps on a listing (Shervin, 9 December, 11:49 pm). One the PMS did not say counts as off
     if (s.active && (x.active === true) !== (s.active === 'on')) return false;
     if (s.listed && (x.listed === true) !== (s.listed === 'on')) return false;
-    if (s.tags.size) { const want = [...s.tags]; if (s.every ? !want.every(t => pfListHas(x, t)) : !want.some(t => pfListHas(x, t))) return false; }
+    if (s.tag && !pfListHas(x, s.tag)) return false;
     const q = s.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (q.length) { const hay = [x.t, x.full, x.where, x.ptype, x.parent && x.parent.t, ...x.tags, ...x.ch].join(' ').toLowerCase(); if (!q.every(w => hay.includes(w))) return false; }
     return true;
   }
+  /* One line of filters (Shervin, 11 December, 12:36 pm): each is its name with a menu that drops down from it, one choice
+     at a time, and it shows what it is set to. Where they do not all fit the line is moved left and right. A filter that
+     narrows anything stands out. `options`: [value, words, how many]; `base`: the value that narrows nothing. */
+  const pfPill = (attr, name, options, now, base = '') => '<label class="fpill' + (now !== base ? ' on' : '') + '"><span>' + name + '</span><select ' + attr + ' aria-label="' + name + '">'
+    + options.map(([v, label, count]) => '<option value="' + esc(v) + '"' + (v === now ? ' selected' : '') + '>' + label + (count !== undefined ? ' (' + n(count) + ')' : '') + '</option>').join('') + '</select></label>';
   function pfListChips() {
-    const s = pf.l, all = s.data.listings, chip = (attr, on, label, count) => '<button type="button" class="pfchip" ' + attr + ' aria-pressed="' + on + '">' + label + (count !== undefined ? ' <i>' + n(count) + '</i>' : '') + '</button>';
-    const by = f => all.filter(f).length, tags = new Map(), held = s.tags; s.tags = new Set();
-    const fit = all.filter(pfListFit); s.tags = held;
+    const s = pf.l, all = s.data.listings, by = f => all.filter(f).length, tags = new Map(), held = s.tag; s.tag = '';
+    const fit = all.filter(pfListFit); s.tag = held;
     for (const x of fit) for (const t of x.tags) { const k = t.toLowerCase(), had = tags.get(k); if (had) had.n++; else tags.set(k, { name: t, n: 1 }); }
-    const list = [...tags.entries()].sort((a, b) => b[1].n - a[1].n || a[1].name.localeCompare(b[1].name)), shown = s.more ? list : list.slice(0, 24);
+    if (held && !tags.has(held)) tags.set(held, { name: held, n: 0 });      // the tag chosen stays in its menu when the other filters leave it no listing
+    const list = [...tags.entries()].sort((a, b) => b[1].n - a[1].n || a[1].name.localeCompare(b[1].name));
     const srcs = [...new Set(all.flatMap(x => x.src))];
-    // six groups, each a row under its own name and each narrowing what the others left (Shervin, 9 December, 11:49 pm): the tags, Genie,
-    // the kind of unit, the source it came from, whether it is active in its PMS, and whether it is listed on its channels
-    const group = (name, chips, more = '') => '<div class="pfgroup' + more + '" role="group" aria-label="' + name + '"><span class="pfgname">' + name + '</span><div class="pfchips">' + chips + '</div></div>';
-    return (list.length ? group(Hx('SayTags', "Tags"), shown.map(([k, t]) => chip('data-pfltag="' + esc(k) + '"', s.tags.has(k), icon('tag') + esc(t.name), t.n)).join('')
-        + (list.length > 24 ? '<button type="button" class="pfchip more" data-pflmore>' + (s.more ? Hx('SayFewerTags', "Fewer tags") : Hx('SayAllTags9kb8', "All {} tags", n(list.length))) + '</button>' : '')
-        + (s.tags.size > 1 ? '<span class="pfsep"></span>' + chip('data-pflevery="0"', !s.every, Hx('SayAnyOfTheseTags', "Any of these tags")) + chip('data-pflevery="1"', s.every, Hx('SayAllOfTheseTags', "All of these tags")) : '')
-        + (s.tags.size ? '<button type="button" class="pfchip clear" data-pflclear>' + icon('times') + Hx('SayClearTags', "Clear tags") + '</button>' : ''), ' pftagchips') : '')
-      + group(Hx('SayGenie', "Genie"), chip('data-pflgenie=""', !s.genie, Hx('SayGenieOnOrOff', "Genie on or off")) + chip('data-pflgenie="on"', s.genie === 'on', icon('wand-magic-sparkles') + Hx('SayGenieOn', "Genie on"), by(x => !!x.genie)) + chip('data-pflgenie="off"', s.genie === 'off', Hx('SayGenieOff', "Genie off"), by(x => !x.genie)))
-      + group(Hx('SayTypeOfUnit', "Type of unit"), chip('data-pfltype="main"', s.type === 'main', Hx('SaySingleAndMultiUnit8o3x', "Single and multi-unit"), by(x => x.type !== 'sub'))
-        + chip('data-pfltype="single"', s.type === 'single', Hx('SaySingleUnits', "Single units"), by(x => x.type === 'single')) + chip('data-pfltype="multi"', s.type === 'multi', Hx('SayMultiUnits0rbm', "Multi-units"), by(x => x.type === 'multi'))
-        + chip('data-pfltype="sub"', s.type === 'sub', Hx('SayUnitsOfMultiUnits8q1h', "Units of multi-units"), by(x => x.type === 'sub')))
-      + (srcs.length ? group(Hx('SaySource', "Source"), chip('data-pflsrc=""', !s.src, Hx('SayAllSources', "All sources")) + srcs.map(c => chip('data-pflsrc="' + esc(c) + '"', s.src === c, icon('plug') + esc(c), by(x => x.src.includes(c)))).join('')) : '')
-      + group(Hx('SayActiveInThePMS5w2k', "Active in the PMS"), chip('data-pflactive=""', !s.active, Hx('SayActiveOrNot', "Active or not")) + chip('data-pflactive="on"', s.active === 'on', Hx('SayActive', "Active"), by(x => x.active === true)) + chip('data-pflactive="off"', s.active === 'off', Hx('SayNotActive', "Not active"), by(x => x.active !== true)))
-      + group(Hx('SayListedOnChannels', "Listed on channels"), chip('data-pfllisted=""', !s.listed, Hx('SayListedOrNot', "Listed or not")) + chip('data-pfllisted="on"', s.listed === 'on', Hx('SayListed', "Listed"), by(x => x.listed === true)) + chip('data-pfllisted="off"', s.listed === 'off', Hx('SayNotListed', "Not listed"), by(x => x.listed !== true)));
+    const set = s.tag || s.genie || s.type !== 'main' || s.src || s.active || s.listed;
+    // six filters on the one line, each narrowing what the others left: the tags, Genie, the kind of unit, the source it
+    // came from, whether it is active in its PMS, and whether it is listed on its channels (9 December, 11:49 pm)
+    return '<div class="fline" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">'
+      + (list.length ? pfPill('data-pflsel="tag"', Hx('SayTags', "Tags"), [['', Hx('SayAll', "All")], ...list.map(([k, t]) => [k, esc(t.name), t.n])], s.tag) : '')
+      + pfPill('data-pflsel="genie"', Hx('SayGenieStatus', "Genie status"), [['', Hx('SayOnOrOff', "On or off")], ['on', Hx('SayOn', "On"), by(x => !!x.genie)], ['off', Hx('SayOff', "Off"), by(x => !x.genie)]], s.genie)
+      + pfPill('data-pflsel="type"', Hx('SayTypeOfUnit', "Type of unit"), [['main', Hx('SaySingleAndMultiUnit8o3x', "Single and multi-unit"), by(x => x.type !== 'sub')], ['single', Hx('SaySingleUnits', "Single units"), by(x => x.type === 'single')],
+        ['multi', Hx('SayMultiUnits0rbm', "Multi-units"), by(x => x.type === 'multi')], ['sub', Hx('SayUnitsOfMultiUnits8q1h', "Units of multi-units"), by(x => x.type === 'sub')]], s.type, 'main')
+      + (srcs.length ? pfPill('data-pflsel="src"', Hx('SaySource', "Source"), [['', Hx('SayAllSources', "All sources")], ...srcs.map(c => [c, esc(c), by(x => x.src.includes(c))])], s.src) : '')
+      + pfPill('data-pflsel="active"', Hx('SayActiveInThePMS5w2k', "Active in the PMS"), [['', Hx('SayActiveOrNot', "Active or not")], ['on', Hx('SayActive', "Active"), by(x => x.active === true)], ['off', Hx('SayNotActive', "Not active"), by(x => x.active !== true)]], s.active)
+      + pfPill('data-pflsel="listed"', Hx('SayListedOnChannels', "Listed on channels"), [['', Hx('SayListedOrNot', "Listed or not")], ['on', Hx('SayListed', "Listed"), by(x => x.listed === true)], ['off', Hx('SayNotListed', "Not listed"), by(x => x.listed !== true)]], s.listed)
+      + (set ? '<button type="button" class="pfchip clear" data-pflclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>';
   }
   function pfListRow(x) {
     const g = x.genie, via = g && g.via, meta = [x.where, [x.beds !== null ? Tx('SayBd3l67', "{} bd", x.beds) : '', x.baths !== null ? Tx('SayBa0gvp', "{} ba", x.baths) : '', x.guests !== null ? Tx('SayGuests4wwl', "{} guests", x.guests) : ''].filter(Boolean).join(' · '), x.price !== null ? Tx('SayANight0z88', "{} a night", pfMoney(x.price, x.cur)) : ''].filter(Boolean);
@@ -5504,13 +5507,17 @@
     return '<li class="pfl' + (g ? ' on' : '') + '" data-pfone="' + esc(x.h) + '">' + pfPic(x.pic, 'pfpic')
       + '<div class="pfm"><a class="pft" href="/@' + esc(x.h) + '" data-pfone="' + esc(x.h) + '">' + esc(x.t || '@' + x.h) + '</a>' + (x.full ? '<small class="pffull">' + esc(x.full) + '</small>' : '')
       + '<p class="pfmeta">' + meta.map(m => '<span>' + esc(m) + '</span>').join('') + kind + pms + '</p>'
-      + (x.tags.length || x.ch.length ? '<p class="pftags">' + x.ch.map(c => '<span class="pfch">' + esc(c) + '</span>').join('') + x.tags.map(t => '<button type="button" class="pftag" data-pfltag="' + esc(t.toLowerCase()) + '" aria-pressed="' + pf.l.tags.has(t.toLowerCase()) + '">' + esc(t) + '</button>').join('') + '</p>' : '') + '</div>'
+      + (x.tags.length || x.ch.length ? '<p class="pftags">' + x.ch.map(c => '<span class="pfch">' + esc(c) + '</span>').join('') + x.tags.map(t => '<button type="button" class="pftag" data-pfltag="' + esc(t.toLowerCase()) + '" aria-pressed="' + (pf.l.tag === t.toLowerCase()) + '">' + esc(t) + '</button>').join('') + '</p>' : '') + '</div>'
       + '<button type="button" class="pfsw" role="switch" aria-checked="' + !!g + '" data-pfgenie="' + esc(x.h) + '"' + (via ? ' disabled' : '') + ' title="' + esc(say) + '" aria-label="' + esc(Tx('SayGenieFor2pwj', "Genie for {}", x.t || x.h) + ': ' + say) + '"><i></i><span>' + Hx('SayGenie', "Genie") + '</span></button></li>';
   }
   function pfListDraw() {
     const s = pf.l; if (!s.data || !$('pflist')) return;
     const shown = s.data.listings.filter(pfListFit), on = shown.filter(x => x.genie && !x.genie.via).length, off = shown.filter(x => !x.genie).length;
+    // the line of filters is drawn again where it stood: as far along as it was moved, and with the menu just used still held
+    const line = $('pflchips').querySelector('.fline'), left = line ? line.scrollLeft : 0, held = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.pflsel : '';
     $('pflchips').innerHTML = pfListChips();
+    const now = $('pflchips').querySelector('.fline'); if (now) now.scrollLeft = left;
+    if (held) { const again = $('pflchips').querySelector('[data-pflsel="' + held + '"]'); if (again) again.focus({ preventScroll: true }); }
     const all = s.data.listings, live = all.filter(x => x.genie).length;
     if ($('pflsum')) $('pflsum').innerHTML = Hx('SayGenieOnOf9per', "Genie on {} of {}", '<b>' + n(live) + '</b>', n(all.length));
     $('pflist').innerHTML = '<div class="pfbulk"><span>' + Hx('SayListingsShown9mv1', "{} listings shown", '<b>' + n(shown.length) + '</b>') + (shown.length ? ' · ' + Hx('SayGenieOnFor51zq', "Genie on for {}", n(shown.length - off)) : '') + '</span>'
@@ -5529,22 +5536,16 @@
     const again = await ask('/api/listings');
     if (again && again.listings) { pf.l.data = again; pfListDraw(); }
   }
+  document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.pflsel; if (!k || !pf.l.data) return; pf.l[k] = e.target.value; pfListDraw(); });
   document.addEventListener('input', e => {
     if (e.target.id === 'pflq') { pf.l.q = e.target.value; clearTimeout(pf.l.timer); pf.l.timer = setTimeout(pfListDraw, 120); }
   });
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-pfltype],[data-pflgenie],[data-pflsrc],[data-pflactive],[data-pfllisted],[data-pfltag],[data-pflmore],[data-pflevery],[data-pflclear],[data-pfgenie],[data-pfbulk]');
+    const t = e.target.closest('[data-pfltag],[data-pflclear],[data-pfgenie],[data-pfbulk]');
     if (!t || !pf.l.data) return;
     const s = pf.l, d = t.dataset;
-    if (d.pfltype !== undefined) s.type = d.pfltype;
-    else if (d.pflgenie !== undefined) s.genie = d.pflgenie;
-    else if (d.pflsrc !== undefined) s.src = s.src === d.pflsrc ? '' : d.pflsrc;
-    else if (d.pflactive !== undefined) s.active = d.pflactive;
-    else if (d.pfllisted !== undefined) s.listed = d.pfllisted;
-    else if (d.pfltag !== undefined) { if (s.tags.has(d.pfltag)) s.tags.delete(d.pfltag); else s.tags.add(d.pfltag); }
-    else if (d.pflmore !== undefined) s.more = !s.more;
-    else if (d.pflevery !== undefined) s.every = d.pflevery === '1';
-    else if (d.pflclear !== undefined) s.tags.clear();
+    if (d.pfltag !== undefined) s.tag = s.tag === d.pfltag ? '' : d.pfltag;      // a tag on a listing's row sets the Tags filter to it; pressed again, it is let go
+    else if (d.pflclear !== undefined) Object.assign(s, { tag: '', type: 'main', genie: '', src: '', active: '', listed: '' });
     else if (d.pfgenie !== undefined) { const x = s.data.listings.find(y => y.h === d.pfgenie); if (x) pfGenie([x.h], !x.genie, t); return; }
     else if (d.pfbulk !== undefined) { const on = d.pfbulk === 'on', list = s.data.listings.filter(pfListFit).filter(x => on ? !x.genie : x.genie && !x.genie.via).map(x => x.h); pfGenie(list, on, t); return; }
     pfListDraw();
@@ -5610,13 +5611,47 @@
   });
 
   /* Reservations */
-  const pfResQuery = () => { const s = pf.r, range = (a, b) => a || b ? a + '..' + b : ''; return new URLSearchParams(Object.entries({ view: s.view, q: s.q, status: s.status, channel: s.channel, listing: s.listing, in: range(s.inA, s.inB), out: range(s.outA, s.outB), min: s.min, max: s.max, per: s.per, sort: s.sort, from: s.from || pfToday(), days: s.days }).filter(([, v]) => v !== '' && v !== undefined)).toString(); };
+  /* Reservations (Shervin, 11 December, 12:39 pm): three lines. The search with the two views; then the filters; then
+     what fits, with its order. The filters' line starts with the quick ones (today's check-ins, which the app opens on,
+     tomorrow's, today's check-outs, who is staying today, every date), then each filter that was added, as its name and
+     what it is set to, then the menu that adds one. Choosing a filter there opens its window: a date is on a day, between
+     two, before one or after one, with the usual spans one press away; a status, a channel or a listing is picked from
+     its list; nights, guests and the price are exactly, at least, at most or between. A filter is changed by pressing it
+     and removed by its ×. The calendar has its own days, so the filters by date are for the list. */
+  const PFR_KIND = { in: 'date', out: 'date', stay: 'stay', booked: 'date', status: 'pick', channel: 'pick', listing: 'pick', nights: 'count', guests: 'count', price: 'price' };
+  const PFR_DATES = ['in', 'out', 'stay'];
+  const pfrNames = () => ({ in: Hx('SayCheckIn5ykm', "Check-in"), out: Hx('SayCheckOut8nax', "Check-out"), stay: Hx('SayStaying', "Staying"), booked: Hx('SayBookedOn', "Booked on"), status: Hx('SayStatus', "Status"), channel: Hx('SayChannel', "Channel"), listing: Hx('SayListing', "Listing"),
+    nights: Hx('SayNights', "Nights"), guests: Hx('SayGuests', "Guests"), price: Hx('SayPrice', "Price") });
+  const pfrQuick = () => { const t = pfToday(); return [['in-today', Hx('SayTodaysCheckIns5mro', "Today's check-ins"), { in: { mode: 'on', a: t } }], ['in-tomorrow', Hx('SayTomorrowsCheckIns3ovx', "Tomorrow's check-ins"), { in: { mode: 'on', a: pfShift(t, 1) } }],
+    ['out-today', Hx('SayTodaysCheckOuts20yu', "Today's check-outs"), { out: { mode: 'on', a: t } }], ['staying', Hx('SayStayingToday', "Staying today"), { stay: { mode: 'on', a: t } }], ['all', Hx('SayAllDates', "All dates"), {}]]; };
+  const pfrSame = (x, y) => (!x && !y) || (!!x && !!y && x.mode === y.mode && x.a === y.a && (x.b || '') === (y.b || ''));
+  const pfrQuickNow = () => { const hit = pfrQuick().find(q => PFR_DATES.every(k => pfrSame(pf.r.f[k], q[2][k]))); return hit ? hit[0] : ''; };
+  const pfrDayWord = d => { const t = pfToday(); return d === t ? Tx('SayToday8syn', "today") : d === pfShift(t, 1) ? Tx('SayTomorrow2gtm', "tomorrow") : d === pfShift(t, -1) ? Tx('SayYesterday3oq2', "yesterday") : pfDay(d); };
+  // what a filter is set to, in a few words
+  function pfrSays(k, v) {
+    const kind = PFR_KIND[k];
+    if (kind === 'date' || kind === 'stay') return v.mode === 'between' ? pfDay(v.a) + ' – ' + pfDay(v.b) : v.mode === 'before' ? Tx('SayBefore0goh', "before {}", pfDay(v.a)) : v.mode === 'after' ? Tx('SayAfter5eut', "after {}", pfDay(v.a)) : pfrDayWord(v.a);
+    if (k === 'status') return v === 'all' ? Tx('SayEveryStatus', "Every status") : v;
+    if (k === 'channel') return v;
+    if (k === 'listing') return v.name || v.h;
+    const num = x => k === 'price' ? n(Number(x)) : n(Number(x));
+    const words = v.mode === 'is' ? num(v.a) : v.mode === 'min' ? Tx('SayOrMore9e0l', "{} or more", num(v.a)) : v.mode === 'max' ? Tx('SayOrLess9199', "{} or less", num(v.a)) : num(v.a) + ' – ' + num(v.b);
+    return k === 'price' ? words + ' · ' + (v.per === 'night' ? Tx('SayANight', "A night") : v.per === 'payout' ? Tx('SayThePayout', "The payout") : Tx('SayTheWholeStay', "The whole stay")).toLowerCase() : words;
+  }
+  const pfResQuery = () => {
+    const s = pf.r, f = s.f, cal = s.view === 'calendar', p = f.price || {};
+    const dates = v => !v ? '' : v.mode === 'between' ? v.a + '..' + v.b : v.mode === 'before' ? '..' + pfShift(v.a, -1) : v.mode === 'after' ? pfShift(v.a, 1) + '..' : v.a + '..' + v.a;
+    const count = v => !v ? '' : v.mode === 'is' ? v.a + '..' + v.a : v.mode === 'min' ? v.a + '..' : v.mode === 'max' ? '..' + v.a : v.a + '..' + v.b;
+    return new URLSearchParams(Object.entries({ view: s.view, q: s.q, status: f.status || 'booked', channel: f.channel || '', listing: f.listing ? f.listing.h : '', in: cal ? '' : dates(f.in), out: cal ? '' : dates(f.out), stay: cal ? '' : dates(f.stay),
+      booked: dates(f.booked), nights: count(f.nights), guests: count(f.guests), min: p.mode === 'min' || p.mode === 'between' ? p.a : '', max: p.mode === 'max' ? p.a : p.mode === 'between' ? p.b : '', per: p.per || 'total',
+      sort: s.sort, from: s.from || pfToday(), days: s.days }).filter(([, v]) => v !== '' && v !== undefined)).toString();
+  };
   views.reservations = async () => {
     document.title = W('Reservations') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
     // it opens on the list of today's check-ins (Shervin, 10 December); a listing's window that asks for its bookings keeps its own filter
     if (pf.r.keep) pf.r.keep = false;
-    else { const t = pfToday(); Object.assign(pf.r, { view: 'list', q: '', status: 'booked', channel: '', listing: '', listingName: '', inA: t, inB: t, outA: '', outB: '', min: '', max: '', sort: '' }); }
+    else Object.assign(pf.r, { view: 'list', q: '', sort: '', f: { in: { mode: 'on', a: pfToday() } } });
     const r = await get('/api/reservations?' + pfResQuery());
     if (r && r.loading) return pfLoading('Reservations', 'reservations', r);
     if (!r || r.none) return pfNone('Reservations');
@@ -5624,19 +5659,78 @@
     return appHead('Reservations') + '<div class="pf"><form class="pfbarq pfrf" id="pfrf" autocomplete="off">' + pfResForm(r) + '</form><div id="pfrout">' + pfResOut(r) + '</div></div>';
   };
   function pfResForm(r) {
-    const s = pf.r, opt = (v, label, on) => '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + label + '</option>';
-    const date = (name, value, label) => '<label class="pfdate"><span>' + label + '</span><input class="field" type="date" name="' + name + '" value="' + esc(value) + '"></label>';
-    return '<div class="pfchips" role="group" aria-label="' + Hx('SayView', "View") + '"><button type="button" class="pfchip" data-pfrview="list" aria-pressed="' + (s.view === 'list') + '">' + icon('list-ul') + Hx('SayList', "List") + '</button>'
-      + '<button type="button" class="pfchip" data-pfrview="calendar" aria-pressed="' + (s.view === 'calendar') + '">' + icon('calendar') + Hx('SayCalendar', "Calendar") + '</button></div>'
-      + '<div class="pfrow"><div class="tfind pffind">' + icon('search') + '<input type="search" name="q" class="field" value="' + esc(s.q) + '" placeholder="' + Hx('SayGuestCodeOrListing3rsi', "Guest, code or listing") + '" aria-label="' + Hx('SaySearchTheBookings', "Search the bookings") + '"></div>'
-      + '<select class="field" name="status" aria-label="' + Hx('SayStatus', "Status") + '">' + opt('booked', Hx('SayBooked', "Booked"), s.status === 'booked') + opt('all', Hx('SayEveryStatus', "Every status"), s.status === 'all') + (r.statuses || []).map(x => opt(x.name, esc(x.name) + ' (' + n(x.n) + ')', s.status === x.name)).join('') + '</select>'
-      + '<select class="field" name="channel" aria-label="' + Hx('SayChannel', "Channel") + '">' + opt('', Hx('SayEveryChannel', "Every channel"), !s.channel) + (r.channels || []).map(x => opt(x.name.toLowerCase(), esc(x.name) + ' (' + n(x.n) + ')', s.channel === x.name.toLowerCase())).join('') + '</select></div>'
-      + '<div class="pfrow">' + date('inA', s.inA, Hx('SayCheckInFrom7e50', "Check-in from")) + date('inB', s.inB, Hx('SayTo81va', "to")) + date('outA', s.outA, Hx('SayCheckOutFrom2q28', "Check-out from")) + date('outB', s.outB, Hx('SayTo81va', "to")) + '</div>'
-      + '<div class="pfrow"><label class="pfdate"><span>' + Hx('SayPriceFrom', "Price from") + '</span><input class="field" type="number" min="0" step="any" name="min" value="' + esc(s.min) + '" inputmode="decimal"></label><label class="pfdate"><span>' + Hx('SayTo81va', "to") + '</span><input class="field" type="number" min="0" step="any" name="max" value="' + esc(s.max) + '" inputmode="decimal"></label>'
-      + '<select class="field" name="per" aria-label="' + Hx('SayPriceOf', "Price of") + '">' + opt('total', Hx('SayTheWholeStay', "The whole stay"), s.per === 'total') + opt('night', Hx('SayANight', "A night"), s.per === 'night') + opt('payout', Hx('SayThePayout', "The payout"), s.per === 'payout') + '</select>'
-      + (s.view === 'list' ? '<select class="field" name="sort" aria-label="' + Hx('SayOrder', "Order") + '">' + opt('', Hx('SayComingUpFirst', "Coming up first"), !s.sort) + opt('in', Hx('SayByCheckIn4xbe', "By check-in"), s.sort === 'in') + opt('booked', Hx('SayNewestBookedFirst', "Newest booked first"), s.sort === 'booked') + opt('price', Hx('SayHighestPriceFirst', "Highest price first"), s.sort === 'price') + '</select>' : '')
-      + (s.listing ? '<button type="button" class="pfchip" data-pfrlisting="" aria-pressed="true">' + icon('house') + esc(s.listingName || s.listing) + icon('times') + '</button>' : '')
-      + '<button type="button" class="btn small line" data-pfrclear>' + Hx('SayClearFilters', "Clear filters") + '</button></div>';
+    const s = pf.r, f = s.f, cal = s.view === 'calendar', names = pfrNames(), quick = cal ? '' : pfrQuickNow();
+    const mine = k => !(cal && PFR_DATES.includes(k)), shown = Object.keys(names).filter(k => f[k] !== undefined && mine(k) && !(quick && PFR_DATES.includes(k)));
+    const chip = k => '<span class="fpill on fset"><button type="button" data-pfredit="' + k + '" title="' + Hx('SayChangeThisFilter', "Change this filter") + '"><span>' + names[k] + '</span><b>' + esc(pfrSays(k, f[k])) + '</b></button>'
+      + '<button type="button" class="fdrop" data-pfrdrop="' + k + '" aria-label="' + Hx('SayRemoveTheFilter2awl', "Remove the filter {}", names[k]) + '" title="' + Hx('SayRemoveTheFilter2awl', "Remove the filter {}", names[k]) + '">' + icon('times') + '</button></span>';
+    return '<div class="pfrow"><div class="tfind pffind">' + icon('search') + '<input type="search" name="q" class="field" value="' + esc(s.q) + '" placeholder="' + Hx('SayGuestCodeOrListing3rsi', "Guest, code or listing") + '" aria-label="' + Hx('SaySearchTheBookings', "Search the bookings") + '"></div>'
+      + '<div class="pfchips" role="group" aria-label="' + Hx('SayView', "View") + '"><button type="button" class="pfchip" data-pfrview="list" aria-pressed="' + (s.view === 'list') + '">' + icon('list-ul') + Hx('SayList', "List") + '</button>'
+      + '<button type="button" class="pfchip" data-pfrview="calendar" aria-pressed="' + (s.view === 'calendar') + '">' + icon('calendar') + Hx('SayCalendar', "Calendar") + '</button></div></div>'
+      + (cal ? '' : '<div class="fline" role="group" aria-label="' + Hx('SayDates', "Dates") + '">' + pfrQuick().map(q => '<button type="button" class="pfchip" data-pfrquick="' + q[0] + '" aria-pressed="' + (quick === q[0]) + '">' + q[1] + '</button>').join('') + '</div>')
+      + '<div class="fline" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">'
+      + '<label class="fpill fadd">' + icon('filter') + '<select data-pfradd aria-label="' + Hx('SayAddAFilter', "Add a filter") + '"><option value="">' + Hx('SayAddAFilter', "Add a filter") + '</option>' + Object.keys(names).filter(mine).map(k => '<option value="' + k + '">' + names[k] + '</option>').join('') + '</select></label>'
+      + shown.map(chip).join('')
+      + (shown.length ? '<button type="button" class="pfchip clear" data-pfrclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>';
+  }
+  // The window of one filter: what it can be set to. Applied, the list is read again; a filter that was set can be removed here too.
+  function pfrOpen(k) {
+    const s = pf.r, r = s.last || {}, names = pfrNames(), v = s.f[k], kind = PFR_KIND[k], t = pfToday();
+    const d = document.createElement('dialog'); d.className = 'dlg fdlg'; d.setAttribute('aria-label', names[k].replace(/<[^>]*>/g, ''));
+    const radio = (val, label, on) => '<label class="fopt"><input type="radio" name="mode" value="' + val + '"' + (on ? ' checked' : '') + '><span>' + label + '</span></label>';
+    const month = add => { const x = new Date(t + 'T12:00:00'); x.setDate(1); x.setMonth(x.getMonth() + add); const a = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-01'; x.setMonth(x.getMonth() + 1); x.setDate(0); return [a, a.slice(0, 8) + String(x.getDate()).padStart(2, '0')]; };
+    let body = '', quick = [];
+    if (kind === 'date' || kind === 'stay') {
+      const mode = (v && v.mode) || 'on';
+      quick = [[Hx('SayToday', "Today"), 'on', t], [Hx('SayTomorrow', "Tomorrow"), 'on', pfShift(t, 1)], ...(kind === 'stay' ? [] : [[Hx('SayYesterday', "Yesterday"), 'on', pfShift(t, -1)]]), [Hx('SayNext7Days0wbs', "Next 7 days"), 'between', t, pfShift(t, 6)], [Hx('SayNext30Days4dr9', "Next 30 days"), 'between', t, pfShift(t, 29)],
+        [Hx('SayThisMonth', "This month"), 'between', ...month(0)], [Hx('SayNextMonth', "Next month"), 'between', ...month(1)], ...(kind === 'stay' ? [] : [[Hx('SayLast7Days3yby', "Last 7 days"), 'between', pfShift(t, -6), t], [Hx('SayLast30Days7cgu', "Last 30 days"), 'between', pfShift(t, -29), t], [Hx('SayLastMonth', "Last month"), 'between', ...month(-1)]])];
+      body = '<div class="fquick" role="group" aria-label="' + Hx('SayQuickChoices', "Quick choices") + '">' + quick.map((q, i) => '<button type="button" class="pfchip" data-fq="' + i + '">' + q[0] + '</button>').join('') + '</div>'
+        + '<div class="fmodes" role="radiogroup" aria-label="' + Hx('SayHowToNarrowIt', "How to narrow it") + '">' + (kind === 'stay' ? [['on', Hx('SayOnADay', "On a day")], ['between', Hx('SayBetweenTwoDays', "Between two days")]]
+          : [['on', Hx('SayOnADate', "On a date")], ['between', Hx('SayBetweenTwoDates', "Between two dates")], ['before', Hx('SayBeforeADate', "Before a date")], ['after', Hx('SayAfterADate', "After a date")]]).map(m => radio(m[0], m[1], mode === m[0])).join('') + '</div>'
+        + '<div class="fvals"><label class="pfdate"><span data-fla></span><input class="field" type="date" name="a" value="' + esc((v && v.a) || t) + '" required></label><label class="pfdate" data-fb><span>' + Hx('SayTo', "To") + '</span><input class="field" type="date" name="b" value="' + esc((v && v.b) || '') + '"></label></div>';
+    } else if (kind === 'pick') {
+      const booked = (r.statuses || []).filter(x => x.booked).reduce((a, x) => a + x.n, 0);
+      const opts = k === 'status' ? [['booked', Hx('SayBooked', "Booked"), booked], ['all', Hx('SayEveryStatus', "Every status"), r.of], ...(r.statuses || []).map(x => [x.name, esc(x.name), x.n])]
+        : k === 'channel' ? [['', Hx('SayEveryChannel', "Every channel")], ...(r.channels || []).map(x => [x.name, esc(x.name), x.n])]
+        : [['', Hx('SayEveryListing', "Every listing")], ...(r.places || []).map(x => [x.h, esc(x.t)])];
+      const now = k === 'status' ? (v || 'booked') : k === 'channel' ? (v || '') : (v ? v.h : '');
+      body = (k === 'listing' ? '<div class="tfind ffind">' + icon('search') + '<input type="search" class="field" data-ffind placeholder="' + Hx('SaySearchTheListings', "Search the listings") + '" aria-label="' + Hx('SaySearchTheListings', "Search the listings") + '" autocomplete="off"></div>' : '')
+        + '<ul class="flist">' + opts.map(o => '<li><button type="button" data-fpick="' + esc(o[0]) + '" aria-pressed="' + (String(o[0]).toLowerCase() === String(now).toLowerCase()) + '"><span>' + o[1] + '</span>' + (o[2] !== undefined ? '<i>' + n(o[2]) + '</i>' : '') + '</button></li>').join('') + '</ul>';
+    } else {
+      const mode = (v && v.mode) || (kind === 'price' ? 'min' : 'min'), per = (v && v.per) || 'total', opt = (val, label) => '<option value="' + val + '"' + (per === val ? ' selected' : '') + '>' + label + '</option>';
+      body = (kind === 'price' ? '<label class="pfdate fper"><span>' + Hx('SayPriceOf', "Price of") + '</span><select class="field" name="per">' + opt('total', Hx('SayTheWholeStay', "The whole stay")) + opt('night', Hx('SayANight', "A night")) + opt('payout', Hx('SayThePayout', "The payout")) + '</select></label>' : '')
+        + '<div class="fmodes" role="radiogroup" aria-label="' + Hx('SayHowToNarrowIt', "How to narrow it") + '">' + [...(kind === 'price' ? [] : [['is', Hx('SayExactly', "Exactly")]]), ['min', Hx('SayAtLeast', "At least")], ['max', Hx('SayAtMost', "At most")], ['between', Hx('SayBetween', "Between")]].map(m => radio(m[0], m[1], mode === m[0])).join('') + '</div>'
+        + '<div class="fvals"><label class="pfdate"><span data-fla></span><input class="field" type="number" min="0" step="' + (kind === 'price' ? 'any' : '1') + '" name="a" value="' + esc((v && v.a) || '') + '" inputmode="decimal" required></label><label class="pfdate" data-fb><span>' + Hx('SayAnd', "And") + '</span><input class="field" type="number" min="0" step="' + (kind === 'price' ? 'any' : '1') + '" name="b" value="' + esc((v && v.b) || '') + '" inputmode="decimal"></label></div>';
+    }
+    d.innerHTML = '<form method="dialog" class="sortform fform"><div class="dhead"><b>' + names[k] + '</b><button type="button" class="tdots" data-fclose aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div><div class="fbody">' + body + '<p class="err" data-msg role="status"></p></div>'
+      + '<div class="dfoot">' + (v !== undefined ? '<button type="button" class="btn line" data-fremove>' + Hx('SayRemoveThisFilter', "Remove this filter") + '</button>' : '<span></span>') + '<span><button type="button" class="btn line" data-fclose>' + Hx('SayCancel', "Cancel") + '</button>' + (kind === 'pick' ? '' : ' <button type="submit" class="btn">' + Hx('SayApply', "Apply") + '</button>') + '</span></div></form>';
+    document.body.appendChild(d);
+    const form = d.querySelector('form'), done = () => { d.close(); pfResRedraw(); };
+    // the second box is for "between" alone, and the first says what it stands for
+    const fit = () => { if (kind === 'pick') return; const m = form.mode.value, b = d.querySelector('[data-fb]'); b.hidden = m !== 'between'; form.b.required = m === 'between';
+      d.querySelector('[data-fla]').innerHTML = m === 'between' ? Hx('SayFrom', "From") : kind === 'date' || kind === 'stay' ? Hx('SayDate', "Date") : kind === 'price' ? Hx('SayAmount', "Amount") : Hx('SayNumber', "Number"); };
+    fit(); d.showModal();
+    d.addEventListener('change', e => { if (e.target.name === 'mode') fit(); });
+    d.addEventListener('input', e => { if (!e.target.matches('[data-ffind]')) return; const want = e.target.value.trim().toLowerCase().split(/\s+/).filter(Boolean); d.querySelectorAll('.flist li').forEach(li => { li.hidden = !want.every(w => li.textContent.toLowerCase().includes(w)); }); });
+    d.addEventListener('click', e => {
+      if (e.target.closest('[data-fclose]')) return d.close();
+      if (e.target.closest('[data-fremove]')) { delete s.f[k]; return done(); }
+      const q = e.target.closest('[data-fq]'), pick = e.target.closest('[data-fpick]');
+      if (q) { const x = quick[Number(q.dataset.fq)]; s.f[k] = { mode: x[1], a: x[2], ...(x[3] ? { b: x[3] } : {}) }; return done(); }      // a usual span is applied with the one press
+      if (pick) { const val = pick.dataset.fpick;
+        if (k === 'status') { if (val === 'booked') delete s.f.status; else s.f.status = val; }
+        else if (k === 'channel') { if (val) s.f.channel = val; else delete s.f.channel; }
+        else if (val) s.f.listing = { h: val, name: pick.querySelector('span').textContent }; else delete s.f.listing;
+        return done(); }
+    });
+    form.addEventListener('submit', e => {
+      e.preventDefault(); if (kind === 'pick') return;
+      const m = form.mode.value, say = w => { d.querySelector('[data-msg]').textContent = w; }; let a = form.a.value, b = m === 'between' ? form.b.value : '';
+      if (!a || (m === 'between' && !b)) return say(m === 'between' ? Tx('SayFillInBothEnds', "Fill in both ends") : Tx('SayFillItIn', "Fill it in"));
+      if (m === 'between' && (kind === 'date' || kind === 'stay' ? a > b : Number(a) > Number(b))) [a, b] = [b, a];      // the two ends in either order
+      s.f[k] = { mode: m, a, ...(m === 'between' ? { b } : {}), ...(kind === 'price' ? { per: form.per.value } : {}) };
+      done();
+    });
+    d.addEventListener('close', () => d.remove());
   }
   function pfResSums(r) {
     const parts = Object.entries(r.sums || {}).map(([cur, x]) => Hx('SayBookingsNightsPayout1xj6', "{}: {} bookings, {} nights, {} (payout {})", esc(cur || '–'), n(x.n), n(x.nights), pfMoney(x.total, cur), pfMoney(x.payout, cur)));
@@ -5652,7 +5746,9 @@
   function pfResOut(r) {
     if (!r.activated) return '<div class="empty"><b>' + Hx('SayGenieIsOnForNoListingYet', "Genie is on for no listing yet") + '</b>' + Hx('SayTurnItOnInAndTheirBookingsShowHere30hj', "Turn it on in {} and their bookings show here.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>';
     if (r.view === 'calendar') return pfResSums(r) + pfCal(r);
-    return pfResSums(r) + (pf.r.rows.length ? '<ul class="pfrs">' + pf.r.rows.map(b => pfResRow(b)).join('') + '</ul>' + (r.more ? '<p class="pfmore"><button type="button" class="btn small line" data-pfrmore>' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
+    const s = pf.r, opt = (v, label) => '<option value="' + v + '"' + (s.sort === v ? ' selected' : '') + '>' + label + '</option>';
+    const order = '<select class="field" data-pfrsort aria-label="' + Hx('SayOrder', "Order") + '">' + opt('', Hx('SayComingUpFirst', "Coming up first")) + opt('in', Hx('SayByCheckIn4xbe', "By check-in")) + opt('booked', Hx('SayNewestBookedFirst', "Newest booked first")) + opt('price', Hx('SayHighestPriceFirst', "Highest price first")) + '</select>';
+    return '<div class="pfrhead">' + pfResSums(r) + order + '</div>' + (pf.r.rows.length ? '<ul class="pfrs">' + pf.r.rows.map(b => pfResRow(b)).join('') + '</ul>' + (r.more ? '<p class="pfmore"><button type="button" class="btn small line" data-pfrmore>' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
       : '<div class="empty"><b>' + Hx('SayNoBookingFitsTheseFilters', "No booking fits these filters") + '</b></div>');
   }
   // the calendar: a row for each listing, a column for each day, each booking a bar from its check-in to its check-out
@@ -5740,7 +5836,7 @@
   }
   document.addEventListener('click', e => {                    // before the page's own links: a listing named anywhere opens its window
     const one = e.target.closest('[data-pfone]'), book = e.target.closest('[data-pfonebook]');
-    if (book) { e.preventDefault(); e.stopPropagation(); Object.assign(pf.r, { listing: book.dataset.pfonebook, listingName: book.dataset.name || '', inA: '', inB: '', keep: true }); const d = book.closest('dialog'); if (d && d.close) d.close(); if (route()[0] === 'reservations') { pf.r.keep = false; return pfResRedraw(); } return go(urlOf('reservations')); }
+    if (book) { e.preventDefault(); e.stopPropagation(); Object.assign(pf.r, { view: 'list', q: '', sort: '', f: { listing: { h: book.dataset.pfonebook, name: book.dataset.name || '' } }, keep: true }); const d = book.closest('dialog'); if (d && d.close) d.close(); if (route()[0] === 'reservations') { pf.r.keep = false; return pfResRedraw(); } return go(urlOf('reservations')); }
     if (!one || e.metaKey || e.ctrlKey || (one.matches('li') && e.target.closest('button, a:not([data-pfone]), input, select'))) return;
     e.preventDefault(); e.stopPropagation(); pfListingOpen(one.dataset.pfone);
   }, true);
@@ -5758,18 +5854,20 @@
   });
   document.addEventListener('change', e => {
     if (e.target.matches('[data-pfrdays]')) { pf.r.days = Number(e.target.value) || 30; return pfResLoad(false); }
-    const f = e.target.closest('#pfrf'); if (!f || !e.target.name || e.target.name === 'q') return;
-    pf.r[e.target.name] = e.target.value; pfResLoad(false);
+    if (e.target.matches('[data-pfrsort]')) { pf.r.sort = e.target.value; return pfResLoad(false); }
+    if (e.target.matches('[data-pfradd]')) { const k = e.target.value; e.target.value = ''; if (k) pfrOpen(k); }      // the menu that adds a filter opens that filter's window
   });
   document.addEventListener('submit', e => { if (e.target.id === 'pfrf') { e.preventDefault(); pfResLoad(false); } });
   document.addEventListener('click', e => {
-    const v = e.target.closest('[data-pfrview]'), more = e.target.closest('[data-pfrmore]'), book = e.target.closest('[data-pfbook]'), shift = e.target.closest('[data-pfrshift]'), today = e.target.closest('[data-pfrtoday]'), clear = e.target.closest('[data-pfrclear]'), place = e.target.closest('[data-pfrlisting]');
+    const v = e.target.closest('[data-pfrview]'), more = e.target.closest('[data-pfrmore]'), book = e.target.closest('[data-pfbook]'), shift = e.target.closest('[data-pfrshift]'), today = e.target.closest('[data-pfrtoday]'), clear = e.target.closest('[data-pfrclear]'), quick = e.target.closest('[data-pfrquick]'), edit = e.target.closest('[data-pfredit]'), drop = e.target.closest('[data-pfrdrop]');
     if (v) { pf.r.view = v.dataset.pfrview; return pfResRedraw(); }
     if (more) { more.disabled = true; return pfResLoad(true); }
     if (book) return pfBookOpen(book.dataset.pfbook);
     if (shift) { pf.r.from = pfShift(pf.r.from || pfToday(), Number(shift.dataset.pfrshift) * Math.max(7, Math.round(pf.r.days / 2))); return pfResLoad(false); }
     if (today) { pf.r.from = ''; return pfResLoad(false); }
-    if (place) { pf.r.listing = ''; pf.r.listingName = ''; return pfResRedraw(); }
+    if (quick) { const want = (pfrQuick().find(q => q[0] === quick.dataset.pfrquick) || [])[2]; if (!want) return; for (const k of PFR_DATES) { if (want[k]) pf.r.f[k] = { ...want[k] }; else delete pf.r.f[k]; } return pfResRedraw(); }
+    if (edit) return pfrOpen(edit.dataset.pfredit);
+    if (drop) { delete pf.r.f[drop.dataset.pfrdrop]; return pfResRedraw(); }
     const fold = e.target.closest('[data-pfrfold]'), foldAll = e.target.closest('[data-pfrfoldall]'), out = $('pfrout');
     if ((fold || foldAll) && pf.r.last && out) {                // groups open and close on the page, from what was last read
       const shut = pf.r.shut || (pf.r.shut = new Set()), left = (out.querySelector('.pfcal') || {}).scrollLeft || 0;
@@ -5778,8 +5876,8 @@
       out.innerHTML = pfResOut(pf.r.last); const cal = out.querySelector('.pfcal'); if (cal) cal.scrollLeft = left; return;
     }
     const lane = e.target.closest('[data-pfrlist]');
-    if (lane) { pf.r.listing = lane.dataset.pfrlist; pf.r.listingName = lane.dataset.name || ''; return pfResRedraw(); }
-    if (clear) { Object.assign(pf.r, { q: '', status: 'booked', channel: '', listing: '', listingName: '', inA: '', inB: '', outA: '', outB: '', min: '', max: '', per: 'total', sort: '' }); return pfResRedraw(); }
+    if (lane) { pf.r.f.listing = { h: lane.dataset.pfrlist, name: lane.dataset.name || '' }; return pfResRedraw(); }
+    if (clear) { const quickNow = pf.r.view === 'calendar' ? '' : pfrQuickNow(); for (const k of Object.keys(pf.r.f)) if (!(quickNow && PFR_DATES.includes(k)) && !(pf.r.view === 'calendar' && PFR_DATES.includes(k))) delete pf.r.f[k]; return pfResRedraw(); }      // every filter that was added goes; the quick one chosen stays
   });
 
   /* Channels */
@@ -6792,14 +6890,14 @@
   // is @stats, leaving is @logout. [the page in this code, the user on the ledger, an icon of the small free set]
   const NAV = [['explore', 'Search', 'search'], ['notifications', 'Notifications', 'bell'], ['messages', 'Messages', 'comment'], ['saved', 'saved', 'bookmark'], ['tasks', 'tasks', 'check'], ['apps', 'apps', 'grid']];      // the stats are an app among the others (Shervin, 7 December)      // Feed is in Apps only, for now (Shervin, 8 December); a member who follows it has it in their menu
   const OUT = ['logout', 'logout', 'arrow-left'];
-  /* The menu folds to its icons, and a page with a menu of its own (Tasks) opens with it folded; each way is remembered for
-     pages of either kind. Light, dark, or as the device is set (the default), kept in this browser. */
-  const OWN_MENU = new Set(['tasks', 'messages']);
+  /* The menu folds to its icons, and it stays as the reader left it on every page (Shervin, 11 December, 12:28 pm): open
+     stays open and folded stays folded whichever entry is opened, Tasks and Messages among them. Only its own control
+     changes it. A small screen shows it folded, or as the bar at the foot, whatever is kept here. Kept in this browser. */
   let chromeAt = '', chromeMenu = { ledgers: false, fold: null, foot: null };      // what the ledger's list of the menu says of its fold and its foot, as last drawn
   const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* a browser that keeps nothing: the choice lasts the visit */ } };
   const stored = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-  const foldKey = name => 'mench.fold.' + (OWN_MENU.has(name) ? 'apps' : 'pages');
-  const folded = name => { const v = stored(foldKey(name)); return v === null ? OWN_MENU.has(name) : v === '1'; };
+  const FOLD_KEY = 'mench.fold';
+  const folded = () => { const v = stored(FOLD_KEY), was = v === null ? stored('mench.fold.pages') : v; return was === '1'; };      // what was kept for ordinary pages before there was one choice for all is the choice
   /* Appearance is a field of every member's profile (Shervin, 8 December): Device (the default), Light or Dark. The page
      wears the member's choice; choosing in the User Editor shows it at once, and Save keeps it. A visitor's page is as
      their device is set. The choice is also kept in this browser, so the next visit opens in it before anything loads. */
@@ -6857,18 +6955,20 @@
     const fe = chromeMenu.fold, none = chromeMenu.ledgers && !fe;
     if (none) document.body.classList.remove('folded');
     const f = document.body.classList.contains('folded');
-    box.innerHTML = none ? '' : '<button type="button" data-fold aria-expanded="' + !f + '" aria-label="' + (f ? Hx('SayOpenTheMenu', "Open the menu") : Hx('SayFoldTheMenuToItsIcons', "Fold the menu to its icons")) + '" title="' + (f ? Hx('SayOpenTheMenu', "Open the menu") : Hx('SayFoldTheMenuToItsIcons', "Fold the menu to its icons")) + '">'
-      + (fe ? '<b class="foldic">' + coverIcon(fe.cover, 'chevron-left') + '</b><span>' + esc(fe.name) + '</span>' : icon(f ? 'chevron-right' : 'chevron-left') + '<span>' + Hx('SayFoldTheMenu', "Fold the menu") + '</span>') + '</button>';
+    box.innerHTML = none ? '' : '<button type="button" data-fold aria-expanded="' + !f + '" aria-label="' + (f ? Hx('SayOpenTheMenu', "Open the menu") : Hx('SayMinimizeTheMenuToItsIcons', "Minimize the menu to its icons")) + '" title="' + (f ? Hx('SayOpenTheMenu', "Open the menu") : Hx('SayMinimizeTheMenuToItsIcons', "Minimize the menu to its icons")) + '">'
+      + (fe ? '<b class="foldic">' + coverIcon(fe.cover, 'chevron-left') + '</b><span>' + esc(fe.name) + '</span>' : icon(f ? 'chevron-right' : 'chevron-left') + '<span>' + Hx('SayMinimizeMenu285r', "Minimize Menu") + '</span>') + '</button>';
     const old = document.querySelector('.mhead .mtheme'); if (old) old.remove();      // Appearance is in the member's profile now
   }
   document.addEventListener('click', e => {
-    if (e.target.closest('[data-fold]')) { const f = !document.body.classList.contains('folded'); store(foldKey(chromeAt), f ? '1' : '0'); document.body.classList.toggle('folded', f); tools(); if (!f) sugDraw(); return; }
+    if (e.target.closest('[data-fold]')) { const f = !document.body.classList.contains('folded'); store(FOLD_KEY, f ? '1' : '0'); document.body.classList.toggle('folded', f); tools(); if (!f) sugDraw(); fold2Fit(); return; }
   });
   /* The second menu, of an app that has one (Tasks' lists and workspaces, Messages' conversations), folds to its icons
-     like the first, each with its count (Shervin, 8 December). On a narrow screen only one of the two is open at a time:
-     opening either folds the other. */
-  const NARROW = () => innerWidth < 1100;
-  const fold2 = kind => stored('mench.fold2.' + kind) === '1';
+     like the first, each with its count (Shervin, 8 December). It never changes the first (11 December, 12:28 pm). Beside
+     an open first menu it starts folded, and beside a folded one it starts open; the reader's own choice is kept for
+     each of the two, so folding or opening the first shows the second as they last had it that way. */
+  const railOpen = () => innerWidth > 960 && !(folded() && !(chromeMenu.ledgers && !chromeMenu.fold));      // at 960 and under the first menu is its icons whatever is kept
+  const fold2Key = kind => 'mench.side.' + kind + (railOpen() ? '.wide' : '.slim');
+  const fold2 = kind => { const v = stored(fold2Key(kind)); return v === null ? railOpen() : v === '1'; };
   // The second menu's width (Shervin, 8 December): dragged by its edge, or moved with the arrow keys there, and kept on the
   // member's profile (@SecondMenuWidth), one width for each app.
   const SIDE_DEFAULT = { tasks: 216, messages: 340 };
@@ -6896,20 +6996,18 @@
     e.preventDefault(); sideSet(grip, Number(grip.getAttribute('aria-valuenow')) + (e.key === 'ArrowRight' ? 16 : -16), true);
   });
   const fold2Btn = kind => { const f = fold2(kind); return '<button type="button" class="f2btn" data-fold2="' + kind + '" aria-expanded="' + !f + '" aria-label="' + (f ? Hx('SayOpenThisList', "Open this list") : Hx('SayFoldThisListToItsIcons', "Fold this list to its icons")) + '" title="' + (f ? Hx('SayOpenThisList', "Open this list") : Hx('SayFoldThisListToItsIcons', "Fold this list to its icons")) + '">' + icon(f ? 'chevron-right' : 'chevron-left') + '</button>'; };
-  function fold2Set(kind, f) {
-    store('mench.fold2.' + kind, f ? '1' : '0');
+  function fold2Set(kind, f, keep) {
+    if (keep !== false) store(fold2Key(kind), f ? '1' : '0');
     const box = document.querySelector(kind === 'tasks' ? '.tasks' : '.mcols'); if (box) box.classList.toggle('f2', f);
     const b = document.querySelector('[data-fold2="' + kind + '"]'); if (b) b.outerHTML = fold2Btn(kind);
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-fold2]');
-    if (b) { const kind = b.dataset.fold2, f = !fold2(kind); fold2Set(kind, f);
-      if (!f && NARROW() && !document.body.classList.contains('folded')) { store(foldKey(chromeAt), '1'); document.body.classList.add('folded'); tools(); }
-      return; }
-    if (e.target.closest('[data-fold]') && NARROW() && document.body.classList.contains('folded')) {      // the first menu is about to open: the second folds
-      const kind = document.querySelector('.tasks') ? 'tasks' : document.querySelector('.mcols') ? 'messages' : ''; if (kind && !fold2(kind)) fold2Set(kind, true);
-    }
+    if (b) { const kind = b.dataset.fold2; fold2Set(kind, !fold2(kind)); }
   }, true);
+  // the second menu of the page open, shown as it is kept for the first menu's way now: after the first is folded or opened, and when the window crosses the width where the first becomes its icons
+  function fold2Fit() { const kind = document.querySelector('.tasks') ? 'tasks' : document.querySelector('.mcols') ? 'messages' : ''; if (kind) fold2Set(kind, fold2(kind), false); }
+  let railWas = null; addEventListener('resize', () => { const o = railOpen(); if (o !== railWas) { railWas = o; fold2Fit(); } });
   function chrome(name) {
     /* The left menu is the ledger's (Shervin, 9 December): every entry and every button of it is a user placed under
        @LeftMenu, in its order, and what the link that places one says decides whose menu it is in (leftmenu.js). So the
@@ -6973,7 +7071,7 @@
     if (!sug.all && (chromeMenu.foot || !ledgers)) sugLoad(); else sugDraw();
     if (ME && !refRead) setTimeout(() => { if (!refRead) refData(); }, 1500);      // the writing window's menus, read once the page has settled, so they open at once      // a site that does not offer the list does not ask for it
     bell(); menuNums(); menuPaint();
-    chromeAt = name; document.body.classList.toggle('folded', folded(name)); tools(); lookOwn(); designOwn();
+    chromeAt = name; document.body.classList.toggle('folded', folded()); tools(); lookOwn(); designOwn();
     // the one big button: write when signed in, sign in when not. On a ledger that lists the menu, it is the entry the list marks as the button
     const big = ledgers ? button(ME ? 'member' : 'visitor') : null, bigName = big ? big.name : ME ? W('NewIdea') : W('login');
     $('postbtn').innerHTML = big ? coverIcon(big.cover, ME ? 'feather' : 'user') + '<span>' + esc(big.name) + '</span>' : ME ? pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span>' : pic('login', 'user') + '<span>' + esc(W('login')) + '</span>';

@@ -37,7 +37,7 @@ const LIST = { handle: 'LeftMenu', name: 'Left Menu', cover: 'far fa-bars',
 // The two entries that are no app: [the handle it is born with, name, cover, what it is]
 const OWN = [
   ['MyProfile', 'My Profile', 'far fa-user', 'Your own profile, as an entry of the left menu: it is shown there under your own name and leads to your own page.'],
-  ['FoldMenu', 'Fold the menu', 'far fa-chevron-left', 'Folds the left menu to its icons, and opens it again. The choice is kept in the browser.']];
+  ['FoldMenu', 'Minimize Menu', 'far fa-chevron-left', 'Folds the left menu to its icons, and opens it again. The choice is kept in the browser, and stays as it is on every page.']];
 // The menu as it stood when it was written in the page: [the user, by the id the ledger has always had for it or by the
 // handle it was born with; what its link says]
 const BASE = [[7256, ''], ['Notifications', ''], [3541686, ''], ['saved', 'no bar'], ['tasks', ''], [6287, '']];      // Search, Notifications, Messages, Saved, Tasks, Apps

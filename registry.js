@@ -304,7 +304,7 @@ const ICONS = [
   // the picture of the form builder in the writing bar (9 December); the robot of the AI apps was here already
   ['input-text', 'Text box'],
   // the button that gives a task its due date, where it has none (Shervin, 9 December: "a calendar star button")
-  ['calendar-star', 'Set a date']
+  ['calendar-star', 'Set a date'], ['gear', 'Settings'], ['filter', 'Filter']
 ];
 // One icon's user has a handle of its own: @IconSearch was already an app on the ledger (User Cover Search), so the
 // magnifying glass is @IconMagnifier.
@@ -632,6 +632,7 @@ const DESCRIBE = [['Guesty', 'Property management software and channel manager f
 // A name this registry gave and was later asked to change. It is changed only while the user still carries exactly the
 // name written here: once anyone has renamed it on the ledger, the ledger's name stands. [handle, the name given, the new name]
 const RENAME = [['WhoToFollow', 'Suggested Users to Follow', 'Who to Follow'],
+  ['FoldMenu', 'Fold the menu', 'Minimize Menu'],      // Shervin, 11 December, 12:32 pm
   ['PMSConnections', 'PMS Connections', 'Connections'],      // Shervin, 10 December: a connection can be to any app, not only a PMS
   ['IconLock', 'Sealed', 'Locked']];      // Shervin, 10 December: nothing is sealed any more; the lock says a thing is locked to its readers
 // A list this registry was asked to put in a new order: [the list, its entries as they stood, its entries as asked].

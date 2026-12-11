@@ -353,14 +353,19 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
 
   // Reservations: the bookings of every listing Genie is on for (a unit counts when its multi-unit has Genie), filtered.
   //   view: list (sixty a page, by check-in), or calendar (each listing a row, its bookings over `days` from `from`)
-  //   in, out: a check-in and a check-out between two days ("2026-12-01..2026-12-31", either end left open)
+  //   in, out, booked: a check-in, a check-out and the day it was booked, between two days ("2026-12-01..2026-12-31", either end left open)
+  //   stay: the guest is staying on a day, or on any night between two days (checked in by then and not yet checked out)
+  //   nights, guests: between two numbers ("2..7", either end left open)
   //   price: min, max, per (total, night or payout);  status: booked (the default), all, or one status;  channel, listing, q
   async function reservations(me, query = {}) {
     const { r, st } = await begin(me);
     if (!st) return { ok: true, none: true, rows: [], total: 0 };
     if (!(await ensure(st, ['listings', 'bookings']))) return waiting(st);
     const on = await genieOf(st), live = id => on.has(id) || (() => { const x = st.objs.get(id), p = x && parentOf(st, x); return !!(p && on.has(p.id)); })();
-    const range = s => { const [a, b] = String(s || '').split('..'); return [day(a), day(b)]; }, [inA, inB] = range(query.in), [outA, outB] = range(query.out);
+    const range = s => { const [a, b] = String(s || '').split('..'); return [day(a), day(b)]; }, [inA, inB] = range(query.in), [outA, outB] = range(query.out), [bkA, bkB] = range(query.booked);
+    const [sA, sB] = range(query.stay), stayA = sA || sB, stayB = sB || sA;      // one day alone is that day
+    const span = s => { const [a, b] = String(s || '').split('..'); return [num(a), num(b)]; }, [nA, nB] = span(query.nights), [gA, gB] = span(query.guests);
+    const within = (v, a, b) => (a === null && b === null) || (v !== null && v !== undefined && (a === null || v >= a) && (b === null || v <= b));
     const per = ['night', 'payout'].includes(query.per) ? query.per : 'total', min = num(query.min), max = num(query.max), status = String(query.status || 'booked'), ch = low(query.channel), place = low(String(query.listing || '').replace(/^@/, ''));
     const asked = words(String(query.q || '').slice(0, 120));
     const all = [], statuses = new Map(), channels = new Map();
@@ -374,11 +379,17 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const value = b => per === 'night' ? b.night : per === 'payout' ? b.payout : b.total;
     const rows = all.filter(b => (status === 'all' || (status === 'booked' ? isBooked(b.status) : low(b.status) === low(status)))
       && (!inA || b.in >= inA) && (!inB || (b.in && b.in <= inB)) && (!outA || b.out >= outA) && (!outB || (b.out && b.out <= outB))
+      && (!stayA || (b.in && b.out && b.in <= stayB && b.out > stayA))
+      && (!bkA || day(b.booked) >= bkA) && (!bkB || (day(b.booked) && day(b.booked) <= bkB))
+      && within(b.nights, nA, nB) && within(b.guests, gA, gB)
       && (min === null || (value(b) !== null && value(b) >= min)) && (max === null || (value(b) !== null && value(b) <= max))
       && (!ch || low(b.ch) === ch) && (!place || (b.listing && (low(b.listing.h) === place)))
       && (!asked.length || asked.every(w => words([b.code, b.guest, b.listing && b.listing.t, b.listing && b.listing.parent].filter(Boolean).join(' ')).join(' ').includes(w))));
     const sums = {}; for (const b of rows) { const k = b.cur || ''; const s = sums[k] || (sums[k] = { n: 0, nights: 0, total: 0, payout: 0 }); s.n++; s.nights += b.nights || 0; s.total += b.total || 0; s.payout += b.payout || 0; }
-    const base = { ok: true, total: rows.length, of: all.length, activated: on.size, sums, statuses: [...statuses].map(([name, n]) => ({ name, n, booked: isBooked(name) })).sort((a, b) => b.n - a.n), channels: [...channels].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n) };
+    // the listings a booking can be narrowed to: every one Genie is on for, a unit under its multi-unit's name
+    const places = [...st.objs.values()].filter(o => o.kind === 'Listings' && live(o.id)).map(o => { const p = parentOf(st, o); return { h: o.handle, t: titleOf(o) + (p && kindOfListing(o) !== 'multi' ? ' · ' + titleOf(p) : '') }; })
+      .sort((a, b) => a.t.localeCompare(b.t, undefined, { numeric: true })).slice(0, 800);
+    const base = { ok: true, total: rows.length, of: all.length, activated: on.size, sums, places, statuses: [...statuses].map(([name, n]) => ({ name, n, booked: isBooked(name) })).sort((a, b) => b.n - a.n), channels: [...channels].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n) };
     if (query.view === 'calendar') {
       const from = day(query.from) || new Date().toISOString().slice(0, 10), days = Math.max(7, Math.min(62, N(query.days) || 30)), to = new Date(Date.parse(from + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10);
       const shown = rows.filter(b => b.in && b.out && b.in < to && b.out > from);

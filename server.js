@@ -5019,7 +5019,7 @@ http.createServer(async (req, res) => {
         try {
           const got = name === 'listings' ? (rest[0] === 'one' ? await portfolio.listing(me, arg('listing')) : await portfolio.listings(me))
             : name === 'people' ? (rest[0] === 'one' ? await portfolio.person(me, arg('person')) : await portfolio.people(me, { q: arg('q'), kind: arg('kind'), skip: arg('skip') }))
-            : name === 'reservations' ? (rest[0] === 'one' ? await portfolio.reservation(me, arg('booking')) : await portfolio.reservations(me, Object.fromEntries(['view', 'in', 'out', 'min', 'max', 'per', 'status', 'channel', 'listing', 'q', 'sort', 'skip', 'from', 'days'].map(k => [k, arg(k)]))))
+            : name === 'reservations' ? (rest[0] === 'one' ? await portfolio.reservation(me, arg('booking')) : await portfolio.reservations(me, Object.fromEntries(['view', 'in', 'out', 'stay', 'booked', 'nights', 'guests', 'min', 'max', 'per', 'status', 'channel', 'listing', 'q', 'sort', 'skip', 'from', 'days'].map(k => [k, arg(k)]))))
             : await portfolio.ratings(me, Object.fromEntries(['tab', 'channel', 'connection', 'property', 'skip'].map(k => [k, arg(k)])));
           return json(res, 200, got);
         } catch (e) {
