@@ -609,6 +609,8 @@ async function loopRun(loop, minute, by) {
   // the views so far: a minute is run once, whatever restarts in it
   const [was] = type ? await q(`SELECT l.num, l.value FROM mench.links l WHERE l.post_out = $1 AND l.type = $2 ORDER BY l.id DESC LIMIT 1`, [loop.post, type]) : [];
   if (!byHand && was && Number(was.num) === minute) return null;
+  // nor once a view of this minute or a later one is anywhere among them: another server ran it, or a run made up is overtaken
+  if (!byHand && type && (await q(`SELECT 1 FROM mench.links WHERE post_out = $1 AND type = $2 AND num >= $3 LIMIT 1`, [loop.post, type, minute])).length) return null;
   // the least minutes between two runs of one loop, where its writer set it (@AILoopEvery, in their AI Harness): the schedule is kept, and a run that comes sooner is passed over
   if (!byHand && was) { const every = (await ai.harnessOf(me).catch(() => ({}))).loopEvery; if (every && minute - Number(was.num) < every) return null; }
   const starter = byHand ? Number(by.id) : Number(await born.idOf(q, 'Loops').catch(() => 0)) || me.id;      // who started this run writes its view
@@ -820,13 +822,42 @@ async function newModelsRepair() {
   if (await ai.strayReplies(site, me).catch(e => { console.error('[ai] the replies of ideas were not taken back: ' + quiet(e)); return 0; })) beat.at = 0;
 }
 // every loop whose time is this minute, once a minute (a minute the server was down for is not made up, as with cron)
+// Loops run once, and a run missed is made up (Shervin, 12 December 2026):
+// - Once. Each run is claimed first with a lock in the database, held for as long as it runs, on a connection of its own:
+//   another server that reaches the same loop meanwhile (two servers side by side during every deploy, or several if the
+//   service is ever scaled out) passes it over, and once the lock is free finds the view the run wrote. A server that
+//   stops mid-run lets the lock go with its connection.
+// - Made up. The minutes each server looks at run on from the last it looked at. After a start, that is the minute the
+//   ledger last heard from any server (its newest chain before this start), at most a day back: a run a loop was owed while
+//   no server was running loops runs as soon as this one does, once, as the latest it was owed. A loop that ran meanwhile,
+//   or was paused, is passed over as at any other time.
+const LOOP_CATCHUP = 24 * 60;
+async function loopClaim(post, run) {
+  const c = await pool.connect(); let freed = false;
+  // a connection checked out of the pool has no listener of the pool's: one that drops mid-run (the database restarts) would
+  // otherwise stop the whole server. The run goes on; the lock went with the connection; it is not given back to the pool
+  const lost = e => { freed = false; console.error('[loops] the connection holding the claim of a run ended: ' + quiet(e)); };
+  c.on('error', lost);
+  try {
+    const [r] = (await c.query(`SELECT pg_try_advisory_lock(hashtextextended('mench-loop-' || $1::text, 0)) AS got`, [post])).rows;
+    if (!r.got) { freed = true; return null; }
+    try { return await run(); }
+    finally { await c.query(`SELECT pg_advisory_unlock(hashtextextended('mench-loop-' || $1::text, 0))`, [post]).then(() => { freed = true; }, () => {}); }
+  } finally { c.removeListener('error', lost); c.release(freed ? undefined : true); }        // a lock that could not be let go goes with its connection
+}
 async function loopsDue() {
   if (state.ready) loopState.looked = Date.now();           // said by Test Cases: a loop runs when its minute comes, so this has to keep being asked
   const minute = Math.floor(Date.now() / 60000); if (!state.ready || minute === loopState.minute) return;
-  loopState.minute = minute;
-  const now = new Date(minute * 60000);
-  const due = (await loopLinks()).filter(loop => loop.spec && cron.matches(loop.spec, now)), paused = await loopPaused(due.map(l => l.post)).catch(() => new Map());
-  for (const loop of due) if (!paused.has(loop.post)) await loopRun(loop, minute, null).catch(e => console.error('[loops] ' + quiet(e)));
+  const since = loopState.minute; loopState.minute = minute;
+  const from = Math.max(minute - LOOP_CATCHUP, since ? since + 1 : (loopState.downFrom || minute));
+  const due = [];
+  for (const loop of await loopLinks()) { const at = loop.spec ? cron.last(loop.spec, minute, from) : 0; if (at) due.push({ loop, at }); }
+  const paused = await loopPaused(due.map(d => d.loop.post)).catch(() => new Map());
+  for (const { loop, at } of due) {
+    if (paused.has(loop.post)) continue;
+    const r = await loopClaim(loop.post, () => loopRun(loop, at, null)).catch(e => { console.error('[loops] ' + quiet(e)); return null; });
+    if (r && at < minute) console.log('[loops] #' + loop.hashtag + ' was owed its run of ' + new Date(at * 60000).toISOString().slice(0, 16) + ' UTC, missed while no server ran loops: made up now');
+  }
 }
 // @Batch (ai.js; Shervin, 10 December): a post that can wait is with its maker's batch service, and a hidden link at the
 // post says so. Once a minute every such link is looked at: the maker is asked, with its member's own key, whether the
@@ -4625,7 +4656,9 @@ async function start() {
   try {
     if (!(await q(`SELECT to_regclass('mench.chains') IS NOT NULL AS there`))[0].there) throw new Error('the database is connected but holds no ledger yet');
     state.ledger = true;
-    const [last] = await q(`SELECT id, (SELECT count(*) FROM mench.chains) AS chains FROM mench.chains ORDER BY id DESC LIMIT 1`);
+    const [last] = await q(`SELECT id, time, (SELECT count(*) FROM mench.chains) AS chains FROM mench.chains ORDER BY id DESC LIMIT 1`);
+    // the minute the ledger last heard from a server before this one: loops owed since then are made up once loops run here (loopsDue)
+    if (!loopState.downFrom && last && last.time) loopState.downFrom = Math.floor(new Date(last.time).getTime() / 60000);
     console.log('[start] ledger: ' + last.chains + ' chains, latest ' + last.id);
     await applayer.as(0, () => dropHash(pool, line => console.log('[start] ' + line)));      // once: no chain carries a hash (Shervin, 10 December). Not done: the start is tried again in a minute
     await appColumn();                                                 // every chain says the app it was written through (Shervin, 12 December): its column, once, and the write path

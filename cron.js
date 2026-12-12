@@ -76,4 +76,11 @@ function often(c) {
   if (dow === '*' && n(dom)) return { kind: 'monthly', minute, hour, day: Number(dom) };
   return null;
 }
-module.exports = { parse, matches, next, say, often };
+// The latest minute from `from` to `to` (both minutes since 1970, UTC, `to` included) that the schedule names, or 0. A run
+// missed while no server was running loops is the latest one owed: a loop of every minute down for ten minutes runs once, not ten times.
+function last(c, to, from) {
+  for (let m = to; m >= from && to - m <= 7 * 24 * 60; m--) if (matches(c, new Date(m * 60000))) return m;
+  return 0;
+}
+
+module.exports = { parse, matches, next, last, say, often };

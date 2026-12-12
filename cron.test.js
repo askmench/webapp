@@ -41,4 +41,13 @@ test('the common ones in words', () => {
   assert.strictEqual(s('0 0 1 * *'), 'On day 1 of every month at 00:00 UTC');
   assert.strictEqual(s('0 0 1 jan *'), '', 'the rest are read as their fields');
 });
+test('the latest run owed between two minutes: a run missed while no server ran loops is made up once', () => {
+  const m = d => Math.floor(Date.parse(d + 'Z') / 60000), at = (x, to, from) => { const r = cron.last(cron.parse(x), m(to), m(from)); return r ? new Date(r * 60000).toISOString().slice(0, 16) : null; };
+  assert.strictEqual(at('* * * * *', '2026-12-12T20:26', '2026-12-12T20:06'), '2026-12-12T20:26', 'every minute, down twenty: once, as the latest');
+  assert.strictEqual(at('*/15 * * * *', '2026-12-12T20:26', '2026-12-12T20:06'), '2026-12-12T20:15');
+  assert.strictEqual(at('0 9 * * *', '2026-12-12T09:20', '2026-12-12T08:50'), '2026-12-12T09:00', 'the daily run that fell in the gap');
+  assert.strictEqual(at('0 9 * * *', '2026-12-12T10:20', '2026-12-12T10:00'), null, 'nothing owed');
+  assert.strictEqual(at('0 9 * * *', '2026-12-12T09:00', '2026-12-12T09:00'), '2026-12-12T09:00', 'both ends count: a minute that comes as usual');
+  assert.strictEqual(at('0 0 1 jan *', '2026-12-12T09:00', '2025-12-12T09:00'), null, 'no further back than a week');
+});
 console.log('cron: ' + passed + ' tests passed');
