@@ -865,6 +865,18 @@ When a new post is named (the first press of Publish, where its hashtag is propo
 - The post can be published while it is still being read. A draft is read again only when its words change.
 - The reading writes nothing on the ledger; what it took is said in the server's log, and is not yet counted against the writer's budgets.
 
+### Workspaces
+
+Workspaces (`pms.js`, 11 December) is what was called a company. It is in the fixed menu of Talk To Genie, and the workspace a member is in shows beside the name of Listings, Reservations, Ratings, Channels and Genie Billing, where it is switched.
+
+- **Personal.** Every member has their own workspace, the one they are in until they choose another. It holds the connections they made and shared with no one, and is read by them alone. Choosing a connection's workspace, "Personal: just you" comes first.
+- **A shared workspace** is a user placed under `@Workspaces`, or one a connection already imports for (Superhost Management is one). Its members are those placed under it by whoever made it or by an administrator, and whoever made it.
+- **Switching** writes a hidden private `@WorkspaceNow` link to the member, whose number is the workspace (none, or their own id: personal). What Listings, Reservations, Ratings, Channels and Genie Billing read is the connections of that workspace. Monthly invoicing reads every workspace whichever one the member is in.
+- **Make one** (its maker is its first member), **ask to join one** found by its name (a link the member writes saying so: the link written on signing up to a site is not a request), and **let in** or decline (asked once more) those who asked, for whoever made it and administrators.
+- **Sharing a connection.** A connection can be shared with several workspaces: a link under `@PMSCompanyOf` for each, the first being the one it imports for. Shared with one, it is no longer its maker's alone. Taken out of one (asked once more), its members stop reading what it brought in; nothing it brought in is removed. Taken out of the last, it is its maker's own again.
+
+`GET /api/workspaces?find=` → `{ now, list, asked, found, connections, canShare }`; `POST /api/workspaces { do: use | new | join | letin | decline | share | unshare, workspace, name, member, connection, confirmed }`.
+
 ### Genie Billing
 
 Genie Billing (`billing.js` the arithmetic, `geniebilling.js` the ledger and the charges, `stripe.js` the connector; 11 December) is what each company Genie works for owes, the cards it is charged to, its invoices and what was paid. It is in the fixed menu of Talk To Genie.

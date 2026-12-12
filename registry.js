@@ -304,7 +304,7 @@ const ICONS = [
   // the picture of the form builder in the writing bar (9 December); the robot of the AI apps was here already
   ['input-text', 'Text box'],
   // the button that gives a task its due date, where it has none (Shervin, 9 December: "a calendar star button")
-  ['calendar-star', 'Set a date'], ['gear', 'Settings'], ['filter', 'Filter'], ['pause', 'Pause'], ['star', 'Rating'], ['credit-card', 'Card'], ['file-invoice', 'Invoice'], ['circle-info', 'Note']
+  ['calendar-star', 'Set a date'], ['gear', 'Settings'], ['filter', 'Filter'], ['pause', 'Pause'], ['star', 'Rating'], ['credit-card', 'Card'], ['file-invoice', 'Invoice'], ['circle-info', 'Note'], ['building', 'Workspace']
 ];
 // One icon's user has a handle of its own: @IconSearch was already an app on the ledger (User Cover Search), so the
 // magnifying glass is @IconMagnifier.
@@ -381,6 +381,19 @@ WANT.push(
   { handle: 'ResumeLoop', name: 'Resume', cover: 'far fa-play', by: 'Shervin',
     bio: 'Sets a paused loop going again on its times.',
     under: [['Loops', 4]] });
+// Workspaces (Shervin, 11 December, 6:57 pm; pms.js): what was called a company is a workspace. Every member has their own,
+// personal workspace, the one they are in until they choose another; a connection is made for a workspace, and can be shared
+// with more than one, or taken back to its maker's own. The one a member is in decides what Listings, Reservations, Ratings,
+// Channels and Genie Billing show them. A workspace is a user placed under @Workspaces (or one a connection already imports
+// for); who belongs to it, by the rule connections always used: placed under it by whoever made it or by an administrator.
+WANT.push(
+  { handle: 'Workspaces', name: 'Workspaces', cover: 'far fa-building', by: 'Shervin',
+    bio: 'The workspaces you belong to, and the one you are in. Your personal workspace is your own; a shared one, such as a company, has members, and the connections shared with it are read by all of them. Switch, and Listings, Reservations, Ratings, Channels and Genie Billing show that workspace. Make a new one, ask to join one, and choose which workspaces each of your connections is shared with.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  { handle: 'WorkspaceNow', name: 'Workspace In Use', cover: 'far fa-building', by: 'Shervin',
+    bio: 'The workspace a member is in: a link from this to the member, written by them, whose number is the workspace (their own id for their personal one). One of the hidden types.',
+    under: ['Views', 'HiddenTransaction'] });
+
 // Genie Billing (Shervin, 11 December, 7:02 pm; billing.js, geniebilling.js, stripe.js): what each company owes for the
 // listings Genie works on, its cards kept at Stripe, its invoices and what was paid. The two rates are the numbers of their
 // links under @GenieBilling, in hundredths of a percent (150 is 1.5%): change the number and the rate follows.
@@ -722,7 +735,7 @@ const KINDED = [['Follows', 'Draft', 'Shervin'], ['Follows', 'Passkey', 'Shervin
 // what stays private (@PrivateValues): the answers a PMS asks for, what a connection keeps on itself, a member's API keys,
 // drafts and passkeys
 const PRIVATE = [...PMS_FIELDS.map(f => f[0]), 'ClientSecret', 'PMSAccessToken', 'PMSAccount', 'PMSWebhook', 'PMSLines', 'PMSRunning', 'PMSImportReports',
-  'PMSPriceChanges', 'PMSChanges', 'PMSActions', 'APIKeys', 'Draft', 'Passkey', 'RatingReason', 'StripeCustomer', 'BillingCards', 'BillingPayment'].map(h => ['PrivateValues', h, 'Shervin']);
+  'PMSPriceChanges', 'PMSChanges', 'PMSActions', 'APIKeys', 'Draft', 'Passkey', 'RatingReason', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'WorkspaceNow'].map(h => ['PrivateValues', h, 'Shervin']);
 const PLACE = [...KINDED, ...PRIVATE, ...['Listings', 'Reservations', 'Channels'].flatMap(h => [['apps', h, 'Shervin'], ['InputsNothing', h, 'Shervin'], ['RequireMemberApps', h, 'Shervin']]),      // apps over what PMS connections brought in (Shervin, 9 December, 9:35 pm)
   ['apps', 'AllModels', 'Shervin'], ['InputsNothing', 'AllModels', 'Shervin'],      // the index of every model: a page of its own, open to everyone (9 December, 11:09 pm)
   ['DynamicInputField', 'Appearance', 'Shervin'], ['RequireMemberApps', 'calendar', 'Shervin'], ['InputsNothing', 'calendar', 'Shervin'], ['apps', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media'], ['FeaturedApps', 'tasks', 'Shervin'], ['RequireMemberApps', 'Messages', 'Shervin'], ...require('./agents').PLACE];      // and All AI Agents: a page of its own that asks for nothing, for members

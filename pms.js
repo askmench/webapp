@@ -76,7 +76,7 @@ const crypto = require('crypto');
 const N = Number;
 const INCLUDE = 4230, VOID = 44395, USER = 12274, FOLLOW = 3453406;
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
-const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'ConnectorRequests'];
+const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'ConnectorRequests', 'Workspaces', 'WorkspaceNow'];
 const plain = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');      // a name a PMS goes by, brought to its letters: how a pricing tool's word for a PMS meets the ledger's
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const PLAIN = /(id|username|domain|scope)$/;                 // a field born with such a handle is typed in the open (an account's number, a sign-in name, an address); every other one as a password. All are kept alike, as private values
@@ -171,10 +171,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // A connection as the ledger holds it: its PMS, when it was made, the site it belongs to (the domain of its own first
   // chain) and the company it imports for (the number of its link under @PMSCompanyOf, written by whoever made it).
   const CONNS = `SELECT c.id, c.handle, c.name, coalesce(c.cover, '') AS cover, c.creator, p.user_in AS pms, (SELECT bc.time FROM mench.chains bc WHERE bc.id = c.id) AS since, (SELECT bc.domain FROM mench.chains bc WHERE bc.id = c.id) AS site,
-      (SELECT k.num FROM mench.links k WHERE k.user_in = $5 AND k.user_out = c.id AND k.creator = c.creator AND k.type = $2 AND ${LIVE('k')} ORDER BY k.id DESC LIMIT 1) AS company
+      (SELECT k.num FROM mench.links k WHERE k.user_in = $5 AND k.user_out = c.id AND k.creator = c.creator AND k.type = $2 AND ${LIVE('k')} ORDER BY k.id LIMIT 1) AS company,
+      ARRAY(SELECT k.num FROM mench.links k WHERE k.user_in = $5 AND k.user_out = c.id AND k.creator = c.creator AND k.type = $2 AND ${LIVE('k')} ORDER BY k.id) AS companies
     FROM mench.links l JOIN mench.users c ON c.id = l.user_out JOIN mench.links p ON p.user_out = c.id AND p.user_in = ANY($3::bigint[]) AND p.type = $2 AND ${LIVE('p')}
     WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')}`;
-  const connOf = (r, all) => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, creator: N(r.creator), since: r.since, site: N(r.site) || home, company: N(r.company) || 0, pms: all.find(p => p.id === N(r.pms)) });
+  const connOf = (r, all) => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, creator: N(r.creator), since: r.since, site: N(r.site) || home, company: N(r.company) || 0, workspaces: [...new Set((r.companies || []).map(N).filter(Boolean))], pms: all.find(p => p.id === N(r.pms)) });
   // Does this member belong to that company? Only by the company's own side: placed under it by an administrator or by
   // whoever made the company's user, or being the one who made it. A link the member wrote themself is not that.
   // `co` and `who` are SQL for the two ids; `adm` is the parameter that holds the administrators' ids.
@@ -184,7 +185,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // The connections other members made that this member may read: those of the companies the member belongs to.
   async function sharedWith(me, at, all) {
     if (!me || !at.pmsconnections || !at.pmscompanyof || !all.length) return [];
-    const rows = await q(`SELECT x.* FROM (${CONNS} AND c.creator <> $4) x WHERE x.company IS NOT NULL AND ${BELONGS('x.company', '$4', '$6')} ORDER BY x.id`, [at.pmsconnections, INCLUDE, all.map(p => p.id), me.id, at.pmscompanyof, [...admins]]);
+    const rows = await q(`SELECT x.* FROM (${CONNS} AND c.creator <> $4) x WHERE EXISTS (SELECT 1 FROM unnest(x.companies) w(id) WHERE w.id <> x.creator AND ${BELONGS('w.id', '$4', '$6')}) ORDER BY x.id`, [at.pmsconnections, INCLUDE, all.map(p => p.id), me.id, at.pmscompanyof, [...admins]]);
     return rows.map(r => connOf(r, all));
   }
   // The connections a member reads what was brought in of (Shervin, 9 December: every conversation in Messages, whatever
@@ -195,7 +196,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (!me || !at.pmsconnections) return [];
     const all = await pmss(at), out = [];
     for (const c of [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)])
-      out.push({ id: c.id, handle: c.handle, name: c.name, cover: c.cover, creator: c.creator, site: c.site, own: c.creator === me.id, company: N(c.company) || 0, app: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover, group: c.pms.group || '', born: (c.pms.adapter && c.pms.adapter.born) || '', lines: (c.pms.adapter && c.pms.adapter.lines) || undefined } : null, kin: await kinOf({ id: c.creator }, at, c) });
+      out.push({ id: c.id, handle: c.handle, name: c.name, cover: c.cover, creator: c.creator, site: c.site, own: c.creator === me.id, company: N(c.company) || 0, workspaces: c.workspaces || [], app: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover, group: c.pms.group || '', born: (c.pms.adapter && c.pms.adapter.born) || '', lines: (c.pms.adapter && c.pms.adapter.lines) || undefined } : null, kin: await kinOf({ id: c.creator }, at, c) });
     return out;
   }
   // The PMS connections a pricing tool's connection writes on: every connection still on the list that imports for the
@@ -311,19 +312,24 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
         WHERE ${COMPANY_OK('u', '$1', '$2')} AND (lower(coalesce(u.name, '')) LIKE $4 OR lower(u.handle) LIKE $4)
         ORDER BY (lower(coalesce(u.name, '')) = $5 OR lower(u.handle) = $5) DESC, (lower(coalesce(u.name, '')) LIKE $6 OR lower(u.handle) LIKE $6) DESC, length(coalesce(u.name, u.handle)), u.id LIMIT 40`,
       [me.id, at.pmsconnections, adm, '%' + typed.toLowerCase().replace(/[%_\\]/g, m => '\\' + m) + '%', typed.toLowerCase(), typed.toLowerCase().replace(/[%_\\]/g, m => '\\' + m) + '%']);
+    // and with nothing typed, every workspace they belong to (one they made themself among them)
+    if (typed.length < 2 && at.workspaces) for (const w of await q(`SELECT ${COLS}, true AS belongs FROM mench.users u WHERE u.id IN ${STANDS} AND u.id <> $3 AND ${BELONGS('u.id', '$3', '$4')} ORDER BY u.id LIMIT 12`, [at.workspaces, at.pmscompanyof || 0, me.id, adm])) if (!rows.some(r => N(r.id) === N(w.id))) rows.push(w);
     // the ones the member belongs to first; an administrator may choose any, and is placed under it; anyone else only their own
     const out = rows.map(u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover, about: oneLine(u.about, 160), belongs: u.belongs === true, can: u.belongs === true || isAdmin }));
-    return { ok: true, typed, companies: [...out.filter(c => c.belongs), ...out.filter(c => !c.belongs)].slice(0, 10) };
+    // with nothing typed, the member's personal workspace first: a connection made for it is read by them alone
+    const [self] = typed.length < 2 ? await q(`SELECT handle, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [me.id]) : [];
+    const personal = self ? [{ handle: self.handle, name: Sx('SayPersonalJustYou2egs', "Personal: just you"), cover: self.cover, about: Sx('SayYourOwnWorkspaceWhatThisConnectionBringsInIs2oub', "Your own workspace: what this connection brings in is read by you alone"), belongs: true, can: true, personal: true }] : [];
+    return { ok: true, typed, companies: [...personal, ...out.filter(c => c.belongs), ...out.filter(c => !c.belongs)].slice(0, 10) };
   }
   // The company a member asks for, checked: it is a user that can stand as one, and the member belongs to it. An
   // administrator who does not yet is placed under it when it is chosen (`place`), which is theirs to do for anyone.
   async function companyFor(me, at, handle) {
     const want = String(handle || '').replace(/^@/, '').trim();
-    if (!want) throw new Say(Sx('SayChooseTheCompanyThisConnectionImportsFor', "Choose the company this connection imports for"));
-    const [u] = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, ${COMPANY_OK('u', '$2', '$3')} AS fits, ${BELONGS('u.id', '$2', '$4')} AS belongs FROM mench.users u WHERE lower(u.handle) = lower($1)`, [want, me.id, at.pmsconnections, [...admins]]);
+    if (!want) throw new Say(Sx('SayChooseTheWorkspaceThisConnectionImportsFor', "Choose the workspace this connection imports for"));
+    const [u] = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, ${COMPANY_OK('u', '$2', '$3')} AS fits, ${BELONGS('u.id', '$2', '$4')} AS belongs FROM mench.users u WHERE CASE WHEN lower($1) = 'personal' THEN u.id = $2 ELSE lower(u.handle) = lower($1) END`, [want, me.id, at.pmsconnections, [...admins]]);
     if (!u) throw new Say(Sx('SayNoUserIsCalled2wgl', "No user is called @{}", want.slice(0, 60)));
-    if (N(u.id) === me.id) throw new Say(Sx('SayChooseTheCompanyNotYourselfYouArePlacedOverW41oj', "Choose the company, not yourself: you are placed over what is imported as well"));
-    if (!u.fits) throw new Say(Sx('SayCannotStandAsACompany80r5', "@{} cannot stand as a company", u.handle));
+    if (N(u.id) === me.id) return { id: me.id, handle: u.handle, name: u.name || u.handle, cover: u.cover, personal: true, place: false };      // your personal workspace: read by you alone
+    if (!u.fits) throw new Say(Sx('SayCannotStandAsAWorkspace86ho', "@{} cannot stand as a workspace", u.handle));
     if (!u.belongs && !admins.has(me.id)) throw new Say(Sx('SayYouDoNotBelongToAnAdministratorPlacesYouUnde02f4', "You do not belong to @{}. An administrator places you under it first", u.handle));
     return { id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover, place: !u.belongs };
   }
@@ -345,7 +351,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (r && r.state === 'running') throw new Say(Sx('SayWaitForWhatIsUnderWayToFinishFirst', "Wait for what is under way to finish first"));
     const company = await companyFor(me, at, body.company);
     if (conn.company === company.id) return { ok: true, connection: conn.handle, company: { handle: company.handle, name: company.name, cover: company.cover } };
-    if (conn.company) { const t = await engine.totals(conn.id); if (Object.values(t.kinds).some(n => n > 0)) throw new Say(Sx('SayThisConnectionHasAlreadyImportedForItsCompan5d8w', "This connection has already imported for its company. To import for another, connect the account again")); }
+    if (conn.company) { const t = await engine.totals(conn.id); if (Object.values(t.kinds).some(n => n > 0)) throw new Say(Sx('SayThisConnectionHasAlreadyImportedForItsWorksp5c5v', "This connection has already imported for its workspace. Share it with more workspaces in Workspaces")); }
     await write(async run => {
       for (const l of await run(`SELECT l.id FROM mench.links l WHERE l.user_out = $1 AND l.type = $2 AND ${LIVE('l')} AND (l.user_in = $3 OR (l.user_in = $4 AND l.user_in <> $5)) ORDER BY l.id`, [conn.id, INCLUDE, at.pmscompanyof, conn.company || 0, conn.site])) await add(run, own, me.id, VOID, { voids: N(l.id) });
       await companyLinks(run, own, me, at, conn.id, company);
@@ -353,6 +359,166 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     totalsMemo.delete(conn.id);
     log('[pms] member ' + me.id + ' set the company of connection ' + conn.id + ' to user ' + company.id + (company.place ? ', and was placed under it' : ''));
     return { ok: true, connection: conn.handle, company: { handle: company.handle, name: company.name, cover: company.cover }, placed: company.place || undefined };
+  }
+
+  /* ---------- workspaces (Shervin, 11 December 2026, 6:57 pm) ---------- */
+  // What was called a company is a workspace: a user placed under @Workspaces, or one a connection already imports for.
+  // Who belongs to it is BELONGS above. Every member also has their personal workspace, which is their own user: a
+  // connection made for it is read by them alone. A connection can be shared with several workspaces (a link under
+  // @PMSCompanyOf for each, the first being the one it imports for); taken out of the last, it is its maker's own again.
+  // The workspace a member is in is their newest @WorkspaceNow link, whose number is the workspace (their own id, or none:
+  // their personal one). It decides which connections Listings, Reservations, Ratings, Channels and Genie Billing read.
+  const nows = new Map();                                    // a member → the workspace they are in, for half a minute
+  async function nowOf(me) {
+    if (!me) return 0;
+    const had = nows.get(me.id);
+    if (had && Date.now() - had.at < 30000) return had.id;
+    const at = await ids();
+    let id = me.id;
+    if (at.workspacenow) { const [l] = await q(`SELECT num FROM mench.links WHERE user_in = $1 AND user_out = $2 AND creator = $2 AND type = $3 AND ${LIVE('mench.links')} ORDER BY id DESC LIMIT 1`, [at.workspacenow, me.id, INCLUDE]); if (l && N(l.num)) id = N(l.num); }
+    if (id !== me.id && !(await belongs(me, id))) id = me.id;      // one they were taken out of: their own again
+    if (nows.size > 2000) nows.clear();
+    nows.set(me.id, { at: Date.now(), id });
+    return id;
+  }
+  const forgetNow = id => { if (id) nows.delete(id); else nows.clear(); };
+  let changed = () => {};                                    // told when who reads which connections changed (portfolio.js forgets what it read)
+  const onChange = fn => { changed = fn; };
+  // Of the connections a member reads, those of a workspace: their personal one holds the ones they made that are shared
+  // with no other; any other, the ones shared with it
+  const inWorkspace = (conns, ws, me) => conns.filter(c => ws === me.id ? c.own && (c.workspaces || []).every(w => w === me.id) : (c.workspaces || []).includes(ws));
+  async function scopeOf(me) { const id = await nowOf(me); return { id, pick: conns => inWorkspace(conns, id, me) }; }
+  // the users that stand as workspaces: placed under @Workspaces, or imported for by a connection (not its maker's own)
+  const STANDS = `(SELECT w.user_out FROM mench.links w WHERE w.user_in = $1 AND w.type = ${INCLUDE} AND ${LIVE('w')} UNION SELECT k.num FROM mench.links k WHERE k.user_in = $2 AND k.type = ${INCLUDE} AND ${LIVE('k')} AND k.num <> k.creator)`;
+  // a workspace's members: placed under it by whoever made it or by an administrator (connections placed under it are not
+  // members), and whoever made it. And those who asked to join (placed under it by their own hand) and are not in yet
+  async function peopleOf(at, w) {
+    const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, bool_or(m.creator = ANY($3::bigint[]) OR m.creator = $4) AS placed
+      FROM mench.links m JOIN mench.users u ON u.id = m.user_out WHERE m.user_in = $1 AND m.type = ${INCLUDE} AND ${LIVE('m')} AND u.id <> $1
+        AND NOT EXISTS (SELECT 1 FROM mench.links cx WHERE cx.user_in = $2 AND cx.user_out = u.id AND cx.type = ${INCLUDE}) AND (m.creator = ANY($3::bigint[]) OR m.creator = $4 OR (m.creator = u.id AND m.value = 'join'))
+      GROUP BY u.id, u.handle, u.name, u.cover ORDER BY u.id`, [w.id, at.pmsconnections || 0, [...admins], w.creator]);
+    const who = u => ({ handle: u.handle, name: u.name, cover: u.cover });
+    const members = rows.filter(u => u.placed || N(u.id) === w.creator).map(who);
+    if (!rows.some(u => N(u.id) === w.creator)) { const [c] = await q(`SELECT handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [w.creator]); if (c) members.unshift(who(c)); }
+    return { members, asking: rows.filter(u => !u.placed && N(u.id) !== w.creator).map(who) };
+  }
+  async function workspaceRow(at, handle) {
+    const want = String(handle || '').replace(/^@/, '').trim();
+    if (!want) return null;
+    const [w] = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator FROM mench.users u WHERE lower(u.handle) = lower($3) AND u.id IN ${STANDS}`, [at.workspaces || 0, at.pmscompanyof || 0, want]);
+    return w ? { id: N(w.id), handle: w.handle, name: w.name, cover: w.cover, creator: N(w.creator) } : null;
+  }
+  const runsIt = (me, w) => admins.has(me.id) || w.creator === me.id;
+  // Workspaces: the member's own first, then each they belong to; the one they are in; what they asked to join; and the
+  // connections they made, with the workspaces each is shared with
+  async function workspaces(me, query = {}) {
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const at = await ids(), now = await nowOf(me), conns = await readable(me);
+    const [self] = await q(`SELECT handle, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [me.id]);
+    const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator, ${BELONGS('u.id', '$3', '$4')} AS belongs,
+        EXISTS (SELECT 1 FROM mench.links a WHERE a.user_in = u.id AND a.user_out = $3 AND a.creator = $3 AND a.type = ${INCLUDE} AND a.value = 'join' AND ${LIVE('a')}) AS asked
+      FROM mench.users u WHERE u.id IN ${STANDS} AND u.id <> $3 ORDER BY u.id`, [at.workspaces || 0, at.pmscompanyof || 0, me.id, [...admins]]);
+    const list = [{ handle: 'personal', name: Sx('SayPersonal', "Personal"), cover: self ? self.cover : '', personal: true, now: now === me.id, connections: inWorkspace(conns, me.id, me).length, members: 1 }];
+    for (const r of rows.filter(r => r.belongs === true)) {
+      const w = { id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, creator: N(r.creator) }, runs = runsIt(me, w), p = await peopleOf(at, w);
+      list.push({ handle: w.handle, name: w.name, cover: w.cover, now: now === w.id, runs, connections: conns.filter(c => (c.workspaces || []).includes(w.id)).length, members: p.members.length, people: p.members.slice(0, 40), asking: runs ? p.asking.slice(0, 40) : undefined });
+    }
+    const asked = rows.filter(r => r.belongs !== true && r.asked === true).map(r => ({ handle: r.handle, name: r.name, cover: r.cover }));
+    // to ask to join: workspaces found by their name
+    const typed = oneLine(String(query.find || '').replace(/^@/, ''), 60).toLowerCase(), found = typed.length < 2 ? [] : rows.filter(r => r.belongs !== true && (r.name.toLowerCase().includes(typed) || r.handle.toLowerCase().includes(typed))).slice(0, 10).map(r => ({ handle: r.handle, name: r.name, cover: r.cover, asked: r.asked === true }));
+    const named = new Map([[me.id, { handle: 'personal', name: Sx('SayPersonal', "Personal") }], ...rows.map(r => [N(r.id), { handle: r.handle, name: r.name }])]);
+    const mine = conns.filter(c => c.own).map(c => ({ handle: c.handle, name: c.name, cover: c.cover, app: c.app ? c.app.name : '', workspaces: ((c.workspaces || []).length ? c.workspaces : [me.id]).map(id => named.get(id) || { handle: '', name: '' }).filter(x => x.handle) }));
+    return { ok: true, now: (list.find(x => x.now) || list[0]).handle, list, asked, found, connections: mine, canShare: await allowed(me, at) };
+  }
+  // how many workspaces a member belongs to, their own included: the number beside Workspaces in the menu
+  async function workspaceCount(me) {
+    if (!me) return 0;
+    const at = await ids();
+    const [r] = await q(`SELECT count(*) AS n FROM mench.users u WHERE u.id IN ${STANDS} AND u.id <> $3 AND ${BELONGS('u.id', '$3', '$4')}`, [at.workspaces || 0, at.pmscompanyof || 0, me.id, [...admins]]);
+    return 1 + N(r.n);
+  }
+  // The workspace a member asks for, as one they may use: their own, or one they belong to
+  async function usable(me, at, handle) {
+    if (/^@?personal$/i.test(String(handle || '').trim())) return { id: me.id, handle: 'personal', personal: true };
+    const w = await workspaceRow(at, handle);
+    if (!w) throw new Say(Sx('SayThatIsNotAWorkspace', "That is not a workspace"));
+    if (w.id !== me.id && !(await belongs(me, w.id))) throw new Say(Sx('SayYouDoNotBelongToThatWorkspace', "You do not belong to that workspace"));
+    return w;
+  }
+  // use | new | join | letin | decline | share | unshare
+  async function workspaceDo(site, me, body = {}) {
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const at = await ids(), act = String(body.do || '');
+    if (!at.workspaces || !at.workspacenow || !at.pmscompanyof) throw new Say(Sx('SayThisAppIsNotReadyOnThisLedgerYet', "This app is not ready on this ledger yet"));
+    if (act === 'use') {
+      const w = await usable(me, at, body.workspace);
+      await write(async run => {
+        const had = await run(`SELECT id FROM mench.links WHERE user_in = $1 AND user_out = $2 AND creator = $2 AND type = $3 AND ${LIVE('mench.links')} ORDER BY id`, [at.workspacenow, me.id, INCLUDE]);
+        const id = await add(run, site, me.id, INCLUDE, { user_in: at.workspacenow, user_out: me.id, num: w.id });
+        for (const l of had) await add(run, site, me.id, VOID, { voids: N(l.id) });
+        return id;
+      });
+      forgetNow(me.id); changed(me.id);
+      return { ok: true, now: w.handle };
+    }
+    if (act === 'new') {
+      const name = oneLine(String(body.name || ''), 60);
+      if (name.length < 2) throw new Say(Sx('SayGiveTheWorkspaceAName', "Give the workspace a name"));
+      if (!within(searches, me.id, 900)) throw new Say(Sx('SayThatIsALotOfSearchesInOneHourTryAgainALittle6652', "That is a lot of searches in one hour. Try again a little later"));
+      const made = await write(async run => {
+        const handle = await freeHandle(run, name);
+        const id = await add(run, site, me.id, USER, { value: '@' + handle + '\nfar fa-building\n' + name + '\nA workspace on Mench. Its members read what the connections shared with it bring in.' });
+        await add(run, site, me.id, INCLUDE, { user_in: at.workspaces, user_out: id });
+        await add(run, site, me.id, INCLUDE, { user_in: id, user_out: me.id });      // its first member: whoever made it
+        return { id, handle };
+      });
+      log('[workspaces] member ' + me.id + ' made workspace ' + made.id);
+      return { ok: true, workspace: made.handle };
+    }
+    const w = await workspaceRow(at, body.workspace);
+    if (!w) throw new Say(Sx('SayThatIsNotAWorkspace', "That is not a workspace"));
+    if (act === 'join') {
+      if (w.id === me.id || await belongs(me, w.id)) return { ok: true, already: true };
+      // asking: the member places themself under it, saying so (a link a member writes on signing up to a site says nothing)
+      await write(async run => { if (!(await run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND creator = $2 AND type = $3 AND value = 'join' AND ${LIVE('mench.links')} LIMIT 1`, [w.id, me.id, INCLUDE])).length) await add(run, site, me.id, INCLUDE, { user_in: w.id, user_out: me.id, value: 'join' }); });
+      return { ok: true, asked: w.handle };
+    }
+    if (act === 'letin' || act === 'decline') {
+      if (!runsIt(me, w)) throw new Refuse(Sx('SayOnlyWhoeverMadeThisWorkspaceOrAnAdministrato0r06', "Only whoever made this workspace, or an administrator, does that"));
+      const p = await peopleOf(at, w), who = p.asking.find(u => u.handle.toLowerCase() === String(body.member || '').replace(/^@/, '').toLowerCase());
+      if (!who) throw new Say(Sx('SayThatMemberHasNotAskedToJoin', "That member has not asked to join"));
+      const [u] = await q(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [who.handle]);
+      if (act === 'decline' && body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));
+      await write(async run => {
+        if (act === 'letin') return add(run, site, me.id, INCLUDE, { user_in: w.id, user_out: N(u.id) });
+        for (const l of await run(`SELECT id FROM mench.links WHERE user_in = $1 AND user_out = $2 AND creator = $2 AND type = $3 AND value = 'join' AND ${LIVE('mench.links')} ORDER BY id`, [w.id, N(u.id), INCLUDE])) await add(run, site, me.id, VOID, { voids: N(l.id) });
+      });
+      nows.clear(); changed();
+      return { ok: true };
+    }
+    if (act === 'share' || act === 'unshare') {
+      const { conn, own } = await mine(me, body.connection);
+      if (w.id !== me.id && !(await belongs(me, w.id))) throw new Say(Sx('SayYouDoNotBelongToThatWorkspace', "You do not belong to that workspace"));
+      if (act === 'unshare' && body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));
+      await write(async run => {
+        const has = await run(`SELECT id, num FROM mench.links WHERE user_in = $1 AND user_out = $2 AND creator = $3 AND type = $4 AND ${LIVE('mench.links')} ORDER BY id`, [at.pmscompanyof, conn.id, conn.creator, INCLUDE]);
+        if (act === 'share') {
+          if (has.some(l => N(l.num) === w.id)) return;
+          await companyLinks(run, own, me, at, conn.id, { id: w.id, place: false });
+          for (const l of has.filter(l => N(l.num) === me.id)) await add(run, own, me.id, VOID, { voids: N(l.id) });      // shared now: no longer its maker's alone
+          return;
+        }
+        const out = has.filter(l => N(l.num) === w.id);
+        if (!out.length) return;
+        for (const l of out) await add(run, own, me.id, VOID, { voids: N(l.id) });
+        if (w.id !== conn.site) for (const l of await run(`SELECT id FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND creator = $4 AND ${LIVE('mench.links')} ORDER BY id`, [w.id, conn.id, INCLUDE, me.id])) await add(run, own, me.id, VOID, { voids: N(l.id) });
+        if (has.length === out.length) await add(run, own, me.id, INCLUDE, { user_in: at.pmscompanyof, user_out: conn.id, num: me.id });      // in no workspace now: its maker's own
+      });
+      changed();
+      log('[workspaces] member ' + me.id + (act === 'share' ? ' shared' : ' took') + ' connection ' + conn.id + (act === 'share' ? ' with' : ' out of') + ' workspace ' + w.id);
+      return { ok: true };
+    }
+    throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this app does"));
   }
 
   // Connect: the pair is tried with the PMS, and only when it is accepted is the connection written, with the pair as private values.
@@ -650,7 +816,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   const NOT = { refused: () => Sx('SayNotOfferedToThisAccount', "Not offered to this account"), missing: () => Sx('SayThisAccountHasNoSuchList', "This account has no such list"), busy: () => Sx('SayThePMSKeptRefusingForBeingAskedTooOften7l5h', "The PMS kept refusing for being asked too often"), network: () => Sx('SayThePMSDidNotAnswer22qm', "The PMS did not answer"), pair: () => Sx('SayThePMSNoLongerAcceptsThisConnection51u8', "The PMS no longer accepts this connection") };      // each read when it is said, so it follows the ledger
   // what an import creates is placed under its connection alone (Shervin, 9 December, 2:44 am); the connection is under its site, its company and its member
   const holdersOf = conn => [conn.id];
-  const NEEDS = () => Sx('SayChooseTheCompanyThisConnectionImportsForFirs75js', "Choose the company this connection imports for first");
+  const NEEDS = () => Sx('SayChooseTheWorkspaceThisConnectionImportsForFi3ryt', "Choose the workspace this connection imports for first");
   async function preview(site, me, body) {
     const { at, conn, own } = await mine(me, body.connection);
     if (!conn.pms || !conn.pms.adapter) throw new Say(conn.pms ? Sx('SayCannotBeReadFromYetItsCredentialsAreKeptUnti22km', "{} cannot be read from yet: its credentials are kept until it can", conn.pms.name) : Sx('SayThisConnectionsPMSCannotBeAskedYet7ugi', "This connection's PMS cannot be asked yet"));
@@ -695,7 +861,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
               k.est = { users: 0, posts: 0, links: Math.round(per * Math.max(0, fit.matched - k.have)) + held.reduce((a, b) => a + b, 0), held };
               k.matched = fit.matched; k.left = fit.missing.length; k.missing = fit.missing.slice(0, 60);
               const through = from.filter(x => fit.through[x.id]).map(x => '@' + x.handle);
-              k.note = !from.length ? Sx('SayNoPMSConnectionOfThisCompanyCanBeMatchedYetI7gxm', "No PMS connection of this company can be matched yet: import its PMS first, then preview again")
+              k.note = !from.length ? Sx('SayNoPMSConnectionOfThisWorkspaceCanBeMatchedYe1g9m', "No PMS connection of this workspace can be matched yet: import its PMS first, then preview again")
                 : (!fit.matched ? Sx('SayNoneOfTheIsAListingAlreadyOnTheLedger9jg7', "None of the {} is a listing already on the ledger", k.total)
                   : fit.matched === 1 ? Sx('Say1OfIsAListingAlreadyOnTheLedgerThrough8np5', "1 of {} is a listing already on the ledger, through {}", k.total, through.join(', '))
                   : Sx('SayOfAreListingsAlreadyOnTheLedgerThrough7mjb', "{} of {} are listings already on the ledger, through {}", fit.matched, k.total, through.join(', ')))
@@ -894,7 +1060,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       if (!conn.pms || !conn.pms.adapter) why = Sx('SayItCannotBeReadFromYet2lj6', "it cannot be read from yet");
       else if (had && had.state === 'running') why = had.what === 'import' ? Sx('SayItIsBeingBroughtInRightNow3un0', "it is being brought in right now") : Sx('SayItsPreviewIsUnderWay40q7', "its preview is under way");
       else if (changing.has(conn.id)) why = Sx('SayAChangeIsBeingSentThroughItRightNow90oo', "a change is being sent through it right now");
-      else if (!conn.company) why = Sx('SayItHasNoCompanyYet8jm3', "it has no company yet");
+      else if (!conn.company) why = Sx('SayItHasNoWorkspaceYet4i8y', "it has no workspace yet");
       const kinds = why ? [] : (await lastKinds(at, conn)).kinds;
       if (!why && !kinds.length) why = Sx('SayNothingWasImportedThroughItYet1jxf', "nothing was imported through it yet");
       if (!why && !within(starts, me.id, 60)) why = Sx('SayThatIsALotOfRunsInOneHour8kxf', "that is a lot of runs in one hour");
@@ -1754,7 +1920,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return out;
   }
 
-  return { Refuse, state, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readable, engine, signin, oauthBack, startedAt,
+  return { workspaces, workspaceDo, workspaceCount, scopeOf, nowOf, forgetNow, onChange, Refuse, state, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readable, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

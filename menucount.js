@@ -26,6 +26,7 @@ const KINDS = {
   listings: 'total',        // the listings Genie is on for, of those their connections brought in (Shervin, 11 December)
   people: 'total',          // the people their connections brought in
   reservations: 'total',    // confirmed reservations that will check out in the future: guests staying now and still to arrive (Shervin, 10 December)
+  workspaces: 'total',      // Workspaces: the workspaces they belong to, their own included (Shervin, 11 December, 6:57 pm)
   geniebilling: 'total',    // Genie Billing: the invoices of their companies still to be paid (Shervin, 11 December, 7:02 pm)
   listingchannels: 'total', // Channels (born @ListingChannels): every channel live on a listing Genie is on for, added up: the more, the more the listings are seen (Shervin, 11 December)
   channels: 'total',        // @Ratings (born @Channels): the rolling average, their last 100 ratings received out of 10, to one decimal (Shervin, 11 December)
@@ -53,7 +54,8 @@ const MEANS = {
   listings: () => Sx('SayListingsWithGenieOn3k17', "Listings with Genie on"),
   people: () => Sx('SayGuestsAndOwnersOfYourGenieListingsAndYourTea0l89', "Guests and owners of your Genie listings, and your team, vendors and contacts"),
   reservations: () => Sx('SayUpcomingConfirmedReservationsOfYourGenieList4syw', "Upcoming confirmed reservations of your Genie listings, guests staying now included"),
-  geniebilling: () => Sx('SayGenieInvoicesOfYourCompaniesStillToBePaid', "Genie invoices of your companies still to be paid"),
+  workspaces: () => Sx('SayWorkspacesYouBelongToYourOwnIncluded95q4', "Workspaces you belong to, your own included"),
+  geniebilling: () => Sx('SayGenieInvoicesOfYourWorkspacesStillToBePaid', "Genie invoices of your workspaces still to be paid"),
   listingchannels: () => Sx('SayChannelsLiveAcrossYourGenieListingsAddedUp9ywi', "Channels live across your Genie listings, added up"),
   channels: () => Sx('SayAverageOfTheLast100RatingsOfYourGenieListing2788', "Average of the last 100 ratings of your Genie listings, out of 10"),
   loops: () => Sx('SayYourLoopsPostsThatRunOnASchedule5rvo', "Your loops: posts that run on a schedule"),

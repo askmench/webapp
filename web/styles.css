@@ -3505,3 +3505,38 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 @media (max-width: 640px) { .gbms { grid-template-columns: 1fr; } .gbc { flex-wrap: wrap; row-gap: 2px; } .gbca { margin-left: 0; } }
 .gb .pad { padding-left: 16px; padding-right: 16px; }
 .gb .gbhow { margin: 8px 0 0; padding: 0 16px; }
+
+/* Workspaces (11 December): the chip beside an app's name that says which workspace it shows, and the Workspaces page */
+.head:has(> .wschip) { display: flex; align-items: center; }
+.head:has(> .wschip) > h1 { flex: 1; min-width: 0; }
+.wschip { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; padding: 5px 10px; max-width: 46vw; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; flex: none; }
+.wschip:hover { border-color: var(--ink); }
+.wschip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wschip svg { width: 13px; height: 13px; flex: none; }
+.ws { padding-bottom: 32px; }
+.ws .sec { padding-left: 16px; }
+.wslist { list-style: none; margin: 0; padding: 0 16px; }
+.wsrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.wsrow.now .wsname b { text-decoration: underline; text-underline-offset: 4px; }
+.wsname { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.wsname svg { width: 14px; height: 14px; align-self: center; }
+.wsin { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); }
+.wsin svg { width: 12px; height: 12px; }
+.wspeople { flex-basis: 100%; margin: 0; font-size: 13px; }
+.wsask { flex-basis: 100%; list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.wsask li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 0; }
+.wsform { display: flex; gap: 8px; padding: 0 16px 6px; }
+.wsform input { flex: 1; min-width: 0; }
+.wsconns { width: calc(100% - 32px); margin: 0 16px; border-collapse: collapse; font-size: 14px; }
+.wsconns th, .wsconns td { text-align: left; padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.wsconns thead th { font-size: 12px; color: var(--muted); font-weight: 500; }
+.wsconns .pfchip { display: inline-flex; align-items: center; gap: 4px; margin: 2px 0; }
+.wsconns .pfchip button { border: 0; background: none; padding: 0; color: var(--muted); cursor: pointer; display: inline-flex; }
+.wsconns .pfchip button svg { width: 12px; height: 12px; }
+.wsdlg .wslist { padding: 0; margin: 6px 0 12px; }
+.wspick { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.wspick:hover, .wspick:focus-visible { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.wspick span { flex: 1; }
+.wspick.now { font-weight: 600; }
+.wspick svg { width: 14px; height: 14px; }
+@media (max-width: 600px) { .wsconns thead { display: none; } .wsconns tr { display: grid; grid-template-columns: 1fr; border-bottom: 1px solid var(--line); } .wsconns th, .wsconns td { border: 0; padding: 4px 0; } }

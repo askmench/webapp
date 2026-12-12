@@ -34,9 +34,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', geniebilling: 'GenieBilling' };
+  const APP_VIEWS = { workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', geniebilling: 'GenieBilling' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['geniebilling', 'api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
@@ -268,7 +268,7 @@
           + (ways.length > 1 ? '<label class="insway"><span class="dim">' + Hx('SaySendBy', "Send by") + '</span><select name="way" class="field" aria-label="' + Hx('SaySendBy', "Send by") + '">' + ways.map(w => '<option value="' + esc(w.key) + '"' + (w.key === wayNow ? ' selected' : '') + '>' + esc(w.name) + '</option>').join('') + '</select></label>' : '')
           + (can.call ? '<button type="button" class="btn small line" data-incall=""' + esc(r.tag) + '" data-with="' + esc(a.with || '') + '">' + pic('PMSCall', 'microphone') + '<span>' + esc(W('PMSCall')) + '</span></button>' : '')
           + '<button type="submit" class="btn small">' + pic('PMSSendMessage', 'arrow-right') + '<span>' + esc(W('PMSSendMessage')) + '</span></button></div></form>'
-        : '<div class="inreply"><p class="dim">' + icon('lock') + ' ' + (a ? Hx('SayPrivateReadByWhoeverMadeThisConnectionAndThe36uw', "Private: read by whoever made this connection and the members of its company.") + (a.why ? ' ' + esc(a.why) + '.' : '') : Hx('SayPrivateReadByWhoeverMadeThisConnectionAndThe9l3g', "Private: read by whoever made this connection and the members of its company. It is answered where it came from for now: answering from here is not built yet.")) + '</p>' + inDoneBtn(r.tag, r.done) + '</div>');
+        : '<div class="inreply"><p class="dim">' + icon('lock') + ' ' + (a ? Hx('SayPrivateReadByWhoeverMadeThisConnectionAndThe9d84', "Private: read by whoever made this connection and the members of its workspace.") + (a.why ? ' ' + esc(a.why) + '.' : '') : Hx('SayPrivateReadByWhoeverMadeThisConnectionAndThe5581', "Private: read by whoever made this connection and the members of its workspace. It is answered where it came from for now: answering from here is not built yet.")) + '</p>' + inDoneBtn(r.tag, r.done) + '</div>');
   }
   // what is being written in answer to a thread, kept while the page is open: drawing the page again does not lose it
   const inDraft = { key: '', text: '', way: '' };
@@ -2760,7 +2760,18 @@
     if (e.key === 'Enter') { const first = document.querySelector('#main .shelf a[data-appq]:not([hidden])'); if (first) { e.preventDefault(); first.click(); } }
     else if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.target.value = ''; appsFilter(); }
   });
-  const appHead = (handle, extra = '') => '<div class="head"><h1><span class="apn">' + pic(handle) + esc(W(handle)) + '</span>' + extra + '</h1></div>';     // an app's own name and icon over its page
+  /* The workspace a member is in (Workspaces, Shervin, 11 December, 6:57 pm): shown beside the name of each app it decides,
+     and switched from there. Read once, and again after a switch. */
+  let wsSeen = null, wsAsking = null;
+  const WS_APPS = new Set(['Listings', 'Reservations', 'Channels', 'GenieBilling', 'People']);
+  const wsLoad = () => wsAsking || (wsAsking = get('/api/workspaces').then(r => { wsAsking = null; if (r && r.ok) { wsSeen = r; const el = document.querySelector('[data-wsopen]'); if (el) el.outerHTML = wsChip(); } return r; }).catch(() => { wsAsking = null; }));
+  const wsChip = () => {
+    if (!ME) return '';
+    if (!wsSeen) { wsLoad(); return '<button type="button" class="wschip" data-wsopen>' + icon('building') + '<span>…</span></button>'; }
+    const w = wsSeen.list.find(x => x.now) || wsSeen.list[0];
+    return '<button type="button" class="wschip" data-wsopen title="' + Hx('SaySwitchWorkspace', "Switch workspace") + '">' + icon('building') + '<span>' + esc(w.name) + '</span>' + icon('chevron-down') + '</button>';
+  };
+  const appHead = (handle, extra = '') => '<div class="head"><h1><span class="apn">' + pic(handle) + esc(W(handle)) + '</span>' + extra + '</h1>' + (WS_APPS.has(handle) ? wsChip() : '') + '</div>';     // an app's own name and icon over its page
   const statsPage = s => { statsDrawn = statShape(s); document.title = (s.app ? s.app.name : W('stats')) + ' | ' + SITE.name;
     return '<div class="head"><h1><span class="apn">' + (s.app ? coverIcon(s.app.cover) + esc(s.app.name) : esc(W('stats'))) + '</span><a class="btn line small" href="' + urlOf('ledger') + '">' + esc(W('history')) + '</a></h1></div>' + statsHtml(s); };
   async function tick() {
@@ -5274,14 +5285,14 @@
       const aiOnly = () => { cnSet(null, agSeen, aiG); ready = cnReady(fresh); return (agSeen ? cnBar() + '<div id="cnshelf">' + cnShelf() + '</div>' : '') + refused + list(); };
       const about = '<p class="note dim">' + esc((word('PMSImporter') || {}).about || '') + '</p>';
       // which site this is: a connection belongs to the site it is made on, and what it imports is placed under that site's user
-      const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>' + Hx('SayYouAreOnAConnectionMadeHereBelongsToThisSite651a', "You are on {}. A connection made here belongs to this site for good, and imports for a company you choose when you make it. The connection is placed under three users: this site ({}), that company, and you ({}). Everything it brings in is placed under the connection alone. The members of the company read it too. Your connections are listed and managed from every site you sign in on; each stays with the site it was made on.", '<b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : ''), pmsAt(r.site), pmsAt(ME)) + '</span></p>' : '';
+      const here = r && r.site ? '<p class="pmssite">' + coverIcon(r.site.cover, 'home') + '<span>' + Hx('SayYouAreOnAConnectionMadeHereBelongsToThisSite06jm', "You are on {}. A connection made here belongs to this site for good, and imports for a workspace you choose when you make it. The connection is placed under three users: this site ({}), that workspace, and you ({}). Everything it brings in is placed under the connection alone. The members of the workspace read it too. Your connections are listed and managed from every site you sign in on; each stays with the site it was made on.", '<b>' + esc(r.site.name) + '</b>' + (r.site.host ? ' (' + esc(r.site.host) + ')' : ''), pmsAt(r.site), pmsAt(ME)) + '</span></p>' : '';
       // what the companies this member belongs to brought in through other members' connections: read here, nothing else
       const sharedCard = c => pmsCard(c, r, true);
-      const shared = r && r.shared && r.shared.length ? '<h2 class="sec cnxh"><span>' + pic('PMSCompanyOf', 'user') + Hx('SayFromYourCompanies', "From your companies") + '<b>' + n(r.shared.length) + '</b></span>' + cnxClock() + '</h2><div class="pmscs cnx">' + r.shared.map(sharedCard).join('') + '</div>' : '';
+      const shared = r && r.shared && r.shared.length ? '<h2 class="sec cnxh"><span>' + pic('PMSCompanyOf', 'user') + Hx('SayFromYourWorkspaces', "From your workspaces") + '<b>' + n(r.shared.length) + '</b></span>' + cnxClock() + '</h2><div class="pmscs cnx">' + r.shared.map(sharedCard).join('') + '</div>' : '';
       if (r && r.ready) pmsSeen = r;
       if (!r || !r.ready) return appHead('PMSImporter') + about + aiOnly() + empty(Tx('SayNotReadyYet', "Not ready yet"), Tx('SayTheLedgerDoesNotHoldThisAppsListsYetTheyAreW34zs', "The ledger does not hold this app's lists yet. They are written when the server next starts."));
       if (!r.allowed) return appHead('PMSImporter') + about + aiOnly() + (shared || empty(Tx('SayForAdministratorsForNow5hhi', "For administrators, for now"), Tx('SayPMSImporterOpensToEveryMemberOnceItsFirstImp49cw', "PMS Importer opens to every member once its first imports are checked.")))
-        + (shared ? '<p class="hint pad">' + Hx('SayConnectingAndImportingAreForAdministratorsFo2zwc', "Connecting and importing are for administrators for now. What your companies brought in is yours to read.") + '</p>' : '');
+        + (shared ? '<p class="hint pad">' + Hx('SayConnectingAndImportingAreForAdministratorsFo5ltw', "Connecting and importing are for administrators for now. What your workspaces brought in is yours to read.") + '</p>' : '');
       pmsSeen = r;
       for (const c of r.connections) if (!c.run) pmsKept.delete(c.handle.toLowerCase());
       // back from signing in at an app's maker: what came of it is said once, and that connection's details stand open
@@ -6387,12 +6398,12 @@
     if (r && r.loading) { setTimeout(() => { if (route()[0] === 'geniebilling') render(); }, 4000); return appHead('GenieBilling') + '<div class="pf gb"><p class="pad dim">' + Hx('SayReadingYourListingsAndReservations5cox', "Reading your listings and reservations…") + '</p></div>'; }
     if (!r || !r.ok) return appHead('GenieBilling') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
     const co = r.company;
-    const switcher = r.companies.length > 1 ? '<p class="gbcos" role="group" aria-label="' + Hx('SayCompany', "Company") + '">' + r.companies.map(c => '<a data-keep class="pfchip" href="' + urlOf('geniebilling') + '?company=' + encodeURIComponent(c.handle) + '" aria-pressed="' + (co && c.id === co.id) + '">' + esc(c.name) + '</a>').join('') + '</p>' : '';
-    const stripeLine = !r.stripe ? '<div class="gbwarn">' + icon('circle-xmark') + '<span>' + (r.admin ? Hx('SayGenieBillingNeedsStripeConnectTalkToGeniesSt22t6', "Genie Billing needs Stripe: connect TalkToGenie's Stripe account, and companies can add cards and pay.") : Hx('SayCardPaymentsOpenOnceTalkToGenieConnectsItsSt1xwk', "Card payments open once TalkToGenie connects its Stripe account. What you owe is worked out already.")) + '</span>'
+    const switcher = r.companies.length > 1 ? '<p class="gbcos" role="group" aria-label="' + Hx('SayWorkspace', "Workspace") + '">' + r.companies.map(c => '<a data-keep class="pfchip" href="' + urlOf('geniebilling') + '?company=' + encodeURIComponent(c.handle) + '" aria-pressed="' + (co && c.id === co.id) + '">' + esc(c.name) + '</a>').join('') + '</p>' : '';
+    const stripeLine = !r.stripe ? '<div class="gbwarn">' + icon('circle-xmark') + '<span>' + (r.admin ? Hx('SayGenieBillingNeedsStripeConnectTalkToGeniesSt1cds', "Genie Billing needs Stripe: connect TalkToGenie's Stripe account, and workspaces can add cards and pay.") : Hx('SayCardPaymentsOpenOnceTalkToGenieConnectsItsSt1xwk', "Card payments open once TalkToGenie connects its Stripe account. What you owe is worked out already.")) + '</span>'
         + (r.admin ? '<a class="btn small" href="' + urlOf('pms') + '?add=Stripe">' + Hx('SayConnectStripe05st', "Connect Stripe") + '</a>' : '') + '</div>'
       : !r.stripe.ready ? '<div class="gbwarn">' + icon('circle-xmark') + '<span>' + Hx('SayTheStripeConnectionCannotBeOpened2nvd', "The Stripe connection {} cannot be opened: {}", esc(r.stripe.name), esc(r.stripe.why || '')) + '</span></div>'
       : r.stripe.mode === 'test' ? '<div class="gbwarn test">' + icon('circle-info') + '<span>' + Hx('SayStripeIsConnectedWithATestKeyCardsAndPayment0niq', "Stripe is connected with a test key: cards and payments are pretend, and no money moves.") + '</span></div>' : '';
-    if (!co) return appHead('GenieBilling') + '<div class="pf gb">' + stripeLine + empty(Tx('SayNoCompanyYet', "No company yet"), Tx('SayGenieBillingBillsTheCompanyYourConnectionsIm6tgm', "Genie Billing bills the company your connections import for. Connect your PMS in Connectors, then turn Genie on for your listings.")) + '</div>';
+    if (!co) return appHead('GenieBilling') + '<div class="pf gb">' + stripeLine + empty(Tx('SayNoWorkspaceYet', "No workspace yet"), Tx('SayGenieBillingBillsTheWorkspaceYourConnections0l6a', "Genie Billing bills the workspace your connections import for. Connect your PMS in Connectors, then turn Genie on for your listings.")) + '</div>';
     const rate = '<p class="gbrate">' + Hx('SayGenieChargesOfTheMonthlyIncomeOfEachListingI4ivk', "Genie charges {} of the monthly income of each listing it is on for where a PMS is connected, and {} where only a booking site is connected, for the part of the month it was on.", '<b>' + r.rates.pms + '%</b>', '<b>' + r.rates.direct + '%</b>') + '</p>';
     const months = '<div class="gbms">' + r.months.map(gbMonth).join('') + '</div>';
     const pct = v => Math.round(v * 1000) / 10 + '%';
@@ -6407,9 +6418,9 @@
       + (r.invoices.length ? '<div class="pftable rttab gbinv"><table><thead><tr><th scope="col">' + Hx('SayMonth', "Month") + '</th><th scope="col" class="num">' + Hx('SayAmount', "Amount") + '</th><th scope="col">' + Hx('SayStatus', "Status") + '</th><th scope="col">' + Hx('SayPaidOn', "Paid on") + '</th><th scope="col">' + Hx('SayCard', "Card") + '</th><th scope="col"></th></tr></thead><tbody>' + r.invoices.map(i => gbInvoice(i, r.cards)).join('') + '</tbody></table></div>'
         : '<p class="pad dim">' + Hx('SayNoInvoiceYetEachMonthsInvoiceIsMadeWhenTheMo1mjy', "No invoice yet. Each month's invoice is made when the month is over, and charged to your cards.") + '</p>') + '</section>';
     const admin = r.admin ? '<section class="gbsec gbadmin"><h2 class="sec"><span>' + icon('lock') + Hx('SayForAdministrators', "For administrators") + '</span></h2><div class="pad"><label class="gbauto"><input type="checkbox" data-gbauto' + (r.auto ? ' checked' : '') + (r.stripe && r.stripe.ready ? '' : ' disabled') + '><span>' + Hx('SayChargeInvoicesAutomaticallyWhenTheyAreMade', "Charge invoices automatically when they are made") + '</span></label>'
-        + '<p class="dim">' + (r.auto ? Hx('SayOnEachMonthsInvoicesAreChargedAsSoonAsTheyAr3hqh', "On: each month's invoices are charged as soon as they are made.") : Hx('SayOffAnInvoiceWaitsUntilItsCompanyOrAnAdminist2mj5', "Off: an invoice waits until its company or an administrator pays it.")) + '</p>'
+        + '<p class="dim">' + (r.auto ? Hx('SayOnEachMonthsInvoicesAreChargedAsSoonAsTheyAr3hqh', "On: each month's invoices are charged as soon as they are made.") : Hx('SayOffAnInvoiceWaitsUntilItsWorkspaceOrAnAdmini8p6v', "Off: an invoice waits until its workspace or an administrator pays it.")) + '</p>'
         + '<p><button type="button" class="btn small line" data-gbmake>' + Hx('SayMakeLastMonthsInvoicesNow1lgx', "Make last month's invoices now") + '</button> <span class="dim">' + Hx('SayTheyAreMadeByThemselvesOnTheFirstOfEachMonth404n', "They are made by themselves on the first of each month. An invoice made already is not made twice.") + '</span></p>'
-        + (r.everyone && r.everyone.length ? '<div class="pftable rttab"><table><thead><tr><th scope="col">' + Hx('SayCompany', "Company") + '</th><th scope="col" class="num">' + Hx('SayInvoices', "Invoices") + '</th><th scope="col" class="num">' + Hx('SayUnpaid', "Unpaid") + '</th></tr></thead><tbody>' + r.everyone.map(c => '<tr><th scope="row"><a href="' + urlOf('geniebilling') + '?company=' + encodeURIComponent(c.handle) + '">' + esc(c.name) + '</a></th><td class="num">' + n(c.invoices) + '</td><td class="num">' + (Object.keys(c.unpaid).length ? Object.entries(c.unpaid).map(([k, v]) => esc(gbMoney(v, k))).join(', ') : '<span class="dim">–</span>') + (c.failed ? ' <small class="bad">' + Hx('SayFailed47k7', "{} failed", n(c.failed)) + '</small>' : '') + '</td></tr>').join('') + '</tbody></table></div>' : '') + '</div></section>' : '';
+        + (r.everyone && r.everyone.length ? '<div class="pftable rttab"><table><thead><tr><th scope="col">' + Hx('SayWorkspace', "Workspace") + '</th><th scope="col" class="num">' + Hx('SayInvoices', "Invoices") + '</th><th scope="col" class="num">' + Hx('SayUnpaid', "Unpaid") + '</th></tr></thead><tbody>' + r.everyone.map(c => '<tr><th scope="row"><a href="' + urlOf('geniebilling') + '?company=' + encodeURIComponent(c.handle) + '">' + esc(c.name) + '</a></th><td class="num">' + n(c.invoices) + '</td><td class="num">' + (Object.keys(c.unpaid).length ? Object.entries(c.unpaid).map(([k, v]) => esc(gbMoney(v, k))).join(', ') : '<span class="dim">–</span>') + (c.failed ? ' <small class="bad">' + Hx('SayFailed47k7', "{} failed", n(c.failed)) + '</small>' : '') + '</td></tr>').join('') + '</tbody></table></div>' : '') + '</div></section>' : '';
     return appHead('GenieBilling') + '<div class="pf gb" data-gbco="' + esc(co.handle) + '">' + switcher + stripeLine + '<h2 class="gbco">' + esc(co.name) + '</h2>' + rate + months + props + cards + inv + admin + '</div>';
   };
   document.addEventListener('click', async e => {
@@ -6421,7 +6432,7 @@
     if (cardB) {
       const what = cardB.dataset.do;
       // taking a card away is asked once more
-      if (what === 'remove' && !(await sure(Tx('SayRemoveTheCardEndingIn3cde', "Remove the card ending in {}?", cardB.dataset.last4), Tx('SayRemoveIt', "Remove it"), Tx('SayItIsTakenOffThisCompanyAtStripeInvoicesAreCh961m', "It is taken off this company at Stripe. Invoices are charged to the cards left.")))) return;
+      if (what === 'remove' && !(await sure(Tx('SayRemoveTheCardEndingIn3cde', "Remove the card ending in {}?", cardB.dataset.last4), Tx('SayRemoveIt', "Remove it"), Tx('SayItIsTakenOffThisWorkspaceAtStripeInvoicesAre1uk1', "It is taken off this workspace at Stripe. Invoices are charged to the cards left.")))) return;
       btn.disabled = true; const r = await post('/api/geniebilling/card', { company: co, card: cardB.dataset.gbcard, do: what, confirmed: what === 'remove' }).catch(() => null);
       if (!r || !r.ok) return fail(r); toast(what === 'remove' ? Tx('SayCardRemoved', "Card removed") : what === 'default' ? Tx('SayDefaultCardChanged', "Default card changed") : Tx('SayOrderChanged', "Order changed")); return render();
     }
@@ -6437,10 +6448,102 @@
     const box = e.target.closest && e.target.closest('[data-gbauto]'); if (!box) return;
     const on = box.checked;
     // turning charging on moves money by itself each month: asked once more
-    if (on && !(await sure(Tx('SayChargeInvoicesAutomatically1ef1', "Charge invoices automatically?"), Tx('SayTurnItOn', "Turn it on"), Tx('SayEachMonthsInvoicesAreChargedToEachCompanysCa2lnc', "Each month's invoices are charged to each company's cards as soon as they are made, with no one pressing Pay.")))) { box.checked = false; return; }
+    if (on && !(await sure(Tx('SayChargeInvoicesAutomatically1ef1', "Charge invoices automatically?"), Tx('SayTurnItOn', "Turn it on"), Tx('SayEachMonthsInvoicesAreChargedToEachWorkspaces4388', "Each month's invoices are charged to each workspace's cards as soon as they are made, with no one pressing Pay.")))) { box.checked = false; return; }
     box.disabled = true; const r = await post('/api/geniebilling/admin', { auto: on, confirmed: on }).catch(() => null);
     if (!r || !r.ok) { box.disabled = false; box.checked = !on; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
     toast(on ? Tx('SayAutomaticChargingIsOn', "Automatic charging is on") : Tx('SayAutomaticChargingIsOff', "Automatic charging is off")); render();
+  });
+
+  /* Workspaces (Shervin, 11 December, 6:57 pm; pms.js). The workspaces a member belongs to, their personal one first, and
+     the one they are in; making one, asking to join one, letting in who asked; and which workspaces each of their
+     connections is shared with. Switching changes what Listings, Reservations, Ratings, Channels and Genie Billing show. */
+  const ws = { find: '' };
+  const wsSwitch = async handle => {
+    const r = await post('/api/workspaces', { do: 'use', workspace: handle }).catch(() => null);
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    wsSeen = null; await wsLoad(); const w = wsSeen && wsSeen.list.find(x => x.now);
+    toast(Tx('SayNowIn4rfj', "Now in {}", w ? w.name : handle)); render();
+  };
+  views.workspaces = async () => {
+    document.title = W('Workspaces') + ' | ' + SITE.name;
+    if (!ME) return signInFirst();
+    const r = await get('/api/workspaces' + (ws.find ? '?find=' + encodeURIComponent(ws.find) : ''));
+    if (!r || !r.ok) return appHead('Workspaces') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
+    wsSeen = r;
+    const who = u => '<a href="/@' + esc(u.handle) + '">' + esc(u.name) + '</a>';
+    const row = w => '<li class="wsrow' + (w.now ? ' now' : '') + '"><div class="wsname">' + icon(w.personal ? 'user' : 'building') + '<b>' + esc(w.name) + '</b>'
+        + (w.personal ? '<small class="dim">' + Hx('SayJustYou271x', "just you") + '</small>' : '<small class="dim">' + (w.members === 1 ? Hx('Say1Member437x', "1 member") : Hx('SayMembers2ptg', "{} members", n(w.members))) + '</small>')
+        + '<small class="dim">' + (w.connections === 1 ? Hx('Say1Connection6h2b', "1 connection") : Hx('SayConnections8lre', "{} connections", n(w.connections))) + '</small></div>'
+        + (w.now ? '<span class="wsin">' + icon('check') + Hx('SayInUse', "In use") + '</span>' : '<button type="button" class="btn small" data-wsuse="' + esc(w.handle) + '">' + Hx('SayUse', "Use") + '</button>')
+        + (w.people && w.people.length && !w.personal ? '<p class="wspeople dim">' + w.people.slice(0, 12).map(who).join(', ') + (w.members > 12 ? ' ' + Hx('SayAndMore9k2r', "and {} more", n(w.members - 12)) : '') + '</p>' : '')
+        + (w.asking && w.asking.length ? '<ul class="wsask">' + w.asking.map(u => '<li>' + Hx('SayAskedToJoin4yt9', "{} asked to join", who(u)) + ' <button type="button" class="btn small" data-wsletin="' + esc(w.handle) + '" data-member="' + esc(u.handle) + '">' + Hx('SayLetIn', "Let in") + '</button> <button type="button" class="btn small line" data-wsdecline="' + esc(w.handle) + '" data-member="' + esc(u.handle) + '" data-name="' + esc(u.name) + '">' + Hx('SayDecline', "Decline") + '</button></li>').join('') + '</ul>' : '')
+        + '</li>';
+    const yours = '<h2 class="sec">' + Hx('SayYourWorkspaces', "Your workspaces") + '</h2><ul class="wslist">' + r.list.map(row).join('') + '</ul>'
+      + '<p class="hint pad">' + Hx('SayTheWorkspaceYouAreInDecidesWhatListingsReser80eo', "The workspace you are in decides what Listings, Reservations, Ratings, Channels and Genie Billing show. Your personal workspace holds the connections you made and shared with no one.") + '</p>';
+    const make = '<h2 class="sec">' + Hx('SayNewWorkspace', "New workspace") + '</h2><form class="wsform" data-wsnew autocomplete="off"><input name="name" maxlength="60" required placeholder="' + Hx('SayItsNameYourCompanyATeamOrAClient1wqf', "Its name: your company, a team or a client") + '" aria-label="' + Hx('SayNameOfTheNewWorkspace', "Name of the new workspace") + '"><button class="btn small">' + icon('plus') + Hx('SayMakeIt', "Make it") + '</button></form>';
+    const join = '<h2 class="sec">' + Hx('SayJoinAWorkspace', "Join a workspace") + '</h2><form class="wsform" data-wsfind autocomplete="off"><input name="find" maxlength="60" value="' + esc(ws.find) + '" placeholder="' + Hx('SaySearchWorkspacesByName', "Search workspaces by name") + '" aria-label="' + Hx('SaySearchWorkspacesByName', "Search workspaces by name") + '"><button class="btn small line">' + Hx('SaySearch', "Search") + '</button></form>'
+      + (ws.find && !r.found.length ? '<p class="pad dim">' + Hx('SayNoWorkspaceYouAreNotInYetIsCalledThat6oov', "No workspace you are not in yet is called that.") + '</p>' : '')
+      + (r.found.length ? '<ul class="wslist found">' + r.found.map(w => '<li class="wsrow"><div class="wsname">' + icon('building') + '<b>' + esc(w.name) + '</b><small class="dim">@' + esc(w.handle) + '</small></div>' + (w.asked ? '<span class="wsin">' + Hx('SayAsked', "Asked") + '</span>' : '<button type="button" class="btn small" data-wsjoin="' + esc(w.handle) + '">' + Hx('SayAskToJoin', "Ask to join") + '</button>') + '</li>').join('') + '</ul>' : '')
+      + (r.asked.length ? '<p class="pad dim">' + Hx('SayWaitingToBeLetIn8k14', "Waiting to be let in: {}", r.asked.map(w => esc(w.name)).join(', ')) + '</p>' : '')
+      + '<p class="hint pad">' + Hx('SayWhoeverMadeAWorkspaceLetsInThoseWhoAsk529z', "Whoever made a workspace lets in those who ask.") + '</p>';
+    const shared = r.list.filter(w => !w.personal);
+    const conns = r.canShare && r.connections.length ? '<h2 class="sec">' + Hx('SayYourConnections', "Your connections") + '</h2><table class="wsconns"><thead><tr><th scope="col">' + Hx('SayConnection', "Connection") + '</th><th scope="col">' + Hx('SaySharedWith', "Shared with") + '</th><th scope="col"><span class="sr">' + Hx('SayShare', "Share") + '</span></th></tr></thead><tbody>'
+      + r.connections.map(c => {
+        const inIt = new Set(c.workspaces.map(w => w.handle)), more = shared.filter(w => !inIt.has(w.handle));
+        return '<tr><th scope="row">' + esc(c.name) + (c.app ? ' <small class="dim">' + esc(c.app) + '</small>' : '') + '</th><td>' + c.workspaces.map(w => '<span class="pfchip wsin">' + esc(w.name) + (w.handle === 'personal' ? '' : '<button type="button" data-wsunshare="' + esc(w.handle) + '" data-conn="' + esc(c.handle) + '" data-cname="' + esc(c.name) + '" data-wname="' + esc(w.name) + '" aria-label="' + Hx('SayTakeItOutOf0tpq', "Take it out of {}", esc(w.name)) + '">' + icon('circle-xmark') + '</button>') + '</span>').join(' ') + '</td>'
+          + '<td>' + (more.length ? '<select data-wsshare="' + esc(c.handle) + '" aria-label="' + Hx('SayShareWithAWorkspace0ifv', "Share {} with a workspace", esc(c.name)) + '"><option value="">' + Hx('SayShareWith24qx', "Share with…") + '</option>' + more.map(w => '<option value="' + esc(w.handle) + '">' + esc(w.name) + '</option>').join('') + '</select>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table><p class="hint pad">' + Hx('SayAConnectionSharedWithAWorkspaceIsReadByAllIt7r1z', "A connection shared with a workspace is read by all its members. Taken out of the last one, it is yours alone again.") + '</p>' : '';
+    return appHead('Workspaces') + '<div class="ws">' + yours + conns + make + join + '</div>';
+  };
+  document.addEventListener('click', async e => {
+    if (!e.target.closest) return;
+    const open = e.target.closest('[data-wsopen]');
+    if (open) {      // the chip beside an app's name: the workspaces, to switch
+      e.preventDefault();
+      const r = wsSeen || await wsLoad(); if (!r || !r.list) return;
+      const d = document.createElement('dialog'); d.className = 'sheet wsdlg'; d.setAttribute('aria-label', Tx('SaySwitchWorkspace', "Switch workspace"));
+      d.innerHTML = '<p class="q">' + Hx('SaySwitchWorkspace', "Switch workspace") + '</p><ul class="wslist">' + r.list.map(w => '<li><button type="button" class="wspick' + (w.now ? ' now' : '') + '" data-wspick="' + esc(w.handle) + '"' + (w.now ? ' aria-current="true"' : '') + '>' + icon(w.personal ? 'user' : 'building') + '<span>' + esc(w.name) + '</span>' + (w.now ? icon('check') : '') + '</button></li>').join('') + '</ul><div class="row"><a class="btn line" href="' + urlOf('workspaces') + '">' + Hx('SayManageWorkspaces', "Manage workspaces") + '</a><button type="button" class="btn line" data-no>' + Hx('SayClose', "Close") + '</button></div>';
+      document.body.appendChild(d); d.showModal();
+      d.addEventListener('close', () => d.remove());
+      d.addEventListener('click', async ev => {
+        if (ev.target === d || ev.target.closest('[data-no]') || ev.target.closest('a')) return d.close();
+        const b = ev.target.closest('[data-wspick]'); if (!b) return;
+        if (b.classList.contains('now')) return d.close();
+        b.disabled = true; d.close(); await wsSwitch(b.dataset.wspick);
+      });
+      return;
+    }
+    const use = e.target.closest('[data-wsuse]'), join = e.target.closest('[data-wsjoin]'), letin = e.target.closest('[data-wsletin]'), decline = e.target.closest('[data-wsdecline]'), unshare = e.target.closest('[data-wsunshare]');
+    const btn = use || join || letin || decline || unshare; if (!btn) return;
+    e.preventDefault();
+    const fail = r => { btn.disabled = false; toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); };
+    if (use) { btn.disabled = true; return wsSwitch(use.dataset.wsuse); }
+    // taking back is asked once more
+    if (decline && !(await sure(Tx('SayDecline6tyl', "Decline {}?", decline.dataset.name), Tx('SayDecline', "Decline"), Tx('SayTheyAreNotLetInAndCanAskAgain0pw0', "They are not let in, and can ask again.")))) return;
+    if (unshare && !(await sure(Tx('SayTakeOutOf6zo0', "Take {} out of {}?", unshare.dataset.cname, unshare.dataset.wname), Tx('SayTakeItOut', "Take it out"), Tx('SayItsMembersStopReadingWhatItBringsInNothingIt97ea', "Its members stop reading what it brings in. Nothing it brought in is removed.")))) return;
+    btn.disabled = true;
+    const body = use ? null : join ? { do: 'join', workspace: join.dataset.wsjoin } : letin ? { do: 'letin', workspace: letin.dataset.wsletin, member: letin.dataset.member }
+      : decline ? { do: 'decline', workspace: decline.dataset.wsdecline, member: decline.dataset.member, confirmed: true } : { do: 'unshare', workspace: unshare.dataset.wsunshare, connection: unshare.dataset.conn, confirmed: true };
+    const r = await post('/api/workspaces', body).catch(() => null);
+    if (!r || !r.ok) return fail(r);
+    toast(join ? Tx('SayAskedToJoin', "Asked to join") : letin ? Tx('SayLetIn', "Let in") : decline ? Tx('SayDeclined', "Declined") : Tx('SayTakenOut', "Taken out"));
+    wsSeen = null; render();
+  });
+  document.addEventListener('submit', async e => {
+    const f = e.target.closest && e.target.closest('[data-wsnew], [data-wsfind]'); if (!f) return;
+    e.preventDefault();
+    if (f.matches('[data-wsfind]')) { ws.find = f.elements.find.value.trim(); return render(); }
+    const b = f.querySelector('button'); b.disabled = true;
+    const r = await post('/api/workspaces', { do: 'new', name: f.elements.name.value }).catch(() => null);
+    if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
+    toast(Tx('SayWorkspaceMade', "Workspace made")); wsSeen = null; render();
+  });
+  document.addEventListener('change', async e => {
+    const sel = e.target.closest && e.target.closest('[data-wsshare]'); if (!sel || !sel.value) return;
+    sel.disabled = true;
+    const r = await post('/api/workspaces', { do: 'share', connection: sel.dataset.wsshare, workspace: sel.value }).catch(() => null);
+    if (!r || !r.ok) { sel.disabled = false; sel.value = ''; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
+    toast(Tx('SayShared', "Shared")); wsSeen = null; render();
   });
 
   /* Channels, the app born @ListingChannels (Shervin, 11 December, 1:06 pm): how far the listings Genie is on for are
@@ -6762,11 +6865,11 @@
     const meta = '<p class="pmsm"><a href="/@' + h + '" data-glance="@' + h + '">@' + h + '</a>' + (c.pms ? ' · ' + esc(c.pms.name) : '') + (c.account ? ' · ' + esc(c.account) : '') + ' ' + Hx('SayConnected7q58', "· connected {}", pmsAgo(c.since)) + '</p>' + holds;
     const details = shared
       // what a company this member belongs to brought in through another member's connection: read here, nothing else
-      ? meta + '<p class="pmsm">' + icon('eye') + ' ' + Hx('SayConnectedByForYouReadWhatItBroughtInBecauseY3htt', "Connected by {} for {}. You read what it brought in because you belong to {}.", (c.by ? pmsAt(c.by) : Hx('SayAnotherMember2mdq', "another member")), '' + (c.company ? pmsAt(c.company) : Hx('SayACompany38h8', "a company")) + (c.site ? Hx('SayOn83xo', ", on {}", esc(c.site.name)) : ''), (c.company ? pmsAt(c.company) : Hx('SayThatCompany9a4l', "that company"))) + '</p>'
+      ? meta + '<p class="pmsm">' + icon('eye') + ' ' + Hx('SayConnectedByForYouReadWhatItBroughtInBecauseY3htt', "Connected by {} for {}. You read what it brought in because you belong to {}.", (c.by ? pmsAt(c.by) : Hx('SayAnotherMember2mdq', "another member")), '' + (c.company ? pmsAt(c.company) : Hx('SayAWorkspace96yc', "a workspace")) + (c.site ? Hx('SayOn83xo', ", on {}", esc(c.site.name)) : ''), (c.company ? pmsAt(c.company) : Hx('SayThatWorkspace7ttt', "that workspace"))) + '</p>'
         + (pmsBrought(c) || '<p class="hint">' + Hx('SayNothingHasBeenBroughtInThroughItYet8f6f', "Nothing has been brought in through it yet.") + '</p>')
       : meta
       // made before a company was asked for: it is chosen here, and nothing is previewed or brought in before it is
-      + (c.company ? '' : '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + Hx('SayThisConnectionHasNoCompanyYetAConnectionIsPl6r6w', "This connection has no company yet. A connection is placed under its site, its company and you before it brings anything in, so the company comes first.") + ' <button type="button" class="btn small" data-pmscompany="' + h + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button></span></p>')
+      + (c.company ? '' : '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + Hx('SayThisConnectionHasNoWorkspaceYetAConnectionIs6vef', "This connection has no workspace yet. A connection is placed under its site, its workspace and you before it brings anything in, so the workspace comes first.") + ' <button type="button" class="btn small" data-pmscompany="' + h + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button></span></p>')
       // a PMS Mench cannot read from yet: its credentials are kept, and that is all there is to show
       + (!c.reads ? '<p class="pmsrun">' + icon('lock') + ' <span>' + Hx('SayInitiatingTheConnectorForIsNotBuiltYetAnAdmi77vs', "Initiating: the connector for {} is not built yet. An administrator reviews the request and has it built; this connection then starts working by itself. What you entered is kept on the ledger as private values and was not tried with {}.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))), (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS")))) + '</span></p>'
         : pmsElements(c)
@@ -6992,7 +7095,7 @@
     ? '≈ ' + [k.est.users ? n(k.est.users) + (k.est.users === 1 ? ' user' : ' users') : '', k.est.posts ? n(k.est.posts) + (k.est.posts === 1 ? ' post' : ' posts') : '', k.est.links ? n(k.est.links) + (k.est.links === 1 ? ' link' : ' links') + (pmsHeld(k.est.held, r) ? ' (' + pmsHeld(k.est.held, r) + ')' : '') : ''].filter(Boolean).join(', ')
     : k.have ? Tx('SayOnTheLedgerAlreadyOnlyWhatChangedIsWritten3dv1', "On the ledger already: only what changed is written") : Tx('SayNothingToWrite', "Nothing to write");
   // What a pricing tool holds that no PMS connection of its company has brought in: it is left out, and named here so it can be looked into.
-  const pmsLeft = k => !k.missing || !k.missing.length ? '' : '<p class="hint pmsfh">' + Hx('SayLeftOutNoPMSConnectionOfThisCompanyHasBrough7mh3', "{} left out: no PMS connection of this company has brought them in.", (n(k.left || k.missing.length))) + '</p><ul class="pmsf">'
+  const pmsLeft = k => !k.missing || !k.missing.length ? '' : '<p class="hint pmsfh">' + Hx('SayLeftOutNoPMSConnectionOfThisWorkspaceHasBrou99j7', "{} left out: no PMS connection of this workspace has brought them in.", (n(k.left || k.missing.length))) + '</p><ul class="pmsf">'
     + k.missing.map(m => '<li><b>' + esc(m.name || '—') + '</b><span>' + esc([m.where, m.pms].filter(Boolean).join(' · ')) + '</span></li>').join('') + ((k.left || 0) > k.missing.length ? '<li><span>' + Hx('SayAndMore9k2r', "and {} more", (n(k.left - k.missing.length))) + '</span></li>' : '') + '</ul>';
   const pmsTicked = (handle, r) => { const off = pmsOff.get(String(handle).toLowerCase()) || new Set(); return r.kinds.filter(k => k.can && k.state === 'read' && !off.has(k.handle)); };
   const pmsSum = (handle, r) => { const ks = pmsTicked(handle, r), sum = key => ks.reduce((t, k) => t + ((k.est || {})[key] || 0), 0);
@@ -7081,7 +7184,7 @@
         : '<p class="hint">' + Hx('SayOnTheLedgerAsWhatItIsCalledAndEveryValueAbov4wav', "On the ledger as {}: what it is called and every value above are private values there, shown here for you.", '<a href="/@' + esc(o.handle) + '">@' + esc(o.handle) + '</a>' + (o.under && o.under.length ? Hx('SayUnder5zep', ", under {}", (o.under.map(pmsAt).join(' and '))) : '')) + '</p></details>');
     const more = r.more ? '<button type="button" class="btn line small" data-pmsmore="' + esc(handle) + '" data-kind="' + esc(kind) + '" data-skip="' + ((skip || 0) + r.rows.length) + '">' + esc(W('SeeMore')) + '</button>' : '';
     if (into) { into.insertAdjacentHTML('beforebegin', r.rows.map(one).join('')); if (r.more) into.dataset.skip = (skip || 0) + r.rows.length; else into.remove(); return; }
-    dialog(r.kind.name, coverIcon(r.kind.cover, 'cube'), '<p class="hint">' + icon('lock') + ' ' + Hx('SayBroughtInByNewestFirstReadByWhoeverMadeTheCo6292', "Brought in by @{}, newest first. Read by whoever made the connection and by the members of the company it imports for.", esc(handle)) + '</p><div class="pmsobjs">' + (r.rows.length ? r.rows.map(one).join('') + more : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayThisConnectionHasBroughtInNoneOfThese30c9', "This connection has brought in none of these."))) + '</div>' + dlgEnd(''));
+    dialog(r.kind.name, coverIcon(r.kind.cover, 'cube'), '<p class="hint">' + icon('lock') + ' ' + Hx('SayBroughtInByNewestFirstReadByWhoeverMadeTheCo658x', "Brought in by @{}, newest first. Read by whoever made the connection and by the members of the workspace it imports for.", esc(handle)) + '</p><div class="pmsobjs">' + (r.rows.length ? r.rows.map(one).join('') + more : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayThisConnectionHasBroughtInNoneOfThese30c9', "This connection has brought in none of these."))) + '</div>' + dlgEnd(''));
   }
   // Test Cases: Run Again checks every case afresh; Copy What Failed puts the cases that did not pass, each with what it
   // found, on the clipboard as plain text, for whoever will put them right.
@@ -7107,7 +7210,7 @@
     const occ = '<span class="pmsoccn' + (x.occupancy !== null && x.market !== null && x.occupancy < x.market ? ' low' : '') + '">' + esc(pmsPct(x.occupancy)) + '</span>'
       + '<small>' + Hx('SayMarket9ovb', "market {}", esc(pmsPct(x.market))) + (x.mpi !== null ? ' ' + Hx('SayMPI0lgf', "· MPI {}", (esc(String(x.mpi)))) : '') + ' · ' + Hx('SayNext7Days807a', "next 7 days {}", esc(pmsPct(x.occupancy7))) + (x.adjusted ? ' · ' + Hx('SayAdjusted1fn7', "adjusted") : '') + '</small>';
     const who = x.listing ? '<a href="/@' + esc(x.listing.handle) + '" data-glance="@' + esc(x.listing.handle) + '"><b>' + esc(x.listing.title || x.name || '@' + x.listing.handle) + '</b></a> <small>@' + esc(x.listing.handle) + '</small>'
-      : '<b>' + esc(x.name || '—') + '</b> <small class="bad">' + Hx('SayNotOnTheLedgerNoPMSConnectionOfItsCompanyBro1sve', "not on the ledger: no PMS connection of its company brought it in") + '</small>';
+      : '<b>' + esc(x.name || '—') + '</b> <small class="bad">' + Hx('SayNotOnTheLedgerNoPMSConnectionOfItsWorkspaceB1qxx', "not on the ledger: no PMS connection of its workspace brought it in") + '</small>';
     const pms = x.listing && (x.listing.active || x.listing.listed) ? '<span>' + esc((r.fields.Active || {}).name || '') + ' ' + (yes(x.listing.active) || esc(x.listing.active || '—')) + ' · ' + esc((r.fields.Listed || {}).name || '') + ' ' + (yes(x.listing.listed) || esc(x.listing.listed || '—')) + '</span>' : '';
     const tool = '<span>' + esc(x.app) + ': ' + (x.syncing ? Hx('SaySyncing0wlz', "syncing") : '<b class="bad">' + Hx('SayNotSyncing9s7d', "not syncing") + '</b>') + (x.hidden ? ' · ' + Hx('SayHidden3ijj', "hidden") : '') + (x.pushedAt ? ' · ' + Hx('SayPricesSent113k', "prices sent {}", esc(pmsAgo(x.pushedAt))) : '') + '</span>';
     const prices = x.base !== null || x.min !== null || x.max !== null ? '<span>' + [[f('BasePrice'), x.base], [f('MinPrice'), x.min], [f('MaxPrice'), x.max], [f('RecommendedBasePrice'), x.recommended]].filter(p => p[1] !== null).map(p => esc(p[0]) + ' ' + esc(pmsMoney(p[1]))).join(' · ') + (x.currency ? ' ' + esc(x.currency) : '') + '</span>' : '';
@@ -7218,17 +7321,17 @@
   // member belongs to come first; an administrator may choose any other and is placed under it; anyone else may not.
   const pmsCompanyField = () => '<div class="pmsco" data-pmsco><span class="pmscolabel">' + esc(W('PMSCompanyOf')) + '</span><input type="hidden" name="company" data-pmscoval>'
     + '<div class="pmscochosen" data-pmscochosen hidden></div>'
-    + '<input class="field" type="search" data-pmscoq placeholder="' + Hx('SaySearchForTheCompanyByItsName', "Search for the company by its name") + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + Hx('SaySearchForTheCompanyByItsName', "Search for the company by its name") + '">'
-    + '<div class="pmscol" data-pmscolist aria-live="polite"></div><small>' + Hx('SayWhatThisConnectionBringsInIsPlacedUnderThisC4km6', "What this connection brings in is placed under this company, and the members of the company read it too. It cannot be changed once something is imported.") + '</small></div>';
+    + '<input class="field" type="search" data-pmscoq placeholder="' + Hx('SaySearchForTheWorkspaceByItsName', "Search for the workspace by its name") + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + Hx('SaySearchForTheWorkspaceByItsName', "Search for the workspace by its name") + '">'
+    + '<div class="pmscol" data-pmscolist aria-live="polite"></div><small>' + Hx('SayWhatThisConnectionBringsInIsReadByTheMembers7kn9', "What this connection brings in is read by the members of this workspace too. Choose Personal to keep it to yourself; share it with more workspaces in Workspaces.") + '</small></div>';
   let pmsCoAsked = 0;
   async function pmsCompanySearch(box) {
     const input = box.querySelector('[data-pmscoq]'), list = box.querySelector('[data-pmscolist]'), asked = ++pmsCoAsked;
     const r = await get('/api/pms/companies?q=' + encodeURIComponent(input.value.trim())).catch(() => null);
     if (asked !== pmsCoAsked || !list.isConnected) return;      // a later search has been asked since
-    if (!r || !r.ok) { list.innerHTML = '<p class="hint">' + esc((r && r.error) || Tx('SayTheCompaniesCouldNotBeRead', "The companies could not be read")) + '</p>'; return; }
+    if (!r || !r.ok) { list.innerHTML = '<p class="hint">' + esc((r && r.error) || Tx('SayTheWorkspacesCouldNotBeRead', "The workspaces could not be read")) + '</p>'; return; }
     list.innerHTML = r.companies.length ? r.companies.map(c => '<button type="button" class="pmscoi" data-pmscopick="' + esc(c.handle) + '" data-name="' + esc(c.name) + '" data-cover="' + esc(c.cover) + '" data-belongs="' + (c.belongs ? '1' : '') + '"' + (c.can ? '' : ' disabled') + '>'
         + '<span class="pmscoic">' + (coverIcon(c.cover, '') || avatar({ cover: c.cover, name: c.name })) + '</span><span><b>' + esc(c.name) + '</b> <small>@' + esc(c.handle) + '</small><small>' + (c.belongs ? Hx('SayYouBelongToIt', "You belong to it") : c.can ? Hx('SayYouAreNotUnderItYetChoosingItPlacesYouThere088v', "You are not under it yet: choosing it places you there") : Hx('SayYouDoNotBelongToItAnAdministratorPlacesYouUn7trb', "You do not belong to it: an administrator places you under it first")) + '</small></span></button>').join('')
-      : '<p class="hint">' + (r.typed ? Hx('SayNoUserIsCalledThatACompanyIsAUserOnTheLedger0bti', "No user is called that. A company is a user on the ledger: an administrator makes one with New User.") : Hx('SayTypeTheNameOfTheCompanyTheOnesYouBelongToAre45cz', "Type the name of the company. The ones you belong to are offered first.")) + '</p>';
+      : '<p class="hint">' + (r.typed ? Hx('SayNoWorkspaceIsCalledThatMakeOneInWorkspacesOr8246', "No workspace is called that. Make one in Workspaces, or choose Personal.") : Hx('SayTypeTheNameOfTheWorkspaceTheOnesYouBelongToA0v9o', "Type the name of the workspace. The ones you belong to are offered first.")) + '</p>';
   }
   document.addEventListener('input', e => {
     const input = e.target.closest && e.target.closest('[data-pmscoq]'); if (!input) return;
@@ -7290,7 +7393,7 @@
     const f = e.target; if (!f.matches('form[data-pmscoform]')) return;
     e.preventDefault();
     const go = f.querySelector('button[type=submit]'); if (go.disabled) return;
-    if (!f.company.value) return sayIn(f, Tx('SaySearchForTheCompanyAndChooseIt', "Search for the company and choose it"));
+    if (!f.company.value) return sayIn(f, Tx('SaySearchForTheWorkspaceAndChooseIt', "Search for the workspace and choose it"));
     sayIn(f, ''); go.disabled = true;
     const r = await post('/api/pms/company', { connection: f.dataset.pmscoform, company: f.company.value }).catch(() => null);
     if (!r || !r.ok) { sayIn(f, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); go.disabled = false; return; }
@@ -7381,7 +7484,7 @@
         : Hx('SayIsNotConnectedToMenchYetYoursWouldBeTheFirst5j04', "{} is not connected to Mench yet. Yours would be the first request: it goes to an administrator to review and have its connector built. This connection then starts working.", esc(p.name))) + '</span></p>')
       + fl('pmsname', Tx('SayNameOfThisConnection', "Name of this connection"), '<input class="field" id="pmsname" name="name" maxlength="60" placeholder="' + (p.example ? esc(p.example) : esc(p.name) + ' ' + Hx('SayCanada', "Canada")) + '" autocomplete="off" required>', Tx('SayYouCanConnectSeveralAccountsOfOneAppTheNameT2ecf', "You can connect several accounts of one app: the name tells them apart."))
       + pmsCompanyField()
-      + '<p class="hint">' + icon('home') + ' ' + Hx('SayItWillBelongToPlacedUnderTheCompanyAboveAndY1dk6', "It will belong to {}: placed under @{}, the company above and you. Everything it imports is placed under the connection itself.", (esc(pmsSiteOf().name)), (esc(pmsSiteOf().handle))) + '</p>'
+      + '<p class="hint">' + icon('home') + ' ' + Hx('SayItWillBelongToPlacedUnderTheWorkspaceAboveAn3vzm', "It will belong to {}: placed under @{}, the workspace above and you. Everything it imports is placed under the connection itself.", (esc(pmsSiteOf().name)), (esc(pmsSiteOf().handle))) + '</p>'
       + (p.signs ? '<p class="hint pmsret">' + icon('link') + ' <span>' + Hx('SayReturnAddressToListInItsApplicationAuthorize5jmg', "Return address to list in its application (authorized redirect URI): {}", '<code>' + (esc(/^https?:/.test(p.returns) ? p.returns : location.origin + p.returns)) + '</code>') + '</span></p>' : '')
       + p.asks.map((a, i) => fl('pmsv' + i, a.name, '<input class="field" id="pmsv' + i + '" name="v' + i + '" data-field="' + esc(a.handle) + '" type="' + (a.secret ? 'password' : 'text') + '" maxlength="' + (Number(a.most) || 400) + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"' + (a.optional ? '' : ' required') + '>', esc(a.about) + (a.optional ? ' ' + Hx('SayOptional72u3', "Optional.") : ''))).join('')
       // a mailbox asks how far back to go (Shervin, 9 December): a day, a week, or a month at the most
@@ -7400,7 +7503,7 @@
     const go = f.querySelector('button[type=submit]'); if (go.disabled) return;
     const values = {}; for (const i of f.querySelectorAll('[data-field]')) values[i.dataset.field] = i.value.trim();
     if (!f.name.value.trim()) return sayIn(f, Tx('SayGiveTheConnectionAName', "Give the connection a name"));
-    if (!f.company.value) return sayIn(f, Tx('SaySearchForTheCompanyThisConnectionImportsForA43z5', "Search for the company this connection imports for, and choose it"));
+    if (!f.company.value) return sayIn(f, Tx('SaySearchForTheWorkspaceThisConnectionImportsFo0xqy', "Search for the workspace this connection imports for, and choose it"));
     if ([...f.querySelectorAll('[data-field][required]')].some(i => !i.value.trim())) return sayIn(f, Tx('SayFillInEveryField', "Fill in every field"));
     const pms = pmsSeen && pmsSeen.pmss.find(x => x.handle === f.dataset.pmsform), called = pms ? pms.name : f.dataset.pmsform;
     sayIn(f, ''); go.disabled = true; const was = go.textContent; go.textContent = pms && !pms.reads ? Tx('SaySendingYourRequest1lgj', "Sending your request…") : Tx('SayCheckingWith3wj2', "Checking with {}…", called);

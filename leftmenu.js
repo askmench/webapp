@@ -118,6 +118,6 @@ async function adopt(pool, { domain, creator, sites, app, follow, by = 'Shervin'
 // add it for everyone there who may open it, and blocks one to leave it out. Each link is written once, as @Shervin, by
 // adopt(): a site whose user ever followed or blocked that app is left as it is, so what is changed on the ledger since stands.
 // Shervin, 11 December, 7:02 pm: Genie Billing in the menu of everyone on Talk To Genie.
-const SITE_MENUS = [{ host: 'talktogenie.ai', follow: ['Listings', 'Reservations', 'Loops', 'GenieBilling'], block: ['saved'] }];
+const SITE_MENUS = [{ host: 'talktogenie.ai', follow: ['Listings', 'Reservations', 'Loops', 'GenieBilling', 'Workspaces'], block: ['saved'] }];
 
 module.exports = { LIST, OWN, BASE, TAIL, REVALUE, ADOPT, SITE_MENUS, spec, says, list, adopt };

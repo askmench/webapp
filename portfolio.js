@@ -64,18 +64,21 @@ const totalOf = f => {
 };
 const TYPE = { 'single unit': 'single', 'multi-unit': 'multi', 'sub-unit': 'sub' };
 
-module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, tasks = null, log = () => {} }) => {
+module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(), Say, Refuse, tasks = null, log = () => {} }) => {
   const stores = new Map();                                  // by the connections read: what they brought in, opened
 
   /* ---------- who reads what ---------- */
   const readers = new Map();                                 // a member → the connections they read, for half a minute
-  async function readerOf(me) {
-    const had = readers.get(me.id);
+  // Of the connections a member reads, those of the workspace they are in (Workspaces, 11 December): what these apps show.
+  // `every`: all of them, whichever workspace, for asking what a member may read at all
+  async function readerOf(me, every = false) {
+    const key = me.id + (every ? '*' : ''), had = readers.get(key);
     if (had && Date.now() - had.at < 30000) return had.r;
-    const conns = await readable(me), keepers = [...new Set(conns.flatMap(c => [N(c.id), ...(c.kin || []).map(N)]).filter(Boolean))].sort((a, b) => a - b);
+    const all = await readable(me), scope = !every && scopeOf ? await scopeOf(me) : null, conns = scope ? scope.pick(all) : all, keepers = [...new Set(conns.flatMap(c => [N(c.id), ...(c.kin || []).map(N)]).filter(Boolean))].sort((a, b) => a - b);
     const r = { conns, keepers, key: keepers.join(','), names: new Map(conns.map(c => [N(c.id), { handle: c.handle, name: c.name, app: c.app ? c.app.name : '' }])) };
     if (readers.size > 500) readers.clear();
-    readers.set(me.id, { at: Date.now(), r });
+    r.workspace = scope ? scope.id : 0;
+    readers.set(key, { at: Date.now(), r });
     return r;
   }
   function storeOf(r) {
@@ -203,7 +206,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     for (const r of await q(`SELECT l.id, l.user_out, l.creator, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.user_in = $1 AND l.type = $2 AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [id, INCLUDE])) {
       const o = st.objs.get(N(r.user_out));
       if (!o || o.kind !== 'Listings') continue;
-      const can = new Set((await readerOf({ id: N(r.creator), admin: admins.has(N(r.creator)) })).keepers);
+      const can = new Set((await readerOf({ id: N(r.creator), admin: admins.has(N(r.creator)) }, true)).keepers);
       if (![...o.keepers].some(k => can.has(k))) continue;
       const had = out.get(o.id);
       if (had) had.links.push(N(r.id)); else out.set(o.id, { links: [N(r.id)], by: N(r.creator), at: r.time });
@@ -221,9 +224,9 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   }
 
   /* ---------- the apps ---------- */
-  const begin = async me => {
+  const begin = async (me, every = false) => {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const r = await readerOf(me);
+    const r = await readerOf(me, every);
     return { r, st: r.keepers.length ? storeOf(r) : null };
   };
   const waiting = st => ({ ok: true, loading: true, progress: progressOf(st) });
@@ -677,8 +680,8 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   // Genie was ever on for, with each stretch it was on (a link from @GenieActivated, until a chain voided it), the company
   // of the connection that keeps it, and whether a PMS keeps it or only a booking site connected straight; and the stays
   // booked at each, before taxes. A unit of a multi-unit Genie was on for earns for the multi-unit.
-  async function billingOf(me, wait = 4000) {      // null while its listings and reservations are still being read after `wait` milliseconds
-    const { r, st } = await begin(me);
+  async function billingOf(me, wait = 4000, every = false) {      // null while its listings and reservations are still being read after `wait` milliseconds; `every`: whichever workspace the member is in
+    const { r, st } = await begin(me, every);
     if (!st) return { props: [], stays: [], companies: [] };
     if (!(await ensure(st, ['listings', 'bookings'], wait))) return null;
     const id = await genieId(), hist = new Map(), cmap = connOf(r);
@@ -687,7 +690,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       for (const x of await q(`SELECT c.id, c.user_out, c.creator, c.time, (SELECT v.time FROM mench.chains v WHERE v.voids = c.id ORDER BY v.id LIMIT 1) AS ended
           FROM mench.chains c WHERE c.user_in = $1 AND c.type = $2 AND c.user_out IS NOT NULL AND c.post_in IS NULL AND c.post_out IS NULL ORDER BY c.id`, [id, INCLUDE])) {
         const o = st.objs.get(N(x.user_out)); if (!o || o.kind !== 'Listings') continue;
-        const who = N(x.creator); if (!can.has(who)) can.set(who, new Set((await readerOf({ id: who, admin: admins.has(who) })).keepers));
+        const who = N(x.creator); if (!can.has(who)) can.set(who, new Set((await readerOf({ id: who, admin: admins.has(who) }, true)).keepers));
         if (![...o.keepers].some(k => can.get(who).has(k))) continue;      // as genieOf: only a member who reads the listing turns Genie on for it
         if (!hist.has(o.id)) hist.set(o.id, []);
         hist.get(o.id).push([new Date(x.time).getTime(), x.ended ? new Date(x.ended).getTime() : null]);
@@ -819,5 +822,7 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
 
   // for the health page and the log: how much is kept, never what
   const stats = () => ({ stores: stores.size, objects: [...stores.values()].reduce((s, x) => s + x.objs.size, 0) });
-  return { listings, listing, setGenie, people, person, reservations, reservation, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, counts, stats, SECTIONS };
+  // what was read of who reads which connections, forgotten when a workspace changes (pms.js tells)
+  const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
+  return { forget, listings, listing, setGenie, people, person, reservations, reservation, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, counts, stats, SECTIONS };
 };
