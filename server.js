@@ -470,6 +470,90 @@ async function loopPaused(posts) {
     WHERE l.type = $1 AND l.post_out = ANY($2::bigint[]) AND l.post_in IS NULL AND l.user_out IS NULL ORDER BY l.id`, [type, posts])) out.set(Number(r.post_out), { link: Number(r.id), by: r.handle, at: r.time });
   return out;
 }
+// ---- what a loop's agent may read, and whom a loop may email: both by the authority of the loop's writer ----
+// (Shervin, 12 December 2026, 1:46 pm: "Real ledger numbers for the agent would be available only if the user initiating
+// the loop (who is the creator of the post) has the authority, the superpower of ideation ... The email function should
+// be available to anyone as long as that user can reference the users and posts, and they have authority over them by
+// either following them, or creating them, or belonging to them.")
+// The ledger's totals now and seven days ago. "Before" counts what is here today and was already here then.
+async function ledgerWeek() {
+  const [r] = await q(`SELECT (SELECT count(*) FROM mench.chains) AS chains, (SELECT count(*) FROM mench.chains WHERE time <= now() - interval '7 days') AS chains0,
+    (SELECT count(*) FROM mench.users) AS users, (SELECT count(*) FROM mench.users u JOIN mench.chains c ON c.id = u.id WHERE c.time <= now() - interval '7 days') AS users0,
+    (SELECT count(*) FROM mench.posts) AS posts, (SELECT count(*) FROM mench.posts p JOIN mench.chains c ON c.id = p.id WHERE c.time <= now() - interval '7 days') AS posts0,
+    (SELECT count(*) FROM mench.links) AS links, (SELECT count(*) FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE c.time <= now() - interval '7 days') AS links0`);
+  return [['Chains', 'chains'], ['Users', 'users'], ['Posts', 'posts'], ['Links', 'links']].map(([name, k]) => { const now = Number(r[k]), before = Number(r[k + '0']);
+    return { name, now, before, growth: before > 0 ? Math.round((now - before) / before * 1000) / 10 : null }; });
+}
+// the words a post's writer wrote: its lines that do not open with a reference
+const ownWords = body => String(body || '').replace(/\u200b/g, '').split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]/.test(l)).join('\n').trim();
+async function loopBrief(me, loop) {
+  const [p] = await q(`SELECT body FROM mench.posts WHERE id = $1`, [loop.post]), words = ownWords(p && p.body), email = /\be-?mail(s|ed|ing)?\b/i.test(words);
+  const ideation = await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), rows = ideation ? await ledgerWeek() : null, told = [];
+  if (rows) told.push('The ledger\'s numbers, read by Mench just now for this run (the writer of the post holds the superpower of Ideation, which is what opens them). These four are every total the ledger keeps (ideas are posts). Use these exact numbers and no others, and estimate nothing:\n'
+    + rows.map(r => r.name + ': ' + r.now.toLocaleString('en-US') + ' now, ' + r.before.toLocaleString('en-US') + ' seven days ago, ' + mail.pct(r.growth)).join('\n')
+    + '\nSeven days ago counts what is here today and was already here then.');
+  else told.push('The ledger\'s numbers are not given to you: the writer of this post does not hold the superpower of Ideation, which is what opens them. Say so if the post asks for them, and estimate nothing.');
+  if (email) told.push('This post is a loop that asks for an email. Mench sends it: your answer is the email, sent to the members this post is limited to (to its writer alone when it has no limit)' + (rows ? ', with a bar chart of the numbers above that Mench draws under your words' : '')
+    + '. So write the email itself and nothing else: its first line is the subject, then the message. No placeholders, no instructions on how to send it, no schedule, and never a line that begins with @Loops.');
+  return { told: told.join('\n\n'), rows, email };
+}
+// Whom a loop's email goes to: the members its post is limited to (:@ every one of these, ;@ any of these), its writer
+// among them, and the writer alone when it has no limit. The writer must have authority over each user the limit names:
+// they made it, they are it, or they are under it (placed there, or following it). One they have none over stops the
+// email, and the run says which. A limit of another kind is not followed yet: the writer alone is written to.
+const LOOP_EMAIL_MOST = 200;
+async function loopAudience(me, post) {
+  const named = await q(`SELECT l.type, u.id, u.handle, u.creator FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($2::bigint[])`, [post, LIMITS]);
+  if (!named.length) return { ids: [me.id], names: [] };
+  if (named.some(n => ![ALL_OF, NAMED].includes(Number(n.type)))) return { ids: [me.id], names: [], other: true };
+  const refused = [];
+  for (const n of named) {
+    const mine = Number(n.id) === me.id || Number(n.creator) === me.id
+      || (await q(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [n.id, me.id, [pub.INCLUDE, social.TYPE.follow]])).length > 0;
+    if (!mine) refused.push(n.handle);
+  }
+  if (refused.length) return { ids: [], names: named.map(n => n.handle), refused };
+  const all = named.filter(n => Number(n.type) === ALL_OF).map(n => Number(n.id)), any = named.filter(n => Number(n.type) === NAMED).map(n => Number(n.id)), ids = new Set([me.id]);
+  const under = `type = ${pub.INCLUDE} AND post_in IS NULL AND post_out IS NULL`;
+  if (all.length) for (const r of await q(`SELECT user_out FROM mench.links WHERE ${under} AND user_in = ANY($1::bigint[]) GROUP BY user_out HAVING count(DISTINCT user_in) = $2`, [all, all.length])) ids.add(Number(r.user_out));
+  if (any.length) { for (const r of await q(`SELECT user_out FROM mench.links WHERE ${under} AND user_in = ANY($1::bigint[])`, [any])) ids.add(Number(r.user_out)); for (const id of any) ids.add(id); }
+  return { ids: [...ids], names: named.map(n => n.handle) };
+}
+// The email itself: what the agents answered in this run (the posts written since `tip` in reply to the loop's post), sent
+// to each member of the audience who keeps an email address, has not turned notifications off and has not muted or blocked
+// the writer. One email a member a run, two hundred members at the most.
+async function loopEmail(site, me, loop, tip, brief) {
+  const who = await loopAudience(me, loop.post);
+  if (who.refused) return { undone: ['no email was sent: its writer has no authority over ' + who.refused.map(h => '@' + h).join(', ')] };
+  // an answer is written a moment after its agent was asked, and a model may take a while: it is waited for, three minutes at the most
+  let answers = [];
+  for (const until = Date.now() + (brief.wait || 180000); ;) {
+    answers = await q(`SELECT DISTINCT p.id, p.hashtag, p.body FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = ANY($2::bigint[]) AND l.user_in IS NULL AND l.user_out IS NULL AND p.id > $3 AND p.creator <> $4 ORDER BY p.id LIMIT 3`, [loop.post, [31834, 42337, 1734047], tip, me.id]);
+    if (answers.length || Date.now() > until) break;
+    await new Promise(done => setTimeout(done, 2000));
+  }
+  const said = answers.map(a => ownWords(a.body)).filter(Boolean);
+  if (!said.length) return { undone: ['no email was sent: the agent wrote no answer'] };
+  const lines = said[0].split('\n'), title = lines[0].replace(/^(subject|title)\s*:\s*/i, '').trim(), words = [lines.slice(1).join('\n').trim(), ...said.slice(1)].filter(Boolean).join('\n\n');
+  const origin = 'https://' + site.host, quietTo = new Set((await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = ANY($2::bigint[]) AND post_in IS NULL AND post_out IS NULL`, [me.id, [social.TYPE.mute, social.TYPE.block]])).map(r => Number(r.user_out)));
+  const why = Sx('SayYouGetThisEmailBecauseItWasSentByTheLoopOfOn3z0h', "You get this email because it was sent by the loop #{} of @{} on {}. To stop emails from @{}, mute them on their profile: {}/@{}", loop.hashtag, me.handle, '' + site.name + (who.names.length ? Sx('SayWhichIsLimitedToAndYouAreAmongItsMembers2mdl', ", which is limited to {}, and you are among its members", (who.names.map(h => '@' + h).join(', '))) : Sx('SayWhichYouWrote4o8u', ", which you wrote")), me.handle, origin, encodeURIComponent(me.handle));
+  const n = mail.report({ site: site.name, title, words, rows: brief.rows, link: origin + '/' + answers[0].hashtag, why });
+  let sent = 0, skipped = 0, failed = 0;
+  for (const id of who.ids.slice(0, LOOP_EMAIL_MOST)) {
+    const address = id !== me.id && quietTo.has(id) ? '' : await contactOf(id, EMAIL).catch(() => '');
+    if (!address || (id !== me.id && await quietNow(id).catch(() => false))) { skipped++; continue; }
+    try { if (DEV) console.log('[dev] loop email for member ' + id + ': ' + n.subject); else await sendEmail(address, n.subject, n.text, site, n.html); sent++; }
+    catch (e) { failed++; console.error('[loops] an email of #' + loop.hashtag + ' to member ' + id + ' was not sent: ' + quiet(e)); }
+  }
+  if (DEV) loopEmail.last = n;
+  console.log('[loops] #' + loop.hashtag + ' of member ' + me.id + ' emailed ' + sent + ' of ' + who.ids.length + ' members' + (skipped ? ', ' + skipped + ' without an address or with notifications off' : '') + (failed ? ', ' + failed + ' failed' : ''));
+  const out = { did: sent ? ['emailed ' + sent + (sent === 1 ? ' member' : ' members') + (who.names.length ? ' of ' + who.names.map(h => '@' + h).join(', ') : '') + ': ' + n.subject.slice(0, 80)] : [], undone: [] };
+  if (!sent) out.undone.push('no email was sent: none of its ' + who.ids.length + ' members keeps an address with notifications on');
+  if (failed) out.undone.push(failed + (failed === 1 ? ' email' : ' emails') + ' could not be sent');
+  if (who.other) out.undone.push('its limit is of a kind an email does not follow yet, so only its writer was written to');
+  if (who.ids.length > LOOP_EMAIL_MOST) out.undone.push((who.ids.length - LOOP_EMAIL_MOST) + ' members beyond the first ' + LOOP_EMAIL_MOST + ' were not written to');
+  return out;
+}
 // One run of a loop, and its view. by: the member who runs it by hand; nobody when its time came, and the Loops app is then who started it.
 async function loopRun(loop, minute, by) {
   const byHand = !!by;
@@ -488,8 +572,17 @@ async function loopRun(loop, minute, by) {
   if (!byHand && await isFresh(me)) {
     run.why = Sx('SayANewAccountsLoopsStartAfterItsFirstDays98nu', "a new account's loops start after its first {} days", FRESH_DAYS);
     if (was && /a new account's loops start after/.test(String(was.value || ''))) return null;      // it is not run at all while it waits: that is said once, not every time its time comes
-  } else try { run.asked = await ai.wake(site, { ...me, viaLoop: true }, { id: loop.post, hashtag: loop.hashtag }); run.stopped = !!run.asked.stopped; }
-    catch (e) { run.why = Sx('SayItCouldNotBeRun0nh6', "it could not be run"); console.error('[loops] #' + loop.hashtag + ' was not run: ' + quiet(e)); }
+  } else try {
+    // What the agent is told, by its writer's authority (Shervin, 12 December, 1:46 pm): the ledger's numbers only where the
+    // writer holds the superpower of Ideation, since an agent may read no more than the member it answers for.
+    const brief = await loopBrief(me, loop).catch(e => { console.error('[loops] #' + loop.hashtag + ' was not briefed: ' + quiet(e)); return { told: '', rows: null, email: false }; });
+    const [tip] = await q(`SELECT max(id) AS id FROM mench.chains`);
+    run.asked = await ai.wake(site, { ...me, viaLoop: true, loopTold: brief.told }, { id: loop.post, hashtag: loop.hashtag }); run.stopped = !!run.asked.stopped;
+    // a loop that asks for an email sends what its agent answered to the members its post is limited to, where its writer has authority over each of them
+    if (brief.email && run.asked.length) { const sent = await loopEmail(site, me, loop, Number(tip.id), { ...brief, wait: byHand ? 60000 : 180000 }).catch(e => { console.error('[loops] the email of #' + loop.hashtag + ' was not sent: ' + quiet(e)); return { undone: ['the email was not sent: it did not work this time'] }; });
+      run.did = sent.did || []; run.undone = sent.undone || []; }
+    else if (brief.email) run.undone = ['no email was sent: no agent answered'];
+  } catch (e) { run.why = Sx('SayItCouldNotBeRun0nh6', "it could not be run"); console.error('[loops] #' + loop.hashtag + ' was not run: ' + quiet(e)); }
   // a loop that names connections of its writer (Connectors) updates each. An update takes time: each says how it ended, and the view is settled when the last one has
   const ended = new Map(); let settle = () => {};
   if (!run.why || run.asked.length) try { run.synced = await pms.loop(site, me, await loopRefs(loop.post), (handle, said, told) => { ended.set(handle, told || { state: 'done' }); return settle(); }); }
@@ -745,7 +838,7 @@ const loopRead = (value, time) => { const v = loops.read(value);
   return v.state === 'open' && Date.now() - new Date(time).getTime() > LOOP_WAIT + 600000 ? { ...v, state: 'trouble', said: v.said + ': it was cut short and never said how it ended' } : v; };
 async function loopViews(post, { limit = LOOP_PAGE, before = 0, only = '' } = {}) {
   const type = Number(await born.idOf(q, 'LoopRun').catch(() => 0)), app = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (!type) return { views: [], more: false };
-  const says = only === 'found' || only === 'trouble', deep = only ? 1500 : limit + 1, args = [post, type, deep];      // a view that found something or met trouble says so: a blank one is neither
+  const says = only === 'found' || only === 'trouble' || only === 'said', deep = only ? 1500 : limit + 1, args = [post, type, deep];      // a view that found something or met trouble says so: a blank one is neither
   if (before) args.push(before);
   const rows = await q(`SELECT l.id, l.value, l.creator, c.time, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.chains c ON c.id = l.id JOIN mench.users u ON u.id = l.creator
     WHERE l.post_out = $1 AND l.type = $2${before ? ' AND l.id < $4' : ''}${says ? " AND coalesce(l.value, '') <> ''" : ''} ORDER BY l.id DESC LIMIT $3`, args);
@@ -753,7 +846,7 @@ async function loopViews(post, { limit = LOOP_PAGE, before = 0, only = '' } = {}
   const [since] = app ? await q(`SELECT min(id) AS id FROM mench.links WHERE type = $1 AND creator = $2`, [type, app]) : [], from = since && since.id ? Number(since.id) : Infinity;
   const all = rows.map(r => { const v = loopRead(r.value, r.time), hand = v.hand || (Number(r.creator) !== app && Number(r.id) > from);
     return { id: String(r.id), at: r.time, said: v.said, state: v.state, hand, by: { handle: r.handle, name: r.name || r.handle, cover: r.cover } }; });
-  const fit = only ? all.filter(v => v.state === only) : all;
+  const fit = only === 'said' ? all.filter(v => v.state !== 'none') : only ? all.filter(v => v.state === only) : all;      // said: every view with something to say (Shervin, 12 December: the ones a history opens on)
   return { views: fit.slice(0, limit), more: fit.length > limit || (!!only && rows.length === deep) };
 }
 // how many views a loop has, and how many of each kind
@@ -787,7 +880,7 @@ const loopMine = async (me, hashtag) => (await loopLinks(me.admin ? null : me.id
 // more of one loop's views: all of them, or only those that found or changed something, met trouble, or found nothing
 async function loopViewsOf(me, hashtag, only, before) {
   const loop = await loopMine(me, hashtag); if (!loop) return { error: Sx('SayThatLoopWasNotFoundAmongYours', "That loop was not found among yours") };
-  const kind = ['found', 'trouble', 'none'].includes(String(only)) ? String(only) : '', from = /^\d{1,18}$/.test(String(before || '')) ? Number(before) : 0;
+  const kind = ['found', 'trouble', 'none', 'said'].includes(String(only)) ? String(only) : '', from = /^\d{1,18}$/.test(String(before || '')) ? Number(before) : 0;
   return { ok: true, hashtag: loop.hashtag, only: kind, ...(await loopViews(loop.post, { only: kind, before: from })), count: await loopCount(loop.post) };
 }
 async function loopNow(me, body) {
@@ -3326,12 +3419,12 @@ async function prepareLedger() {
 // An email goes out from the address the site keeps for itself on the ledger, under @EmailUs (mail.js says how, and what
 // happens when Amazon SES has not verified that address).
 const mail = require('./mail');
-async function sendEmail(to, subject, text, site) {
+async function sendEmail(to, subject, text, site, html) {
   const { SESv2Client, SendEmailCommand } = require('@aws-sdk/client-sesv2');
   const ses = new SESv2Client({ region: process.env.AWS_REGION || 'us-west-2' });
   const from = mail.sender(site, pool ? await under(LEDGER.emailUs).catch(() => []) : [], HOME.id, process.env.EMAIL_FROM);
   const out = await mail.send(async written => (await ses.send(new SendEmailCommand({ FromEmailAddress: written, Destination: { ToAddresses: [to] },
-    Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text } } } } }))).MessageId, from);
+    Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text }, ...(html ? { Html: { Data: html } } : {}) } } } }))).MessageId, from);
   if (out.refused) console.error('[email] Amazon SES has not verified the address site ' + (site ? site.id : '') + ' keeps under @EmailUs: sent from the default instead');
   return out.id;
 }

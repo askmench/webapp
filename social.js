@@ -159,6 +159,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
       if (turnOn && !has.length) {
         if ((verb === 'follow' || verb === 'subscribe') && (await run(`SELECT 1 FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND ${between} LIMIT 1`, [TYPE.block, me.id, u.id])).length)
           throw new Refuse(Sx('SayIsNotOpenToYou00wn', "@{} is not open to you", u.handle));
+        // A superpower is held by being placed under it, which an administrator does. A member's own press must never
+        // give one: holding it opens what the site keeps for its holders (Shervin, 12 December: "everything depends on the superpowers")
+        if ((verb === 'follow' || verb === 'subscribe') && !me.admin && (await run(`SELECT 1 FROM mench.chains bc WHERE bc.id = $1 AND lower(split_part(bc.value, E'\\n', 1)) LIKE '@superpowerof%'`, [u.id])).length)
+          throw new Refuse(Sx('SayIsASuperpowerAnAdministratorGivesItAndItCann7p73', "@{} is a superpower: an administrator gives it, and it cannot be followed", u.handle));
         await add(run, site, me, type, { user_in: u.id, user_out: me.id });
         if (verb === 'block')                               // blocking ends the following, both ways
           await voidAll(run, site, me, (await run(`SELECT id FROM mench.links WHERE type = ANY($1) AND ((user_in = $2 AND user_out = $3) OR (user_in = $3 AND user_out = $2)) AND ${between}`, [[TYPE.follow, TYPE.subscribe], u.id, me.id])).map(x => x.id));

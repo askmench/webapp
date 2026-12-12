@@ -2071,6 +2071,7 @@
     const key = card.dataset.loop.toLowerCase(); if (open) loopWide.add(key); else loopWide.delete(key);
     card.classList.toggle('open', open);
     const d = card.querySelector('.lpd'), t = card.querySelector('[data-loopwide]'); if (d) d.hidden = !open; if (t) t.setAttribute('aria-expanded', String(open));
+    if (open && loopsNow.open[card.dataset.loop] === undefined && card.querySelector('[data-lviews]')) loopViewsLoad(card, 'auto');      // its history opens on the views that said something
   }
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-loopwide]'), row = !t && !e.target.closest('a, button') && e.target.closest('.lpl');
@@ -2080,7 +2081,7 @@
   // a loop is edited as any post of its writer's: in the composer, and the list is drawn again when it is saved
   document.addEventListener('click', e => { const b = e.target.closest('[data-loopedit]'); if (!b) return; e.preventDefault(); loopWide.add(b.dataset.loopedit.toLowerCase()); composer({ edit: b.dataset.loopedit }); });
   const loopWhen = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  const LOOP_KINDS = [['', () => Tx('SayAll', "All")], ['found', () => Tx('SayAddedOrChanged', "Added or changed")], ['trouble', () => Tx('SayNotDone', "Not done")], ['none', () => Tx('SayNothingNew', "Nothing new")]];
+  const LOOP_KINDS = [['', () => Tx('SayAll', "All")], ['said', () => Tx('SaySaidSomething', "Said something")], ['found', () => Tx('SayAddedOrChanged', "Added or changed")], ['trouble', () => Tx('SayNotDone', "Not done")], ['none', () => Tx('SayNothingNew', "Nothing new")]];
   const loopSays = v => v.state === 'none' ? (v.said ? esc(v.said) : Hx('SayNothingToAddOrChange', "Nothing to add or change")) : v.state === 'trouble' ? '<b class="lvlab">' + Hx('SayNotDone', "Not done") + '</b> ' + esc(v.said) : v.state === 'open' ? '<b class="lvlab">' + Hx('SayUnderWay', "Under way") + '</b> ' + esc(v.said) : esc(v.said);
   const loopView = v => '<li class="lv ' + esc(v.state) + '" data-lv="' + esc(v.id) + '"><span class="lvdot" title="' + esc(LOOP_KINDS.find(k => k[0] === v.state) ? LOOP_KINDS.find(k => k[0] === v.state)[1]() : Tx('SayUnderWay', "Under way")) + '"></span>'
     + '<time datetime="' + esc(v.at) + '">' + esc(loopWhen(v.at)) + '</time>'
@@ -2088,7 +2089,7 @@
       : '<span class="lvby" title="' + esc(Tx('SayRunWhenItsTimeCame', "Run when its time came")) + '">' + pic('Loops', 'redo') + '<span>' + esc(loopsNow.app ? loopsNow.app.name : W('Loops')) + '</span></span>')
     + '<span class="lvsaid">' + loopSays(v) + '</span></li>';
   const loopViewsHTML = (l, only, list, more, count) => {
-    const num = { '': count.all, found: count.found, trouble: count.trouble, none: count.none };
+    const num = { '': count.all, said: count.all - count.none, found: count.found, trouble: count.trouble, none: count.none };
     return '<h3 class="lvh">' + pic('Loops', 'redo') + '<span>' + Hx('SayViews', "Views") + '</span><b>' + n(count.all) + '</b>'
         + (count.lastFound ? '<small class="dim">' + Hx('SayLastAddedOrChangedSomething2ian', "Last added or changed something {}", esc(loopWhen(count.lastFound))) + '</small>' : '') + '</h3>'
       + (count.all ? '<p class="lvf" role="group" aria-label="' + esc(Tx('SayWhichViewsToShow', "Which views to show")) + '">' + LOOP_KINDS.map(k => '<button type="button" data-lvonly="' + k[0] + '" aria-pressed="' + (k[0] === only) + '"' + (k[0] && !num[k[0]] ? ' disabled' : '') + '>' + esc(k[1]()) + '<i>' + n(num[k[0]]) + '</i></button>').join('') + '</p>' : '')
@@ -2099,10 +2100,15 @@
   async function loopViewsLoad(card, only, add) {
     const tag = card.dataset.loop, box = card.querySelector('[data-lviews]'), last = add ? [...box.querySelectorAll('[data-lv]')].pop() : null, asked = String(++loopsNow.asked);
     card.dataset.lvasked = asked;                              // the answer to an earlier press is dropped when a later one was made meanwhile
+    // A history opens on the views that said something: the runs that added, changed, sent or could not. The blank ones,
+    // when nothing happened, are one press away (All, Nothing new). A loop whose views are all blank, or all say
+    // something, opens on all of them (Shervin, 12 December, 1:18 pm). `auto`: that choice, made once the counts are known.
+    const auto = only === 'auto'; if (auto) only = 'said';
     if (!add) for (const b of box.querySelectorAll('[data-lvonly]')) b.setAttribute('aria-pressed', String(b.dataset.lvonly === only));
     const r = await get('/api/loops/views?loop=' + encodeURIComponent(tag) + (only ? '&only=' + only : '') + (last ? '&before=' + last.dataset.lv : '')).catch(() => null);
     if (card.dataset.lvasked !== asked) return;
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    if (auto && !(r.count.none > 0 && r.count.all > r.count.none)) return loopViewsLoad(card, '');
     loopsNow.open[tag] = only;
     if (!add) { box.innerHTML = loopViewsHTML({ hashtag: tag }, only, r.views, r.more, r.count); return; }
     const ul = box.querySelector('.lvl'), btn = box.querySelector('.lvmore');

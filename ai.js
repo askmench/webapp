@@ -2425,6 +2425,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       + (thread.length ? '\n\nIt answers these posts, oldest first:\n\n' + thread.join('\n\n') : '')
       + (tree.text ? '\n\n' + tree.text : '')
       + (via.teamSaid ? '\n\n' + via.teamSaid : '')
+      + (me.loopTold ? '\n\n' + me.loopTold : '')      // a loop's run: the ledger's numbers where its writer may read them, and what Mench does with the answer (server.js, loopRun)
       + (shown.said.length ? '\n\nWhat the post' + (tree.files.length ? ' and the posts of its tree show' : ' shows') + ', in order:\n' + shown.said.map(x => '- ' + x).join('\n') : '')
       + '\n\nUsers on Mench you may refer to:\n' + (around.users.length ? around.users.map(u => '@' + u.handle + ' (' + u.name + ')' + (u.about ? ': ' + u.about : '')).join('\n') : '(none found)')
       + '\n\nPosts on Mench you may refer to:\n' + (around.posts.length ? around.posts.map(x => '#' + x.hashtag + ': ' + x.title).join('\n') : '(none found)')

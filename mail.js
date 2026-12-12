@@ -46,4 +46,31 @@ function notice({ site, by, words, files, origin, messages }) {
   return { subject: Sx('SaySentYouAMessageOn1lvo', "{} sent you a message on {}", who, where).slice(0, 200), text: body.filter(Boolean).join('\n\n') };
 }
 
-module.exports = { sender, send, written, refused, notice };
+// The email a loop sends (Shervin, 12 December 2026): the answer its agent wrote, and under it the ledger's numbers as
+// Mench read them, drawn as bars. The chart is a table, so it shows in every mail reader with no picture to load, and the
+// plain text says the same in lines. rows: [{ name, now, before, growth }] (growth in percent, or null when there was nothing before).
+// why: the line that says why the reader got it and how to stop it.
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const num = n => Number(n || 0).toLocaleString('en-US');
+const pct = g => g === null || g === undefined || !Number.isFinite(Number(g)) ? 'n/a' : (g > 0 ? '+' : '') + (Math.abs(g) >= 10 ? Number(g).toFixed(0) : Number(g).toFixed(1)) + '%';
+function report({ site, title, words, rows, since, link, why }) {
+  const line = t => String(t || '').replace(/[\r\n\t]+/g, ' ').trim(), subject = line(title).slice(0, 180) || (line(site) || 'Mench') + ': a loop ran';
+  const list = Array.isArray(rows) ? rows.filter(r => r && r.name) : [], top = Math.max(1, ...list.map(r => Math.abs(Number(r.growth) || 0)));
+  const text = [String(words || '').trim(),
+    list.length ? [(since || 'The ledger, now and seven days ago') + ':', ...list.map(r => r.name + ': ' + num(r.now) + ' now, ' + num(r.before) + ' before, ' + pct(r.growth))].join('\n') : '',
+    link ? 'Open it on ' + (line(site) || 'Mench') + ': ' + link : '', line(why)].filter(Boolean).join('\n\n');
+  const bar = r => { const g = Number(r.growth) || 0, w = Math.max(2, Math.round(Math.abs(g) / top * 100));
+    return '<tr><td style="padding:6px 10px 6px 0;font:600 14px Arial,sans-serif;white-space:nowrap">' + esc(r.name) + '</td>'
+      + '<td style="padding:6px 0;width:60%"><table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr><td width="' + w + '%" style="background:' + (g < 0 ? '#c0392b' : '#1f6bff') + ';height:18px;border-radius:3px;font-size:0;line-height:0">&nbsp;</td><td style="font-size:0;line-height:0">&nbsp;</td></tr></table></td>'
+      + '<td style="padding:6px 0 6px 10px;font:600 14px Arial,sans-serif;white-space:nowrap;text-align:right">' + esc(pct(r.growth)) + '</td>'
+      + '<td style="padding:6px 0 6px 14px;font:13px Arial,sans-serif;color:#555;white-space:nowrap;text-align:right">' + esc(num(r.now)) + ' <span style="color:#999">from ' + esc(num(r.before)) + '</span></td></tr>'; };
+  const html = '<div style="max-width:640px;margin:0 auto;font:15px/1.5 Arial,sans-serif;color:#111">'
+    + '<h1 style="font:700 20px Arial,sans-serif;margin:0 0 12px">' + esc(subject) + '</h1>'
+    + String(words || '').trim().split(/\n{2,}/).filter(Boolean).map(p => '<p style="margin:0 0 12px">' + esc(p).replace(/\n/g, '<br>') + '</p>').join('')
+    + (list.length ? '<h2 style="font:700 15px Arial,sans-serif;margin:18px 0 6px">' + esc(since || 'The ledger, now and seven days ago') + '</h2><table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse">' + list.map(bar).join('') + '</table>' : '')
+    + (link ? '<p style="margin:18px 0 0"><a href="' + esc(link) + '" style="color:#1f6bff">Open it on ' + esc(line(site) || 'Mench') + '</a></p>' : '')
+    + (why ? '<p style="margin:18px 0 0;font-size:12px;color:#777">' + esc(line(why)) + '</p>' : '') + '</div>';
+  return { subject, text, html };
+}
+
+module.exports = { sender, send, written, refused, notice, report, pct };
