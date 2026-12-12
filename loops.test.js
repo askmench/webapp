@@ -82,6 +82,7 @@ test('runs written before 11 December are read by their words', () => {
   assert.strictEqual(r('@GuestyCanada updated: 0 new, 0 changed, 4 chains, 61 requests').state, 'none');
   assert.strictEqual(r('@GuestyCanada updated: 2 new, 0 changed, 9 chains, 61 requests').state, 'found');
   assert.strictEqual(r('@GuestyCanada failed: 0 new, 0 changed, 0 chains, 3 requests').state, 'trouble');
+  assert.strictEqual(r('@GuestyCanada was not updated: it is being brought in right now; updating @GuestyUSA').state, 'trouble');
   assert.strictEqual(r('asked @Claude').state, 'found');
 });
 

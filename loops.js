@@ -64,6 +64,7 @@ function read(value) {
   if (said.startsWith(NOT_DONE)) return as('trouble', { said: said.slice(NOT_DONE.length) });
   if (said.startsWith(UNDER_WAY)) return as('open', { said: said.slice(UNDER_WAY.length) });
   if (/^nobody was asked/.test(said) || /^new models were not looked for/.test(said)) return as('trouble');
+  if (/^@\S+ was not updated: /.test(said)) return as('trouble', { old: true });                     // a connection that could not be started, with whatever else that run began
   if (/^(updating @\S+(; )?)+$/.test(said)) return as('none', { old: true });                      // the start of an update, whose end was a line of its own
   const m = /^@\S+ (updated|stopped|failed): (\d+) new, (\d+) changed(?:, (\d+) gone)?/.exec(said);
   if (m) return as(m[1] !== 'done' && m[1] !== 'updated' ? 'trouble' : N(m[2]) + N(m[3]) + N(m[4]) ? 'found' : 'none', { old: true });
