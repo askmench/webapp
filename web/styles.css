@@ -3663,3 +3663,10 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .vdlg .vpaste { width: calc(100% - 32px); margin: 0 16px; box-sizing: border-box; font: 13px/1.4 var(--mono); white-space: pre; }
 .vdlg .vcols { list-style: none; margin: 6px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; font-size: 14px; }
 @media (max-width: 560px) { .vlist li { flex-wrap: wrap; } .vlist .vmain { flex-basis: 100%; } }
+
+/* The writing window's menu (Shervin, 12 December 2026, 4:15 pm): the info icon stands at the far right of every line, and a
+   line's count of versions, where it has one, stands just to its left. */
+.wdrop .wai > .wline { display: contents; }
+.wdrop .wai > .wline > [role="menuitem"] { flex: 1; min-width: 0; order: 0; }
+.wdrop .wai > .gcount { order: 1; }
+.wdrop .wai > .wline > .winfo { order: 2; }

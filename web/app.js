@@ -3688,6 +3688,14 @@
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && wi.tip) { e.stopPropagation(); const b = wi.for; wiClose(); if (b) b.focus(); } }, true);
   document.addEventListener('scroll', e => { if (wi.tip && !(e.target.closest && e.target.closest('.wtip'))) wiClose(); }, true);
+  // The menu of the writing window is as tall as what it holds, a submenu opened in it included, so nothing in it has to
+  // be scrolled to (Shervin, 12 December 2026, 4:14 pm). Only where the screen is too short for the window with the whole
+  // menu in it does the menu keep to the room there is and scroll inside itself.
+  const wdropFit = () => { const box = $('wdrop'), d = box && box.closest('dialog'); if (!box || box.hidden) return;
+    box.style.maxHeight = 'none';
+    const rest = d ? d.scrollHeight - box.offsetHeight : 0, room = innerHeight - (d && getComputedStyle(d).height === innerHeight + 'px' ? 0 : 24) - rest;
+    if (box.scrollHeight > room) box.style.maxHeight = Math.max(room, 200) + 'px'; };
+  addEventListener('resize', () => wdropFit());
   const refShut = () => { wiClose(); const box = $('wdrop'); if (box) box.hidden = true; document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', 'false')); };
   async function refDrop(btn) {
     const box = $('wdrop'), kind = btn.dataset.wdrop; if (!box) return;
@@ -3706,7 +3714,7 @@
       return '<div class="wai">' + wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>', u.handle)
         + (vs.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="false" aria-controls="' + id + '" aria-label="' + Hx('SayTheVersionsOf6i7y', "The versions of {}", esc(u.name)) + '">' + n(vs.length) + icon('chevron-down') + '</button>' : '') + '</div>'
         + (vs.length ? '<div class="gsub" id="' + id + '" hidden>' + vs.map((v, j) => wrow('data-insline="@' + esc(v.handle) + '"', '<span>' + esc(v.name) + '</span>' + (j ? '' : '<small>' + Hx('SayNewest39yc', "newest") + '</small>'), v.handle)).join('') + '</div>' : ''); }).join('');
-    box.innerHTML = html; box.dataset.kind = kind; box.hidden = false;
+    box.innerHTML = html; box.dataset.kind = kind; box.hidden = false; wdropFit();
     document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', String(b === btn)));
     const row = btn.closest('.row'); box.style.marginLeft = Math.max(0, Math.min(btn.offsetLeft - row.offsetLeft, row.clientWidth - box.offsetWidth)) + 'px';      // right under its button
   }
@@ -3723,6 +3731,7 @@
   const gOpen = (b, open) => { const list = $(b.getAttribute('aria-controls')); if (!list) return;
     if (open && b.closest('#wdrop')) for (const o of b.closest('#wdrop').querySelectorAll('[data-gopen][aria-expanded="true"]')) if (o !== b) gOpen(o, false);      // in the writing window's menu, one at a time
     list.hidden = !open; b.setAttribute('aria-expanded', String(open));
+    if (b.closest('#wdrop')) wdropFit();
     if (open && b.closest('#wdrop')) list.scrollIntoView({ block: 'nearest' }); };
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-gopen]');
