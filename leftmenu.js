@@ -41,7 +41,7 @@ const OWN = [
 // The menu as it stood when it was written in the page: [the user, by the id the ledger has always had for it or by the
 // handle it was born with; what its link says]
 const BASE = [[7256, ''], ['Notifications', ''], [3541686, ''], ['saved', 'no bar'], ['tasks', ''], [6287, '']];      // Search, Notifications, Messages, Saved, Tasks, Apps
-const TAIL = [['MyProfile', 'profile'], [44403, 'button'], [4269, 'button, visitor'], [42819, 'button, admin'], ['FoldMenu', 'fold'], ['WhoToFollow', 'foot, site']];      // then the member's profile, New Prompt, Log in, New User, the fold, Who to Follow
+const TAIL = [['MyProfile', 'profile'], [44403, 'button'], [4269, 'button, visitor'], [42819, 'button, admin'], ['FoldMenu', 'fold'], ['WhoToFollow', 'foot, site'], ['RecentlyCreated', 'foot']];      // (Recently Created: at the foot on every site, for a signed-in member, until a site or a member leaves it out)      // then the member's profile, New Prompt, Log in, New User, the fold, Who to Follow
 
 // What the ledger is asked to hold, in the shape registry.model() takes. `apps`: the handles (as born) of every other
 // app that is a page of its own: each is an entry a member or a site has by following it. A user the ledger does not

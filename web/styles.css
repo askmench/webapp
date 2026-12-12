@@ -3581,3 +3581,21 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .wtip b { font-weight: 600; margin-right: 6px; }
 .wtip code { font: 500 12px/1 var(--mono); color: var(--muted); }
 .wtip p { margin: 5px 0 0; overflow-wrap: anywhere; }
+
+/* Recently Created (12 December): at the foot of the menu, one line a user or a post; and its own page */
+.recent h2 { display: flex; align-items: center; gap: 4px; }
+.recent h2 a { flex: 1; min-width: 0; }
+.recent h2 a b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.recent h2 .tdots { opacity: 0; flex: none; }
+.recent:hover h2 .tdots, .recent h2 .tdots:focus-visible { opacity: 1; }
+.recent li a { padding: 4px; gap: 7px; }
+.recent li a span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.recent .av { width: 20px; height: 20px; font-size: 10px; }
+.rclist { list-style: none; margin: 0; padding: 0; }
+.rclist li { border-bottom: 1px solid var(--line); }
+.rclist a { display: flex; align-items: center; gap: 10px; padding: 9px 16px; color: inherit; min-width: 0; }
+.rclist a:hover { background: var(--soft); }
+.rclist a span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rclist .av { width: 24px; height: 24px; font-size: 11px; flex: none; }
+.rclist time { flex: none; font-size: 13px; }
+.head .hnum { margin-left: 10px; font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }

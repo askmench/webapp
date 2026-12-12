@@ -38,9 +38,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', geniebilling: 'GenieBilling' };
+  const APP_VIEWS = { workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', geniebilling: 'GenieBilling', recent: 'RecentlyCreated' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   /* The app in front (Shervin, 12 December 2026: "anything that must be displayed on Mench must be loaded on an app").
@@ -4863,6 +4863,46 @@
     box.setAttribute('aria-label', chromeMenu.foot ? chromeMenu.foot.name : W('WhoToFollow')); box.innerHTML = sugHtml(); box.hidden = !box.innerHTML;
     if (!box.hidden && box.offsetParent !== null) sugTell();      // only what is on screen: on a narrow screen the menu, and the list in it, are hidden
   }
+  /* Recently Created at the foot of the menu: the ten latest users and posts the member made, one line each. A user is its
+     picture and its name; a post is the first line of its words, with no hashtag. Its title leads to the app, which has
+     all of them; the x beside it leaves the list out of this member's menu (asked once more), and the app puts it back. */
+  const rc = { rows: null, total: 0, at: '' };
+  const rcRow = x => x.kind === 'user' ? '<li><a href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '" title="' + esc(x.name) + '">' + avatar(x) + '<span>' + esc(x.name) + '</span></a></li>'
+    : '<li><a href="/' + esc(x.hashtag) + '" title="' + esc(x.line) + '"><span>' + esc(x.line) + '</span></a></li>';
+  function recentDraw() {
+    let box = $('recent'); const on = chromeMenu.recent;
+    if (!on) { if (box) box.hidden = true; return; }
+    if (!box) { const rail = document.querySelector('.rail'); if (!rail) return; box = document.createElement('section'); box.id = 'recent'; box.className = 'sugg recent'; const s = $('sugg'); if (s) rail.insertBefore(box, s); else rail.appendChild(box); }
+    const key = pulseSeen + ':' + (ME ? ME.handle : '');
+    if (rc.at !== key) { rc.at = key; get('/api/created?n=10').then(r => { if (r && r.rows) { rc.rows = r.rows; rc.total = r.total; recentDraw(); } }).catch(() => {}); }
+    box.setAttribute('aria-label', on.name);
+    box.innerHTML = rc.rows && rc.rows.length ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'clock') + '<span>' + esc(on.name) + '</span><b>' + n(rc.total) + '</b></a><button type="button" class="tdots" data-recentoff aria-label="' + Hx('SayLeaveThisListOutOfMyMenu', "Leave this list out of my menu") + '" title="' + Hx('SayLeaveThisListOutOfMyMenu', "Leave this list out of my menu") + '">' + icon('x') + '</button></h2><ul>' + rc.rows.map(rcRow).join('') + '</ul>' : '';
+    box.hidden = !box.innerHTML;
+  }
+  const recentSet = async show => { const r = await post('/api/act', { verb: 'block', user: H('RecentlyCreated'), on: !show }).catch(() => null);
+    if (!r || r.ok === false) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    const me = await ask('/api/me'); if (me && me.user) ME = me.user; render(); };
+  document.addEventListener('click', async e => {
+    if (e.target.closest('[data-recentoff]')) { e.preventDefault();
+      if (await sure(Tx('SayLeaveRecentlyCreatedOutOfYourMenu8dn4', "Leave Recently Created out of your menu?"), Tx('SayLeaveItOut', "Leave it out"), Tx('SayItStaysAnAppOpenRecentlyCreatedFromAppsToPut2uwa', "It stays an app: open Recently Created from Apps to put the list back."))) recentSet(false); return; }
+    if (e.target.closest('[data-recenton]')) { e.preventDefault(); return recentSet(true); }
+    const more = e.target.closest('[data-recentmore]');
+    if (more) { e.preventDefault(); more.disabled = true; const r = await get('/api/created?n=50&before=' + encodeURIComponent(more.dataset.recentmore)).catch(() => null);
+      if (!r || !r.rows) { more.disabled = false; return; }
+      $('rclist').insertAdjacentHTML('beforeend', r.rows.map(rcLine).join('')); if (r.more) { more.dataset.recentmore = r.more; more.disabled = false; } else more.parentNode.remove(); }
+  });
+  const rcLine = x => '<li class="' + x.kind + '"><a href="' + (x.kind === 'user' ? '/@' + esc(x.handle) : '/' + esc(x.hashtag)) + '">' + (x.kind === 'user' ? avatar(x) + '<span>' + esc(x.name) + '</span>' : '<span>' + esc(x.line) + '</span>') + '<time class="dim">' + (x.at ? ago(x.at) : '') + '</time></a></li>';
+  const recentView = async () => {
+    if (!ME) return signInFirst();
+    document.title = W('RecentlyCreated') + ' | ' + SITE.name;
+    const r = await get('/api/created?n=50');
+    if (!r || !r.rows) return appHead('RecentlyCreated') + empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
+    const off = ((ME.menu && ME.menu.hide) || []).includes('recentlycreated');
+    return appHead('RecentlyCreated', '<b class="hnum">' + n(r.total) + '</b>')
+      + '<p class="sample">' + Hx('SayUsersAndPostsYouCreatedNewestFirst0kcx', "{} users and {} posts you created, newest first.", n(r.users), n(r.posts)) + (off ? ' <button type="button" class="u" data-recenton>' + Hx('SayShowTheLatestTenInMyLeftMenu', "Show the latest ten in my left menu") + '</button>' : ' <span class="dim">' + Hx('SayTheLatestTenStandAtTheFootOfYourLeftMenu0fpk', "The latest ten stand at the foot of your left menu.") + '</span>') + '</p>'
+      + (r.rows.length ? '<ul class="rclist" id="rclist">' + r.rows.map(rcLine).join('') + '</ul>' + (r.more ? '<p class="lvmore"><button type="button" class="btn small line" data-recentmore="' + esc(r.more) + '">' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
+        : empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayAUserOrAPostYouCreateShowsHere4abp', "A user or a post you create shows here.")));
+  };
   async function sugLoad() { if (sug.busy) return; sug.busy = true; try { const r = await get('/api/tofollow'); sug.all = r.users; sug.shown = 6; sug.done = new Set(); } catch (e) { /* the menu simply has no such list */ } sug.busy = false; sugDraw(); }
   /* The page of the app: the same people by rating, best first. Fifty to begin with; fifty more each time the reader nears
      the end, to 250. A follow keeps its row, now followed, so the list does not jump under the reader. */
@@ -6909,6 +6949,7 @@
       li.classList.add('cleared');
     });
   }
+  views.recent = recentView;                                 // Recently Created (drawn with its list at the foot of the menu, above)
   views.notifications = async () => {
     if (!ME) return signInFirst();
     document.title = W('Notifications') + ' | ' + SITE.name;
@@ -7921,9 +7962,12 @@
     }
     const button = k => role('button').find(e => (k === 'member' ? !e.says.visitor && !e.says.admin : e.says[k])) || null;      // the big button under the menu: a member's, a visitor's, an administrator's second one
     // the list at the foot: an entry that says "site" is offered only on a site that follows it (Who to Follow, on the four sites that adopted it)
-    const adopted = new Set(((SITE.menu && SITE.menu.add) || []).map(a => a.born)), footOf = role('foot')[0] || null;
+    const adopted = new Set(((SITE.menu && SITE.menu.add) || []).map(a => a.born)), footOf = role('foot').find(e => String(e.born).toLowerCase() !== 'recentlycreated') || null;
     // `now`: the entries drawn, as what a member's own menu starts from
-    chromeMenu = { ledgers, fold: role('fold')[0] || null, foot: footOf && (!footOf.says.site || adopted.has(footOf.born)) ? footOf : null, now: menu.map(e => e[6]).filter(e => e && e.handle).map(e => ({ handle: e.handle, name: e.name, cover: e.cover })) };
+    // Recently Created is a list at the foot too, of its own: for a signed-in member, on every page but the home page, until
+    // the site or the member leaves it out (Shervin, 12 December, 2:14 pm)
+    const recentOf = role('foot').find(e => String(e.born).toLowerCase() === 'recentlycreated') || null;
+    chromeMenu = { ledgers, fold: role('fold')[0] || null, foot: footOf && (!footOf.says.site || adopted.has(footOf.born)) ? footOf : null, now: menu.map(e => e[6]).filter(e => e && e.handle).map(e => ({ handle: e.handle, name: e.name, cover: e.cover })), recent: recentOf && ME && name !== 'home' && !hide.has(recentOf.born) ? recentOf : null };
     document.body.classList.toggle('at-home', name === 'home');
     // Every page keeps the site's one width, so nothing moves left or right from page to page (Shervin, 8 December). Only a
     // sheet takes the whole screen, over everything, with its back arrow to return; Focus is a window over the page.
@@ -7938,6 +7982,7 @@
       : (ME ? [...menu.filter(x => x[0] !== 'saved').slice(0, 6), mine] : [...all, ['login', 'login', 'user']]);
     $('tabbar').innerHTML = bar.map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '</a>').join('');
     if (!sug.all && (chromeMenu.foot || !ledgers)) sugLoad(); else sugDraw();
+    recentDraw();
     if (ME && !refRead) setTimeout(() => { if (!refRead) refData(); }, 1500);      // the writing window's menus, read once the page has settled, so they open at once      // a site that does not offer the list does not ask for it
     bell(); menuNums(); menuPaint();
     chromeAt = name; document.body.classList.toggle('folded', folded()); tools(); lookOwn(); designOwn();

@@ -38,6 +38,11 @@ const WANT = [
     under: ['apps', 'FeaturedApps', 'InputsNothing', 'MemberMenu', 'GuestMenu', 'MENCH'] },
   // Who to follow: a short list at the foot of the menu, and a page of its own. It starts with the AI apps (@AIApps), since
   // following one is how a member connects it with their own key; after those, the members most followed.
+  // Recently Created (Shervin, 12 December 2026, 2:14 pm): the users and posts a member made, newest first. A short list at
+  // the foot of the menu, one line each, and a page of its own with all of them.
+  { handle: 'RecentlyCreated', name: 'Recently Created', cover: 'far fa-clock-rotate-left', by: 'Shervin',
+    bio: 'The users and posts you created, newest first. The ten latest stand at the foot of the left menu, one line each; this page has all of them.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   { handle: 'WhoToFollow', name: 'Who to Follow', cover: 'far fa-user-plus fa-sharp',
     bio: 'Who to follow next. The AI apps come first: follow one and connect it with your own key, and it answers the posts where you reference it.',
     under: ['apps', 'InputsNothing'] },

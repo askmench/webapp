@@ -884,6 +884,13 @@ Shervin, 12 December 2026: "Apps are used for everything on Mench. Every single 
 - **Reading it back.** The ledger page shows the app on each chain (the field `@ChainApp`, Chain App) and filters by it: `GET /api/chains?app=<handle>`, or `app=0` for the chains with none. The index `chains_app` covers only chains that have one.
 - **A new view** needs three things and nothing else: a user under `@apps` (the registry writes it), its entry in `APP_VIEWS` in `web/app.js`, and its state in `APP_STATE` in `server.js`. Its loads and its chains are then counted with no further code.
 
+### Recently Created
+
+`@RecentlyCreated` at `/recentlycreated` (Shervin, 12 December 2026): the users and posts a member created themselves, newest first, with their total. The ten latest stand at the foot of the left menu, above Who to Follow, one line each: a user is its picture and name, a post the first line of its words with no hashtag. The title leads to the page, which has all of them.
+
+- It is an entry of the ledger's menu list marked `foot` (not `site`), so it is on every site for a signed-in member, on every page but the home page. A site leaves it out as it leaves any app out; a member leaves it out with the x beside its title (asked once more) and puts it back from the app's own page. Either way it is a block link from the site or the member to the app, as for any entry.
+- The texts of the site are users written in their writer's name by the server's own start; they are nobody's making and are not counted. `GET /api/created?n=&before=` is what both read.
+
 ### A post read before it is published
 
 When a new post is named (the first press of Publish, where its hashtag is proposed and checked), one AI app its writer connected reads the draft and its photos, on the writer's own key, and names the particular things in it: products, companies, people, places (`ai.js`, `readDraft`; 11 December). Each is looked up: a thing of that name under `@RankedThings`, a user of that handle or name, a post of that hashtag. The window lists them, each marked On Mench or New user, with a tick. What is ticked is referenced in the post as it is published, each on a line of its own; one that is new is made a user first (`draftThings`, through the same `thingsMade` a ranking uses), by the model that read the draft. So a ranking that follows is handed the same users from the start, and every model answers with the same handles.
