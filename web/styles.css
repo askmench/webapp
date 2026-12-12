@@ -2598,6 +2598,7 @@ pre.apc { margin: 8px 0 0; padding: 12px 14px; background: var(--soft); border-r
 .loop .lpdot.open { background: var(--yellow); border-color: var(--yellow); }
 .loop .lpdot.never { border-style: dashed; }
 .loop .lpt { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; color: inherit; font-weight: 700; }
+.loop .lps:not(:empty) { min-width: 9em; }      /* a long name leaves room for when it runs */
 .loop .lpt > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .loop .lpt:hover > span { text-decoration: underline; }
 .loop .lpt svg, .loop .lpt i { flex: none; width: 12px; height: 12px; font-size: 12px; }
