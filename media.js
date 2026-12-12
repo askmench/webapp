@@ -4,7 +4,8 @@
 // the file (server.js, fileUser), and posts reference that user. The name is the file's own hash, so the same bytes are
 // always the same file and the same user, and anyone can check that a file is the one its user says it is.
 //
-// Credentials come from the environment only (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY); nothing here reads or logs them.
+// Credentials come from the AWS connection the home site uses (server.js hands them in), or else from the environment
+// (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY); nothing here logs them.
 //   MEDIA_BUCKET   the bucket (default s3foundation, where the old platform kept its files)
 //   MEDIA_REGION   its region (default us-west-2)
 //   MEDIA_PREFIX   the folder inside it (default "m/")
@@ -130,13 +131,22 @@ function sizeOf(b, ext) {
 }
 function orientedSideways(b) { const at = b.indexOf(Buffer.from('Exif\0\0', 'latin1')); const t = at > 0 && at < 64 ? orientationOf(b.subarray(at + 6)) : 0; return t >= 5 && t <= 8; }
 
-module.exports = ({ env = process.env, log = () => {} } = {}) => {
-  const bucket = env.MEDIA_BUCKET || 's3foundation', region = env.MEDIA_REGION || 'us-west-2', prefix = env.MEDIA_PREFIX === undefined ? 'm/' : env.MEDIA_PREFIX;
-  const dir = env.MEDIA_DIR || '', cloud = !dir && !!env.AWS_ACCESS_KEY_ID && !!env.AWS_SECRET_ACCESS_KEY;
-  const on = !!dir || cloud;
-  let s3 = null, open = null;                                                    // open: whether the bucket hands its files to anyone who asks (found out once)
-  const client = () => { if (!s3) { const { S3Client } = require('@aws-sdk/client-s3'); s3 = new S3Client({ region }); } return s3; };
-  const publicUrl = name => 'https://' + bucket + '.s3.' + region + '.amazonaws.com/' + prefix + name;
+module.exports = ({ env = process.env, log = () => {}, store: given = null } = {}) => {
+  const prefix = env.MEDIA_PREFIX === undefined ? 'm/' : env.MEDIA_PREFIX, dir = env.MEDIA_DIR || '';
+  // Where files are kept (Shervin, 12 December 2026: the AWS key is a connection, not a setting): the bucket of the AWS
+  // connection the home site uses, which server.js reads from the ledger and hands in as `store`, a function answering
+  // { bucket, region, credentials: { accessKeyId, secretAccessKey }, via: the connection's handle } or null. Without one,
+  // the bucket and the key the server was set up with, as before. Asked each time, so a site set to use another
+  // connection keeps its files there from the next upload on. The files already kept stay in the bucket they are in:
+  // a connection should name the same bucket.
+  const set = !dir && !!env.AWS_ACCESS_KEY_ID && !!env.AWS_SECRET_ACCESS_KEY ? { bucket: env.MEDIA_BUCKET || 's3foundation', region: env.MEDIA_REGION || 'us-west-2', credentials: null, via: '' } : null;
+  const at = () => { if (dir) return null; const s = given ? given() : null; return s && s.bucket && s.region && s.credentials ? s : set; };
+  const cloud = () => !!at(), isOn = () => !!dir || cloud();
+  const idOf = s => s.bucket + '\n' + s.region + '\n' + (s.credentials ? s.credentials.accessKeyId : '');
+  let s3 = null, s3Of = '', open = null, openOf = '';                             // open: whether the bucket hands its files to anyone who asks (found out once for a bucket)
+  const client = () => { const s = at(), id = idOf(s); if (!s3 || s3Of !== id) { const { S3Client } = require('@aws-sdk/client-s3'); s3 = new S3Client({ region: s.region, ...(s.credentials ? { credentials: s.credentials } : {}) }); s3Of = id; } return s3; };
+  const publicUrl = name => { const s = at(); return 'https://' + s.bucket + '.s3.' + s.region + '.amazonaws.com/' + prefix + name; };
+  const opened = () => { const s = at(); return s && openOf === s.bucket + '\n' + s.region ? open : null; };
 
   // The body of a request, written to a file of its own while it is hashed, and stopped the moment it is too large.
   function receive(req, voice) {
@@ -172,28 +182,29 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
   async function keep(tmp, name, type, size) {
     if (dir) { await fs.promises.mkdir(dir, { recursive: true }); await fs.promises.copyFile(tmp, path.join(dir, name)); return; }
     const { PutObjectCommand, HeadObjectCommand } = require('@aws-sdk/client-s3'), Key = prefix + name;
-    try { await client().send(new HeadObjectCommand({ Bucket: bucket, Key })); return; } catch (e) { if (!e.$metadata || (e.$metadata.httpStatusCode !== 404 && e.$metadata.httpStatusCode !== 403)) throw e; }      // the same bytes are kept once
-    const put = acl => client().send(new PutObjectCommand({ Bucket: bucket, Key, Body: fs.createReadStream(tmp), ContentLength: size, ContentType: type, CacheControl: 'public, max-age=31536000, immutable', ...(acl ? { ACL: 'public-read' } : {}) }));
+    try { await client().send(new HeadObjectCommand({ Bucket: at().bucket, Key })); return; } catch (e) { if (!e.$metadata || (e.$metadata.httpStatusCode !== 404 && e.$metadata.httpStatusCode !== 403)) throw e; }      // the same bytes are kept once
+    const put = acl => client().send(new PutObjectCommand({ Bucket: at().bucket, Key, Body: fs.createReadStream(tmp), ContentLength: size, ContentType: type, CacheControl: 'public, max-age=31536000, immutable', ...(acl ? { ACL: 'public-read' } : {}) }));
     try { await put(true); } catch (e) { if (!/AccessControlListNotSupported|InvalidBucketAclWithObjectOwnership|AccessDenied/.test(e.name + ' ' + e.Code)) throw e; await put(false); }      // a bucket that has switched its ACLs off opens its files by its policy, or not at all
   }
   // Does the bucket hand this file to anyone who asks? If it does, the post holds the bucket's own address. If not, the
   // post holds an address on the site, which sends each reader on to the file with a pass good for an hour.
   async function isOpen(name) {
     if (dir) return false;
-    if (open !== null) return open;
-    try { const r = await fetch(publicUrl(name), { method: 'HEAD' }); open = r.status === 200; } catch (e) { return false; }
+    if (opened() !== null) return opened();
+    const now = at();
+    try { const r = await fetch(publicUrl(name), { method: 'HEAD' }); open = r.status === 200; openOf = now.bucket + '\n' + now.region; } catch (e) { return false; }
     log('[media] the bucket ' + (open ? 'hands its files to everyone: posts hold its addresses' : 'keeps its files closed: posts hold addresses on the site, which pass each reader on'));
     return open;
   }
 
   // POST /api/media: one file as the body of the request. Answers its address.
   async function take(req, base, voice) {                           // base: where this site reads its files from when the bucket is closed, e.g. https://mench.com/media
-    if (!on) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
+    if (!isOn()) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
     return store(await receive(req, voice), base);
   }
   // A file the server holds already, as bytes: a picture an AI made. Kept the same way as one a member sends.
   async function takeBytes(bytes, base, sealing) {
-    if (!on) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
+    if (!isOn()) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
     const ext = sniff(bytes.subarray(0, 16));
     if (!ext || ext === 'heic') throw new Refuse(Sx('SayThatIsNotAPhotoOrAVideoThisSiteTakes', "That is not a photo or a video this site takes"));
     if (bytes.length > LIMIT[KINDS[ext][0]]) throw new Refuse(Sx('SayThatFileIsTooLarge', "That file is too large"), 413);
@@ -205,7 +216,7 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
   // fingerprint that says nothing about it (seal.js, fileName and fileKey). Only the server opens it, for a member who may
   // read a post that shows it.
   async function takeSealed(req, base, sealing, voice) {
-    if (!on) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
+    if (!isOn()) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
     return store(await receive(req, voice), base, sealing);
   }
   const ivAt = block => { const iv = Buffer.alloc(16); iv.writeBigUInt64BE(BigInt(block), 8); return iv; };      // AES-CTR's counter at a 16-byte block
@@ -259,13 +270,13 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
   // { size, type, start, end, stream } or null.
   async function openSealedFile(name, range, key) {
     const m = SEALED_NAME.exec(name || '');
-    if (!on || !m) return null;
+    if (!isOn() || !m) return null;
     const type = KINDS[m[2]][1];
     let size;
     if (dir) { const st = await fs.promises.stat(path.join(dir, name)).catch(() => null); if (!st) return null; size = st.size; }
     else {
       const { HeadObjectCommand } = require('@aws-sdk/client-s3');
-      try { size = Number((await client().send(new HeadObjectCommand({ Bucket: bucket, Key: prefix + name }))).ContentLength); } catch (e) { return null; }
+      try { size = Number((await client().send(new HeadObjectCommand({ Bucket: at().bucket, Key: prefix + name }))).ContentLength); } catch (e) { return null; }
     }
     let start = 0, end = size - 1;
     const r = /^bytes=(\d*)-(\d*)$/.exec(range || '');
@@ -274,7 +285,7 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
     const from = start - (start % 16), skip = start - from;      // the store is read from the start of the 16-byte block the part begins in
     let raw;
     if (dir) raw = fs.createReadStream(path.join(dir, name), { start: from, end });
-    else { const { GetObjectCommand } = require('@aws-sdk/client-s3'); raw = (await client().send(new GetObjectCommand({ Bucket: bucket, Key: prefix + name, Range: 'bytes=' + from + '-' + end }))).Body; }
+    else { const { GetObjectCommand } = require('@aws-sdk/client-s3'); raw = (await client().send(new GetObjectCommand({ Bucket: at().bucket, Key: prefix + name, Range: 'bytes=' + from + '-' + end }))).Body; }
     const decipher = crypto.createDecipheriv('aes-256-ctr', key(m[1]), ivAt(from / 16));
     let dropped = 0;
     const { Transform } = require('stream');
@@ -285,11 +296,11 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
 
   // GET /media/<name>: where a file kept in a closed bucket (or, in development, a local folder) is read from.
   async function where(name) {
-    if (!on || !NAME.test(name)) return null;
+    if (!isOn() || !NAME.test(name)) return null;
     if (dir) { const file = path.join(dir, name); return fs.existsSync(file) ? { file, type: KINDS[name.split('.')[1]][1] } : null; }
-    if (open) return { to: publicUrl(name), age: 86400 };
+    if (opened()) return { to: publicUrl(name), age: 86400 };
     const { GetObjectCommand } = require('@aws-sdk/client-s3'), { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
-    return { to: await getSignedUrl(client(), new GetObjectCommand({ Bucket: bucket, Key: prefix + name }), { expiresIn: 3600 }), age: 3000 };
+    return { to: await getSignedUrl(client(), new GetObjectCommand({ Bucket: at().bucket, Key: prefix + name }), { expiresIn: 3600 }), age: 3000 };
   }
 
   // The bytes of a file, by the address a user that stands for it holds: for an AI that is shown what a post shows. A file
@@ -304,9 +315,9 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
         const file = path.join(dir, m[1]), st = await fs.promises.stat(file).catch(() => null);
         if (st) return st.size > most ? { big: true, size: st.size, type: kind[1] } : { bytes: await fs.promises.readFile(file), type: kind[1], ext: m[2] };
       }
-      if (m && cloud) {
+      if (m && cloud()) {
         const { GetObjectCommand } = require('@aws-sdk/client-s3');
-        const got = await client().send(new GetObjectCommand({ Bucket: bucket, Key: prefix + m[1] }));
+        const got = await client().send(new GetObjectCommand({ Bucket: at().bucket, Key: prefix + m[1] }));
         if (Number(got.ContentLength || 0) > most) { got.Body.destroy && got.Body.destroy(); return { big: true, size: Number(got.ContentLength), type: kind[1] }; }
         return { bytes: Buffer.from(await got.Body.transformToByteArray()), type: kind[1], ext: m[2] };
       }
@@ -362,8 +373,10 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
   const tried = { ok: null, at: null, where: '', why: '', off: '' };
   async function check() {
     hasFfmpeg().then(yes => log('[media] ffmpeg ' + (yes ? 'is here: an AI that cannot watch a video is shown frames of it' : 'is not on this server: an AI that cannot watch a video is told it is there')));
-    if (!cloud) { if (dir) Object.assign(tried, { ok: true, at: new Date().toISOString(), where: 'a local folder' }); else tried.off = 'no AWS key is set on the server'; return void log('[media] ' + (dir ? 'development: files are kept in a local folder' : 'uploads are off: no AWS key in the environment')); }
-    tried.where = bucket + ' (' + region + ')';
+    Object.assign(tried, { ok: null, at: null, where: '', why: '', off: '' });
+    if (!cloud()) { if (dir) Object.assign(tried, { ok: true, at: new Date().toISOString(), where: 'a local folder' }); else tried.off = 'no AWS connection with a file bucket serves this site, and no AWS key is set on the server'; return void log('[media] ' + (dir ? 'development: files are kept in a local folder' : 'uploads are off: no AWS connection with a bucket serves the site, and no AWS key is in the environment')); }
+    const { bucket, region, via } = at();
+    tried.where = bucket + ' (' + region + ')' + (via ? ', through @' + via : ', with the key set on the server');
     const dot = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64'), name = crypto.createHash('sha256').update(dot).digest('hex') + '.gif';
     const tmp = path.join(os.tmpdir(), 'mench-up-check-' + process.pid);
     try {
@@ -371,11 +384,11 @@ module.exports = ({ env = process.env, log = () => {} } = {}) => {
       await keep(tmp, name, 'image/gif', dot.length);
       await isOpen(name);
       Object.assign(tried, { ok: true, at: new Date().toISOString(), why: '' });
-      log('[media] uploads are ready: ' + bucket + ' (' + region + '), folder ' + (prefix || '/'));
+      log('[media] uploads are ready: ' + bucket + ' (' + region + '), folder ' + (prefix || '/') + (via ? ', through the connection @' + via : ', with the key set on the server'));
     } catch (e) { Object.assign(tried, { ok: false, at: new Date().toISOString(), why: (e.name || 'Error') + (e.$metadata ? ' (' + e.$metadata.httpStatusCode + ')' : '') });
       log('[media] uploads will fail: ' + (e.name || 'Error') + (e.$metadata ? ' (' + e.$metadata.httpStatusCode + ')' : '') + ' writing to ' + bucket + ' in ' + region); }
     finally { fs.unlink(tmp, () => {}); }
   }
 
-  return { on, take, takeBytes, takeSealed, openSealedFile, SEALED_NAME, where, check, tried: () => ({ ...tried }), read, shrink, frames, hasFfmpeg, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
+  return { get on() { return isOn(); }, take, takeBytes, takeSealed, openSealedFile, SEALED_NAME, where, check, tried: () => ({ ...tried }), read, shrink, frames, hasFfmpeg, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
 };

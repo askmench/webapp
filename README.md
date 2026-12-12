@@ -76,11 +76,12 @@ DATABASE_URL=postgres://... npm start
 | `MENCH_SITE_KEY` | The site key: 32 random bytes, in base64 (`openssl rand -base64 32`) or in hex (64 characters, with or without `0x`). It signs sessions and sign-in codes, makes the fingerprint an import finds its records by, and locks the files of limited posts. Keep a copy somewhere safe and never change it: a new key signs everyone out, stops every API key and locks those files. Until 12 December 2026 the key was row 0 of the table `mench.keyring`; a start that finds both drops the table once they match; if they differ, the site goes on with the table's key and says so. With no key at all on a ledger that has members the start waits; on a new ledger with `MENCH_DEV=1` it runs on a key for that run only. |
 | `MENCH_SECRET` | Not read any more (it locked the site key until 10 December 2026). It can be deleted. |
 | `KEYRING_FROM` | Only while the key is still in `mench.keyring`: a restored copy of the database to read the table back from if it goes missing (12 December 2026). Ignored once `MENCH_SITE_KEY` is set. |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `EMAIL_FROM` | Email through Amazon SES. `EMAIL_FROM` is used only when the ledger holds no address for the home site (see "Signing in"). |
-| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Text messages through Twilio. |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` | A way back in only (12 December 2026): email and files go through the AWS connection the site uses (see "The connection a site uses"). These are read when no connection serves the site, or when one fails, and the log says so each time. Not needed once a connection serves. |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | The same for texts: read only when no Twilio connection serves the site, or when one fails. |
+| `EMAIL_FROM` | Not needed once the home site's own address is on the ledger, under `@EmailUs`: the start writes it there from this setting where it is missing, and says in the log that the setting can be deleted. |
 | `SITES` | Optional JSON, keyed by host name, that overrides what the ledger says about a domain. |
 | `ADMINS` | Not read any more (12 December 2026): administrators are named on the ledger, see "Administrators" below. It can be deleted. |
-| `PASS_HOSTS` | Optional. Hosts, separated by commas, that a pass may be made out to besides `app.` in front of a site's domain (see "Signing in"). |
+| `PASS_HOSTS` | On the ledger since 12 December 2026: the hosts a pass may be made out to, besides `app.` in front of a site's domain, are the value of the link that places a site under `@PassHosts` (several are separated by commas; only a link an administrator wrote counts). What this setting still holds is written there once at the start, and the log says when it can be deleted. |
 | `SMS_COUNTRIES`, `SMS_BLOCK` | Optional. Calling codes new numbers are texted at (all, when empty), and prefixes never texted. |
 | `MENCH_DEV` | Set to `1` on your own machine to print sign-in codes instead of sending them. Ignored on Render. |
 | `IMPORT_MEMBERS`, `IMPORT_MONDAY` | Optional, and private: lists read once at start to bring a team over. `IMPORT_MEMBERS` is JSON of the people to write as members (their emails and phones are kept as private values as they are written). `IMPORT_MONDAY` is JSON of Monday.com boards to write as workspaces, with their open items as tasks: who each board and task belongs to, its due day and start time, and its subitems as steps. A board is found again by its number, so a restart writes nothing twice. Set them to `[]` and `null` when the import is done. |
@@ -90,6 +91,25 @@ Each domain is a user on the ledger. The server reads the request's host name, f
 Every page has two columns: the menu and the content. The logo at the top of the menu leads home, so the menu has no Home entry, and on the home page itself that logo steps aside for the page's own. Signed out, the menu's one large button signs in; signed in, it writes a post. A visitor's menu holds only what a visitor can use, the search page and the stats page, each under the name the ledger gives it (`@Search`, `@stats`); Notifications, Saved and the member's own profile come with signing in. `/` or Ctrl/Cmd-K opens the search page from anywhere. A home page opens with the site's logo, name and description at the top of the content column, level with the first entry of the menu. The posts follow straight after, in a tinted, frosted pane that is exactly as tall as the posts, so the picture or video shows through it and below it. The page runs on for one more window below the last post, so a reader can scroll every post out of sight and see the whole picture. Nothing is laid over the picture or video itself: no shade and no gradient. The menu and the site's name are kept readable by the shadow of their letters, and a site the ledger lists under `@HomeBlackFont` has them written in black. A post on a home page shows its author, title and text, without the row of counts it has elsewhere. A visitor sees the posts alone; the two tabs above them, named by `@Home` and `@Followings`, are for someone signed in.
 
 Readers are told that a site runs on Mench in one place only, its sign-in page. Programs are told on every answer: an `X-Powered-By: Mench (https://mench.com)` header, a `generator` line and a comment in the head of each page, and the first lines of `/robots.txt`.
+
+## The connection a site uses
+
+What a site itself sends, and where it keeps its files, goes through a connection an administrator made in Connectors (`siteuses.js`; 12 December 2026). Until then these were keys in the server's settings.
+
+| What | Through | Made with |
+|---|---|---|
+| Texts: sign-in codes and notices | a Twilio connection (`twilio.js`) | Account SID and Auth Token. Its Texts & Calls must be at Read and write. |
+| Email: sign-in codes, notices, messages | an Amazon Web Services connection (`aws.js`), by Amazon SES | Access Key ID, Secret Access Key, region. |
+| Photos and videos | the same AWS connection, in its S3 bucket | The bucket's name, with the key. |
+| Payments | a PayPal connection (`paypal.js`) | Client ID and Secret. Nothing takes payments through it yet. |
+
+- **A site uses a connection by following it.** A Follow link from the site's own user to the connection, written by an administrator: the same link by which a site follows an app for its menu. In Connectors, an administrator opens the connection's details and presses "Use it for" the site they are on; "Stop using it" takes the follow back, and is asked once more.
+- **One at a time.** Setting a site to use a connection takes back its follow of any other connection of that app.
+- **A site that follows none uses the home site's.** One press on mench.com serves every domain; a domain that follows its own uses that instead.
+- **The number texts go out from** is the value of the site's follow of a Twilio connection. With none, the account's first number that can text.
+- **Only an administrator's word counts.** The follow must be written by an administrator, at a connection an administrator made that still stands in Connectors and imports for a workspace. A connection that was removed serves nobody.
+- **Files** are kept through the home site's AWS connection, where it names a bucket. Read at the start, then every minute and whenever a site is set to use another.
+- **A way back in.** Where no connection serves, or one fails, the server uses the `AWS_*` and `TWILIO_*` settings if they are still there, and says so in the log. Without them, sending fails with the reason. Test Cases says which route email, texts and files take.
 
 ## Writing posts
 
@@ -454,11 +474,11 @@ A member adds a file in the composer: the Upload button (named by `@FileUpload`)
 - **What is taken.** JPEG, PNG, GIF and WebP up to 25 MB; MP4, MOV and WebM up to 300 MB. A file is known by its first bytes, never by its name or by what the sender calls it, so a page or a script dressed as a picture is refused. HEIC is refused with a note to send a JPEG. Forty files an hour for one member.
 - **What is taken out.** The server removes from every JPEG, PNG and WebP what the camera wrote beside the picture: where it was taken, on which device, when, comments. Which way up a JPEG is stays. A video is kept as sent: its own record of where it was filmed is **not** removed.
 - **Its name is its hash.** A file is kept as `<SHA-256 of its bytes>.<ext>`, taken after the cleaning above, so anyone can check that a file is the one its user says it is.
-- **Where it is kept.** An S3 bucket, with the server's AWS key from the environment. If the bucket hands its files to anyone who asks, the user's cover is the bucket's own address. If it keeps them closed, the cover is `https://<site>/media/<name>`, which passes each reader on to the file for an hour.
+- **Where it is kept.** An S3 bucket: the bucket of the AWS connection the home site uses (see "The connection a site uses"), or else the bucket below with the server's AWS key from the environment. A connection should name the bucket the files are already in: the ones kept before stay where they are. If the bucket hands its files to anyone who asks, the user's cover is the bucket's own address. If it keeps them closed, the cover is `https://<site>/media/<name>`, which passes each reader on to the file for an hour.
 
 | Setting | Default | |
 |---|---|---|
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | | The key that may write to the bucket (`s3:PutObject`, `s3:GetObject`). Without them uploads are off and the button is not shown. |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | | Read only where no AWS connection with a bucket serves the home site: the key that may write to the bucket (`s3:PutObject`, `s3:GetObject`). With neither, uploads are off and the button is not shown. |
 | `MEDIA_BUCKET` | `s3foundation` | |
 | `MEDIA_REGION` | `us-west-2` | The bucket's region, which need not be the one email is sent from. |
 | `MEDIA_PREFIX` | `m/` | The folder inside the bucket. |
@@ -1162,7 +1182,7 @@ An email goes out from the site it is sent for. Each site keeps its own address 
 
 A direct message (a chat of two members) is also sent on to the other member by email, as it was written, from the site it was sent on, with a link to the chat. A member with no email address on the ledger gets none. Messages in a group chat are not emailed. A member stops them by muting the sender.
 
-An app that runs beside Mench and reads the same ledger signs its readers in through Mench (`pass.js`). It sends them to `/pass?to=<its host>&state=<a number it made up>`; a member signed in here is sent on to `https://<its host>/auth` with a pass, a note this server signed saying who they are, made out to that host and good for one minute. The app checks it with the public key at `/pass/key` (an Ed25519 key worked out from `MENCH_SECRET`, so there is nothing more to keep). A pass is made out only to `app.` in front of a site's own domain, or to a host listed in `PASS_HOSTS`.
+An app that runs beside Mench and reads the same ledger signs its readers in through Mench (`pass.js`). It sends them to `/pass?to=<its host>&state=<a number it made up>`; a member signed in here is sent on to `https://<its host>/auth` with a pass, a note this server signed saying who they are, made out to that host and good for one minute. The app checks it with the public key at `/pass/key` (an Ed25519 key worked out from the site key, so there is nothing more to keep). A pass is made out only to `app.` in front of a site's own domain, or to a host the ledger lists under `@PassHosts`: the value of the link that places a site there, written by an administrator (until 12 December 2026 the setting `PASS_HOSTS`, which is still read beside the ledger while it exists).
 
 Leaving goes through an address, `/logout`. The server removes the session there (the page cannot reach that cookie) and sends the reader to the home page of the site they are on. A link on someone else's site cannot sign a member out.
 

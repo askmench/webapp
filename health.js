@@ -223,17 +223,19 @@ const RUN = {
 
   async TestEmailGoes(x) {
     const e = await x.email();
-    if (!e.set) return fail(Sx('SayNoAWSKeyIsSetOnTheServerSoNoSignInCodeAndNoM9ew0', "No AWS key is set on the server, so no sign-in code and no message can be emailed"));
+    if (!e.set) return fail(Sx('SayNoAWSConnectionServesThisSiteAndNoAWSKeyIsSe3q8a', "No AWS connection serves this site and no AWS key is set on the server, so no sign-in code and no message can be emailed"));
+    const by = e.via ? Sx('SayThroughTheConnection3h4e', ", through the connection @{}", e.via) : Sx('SayWithTheKeySetOnTheServer2yid', ", with the key set on the server");
     if (e.error) return fail(Sx('SayAmazonSESDidNotAnswer8q9c', "Amazon SES did not answer: {}", e.error));
-    if (e.unasked) return pass(Sx('SayTheKeyIsSetItMaySendAndIsNotAllowedToSayHowT3gcd', "The key is set. It may send, and is not allowed to say how the account stands (ses:GetAccount)"));
+    if (e.unasked) return pass(Sx('SayTheKeyIsSetItMaySendAndIsNotAllowedToSayHowT3gcd', "The key is set. It may send, and is not allowed to say how the account stands (ses:GetAccount)") + by);
     if (!e.sending) return fail(Sx('SayAmazonSESHasStoppedThisAccountFromSending8x6d', "Amazon SES has stopped this account from sending"));
-    return e.max > 0 && e.sent >= e.max ? fail(Sx('SayTheDaysAllowanceOfEmailsIsUsedUp0408', "The day's allowance of {} emails is used up", e.max)) : pass(Sx('SayAmazonSESIsSending8m29', "Amazon SES is sending") + (e.max > 0 ? Sx('SayOfInTheLastDay2stu', ": {} of {} in the last day", Math.round(e.sent), Math.round(e.max)) : '') + (e.sandbox ? Sx('SayTheAccountIsStillInTheSandboxItReachesVerifi8cq1', ". The account is still in the sandbox: it reaches verified addresses only") : ''));
+    return e.max > 0 && e.sent >= e.max ? fail(Sx('SayTheDaysAllowanceOfEmailsIsUsedUp0408', "The day's allowance of {} emails is used up", e.max)) : pass(Sx('SayAmazonSESIsSending8m29', "Amazon SES is sending") + by + (e.max > 0 ? Sx('SayOfInTheLastDay2stu', ": {} of {} in the last day", Math.round(e.sent), Math.round(e.max)) : '') + (e.sandbox ? Sx('SayTheAccountIsStillInTheSandboxItReachesVerifi8cq1', ". The account is still in the sandbox: it reaches verified addresses only") : ''));
   },
   async TestTextsGo(x) {
     const t = await x.texts();
-    if (!t.set) return fail(Sx('SayTwilioIsNotSetOnTheServerSoNoSignInCodeCanBe7yyj', "Twilio is not set on the server, so no sign-in code can be sent as a text"));
-    if (t.error) return fail(Sx('SayTwilioDidNotAnswer7uww', "Twilio did not answer: {}", t.error));
-    return t.status && t.status !== 'active' ? fail(Sx('SayTwilioSaysTheAccountIs9j9x', "Twilio says the account is {}", t.status)) : pass(Sx('SayTwiliosAccountIsActive6crk', "Twilio's account is active"));
+    if (!t.set) return fail(Sx('SayNoTwilioConnectionServesThisSiteAndTwilioIsN86c1', "No Twilio connection serves this site and Twilio is not set on the server, so no sign-in code can be sent as a text"));
+    if (t.error) return fail(t.via ? Sx('SayTheConnectionCannotSendAText1aj0', "The connection @{} cannot send a text: {}", t.via, t.error) : Sx('SayTwilioDidNotAnswer7uww', "Twilio did not answer: {}", t.error));
+    return t.status && t.status !== 'active' ? fail(Sx('SayTwilioSaysTheAccountIs9j9x', "Twilio says the account is {}", t.status))
+      : pass(Sx('SayTwiliosAccountIsActive6crk', "Twilio's account is active") + (t.via ? Sx('SayThroughTheConnectionAndTextsGoOutFrom21ss', ", through the connection @{}, and texts go out from {}", t.via, t.from) : Sx('SayWithTheAccountSetOnTheServer8lz4', ", with the account set on the server")));
   },
   async TestFilesKept(x) {
     const f = x.files();

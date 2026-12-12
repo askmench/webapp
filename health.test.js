@@ -132,10 +132,13 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     await fails({ importer: async () => ({ ready: true, lacks: [], connections: 2, running: 0, troubled: [{ handle: 'GuestyCanada', why: 'its last import stopped on an error' }], looked: 1765270000000, every: 300000 }) }, 'TestImportsWhole', /@GuestyCanada: its last import stopped on an error/);
     await fails({ importer: async () => ({ ready: true, lacks: [], connections: 2, running: 0, troubled: [], looked: 1765270000000 - 1200000, every: 300000 }) }, 'TestUpdatesLooked', /last looked at 20 minutes ago/);
     await fails({ pagesHeld: async () => ({ want: 32, missing: ['/calendar'] }) }, 'TestAppsHeld', /1 page has no app on the ledger, so no address: \/calendar/);
-    await fails({ email: async () => ({ set: false }) }, 'TestEmailGoes', /No AWS key is set/);
+    await fails({ email: async () => ({ set: false }) }, 'TestEmailGoes', /No AWS connection serves this site and no AWS key is set/);
     await fails({ email: async () => ({ set: true, sending: false }) }, 'TestEmailGoes', /stopped this account from sending/);
     await fails({ email: async () => ({ set: true, sending: true, max: 200, sent: 200 }) }, 'TestEmailGoes', /allowance of 200 emails is used up/);
     await fails({ texts: async () => ({ set: true, status: 'suspended' }) }, 'TestTextsGo', /account is suspended/);
+    // through the connection the home site uses (Shervin, 12 December 2026): what stands in its way is said with the connection's name
+    await fails({ texts: async () => ({ set: false }) }, 'TestTextsGo', /No Twilio connection serves this site/);
+    await fails({ texts: async () => ({ set: true, via: 'OurTwilio', error: 'its Texts & Calls are not set to Read and write, so nothing is sent through it' }) }, 'TestTextsGo', /@OurTwilio cannot send a text: its Texts & Calls are not set to Read and write/);
     await fails({ files: () => ({ ok: false, at: new Date(1765270000000 - 60000).toISOString(), where: 'bucket (us-west-2)', why: 'AccessDenied (403)', off: '' }) }, 'TestFilesKept', /could not write to bucket \(us-west-2\) when it tried 60 seconds ago: AccessDenied \(403\)/);
     await fails({ ffmpeg: async () => false }, 'TestVideoRead', /ffmpeg is not on the server/);
     await fails({ loops: () => 1765270000000 - 600000 }, 'TestLoopsLooked', /last looked at 10 minutes ago/);
@@ -148,6 +151,17 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     assert.ok(c.ok && /not allowed to say how the account stands/.test(c.says), c.says);
     c = caseOf(await health(world({ email: async () => ({ set: true, sending: true, sandbox: true, max: 200, sent: 3 }) }).x).run(), 'TestEmailGoes');
     assert.ok(c.ok && /3 of 200 in the last day\. The account is still in the sandbox/.test(c.says), c.says);
+  });
+
+  await test('email and texts say what they go through: the connection the home site uses, or what the server was set up with', async () => {
+    let c = caseOf(await health(world({ email: async () => ({ set: true, via: 'OurAWS', sending: true, max: 50000, sent: 12 }) }).x).run(), 'TestEmailGoes');
+    assert.ok(c.ok && /Amazon SES is sending, through the connection @OurAWS: 12 of 50000 in the last day/.test(c.says), c.says);
+    c = caseOf(await health(world({ email: async () => ({ set: true, sending: true, max: 50000, sent: 12 }) }).x).run(), 'TestEmailGoes');
+    assert.ok(c.ok && /Amazon SES is sending, with the key set on the server: 12 of 50000/.test(c.says), c.says);
+    c = caseOf(await health(world({ texts: async () => ({ set: true, via: 'OurTwilio', from: '+17785550123', status: 'active' }) }).x).run(), 'TestTextsGo');
+    assert.ok(c.ok && /account is active, through the connection @OurTwilio, and texts go out from \+17785550123/.test(c.says), c.says);
+    c = caseOf(await health(world({ texts: async () => ({ set: true, status: 'active' }) }).x).run(), 'TestTextsGo');
+    assert.ok(c.ok && /account is active, with the account set on the server/.test(c.says), c.says);
   });
 
   await test('private values: nothing encrypted is left, the site key is read, and what stays private is listed', async () => {

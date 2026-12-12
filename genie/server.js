@@ -3,7 +3,8 @@
 //
 // Signing in is Mench's: a member proves who they are there (a one-time code, no password) and arrives here with a pass
 // that Mench signed (pass.js). Who may come in is decided here:
-//   - the members whose ids are in ADMINS, and
+//   - Mench's administrators, as the ledger names them: a member who holds the superpower of Ideation (placed under it, or
+//     following it) and is an active human. The same rule Mench itself reads; no setting (Shervin, 12 December 2026), and
 //   - anyone the ledger places under one of Genie's sites with the link type "Admin".
 // Take that link away on the ledger and the next request is refused.
 'use strict';
@@ -14,7 +15,7 @@ const ids = text => String(text || '').split(',').map(x => Number(x.trim())).fil
 const DEV = process.env.GENIE_DEV === '1' && !process.env.RENDER;          // on a developer's machine: plain http, and the local host is this app's own
 const MENCH = String(process.env.MENCH_ORIGIN || 'https://mench.com').replace(/\/+$/, '');
 const SITES = ids(process.env.GENIE_SITES || '3585139,3642222');           // @TalkToGenieAI and @TalkToGenieNow: each site is a user on the ledger
-const ADMINS = new Set(ids(process.env.ADMINS));
+const ADMINS = new Set();                                                   // filled from the ledger (readAdmins, below) and read again every minute; the ADMINS setting is not read any more
 const HOSTS = new Set([process.env.APP_HOST, process.env.RENDER_EXTERNAL_HOSTNAME, ...(DEV ? ['127.0.0.1:' + (process.env.PORT || 3000), 'localhost:' + (process.env.PORT || 3000)] : [])]
   .map(h => String(h || '').trim().toLowerCase()).filter(Boolean));
 // Types are users on the ledger. These are the ones this app has to find; what they are called is read from the ledger.
@@ -50,9 +51,31 @@ function whoIs(req) {
 }
 
 /* ---------- who may come in ---------- */
+// Mench's administrators, as the ledger names them (the rule of server.js, ledgerAdmins): placed under @SuperpowerOfIdeation
+// or following it, and an active human: placed under @ActiveUsers or under another list that "Active Humans" holds.
+const POWER = { ideation: 10939, active: 4430, humans: 30820, follow: 3453406, member: 41011 };
+let adminsAt = 0, adminsBusy = null;
+async function readAdmins() {
+  if (!pool || Date.now() - adminsAt < 60000) return ADMINS;
+  if (!adminsBusy) adminsBusy = (async () => {
+    try {
+      const rows = await q(`SELECT DISTINCT p.user_out AS id FROM mench.links p WHERE p.user_in = $1 AND p.type = ANY($2::bigint[]) AND p.user_out IS NOT NULL AND p.post_in IS NULL AND p.post_out IS NULL
+        AND EXISTS (SELECT 1 FROM mench.links m WHERE m.user_out = p.user_out AND m.type = ANY($3::bigint[]) AND m.post_in IS NULL AND m.post_out IS NULL
+          AND (m.user_in = $4 OR EXISTS (SELECT 1 FROM mench.links g WHERE g.user_in = $5 AND g.user_out = m.user_in AND g.type = ANY($3::bigint[]) AND g.post_in IS NULL AND g.post_out IS NULL)))`,
+        [POWER.ideation, [T.include, POWER.follow], [T.include, POWER.member], POWER.active, POWER.humans]);
+      const was = [...ADMINS].sort((a, b) => a - b).join(',');
+      ADMINS.clear(); for (const r of rows) ADMINS.add(Number(r.id));
+      const now = [...ADMINS].sort((a, b) => a - b).join(',');
+      if (now !== was) console.log('[admins] the administrators, as the ledger names them: ' + (now ? now.split(',').map(id => 'member ' + id).join(', ') : 'none'));
+      adminsAt = Date.now();
+    } catch (e) { console.error('[admins] not read from the ledger: ' + e.message); } finally { adminsBusy = null; }
+    return ADMINS;
+  })();
+  return adminsBusy;
+}
 const entered = new Map();                                    // member id -> { at, ok }: asked of the ledger again every minute
 async function mayEnter(id) {
-  if (ADMINS.has(id)) return true;
+  if ((await readAdmins()).has(id)) return true;
   if (!pool) return false;
   const seen = entered.get(id);
   if (seen && Date.now() - seen.at < 60000) return seen.ok;
@@ -132,6 +155,7 @@ const api = {
       FROM mench.links l JOIN mench.users u ON u.id = l.user_out JOIN mench.users t ON t.id = l.type JOIN mench.chains c ON c.id = l.id
       WHERE l.user_in = ANY($1) AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id DESC LIMIT 1000`, [SITES]);
     const by = new Map();
+    await readAdmins();
     for (const r of rows) {
       const p = by.get(String(r.uid)) || { id: Number(r.uid), handle: r.handle, name: r.name || '', cover: r.cover, since: r.time, admin: ADMINS.has(Number(r.uid)), ways: [] };
       if (new Date(r.time) < new Date(p.since)) p.since = r.time;
@@ -238,8 +262,9 @@ http.createServer(async (req, res) => {
   }
 }).listen(process.env.PORT || 3000, async () => {
   console.log('Genie is listening on port ' + (process.env.PORT || 3000) + ', answering at ' + ([...HOSTS].join(', ') || 'no address yet: set APP_HOST'));
-  console.log('[start] sign-in through ' + MENCH + '; sites ' + SITES.join(', ') + '; ' + ADMINS.size + ' admin' + (ADMINS.size === 1 ? '' : 's') + ' by setting');
+  console.log('[start] sign-in through ' + MENCH + '; sites ' + SITES.join(', ') + '; administrators as the ledger names them');
   if (!pool) return console.log('[start] no database: set DATABASE_URL to the address of the Mench database');
+  await readAdmins();
   try {
     const [r] = await q(`SELECT count(*) AS n, (SELECT setting FROM pg_settings WHERE name = 'default_transaction_read_only') AS ro FROM mench.users WHERE id = ANY($1)`, [SITES]);
     state.database = 'connected';

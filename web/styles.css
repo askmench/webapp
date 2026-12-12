@@ -2993,6 +2993,14 @@ body.folded #nav a { width: fit-content; }
 .aikl small.agbad svg, .aikl small.agbad i { color: var(--red, #e0245e); }
 
 /* Connectors: one list of every connection, each row whether it is live and when it was last synced or used (10 December) */
+/* the connection a site uses: said on the connection itself, for an administrator, with the control that sets it */
+.pmsuse { margin: 4px 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.pmsuse.on { border-color: color-mix(in srgb, var(--green) 55%, var(--line)); }
+.pmsuset { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 13px; line-height: 1.45; }
+.pmsuset > svg, .pmsuset > i { flex: none; margin-top: 2px; color: var(--muted); }
+.pmsuse.on .pmsuset > svg, .pmsuse.on .pmsuset > i { color: var(--green); }
+.pmsusea { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 0; }
+.pmsusen { flex: 1 1 220px; min-width: 0; max-width: 320px; }
 /* Live Connections, group by group: each group's name in grey over its connections; pressing it sets the filter above */
 .cnxg + .cnxg { margin-top: 6px; }
 .cnxgh { display: flex; align-items: baseline; gap: 8px; width: 100%; margin: 0; padding: 12px 16px 6px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; letter-spacing: .02em; text-align: left; }

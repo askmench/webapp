@@ -7034,6 +7034,8 @@
     if (!shared && !c.company) return '<button type="button" class="u bad" data-pmscompany="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button>';
     if (run && run.state === 'failed') return bad(esc(run.error || Tx('SayItCouldNotBeReadJustNowItIsTriedAgainByItsel80he', "It could not be read just now. It is tried again by itself")));
     const t = c.totals, reads = shared ? null : (c.elements || []).filter(e => e.perm !== 'none');
+    // an app that holds nothing to choose from (an account that is only used: Amazon Web Services, PayPal, Stripe) is connected, and that is all there is to say
+    if (reads && !(c.elements || []).length && c.reads) return '<span class="ok">' + icon('check') + ' ' + Hx('SayConnected', "Connected") + '</span>';
     if (reads && !reads.length) return icon('pause') + ' ' + Hx('SayNothingIsGivenToReadOpenItsDetailsToChoose2gfj', "Nothing is given to read. Open its details to choose");
     if (!t || !t.kinds.length) return reads ? '<span class="pmsdot"></span> ' + Hx('SayConnectedItsFirstReadingIsAboutToStart0u2y', "Connected. Its first reading is about to start") : Hx('SayNothingBroughtInYet', "Nothing brought in yet");
     if (shared) return (c.last ? Hx('SayUpdated27h9', "Updated {}", pmsAgo(c.last.at)) + ' · ' : '') + pmsHolds(t);
@@ -7074,6 +7076,32 @@
       + (k.perm === 'none' ? Hx('SayNotSynced', "Not synced") : pmsPace(k, c.calls && c.calls.on))
       + (k.n ? ' · ' + (k.opens ? '<button type="button" class="u" data-pmsbrowse="' + esc(c.handle) + '" data-kind="' + esc(k.handle) + '">' + Hx('SayOnTheLedger88kz', "{} on the ledger", n(k.n)) + '</button>' : Hx('SayOnTheLedger88kz', "{} on the ledger", n(k.n))) : '') + '</small></span>'
       + pmsPermPick(k, k.perm, 'data-pmsperm="' + esc(k.handle) + '"') + '</div>').join('') + '</div>';
+  // What a site itself sends goes through a connection it follows (Shervin, 12 December 2026; siteuses.js). An
+  // administrator sees, on a connection of Twilio, Amazon Web Services or PayPal that an administrator made, whether the
+  // site they are on uses it, and says so there. Taking it back is asked once more.
+  const pmsUseSays = (what, site) => what === 'texts' ? [Hx('SaySendsItsOwnTextsThroughThisConnectionSignInC2hwq', "{} sends its own texts through this connection: sign-in codes and notices.", site), Hx('SayCanSendItsOwnTextsThroughThisConnectionSignI1vrt', "{} can send its own texts through this connection: sign-in codes and notices.", site)]
+    : what === 'email' ? [Hx('SaySendsItsOwnEmailThroughThisConnectionAndKeep70oz', "{} sends its own email through this connection and keeps its photos and videos in its bucket.", site), Hx('SayCanSendItsOwnEmailThroughThisConnectionAndKe1hxw', "{} can send its own email through this connection and keep its photos and videos in its bucket.", site)]
+    : [Hx('SayIsSetToTakePaymentsThroughThisConnectionNoth5hk5', "{} is set to take payments through this connection. Nothing takes payments through it yet.", site), Hx('SayCanBeSetToTakePaymentsThroughThisConnectionN6jtg', "{} can be set to take payments through this connection. Nothing takes payments through it yet.", site)];
+  const pmsUses = (c, r) => {
+    const u = r && r.uses && r.uses[c.handle]; if (!u || !c.company) return '';
+    const h = esc(c.handle), named = esc((r.site && r.site.name) || Tx('SayThisSite', "This site")), site = '<b>' + named + '</b>', [on, off] = pmsUseSays(u.what[0], site), texts = u.what[0] === 'texts';
+    return '<div class="pmsuse' + (u.here ? ' on' : '') + '" data-pmsuse="' + h + '">'
+      + '<p class="pmsuset">' + icon(u.here ? 'circle-check' : 'circle-info') + '<span>' + (u.here ? on + (!texts ? '' : ' ' + (u.from ? Hx('SayTheyGoOutFrom1u9p', "They go out from {}.", esc(u.from)) : Hx('SayTheyGoOutFromTheAccountsFirstNumberThatCanTe08vl', "They go out from the account's first number that can text."))) : u.inherited ? Hx('SayUsesThisConnectionBecauseTheHomeSiteDoes9s5z', "{} uses this connection because the home site does.", site) : off)
+      + (u.others && u.others.length ? ' <span class="dim">' + Hx('SayAlsoUsedBy4rdb', "Also used by {}.", u.others.map(esc).join(', ')) + '</span>' : '') + '</span></p>'
+      + '<p class="pmsusea">' + (texts && !u.here ? '<input class="field pmsusen" type="tel" inputmode="tel" autocomplete="off" placeholder="' + Hx('SayNumberToTextFrom177855501235b5o', "Number to text from: +17785550123") + '" aria-label="' + Hx('SayTheNumberTextsGoOutFromLeaveItEmptyForTheFir83k7', "The number texts go out from. Leave it empty for the first number of the account that can text") + '">' : '')
+      + (u.here ? '<button type="button" class="btn small line" data-pmsuseoff="' + h + '" data-name="' + esc(c.name) + '">' + Hx('SayStopUsingIt', "Stop using it") + '</button>' : '<button type="button" class="btn small" data-pmsuseon="' + h + '">' + Hx('SayUseItFor637i', "Use it for {}", named) + '</button>') + '</p></div>';
+  };
+  document.addEventListener('click', async e => {
+    const on = e.target.closest && e.target.closest('[data-pmsuseon]'), off = e.target.closest && e.target.closest('[data-pmsuseoff]');
+    if (!on && !off) return;
+    const b = on || off, box = b.closest('[data-pmsuse]'), num = box && box.querySelector('.pmsusen');
+    if (off && !(await sure(Tx('SayStopUsing09vk', "Stop using {}?", off.dataset.name), Tx('SayStopUsingIt', "Stop using it"), Tx('SayThisSiteThenSendsThroughTheConnectionTheHome3ya9', "This site then sends through the connection the home site uses, or with what the server was set up with. The connection itself stays as it is.")))) return;
+    b.disabled = true;
+    const r = await post('/api/pms/serve', { connection: on ? on.dataset.pmsuseon : off.dataset.pmsuseoff, on: !!on, from: num ? num.value : '' }).catch(() => null);
+    b.disabled = false;
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    toast(on ? Tx('SayThisSiteUsesItNow', "This site uses it now") : Tx('SayThisSiteNoLongerUsesIt', "This site no longer uses it")); render();
+  });
   const pmsCard = (c, r, shared = false) => {
     const h = esc(c.handle), key = c.handle.toLowerCase(), open = pmsWide.has(key), loops = shared ? [] : ((r && r.loops) || {})[c.handle] || [];
     const acts = shared ? '' : (c.perf ? '<button type="button" class="pmsib" data-pmsocc="' + h + '"' + pmsTip(esc(W('PMSOccupancy'))) + '>' + pic('PMSOccupancy', 'chart-bar') + '</button>' : '') + '<button type="button" class="pmsib danger" data-pmsremove="' + h + '" data-name="' + esc(c.name) + '"' + pmsTip(esc(W('PMSRemove'))) + '>' + coverIcon('far fa-trash', 'times') + '</button>';
@@ -7088,7 +7116,7 @@
       + (c.company ? '' : '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + Hx('SayThisConnectionHasNoWorkspaceYetAConnectionIs6vef', "This connection has no workspace yet. A connection is placed under its site, its workspace and you before it brings anything in, so the workspace comes first.") + ' <button type="button" class="btn small" data-pmscompany="' + h + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button></span></p>')
       // a PMS Mench cannot read from yet: its credentials are kept, and that is all there is to show
       + (!c.reads ? '<p class="pmsrun">' + icon('lock') + ' <span>' + Hx('SayInitiatingTheConnectorForIsNotBuiltYetAnAdmi77vs', "Initiating: the connector for {} is not built yet. An administrator reviews the request and has it built; this connection then starts working by itself. What you entered is kept on the ledger as private values and was not tried with {}.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))), (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS")))) + '</span></p>'
-        : pmsElements(c)
+        : pmsElements(c) + pmsUses(c, r)
         + (c.changes && (c.changes.waiting || c.changes.refused) ? '<p class="pmsev"><span>' + pic('PMSChanges', 'right-left') + ' ' + Hx('SayChangedHereWaitingToBeSentNotTaken0565', "Changed here: {} waiting to be sent, {} not taken.", String(c.changes.waiting), String(c.changes.refused)) + '</span></p>' : '')
         + (c.lines ? pmsLines(c) : '')
         // an app signed in to at its maker: when its maker stops taking the sign-in, it is signed in to again from here

@@ -51,7 +51,26 @@ const fontsOf = require('./fonts');                          // the header font,
 const ranges = require('./ranges');                          // "over what time": the choices the ledger lists under @TimeRange, and the stretch a page asks for
 const agentsOf = require('./agents');                       // All AI Agents: its users, the posts that say how to connect each agent, and what its page shows
 const pass = require('./pass');
-const PASS_HOSTS = pass.hostsIn(process.env.PASS_HOSTS);    // hosts a pass may be made out to, besides "app." in front of a site's own domain
+// Hosts a pass may be made out to, besides "app." in front of a site's own domain: on the ledger since 12 December 2026
+// (Shervin: the settings become on-chain information). Each is the value of a link that places a site under @PassHosts,
+// as a site's domains are the value of its link under @Domains; several are separated by commas. Only a link an
+// administrator wrote counts. What the setting PASS_HOSTS still holds is written there once at the start (settingsToLedger)
+// and read beside the ledger until it is deleted.
+const PASS_HOSTS = pass.hostsIn(process.env.PASS_HOSTS);
+const PASS_LIST = { handle: 'PassHosts', name: 'Pass Hosts', cover: 'far fa-id-badge', under: [['PlatformSettings', null]],
+  bio: 'The hosts a pass may be made out to, besides "app." in front of a site\'s own domain. An app that runs beside Mench signs its readers in through Mench: place the site it belongs to under this list, with the app\'s host as the value of the link (several are separated by commas). Only a link an administrator wrote counts.' };
+const passHeld = { v: null, id: 0, hosts: [] };
+async function passHosts() {
+  if (!pool) return PASS_HOSTS;
+  const v = await pulse();
+  if (passHeld.v !== v) {
+    if (!passHeld.id) passHeld.id = Number(await born.idOf(q, PASS_LIST.handle).catch(() => 0)) || 0;
+    const rows = passHeld.id ? await q(`SELECT creator, value FROM mench.links WHERE user_in = $1 AND type = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL AND value IS NOT NULL`, [passHeld.id, pub.INCLUDE]) : [];
+    passHeld.hosts = [...new Set(rows.filter(r => ADMINS.has(Number(r.creator))).flatMap(r => pass.hostsIn(r.value)).filter(h => pass.HOST.test(h)))];
+    passHeld.v = v;
+  }
+  return [...new Set([...passHeld.hosts, ...PASS_HOSTS])];
+}
 let passKey = null;
 const signer = async () => passKey || (passKey = pass.keyFrom((await keys()).root));      // made from the site key (until 10 December 2026, from MENCH_SECRET)
 // Administrators, as the ledger says (Shervin, 12 December 2026: "ADMINS should be removed, and instead, we should consider
@@ -3466,21 +3485,86 @@ async function prepareLedger() {
 }
 
 /* ---------- messages: email through Amazon SES, texts through Twilio ---------- */
-// Credentials come from the environment only: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, EMAIL_FROM,
-// TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM.
+// Each goes through the connection the site uses (siteuses.js; Shervin, 12 December 2026): an AWS connection for email, a
+// Twilio connection for texts, made in Connectors by an administrator and followed by the site. A site that follows none
+// uses the home site's. Where no connection serves, or one fails, what the server was set up with is used instead and the
+// log says so: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM.
 // An email goes out from the address the site keeps for itself on the ledger, under @EmailUs (mail.js says how, and what
 // happens when Amazon SES has not verified that address).
 const mail = require('./mail');
+const ENV_AWS = () => !!process.env.AWS_ACCESS_KEY_ID && !!process.env.AWS_SECRET_ACCESS_KEY;
+const ENV_TWILIO = () => !!process.env.TWILIO_ACCOUNT_SID && !!process.env.TWILIO_AUTH_TOKEN && !!process.env.TWILIO_FROM;
+// The key of the AWS connection a site uses, as Amazon's own SDK takes it: read from the ledger, where it is kept, and
+// held here for a minute. Never logged. null where no connection serves the site.
+const awsHeld = new Map();
+async function awsOf(siteId) {
+  if (!pool) return null;
+  const via = await uses.of('AWS', siteId || HOME.id).catch(() => null);
+  if (!via || !via.conn) return null;
+  const had = awsHeld.get(via.conn.id);
+  if (had && Date.now() - had.at < 60000) return had;
+  try {
+    const k = (await pms.clientFor(via.conn.id)).keys();
+    if (!k.accessKeyId || !k.secretAccessKey || !k.region) return null;
+    const got = { at: Date.now(), conn: via.conn, region: k.region, bucket: k.bucket || '', credentials: { accessKeyId: k.accessKeyId, secretAccessKey: k.secretAccessKey } };
+    awsHeld.set(via.conn.id, got);
+    return got;
+  } catch (e) { console.error('[aws] the key of @' + via.conn.handle + ' could not be read: ' + quiet(e)); return null; }
+}
+// how each of the three last went out, said in the log when it changes: through which connection, or with the server's own settings
+const wentBy = {};
+const went = (what, how) => { if (wentBy[what] !== how) { wentBy[what] = how; console.log('[' + what + '] ' + how); } };
+const sesHeld = new Map();
+function sesFor(via) {
+  const { SESv2Client } = require('@aws-sdk/client-sesv2');
+  const key = via ? via.conn.id + '\n' + via.region + '\n' + via.credentials.accessKeyId : '';
+  if (!sesHeld.has(key)) { if (sesHeld.size > 20) sesHeld.clear(); sesHeld.set(key, via ? new SESv2Client({ region: via.region, credentials: via.credentials }) : new SESv2Client({ region: process.env.AWS_REGION || 'us-west-2' })); }
+  return sesHeld.get(key);
+}
 async function sendEmail(to, subject, text, site, html) {
-  const { SESv2Client, SendEmailCommand } = require('@aws-sdk/client-sesv2');
-  const ses = new SESv2Client({ region: process.env.AWS_REGION || 'us-west-2' });
+  const { SendEmailCommand } = require('@aws-sdk/client-sesv2');
+  const via = await awsOf(site ? site.id : HOME.id);
+  if (!via && !ENV_AWS()) throw new Error('no AWS connection serves this site, and the server has no AWS key of its own');
   const from = mail.sender(site, pool ? await under(LEDGER.emailUs).catch(() => []) : [], HOME.id, process.env.EMAIL_FROM);
-  const out = await mail.send(async written => (await ses.send(new SendEmailCommand({ FromEmailAddress: written, Destination: { ToAddresses: [to] },
+  const through = ses => mail.send(async written => (await ses.send(new SendEmailCommand({ FromEmailAddress: written, Destination: { ToAddresses: [to] },
     Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text }, ...(html ? { Html: { Data: html } } : {}) } } } }))).MessageId, from);
+  let out;
+  try { out = await through(sesFor(via)); went('email', via ? 'email goes out through the connection @' + via.conn.handle + ' (' + via.region + ')' : 'email goes out with the AWS key set on the server: no connection serves the site'); }
+  catch (e) {
+    if (!via || !ENV_AWS()) throw e;
+    console.error('[email] @' + via.conn.handle + ' did not send it (' + quiet(e) + '): sent with the AWS key set on the server instead');
+    out = await through(sesFor(null)); wentBy.email = '';
+  }
   if (out.refused) console.error('[email] Amazon SES has not verified the address site ' + (site ? site.id : '') + ' keeps under @EmailUs: sent from the default instead');
   return out.id;
 }
-async function sendText(to, body) {
+// The number a site's texts go out from: what the site's follow of the connection says, else the account's first number that can text
+const textsFrom = new Map();
+async function numberOf(via, client) {
+  if (via.value) return via.value;
+  const had = textsFrom.get(via.conn.id);
+  if (had && Date.now() - had.at < 600000) return had.from;
+  const yes = v => v === true || v === 'true', n = (await client.numbers()).find(x => x && x.phone_number && x.capabilities && yes(x.capabilities.sms));
+  const from = n ? String(n.phone_number) : '';
+  textsFrom.set(via.conn.id, { at: Date.now(), from });
+  return from;
+}
+async function sendText(to, body, site) {
+  const via = pool ? await uses.of('twilio', site ? site.id : HOME.id).catch(() => null) : null;
+  if (via && via.conn) {
+    try {
+      if ((await pms.permOf(via.conn.id, 'PMSTexts')) !== 'write') throw new Error('its Texts & Calls are not set to Read and write, so nothing is sent through it');
+      const client = await pms.clientFor(via.conn.id), from = await numberOf(via, client);
+      if (!from) throw new Error('its account has no number that can text');
+      const sent = await client.send({ from, to, body });
+      went('text', 'texts go out through the connection @' + via.conn.handle);
+      return sent && sent.sid;
+    } catch (e) {
+      if (!ENV_TWILIO()) throw e;
+      console.error('[text] @' + via.conn.handle + ' did not send it (' + quiet(e) + '): sent with the Twilio account set on the server instead'); wentBy.text = '';
+    }
+  } else if (!ENV_TWILIO()) throw new Error('no Twilio connection serves this site, and the server has no Twilio account of its own');
+  else went('text', 'texts go out with the Twilio account set on the server: no connection serves the site');
   const sid = process.env.TWILIO_ACCOUNT_SID || '', auth = Buffer.from(sid + ':' + (process.env.TWILIO_AUTH_TOKEN || '')).toString('base64');
   const r = await fetch('https://api.twilio.com/2010-04-01/Accounts/' + encodeURIComponent(sid) + '/Messages.json', { method: 'POST',
     headers: { authorization: 'Basic ' + auth, 'content-type': 'application/x-www-form-urlencoded' },
@@ -3694,7 +3778,7 @@ async function loginStart(site, body, ip) {
     codes.set(to, { hash: sha(code), user: 0, field, until: now + valid * 60000, tries: 0 });
     if (DEV) console.log('[dev] sign-up code by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
   }
-  if (!DEV) (field === PHONE ? sendText(to, line) : sendEmail(to, withCode(Sx('SayIsYourFor13ed', "{} is your {} for {}", code, called, site.name), code + ' is your ' + called + ' for ' + site.name), line + '\n\n' + Sx('SayIfYouDidNotAskForItYouCanIgnoreThisMessage29ga', "If you did not ask for it, you can ignore this message."), site))
+  if (!DEV) (field === PHONE ? sendText(to, line, site) : sendEmail(to, withCode(Sx('SayIsYourFor13ed', "{} is your {} for {}", code, called, site.name), code + ' is your ' + called + ' for ' + site.name), line + '\n\n' + Sx('SayIfYouDidNotAskForItYouCanIgnoreThisMessage29ga', "If you did not ask for it, you can ignore this message."), site))
     .then(() => console.log('[sign-in] a code went out by ' + (field === PHONE ? 'text' : 'email') + (who ? '' : ' to someone new')), e => console.error('[sign-in] the code was not sent by ' + (field === PHONE ? 'text' : 'email') + ': ' + quiet(e)));
   return { ok: true };
 }
@@ -3877,6 +3961,40 @@ const pms = require('./pms')({ pool, q, pub, sitekey: siteKey, keys, freeHandle,
     require('./mcpserver')({ standIn: standIn('PMS_BASE_MCP') || '', log: m => console.log(m) }),
     // and any A2A agent a member connects by its address: a post that names the connection is sent to it, and its answer is a post (a2aagent.js, a2aout.js; Shervin, 10 December)
     require('./a2aagent')({ standIn: standIn('PMS_BASE_A2A') || '', log: m => console.log(m) })] });
+// The connection a site uses (siteuses.js; Shervin, 12 December 2026): a site's own texts, email and files go through a
+// connection an administrator made in Connectors, which the site follows on the ledger. See the senders (sendEmail,
+// sendText) and the file store (readFileStore).
+const uses = require('./siteuses')({ q, pool, pms, admins: ADMINS, home: HOME.id, version: () => pulse(), moved: () => { beat.at = 0; }, log: m => console.log(m) });
+// Where files are kept: the bucket of the AWS connection the home site uses, read at the start, then every minute and
+// whenever a site is set to use another. media.js asks for it each time it keeps or reads a file.
+let fileStore = null, fileStoreIs = null;
+async function readFileStore(why) {
+  const via = await awsOf(HOME.id).catch(() => null);
+  const next = via && via.bucket ? { bucket: via.bucket, region: via.region, credentials: via.credentials, via: via.conn.handle } : null;
+  const is = next ? next.via + '\n' + next.bucket + '\n' + next.region + '\n' + next.credentials.accessKeyId : '';
+  fileStore = next;
+  if (fileStoreIs !== null && is !== fileStoreIs) { console.log('[media] ' + why + ': files are kept ' + (next ? 'through the connection @' + next.via + ' now' : 'with the key set on the server again')); media.check().catch(e => console.error('[media] the check did not run: ' + e.message)); }
+  fileStoreIs = is;
+}
+// What a site's follow of a connection is for, as the page says it: by the app the connection is of
+const USED_FOR = { twilio: ['texts'], AWS: ['email', 'files'], Paypal: ['payments'] };
+// For the Connectors page: which of an administrator's connections a site could use, and which this site uses now
+async function usesSaid(site, me) {
+  if (!me || !ADMINS.has(Number(me.id))) return null;
+  const out = {}, named = new Map((await loadSites().catch(() => [])).map(x => [Number(x.id), { handle: x.handle, name: x.name || x.handle }]));
+  if (!named.has(HOME.id)) named.set(HOME.id, { handle: HOME.handle, name: HOME.name });
+  for (const [app, what] of Object.entries(USED_FOR)) {
+    const conns = await uses.offered(app).catch(() => []), said = conns.length ? await uses.said(app, [...named.keys()]).catch(() => new Map()) : new Map();
+    const mine = conns.length ? await uses.of(app, site.id).catch(() => null) : null;
+    for (const c of conns) {
+      const sites = (said.get(c.id) || []).map(x => ({ ...(named.get(x.site) || { handle: '', name: '' }), id: x.site, from: x.value }));
+      out[c.handle] = { what, here: sites.some(x => x.id === Number(site.id)), from: (sites.find(x => x.id === Number(site.id)) || {}).from || '',
+        // this site follows none of its own, and the home site's serves it
+        inherited: !!mine && !mine.own && !!mine.conn && mine.conn.id === c.id, others: sites.filter(x => x.id !== Number(site.id) && x.name).map(x => x.name) };
+    }
+  }
+  return out;
+}
 // AI actions (Shervin, 9 December, 11:03 pm): an AI app a member asks in a post acts through the connections that post names. It reads
 // at once, and what would change something waits on the answer for that member to approve it, signed in on the site (acts.js).
 const acts = require('./acts')({ q, pms, pub, log: m => console.log(m) });
@@ -3976,13 +4094,23 @@ const health = require('./health')({
   sites: async () => (await loadSites()).map(s => ({ handle: s.handle, name: s.name || s.handle, cover: s.cover || '', about: '', host: String(s.hosts || '').split(/[^a-z0-9.-]+/).filter(h => h.includes('.'))[0] || (Number(s.id) === HOME.id ? 'mench.com' : '') })),
   // the services outside: each is asked whether it is there, and nothing is sent through it
   email: () => outside('email', async () => {
-    if (!process.env.AWS_ACCESS_KEY_ID || !process.env.AWS_SECRET_ACCESS_KEY) return { set: false };
+    const via = await awsOf(HOME.id).catch(() => null), by = via ? via.conn.handle : '';
+    if (!via && !ENV_AWS()) return { set: false };
     try {
-      const { SESv2Client, GetAccountCommand } = require('@aws-sdk/client-sesv2'), a = await new SESv2Client({ region: process.env.AWS_REGION || 'us-west-2' }).send(new GetAccountCommand({})), quota = a.SendQuota || {};
-      return { set: true, sending: a.SendingEnabled !== false, sandbox: a.ProductionAccessEnabled === false, max: Number(quota.Max24HourSend) || 0, sent: Number(quota.SentLast24Hours) || 0 };
-    } catch (e) { return /AccessDenied|not authorized/i.test(String(e && e.name) + ' ' + String(e && e.message)) ? { set: true, unasked: true } : { set: true, error: String((e && e.name) || 'Error') }; }
+      const { GetAccountCommand } = require('@aws-sdk/client-sesv2'), a = await sesFor(via).send(new GetAccountCommand({})), quota = a.SendQuota || {};
+      return { set: true, via: by, sending: a.SendingEnabled !== false, sandbox: a.ProductionAccessEnabled === false, max: Number(quota.Max24HourSend) || 0, sent: Number(quota.SentLast24Hours) || 0 };
+    } catch (e) { return /AccessDenied|not authorized/i.test(String(e && e.name) + ' ' + String(e && e.message)) ? { set: true, via: by, unasked: true } : { set: true, via: by, error: String((e && e.name) || 'Error') }; }
   }),
   texts: () => outside('texts', async () => {
+    const via = pool ? await uses.of('twilio', HOME.id).catch(() => null) : null;
+    if (via && via.conn) {                                     // the connection the home site uses: its account, its leave to send, and the number texts go out from
+      try {
+        if ((await pms.permOf(via.conn.id, 'PMSTexts')) !== 'write') return { set: true, via: via.conn.handle, error: Sx('SayItsTextsCallsAreNotSetToReadAndWriteSoNothin7g9b', "its Texts & Calls are not set to Read and write, so nothing is sent through it") };
+        const client = await pms.clientFor(via.conn.id), from = await numberOf(via, client), me = await client.me();
+        if (!from) return { set: true, via: via.conn.handle, error: Sx('SayItsAccountHasNoNumberThatCanText04r2', "its account has no number that can text") };
+        return { set: true, via: via.conn.handle, from, status: String((me && me.status) || '') };
+      } catch (e) { return { set: true, via: via.conn.handle, error: quiet(e) }; }
+    }
     const sid = process.env.TWILIO_ACCOUNT_SID || '', token = process.env.TWILIO_AUTH_TOKEN || '';
     if (!sid || !token || !process.env.TWILIO_FROM) return { set: false };
     try {
@@ -4040,7 +4168,7 @@ function mayPost(id, now = Date.now()) {
   posted.set(id, [...log, now]);
   return true;
 }
-const media = require('./media.js')({ log: line => console.log(line) });      // photos and videos: checked, cleaned, named by their hash, kept in S3
+const media = require('./media.js')({ log: line => console.log(line), store: () => fileStore });      // photos and videos: checked, cleaned, named by their hash, kept in S3
 const sent = new Map();                                    // files a member sent: 40 an hour
 function mayUpload(id, now = Date.now()) {
   const log = (sent.get(id) || []).filter(t => now - t < 3600000);
@@ -4248,6 +4376,37 @@ async function keepPrivate() {
   }
   state.unsealedFields = [];
   if (placed.length) { privateValues.at = -1; beat.at = 0; console.log('[unseal] placed under @PrivateValues, as @Shervin: ' + placed.join(', ')); }
+}
+// Settings that became ledger values (Shervin, 12 December 2026, 2:11 pm: "we want to move them to ... on-chain
+// information"). Each is written once, as @Shervin, from what the setting still holds, and only where the ledger does not
+// say it yet; from then on the ledger is what is read, and the log says the setting can be deleted.
+//   EMAIL_FROM   the home site's own address: the value of the link that places it under @EmailUs, as for every site
+//   PASS_HOSTS   each host under @PassHosts, as the value of the link that places the site it belongs to there
+// (SITES is not moved here: what it says of mench.com differs from what the ledger says, and which stands is Shervin's to say.)
+async function settingsToLedger() {
+  const [sh] = await q(`SELECT id FROM mench.users WHERE lower(handle) = 'shervin' ORDER BY id LIMIT 1`), by = sh ? Number(sh.id) : HOME.id;
+  // the home site's address
+  const from = String(process.env.EMAIL_FROM || '').trim().toLowerCase(), valid = a => /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(a) && a.length <= 254;
+  const kept = ((await under(LEDGER.emailUs).catch(() => [])).find(x => Number(x.id) === HOME.id) || {}).value || '';
+  if (valid(String(kept).trim().toLowerCase())) { if (from) console.log('[settings] EMAIL_FROM can be deleted: the home site\'s own address is on the ledger, under @EmailUs' + (String(kept).trim().toLowerCase() === from ? ', and is the same' : ' (the ledger\'s is the one used)')); }
+  else if (valid(from)) {
+    await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [HOME.id, by, pub.INCLUDE, LEDGER.emailUs, HOME.id, from]);
+    lists.delete(LEDGER.emailUs); beat.at = 0;
+    console.log('[settings] the home site\'s own address is written under @EmailUs, as @Shervin, from EMAIL_FROM: the setting can be deleted');
+  } else console.log('[settings] the home site has no address under @EmailUs, and EMAIL_FROM holds none: email has no sender until one is placed there');
+  // the hosts a pass may be made out to: each under the site whose domain it ends with, or the home site
+  const all = await loadSites().catch(() => []), domainsOf = x => String(x.hosts || '').split(/[^a-z0-9.-]+/).filter(h => h.includes('.'));
+  const bySite = new Map();
+  for (const h of PASS_HOSTS.filter(x => pass.HOST.test(x))) {
+    const name = h.split(':')[0], site = all.find(x => domainsOf(x).some(d => name === d || name.endsWith('.' + d)));
+    const id = site ? Number(site.id) : HOME.id; bySite.set(id, [...(bySite.get(id) || []), h]);
+  }
+  const made = await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: { users: [PASS_LIST], place: [...bySite].map(([id, hosts]) => [PASS_LIST.handle, id, null, hosts.join(', ')]) }, log: line => console.log('[settings] ' + line) });
+  if (made.users || made.links) { passHeld.v = null; beat.at = 0; console.log('[settings] @PassHosts: ' + made.users + ' user and ' + made.links + ' links written' + (PASS_HOSTS.length ? ', from PASS_HOSTS' : '')); }
+  if (PASS_HOSTS.length) {
+    const held = await passHosts().catch(() => []), onLedger = new Set(passHeld.hosts), missing = PASS_HOSTS.filter(h => !onLedger.has(h));
+    console.log('[settings] PASS_HOSTS ' + (missing.length ? 'still holds ' + missing.length + ' host the ledger does not: keep it' : 'can be deleted: every host it holds is on the ledger, under @PassHosts') + ' (' + held.length + ' hosts in all)');
+  }
 }
 // Members brought in from another service (Shervin, 8 December: his Monday people). The list is a setting of the server,
 // IMPORT_MEMBERS, never a file of this repository, since it holds emails and phone numbers: a JSON list of
@@ -4557,6 +4716,9 @@ async function start() {
     trimImportedNames().catch(e => console.error('[monday] ' + quiet(e)));
     if (process.env.IMPORT_MONDAY) importMonday().catch(e => console.error('[monday] ' + quiet(e)));      // not awaited: the site opens while a long import goes on
     profiles.survey().then(lines => lines.forEach(l => console.log('[profiles] ' + l.slice(0, 1800)))).catch(e => console.error('[profiles] the ledger\'s profiles were not read: ' + e.message));      // what the ledger holds of dynamic profiles, said once
+    await settingsToLedger().catch(e => console.error('[settings] not written on the ledger: ' + e.message));      // what EMAIL_FROM and PASS_HOSTS still hold, once
+    await readFileStore('at the start').catch(e => console.error('[media] the connection that keeps files was not read: ' + e.message));      // the AWS connection the home site uses, if it uses one
+    if (!state.fileStoreEvery) state.fileStoreEvery = setInterval(() => readFileStore('a minute on').catch(e => console.error('[media] the connection that keeps files was not read again: ' + e.message)), 60000).unref();
     media.check().catch(e => console.error('[media] the check did not run: ' + e.message));      // can this server write to the bucket? said once in the log
   } catch (e) {
     console.error('[start] ' + e.message);
@@ -5069,7 +5231,7 @@ http.createServer(async (req, res) => {
     if (url === passAt && u.searchParams.has('to')) {
       const to = String(u.searchParams.get('to') || '').toLowerCase(), st = String(u.searchParams.get('state') || '');
       const known = pool ? (await loadSites()).flatMap(x => pass.hostsIn(x.hosts)) : [];
-      if (!pool || !pass.STATE.test(st) || !pass.allowed(to, PASS_HOSTS, known)) { res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end(Sx('SayNoPassIsMadeOutToThatAddress4wo3', "No pass is made out to that address.")); }
+      if (!pool || !pass.STATE.test(st) || !pass.allowed(to, await passHosts().catch(() => PASS_HOSTS), known)) { res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end(Sx('SayNoPassIsMadeOutToThatAddress4wo3', "No pass is made out to that address.")); }
       const who = pool && /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null;
       if (!who) { res.writeHead(302, { location: await pathOf('login') + '?next=' + encodeURIComponent(passAt + '?to=' + to + '&state=' + st), 'cache-control': 'no-store' }); return res.end(); }      // sign in first, then come back here
       const plain = DEV && /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(to);          // on a developer's machine the app beside it has no certificate
@@ -5206,6 +5368,18 @@ http.createServer(async (req, res) => {
             if (e instanceof messaging.Refuse || e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
             if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
             console.error('[msg] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
+          }
+        }
+        if (url === '/api/pms/serve') {      // an administrator sets the site they are on to use a connection for its own texts, email and files, or takes that back (siteuses.js)
+          if (!me || me.viaKey) return json(res, me ? 403 : 401, { ok: false, error: me ? Sx('SayWhichConnectionASiteUsesIsSetByAPersonSigned08eq', "Which connection a site uses is set by a person signed in on the site, never through a key") : Sx('SaySignInFirst', "Sign in first") });
+          try {
+            const done = await uses.set(site, me, { connection: body.connection, on: body.on !== false, from: body.from });
+            awsHeld.clear(); textsFrom.clear(); await readFileStore('as an administrator said').catch(() => {});
+            return json(res, 200, done);
+          } catch (e) {
+            if (e instanceof uses.Refuse) return json(res, 403, { ok: false, error: e.message });
+            if (e instanceof uses.Say) return json(res, 400, { ok: false, error: e.message });
+            console.error('[uses] ' + quiet(e)); return json(res, 500, { ok: false, error: Sx('SayThatDidNotWorkTryAgainInAMoment8jzs', "That did not work. Try again in a moment") });
           }
         }
         if (url === '/api/pms/act') {      // a member approves or declines what an AI app proposed through one of their connections: only a person signed in on the site, never a key or an agent
@@ -5605,7 +5779,7 @@ http.createServer(async (req, res) => {
         return res.end();
       }
       if (name === 'pms') {                                                           // PMS Importer: the PMSs, a member's own connections, and a preview as far as it has come
-        try { return json(res, 200, rest[0] === 'report' ? await pms.report(site, me, arg('connection')) : rest[0] === 'objects' ? await pms.objects(site, me, arg('connection'), arg('kind'), arg('skip')) : rest[0] === 'occupancy' ? await pms.occupancy(site, me, { tag: arg('tag'), syncing: arg('syncing'), fresh: arg('fresh') }) : rest[0] === 'companies' ? await pms.companies(site, me, arg('q')) : { ...(await pms.state(site, me)), where: cameAt(req), loops: me ? await loopsNaming(me).catch(() => ({})) : {} }); }
+        try { return json(res, 200, rest[0] === 'report' ? await pms.report(site, me, arg('connection')) : rest[0] === 'objects' ? await pms.objects(site, me, arg('connection'), arg('kind'), arg('skip')) : rest[0] === 'occupancy' ? await pms.occupancy(site, me, { tag: arg('tag'), syncing: arg('syncing'), fresh: arg('fresh') }) : rest[0] === 'companies' ? await pms.companies(site, me, arg('q')) : { ...(await pms.state(site, me)), where: cameAt(req), loops: me ? await loopsNaming(me).catch(() => ({})) : {}, uses: await usesSaid(site, me).catch(() => null) }); }
         catch (e) {
           if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
           if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });

@@ -55,6 +55,20 @@ const req = (body, headers = {}) => Object.assign(Readable.from([body]), { heade
   const off = require('./media.js')({ env: {} });
   ok('with no key in the environment uploads are off, and say so', off.on === false && (await (async () => { try { await off.take(req(jpeg), 'https://x/media'); } catch (x) { return x; } })()).status === 503 && await off.where(name) === null);
   ok('a server with a key keeps files in the bucket and region it is told, or the old platform\'s by default', require('./media.js')({ env: { AWS_ACCESS_KEY_ID: 'test', AWS_SECRET_ACCESS_KEY: 'test' } }).on === true);
+  // the bucket and key of a connection (Shervin, 12 December 2026): handed in by server.js, asked each time, and used before what the server was set up with
+  let conn = null;
+  const led = require('./media.js')({ env: {}, store: () => conn });
+  ok('with no connection and no key uploads are off', led.on === false);
+  conn = { bucket: 'a-bucket', region: 'eu-central-1', credentials: { accessKeyId: 'AKIATESTTESTTESTTEST', secretAccessKey: 'x'.repeat(40) }, via: 'OurAWS' };
+  ok('a connection with a bucket turns uploads on without a restart', led.on === true);
+  const signed = await led.where(name);
+  ok('a file is read from the connection\'s bucket and region, signed with the connection\'s key', !!signed && /^https:\/\/a-bucket\.s3\.eu-central-1\.amazonaws\.com\/m\//.test(signed.to) && signed.to.includes('AKIATESTTESTTESTTEST') && !signed.to.includes('x'.repeat(40)));
+  conn = { ...conn, bucket: 'b-bucket', region: 'us-west-2' };
+  ok('a site set to use another connection reads from that one from then on', /^https:\/\/b-bucket\.s3\.us-west-2\.amazonaws\.com\/m\//.test((await led.where(name)).to));
+  conn = { bucket: '', region: 'us-west-2', credentials: conn.credentials, via: 'MailOnly' };
+  ok('a connection that names no bucket keeps no files', led.on === false);
+  const both = require('./media.js')({ env: { AWS_ACCESS_KEY_ID: 'test', AWS_SECRET_ACCESS_KEY: 'test' }, store: () => conn });
+  ok('and the key the server was set up with is used where no connection keeps files', both.on === true && /^https:\/\/s3foundation\.s3\.us-west-2\.amazonaws\.com\/m\//.test((await both.where(name)).to));
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(n + ' media checks passed');
 })().catch(e => { console.error(e); process.exit(1); });
