@@ -654,7 +654,8 @@ async function createdBy(me, before, n, { only = '', noFiles = false } = {}) {  
 // (Shervin, 12 December 2026, 1:46 pm: "Real ledger numbers for the agent would be available only if the user initiating
 // the loop (who is the creator of the post) has the authority, the superpower of ideation ... The email function should
 // be available to anyone as long as that user can reference the users and posts, and they have authority over them by
-// either following them, or creating them, or belonging to them.")
+// either following them, or creating them, or belonging to them." At 3:53 pm he narrowed whom a loop may email to the
+// lists its writer made or administers: see loopAudience.)
 // The ledger's totals now and seven days ago. "Before" counts what is here today and was already here then.
 async function ledgerWeek() {
   const [r] = await q(`SELECT (SELECT count(*) FROM mench.chains) AS chains, (SELECT count(*) FROM mench.chains WHERE time <= now() - interval '7 days') AS chains0,
@@ -679,8 +680,13 @@ async function loopBrief(me, loop) {
 }
 // Whom a loop's email goes to: the members its post is limited to (:@ every one of these, ;@ any of these), its writer
 // among them, and the writer alone when it has no limit. The writer must have authority over each user the limit names:
-// they made it, they are it, or they are under it (placed there, or following it). One they have none over stops the
-// email, and the run says which. A limit of another kind is not followed yet: the writer alone is written to.
+// they made it, they are it, or they are an administrator. One they have none over stops the email, and the run says
+// which. A limit of another kind is not followed yet: the writer alone is written to.
+// (Shervin, 12 December 2026, 3:53 pm: "as long as the parent list of those users is controlled, created, and admined by
+// the user who is initiating the email to be sent, that's okay ... Otherwise, they don't have the authority to send that
+// email to that group of users. Depending on who creates what domain, what user, and what collection of users, they
+// would have authority to send newsletters, communication, email, and text to their own users." Until then following a
+// user, or being placed under it, was authority too (1:46 pm); any member can follow most users, so that is taken back.)
 const LOOP_EMAIL_MOST = 200;
 async function loopAudience(me, post) {
   const named = await q(`SELECT l.type, u.id, u.handle, u.creator FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($2::bigint[])`, [post, LIMITS]);
@@ -688,8 +694,7 @@ async function loopAudience(me, post) {
   if (named.some(n => ![ALL_OF, NAMED].includes(Number(n.type)))) return { ids: [me.id], names: [], other: true };
   const refused = [];
   for (const n of named) {
-    const mine = Number(n.id) === me.id || Number(n.creator) === me.id
-      || (await q(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [n.id, me.id, [pub.INCLUDE, social.TYPE.follow]])).length > 0;
+    const mine = Number(n.id) === Number(me.id) || Number(n.creator) === Number(me.id) || ADMINS.has(Number(me.id));
     if (!mine) refused.push(n.handle);
   }
   if (refused.length) return { ids: [], names: named.map(n => n.handle), refused };
@@ -704,7 +709,7 @@ async function loopAudience(me, post) {
 // the writer. One email a member a run, two hundred members at the most.
 async function loopEmail(site, me, loop, tip, brief) {
   const who = await loopAudience(me, loop.post);
-  if (who.refused) return { undone: ['no email was sent: its writer has no authority over ' + who.refused.map(h => '@' + h).join(', ')] };
+  if (who.refused) return { undone: ['no email was sent: its writer has no authority over ' + who.refused.map(h => '@' + h).join(', ') + ' (only whoever made a list, or an administrator, emails its members)'] };
   // an answer is written a moment after its agent was asked, and a model may take a while: it is waited for, three minutes at the most
   let answers = [];
   for (const until = Date.now() + (brief.wait || 180000); ;) {
