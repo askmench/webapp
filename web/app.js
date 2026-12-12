@@ -6159,9 +6159,10 @@
     const sel = (name, every, list, now) => '<select class="field" name="' + name + '" aria-label="' + every + '">' + opt('', every, !now) + list.map(x => opt(x.v, esc(x.label) + (x.n === undefined ? '' : ' (' + n(x.n) + ')'), low(now) === low(x.v))).join('') + '</select>';
     const now = rtScoreNow(q), group = (label, list) => '<optgroup label="' + label + '">' + list.map(x => opt(x[0], x[1], now === x[0])).join('') + '</optgroup>';
     const score = '<select class="field" name="score" aria-label="' + Hx('SayEveryRating', "Every rating") + '">' + opt('', Hx('SayEveryRating', "Every rating"), !now)
+      + group(Hx('SayPerfectOrNot', "Perfect or not"), [['eq10', Hx('SayPerfect10OutOf103g9s', "Perfect: 10 out of 10")], ['lt10', Hx('SayImperfectBelow102fwj', "Imperfect: below 10")]])
       + group(Hx('SayAndUp', "And up"), [9, 8, 7, 6, 5].map(v => ['ge' + v, Hx('SayAndUp5700', "{} and up", v)]))
-      + group(Hx('SayBelow', "Below"), [10, 9, 8, 7, 6, 5].map(v => ['lt' + v, Hx('SayBelow898f', "Below {}", v)]))
-      + group(Hx('SayOneRating', "One rating"), [10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(v => ['eq' + v, Hx('SayOnly7zgr', "Only {}", v)]))
+      + group(Hx('SayBelow', "Below"), [9, 8, 7, 6, 5].map(v => ['lt' + v, Hx('SayBelow898f', "Below {}", v)]))
+      + group(Hx('SayOneRating', "One rating"), [9, 8, 7, 6, 5, 4, 3, 2, 1].map(v => ['eq' + v, Hx('SayOnly7zgr', "Only {}", v)]))
       + opt('range', Hx('SayBetweenTwoRatings', "Between two ratings"), now === 'range') + '</select>'
       + (now === 'range' ? '<span class="rtrange"><input class="field" type="number" name="min" min="1" max="10" step="1" value="' + esc(q.min || '1') + '" aria-label="' + Hx('SayFromThisRating', "From this rating") + '"><span>' + Hx('SayTo81va', "to") + '</span><input class="field" type="number" name="max" min="1" max="10" step="1" value="' + esc(q.max || '10') + '" aria-label="' + Hx('SayToThisRating', "To this rating") + '"></span>' : '');
     const pats = f.patterns || [], pat = pats.length ? '<select class="field" name="pattern" aria-label="' + Hx('SayEveryPattern', "Every pattern") + '">' + opt('', Hx('SayEveryPattern', "Every pattern"), !q.pattern)
@@ -6177,6 +6178,14 @@
   // the three windows: how many of the latest ratings are averaged, each with what it comes to
   const rtWindows = r => '<div class="rtwin" role="group" aria-label="' + Hx('SayHowManyOfTheLatestRatingsMakeUpTheRating', "How many of the latest ratings make up the rating") + '">' + (r.windows || []).map(w => '<a data-keep href="' + urlOf('channels') + rtQuery({ window: String(w.size), skip: '' }) + '"' + (w.size === r.window ? ' aria-current="true"' : '') + '><span>' + Hx('SayLast31pm', "Last {}", n(w.size)) + '</span><b>' + rtTen(w.rating) + '</b>'
     + (w.of < w.size ? '<small>' + Hx('SaySoFar8eco', "{} so far", n(w.of)) + '</small>' : '') + '</a>').join('') + '</div>';
+  // Perfect and imperfect (Shervin, 11 December, 6:44 pm): how many of the latest that count are a 10 out of 10, and how
+  // many are anything else. The goal is always a 10, so the two stand at the top; a press on one shows those ratings.
+  function rtMix(r) {
+    const m = r.mix; if (!m || !(m.perfect + m.imperfect)) return '';
+    const now = rtScoreNow(rt.q), to = v => urlOf('channels') + rtQuery({ tab: 'ratings', ...rtScoreSet(now === v ? '' : v), skip: '' });
+    return '<div class="rtmix" role="group" aria-label="' + Hx('SayPerfectAndImperfectAmongTheLatest2fjw', "Perfect and imperfect among the latest {}", n(m.perfect + m.imperfect)) + '"><a data-keep class="perfect" href="' + to('eq10') + '"' + (now === 'eq10' ? ' aria-current="true"' : '') + '><b>' + n(m.perfect) + '</b><span>' + Hx('SayPerfect6ww4', "perfect") + '</span></a>'
+      + '<a data-keep class="imperfect" href="' + to('lt10') + '"' + (now === 'lt10' ? ' aria-current="true"' : '') + '><b>' + n(m.imperfect) + '</b><span>' + Hx('SayImperfect4yto', "imperfect") + '</span></a><small>' + Hx('SayOfTheLatestAPerfectRatingIsA10OutOf107bjn', "of the latest {}. A perfect rating is a 10 out of 10.", n(m.perfect + m.imperfect)) + '</small></div>';
+  }
   // what is read, and what is not yet: a run reads the ratings on the member's own AI key
   function rtReadBar(r) {
     const g = r.reading, on = g && g.state === 'running';
@@ -6285,7 +6294,7 @@
         : r.narrowed ? Hx('SayTheAverageOfTheLatestRatingsThatTheseFilters1ben', "The average of the latest {} ratings that these filters keep. {} of them in all.", n(r.window), n(roll.total))
         : Hx('SayTheAverageOfTheLatestRatingsOfTheListingsGen9wap', "The average of the latest {} ratings of the listings Genie is on for, from every channel. {} ratings in all.", n(r.window), n(roll.total)))
       : r.genie === 0 ? Hx('SayGenieIsOnForNoListingYetTurnItOnInRatingsAre90uv', "Genie is on for no listing yet. Turn it on in {}: ratings are counted for the listings Genie is on for.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>')
-      : Hx('SayNoRatingsYetTheyComeFromTheGuestReviewsYourC1809', "No ratings yet. They come from the guest reviews your connections bring in: set Guest Reviews to Read for them in {}.", '<a class="at" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>')) + '</p></div>' + (roll.of ? rtWindows(r) : '');
+      : Hx('SayNoRatingsYetTheyComeFromTheGuestReviewsYourC1809', "No ratings yet. They come from the guest reviews your connections bring in: set Guest Reviews to Read for them in {}.", '<a class="at" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>')) + '</p></div>' + (roll.of ? rtMix(r) + rtWindows(r) : '');
     const keep = rt.q.window ? '&window=' + rt.q.window : '';
     const bar = '<div class="tabs rttabs" role="tablist">' + tabs.map(t => '<a data-keep role="tab" href="' + urlOf('channels') + (t[0] === 'ratings' ? (keep ? '?' + keep.slice(1) : '') : '?tab=' + t[0] + keep) + '"' + (t[0] === r.tab ? ' aria-current="page"' : '') + '><span>' + t[1] + '</span></a>').join('') + '</div>';
     ready = () => { rtWatch(); rtPoll(); };
