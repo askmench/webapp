@@ -232,6 +232,35 @@ const settingsMemo = { key: '', data: null };
 // An app a site follows is in the menu of everyone there who can open it (Shervin, 8 December: PMS Importer on Talk To
 // Genie): `members` says it asks for a sign-in, `gated` that it sits under a superpower, so is for administrators for now.
 const menuMemo = new Map();
+// A member holds a superpower when they are placed under it or follow it (Shervin, 12 December 2026: "the superpower of
+// ideation, which basically means they follow that"). @SuperpowerOfIdeation is who may make new users: the New User
+// button under the left menu is theirs, and only theirs. The superpower's id is read once in ten minutes, since finding a
+// user by the handle it was born with reads every user (decision 38); whether a member holds it is asked each time.
+const powerIds = new Map();
+async function holds(uid, power) {
+  if (!uid) return false;
+  const key = power.toLowerCase(), had = powerIds.get(key);
+  let id = had && Date.now() - had.at < 600000 ? had.id : 0;
+  if (!id) { id = Number(await born.idOf(q, power).catch(() => 0)) || 0; powerIds.set(key, { id, at: Date.now() }); }
+  if (!id) return false;
+  return (await q(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [id, uid, [pub.INCLUDE, social.TYPE.follow]])).length > 0;
+}
+// A post's words cut short for a glance, never inside a reference to a user or a post, nor an address (Shervin, 12 December):
+// the cut moves to just before it, or just after when before would leave too little, then to the end of a word near it
+function cleanCut(text, most) {
+  const t = String(text || '');
+  if (t.length <= most) return t;
+  let at = most - 1;
+  const spans = [];
+  for (const m of t.matchAll(/(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9][A-Za-z0-9._]{0,80})/g)) spans.push([m.index + m[1].length, m.index + m[0].length]);
+  for (const m of t.matchAll(/https?:\/\/\S+/g)) spans.push([m.index, m.index + m[0].length]);
+  for (const [from, to] of spans) if (at > from && at < to) { at = from >= most * 0.6 ? from : to; break; }
+  if (at >= t.length) return t;
+  const space = Math.max(t.lastIndexOf(' ', at), t.lastIndexOf('\n', at));
+  if (space > at * 0.85) at = space;
+  for (const [from, to] of spans) if (at > from && at < to) at = from;
+  return t.slice(0, at).trimEnd() + '…';
+}
 async function menuOf(uid) {
   if (!uid) return { hide: [], add: [] };
   const key = await pulse(), m = menuMemo.get(uid);
@@ -2489,7 +2518,7 @@ const api = {
     if (!r.open && !r.granted && Number(r.creator) !== mine && !admin) return { post: r.hashtag, closed: true };
     const [c] = await present([r]), text = String(c.text || '');
     const groups = ((await api.post(site, r.hashtag, me, COUNTS_ONLY)) || { tabs: [] }).tabs.filter(t => t.count > 0).map(t => ({ key: t.key, name: t.name, cover: t.cover, count: t.count }));
-    return { post: c.hashtag, id: c.id, groups, starts: c.starts, secret: c.secret, shut: c.closed, title: c.title || '#' + c.hashtag, text: text.length > 280 ? text.slice(0, 279).trimEnd() + '…' : text, known: c.known, author: c.author, time: c.time, counts: c.counts, shape: c.shape, files: (c.files || []).slice(0, 1), own: Number(r.creator) === mine || admin };
+    return { post: c.hashtag, id: c.id, groups, starts: c.starts, secret: c.secret, shut: c.closed, title: c.title || '#' + c.hashtag, text: cleanCut(text, 280), known: c.known, author: c.author, time: c.time, counts: c.counts, shape: c.shape, files: (c.files || []).slice(0, 1), own: Number(r.creator) === mine || admin };
   },
   async peek(site, args, me) {
     const mine = me ? me.id : 0, admin = !!me && isAdmin(me), what = String(args.what || ''), TOP = 8;
@@ -5216,7 +5245,7 @@ http.createServer(async (req, res) => {
           const [, , , what, id, verb] = url.split('/');
           if (!me.admin && !mayEdit(me.id)) return json(res, 429, { ok: false, error: Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later") });
           try {
-            const done = what === 'user' && !id ? await manage.createUser(site, me, body)
+            const done = what === 'user' && !id ? await manage.createUser(site, { ...me, ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false) }, body)      // the superpower of Ideation makes users (placing one under another is still an administrator's)
               : what === 'user' && id && !verb ? await manage.saveUser(site, me, id, body)
               : what === 'user' && verb === 'remove' ? await manage.removeUser(site, me, id, body)
               : what === 'post' && verb === 'remove' ? await manage.removePost(site, me, id, body)
@@ -5248,7 +5277,7 @@ http.createServer(async (req, res) => {
         if (!me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
         return exportData(res, site, me, url.endsWith('.md') ? 'md' : 'json');
       }
-      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), own: await mymenu.own(site, me).catch(e => { console.error('[menu] ' + e.message); return null; }) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), widths: await widthsOf(me.id).catch(() => ({})) } : me });
+      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), own: await mymenu.own(site, me).catch(e => { console.error('[menu] ' + e.message); return null; }) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), widths: await widthsOf(me.id).catch(() => ({})) } : me });
       if (url === '/api/legend') return json(res, 200, await legend());
       if ((url === '/api/search' || url === '/api/suggest') && !mayLook(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim())) return json(res, 429, { error: Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute") });
       const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);

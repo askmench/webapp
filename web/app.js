@@ -1427,6 +1427,54 @@
     bub.style.left = Math.max(8, Math.min(r.left - 12, innerWidth - w - 8)) + 'px'; bub.style.top = (r.bottom + 6) + 'px';
   }, true);
   window.addEventListener('scroll', () => { const o = document.querySelector('.rlockbub'); if (o) o.remove(); }, { passive: true });
+  // Every reference to a user or a post, in a line already escaped, drawn as a link in the colour of references: in a
+  // post's words and in its title alike (Shervin, 12 December: "all user and post references within the post are
+  // highlighted in blue"). `real`: the references the ledger resolved; without it every name is drawn.
+  const REF_AT = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9][A-Za-z0-9._]{0,80})/g;
+  const refsIn = (escaped, real) => escaped.replace(REF_AT, (all, lead, prefix, sign, typed) => {
+    const name = typed.replace(/[._]+$/, ''), tail = typed.slice(name.length);     // a full stop after a name belongs to the sentence
+    if (real && !real.has(sign + name) && !real.has((sign + name).toLowerCase())) return all;
+    const why = limitSay(prefix + sign, sign + name);       // a reference that limits who reads the post: a lock beside it says how (Shervin, 8 December)
+    return lead + '<a class="' + (sign === '#' ? 'tag' : 'at') + ' ref" href="/' + (sign === '@' ? '@' : '') + name + '">' + prefix + sign + name + '</a>'
+      + (why ? '<button type="button" class="rlock" data-rlock="' + esc(why) + '" aria-label="' + esc(why) + '" title="' + esc(why) + '">' + icon('lock') + '</button>' : '') + tail;
+  });
+  // A post's title as it is shown: its references drawn as they are in its words
+  const titleOf = p => { const t = p.title || '#' + p.hashtag; return p.title ? refsIn(esc(t), p.known ? new Set([...p.known, ...p.known.map(k => k.toLowerCase())]) : null) : esc(t); };
+  // Where a long post is cut for its preview (Shervin, 12 December): never inside a reference to a user or a post, nor
+  // inside an address. The cut moves to just before the reference, or just after it when before would leave too little,
+  // and then back to the end of a line or a word where one is near. { text, cut }: the words shown and whether any were left out.
+  function shortOf(text, most) {
+    const t = String(text || '');
+    if (t.length <= most) return { text: t, cut: false };
+    let at = most;
+    const spans = [];
+    for (const m of t.matchAll(/(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9][A-Za-z0-9._]{0,80})/g)) spans.push([m.index + m[1].length, m.index + m[0].length]);
+    for (const m of t.matchAll(/https?:\/\/\S+/g)) spans.push([m.index, m.index + m[0].length]);
+    for (const [from, to] of spans) if (at > from && at < to) { at = from >= most * 0.6 ? from : to; break; }
+    if (at >= t.length) return { text: t, cut: false };
+    const line = t.lastIndexOf('\n', at), space = Math.max(t.lastIndexOf(' ', at), t.lastIndexOf('\t', at));
+    if (line > at * 0.75) at = line; else if (space > at * 0.85) at = space;      // end on a line or a word, where one is near
+    for (const [from, to] of spans) if (at > from && at < to) at = from;          // (never back inside one)
+    return { text: t.slice(0, at).trimEnd() + '…', cut: true };
+  }
+  // A long post's preview opens where it stands: Show more puts the whole of it in place of the preview, without going into the post
+  const longPosts = new Map();
+  const moreBtn = (key, keep) => '<button type="button" class="linkish pmore" data-pmore="' + esc(key) + '"' + (keep ? ' data-keep="1"' : '') + '>' + Hx('SayShowMore', "Show more") + '</button>';
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-pmore]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const p = longPosts.get(b.dataset.pmore), box = b.closest('.text'); if (!p || !box) return;
+    const body = rich(p.text, p.known, p.files, undefined, b.dataset.keep ? undefined : dropOf(p)), rest = box.parentNode.querySelector(':scope > .pmedia');
+    b.remove(); box.querySelector('.pbody').innerHTML = body.html;
+    if (rest) rest.innerHTML = mediaOf(p, body.media);
+  }, true);
+  // a post's words as a card shows them: the whole of them, or a preview cut cleanly with Show more under it
+  function cardBody(p, most, keep) {                       // keep: no line is left out to be shown otherwise (a reply above a post shows no quotes or polls)
+    const short = shortOf(p.text, most), body = rich(short.text, p.known, p.files, undefined, keep ? undefined : dropOf(p));
+    if (!short.cut) return { html: body.html, media: mediaOf(p, body.media) };
+    const key = String(p.id || p.hashtag); longPosts.set(key, p);
+    return { html: '<div class="pbody">' + body.html + '</div>' + moreBtn(key, keep), media: '<div class="pmedia">' + mediaOf(p, body.media) + '</div>' };
+  }
   function rich(text, known, files, minimal, drop) {              // known: the references the ledger resolved; without it every name is linked. files: the post's photos and videos
     const real = known ? new Set(known) : null, byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [];
     let group = [];
@@ -1441,13 +1489,7 @@
       if (minimal === 'home') { if (/^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t)) continue; if (!t && (!out.length || /^<p>\s*<\/p>$/.test(out[out.length - 1]))) continue; }
       else if (minimal === 'chat' ? /^;@[A-Za-z0-9_]+$/.test(t) : minimal && (/^([+\-!?:;.,|=_~^*][@#][A-Za-z0-9]|[@#][A-Za-z0-9._]+$)/.test(t) || (minimal === 'task' && (dueLine().test(t) || /^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t))))) continue;      // a chat leaves out only the lines that say who it is for; a task, the lines its fields show
       flush();
-      out.push('<p>' + esc(line).replace(/(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9][A-Za-z0-9._]{0,80})/g, (all, lead, prefix, sign, typed) => {
-        const name = typed.replace(/[._]+$/, ''), tail = typed.slice(name.length);     // a full stop after a name belongs to the sentence
-        if (real && !real.has(sign + name)) return all;
-        const why = limitSay(prefix + sign, sign + name);       // a reference that limits who reads the post: a lock beside it says how (Shervin, 8 December)
-        return lead + '<a class="' + (sign === '#' ? 'tag' : 'at') + ' ref" href="/' + (sign === '@' ? '@' : '') + name + '">' + prefix + sign + name + '</a>'
-          + (why ? '<button type="button" class="rlock" data-rlock="' + esc(why) + '" aria-label="' + esc(why) + '" title="' + esc(why) + '">' + icon('lock') + '</button>' : '') + tail;
-      }).replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (all, lead, url) => lead + '<a href="' + url + '" rel="noopener nofollow" target="_blank">' + url.replace(/^https?:\/\//, '').slice(0, 48) + '</a>') + '</p>');
+      out.push('<p>' + refsIn(esc(line), real).replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (all, lead, url) => lead + '<a href="' + url + '" rel="noopener nofollow" target="_blank">' + url.replace(/^https?:\/\//, '').slice(0, 48) + '</a>') + '</p>');
     }
     flush();
     if (minimal === 'home') while (out.length && /^<p>\s*<\/p>$/.test(out[out.length - 1])) out.pop();      // and no empty lines left after them
@@ -1507,14 +1549,14 @@
     el.querySelector('.pvoters').textContent = voters + (voters === 1 ? ' ' + Tx('SayPersonVoted61nl', "person voted") : ' ' + Tx('SayPeopleVoted8cpj', "people voted")) + (shown || !ME ? '' : ' ' + Tx('SayVoteToSeeTheResults5682', "· vote to see the results"));
   }
   function card(p, bare, menu) {                          // bare: without the row of counts under it, as on a home page; menu: which of the ledger's dropdowns it carries
-    const body = rich(p.text.length > 420 ? p.text.slice(0, 420) + '…' : p.text, p.known, p.files, undefined, dropOf(p));
+    const body = cardBody(p, 420);
     return '<article class="post" data-go="/' + esc(p.hashtag) + '">' + '<a href="/@' + esc(p.author.handle) + '" aria-label="' + esc(p.author.name) + '">' + avatar(p.author) + '</a><div>'
       + (bare === true || p.locked ? '' : dd(typeof menu === 'string' ? menu : 'post', { post: p.hashtag, mine: !!ME && ME.id === p.author.id, ...(p.link && p.of ? { user: p.of, own: !!ME && ME.handle === p.of, link: p.link, on: true } : {}) }))
       + (p.via ? '<div class="ctx">' + via(p.via) + '</div>' : '')
       + (p.why ? '<div class="ctx why">' + pic('WhyThisPost', 'circle-question') + '<span>' + esc(p.why) + '</span>' + (p.fewer ? '<button type="button" class="linkish" data-fewer="' + esc(p.hashtag) + '">' + esc(W('ShowFewer')) + '</button>' : '') + '</div>' : '')
       + (p.hidden ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the user
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p) + (p.pinned ? ' ' + Hx('SayPinned6pov', "· Pinned") : '') + (p.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div>'
-      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(p.title || '#' + p.hashtag) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorAndThePeopleItNamesCanRe02r7', "Private: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>' + mediaOf(p, body.media) + pollOf(p) + askedOf(p) + quotesOf(p)
+      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + titleOf(p) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorAndThePeopleItNamesCanRe02r7', "Private: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>' + body.media + pollOf(p) + askedOf(p) + quotesOf(p)
       // what it leads on to, by title: an AI's answer shows the ideas it was divided into, each a post of its own
       + (p.leads && p.leads.length ? '<ol class="leads">' + p.leads.map(x => '<li><a class="tag" href="/' + esc(x.hashtag) + '">' + esc(x.title) + '</a></li>').join('') + '</ol>' : '')
       + (bare === true || p.locked ? '' : actsOf(p))
@@ -1526,7 +1568,7 @@
   function homeCard(p) {
     const body = rich(p.text, p.known, p.files, 'home'), walk = !!(p.starts && p.counts && p.counts.next), title = p.title || '#' + p.hashtag;
     return '<article class="post hpost" data-go="/' + esc(p.hashtag) + '"' + (walk ? ' data-start="' + esc(p.hashtag) + '"' : '') + ' tabindex="0" role="link" aria-label="' + esc((walk ? W('start') + ': ' : '') + title) + '">'
-      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + esc(title) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorAndThePeopleItNamesCanRe02r7', "Private: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>'
+      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + titleOf(p) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorAndThePeopleItNamesCanRe02r7', "Private: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>'
       + mediaOf(p, body.media) + (walk ? '<span class="hgo">' + icon('play') + '<span>' + esc(W('start')) + '</span></span>' : '') + '</article>';
   }
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('article.hpost')) { e.preventDefault(); e.target.click(); } });
@@ -3547,8 +3589,44 @@
     ai: () => { const l = (LEDGER.lists || {}).ai; return l && l.items.length ? [coverIcon(l.cover, 'robot'), l.name] : null; } };
   const refBtns = () => Object.keys(WREF).map(k => { const b = WREF[k](); return !b ? '' : '<button type="button" class="ins wref" data-wdrop="' + k + '" aria-haspopup="true" aria-expanded="false" aria-controls="wdrop" aria-label="' + esc(b[1]) + '" title="' + esc(b[1]) + '">' + b[0] + '</button>'; }).join('');
   const wic = cover => '<span class="wic">' + coverIcon(cover, '') + '</span>';       // an entry's own picture where it can be drawn, in a place of its own so the names line up
-  const wrow = (attr, inner, handle) => '<button type="button" role="menuitem" ' + attr + (handle ? ' data-glance="@' + esc(handle) + '"' : '') + '>' + inner + '</button>';
-  const refShut = () => { const box = $('wdrop'); if (box) box.hidden = true; document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', 'false')); };
+  // An entry of the writing bar's menus (Shervin, 12 December): pointing at it opens nothing. What it is waits behind the
+  // info button at its right, which says it in a line or two (the user's description, never the whole card): on the pointer
+  // over that button, and on a press, so a phone has it too.
+  const wrow = (attr, inner, handle) => { const b = '<button type="button" role="menuitem" ' + attr + '>' + inner + '</button>';
+    return handle ? '<div class="wline">' + b + '<button type="button" class="winfo" data-winfo="' + esc(handle) + '" aria-label="' + Hx('SayWhatIs6kxw', "What is @{}?", esc(handle)) + '" aria-expanded="false">' + icon('circle-info') + '</button></div>' : b; };
+  const wi = { tip: null, for: null, wait: 0 };
+  const wiClose = () => { clearTimeout(wi.wait); if (wi.tip) wi.tip.remove(); if (wi.for) wi.for.setAttribute('aria-expanded', 'false'); wi.tip = null; wi.for = null; };
+  async function wiOpen(b) {
+    if (wi.for === b && wi.tip) return;
+    wiClose();
+    const handle = b.dataset.winfo, tip = document.createElement('div'); tip.className = 'wtip'; tip.setAttribute('role', 'tooltip'); tip.id = 'wtip';
+    tip.innerHTML = '<p class="dim">' + Hx('SayLoading7x3t', "Loading…") + '</p>';
+    (b.closest('dialog[open]') || document.body).appendChild(tip);
+    wi.tip = tip; wi.for = b; b.setAttribute('aria-expanded', 'true'); b.setAttribute('aria-describedby', 'wtip');
+    const place = () => { const r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight; let x = Math.min(window.innerWidth - w - 8, Math.max(8, r.right - w)), y = r.bottom + 6;
+      if (y + h > window.innerHeight - 8 && r.top - h - 6 > 8) y = r.top - h - 6; tip.style.left = x + 'px'; tip.style.top = y + 'px'; };
+    place();
+    const key = '@' + handle.toLowerCase(); let hit = gl.memo.get(key);
+    if (!hit || Date.now() - hit.at > 60000) { let r = null, ok = true; try { r = await get('/api/glance?user=' + encodeURIComponent(handle)); } catch (e) { ok = false; } hit = { at: ok ? Date.now() : 0, r }; if (gl.memo.size > 300) gl.memo.clear(); gl.memo.set(key, hit); }
+    if (wi.tip !== tip) return;
+    const r = hit.r, about = r && r.bio ? String(r.bio).trim() : '', short = about.length > 320 ? about.slice(0, 320).replace(/\s+\S*$/, '') + '…' : about;
+    tip.innerHTML = '<b>' + esc(r && r.name ? r.name : '@' + handle) + '</b><code>@' + esc(handle) + '</code>' + (short ? '<p>' + esc(short) + '</p>' : '<p class="dim">' + Hx('SayNoDescriptionYet', "No description yet") + '</p>');
+    place();
+  }
+  document.addEventListener('click', e => {                 // a press opens it, and a second press, or one anywhere else, closes it
+    const b = e.target.closest('[data-winfo]');
+    if (b) { e.preventDefault(); e.stopPropagation(); return wi.for === b && wi.tip ? wiClose() : wiOpen(b); }
+    if (wi.tip && !e.target.closest('.wtip')) wiClose();
+  }, true);
+  document.addEventListener('mouseover', e => {             // on a screen with a pointer, resting on the button opens it
+    if (!window.matchMedia('(hover: hover)').matches) return;
+    const b = e.target.closest && e.target.closest('[data-winfo]');
+    if (b) { clearTimeout(wi.wait); if (wi.for !== b) wi.wait = setTimeout(() => { if (b.matches(':hover') && document.contains(b)) wiOpen(b); }, 200); return; }
+    if (wi.tip && !e.target.closest('.wtip')) { clearTimeout(wi.wait); wi.wait = setTimeout(() => { if (wi.for && !wi.for.matches(':hover') && !(wi.tip && wi.tip.matches(':hover'))) wiClose(); }, 200); }
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && wi.tip) { e.stopPropagation(); const b = wi.for; wiClose(); if (b) b.focus(); } }, true);
+  document.addEventListener('scroll', e => { if (wi.tip && !(e.target.closest && e.target.closest('.wtip'))) wiClose(); }, true);
+  const refShut = () => { wiClose(); const box = $('wdrop'); if (box) box.hidden = true; document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', 'false')); };
   async function refDrop(btn) {
     const box = $('wdrop'), kind = btn.dataset.wdrop; if (!box) return;
     if (!box.hidden && box.dataset.kind === kind) return refShut();
@@ -4088,7 +4166,7 @@
   }
   // A new user, written by an administrator, in a window of its own. Opened from a list of users it is placed there too.
   function newUser(under, from) {
-    if (!ME || !ME.admin) return;
+    if (!ME || !(ME.admin || ME.ideation)) return;
     dialog(W('NewSource'), pic('NewSource', 'user'),
       fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" value="' + esc(from ? (from.name + ' copy').slice(0, 233) : '') + '" maxlength="233" autocomplete="off" required>')
       + fl('nu_handle', W('userhandle'), '<div class="tagin"><span>@</span><input id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"></div><span class="hsay" role="status" aria-live="polite"></span>', Tx('SayLettersAndDigitsMadeFromTheNameWhenYouMoveOn3j0l', "Letters and digits. Made from the name when you move on from it; change it if you like."))
@@ -4999,7 +5077,7 @@
         ? '<div class="upc locked"><span class="uav">' + icon('lock') + '</span><div class="dim">' + Hx('SayIsOpenToSomeMembersOnly8bor', "#{} is open to some members only.", esc(x.hashtag)) + '</div></div>'
         : '<article class="upc" data-go="/' + esc(x.hashtag) + '"><a class="uav" href="/@' + esc(x.author.handle) + '" aria-label="' + esc(x.author.name || x.author.handle) + '">' + avatar(x.author) + '</a><div>'
           + '<div class="who"><b>' + esc(x.author.name || x.author.handle) + '</b><span>@' + esc(x.author.handle) + ' · ' + ago(x.time) + langOf(x) + (x.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div>'
-          + (() => { const b = rich(x.text.length > 600 ? x.text.slice(0, 600) + '…' : x.text, x.known, x.files); return '<div class="text"><p class="t">' + esc(x.title || '#' + x.hashtag) + '</p>' + b.html + '</div>' + mediaOf(x, b.media); })()
+          + (() => { const b = cardBody(x, 600, true); return '<div class="text"><p class="t">' + titleOf(x) + '</p>' + b.html + '</div>' + b.media; })()
           + actsOf(x) + '</div></article>';
       // room enough under a short reply for it to reach the top of the window, as X leaves it
       // (placed again while pictures above it load and push it down, unless the reader has scrolled since)
@@ -5014,7 +5092,7 @@
         + (up.length ? '<div class="thread" aria-label="' + Hx('SayTheConversationAboveThisPost', "The conversation above this post") + '">' + (p.aboveMore ? '<a class="upmore" href="/' + esc((up[0] || {}).hashtag || '') + '">' + icon('ellipsis') + ' ' + Hx('SayMoreOfTheConversationAbove', "More of the conversation above") + '</a>' : '') + up.map(upRow).join('') + '</div>' : '')
         + (p.previous ? '<div class="prog">' + icon('link') + '<span>' + Hx('SayFollows', "Follows") + ' <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
         + '<div class="now' + (up.length ? ' replied' : '') + '" data-view="' + esc(p.hashtag) + '"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p, true) + (p.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div></div>'
-        + '<div class="text"><p class="t">' + esc(p.title || '#' + p.hashtag) + '</p>' + body.html + '</div>' + mediaOf(p, body.media) + pollOf(p) + askedOf(p) + quotesOf(p) + packBar(p) + flowBar(p) + rankBar(p) + transBar(p)
+        + '<div class="text"><p class="t">' + titleOf(p) + '</p>' + body.html + '</div>' + mediaOf(p, body.media) + pollOf(p) + askedOf(p) + quotesOf(p) + packBar(p) + flowBar(p) + rankBar(p) + transBar(p)
         + (choice ? '<div class="opts">' + p.nexts.map(x => '<a class="opt" href="/' + esc(x.hashtag) + '" data-focus="' + esc(p.hashtag) + '" data-pick-first="' + esc(x.hashtag) + '">' + esc(x.title || x.hashtag) + '</a>').join('') + '</div>' : '')
         + '<div class="go">' + (views.focusTag ? '<button type="button" class="btn" data-focus="' + esc(p.hashtag) + '">' + esc(p.start || !p.previous ? W('start') : W('NextStep')) + '</button>' : '')
         + '<span class="hint">' + (p.tree > 1 ? Hx('SayASequenceOfPostsBy4m3a', "A sequence of {} posts by @{}.", p.tree, esc(p.author.handle)) + ' <a class="at" href="' + urlOf('doc') + '/' + esc(p.hashtag) + '">' + Hx('SayReadItAsOneDocument1ltl', "Read it as one document.") + '</a>' : '') + (views.focusTag ? ' ' + Hx('SaySwipeUpOrPressToGoThroughItOnePostAtATime9f1f', "Swipe up or press ↓ to go through it one post at a time.") : '') + (p.closedNexts ? ' ' + Hx('SayFurtherLimited9oup', "{} further {} limited.", p.closedNexts, (p.closedNexts === 1 ? Hx('SayStepIs3l9l', "step is") : Hx('SayStepsAre41t5', "steps are"))) : '') + '</span></div>'
@@ -7803,9 +7881,11 @@
     $('postbtn').hidden = (!ME && name === 'login') || (ledgers && !big);      // a ledger that lists the menu and no button has none
     document.body.classList.toggle('bare', name === 'login' && !ME);      // the sign-in page stands alone: no menu, no tabs
     let ub = $('userbtn');                                   // an administrator's second button: a new user, in a window
-    if (ME && ME.admin && !ub) { ub = document.createElement('button'); ub.type = 'button'; ub.id = 'userbtn'; ub.className = 'btn line big'; ub.setAttribute('data-newuser', ''); $('postbtn').after(ub); }
+    // the New User button is for a member who holds the superpower of Ideation (placed under or following @SuperpowerOfIdeation;
+    // Shervin, 12 December): everyone else has New Post alone
+    if (ME && ME.ideation && !ub) { ub = document.createElement('button'); ub.type = 'button'; ub.id = 'userbtn'; ub.className = 'btn line big'; ub.setAttribute('data-newuser', ''); $('postbtn').after(ub); }
     const second = ledgers ? button('admin') : null, secondName = second ? second.name : W('NewSource');
-    if (ub) { ub.hidden = !(ME && ME.admin) || (ledgers && !second); ub.innerHTML = (second ? coverIcon(second.cover, 'user') : pic('NewSource', 'user')) + '<span>' + esc(secondName) + '</span>'; ub.setAttribute('aria-label', secondName); ub.title = secondName + ' (U)'; }          // on the sign-in page itself the button would lead nowhere new
+    if (ub) { ub.hidden = !(ME && ME.ideation) || (ledgers && !second); ub.innerHTML = (second ? coverIcon(second.cover, 'user') : pic('NewSource', 'user')) + '<span>' + esc(secondName) + '</span>'; ub.setAttribute('aria-label', secondName); ub.title = secondName + ' (U)'; }          // on the sign-in page itself the button would lead nowhere new
     $('fab').innerHTML = icon('plus');
     $('fab').href = '#'; $('fab').setAttribute('data-compose', '');
     $('fab').hidden = !ME || name === 'messages' || name === 'tasks';               // the floating button writes a post, so it shows only to someone signed in (and not over a chat's own box)
@@ -8106,7 +8186,7 @@
     } else if (bare && e.key === '/') { e.preventDefault(); if (route()[0] !== 'apps') go(urlOf('apps')); }
     // N: a new post, for anyone signed in. U: a new user, for an administrator. Each does what its button in the menu does (Shervin, 9 December)
     else if (bare && !e.repeat && !document.activeElement.isContentEditable && ME && e.key.toLowerCase() === 'n') { e.preventDefault(); composer(); }
-    else if (bare && !e.repeat && !document.activeElement.isContentEditable && ME && ME.admin && e.key.toLowerCase() === 'u') { e.preventDefault(); newUser(null); }
+    else if (bare && !e.repeat && !document.activeElement.isContentEditable && ME && ME.ideation && e.key.toLowerCase() === 'u') { e.preventDefault(); newUser(null); }
   });
   /* writing: typing, the list of names, the keyboard, and publishing */
   document.addEventListener('input', e => {

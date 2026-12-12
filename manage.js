@@ -145,7 +145,7 @@ module.exports = ({ idsOf = null, pool, q, pub, hidden = async () => false, limi
   // A new user, written by an administrator: a name, and a handle, cover and description if they are given. With no handle
   // one is made from the name. `under` places it at once above or under another user, as the box on a profile does.
   async function createUser(site, me, body) {
-    admin(me);
+    if (!me || !me.ideation) admin(me);                     // a member who holds the superpower of Ideation makes users, as an administrator does (Shervin, 12 December)
     const typed = await readFields({ ...body, handle: String(body.handle ?? '').trim() || undefined }, undefined);
     if (typed.cover && !(await coverOk(typed.cover, me))) throw new Say(Sx('SayACoverIsAnEmojiAnIconSuchAsFarFaUserOrTheHtt9b5b', "A cover is an emoji, an icon such as far fa-user, or the https address of an image"));
     const made = await write(async run => {

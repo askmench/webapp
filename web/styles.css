@@ -3456,8 +3456,12 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .chg-c.live b { color: var(--green); }
 .chg-c.quiet b { color: #dd8a0b; }
 .chg-c.off b { color: var(--red); }
-.chgrid tbody td.chg-c small { display: none; }
-.chgrid tbody tr:hover td.chg-c small, .chgrid tbody tr:focus-within td.chg-c small { display: inline; }
+/* How many ratings made a rating (Shervin, 12 December): on the line pointed at it shows in grey on a line of its own just
+   under the rating, laid over the row's own space, so nothing moves: no row grows and no column widens */
+.chgrid tbody td.chg-c { position: relative; }
+.chgrid tbody td.chg-c small { position: absolute; left: 0; right: 0; bottom: 1px; font-size: 10px; line-height: 11px; text-align: center; color: var(--muted); visibility: hidden; pointer-events: none; }
+.chgrid tbody tr:hover td.chg-c small, .chgrid tbody tr:focus-within td.chg-c small { visibility: visible; }
+.chgrid tbody td.chg-c b { position: relative; top: -2px; }
 .chgrid .chg-h.wide { min-width: 44px; }
 
 /* Genie Billing (Shervin, 11 December, 7:02 pm): three months side by side, this month marked; cards a line each; invoices a row each */
@@ -3544,3 +3548,22 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 /* search: a result found by a value on one of its links shows the field and the value (11 December) */
 .smatch span { font-weight: 600; }
 .smatch.below { margin: -6px 16px 10px 64px; font-size: 13px; }
+/* A long post's preview (Shervin, 12 December): Show more opens the whole of it in place, without going into the post */
+.pmedia { display: contents; }
+.pbody > p:last-child { margin-bottom: 0; }
+.text .pmore { display: inline-block; margin-top: 2px; padding: 0; border: 0; background: none; color: var(--blue); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; }
+.text .pmore:hover { text-decoration: underline; }
+/* The writing bar's menus (Shervin, 12 December): an entry opens nothing when pointed at; the info button at its right says
+   what it is, in a small tooltip of its description, on the pointer over it and on a press */
+.wdrop .wline, .wsets .wline { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.wdrop .wline > [role="menuitem"] { flex: 1; min-width: 0; }
+.wdrop .wai > .wline { flex: 1; }
+.wsets .wslist .wline { display: inline-flex; }
+.winfo { flex: none; width: 28px; height: 28px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; opacity: .55; }
+.winfo:hover, .winfo:focus-visible, .winfo[aria-expanded="true"] { opacity: 1; color: var(--blue); background: var(--hover); }
+.winfo svg, .winfo i { width: 14px; height: 14px; font-size: 14px; }
+.wline:hover .winfo { opacity: .85; }
+.wtip { position: fixed; z-index: 2147483000; width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); box-shadow: 0 6px 22px rgba(0, 0, 0, .14); font-size: 13.5px; line-height: 1.4; }
+.wtip b { font-weight: 600; margin-right: 6px; }
+.wtip code { font: 500 12px/1 var(--mono); color: var(--muted); }
+.wtip p { margin: 5px 0 0; overflow-wrap: anywhere; }
