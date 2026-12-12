@@ -40,7 +40,8 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.deepStrictEqual(under('EmailApps').slice(0, 3), ['GoogleWorkspace', 'Gmail', 'Microsoft365']);
     assert.deepStrictEqual(under('FinanceApps').slice(0, 3), ['PriceLabs', 'Quickbooks', 'Xero']);
     assert.deepStrictEqual(under('FinanceApps').slice(3), catalog.APPS.FinanceApps.map(a => a[0]), 'the catalogue\'s apps come after the ones a group had');
-    assert.strictEqual(under('EmailApps').length, connectors.APPS.EmailApps.length);
+    assert.strictEqual(under('EmailApps').length, connectors.APPS.EmailApps.length + (catalog.APPS.EmailApps || []).length);      // (the second part of the catalogue lists two more)
+    assert.deepStrictEqual(under('EmailApps').slice(connectors.APPS.EmailApps.length), (catalog.APPS.EmailApps || []).map(a => a[0]));
   });
 
   await test('an app the ledger holds already is placed as it is, by its id, and not written again', async () => {
@@ -97,10 +98,13 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   });
 
   // The catalogue (Shervin, 11 December): the apps that can be asked for before their connector is built
-  await test('the catalogue: 163 apps, each once, in a group that exists, with a description that says what it is useful for and what passes', async () => {
-    const apps = Object.entries(catalog.APPS).flatMap(([list, rows]) => rows.map(r => [list, ...r])), lists = new Set([...connectors.LISTS.map(l => l[0]), ...catalog.LISTS.map(l => l[0])]);
-    assert.strictEqual(apps.length, 163);
-    assert.strictEqual(new Set(apps.map(a => a[1].toLowerCase())).size, 163, 'no handle twice');
+  await test('the catalogue: 463 apps (163, and the 300 of 12 December), each once, in a group that exists, with a description that says what it is useful for and what passes', async () => {
+    const apps = Object.entries(catalog.APPS).flatMap(([list, rows]) => rows.map(r => [list, ...r])), lists = new Set(['PMSApps', ...connectors.LISTS.map(l => l[0]), ...catalog.LISTS.map(l => l[0])]);      // (the PMSs' group is registry.js's)
+    assert.strictEqual(apps.length, 463);
+    assert.strictEqual(Object.values(require('./catalog2')).flat().length, 300, 'the second part');
+    assert.strictEqual(new Set(apps.map(a => a[1].toLowerCase())).size, 463, 'no handle twice');
+    const pms = new Set(require('./registry').PMS_LIST.map(p => p[0].toLowerCase()));
+    for (const a of apps) assert.ok(!pms.has(a[1].toLowerCase()), a[1] + ' is not a PMS listed already');
     const earlier = new Set(Object.values(connectors.APPS).flat().map(a => a[0].toLowerCase()));
     for (const [list, handle, name, domain, auth, bio] of apps) {
       assert.ok(lists.has(list), list); assert.ok(!earlier.has(handle.toLowerCase()), handle + ' is not listed twice');

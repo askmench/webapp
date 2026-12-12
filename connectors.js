@@ -171,9 +171,11 @@ async function spec(held = async () => 0, ours = async () => true, log = () => {
   }
   // the catalogue, after the apps each group had. A user the ledger held already under one of its handles is the app
   // itself where that was looked up (catalog.REUSE) or where this code wrote it; any other is somebody else, left alone
+  // (a group whose first apps another file lists: the catalogue's come after them. The PMSs are registry.js's, some forty)
+  const AFTER = { PMSApps: 100 };
   const asks = {}, groupCover = new Map(EVERY_LIST.map(([handle, , cover]) => [handle, cover]));
   for (const [list, apps] of Object.entries(catalog.APPS)) {
-    let n = count.get(list) || 0;
+    let n = count.get(list) || AFTER[list] || 0;
     for (const [handle, name, domain, auth, bio] of apps) {
       const id = Number(await held(handle)) || 0; n++;
       if (id && !catalog.REUSE.has(handle.toLowerCase()) && !(await ours(id))) { log('@' + handle + ' is somebody else on this ledger: ' + name + ' is not listed'); continue; }

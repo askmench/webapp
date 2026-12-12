@@ -36,6 +36,8 @@ const LISTS = [
   ['StaffingApps', 'Staffing Apps', 'far fa-user-clock', 'Shifts, time clocks, payroll and hiring.'],
   ['WebsiteApps', 'Website & Commerce Apps', 'far fa-store', 'Direct booking sites, online stores and the sites behind them.'],
   ['LifestyleApps', 'Travel & Lifestyle Apps', 'far fa-plane', 'Flights, music and fitness: what a person, more than a business, connects.'],
+  // (with the second part of the catalogue, 12 December: restaurants, events and tours had no group)
+  ['DiningApps', 'Dining, Events & Activities Apps', 'far fa-utensils', 'Restaurant tills and reservations, event sales and venues, tours and activities.'],
 ];
 
 const APPS = {
@@ -321,6 +323,14 @@ for (const apps of Object.values(APPS)) for (const app of apps) {
   app[4] = bio;
 }
 
+// The second part (catalog2.js; Shervin, 12 December, 3:53 pm: "The 300 extra connectors: go ahead and add them all"):
+// 300 more, each after the apps its group had, its line already whole. One with nothing to send says it is read only.
+const MORE = require('./catalog2');
+for (const [list, apps] of Object.entries(MORE)) {
+  for (const app of apps) if (/Would bring in/.test(app[4]) && !SENDS.test(app[4])) app[4] += ' Read only: nothing would be sent to it.';
+  (APPS[list] = APPS[list] || []).push(...apps);
+}
+
 // The picture of each, from its maker's own address: the icon that site publishes for itself, at a size that stays
 // sharp. Each address was loaded once in a browser on 11 December: 178 of 212 came back 48 pixels or wider. Where the
 // plain address gave a small one and another address of the same maker gave a sharp one, that one is named here; where
@@ -338,8 +348,12 @@ const PICTURES = {
   // (where Google held only a small one, the same icon as DuckDuckGo keeps it)
   'noiseaware.com': 'https://icons.duckduckgo.com/ip3/noiseaware.com.ico', 'waivo.com': 'https://icons.duckduckgo.com/ip3/waivo.com.ico', 'kigo.net': 'https://icons.duckduckgo.com/ip3/kigo.net.ico',
   'ebi.ac.uk': 'https://icons.duckduckgo.com/ip3/ebi.ac.uk.ico',
+  // (the second part, loaded in a browser on 12 December: 268 of its 295 addresses came back 48 pixels or wider as they are)
+  'swagger.io': 'https://icons.duckduckgo.com/ip3/swagger.io.ico', 'turbotax.intuit.com': 'https://icons.duckduckgo.com/ip3/turbotax.intuit.com.ico', 'nest.google.com': 'https://icons.duckduckgo.com/ip3/nest.google.com.ico',
+  'str.com': 'https://icons.duckduckgo.com/ip3/str.com.ico', 'taskbird.com': 'https://icons.duckduckgo.com/ip3/taskbird.com.ico',
+  'bitly.com': g('app.bitly.com'), 'ruebarue.com': g('app.ruebarue.com'), 'codewords.agemo.ai': g('agemo.ai'), 'grafana.com': g('play.grafana.org'),
 };
-const NO_PICTURE = new Set(['august.com', 'schlage.com', 'biorxiv.org']);
+const NO_PICTURE = new Set(['august.com', 'schlage.com', 'biorxiv.org', 'wheniwork.com', 'bluetent.com', 'ezcare.io']);
 const coverOf = domain => NO_PICTURE.has(domain) ? '' : PICTURES[domain] || g(domain);
 // The apps Connectors listed before that wore an emoji or a plain icon: each gets its maker's picture too.
 // [its handle, its maker's address]
@@ -353,7 +367,8 @@ const EARLIER = [
 // such a user is placed in its group as it is. Any other user found under a handle of the catalogue is somebody else,
 // and that app is left out rather than given to them.
 const REUSE = new Set(['airbnb', 'bookingcom', 'vrbo', 'expedia', 'tripadvisor', 'slack', 'messenger', 'instagram', 'intercom', 'calendly', 'stripe', 'paypal', 'hubspot', 'salesforce', 'mailchimp',
-  'googleanalytics', 'googledrive', 'dropbox', 'jotform', 'atlassian', 'trello', 'figma', 'cloudflare', 'indeed', 'wordpress', 'shopify', 'spotify', 'strava']);
+  'googleanalytics', 'googledrive', 'dropbox', 'jotform', 'atlassian', 'trello', 'figma', 'cloudflare', 'indeed', 'wordpress', 'shopify', 'spotify', 'strava',
+  'bamboohr', 'surveymonkey']);      // (looked up on 12 December for the second part: both the app itself, made by Shervin, no words of their own)
 // What a catalogue app asks: [field, how it is asked, where the answer is found], each one optional
 const NOTE = ['ConnectorRequestScope', 'What do you need from it?', 'What it should bring in, or do, for you. An administrator reads this with your request.'];
 // The apps Connectors listed before that could not be connected at all (the mailboxes but Google Workspace, QuickBooks
