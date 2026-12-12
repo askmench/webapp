@@ -943,10 +943,6 @@ When a new post is named (the first press of Publish, where its hashtag is propo
 - The post can be published while it is still being read. A draft is read again only when its words change.
 - The reading writes nothing on the ledger; what it took is said in the server's log, and is not yet counted against the writer's budgets.
 
-### Projects (called Workspaces until 12 December)
-
-The app is named Projects and every text of the site says project (Shervin, 12 December 2026, 1:00 pm). The code keeps its older names (`pms.workspaces`, `/api/workspaces`, `@WorkspaceNow`), and the app keeps the handle `@Workspaces`, so its address is still `/workspaces`, until the post `#Projects` gives up the name: the registry then moves it to `/projects` by itself (`REHANDLE`), and `/workspaces` still leads there. Read "workspace" below as "project".
-
 
 (Named **Projects** on the ledger and on screen since 12 December 2026: see "Projects, and what assigning a connection to MENCH means" above. This part keeps the word the code uses.)
 
