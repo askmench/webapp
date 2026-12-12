@@ -865,6 +865,21 @@ When a new post is named (the first press of Publish, where its hashtag is propo
 - The post can be published while it is still being read. A draft is read again only when its words change.
 - The reading writes nothing on the ledger; what it took is said in the server's log, and is not yet counted against the writer's budgets.
 
+### Genie Billing
+
+Genie Billing (`billing.js` the arithmetic, `geniebilling.js` the ledger and the charges, `stripe.js` the connector; 11 December) is what each company Genie works for owes, the cards it is charged to, its invoices and what was paid. It is in the fixed menu of Talk To Genie.
+
+- **Who is billed.** A company: the user a connection imports for (it becomes a workspace). Its members, the people who read its connections, see its billing, add and order its cards, and pay it.
+- **What is owed.** For each property (a listing Genie was on for, not a unit of one it was on for too; a multi-unit's units earn for it): its stays' income before taxes, each night counted in the month it falls in, times the share of the month Genie was on, times its rate. The rate is 1.5% where a PMS connection brings the listing in, and 1.5% plus 3% where only a booking site connected straight does. Both are the numbers of the links of `@GenieBaseRate` and `@GenieNoPMSRate` under `@GenieBilling`, in hundredths of a percent.
+- **Three months.** Last month (final), this month (a forecast: what is booked, with Genie taken to stay on to the month's end) and next month (booked so far), in each currency the stays were paid in. Then each property with this month's share, income and fee.
+- **Stripe.** The newest Stripe connection an administrator made in Connectors is the account every company is a customer of. Without one the page says so and offers an administrator **Connect Stripe**; what is owed is shown either way. A test key is said to be one.
+- **Cards.** **Add a card** opens Stripe's own page (Checkout, in setup mode): the card is entered and kept there, and Mench never sees its number. The order they are tried in (the default first, then the backups) is a hidden private link `@BillingCards`; the company's customer id at Stripe is `@StripeCustomer`. Removing a card is asked once more.
+- **Invoices.** From the first of a month, the month before is invoiced: a post written by Genie Billing, one a currency, limited to its company, saying what it owes property by property and referencing `@GenieInvoice` with "2026-11 CAD 19.50". An invoice is made once; a fee below 0.50 is not invoiced. An administrator can make last month's now.
+- **Charges.** The default card is tried, then each backup, until one is taken; each try is sent once (Stripe keeps its idempotency key). What came of it is a hidden `@BillingPayment` link at the invoice. A charge is made when a member presses **Pay now** (asked once more, with the amount), or by itself when the invoice is made if an administrator turned on **Charge invoices automatically** (`@GenieAutoCharge`; off until then, and turning it on is asked once more).
+- **The menu's number** is the company's invoices still to be paid.
+
+`GET /api/geniebilling?company=`; `POST /api/geniebilling/card/start { company }` → Stripe's page; `/card/done { company, session }`; `/card { company, card, do: default | up | down | remove, confirmed }`; `/pay { company, invoice, confirmed }`; `/admin { auto, confirmed }` or `{ make: true }`.
+
 ### Ratings: ranked by when they came, and read for what lies behind them
 
 The Ratings app (born `@Channels`; `portfolio.js`, `ratings.js`, `ratingsread.js`; 11 December) counts the guest ratings of the listings Genie is on for.

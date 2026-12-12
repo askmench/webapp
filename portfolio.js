@@ -27,7 +27,8 @@
 const Sx = require('./say');
 const born = require('./born');
 const M = require('./pmsmodel');
-const RT = require('./ratings');                             // the windows, the score filter and the patterns of Ratings
+const RT = require('./ratings');
+const BILL = require('./billing');                          // what a stay earns, for Genie Billing                             // the windows, the score filter and the patterns of Ratings
 const N = x => Number(x) || 0;
 const INCLUDE = 4230, VOID = 44395;
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
@@ -672,6 +673,46 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     }
     return { items, total: rows.length, K };
   }
+  // For Genie Billing (geniebilling.js; Shervin, 11 December, 7:02 pm): every property this member reads whose listing
+  // Genie was ever on for, with each stretch it was on (a link from @GenieActivated, until a chain voided it), the company
+  // of the connection that keeps it, and whether a PMS keeps it or only a booking site connected straight; and the stays
+  // booked at each, before taxes. A unit of a multi-unit Genie was on for earns for the multi-unit.
+  async function billingOf(me, wait = 4000) {      // null while its listings and reservations are still being read after `wait` milliseconds
+    const { r, st } = await begin(me);
+    if (!st) return { props: [], stays: [], companies: [] };
+    if (!(await ensure(st, ['listings', 'bookings'], wait))) return null;
+    const id = await genieId(), hist = new Map(), cmap = connOf(r);
+    if (id) {
+      const can = new Map();
+      for (const x of await q(`SELECT c.id, c.user_out, c.creator, c.time, (SELECT v.time FROM mench.chains v WHERE v.voids = c.id ORDER BY v.id LIMIT 1) AS ended
+          FROM mench.chains c WHERE c.user_in = $1 AND c.type = $2 AND c.user_out IS NOT NULL AND c.post_in IS NULL AND c.post_out IS NULL ORDER BY c.id`, [id, INCLUDE])) {
+        const o = st.objs.get(N(x.user_out)); if (!o || o.kind !== 'Listings') continue;
+        const who = N(x.creator); if (!can.has(who)) can.set(who, new Set((await readerOf({ id: who, admin: admins.has(who) })).keepers));
+        if (![...o.keepers].some(k => can.get(who).has(k))) continue;      // as genieOf: only a member who reads the listing turns Genie on for it
+        if (!hist.has(o.id)) hist.set(o.id, []);
+        hist.get(o.id).push([new Date(x.time).getTime(), x.ended ? new Date(x.ended).getTime() : null]);
+      }
+    }
+    const props = [];
+    for (const [lid, iv] of hist) {
+      const o = st.objs.get(lid), p = parentOf(st, o); if (p && hist.has(p.id)) continue;
+      const keeps = [...o.keepers].map(k => cmap.get(k)).filter(Boolean), company = (keeps.find(c => c.company) || {}).company || 0;
+      const direct = keeps.length > 0 && keeps.every(c => c.app && c.app.group === 'BookingChannels');
+      props.push({ id: lid, h: o.handle, title: titleOf(o) || '@' + o.handle, kind: direct ? 'direct' : 'pms', company, via: [...new Set(keeps.map(c => c.name))].slice(0, 3), multi: kindOfListing(o) === 'multi', intervals: iv.sort((a, b) => a[0] - b[0]), on: iv.some(x => x[1] === null), currency: o.f.Currency || '' });
+    }
+    const of = new Set(props.map(p => p.id)), stays = [];
+    let work = 0;
+    for (const o of st.objs.values()) {
+      if (o.kind !== 'Reservations' || NOT_BOOKED.has(low((o.o.ReservationStatus || [])[0]))) continue;
+      let prop = 0;
+      for (const id of o.rel) { const l = st.objs.get(id); if (!l || l.kind !== 'Listings') continue; if (of.has(l.id)) { prop = l.id; break; } const p = parentOf(st, l); if (p && of.has(p.id)) { prop = p.id; break; } }
+      if (!prop) continue;
+      stays.push({ prop, in: day(o.f.CheckInDate), out: day(o.f.CheckOutDate), gross: BILL.grossOf(o.f), currency: o.f.Currency || st.objs.get(prop).f.Currency || '' });
+      if (++work % 2000 === 0) await breathe();
+    }
+    const companies = [...new Set(r.conns.map(c => N(c.company)).filter(Boolean))];
+    return { props, stays, companies };
+  }
   const ratingsFresh = async me => { const { st } = await begin(me); if (st) st.rated = null; };
   // a task suggested from one of this member's ratings, by the hashtag of its post: { rating, task } or null
   async function ratingTask(me, tag) {
@@ -778,5 +819,5 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
 
   // for the health page and the log: how much is kept, never what
   const stats = () => ({ stores: stores.size, objects: [...stores.values()].reduce((s, x) => s + x.objs.size, 0) });
-  return { listings, listing, setGenie, people, person, reservations, reservation, ratings, ratingsToRead, ratingsFresh, ratingTask, exposure, counts, stats, SECTIONS };
+  return { listings, listing, setGenie, people, person, reservations, reservation, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, counts, stats, SECTIONS };
 };

@@ -304,7 +304,7 @@ const ICONS = [
   // the picture of the form builder in the writing bar (9 December); the robot of the AI apps was here already
   ['input-text', 'Text box'],
   // the button that gives a task its due date, where it has none (Shervin, 9 December: "a calendar star button")
-  ['calendar-star', 'Set a date'], ['gear', 'Settings'], ['filter', 'Filter'], ['pause', 'Pause'], ['star', 'Rating']
+  ['calendar-star', 'Set a date'], ['gear', 'Settings'], ['filter', 'Filter'], ['pause', 'Pause'], ['star', 'Rating'], ['credit-card', 'Card'], ['file-invoice', 'Invoice'], ['circle-info', 'Note']
 ];
 // One icon's user has a handle of its own: @IconSearch was already an app on the ledger (User Cover Search), so the
 // magnifying glass is @IconMagnifier.
@@ -381,6 +381,35 @@ WANT.push(
   { handle: 'ResumeLoop', name: 'Resume', cover: 'far fa-play', by: 'Shervin',
     bio: 'Sets a paused loop going again on its times.',
     under: [['Loops', 4]] });
+// Genie Billing (Shervin, 11 December, 7:02 pm; billing.js, geniebilling.js, stripe.js): what each company owes for the
+// listings Genie works on, its cards kept at Stripe, its invoices and what was paid. The two rates are the numbers of their
+// links under @GenieBilling, in hundredths of a percent (150 is 1.5%): change the number and the rate follows.
+WANT.push(
+  { handle: 'GenieBilling', name: 'Genie Billing', cover: 'far fa-file-invoice-dollar', by: 'Shervin',
+    bio: 'What Genie costs: a share of the monthly income of the listings Genie is on for, 1.5% where a PMS is connected and 4.5% where only a booking site is, for the part of the month Genie was on. Last month, this month and next, the cards it is charged to, its invoices and what was paid.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  { handle: 'GenieBaseRate', name: 'Genie Rate', cover: 'far fa-percent', by: 'Shervin',
+    bio: 'The share of a property\'s monthly income Genie charges where a PMS connection brings it in. The number of its link under Genie Billing is the rate in hundredths of a percent: 150 is 1.5%.',
+    under: [['GenieBilling', 150]] },
+  { handle: 'GenieNoPMSRate', name: 'Genie Rate Without a PMS', cover: 'far fa-percent', by: 'Shervin',
+    bio: 'What Genie adds to its rate for a property only a booking site connected straight brings in, with no PMS: Genie does the PMS\'s work too. The number of its link under Genie Billing is the rate in hundredths of a percent: 300 is 3%.',
+    under: [['GenieBilling', 300]] },
+  { handle: 'GenieAutoCharge', name: 'Charge Invoices Automatically', cover: 'far fa-bolt', by: 'Shervin',
+    bio: 'When the number of its link under Genie Billing is 1, a month\'s invoices are charged to each company\'s cards as soon as they are made. Otherwise an invoice waits to be paid, by its company or by an administrator. Set in Genie Billing by an administrator.',
+    under: [['GenieBilling', 0]] },
+  { handle: 'GenieInvoice', name: 'Genie Invoice', cover: 'far fa-file-invoice', by: 'Shervin',
+    bio: 'A monthly invoice of Genie Billing: a post that references this with its month, currency and amount ("2026-11 CAD 19.50"), limited to the company it is for. What was paid against it is a link of the hidden type Billing Payment.',
+    under: [['GenieBilling', 4]] },
+  { handle: 'StripeCustomer', name: 'Stripe Customer', cover: 'far fa-id-card', by: 'Shervin',
+    bio: 'A company as a customer of a Stripe account: a link from the company to the Stripe connection, whose value is the id Stripe gave the customer. One of the hidden types.',
+    under: ['Views', 'HiddenTransaction'] },
+  { handle: 'BillingCards', name: 'Billing Cards', cover: 'far fa-credit-card', by: 'Shervin',
+    bio: 'The order a company\'s cards are charged in: a link from the company to the Stripe connection, whose value lists the ids Stripe gave its cards, the default first. The cards themselves are kept at Stripe and never here. One of the hidden types.',
+    under: ['Views', 'HiddenTransaction'] },
+  { handle: 'BillingPayment', name: 'Billing Payment', cover: 'far fa-receipt', by: 'Shervin',
+    bio: 'A payment of a Genie invoice, or a try that failed: a link from the invoice to its company, written by whoever charged it, whose value says what came of it, how much, and on which card (its brand and last four digits). One of the hidden types.',
+    under: ['Views', 'HiddenTransaction'] });
+
 // Ratings read for what lies behind them (Shervin, 11 December, 6:09 pm; ratings.js, ratingsread.js). The patterns a rating
 // is mapped to are users the ledger lists under @RatingPatterns: place another there and it is offered like these. A task
 // suggested from a rating is a post that references @RatingTask, answers the rating, and names its pattern; a reason is
@@ -685,7 +714,7 @@ const ARRANGE = [['SourceLoadingOrder', ['Followers', 'Followings'], ['posts', '
 // alone, and @PMSLastMessageAt as a PMS field that is also a link type; each goes under the kind its links are:
 // a draft and a passkey are links at the member from their type (user to user), a loop run is the member at the post, and
 // a conversation's latest is the newest message to the first post, from the connection that keeps it.
-const KINDED = [['Follows', 'Draft', 'Shervin'], ['Follows', 'Passkey', 'Shervin'], ['Views', 'LoopRun', 'Shervin'], ['Views', 'LoopPaused', 'Shervin'], ['Views', 'RatingReason', 'Shervin'], ['Views', 'RatingTaskDismissed', 'Shervin'], ['Ideas', 'PMSLastMessageAt', 'Shervin'],
+const KINDED = [['Follows', 'Draft', 'Shervin'], ['Follows', 'Passkey', 'Shervin'], ['Views', 'LoopRun', 'Shervin'], ['Views', 'LoopPaused', 'Shervin'], ['Views', 'RatingReason', 'Shervin'], ['Views', 'RatingTaskDismissed', 'Shervin'], ['Views', 'StripeCustomer', 'Shervin'], ['Views', 'BillingCards', 'Shervin'], ['Views', 'BillingPayment', 'Shervin'], ['Ideas', 'PMSLastMessageAt', 'Shervin'],
   ['HiddenTransaction', 'PMSLastMessageAt', 'Shervin']];      // and stays private, as the other three are: a conversation is its connection's
 // Users the ledger held already that the site serves a page or an address for: each is listed under @apps, once, so the
 // page it stands for is an app like the others. [the list, the user to place under it]
@@ -693,7 +722,7 @@ const KINDED = [['Follows', 'Draft', 'Shervin'], ['Follows', 'Passkey', 'Shervin
 // what stays private (@PrivateValues): the answers a PMS asks for, what a connection keeps on itself, a member's API keys,
 // drafts and passkeys
 const PRIVATE = [...PMS_FIELDS.map(f => f[0]), 'ClientSecret', 'PMSAccessToken', 'PMSAccount', 'PMSWebhook', 'PMSLines', 'PMSRunning', 'PMSImportReports',
-  'PMSPriceChanges', 'PMSChanges', 'PMSActions', 'APIKeys', 'Draft', 'Passkey', 'RatingReason'].map(h => ['PrivateValues', h, 'Shervin']);
+  'PMSPriceChanges', 'PMSChanges', 'PMSActions', 'APIKeys', 'Draft', 'Passkey', 'RatingReason', 'StripeCustomer', 'BillingCards', 'BillingPayment'].map(h => ['PrivateValues', h, 'Shervin']);
 const PLACE = [...KINDED, ...PRIVATE, ...['Listings', 'Reservations', 'Channels'].flatMap(h => [['apps', h, 'Shervin'], ['InputsNothing', h, 'Shervin'], ['RequireMemberApps', h, 'Shervin']]),      // apps over what PMS connections brought in (Shervin, 9 December, 9:35 pm)
   ['apps', 'AllModels', 'Shervin'], ['InputsNothing', 'AllModels', 'Shervin'],      // the index of every model: a page of its own, open to everyone (9 December, 11:09 pm)
   ['DynamicInputField', 'Appearance', 'Shervin'], ['RequireMemberApps', 'calendar', 'Shervin'], ['InputsNothing', 'calendar', 'Shervin'], ['apps', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media'], ['FeaturedApps', 'tasks', 'Shervin'], ['RequireMemberApps', 'Messages', 'Shervin'], ...require('./agents').PLACE];      // and All AI Agents: a page of its own that asks for nothing, for members
@@ -950,6 +979,7 @@ const REWORD = [['AIUsage', 'The tokens your AI answers took and what they cost 
 // how it is kept now. Each is changed only while the user still carries the description written before.
 REWORD.push(      // a conversation a PMS brought in is answered from Messages (Shervin, 11 December 2026)
   ['Conversations', 'The message threads between an operator and its guests or owners.', 'The message threads between an operator and its guests or owners. Read brings them into Messages. Read and write also answers one from there, sent through the PMS the way the guest wrote.']);
+REWORD.push(['Stripe', 'Online payments. Useful for seeing what each guest paid and what is disputed. Would bring in customers, payments, refunds, payouts and disputes; could send payment links and refunds once an administrator approves them.', 'Online payments: a connected account is what Genie Billing charges its clients through, each company a customer of it, its cards kept at Stripe and never on Mench. The account itself is brought in; customers, cards and payments stay at Stripe.']);      // its connector is built: Genie Billing charges through it (Shervin, 11 December 2026, 7:02 pm)
 REWORD.push(      // every run of a loop is a view, written by who started it (Shervin, 11 December 2026)
   ['LoopRun', 'One run of a loop: a link at the post, written as its writer when its time came, that says who was asked. One of the hidden types.', 'One run of a loop, as a view of its post. Who wrote it is who started that run: Loops when its time came, or the member who ran it by hand. A blank one looked and found nothing to add or change; otherwise its value says what was added or changed, or why the run was not done. One of the hidden types.']);
 REWORD.push(

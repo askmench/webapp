@@ -3459,3 +3459,49 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .chgrid tbody td.chg-c small { display: none; }
 .chgrid tbody tr:hover td.chg-c small, .chgrid tbody tr:focus-within td.chg-c small { display: inline; }
 .chgrid .chg-h.wide { min-width: 44px; }
+
+/* Genie Billing (Shervin, 11 December, 7:02 pm): three months side by side, this month marked; cards a line each; invoices a row each */
+.gb { padding-bottom: 32px; }
+.gb .gbcos { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 16px 0; margin: 0; }
+.gb .gbco { margin: 0; padding: 16px 16px 2px; font-size: 22px; }
+.gb .gbrate { margin: 4px 16px 14px; color: var(--muted); font-size: 14px; max-width: 70ch; }
+.gb .gbrate b { color: var(--ink); }
+.gbwarn { display: flex; align-items: center; gap: 10px; margin: 14px 16px 0; padding: 10px 14px; border: 1px solid var(--red); border-radius: 12px; font-size: 14px; }
+.gbwarn.test { border-color: #dd8a0b; }
+.gbwarn > span { flex: 1; }
+.gbwarn svg, .gbwarn i { flex: none; width: 15px; height: 15px; font-size: 15px; }
+.gbms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0 16px 14px; }
+.gbm { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; min-width: 0; }
+.gbm.now { border-color: var(--ink); }
+.gbm h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.gbm h3 small { display: block; font-weight: 400; color: var(--muted); font-size: 12.5px; margin-top: 1px; }
+.gbm .gbfee { margin: 8px 0 0; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; overflow-wrap: anywhere; }
+.gbm .gbon { margin: 2px 0 0; font-size: 13px; }
+.gbprops { margin: 0 0 6px; border-top: 1px solid var(--line); }
+.gbprops summary { padding: 12px 16px; cursor: pointer; font-weight: 600; font-size: 14.5px; }
+.gbprops tr.off th a { color: var(--muted); }
+.gbprops th small { display: block; color: var(--muted); font-weight: 400; }
+.gbsec { border-top: 1px solid var(--line); }
+.gbsec .sec { align-items: center; }
+.gbsec .sec .btn { display: inline-flex; gap: 6px; align-items: center; font-size: 13.5px; }
+.gbsec .sec .btn svg, .gbsec .sec .btn i { width: 11px; height: 11px; font-size: 11px; }
+.gbsec .sec > span svg, .gbsec .sec > span i { width: 17px; height: 17px; font-size: 17px; }
+.gbcs { list-style: none; margin: 0 16px; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.gbc { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 6px 4px 14px; border-top: 1px solid var(--line); font-size: 14px; }
+.gbc:first-child { border-top: 0; }
+.gbcb { font-weight: 600; min-width: 74px; }
+.gbcn { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.gbdef { padding: 1px 9px; border-radius: 999px; background: var(--soft); border: 1px solid var(--ink); font-size: 12px; }
+.gbbk { color: var(--muted); font-size: 12.5px; }
+.gbca { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.gbhow { margin: 8px 0 0; font-size: 13px; }
+.gbinv .gbst { display: inline-block; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--line); font-size: 12.5px; white-space: nowrap; }
+.gbinv .gbst.paid { border-color: var(--green); color: var(--green); }
+.gbinv .gbst.unpaid { border-color: #dd8a0b; color: #b7791f; }
+.gbinv .gbst.failed { border-color: var(--red); color: var(--red); }
+.gbinv .gbact { text-align: right; }
+.gbadmin .gbauto { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; cursor: pointer; }
+.gbadmin p { font-size: 13.5px; }
+@media (max-width: 640px) { .gbms { grid-template-columns: 1fr; } .gbc { flex-wrap: wrap; row-gap: 2px; } .gbca { margin-left: 0; } }
+.gb .pad { padding-left: 16px; padding-right: 16px; }
+.gb .gbhow { margin: 8px 0 0; padding: 0 16px; }

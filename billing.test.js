@@ -1,0 +1,62 @@
+// node billing.test.js: the arithmetic of Genie Billing
+'use strict';
+const assert = require('assert'), test = require('node:test');
+const B = require('./billing');
+const at = s => Date.parse(s);
+
+test('months: begin at midnight in Vancouver, and are named and counted', () => {
+  // whatever the offset Vancouver keeps that day: a month begins at its own first instant there, and the instant before is the month before
+  for (const ym of ['2026-01', '2026-03', '2026-07', '2026-11', '2026-12']) { const [a, b] = B.bounds(ym); assert.deepStrictEqual([B.monthOf(a), B.monthOf(a - 1000), B.monthOf(b - 1000), B.monthOf(b)], [ym, B.addMonth(ym, -1), ym, B.addMonth(ym, 1)], ym); }
+  assert.deepStrictEqual([B.addMonth('2026-12', 1), B.addMonth('2026-01', -1), B.addMonth('2026-11', -11)], ['2027-01', '2025-12', '2025-12']);
+  assert.deepStrictEqual([B.daysIn('2026-02'), B.daysIn('2028-02'), B.daysIn('2026-11')], [28, 29, 30]);
+  const [a, b] = B.bounds('2026-11'), off = new Date(a).getUTCHours();
+  assert.ok(off >= 7 && off <= 8 && new Date(a).toISOString().startsWith('2026-11-01T0'), new Date(a).toISOString());
+  assert.ok((b - a) / 3600000 >= 719 && (b - a) / 3600000 <= 721, 'thirty days, give or take the hour a clock change moves');
+  assert.strictEqual(B.nameOf('2026-11'), 'November 2026');
+});
+
+test("Genie's share of a month: the part of it Genie was on", () => {
+  const [a, b] = B.bounds('2026-11'), whole = b - a;
+  assert.strictEqual(B.share([[a - 1e9, null]], '2026-11'), 1);
+  assert.strictEqual(B.share([], '2026-11'), 0);
+  const tenth = a + whole / 10 * 9;
+  assert.ok(Math.abs(B.share([[tenth, null]], '2026-11') - 0.1) < 1e-9, 'on for the last tenth');
+  assert.ok(Math.abs(B.share([[a, a + whole / 4], [a + whole / 2, a + whole * 3 / 4]], '2026-11') - 0.5) < 1e-9, 'on, off, on and off again');
+  const mid = a + whole / 2;
+  assert.ok(Math.abs(B.share([[a, null]], '2026-11', { now: mid, open: false }) - 0.5) < 1e-9, 'counted up to now when not taken to stay on');
+  assert.strictEqual(B.share([[b + 1, null]], '2026-11'), 0, 'turned on after the month');
+});
+
+test("a stay's income: before taxes, spread over its nights, each in its month", () => {
+  assert.strictEqual(B.grossOf({ Subtotal: '$1,000.50', TotalTaxes: 120 }), 1000.5);
+  assert.strictEqual(B.grossOf({ AccommodationFare: 800, CleaningFare: 100, TotalTaxes: 90 }), 900);
+  assert.strictEqual(B.grossOf({ TotalPaid: 990, TotalTaxes: 90 }), 900);
+  assert.strictEqual(B.grossOf({}), 0);
+  assert.deepStrictEqual(B.nights('2026-11-28', '2026-12-03', '2026-11'), { inMonth: 3, all: 5 });
+  assert.deepStrictEqual(B.nights('2026-11-28', '2026-12-03', '2026-12'), { inMonth: 2, all: 5 });
+  assert.deepStrictEqual(B.nights('2026-11-28', '2026-11-28', '2026-11'), { inMonth: 0, all: 0 });
+  assert.strictEqual(B.incomeIn({ in: '2026-11-28', out: '2026-12-03', gross: 500 }, '2026-11'), 300);
+});
+
+test('the rate: 1.5% with a PMS, 4.5% for a booking site connected straight, or what the ledger says', () => {
+  assert.deepStrictEqual([B.rateOf('pms'), B.rateOf('direct'), B.rateOf('direct', { base: 2, noPms: 2.5 })], [1.5, 4.5, 4.5]);
+});
+
+test('a month added up: each property, each currency, its share and its rate', () => {
+  const [a, b] = B.bounds('2026-11'), half = a + (b - a) / 2;
+  const props = [{ id: 1, title: 'Loft', kind: 'pms', intervals: [[a - 1, null]] }, { id: 2, title: 'Studio', kind: 'direct', intervals: [[half, null]] }, { id: 3, title: 'Never on', kind: 'pms', intervals: [] }];
+  const stays = [{ prop: 1, in: '2026-11-01', out: '2026-11-11', gross: 1000, currency: 'cad' }, { prop: 1, in: '2026-11-28', out: '2026-12-03', gross: 500, currency: 'CAD' },
+    { prop: 2, in: '2026-11-20', out: '2026-11-25', gross: 400, currency: 'USD' }, { prop: 3, in: '2026-11-05', out: '2026-11-08', gross: 300, currency: 'CAD' }, { prop: 9, in: '2026-11-05', out: '2026-11-08', gross: 300, currency: 'CAD' }];
+  const m = B.month(props, stays, '2026-11');
+  assert.deepStrictEqual(m.props.map(p => [p.id, p.rate, Math.round(p.share * 100) / 100, p.income, p.fee]), [[1, 1.5, 1, { CAD: 1300 }, { CAD: 19.5 }], [2, 4.5, 0.5, { USD: 400 }, { USD: 9 }]]);
+  assert.deepStrictEqual(m.totals, { CAD: { income: 1300, fee: 19.5, props: 1 }, USD: { income: 400, fee: 9, props: 1 } });
+  const dec = B.month(props, stays, '2026-12');
+  assert.deepStrictEqual(dec.totals, { CAD: { income: 200, fee: 3, props: 1 } }, 'the two December nights of the stay over the month end');
+});
+
+test('money: cents, the least charged, and an invoice in words', () => {
+  assert.deepStrictEqual([B.cents(19.5, 'CAD'), B.cents(19.505, 'usd'), B.cents(1200, 'JPY')], [1950, 1951, 1200]);
+  assert.strictEqual(B.money(1234.5, 'CAD'), 'CA$1,234.50');
+  const text = B.invoiceText({ company: 'Superhost Management', ym: '2026-11', currency: 'CAD', total: { income: 1300, fee: 19.5, props: 1 } }, [{ title: 'Loft @1 #2', rate: 1.5, share: 1, income: { CAD: 1300 }, fee: { CAD: 19.5 } }, { title: 'Studio', rate: 4.5, share: 0.5, income: { USD: 400 }, fee: { USD: 9 } }]);
+  assert.strictEqual(text, 'Genie invoice for November 2026, CAD\nFor Superhost Management: CA$19.50, on CA$1,300.00 earned by 1 Genie property.\n\n- Loft 1 2: 1.5% of CA$1,300.00 = CA$19.50');
+});

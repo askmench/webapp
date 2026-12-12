@@ -195,7 +195,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (!me || !at.pmsconnections) return [];
     const all = await pmss(at), out = [];
     for (const c of [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)])
-      out.push({ id: c.id, handle: c.handle, name: c.name, cover: c.cover, creator: c.creator, site: c.site, own: c.creator === me.id, app: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover, lines: (c.pms.adapter && c.pms.adapter.lines) || undefined } : null, kin: await kinOf({ id: c.creator }, at, c) });
+      out.push({ id: c.id, handle: c.handle, name: c.name, cover: c.cover, creator: c.creator, site: c.site, own: c.creator === me.id, company: N(c.company) || 0, app: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover, group: c.pms.group || '', born: (c.pms.adapter && c.pms.adapter.born) || '', lines: (c.pms.adapter && c.pms.adapter.lines) || undefined } : null, kin: await kinOf({ id: c.creator }, at, c) });
     return out;
   }
   // The PMS connections a pricing tool's connection writes on: every connection still on the list that imports for the
@@ -1512,6 +1512,13 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (!conn || !conn.pms || !conn.pms.adapter || !conn.company || !(await allowed({ id: conn.creator }, at))) return null;
     return { at, conn, own: { id: conn.site }, me: { id: conn.creator } };
   }
+  // Every connection on the list whose app is read by this adapter (`born`, as stripe.js says), whoever made it: { id, handle, name, creator, company, site, pms }
+  async function ofApp(bornAs) {
+    const at = await ids(); if (!at.pmsconnections) return [];
+    const all = (await pmss(at)).filter(p => p.adapter && p.adapter.born === bornAs); if (!all.length) return [];
+    const rows = await q(`${CONNS} AND $4::bigint IS NULL ORDER BY c.id`, [at.pmsconnections, INCLUDE, all.map(p => p.id), null, at.pmscompanyof || 0]);
+    return rows.map(r => connOf(r, all));
+  }
   // A way to ask that connection's service, with its own credentials.
   const clientFor = async connId => { const r = await reach(connId); if (!r) throw new Say(Sx('SayThatConnectionCanNoLongerBeAsked', "That connection can no longer be asked")); return clientOf(r.own, r.me, r.at, r.conn); };
   // One record of a kind, written as a whole run would write it: a text that just arrived, an answer that was just sent.
@@ -1748,7 +1755,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   }
 
   return { Refuse, state, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readable, engine, signin, oauthBack, startedAt,
-    mine, reach, clientFor, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
+    mine, reach, clientFor, ofApp, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;
 module.exports.LISTS = LISTS;
