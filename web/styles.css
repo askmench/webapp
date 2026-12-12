@@ -3641,3 +3641,25 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .mmpinned li { display: flex; align-items: center; gap: 8px; padding: 6px 4px; }
 .mmpinned .sname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mmpinned .mmx.ask { width: auto; padding: 2px 8px; border-radius: 999px; background: var(--blue); color: #fff; font-size: 12px; }
+
+/* Credentials (12 December): the vault's list, one line a credential, and its two windows */
+.vbar { display: flex; align-items: center; gap: 8px; padding: 0 16px 10px; }
+.vbar .tfind { flex: 1; min-width: 0; }
+.vbar .btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.vlist { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.vlist li { display: flex; align-items: center; gap: 8px; padding: 9px 16px; border-bottom: 1px solid var(--line); min-width: 0; }
+.vlist li[hidden] { display: none; }
+.vlist .vmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.vlist .vmain b, .vlist .vmain .dim { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vlist .vmain .dim { font-size: 13px; }
+.vlist .vsecret { margin-top: 4px; padding: 6px 8px; border-radius: 6px; background: var(--soft); font: 500 13.5px/1.4 var(--mono); white-space: pre-wrap; word-break: break-all; user-select: all; }
+.vlist .btn { flex: none; }
+.vdlg .vf { display: block; margin: 0; padding: 0 16px; }
+.vdlg .vf .field { width: 100%; box-sizing: border-box; }
+.vdlg .vfound { padding: 0 16px; }
+.vdlg .vfound:empty { display: none; }
+.vdlg .vfound p { margin: 0 0 6px; }
+.vdlg .vf > span { display: block; margin-bottom: 4px; font-size: 13px; color: var(--muted); }
+.vdlg .vpaste { width: calc(100% - 32px); margin: 0 16px; box-sizing: border-box; font: 13px/1.4 var(--mono); white-space: pre; }
+.vdlg .vcols { list-style: none; margin: 6px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; font-size: 14px; }
+@media (max-width: 560px) { .vlist li { flex-wrap: wrap; } .vlist .vmain { flex-basis: 100%; } }

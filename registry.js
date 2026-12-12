@@ -397,6 +397,13 @@ WANT.push(
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   // A pin in a member's left menu (Shervin, 12 December 2026, 1:31 pm): a link of this type from a user to the member who
   // pinned it, or from the member at a post. The member's own, written and taken back by them alone.
+  // The credentials vault (Shervin, 11 and 12 December 2026): the app, and the hidden type of a credential kept in it
+  { handle: 'Credentials', name: 'Credentials', cover: 'far fa-key', by: 'Shervin',
+    bio: 'Your credentials vault: what you sign in with elsewhere, each one locked on the ledger and opened only for you. Add one by hand, or bring in an export of LastPass, Apple Passwords, Chrome or Bitwarden, or cells copied from a spreadsheet. For members who hold the superpower of Ideation.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps', 'SuperpowerOfIdeation'] },
+  { handle: 'VaultEntry', name: 'Vault Credential', cover: 'far fa-key', by: 'Shervin',
+    bio: 'A credential in a member\'s vault: a link from the member to themselves whose value is locked, read by no page, search or export. One of the hidden types.',
+    under: ['Views', 'HiddenTransaction'] },
   { handle: 'MenuPin', name: 'Pinned In Menu', cover: 'far fa-thumbtack', by: 'Shervin',
     bio: 'A user or a post a member pinned in their left menu: a link from the user to the member, or from the member at the post. One of the hidden types.',
     under: ['Views', 'HiddenTransaction'] },
@@ -769,7 +776,7 @@ const KINDED = [['Follows', 'Draft', 'Shervin'], ['Follows', 'Passkey', 'Shervin
 // what stays private (@PrivateValues): the answers a PMS asks for, what a connection keeps on itself, a member's API keys,
 // drafts and passkeys
 const PRIVATE = [...PMS_FIELDS.map(f => f[0]), 'ClientID', 'ClientSecret', 'AWSRegion', 'AWSBucket', 'PMSAccessToken', 'PMSAccount', 'PMSWebhook', 'PMSLines', 'PMSRunning', 'PMSImportReports',
-  'PMSPriceChanges', 'PMSChanges', 'PMSActions', 'APIKeys', 'Draft', 'Passkey', 'RatingReason', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'WorkspaceNow'].map(h => ['PrivateValues', h, 'Shervin']);
+  'PMSPriceChanges', 'PMSChanges', 'PMSActions', 'APIKeys', 'Draft', 'Passkey', 'RatingReason', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'WorkspaceNow', 'VaultEntry'].map(h => ['PrivateValues', h, 'Shervin']);
 const PLACE = [...KINDED, ...PRIVATE, ...['Listings', 'Reservations', 'Channels'].flatMap(h => [['apps', h, 'Shervin'], ['InputsNothing', h, 'Shervin'], ['RequireMemberApps', h, 'Shervin']]),      // apps over what PMS connections brought in (Shervin, 9 December, 9:35 pm)
   // Every view is an app (Shervin, 12 December, 12:10 pm). The four windows that write a post or a user were users already
   // (the buttons and editors of the menu): each is listed under @apps now, so what is written in one says so. New User is

@@ -159,7 +159,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
 const WORDS = { AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIPacks: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, AIInstructions: 0, AISkills: 0, AIMemory: 0, AIKnowledge: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
-  InSync: 0, LastSyncedOrUsed: 0, Relaunch: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, AppViewed: 14067, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+  InSync: 0, LastSyncedOrUsed: 0, Relaunch: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, Credentials: 0, AppViewed: 14067, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -499,6 +499,76 @@ async function loopPaused(posts) {
     WHERE l.type = $1 AND l.post_out = ANY($2::bigint[]) AND l.post_in IS NULL AND l.user_out IS NULL ORDER BY l.id`, [type, posts])) out.set(Number(r.post_out), { link: Number(r.id), by: r.handle, at: r.time });
   return out;
 }
+// ---- the credentials vault (Shervin, 11 December 6:37 pm, 12 December 3:48 pm): vault.js ----
+// A member's own credentials, each a link of the hidden type @VaultEntry from the member to themselves with a locked
+// value. Open to a member who holds the superpower of Ideation, signed in on the site: never through an API key, an
+// agent or a loop, and no AI is shown one. The list gives every field but the password and the notes; those two are
+// opened one credential at a time, sixty an hour at the most.
+const vault = require('./vault'), VAULT_MOST = 5000, VAULT_AT_ONCE = 500, vaultOpened = new Map();
+async function vaultFor(me) {
+  if (!me || me.viaKey || me.viaLoop) throw new pub.Say(Sx('SaySignInOnTheSiteToOpenYourVault', "Sign in on the site to open your vault"));
+  if (!(await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))) throw new pub.Say(Sx('SayTheVaultIsForMembersWhoHoldTheSuperpowerOfId0raw', "The vault is for members who hold the superpower of Ideation"));
+  const type = Number(await born.idOf(q, 'VaultEntry').catch(() => 0)) || 0; if (!type) throw new pub.Say(Sx('SayTheVaultIsNotSetUpOnThisLedgerYet', "The vault is not set up on this ledger yet"));
+  return { type, root: (await keys()).root };
+}
+const vaultRows = (run, type, me, id) => run(`SELECT l.id, l.value, (SELECT time FROM mench.chains c WHERE c.id = l.id) AS at FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.user_out = $2 AND l.post_in IS NULL AND l.post_out IS NULL${id ? ' AND l.id = $3' : ''} ORDER BY l.id DESC`, id ? [type, me.id, id] : [type, me.id]);
+async function vaultList(me) {
+  const { type, root } = await vaultFor(me), rows = [];
+  for (const r of await vaultRows(q, type, me)) try { const e = vault.open(root, me.id, r.value); rows.push({ id: String(r.id), title: e.title, url: e.url, username: e.username, password: !!e.password, notes: !!e.notes, at: r.at }); }
+    catch (e) { rows.push({ id: String(r.id), title: Sx('SayACredentialThatCouldNotBeOpened', "A credential that could not be opened"), url: '', username: '', password: false, notes: false, at: r.at, broken: true }); }
+  rows.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+  return { ok: true, total: rows.length, rows };
+}
+async function vaultDo(site, me, body = {}) {
+  const { type, root } = await vaultFor(me);
+  if (body.reveal) {                                                                   // one credential's password and notes, for its owner
+    const hour = Math.floor(Date.now() / 3600000), had = vaultOpened.get(me.id), n = had && had.hour === hour ? had.n : 0;
+    if (n >= 60) throw new pub.Say(Sx('SaySixtyCredentialsAnHourAreOpenedAtTheMostTryA0v4l', "Sixty credentials an hour are opened at the most. Try again later"));
+    const [r] = /^\d{1,18}$/.test(String(body.reveal)) ? await vaultRows(q, type, me, Number(body.reveal)) : [];
+    if (!r) throw new pub.Say(Sx('SayThatCredentialIsNotInYourVault', "That credential is not in your vault"));
+    vaultOpened.set(me.id, { hour, n: n + 1 }); if (vaultOpened.size > 5000) vaultOpened.clear();
+    const e = vault.open(root, me.id, r.value); console.log('[vault] member ' + me.id + ' opened credential ' + r.id);
+    return { ok: true, id: String(r.id), password: e.password, notes: e.notes };
+  }
+  // An export or pasted cells: `read` says what was found in it (which column is which, how many, the first few by name),
+  // `import` keeps them. Nothing of it is logged, and no AI is shown any of it: the columns are told by their headings.
+  if (typeof body.read === 'string' || typeof body.import === 'string') {
+    const text = String(body.read ?? body.import); if (text.length > 4000000) throw new pub.Say(Sx('SayThatIsTooMuchAtOnceBringItInAsSmallerParts7bnv', "That is too much at once: bring it in as smaller parts"));
+    const rows = vault.table(text), cols = vault.columns(rows), list = vault.entries(rows, cols);
+    if (!list.length) throw new pub.Say(Sx('SayNoCredentialWasFoundInThatItNeedsAColumnForT8cev', "No credential was found in that: it needs a column for the name or site, and one for the user name or the password"));
+    if (list.length > 2000) throw new pub.Say(Sx('SayCredentialsAreBroughtInAtOnceAtTheMost00xy', "{} credentials are brought in at once at the most", 2000));
+    if (typeof body.read === 'string') return { ok: true, found: list.length, headed: cols.headed, columns: Object.fromEntries(vault.FIELDS.map(f => [f, cols.map[f] >= 0 ? (cols.headed ? String(rows[0][cols.map[f]] || '').trim().slice(0, 40) : String(cols.map[f] + 1)) : ''])),
+      noPassword: list.filter(e => !e.password).length, sample: list.slice(0, 6).map(e => ({ title: e.title, username: e.username, url: e.url })) };
+    body = { add: list, many: true };
+  }
+  const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+  try {
+    await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+    let chains = 0;
+    const put = async e => { await run(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_user_out => $2, p_value => $4)`, [site.id, me.id, type, vault.lock(root, me.id, e)]); chains++; };
+    if (Array.isArray(body.add)) {
+      if (!body.many && body.add.length > VAULT_AT_ONCE) throw new pub.Say(Sx('SayCredentialsAreAddedAtOnceAtTheMost6xxz', "{} credentials are added at once at the most", VAULT_AT_ONCE));
+      const list = body.add.map(vault.clean).filter(Boolean); if (!list.length) throw new pub.Say(Sx('SayGiveACredentialANameOrASiteAndSomethingToSig74vy', "Give a credential a name or a site, and something to sign in with"));
+      const have = await vaultRows(run, type, me); if (have.length + list.length > VAULT_MOST) throw new pub.Say(Sx('SayAVaultHoldsCredentialsAtTheMost367j', "A vault holds {} credentials at the most", VAULT_MOST));
+      // one already kept, the same in every field, is not kept twice: an export brought in again adds only what is new
+      const seen = new Set(); for (const r of have) try { seen.add(JSON.stringify(vault.open(root, me.id, r.value))); } catch (e) {}
+      let same = 0; for (const e of list) { const k = JSON.stringify(e); if (seen.has(k)) { same++; continue; } seen.add(k); await put(e); }
+      await client.query('COMMIT'); if (chains) beat.at = 0;
+      console.log('[vault] member ' + me.id + ' added ' + chains + ' credentials' + (same ? ', ' + same + ' already kept' : ''));
+      return { ok: true, added: chains, same, ...(await vaultList(me)) };
+    }
+    const id = /^\d{1,18}$/.test(String(body.remove || body.edit || '')) ? Number(body.remove || body.edit) : 0, [r] = id ? await vaultRows(run, type, me, id) : [];
+    if (!r) throw new pub.Say(Sx('SayThatCredentialIsNotInYourVault', "That credential is not in your vault"));
+    if (body.edit) {                                                                   // a field left out keeps what it held
+      const was = vault.open(root, me.id, r.value), now = vault.clean({ ...was, ...Object.fromEntries(vault.FIELDS.filter(f => typeof body[f] === 'string').map(f => [f, body[f]])) });
+      if (!now) throw new pub.Say(Sx('SayGiveACredentialANameOrASiteAndSomethingToSig74vy', "Give a credential a name or a site, and something to sign in with"));
+      await run(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_user_out => $2, p_value => $4, p_voids => $5)`, [site.id, me.id, type, vault.lock(root, me.id, now), r.id]); chains++;
+    } else { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, pub.VOID, r.id]); chains++; }
+    await client.query('COMMIT'); beat.at = 0;
+    console.log('[vault] member ' + me.id + (body.edit ? ' changed' : ' removed') + ' credential ' + r.id);
+    return { ok: true, ...(await vaultList(me)) };
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+}
 // ---- pins in the left menu (Shervin, 12 December 2026, 1:31 and 3:48 pm) ----
 // A member pins any user, or any post they can read, in their own left menu. A user is shown by its name with the number
 // of posts it wrote; a post by its hashtag alone, with the number of posts in the tree it leads to (itself counted). A pin
@@ -775,6 +845,7 @@ const menuCount = require('./menucount')({
   people: async (site, me) => { const r = await portfolio.people(me, {}); return r && !r.loading && Number.isFinite(r.total) ? r.total : null; },
   reservations: async (site, me, { day }) => portfolio.counts(me, 'reservations', { day }),      // confirmed, checking out after the member's today (Shervin, 10 December, 2:14 pm)
   geniebilling: async (site, me) => genieBilling.unpaid(me),
+  credentials: async (site, me) => (await vaultList(me).catch(() => ({ total: 0 }))).total,      // Credentials: how many the member keeps
   recentlycreated: async (site, me) => (await createdBy(me, 0, 1)).total,      // Recently Created: every user and post the member made
   workspaces: async (site, me) => pms.workspaceCount(me),      // Workspaces: the workspaces they belong to, their own included      // Genie Billing: invoices of their companies still to be paid
   listingchannels: async (site, me) => portfolio.counts(me, 'exposure'),        // Channels (born @ListingChannels): every channel live on a listing Genie is on for, added up (Shervin, 11 December, 1:06 pm)
@@ -1667,7 +1738,7 @@ const appSeen = async (site, me, born, on) => {
 };
 const APPS_HOME = 6287, WAIT = { steps: () => Sx('SayWaitsForRecordingAReadersStepsAndAnswers0bhv', "Waits for recording a reader's steps and answers"), send: () => Sx('SayWaitsForScheduledSendingByEmailAndText', "Waits for scheduled sending by email and text"), pay: () => Sx('SayWaitsForPayPal9gmg', "Waits for PayPal"),
   power: () => Sx('SayWaitsForSuperpowersSinceItOpensOrChangesPriv2lay', "Waits for superpowers, since it opens or changes private values"), ai: () => Sx('SayWaitsForAKeyFromTheAIProvider8s11', "Waits for a key from the AI provider"), new: () => Sx('SayRegisteredOnTheOldLedgerWithoutAPageOfItsOwn', "Registered on the old ledger without a page of its own") };
-const APP_STATE = { recentlycreated: ['live', 'self', () => Sx('SayTheUsersAndPostsYouCreatedNewestFirst1nwa', "The users and posts you created, newest first")], fork: ['live', 'self', () => Sx('SayStartAMenchOfYourOwnTheOpenCodeAndOneFileWit8ko4', "Start a Mench of your own: the open code, and one file with the basic users every Mench needs")], relaunch: ['live', 'self', () => Sx('SayABriefingForWhoeverJoinsTheWorkWhatMenchIsIt7xwp', "A briefing for whoever joins the work: what Mench is, its rules, how an AI reads and writes it, and what is open")], allmodels: ['live', 'self', () => Sx('SayEveryAIModelOnMenchRankedPricesReleaseDatesI0k9v', "Every AI model on Mench, ranked: prices, release dates, Intelligence Index, latency, cost per task and Arena score")],
+const APP_STATE = { credentials: ['live', 'self', () => Sx('SayYourCredentialsVaultEachOneLockedAndOpenedOn7o4n', "Your credentials vault: each one locked, and opened only for you")], recentlycreated: ['live', 'self', () => Sx('SayTheUsersAndPostsYouCreatedNewestFirst1nwa', "The users and posts you created, newest first")], fork: ['live', 'self', () => Sx('SayStartAMenchOfYourOwnTheOpenCodeAndOneFileWit8ko4', "Start a Mench of your own: the open code, and one file with the basic users every Mench needs")], relaunch: ['live', 'self', () => Sx('SayABriefingForWhoeverJoinsTheWorkWhatMenchIsIt7xwp', "A briefing for whoever joins the work: what Mench is, its rules, how an AI reads and writes it, and what is open")], allmodels: ['live', 'self', () => Sx('SayEveryAIModelOnMenchRankedPricesReleaseDatesI0k9v', "Every AI model on Mench, ranked: prices, release dates, Intelligence Index, latency, cost per task and Arena score")],
   listings: ['live', 'self', () => Sx('SayEveryListingYourPMSConnectionsBroughtInFilte8jrc', "Every listing your PMS connections brought in, filtered by tag, with Genie turned on or off for one or many")],
   people: ['live', 'self', () => Sx('SayTheGuestsTeamOwnersVendorsAndContactsYourPMS5215', "The guests, team, owners, vendors and contacts your PMS connections brought in, each with their bookings and tasks")],
   reservations: ['live', 'self', () => Sx('SayTheBookingsOfTheListingsGenieIsOnForAsAListA7z9a', "The bookings of the listings Genie is on for, as a list and on a calendar")],
@@ -4112,7 +4183,7 @@ const healthPassed = req => !!req.headers['x-mench-health'] && fromHere(req) && 
 // administrator who opened Test Cases, since most pages are for members. null: the page reads nothing until its reader
 // does something (the sign-in form; a report, which is worked out only when it is asked for), or reading it would write
 // (Who to Follow notes what it showed). A page with no line here fails health.test.js: a new app says what it reads.
-const PAGE_DATA = { recentlycreated: '/api/created', workspaces: '/api/workspaces', geniebilling: '/api/geniebilling', fork: '/api/fork', relaunch: '/api/relaunch', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
+const PAGE_DATA = { credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/workspaces', geniebilling: '/api/geniebilling', fork: '/api/fork', relaunch: '/api/relaunch', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
   whotofollow: null, namesearch: '/api/names?q=mench&kind=users', login: null, logout: null, stats: '/api/stats', apps: '/api/apps', about: '/api/about', search: '/api/search?full=1&q=mench', saved: '/api/saved',
   moderation: '/api/reports', history: '/api/chains', flattentree: null, treelister: null, discoverytreeinfo: null, monthlytokens: null, ideaduplicates: null, ideaorphaned: null, sourceduplicates: null, sourceorphaned: null,
   iconsearch: null, messages: '/api/messages', tasks: '/api/tasks', notifications: '/api/notifications', calendar: () => { const d = new Date(), ymd = x => x.toISOString().slice(0, 10); return '/api/calendar?from=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) + '&to=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))); } };
@@ -5770,6 +5841,10 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
+        if (url === '/api/vault') {                                                  // the member's own credentials: added, changed, removed, or one opened
+          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
+          try { res.setHeader('cache-control', 'no-store'); return json(res, 200, await vaultDo(site, me, body)); } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
+        }
         if (url === '/api/pins') {                                                   // a user or a post pinned in the member's own left menu, or taken out of it
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try { return json(res, 200, await pinSet(site, me, body)); } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
@@ -5970,6 +6045,7 @@ http.createServer(async (req, res) => {
         : name === 'tasks' ? (rest[0] ? await tasks.one(site, me, decodeURIComponent(rest[0])) : await tasks.list(site, me))
         : name === 'firststeps' ? (me ? await firstSteps(site, me) : { signin: true })
         : name === 'drafts' ? (me ? await drafts(me) : { signin: true })
+        : name === 'vault' ? (!me ? { signin: true } : await vaultList(me).catch(e => { if (e instanceof pub.Say) return { error: e.message }; throw e; }))
         : name === 'pins' ? (!me ? { signin: true } : await pinsOf(me))
         : name === 'created' ? (!me ? { signin: true } : await createdBy(me, arg('before'), arg('n')))
         : name === 'workspaces' ? (!me ? { signin: true } : await pms.workspaces(me, { find: arg('find') }))

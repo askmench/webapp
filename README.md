@@ -934,6 +934,17 @@ A member pins any user, or any post they can open, under the apps of their own l
 
 A pin is a link of the hidden type `@MenuPin`: from the user to the member, or from the member at the post. `GET /api/pins` reads them with their counts; `POST /api/pins { add | remove: "@handle" | "#hashtag" }` writes one.
 
+### Credentials
+
+`@Credentials` at `/credentials` (Shervin, 11 and 12 December 2026): a member's vault of sign-ins, for holders of `@SuperpowerOfIdeation`. Each credential is one link of the hidden type `@VaultEntry`, from the member to themselves, whose value is the whole entry (name, site, user name, password, notes) locked with AES-256-GCM (`vault.js`). The key is made from the site key and the lock is bound to the owner's id, so an entry copied under another member does not open. `@VaultEntry` is in `PrivateValues`: no value of it is served to anyone by any other route.
+
+- `GET /api/vault` lists the member's entries: every field but the password and the notes, which are only told as present or not.
+- `POST /api/vault { reveal: id }` opens one entry's password and notes, 60 an hour at the most; the id alone is logged.
+- `POST /api/vault { add: [...] }`, `{ edit: id, ... }` and `{ remove: id }` write: an edit or a removal voids the old link, and an exact duplicate is not added twice.
+- `POST /api/vault { read: text }` reads an export or pasted cells and says what it found (which column is which, how many, the first few by name) without keeping anything; `{ import: text }` keeps them, 2,000 at once and 5,000 in a vault at the most.
+
+The columns are told by their headings (LastPass, Apple Passwords, Chrome, Bitwarden, a hand-made sheet) or by the usual order when there is none. No AI is shown any of it, an API key or a loop cannot open the vault, and the answers are never cached. On the page a password is not in the document until it is asked for: Copy puts it on the clipboard, Show writes it out for half a minute. A spreadsheet is brought in by pasting its cells or saving it as CSV. Sharing an entry with a project or an agent is not built.
+
 ### Recently Created
 
 `@RecentlyCreated` at `/recentlycreated` (Shervin, 12 December 2026): the users and posts a member created themselves, newest first, with their total. The ten latest stand at the foot of the left menu, above Who to Follow, one line each: a user is its picture and name, a post the first line of its words with no hashtag. The title leads to the page, which has all of them.

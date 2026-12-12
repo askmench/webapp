@@ -1,7 +1,8 @@
 // The site key, and the plain forms of an email and a phone number.
 //
 // Nothing on the ledger is encrypted (Shervin, 10 December 2026): every value is written as it reads, and the database is
-// kept private to whoever runs it. One secret is left, and it never protects a value on the ledger:
+// kept private to whoever runs it. One secret is left, and it protects one kind of value on the ledger only, a member's
+// credentials (the vault, below):
 //
 //   the site key   32 random bytes, in the setting MENCH_SITE_KEY: in base64 (44 characters), or in hex (64 characters,
 //                  with or without the 0x or \x a database tool puts in front of a bytea). From it come:
@@ -10,6 +11,8 @@
 //                  finds that record again; and the mark by which a member is found from an email or an API key
 //     files        the key of a file of a limited post: the file store is a public bucket, so such a file is kept there
 //                  encrypted and handed only to a reader who may open the post (media.js)
+//     vault        the key of the credentials a member keeps (vault.js, 12 December 2026): each is locked before it is
+//                  written, so a copy of the database without this key opens none of them
 //
 // Where it is kept (Shervin, 12 December 2026). Until then it was row 0 of the table mench.keyring, and that table was
 // dropped by mistake that day (it was put back from a copy of the database). It now lives outside the database, in the
