@@ -3747,6 +3747,8 @@ async function menuOffer(site, me) {
 }
 const mymenu = require('./mymenu')({ pool, q, pub, freeHandle, offer: menuOffer, pulse, moved: () => { beat.at = 0; }, log: m => console.log(m) });
 const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, admins: ADMINS, Say: pub.Say, Refuse: pms.Refuse, tasks, log: m => console.log(m) });
+// Ratings read for what lies behind them (ratingsread.js): on the member's own key, as a run they start
+const ratingsRead = require('./ratingsread')({ pool, q, pub, ai, portfolio, log: m => console.log(m), moved: () => { beat.at = 0; } });
 // All Models, the index of every model (Shervin, 9 December, 11:09 pm): what is known of each version, read daily from Artificial Analysis and Arena
 const models = require('./models')({ q, pool, ai, Say: pub.Say, Refuse: pms.Refuse, log: m => console.log(m) });
 const sizeSaid = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
@@ -4955,6 +4957,16 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
+        if (url === '/api/channels/read' || url === '/api/channels/task') {            // Ratings: read what lies behind them (a run on the member's own AI key), and what is done with a task it suggested
+          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
+          if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
+          try { return json(res, 200, url === '/api/channels/task' ? await ratingsRead.task(site, me, body) : { ok: true, reading: body.stop ? ratingsRead.stop(me) : await ratingsRead.start(site, me, { most: body.most }) }); }
+          catch (e) {
+            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
+            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
+            throw e;
+          }
+        }
         if (url === '/api/listings/genie') {                                           // Genie on or off for listings (portfolio.js): by a member signed in on the site, never through a key
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
           if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
@@ -5151,7 +5163,8 @@ http.createServer(async (req, res) => {
             : name === 'people' ? (rest[0] === 'one' ? await portfolio.person(me, arg('person')) : await portfolio.people(me, { q: arg('q'), kind: arg('kind'), skip: arg('skip') }))
             : name === 'reservations' ? (rest[0] === 'one' ? await portfolio.reservation(me, arg('booking')) : await portfolio.reservations(me, Object.fromEntries(['view', 'in', 'out', 'stay', 'booked', 'nights', 'guests', 'min', 'max', 'per', 'status', 'channel', 'listing', 'q', 'sort', 'skip', 'from', 'days'].map(k => [k, arg(k)]))))
             : name === 'listingchannels' ? await portfolio.exposure(me, { day: arg('day') })
-            : await portfolio.ratings(me, Object.fromEntries(['tab', 'channel', 'connection', 'property', 'skip'].map(k => [k, arg(k)])));
+            : rest[0] === 'one' ? await portfolio.ratings(me, { rating: arg('rating'), window: arg('window') })
+            : { ...(await portfolio.ratings(me, Object.fromEntries(['tab', 'channel', 'connection', 'property', 'skip', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo'].map(k => [k, arg(k)])))), reading: ratingsRead.status(me) || undefined };
           return json(res, 200, got);
         } catch (e) {
           if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });

@@ -304,7 +304,7 @@ const ICONS = [
   // the picture of the form builder in the writing bar (9 December); the robot of the AI apps was here already
   ['input-text', 'Text box'],
   // the button that gives a task its due date, where it has none (Shervin, 9 December: "a calendar star button")
-  ['calendar-star', 'Set a date'], ['gear', 'Settings'], ['filter', 'Filter'], ['pause', 'Pause']
+  ['calendar-star', 'Set a date'], ['gear', 'Settings'], ['filter', 'Filter'], ['pause', 'Pause'], ['star', 'Rating']
 ];
 // One icon's user has a handle of its own: @IconSearch was already an app on the ledger (User Cover Search), so the
 // magnifying glass is @IconMagnifier.
@@ -381,6 +381,25 @@ WANT.push(
   { handle: 'ResumeLoop', name: 'Resume', cover: 'far fa-play', by: 'Shervin',
     bio: 'Sets a paused loop going again on its times.',
     under: [['Loops', 4]] });
+// Ratings read for what lies behind them (Shervin, 11 December, 6:09 pm; ratings.js, ratingsread.js). The patterns a rating
+// is mapped to are users the ledger lists under @RatingPatterns: place another there and it is offered like these. A task
+// suggested from a rating is a post that references @RatingTask, answers the rating, and names its pattern; a reason is
+// a link of the hidden type @RatingReason from the rating to its pattern, whose words are a private value.
+const PATTERN_COVERS = {"cleanliness": "🧹", "checkin": "🔑", "communication": "💬", "accuracy": "📷", "maintenance": "🔧", "amenities": "🧴", "comfort": "🛏️", "temperature": "🌡️", "noise": "🔊", "wifi": "📶", "smell": "👃", "pests": "🐜", "safety": "🔒", "parking": "🅿️", "location": "📍", "value": "💲", "hospitality": "🤝", "rules": "📋", "overall": "⭐", "noreason": "❔"};
+WANT.push(
+  { handle: 'RatingPatterns', name: 'Rating Patterns', cover: 'far fa-shapes', by: 'Shervin',
+    bio: 'What lies behind a guest rating, as the patterns operators can act on: cleanliness, check-in, noise and the rest. Each is a user listed here; Ratings maps every rating it reads to them, so what costs points shows as a pattern and not one review at a time.',
+    under: [['Channels', 1]] },
+  ...require('./ratings').PATTERNS.map((p, i) => ({ handle: p.handle, name: p.name, cover: PATTERN_COVERS[p.key] || '⭐', by: 'Shervin', bio: p.about, under: [['RatingPatterns', i + 1]] })),
+  { handle: 'RatingTask', name: 'Suggested Task', cover: 'far fa-lightbulb', by: 'Shervin',
+    bio: 'A task suggested from a guest rating: what to do so the next stay is a 10. A post that references this answers the rating it came from and names its pattern, its property, its reservation and its guest. It is only a suggestion until someone makes it a task.',
+    under: [['Channels', 2]] },
+  { handle: 'RatingReason', name: 'Rating Reason', cover: 'far fa-magnifying-glass', by: 'Shervin',
+    bio: 'What lies behind a rating: a link from the rating to one of the Rating Patterns, written by the member whose AI read it. Its number says whether the guest praised it (1) or found it lacking (-1); its words, a private value, say why. One of the hidden types.',
+    under: ['Views', 'HiddenTransaction'] },
+  { handle: 'RatingTaskDismissed', name: 'Suggestion Dismissed', cover: 'far fa-ban', by: 'Shervin',
+    bio: 'A suggested task a member set aside: a link from them to the suggestion. It is voided to bring the suggestion back. One of the hidden types.',
+    under: ['Views', 'HiddenTransaction'] });
 // New Models (Shervin, 9 December, 10:07 pm): a loop that references it adds the AI models each company's key offers that Mench does not list yet.
 WANT.push(
   // Shervin, 9 December, 9:35 pm: apps over what PMS connections brought in (portfolio.js). @Listings, @Reservations and
@@ -666,7 +685,7 @@ const ARRANGE = [['SourceLoadingOrder', ['Followers', 'Followings'], ['posts', '
 // alone, and @PMSLastMessageAt as a PMS field that is also a link type; each goes under the kind its links are:
 // a draft and a passkey are links at the member from their type (user to user), a loop run is the member at the post, and
 // a conversation's latest is the newest message to the first post, from the connection that keeps it.
-const KINDED = [['Follows', 'Draft', 'Shervin'], ['Follows', 'Passkey', 'Shervin'], ['Views', 'LoopRun', 'Shervin'], ['Views', 'LoopPaused', 'Shervin'], ['Ideas', 'PMSLastMessageAt', 'Shervin'],
+const KINDED = [['Follows', 'Draft', 'Shervin'], ['Follows', 'Passkey', 'Shervin'], ['Views', 'LoopRun', 'Shervin'], ['Views', 'LoopPaused', 'Shervin'], ['Views', 'RatingReason', 'Shervin'], ['Views', 'RatingTaskDismissed', 'Shervin'], ['Ideas', 'PMSLastMessageAt', 'Shervin'],
   ['HiddenTransaction', 'PMSLastMessageAt', 'Shervin']];      // and stays private, as the other three are: a conversation is its connection's
 // Users the ledger held already that the site serves a page or an address for: each is listed under @apps, once, so the
 // page it stands for is an app like the others. [the list, the user to place under it]
@@ -674,7 +693,7 @@ const KINDED = [['Follows', 'Draft', 'Shervin'], ['Follows', 'Passkey', 'Shervin
 // what stays private (@PrivateValues): the answers a PMS asks for, what a connection keeps on itself, a member's API keys,
 // drafts and passkeys
 const PRIVATE = [...PMS_FIELDS.map(f => f[0]), 'ClientSecret', 'PMSAccessToken', 'PMSAccount', 'PMSWebhook', 'PMSLines', 'PMSRunning', 'PMSImportReports',
-  'PMSPriceChanges', 'PMSChanges', 'PMSActions', 'APIKeys', 'Draft', 'Passkey'].map(h => ['PrivateValues', h, 'Shervin']);
+  'PMSPriceChanges', 'PMSChanges', 'PMSActions', 'APIKeys', 'Draft', 'Passkey', 'RatingReason'].map(h => ['PrivateValues', h, 'Shervin']);
 const PLACE = [...KINDED, ...PRIVATE, ...['Listings', 'Reservations', 'Channels'].flatMap(h => [['apps', h, 'Shervin'], ['InputsNothing', h, 'Shervin'], ['RequireMemberApps', h, 'Shervin']]),      // apps over what PMS connections brought in (Shervin, 9 December, 9:35 pm)
   ['apps', 'AllModels', 'Shervin'], ['InputsNothing', 'AllModels', 'Shervin'],      // the index of every model: a page of its own, open to everyone (9 December, 11:09 pm)
   ['DynamicInputField', 'Appearance', 'Shervin'], ['RequireMemberApps', 'calendar', 'Shervin'], ['InputsNothing', 'calendar', 'Shervin'], ['apps', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media'], ['FeaturedApps', 'tasks', 'Shervin'], ['RequireMemberApps', 'Messages', 'Shervin'], ...require('./agents').PLACE];      // and All AI Agents: a page of its own that asks for nothing, for members

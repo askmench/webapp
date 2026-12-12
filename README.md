@@ -865,6 +865,21 @@ When a new post is named (the first press of Publish, where its hashtag is propo
 - The post can be published while it is still being read. A draft is read again only when its words change.
 - The reading writes nothing on the ledger; what it took is said in the server's log, and is not yet counted against the writer's budgets.
 
+### Ratings: ranked by when they came, and read for what lies behind them
+
+The Ratings app (born `@Channels`; `portfolio.js`, `ratings.js`, `ratingsread.js`; 11 December) counts the guest ratings of the listings Genie is on for.
+
+- **Ranked by when they were received.** The latest rating is number 1, the one before it 2, and so on. The rating is the average of the latest 100. A line in the list says where those end; the ratings under it keep their numbers (101, 102, ...) and are shown as no longer counting.
+- **Three windows.** Last 10, last 100 (the default) and last 1,000, each with what it comes to; choosing one moves the line (`?window=10`).
+- **Filters.** A channel, a connection or a property narrows which ratings are ranked: the latest of them is number 1 and the window is the latest of them. A rating (`min`: this and up; `below`: under this; `min` and `max`: between the two, or one rating when they are equal), a pattern, or "with a suggested task" narrows what is shown, and every rating keeps the number it has, so the ones that still count are seen among those that fit.
+- **Tied.** Each rating names its property, its reservation and its guest, as links of its review; the page says how many are tied to no reservation or guest.
+- **Read.** A run the member starts reads every rating not read yet, the latest first. One with no words is not sent to an AI: a 10 has nothing to do, and one below 10 is mapped to "No reason given" with the task to ask the guest. One with words is read by an AI app the member connected, on their own key, eight at a time (`ai.converse`: their budgets, guardrails and rests hold).
+- **Patterns.** What lies behind a rating is mapped to the users the ledger lists under `@RatingPatterns` (twenty to begin with: cleanliness, check-in, noise...; place another there and it is offered like the rest). A reason is a link of the hidden type `@RatingReason` from the rating to its pattern: 1 praised, -1 lacking, and why as a private value. The Patterns tab adds them up: how many ratings found each lacking, how many of those are among the latest that count, and the tasks suggested for it.
+- **Suggested tasks.** A rating below 10 always gets at least one. Each is a post written by the Ratings app that answers the rating (`+#`), references `@RatingTask` and its pattern, names the property, the reservation and the guest, and is limited to the rating's connection, as the rating is. It is a suggestion, not a task: **Make it a task** adds `@todo` and gives it to whoever pressed; **Dismiss** (asked once more) sets it aside with a link of the hidden type `@RatingTaskDismissed`, voided to bring it back.
+- **What a reading took** is said by the model that read, in a post private to the member, with its tokens and cost: so a budget counts it.
+
+`GET /api/channels?window=&min=&max=&below=&pattern=&feel=&todo=` the list; `GET /api/channels/one?rating=<hashtag>` one rating in full; `?tab=patterns`; `POST /api/channels/read {}` starts a reading (`{ stop: true }` stops it); `POST /api/channels/task { tag, do: make | dismiss | restore }`.
+
 ### Channels
 
 **Channels** (`portfolio.js`, `exposure`; 11 December) shows how far the listings Genie is on for are seen. Its number, on the page and beside it in the left menu, is every live channel of every one of those listings, added up: a property live on Airbnb, Booking.com and Vrbo counts three.

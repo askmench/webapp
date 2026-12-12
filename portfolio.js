@@ -27,6 +27,7 @@
 const Sx = require('./say');
 const born = require('./born');
 const M = require('./pmsmodel');
+const RT = require('./ratings');                             // the windows, the score filter and the patterns of Ratings
 const N = x => Number(x) || 0;
 const INCLUDE = 4230, VOID = 44395;
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
@@ -469,13 +470,46 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   // what the guest wrote: the post without its first line, the lines that name things, and the line that says who wrote it when
   const wordsOf = body => { const lines = String(body || '').split('\n'), at = lines.findIndex((l, i) => i > 0 && /^\[.*\]$/.test(l.trim()));
     const rest = (at >= 0 ? lines.slice(at + 1) : lines.slice(1).filter(l => !/^[;:.,_]?@\S/.test(l.trim()))).join('\n').trim();
-    return /^\d+(\.\d+)? out of 10$/.test(rest) || rest === '(no words)' ? '' : rest.replace(/\n{3,}/g, '\n\n').slice(0, 700); };
+    return /^\d+(\.\d+)? out of 10$/.test(rest) || rest === '(no words)' ? '' : rest.replace(/\n{3,}/g, '\n\n').slice(0, RT.MOST.words); };
+  // the category scores a site gave beside the rating (pmsmodel.js), by the name each is read under
+  const SUBS = ['Cleanliness', 'Accuracy', 'CheckIn', 'Communication', 'Location', 'Value', 'Comfort', 'Facilities', 'Staff'];
+  // What Ratings keeps on the ledger besides the ratings (registry.js): the patterns, each a user under @RatingPatterns; the
+  // marker of a suggested task; the hidden types of a reason and of a suggestion set aside; and what makes a post a task
+  const REPLY = 31834;
+  async function ratingIds() {
+    const got = await born.idsOf(q, ['RatingPatterns', 'RatingTask', 'RatingReason', 'RatingTaskDismissed', 'todo', 'Pending', 'Working', 'Finished', 'Cancelled']);
+    const list = got.ratingpatterns ? await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about, ${born.BORN('u')} AS born
+      FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [got.ratingpatterns, INCLUDE]) : [];
+    const patterns = list.map(u => ({ id: N(u.id), handle: u.handle, name: u.name, cover: u.cover, about: u.about, key: RT.keyOf(u.born) }));
+    return { marker: N(got.ratingtask), reason: N(got.ratingreason), dismissed: N(got.ratingtaskdismissed), todo: N(got.todo), patterns, byId: new Map(patterns.map(x => [x.id, x])), byKey: new Map(patterns.map(x => [x.key, x])),
+      states: new Map(['Pending', 'Working', 'Finished', 'Cancelled'].map(k => [N(got[k.toLowerCase()]), k]).filter(x => x[0])) };
+  }
+  // What was read of these ratings: the reasons each is mapped to, and the tasks suggested from it, by the rating's post
+  async function readOf(posts, K) {
+    const reasons = new Map(), tasks = new Map(); if (!posts.length || !K.reason) return { reasons, tasks };
+    for (const r of await q(`SELECT l.post_in, l.user_in, l.num, l.value FROM mench.links l WHERE l.type = $1 AND l.post_in = ANY($2::bigint[]) AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id`, [K.reason, posts])) {
+      const list = reasons.get(N(r.post_in)) || []; list.push({ p: N(r.user_in), feel: N(r.num) > 0 ? 1 : -1, why: String(r.value || '') }); reasons.set(N(r.post_in), list); }
+    if (!K.marker) return { reasons, tasks };
+    const pats = K.patterns.map(x => x.id), states = [...K.states.keys()];
+    for (const r of await q(`SELECT a.post_out AS rating, p.id, p.hashtag, left(p.body, 900) AS body,
+        (SELECT n.user_in FROM mench.links n WHERE n.post_in = p.id AND n.user_in = ANY($3::bigint[]) AND n.user_out IS NULL AND n.post_out IS NULL ORDER BY n.id LIMIT 1) AS pattern,
+        EXISTS (SELECT 1 FROM mench.links t WHERE t.post_in = p.id AND t.user_in = $4 AND t.user_out IS NULL AND t.post_out IS NULL) AS task,
+        EXISTS (SELECT 1 FROM mench.links d WHERE d.type = $5 AND d.post_out = p.id) AS dismissed,
+        (SELECT x.type FROM mench.links x WHERE x.post_out = p.id AND x.post_in = p.id AND x.type = ANY($6::bigint[]) ORDER BY x.id DESC LIMIT 1) AS state
+      FROM mench.links m JOIN mench.links a ON a.post_in = m.post_in AND a.type = $7 AND a.post_out = ANY($2::bigint[]) JOIN mench.posts p ON p.id = m.post_in
+      WHERE m.user_in = $1 AND m.post_in IS NOT NULL AND m.user_out IS NULL AND m.post_out IS NULL ORDER BY p.id`, [K.marker, posts, pats, K.todo || 0, K.dismissed || 0, states, REPLY])) {
+      const list = tasks.get(N(r.rating)) || [], w = RT.taskWords(r.body);
+      if (list.some(x => x.post === N(r.id))) continue;
+      list.push({ post: N(r.id), tag: r.hashtag, title: w.title, what: w.what, p: N(r.pattern), state: r.task ? K.states.get(N(r.state)) || 'Pending' : r.dismissed ? 'dismissed' : 'suggested' }); tasks.set(N(r.rating), list); }
+    return { reasons, tasks };
+  }
   // Every rating these connections brought in, the latest first: read again at most once a minute for a store
   async function ratingRows(st) {
     if (st.rated && Date.now() - st.rated.at < 60000) return st.rated.rows;
     if (st.rating) return st.rating;
     st.rating = (async () => {
       const E = await engine.ids(), kind = N(E.kind.get('GuestReviews')), rating = N(E.field.get('ReviewRating')), when = N(E.field.get('ReviewedAt')), rows = [];
+      const subs = new Map(SUBS.map(k => [N(E.field.get('Rating' + k)), k]).filter(x => x[0])), K = await ratingIds(), skip = new Set([rating, kind, N(E.field.get('RatingOutOf')), N(E.field.get('MessageAt')), N(E.field.get('Language'))]);
       if (kind && rating) {
         const opts = await optionsOf(st, E), keeps = new Set(st.keepers);
         const got = await q(`SELECT DISTINCT ON (r.post_in) r.post_in AS post, r.value, p.hashtag, p.creator, left(p.body, 2400) AS body, (SELECT c.time FROM mench.chains c WHERE c.id = r.post_in) AS time,
@@ -489,20 +523,25 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
         for (const r of got) {
           const value = num(r.value);
           if (value === null || value < 0 || value > 10) continue;
-          const row = { post: N(r.post), tag: r.hashtag, value, at: 0, site: '', keeper: 0, listing: 0, booking: 0, guest: N(r.creator), words: wordsOf(r.body) };
+          const row = { post: N(r.post), tag: r.hashtag, value, at: 0, site: '', keeper: 0, listing: 0, booking: 0, guest: N(r.creator), words: wordsOf(r.body), refs: [], sub: {}, reasons: [], tasks: [] };
           for (const [id, v] of r.names || []) {
             const u = N(id), o = st.objs.get(u);
             if (u === when) { const t = Date.parse(v); if (Number.isFinite(t)) row.at = t; }
+            else if (subs.has(u)) { const x = num(v); if (x !== null) row.sub[subs.get(u)] = x; }
+            else if (skip.has(u)) continue;
             else if (keeps.has(u)) row.keeper = row.keeper || u;
             else if (opts.has(u) && opts.get(u).choice === 'Channels') row.site = row.site || opts.get(u).name;
             else if (o && o.kind === 'Listings') row.listing = row.listing || u;
             else if (o && o.kind === 'Reservations') row.booking = row.booking || u;
+            else if (row.refs.length < 16) row.refs.push(u);      // its reservation or its guest, where those are not read yet: placed when they are (tiesOf)
           }
           if (!row.at) row.at = new Date(r.time).getTime() || 0;      // one with no day of its own: when it was brought in
           rows.push(row);
           if (++work % 2000 === 0) await breathe();
         }
         rows.sort((a, b) => b.at - a.at || b.post - a.post);
+        const read = await readOf(rows.map(x => x.post), K);
+        for (const x of rows) { x.reasons = read.reasons.get(x.post) || []; x.tasks = read.tasks.get(x.post) || []; }
       }
       st.rated = { at: Date.now(), rows };
       return rows;
@@ -516,28 +555,76 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
   // the rolling average: the mean of the last hundred ratings received
   const rollingOf = rows => { const last = rows.slice(0, ROLLING); return { rating: AVG(last.reduce((t, x) => t + x.value, 0), last.length), of: last.length, total: rows.length }; };
 
+  // a rating is read once it is mapped to a pattern; a 10 with no words has nothing to read
+  const isRead = x => x.reasons.length > 0 || (x.value >= 10 && !x.words);
+  // what a rating is tied to besides its property: its reservation and its guest, once those parts are read
+  const tiesOf = (st, x) => { const near = x.refs.map(id => st.objs.get(id)).filter(Boolean);
+    return { b: st.objs.get(x.booking) || near.find(o => o.kind === 'Reservations') || null, g: [st.objs.get(x.guest), ...near].find(o => o && PEOPLE.includes(o.kind)) || null }; };
+  const day = v => String(v || '').slice(0, 10);
+  // a rating as the page shows it. `full`: everything read of it, for its own window; otherwise what a line of the list needs
+  function ratingOut(st, x, K, { rank, counts, conns, propOf, full = false }) {
+    const o = propOf(x), c = conns.get(x.keeper), { b, g } = tiesOf(st, x), open = x.tasks.filter(t => t.state === 'suggested');
+    const pat = id => { const p = K.byId.get(id); return p ? { key: p.key, h: p.handle, name: p.name, cover: p.cover } : null; };
+    const task = t => ({ tag: t.tag, title: t.title, what: full ? t.what : undefined, state: t.state, pattern: pat(t.p) || undefined });
+    return { tag: x.tag, rank, counts, rating: x.value, at: x.at ? new Date(x.at).toISOString() : '', channel: x.site, guest: (g && g.f.FullName) || (b && b.f.GuestName) || '', words: full ? x.words : x.words.slice(0, 700),
+      property: o ? { h: o.handle, t: titleOf(o) || '@' + o.handle } : null, connection: c ? { h: c.handle, name: c.name } : null,
+      reservation: b ? { h: b.handle, code: b.f.ConfirmationCode || '', from: day(b.f.CheckInDate), to: day(b.f.CheckOutDate) } : null, person: g ? { h: g.handle, name: g.f.FullName || '@' + g.handle } : null,
+      read: isRead(x), sub: full && Object.keys(x.sub).length ? x.sub : undefined,
+      reasons: x.reasons.map(z => ({ ...(pat(z.p) || { key: '', name: '' }), feel: z.feel, why: full ? z.why : undefined })).filter(z => z.key),
+      tasks: (full ? x.tasks : open.slice(0, 2)).map(task), open: open.length, made: x.tasks.filter(t => t.state !== 'suggested' && t.state !== 'dismissed').length };
+  }
   async function ratings(me, query = {}) {
     const { r, st } = await begin(me);
     if (!st) return { ok: true, none: true };
     if (!(await ensure(st, ['listings']))) return waiting(st);
-    const on = await genieOf(st), live = liveOf(st, on), rows = (await ratingRows(st)).filter(x => x.listing && live(x.listing)), conns = connOf(r), tab = ['connections', 'channels', 'properties'].includes(query.tab) ? query.tab : 'ratings';
-    const head = { ok: true, tab, rolling: rollingOf(rows), window: ROLLING, genie: on.size };
+    const tab = ['connections', 'channels', 'properties', 'patterns'].includes(query.tab) ? query.tab : 'ratings';
+    // a rating's reservation and its guest are read with Reservations and People: the list does not wait long for them
+    const tied = tab !== 'ratings' && !query.rating ? true : await ensure(st, ['bookings', 'people'], query.rating ? 8000 : 2500);
+    const on = await genieOf(st), live = liveOf(st, on), rows = (await ratingRows(st)).filter(x => x.listing && live(x.listing)), conns = connOf(r), K = await ratingIds();
+    const size = RT.windowOf(query.window);
+    const head = { ok: true, tab, rolling: RT.rolling(rows, size), window: size, windows: RT.WINDOWS.map(w => ({ size: w, ...RT.rolling(rows, w) })), genie: on.size, unread: rows.filter(x => !isRead(x)).length };
     const prop = new Map(); for (const x of rows) if (x.listing && !prop.has(x.listing)) prop.set(x.listing, propertyOf(st, x.listing));
     const propOf = x => (x.listing && prop.get(x.listing)) || null;
+    // one rating, with everything read of it: where it stands among all of them, what it is tied to, why, and what to do
+    if (query.rating) {
+      const want = low(String(query.rating).replace(/^#/, '')), i = rows.findIndex(x => low(x.tag) === want);
+      if (i < 0) throw new Say(Sx('SayThatIsNotARatingOfAListingGenieIsOnFor1j8y', "That is not a rating of a listing Genie is on for"));
+      return { ok: true, tied, window: size, rating: ratingOut(st, rows[i], K, { rank: i + 1, counts: i < size, conns, propOf, full: true }) };
+    }
     if (tab === 'ratings') {
       // what the list can be narrowed by, each with how many ratings it holds
       const tally = (key, label) => { const m = new Map(); for (const x of rows) { const k = key(x); if (k === null) continue; const t = m.get(k) || { ...label(x), n: 0 }; t.n++; m.set(k, t); } return [...m.values()]; };
       const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
       const filters = { channels: tally(x => x.site, x => ({ name: x.site })).sort((a, b) => b.n - a.n || byName(a, b)),
         connections: tally(x => (conns.get(x.keeper) || {}).handle || null, x => { const c = conns.get(x.keeper); return { h: c.handle, name: c.name }; }).sort(byName),
-        properties: tally(x => (propOf(x) || {}).handle || null, x => { const o = propOf(x); return { h: o.handle, name: titleOf(o) || '@' + o.handle }; }).sort(byName) };
+        properties: tally(x => (propOf(x) || {}).handle || null, x => { const o = propOf(x); return { h: o.handle, name: titleOf(o) || '@' + o.handle }; }).sort(byName),
+        patterns: K.patterns.map(p => ({ key: p.key, name: p.name, n: rows.filter(x => x.reasons.some(z => z.p === p.id)).length })).filter(p => p.n) };
+      // A channel, a connection or a property narrows which ratings are ranked: the latest of them is number 1, and the
+      // window is the latest 10, 100 or 1,000 of them. A score, a pattern or "with a task" narrows what is shown, and
+      // every rating keeps the number it has: so the ones that still count are seen among those that fit.
       const ch = low(query.channel), cn = low(String(query.connection || '').replace(/^@/, '')), pr = low(String(query.property || '').replace(/^@/, ''));
-      const fit = rows.filter(x => (!query.channel || low(x.site) === (ch === '-' ? '' : ch)) && (!cn || low((conns.get(x.keeper) || {}).handle) === cn) && (!pr || low((propOf(x) || {}).handle) === pr));
-      const skip = Math.max(0, Math.floor(N(query.skip))), PAGE = 40, page = fit.slice(skip, skip + PAGE);
-      const guestOf = x => { const g = st.objs.get(x.guest), b = st.objs.get(x.booking); return (g && g.f.FullName) || (b && b.f.GuestName) || ''; };
-      return { ...head, filters, total: fit.length, average: AVG(fit.reduce((t, x) => t + x.value, 0), fit.length), skip, more: skip + page.length < fit.length ? skip + page.length : undefined,
-        rows: page.map(x => { const o = propOf(x), c = conns.get(x.keeper); return { tag: x.tag, rating: x.value, at: x.at ? new Date(x.at).toISOString() : '', channel: x.site, guest: guestOf(x), words: x.words,
-          property: o ? { h: o.handle, t: titleOf(o) || '@' + o.handle } : null, connection: c ? { h: c.handle, name: c.name } : null }; }) };
+      const scope = rows.filter(x => (!query.channel || low(x.site) === (ch === '-' ? '' : ch)) && (!cn || low((conns.get(x.keeper) || {}).handle) === cn) && (!pr || low((propOf(x) || {}).handle) === pr));
+      const score = RT.scoreOf(query), pat = K.byKey.get(low(query.pattern)) || null, feel = query.feel === 'praised' ? 1 : query.feel === 'lacking' ? -1 : 0, todo = query.todo === '1';
+      const fit = [];
+      scope.forEach((x, i) => { if (RT.scoreFits(x.value, score) && (!pat || x.reasons.some(z => z.p === pat.id && (!feel || z.feel === feel))) && (!todo || x.tasks.some(t => t.state === 'suggested'))) fit.push([x, i + 1]); });
+      const skip = Math.max(0, Math.floor(N(query.skip))), PAGE = 40, page = fit.slice(skip, skip + PAGE), narrowed = scope.length !== rows.length;
+      const untied = tied ? { reservation: scope.filter(x => !tiesOf(st, x).b).length, guest: scope.filter(x => !tiesOf(st, x).g).length } : undefined;
+      return { ...head, rolling: RT.rolling(scope, size), windows: RT.WINDOWS.map(w => ({ size: w, ...RT.rolling(scope, w) })), narrowed: narrowed || undefined, shown: fit.length !== scope.length || undefined, tied,
+        filters, total: fit.length, of: scope.length, inWindow: fit.filter(z => z[1] <= size).length, average: AVG(fit.reduce((t, z) => t + z[0].value, 0), fit.length), untied, skip, more: skip + page.length < fit.length ? skip + page.length : undefined,
+        rows: page.map(([x, rank]) => ratingOut(st, x, K, { rank, counts: rank <= size, conns, propOf })) };
+    }
+    // Patterns: what lies behind the ratings, added up. For each pattern, how many ratings found it lacking (and how many
+    // of those are among the latest that count), how many praised it, the average of the ratings that found it lacking,
+    // and the tasks suggested for it: still open, made, and done.
+    if (tab === 'patterns') {
+      const sum = new Map(K.patterns.map(p => [p.id, { lacking: 0, counting: 0, praised: 0, sum: 0, open: 0, made: 0, done: 0, last: 0 }]));
+      rows.forEach((x, i) => {
+        for (const z of x.reasons) { const t = sum.get(z.p); if (!t) continue; if (z.feel > 0) t.praised++; else { t.lacking++; t.sum += x.value; if (i < size) t.counting++; if (x.at > t.last) t.last = x.at; } }
+        for (const k of x.tasks) { const t = sum.get(k.p); if (!t) continue; if (k.state === 'suggested') t.open++; else if (k.state === 'Finished') t.done++; else if (k.state !== 'dismissed' && k.state !== 'Cancelled') t.made++; }
+      });
+      return { ...head, read: rows.filter(isRead).length, total: rows.length,
+        rows: K.patterns.map(p => { const t = sum.get(p.id); return { key: p.key, h: p.handle, name: p.name, cover: p.cover, about: p.about, lacking: t.lacking, counting: t.counting, praised: t.praised, rating: AVG(t.sum, t.lacking), open: t.open, made: t.made, done: t.done, last: t.last ? new Date(t.last).toISOString() : '' }; })
+          .filter(x => x.lacking || x.praised || x.open || x.made || x.done).sort((a, b) => b.counting - a.counting || b.lacking - a.lacking || b.praised - a.praised || a.name.localeCompare(b.name)) };
     }
     const sums = key => { const m = new Map(); for (const x of rows) { const k = key(x); if (k === null || k === undefined) continue; const t = m.get(k) || { n: 0, sum: 0, last: 0 }; t.n++; t.sum += x.value; if (x.at > t.last) t.last = x.at; m.set(k, t); } return m; };
     const iso = t => t ? new Date(t).toISOString() : '';
@@ -563,6 +650,30 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       return { h: o.handle, t: titleOf(o) || '@' + o.handle, where: [o.f.City, o.f.State || o.f.Country].filter(Boolean).join(', '), active: active(o) || undefined, multi: kindOfListing(o) === 'multi' || undefined,
         ratings: t.n, rating: AVG(t.sum, t.n), last: iso(t.last), channels: [...t.per].map(([name, c]) => ({ name, ratings: c.n, rating: AVG(c.sum, c.n) })).sort((a, b) => b.ratings - a.ratings || a.name.localeCompare(b.name)) }; })
       .sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || b.ratings - a.ratings || a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' })) };
+  }
+  // For the reader (ratingsread.js): this member's ratings that are not read yet, the latest first, each with what is
+  // asked about it and what a task suggested from it names; and the patterns they are mapped to
+  async function ratingsToRead(me, most = 5000) {
+    const { r, st } = await begin(me);
+    if (!st || !(await ensure(st, ['listings', 'bookings', 'people'], 180000))) return null;
+    st.rated = null;                                         // read afresh: what an earlier run wrote is seen
+    const on = await genieOf(st), live = liveOf(st, on), rows = (await ratingRows(st)).filter(x => x.listing && live(x.listing)), conns = connOf(r), K = await ratingIds();
+    const items = [];
+    for (const x of rows) {
+      if (isRead(x) || items.length >= most) continue;
+      const c = conns.get(x.keeper), o = st.objs.get(x.listing), p = propertyOf(st, x.listing), { b, g } = tiesOf(st, x); if (!c) continue;
+      // what a task suggested from it references, by id, as the rating itself does: its property, its reservation, its guest, and the connection it is limited to
+      items.push({ post: x.post, tag: x.tag, value: x.value, site: x.site, words: x.words, sub: x.sub, place: (p && titleOf(p)) || (o && titleOf(o)) || '', limit: x.keeper, about: [o && o.id, b && b.id, g && g.id].filter(Boolean), had: x.tasks.length });
+    }
+    return { items, total: rows.length, K };
+  }
+  const ratingsFresh = async me => { const { st } = await begin(me); if (st) st.rated = null; };
+  // a task suggested from one of this member's ratings, by the hashtag of its post: { rating, task } or null
+  async function ratingTask(me, tag) {
+    const { st } = await begin(me); if (!st || !(await ensure(st, ['listings'], 20000))) return null;
+    const on = await genieOf(st), live = liveOf(st, on), want = low(String(tag || '').replace(/^#/, ''));
+    for (const x of (await ratingRows(st)).filter(x => x.listing && live(x.listing))) { const t = x.tasks.find(k => low(k.tag) === want); if (t) return { rating: x, task: t, K: await ratingIds() }; }
+    return null;
   }
   /* Channels (the app born @ListingChannels; Shervin, 11 December, 1:06 pm): the booking sites each listing Genie is on for
      is connected to, and whether each is live there and taking reservations. The more channels are live, the more the
@@ -662,5 +773,5 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
 
   // for the health page and the log: how much is kept, never what
   const stats = () => ({ stores: stores.size, objects: [...stores.values()].reduce((s, x) => s + x.objs.size, 0) });
-  return { listings, listing, setGenie, people, person, reservations, reservation, ratings, exposure, counts, stats, SECTIONS };
+  return { listings, listing, setGenie, people, person, reservations, reservation, ratings, ratingsToRead, ratingsFresh, ratingTask, exposure, counts, stats, SECTIONS };
 };
