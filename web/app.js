@@ -4185,9 +4185,31 @@
     d.innerHTML = '<form method="dialog" class="sortform"><div class="dhead"><b>' + Hx('SayYourMenuOn6rq2', "Your menu on {}", esc(r.site)) + '</b><button type="button" class="tdots" data-sclose aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
       + '<p class="dim">' + (r.own ? Hx('SayTheMenuYouMadeForThisSite7zxr', "The menu you made for this site.") : Hx('SayThisIsTheSitesMenuToStartFrom90jd', "This is the site's menu, to start from.")) + ' ' + Hx('SayAddAppsTakeThemOutAndDragARowOrUseItsArrowsT2fde', "Add apps, take them out, and drag a row or use its arrows to put them in order.") + '</p>'
       + '<div class="tfind mmfind">' + icon('search') + '<input type="search" class="field" data-mmfind placeholder="' + Hx('SaySearchTheAppsToAddOne', "Search the apps to add one") + '" aria-label="' + Hx('SaySearchTheAppsToAddOne', "Search the apps to add one") + '" autocomplete="off"></div><ul class="mmfound" aria-live="polite"></ul>'
-      + '<ol class="slist mmlist"></ol><p class="dim mmsay"><span data-mmcount></span>' + (r.user ? ' · <a class="at" href="/@' + esc(r.user.handle) + '">@' + esc(r.user.handle) + '</a>' : ' · ' + Hx('SaySavedAs6a5d', "Saved as {}", '<b>' + esc(r.title) + '</b>')) + '</p><p class="err" data-msg role="status"></p>'
+      + '<ol class="slist mmlist"></ol><div class="mmpins"><b>' + Hx('SayPinnedUsersAndPosts', "Pinned users and posts") + '</b><p class="dim">' + Hx('SayPinAnyUserOrPostUnderYourAppsAUserShowsHowMa2p3r', "Pin any user or post under your apps. A user shows how many posts it wrote; a post shows its hashtag and how many posts its tree leads to. A pin is saved as you add it.") + '</p>'
+        + '<div class="tfind mmfind">' + icon('search') + '<input type="search" class="field" data-pinfind placeholder="' + Hx('SaySearchUsersAndPostsToPinOne', "Search users and posts to pin one") + '" aria-label="' + Hx('SaySearchUsersAndPostsToPinOne', "Search users and posts to pin one") + '" autocomplete="off"></div><ul class="mmfound" data-pinfound aria-live="polite"></ul><ul class="slist mmpinned" data-pinlist></ul></div>'
+      + '<p class="dim mmsay"><span data-mmcount></span>' + (r.user ? ' · <a class="at" href="/@' + esc(r.user.handle) + '">@' + esc(r.user.handle) + '</a>' : ' · ' + Hx('SaySavedAs6a5d', "Saved as {}", '<b>' + esc(r.title) + '</b>')) + '</p><p class="err" data-msg role="status"></p>'
       + '<div class="dfoot">' + (r.own ? '<button type="button" class="btn line" data-mmreset>' + Hx('SayUseTheSitesMenu9nt7', "Use the site's menu") + '</button>' : '<span></span>') + '<span><button type="button" class="btn line" data-sclose>' + Hx('SayCancel', "Cancel") + '</button> <button type="button" class="btn" data-ssave>' + Hx('SaySaveMenu', "Save menu") + '</button></span></div></form>';
     document.body.appendChild(d); draw(); d.showModal();
+    // the pins: read as the window opens, searched as the reader types, each added or taken out at once (taking one out is asked once more)
+    let pinned = [], pinTurn = 0;
+    const pinList = () => { d.querySelector('[data-pinlist]').innerHTML = pinned.map(x => '<li>' + (x.kind === 'user' ? '<span class="mmic">' + avatar(x) + '</span><span class="sname"><b>' + esc(x.name) + '</b> <span class="dim">@' + esc(x.handle) + '</span></span>' : '<span class="mmic">' + icon('hashtag') + '</span><span class="sname"><b>#' + esc(x.hashtag) + '</b></span>')
+      + '<span class="dim">' + n(x.count) + '</span><button type="button" class="tdots mmx" data-pinout="' + esc(x.kind === 'user' ? '@' + x.handle : '#' + x.hashtag) + '" aria-label="' + Hx('SayUnpin', "Unpin") + '" title="' + Hx('SayUnpin', "Unpin") + '">' + icon('times') + '</button></li>').join('') || '<li class="mmnone">' + Hx('SayNothingPinnedYet4ky0', "Nothing pinned yet.") + '</li>'; };
+    const pinSave = async body => { const res = await post('/api/pins', body).catch(() => null);
+      if (!res || !res.ok) return d.querySelector('[data-msg]').textContent = (res && res.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again");
+      d.querySelector('[data-msg]').textContent = ''; pinned = res.pins; pins.rows = res.pins; pinList(); pinsDraw(); };
+    get('/api/pins').then(p => { if (p && p.pins) { pinned = p.pins; pinList(); } }).catch(() => {});
+    d.addEventListener('input', async e => { if (!e.target.matches('[data-pinfind]')) return;
+      const q = e.target.value.trim(), turn = ++pinTurn, out = d.querySelector('[data-pinfound]'); if (q.length < 2) { out.innerHTML = ''; return; }
+      const f = await get('/api/search?q=' + encodeURIComponent(q)).catch(() => null); if (turn !== pinTurn || !f) return;
+      const have = new Set(pinned.map(x => x.kind === 'user' ? '@' + x.handle.toLowerCase() : '#' + x.hashtag.toLowerCase()));
+      const hits = [...(f.users || []).slice(0, 5).map(u => ['@' + u.handle, '<span class="mmic">' + avatar(u) + '</span><span>' + esc(u.name || u.handle) + ' <span class="dim">@' + esc(u.handle) + '</span></span>']),
+        ...(f.posts || []).slice(0, 5).map(p => ['#' + p.hashtag, '<span class="mmic">' + icon('hashtag') + '</span><span>#' + esc(p.hashtag) + '</span>'])].filter(h => !have.has(h[0].toLowerCase()));
+      out.innerHTML = hits.map(h => '<li><button type="button" data-pinadd="' + esc(h[0]) + '">' + h[1] + icon('plus') + '</button></li>').join('') || '<li class="mmnone">' + Hx('SayNoUserOrPostByThatName', "No user or post by that name") + '</li>'; });
+    d.addEventListener('click', async e => {
+      const add = e.target.closest('[data-pinadd]'), out = e.target.closest('[data-pinout]');
+      if (add) { e.preventDefault(); e.stopPropagation(); await pinSave({ add: add.dataset.pinadd }); d.querySelector('[data-pinfind]').value = ''; d.querySelector('[data-pinfound]').innerHTML = ''; }
+      if (out) { e.preventDefault(); e.stopPropagation(); if (out.dataset.sure) return pinSave({ remove: out.dataset.pinout }); out.dataset.sure = '1'; out.classList.add('ask'); out.innerHTML = '<span>' + Hx('SayUnpin0qeh', "Unpin?") + '</span>'; }
+    }, true);
     let dragged = null;
     const say = w => { d.querySelector('[data-msg]').textContent = w; };
     const done = async body => { const b = d.querySelector('[data-ssave]'); b.disabled = true;
@@ -4881,6 +4903,23 @@
     box.setAttribute('aria-label', chromeMenu.foot ? chromeMenu.foot.name : W('WhoToFollow')); box.innerHTML = sugHtml(); box.hidden = !box.innerHTML;
     if (!box.hidden && box.offsetParent !== null) sugTell();      // only what is on screen: on a narrow screen the menu, and the list in it, are hidden
   }
+  /* Pins (Shervin, 12 December, 1:31 and 3:48 pm): the users and posts a member pinned in their own left menu, under its
+     apps. A user is its picture, its name and the number of posts it wrote; a post is its hashtag alone and the number of
+     posts in the tree it leads to. A press opens it. They are added and taken out in the menu's own window (the cog). */
+  const pins = { rows: null, at: '' };
+  const pinRow = x => x.kind === 'user' ? '<li><a href="/@' + esc(x.handle) + '" title="' + esc(x.name) + '">' + avatar(x) + '<span>' + esc(x.name) + '</span><b>' + n(x.count) + '</b></a></li>'
+    : '<li><a href="/' + esc(x.hashtag) + '" title="#' + esc(x.hashtag) + '">' + icon('hashtag') + '<span>' + esc(x.hashtag) + '</span><b>' + n(x.count) + '</b></a></li>';
+  function pinsDraw() {
+    let box = $('pins');
+    if (!ME) { if (box) box.hidden = true; return; }
+    if (!box) { const rail = document.querySelector('.rail'); if (!rail) return; box = document.createElement('section'); box.id = 'pins'; box.className = 'sugg recent pins'; const s = $('recent') || $('sugg'); if (s) rail.insertBefore(box, s); else rail.appendChild(box); }
+    const key = pulseSeen + ':' + ME.handle;
+    if (pins.at !== key) { pins.at = key; get('/api/pins').then(r => { if (r && r.pins) { pins.rows = r.pins; pinsDraw(); } }).catch(() => {}); }
+    box.setAttribute('aria-label', Tx('SayPinned', "Pinned"));
+    box.innerHTML = pins.rows && pins.rows.length ? '<h2><a href="#" data-menuedit>' + icon('thumbtack') + '<span>' + Hx('SayPinned', "Pinned") + '</span></a></h2><ul>' + pins.rows.map(pinRow).join('') + '</ul>' : '';
+    box.hidden = !box.innerHTML;
+  }
+  document.addEventListener('click', e => { if (e.target.closest('[data-menuedit]')) { e.preventDefault(); menuEdit(); } });
   /* Recently Created at the foot of the menu: the ten latest users and posts the member made, one line each. A user is its
      picture and its name; a post is the first line of its words, with no hashtag. Its title leads to the app, which has
      all of them; the x beside it leaves the list out of this member's menu (asked once more), and the app puts it back. */
@@ -8074,7 +8113,7 @@
       : (ME ? [...menu.filter(x => x[0] !== 'saved').slice(0, 6), mine] : [...all, ['login', 'login', 'user']]);
     $('tabbar').innerHTML = bar.map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '</a>').join('');
     if (!sug.all && (chromeMenu.foot || !ledgers)) sugLoad(); else sugDraw();
-    recentDraw();
+    pinsDraw(); recentDraw();
     if (ME && !refRead) setTimeout(() => { if (!refRead) refData(); }, 1500);      // the writing window's menus, read once the page has settled, so they open at once      // a site that does not offer the list does not ask for it
     bell(); menuNums(); menuPaint();
     chromeAt = name; document.body.classList.toggle('folded', folded()); tools(); lookOwn(); designOwn();

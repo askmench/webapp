@@ -3632,3 +3632,12 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .rclist .av { width: 24px; height: 24px; font-size: 11px; flex: none; }
 .rclist time { flex: none; font-size: 13px; }
 .head .hnum { margin-left: 10px; font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Pins in the left menu (12 December): one line a user or a post, its number at the right; and their part of the menu's window */
+.pins li a b { margin-left: auto; padding-left: 8px; font-weight: 500; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pins li a > svg, .pins li a > i { width: 14px; height: 14px; font-size: 13px; flex: none; color: var(--muted); margin: 0 3px; }
+.mmpins { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.mmpins > p { margin: 4px 0 8px; }
+.mmpinned li { display: flex; align-items: center; gap: 8px; padding: 6px 4px; }
+.mmpinned .sname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mmpinned .mmx.ask { width: auto; padding: 2px 8px; border-radius: 999px; background: var(--blue); color: #fff; font-size: 12px; }

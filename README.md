@@ -926,6 +926,12 @@ Shervin, 12 December 2026: "Apps are used for everything on Mench. Every single 
 - **Reading it back.** The ledger page shows the app on each chain (the field `@ChainApp`, Chain App) and filters by it: `GET /api/chains?app=<handle>`, or `app=0` for the chains with none. The index `chains_app` covers only chains that have one.
 - **A new view** needs three things and nothing else: a user under `@apps` (the registry writes it), its entry in `APP_VIEWS` in `web/app.js`, and its state in `APP_STATE` in `server.js`. Its loads and its chains are then counted with no further code.
 
+### Pins in the left menu
+
+A member pins any user, or any post they can open, under the apps of their own left menu (Shervin, 12 December 2026). A pinned user shows its picture, its name and the number of posts it wrote. A pinned post is shown by its hashtag alone, wherever it is pinned, with the number of posts in the tree it leads to. A press opens it. Pins are added in the menu's own window (the cog): search users and posts there, and a pin is saved as it is added; taking one out is asked once more. Twenty-four at the most.
+
+A pin is a link of the hidden type `@MenuPin`: from the user to the member, or from the member at the post. `GET /api/pins` reads them with their counts; `POST /api/pins { add | remove: "@handle" | "#hashtag" }` writes one.
+
 ### Recently Created
 
 `@RecentlyCreated` at `/recentlycreated` (Shervin, 12 December 2026): the users and posts a member created themselves, newest first, with their total. The ten latest stand at the foot of the left menu, above Who to Follow, one line each: a user is its picture and name, a post the first line of its words with no hashtag. The title leads to the page, which has all of them.

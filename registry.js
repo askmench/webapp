@@ -395,6 +395,11 @@ WANT.push(
   { handle: 'Workspaces', name: 'Projects', cover: 'far fa-building', by: 'Shervin',
     bio: 'The projects you belong to, and the one you are in. Your personal project is your own; a shared one, such as a company, has members, and the connections shared with it are read by all of them. Switch, and Listings, Reservations, Ratings, Channels and Genie Billing show that project. Make a new one, ask to join one, and choose which projects each of your connections is shared with.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  // A pin in a member's left menu (Shervin, 12 December 2026, 1:31 pm): a link of this type from a user to the member who
+  // pinned it, or from the member at a post. The member's own, written and taken back by them alone.
+  { handle: 'MenuPin', name: 'Pinned In Menu', cover: 'far fa-thumbtack', by: 'Shervin',
+    bio: 'A user or a post a member pinned in their left menu: a link from the user to the member, or from the member at the post. One of the hidden types.',
+    under: ['Views', 'HiddenTransaction'] },
   { handle: 'WorkspaceNow', name: 'Workspace In Use', cover: 'far fa-building', by: 'Shervin',
     bio: 'The workspace a member is in: a link from this to the member, written by them, whose number is the workspace (their own id for their personal one). One of the hidden types.',
     under: ['Views', 'HiddenTransaction'] });

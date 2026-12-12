@@ -499,6 +499,45 @@ async function loopPaused(posts) {
     WHERE l.type = $1 AND l.post_out = ANY($2::bigint[]) AND l.post_in IS NULL AND l.user_out IS NULL ORDER BY l.id`, [type, posts])) out.set(Number(r.post_out), { link: Number(r.id), by: r.handle, at: r.time });
   return out;
 }
+// ---- pins in the left menu (Shervin, 12 December 2026, 1:31 and 3:48 pm) ----
+// A member pins any user, or any post they can read, in their own left menu. A user is shown by its name with the number
+// of posts it wrote; a post by its hashtag alone, with the number of posts in the tree it leads to (itself counted). A pin
+// is a link of the type @MenuPin: user_in the user and user_out the member, or user_in the member at post_in.
+const PINS_MOST = 24;
+async function pinType() { return Number(await born.idOf(q, 'MenuPin').catch(() => 0)) || 0; }
+async function pinsOf(me) {
+  const type = await pinType(); if (!type || !me) return { ok: true, pins: [], most: PINS_MOST };
+  const users = await q(`SELECT l.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, (SELECT count(*) FROM mench.posts p WHERE p.creator = u.id) AS n
+    FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.type = $1 AND l.user_out = $2 AND l.post_in IS NULL AND l.post_out IS NULL`, [type, me.id]);
+  const posts = await q(`SELECT l.id, p.id AS post, p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.type = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_out IS NULL
+    AND (p.creator = $2 OR ${OPEN.replace('$L', '$3')} OR ${GRANTED('p', '$2')})`, [type, me.id, LIMITS]);
+  for (const p of posts) p.n = Number((await q(REACH, [p.post, T.next]))[0].n);
+  return { ok: true, most: PINS_MOST, pins: [...users.map(u => ({ id: Number(u.id), kind: 'user', handle: u.handle, name: u.name, cover: u.cover, count: Number(u.n) })),
+    ...posts.map(p => ({ id: Number(p.id), kind: 'post', hashtag: p.hashtag, count: p.n }))].sort((a, b) => a.id - b.id).map(({ id, ...x }) => x) };
+}
+async function pinSet(site, me, body = {}) {
+  const type = await pinType(); if (!type) throw new pub.Say(Sx('SayPinsAreNotSetUpOnThisLedgerYet', "Pins are not set up on this ledger yet"));
+  const what = String(body.add || body.remove || '').trim(), add = !!body.add, post = what.startsWith('#'), name = what.replace(/^[@#]/, '');
+  if (!/^[A-Za-z0-9_]{1,80}$/.test(name)) throw new pub.Say(Sx('SayNameAUserAsHandleOrAPostAsHashtag9ahw', "Name a user as @handle or a post as #hashtag"));
+  const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+  try {
+    await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+    const [t] = post ? await run(`SELECT p.id, p.hashtag AS name FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND (p.creator = $2 OR ${OPEN.replace('$L', '$3')} OR ${GRANTED('p', '$2')})`, [name, me.id, LIMITS])
+      : await run(`SELECT id, handle AS name FROM mench.users WHERE lower(handle) = lower($1)`, [name]);
+    if (!t) throw new pub.Say(post ? Sx('SayIsNotAPostYouCanOpen7ji5', "#{} is not a post you can open", name) : Sx('SayIsNotAUser0d4h', "@{} is not a user", name));
+    const where = post ? `l.user_in = $2 AND l.post_in = $3 AND l.user_out IS NULL` : `l.user_out = $2 AND l.user_in = $3 AND l.post_in IS NULL`;
+    const had = await run(`SELECT l.id FROM mench.links l WHERE l.type = $1 AND ${where} AND l.post_out IS NULL`, [type, me.id, t.id]);
+    let chains = 0;
+    if (add && !had.length) {
+      const [{ n }] = await run(`SELECT count(*) AS n FROM mench.links l WHERE l.type = $1 AND ((l.user_out = $2 AND l.post_in IS NULL) OR (l.user_in = $2 AND l.post_in IS NOT NULL)) AND l.post_out IS NULL`, [type, me.id]);
+      if (Number(n) >= PINS_MOST) throw new pub.Say(Sx('SayAMenuHoldsPinsAtTheMost4v9u', "A menu holds {} pins at the most", PINS_MOST));
+      await run(post ? `SELECT mench.append($1, $2, $3, p_user_in => $2, p_post_in => $4)` : `SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $2)`, [site.id, me.id, type, t.id]); chains++;
+    } else if (!add) for (const h of had) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, pub.VOID, h.id]); chains++; }
+    await client.query('COMMIT');
+    if (chains) beat.at = 0;
+    return { ok: true, chains, ...(await pinsOf(me)) };
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+}
 // Recently Created (Shervin, 12 December 2026, 2:14 pm): the users and posts a member made themselves, newest first, each
 // as one line: a user by its picture and name, a post by the first line of its words. `total` counts all of them.
 async function createdBy(me, before, n) {
@@ -5731,6 +5770,10 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
+        if (url === '/api/pins') {                                                   // a user or a post pinned in the member's own left menu, or taken out of it
+          if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
+          try { return json(res, 200, await pinSet(site, me, body)); } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
+        }
         if (url === '/api/mymenu') {                                                 // the member's own left menu on this site: saved, or given up for the site's
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try { return json(res, 200, await mymenu.save(site, me, body)); } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
@@ -5927,6 +5970,7 @@ http.createServer(async (req, res) => {
         : name === 'tasks' ? (rest[0] ? await tasks.one(site, me, decodeURIComponent(rest[0])) : await tasks.list(site, me))
         : name === 'firststeps' ? (me ? await firstSteps(site, me) : { signin: true })
         : name === 'drafts' ? (me ? await drafts(me) : { signin: true })
+        : name === 'pins' ? (!me ? { signin: true } : await pinsOf(me))
         : name === 'created' ? (!me ? { signin: true } : await createdBy(me, arg('before'), arg('n')))
         : name === 'workspaces' ? (!me ? { signin: true } : await pms.workspaces(me, { find: arg('find') }))
         : name === 'geniebilling' ? (!me ? { signin: true } : await genieBilling.overview(site, me, { company: arg('company') }))
