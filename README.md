@@ -604,7 +604,7 @@ A loop is a post with a line `@Loops <five cron fields, in UTC>`. When its time 
 
 What a source no longer lists ("gone") is counted on every update and written by none, so it is not a change. A new account's loops wait their first days: that is said once, not every time its time comes.
 
-The Loops app is where they are all kept: each loop with when it runs next, its views (all of them, or only those that added or changed something, were not done, or found nothing), Run now, and **Pause**. A paused loop (a link of the hidden type `@LoopPaused` at the post, voided to resume) is passed over when its time comes; running it by hand still works. A member sees their own loops, an administrator every loop. `GET /api/loops/views?loop=<hashtag>&only=found|trouble|none&before=<id>` pages through one loop's views; `POST /api/loops/pause { hashtag, pause }` pauses or resumes.
+The Loops app is where they are all kept, one line a loop as in Live Connections: a dot for what its last run came to, its name and when it runs, when it runs next (or Paused), and when it last ran. A line opens on its views (all of them, or only those that added or changed something, were not done, or found nothing), what it asks, **Edit loop** (the post in the composer, as any post of its writer's), Run now, and **Pause**. `/loops?loop=<hashtag>` opens one. A paused loop (a link of the hidden type `@LoopPaused` at the post, voided to resume) is passed over when its time comes; running it by hand still works. A member sees their own loops, an administrator every loop. `GET /api/loops/views?loop=<hashtag>&only=found|trouble|none&before=<id>` pages through one loop's views; `POST /api/loops/pause { hashtag, pause }` pauses or resumes.
 
 ### Work that can wait: `@Batch`
 
