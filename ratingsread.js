@@ -24,7 +24,7 @@ const RT = require('./ratings');
 const born = require('./born');
 
 module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {} }) => {
-  const { Say } = pub, N = Number, VOID = 44395, NOTE_EVERY = 20, AT_ONCE = 3;
+  const { Say } = pub, N = Number, VOID = 44395, NOTE_EVERY = 6, AT_ONCE = 3;
   const runs = new Map();                                    // member → the run under way, or the last one: kept while the server runs
   const brief = r => r ? { state: r.state, started: r.started, finished: r.finished || null, of: r.of, done: r.done, asked: r.asked, tasks: r.tasks, reasons: r.reasons, left: r.left, why: r.why || undefined, by: r.model || undefined } : null;
   const status = me => brief(runs.get(me.id));

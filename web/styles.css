@@ -3402,3 +3402,39 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .rtmix a:hover { background: var(--hover); }
 .rtmix a[aria-current] { border-color: var(--ink); background: var(--soft); font-weight: 600; }
 .rtmix small { color: var(--muted); font-size: 13px; }
+
+/* Channels as a grid (Shervin, 11 December, 6:48 pm): a slim line a listing, a column a channel with its name upright,
+   a dot in each cell (green live, orange needs attention, red not live, a dash where it is not on that channel) and
+   the rating there. The listing's name stays in place while the channels are scrolled sideways. */
+.chgrid { overflow-x: auto; overscroll-behavior-x: contain; border-top: 1px solid var(--line); }
+.chgrid table { border-collapse: collapse; font-size: 13.5px; min-width: 100%; }
+.chgrid th, .chgrid td { padding: 0 6px; height: 32px; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: left; font-weight: 400; }
+.chgrid thead th { height: 104px; vertical-align: bottom; padding-bottom: 8px; color: var(--muted); }
+.chgrid thead th.chg-n { font-weight: 600; color: var(--ink); }
+.chgrid .chv { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); font: inherit; font-weight: 600; color: var(--ink); white-space: nowrap; padding: 0; }
+.chgrid button.chv { cursor: pointer; }
+.chgrid button.chv:hover { text-decoration: underline; }
+.chgrid th[scope=row], .chgrid th.chg-n { position: sticky; left: 0; z-index: 1; background: var(--bg); padding-left: 16px; max-width: 260px; min-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.chgrid tbody tr:hover th[scope=row], .chgrid tbody tr:hover td { background: var(--hover); }
+.chgrid .chg-l { color: inherit; font-weight: 600; }
+.chgrid .chg-l:hover { text-decoration: underline; }
+.chgrid .chg-t { width: 34px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chgrid td.chg-t.live { color: var(--green); }
+.chgrid td.chg-t.need { color: #b7791f; }
+.chgrid td.chg-t.zero { color: var(--muted); font-weight: 400; }
+.chgrid td.chg-t.live.zero { color: var(--red); font-weight: 600; }
+.chgrid .chg-h, .chgrid .chg-c { text-align: center; min-width: 30px; }
+.chgrid .chg-h.wide { min-width: 76px; }
+.chg-c > a, .chg-c > span { display: inline-flex; align-items: center; gap: 5px; color: inherit; }
+.chg-c b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.chg-c small { color: var(--muted); font-size: 12px; }
+.chg-c.quiet .chdot { background: #dd8a0b; }
+.chg-c.off .chdot { background: var(--red); }
+.chg-c.none { color: var(--muted); }
+.chgrid .chg-all th, .chgrid .chg-all td { background: var(--soft); font-weight: 600; }
+.chgrid .chg-c.sum { font-variant-numeric: tabular-nums; }
+.chgrid .chg-c.sum.live { color: var(--green); }
+.chgrid .chg-c.sum.need { color: #b7791f; }
+.chgrid .chg-c.sum.zero { color: var(--muted); font-weight: 400; }
+.chkey { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 10px 16px 18px; font-size: 13px; }
+.chkey .chg-c { display: inline-flex; align-items: center; gap: 6px; }

@@ -6348,17 +6348,42 @@
     const q = s.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return !q.length || q.every(w => [x.t, x.where, ...x.channels.map(k => k.name), ...x.src].join(' ').toLowerCase().includes(w));
   }
-  function chRow(x) {
-    const say = c => [c.state === 'off' ? Tx('SayNotLive', "Not live") : Tx('SayLive', "Live"), chWhy(c), c.unit ? Tx('SayThroughItsUnit8nzx', "through its unit {}", c.unit) : '', c.last ? Tx('SayLastReservation3lrr', "last reservation {}", pfDay(c.last, true)) : '', c.ahead ? Tx('SayConfirmedStaysAhead7nv4', "{} confirmed stays ahead", n(c.ahead)) : '',
-      c.ratings ? Tx('SayRatings19bj', "{} ratings", n(c.ratings)) : Tx('SayNoRatingYet3p7d', "no rating yet"), c.page && c.page.id ? Tx('SayItsIdThere809n', "its id there: {}", c.page.id) : ''].filter(Boolean).join(' · ');
-    const chip = c => { const inner = '<i class="chdot" aria-hidden="true"></i><span>' + esc(c.name) + '</span>' + (c.rating !== null ? '<b>' + esc(pfRate(c.name, c.rating)) + '</b>' : '') + (chWhy(c) ? '<small>' + esc(chWhy(c)) + '</small>' : '');
-      return c.page && c.page.url ? '<a class="chc ' + c.state + '" href="' + esc(c.page.url) + '" target="_blank" rel="noopener" title="' + esc(say(c)) + '">' + inner + '</a>' : '<span class="chc ' + c.state + '" title="' + esc(say(c)) + '">' + inner + '</span>'; };
-    const meta = [x.where, x.type === 'multi' ? Tx('SayMultiUnitUnits7ohd', "Multi-unit · {} units", n(x.units)) : '', x.rating !== null ? (x.ratings === 1 ? Tx('SayOver1Rating7xl0', "{} over 1 rating", rtTen(x.rating) + '/10') : Tx('SayOverRatings7amf', "{} over {} ratings", rtTen(x.rating) + '/10', n(x.ratings))) : ''].filter(Boolean);
-    return '<li class="pfl chl"><button type="button" class="chpic" data-pfone="' + esc(x.h) + '" aria-label="' + esc(Tx('SayOpen3uj6', "Open {}", x.t)) + '">' + pfPic(x.pic, 'pfpic') + '</button>'
-      + '<div class="pfm"><a class="pft" href="/@' + esc(x.h) + '" data-pfone="' + esc(x.h) + '">' + esc(x.t) + '</a><p class="pfmeta">' + meta.map(m => '<span>' + esc(m) + '</span>').join('') + '</p>'
-      + '<p class="chcs">' + x.channels.map(chip).join('') + x.missing.map(c => '<span class="chc none" title="' + esc(Tx('SayNotOnYet9c49', "Not on {} yet", c)) + '">' + icon('plus') + '<span>' + esc(c) + '</span></span>').join('')
-      + (x.channels.length || x.missing.length ? '' : '<span class="dim">' + Hx('SayNoChannelConnected', "No channel connected") + '</span>') + '</p></div>'
-      + '<span class="chn' + (x.live ? '' : ' zero') + '" title="' + esc(Tx('SayOfItsChannelsAreLive4ol6', "{} of its {} channels are live", x.live, x.channels.length)) + '"><b>' + n(x.live) + '</b><small>' + (x.live === 1 ? Hx('SayChannel8yeu', "channel") : Hx('SayChannels9gce', "channels")) + '</small></span></li>';
+  // The grid (Shervin, 11 December, 6:48 pm): one slim line a listing, one column a channel, the best known channels first
+  // (Airbnb, Booking.com, VRBO, then the listing's own website) and the rest by how many listings are on them. A channel's
+  // name stands upright at the top, so many fit. Each cell is a dot: green live, orange live and needing attention (no
+  // reservation for a while), red connected and not live, a dash where the listing is not on that channel; beside it the
+  // listing's rating there out of 10, with how many ratings made it. Each line says how many of its channels are live
+  // and how many need attention, and the first line adds every listing up.
+  const CH_FIRST = ['airbnb', 'bookingcom', 'vrbo', 'direct'], chKey = name => String(name).toLowerCase().replace(/[^a-z0-9]/g, '');      // by what each is called with its marks taken out
+  const chRank = name => CH_FIRST.indexOf(chKey(name));
+  const chOrder = r => [...r.channels].sort((a, b) => { const i = chRank(a.name), j = chRank(b.name); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j) || b.listings - a.listings || a.name.localeCompare(b.name); }).map(c => c.name);
+  const chName = c => chKey(c) === CH_FIRST[3] ? Tx('SayOwnWebsite', "Own website") : c;
+  const chState = c => c.state === 'off' ? Tx('SayNotLive', "Not live") : c.state === 'quiet' ? Tx('SayLiveNeedsAttention8vah', "Live, needs attention") : Tx('SayLive', "Live");
+  function chCell(x, name) {
+    const c = x.channels.find(k => k.name === name);
+    if (!c) { const said = Tx('SayNotFoundIsNotOn8m9j', "Not found: {} is not on {}", x.t, chName(name)); return '<td class="chg-c none" title="' + esc(said) + '"><span aria-label="' + esc(said) + '">–</span></td>'; }
+    const said = [chName(name) + ': ' + chState(c), chWhy(c), c.unit ? Tx('SayThroughItsUnit8nzx', "through its unit {}", c.unit) : '', c.rating !== null ? (c.ratings === 1 ? Tx('SayRatedOutOf10Over1Rating9s55', "rated {} out of 10 over 1 rating", rtTen(c.rating)) : Tx('SayRatedOutOf10OverRatings73ol', "rated {} out of 10 over {} ratings", rtTen(c.rating), n(c.ratings))) : Tx('SayNoRatingYet3p7d', "no rating yet"),
+      c.last ? Tx('SayLastReservation3lrr', "last reservation {}", pfDay(c.last, true)) : '', c.ahead ? Tx('SayConfirmedStaysAhead7nv4', "{} confirmed stays ahead", n(c.ahead)) : ''].filter(Boolean).join(' · ');
+    const inner = '<i class="chdot" aria-hidden="true"></i>' + (c.rating !== null ? '<b>' + rtTen(c.rating) + '</b><small>(' + n(c.ratings) + ')</small>' : '');
+    return '<td class="chg-c ' + c.state + '" title="' + esc(said) + '">' + (c.page && c.page.url ? '<a href="' + esc(c.page.url) + '" target="_blank" rel="noopener" aria-label="' + esc(said) + '">' + inner + '</a>' : '<span aria-label="' + esc(said) + '">' + inner + '</span>') + '</td>';
+  }
+  const chNeeds = x => x.channels.filter(c => c.state === 'quiet' || c.state === 'off').length;
+  function chGrid(shown) {
+    const r = chx.data, cols = chOrder(r), wide = new Set(cols.filter(c => shown.some(x => x.channels.some(k => k.name === c && k.rating !== null))));
+    const liveName = Tx('SayLiveChannels', "Live channels"), needName = Tx('SayChannelsThatNeedAttentionLiveWithNoReservati5kfw', "Channels that need attention: live with no reservation in {} days, or connected and not live", r.quietDays);
+    const head = '<thead><tr><th scope="col" class="chg-n">' + Hx('SayListing', "Listing") + '</th><th scope="col" class="chg-t" title="' + esc(liveName) + '"><span class="chv">' + Hx('SayLive', "Live") + '</span></th><th scope="col" class="chg-t" title="' + esc(needName) + '"><span class="chv">' + Hx('SayNeedsAttention', "Needs attention") + '</span></th>'
+      + cols.map(c => '<th scope="col" class="chg-h' + (wide.has(c) ? ' wide' : '') + '"><button type="button" class="chv" data-chpick="' + esc(c) + '" title="' + esc(Tx('SayShowTheListingsOn7hb2', "Show the listings on {}", chName(c))) + '">' + esc(chName(c)) + '</button></th>').join('') + '</tr></thead>';
+    // every listing shown, added up: on each channel how many are live, and in its pointer the rest
+    const sum = c => { let live = 0, quiet = 0, off = 0; for (const x of shown) { const k = x.channels.find(z => z.name === c); if (!k) continue; if (k.state === 'off') off++; else { live++; if (k.state === 'quiet') quiet++; } } return { live, quiet, off, none: shown.length - live - off }; };
+    // two lines add every listing shown up: how many are live on each channel, and how many need attention there
+    const all = '<tr class="chg-all"><th scope="row">' + (shown.length === 1 ? Hx('SayLiveOf1Listing95te', "Live, of 1 listing") : Hx('SayLiveOfListings5w6p', "Live, of {} listings", n(shown.length))) + '</th><td class="chg-t live">' + n(shown.reduce((t, x) => t + x.live, 0)) + '</td><td class="chg-t"></td>'
+      + cols.map(c => { const t = sum(c), said = Tx('SayLiveOfThemWithNoReservationInDaysConnectedAn48r0', "{}: {} live ({} of them with no reservation in {} days), {} connected and not live, {} not on it", chName(c), n(t.live), n(t.quiet), r.quietDays, n(t.off), n(t.none)); return '<td class="chg-c sum live" title="' + esc(said) + '">' + n(t.live) + '</td>'; }).join('') + '</tr>'
+      + '<tr class="chg-all"><th scope="row">' + Hx('SayNeedAttention', "Need attention") + '</th><td class="chg-t"></td><td class="chg-t need">' + n(shown.reduce((t, x) => t + chNeeds(x), 0)) + '</td>'
+      + cols.map(c => { const t = sum(c); return '<td class="chg-c sum need' + (t.off + t.quiet ? '' : ' zero') + '" title="' + esc(Tx('SayLiveWithNoReservationInDaysConnectedAndNotLi3ijx', "{}: {} live with no reservation in {} days, {} connected and not live", chName(c), n(t.quiet), r.quietDays, n(t.off))) + '">' + n(t.off + t.quiet) + '</td>'; }).join('') + '</tr>';
+    const row = x => { const need = chNeeds(x), meta = [x.where, x.type === 'multi' ? Tx('SayMultiUnitUnits7ohd', "Multi-unit · {} units", n(x.units)) : ''].filter(Boolean).join(' · ');
+      return '<tr><th scope="row"><a class="chg-l" href="/@' + esc(x.h) + '" data-pfone="' + esc(x.h) + '" title="' + esc(x.t + (meta ? ' · ' + meta : '')) + '">' + esc(x.t) + '</a></th><td class="chg-t live' + (x.live ? '' : ' zero') + '">' + n(x.live) + '</td><td class="chg-t need' + (need ? '' : ' zero') + '">' + n(need) + '</td>' + cols.map(c => chCell(x, c)).join('') + '</tr>'; };
+    return '<div class="chgrid"><table>' + head + '<tbody>' + all + shown.map(row).join('') + '</tbody></table></div>'
+      + '<p class="chkey"><span class="chg-c live"><i class="chdot"></i>' + Hx('SayLive', "Live") + '</span><span class="chg-c quiet"><i class="chdot"></i>' + Hx('SayLiveNeedsAttentionNoReservationInDays54d9', "Live, needs attention: no reservation in {} days", r.quietDays) + '</span><span class="chg-c off"><i class="chdot"></i>' + Hx('SayConnectedNotLive334x', "Connected, not live") + '</span><span class="chg-c none">– ' + Hx('SayNotFoundOnThatChannel', "Not found on that channel") + '</span><span class="dim">' + Hx('SayANumberBesideADotIsTheRatingThereOutOf10With2cfr', "A number beside a dot is the rating there out of 10, with how many ratings made it.") + '</span></p>';
   }
   function chFilters() {
     const s = chx, r = s.data, by = f => r.rows.filter(f).length;
@@ -6379,7 +6404,7 @@
     const now = $('chfilters').querySelector('.fline'); if (now) now.scrollLeft = left;
     if (held) { const again = $('chfilters').querySelector('[data-chsel="' + held + '"]'); if (again) again.focus({ preventScroll: true }); }
     $('chlist').innerHTML = '<div class="pfbulk"><span>' + Hx('SayListingsShown9mv1', "{} listings shown", '<b>' + n(shown.length) + '</b>') + ' · ' + Hx('SayLiveChannels1kdb', "{} live channels", n(shown.reduce((t, x) => t + x.live, 0))) + '</span></div>'
-      + (shown.length ? '<ul class="pfls">' + shown.map(chRow).join('') + '</ul>' : '<div class="empty"><b>' + Hx('SayNoListingFitsTheseFilters', "No listing fits these filters") + '</b></div>');
+      + (shown.length ? chGrid(shown) : '<div class="empty"><b>' + Hx('SayNoListingFitsTheseFilters', "No listing fits these filters") + '</b></div>');
   }
   views.listingchannels = async () => {
     document.title = W('ListingChannels') + ' | ' + SITE.name;
@@ -6395,11 +6420,7 @@
         ? Hx('SayLiveChannelsAcrossTheListingsGenieIsOnForALi8eaj', "live channels across the {} listings Genie is on for: {} a listing. The more are live, the more your listings are seen.", '<b>' + n(r.genie) + '</b>', r.average === null ? '0' : r.average.toFixed(1))
           + (off ? ' ' + Hx('SayMoreAreConnectedAndNotLive5nib', "{} more are connected and not live.", '<b>' + n(off) + '</b>') : '') + (quiet ? ' ' + Hx('SayAreLiveWithNoReservationInDays2uxz', "{} are live with no reservation in {} days.", '<b>' + n(quiet) + '</b>', r.quietDays) : '')
         : Hx('SayGenieIsOnForNoListingYetTurnItOnInChannelsAr77ul', "Genie is on for no listing yet. Turn it on in {}: channels are counted for the listings Genie is on for.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>')) + '</p></div>';
-    const cell = (v, cls) => '<td class="num' + (v && cls ? ' ' + cls : '') + '">' + (v ? n(v) : '<span class="dim">0</span>') + '</td>';
-    const table = r.channels.length ? '<div class="pftable rttab chtab"><table><thead><tr><th scope="col">' + Hx('SayChannel', "Channel") + '</th><th scope="col" class="num">' + Hx('SayLive', "Live") + '</th><th scope="col" class="num">' + Hx('SayNotLive', "Not live") + '</th><th scope="col" class="num" title="' + Hx('SayOfTheLiveOnesNoReservationInDaysAndNoneAhead117z', "Of the live ones: no reservation in {} days and none ahead", r.quietDays) + '">' + Hx('SayQuiet', "Quiet")
-        + '</th><th scope="col" class="num">' + Hx('SayNotOnIt', "Not on it") + '</th><th scope="col" class="num">' + Hx('SayStaysAhead', "Stays ahead")  + '</th><th scope="col" class="num">' + Hx('SayRating', "Rating") + '</th></tr></thead><tbody>'
-      + r.channels.map(c => '<tr><th scope="row"><button type="button" class="chname" data-chpick="' + esc(c.name) + '">' + esc(c.name) + '</button><small>' + Hx('SayOfListings11mx', "{} of {} listings", n(c.listings), n(r.genie)) + '</small></th>' + cell(c.live + c.quiet, 'chgood') + cell(c.off, 'chbad') + cell(c.quiet, 'chwarn') + cell(c.missing)
-        + cell(c.ahead) + '<td class="num">' + (c.rating !== null ? '<b>' + esc(pfRate(c.name, c.rating)) + '</b> <small class="dim">' + n(c.ratings) + '</small>' : '<span class="dim">–</span>') + '</td></tr>').join('') + '</tbody></table></div>' : '';
+    const table = '';                                         // what each channel adds up to is the first line of the grid (chGrid)
     ready = () => { chDraw(); const i = $('chq'); if (i) i.value = chx.q; };
     return appHead('ListingChannels') + '<div class="pf rt">' + headline + table + (r.genie ? '<div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input type="search" id="chq" class="field" placeholder="' + Hx('SaySearchByListingCityOrChannel3yv3', "Search by listing, city or channel") + '" aria-label="' + Hx('SaySearchTheListings', "Search the listings") + '" autocomplete="off"></div>'
       + '<div id="chfilters"></div></div><div id="chlist"></div>' : '') + '</div>';
