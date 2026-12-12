@@ -5164,7 +5164,7 @@ http.createServer(async (req, res) => {
             : name === 'reservations' ? (rest[0] === 'one' ? await portfolio.reservation(me, arg('booking')) : await portfolio.reservations(me, Object.fromEntries(['view', 'in', 'out', 'stay', 'booked', 'nights', 'guests', 'min', 'max', 'per', 'status', 'channel', 'listing', 'q', 'sort', 'skip', 'from', 'days'].map(k => [k, arg(k)]))))
             : name === 'listingchannels' ? await portfolio.exposure(me, { day: arg('day') })
             : rest[0] === 'one' ? await portfolio.ratings(me, { rating: arg('rating'), window: arg('window') })
-            : { ...(await portfolio.ratings(me, Object.fromEntries(['tab', 'channel', 'connection', 'property', 'skip', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo'].map(k => [k, arg(k)])))), reading: ratingsRead.status(me) || undefined };
+            : { ...(await portfolio.ratings(me, Object.fromEntries(['tab', 'channel', 'connection', 'property', 'skip', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo', 'inwindow'].map(k => [k, arg(k)])))), reading: ratingsRead.status(me) || undefined };
           return json(res, 200, got);
         } catch (e) {
           if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });

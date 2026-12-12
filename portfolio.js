@@ -584,7 +584,9 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
     const size = RT.windowOf(query.window);
     // perfect and imperfect (Shervin, 11 December, 6:44 pm): a 10 out of 10, and everything else, among the latest that count
     const mixOf = list => { const last = list.slice(0, size), perfect = last.filter(x => x.value >= 10).length; return { perfect, imperfect: last.length - perfect }; };
-    const head = { ok: true, tab, rolling: RT.rolling(rows, size), mix: mixOf(rows), window: size, windows: RT.WINDOWS.map(w => ({ size: w, ...RT.rolling(rows, w) })), genie: on.size, unread: rows.filter(x => !isRead(x)).length };
+    // the spread of the latest that count over the ratings 1 to 10 (Shervin, 11 December, 7:04 pm): a 7.5 is a 7, as the one-rating filter reads it
+    const spreadOf = list => { const n = Array(10).fill(0); for (const x of list.slice(0, size)) n[Math.min(10, Math.max(1, Math.floor(x.value))) - 1]++; return n; };
+    const head = { ok: true, tab, rolling: RT.rolling(rows, size), mix: mixOf(rows), spread: spreadOf(rows), window: size, windows: RT.WINDOWS.map(w => ({ size: w, ...RT.rolling(rows, w) })), genie: on.size, unread: rows.filter(x => !isRead(x)).length };
     const prop = new Map(); for (const x of rows) if (x.listing && !prop.has(x.listing)) prop.set(x.listing, propertyOf(st, x.listing));
     const propOf = x => (x.listing && prop.get(x.listing)) || null;
     // one rating, with everything read of it: where it stands among all of them, what it is tied to, why, and what to do
@@ -608,10 +610,11 @@ module.exports = ({ q, pool, engine, readable, admins = new Set(), Say, Refuse, 
       const scope = rows.filter(x => (!query.channel || low(x.site) === (ch === '-' ? '' : ch)) && (!cn || low((conns.get(x.keeper) || {}).handle) === cn) && (!pr || low((propOf(x) || {}).handle) === pr));
       const score = RT.scoreOf(query), pat = K.byKey.get(low(query.pattern)) || null, feel = query.feel === 'praised' ? 1 : query.feel === 'lacking' ? -1 : 0, todo = query.todo === '1';
       const fit = [];
-      scope.forEach((x, i) => { if (RT.scoreFits(x.value, score) && (!pat || x.reasons.some(z => z.p === pat.id && (!feel || z.feel === feel))) && (!todo || x.tasks.some(t => t.state === 'suggested'))) fit.push([x, i + 1]); });
+      const only = query.inwindow === '1';
+      scope.forEach((x, i) => { if (only && i >= size) return; if (RT.scoreFits(x.value, score) && (!pat || x.reasons.some(z => z.p === pat.id && (!feel || z.feel === feel))) && (!todo || x.tasks.some(t => t.state === 'suggested'))) fit.push([x, i + 1]); });
       const skip = Math.max(0, Math.floor(N(query.skip))), PAGE = 40, page = fit.slice(skip, skip + PAGE), narrowed = scope.length !== rows.length;
       const untied = tied ? { reservation: scope.filter(x => !tiesOf(st, x).b).length, guest: scope.filter(x => !tiesOf(st, x).g).length } : undefined;
-      return { ...head, rolling: RT.rolling(scope, size), mix: mixOf(scope), windows: RT.WINDOWS.map(w => ({ size: w, ...RT.rolling(scope, w) })), narrowed: narrowed || undefined, shown: fit.length !== scope.length || undefined, tied,
+      return { ...head, rolling: RT.rolling(scope, size), mix: mixOf(scope), spread: spreadOf(scope), windows: RT.WINDOWS.map(w => ({ size: w, ...RT.rolling(scope, w) })), narrowed: narrowed || undefined, shown: fit.length !== scope.length || undefined, tied,
         filters, total: fit.length, of: scope.length, inWindow: fit.filter(z => z[1] <= size).length, average: AVG(fit.reduce((t, z) => t + z[0].value, 0), fit.length), untied, skip, more: skip + page.length < fit.length ? skip + page.length : undefined,
         rows: page.map(([x, rank]) => ratingOut(st, x, K, { rank, counts: rank <= size, conns, propOf })) };
     }

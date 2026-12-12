@@ -6186,6 +6186,23 @@
     return '<div class="rtmix" role="group" aria-label="' + Hx('SayPerfectAndImperfectAmongTheLatest2fjw', "Perfect and imperfect among the latest {}", n(m.perfect + m.imperfect)) + '"><a data-keep class="perfect" href="' + to('eq10') + '"' + (now === 'eq10' ? ' aria-current="true"' : '') + '><b>' + n(m.perfect) + '</b><span>' + Hx('SayPerfect6ww4', "perfect") + '</span></a>'
       + '<a data-keep class="imperfect" href="' + to('lt10') + '"' + (now === 'lt10' ? ' aria-current="true"' : '') + '><b>' + n(m.imperfect) + '</b><span>' + Hx('SayImperfect4yto', "imperfect") + '</span></a><small>' + Hx('SayOfTheLatestAPerfectRatingIsA10OutOf107bjn', "of the latest {}. A perfect rating is a 10 out of 10.", n(m.perfect + m.imperfect)) + '</small></div>';
   }
+  // The spread of the latest that count over 1 to 10 (Shervin, 11 December, 7:04 pm): a bar a rating, its height how many
+  // got it. The pointer says how many; a press opens those ratings in a window, without leaving the page.
+  function rtSpread(r) {
+    const s = r.spread; if (!s || !s.some(Boolean)) return '';
+    const most = Math.max(...s), of = s.reduce((t, v) => t + v, 0);
+    return '<div class="rtspread" role="group" aria-label="' + esc(Tx('SayHowTheLatestRatingsSpreadOver1To109nxj', "How the latest {} ratings spread over 1 to 10", n(of))) + '">' + s.map((v, i) => { const k = i + 1, said = v === 1 ? Tx('Say1RatingOfAmongTheLatest215j', "1 rating of {} among the latest {}", k, n(of)) : Tx('SayRatingsOfAmongTheLatest0f4f', "{} ratings of {} among the latest {}", n(v), k, n(of));
+      return '<button type="button" class="rtbar' + (k === 10 ? ' hi' : k >= 8 ? ' mid' : ' lo') + '" data-rtbar="' + k + '"' + (v ? '' : ' disabled') + ' title="' + esc(said) + '" aria-label="' + esc(said) + '"><span class="rtbn">' + (v ? n(v) : '') + '</span><span class="rtbf" style="height:' + (v ? Math.max(4, Math.round(v / most * 100)) : 0) + '%"></span><span class="rtbk">' + k + '</span></button>'; }).join('') + '</div>';
+  }
+  // the ratings of one bar, in a window: the latest that count that got that rating, each opening as any rating does
+  async function rtBarOpen(k) {
+    let r = null; try { r = await ask('/api/channels' + rtQuery({ tab: 'ratings', min: String(k), max: String(k), below: '', pattern: '', feel: '', todo: '', skip: '' }) + '&inwindow=1'); } catch (e) { r = null; }
+    if (!r || !r.rows) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    const all = r.rows.slice(), more = async (skip) => { const m = await ask('/api/channels' + rtQuery({ tab: 'ratings', min: String(k), max: String(k), below: '', pattern: '', feel: '', todo: '', skip: String(skip) }) + '&inwindow=1').catch(() => null); return m && m.rows ? m : null; };
+    let next = r.more; while (next) { const m = await more(next); if (!m) break; all.push(...m.rows); next = m.more; }
+    const d = dialog(all.length === 1 ? Tx('Say1RatingOfAmongTheLatest215j', "1 rating of {} among the latest {}", k, n(r.window)) : Tx('SayRatingsOfAmongTheLatest0f4f', "{} ratings of {} among the latest {}", n(all.length), k, n(r.window)), icon('star'), '<ul class="rtlist rtbarlist">' + (() => { const was = rt.lined; rt.lined = true; const html = all.map(rtRow).join(''); rt.lined = was; return html; })() + '</ul><div class="row"><button type="button" class="btn" data-close autofocus>' + Hx('SayClose', "Close") + '</button></div>');
+    d.classList.add('rtdlg'); d.addEventListener('close', () => d.classList.remove('rtdlg'), { once: true });
+  }
   // what is read, and what is not yet: a run reads the ratings on the member's own AI key
   function rtReadBar(r) {
     const g = r.reading, on = g && g.state === 'running';
@@ -6294,7 +6311,7 @@
         : r.narrowed ? Hx('SayTheAverageOfTheLatestRatingsThatTheseFilters1ben', "The average of the latest {} ratings that these filters keep. {} of them in all.", n(r.window), n(roll.total))
         : Hx('SayTheAverageOfTheLatestRatingsOfTheListingsGen9wap', "The average of the latest {} ratings of the listings Genie is on for, from every channel. {} ratings in all.", n(r.window), n(roll.total)))
       : r.genie === 0 ? Hx('SayGenieIsOnForNoListingYetTurnItOnInRatingsAre90uv', "Genie is on for no listing yet. Turn it on in {}: ratings are counted for the listings Genie is on for.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>')
-      : Hx('SayNoRatingsYetTheyComeFromTheGuestReviewsYourC1809', "No ratings yet. They come from the guest reviews your connections bring in: set Guest Reviews to Read for them in {}.", '<a class="at" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>')) + '</p></div>' + (roll.of ? rtMix(r) + rtWindows(r) : '');
+      : Hx('SayNoRatingsYetTheyComeFromTheGuestReviewsYourC1809', "No ratings yet. They come from the guest reviews your connections bring in: set Guest Reviews to Read for them in {}.", '<a class="at" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>')) + '</p></div>' + (roll.of ? rtMix(r) + rtWindows(r) + rtSpread(r) : '');
     const keep = rt.q.window ? '&window=' + rt.q.window : '';
     const bar = '<div class="tabs rttabs" role="tablist">' + tabs.map(t => '<a data-keep role="tab" href="' + urlOf('channels') + (t[0] === 'ratings' ? (keep ? '?' + keep.slice(1) : '') : '?tab=' + t[0] + keep) + '"' + (t[0] === r.tab ? ' aria-current="page"' : '') + '><span>' + t[1] + '</span></a>').join('') + '</div>';
     ready = () => { rtWatch(); rtPoll(); };
@@ -6308,6 +6325,7 @@
   document.addEventListener('click', async e => {
     if (!e.target.closest) return;
     if (e.target.closest('[data-rtclear]')) { e.preventDefault(); return go(urlOf('channels') + (rt.q.window ? '?window=' + rt.q.window : ''), true); }
+    const bar = e.target.closest('[data-rtbar]'); if (bar) { e.preventDefault(); return rtBarOpen(Number(bar.dataset.rtbar)); }
     const open = e.target.closest('[data-rtopen]'), read = e.target.closest('[data-rtread]'), stop = e.target.closest('[data-rtstop]'), task = e.target.closest('[data-rttask]');
     if (open) { e.preventDefault(); return rtOpen(open.dataset.rtopen); }      // a rating opens in its window, which leads on to its own page
     if (read || stop) {
