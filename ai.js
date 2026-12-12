@@ -70,7 +70,11 @@ const has = (offered, model) => offered.some(id => id === model || (id.startsWit
 const WEB = { searches: 5, reads: 5, pageTokens: 20000, turns: 4 };
 // A ranking (rank.js): what the model that goes first, each model that ranks, and the one that sums up are told beyond the rules of every answer
 const RANK_RULE = {
-  list: r => '\n\nOne more thing, before you answer. This post is asked of ' + (r.asked > 1 ? r.asked + ' models at once' : 'you') + ', and you go first. See whether it asks to rank, compare or choose among a set of two or more particular things: products, places, services, people, whatever it or its photos name. If it does, do not answer it yet and do not rank anything. List those things instead, so that every model ranks the very same ones, and reply with this JSON object and nothing else:\n'
+  // (where the writer chose the things before publishing, the post references them already: they are the set, and the model that goes first only says what the post tells of each)
+  list: r => r.given ? '\n\nOne more thing, before you answer. This post is asked of ' + (r.asked > 1 ? r.asked + ' models at once' : 'you') + ', and you go first. Its writer chose the things to rank before publishing: the ' + r.given.length + ' users the post references, listed in the question under "The things to rank". Do not answer the post yet and do not rank anything. Say what the post and its photos tell of each of those users, so that every model starts from the same facts, and reply with this JSON object and nothing else:\n'
+    + '{"language": "en", "title": "what the things are, in one line, such as: Eight robot vacuums to rank", "summary": "where you read their facts from, and anything you could not read", "things": [{"handle": "...", "facts": "..."}]}\n'
+    + '"things" holds one entry for each of those users, in their order, and no other thing: "handle", its handle exactly as the question gives it; "facts", what the post or the photo says of it that a choice would turn on, in one line of ' + ranking.MOST.facts + ' characters at most: its price, what it was reduced from and by how much, its rating and how many gave it, what comes with it. Write only what you can read: never guess a figure, and leave "facts" empty where the post tells nothing of one. No @ or # anywhere in "facts".'
+  : '\n\nOne more thing, before you answer. This post is asked of ' + (r.asked > 1 ? r.asked + ' models at once' : 'you') + ', and you go first. See whether it asks to rank, compare or choose among a set of two or more particular things: products, places, services, people, whatever it or its photos name. If it does, do not answer it yet and do not rank anything. List those things instead, so that every model ranks the very same ones, and reply with this JSON object and nothing else:\n'
     + '{"language": "en", "title": "what the things are, in one line, such as: Eight robot vacuums to rank", "summary": "where you read them from, and anything you could not read", "things": [{"name": "...", "about": "...", "facts": "..."}]}\n'
     + '"things" holds every thing of the set, ' + ranking.MOST.things + ' at most, in the order the post or its photo shows them. For each: "name", exactly as the post or the photo names it, in full, with nothing added and nothing left out, ' + ranking.MOST.name + ' characters at most; "about", one plain sentence on what it is that will still be true next year, with no price in it; "facts", what the post or the photo says of it that a choice would turn on, in one line of ' + ranking.MOST.facts + ' characters at most: its price, what it was reduced from and by how much, its rating and how many gave it, what comes with it. Write only what you can read: never guess a figure, and leave out what is not there. Where the post itself names a thing with an @handle, add "handle" with that handle. No @ or # anywhere else.\n'
     + 'Each thing becomes a user on Mench, or is found there by its name when it already is one. If the post names no such set, answer it as the rules above say, and leave "things" out.',
@@ -1498,6 +1502,17 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // case. Made: a user written by the model that listed it, placed under @RankedThings, its name and what it is taken
   // from the model's words with nothing in them a post would read as a reference. Under the ledger's writer lock, so
   // two lists written at the same moment never make the same thing twice.
+  // The things a post references already: the users it names that are placed under @RankedThings, in its own order.
+  // Its writer chose them before publishing (readDraft, draftThings), or wrote their handles. Two or more are the set a
+  // ranking of that post is of: every one of them and no other, so nothing is listed anew and nothing is made.
+  async function thingsIn(p) {
+    const list = (await idsOf(q, [harness.BORN.things]))[harness.BORN.things];
+    if (!list) return [];
+    return (await q(`SELECT u.id, u.handle, u.name, min(l.num) AS at FROM mench.links l JOIN mench.users u ON u.id = l.user_in
+      WHERE l.post_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL
+        AND EXISTS (SELECT 1 FROM mench.links t WHERE t.user_in = $2 AND t.user_out = u.id AND t.type = ANY($3) AND t.post_in IS NULL AND t.post_out IS NULL)
+      GROUP BY u.id, u.handle, u.name ORDER BY 4 NULLS LAST, u.id LIMIT ${ranking.MOST.things * 2}`, [p.id, list, PLACED])).map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle }));
+  }
   async function thingsMade(site, me, by, p, things) {
     const at = await idsOf(q, [harness.BORN.things]), list = at[harness.BORN.things];
     if (!list) return null;
@@ -1609,12 +1624,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       .catch(e => { last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayTheAnswerCouldNotBeWritten', "The answer could not be written") }); log('[ai] a ranking of #' + p.hashtag + ': @' + r.app.handle + ' did not answer: ' + String(e && e.message || e).slice(0, 200)); return null; });
     // 1. the list: one model reads the post and names the things, each a user. Where the one that goes first does not
     //    answer (its credit, its key, its service), the next best scored of those asked goes first in its place
-    const down = new Set();
+    const down = new Set(), chosen = await thingsIn(p).catch(() => []), given = chosen.length > 1 ? chosen : null;
+    const givenSaid = given ? { teamSaid: 'The things to rank, chosen by the writer of the post before it was published. Each is a user on Mench:\n' + given.map(t => '@' + t.handle + ' (' + t.name + ')').join('\n') } : {};
     let list = null, first = null;
     for (const r of [lead.r, ...lead.next]) {
       if (!(await may(r))) continue;
       first = r;
-      list = await ask(r, { rank: { step: 'list', why: r === lead.r ? lead.why : 'next', asked: ready.length, word, field } });
+      list = await ask(r, { rank: { step: 'list', why: r === lead.r ? lead.why : 'next', asked: ready.length, word, field, given }, ...givenSaid });
       if (list) break;
       down.add(r);
     }
@@ -2507,7 +2523,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const readBack = g.mask.on && (!via.got || (via.mark || '') === g.mask.mark()) ? g.mask.back(String(got.text || '')) : String(got.text || '');
     let rankList = null, rankLines = [];
     if (rk && rk.step === 'list') {
-      const things = ranking.thingsOf(readBack);
+      const things = rk.given ? [] : ranking.thingsOf(readBack);
+      // (things the post references already are the set: what the model wrote says what the post tells of each, and nothing is made)
+      if (rk.given) rankList = { things: ranking.factsFor(readBack, rk.given), made: 0, found: rk.given.length };
       if (things.length > 1) {
         try { rankList = await thingsMade(site, me, by, p, things); } catch (e) { rankList = null; if (e instanceof Say) last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: e.message }); log('[ai] the things #' + p.hashtag + ' asks to rank were not put on the ledger: ' + String(e && e.message || e).slice(0, 160)); }
         if (rankList && rankList.things.length < 2) rankList = null;

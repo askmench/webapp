@@ -1,7 +1,7 @@
 // A ranking (rank.js): what a post asks, what a model listed, the order it gave, and the table of every order. Pure: no ledger.
 'use strict';
 const assert = require('assert');
-const { MOST, asksFor, plain, key, handleFor, thingsOf, ranksOf, placeOf, tableOf, meanSays } = require('./rank');
+const { MOST, asksFor, plain, key, handleFor, factsFor, thingsOf, ranksOf, placeOf, tableOf, meanSays } = require('./rank');
 const harness = require('./harness');
 let n = 0; const test = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } };
 
@@ -67,6 +67,28 @@ test('the order a model gave: only the things on the list, each once, numbered f
     [{ handle: 'RoombaPlus575S', n: 1 }, { handle: 'NarwalFreoZ10', n: 2 }, { handle: 'DysonR2', n: 3 }]);
   assert.deepStrictEqual(ranksOf('{"ranks": [{"handle": "DysonR2"}, {"thing": "@NarwalFreoZ10", "rank": 9}]}', handles), [{ handle: 'DysonR2', n: 1 }, { handle: 'NarwalFreoZ10', n: 2 }]);
   for (const raw of ['{"ranks": "DysonR2"}', '{"title": "no order"}', 'words', '', null]) assert.deepStrictEqual(ranksOf(raw, handles), [], String(raw));
+});
+test('things chosen before publishing are the set: every one, in their order, no other; a model only says what the post tells of each', () => {
+  const given = [{ id: 11, handle: 'DysonR2NuroviWashDry', name: 'Dyson R2 Nurovi Wash Dry Robot Vacuum' }, { id: 12, handle: 'EcovacsX8PROOMNICARE', name: 'Ecovacs X8 PRO OMNI CARE Robot Vacuum and Instant Self-Washing Roller Mop Bundle' },
+    { id: 13, handle: 'EcovacsX12PROOMNICARE', name: 'Ecovacs X12 PRO OMNI CARE Robot Vacuum & Mop with FocusJet Stain Spray' }, { id: 14, handle: 'MovaZ60UltraRollerSA', name: 'Mova Z60 Ultra Roller SA Robot Vacuum and Mop' }];
+  const raw = JSON.stringify({ title: 'Four vacuums', summary: 'From the photo.', things: [
+    { name: 'A fifth vacuum nobody chose', facts: 'never added' },
+    { handle: '@ecovacsx12proomnicare', facts: '$899.99 after $300 off' },                         // by its handle, whatever the case
+    { name: 'dyson r2 nurovi wash-dry robot vacuum', facts: '$999.99 @plus #fees\nrated 2 of 5' },   // by its name, whatever the spacing and case
+    { name: 'Ecovacs X8 PRO OMNI CARE Robot Vacuum', facts: '$799.99' },                            // by a shorter form of its name, which fits no other
+    { name: 'Ecovacs', facts: 'fits two, so it is nobody\'s' }, 'a string', null] });
+  const got = factsFor(raw, given);
+  assert.deepStrictEqual(got.map(t => t.id), [11, 12, 13, 14]);
+  assert.deepStrictEqual(got.map(t => t.handle), given.map(g => g.handle));
+  assert.deepStrictEqual(got.map(t => t.facts), ['$999.99 plus fees rated 2 of 5', '$799.99', '$899.99 after $300 off', '']);
+  assert.ok(got.every(t => t.made === false));
+  // a model that says nothing, or nothing that can be read, changes nothing of the set
+  for (const none of ['', 'no json', '{"title": "an answer"}', '{"things": []}', null]) assert.deepStrictEqual(factsFor(none, given).map(t => [t.id, t.facts]), given.map(g => [g.id, '']), String(none));
+  // an entry is used once: two things of the same name do not share it
+  assert.deepStrictEqual(factsFor('{"things": [{"name": "Twin", "facts": "only one"}]}', [{ id: 1, handle: 'Twin', name: 'Twin' }, { id: 2, handle: 'Twin1', name: 'Twin' }]).map(t => t.facts), ['only one', '']);
+  // the handle written where the name goes is read as the handle
+  assert.strictEqual(factsFor('{"things": [{"name": "MovaZ60UltraRollerSA", "facts": "$749.99"}]}', given)[3].facts, '$749.99');
+  assert.deepStrictEqual(factsFor('{"things": [{"name": "x"}]}', []), []);
 });
 test('a place is a whole number from 1 and nothing else: a price, a sentence or an average is not one', () => {
   assert.strictEqual(placeOf('1'), 1);

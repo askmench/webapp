@@ -85,6 +85,30 @@ function ranksOf(raw, handles, names = {}) {
   return out;
 }
 
+// What a model says of things that were chosen already. `given`: [{ id, handle, name }], the users a post references
+// that are things on the ledger: its writer chose them before publishing (ai.js: readDraft), so they are the set, every
+// one of them and no other. The model that goes first is asked for an entry for each, with its handle; it may name one
+// by its name instead, or by a shorter or longer form of that name. Each given thing is handed back in its own order
+// with the facts of the entry that is plainly its own: the same handle; else the same name, whatever its spacing and
+// case; else the one entry whose name holds its name or is held by it, where that fits no other. An entry adds no
+// thing and is used once. A thing the model said nothing of keeps its place, with no facts.
+function factsFor(raw, given) {
+  const j = typeof raw === 'string' ? read(raw) : raw, list = j && Array.isArray(j.things) ? j.things.filter(x => x && typeof x === 'object') : [];
+  const said = list.map(x => ({ handle: String(x.handle ?? '').trim().replace(/^@/, '').toLowerCase(), k: key(x.name), facts: plain(x.facts, MOST.facts), used: false }));
+  const out = (given || []).map(g => ({ id: g.id, handle: g.handle, name: g.name || g.handle, facts: null, hk: String(g.handle).toLowerCase(), k: key(g.name || g.handle) }));
+  const give = (o, e) => { e.used = true; o.facts = e.facts; };
+  for (const o of out) { const e = said.find(s => !s.used && (s.handle === o.hk || (s.k && s.k === o.hk))); if (e) give(o, e); }
+  for (const o of out) if (o.facts === null && o.k) { const e = said.find(s => !s.used && s.k === o.k); if (e) give(o, e); }
+  // (how much of a name an entry shares with a thing: the length of the shorter where one holds the other, six characters or more; the entry that shares most with a thing is its own where that thing shares most with it, and neither is a tie)
+  const over = (o, s) => o.k.length > 5 && s.k.length > 5 && (s.k.includes(o.k) || o.k.includes(s.k)) ? Math.min(o.k.length, s.k.length) : 0;
+  const top = (list, score) => { const by = list.map(x => [x, score(x)]).filter(p => p[1] > 0).sort((p, r) => r[1] - p[1]); return by.length && (by.length === 1 || by[0][1] > by[1][1]) ? by[0][0] : null; };
+  for (const o of out) if (o.facts === null) {
+    const e = top(said.filter(s => !s.used), s => over(o, s));
+    if (e && top(out.filter(x => x.facts === null), x => over(x, e)) === o) give(o, e);
+  }
+  return out.map(o => ({ id: o.id, handle: o.handle, name: o.name, facts: o.facts || '', made: false }));
+}
+
 // A place a post wrote for a thing: the whole value of the mention is a whole number from 1. Anything else (a price,
 // a sentence, "1 of 8") is not a place. Returns the number, or null.
 const placeOf = value => { const m = /^\s*(\d{1,3})\s*$/.exec(String(value ?? '')); const n = m ? N(m[1]) : 0; return n >= 1 && n <= MOST.place ? n : null; };
@@ -109,4 +133,4 @@ function tableOf(things, columns) {
 // an average place as it is said: one decimal, always ("1.0", "2.5"), so it is never read as a place itself
 const meanSays = mean => (Math.round(N(mean) * 10) / 10).toFixed(1);
 
-module.exports = { MOST, asksFor, plain, key, handleFor, read, thingsOf, ranksOf, placeOf, tableOf, meanSays };
+module.exports = { MOST, asksFor, plain, key, handleFor, factsFor, read, thingsOf, ranksOf, placeOf, tableOf, meanSays };
