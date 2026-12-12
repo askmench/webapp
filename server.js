@@ -51,17 +51,14 @@ const fontsOf = require('./fonts');                          // the header font,
 const ranges = require('./ranges');                          // "over what time": the choices the ledger lists under @TimeRange, and the stretch a page asks for
 const agentsOf = require('./agents');                       // All AI Agents: its users, the posts that say how to connect each agent, and what its page shows
 const pass = require('./pass');
-// Hosts a pass may be made out to, besides "app." in front of a site's own domain: on the ledger since 12 December 2026
-// (Shervin: the settings become on-chain information). Each is the value of a link that places a site under @PassHosts,
-// as a site's domains are the value of its link under @Domains; several are separated by commas. Only a link an
-// administrator wrote counts. What the setting PASS_HOSTS still holds is written there once at the start (settingsToLedger)
-// and read beside the ledger until it is deleted.
-const PASS_HOSTS = pass.hostsIn(process.env.PASS_HOSTS);
+// Hosts a pass may be made out to, besides "app." in front of a site's own domain: on the ledger (Shervin, 12 December
+// 2026; until then the setting PASS_HOSTS). Each is the value of a link that places a site under @PassHosts, as a site's
+// domains are the value of its link under @Domains; several are separated by commas. Only a link an administrator wrote counts.
 const PASS_LIST = { handle: 'PassHosts', name: 'Pass Hosts', cover: 'far fa-id-badge', under: [['PlatformSettings', null]],
   bio: 'The hosts a pass may be made out to, besides "app." in front of a site\'s own domain. An app that runs beside Mench signs its readers in through Mench: place the site it belongs to under this list, with the app\'s host as the value of the link (several are separated by commas). Only a link an administrator wrote counts.' };
 const passHeld = { v: null, id: 0, hosts: [] };
 async function passHosts() {
-  if (!pool) return PASS_HOSTS;
+  if (!pool) return [];
   const v = await pulse();
   if (passHeld.v !== v) {
     if (!passHeld.id) passHeld.id = Number(await born.idOf(q, PASS_LIST.handle).catch(() => 0)) || 0;
@@ -69,7 +66,7 @@ async function passHosts() {
     passHeld.hosts = [...new Set(rows.filter(r => ADMINS.has(Number(r.creator))).flatMap(r => pass.hostsIn(r.value)).filter(h => pass.HOST.test(h)))];
     passHeld.v = v;
   }
-  return [...new Set([...passHeld.hosts, ...PASS_HOSTS])];
+  return passHeld.hosts;
 }
 let passKey = null;
 const signer = async () => passKey || (passKey = pass.keyFrom((await keys()).root));      // made from the site key (until 10 December 2026, from MENCH_SECRET)
@@ -1447,7 +1444,7 @@ async function legend() {
 /* ---------- sites: one per domain ---------- */
 // What a domain is called, its tagline, picture and background are the ledger's to say: the site's own user, its links
 // under @Domains and @Background. Until 12 December 2026 a setting, SITES, could say otherwise for a host; what it still
-// held was moved onto the ledger (sitesToLedger) and it is not read to serve a page any more.
+// held was moved onto the ledger that day, as @Shervin, and the setting is deleted: nothing reads it.
 const HOME = { id: 2738, handle: 'MENCH', name: 'Mench', tagline: '', cover: '', background: '' };
 let sites = { at: 0, list: [] };
 async function loadSites() {
@@ -3692,7 +3689,7 @@ async function sendEmail(to, subject, text, site, html) {
   const { SendEmailCommand } = require('@aws-sdk/client-sesv2');
   const via = await awsOf(site ? site.id : HOME.id);
   if (!via && !ENV_AWS()) throw new Error('no AWS connection serves this site, and the server has no AWS key of its own');
-  const from = mail.sender(site, pool ? await under(LEDGER.emailUs).catch(() => []) : [], HOME.id, process.env.EMAIL_FROM);
+  const from = mail.sender(site, pool ? await under(LEDGER.emailUs).catch(() => []) : [], HOME.id);
   const through = ses => mail.send(async written => (await ses.send(new SendEmailCommand({ FromEmailAddress: written, Destination: { ToAddresses: [to] },
     Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text }, ...(html ? { Html: { Data: html } } : {}) } } } }))).MessageId, from);
   let out;
@@ -3752,22 +3749,6 @@ async function emailMessage(site, by, to, words, files) {
   await sendEmail(address, n.subject, n.text, site);
   console.log('[message] member ' + to.id + ' was sent the message by email');
 }
-// A test send, for the owner only: it goes to the two addresses in TEST_EMAIL_TO and TEST_SMS_TO, at most once a minute,
-// and stops answering at the time in TEST_UNTIL.
-const lastTest = {};
-async function testMessage(channel) {
-  const to = channel === 'email' ? process.env.TEST_EMAIL_TO : channel === 'sms' ? process.env.TEST_SMS_TO : '';
-  if (!(Date.parse(process.env.TEST_UNTIL || '') > Date.now()) || !to) return undefined;
-  if (Date.now() - (lastTest[channel] || 0) < 60000) return { ok: false, channel, error: Sx('SayWaitAMinuteBetweenTests', "Wait a minute between tests") };
-  lastTest[channel] = Date.now();
-  try {
-    const id = channel === 'email'
-      ? await sendEmail(to, Sx('SayMenchTestEmail', "Mench test email"), Sx('SayThisIsATestFromTheNewMenchServer54cm', "This is a test from the new Mench server.") + '\n\n' + Sx('SayIfYouCanReadItEmailThroughAmazonSESIsWorking1lh9', "If you can read it, email through Amazon SES is working."))
-      : await sendText(to, Sx('SayMenchTestTextMessagesFromTheNewServerAreWork49p8', "Mench test: text messages from the new server are working."));
-    return { ok: true, channel, id };
-  } catch (e) { return { ok: false, channel, error: (e.name || Sx('SayError', "Error")) + ': ' + String(e.message || '').slice(0, 300) }; }
-}
-
 /* ---------- the site key, and a member's email and phone number (see sitekey.js) ---------- */
 // Nothing on the ledger is encrypted (Shervin, 10 December 2026): a member's email and phone are written as they read, under
 // @EmailAddress and @Phone, and the database is private to whoever runs it. The site key signs sessions and codes.
@@ -4558,129 +4539,19 @@ async function keepPrivate() {
   state.unsealedFields = [];
   if (placed.length) { privateValues.at = -1; beat.at = 0; console.log('[unseal] placed under @PrivateValues, as @Shervin: ' + placed.join(', ')); }
 }
-// Settings that became ledger values (Shervin, 12 December 2026, 2:11 pm: "we want to move them to ... on-chain
-// information"). Each is written once, as @Shervin, from what the setting still holds, and only where the ledger does not
-// say it yet; from then on the ledger is what is read, and the log says the setting can be deleted.
-//   EMAIL_FROM   the home site's own address: the value of the link that places it under @EmailUs, as for every site
-//   PASS_HOSTS   each host under @PassHosts, as the value of the link that places the site it belongs to there
-// (SITES is moved by sitesToLedger, above, before sign-in opens.)
-// SITES (Shervin, 12 December 2026, 3:39 pm: "I want to delete sites as well ... why can't you ... move that on-chain?").
-// The setting was JSON keyed by host, each entry saying a site's name, tagline, picture or background over the ledger's
-// head. This reads it once more, at the start, only to move it: where an entry's tagline is not the first line of the
-// site's own description, it is written there as @Shervin, above what the description says already, so nothing the
-// ledger held is lost. Anything else an entry says that the ledger does not is named in the log and left to the ledger.
-// Once the log says everything is on the ledger the setting can be deleted; with no setting this does nothing.
-async function sitesToLedger() {
-  let said = {}; try { said = JSON.parse(process.env.SITES || '{}') || {}; } catch (e) { return console.error('[settings] SITES is not valid JSON: nothing of it was moved'); }
-  const hosts = Object.keys(said).filter(h => said[h] && typeof said[h] === 'object');
-  if (!hosts.length) return;
-  const [sh] = await q(`SELECT id FROM mench.users WHERE lower(handle) = 'shervin' ORDER BY id LIMIT 1`), by = sh ? Number(sh.id) : HOME.id;
-  const one = v => String(v == null ? '' : v).replace(/\s*\n\s*/g, ' ').trim(), differs = [];
-  let moved = 0;
-  for (const host of hosts) {
-    sites.at = 0;
-    const env = said[host], site = (await loadSites()).find(x => String(x.hosts || '').split(/[^a-z0-9.-]+/).includes(host.toLowerCase()));
-    if (!site) { differs.push(host + ' is no site on the ledger'); continue; }
-    const tagline = one(env.tagline);
-    if (tagline && tagline !== one(String(site.tagline || '').split('\n')[0])) {
-      const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-      try {
-        await client.query('BEGIN');
-        await client.query('SELECT pg_advisory_xact_lock(64167)');
-        const [u] = await run(`SELECT id, version, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio FROM mench.users WHERE id = $1`, [Number(site.id)]);
-        const rest = String(u.bio).split('\n').map(l => l.trim()).filter(l => l && l !== tagline).join('\n');      // what it said already stays, under the tagline
-        if (one(String(u.bio).split('\n')[0]) !== tagline) {
-          await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [HOME.id, by, 12274, Number(u.id), u.version, '@' + u.handle + '\n' + one(u.cover) + '\n' + one(u.name) + '\n' + tagline + (rest ? '\n' + rest : '')]);
-          moved++; console.log('[settings] SITES: the tagline of ' + host + ' is written as the first line of @' + u.handle + '\'s description, as @Shervin, above what it said');
-        }
-        await client.query('COMMIT');
-      } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
-    }
-    // the rest of what the entry says, beside what the ledger says: named where they differ, never written
-    const led = { id: String(Number(site.id)), handle: site.handle, name: site.name || site.handle, cover: site.cover || '', background: site.background || '', ink: site.dark ? 'dark' : 'light' };
-    for (const [k, v] of Object.entries(env)) {
-      if (k === 'tagline') continue;
-      if (!(k in led)) { differs.push(host + ' says "' + k + '", which nothing read'); continue; }
-      const a = k === 'ink' ? (one(v) === 'dark' ? 'dark' : 'light') : one(v);
-      if (a !== one(led[k]) && !(k === 'handle' && a.toLowerCase() === one(led[k]).toLowerCase())) differs.push(host + ': ' + k + ' differs (the ledger\'s stands)');
-    }
-  }
-  if (moved) { sites.at = 0; lists.clear(); beat.at = 0; }
-  console.log('[settings] SITES ' + (differs.length ? 'says ' + differs.length + ' thing' + (differs.length === 1 ? '' : 's') + ' the ledger does not: ' + differs.join('; ') + '. It is not read to serve a page any more'
-    : 'can be deleted: everything it says of ' + hosts.join(' and ') + ' is on the ledger, and it is not read to serve a page any more'));
+// Settings that became ledger values (Shervin, 12 December 2026: "we want to move them to ... on-chain information"):
+//   SITES        a site's tagline is the first line of its own description; its name, picture and background are its own
+//   EMAIL_FROM   the home site's own address is the value of the link that places it under @EmailUs, as for every site
+//   PASS_HOSTS   each host is the value of a link that places a site under @PassHosts
+// What the settings held was written there once, as @Shervin, at the starts of that day; the settings are deleted and
+// nothing reads them. What is left to do at a start is to see that the list @PassHosts is there (a new ledger has none).
+async function passList() {
+  const made = await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: { users: [PASS_LIST], place: [] }, log: line => console.log('[pass] ' + line) });
+  if (made.users || made.links) { passHeld.v = null; beat.at = 0; console.log('[pass] @PassHosts is written: place a site under it with a host as the value of the link, and a pass may be made out to that host'); }
 }
-async function settingsToLedger() {
-  const [sh] = await q(`SELECT id FROM mench.users WHERE lower(handle) = 'shervin' ORDER BY id LIMIT 1`), by = sh ? Number(sh.id) : HOME.id;
-  // the home site's address
-  const from = String(process.env.EMAIL_FROM || '').trim().toLowerCase(), valid = a => /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(a) && a.length <= 254;
-  const kept = ((await under(LEDGER.emailUs).catch(() => [])).find(x => Number(x.id) === HOME.id) || {}).value || '';
-  if (valid(String(kept).trim().toLowerCase())) { if (from) console.log('[settings] EMAIL_FROM can be deleted: the home site\'s own address is on the ledger, under @EmailUs' + (String(kept).trim().toLowerCase() === from ? ', and is the same' : ' (the ledger\'s is the one used)')); }
-  else if (valid(from)) {
-    await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [HOME.id, by, pub.INCLUDE, LEDGER.emailUs, HOME.id, from]);
-    lists.delete(LEDGER.emailUs); beat.at = 0;
-    console.log('[settings] the home site\'s own address is written under @EmailUs, as @Shervin, from EMAIL_FROM: the setting can be deleted');
-  } else console.log('[settings] the home site has no address under @EmailUs, and EMAIL_FROM holds none: email has no sender until one is placed there');
-  // the hosts a pass may be made out to: each under the site whose domain it ends with, or the home site
-  const all = await loadSites().catch(() => []), domainsOf = x => String(x.hosts || '').split(/[^a-z0-9.-]+/).filter(h => h.includes('.'));
-  const bySite = new Map();
-  for (const h of PASS_HOSTS.filter(x => pass.HOST.test(x))) {
-    const name = h.split(':')[0], site = all.find(x => domainsOf(x).some(d => name === d || name.endsWith('.' + d)));
-    const id = site ? Number(site.id) : HOME.id; bySite.set(id, [...(bySite.get(id) || []), h]);
-  }
-  const made = await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: { users: [PASS_LIST], place: [...bySite].map(([id, hosts]) => [PASS_LIST.handle, id, null, hosts.join(', ')]) }, log: line => console.log('[settings] ' + line) });
-  if (made.users || made.links) { passHeld.v = null; beat.at = 0; console.log('[settings] @PassHosts: ' + made.users + ' user and ' + made.links + ' links written' + (PASS_HOSTS.length ? ', from PASS_HOSTS' : '')); }
-  if (PASS_HOSTS.length) {
-    const held = await passHosts().catch(() => []), onLedger = new Set(passHeld.hosts), missing = PASS_HOSTS.filter(h => !onLedger.has(h));
-    console.log('[settings] PASS_HOSTS ' + (missing.length ? 'still holds ' + missing.length + ' host the ledger does not: keep it' : 'can be deleted: every host it holds is on the ledger, under @PassHosts') + ' (' + held.length + ' hosts in all)');
-  }
-}
-// Members brought in from another service (Shervin, 8 December: his Monday people). The list is a setting of the server,
-// IMPORT_MEMBERS, never a file of this repository, since it holds emails and phone numbers: a JSON list of
-// { name, title, email, phone, handle }. A row with a handle is that user; without one, the member who holds the email or
-// the phone; failing both, a new member. Each email and phone the member does not have yet is added, like every
-// other. All of it is written as @Shervin, and a second run writes nothing. The log names users, never a contact.
-async function importMembers() {
-  let rows = []; try { rows = JSON.parse(process.env.IMPORT_MEMBERS || '[]'); } catch (e) { return console.error('[import] IMPORT_MEMBERS is not valid JSON'); }
-  if (!Array.isArray(rows) || !rows.length) return;
-  const BY = 1, client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
-  const add = async (type, c) => Number((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7) AS id`, [HOME.id, BY, type, c.user_in ?? null, c.user_out ?? null, c.num ?? null, c.value ?? null]))[0].id);
-  const digits = p => { const d = String(p ?? '').replace(/\.0$/, '').replace(/[^\d+]/g, ''); return !d ? '' : d[0] === '+' ? d : d.length === 10 ? '+1' + d : '+' + d; };
-  try {
-    await client.query('BEGIN');
-    await client.query('SELECT pg_advisory_xact_lock(64167)');
-    for (const r of rows) {
-      const name = oneLine(r.name, 233), email = siteKey.email(r.email), phone = siteKey.phone(digits(r.phone)), said = [];
-      const byEmail = email ? await memberBy(run, EMAIL, email) : null, byPhone = phone ? await memberBy(run, PHONE, phone) : null;
-      let id = 0, handle = '';
-      if (r.handle) { const [u] = await run(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [String(r.handle).replace(/^@/, '')]); if (!u) { console.log('[import] ' + name + ': @' + r.handle + ' is not on the ledger; nothing written'); continue; } id = Number(u.id); handle = u.handle; said.push('is'); }
-      else if (byEmail || byPhone) { id = Number((byEmail || byPhone).id ?? (byEmail || byPhone)); [{ handle }] = await run(`SELECT handle FROM mench.users WHERE id = $1`, [id]); said.push('found by ' + (byEmail ? 'email' : 'phone')); }
-      else {
-        handle = await freeHandle(run, name);
-        const [pick] = await run(`SELECT u.cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND u.cover ~ '^fa' ORDER BY random() LIMIT 1`, [ANIMALS, pub.INCLUDE]);
-        id = await add(USER_CHAIN, { value: '@' + handle + '\n' + (pick ? pick.cover : 'far fa-at') + '\n' + name + (r.title ? '\n' + oneLine(r.title, 200) : '') });
-        await add(pub.INCLUDE, { user_in: ACTIVE, user_out: id });
-        said.push('created');
-      }
-      for (const [field, text, holder, what] of [[EMAIL, email, byEmail, 'email'], [PHONE, phone, byPhone, 'phone']]) {
-        if (!text) { said.push('no ' + what); continue; }
-        const held = holder ? Number(holder.id ?? holder) : 0;
-        if (held === id) said.push(what + ' there already');
-        else if (held) said.push(what + ' NOT added: member ' + held + ' holds it');
-        else { await add(pub.INCLUDE, { user_in: field, user_out: id, value: text }); said.push(what + ' added'); }
-      }
-      console.log('[import] ' + name + ' → @' + handle + ' (user ' + id + '): ' + said.join(', '));
-    }
-    await client.query('COMMIT'); beat.at = 0;
-  } catch (e) { await client.query('ROLLBACK').catch(() => {}); console.error('[import] nothing was written: ' + e.message); } finally { client.release(); }
-}
-// Workspaces and their tasks brought in from another service (Shervin, 8 December: his Monday boards). Like the members
-// above, the list is a setting of the server, IMPORT_MONDAY, never a file of this repository: a JSON object
-// { people: { key: { handle } or { email } }, boards: [{ id, name, members: [keys], tasks: [{ name, people: [keys], due, start, sub: [names] }] }] }.
-// A board becomes a workspace made by @Shervin: its name as it is, its first emoji as its picture, a handle made from its
-// words, and "Monday board <id>" in its description, which is how a second run finds it again. Its members are placed
-// under it. Its tasks are written private to it, in the order given; a run that stopped half-way goes on after the tasks
-// the workspace already holds. The log names workspaces and counts, never a task's words.
-// The workspaces imported before that (Shervin, 8 December): a name that begins with the emoji that is already its
+// (Until 12 December 2026 two settings, IMPORT_MEMBERS and IMPORT_MONDAY, brought a team and its Monday boards over at
+// the start, once. Both ran, the settings are deleted, and that code is gone; what they wrote is on the ledger.)
+// The workspaces imported from Monday (Shervin, 8 December): a name that begins with the emoji that is already its
 // picture is written again without it, as @Shervin (user 1). Only the imported ones, which say "Monday board" in their
 // description; a name already without it is left alone, so this writes nothing a second time.
 async function trimImportedNames() {
@@ -4704,74 +4575,6 @@ async function trimImportedNames() {
   }
   if (n) { beat.at = 0; console.log('[monday] ' + n + ' imported workspaces renamed without the emoji of their picture, as @Shervin'); }
 }
-async function importMonday() {
-  let data = null; try { data = JSON.parse(process.env.IMPORT_MONDAY || 'null'); } catch (e) { return console.error('[monday] IMPORT_MONDAY is not valid JSON'); }
-  if (!data || !Array.isArray(data.boards)) return;
-  const [sh] = await q(`SELECT id, handle FROM mench.users WHERE id = 1`);
-  if (!sh) return console.error('[monday] user 1 was not found');
-  const me = { id: 1, handle: sh.handle, admin: true }, k = await keys(), who = new Map();
-  for (const [key, p] of Object.entries(data.people || {})) {
-    let u = null;
-    if (p.handle) [u] = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [String(p.handle).replace(/^@/, '')]);
-    if (!u && p.email) { const f = await memberBy(q, EMAIL, siteKey.email(p.email)); const id = f ? Number(f.id ?? f) : 0; if (id) [u] = await q(`SELECT id, handle FROM mench.users WHERE id = $1`, [id]); }
-    if (u) who.set(key, { id: Number(u.id), handle: u.handle }); else console.log('[monday] person ' + key + ' has no user on Mench: left out');
-  }
-  const [wsHome] = await q(`SELECT id FROM mench.users u WHERE ${born.BORN('u')} = 'workspace' ORDER BY id LIMIT 1`);
-  if (!wsHome) return console.error('[monday] @workspace was not found');
-  const first = s => { const g = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(String(s))][0]; return g && /[^\x00-\x7F]/.test(g.segment) ? g.segment : (/^#\uFE0F?/.exec(String(s)) || [''])[0]; };
-  const camel = s => String(s).normalize('NFKD').replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).map(w => /^[A-Z0-9]+$/.test(w) && w.length > 3 ? w[0] + w.slice(1).toLowerCase() : w[0].toUpperCase() + w.slice(1)).join('').slice(0, 40);
-  const safe = s => String(s || '').replace(/[\r\n]+/g, ' ').replace(/@(?=[A-Za-z0-9])/g, '＠').replace(/#(?=[A-Za-z0-9])/g, '＃').trim();
-  // Afterwards (Shervin, 8 December): `drop` lists boards whose workspace is taken back, when it holds no task; `offAuthor`
-  // lists boards whose tasks are their people's alone, so the line that names their author is taken out of each task that
-  // names someone else. Both find a workspace by its "Monday board" line, and a second run changes nothing.
-  const spaceOf = async id => (await q(`SELECT u.id, u.handle FROM mench.users u JOIN mench.links l ON l.user_out = u.id AND l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL WHERE u.creator = 1 AND u.bio LIKE $3 ORDER BY u.id LIMIT 1`, [wsHome.id, pub.INCLUDE, '%Monday board ' + String(id).replace(/\D/g, '') + '%']))[0];
-  for (const id of data.drop || []) { try { const w = await spaceOf(id); if (!w) continue;
-    const [{ n }] = await q(`SELECT count(DISTINCT post_in) AS n FROM mench.links WHERE user_in = $1 AND post_in IS NOT NULL`, [w.id]);
-    if (Number(n)) { console.log('[monday] @' + w.handle + ' holds ' + n + ' tasks: not taken back'); continue; }
-    await tasks.workspaceDo(HOME, me, 'delete', { workspace: w.handle }); beat.at = 0; console.log('[monday] workspace @' + w.handle + ' taken back');
-  } catch (e) { console.error('[monday] board ' + id + ' was not taken back: ' + quiet(e)); } }
-  for (const id of data.offAuthor || []) { try { const w = await spaceOf(id); if (!w) continue; let changed = 0;
-    for (const p of await q(`SELECT DISTINCT p.id, p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND l.user_out IS NULL AND l.post_out IS NULL AND p.creator = 1 ORDER BY p.id`, [w.id])) {
-      const src = await api.source(HOME, p.hashtag, me); if (!src || typeof src.text !== 'string') continue;
-      const lines = src.text.split('\n'), mine = l => l.trim().toLowerCase() === ';@' + me.handle.toLowerCase();
-      const others = lines.some(l => { const m = /^;@([A-Za-z0-9]+)$/.exec(l.trim()); return m && m[1].toLowerCase() !== me.handle.toLowerCase() && m[1].toLowerCase() !== w.handle.toLowerCase(); });
-      if (!others || !lines.some(mine)) continue;
-      await pub.publish(pool, q, { site: HOME, me, text: lines.filter(l => !mine(l)).join('\n'), edit: Number(p.id) }); changed++;
-    }
-    beat.at = 0; console.log('[monday] @' + w.handle + ': ' + changed + ' tasks left to their people alone');
-  } catch (e) { console.error('[monday] board ' + id + ' was not changed: ' + quiet(e)); } }
-  let spaces = 0, written = 0;
-  for (const b of data.boards) {
-    try {
-      const mark = 'Monday board ' + String(b.id).replace(/\D/g, '');
-      let [w] = await q(`SELECT u.id, u.handle FROM mench.users u JOIN mench.links l ON l.user_out = u.id AND l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL WHERE u.creator = 1 AND u.bio LIKE $3 ORDER BY u.id LIMIT 1`, [wsHome.id, pub.INCLUDE, '%' + mark + '%']);
-      if (!w) {
-        const cover = first(b.name), base = camel(b.name), bare = cover ? String(b.name).slice(cover.length).replace(/^[\s\uFE0F\u200D]+/, '').trim() || String(b.name) : String(b.name);      // the emoji is its picture, so the name does not say it again
-        let made = null;
-        for (const h of [base, base + 'Tasks', '']) { if (h === base && !/[A-Za-z]/.test(base)) continue; try { made = await tasks.newWorkspace(HOME, me, { name: bare, cover, handle: h, bio: mark }); break; } catch (e) { if (!(e instanceof pub.Say) || h === '') throw e; } }
-        [w] = await q(`SELECT id, handle FROM mench.users WHERE lower(handle) = lower($1)`, [made.handle]);
-        spaces++; console.log('[monday] workspace @' + w.handle + ' (user ' + w.id + ') written for board ' + b.id);
-      }
-      let placed = 0;
-      for (const key of b.members || []) { const u = who.get(key); if (!u || u.id === 1) continue;
-        if ((await q(`SELECT 1 FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [pub.INCLUDE, w.id, u.id])).length) continue;
-        await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [HOME.id, 1, pub.INCLUDE, w.id, u.id]); placed++; }
-      const [{ n: have }] = await q(`SELECT count(DISTINCT post_in) AS n FROM mench.links WHERE user_in = $1 AND post_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL`, [w.id]);
-      let made = 0, failed = 0;
-      for (const t of (b.tasks || []).slice(Number(have))) {
-        const lines = [safe(t.name).slice(0, 200) || 'Task', ...(t.sub || []).map(s => '- ' + safe(s).slice(0, 300)), ''];
-        for (const key of t.people || []) { const u = who.get(key); if (u && u.id !== 1) lines.push('_@' + u.handle); }      // who it is given to: named with _@
-        if (t.due) lines.push('@DueDate ' + t.due);
-        if (t.start) lines.push('@StartAfter ' + t.start);
-        try { await tasks.create(HOME, me, { text: lines.join('\n'), private: true, workspace: w.handle, importing: true }); made++; }
-        catch (e) { failed++; console.error('[monday] a task of @' + w.handle + ' was not written: ' + (e instanceof pub.Say ? e.message : quiet(e))); if (!(e instanceof pub.Say)) break; }
-      }
-      written += made; beat.at = 0;
-      console.log('[monday] @' + w.handle + ': ' + placed + ' members placed, ' + made + ' tasks written' + (Number(have) ? ', ' + have + ' were there already' : '') + (failed ? ', ' + failed + ' failed' : ''));
-    } catch (e) { console.error('[monday] board ' + b.id + ' stopped: ' + quiet(e)); }
-  }
-  console.log('[monday] done: ' + spaces + ' workspaces and ' + written + ' tasks written');
-}
 async function start() {
   if (!pool) return;
   try {
@@ -4784,16 +4587,12 @@ async function start() {
     await applayer.as(0, () => dropHash(pool, line => console.log('[start] ' + line)));      // once: no chain carries a hash (Shervin, 10 December). Not done: the start is tried again in a minute
     await appColumn();                                                 // every chain says the app it was written through (Shervin, 12 December): its column, once, and the write path
     await q(ledgerView()).catch(e => console.error('[start] the mench.ledger view was not created: ' + e.message));
-    // a site key dropped by mistake is read back from a restored copy of the database (db/keyringrestore.js; 12 December),
-    // while the key is still kept there: once MENCH_SITE_KEY is set, the table is gone on purpose
-    if (!process.env.MENCH_SITE_KEY) await require('./db/keyringrestore').restore(pool, { from: process.env.KEYRING_FROM, own: process.env.DATABASE_URL, log: line => console.log('[keys] ' + line) });
     await keys();
     console.log('[keys] the site key is ready');
     await unsealAll('at the start');
     await q(`CREATE INDEX IF NOT EXISTS links_contact ON mench.links (user_in, value) WHERE user_in IN (${EMAIL}, ${PHONE}) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`)      // a member found by an email or a phone number
       .catch(e => console.error('[start] the index of contacts was not created: ' + e.message));
     await readAdmins('at the start').catch(e => console.error('[admins] not read at the start, tried again in a minute: ' + e.message));      // who is an administrator: the ledger says (see ADMINS)
-    await sitesToLedger().catch(e => console.error('[settings] SITES was not moved onto the ledger: ' + e.message));      // what the setting SITES still says of a domain, once
     if (!state.adminsEvery) state.adminsEvery = setInterval(() => readAdmins('a minute on').catch(e => console.error('[admins] not read again: ' + e.message)), 60000).unref();
     state.ready = true; state.trouble = '';
     console.log('[start] sign-in is open');
@@ -4962,11 +4761,9 @@ async function start() {
     setInterval(() => { asApp('AllAIAgents', () => agentsDue()).catch(e => console.error('[a2a] the tasks agents work at were not looked at: ' + quiet(e))); }, Math.max(3, Number(process.env.AI_BATCH_SECONDS) || 60) * 1000).unref();      // an agent's task is answered when it ends
     asApp('Loops', () => newModelsRepair().then(() => newModelsLoop()).then(() => modelsFirst())).catch(e => console.error('[models] the loop that adds new AI models was not written or set right: ' + quiet(e)));      // once, as Shervin, and run at once (9 December)
     asApp('PMSImporter', () => pms.watch()).catch(() => {});                                        // and the connections a member set to update by themselves are looked at every few minutes
-    if (process.env.IMPORT_MEMBERS) await importMembers().catch(e => console.error('[import] ' + e.message));
     trimImportedNames().catch(e => console.error('[monday] ' + quiet(e)));
-    if (process.env.IMPORT_MONDAY) importMonday().catch(e => console.error('[monday] ' + quiet(e)));      // not awaited: the site opens while a long import goes on
     profiles.survey().then(lines => lines.forEach(l => console.log('[profiles] ' + l.slice(0, 1800)))).catch(e => console.error('[profiles] the ledger\'s profiles were not read: ' + e.message));      // what the ledger holds of dynamic profiles, said once
-    await settingsToLedger().catch(e => console.error('[settings] not written on the ledger: ' + e.message));      // what EMAIL_FROM and PASS_HOSTS still hold, once
+    await passList().catch(e => console.error('[pass] @PassHosts was not written: ' + e.message));      // the list of hosts a pass may be made out to, on a ledger that has none yet
     await readFileStore('at the start').catch(e => console.error('[media] the connection that keeps files was not read: ' + e.message));      // the AWS connection the home site uses, if it uses one
     if (!state.fileStoreEvery) state.fileStoreEvery = setInterval(() => readFileStore('a minute on').catch(e => console.error('[media] the connection that keeps files was not read again: ' + e.message)), 60000).unref();
     media.check().catch(e => console.error('[media] the check did not run: ' + e.message));      // can this server write to the bucket? said once in the log
@@ -5481,7 +5278,7 @@ http.createServer(async (req, res) => {
     if (url === passAt && u.searchParams.has('to')) {
       const to = String(u.searchParams.get('to') || '').toLowerCase(), st = String(u.searchParams.get('state') || '');
       const known = pool ? (await loadSites()).flatMap(x => pass.hostsIn(x.hosts)) : [];
-      if (!pool || !pass.STATE.test(st) || !pass.allowed(to, await passHosts().catch(() => PASS_HOSTS), known)) { res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end(Sx('SayNoPassIsMadeOutToThatAddress4wo3', "No pass is made out to that address.")); }
+      if (!pool || !pass.STATE.test(st) || !pass.allowed(to, await passHosts().catch(() => []), known)) { res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end(Sx('SayNoPassIsMadeOutToThatAddress4wo3', "No pass is made out to that address.")); }
       const who = pool && /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null;
       if (!who) { res.writeHead(302, { location: await pathOf('login') + '?next=' + encodeURIComponent(passAt + '?to=' + to + '&state=' + st), 'cache-control': 'no-store' }); return res.end(); }      // sign in first, then come back here
       const plain = DEV && /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(to);          // on a developer's machine the app beside it has no certificate
@@ -5502,7 +5299,6 @@ http.createServer(async (req, res) => {
       // how things stand, in words that give nothing away: the detail is in the server's log
       if (url === '/status.json') return json(res, 200, { database: !pool ? 'not connected' : state.ledger ? 'ledger loaded' : 'connected, no ledger found yet',
         signIn: state.ready ? 'open' : state.trouble ? 'not available' : pool ? 'being prepared' : 'waiting for the database', unsealed: state.unsealed || undefined });
-      if (url === '/api/test-message') { const t = await testMessage(u.searchParams.get('channel')); return t === undefined ? json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") }) : json(res, 200, t); }
       if (!pool) return json(res, 503, { error: Sx('SayTheDatabaseIsNotConnectedYet', "The database is not connected yet") });
       const viaKey = ticketed(req);                                                  // a request the API's gateway makes for a key's member (see inner)
       if (viaKey === false) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
