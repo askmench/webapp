@@ -2080,6 +2080,24 @@
   });
   // a loop is edited as any post of its writer's: in the composer, and the list is drawn again when it is saved
   document.addEventListener('click', e => { const b = e.target.closest('[data-loopedit]'); if (!b) return; e.preventDefault(); loopWide.add(b.dataset.loopedit.toLowerCase()); composer({ edit: b.dataset.loopedit }); });
+  // How often a loop runs, said shortly and in the reader's own clock: "Daily 5:00 pm", "Hourly :34", "Mondays 5:01 pm",
+  // "Every 15 min". The ledger keeps the schedule in UTC; the day and the hour here are moved to where the reader is, so a
+  // loop of Monday 00:01 UTC reads "Sundays 5:01 pm" in Vancouver. Any other schedule is its five fields.
+  const loopOften = l => {
+    const o = l.often; if (!o) return l.cron;
+    const two = v => String(v).padStart(2, '0'), at = new Date(); at.setUTCHours(o.hour || 0, o.minute || 0, 0, 0);
+    const clock = at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/\s?([ap])\.?\s?m\.?$/i, (m, a) => ' ' + a.toLowerCase() + 'm');
+    const shift = at.getDay() - at.getUTCDay(), moved = shift > 1 ? -1 : shift < -1 ? 1 : shift;      // the reader's day against UTC's, at that hour: a day before, the same, or a day after
+    const DAYS = [Tx('SaySundays', "Sundays"), Tx('SayMondays', "Mondays"), Tx('SayTuesdays', "Tuesdays"), Tx('SayWednesdays', "Wednesdays"), Tx('SayThursdays', "Thursdays"), Tx('SayFridays', "Fridays"), Tx('SaySaturdays', "Saturdays")], SHORT = [Tx('SaySun', "Sun"), Tx('SayMon', "Mon"), Tx('SayTue', "Tue"), Tx('SayWed', "Wed"), Tx('SayThu', "Thu"), Tx('SayFri', "Fri"), Tx('SaySat', "Sat")];
+    if (o.kind === 'minute') return Tx('SayEveryMinute', "Every minute");
+    if (o.kind === 'minutes') return Tx('SayEveryMin6vab', "Every {} min", o.every);
+    if (o.kind === 'hourly') return Tx('SayHourly88ob', "Hourly :{}", two(o.minute));
+    if (o.kind === 'hours') return Tx('SayEveryH0iuf', "Every {}h :{}", o.every, two(o.minute));
+    if (o.kind === 'daily') return Tx('SayDaily45g7', "Daily {}", clock);
+    if (o.kind === 'weekly') { const days = o.days.map(d => (d + moved + 7) % 7); if (days.length === 5 && [1, 2, 3, 4, 5].every(d => days.includes(d))) return Tx('SayWeekdays0gdv', "Weekdays {}", clock); return days.length === 7 ? Tx('SayDaily45g7', "Daily {}", clock) : (days.length === 1 ? DAYS[days[0]] : days.map(d => SHORT[d]).join(', ')) + ' ' + clock; }
+    if (o.kind === 'monthly') return moved ? l.cron : Tx('SayMonthlyDay279v', "Monthly, day {} {}", o.day, clock);
+    return l.cron;
+  };
   const loopWhen = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const LOOP_KINDS = [['', () => Tx('SayAll', "All")], ['said', () => Tx('SaySaidSomething', "Said something")], ['found', () => Tx('SayAddedOrChanged', "Added or changed")], ['trouble', () => Tx('SayNotDone', "Not done")], ['none', () => Tx('SayNothingNew', "Nothing new")]];
   const loopSays = v => v.state === 'none' ? (v.said ? esc(v.said) : Hx('SayNothingToAddOrChange', "Nothing to add or change")) : v.state === 'trouble' ? '<b class="lvlab">' + Hx('SayNotDone', "Not done") + '</b> ' + esc(v.said) : v.state === 'open' ? '<b class="lvlab">' + Hx('SayUnderWay', "Under way") + '</b> ' + esc(v.said) : esc(v.said);
@@ -5586,10 +5604,14 @@
         const next = !l.ok ? '<span class="lpnext bad" title="' + esc(Tx('SayTheseAreNotFiveCronFieldsSoItDoesNotRun4z52', "These are not five cron fields, so it does not run")) + '">' + Hx('SayNotSet', "Not set") + '</span>'
           : l.paused ? '<span class="lpnext paused" title="' + esc(Tx('SayPausedBy6sxo', "Paused {} by @{}", loopWhen(l.paused.at), l.paused.by)) + '">' + icon('pause') + '<span>' + Hx('SayPaused', "Paused") + '</span></span>'
           : l.next ? '<span class="lpnext" tabindex="0" title="' + esc(Tx('SayNextRun5qa7', "Next run {}", loopWhen(l.next))) + '">' + Hx('SayIn2tg4', "in {}", esc(loopUntil(l.next))) + '</span>' : '<span class="lpnext dim">–</span>';
+        // who is asked, and how often, each in a column of its own and said shortly (Shervin, 12 December, 2:34 pm)
+        const agents = l.asks || [], agentSaid = agents.map(a => a.name).join(', ');
+        const agent = agents.length ? '<span class="lpag" title="' + esc(agentSaid) + '">' + coverIcon(agents[0].cover, 'robot') + '<span>' + esc(agents[0].name) + (agents.length > 1 ? ' +' + (agents.length - 1) : '') + '</span></span>' : '<span class="lpag dim" title="' + esc(Tx('SayItNamesNoAgentSoNobodyIsAsked734r', "It names no agent, so nobody is asked")) + '">–</span>';
+        const often = !l.ok ? '<span class="lpof dim">–</span>' : '<span class="lpof" title="' + esc((l.says || l.cron) + ' · ' + l.cron) + '">' + esc(loopOften(l)) + '</span>';
         const line = '<div class="lpl"><span class="lpn"><span class="lpdot ' + st + '" role="img" title="' + esc(dotSaid) + '" aria-label="' + esc(dotSaid) + '"></span>'
             + '<a class="lpt" href="/' + tag + '">' + (l.limited ? icon('lock') + '<span>#' + tag + '</span>' : '<span>' + esc(l.title || '#' + l.hashtag) + '</span>') + '</a>'
-            + '<span class="lps">' + esc(l.ok ? l.says || l.cron : l.cron) + (l.mine ? '' : ' · @' + esc(l.author.handle)) + '</span></span>'
-          + next + '<span class="lpwhen" tabindex="0" title="' + esc(lastSaid) + '" aria-label="' + esc(lastSaid) + '">' + esc(last ? ago(last.at) || Tx('SayNow3bn6', "now") : '–') + '</span>'
+            + '<span class="lps">' + (l.mine ? '' : '@' + esc(l.author.handle)) + '</span></span>'
+          + agent + often + next + '<span class="lpwhen" tabindex="0" title="' + esc(lastSaid) + '" aria-label="' + esc(lastSaid) + '">' + esc(last ? ago(last.at) || Tx('SayNow3bn6', "now") : '–') + '</span>'
           + '<span class="pmsb"><button type="button" class="pmsib pmstg" data-loopwide="' + tag + '" aria-expanded="' + open + '" title="' + esc(Tx('SayDetails', "Details")) + '" aria-label="' + esc(Tx('SayDetails', "Details")) + '">' + icon('chevron-down') + '</button></span></div>';
         const edit = !l.limited && (l.mine || ME.admin);       // its writer edits it, as any post of theirs; an administrator may too
         const details = '<div class="lpd"' + (open ? '' : ' hidden') + '>'
@@ -5612,7 +5634,7 @@
         + '<p class="say lhow">' + Hx('SayEveryRunLeavesAViewOnItsLoopWrittenByWhoStar3poa', "Every run leaves a view on its loop, written by who started it: {} when its time came, or the member who ran it by hand. A blank view looked and found nothing to add or change. A view with words says what it added or changed.", '<b>' + esc(r.app ? r.app.name : W('Loops')) + '</b>') + '</p>'
         + '<p class="ltop"><button type="button" class="btn" data-loopnew>' + pic('NewLoop', 'plus') + '<span>' + esc(W('NewLoop')) + '</span></button></p>'
         + (r.loops.length ? '<div class="lph"><span class="lphn">' + pic('Loops', 'redo') + '<span>' + (r.loops.length === 1 ? Hx('Say1Loop61ru', "1 loop") : Hx('SayLoops0o5x', "{} loops", n(r.loops.length))) + '</span>' + (paused ? '<small class="dim">' + Hx('SayPaused3i1f', "{} paused", n(paused)) + '</small>' : '') + '</span>'
-            + '<span class="lphc">' + Hx('SayNext', "Next") + '</span><span class="lphc cnxclock" tabindex="0" title="' + esc(lastName) + '" aria-label="' + esc(lastName) + '">' + icon('clock') + '</span><span></span></div>'
+            + '<span class="lphl">' + Hx('SayAgent', "Agent") + '</span><span class="lphl">' + Hx('SayRuns', "Runs") + '</span><span class="lphc">' + Hx('SayNext', "Next") + '</span><span class="lphc cnxclock" tabindex="0" title="' + esc(lastName) + '" aria-label="' + esc(lastName) + '">' + icon('clock') + '</span><span></span></div>'
             + '<div class="lps0">' + r.loops.map(one).join('') + '</div>'
           : '<div class="empty"><b>' + Hx('SayNoLoopsYet', "No loops yet") + '</b>' + Hx('SayStartOneAPostWithALineSuchAsAndTheAIAppsToAs0u83', "Start one: a post with a line such as {} and the AI apps to ask.", '<code>@' + esc(h) + ' 0 9 * * *</code>') + '</div>') + '</div>';
     },

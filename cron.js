@@ -57,4 +57,23 @@ function say(c) {
   if (at && dow === '*' && /^\d+$/.test(dom)) return Sx('SayOnDayOfEveryMonthAt1ce2', "On day {} of every month at {}", Number(dom), at);
   return '';
 }
-module.exports = { parse, matches, next, say };
+// How often it runs, in parts, for a page to say shortly in its reader's own clock ("Daily 5:00 pm", "Hourly :34",
+// "Mondays 12:01 am"): { kind: 'minute' | 'minutes' | 'hourly' | 'hours' | 'daily' | 'weekly' | 'monthly', every, minute,
+// hour, days: [0..6, Sunday 0], day }. The hour, the days and the day of the month are UTC. null for any other schedule.
+function often(c) {
+  const [mi, h, dom, mo, dow] = c.text.split(' '), n = v => /^\d+$/.test(v), minute = n(mi) ? Number(mi) : null, hour = n(h) ? Number(h) : null;
+  if (mo !== '*') return null;
+  if (dom === '*' && dow === '*') {
+    if (mi === '*' && h === '*') return { kind: 'minute' };
+    if (/^\*\/\d+$/.test(mi) && h === '*') return { kind: 'minutes', every: Number(mi.slice(2)) };
+    if (minute !== null && h === '*') return { kind: 'hourly', minute };
+    if (minute !== null && /^\*\/\d+$/.test(h)) return { kind: 'hours', every: Number(h.slice(2)), minute };
+    if (minute !== null && hour !== null) return { kind: 'daily', minute, hour };
+    return null;
+  }
+  if (minute === null || hour === null) return null;
+  if (dom === '*' && /^[a-z0-9,-]+$/.test(dow)) return { kind: 'weekly', minute, hour, days: [...c.sets[4]].sort((a, b) => a - b) };
+  if (dow === '*' && n(dom)) return { kind: 'monthly', minute, hour, day: Number(dom) };
+  return null;
+}
+module.exports = { parse, matches, next, say, often };

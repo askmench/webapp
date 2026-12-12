@@ -853,7 +853,7 @@ async function loopsNaming(me) {
     const conns = await connsOf(await loopRefs(loop.post)); if (!conns.length) continue;
     const [last] = type ? await q(`SELECT l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.post_out = $1 AND l.type = $2 ORDER BY l.id DESC LIMIT 1`, [loop.post, type]) : [], next = loop.spec ? cron.next(loop.spec, new Date()) : null;
     const read = last ? loopRead(last.value, last.time) : null;
-    for (const c of conns) (out[c.handle] = out[c.handle] || []).push({ hashtag: loop.hashtag, cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', next: next && !paused.has(loop.post) ? next.getTime() : null, paused: paused.has(loop.post) || undefined, last: last ? { at: last.time, said: read.said.slice(0, 300), state: read.state } : null });
+    for (const c of conns) (out[c.handle] = out[c.handle] || []).push({ hashtag: loop.hashtag, cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', often: loop.spec ? cron.often(loop.spec) : null, next: next && !paused.has(loop.post) ? next.getTime() : null, paused: paused.has(loop.post) || undefined, last: last ? { at: last.time, said: read.said.slice(0, 300), state: read.state } : null });
   }
   return out;
 }
@@ -897,7 +897,7 @@ async function loopsOf(me) {
     const next = loop.spec && !stop ? cron.next(loop.spec, new Date()) : null;
     const head = body === null ? '' : String(body || '').split('\n')[0].slice(0, 160);
     out.push({ hashtag: loop.hashtag, title: head ? named(head, await lookup([head])) : '', limited: body === null || undefined, mine, author: { handle: p.handle, name: p.name, cover: p.cover || '' },
-      cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', next: next ? next.getTime() : null, paused: stop ? { by: stop.by, at: stop.at } : undefined,
+      cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', often: loop.spec ? cron.often(loop.spec) : null, next: next ? next.getTime() : null, paused: stop ? { by: stop.by, at: stop.at } : undefined,
       asks: [...bots.filter(b => refs.includes(b.id)), ...conns, ...(scout && refs.includes(Number(scout.id)) ? [scout] : [])].map(b => ({ handle: b.handle, name: b.name, cover: b.cover })), views: seen.views, more: seen.more, count });
   }
   const app = Number(await born.idOf(q, 'Loops').catch(() => 0)), [au] = app ? await q(`SELECT handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [app]) : [];
