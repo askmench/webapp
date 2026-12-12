@@ -2801,14 +2801,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     let got = null; try { got = await app.service.ask(h.key, model, g.mask.out(String(system || '')), [{ text: g.mask.out(String(text || '')) }]); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
     if (!got || got.error || !String(got.text || '').trim()) return { error: (got && got.error) || Sx('SaySentBackNothing9ia0', "{} sent back nothing", app.service.who) };
     got.text = g.mask.back(String(got.text));
-    const held = g.set.neverAnswer.length ? guardRules.holds(got.text, g.set.neverAnswer) : '';
+    const kept = g.set.neverAnswer.length ? guardRules.holds(got.text, g.set.neverAnswer) : '';      // (not `held`: that is the function that reads the member's key, asked above)
     const by = await modelUser(site, app, model, h.key), f = await fields(), price = await priceOf(f, by.id);
     const [asker] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [me.id]);
     const what = guard.masked(g.set, g.mask.counts());
     const lines = [...(asker ? ['@' + asker.handle + ' ' + ASKED] : []), ...(got.used ? tally(f, { used: got.used, price }, []) : []),
-      ...(what && g.set.users.mask ? ['@' + g.set.users.mask.handle + ' ' + harness.maskSays(app.service.who, what)] : []), ...(held && g.set.users.neverAnswer ? ['@' + g.set.users.neverAnswer.handle + ' ' + harness.heldLine(held)] : [])];
-    log('[ai] @' + by.handle + ' answered in a conversation of member ' + me.id + "'s assistant" + (got.used ? ': ' + got.used.input + ' tokens in, ' + got.used.output + ' out' : '') + (held ? '; held back by a rule of theirs' : ''));
-    if (held) return { error: harness.heldTalk(held, g.field('neverAnswer')), guard: true, held: true, by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines };
+      ...(what && g.set.users.mask ? ['@' + g.set.users.mask.handle + ' ' + harness.maskSays(app.service.who, what)] : []), ...(kept && g.set.users.neverAnswer ? ['@' + g.set.users.neverAnswer.handle + ' ' + harness.heldLine(kept)] : [])];
+    log('[ai] @' + by.handle + ' answered in a conversation of member ' + me.id + "'s assistant" + (got.used ? ': ' + got.used.input + ' tokens in, ' + got.used.output + ' out' : '') + (kept ? '; held back by a rule of theirs' : ''));
+    if (kept) return { error: harness.heldTalk(kept, g.field('neverAnswer')), guard: true, held: true, by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines };
     return { text: String(got.text).trim(), by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines };
   }
 
