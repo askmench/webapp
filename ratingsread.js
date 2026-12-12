@@ -24,7 +24,7 @@ const RT = require('./ratings');
 const born = require('./born');
 
 module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {} }) => {
-  const { Say } = pub, N = Number, VOID = 44395, NOTE_EVERY = 20;
+  const { Say } = pub, N = Number, VOID = 44395, NOTE_EVERY = 20, AT_ONCE = 3;
   const runs = new Map();                                    // member → the run under way, or the last one: kept while the server runs
   const brief = r => r ? { state: r.state, started: r.started, finished: r.finished || null, of: r.of, done: r.done, asked: r.asked, tasks: r.tasks, reasons: r.reasons, left: r.left, why: r.why || undefined, by: r.model || undefined } : null;
   const status = me => brief(runs.get(me.id));
@@ -81,24 +81,32 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
         try { if (pub.isLimited(await pub.parse(q, text))) await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text, trusted: true }); }
         catch (e) { log('[ratings] what a reading for member ' + me.id + ' took was not written: ' + String(e && e.message).slice(0, 160)); }
       };
-      // one pass over these ratings, a batch at a time: those the answer said nothing usable of are handed back
+      // one pass over these ratings, eight to a question and three questions at a time (an answer can take a minute):
+      // those the answer said nothing usable of are handed back. What is written is written one batch after another.
       const pass = async list => {
-        const missed = [];
-        for (let i = 0; i < list.length && !run.stop && !run.why; i += RT.MOST.batch) {
-          const batch = list.slice(i, i + RT.MOST.batch);
-          const said = await ai.converse(site, me, { app, system: rule, text: RT.question(batch) });
-          if (said.error) {                                  // a budget spent, a rest, a rule of theirs, an app no longer connected: the run ends there, and says why
-            if (said.rest || said.gone || said.guard || ++misses >= 3) run.why = said.error;
-            continue;
+        const missed = [], batches = []; for (let i = 0; i < list.length; i += RT.MOST.batch) batches.push(list.slice(i, i + RT.MOST.batch));
+        let next = 0, writing = Promise.resolve();
+        const one = async () => {
+          while (next < batches.length && !run.stop && !run.why) {
+            const batch = batches[next++];
+            const said = await ai.converse(site, me, { app, system: rule, text: RT.question(batch) });
+            if (said.error) {                                // a budget spent, a rest, a rule of theirs, an app no longer connected: the run ends there, and says why
+              if (said.rest || said.gone || said.guard || ++misses >= 3) run.why = run.why || said.error;
+              continue;                                      // not asked about: left unread for the next run, never mapped by default
+            }
+            run.asked++; by = said.by; run.model = said.model || ''; lines.push(said.lines || []);
+            const outs = RT.answer(said.text, batch, pats), j = RT.parse(said.text);      // an answer that is no list at all counts against the run; one that leaves ratings out does not
+            if (!(j && Array.isArray(j.ratings)) && ++misses >= 3) run.why = run.why || Sx('SayTheAIsAnswersCouldNotBeReadThreeTimesOver8xta', "The AI's answers could not be read three times over");
+            writing = writing.then(async () => {
+              for (let k = 0; k < batch.length; k++) if (outs[k]) { await write(batch[k], outs[k]); read++; } else missed.push(batch[k]);
+              if (run.asked % NOTE_EVERY === 0) await note();
+              await portfolio.ratingsFresh(me).catch(() => {}); moved();
+            });
+            await writing;
           }
-          run.asked++; by = said.by; run.model = said.model || ''; lines.push(said.lines || []);
-          const outs = RT.answer(said.text, batch, pats);
-          for (let j = 0; j < batch.length; j++) if (outs[j]) { await write(batch[j], outs[j]); read++; } else missed.push(batch[j]);
-          const j = RT.parse(said.text);                     // an answer that is no list at all counts against the run; one that leaves ratings out does not
-          if (!(j && Array.isArray(j.ratings)) && ++misses >= 3) run.why = Sx('SayTheAIsAnswersCouldNotBeReadThreeTimesOver8xta', "The AI's answers could not be read three times over");
-          if (run.asked % NOTE_EVERY === 0) await note();
-          await portfolio.ratingsFresh(me).catch(() => {}); moved();
-        }
+        };
+        await Promise.all(Array.from({ length: Math.min(AT_ONCE, batches.length) }, one));
+        await writing;
         return missed;
       };
       // a rating the answer left out is asked about once more; one still left out is mapped to no particular cause, so no rating is asked about for ever
