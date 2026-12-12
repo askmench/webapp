@@ -2977,8 +2977,11 @@ const api = {
         let hits = await valueHits(vw, me), spread = null;
         if (!hits.length && vw.length > 1 && vw.length <= 4) { const each = await Promise.all(vw.map(w => valueHits([w], me))); hits = [...each].sort((a, b) => a.length - b.length).flat(); spread = each.map(hs => new Set(hs.map(h => String(h.post_in ?? h.post_out ?? 'u' + h.user_out)))); }
         const holds = (r, key, hay) => !spread || vw.every((w, i) => spread[i].has(key) || hay.includes(w));
-        const whole = (s + ' ' + phrases.join(' ')).trim(), rank = v => { const low = String(v || '').replace(/\s+/g, ' ').trim().toLowerCase(); return low === whole ? 90 : whole && low.startsWith(whole) ? 85 : 65; };
-        const byUser = new Map(), byPost = new Map(), keep = (m, id, h) => { const had = m.get(id); if (!had || rank(h.value) > rank(had.value)) m.set(id, h); };
+        // the value is what was typed, or opens with it; then a value in what the thing is called (a nickname, a title, a name);
+        // then any other value
+        const E = await pms.engine.ids().catch(() => null), named$ = new Set(E ? ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => Number(E.field.get(k))).filter(Boolean) : []);
+        const whole = (s + ' ' + phrases.join(' ')).trim(), rank = h => { const low = String(h.value || '').replace(/\s+/g, ' ').trim().toLowerCase(); return low === whole ? 90 : whole && low.startsWith(whole) ? 85 : named$.has(Number(h.user_in)) ? 80 : 65; };
+        const byUser = new Map(), byPost = new Map(), keep = (m, id, h) => { const had = m.get(id); if (!had || rank(h) > rank(had)) m.set(id, h); };
         for (const h of hits) { if (minus.some(no => String(h.value || '').toLowerCase().includes(no))) continue; const pid = h.post_in ?? h.post_out; if (pid != null) keep(byPost, String(pid), h); else if (h.user_out != null) keep(byUser, String(h.user_out), h); }
         const [vu, vp] = await Promise.all([
           only === 'posts' || !byUser.size ? [] : users(`u.id = ANY($1::bigint[])`, '65', 'posts DESC, u.id', 60, [[...byUser.keys()]], true),
@@ -2986,8 +2989,8 @@ const api = {
         const fields = [...new Set(hits.map(h => Number(h.user_in)).filter(Boolean))];
         const fname = new Map(fields.length ? (await q(`SELECT id, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = ANY($1::bigint[])`, [fields])).map(r => [Number(r.id), r.name]) : []);
         const said = h => ({ field: fname.get(Number(h.user_in)) || '', value: String(h.value || '').replace(/\s+/g, ' ').trim().slice(0, 160) });
-        for (const r of vu) { const h = byUser.get(String(r.id)); r.tier = rank(h.value); r.matched = said(h); }
-        for (const r of vp) { const h = byPost.get(String(r.id)); r.tier = rank(h.value); r.matched = said(h); }
+        for (const r of vu) { const h = byUser.get(String(r.id)); r.tier = rank(h); r.matched = said(h); }
+        for (const r of vp) { const h = byPost.get(String(r.id)); r.tier = rank(h); r.matched = said(h); }
         await importedNames(vu, me);
         out.users.push(...vu.filter(r => holds(r, 'u' + r.id, (r.handle + ' ' + (r.name || '') + ' ' + (r.title || '') + ' ' + (r.bio || '')).toLowerCase())));
         out.posts.push(...vp.filter(r => holds(r, String(r.id), (r.hashtag + ' ' + (r.body || '')).toLowerCase())));
