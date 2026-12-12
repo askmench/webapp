@@ -130,7 +130,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
 const WORDS = { AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIPacks: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, AIInstructions: 0, AISkills: 0, AIMemory: 0, AIKnowledge: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
-  InSync: 0, LastSyncedOrUsed: 0, Relaunch: 0, fork: 0, PMSActions: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+  InSync: 0, LastSyncedOrUsed: 0, Relaunch: 0, fork: 0, PMSActions: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -401,10 +401,15 @@ async function draftSave(site, me, body) {
 // the five fields of a cron expression, read in UTC ("@Loops 0 9 * * *"). That line is an ordinary reference: the rest of
 // the line is the value of the link, as for any @ that opens a line. Twice a minute the server looks at every such link,
 // and for each whose time has come it does what publishing the post did: the AI apps the post references answer it
-// afresh, shown the whole tree it starts, on the writer's own keys. Each run is a link of the hidden type @LoopRun at
-// the post, written as the post's writer, with the minute as its number and who was asked as its value: that is the log.
-const cron = require('./cron');
-const LOOP_MOST = 30, loopState = { minute: 0 };
+// afresh, shown the whole tree it starts, on the writer's own keys.
+//
+// Every run is a view (Shervin, 11 December, 5:00 pm; loops.js): a link of the hidden type @LoopRun, one of the @Views,
+// at the post, with the minute as its number. Who wrote it is who started that run: the Loops app when its time came,
+// the member who ran it by hand. A run that found nothing to add or change is a blank view; one that added or changed
+// something carries what, as its value; one that could not do its work says why ("Not done: …"). A loop its member
+// paused (a link of the hidden type @LoopPaused at the post, voided to resume) is passed over when its time comes.
+const cron = require('./cron'), loops = require('./loops');
+const LOOP_MOST = 30, LOOP_WAIT = 3 * 3600 * 1000, loopState = { minute: 0 };
 const LOOP_HELP = 'is followed by when to run, as five cron fields in UTC: minute, hour, day of month, month, day of week. "@Loops 0 9 * * *" runs every day at 9:00, "@Loops */15 * * * *" every 15 minutes';
 const loopSpec = value => cron.parse(String(value || '').trim().split(/\s+/).slice(0, 5).join(' '));
 async function loopLinks(only) {
@@ -422,36 +427,55 @@ async function loopLinks(only) {
 }
 // the users a loop's post references, each once
 const loopRefs = async post => (await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND user_out IS NULL AND post_out IS NULL`, [post])).map(r => Number(r.user_in));
-async function loopRun(loop, minute, byHand) {
+// the loops among these posts that are paused: { post → { link, by, at } }
+async function loopPaused(posts) {
+  const type = await born.idOf(q, 'LoopPaused').catch(() => 0), out = new Map(); if (!type || !posts.length) return out;
+  for (const r of await q(`SELECT l.id, l.post_out, c.time, u.handle FROM mench.links l JOIN mench.chains c ON c.id = l.id JOIN mench.users u ON u.id = l.creator
+    WHERE l.type = $1 AND l.post_out = ANY($2::bigint[]) AND l.post_in IS NULL AND l.user_out IS NULL ORDER BY l.id`, [type, posts])) out.set(Number(r.post_out), { link: Number(r.id), by: r.handle, at: r.time });
+  return out;
+}
+// One run of a loop, and its view. by: the member who runs it by hand; nobody when its time came, and the Loops app is then who started it.
+async function loopRun(loop, minute, by) {
+  const byHand = !!by;
   const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [loop.creator]); if (!u) return null;
   const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) };
   const [dom] = await q(`SELECT domain FROM mench.chains WHERE id = $1`, [loop.version]), home = dom ? (await loadSites().catch(() => [])).find(x => Number(x.id) === Number(dom.domain)) : null;
   const site = await siteFor({ headers: { host: (home && home.hosts && home.hosts[0]) || 'mench.com' } }), type = await born.idOf(q, 'LoopRun').catch(() => 0);
-  // the log so far: a minute is run once, whatever restarts in it; and a run that asks nobody is written once, not every time
+  // the views so far: a minute is run once, whatever restarts in it
   const [was] = type ? await q(`SELECT l.num, l.value FROM mench.links l WHERE l.post_out = $1 AND l.type = $2 ORDER BY l.id DESC LIMIT 1`, [loop.post, type]) : [];
   if (!byHand && was && Number(was.num) === minute) return null;
   // the least minutes between two runs of one loop, where its writer set it (@AILoopEvery, in their AI Harness): the schedule is kept, and a run that comes sooner is passed over
   if (!byHand && was) { const every = (await ai.harnessOf(me).catch(() => ({}))).loopEvery; if (every && minute - Number(was.num) < every) return null; }
-  let asked = [], why = '';
+  const starter = byHand ? Number(by.id) : Number(await born.idOf(q, 'Loops').catch(() => 0)) || me.id;      // who started this run writes its view
+  const run = { asked: [], synced: [], scouted: null, why: '', stopped: false };
   // a new account's loops wait, as its own posts are held back for its first days
-  if (!byHand && await isFresh(me)) why = Sx('SayANewAccountsLoopsStartAfterItsFirstDays98nu', "a new account's loops start after its first {} days", FRESH_DAYS);
-  else try { asked = await ai.wake(site, { ...me, viaLoop: true }, { id: loop.post, hashtag: loop.hashtag }); } catch (e) { why = Sx('SayItCouldNotBeRun0nh6', "it could not be run"); console.error('[loops] #' + loop.hashtag + ' was not run: ' + quiet(e)); }
-  // a loop that names connections of its writer (Connectors) updates each: what a run came to is written on the loop when it ends, a line of its own
-  let synced = [];
-  if (!why || asked.length) try { synced = await pms.loop(site, me, await loopRefs(loop.post), (handle, result) => type ? q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, loop.post, minute, result]).then(() => { beat.at = 0; }) : null); }
+  if (!byHand && await isFresh(me)) {
+    run.why = Sx('SayANewAccountsLoopsStartAfterItsFirstDays98nu', "a new account's loops start after its first {} days", FRESH_DAYS);
+    if (was && /a new account's loops start after/.test(String(was.value || ''))) return null;      // it is not run at all while it waits: that is said once, not every time its time comes
+  } else try { run.asked = await ai.wake(site, { ...me, viaLoop: true }, { id: loop.post, hashtag: loop.hashtag }); run.stopped = !!run.asked.stopped; }
+    catch (e) { run.why = Sx('SayItCouldNotBeRun0nh6', "it could not be run"); console.error('[loops] #' + loop.hashtag + ' was not run: ' + quiet(e)); }
+  // a loop that names connections of its writer (Connectors) updates each. An update takes time: each says how it ended, and the view is settled when the last one has
+  const ended = new Map(); let settle = () => {};
+  if (!run.why || run.asked.length) try { run.synced = await pms.loop(site, me, await loopRefs(loop.post), (handle, said, told) => { ended.set(handle, told || { state: 'done' }); return settle(); }); }
     catch (e) { console.error('[loops] the connections of #' + loop.hashtag + ' were not updated: ' + quiet(e)); }
   // a loop that references @NewModels asks each AI app its writer connected which models their key can use, and adds the new ones (Shervin, 9 December)
-  let scouted = null;
-  if (!why) try { const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)); if (nm && (await loopRefs(loop.post)).includes(nm)) scouted = await newModelsRun(site, me, loop); }
-    catch (e) { console.error('[models] #' + loop.hashtag + ' did not look for new models: ' + quiet(e)); scouted = { said: 'new models were not looked for: it did not work this time', added: [] }; }
-  const parts = [asked.length ? 'asked ' + asked.map(h => '@' + h).join(' ') : '', ...synced.map(x => x.said), scouted ? scouted.said : ''].filter(Boolean);
-  const said = parts.length ? parts.join('; ') : 'nobody was asked: ' + (why || 'no AI app this post references is connected with its writer\'s key, and it names no connection of its writer'), value = (byHand ? 'run by hand: ' : '') + said;
-  const again = !asked.length && !synced.some(x => x.started) && !(scouted && scouted.added.length) && !byHand && was && String(was.value || '').replace(/^run by hand: /, '') === said;
-  if (type && !again) await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7)`, [site.id, me.id, type, me.id, loop.post, minute, value]).catch(e => console.error('[loops] a run of #' + loop.hashtag + ' was not logged: ' + quiet(e)));
-  if (again) return { asked, value };
-  beat.at = 0;
-  console.log('[loops] #' + loop.hashtag + ' of member ' + me.id + ' ran' + (byHand ? ' by hand' : '') + ': ' + (asked.length ? 'asked ' + asked.join(', ') : 'nobody was asked') + (synced.length ? ', ' + synced.filter(x => x.started).length + ' of ' + synced.length + ' connections updating' : ''));
-  return { asked, value };
+  if (!run.why) try { const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)); if (nm && (await loopRefs(loop.post)).includes(nm)) run.scouted = await newModelsRun(site, me, loop); }
+    catch (e) { console.error('[models] #' + loop.hashtag + ' did not look for new models: ' + quiet(e)); run.scouted = { said: 'new models were not looked for: it did not work this time', added: [], found: [], trouble: ['new models were not looked for: it did not work this time'] }; }
+  const write = async (value, voids) => { if (!type) return 0;
+    try { const [r] = await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`, [site.id, starter, type, me.id, loop.post, minute, value || null, voids || null]); beat.at = 0; return Number(r.id); }
+    catch (e) { console.error('[loops] the view of a run of #' + loop.hashtag + ' was not written: ' + quiet(e)); return 0; } };
+  const told = () => { for (const x of run.synced) if (!x.told && ended.has(x.handle)) x.told = ended.get(x.handle); return loops.outcome(run); };
+  const says = o => '[loops] #' + loop.hashtag + ' of member ' + me.id + (byHand ? ' was run by hand by member ' + starter : ' ran') + ': ' + (o.state === 'none' ? 'nothing to add or change' : o.state === 'open' ? 'under way' : o.state === 'trouble' ? 'not done' : 'something was added or changed')
+    + (run.asked.length ? ', asked ' + run.asked.join(', ') : '') + (run.synced.length ? ', ' + run.synced.filter(x => x.started).length + ' of ' + run.synced.length + ' connections' : '');
+  let o = told();
+  if (o.state !== 'open') { await write(o.value); console.log(says(o)); return { asked: run.asked, value: o.value, state: o.state }; }
+  // under way: its view says so now, and is replaced when the last connection has said how it ended, or after three hours
+  const first = await write(o.value); let closed = false;
+  settle = async () => { if (closed) return; const now = told(); if (now.state === 'open') return; closed = true; await write(now.value, first); console.log(says(now)); };
+  { const t = setTimeout(() => { for (const x of run.synced) if (x.started && !x.told && !ended.has(x.handle)) x.lost = true; settle().catch(() => {}); }, LOOP_WAIT); if (t.unref) t.unref(); }
+  console.log(says(o));
+  await settle();                                              // all of them may have ended while the view was being written
+  return { asked: run.asked, value: o.value, state: o.state };
 }
 // New Models (Shervin, 9 December, 10:07 pm): "Every day, at the end of the day, if you did find a new model in that loop,
 // also send me an email notification giving me a report that new models have been added. If the loop runs and there are
@@ -467,7 +491,14 @@ async function newModelsRun(site, me, loop) {
     + (missed.length ? '; not asked: ' + missed.map(r => '@' + r.app + ' (' + r.note + ')').join(', ') : '')
     + (facts && !facts.error ? '; index: ' + facts.wrote + ' facts written (Artificial Analysis ' + (facts.aa.error || facts.aa.met + ' met') + ', Arena ' + (facts.arena.error || facts.arena.met + ' met') + ')' : '');
   if (added.length) await newModelsEmail(site, me, loop, found, added).catch(e => console.error('[models] the report for member ' + me.id + ' was not emailed: ' + quiet(e)));
-  return { said: said.slice(0, 1500), added };
+  // for the loop's view (loops.js): what was added or changed, and what could not be done. An app its member never connected is no trouble of this run, unless none could be asked
+  const unasked = missed.filter(r => !r.off), noted = found.filter(r => r.note && r.offered);
+  const did = [added.length ? 'added ' + added.map(a => '@' + a.handle + ' (' + a.model + ')').join(', ') : '', gone.length ? 'taken off its list, as it does not write: ' + gone.join(', ') : '',
+    facts && !facts.error && facts.wrote ? 'index: ' + facts.wrote + (facts.wrote === 1 ? ' fact' : ' facts') + ' written' : ''].filter(Boolean);
+  const not = [!asked.length ? 'no AI app could be asked which models it offers' + (missed.length ? ': ' + missed.map(r => '@' + r.app + ' (' + r.note + ')').join(', ') : '') : unasked.length ? 'not asked: ' + unasked.map(r => '@' + r.app + ' (' + r.note + ')').join(', ') : '',
+    failed.length ? 'offered but did not answer in writing, so not added: ' + failed.join(', ') : '', ...noted.map(r => '@' + r.app + ': ' + r.note),
+    !facts || facts.error ? 'the index of models was not read' : ''].filter(Boolean);
+  return { said: said.slice(0, 1500), added, found: did, trouble: not };
 }
 async function newModelsEmail(site, me, loop, found, added) {
   const address = await contactOf(Number(me.id), EMAIL);
@@ -506,7 +537,7 @@ async function newModelsLoop() {
   beat.at = 0;
   console.log('[models] the loop #' + done.hashtag + ' was written as @' + handles.get(Number(sh)) + ': every day at 06:30 UTC');
   const loop = (await loopLinks(Number(sh))).find(l => l.post === Number(done.id));
-  if (loop) { const r = await loopRun(loop, Math.floor(Date.now() / 60000), false); console.log('[models] its first run: ' + (r ? r.value : 'not run')); }
+  if (loop) { const r = await loopRun(loop, Math.floor(Date.now() / 60000), null); console.log('[models] its first run: ' + (r ? r.state : 'not run')); }
 }
 // Once, as Shervin (see ai.js, repairFirstRun): the lists the first run of New Models put a smaller or a non-writing model first on
 // The index as search engines and anyone without the page's code read it: its own title and description, the ranked
@@ -617,7 +648,8 @@ async function loopsDue() {
   const minute = Math.floor(Date.now() / 60000); if (!state.ready || minute === loopState.minute) return;
   loopState.minute = minute;
   const now = new Date(minute * 60000);
-  for (const loop of await loopLinks()) if (loop.spec && cron.matches(loop.spec, now)) await loopRun(loop, minute, false).catch(e => console.error('[loops] ' + quiet(e)));
+  const due = (await loopLinks()).filter(loop => loop.spec && cron.matches(loop.spec, now)), paused = await loopPaused(due.map(l => l.post)).catch(() => new Map());
+  for (const loop of due) if (!paused.has(loop.post)) await loopRun(loop, minute, null).catch(e => console.error('[loops] ' + quiet(e)));
 }
 // @Batch (ai.js; Shervin, 10 December): a post that can wait is with its maker's batch service, and a hidden link at the
 // post says so. Once a minute every such link is looked at: the maker is asked, with its member's own key, whether the
@@ -658,36 +690,87 @@ const connsOf = async users => { const list = await born.idOf(q, 'PMSConnections
   return list && users.length ? (await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.user_out = ANY($2::bigint[]) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY u.id`, [list, users, pub.INCLUDE])).map(u => ({ id: Number(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover })) : []; };
 // the loops of a member that name each connection: { a connection's handle → [{ hashtag, cron, says, next, last }] }, for its card in Connectors
 async function loopsNaming(me) {
-  const out = {}, type = await born.idOf(q, 'LoopRun').catch(() => 0);
-  for (const loop of (await loopLinks(me.id)).slice(0, LOOP_MOST)) {
+  const out = {}, type = await born.idOf(q, 'LoopRun').catch(() => 0), list = (await loopLinks(me.id)).slice(0, LOOP_MOST), paused = await loopPaused(list.map(l => l.post));
+  for (const loop of list) {
     const conns = await connsOf(await loopRefs(loop.post)); if (!conns.length) continue;
     const [last] = type ? await q(`SELECT l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.post_out = $1 AND l.type = $2 ORDER BY l.id DESC LIMIT 1`, [loop.post, type]) : [], next = loop.spec ? cron.next(loop.spec, new Date()) : null;
-    for (const c of conns) (out[c.handle] = out[c.handle] || []).push({ hashtag: loop.hashtag, cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', next: next ? next.getTime() : null, last: last ? { at: last.time, said: String(last.value || '').slice(0, 300) } : null });
+    const read = last ? loopRead(last.value, last.time) : null;
+    for (const c of conns) (out[c.handle] = out[c.handle] || []).push({ hashtag: loop.hashtag, cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', next: next && !paused.has(loop.post) ? next.getTime() : null, paused: paused.has(loop.post) || undefined, last: last ? { at: last.time, said: read.said.slice(0, 300), state: read.state } : null });
   }
   return out;
 }
-// the Loops app: a member's own loops (every loop, for an administrator), each with when it runs next and its last runs
+// The views of a loop, newest first: each says when, who started that run, and what it came to (loops.js).
+// only: 'found' (it added or changed something), 'trouble' (it could not do its work), 'none' (it found nothing), or all of them
+const LOOP_PAGE = 30;
+// a view read back. One still "under way" long after a run could last was cut short (the server restarted under it): it is read as not done
+const loopRead = (value, time) => { const v = loops.read(value);
+  return v.state === 'open' && Date.now() - new Date(time).getTime() > LOOP_WAIT + 600000 ? { ...v, state: 'trouble', said: v.said + ': it was cut short and never said how it ended' } : v; };
+async function loopViews(post, { limit = LOOP_PAGE, before = 0, only = '' } = {}) {
+  const type = Number(await born.idOf(q, 'LoopRun').catch(() => 0)), app = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (!type) return { views: [], more: false };
+  const says = only === 'found' || only === 'trouble', deep = only ? 1500 : limit + 1, args = [post, type, deep];      // a view that found something or met trouble says so: a blank one is neither
+  if (before) args.push(before);
+  const rows = await q(`SELECT l.id, l.value, l.creator, c.time, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.chains c ON c.id = l.id JOIN mench.users u ON u.id = l.creator
+    WHERE l.post_out = $1 AND l.type = $2${before ? ' AND l.id < $4' : ''}${says ? " AND coalesce(l.value, '') <> ''" : ''} ORDER BY l.id DESC LIMIT $3`, args);
+  // until 11 December every run was written as the loop's writer: one by hand said so in its words. Since then who wrote it is who started it
+  const [since] = app ? await q(`SELECT min(id) AS id FROM mench.links WHERE type = $1 AND creator = $2`, [type, app]) : [], from = since && since.id ? Number(since.id) : Infinity;
+  const all = rows.map(r => { const v = loopRead(r.value, r.time), hand = v.hand || (Number(r.creator) !== app && Number(r.id) > from);
+    return { id: String(r.id), at: r.time, said: v.said, state: v.state, hand, by: { handle: r.handle, name: r.name || r.handle, cover: r.cover } }; });
+  const fit = only ? all.filter(v => v.state === only) : all;
+  return { views: fit.slice(0, limit), more: fit.length > limit || (!!only && rows.length === deep) };
+}
+// how many views a loop has, and how many of each kind
+async function loopCount(post) {
+  const type = Number(await born.idOf(q, 'LoopRun').catch(() => 0)); if (!type) return { all: 0, found: 0, trouble: 0, open: 0, none: 0 };
+  const [n] = await q(`SELECT count(*) AS n FROM mench.links WHERE post_out = $1 AND type = $2`, [post, type]);
+  const said = await q(`SELECT l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.post_out = $1 AND l.type = $2 AND coalesce(l.value, '') <> '' ORDER BY l.id DESC LIMIT 5000`, [post, type]);
+  const t = { found: 0, trouble: 0, open: 0, none: 0 }; for (const r of said) t[loopRead(r.value, r.time).state]++;
+  const last = said.find(r => loops.read(r.value).state === 'found');
+  return { all: Number(n.n), found: t.found, trouble: t.trouble, open: t.open, none: Number(n.n) - t.found - t.trouble - t.open, lastFound: last ? last.time : null };
+}
+// the Loops app: a member's own loops (every loop, for an administrator), each with when it runs next, whether it is paused, and its views
 async function loopsOf(me) {
-  const type = await born.idOf(q, 'LoopRun').catch(() => 0), list = await loopLinks(me.admin ? null : me.id), bots = await ai.apps(), out = [];
+  const list = await loopLinks(me.admin ? null : me.id), bots = await ai.apps(), out = [], paused = await loopPaused(list.map(l => l.post));
+  const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)), [scout] = nm ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [nm]) : [];      // New Models is asked too, by a loop that references it
   for (const loop of list.slice(0, 200)) {
     const [p] = await q(`SELECT p.id, p.body, p.creator, u.handle, u.name, u.cover FROM mench.posts p JOIN mench.users u ON u.id = p.creator WHERE p.id = $1`, [loop.post]); if (!p) continue;
     const mine = loop.creator === me.id, body = await bodyFor({ id: p.id, body: p.body, creator: p.creator }, me);      // a limited loop this reader may not open is listed by its hashtag alone
     const refs = await loopRefs(loop.post), conns = await connsOf(refs);
-    const runs = type ? await q(`SELECT l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.post_out = $1 AND l.type = $2 ORDER BY l.id DESC LIMIT 8`, [loop.post, type]) : [];
-    const next = loop.spec ? cron.next(loop.spec, new Date()) : null;
+    const seen = await loopViews(loop.post, { limit: 6 }), count = await loopCount(loop.post), stop = paused.get(loop.post);
+    const next = loop.spec && !stop ? cron.next(loop.spec, new Date()) : null;
     const head = body === null ? '' : String(body || '').split('\n')[0].slice(0, 160);
     out.push({ hashtag: loop.hashtag, title: head ? named(head, await lookup([head])) : '', limited: body === null || undefined, mine, author: { handle: p.handle, name: p.name, cover: p.cover || '' },
-      cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', next: next ? next.getTime() : null,
-      asks: [...bots.filter(b => refs.includes(b.id)), ...conns].map(b => ({ handle: b.handle, name: b.name, cover: b.cover })), refs: undefined, runs: runs.map(r => ({ at: r.time, said: String(r.value || '') })) });
+      cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', next: next ? next.getTime() : null, paused: stop ? { by: stop.by, at: stop.at } : undefined,
+      asks: [...bots.filter(b => refs.includes(b.id)), ...conns, ...(scout && refs.includes(Number(scout.id)) ? [scout] : [])].map(b => ({ handle: b.handle, name: b.name, cover: b.cover })), views: seen.views, more: seen.more, count });
   }
-  return { ok: true, loops: out, now: Date.now() };
+  const app = Number(await born.idOf(q, 'Loops').catch(() => 0)), [au] = app ? await q(`SELECT handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [app]) : [];
+  return { ok: true, loops: out, now: Date.now(), app: au ? { handle: au.handle, name: au.name || au.handle, cover: au.cover } : null };
+}
+const loopMine = async (me, hashtag) => (await loopLinks(me.admin ? null : me.id)).find(l => l.hashtag.toLowerCase() === String(hashtag || '').replace(/^#/, '').toLowerCase());
+// more of one loop's views: all of them, or only those that found or changed something, met trouble, or found nothing
+async function loopViewsOf(me, hashtag, only, before) {
+  const loop = await loopMine(me, hashtag); if (!loop) return { error: Sx('SayThatLoopWasNotFoundAmongYours', "That loop was not found among yours") };
+  const kind = ['found', 'trouble', 'none'].includes(String(only)) ? String(only) : '', from = /^\d{1,18}$/.test(String(before || '')) ? Number(before) : 0;
+  return { ok: true, hashtag: loop.hashtag, only: kind, ...(await loopViews(loop.post, { only: kind, before: from })), count: await loopCount(loop.post) };
 }
 async function loopNow(me, body) {
-  const loop = (await loopLinks(me.admin ? null : me.id)).find(l => l.hashtag.toLowerCase() === String(body.hashtag || '').replace(/^#/, '').toLowerCase());
+  const loop = await loopMine(me, body.hashtag);
   if (!loop) throw new pub.Say(Sx('SayThatLoopWasNotFoundAmongYours', "That loop was not found among yours"));
   if (!mayPost(me.id)) throw new pub.Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
-  const r = await loopRun(loop, Math.floor(Date.now() / 60000), true);
-  return { ok: true, asked: r ? r.asked : [], said: r ? r.value : '' };
+  const r = await loopRun(loop, Math.floor(Date.now() / 60000), me);
+  const v = r ? loops.read(r.value) : null;
+  return { ok: true, asked: r ? r.asked : [], said: v ? v.said : '', state: v ? v.state : '' };
+}
+// A loop is paused or set going again by its writer (any loop, by an administrator): while it is paused its time passes
+// without a run. Running it by hand still works. body: { hashtag, pause: true | false }
+async function loopPause(site, me, body) {
+  const loop = await loopMine(me, body.hashtag);
+  if (!loop) throw new pub.Say(Sx('SayThatLoopWasNotFoundAmongYours', "That loop was not found among yours"));
+  const type = await born.idOf(q, 'LoopPaused').catch(() => 0); if (!type) throw new pub.Say(Sx('SayALoopCannotBePausedHereYet', "A loop cannot be paused here yet"));
+  const now = (await loopPaused([loop.post])).get(loop.post), want = body.pause !== false;
+  if (want && !now) await q(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_post_out => $4)`, [site.id, me.id, type, loop.post]);
+  if (!want && now) await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, now.link]);
+  if (want !== !!now) { beat.at = 0; console.log('[loops] #' + loop.hashtag + ' was ' + (want ? 'paused' : 'set going again') + ' by member ' + me.id); }
+  return { ok: true, paused: want };
 }
 // a post that is being published with an @Loops line: the line must say when, and a member keeps thirty loops at most
 async function loopCheck(me, text, editing) {
@@ -4884,6 +4967,11 @@ http.createServer(async (req, res) => {
           try { return json(res, 200, await loopNow(me, body)); }
           catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
         }
+        if (url === '/api/loops/pause') {                                             // a loop paused, or set going again, by its writer
+          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
+          try { return json(res, 200, await loopPause(site, me, body)); }
+          catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
+        }
         if (url === '/api/drafts') {                                                  // keeping a post for later, setting its time, or taking a draft back
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try { return json(res, 200, await draftSave(site, me, body)); }
@@ -5106,7 +5194,7 @@ http.createServer(async (req, res) => {
         : name === 'tasks' ? (rest[0] ? await tasks.one(site, me, decodeURIComponent(rest[0])) : await tasks.list(site, me))
         : name === 'firststeps' ? (me ? await firstSteps(site, me) : { signin: true })
         : name === 'drafts' ? (me ? await drafts(me) : { signin: true })
-        : name === 'loops' ? (me ? await loopsOf(me) : { signin: true })
+        : name === 'loops' ? (!me ? { signin: true } : rest[0] === 'views' ? await loopViewsOf(me, arg('loop'), arg('only'), arg('before')) : await loopsOf(me))
         : name === 'testcases' ? await testCases(me, arg('fresh') === '1')
         : name === 'calendar' ? (me ? await calendar.range(site, me, arg('from'), arg('to')).catch(e => ({ error: e.message })) : { signin: true })
         : name === 'notifications' ? (me ? (rest[0] === 'count' ? await notify.count(me) : await notify.list(site, me)) : { signin: true })

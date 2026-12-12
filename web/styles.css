@@ -3242,3 +3242,47 @@ a.chc:hover { background: var(--hover); }
 .cnxclock:focus-visible, .cnxt:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .cnx .pmsst { max-width: min(420px, 46vw); }
 @media (max-width: 480px) { .cnx .pmsth, .cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 40px 32px; } .cnxclock { width: 40px; margin-right: 45px; } .cnx .pmsst { max-width: 34vw; } }
+
+/* Loops: every run leaves a view (Shervin, 11 December). One line a view: a dot for what it came to (green: it added or
+   changed something; red: it was not done; hollow: it found nothing), when, who started it, and what it says. */
+.loops > .lhow { margin-top: -6px; font-size: 14px; max-width: 64ch; }
+.loops .ltop { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 14px; }
+.loop.paused { background: var(--soft); }
+.loop .lpaused { display: inline-flex; align-items: baseline; gap: 6px; font-weight: 500; }
+.loop .lpaused svg, .loop .lpaused i { width: 11px; height: 11px; font-size: 11px; flex: none; }
+.loop .lpaused a { color: inherit; text-decoration: underline; }
+.loop .lviews { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.loop .lvh { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin: 0; font-size: 14.5px; font-weight: 600; }
+.loop .lvh > svg, .loop .lvh > i { width: 13px; height: 13px; font-size: 13px; align-self: center; color: var(--muted); }
+.loop .lvh b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
+.loop .lvh small { font-weight: 400; font-size: 13px; margin-left: auto; }
+.loop .lvf { display: flex; gap: 6px; margin: 10px 0 0; overflow-x: auto; scrollbar-width: none; }
+.loop .lvf::-webkit-scrollbar { display: none; }
+.loop .lvf button { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+.loop .lvf button:hover:not(:disabled) { background: var(--hover); }
+.loop .lvf button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); background: var(--bg); font-weight: 600; }
+.loop .lvf button:disabled { opacity: .5; cursor: default; }
+.loop .lvf i { font-style: normal; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--muted); }
+.loop .lvl { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13.5px; }
+.loop .lv { display: grid; grid-template-columns: 10px 128px minmax(0, 112px) minmax(0, 1fr); align-items: baseline; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.loop .lv:first-child { border-top: 0; }
+.loop .lvdot { width: 8px; height: 8px; border-radius: 50%; align-self: start; margin-top: 6px; border: 1.5px solid var(--muted); box-sizing: border-box; }
+.loop .lv.found .lvdot { background: var(--green); border-color: var(--green); }
+.loop .lv.trouble .lvdot { background: var(--red); border-color: var(--red); }
+.loop .lv.open .lvdot { background: var(--yellow); border-color: var(--yellow); }
+.loop .lv time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.loop .lvby { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); }
+.loop .lvby > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.loop .lvby .av { width: 16px; height: 16px; font-size: 9px; flex: none; }
+.loop .lvby > svg, .loop .lvby > i { width: 11px; height: 11px; font-size: 11px; flex: none; }
+.loop a.lvby:hover span { text-decoration: underline; }
+.loop .lvsaid { min-width: 0; overflow-wrap: anywhere; }
+.loop .lv.none .lvsaid { color: var(--muted); }
+.loop .lvlab { font-weight: 600; margin-right: 4px; }
+.loop .lv.trouble .lvlab { color: var(--red); }
+.loop .lvmore { margin: 8px 0 0; }
+@media (max-width: 640px) {
+  .loop .lv { grid-template-columns: 10px minmax(0, 1fr) auto; row-gap: 2px; }
+  .loop .lv .lvsaid { grid-column: 2 / -1; }
+  .loop .lvh small { margin-left: 0; flex-basis: 100%; }
+}

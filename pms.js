@@ -857,12 +857,14 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       if (!why && !within(starts, me.id, 60)) why = Sx('SayThatIsALotOfRunsInOneHour8kxf', "that is a lot of runs in one hour");
       if (why) { out.push({ handle: conn.handle, started: false, said: '@' + conn.handle + ' was not updated: ' + why }); continue; }
       let sentFirst = { sent: 0, waiting: 0 }; try { sentFirst = await sendWaiting(conn.id); } catch (e) { /* said by the clock's own try */ }
-      begin({ id: conn.site }, me, at, conn, kinds, 0, 'loop', null, async told => {
+      // how it ended is told in words and in numbers: the loop's view says what was added or changed, or nothing (loops.js)
+      begin({ id: conn.site }, me, at, conn, kinds, 0, 'loop', null, async (told, ran) => {
         const n = key => N(told[key]) || 0, bad = told.kinds.filter(k => k.state !== 'done').map(k => k.born);
         if (done) await done(conn.handle, '@' + conn.handle + ' ' + (told.state === 'done' ? 'updated' : told.state) + ': ' + n('made') + ' new, ' + n('changed') + ' changed' + (n('gone') ? ', ' + n('gone') + ' gone' : '') + (n('failed') ? ', ' + n('failed') + ' not written' : '')
-          + ', ' + n('chains') + ' chains, ' + n('requests') + ' requests' + (bad.length ? '. Not finished: ' + bad.slice(0, 6).join(', ') : ''));
+          + ', ' + n('chains') + ' chains, ' + n('requests') + ' requests' + (bad.length ? '. Not finished: ' + bad.slice(0, 6).join(', ') : ''),
+          { state: told.state, made: n('made'), changed: n('changed'), gone: n('gone'), posts: n('posts'), failed: n('failed'), chains: n('chains'), bad, error: told.state === 'failed' && ran && ran.error ? String(ran.error) : '' });
       });
-      out.push({ handle: conn.handle, started: true, said: (sentFirst.sent || sentFirst.waiting ? sentFirst.sent + ' changes sent to @' + conn.handle + (sentFirst.waiting ? ', ' + sentFirst.waiting + ' still waiting' : '') + ', ' : '') + 'updating @' + conn.handle });
+      out.push({ handle: conn.handle, started: true, sent: N(sentFirst.sent) || 0, waiting: N(sentFirst.waiting) || 0, said: (sentFirst.sent || sentFirst.waiting ? sentFirst.sent + ' changes sent to @' + conn.handle + (sentFirst.waiting ? ', ' + sentFirst.waiting + ' still waiting' : '') + ', ' : '') + 'updating @' + conn.handle });
     }
     return out;
   }

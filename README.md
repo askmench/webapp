@@ -592,6 +592,20 @@ A maker that has read part of a question before reads it again for less. Until 1
 - **Asked for where it pays.** OpenAI, Google, xAI and Meta keep a cache on their own. Anthropic keeps one on request, and charges a little more to write it: the rules and the question are marked for it only where the same question is sent again within minutes, which is an answer that acts through a connection, round after round. A question asked once is not marked and pays nothing more.
 - **AI Usage** shows what was read from the cache beside the input of each app and version.
 
+### Loops, and the view every run leaves
+
+A loop is a post with a line `@Loops <five cron fields, in UTC>`. When its time comes, the AI apps it references answer it afresh, the connections it names are updated, and one that references `@NewModels` looks for new models. Every run leaves **one view** at the post (`loops.js`; a link of the hidden type `@LoopRun`, one of the `@Views`, with the minute as its number):
+
+- **Who wrote it is who started the run.** The Loops app when its time came; the member who pressed Run now. The loop's writer, whose keys and connections the run used, is the user the view names.
+- **A blank view** looked and found nothing to add or change: no new model, no record new or changed at a connection.
+- **A view with a value** says what was added or changed: who was asked, `@Connection: 3 new, 1 changed`, the models added.
+- **`Not done: …`** is a run that could not do its work, and why (nobody to ask, a connection that failed). A run that failed is never read as "nothing new".
+- **`Under way: …`** is a run that takes time, while a connection is being updated. When the last connection has said how it ended, the view is replaced by one of the three above (a new link that voids it), so a run is still one view. After three hours a connection that never said is named as such.
+
+What a source no longer lists ("gone") is counted on every update and written by none, so it is not a change. A new account's loops wait their first days: that is said once, not every time its time comes.
+
+The Loops app is where they are all kept: each loop with when it runs next, its views (all of them, or only those that added or changed something, were not done, or found nothing), Run now, and **Pause**. A paused loop (a link of the hidden type `@LoopPaused` at the post, voided to resume) is passed over when its time comes; running it by hand still works. A member sees their own loops, an administrator every loop. `GET /api/loops/views?loop=<hashtag>&only=found|trouble|none&before=<id>` pages through one loop's views; `POST /api/loops/pause { hashtag, pause }` pauses or resumes.
+
 ### Work that can wait: `@Batch`
 
 Anthropic and OpenAI each answer for half their list price when the answer may take up to a day. `@Batch`, a user under `@AIApps`, is how a post asks for that: `@Claude @Batch` on a post that can wait.

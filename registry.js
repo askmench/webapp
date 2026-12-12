@@ -304,7 +304,7 @@ const ICONS = [
   // the picture of the form builder in the writing bar (9 December); the robot of the AI apps was here already
   ['input-text', 'Text box'],
   // the button that gives a task its due date, where it has none (Shervin, 9 December: "a calendar star button")
-  ['calendar-star', 'Set a date'], ['gear', 'Settings'], ['filter', 'Filter']
+  ['calendar-star', 'Set a date'], ['gear', 'Settings'], ['filter', 'Filter'], ['pause', 'Pause']
 ];
 // One icon's user has a handle of its own: @IconSearch was already an app on the ledger (User Cover Search), so the
 // magnifying glass is @IconMagnifier.
@@ -364,14 +364,23 @@ WANT.push(
     bio: 'Posts that run again and again. Reference @Loops on a line of its own, followed by when to run as five cron fields in UTC (minute, hour, day of month, month, day of week): @Loops 0 9 * * * runs every day at 9:00. Each time, the AI apps the post references answer it afresh, shown the whole tree it starts, on its writer\'s own keys.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   { handle: 'LoopRun', name: 'Loop Run', cover: 'far fa-arrows-rotate', by: 'Shervin',
-    bio: 'One run of a loop: a link at the post, written as its writer when its time came, that says who was asked. One of the hidden types.',
+    bio: 'One run of a loop, as a view of its post. Who wrote it is who started that run: Loops when its time came, or the member who ran it by hand. A blank one looked and found nothing to add or change; otherwise its value says what was added or changed, or why the run was not done. One of the hidden types.',
+    under: ['Views', 'HiddenTransaction'] },
+  { handle: 'LoopPaused', name: 'Loop Paused', cover: 'far fa-pause', by: 'Shervin',
+    bio: 'A loop its member paused: a link at the post, written by who paused it. While it stands the loop does not run when its time comes; it is voided to set the loop going again. One of the hidden types.',
     under: ['Views', 'HiddenTransaction'] },
   { handle: 'NewLoop', name: 'New Loop', cover: 'far fa-plus', by: 'Shervin',
     bio: 'Starts a post that runs again and again: say when on its @Loops line, reference the AI apps to ask, and write what they are to do.',
     under: [['Loops', 1]] },
   { handle: 'RunLoopNow', name: 'Run now', cover: 'far fa-play', by: 'Shervin',
     bio: 'Runs this loop once now, whatever its times say.',
-    under: [['Loops', 2]] });
+    under: [['Loops', 2]] },
+  { handle: 'PauseLoop', name: 'Pause', cover: 'far fa-pause', by: 'Shervin',
+    bio: 'Pauses this loop: it does not run when its time comes until it is resumed. Running it by hand still works.',
+    under: [['Loops', 3]] },
+  { handle: 'ResumeLoop', name: 'Resume', cover: 'far fa-play', by: 'Shervin',
+    bio: 'Sets a paused loop going again on its times.',
+    under: [['Loops', 4]] });
 // New Models (Shervin, 9 December, 10:07 pm): a loop that references it adds the AI models each company's key offers that Mench does not list yet.
 WANT.push(
   // Shervin, 9 December, 9:35 pm: apps over what PMS connections brought in (portfolio.js). @Listings, @Reservations and
@@ -657,7 +666,7 @@ const ARRANGE = [['SourceLoadingOrder', ['Followers', 'Followings'], ['posts', '
 // alone, and @PMSLastMessageAt as a PMS field that is also a link type; each goes under the kind its links are:
 // a draft and a passkey are links at the member from their type (user to user), a loop run is the member at the post, and
 // a conversation's latest is the newest message to the first post, from the connection that keeps it.
-const KINDED = [['Follows', 'Draft', 'Shervin'], ['Follows', 'Passkey', 'Shervin'], ['Views', 'LoopRun', 'Shervin'], ['Ideas', 'PMSLastMessageAt', 'Shervin'],
+const KINDED = [['Follows', 'Draft', 'Shervin'], ['Follows', 'Passkey', 'Shervin'], ['Views', 'LoopRun', 'Shervin'], ['Views', 'LoopPaused', 'Shervin'], ['Ideas', 'PMSLastMessageAt', 'Shervin'],
   ['HiddenTransaction', 'PMSLastMessageAt', 'Shervin']];      // and stays private, as the other three are: a conversation is its connection's
 // Users the ledger held already that the site serves a page or an address for: each is listed under @apps, once, so the
 // page it stands for is an app like the others. [the list, the user to place under it]
@@ -920,6 +929,8 @@ async function review(pool, { domain, creator, by = 'Shervin', rows, log = () =>
 const REWORD = [['AIUsage', 'The tokens your AI answers took and what they cost at list price: by app, by version and by month.', 'The tokens your AI answers took and what they cost at list price, by app and version, over the stretch of time you choose.']];
 // Nothing on the ledger is sealed any more (Shervin, 10 December 2026): the descriptions that said a value was sealed say
 // how it is kept now. Each is changed only while the user still carries the description written before.
+REWORD.push(      // every run of a loop is a view, written by who started it (Shervin, 11 December 2026)
+  ['LoopRun', 'One run of a loop: a link at the post, written as its writer when its time came, that says who was asked. One of the hidden types.', 'One run of a loop, as a view of its post. Who wrote it is who started that run: Loops when its time came, or the member who ran it by hand. A blank one looked and found nothing to add or change; otherwise its value says what was added or changed, or why the run was not done. One of the hidden types.']);
 REWORD.push(
   ["APIKeys", "The keys members made for the Mench API. A key is never written here: only a sealed mark of it, by which the server knows the key when it is sent. Revoking a key voids its link.", "The keys members made for the Mench API. A key is never written here: only a fingerprint of it, by which the server knows the key when it is sent. Revoking a key voids its link."],
   ["Draft", "A post a member is still writing, or one set to be published later. A link at the member, with its words sealed so only they read them and, for a scheduled post, its time as the number; one of the hidden types.", "A post a member is still writing, or one set to be published later. A link at the member, with its words, which only they read, and, for a scheduled post, its time as the number; one of the hidden types."],

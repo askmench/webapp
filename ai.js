@@ -1144,7 +1144,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       const row = { app: app.handle, name: app.name, who: app.service.who || '', added: [], failed: [], gone: [], offered: 0, note: '' };
       out.push(row);
       const h = await held(q, me, app.id);
-      if (!h) { row.note = Sx('SayNotConnected3fnt', "not connected"); continue; }
+      if (!h) { row.note = Sx('SayNotConnected3fnt', "not connected"); row.off = true; continue; }
       let cat = null; try { cat = await app.service.catalog(h.key); } catch (e) { cat = null; }
       if (!cat || cat.error) { row.note = String((cat && cat.error) || Sx('SayNoAnswer6mnp', "no answer")); last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: row.note, ...(cat && cat.trouble ? { trouble: cat.trouble } : {}) }); continue; }
       { const l = last.get(me.id + ':' + app.id); if (!l || (!l.ok && l.trouble !== 'credit' && l.trouble !== 'busy')) last.set(me.id + ':' + app.id, { ok: true, at: Date.now() }); }      // a list of models says the key is accepted, not that the account behind it has credit      // its key answered: what All Agents says of it

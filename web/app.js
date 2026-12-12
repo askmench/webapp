@@ -1985,6 +1985,54 @@
       ME = (await get('/api/me')).user; arrived();
     } catch (err) { tell(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } finally { into.disabled = false; }
   });
+  // The views of a loop (Shervin, 11 December): every run leaves one. A blank one found nothing to add or change; one with
+  // words says what was added or changed, or why the run was not done. They are filtered by which of those they are.
+  let loopsNow = { app: null, open: {}, asked: 0 };
+  const loopWhen = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const LOOP_KINDS = [['', () => Tx('SayAll', "All")], ['found', () => Tx('SayAddedOrChanged', "Added or changed")], ['trouble', () => Tx('SayNotDone', "Not done")], ['none', () => Tx('SayNothingNew', "Nothing new")]];
+  const loopSays = v => v.state === 'none' ? (v.said ? esc(v.said) : Hx('SayNothingToAddOrChange', "Nothing to add or change")) : v.state === 'trouble' ? '<b class="lvlab">' + Hx('SayNotDone', "Not done") + '</b> ' + esc(v.said) : v.state === 'open' ? '<b class="lvlab">' + Hx('SayUnderWay', "Under way") + '</b> ' + esc(v.said) : esc(v.said);
+  const loopView = v => '<li class="lv ' + esc(v.state) + '" data-lv="' + esc(v.id) + '"><span class="lvdot" title="' + esc(LOOP_KINDS.find(k => k[0] === v.state) ? LOOP_KINDS.find(k => k[0] === v.state)[1]() : Tx('SayUnderWay', "Under way")) + '"></span>'
+    + '<time datetime="' + esc(v.at) + '">' + esc(loopWhen(v.at)) + '</time>'
+    + (v.hand ? '<a class="lvby" href="/@' + esc(v.by.handle) + '" data-glance="@' + esc(v.by.handle) + '" title="' + esc(Tx('SayRunByHandBy7fx6', "Run by hand by {}", v.by.name)) + '">' + avatar(v.by, 's') + '<span>' + esc(v.by.name) + '</span></a>'
+      : '<span class="lvby" title="' + esc(Tx('SayRunWhenItsTimeCame', "Run when its time came")) + '">' + pic('Loops', 'redo') + '<span>' + esc(loopsNow.app ? loopsNow.app.name : W('Loops')) + '</span></span>')
+    + '<span class="lvsaid">' + loopSays(v) + '</span></li>';
+  const loopViewsHTML = (l, only, list, more, count) => {
+    const num = { '': count.all, found: count.found, trouble: count.trouble, none: count.none };
+    return '<h3 class="lvh">' + pic('Loops', 'redo') + '<span>' + Hx('SayViews', "Views") + '</span><b>' + n(count.all) + '</b>'
+        + (count.lastFound ? '<small class="dim">' + Hx('SayLastAddedOrChangedSomething2ian', "Last added or changed something {}", esc(loopWhen(count.lastFound))) + '</small>' : '') + '</h3>'
+      + (count.all ? '<p class="lvf" role="group" aria-label="' + esc(Tx('SayWhichViewsToShow', "Which views to show")) + '">' + LOOP_KINDS.map(k => '<button type="button" data-lvonly="' + k[0] + '" aria-pressed="' + (k[0] === only) + '"' + (k[0] && !num[k[0]] ? ' disabled' : '') + '>' + esc(k[1]()) + '<i>' + n(num[k[0]]) + '</i></button>').join('') + '</p>' : '')
+      + (list.length ? '<ul class="lvl">' + list.map(loopView).join('') + '</ul>' + (more ? '<p class="lvmore"><button type="button" class="btn small line" data-lvmore>' + Hx('SayShowEarlierViews', "Show earlier views") + '</button></p>' : '')
+        : '<p class="dim lnone">' + (count.all ? Hx('SayNoViewOfThisKindYet8i1x', "No view of this kind yet.") : Hx('SayItHasNotRunYet6z5h', "It has not run yet.")) + '</p>');
+  };
+  // one loop's views, asked again: another kind of them, or earlier ones added below those shown
+  async function loopViewsLoad(card, only, add) {
+    const tag = card.dataset.loop, box = card.querySelector('[data-lviews]'), last = add ? [...box.querySelectorAll('[data-lv]')].pop() : null, asked = String(++loopsNow.asked);
+    card.dataset.lvasked = asked;                              // the answer to an earlier press is dropped when a later one was made meanwhile
+    if (!add) for (const b of box.querySelectorAll('[data-lvonly]')) b.setAttribute('aria-pressed', String(b.dataset.lvonly === only));
+    const r = await get('/api/loops/views?loop=' + encodeURIComponent(tag) + (only ? '&only=' + only : '') + (last ? '&before=' + last.dataset.lv : '')).catch(() => null);
+    if (card.dataset.lvasked !== asked) return;
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    loopsNow.open[tag] = only;
+    if (!add) { box.innerHTML = loopViewsHTML({ hashtag: tag }, only, r.views, r.more, r.count); return; }
+    const ul = box.querySelector('.lvl'), btn = box.querySelector('.lvmore');
+    if (ul) ul.insertAdjacentHTML('beforeend', r.views.map(loopView).join(''));
+    if (btn && !r.more) btn.remove();
+  }
+  document.addEventListener('click', async e => {
+    const kind = e.target.closest('[data-lvonly]'), more = e.target.closest('[data-lvmore]'), stop = e.target.closest('[data-looppause]'), go = e.target.closest('[data-loopgo]');
+    if (!kind && !more && !stop && !go) return;
+    e.preventDefault();
+    const card = e.target.closest('[data-loop]'); if (!card) return;
+    if (kind) return loopViewsLoad(card, kind.dataset.lvonly, false);
+    if (more) { more.disabled = true; await loopViewsLoad(card, loopsNow.open[card.dataset.loop] || '', true); more.disabled = false; return; }
+    const tag = (stop || go).dataset.looppause || (stop || go).dataset.loopgo;
+    // pausing stops something that runs, so it is asked once more; setting it going again is not
+    if (stop && !(await sure(Tx('SayPause982m', "Pause #{}?", tag), Tx('SayPauseIt', "Pause it"), Tx('SayItWillNotRunWhenItsTimeComesUntilYouResumeIt9xg7', "It will not run when its time comes until you resume it. Running it by hand still works, and its views stay.")))) return;
+    (stop || go).disabled = true;
+    const r = await post('/api/loops/pause', { hashtag: tag, pause: !!stop }).catch(() => null);
+    if (!r || !r.ok) { (stop || go).disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
+    toast(stop ? Tx('SayPaused', "Paused") : Tx('SayItRunsOnItsTimesAgain', "It runs on its times again")); if (route()[0] === 'loops') render();
+  });
   document.addEventListener('click', async e => {
     const fresh = e.target.closest('[data-loopnew]'), run = e.target.closest('[data-looprun]'), told = e.target.closest('[data-briefnew]');
     if (told) {                                              // a new post of a kind an AI is told (instructions, a skill, a memory, a document): its line in place, the caret above it
@@ -2006,7 +2054,7 @@
     const r = await post('/api/loops/run', { hashtag: run.dataset.looprun }).catch(() => null);
     run.disabled = false;
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    toast(r.said || Tx('SayItRan', "It ran")); if (route()[0] === 'loops') render();
+    toast(r.state === 'none' ? Tx('SayItRanAndFoundNothingToAddOrChange', "It ran and found nothing to add or change") : r.state === 'trouble' ? Tx('SayNotDone8sxc', "Not done: {}", r.said) : r.state === 'open' ? Tx('SayUnderWay0cu0', "Under way: {}", r.said) : r.said || Tx('SayItRan', "It ran")); if (route()[0] === 'loops') render();
   });
   async function websiteAsk() {
     const d = dialog(W('VerifyWebsite') || Tx('SayVerifyMyWebsite', "Verify my website"), pic('VerifyWebsite', 'check'), '<div id="wsbody"><p class="dim">' + esc((word('VerifyWebsite') || {}).about || '') + '</p>'
@@ -5315,18 +5363,25 @@
     async loops() {
       document.title = W('Loops') + ' | ' + SITE.name;
       if (!ME) return signInFirst();
-      const r = await get('/api/loops'), h = H('Loops') || 'Loops', when = ms => new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-      const one = l => '<article class="loop' + (l.ok ? '' : ' bad') + '"><header><a class="ltitle" href="/' + esc(l.hashtag) + '">' + (l.limited ? icon('lock') + '<span>#' + esc(l.hashtag) + '</span>' : esc(l.title || '#' + l.hashtag)) + '</a>'
+      const r = await get('/api/loops'), h = H('Loops') || 'Loops';
+      loopsNow = { app: r.app, open: {}, asked: loopsNow.asked };
+      const paused = r.loops.filter(l => l.paused).length;
+      const one = l => '<article class="loop' + (l.ok ? '' : ' bad') + (l.paused ? ' paused' : '') + '" data-loop="' + esc(l.hashtag) + '"><header><a class="ltitle" href="/' + esc(l.hashtag) + '">' + (l.limited ? icon('lock') + '<span>#' + esc(l.hashtag) + '</span>' : esc(l.title || '#' + l.hashtag)) + '</a>'
         + (l.mine ? '' : '<a class="lby" href="/@' + esc(l.author.handle) + '">@' + esc(l.author.handle) + '</a>') + '</header>'
-        + '<p class="lwhen"><code>' + esc(l.cron) + '</code>' + (l.ok ? (l.says ? '<span>' + esc(l.says) + '</span>' : '') + (l.next ? '<span class="dim">' + Hx('SayNext6klq', "Next: {}", esc(when(l.next))) + '</span>' : '<span class="dim">' + Hx('SayItHasNoNextTime', "It has no next time") + '</span>')
+        + '<p class="lwhen"><code>' + esc(l.cron) + '</code>' + (l.ok ? (l.says ? '<span>' + esc(l.says) + '</span>' : '')
+            + (l.paused ? '<span class="lpaused">' + icon('pause') + '<span>' + Hx('SayPausedByItDoesNotRunUntilItIsResumed65uz', "Paused {} by {}: it does not run until it is resumed", esc(loopWhen(l.paused.at)), '<a href="/@' + esc(l.paused.by) + '">@' + esc(l.paused.by) + '</a>') + '</span></span>'
+              : l.next ? '<span class="dim">' + Hx('SayNext6klq', "Next: {}", esc(loopWhen(l.next))) + '</span>' : '<span class="dim">' + Hx('SayItHasNoNextTime', "It has no next time") + '</span>')
           : '<span class="bad">' + Hx('SayTheseAreNotFiveCronFieldsSoItDoesNotRun4z52', "These are not five cron fields, so it does not run") + '</span>') + '</p>'
         + '<p class="lasks">' + (l.asks.length ? l.asks.map(a => '<a class="lask" href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + avatar(a, 's') + '<span>' + esc(a.name) + '</span></a>').join('') : '<span class="dim">' + Hx('SayItReferencesNoAIAppSoARunAsksNobody1gv1', "It references no AI app, so a run asks nobody.") + '</span>') + '</p>'
-        + (l.runs.length ? '<details class="llog"' + (l.runs.length <= 3 ? ' open' : '') + '><summary>' + Hx('SayLastRuns', "Last runs") + '</summary><ul>' + l.runs.map(x => '<li><time>' + esc(when(new Date(x.at).getTime())) + '</time><span>' + esc(x.said) + '</span></li>').join('') + '</ul></details>'
-          : '<p class="dim lnone">' + Hx('SayItHasNotRunYet6z5h', "It has not run yet.") + '</p>')
+        + '<section class="lviews" data-lviews>' + loopViewsHTML(l, '', l.views, l.more, l.count) + '</section>'
         + '<div class="lbtns"><a class="btn small line" href="/' + esc(l.hashtag) + '">' + Hx('SayOpenThePostAndItsAnswers', "Open the post and its answers") + '</a>'
-        + (l.ok ? '<button type="button" class="btn small" data-looprun="' + esc(l.hashtag) + '">' + pic('RunLoopNow', 'play') + '<span>' + esc(W('RunLoopNow')) + '</span></button>' : '') + '</div></article>';
+        + (l.ok ? '<button type="button" class="btn small" data-looprun="' + esc(l.hashtag) + '">' + pic('RunLoopNow', 'play') + '<span>' + esc(W('RunLoopNow')) + '</span></button>' : '')
+        + (l.ok ? l.paused ? '<button type="button" class="btn small line" data-loopgo="' + esc(l.hashtag) + '">' + pic('ResumeLoop', 'play') + '<span>' + esc(W('ResumeLoop')) + '</span></button>'
+            : '<button type="button" class="btn small line" data-looppause="' + esc(l.hashtag) + '">' + pic('PauseLoop', 'pause') + '<span>' + esc(W('PauseLoop')) + '</span></button>' : '') + '</div></article>';
       return appHead('Loops') + '<div class="loops"><p class="say">' + esc((word('Loops') || {}).about || '') + '</p>'
-        + '<p><button type="button" class="btn" data-loopnew>' + pic('NewLoop', 'plus') + '<span>' + esc(W('NewLoop')) + '</span></button></p>'
+        + '<p class="say lhow">' + Hx('SayEveryRunLeavesAViewOnItsLoopWrittenByWhoStar3poa', "Every run leaves a view on its loop, written by who started it: {} when its time came, or the member who ran it by hand. A blank view looked and found nothing to add or change. A view with words says what it added or changed.", '<b>' + esc(r.app ? r.app.name : W('Loops')) + '</b>') + '</p>'
+        + '<p class="ltop"><button type="button" class="btn" data-loopnew>' + pic('NewLoop', 'plus') + '<span>' + esc(W('NewLoop')) + '</span></button>'
+        + (r.loops.length ? '<span class="dim">' + (r.loops.length === 1 ? Hx('Say1Loop61ru', "1 loop") : Hx('SayLoops0o5x', "{} loops", n(r.loops.length))) + (paused ? ', ' + Hx('SayPaused3i1f', "{} paused", n(paused)) : '') + '</span>' : '') + '</p>'
         + (r.loops.length ? r.loops.map(one).join('') : '<div class="empty"><b>' + Hx('SayNoLoopsYet', "No loops yet") + '</b>' + Hx('SayStartOneAPostWithALineSuchAsAndTheAIAppsToAs0u83', "Start one: a post with a line such as {} and the AI apps to ask.", '<code>@' + esc(h) + ' 0 9 * * *</code>') + '</div>') + '</div>';
     },
     async firststeps() {
@@ -6480,7 +6535,7 @@
   // which the Loops app lists with every run and what it came to. The card names the loops that update it, says what the
   // last run came to, and starts a new one: a post with its lines in place, private to its writer, for them to publish.
   const pmsLoops = (c, loops) => !c.updates ? '' : '<p class="pmsev">' + pic('Loops', 'clock-rotate-left') + '<a class="u" href="' + urlOf('loops') + '"><b>' + esc(W('Loops')) + '</b></a>'
-    + (loops.length ? loops.map(l => '<a class="tag" href="/' + esc(l.hashtag) + '">#' + esc(l.hashtag) + '</a><span class="dim">' + esc(l.ok ? l.says || l.cron : l.cron) + (l.last ? ' · ' + esc(pmsAgo(l.last.at)) + ': ' + esc(l.last.said) : '') + '</span>').join('')
+    + (loops.length ? loops.map(l => '<a class="tag" href="/' + esc(l.hashtag) + '">#' + esc(l.hashtag) + '</a><span class="dim">' + esc(l.ok ? l.says || l.cron : l.cron) + (l.paused ? ' · ' + Hx('SayPaused96st', "paused") : '') + (l.last ? ' · ' + esc(pmsAgo(l.last.at)) + ': ' + (l.last.state === 'none' && !l.last.said ? Hx('SayNothingToAddOrChange3v3k', "nothing to add or change") : l.last.state === 'trouble' ? Hx('SayNotDone8zc0', "not done: {}", esc(l.last.said)) : l.last.state === 'open' ? Hx('SayUnderWay6dc1', "under way: {}", esc(l.last.said)) : esc(l.last.said)) : '') + '</span>').join('')
       : '<span class="dim">' + Hx('SayNoLoopKeepsItUpToDateYetOnItsLineStartsOne9zk8', "No loop keeps it up to date yet. {} on its line starts one.", esc(W('NewLoop'))) + '</span>') + '</p>';
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-pmsloop]'); if (!b) return;
