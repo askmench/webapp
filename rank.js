@@ -94,11 +94,16 @@ function ranksOf(raw, handles, names = {}) {
 // with the facts of the entry that is plainly its own: the same handle; else the same name, whatever its spacing and
 // case; else the one entry whose name holds its name or is held by it, where that fits no other. An entry adds no
 // thing and is used once. A thing the model said nothing of keeps its place, with no facts.
+// A post references more than the things it asks to rank: the shop that sells them, their maker, a place. The reading
+// before publishing makes each of those a user as well, so the model that goes first may say of an entry that it is
+// not one of the things to rank ("ranked": false): that user is handed back with `ranked: false` and no facts, and the
+// run leaves it out. Only an entry that is plainly a given thing's own can say so, and a set is two things at least:
+// where fewer would be left, nothing is left out.
 function factsFor(raw, given) {
   const j = typeof raw === 'string' ? read(raw) : raw, list = j && Array.isArray(j.things) ? j.things.filter(x => x && typeof x === 'object') : [];
-  const said = list.map(x => ({ handle: String(x.handle ?? '').trim().replace(/^@/, '').toLowerCase(), k: key(x.name), facts: plain(x.facts, MOST.facts), used: false }));
+  const said = list.map(x => ({ handle: String(x.handle ?? '').trim().replace(/^@/, '').toLowerCase(), k: key(x.name), facts: plain(x.facts, MOST.facts), out: x.ranked === false || /^(false|no)$/i.test(String(x.ranked ?? '').trim()), used: false }));
   const out = (given || []).map(g => ({ id: g.id, handle: g.handle, name: g.name || g.handle, facts: null, hk: String(g.handle).toLowerCase(), k: key(g.name || g.handle) }));
-  const give = (o, e) => { e.used = true; o.facts = e.facts; };
+  const give = (o, e) => { e.used = true; o.facts = e.facts; o.out = e.out; };
   for (const o of out) { const e = said.find(s => !s.used && (s.handle === o.hk || (s.k && s.k === o.hk))); if (e) give(o, e); }
   for (const o of out) if (o.facts === null && o.k) { const e = said.find(s => !s.used && s.k === o.k); if (e) give(o, e); }
   // (how much of a name an entry shares with a thing: the length of the shorter where one holds the other, six characters or more; the entry that shares most with a thing is its own where that thing shares most with it, and neither is a tie)
@@ -108,7 +113,8 @@ function factsFor(raw, given) {
     const e = top(said.filter(s => !s.used), s => over(o, s));
     if (e && top(out.filter(x => x.facts === null), x => over(x, e)) === o) give(o, e);
   }
-  return out.map(o => ({ id: o.id, handle: o.handle, name: o.name, facts: o.facts || '', made: false }));
+  const left = out.filter(o => o.out).length, keep = out.length - left > 1;
+  return out.map(o => o.out && keep ? { id: o.id, handle: o.handle, name: o.name, facts: '', made: false, ranked: false } : { id: o.id, handle: o.handle, name: o.name, facts: o.facts || '', made: false });
 }
 
 // A place a post wrote for a thing: the whole value of the mention is a whole number from 1. Anything else (a price,

@@ -100,6 +100,29 @@ test('things chosen before publishing are the set: every one, in their order, no
   assert.strictEqual(factsFor('{"things": [{"name": "MovaZ60UltraRollerSA", "facts": "$749.99"}]}', given)[3].facts, '$749.99');
   assert.deepStrictEqual(factsFor('{"things": [{"name": "x"}]}', []), []);
 });
+test('a user the post references beside its things, the shop that sells them, is left out when the model that goes first says so', () => {
+  const given = [{ id: 1, handle: 'CostcoCanada', name: 'Costco Canada' }, { id: 2, handle: 'DysonR2', name: 'Dyson R2 Nurovi' }, { id: 3, handle: 'NarwalFreo', name: 'Narwal Freo Z10' }, { id: 4, handle: 'MovaZ60', name: 'Mova Z60 Ultra' }];
+  const say = things => JSON.stringify({ title: 'Three vacuums', things });
+  // by its handle, with no facts kept even where some were written; the rest keep their order and their facts
+  let got = factsFor(say([{ handle: 'CostcoCanada', ranked: false, facts: 'the shop' }, { handle: 'DysonR2', facts: '$999.99' }, { handle: 'NarwalFreo', facts: '$899.99' }, { handle: 'MovaZ60', facts: '$749.99' }]), given);
+  assert.deepStrictEqual(got.map(t => [t.handle, t.ranked, t.facts]), [['CostcoCanada', false, ''], ['DysonR2', undefined, '$999.99'], ['NarwalFreo', undefined, '$899.99'], ['MovaZ60', undefined, '$749.99']]);
+  assert.deepStrictEqual(got.filter(t => t.ranked !== false).map(t => t.id), [2, 3, 4]);
+  // by its name, and said as a word
+  got = factsFor(say([{ name: 'costco canada', ranked: 'false' }, { handle: 'DysonR2', ranked: true, facts: 'a' }, { handle: 'NarwalFreo', ranked: 'yes' }]), given);
+  assert.deepStrictEqual(got.map(t => t.ranked), [false, undefined, undefined, undefined]);
+  // anything but a plain no leaves a thing in: nothing said, null, 0, a word of its own
+  for (const v of [undefined, null, 0, '', 'maybe', 'not sure', {}]) assert.strictEqual(factsFor(say([{ handle: 'CostcoCanada', ranked: v }]), given)[0].ranked, undefined, String(v));
+  // an entry that is nobody's own leaves nothing out, and neither does one for a user the post does not reference
+  assert.ok(factsFor(say([{ name: 'A shop', ranked: false }, { handle: 'Walmart', ranked: false }]), given).every(t => t.ranked === undefined));
+  // a set is two things at least: where fewer would be left, nothing is left out, and every fact is kept
+  got = factsFor(say([{ handle: 'CostcoCanada', ranked: false }, { handle: 'DysonR2', ranked: false, facts: 'a' }, { handle: 'NarwalFreo', ranked: false, facts: 'b' }, { handle: 'MovaZ60', facts: 'c' }]), given);
+  assert.deepStrictEqual(got.map(t => [t.ranked, t.facts]), [[undefined, ''], [undefined, 'a'], [undefined, 'b'], [undefined, 'c']]);
+  got = factsFor(say([{ handle: 'A', ranked: false }, { handle: 'B', facts: 'kept' }]), [{ id: 1, handle: 'A', name: 'A thing' }, { id: 2, handle: 'B', name: 'B thing' }]);
+  assert.deepStrictEqual(got.map(t => [t.ranked, t.facts]), [[undefined, ''], [undefined, 'kept']]);
+  // two of three may go only while two stay
+  got = factsFor(say([{ handle: 'CostcoCanada', ranked: false }, { handle: 'DysonR2', ranked: false }]), given);
+  assert.deepStrictEqual(got.map(t => t.ranked), [false, false, undefined, undefined]);
+});
 test('a place is a whole number from 1 and nothing else: a price, a sentence or an average is not one', () => {
   assert.strictEqual(placeOf('1'), 1);
   assert.strictEqual(placeOf('  12 '), 12);

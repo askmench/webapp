@@ -73,7 +73,8 @@ const RANK_RULE = {
   // (where the writer chose the things before publishing, the post references them already: they are the set, and the model that goes first only says what the post tells of each)
   list: r => r.given ? '\n\nOne more thing, before you answer. This post is asked of ' + (r.asked > 1 ? r.asked + ' models at once' : 'you') + ', and you go first. Its writer chose the things to rank before publishing: the ' + r.given.length + ' users the post references, listed in the question under "The things to rank". Do not answer the post yet and do not rank anything. Say what the post and its photos tell of each of those users, so that every model starts from the same facts, and reply with this JSON object and nothing else:\n'
     + '{"language": "en", "title": "what the things are, in one line, such as: Eight robot vacuums to rank", "summary": "where you read their facts from, and anything you could not read", "things": [{"handle": "...", "facts": "..."}]}\n'
-    + '"things" holds one entry for each of those users, in their order, and no other thing: "handle", its handle exactly as the question gives it; "facts", what the post or the photo says of it that a choice would turn on, in one line of ' + ranking.MOST.facts + ' characters at most: its price, what it was reduced from and by how much, its rating and how many gave it, what comes with it. Write only what you can read: never guess a figure, and leave "facts" empty where the post tells nothing of one. No @ or # anywhere in "facts".'
+    + '"things" holds one entry for each of those users, in their order, and no other thing: "handle", its handle exactly as the question gives it; "facts", what the post or the photo says of it that a choice would turn on, in one line of ' + ranking.MOST.facts + ' characters at most: its price, what it was reduced from and by how much, its rating and how many gave it, what comes with it. Write only what you can read: never guess a figure, and leave "facts" empty where the post tells nothing of one. No @ or # anywhere in "facts". '
+    + 'The post may reference a user that is not one of the things it asks to rank: the shop that sells them, their maker, a place, a person. Give that entry "ranked": false and no "facts": it is left out and the rest are ranked. Do this only where the post makes it plain, never for a thing it asks to rank, and never so that fewer than two are left.'
   : '\n\nOne more thing, before you answer. This post is asked of ' + (r.asked > 1 ? r.asked + ' models at once' : 'you') + ', and you go first. See whether it asks to rank, compare or choose among a set of two or more particular things: products, places, services, people, whatever it or its photos name. If it does, do not answer it yet and do not rank anything. List those things instead, so that every model ranks the very same ones, and reply with this JSON object and nothing else:\n'
     + '{"language": "en", "title": "what the things are, in one line, such as: Eight robot vacuums to rank", "summary": "where you read them from, and anything you could not read", "things": [{"name": "...", "about": "...", "facts": "..."}]}\n'
     + '"things" holds every thing of the set, ' + ranking.MOST.things + ' at most, in the order the post or its photo shows them. For each: "name", exactly as the post or the photo names it, in full, with nothing added and nothing left out, ' + ranking.MOST.name + ' characters at most; "about", one plain sentence on what it is that will still be true next year, with no price in it; "facts", what the post or the photo says of it that a choice would turn on, in one line of ' + ranking.MOST.facts + ' characters at most: its price, what it was reduced from and by how much, its rating and how many gave it, what comes with it. Write only what you can read: never guess a figure, and leave out what is not there. Where the post itself names a thing with an @handle, add "handle" with that handle. No @ or # anywhere else.\n'
@@ -141,7 +142,10 @@ const why = (status, who, data) => {
     : Sx('SayAnsweredWithAnErrorTryAgainInAMoment7pi6', "{} answered with an error ({}). Try again in a moment", who, status);
 };
 // a refusal as the services below return it: its words, and what kind of trouble it is, so it can be checked again
-const fault = (status, who, data) => { const t = troubleOf(status, data); return { error: why(status, who, data), ...(t ? { trouble: t } : {}) }; };
+// (`stopped`, where a reply came with no words in it: the reason the service gives for stopping, a code such as max_tokens.
+// `how` is for the server's own log, which says the kind of trouble and never the service's words)
+const fault = (status, who, data, stopped) => { const t = troubleOf(status, data); return { error: why(status, who, data), ...(t ? { trouble: t } : {}),
+  how: stopped !== undefined ? 'a reply with no words' + (String(stopped || '').replace(/[^A-Za-z_]/g, '') ? ', stopped by ' + String(stopped).replace(/[^A-Za-z_]/g, '').slice(0, 24).toLowerCase() : '') : t ? t : status === 0 ? 'no reply in time' : 'status ' + (Number(status) || 0) }; };
 
 // What is shown to an AI, in one neutral form that each service below writes in its own way:
 //   { text }                     words
@@ -309,7 +313,7 @@ const openaiLike = (who, env, url, keep, order, tokens, draws, films, { via: cal
     const u = (r.data && r.data.usage) || {};               // prompt_tokens and completion_tokens (the reasoning is counted in the second)
     // what was read from the maker's cache is part of prompt_tokens, and so is what was written to it, where a maker charges for that
     const d = u.prompt_tokens_details || u.input_tokens_details || {};
-    return text.trim() ? { text, used: used(u.prompt_tokens ?? u.input_tokens, u.completion_tokens ?? u.output_tokens, { cached: d.cached_tokens, wrote: d.cache_write_tokens ?? d.cache_creation_tokens, ...(exact ? { cost: u.cost } : {}) }) } : fault(r.status === 200 ? 500 : r.status, who, r && r.data);
+    return text.trim() ? { text, used: used(u.prompt_tokens ?? u.input_tokens, u.completion_tokens ?? u.output_tokens, { cached: d.cached_tokens, wrote: d.cache_write_tokens ?? d.cache_creation_tokens, ...(exact ? { cost: u.cost } : {}) }) } : fault(r.status === 200 ? 500 : r.status, who, r && r.data, r.status === 200 ? (((r.data || {}).choices || [])[0] || {}).finish_reason || '' : undefined);
   }
 });
 
@@ -388,7 +392,7 @@ const SERVICES = {
       const got = used(sum.input, sum.output, { cached: sum.cached, wrote: sum.wrote });
       if (got && sum.searches) got.searches = sum.searches;
       if (got && sum.runs) got.runs = sum.runs;
-      return text.trim() ? { text, used: got } : fault(r && r.status === 200 ? 500 : r ? r.status : 0, 'Anthropic', r && r.data);
+      return text.trim() ? { text, used: got } : fault(r && r.status === 200 ? 500 : r ? r.status : 0, 'Anthropic', r && r.data, r && r.status === 200 ? (r.data && r.data.stop_reason) || '' : undefined);
     }
   },
   42858: { ...openaiLike('OpenAI', 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', id => /^(gpt-|o\d|chatgpt-)/.test(id) && !/(audio|realtime|image|tts|transcribe|embedding|moderation|search|instruct|codex)/.test(id) && !SPOKEN.test(id), [/^gpt-5(?!.*(mini|nano))/, /^gpt-4o$/, /^gpt-/], 'max_completion_tokens', [/^gpt-image.*flare/, /^gpt-image-(?!.*mini)/, /^gpt-image/, /^dall-e-3/], null, { batches: true }),
@@ -518,7 +522,7 @@ const SERVICES = {
       const u = (r.data && r.data.usageMetadata) || {};     // the thinking is billed as output; what its tool handed back to it, as input
       const took = used(N(u.promptTokenCount || 0) + N(u.toolUsePromptTokenCount || 0), N(u.candidatesTokenCount || 0) + N(u.thoughtsTokenCount || 0), { cached: u.cachedContentTokenCount }), runs = got.filter(ran).length;
       if (took && runs) took.runs = runs;
-      return text.trim() ? { text, used: took } : fault(r.status === 200 ? 500 : r.status === 400 ? 401 : r.status, 'Google', r && r.data);
+      return text.trim() ? { text, used: took } : fault(r.status === 200 ? 500 : r.status === 400 ? 401 : r.status, 'Google', r && r.data, r.status === 200 ? ((((r.data || {}).candidates || [])[0] || {}).finishReason) || '' : undefined);
     }
   }
 };
@@ -2488,7 +2492,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const failed = kind => failedAt(site, me, p.id, app.id, h.model, kind);
     const called = async () => ((await versions(app)).find(v => v.model === h.model) || {}).name || h.model;      // what this version is called on the ledger
     if (got.error) {
-      last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: got.error, ...(got.trouble ? { trouble: got.trouble } : {}) }); log('[ai] @' + app.handle + ' did not answer #' + p.hashtag + ' for member ' + me.id);
+      last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: got.error, ...(got.trouble ? { trouble: got.trouble } : {}) }); log('[ai] @' + app.handle + ' did not answer #' + p.hashtag + ' for member ' + me.id + (got.how ? ': ' + got.how : ''));
       await failed(got.trouble || 'error');
       // @AIFallback: another app the member connected answers in its place, the one the rules choose among the rest. Not
       // once something was read through a connection, and not in place of an app the same post asks anyway.
@@ -2525,7 +2529,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (rk && rk.step === 'list') {
       const things = rk.given ? [] : ranking.thingsOf(readBack);
       // (things the post references already are the set: what the model wrote says what the post tells of each, and nothing is made)
-      if (rk.given) rankList = { things: ranking.factsFor(readBack, rk.given), made: 0, found: rk.given.length };
+      if (rk.given) { const all = ranking.factsFor(readBack, rk.given), things = all.filter(t => t.ranked !== false); rankList = { things, made: 0, found: things.length, left: all.filter(t => t.ranked === false) }; }      // (a user the post references beside its things, the shop that sells them say, is left out of the set)
       if (things.length > 1) {
         try { rankList = await thingsMade(site, me, by, p, things); } catch (e) { rankList = null; if (e instanceof Say) last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: e.message }); log('[ai] the things #' + p.hashtag + ' asks to rank were not put on the ledger: ' + String(e && e.message || e).slice(0, 160)); }
         if (rankList && rankList.things.length < 2) rankList = null;
@@ -2533,7 +2537,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       if (rankList) {
         plan = { ...plan, ideas: [], pictures: [], videos: [] };
         rankLines = ['@' + f.things.handle + ' ' + harness.rankListSays(rankList.things.length, rankList.made, rankList.found), ...rankList.things.map(t => '@' + t.handle + (t.facts ? ' ' + t.facts : '')),
-          '@' + f.rank.handle + ' ' + harness.rankLeadSays(rk.why, await called(), rk.why === 'chosen' ? rk.field : rk.asked) + (rk.word ? ' ' + harness.rankWordSays(rk.word) : '')];
+          '@' + f.rank.handle + ' ' + harness.rankLeadSays(rk.why, await called(), rk.why === 'chosen' ? rk.field : rk.asked) + (rk.word ? ' ' + harness.rankWordSays(rk.word) : ''),
+          ...(rankList.left || []).map(t => '@' + t.handle + ' ' + harness.rankLeftSays())];      // (after @AIRanking, which closes the list: a user left out is referenced, and is not one of its things)
       } else rankLines = ['@' + f.rank.handle + ' ' + harness.rankNothingSays()];
     } else if (rk && rk.step === 'rank') {
       const order = ranking.ranksOf(readBack, rk.things.map(t => t.handle), Object.fromEntries(rk.things.map(t => [t.handle, t.name])));
