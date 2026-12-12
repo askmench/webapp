@@ -1,7 +1,7 @@
 -- ============================================================================
 -- Mench ledger: the append-only chain and its three caches     PostgreSQL 14+ (tested on 16)
 --
---   mench.chains   the ledger          12 columns   append-only, the only source of truth
+--   mench.chains   the ledger          13 columns   append-only, the only source of truth
 --   mench.users    cache of @users      8 columns   live users only
 --   mench.posts    cache of #posts      6 columns   live posts only
 --   mench.links    cache of links       9 columns   live links only
@@ -19,8 +19,8 @@
 --   post_in only, value '#...' ..... a post (new, or a new version)
 --   two or more slots .............. a link
 --
--- Everything is written through mench.append(). The caches can be dropped and
--- rebuilt from the ledger at any time with mench.rebuild().
+-- Everything is written through mench.append(), or mench.append_via() which also names the app a chain
+-- was written through. The caches can be dropped and rebuilt from the ledger at any time with mench.rebuild().
 -- ============================================================================
 
 CREATE SCHEMA mench;
@@ -42,6 +42,10 @@ CREATE TABLE mench.chains (
   num       bigint,                        -- chainkey
   voids     bigint,                        -- chainvoid, written once on the NEW chain: the chain it replaces or cancels
   value     text,                          -- chainvalue, the only content column, as it reads
+  app       bigint       NOT NULL DEFAULT 0,  -- chainapp: the app the chain was written through, a user under @apps: the page or the window
+                                           -- its writer was in, or the job that ran. 0: none, and every chain written before 12 December
+                                           -- 2026, when the column was added (Shervin). It stands last because a ledger that existed
+                                           -- then had it added at its end (db/app.js), and a new ledger is laid out the same
 
   CONSTRAINT chains_shape CHECK (
        (num_nonnulls(user_in, user_out, post_in, post_out) = 0 AND voids IS NOT NULL)
@@ -70,6 +74,7 @@ CREATE INDEX chains_user_out ON mench.chains (user_out) WHERE user_out IS NOT NU
 CREATE INDEX chains_post_in  ON mench.chains (post_in)  WHERE post_in  IS NOT NULL;
 CREATE INDEX chains_post_out ON mench.chains (post_out) WHERE post_out IS NOT NULL;
 CREATE INDEX chains_size     ON mench.chains (octet_length(value), id) WHERE value IS NOT NULL;
+CREATE INDEX chains_app      ON mench.chains (app, id) WHERE app <> 0;                                         -- the chains written through an app, in order: its views, and what was done in it
 CREATE INDEX chains_old_name ON mench.chains (lower(left(split_part(value, E'\n', 1), 130))) WHERE type IN (12273, 12274);   -- the name each chain of a user or a post was written under: an old handle or hashtag still leads to it
 
 -- Append-only. Two edits are sanctioned, and both change the value alone: blanking it (mench.takedown), and writing back
@@ -81,6 +86,16 @@ BEGIN
   RAISE EXCEPTION 'mench.chains is append-only';
 END $$;
 CREATE TRIGGER chains_guard BEFORE UPDATE OR DELETE ON mench.chains FOR EACH ROW EXECUTE FUNCTION mench.chains_guard();
+
+-- A chain inserted with no word of its app has none. Only a writer older than the column says nothing: the server of a
+-- build before 12 December 2026 puts its own mench.append() back when it starts, and that one never heard of an app.
+-- With this it goes on writing, should such a build ever be run again.
+CREATE FUNCTION mench.chains_app() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.app := 0;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER chains_app BEFORE INSERT ON mench.chains FOR EACH ROW WHEN (NEW.app IS NULL) EXECUTE FUNCTION mench.chains_app();
 
 -- ---------------------------------------------------------------------------
 -- 2. THE THREE CACHES   (live rows only: a voided user, post or link is deleted)
@@ -216,7 +231,14 @@ $$;
 -- Change a link:     the new link with p_voids => the old one
 -- Remove anything:   append(domain, creator, <void type>, p_voids => the chain)
 -- Replaying today's ledger: pass p_id and p_time in id order, SET mench.bulk = 'on', finish with mench.recount().
-CREATE FUNCTION mench.append(
+--
+-- Through an app:    append_via(app, domain, creator, type, ...) is every one of the above, and the chain also says which
+--                    app it was written through: a user under @apps. The server sends every append this way, with the app
+--                    in hand (applayer.js). append() itself is append_via() with no app, so a caller that names none
+--                    writes a chain whose app is 0. The app comes first and has a name of its own, so the build that ran
+--                    before the column existed can put its twelve-place append() back without the two being confused.
+CREATE FUNCTION mench.append_via(
+  p_app     bigint,
   p_domain  bigint, p_creator bigint, p_type bigint,
   p_user_in bigint DEFAULT NULL, p_user_out bigint DEFAULT NULL,
   p_post_in bigint DEFAULT NULL, p_post_out bigint DEFAULT NULL,
@@ -233,6 +255,7 @@ BEGIN
   c.domain := p_domain; c.creator := p_creator; c.type := p_type;
   c.user_in := p_user_in; c.user_out := p_user_out; c.post_in := p_post_in; c.post_out := p_post_out;
   c.num := p_num; c.voids := p_voids; c.value := p_value;
+  c.app := coalesce(p_app, 0);
 
   -- a new node points at itself, so nothing is ever patched after insert
   IF num_nonnulls(c.user_in, c.user_out, c.post_in, c.post_out) = 0 AND c.voids IS NULL THEN
@@ -248,11 +271,24 @@ BEGIN
     IF c.post_in  IS NOT NULL AND c.post_in <> c.id AND NOT EXISTS (SELECT 1 FROM mench.posts WHERE id = c.post_in)  THEN RAISE EXCEPTION 'post % does not exist', c.post_in;  END IF;
     IF c.post_out IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.posts WHERE id = c.post_out) THEN RAISE EXCEPTION 'post % does not exist', c.post_out; END IF;
     IF c.voids    IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.chains WHERE id = c.voids)   THEN RAISE EXCEPTION 'chain % does not exist', c.voids;   END IF;
+    -- the app says where a chain came from and is never a reason to refuse it: one that is not a user is written as none
+    IF c.app <> 0 AND NOT EXISTS (SELECT 1 FROM mench.users WHERE id = c.app) THEN c.app := 0; END IF;
   END IF;
 
   INSERT INTO mench.chains SELECT c.*;
   PERFORM mench.project(c);
   RETURN c.id;
+END $$;
+
+CREATE FUNCTION mench.append(
+  p_domain  bigint, p_creator bigint, p_type bigint,
+  p_user_in bigint DEFAULT NULL, p_user_out bigint DEFAULT NULL,
+  p_post_in bigint DEFAULT NULL, p_post_out bigint DEFAULT NULL,
+  p_num     bigint DEFAULT NULL, p_value    text   DEFAULT NULL, p_voids bigint DEFAULT NULL,
+  p_id      bigint DEFAULT NULL, p_time timestamptz DEFAULT NULL
+) RETURNS bigint LANGUAGE plpgsql AS $$
+BEGIN
+  RETURN mench.append_via(NULL, p_domain, p_creator, p_type, p_user_in, p_user_out, p_post_in, p_post_out, p_num, p_value, p_voids, p_id, p_time);
 END $$;
 
 -- Remove content: a receipt chain says who took it down and why, then the value is blanked.
@@ -292,7 +328,7 @@ $$;
 -- The ledger as a person reads it. Ids are the names of things and never change, so they have gaps:
 -- position counts every chain from 1.
 CREATE VIEW mench.ledger AS
-  SELECT row_number() OVER (ORDER BY id) AS position, id, time, domain, creator, type, user_in, user_out, post_in, post_out, num, voids, value
+  SELECT row_number() OVER (ORDER BY id) AS position, id, time, domain, creator, type, user_in, user_out, post_in, post_out, num, voids, value, app
     FROM mench.chains;
 
 -- Empty the three caches and rebuild them from the ledger alone.

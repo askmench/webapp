@@ -4,6 +4,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const applayer = require('./applayer');                      // the app layer: which app the work in hand belongs to, said on every chain
 
 const WEB = path.join(__dirname, 'web');
 const FILES = { '/engine/mench.js': path.join(__dirname, 'engine', 'mench.js') };
@@ -17,6 +18,9 @@ if (process.env.DATABASE_URL) {
   const url = process.env.DATABASE_URL, ssl = /render\.com/.test(url) ? { rejectUnauthorized: false } : false;
   pool = new Pool({ connectionString: url, max: 8, ssl });
   pool.on('error', e => console.error('database', e.message));
+  // Everything this pool sends, itself or through a connection taken from it, carries the app the work in hand belongs to:
+  // each mench.append leaves as mench.append_via(app, ...), so every chain says the app it was written through (applayer.js).
+  applayer.track(pool);
   // One page reads the ledger itself, the one large table, narrowed however its reader asks (see chains, below). It does so
   // through two connections of its own, each stopped by the database after five seconds, so it cannot slow the rest of the site.
   slowPool = new Pool({ connectionString: url, max: 2, ssl, statement_timeout: 5000, connectionTimeoutMillis: 8000 });
@@ -130,7 +134,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
 const WORDS = { AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIPacks: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, AIInstructions: 0, AISkills: 0, AIMemory: 0, AIKnowledge: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
-  InSync: 0, LastSyncedOrUsed: 0, Relaunch: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Workspaces: 0, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+  InSync: 0, LastSyncedOrUsed: 0, Relaunch: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, AppViewed: 14067, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -153,7 +157,7 @@ async function under(id) {
 // Which link types are hidden: the users the ledger places under @HiddenTransaction (registry.js writes it once). Every other
 // type is public: whoever can open the user or post on each end of a link may read it. A hidden link is read by the member who
 // made it, the user or post on its other end, and administrators. Until the ledger holds the list, the types it starts with.
-const HIDDEN_START = [44176, 3459270, 32486, 42580, 3484679, 1309378, 3112531, 29399, 27676, 31840, 12896, 4235, 4559, 7712, 31022, 44245, 26595, 3484644, 3464720, 3464734, 1734047];
+const HIDDEN_START = [44176, 14067, 3459270, 32486, 42580, 3484679, 1309378, 3112531, 29399, 27676, 31840, 12896, 4235, 4559, 7712, 31022, 44245, 26595, 3484644, 3464720, 3464734, 1734047];
 let hiddenMemo = { key: '', set: null };
 async function hiddenTypes() {
   const key = await pulse();
@@ -1385,7 +1389,28 @@ const CARD = `p.id, p.hashtag, p.body, p.creator, p.stats, (SELECT c.time FROM m
 const INPUTS = { 42922: '', 42905: 'user', 42911: 'post', 44329: 'post post', 44330: 'post user', 3460085: 'post|user' };
 // Where an app that takes a post or a user opens, once it has been given one. {Followers} and {Followings} are the
 // entries of a profile's menu, by the handles the ledger gives them.
-const APP_OPEN = { doc: '/doc/{post}', json: '/json/{post}', list: '/list/{post}', sheet: '/sheet/{post}', tree: '/{post}', treemap: 'map:{post}', up: '/@{user}?tab={Followings}', community: '/@{user}?tab={Followers}' };
+const APP_OPEN = { doc: '/doc/{post}', json: '/json/{post}', list: '/list/{post}', sheet: '/sheet/{post}', tree: '/{post}', treemap: 'map:{post}', up: '/@{user}?tab={Followings}', community: '/@{user}?tab={Followers}',
+  // every view is an app (Shervin, 12 December): a post's page and a user's page open on what they are given, and the windows that write a post or a user open as windows (new: and edit:, see appEnter in web/app.js)
+  post: '/{post}', profile: '/@{user}', newidea: 'new:post', newsource: 'new:user', ideaeditor: 'edit:{post}', sourceeditor: 'edit:@{user}' };
+// The apps as the ledger lists them (applayer.js): found by the handle each was born with, the one it has today, or the
+// page a request came from. PAGE_APPS: the three pages whose address is not their app's handle, by the handles the apps
+// were born with: the home page, a profile (/@handle) and a post (/hashtag).
+const PAGE_APPS = { home: 'Home', profile: 'Profile', post: 'Post' };
+const appDir = applayer.directory({ q: (sql, args) => q(sql, args), home: 6287, include: 4230, key: () => pulse() });
+// Work with no page behind it (a loop's minute, a connection's update, the month's invoices) is the doing of its app
+const asApp = async (born, work) => applayer.as(pool ? await appDir.find(born).catch(() => 0) : 0, work);
+// A page the server draws itself (Logout, Pass, JSON) is an app like the rest: a member who opens it has loaded it, which
+// is a view of the app, and of the post it was opened on. Never in the way of the page: a view that cannot be written is
+// left out, and the log says so.
+const appSeen = async (site, me, born, on) => {
+  if (!me || !pool || !state.ledger) return;
+  try {
+    const app = await appDir.find(born); if (!app) return;
+    let chains = 0;
+    await applayer.as(app, async () => { if (on) chains += (await social.seen(site, me, on)).chains; chains += (await social.loaded(site, me, app)).chains; });
+    if (chains) beat.at = 0;
+  } catch (e) { console.error('[apps] a view of @' + born + ' was not written: ' + quiet(e)); }
+};
 const APPS_HOME = 6287, WAIT = { steps: () => Sx('SayWaitsForRecordingAReadersStepsAndAnswers0bhv', "Waits for recording a reader's steps and answers"), send: () => Sx('SayWaitsForScheduledSendingByEmailAndText', "Waits for scheduled sending by email and text"), pay: () => Sx('SayWaitsForPayPal9gmg', "Waits for PayPal"),
   power: () => Sx('SayWaitsForSuperpowersSinceItOpensOrChangesPriv2lay', "Waits for superpowers, since it opens or changes private values"), ai: () => Sx('SayWaitsForAKeyFromTheAIProvider8s11', "Waits for a key from the AI provider"), new: () => Sx('SayRegisteredOnTheOldLedgerWithoutAPageOfItsOwn', "Registered on the old ledger without a page of its own") };
 const APP_STATE = { fork: ['live', 'self', () => Sx('SayStartAMenchOfYourOwnTheOpenCodeAndOneFileWit8ko4', "Start a Mench of your own: the open code, and one file with the basic users every Mench needs")], relaunch: ['live', 'self', () => Sx('SayABriefingForWhoeverJoinsTheWorkWhatMenchIsIt7xwp', "A briefing for whoever joins the work: what Mench is, its rules, how an AI reads and writes it, and what is open")], allmodels: ['live', 'self', () => Sx('SayEveryAIModelOnMenchRankedPricesReleaseDatesI0k9v', "Every AI model on Mench, ranked: prices, release dates, Intelligence Index, latency, cost per task and Arena score")],
@@ -1396,6 +1421,10 @@ const APP_STATE = { fork: ['live', 'self', () => Sx('SayStartAMenchOfYourOwnTheO
   geniebilling: ['live', 'self', () => Sx('SayWhatGenieCostsYourWorkspaceLastMonthThisMont727c', "What Genie costs your workspace: last month, this month and next, your cards and your invoices")],
   listingchannels: ['live', 'self', () => Sx('SayEveryChannelYourGenieListingsAreLiveOnAndWhe2hhu', "Every channel your Genie listings are live on, and whether each is taking reservations")],
   channels: ['live', 'self', () => Sx('SayTheBookingSitesYourGenieListingsAreOnWithThe7dyk', "The booking sites your Genie listings are on, with their pages and ratings there")],
+  // every view is an app (Shervin, 12 December, 12:10 pm): the two pages that had none, and the four windows that write a post or a user
+  post: ['live', '', () => Sx('SayAPostOnItsOwnPageAtItsHashtag5uah', "A post on its own page, at its hashtag")], profile: ['live', '', () => Sx('SayAUserOnTheirOwnPageAtAndTheirHandle51jx', "A user on their own page, at @ and their handle")],
+  newidea: ['live', '', () => Sx('SayTheWindowAPostOrAReplyIsWrittenIn', "The window a post or a reply is written in")], newsource: ['live', '', () => Sx('SayTheWindowANewUserIsMadeInForMembersWhoHoldTh21e1', "The window a new user is made in, for members who hold the superpower of Ideation")],
+  ideaeditor: ['live', '', () => Sx('SayTheWindowWhereAnAuthorChangesAPost', "The window where an author changes a post")], sourceeditor: ['live', '', () => Sx('SayTheWindowWhereAUserIsChangedItsNameHandlePic719d', "The window where a user is changed: its name, handle, picture and description")],
   testcases: ['live', 'self', () => Sx('SayEverythingThatHasToHoldForMenchAndItsChainTo2de2', "Everything that has to hold for Mench and its chain to work, checked each time it is opened")], loops: ['live', 'self', () => Sx('SayPostsThatRunAgainAndAgainAtTheTimesEachOneSa880n', "Posts that run again and again, at the times each one says: the AI apps a loop references answer it afresh every time")], api: ['live', 'self', () => Sx('SayKeysAndDocumentationForReadingAndWritingTheL2hv7', "Keys and documentation for reading and writing the ledger from your own code")], allaiagents: ['live', 'self', () => Sx('SayEveryAIAgentInOnePlaceWhichYouFollowWhichAre3c60', "Every AI agent in one place: which you follow, which are connected, and how to connect each")], firststeps: ['live', 'self', () => Sx('SayWhereANewMemberStartsPeopleAndHashtagsToFoll1pml', "Where a new member starts: people and hashtags to follow, an AI app to connect, a first post")], feed: ['live', 'self', () => Sx('SayPostsFromAcrossMenchForYouRankedForEachReade23ku', "Posts from across Mench: For You, ranked for each reader, and Following")], aiusage: ['live', 'self', () => Sx('SayTheTokensAndCostOfYourAIAnswersByAppVersionA4lnt', "The tokens and cost of your AI answers, by app, version and month")], pmsimporter: ['live', 'self', () => Sx('SayConnectThePropertyManagementSystemsYouUseAnd6t8n', "Connect the property management systems you use, and preview what each holds")], whotofollow: ['live', 'self', () => Sx('SayWhoToFollowStartingWithTheAIAppsAtTheFootOfT08b2', "Who to follow, starting with the AI apps: at the foot of the menu, and on a page of its own")], namesearch: ['live', 'self', () => Sx('SayWhetherANameIsTakenAsAHandleAndAsAHashtagWhi6fnn', "Whether a name is taken, as a handle and as a hashtag, while you type")], home: ['live', '/'], login: ['live', 'self'], logout: ['live', 'self', () => Sx('SaySignOutOfThisSiteFromAnyPageItsAddressSignsY8qfe', "Sign out of this site, from any page: its address signs you out")], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', () => Sx('SayMenchExplainedOnOnePage', "Mench explained on one page")], ideation: ['live', '', () => Sx('SayWritingAndEditingPostsInAWindowOverAnyPage261v', "Writing and editing posts, in a window over any page")], search: ['live', 'self', () => Sx('SayPeopleAndPostsWhileYouType02d3', "People and posts, while you type")], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', () => Sx('SaySignsAMemberInToAnAppBesideMench33jh', "Signs a member in to an app beside Mench")], media: ['live', '', () => Sx('SayWhereAPhotoOrAVideoIsReadFromWhenTheFileStor9bh9', "Where a photo or a video is read from when the file store keeps its files closed")],
   history: ['live', 'self', () => Sx('SayEveryChainNewestFirstWithFiltersAndOrdersAdm7y9n', "Every chain, newest first, with filters and orders (administrators)")], ideachains: ['word'], chainusertype: ['word'],      /* words of the ledger, not apps (Shervin, 11 December, 12:24 pm): the chain itself and a chain's type are users History and Stats name their parts by. The old platform listed them under @apps, and each was given the other page's address: they are left out of the Apps list, and have no address but their user's */ 
   json: ['live', '', () => Sx('SayAPostsWholeSequenceAsJSONAtItsAddressFollowe1htj', "A post's whole sequence as JSON, at its address followed by a hashtag")], doc: ['live', '', () => Sx('SayAPostsWholeSequenceAsOneDocumentAtItsAddress8bw4', "A post's whole sequence as one document, at its address followed by a hashtag")], checkmy: ['live', '', () => Sx('SayYourOwnLinksUnderFollowingOnYourProfile96ow', "Your own links, under Following on your profile")],
@@ -1493,6 +1522,7 @@ const api = {
   // Administration superpower, so anyone else is told the list is closed; they keep the numbers the page shows above it.
   // The address says what is asked for, with a name for each field of a chain (the ledger lists the fields under @ideachains):
   //   type= site= by= up= down= left= right=   the chain's type, its domain, its creator, the user up or down, the post left or right
+  //   app=                                     the app it was written through (its handle; 0 or none: the chains that name no app)
   //   user= post=                              this user up or down, this post left or right: everything that names one of them
   //   kind=                                    user, post, link, or one of the four kinds of link (follows, views, mentions, ideas)
   //   not=                                     types to leave out, by id or handle, with commas between; a user the ledger lists types
@@ -1540,7 +1570,10 @@ const api = {
       const [x] = sign === '@' ? await q(`SELECT id, handle AS name FROM mench.users WHERE lower(handle) = lower($1)`, [s]) : await q(`SELECT id, hashtag AS name FROM mench.posts WHERE lower(hashtag) = lower($1)`, [s]);
       return x ? { id: String(x.id), name: x.name } : one.test(s) ? { id: s, name: s } : (missing.push(sign + s), null);
     };
-    for (const [key, sign, sql] of [['by', '@', x => `c.creator = ${x}`], ['site', '@', x => `c.domain = ${x}`], ['up', '@', x => `c.user_in = ${x}`], ['down', '@', x => `c.user_out = ${x}`],
+    // the app a chain was written through (Shervin, 12 December): by its handle, or 0 for the chains that name none (every chain before then)
+    const hasApp = applayer.isReady(), appField = hasApp ? await born.idOf(q, 'ChainApp').catch(() => 0) : 0;
+    if (hasApp && /^(0|none)$/i.test(asked('app'))) { where.push('c.app = 0'); on.app = '0'; }
+    for (const [key, sign, sql] of [...(hasApp && !/^(0|none)$/i.test(asked('app')) ? [['app', '@', x => `c.app = ${x} AND c.app <> 0`]] : []), ['by', '@', x => `c.creator = ${x}`], ['site', '@', x => `c.domain = ${x}`], ['up', '@', x => `c.user_in = ${x}`], ['down', '@', x => `c.user_out = ${x}`],
       ['left', '#', x => `c.post_in = ${x}`], ['right', '#', x => `c.post_out = ${x}`], ['user', '@', x => `(c.user_in = ${x} OR c.user_out = ${x})`], ['post', '#', x => `(c.post_in = ${x} OR c.post_out = ${x})`]]) {
       const x = await find(asked(key), sign);
       if (x) { where.push(sql(put(x.id))); on[key] = x.name; }
@@ -1576,7 +1609,7 @@ const api = {
     // lists them, then the chains that only void another), the four kinds of link with their types, and the sites.
     const offer = async res => {
       if (asked('before') || asked('after')) return res;
-      const listed = (await under(LEDGER.chains)).filter(x => CHAIN_FIELD.has(x.id)).map(x => ({ key: CHAIN_FIELD.get(x.id), name: x.name, cover: x.cover, about: x.about }));
+      const listed = (await under(LEDGER.chains)).filter(x => CHAIN_FIELD.has(x.id) || (appField && x.id === appField)).map(x => ({ key: CHAIN_FIELD.get(x.id) || 'app', name: x.name, cover: x.cover, about: x.about }));
       res.fields = listed.length ? listed : [...CHAIN_FIELD.values()].map(key => ({ key, name: key, cover: '', about: '' }));
       if (on.id !== undefined) return res;
       const nodes = (await under(LEDGER.nodes)).map(x => x.id), place = id => { const i = nodes.indexOf(id); return i < 0 ? nodes.length : i; };
@@ -1604,7 +1637,7 @@ const api = {
       FROM mench.chains c${where.length ? ' WHERE ' + where.join(' AND ') : ''} ORDER BY ${ORDER} LIMIT ${PER + 1}`, args);
     const last = picked[PER - 1], more = picked.length > PER ? (order === 'new' || order === 'old' ? String(last.id) : (order === 'long' ? last.size : last.us) + '.' + last.id) : null;
     const whole = on.id !== undefined, CUT = whole ? 20000 : 1200;
-    const rows = picked.length ? await lq(`SELECT c.id, (extract(epoch FROM c.time) * 1000000)::bigint AS us, c.domain, c.creator, c.type, c.user_in, c.user_out, c.post_in, c.post_out, c.num, c.voids,
+    const rows = picked.length ? await lq(`SELECT c.id, (extract(epoch FROM c.time) * 1000000)::bigint AS us, c.domain, c.creator, c.type, c.user_in, c.user_out, c.post_in, c.post_out, c.num, c.voids, ${hasApp ? 'c.app' : '0::bigint AS app'},
         left(c.value, ${CUT + 1}) AS value, (c.value IS NULL) AS empty, coalesce(octet_length(c.value), 0) AS size,
         b.id AS before, (SELECT min(v.id) FROM mench.chains v WHERE v.voids = c.id) AS voided_by${whole ? `,
         (SELECT min(n.id) FROM mench.chains n WHERE n.id > c.id) AS next` : ''}
@@ -1617,6 +1650,7 @@ const api = {
     const uids = new Set(), pids = new Set();
     for (const r of rows) {
       for (const k of ['domain', 'creator', 'type', 'user_in', 'user_out']) if (r[k] !== null) uids.add(String(r[k]));
+      if (N(r.app)) uids.add(String(r.app));
       for (const k of ['post_in', 'post_out']) if (r[k] !== null) pids.add(String(r[k]));
     }
     const limited = await limitedOf(rows.map(r => r.post_in ?? r.post_out)), shut = r => hiddenValue(r) || limited.has(String(r.post_in ?? r.post_out));
@@ -1634,7 +1668,7 @@ const api = {
     const out = rows.map(r => {
       const is = shape(r), hid = shut(r), value = hid || r.value === null ? undefined : r.value.slice(0, CUT);
       const body = is === 'post' && value !== undefined && value.includes('\n') ? readable(value.slice(value.indexOf('\n') + 1), names) : null;
-      return { id: N(r.id), us: String(r.us), is, site: n(r.domain), by: n(r.creator), type: N(r.type), ui: n(r.user_in), uo: n(r.user_out), pi: n(r.post_in), po: n(r.post_out),
+      return { id: N(r.id), us: String(r.us), is, site: n(r.domain), by: n(r.creator), app: N(r.app) || 0, type: N(r.type), ui: n(r.user_in), uo: n(r.user_out), pi: n(r.post_in), po: n(r.post_out),
         num: r.num === null ? null : String(r.num), voids: n(r.voids), voidedBy: n(r.voided_by), before: n(r.before), next: whole ? n(r.next) : undefined, size: N(r.size),
         value, cut: value !== undefined && r.value.length > CUT || undefined, hidden: hid || undefined, empty: r.empty && is !== 'void' && is !== 'link' || undefined,
         title: body ? body.title.slice(0, 200) : undefined, text: body ? body.text.slice(0, 280) : undefined };
@@ -2346,6 +2380,7 @@ const api = {
     const rows = await q(`SELECT u.id, u.handle, ${born.BORN('u')} AS born, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
         ARRAY(SELECT ${born.BORN('g')} FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.post_in IS NULL AND x.post_out IS NULL) AS groups,
         ARRAY(SELECT g.name FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.post_in IS NULL AND x.post_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%' ORDER BY x.id LIMIT 1) AS powers,
+        ARRAY(SELECT ${born.BORN('g')} FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.post_in IS NULL AND x.post_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%' ORDER BY x.id LIMIT 1) AS powerborn,
         ARRAY(SELECT x.user_in FROM mench.links x WHERE x.user_out = u.id AND x.type = ${pub.INCLUDE} AND x.post_in IS NULL AND x.post_out IS NULL) AS ids,
         EXISTS (SELECT 1 FROM mench.links x JOIN mench.links gx ON gx.user_out = x.user_in AND gx.user_in = $3 AND gx.type = ${pub.INCLUDE} AND gx.post_in IS NULL AND gx.post_out IS NULL
           WHERE x.user_out = u.id AND x.type = ${pub.INCLUDE} AND x.post_in IS NULL AND x.post_out IS NULL) AS connector
@@ -2365,16 +2400,19 @@ const api = {
     // an app with a page of its own opens that page, an AI app among them (All AI Agents asks for no post: Shervin, 8 December)
     const connectors = new Set(rows.filter(connector).map(r => Number(r.id)));
     const apps = rows.map(r => { const bot = talks.get(Number(r.id)), own = APP_STATE[r.born], paged = !!own && own[0] === 'live' && own[1] === 'self',
-        st = paged ? own : bot && (bot.service || bot.all || bot.every || bot.makes) ? ['live', '', () => Sx('SayFollowItAndConnectYourOwnKeyItAnswersThePost0kc8', "Follow it and connect your own key: it answers the posts where you reference it")] : own || ['waiting', '', WAIT.new], power = (r.powers || [])[0] || '';      // the superpower it needs, by the name the ledger gives it today
+        st = paged ? own : bot && (bot.service || bot.all || bot.every || bot.makes) ? ['live', '', () => Sx('SayFollowItAndConnectYourOwnKeyItAnswersThePost0kc8', "Follow it and connect your own key: it answers the posts where you reference it")] : own || ['waiting', '', WAIT.new], power = (r.powers || [])[0] || '', powerBorn = (r.powerborn || [])[0] || '';      // the superpower it needs, by the name the ledger gives it today (and the handle it was born with)
       const to = st[1] === 'self' ? r.handle : String(st[1] || '').startsWith('@') ? (rows.find(x => x.born === st[1].slice(1).toLowerCase()) || {}).handle : '';      // a page's address is the handle of its app, as the ledger spells it today
-      return { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, status: st[0], href: st[1] === '/' ? '/' : to ? '/' + to.toLowerCase() : bot && st[0] === 'live' ? '/@' + r.handle : '', note: st[2] ? st[2]() : '', power, ai: !!bot || undefined,
+      return { id: Number(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, status: st[0], href: st[1] === '/' ? '/' : to ? '/' + to.toLowerCase() : bot && st[0] === 'live' ? '/@' + r.handle : '', note: st[2] ? st[2]() : '', power, powerBorn, ai: !!bot || undefined,
         hidden: r.groups.some(g => /^hiddenapps?$/.test(g)), featured: featured.get(Number(r.id)) || 0, scheduled: r.groups.includes('cronjobs'),      // featured: its place on @FeaturedApps, from 1
         inputs: INPUTS[(r.ids || []).map(Number).find(id => INPUTS[id] !== undefined)] || '',
         // where the app opens once it has what it asks for: an address with {post} or {user} in it, or what the page does with them
         open: st[0] !== 'live' || paged ? '' : bot ? 'ask:{post}' : APP_OPEN[r.born] || '' }; })
       .map(a => ({ ...a, inputs: a.open ? ['post', 'user'].filter(k => a.open.includes('{' + k + '}')).join(' ') : a.href ? '' : a.inputs }));      // what it is asked before it opens; an app that opens at its own address asks for nothing
-    const real = apps.filter(a => a.status !== 'word' && !connectors.has(a.id));
-    return { admin, apps: admin ? real : real.filter(a => a.status === 'live' && (a.href || a.open) && !a.hidden && !a.power) };
+    const real = apps.filter(a => a.status !== 'word' && !connectors.has(a.id)).map(({ powerBorn, ...a }) => ({ ...a, held: powerBorn === 'superpowerofideation' }));
+    // An app under a superpower is an administrator's, but for the one superpower a member can hold today: Ideation, which
+    // makes users (Shervin, 12 December), so New User is in the App Store of a member who holds it
+    const ideation = !admin && !!me && real.some(a => a.held && a.power) ? await holds(me.id, 'SuperpowerOfIdeation').catch(() => false) : false;
+    return { admin, apps: (admin ? real : real.filter(a => a.status === 'live' && (a.href || a.open) && !a.hidden && (!a.power || (ideation && a.held)))).map(({ held, ...a }) => a) };
   },
   // A look behind one of the numbers on a card or a row: the first eight of what it counts, with where the whole list is.
   // Each list keeps the rule of its full page: replies, followers, followings and a user's posts are for everyone;
@@ -3245,6 +3283,8 @@ const LEDGER_INDEXES = [
   ['chains_user_in', '(user_in) WHERE user_in IS NOT NULL'], ['chains_user_out', '(user_out) WHERE user_out IS NOT NULL'],
   ['chains_post_in', '(post_in) WHERE post_in IS NOT NULL'], ['chains_post_out', '(post_out) WHERE post_out IS NOT NULL'],
   ['chains_size', '(octet_length(value), id) WHERE value IS NOT NULL'],
+  // the chains written through an app, in order (the column is db/app.js's: until the ledger has it, this one waits)
+  ['chains_app', '(app, id) WHERE app <> 0'],
   // the handle or hashtag each chain of a user or a post was written under, so an old name is found (see formerly)
   ['chains_old_name', "(lower(left(split_part(value, E'\\n', 1), 130))) WHERE type IN (12273, 12274)"]];
 // A handle or a hashtag that changed keeps leading to its user or post (Shervin, 8 December): every chain that wrote the
@@ -3264,7 +3304,7 @@ async function prepareLedger() {
   const t0 = Date.now(), made = [];
   const there = async name => (await q(`SELECT to_regclass($1) IS NOT NULL AS there`, ['mench.' + name]))[0].there;
   try {
-    for (const [name, on] of LEDGER_INDEXES) if (!(await there(name))) { await q(`CREATE INDEX IF NOT EXISTS ${name} ON mench.chains ${on}`); made.push(name); }
+    for (const [name, on] of LEDGER_INDEXES) if (!(name === 'chains_app' && !applayer.isReady()) && !(await there(name))) { await q(`CREATE INDEX IF NOT EXISTS ${name} ON mench.chains ${on}`); made.push(name); }
     // the words inside values, found with the same extension that finds names spelled nearly the same. Its condition dates
     // from when some values were encrypted; it holds for every value now, and is kept so a ledger that has the index does not build it again
     if (searching.trgm && !(await there('chains_value_like'))) {
@@ -3336,6 +3376,7 @@ const crypto = require('crypto');
 const siteKey = require('./sitekey');
 const { unseal, dropMemberKeys } = require('./db/unseal');
 const { dropHash } = require('./db/nohash');
+const { addApp } = require('./db/app');
 const EMAIL = 3288, PHONE = 4783;                       // the fields a member's email and phone are stored under
 let keyring = null;
 async function keys() { return keyring || (keyring = await siteKey.open(q, process.env.MENCH_SECRET)); }
@@ -3979,9 +4020,31 @@ const readJson = req => new Promise((resolve, reject) => {       // a body past 
 /* ---------- a start with a database: the site key, every value as it reads, the ledger's own lists ---------- */
 // A reading view of the ledger. Ids are the names of things and never change, so they have gaps; position counts every
 // chain from 1. Nothing is stored twice.
-const LEDGER_VIEW = `CREATE OR REPLACE VIEW mench.ledger AS
-  SELECT row_number() OVER (ORDER BY id) AS position, id, time, domain, creator, type, user_in, user_out, post_in, post_out, num, voids, value
+// (the app each chain was written through is its last column, once the ledger has it: see appColumn)
+const ledgerView = () => `CREATE OR REPLACE VIEW mench.ledger AS
+  SELECT row_number() OVER (ORDER BY id) AS position, id, time, domain, creator, type, user_in, user_out, post_in, post_out, num, voids, value${applayer.isReady() ? ', app' : ''}
     FROM mench.chains`;
+// The app of a chain (db/app.js; Shervin, 12 December 2026): the column mench.chains.app, added once, and the write path as
+// db/schema.sql has it, set at every start. A ledger that cannot be had now (its table is in use) is left exactly as it
+// was and asked again each minute: until it has the column, chains are written as before, without their app, and nothing
+// else waits for it. Once it has, every append the server sends names the app in hand (applayer.js).
+const appLate = { was: false };
+async function appColumn() {
+  try {
+    await applayer.as(0, () => addApp(pool, line => console.log('[start] ' + line)));      // as no app: these statements define mench.append itself, and leave as they are written
+    applayer.ready(true);
+    if (appLate.was) {                                        // it came after the start had gone on: the view and the index follow it
+      appLate.was = false;
+      await q(ledgerView()).catch(e => console.error('[start] the mench.ledger view was not created: ' + e.message));
+      await prepareLedger();
+      console.log('[start] the app column is there now: every chain says the app it was written through');
+    }
+  } catch (e) {
+    applayer.ready(false); appLate.was = true;
+    console.error('[start] the app column could not be added (' + String(e && e.message).slice(0, 160) + '): the ledger is as it was, and is asked again in a minute');
+    const t = setTimeout(() => { appColumn().catch(() => {}); }, 60000); if (t.unref) t.unref();
+  }
+}
 // Sign-in opens only once the site key is ready and every value on the ledger reads as it was written, so a half-prepared
 // ledger never looks like a lost code.
 const state = { ledger: false, ready: false, trouble: '', tries: 0, unsealed: null };
@@ -4165,8 +4228,9 @@ async function start() {
     state.ledger = true;
     const [last] = await q(`SELECT id, (SELECT count(*) FROM mench.chains) AS chains FROM mench.chains ORDER BY id DESC LIMIT 1`);
     console.log('[start] ledger: ' + last.chains + ' chains, latest ' + last.id);
-    await dropHash(pool, line => console.log('[start] ' + line));      // once: no chain carries a hash (Shervin, 10 December). Not done: the start is tried again in a minute
-    await q(LEDGER_VIEW).catch(e => console.error('[start] the mench.ledger view was not created: ' + e.message));
+    await applayer.as(0, () => dropHash(pool, line => console.log('[start] ' + line)));      // once: no chain carries a hash (Shervin, 10 December). Not done: the start is tried again in a minute
+    await appColumn();                                                 // every chain says the app it was written through (Shervin, 12 December): its column, once, and the write path
+    await q(ledgerView()).catch(e => console.error('[start] the mench.ledger view was not created: ' + e.message));
     await keys();
     console.log('[keys] the site key is ready');
     await unsealAll('at the start');
@@ -4310,13 +4374,14 @@ async function start() {
     social.extend(Object.fromEntries(await Promise.all(Object.entries({ fewer: 'ShowFewer', repost: 'Reposted' }).map(async ([verb, h]) => [verb, await born.idOf(q, h).catch(() => 0)]))),
       { acceptMessages: await born.idOf(q, 'MessageAccepted').catch(() => 0) });
     social.TYPE.reaction = (await born.idOf(q, 'MessageReaction').catch(() => 0)) || 0;
-    pms.resume().catch(e => console.error('[pms] imports were not taken up again: ' + e.message));      // an import a restart cut short goes on; not awaited: the site opens meanwhile
-    setInterval(() => { loopsDue().catch(e => console.error('[loops] ' + quiet(e))); }, 20000).unref();          // loops run when their minute comes
-    { const bill = () => genieBilling.tick({ id: HOME.id }).catch(e => console.error('[billing] ' + quiet(e))); setTimeout(bill, 10 * 60000).unref(); setInterval(bill, 3600000).unref(); }      // a month's Genie invoices, made once it is over
-    setInterval(() => { batchesDue().catch(e => console.error('[ai] the batches in flight were not looked at: ' + quiet(e))); }, Math.max(3, Number(process.env.AI_BATCH_SECONDS) || 60) * 1000).unref();      // a batch is answered when it comes back
-    setInterval(() => { agentsDue().catch(e => console.error('[a2a] the tasks agents work at were not looked at: ' + quiet(e))); }, Math.max(3, Number(process.env.AI_BATCH_SECONDS) || 60) * 1000).unref();      // an agent's task is answered when it ends
-    newModelsRepair().then(() => newModelsLoop()).then(() => modelsFirst()).catch(e => console.error('[models] the loop that adds new AI models was not written or set right: ' + quiet(e)));      // once, as Shervin, and run at once (9 December)
-    pms.watch();                                                                                    // and the connections a member set to update by themselves are looked at every few minutes
+    asApp('PMSImporter', () => pms.resume()).catch(e => console.error('[pms] imports were not taken up again: ' + e.message));      // an import a restart cut short goes on; not awaited: the site opens meanwhile
+    // (work with no page behind it is the doing of its app: each of these starts as the app it belongs to, see asApp)
+    setInterval(() => { asApp('Loops', () => loopsDue()).catch(e => console.error('[loops] ' + quiet(e))); }, 20000).unref();          // loops run when their minute comes
+    { const bill = () => asApp('GenieBilling', () => genieBilling.tick({ id: HOME.id })).catch(e => console.error('[billing] ' + quiet(e))); setTimeout(bill, 10 * 60000).unref(); setInterval(bill, 3600000).unref(); }      // a month's Genie invoices, made once it is over
+    setInterval(() => { asApp('AllAIAgents', () => batchesDue()).catch(e => console.error('[ai] the batches in flight were not looked at: ' + quiet(e))); }, Math.max(3, Number(process.env.AI_BATCH_SECONDS) || 60) * 1000).unref();      // a batch is answered when it comes back
+    setInterval(() => { asApp('AllAIAgents', () => agentsDue()).catch(e => console.error('[a2a] the tasks agents work at were not looked at: ' + quiet(e))); }, Math.max(3, Number(process.env.AI_BATCH_SECONDS) || 60) * 1000).unref();      // an agent's task is answered when it ends
+    asApp('Loops', () => newModelsRepair().then(() => newModelsLoop()).then(() => modelsFirst())).catch(e => console.error('[models] the loop that adds new AI models was not written or set right: ' + quiet(e)));      // once, as Shervin, and run at once (9 December)
+    asApp('PMSImporter', () => pms.watch()).catch(() => {});                                        // and the connections a member set to update by themselves are looked at every few minutes
     if (process.env.IMPORT_MEMBERS) await importMembers().catch(e => console.error('[import] ' + e.message));
     trimImportedNames().catch(e => console.error('[monday] ' + quiet(e)));
     if (process.env.IMPORT_MONDAY) importMonday().catch(e => console.error('[monday] ' + quiet(e)));      // not awaited: the site opens while a long import goes on
@@ -4475,13 +4540,14 @@ function ticketed(req) {                                // null: no ticket · fa
   if (!word) return null;
   const t = fromHere(req) ? tickets.get(String(word)) : null;
   tickets.delete(String(word));
+  if (t && t.until > Date.now()) req.menchApp = t.app || 0;      // the app of the door it came through (the API): kept with the ticket, never read from the request
   return t && t.until > Date.now() ? t.me : false;
 }
 function inner(req, me, method, path, body) {
   return new Promise((resolve, reject) => {
     const data = body === undefined ? null : Buffer.from(JSON.stringify(body)), headers = { host: req.headers.host || 'mench.com', accept: 'application/json', 'x-forwarded-for': callerOf(req) };
     if (req.headers['x-forwarded-host']) headers['x-forwarded-host'] = req.headers['x-forwarded-host'];      // so the call is answered by the same site as the request (siteFor)
-    if (me && path.startsWith('/api/')) { const word = crypto.randomBytes(24).toString('base64url'); tickets.set(word, { me, until: Date.now() + 20000 }); headers['x-mench-ticket'] = word; }      // only the site's own API reads a ticket
+    if (me && path.startsWith('/api/')) { const word = crypto.randomBytes(24).toString('base64url'); tickets.set(word, { me, until: Date.now() + 20000, app: applayer.now() }); headers['x-mench-ticket'] = word; }      // only the site's own API reads a ticket
     if (tickets.size > 500) for (const [k, v] of tickets) if (v.until < Date.now()) tickets.delete(k);
     if (data) { headers['content-type'] = 'application/json'; headers['content-length'] = data.length; }
     const r = http.request({ host: '127.0.0.1', port: process.env.PORT || 3000, method, path, headers }, res => {
@@ -4749,6 +4815,8 @@ http.createServer(async (req, res) => {
       return res.end('# ' + String(site.name).replace(/\s+/g, ' ') + ' runs on Mench (https://mench.com), an open-source ledger for posts and the links between them.\n'
         + '# Source code: https://github.com/askmench/webapp\n# AI models and bots: /llms.txt lists what there is to read, and /api.md introduces the protocol and its API.\n\nUser-agent: *\nAllow: /\n');
     }
+    // (what comes through any of these doors is the doing of the app @API: the gateway, an agent's tools, another agent's call, an agent signing in)
+    if (pool && state.ledger && (u.pathname === apiv1.BASE || u.pathname.startsWith(apiv1.BASE + '/') || u.pathname === oauth.MCP || u.pathname === oauth.MCP + '/' || u.pathname === a2aOf.PATH || u.pathname === a2aOf.PATH + '/' || u.pathname.startsWith('/oauth/'))) applayer.enter(await appDir.find('API').catch(() => 0));
     if (u.pathname === apiv1.BASE || u.pathname.startsWith(apiv1.BASE + '/')) return await gateway(req, res, u, site);      // the API: a key, never a cookie
     if (u.pathname === oauth.MCP || u.pathname === oauth.MCP + '/') return await connector(req, res, u, site);              // the same API as tools inside an AI agent: a key as well
     if (u.pathname === a2aOf.CARD) return await agentCard(req, res, u, site);                                                 // this site as an agent other agents call: its card,
@@ -4781,6 +4849,8 @@ http.createServer(async (req, res) => {
       // Leaving: the session is removed here, on the server (the page cannot reach that cookie), and the reader is sent to the
       // home page of the site they are on. Whoever opens this address is signed out, however they came to it (Shervin, 7
       // December): typed, from a link on this site or another, or from the app on the Apps page. Nothing here is cached.
+      // Logout is an app: the member who leaves through it has loaded it, written before the session goes (12 December).
+      if (pool && /mench_session=/.test(req.headers.cookie || '')) await appSeen(site, await whoIs(req).catch(() => null), 'logout');
       res.writeHead(302, { location: '/', 'cache-control': 'no-store', 'set-cookie': 'mench_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT' });
       return res.end();
     }
@@ -4834,12 +4904,14 @@ http.createServer(async (req, res) => {
       const plain = DEV && /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(to);          // on a developer's machine the app beside it has no certificate
       const ticket = pass.issue(await signer(), { iss: site.host, aud: to, sub: who.id, handle: who.handle, name: who.name || '', cover: who.cover || '', admin: !!who.admin, state: st });
       console.log('[pass] member ' + who.id + ' was given a pass for ' + to);
+      await appSeen(site, who, 'pass');                                              // the member went through the app Pass: a view of it
       res.writeHead(302, { location: (plain ? 'http://' : 'https://') + to + '/auth?ticket=' + ticket + '&state=' + st, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
       return res.end();
     }
     const jsonAt = await pathOf('JSON') + '/';
     if (pool && url.startsWith(jsonAt) && /^[A-Za-z0-9]{1,55}$/.test(url.slice(jsonAt.length))) {      // the app @JSON: a post's sequence as JSON
-      const tree = await api.tree(site, url.slice(jsonAt.length), /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null);
+      const reads = /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null, tree = await api.tree(site, url.slice(jsonAt.length), reads);
+      if (tree && reads) await appSeen(site, reads, 'JSON', { post: url.slice(jsonAt.length) });      // the member read a post through the app JSON: a view of both
       return tree ? json(res, 200, tree) : json(res, 404, { error: Sx('SayNotFound', "Not found") });
     }
     if (url.startsWith('/api/') || url === '/ledger.json' || url === '/site.json' || url === '/status.json') {
@@ -4853,6 +4925,10 @@ http.createServer(async (req, res) => {
       if (viaKey === false) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
       const me = viaKey || (/mench_session=/.test(req.headers.cookie || '') ? await whoIs(req) : null);
       reader.enterWith({ me });                                                       // who is reading, for every limited post this request opens
+      // Which app this request is the doing of (applayer.js). A page says the app in front of its member (a window over a page
+      // is the window's), or its address does; a request made with a key is the API's, or the app its ticket carries. It is
+      // a note on what gets written, never a permission: what the member may do is decided below as it always was.
+      applayer.enter(viaKey ? req.menchApp || await appDir.find('API').catch(() => 0) : await appDir.ofRequest(req, PAGE_APPS).catch(() => 0));
       if (req.method === 'POST' && url === '/api/media') {                             // a photo or a video: the file itself is the body of the request
         const refuse = (code, error) => { req.resume(); return json(res, code, { ok: false, error }); };
         if (req.headers['x-mench'] !== 'upload' || req.headers['sec-fetch-site'] === 'cross-site') return refuse(400, Sx('SaySendTheFileFromThisSite', "Send the file from this site"));
@@ -4871,11 +4947,13 @@ http.createServer(async (req, res) => {
         } catch (e) { if (e instanceof media.Refuse) return json(res, e.status, { ok: false, error: e.say }); throw e; }
       }
       if (req.method === 'POST' && url.startsWith('/api/pms/hook/')) {              // a call from a PMS (Guesty's webhooks): its own address for one connection, signed with that address's key. Nobody is signed in
+        applayer.enter(await appDir.find('PMSImporter').catch(() => 0));      // what a connection's app sends in is the doing of Connectors
         let raw = ''; try { raw = await readRaw(req); } catch (e) { return json(res, e.status || 400, { ok: false }); }
         let status = 500; try { status = await pms.hook(url.slice('/api/pms/hook/'.length), req.headers, raw); } catch (e) { console.error('[pms] a call was not taken: ' + quiet(e)); }
         return json(res, status, { ok: status === 200 });
       }
       if (req.method === 'POST' && url.startsWith('/api/msg/hook/')) {              // a call from a messaging service (Twilio, Meta for WhatsApp): its own address for one connection, signed by the service. Nobody is signed in
+        applayer.enter(await appDir.find('PMSImporter').catch(() => 0));      // a text or a call that comes in through a connection: Connectors' doing too
         let raw = ''; try { raw = await readRaw(req); } catch (e) { res.writeHead(e.status || 400, { 'cache-control': 'no-store' }); return res.end(); }
         const [token, part = ''] = url.slice('/api/msg/hook/'.length).split('/');
         let out = { status: 500, type: 'text/plain; charset=utf-8', body: '' };
@@ -5066,7 +5144,11 @@ http.createServer(async (req, res) => {
         }
         if (url === '/api/seen') {                                                    // a member opened a profile or a post: written as View User or View Post
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          const done = await social.seen(site, me, body); if (done.chains) beat.at = 0;
+          // `load` (Shervin, 12 December): the page or the window arrived, which is a view of its app every time (View App).
+          // What it opened on is a view by the rule of a visit, as before; each chain says the app in hand, the one it was seen in.
+          const done = body.user || body.post || !body.load ? await social.seen(site, me, body) : { ok: true, chains: 0 };
+          if (body.load) { const app = (await appDir.find(body.app).catch(() => 0)) || applayer.now(); if (app) done.chains += (await applayer.as(app, () => social.loaded(site, me, app))).chains; }
+          if (done.chains) beat.at = 0;
           return json(res, 200, done);
         }
         if (url === '/api/website') {                                                 // proving a website is the member's own

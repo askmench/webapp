@@ -8,7 +8,11 @@
                            /doc/hashtag), and /history/123 is one chain, shown whole. An app's address takes precedence
                            over a hashtag of the same name.
    No page has an address of its own making: APP_VIEWS says which user of the ledger each page of this code stands for,
-   and the address is that user's handle, read from the ledger each time. */
+   and the address is that user's handle, read from the ledger each time.
+   Every page is an app (Shervin, 12 December 2026), the three above too: the home page is @Home, a user's page is
+   @Profile and a post's page is @Post, and so are the windows that write a post or a user (@NewIdea, @IdeaEditor,
+   @NewSource, @SourceEditor). The page tells the server which app is in front with everything it asks (appNow), so each
+   chain written says the app it came through, and every arrival at a page or a window is written as a view of its app. */
 (() => {
   'use strict';
   const SITE = window.MENCH_SITE || { name: 'Mench', handle: 'MENCH' };
@@ -39,17 +43,31 @@
   const PAGES = ['workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const post = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
+  /* The app in front (Shervin, 12 December 2026: "anything that must be displayed on Mench must be loaded on an app").
+     A page is an app: the three whose address is not their app's handle are named here, the rest in APP_VIEWS, each by the
+     handle its user was born with. A window that writes a post or a user is an app too, and while one is open it is the
+     one in front (its dialog says which: data-app). The server is told with every request (x-mench-app), and writes it on
+     each chain the request leads to. It is a note of where a thing was done, and never opens anything. */
+  const PAGE_APPS = { home: 'home', user: 'Profile', post: 'Post' };      // (an app is found by its handle whatever the case: @Home)
+  const ON_A_POST = new Set(['sheet', 'doc', 'flattentree', 'treelister', 'treeinfo']);      // the pages that open on a post, after their app's address (/sheet/hashtag)
+  let appPage = '';                                         // the app of the page on screen, set as each page starts to load
+  const appOf = view => PAGE_APPS[view] || APP_VIEWS[view] || '';
+  const appNow = () => { const open = document.querySelectorAll('dialog[open][data-app]'); for (let i = open.length - 1; i >= 0; i--) if (open[i].dataset.app) return open[i].dataset.app; return appPage; };
+  const asked = extra => { const h = { ...extra }, app = appNow(); if (app) h['x-mench-app'] = app; return h; };
+  const post = async (path, body) => (await fetch(path, { method: 'POST', headers: asked({ 'content-type': 'application/json' }), body: JSON.stringify(body || {}) })).json();
+  // An app was loaded: a page arrived at, or a window opened. Written as the member's view of it, each time (View App); what
+  // it opened on (a post, a user) is a view of that too, once a visit. A visitor's loads are not written: a view has a viewer.
+  const appLoaded = (app, on) => { if (ME && app) post('/api/seen', { ...(on || {}), app, load: true }).catch(() => {}); };
   let heard = null;                                        // while a view is being read: what the server answered, so two readings can be compared
   const get = async path => {
-    const r = await fetch(path, { headers: { accept: 'application/json' } });
+    const r = await fetch(path, { headers: asked({ accept: 'application/json' }) });
     if (r.status === 404) { if (heard) heard.push(path + ' 404'); return null; }
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'The server did not answer');
     const text = await r.text();
     if (heard) heard.push(path + ' ' + text);
     return JSON.parse(text);
   };
-  const ask = async path => { try { const r = await fetch(path, { headers: { accept: 'application/json' } }); return r.ok ? await r.json() : null; } catch (e) { return null; } };   // a plain question that is never part of a view's reading
+  const ask = async path => { try { const r = await fetch(path, { headers: asked({ accept: 'application/json' }) }); return r.ok ? await r.json() : null; } catch (e) { return null; } };   // a plain question that is never part of a view's reading
   const n = x => Number(x || 0).toLocaleString();
 
   /* ---------- icons: the Font Awesome kit when it loads, a small free set otherwise ---------- */
@@ -1952,12 +1970,18 @@
   window.addEventListener('scroll', () => closeDd(), { passive: true });
   window.addEventListener('resize', () => closeDd());
 
+  // The windows of this dialog that are apps of their own, by what each saves: the user editor and a new user (the post
+  // editor and a new post are the writing window's, see composer). dlgApp: a window that belongs to a page's app (a
+  // listing, a booking, a person, a rating) says so when it opens, so it is that app's wherever it was opened from.
+  const DLG_APPS = { user: 'SourceEditor', newuser: 'NewSource' };
+  const dlgApp = born => { const d = $('dlg'); if (!d || !d.open) return; const was = String(d.dataset.app || appPage || '').toLowerCase(); d.dataset.app = born;
+    if (was !== born.toLowerCase()) appLoaded(born); };      // opened over another app's page (a listing from Search), it is its own app loaded: a view of it. On its own page, or drawn again, it is not
   // One dialog for the editor and for every confirmation. Its title is the entry that opened it, as the ledger names it.
   function dialog(title, cover, body, data) {
     let d = $('dlg');
     if (!d) {
       d = document.createElement('dialog'); d.id = 'dlg'; d.className = 'dlg'; document.body.appendChild(d);
-      d.addEventListener('close', () => { d.innerHTML = ''; });
+      d.addEventListener('close', () => { d.innerHTML = ''; delete d.dataset.app; });
       // A window with something to fill in (a new user, the user editor) is closed by its own buttons, not by a press
       // beside it, and asks first when something in it was changed (Shervin, 9 December). A window that only shows closes as before.
       const fills = () => !!d.querySelector('input:not([type=hidden]):not([type=checkbox][data-close]), textarea, select');
@@ -1969,8 +1993,13 @@
       d.addEventListener('click', e => { if (e.target.closest('[data-close]')) { e.preventDefault(); return fills() ? leave() : d.close(); } if (e.target === d && !fills()) d.close(); });
     }
     d.dataset.dirty = '';
+    // A window that is an app (the user editor, a new user) says which, so what is written in it is written through it
+    // (appNow); a window of a page's own app keeps the app it was opened as while it is drawn again (dlgApp).
+    const app = DLG_APPS[(data || {}).save] || (d.open ? d.dataset.app : '') || '', arrives = !!DLG_APPS[(data || {}).save] && !(d.open && d.dataset.app === app);
+    if (app) d.dataset.app = app; else delete d.dataset.app;
     d.innerHTML = '<form novalidate ' + Object.entries(data || {}).map(([k, v]) => 'data-' + k + '="' + esc(v) + '"').join(' ') + '><h2>' + cover + '<span>' + esc(title) + '</span></h2>' + body + '</form>';
     if (!d.open) d.showModal();
+    if (arrives) appLoaded(app);
     const first = d.querySelector('[autofocus], input:not([type=hidden]):not([readonly]):not([disabled]), textarea, button[type=submit]');
     if (first) first.focus();
     return d;
@@ -2270,6 +2299,11 @@
     const d = $('dlg'); if (d && d.open) d.close();
     if (to.startsWith('map:')) return treeMap({ name: x.name, cover: x.cover }, p);
     if (to.startsWith('ask:')) return composer({ reply: p, text: '@' + x.handle + ' ' });
+    // the windows that write a post or a user are apps (Shervin, 12 December): each opens as its window, over the page
+    if (to === 'new:post') return composer();
+    if (to === 'new:user') return newUser(null);
+    if (to.startsWith('edit:@')) return act('editUser', { k: 'user', user: u, own: !!ME && ME.handle.toLowerCase() === u.toLowerCase() });
+    if (to.startsWith('edit:')) return composer({ edit: p });
     go(to);
   }
   function appAsk(x) {
@@ -2302,7 +2336,7 @@
   }
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-appin]'), pick = e.target.closest('[data-ainpick]');
-    if (t && t.matches('.app')) { const x = appShelf.get(t.dataset.appin.toLowerCase()); if (x) { e.preventDefault(); e.stopPropagation(); appAsk(x); } return; }
+    if (t && t.matches('.app')) { const x = appShelf.get(t.dataset.appin.toLowerCase()); if (x) { e.preventDefault(); e.stopPropagation(); if (x.inputs) appAsk(x); else if (!ME) go(loginFor()); else appEnter(x); } return; }      // (an app that asks for nothing opens at once: a window that writes)
     if (e.target.closest('[data-ainprofile]')) { const d = $('dlg'); if (d) d.close(); return; }
     if (!pick) return;
     e.preventDefault();
@@ -3222,8 +3256,8 @@
      The app (@history), the fields of a chain (the users under @ideachains), the kinds, and the words Sort By and Filter By
      are users on the ledger: each is shown under its own name and icon, in the ledger's order. So are the words for leaving
      types out (@ExcludesAny) and the list of types that can be left out in one press (@HiddenTransaction). */
-  const LG_KEYS = ['kind', 'type', 'not', 'site', 'by', 'up', 'down', 'left', 'right', 'user', 'post', 'from', 'to', 'state', 'q', 'order', 'at'];
-  const LG_AT = ['by', 'up', 'down', 'user'], LG_TAG = ['left', 'right', 'post'];     // the filters that name a user, and the ones that name a post
+  const LG_KEYS = ['kind', 'type', 'not', 'site', 'app', 'by', 'up', 'down', 'left', 'right', 'user', 'post', 'from', 'to', 'state', 'q', 'order', 'at'];
+  const LG_AT = ['app', 'by', 'up', 'down', 'user'], LG_TAG = ['left', 'right', 'post'];     // the filters that name a user, and the ones that name a post
   const LG_ORDERS = [['new', 'id', 'newest first'], ['old', 'id', 'oldest first'], ['late', 'time', 'latest first'], ['early', 'time', 'earliest first'], ['long', 'value', 'longest first']];
   const lg = { open: false, rows: new Map(), users: {}, posts: {}, types: {}, fields: [], nodes: [], kinds: [], sites: [], lists: [], out: [], tip: 0, pulse: '', order: 'new', again: '', seq: 0 };
   const lgParams = () => { const sp = new URLSearchParams(location.search), p = {}; for (const k of LG_KEYS) { const v = (sp.get(k) || '').trim(); if (v) p[k] = v; } return p; };
@@ -3282,7 +3316,8 @@
       sub = r.value || ''; title = lgSlots(r, t);
     }
     const site = (lg.users[r.site] || [])[1] || (lg.users[r.site] || [])[0] || '';
-    const facts = [lgUser(r.by), esc(site), '<span title="' + esc(lgName('id')) + '">' + r.id + '</span>'].filter(Boolean).join(' · ');
+    const app = r.app && lgField('app') ? '<span title="' + esc(lgName('app')) + '">' + esc((lg.users[r.app] || [])[1] || (lg.users[r.app] || [])[0] || String(r.app)) + '</span>' : '';      // the app it was written through, where it names one
+    const facts = [lgUser(r.by), esc(site), app, '<span title="' + esc(lgName('id')) + '">' + r.id + '</span>'].filter(Boolean).join(' · ');
     const flags = (r.voidedBy !== null ? '<em class="out" title="' + Hx('SayChainReplacedOrRemovedIt45p6', "Chain {} replaced or removed it", esc(r.voidedBy)) + '">' + Hx('SayVoided0cqr', "voided") + '</em>' : '')
       + (r.voids !== null && r.is !== 'void' ? '<em title="' + Hx('SayItTookThePlaceOfChain5yrj', "It took the place of chain {}", esc(r.voids)) + '">' + Hx('SayReplaces69gj', "replaces {}", esc(r.voids)) + '</em>' : '');
     return '<details class="chain' + (alone ? ' one' : '') + '" data-chain="' + r.id + '"' + (opened ? ' open' : '') + '><summary>' + badge + '<div><div class="who"><b>' + title + '</b><span title="' + esc(when.toLocaleString()) + '">' + ago(when) + '</span></div>'
@@ -3301,6 +3336,7 @@
       time: () => esc(when.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })) + ' <code class="dim" title="' + Hx('SayTheTimeOnTheChainInUTCToTheMicrosecond9dtr', "The time on the chain, in UTC, to the microsecond") + '">' + esc(utc) + '</code>',
       type: () => via({ name: t.name || '', mark: t.mark }) + stored('@', r.type) + (DIR[t.kind] ? ' <span class="dim">' + DIR[t.kind] + '</span>' : ''),
       site: () => user(r.site), by: () => user(r.by),
+      app: () => r.app ? user(r.app) : '<span class="dim">' + Hx('SayNoneItWasWrittenBeforeChainsNamedTheirAppOrB0w4p', "None: it was written before chains named their app, or by the server itself") + '</span> <code class="dim">0</code>',
       ui: () => r.ui === null ? '' : user(r.ui), uo: () => r.uo === null ? '' : user(r.uo), pi: () => r.pi === null ? '' : post(r.pi), po: () => r.po === null ? '' : post(r.po),
       num: () => r.num === null ? '' : '<code>' + esc(r.num) + '</code>',
       value: () => r.hidden ? '<span class="dim">' + icon('lock') + ' ' + Hx('SayAPrivateValueItIsKeptOnTheLedgerAndIsNotShow5c1o', "A private value. It is kept on the ledger and is not shown here.") + '</span>'
@@ -3312,6 +3348,7 @@
     const u = x => (lg.users[x] || [])[0], p = x => lg.posts[x], near = [], add = (label, q) => near.push('<a href="' + esc(lgHref({ ...q, ...stay })) + '">' + esc(label) + '</a>');
     if (lgField('type')) add(lgName('type') + ': ' + (t.name || r.type), { type: r.type });
     if (lgField('site') && u(r.site)) add(lgName('site') + ': ' + (lg.users[r.site][1] || u(r.site)), { site: u(r.site) });
+    if (lgField('app')) { if (r.app && u(r.app)) add(lgName('app') + ': ' + (lg.users[r.app][1] || u(r.app)), { app: u(r.app) }); else if (!r.app) add(lgName('app') + ': ' + Tx('SayNone9j2t', "none"), { app: '0' }); }
     if (lgField('by') && u(r.by)) add(lgName('by') + ': @' + u(r.by), { by: u(r.by) });
     for (const [key, name] of [['ui', 'up'], ['uo', 'down']]) if (lgField(key) && r[key] !== null && u(r[key])) add(lgName(key) + ': @' + u(r[key]), { [name]: u(r[key]) });
     for (const [key, name] of [['pi', 'left'], ['po', 'right']]) if (lgField(key) && r[key] !== null && p(r[key])) add(lgName(key) + ': #' + p(r[key]), { [name]: p(r[key]) });
@@ -3349,7 +3386,7 @@
     const siteOf = h => lg.sites.find(s => s.handle.toLowerCase() === String(h || '').toLowerCase()), o = r.on || {};
     const at = k => '@' + String(o[k] || p[k]).replace(/^@/, ''), tag = k => '#' + String(o[k] || p[k]).replace(/^#/, '');
     const on = [p.type ? ['type', lgName('type') + ': ' + typeName(p.type)] : null, p.site ? ['site', lgName('site') + ': ' + ((siteOf(p.site) || {}).name || p.site)] : null,
-      p.by ? ['by', lgName('by') + ': ' + at('by')] : null, p.up ? ['up', lgName('ui') + ': ' + at('up')] : null, p.down ? ['down', lgName('uo') + ': ' + at('down')] : null,
+      p.app ? ['app', lgName('app') + ': ' + (/^(0|none)$/i.test(p.app) ? Tx('SayNone9j2t', "none") : at('app'))] : null, p.by ? ['by', lgName('by') + ': ' + at('by')] : null, p.up ? ['up', lgName('ui') + ': ' + at('up')] : null, p.down ? ['down', lgName('uo') + ': ' + at('down')] : null,
       p.left ? ['left', lgName('pi') + ': ' + tag('left')] : null, p.right ? ['right', lgName('po') + ': ' + tag('right')] : null,
       p.user ? ['user', W('users') + ': ' + at('user')] : null, p.post ? ['post', W('posts') + ': ' + tag('post')] : null,
       p.q ? ['q', lgName('value') + ': “' + p.q + '”'] : null, p.from ? ['from', lgName('time') + ' from ' + p.from] : null, p.to ? ['to', lgName('time') + ' to ' + p.to] : null,
@@ -3370,6 +3407,7 @@
         // one more type to leave out each time one is chosen here; what is left out shows below, and comes back one at a time
         [f.name + ', ' + W('ExcludesAny'), pick('out', opt('', Tx('SayNone', "None")) + lg.lists.map(l => opt(l.id, l.name)).join('') + lg.nodes.map(x => opt(x.id, x.name)).join('') + lg.kinds.map(k => '<optgroup label="' + esc(k.name) + '">' + k.types.map(t => opt(t.id, (t.mark ? t.mark + '  ' : '') + t.name)).join('') + '</optgroup>').join(''))]],
       site: f => [[f.name, pick('site', opt('', Tx('SayAny', "Any")) + lg.sites.map(s => opt(s.handle, s.name, siteNow)).join('') + (siteNow && !siteOf(siteNow) ? opt(siteNow, siteNow, siteNow) : ''))]],
+      app: f => [[f.name, text('app', Tx('SayHandleOfAnAppOr0ForNone2yo2', "@handle of an app, or 0 for none"), 'lgusers')]],
       by: f => [[f.name, text('by', '@handle', 'lgusers')]], ui: f => [[f.name, text('up', '@handle', 'lgusers')]], uo: f => [[f.name, text('down', '@handle', 'lgusers')]],
       pi: f => [[f.name, text('left', '#hashtag', 'lgposts')]], po: f => [[f.name, text('right', '#hashtag', 'lgposts')]],
       value: f => [[f.name, text('q', 'words in it, three letters or more')]] };
@@ -3783,7 +3821,7 @@
   function sendFile(blob, onPart, sealed, voice) {
     return new Promise(resolve => {
       const x = new XMLHttpRequest();
-      x.open('POST', '/api/media' + (sealed || voice ? '?' + [sealed ? 'sealed=1' : '', voice ? 'voice=1' : ''].filter(Boolean).join('&') : '')); x.setRequestHeader('x-mench', 'upload'); x.setRequestHeader('content-type', blob.type || 'application/octet-stream');
+      x.open('POST', '/api/media' + (sealed || voice ? '?' + [sealed ? 'sealed=1' : '', voice ? 'voice=1' : ''].filter(Boolean).join('&') : '')); x.setRequestHeader('x-mench', 'upload'); if (appNow()) x.setRequestHeader('x-mench-app', appNow()); x.setRequestHeader('content-type', blob.type || 'application/octet-stream');
       x.upload.onprogress = e => { if (e.lengthComputable) onPart(e.loaded / e.total); };
       x.onload = () => { let r = null; try { r = JSON.parse(x.responseText); } catch (e) { /* not ours */ } resolve(r && typeof r === 'object' ? r : { ok: false, error: Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again") }); };
       x.onerror = x.onabort = () => resolve({ ok: false, error: Tx('SayTheUploadWasInterruptedCheckYourConnectionAn39wp', "The upload was interrupted. Check your connection and try again") });
@@ -4022,7 +4060,7 @@
     let d = $('wr');
     if (!d) {
       d = document.createElement('dialog'); d.id = 'wr'; d.className = 'dlg wr'; document.body.appendChild(d);
-      d.addEventListener('close', () => { d.innerHTML = ''; });
+      d.addEventListener('close', () => { d.innerHTML = ''; delete d.dataset.app; });
       // closed by its X (or Escape), never by a press beside it; with words not yet published or saved, it asks first (Shervin, 9 December)
       const leave = async () => {
         const ta = $('ta'), now = ta ? ta.value : '', changed = draft.edit ? now !== (d.dataset.was || '') : !!now.trim() || !!draft.poll;
@@ -4034,6 +4072,8 @@
       d.addEventListener('click', e => { if (e.target.closest('[data-close]')) leave(); });
     }
     d.dataset.was = draft.text || '';
+    // this window is an app: New Post for a post or a reply, Post Editor for a post being changed. Opening it is a view of that app
+    { const app = draft.edit ? 'IdeaEditor' : 'NewIdea', arrives = !(d.open && d.dataset.app === app); d.dataset.app = app; if (arrives) setTimeout(() => appLoaded(app), 0); }
     const title = draft.edit ? W('IdeaEditor') + ' #' + draft.tag : draft.reply ? W('PublicReply') : W('NewIdea');
     d.setAttribute('aria-label', title);
     d.innerHTML = '<div class="wrhead"><h2>' + (draft.reply ? icon('comment') : pic(draft.edit ? 'IdeaEditor' : 'NewIdea', 'feather')) + '<span>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>' + composeForm();
@@ -4269,7 +4309,7 @@
   const glClose = () => { clearTimeout(gl.wait); clearTimeout(gl.gone); if (gl.box) { if (peekBox && gl.box.contains(document.querySelector('[data-peek][aria-expanded=true]'))) peekClose(); gl.box.remove(); gl.box = null; gl.for = null; } };
   const glHolds = () => !!gl.box && (gl.box.matches(':hover') || (!!gl.for && gl.for.matches(':hover')) || (!!peekBox && gl.box.contains(document.querySelector('[data-peek][aria-expanded=true]'))));      // a list opened from the card keeps the card
   const glLater = () => { clearTimeout(gl.gone); gl.gone = setTimeout(() => { if (!glHolds()) glClose(); }, 260); };
-  const APP_HANDLES = () => new Set(Object.keys(APP_VIEWS).map(v => urlOf(v).slice(1)));
+  const APP_HANDLES = () => new Set([...Object.keys(APP_VIEWS).map(v => urlOf(v).slice(1)), ...['Post', 'Profile'].map(h => String(H(h)).toLowerCase())]);
   // what can be glanced at: a reference in a text (its link says which), and anything that names its subject in data-glance
   const glName = a => a.dataset.glance ? (a.dataset.glance[0] === '@' ? '/' + a.dataset.glance : '/' + a.dataset.glance.slice(1)) : a.getAttribute('href');
   const glRef = t => { const a = t && t.closest && t.closest('a.at[href^="/@"], a.tag[href^="/"], [data-glance]'); if (!a || a.closest('.glance, .peek, #nav')) return null; return /^\/@?[A-Za-z0-9_]+$/.test(glName(a)) ? a : null; };
@@ -5438,7 +5478,7 @@
       const GROUP = [['live', Tx('SayLive', "Live"), Tx('SayWorkingHereNow25wt', "Working here now.")], ['ready', Tx('SayReadyToBuild', "Ready to build"), Tx('SayTheyReadWhatTheLedgerAlreadyHolds5jv4', "They read what the ledger already holds.")], ['waiting', Tx('SayWaiting', "Waiting"), Tx('SayEachOneNamesThePieceItWaitsFor15g5', "Each one names the piece it waits for.")], ['retire', Tx('SayToRetire', "To retire"), Tx('SayReplacedByHowThisPlatformWorks9e3u', "Replaced by how this platform works.")]];
       appShelf = new Map(r.apps.map(x => [x.handle.toLowerCase(), x]));
       const tile = x => { const can = !!(x.href || x.open), tag = can ? 'a' : 'div', flags = [x.power ? 'Needs ' + x.power : '', x.scheduled ? 'Runs on a schedule' : '', x.hidden ? 'Hidden' : ''].filter(Boolean).join(' · ');
-        return '<' + tag + ' class="app' + (can ? '' : ' off') + '"' + (can ? ' href="' + esc(x.href || '/@' + x.handle) + '"' : ' tabindex="0"') + ' data-glance="@' + esc(x.handle) + '" data-appq="' + esc([x.name, x.handle, x.about || x.bio || ''].join(' ').toLowerCase()) + '"' + (x.open && x.inputs ? ' data-appin="' + esc(x.handle) + '"' : '')
+        return '<' + tag + ' class="app' + (can ? '' : ' off') + '"' + (can ? ' href="' + esc(x.href || '/@' + x.handle) + '"' : ' tabindex="0"') + ' data-glance="@' + esc(x.handle) + '" data-appq="' + esc([x.name, x.handle, x.about || x.bio || ''].join(' ').toLowerCase()) + '"' + (x.open && (x.inputs || !x.href) ? ' data-appin="' + esc(x.handle) + '"' : '')
           + (r.admin && (x.note || flags) ? ' title="' + esc([x.note, flags].filter(Boolean).join(' · ')) + '"' : '') + '><span class="appic">' + (coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name })) + '</span><b>' + esc(x.name) + '</b>' + '</' + tag + '>'; };
       document.title = W('apps') + ' | ' + SITE.name;
       // the featured apps first, in the order @FeaturedApps lists them, then the rest. Leaving is an app for a member only.
@@ -5448,6 +5488,8 @@
       // a search box at the top, ready to type in when the page opens: the apps below narrow as it is typed (Shervin, 8 December)
       const fresh = !$('appq'); if (fresh) appsQuery = '';      // a page drawn again as the ledger moves keeps what was typed; arriving starts empty
       ready = (was => () => { if (was) was(); const b = $('appq'); if (!b) return; b.value = appsQuery; appsFilter(); if (fresh || document.activeElement === document.body) b.focus({ preventScroll: true }); })(ready);
+      if (appsOpen) { const want = appShelf.get(String(H(appsOpen)).toLowerCase()); appsOpen = '';      // its address had nothing to open on: the page is the Apps page, asking for it
+        if (want && want.open) ready = (was => () => { if (was) was(); history.replaceState(null, '', urlOf('apps')); if (want.inputs) appAsk(want); else appEnter(want); })(ready); }
       return appHead('apps') + '<div class="appqbox"><label class="appqin">' + pic('Search', 'search') + '<input id="appq" type="search" placeholder="' + Hx('SaySearchApps', "Search apps") + '" aria-label="' + Hx('SaySearchApps', "Search apps") + '" autocomplete="off" spellcheck="false" enterkeyhint="go"></label><p class="appnone dim" id="appnone" hidden>' + Hx('SayNoAppIsCalledThat381n', "No app is called that.") + '</p></div>'
         + (r.admin ? '<div class="sample">' + icon('lock') + ' ' + Hx('SayMembersSeeTheLiveAppsOnlyYouSeeAllThatTheOld3ti3', "Members see the live apps only. You see all {} that the old platform registered, and where each one stands.", r.apps.length) + '</div>' : '')
         + (top.length ? '<h2 class="sec"><span>' + esc(W('FeaturedApps')) + '</span><b>' + top.length + '</b></h2>' + shelfOf(top) + (r.admin || !rest.length ? '' : '<h2 class="sec"><span>' + Hx('SayMoreApps', "More apps") + '</span><b>' + rest.length + '</b></h2>') : '')
@@ -5916,6 +5958,7 @@
   // one person in a window: what they are, then their bookings, the tasks given to them and the listings they own
   async function pfPersonOpen(h) {
     dialog(Tx('SayOpening961o', "Opening…"), '', '<p class="hint">' + Hx('SayOpeningWhatYourConnectionsHoldOnThisPerson0zfe', "Opening what your connections hold on this person…") + '</p>');
+    dlgApp('People');      // its app's window, wherever it was opened from (a search result, another window)
     const r = await ask('/api/people/one?person=' + encodeURIComponent(h));
     if (!r || !r.ok || !r.person) return dialog(Tx('SayNotFound', "Not found"), '', '<p class="hint">' + esc((r && r.error) || Tx('SayThatPersonCouldNotBeOpened9ztd', "That person could not be opened.")) + '</p>');
     const p = r.person, sec = (title, body) => '<section class="pfsec"><h3>' + title + '</h3>' + body + '</section>';
@@ -6142,6 +6185,7 @@
   document.addEventListener('click', e => { const b = e.target.closest('[data-uharness]'); if (!b || !ME) return; e.preventDefault(); act('editUser', { k: 'user', user: ME.handle, own: true, open: b.dataset.uharness }); });
   async function pfListingOpen(h) {
     dialog(Tx('SayOpening961o', "Opening…"), '', '<p class="hint">' + Hx('SayOpeningTheListing0lgk', "Opening the listing…") + '</p>');
+    dlgApp('Listings');      // its app's window, wherever it was opened from (a search result, another window)
     const r = await ask('/api/listings/one?listing=' + encodeURIComponent(h));
     if (r && r.loading) { setTimeout(() => { if ($('dlg') && $('dlg').open) pfListingOpen(h); }, 1500); return; }
     if (!r || !r.ok || !r.listing) return dialog(Tx('SayNotFound', "Not found"), '', '<p class="hint">' + esc((r && r.error) || Tx('SayThatListingCouldNotBeOpened4pow', "That listing could not be opened.")) + '</p>');
@@ -6172,6 +6216,7 @@
   }, true);
   async function pfBookOpen(h) {
     dialog(Tx('SayOpening961o', "Opening…"), '', '<p class="hint">' + Hx('SayOpeningTheBooking7s89', "Opening the booking…") + '</p>');
+    dlgApp('Reservations');      // its app's window, wherever it was opened from (a search result, another window)
     const r = await ask('/api/reservations/one?booking=' + encodeURIComponent(h));
     if (!r || !r.ok || !r.booking) return dialog(Tx('SayNotFound', "Not found"), '', '<p class="hint">' + esc((r && r.error) || Tx('SayThatBookingCouldNotBeOpened3wx1', "That booking could not be opened.")) + '</p>');
     const b = r.booking;
@@ -7667,12 +7712,18 @@
   }, true);
 
   /* ---------- shell and routing ---------- */
+  let appsOpen = '';                                         // an app the Apps page is to ask for as it opens (its address was typed with nothing to open on)
   function route() {
     const path = decodeURIComponent(location.pathname).replace(/^\/+|\/+$/g, '');
     if (!path) return ['home'];
     if (path.startsWith('@')) return ['user', path.slice(1)];
     const [first, second] = path.split('/'), spelled = '/' + first.toLowerCase();
     for (const view of PAGES) if (spelled === urlOf(view)) return [view === 'list' ? 'sheet' : view, second || ''];      // an app, at the handle the ledger gives it
+    // A post's page and a user's page are apps too (@Post, @Profile): each also opens at its app's own address followed by
+    // what it opens on, like every app that asks for a post or a user. /profile alone is the member's own; /post alone
+    // has nothing to open, so it is the Apps page asking which post.
+    if (spelled === '/' + String(H('Post')).toLowerCase()) { if (second) return ['post', second]; appsOpen = 'Post'; return ['apps', '']; }
+    if (spelled === '/' + String(H('Profile')).toLowerCase()) return second ? ['user', second.replace(/^@/, '')] : ME ? ['user', ME.handle] : ['login', ''];
     return ['post', first];
   }
   // The menu has no Home: the logo at its top leads there, and on the home page itself the logo steps aside for the page's own.
@@ -7947,8 +7998,12 @@
   async function render() {
     const [name, arg] = route(), mine = ++turn, said = heard = [];
     closeDd();
-    // a member's visit to a profile or a post is written to the ledger, once per arrival: drawing the same page again is not another visit
-    if (ME && name === 'user' && arg) { const at = name + ':' + String(arg).toLowerCase(); if (at !== render.at) { render.at = at; post('/api/seen', name === 'user' ? { user: String(arg).split('?')[0] } : { post: String(arg).split('?')[0] }).catch(() => {}); } } else render.at = '';
+    // Every page is an app, and arriving at one is a view of it (Shervin, 12 December): written to the ledger once per
+    // arrival, with the user or the post the page opened on. Drawing the same page again (the ledger moved, a tab of it
+    // was chosen) is not another arrival. The app is set before anything is asked, so every answer below is asked as it.
+    appPage = appOf(name);
+    { const on = String(arg || '').split(/[?#]/)[0], at = name + ':' + on.toLowerCase();
+      if (at !== render.at) { render.at = at; appLoaded(appPage, name === 'user' && on ? { user: on } : (name === 'post' || ON_A_POST.has(name)) && /^[A-Za-z0-9]{1,55}$/.test(on) ? { post: on } : null); } }
     ask('/api/pulse').then(p => { if (p && mine === turn) pulseSeen = p.v; });       // read as the page starts to load, so a change made meanwhile is not missed
     clearInterval(live); live = 0; ready = null;
     for (const g of [grove, aboutGrove]) if (g.stop) g.stop(); // a tree stops listening when its page is left or drawn again

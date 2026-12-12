@@ -14,13 +14,13 @@
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 
 const TYPE = { like: 42292, save: 12896, follow: 3453406, subscribe: 32486, mute: 42580, block: 3484679,
-  reportUser: 3464720, reportPost: 3464734, reply: 31834, privateReply: 1734047, notes: 42337, seenUser: 44176, seenPost: 1309378, listedUser: 3459270 };      // @UserSeen "View User" and @CreatorView "View Post"
+  reportUser: 3464720, reportPost: 3464734, reply: 31834, privateReply: 1734047, notes: 42337, seenUser: 44176, seenPost: 1309378, listedUser: 3459270, seenApp: 14067 };      // @UserSeen "View User", @CreatorView "View Post" and @AppViewed "View App"
 // followPost: a member follows a #hashtag as they follow a person (Shervin, 8 December): a Follow link from the member at
 // the post, shaped as a like is. The posts that reference it then come into their Following.
 const ON_POST = { like: TYPE.like, save: TYPE.save, followPost: TYPE.follow }, ON_USER = { follow: TYPE.follow, subscribe: TYPE.subscribe, mute: TYPE.mute, block: TYPE.block };
 // Links a member places on themselves with a press. They say what the member wants to see, never what the member may
 // open: being "under" a user in this way does not pass a post's limits (see walk.js).
-const SELF = [TYPE.follow, TYPE.subscribe, TYPE.mute, TYPE.block, TYPE.seenUser];
+const SELF = [TYPE.follow, TYPE.subscribe, TYPE.mute, TYPE.block, TYPE.seenUser, TYPE.seenApp];
 const PUBLIC_REPLIES = [TYPE.reply, TYPE.notes];              // the replies everyone who can open a post may read
 const MODERATORS = 12700, VOID = 44395;                       // @SuperpowerOfModeration: reports are limited to the users under it
 const N = Number;
@@ -86,6 +86,25 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
       if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin)) return { ok: true, chains: 0 };
       if ((await run(`SELECT 1 FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.post_in = $3 ${recent} LIMIT 1`, [TYPE.seenPost, me.id, p.id])).length) return { ok: true, chains: 0 };
       await add(run, site, me, TYPE.seenPost, { user_in: me.id, post_in: p.id });
+      return { ok: true, chains: 1 };
+    });
+  }
+
+  // A member loaded an app (Shervin, 12 December 2026: "Every time any given page or app is loaded, a view must be logged
+  // for that user"): one View App link, the member placed under the app as View User places a viewer under the user seen,
+  // written by the member. Every load is written, so a page opened twice is two: the page says when it arrives, and
+  // drawing the same page again is not a load. What the member looked at there (a post, a profile) is View Post or View
+  // User, by the rule of a visit above; each of the three says, in the chain's own app, which app it was seen in.
+  // Never refused: a load that cannot be written (not an app, too many in an hour) is simply not written.
+  async function loaded(site, me, app) {
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const id = N(app), now = Date.now(), log = (looked.get(me.id) || []).filter(t => now - t < 3600000);
+    if (!Number.isSafeInteger(id) || id <= 0 || !TYPE.seenApp || log.length >= 2000) return { ok: true, chains: 0 };
+    if (looked.size > 5000) looked.clear();
+    looked.set(me.id, [...log, now]);
+    return write(async run => {
+      if (!(await run(`SELECT 1 FROM mench.users WHERE id = $1`, [id])).length) return { ok: true, chains: 0 };
+      await add(run, site, me, TYPE.seenApp, { user_in: id, user_out: me.id });
       return { ok: true, chains: 1 };
     });
   }
@@ -233,5 +252,5 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
   // shaped as a like is, from the member at the post.
   function extend(verbs, onUsers = {}) { for (const [verb, id] of Object.entries(verbs)) if (id) { ON_POST[verb] = Number(id); TYPE[verb] = Number(id); }
     for (const [verb, id] of Object.entries(onUsers)) if (id) { ON_USER[verb] = Number(id); TYPE[verb] = Number(id); } }
-  return { TYPE, extend, ON_POST, nextNum, seen, listed, SELF, PUBLIC_REPLIES, Refuse, act, mine, around, hidden, guard, report, reports };
+  return { TYPE, extend, ON_POST, nextNum, seen, loaded, listed, SELF, PUBLIC_REPLIES, Refuse, act, mine, around, hidden, guard, report, reports };
 };

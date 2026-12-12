@@ -2,7 +2,8 @@
 --   psql -d scratch -f db/schema.sql -f db/schema.test.sql
 -- It writes a small conversation, edits a post, voids a link and a post, takes content down,
 -- rebuilds the caches and checks they come back identical.
--- The last block must be refused eleven times, and the ledger must be unchanged afterwards.
+-- It writes through an app, and checks that each chain says the app it came through.
+-- The last block must be refused twelve times, and the ledger must be unchanged afterwards.
 \set ON_ERROR_STOP on
 \pset pager off
 -- types and people (ids 1, 2, 3, ...). The first chain names itself.
@@ -53,6 +54,20 @@ SELECT p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE
 SELECT mench.takedown(17, 3, 10, 'test takedown') AS receipt;
 SELECT id, version, hashtag, body FROM mench.posts WHERE id = 17;
 SELECT value FROM mench.chains WHERE voids = 17 AND num_nonnulls(user_in, user_out, post_in, post_out) = 0;
+\echo '== through an app: each chain says the app it was written through (0: none) =='
+SELECT mench.append(3, 3, 1, p_value => E'@Reader\nR\nReader\nAn app: the page a post is read on') AS app_user \gset
+SELECT mench.append_via(:app_user, 3, 13, 7, p_user_in => 13, p_post_in => 15) AS via_app \gset
+SELECT mench.append_via(999999, 3, 13, 7, p_user_in => 13, p_post_in => 14) AS via_no_such_app \gset
+SELECT mench.append(3, 13, 9, p_user_in => 3, p_user_out => 13) AS no_app \gset
+SELECT id, app FROM mench.chains WHERE id IN (:via_app, :via_no_such_app, :no_app) ORDER BY id;
+SELECT (SELECT app FROM mench.chains WHERE id = :via_app) = :app_user AS app_kept,
+       (SELECT app FROM mench.chains WHERE id = :via_no_such_app) = 0 AS unknown_app_is_none,
+       (SELECT app FROM mench.chains WHERE id = :no_app) = 0 AS append_names_none,
+       (SELECT count(*) FROM mench.chains WHERE app <> 0) = 1 AS only_one_names_an_app;
+-- a writer older than the column says nothing of an app: its chain has none (tried on a row that is not kept)
+BEGIN;
+INSERT INTO mench.chains (id, time, domain, creator, type, user_in, user_out, app) VALUES (1000000, now(), 3, 3, 9, 3, 12, NULL) RETURNING app AS said_nothing_of_its_app;
+ROLLBACK;
 \echo '== rebuild the caches from the ledger alone =='
 CREATE TEMP TABLE before AS SELECT
   (SELECT md5(string_agg(u::text, '|' ORDER BY id)) FROM mench.users u) AS users,
@@ -75,5 +90,6 @@ SELECT mench.append(3, 12, 4, p_post_in => 14, p_post_out => 16);        -- #Gue
 SELECT mench.append(3, 12, 999, p_post_in => 14, p_post_out => 15);      -- no such type
 SELECT mench.append(3, 3, 1, p_value => E'@Instagram.\nx\nx\n');          -- a scoped handle cannot end in a dot
 SELECT mench.append(3, 3, 1, p_value => E'@bad_name\nx\nx\n');            -- underscores only after a scope
+UPDATE mench.chains SET app = 12 WHERE id = 14;                          -- the app a chain was written through is never changed
 \echo '== ledger unchanged by the failures =='
 SELECT count(*) AS chains FROM mench.chains;

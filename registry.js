@@ -60,7 +60,7 @@ const WANT = [
   { handle: 'HiddenTransaction', name: 'Hidden Transaction', cover: 'far fa-eye-slash fa-sharp', by: 'ClaudeOpus55',
     bio: 'The link types that stay private. Every link on Mench is public unless its type is listed here: then only the member who made it, the user or post it points to, and administrators see it. Written by @ClaudeOpus55 at the request of @Shervin.',
     under: ['PlatformDefault'],
-    holds: [44176, 3459270, 32486, 42580, 3484679,                  // View User, List User, Subscribe, Mute, Block
+    holds: [44176, 14067, 3459270, 32486, 42580, 3484679,           // View User, View App, List User, Subscribe, Mute, Block
       1309378, 3112531, 29399, 27676, 31840, 12896,                 // View Post, List Post, Email, SMS, Vote Down, Save
       4235, 4559, 7712, 31022, 44245, 26595,                        // Start, Next, Choose, Skip (a walk and its answers), Invoice, Pay
       3484644, 3464720, 3464734, 1734047] }                         // Block User, Report User, Report Post, Private Reply
@@ -394,6 +394,23 @@ WANT.push(
     bio: 'The workspace a member is in: a link from this to the member, written by them, whose number is the workspace (their own id for their personal one). One of the hidden types.',
     under: ['Views', 'HiddenTransaction'] });
 
+// The app layer (Shervin, 12 December 2026, 12:10 pm; applayer.js): "Every single view that loads needs to be an app.
+// Browsing users would be an app, browsing post would be an app ... create apps for the missing views that do not have a
+// distinct app yet." Two pages had none: a post's own page and a user's own page. Each asks for what it opens on (the
+// ledger's lists of inputs, by their ids) and opens at the address that post or user always had. And the field of a
+// chain that names its app, listed with the other fields of a chain (@chains) after the last of them, as the column
+// stands last in the table. The windows that write a post or a user were on the ledger already: see PLACE.
+WANT.push(
+  { handle: 'Post', name: 'Post', cover: 'far fa-hashtag', by: 'Shervin',
+    bio: 'A post on its own page: its words, the posts that lead to it and the posts it leads to, its replies, and who saw it. Every post opens here, at its hashtag.',
+    under: ['apps', 42911] },
+  { handle: 'Profile', name: 'Profile', cover: 'far fa-at', by: 'Shervin',
+    bio: 'A user on their own page: who they are, their posts, what mentions them, who they follow and who follows them. Every user opens here, at @ and their handle.',
+    under: ['apps', 42905] },
+  { handle: 'ChainApp', name: 'Chain App', cover: 'far fa-grid-2 fa-sharp', by: 'Shervin',
+    bio: 'The app a chain was written through: the page or the window its writer was in, or the job that ran. A chain written before 12 December 2026 names none.',
+    under: [[4341, 15]] });
+
 // Genie Billing (Shervin, 11 December, 7:02 pm; billing.js, geniebilling.js, stripe.js): what each company owes for the
 // listings Genie works on, its cards kept at Stripe, its invoices and what was paid. The two rates are the numbers of their
 // links under @GenieBilling, in hundredths of a percent (150 is 1.5%): change the number and the rate follows.
@@ -706,11 +723,14 @@ WANT.push(...require('./agents').SEED);
 WANT.push(...require('./mymenu').SEED);      // a member's own left menu on a site (Shervin, 11 December, 12:32 pm)
 // A user the ledger held already with nothing said about it, given its description once: only while it still has none, so
 // what anyone writes there afterwards stands. [handle, the description, who asked]
-const DESCRIBE = [['Guesty', 'Property management software and channel manager for short-term rentals. PMS Importer can connect a Guesty account with a client ID and a client secret.', 'Shervin']];
+const DESCRIBE = [['Guesty', 'Property management software and channel manager for short-term rentals. PMS Importer can connect a Guesty account with a client ID and a client secret.', 'Shervin'],
+  // the type of a member loading an app said nothing of itself (Shervin, 12 December: every load of a page or an app is a view)
+  ['AppViewed', 'A member loaded an app: a page, or a window that writes a post or a user. The member is placed under the app, as View User places a viewer under the user seen. Hidden: only they and administrators see it.', 'Shervin']];
 
 // A name this registry gave and was later asked to change. It is changed only while the user still carries exactly the
 // name written here: once anyone has renamed it on the ledger, the ledger's name stands. [handle, the name given, the new name]
 const RENAME = [['WhoToFollow', 'Suggested Users to Follow', 'Who to Follow'],
+  ['AppViewed', 'App Viewed', 'View App'],      // Shervin, 12 December: the third of the views, named as View User and View Post are
   ['FoldMenu', 'Fold the menu', 'Minimize Menu'],      // Shervin, 11 December, 12:32 pm
   ['PMSConnections', 'PMS Connections', 'Connections'],      // Shervin, 10 December: a connection can be to any app, not only a PMS
   ['IconLock', 'Sealed', 'Locked']];      // Shervin, 10 December: nothing is sealed any more; the lock says a thing is locked to its readers
@@ -737,6 +757,14 @@ const KINDED = [['Follows', 'Draft', 'Shervin'], ['Follows', 'Passkey', 'Shervin
 const PRIVATE = [...PMS_FIELDS.map(f => f[0]), 'ClientSecret', 'PMSAccessToken', 'PMSAccount', 'PMSWebhook', 'PMSLines', 'PMSRunning', 'PMSImportReports',
   'PMSPriceChanges', 'PMSChanges', 'PMSActions', 'APIKeys', 'Draft', 'Passkey', 'RatingReason', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'WorkspaceNow'].map(h => ['PrivateValues', h, 'Shervin']);
 const PLACE = [...KINDED, ...PRIVATE, ...['Listings', 'Reservations', 'Channels'].flatMap(h => [['apps', h, 'Shervin'], ['InputsNothing', h, 'Shervin'], ['RequireMemberApps', h, 'Shervin']]),      // apps over what PMS connections brought in (Shervin, 9 December, 9:35 pm)
+  // Every view is an app (Shervin, 12 December, 12:10 pm). The four windows that write a post or a user were users already
+  // (the buttons and editors of the menu): each is listed under @apps now, so what is written in one says so. New User is
+  // an administrator's, as the window itself is. And View App, the type the earlier platform kept for a member loading an
+  // app: a kind of link between two users, among the types of a chain, and hidden as View User and View Post are.
+  ['apps', 'NewIdea', 'Shervin'], ['RequireMemberApps', 'NewIdea', 'Shervin'], ['InputsNothing', 'NewIdea', 'Shervin'],
+  ['apps', 'NewSource', 'Shervin'], ['RequireMemberApps', 'NewSource', 'Shervin'], ['InputsNothing', 'NewSource', 'Shervin'], ['SuperpowerOfIdeation', 'NewSource', 'Shervin'],
+  ['apps', 'IdeaEditor', 'Shervin'], ['apps', 'SourceEditor', 'Shervin'],
+  ['chaintype', 'AppViewed', 'Shervin'], ['Follows', 'AppViewed', 'Shervin'], ['HiddenTransaction', 'AppViewed', 'Shervin'],
   ['apps', 'AllModels', 'Shervin'], ['InputsNothing', 'AllModels', 'Shervin'],      // the index of every model: a page of its own, open to everyone (9 December, 11:09 pm)
   ['DynamicInputField', 'Appearance', 'Shervin'], ['RequireMemberApps', 'calendar', 'Shervin'], ['InputsNothing', 'calendar', 'Shervin'], ['apps', 'Search'], ['apps', 'Media'], ['HiddenApp', 'Media'], ['FeaturedApps', 'tasks', 'Shervin'], ['RequireMemberApps', 'Messages', 'Shervin'], ...require('./agents').PLACE];      // and All AI Agents: a page of its own that asks for nothing, for members
 
@@ -993,6 +1021,9 @@ const REWORD = [['AIUsage', 'The tokens your AI answers took and what they cost 
 REWORD.push(      // a conversation a PMS brought in is answered from Messages (Shervin, 11 December 2026)
   ['Conversations', 'The message threads between an operator and its guests or owners.', 'The message threads between an operator and its guests or owners. Read brings them into Messages. Read and write also answers one from there, sent through the PMS the way the guest wrote.']);
 REWORD.push(['Stripe', 'Online payments. Useful for seeing what each guest paid and what is disputed. Would bring in customers, payments, refunds, payouts and disputes; could send payment links and refunds once an administrator approves them.', 'Online payments: a connected account is what Genie Billing charges its clients through, each company a customer of it, its cards kept at Stripe and never on Mench. The account itself is brought in; customers, cards and payments stay at Stripe.']);      // its connector is built: Genie Billing charges through it (Shervin, 11 December 2026, 7:02 pm)
+REWORD.push(      // the windows that write a post or a user are apps (Shervin, 12 December 2026): each says what it is, not which button opens it
+  ['NewIdea', 'The button that opens the window to write a post.', 'The window a post is written in: its words, the users and posts it references, and who may read it. A reply is written here too.'],
+  ['NewSource', 'The button that creates a user.', 'The window a new user is made in: its name, its handle, its picture and what it is. For members who hold the superpower of Ideation.']);
 REWORD.push(      // every run of a loop is a view, written by who started it (Shervin, 11 December 2026)
   ['LoopRun', 'One run of a loop: a link at the post, written as its writer when its time came, that says who was asked. One of the hidden types.', 'One run of a loop, as a view of its post. Who wrote it is who started that run: Loops when its time came, or the member who ran it by hand. A blank one looked and found nothing to add or change; otherwise its value says what was added or changed, or why the run was not done. One of the hidden types.']);
 REWORD.push(

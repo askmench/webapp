@@ -1,0 +1,146 @@
+// Tests for applayer.js: the app in hand follows the work, every append leaves for the database naming it, and an app is
+// found by the handle it was born with, the one it has today, or the page a request came from. Run: node applayer.test.js
+'use strict';
+const assert = require('assert');
+const L = require('./applayer');
+
+let passed = 0;
+const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message)); process.exitCode = 1; } };
+const tick = ms => new Promise(done => setTimeout(done, ms));
+
+(async () => {
+  await test('an append leaves as append_via with the app first, whatever else it says', () => {
+    assert.strictEqual(L.stamp('SELECT mench.append($1, $2, $3, p_voids => $4)', 77), 'SELECT mench.append_via(77, $1, $2, $3, p_voids => $4)');
+    assert.strictEqual(L.stamp('SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5) AS id', '4163371'), 'SELECT mench.append_via(4163371, $1, $2, $3, p_user_in => $4, p_user_out => $5) AS id');
+    assert.strictEqual(L.stamp('SELECT count(mench.append($1, $2, $3, p_voids => x.id)) AS n FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x', 5),
+      'SELECT count(mench.append_via(5, $1, $2, $3, p_voids => x.id)) AS n FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x');
+    assert.strictEqual(L.stamp('SELECT mench.append ($1, $2, $3)', 9), 'SELECT mench.append_via(9, $1, $2, $3)');
+  });
+  await test('every append of a statement is stamped, and one already stamped is left alone', () => {
+    const two = 'WITH a AS (SELECT mench.append($1, $2, $3, p_voids => $4) AS id) SELECT mench.append($1, $2, $5, p_user_in => $6, p_user_out => $7) FROM a';
+    const out = L.stamp(two, 12);
+    assert.strictEqual(out.split('mench.append_via(12, ').length - 1, 2);
+    assert.ok(!/mench\.append\(/.test(out));
+    assert.strictEqual(L.stamp(out, 12), out);
+    assert.strictEqual(L.stamp(out, 99), out, 'a statement that names its app keeps it');
+  });
+  await test('nothing else is touched: no app, no append, not a statement', () => {
+    const s = 'SELECT mench.append($1, $2, $3)';
+    for (const none of [0, null, undefined, '', 'abc', -4, 1.5, NaN, '7; DROP TABLE x']) assert.strictEqual(L.stamp(s, none), s);
+    assert.strictEqual(L.stamp('SELECT id FROM mench.chains WHERE id = $1', 7), 'SELECT id FROM mench.chains WHERE id = $1');
+    assert.strictEqual(L.stamp('SELECT mench.appendix($1)', 7), 'SELECT mench.appendix($1)');
+    assert.strictEqual(L.stamp('SELECT other.mench.append_via(1, $1)', 7), 'SELECT other.mench.append_via(1, $1)');
+    assert.strictEqual(L.stamp(null, 7), null);
+  });
+
+  await test('the app in hand follows the work: across awaits, timers and what is started and not waited for', async () => {
+    assert.strictEqual(L.now(), 0);
+    const seen = [];
+    await L.as(41, async () => {
+      seen.push(L.now());
+      await tick(2); seen.push(L.now());
+      setTimeout(() => seen.push(L.now()), 2);                                // started, not waited for
+      (async () => { await tick(4); seen.push(L.now()); })();
+      await Promise.all([tick(1).then(() => seen.push(L.now())), tick(1).then(() => seen.push(L.now()))]);
+    });
+    await tick(12);
+    assert.deepStrictEqual(seen, [41, 41, 41, 41, 41, 41]);
+    assert.strictEqual(L.now(), 0, 'and it ends with the work');
+  });
+  await test('two pieces of work at once each keep their own app, and one started inside another is its own', async () => {
+    const got = {};
+    await Promise.all([L.as(1, async () => { await tick(5); got.a = L.now(); }), L.as(2, async () => { await tick(1); got.b = L.now(); await L.as(3, async () => { await tick(1); got.c = L.now(); }); got.d = L.now(); })]);
+    assert.deepStrictEqual(got, { a: 1, b: 2, c: 3, d: 2 });
+    await L.as('not a number', async () => assert.strictEqual(L.now(), 0));
+  });
+  await test('a request enters its app once it is known, and what follows is that app\'s', async () => {
+    const one = async app => { await tick(1); L.enter(app); await tick(2); return L.now(); };
+    assert.deepStrictEqual(await Promise.all([one(8), one(9), one(0)]), [8, 9, 0]);
+  });
+
+  // a pool as pg's: query(text, values) and connect() → a connection with query and release; connect(callback) is its own use
+  const fakePool = () => {
+    const sent = [], client = { query: async (text, values) => { sent.push(['client', typeof text === 'string' ? text : text.text, values]); return { rows: [] }; }, release() {} };
+    const pool = { query: async (text, values) => { sent.push(['pool', typeof text === 'string' ? text : text.text, values]); return { rows: [] }; },
+      connect: (cb) => cb ? cb(null, client) : Promise.resolve(client) };
+    return { pool, sent, client };
+  };
+  await test('nothing is stamped until the ledger takes it', async () => {
+    L.ready(false);
+    const { pool, sent } = fakePool(); L.track(pool);
+    await L.as(5, () => pool.query('SELECT mench.append($1, $2, $3)', [1, 2, 3]));
+    assert.strictEqual(sent[0][1], 'SELECT mench.append($1, $2, $3)');
+    assert.strictEqual(L.isReady(), false);
+  });
+  await test('once it does, what a pool sends and what its connections send name the app in hand', async () => {
+    L.ready(true);
+    const { pool, sent, client } = fakePool(); L.track(pool);
+    await pool.query('SELECT mench.append($1, $2, $3)', [1, 2, 3]);                                   // no app in hand
+    await L.as(5, async () => {
+      await pool.query('SELECT mench.append($1, $2, $3)', [1, 2, 3]);
+      await pool.query({ text: 'SELECT mench.append($1, $2, $3, p_voids => $4)', values: [1, 2, 3, 4] });
+      const c = await pool.connect();
+      await c.query('BEGIN'); await c.query('SELECT mench.append($1, $2, $3, p_value => $4) AS id', [1, 2, 3, 'x']); await c.query('COMMIT'); c.release();
+      const again = await pool.connect(); assert.strictEqual(again, c);
+      await again.query('SELECT mench.append($1, $2, $3)');
+      await pool.query('SELECT 1');
+    });
+    await L.as(6, async () => { const c = await pool.connect(); await c.query('SELECT mench.append($1, $2, $3)'); });      // the same connection, another app
+    pool.connect((err, c) => { assert.strictEqual(c, client); });                                      // the pool's own use still gets its connection
+    assert.deepStrictEqual(sent.map(x => x[1]), ['SELECT mench.append($1, $2, $3)', 'SELECT mench.append_via(5, $1, $2, $3)', 'SELECT mench.append_via(5, $1, $2, $3, p_voids => $4)',
+      'BEGIN', 'SELECT mench.append_via(5, $1, $2, $3, p_value => $4) AS id', 'COMMIT', 'SELECT mench.append_via(5, $1, $2, $3)', 'SELECT 1', 'SELECT mench.append_via(6, $1, $2, $3)']);
+    assert.deepStrictEqual(sent[4][2], [1, 2, 3, 'x'], 'what a statement is sent with is not touched');
+    L.ready(false);
+  });
+
+  // the ledger's apps: @apps (10) lists Home, Listings, the app born ListingChannels and called Channels today, and the one born Channels and called Ratings
+  const rows = [{ id: 10, handle: 'apps', name: 'Apps', born: 'apps' }, { id: 11, handle: 'Home', name: 'Home', born: 'home' }, { id: 12, handle: 'Listings', name: 'Listings', born: 'listings' },
+    { id: 13, handle: 'Channels', name: 'Channels', born: 'listingchannels' }, { id: 14, handle: 'Ratings', name: 'Ratings', born: 'channels' }, { id: 15, handle: 'Post', name: 'Post', born: 'post' }, { id: 16, handle: 'Profile', name: 'Profile', born: 'profile' }];
+  let asked = 0, pulse = 'a';
+  const dir = L.directory({ q: async () => { asked++; return rows; }, home: 10, include: 4230, key: async () => pulse });
+  await test('an app is found by the handle it was born with, the one it has today, or its id; anything else is no app', async () => {
+    assert.strictEqual(await dir.find('Listings'), 12);
+    assert.strictEqual(await dir.find('@listings'), 12);
+    assert.strictEqual(await dir.find('apps'), 10);
+    assert.strictEqual(await dir.find('Channels'), 14, 'the code names an app by its birth: born Channels is Ratings today');
+    assert.strictEqual(await dir.find('ListingChannels'), 13);
+    assert.strictEqual(await dir.find('Ratings'), 14);
+    assert.strictEqual(await dir.find('channels', true), 13, 'an address names it by the handle it has today');
+    assert.strictEqual(await dir.find('14'), 14);
+    for (const no of ['', null, undefined, 'Shervin', '999', '12; x', 'listings/1']) assert.strictEqual(await dir.find(no), 0);
+    assert.strictEqual(asked, 1, 'read once while the ledger stands still');
+    pulse = 'b'; await dir.find('Home'); assert.strictEqual(asked, 2, 'and again when it has moved');
+  });
+  await test('the app of a request: what its page says, or else the page it came from', async () => {
+    const req = (app, referer) => ({ headers: { ...(app === undefined ? {} : { 'x-mench-app': app }), ...(referer ? { referer } : {}) } });
+    assert.strictEqual(await dir.ofRequest(req('Listings', 'https://mench.com/')), 12);
+    assert.strictEqual(await dir.ofRequest(req('Channels', 'https://mench.com/listings')), 14);
+    assert.strictEqual(await dir.ofRequest(req(undefined, 'https://mench.com/listings?genie=on')), 12);
+    assert.strictEqual(await dir.ofRequest(req(undefined, 'https://mench.com/channels/abc')), 13);
+    assert.strictEqual(await dir.ofRequest(req('NoSuchApp', 'https://mench.com/')), 11, 'a name that is no app falls back to the page');
+    assert.strictEqual(await dir.ofRequest(req(undefined, 'https://mench.com/')), 11);
+    assert.strictEqual(await dir.ofRequest(req(undefined, 'https://mench.com/@Shervin?tab=posts')), 16);
+    assert.strictEqual(await dir.ofRequest(req(undefined, 'https://mench.com/SomeHashtag')), 15);
+    assert.strictEqual(await dir.ofRequest(req(undefined, 'not an address %')), 0);
+    assert.strictEqual(await dir.ofRequest(req(undefined, undefined)), 0);
+    assert.strictEqual(await dir.ofRequest(req('', undefined)), 0);
+  });
+  await test('a ledger that does not answer leaves the directory as it was read', async () => {
+    const d = L.directory({ q: async () => { if (pulse === 'down') throw new Error('no'); return rows; }, home: 10, include: 4230, key: async () => pulse });
+    pulse = 'c'; assert.strictEqual(await d.find('Home'), 11);
+    pulse = 'down'; assert.strictEqual(await d.find('Home'), 11);
+  });
+  await test('work run as no app, inside an app\'s work, leaves its statements as written (the migration defines mench.append itself)', async () => {
+    const sent = [], pool = { query: async t => { sent.push(typeof t === 'string' ? t : t.text); return { rows: [] }; }, connect: async () => ({ query: async t => { sent.push(t); return { rows: [] }; }, release() {} }) };
+    L.track(pool); L.ready(true);
+    const define = 'CREATE OR REPLACE FUNCTION mench.append(p_domain bigint) RETURNS bigint';
+    await L.as(77, async () => {
+      await L.as(0, async () => { await pool.query(define); const c = await pool.connect(); await c.query(define); assert.strictEqual(L.now(), 0); });
+      assert.strictEqual(L.now(), 77, 'and the app in hand is back once that work is done');
+      await pool.query('SELECT mench.append(1, 2, 3)');
+    });
+    assert.deepStrictEqual(sent, [define, define, 'SELECT mench.append_via(77, 1, 2, 3)']);
+  });
+
+  console.log(process.exitCode ? 'applayer: some tests FAILED' : 'applayer: ' + passed + ' tests passed');
+})();
