@@ -33,7 +33,7 @@ const SPEC = { users: [
   place: OPENS.map((h, i) => [BORN.app, h, i + 1]) };
 const N = Number;
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KIND, TITLE, isAdmin = () => false, maySheet = async () => false, log = () => {} }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KIND, TITLE, isAdmin = () => false, maySheet = async () => false, created = async () => ({ users: 0, posts: 0, rows: [] }), log = () => {} }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   async function write(work) {                               // one change, under the ledger's writer lock
@@ -90,27 +90,33 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     return out.length ? out : null;
   }
 
-  // A member's Drive: their shortcuts and their files, newest first. `tab` is one of Drive's apps (by the handle it was
-  // born with), or files, or nothing for everything. Ids on the ledger grow with time, so a page ends at an id.
+  // A member's Drive: all they have on the chain, newest first. Six folders (Shervin, 12 December, 4:43 pm): the users they
+  // made, the posts they wrote (most were never opened with one of Drive's apps), the files they sent, and the posts they
+  // opened as a sheet, a document or a presentation. `tab` is users, posts, files, one of Drive's apps (by the handle it
+  // was born with), or nothing for everything. Ids on the ledger grow with time, so a page ends at an id.
   async function mine(me, { tab = '', before = '', n = 30 } = {}) {
     const k = await known(), most = Math.min(Math.max(N(n) || 30, 1), 60), from = /^\d{1,18}$/.test(String(before || '')) ? N(before) : 0;
     const kinds = Object.values(FILE_KIND), want = String(tab || '').toLowerCase(), one = k.byKey.get(want);
-    const tabs = [...k.apps.map(a => ({ key: a.key, handle: a.handle, name: a.name, cover: a.cover, n: 0 })), { key: 'files', n: 0 }];
+    const made = want === 'users' || want === 'posts' ? want : '', mineToo = made || (!one && want !== 'files');
+    const tabs = [{ key: 'users', n: 0 }, { key: 'posts', n: 0 }, { key: 'files', n: 0 }, ...k.apps.map(a => ({ key: a.key, handle: a.handle, name: a.name, cover: a.cover, n: 0 }))];
+    const own = await created(me, from, most, made).catch(() => ({ users: 0, posts: 0, rows: [] }));      // their own users and posts: counted always, listed in their folders and under everything
+    tabs[0].n = N(own.users); tabs[1].n = N(own.posts);
     if (k.type) for (const r of await q(`SELECT l.num, count(*)::int AS n FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL GROUP BY l.num`, [k.type, me.id])) {
       const a = k.byId.get(N(r.num)); if (a) tabs.find(t => t.key === a.key).n = r.n; }
     const FILES = `FROM mench.links f JOIN mench.users u ON u.id = f.user_out WHERE f.user_in = ANY($2) AND f.type = ${INCLUDE} AND f.post_in IS NULL AND f.post_out IS NULL AND u.creator = $1`;
-    tabs[tabs.length - 1].n = N((await q(`SELECT count(DISTINCT u.id)::int AS n ${FILES}`, [me.id, kinds]))[0].n);
+    tabs[2].n = N((await q(`SELECT count(DISTINCT u.id)::int AS n ${FILES}`, [me.id, kinds]))[0].n);
     const rows = [];
-    if (k.type && want !== 'files') rows.push(...(await q(`SELECT l.id, l.num, p.hashtag, ${TITLE('p.body')} AS title, (SELECT time FROM mench.chains c WHERE c.id = l.id) AS at
+    if (mineToo) rows.push(...own.rows.map(r => r.kind === 'user' ? { id: r.id, kind: 'user', handle: r.handle, name: r.name, cover: r.cover, at: r.at } : { id: r.id, kind: 'post', hashtag: r.hashtag, title: r.line, at: r.at }));
+    if (k.type && want !== 'files' && !made) rows.push(...(await q(`SELECT l.id, l.num, p.hashtag, ${TITLE('p.body')} AS title, (SELECT time FROM mench.chains c WHERE c.id = l.id) AS at
         FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.type = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_out IS NULL AND ($3::bigint = 0 OR l.id < $3) AND ($4::bigint = 0 OR l.num = $4) AND l.num = ANY($5)
         ORDER BY l.id DESC LIMIT $6`, [k.type, me.id, from, one ? one.id : 0, k.apps.map(a => a.id), most + 1]))
       .map(r => { const a = k.byId.get(N(r.num)); return { id: String(r.id), kind: a.key, app: { handle: a.handle, name: a.name, cover: a.cover }, hashtag: r.hashtag, title: r.title || '#' + r.hashtag, at: r.at }; }));
-    if (!one) rows.push(...(await q(`SELECT DISTINCT ON (u.id) u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, f.user_in AS grp, (SELECT time FROM mench.chains c WHERE c.id = u.id) AS at
+    if (!one && !made) rows.push(...(await q(`SELECT DISTINCT ON (u.id) u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, f.user_in AS grp, (SELECT time FROM mench.chains c WHERE c.id = u.id) AS at
         ${FILES} AND ($3::bigint = 0 OR u.id < $3) ORDER BY u.id DESC LIMIT $4`, [me.id, kinds, from, most + 1]))
       .map(r => ({ id: String(r.id), kind: 'file', file: kindOf[String(r.grp)] || 'photo', handle: r.handle, name: r.name, url: /^https?:\/\/|^\//.test(r.cover) ? r.cover : '', about: r.about, at: r.at })));
     rows.sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : BigInt(b.id) < BigInt(a.id) ? -1 : 0));
     const page = rows.slice(0, most);
-    return { ok: true, tab: one ? one.key : want === 'files' ? 'files' : '', tabs, total: tabs.reduce((s, t) => s + t.n, 0), rows: page, more: rows.length > most ? page[page.length - 1].id : null };
+    return { ok: true, tab: one ? one.key : want === 'files' ? 'files' : made, tabs, total: tabs.reduce((s, t) => s + t.n, 0), rows: page, more: page.length && (rows.length > most || (mineToo && own.more)) ? page[page.length - 1].id : null };
   }
   const total = async me => { const d = await mine(me, { n: 1 }); return d.total; };
 

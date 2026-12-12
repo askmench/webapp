@@ -607,15 +607,15 @@ async function pinSet(site, me, body = {}) {
 }
 // Recently Created (Shervin, 12 December 2026, 2:14 pm): the users and posts a member made themselves, newest first, each
 // as one line: a user by its picture and name, a post by the first line of its words. `total` counts all of them.
-async function createdBy(me, before, n) {
+async function createdBy(me, before, n, { only = '', noFiles = false } = {}) {      // only: 'users' or 'posts'; noFiles: a file a member sent is a user too, and Drive counts it among the files
   const from = /^\d{1,18}$/.test(String(before || '')) ? Number(before) : 0, most = Math.min(Math.max(Number(n) || 10, 1), 60);
   // the texts of the site are users too, written in their writer's name by the server's own start: they are nobody's making, and are left out
   const words = Number(await born.idOf(q, 'Words').catch(() => 0)) || 0, own = a => `${a}.creator = $1 AND ${a}.id <> $1 AND NOT EXISTS (SELECT 1 FROM mench.links w JOIN mench.links ww ON ww.user_out = w.user_in AND ww.user_in = ${words} AND ww.type = ${pub.INCLUDE} AND ww.post_in IS NULL AND ww.post_out IS NULL
-    WHERE w.user_out = ${a}.id AND w.type = ${pub.INCLUDE} AND w.post_in IS NULL AND w.post_out IS NULL)`;
+    WHERE w.user_out = ${a}.id AND w.type = ${pub.INCLUDE} AND w.post_in IS NULL AND w.post_out IS NULL)` + (noFiles ? ` AND NOT ${IS_FILE.replace(/\bu\.id\b/g, a + '.id')}` : '');
   const [c] = await q(`SELECT (SELECT count(*) FROM mench.users u WHERE ${own('u')}) AS users, (SELECT count(*) FROM mench.posts WHERE creator = $1) AS posts`, [me.id]);
   const rows = await q(`SELECT x.*, (SELECT time FROM mench.chains c WHERE c.id = x.id) AS at FROM (
-      SELECT u.id, 'user' AS kind, u.handle AS tag, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, NULL::text AS body FROM mench.users u WHERE ${own('u')}
-      UNION ALL SELECT p.id, 'post', p.hashtag, NULL, NULL, p.body FROM mench.posts p WHERE p.creator = $1) x
+      SELECT u.id, 'user' AS kind, u.handle AS tag, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, NULL::text AS body FROM mench.users u WHERE ${own('u')}${only === 'posts' ? ' AND false' : ''}
+      UNION ALL SELECT p.id, 'post', p.hashtag, NULL, NULL, p.body FROM mench.posts p WHERE p.creator = $1${only === 'users' ? ' AND false' : ''}) x
     WHERE ($2::bigint = 0 OR x.id < $2) ORDER BY x.id DESC LIMIT $3`, [me.id, from, most + 1]);
   const line = b => (ownWords(b).split('\n').map(l => l.trim()).find(Boolean) || '').slice(0, 160);
   return { ok: true, users: Number(c.users), posts: Number(c.posts), total: Number(c.users) + Number(c.posts), more: rows.length > most ? String(rows[most - 1].id) : null,
@@ -4309,7 +4309,7 @@ function mayUpload(id, now = Date.now()) {
 const FILE_KIND = { photo: 4260, video: 4258, audio: 4259 };   // @Image, @Video and @Audio (a voice note)
 const kindOfFile = k => Number(k) === FILE_KIND.video ? 'video' : Number(k) === FILE_KIND.audio ? 'audio' : 'photo';
 // Drive (drive.js; Shervin, 12 December, 4:08 pm): a member's files and the sheets, documents and presentations they opened of a post
-const drive = require('./drive')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_KIND, TITLE, isAdmin: me => isAdmin(me), maySheet: async (me, p) => Number(p.creator) === me.id || isAdmin(me) || !!(await tasks.adminOf(me, p).catch(() => false)), log: m => console.log(m) });
+const drive = require('./drive')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_KIND, TITLE, created: (me, before, n, only) => createdBy(me, before, n, { only, noFiles: true }), isAdmin: me => isAdmin(me), maySheet: async (me, p) => Number(p.creator) === me.id || isAdmin(me) || !!(await tasks.adminOf(me, p).catch(() => false)), log: m => console.log(m) });
 const IS_FILE = `EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.user_out = u.id AND k.type = ${pub.INCLUDE} AND k.post_in IS NULL AND k.post_out IS NULL)`;
 const discover = require('./discover')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE: () => IS_FILE, noise, perStart: () => born.idOf(q, 'ViewPerStart') });      // walking a tree: start, next, skip, choose; once, or once per start
 // the task manager: tasks are posts that reference @todo, their states links of the four types under @TaskStatus (tasks.js)

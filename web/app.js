@@ -4968,7 +4968,11 @@
     return '<div class="drvbar" aria-label="' + esc(W('Drive')) + '">' + on.map(a => '<a class="drvchip on" href="' + driveHref(a, p.hashtag) + '">' + coverIcon(a.cover, 'file') + '<span>' + esc(a.name) + '</span></a>').join('')
       + off.map(a => '<a class="drvchip" href="' + driveHref(a, p.hashtag) + '" title="' + Hx('SayOpenThisPostAs9b7v', "Open this post as {}", esc(a.name)) + '">' + icon('plus') + '<span>' + esc(a.name) + '</span></a>').join('') + '</div>'; };
   const drv = { tab: '' };
-  const drvRow = x => x.kind === 'file'
+  const drvRow = x => x.kind === 'user'
+    ? '<li class="duser"><a class="drvmain" href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '"><span class="drvth">' + (/^https?:\/\/|^\//.test(x.cover || '') ? '<img class="drvth" src="' + esc(x.cover) + '" alt="" loading="lazy">' : coverIcon(x.cover, 'user')) + '</span><span class="drvn"><b>' + esc(x.name) + '</b><small class="dim">@' + esc(x.handle) + '</small></span></a><time class="dim">' + (x.at ? ago(x.at) : '') + '</time></li>'
+    : x.kind === 'post'
+    ? '<li class="dpost"><a class="drvmain" href="/' + esc(x.hashtag) + '"><span class="drvth">' + icon('hashtag') + '</span><span class="drvn"><b>' + esc(x.title) + '</b><small class="dim">#' + esc(x.hashtag) + '</small></span></a><time class="dim">' + (x.at ? ago(x.at) : '') + '</time></li>'
+    : x.kind === 'file'
     ? '<li class="file"><a class="drvmain" href="/@' + esc(x.handle) + '">' + (x.file === 'photo' && x.url ? '<img class="drvth" src="' + esc(x.url) + '" alt="" loading="lazy">' : '<span class="drvth">' + icon(x.file === 'video' ? 'play' : x.file === 'audio' ? 'volume' : 'image') + '</span>') + '<span class="drvn"><b>' + esc(x.name) + '</b><small class="dim">' + esc(x.about || '') + '</small></span></a><time class="dim">' + (x.at ? ago(x.at) : '') + '</time>' + (x.url ? '<a class="btn small line" href="' + esc(x.url) + '" target="_blank" rel="noopener">' + Hx('SayOpenFile', "Open file") + '</a>' : '') + '</li>'
     : '<li class="cut"><a class="drvmain" href="' + driveHref(x.app, x.hashtag) + '"><span class="drvth">' + coverIcon(x.app.cover, 'file') + '</span><span class="drvn"><b>' + esc(x.title) + '</b><small class="dim">' + esc(x.app.name) + ' · #' + esc(x.hashtag) + '</small></span></a><time class="dim">' + (x.at ? ago(x.at) : '') + '</time><button type="button" class="btn small line" data-drvx="' + esc(x.id) + '" aria-label="' + Hx('SayTakeOutOfYourDrive4w4v', "Take {} out of your Drive", esc(x.title)) + '">' + icon('times') + '</button></li>';
   const driveView = async () => {
@@ -4978,15 +4982,20 @@
     const r = await get('/api/drive?n=40' + (want ? '&tab=' + encodeURIComponent(want) : ''));
     if (!r || !r.rows) return appHead('Drive') + empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     drv.tab = r.tab;
-    const tabOf = (key, label, n0, cover) => '<a class="drvtab' + (r.tab === key ? ' on' : '') + '" href="' + urlOf('drive') + (key ? '?tab=' + encodeURIComponent(key) : '') + '"' + (r.tab === key ? ' aria-current="page"' : '') + '>' + (cover ? coverIcon(cover, 'file') : '') + '<span>' + esc(label) + '</span><b>' + n(n0) + '</b></a>';
-    const apps = r.tabs.filter(t => t.key !== 'files'), files = r.tabs.find(t => t.key === 'files') || { n: 0 };
+    // Files and folders (Shervin, 12 December, 4:43 pm): the Drive opens on its six folders, each with how many it holds, and
+    // the newest of everything under them; inside a folder, the way back and that folder's own list in the same rows.
+    const LABEL = { users: Tx('SayUsers', "Users"), posts: Tx('SayPosts', "Posts"), files: Tx('SayFiles', "Files") }, ICON = { users: 'user', posts: 'hashtag', files: 'image' };
+    const nameOf = t => t.name || LABEL[t.key] || t.key, apps = r.tabs.filter(t => t.handle), here = r.tabs.find(t => t.key === r.tab);
+    const folder = t => '<a class="drvfold" href="' + urlOf('drive') + '?tab=' + encodeURIComponent(t.key) + '"><span class="drvfi">' + icon('folder') + '<i class="drvfk">' + (t.cover ? coverIcon(t.cover, 'file') : icon(ICON[t.key] || 'file')) + '</i></span><span class="drvn"><b>' + esc(nameOf(t)) + '</b><small class="dim">' + n(t.n) + '</small></span></a>';
     return appHead('Drive', '<b class="hnum">' + n(r.total) + '</b>')
-      + '<nav class="drvtabs" aria-label="' + esc(W('Drive')) + '">' + tabOf('', Tx('SayEverything', "Everything"), r.total) + apps.map(t => tabOf(t.key, t.name, t.n, t.cover)).join('') + tabOf('files', Tx('SayFiles', "Files"), files.n) + '</nav>'
+      + (here ? '<nav class="drvpath" aria-label="' + esc(W('Drive')) + '"><a href="' + urlOf('drive') + '">' + icon('arrow-left') + '<span>' + esc(W('Drive')) + '</span></a><span class="dim">/</span><b>' + esc(nameOf(here)) + '</b><span class="dim">' + n(here.n) + '</span></nav>'
+        : '<nav class="drvfolds" aria-label="' + Hx('SayFolders', "Folders") + '">' + r.tabs.map(folder).join('') + '</nav>')
       + '<form class="drvnew" id="drvnew" autocomplete="off"><label for="drvtag">' + Hx('SayOpenAPostAs', "Open a post as") + '</label><input class="field" id="drvtag" placeholder="' + Hx('SayHashtag003z', "#hashtag") + '" aria-label="' + Hx('SayTheHashtagOfAPost', "The hashtag of a post") + '" maxlength="60">'
       + apps.map(t => '<button type="submit" class="btn small line" data-drvopen="' + esc(t.handle) + '">' + coverIcon(t.cover, 'file') + ' ' + esc(t.name) + '</button>').join('')
       + '<span class="drvup"><input type="file" id="drvfile" accept="image/*,video/*,audio/*" multiple hidden><button type="button" class="btn small" data-drvup>' + icon('upload') + ' ' + Hx('SayUploadFiles', "Upload files") + '</button></span></form><p class="dim drvsay" id="drvsay" role="status"></p>'
+      + (here || !r.rows.length ? '' : '<h2 class="sec"><span>' + Hx('SayNewest', "Newest") + '</span></h2>')
       + (r.rows.length ? '<ul class="drvlist" id="drvlist">' + r.rows.map(drvRow).join('') + '</ul>' + (r.more ? '<p class="lvmore"><button type="button" class="btn small line" data-drvmore="' + esc(r.more) + '">' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
-        : empty(Tx('SayNothingHereYet', "Nothing here yet"), r.tab === 'files' ? Tx('SayAPhotoAVideoOrAVoiceNoteYouSendShowsHere1uk4', "A photo, a video or a voice note you send shows here.") : Tx('SayOpenAPostAsASheetADocumentOrAPresentationAnd4tk3', "Open a post as a sheet, a document or a presentation and it is kept here. So is every file you send.")));
+        : empty(Tx('SayNothingHereYet', "Nothing here yet"), r.tab === 'files' ? Tx('SayAPhotoAVideoOrAVoiceNoteYouSendShowsHere1uk4', "A photo, a video or a voice note you send shows here.") : r.tab === 'users' ? Tx('SayAUserYouMakeShowsHere6ufj', "A user you make shows here.") : r.tab === 'posts' ? Tx('SayAPostYouWriteShowsHere8n88', "A post you write shows here.") : Tx('SayOpenAPostAsASheetADocumentOrAPresentationAnd4tk3', "Open a post as a sheet, a document or a presentation and it is kept here. So is every file you send.")));
   };
   document.addEventListener('submit', e => { if (e.target.id !== 'drvnew') return; e.preventDefault();
     const tag = ($('drvtag').value || '').trim().replace(/^#/, ''), by = e.submitter && e.submitter.dataset.drvopen, say = $('drvsay');
