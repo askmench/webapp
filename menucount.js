@@ -27,6 +27,7 @@ const KINDS = {
   people: 'total',          // the people their connections brought in
   reservations: 'total',    // confirmed reservations that will check out in the future: guests staying now and still to arrive (Shervin, 10 December)
   credentials: 'total',      // Credentials: the credentials in the member's vault
+  drive: 'total',      // Drive: the member's files and the sheets, documents and presentations they opened (Shervin, 12 December, 4:08 pm)
   recentlycreated: 'total',      // Recently Created: every user and post the member made (Shervin, 12 December, 2:14 pm)
   workspaces: 'total',      // Workspaces: the workspaces they belong to, their own included (Shervin, 11 December, 6:57 pm)
   geniebilling: 'total',    // Genie Billing: the invoices of their companies still to be paid (Shervin, 11 December, 7:02 pm)
@@ -57,6 +58,7 @@ const MEANS = {
   people: () => Sx('SayGuestsAndOwnersOfYourGenieListingsAndYourTea0l89', "Guests and owners of your Genie listings, and your team, vendors and contacts"),
   reservations: () => Sx('SayUpcomingConfirmedReservationsOfYourGenieList4syw', "Upcoming confirmed reservations of your Genie listings, guests staying now included"),
   credentials: () => Sx('SayCredentialsInYourVault', "Credentials in your vault"),
+  drive: () => Sx('SayFilesSheetsDocumentsAndPresentationsInYourDr4966', "Files, sheets, documents and presentations in your Drive"),
   recentlycreated: () => Sx('SayUsersAndPostsYouCreated', "Users and posts you created"),
   workspaces: () => Sx('SayProjectsYouBelongToYourOwnIncluded3v8n', "Projects you belong to, your own included"),
   geniebilling: () => Sx('SayGenieInvoicesOfYourProjectsStillToBePaid', "Genie invoices of your projects still to be paid"),

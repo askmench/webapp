@@ -38,9 +38,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials' };
+  const APP_VIEWS = { drive: 'Drive', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['drive', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   /* The app in front (Shervin, 12 December 2026: "anything that must be displayed on Mench must be loaded on an app").
@@ -49,7 +49,7 @@
      one in front (its dialog says which: data-app). The server is told with every request (x-mench-app), and writes it on
      each chain the request leads to. It is a note of where a thing was done, and never opens anything. */
   const PAGE_APPS = { home: 'home', user: 'Profile', post: 'Post' };      // (an app is found by its handle whatever the case: @Home)
-  const ON_A_POST = new Set(['sheet', 'doc', 'flattentree', 'treelister', 'treeinfo']);      // the pages that open on a post, after their app's address (/sheet/hashtag)
+  const ON_A_POST = new Set(['presentation', 'sheet', 'doc', 'flattentree', 'treelister', 'treeinfo']);      // the pages that open on a post, after their app's address (/sheet/hashtag)
   let appPage = '';                                         // the app of the page on screen, set as each page starts to load
   const appOf = view => PAGE_APPS[view] || APP_VIEWS[view] || '';
   const appNow = () => { const open = document.querySelectorAll('dialog[open][data-app]'); for (let i = open.length - 1; i >= 0; i--) if (open[i].dataset.app) return open[i].dataset.app; return appPage; };
@@ -4958,6 +4958,86 @@
       $('rclist').insertAdjacentHTML('beforeend', r.rows.map(rcLine).join('')); if (r.more) { more.dataset.recentmore = r.more; more.disabled = false; } else more.parentNode.remove(); }
   });
   const rcLine = x => '<li class="' + x.kind + '"><a href="' + (x.kind === 'user' ? '/@' + esc(x.handle) : '/' + esc(x.hashtag)) + '">' + (x.kind === 'user' ? avatar(x) + '<span>' + esc(x.name) + '</span>' : '<span>' + esc(x.line) + '</span>') + '<time class="dim">' + (x.at ? ago(x.at) : '') + '</time></a></li>';
+  /* Drive (Shervin, 12 December 2026, 4:08 pm): a member's files and the sheets, documents and presentations they opened of
+     a post, read from the ledger (drive.js). A post opened with one of those apps shows that shortcut under it from then
+     on, for everyone who can open the post; a signed-in member is also offered the ones not opened yet, more quietly, and
+     opening one is what writes it. The apps are named and drawn by their own users on the ledger. */
+  const driveHref = (a, tag) => '/' + String(a.handle).toLowerCase() + '/' + encodeURIComponent(tag);
+  const driveBar = p => { const list = p.drive || []; if (!list.length) return '';
+    const on = list.filter(a => a.on), off = list.filter(a => !a.on);
+    return '<div class="drvbar" aria-label="' + esc(W('Drive')) + '">' + on.map(a => '<a class="drvchip on" href="' + driveHref(a, p.hashtag) + '">' + coverIcon(a.cover, 'file') + '<span>' + esc(a.name) + '</span></a>').join('')
+      + off.map(a => '<a class="drvchip" href="' + driveHref(a, p.hashtag) + '" title="' + Hx('SayOpenThisPostAs9b7v', "Open this post as {}", esc(a.name)) + '">' + icon('plus') + '<span>' + esc(a.name) + '</span></a>').join('') + '</div>'; };
+  const drv = { tab: '' };
+  const drvRow = x => x.kind === 'file'
+    ? '<li class="file"><a class="drvmain" href="/@' + esc(x.handle) + '">' + (x.file === 'photo' && x.url ? '<img class="drvth" src="' + esc(x.url) + '" alt="" loading="lazy">' : '<span class="drvth">' + icon(x.file === 'video' ? 'play' : x.file === 'audio' ? 'volume' : 'image') + '</span>') + '<span class="drvn"><b>' + esc(x.name) + '</b><small class="dim">' + esc(x.about || '') + '</small></span></a><time class="dim">' + (x.at ? ago(x.at) : '') + '</time>' + (x.url ? '<a class="btn small line" href="' + esc(x.url) + '" target="_blank" rel="noopener">' + Hx('SayOpenFile', "Open file") + '</a>' : '') + '</li>'
+    : '<li class="cut"><a class="drvmain" href="' + driveHref(x.app, x.hashtag) + '"><span class="drvth">' + coverIcon(x.app.cover, 'file') + '</span><span class="drvn"><b>' + esc(x.title) + '</b><small class="dim">' + esc(x.app.name) + ' · #' + esc(x.hashtag) + '</small></span></a><time class="dim">' + (x.at ? ago(x.at) : '') + '</time><button type="button" class="btn small line" data-drvx="' + esc(x.id) + '" aria-label="' + Hx('SayTakeOutOfYourDrive4w4v', "Take {} out of your Drive", esc(x.title)) + '">' + icon('times') + '</button></li>';
+  const driveView = async () => {
+    if (!ME) return signInFirst();
+    document.title = W('Drive') + ' | ' + SITE.name;
+    const want = new URLSearchParams(location.search).get('tab') || '';
+    const r = await get('/api/drive?n=40' + (want ? '&tab=' + encodeURIComponent(want) : ''));
+    if (!r || !r.rows) return appHead('Drive') + empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
+    drv.tab = r.tab;
+    const tabOf = (key, label, n0, cover) => '<a class="drvtab' + (r.tab === key ? ' on' : '') + '" href="' + urlOf('drive') + (key ? '?tab=' + encodeURIComponent(key) : '') + '"' + (r.tab === key ? ' aria-current="page"' : '') + '>' + (cover ? coverIcon(cover, 'file') : '') + '<span>' + esc(label) + '</span><b>' + n(n0) + '</b></a>';
+    const apps = r.tabs.filter(t => t.key !== 'files'), files = r.tabs.find(t => t.key === 'files') || { n: 0 };
+    return appHead('Drive', '<b class="hnum">' + n(r.total) + '</b>')
+      + '<nav class="drvtabs" aria-label="' + esc(W('Drive')) + '">' + tabOf('', Tx('SayEverything', "Everything"), r.total) + apps.map(t => tabOf(t.key, t.name, t.n, t.cover)).join('') + tabOf('files', Tx('SayFiles', "Files"), files.n) + '</nav>'
+      + '<form class="drvnew" id="drvnew" autocomplete="off"><label for="drvtag">' + Hx('SayOpenAPostAs', "Open a post as") + '</label><input class="field" id="drvtag" placeholder="' + Hx('SayHashtag003z', "#hashtag") + '" aria-label="' + Hx('SayTheHashtagOfAPost', "The hashtag of a post") + '" maxlength="60">'
+      + apps.map(t => '<button type="submit" class="btn small line" data-drvopen="' + esc(t.handle) + '">' + coverIcon(t.cover, 'file') + ' ' + esc(t.name) + '</button>').join('')
+      + '<span class="drvup"><input type="file" id="drvfile" accept="image/*,video/*,audio/*" multiple hidden><button type="button" class="btn small" data-drvup>' + icon('upload') + ' ' + Hx('SayUploadFiles', "Upload files") + '</button></span></form><p class="dim drvsay" id="drvsay" role="status"></p>'
+      + (r.rows.length ? '<ul class="drvlist" id="drvlist">' + r.rows.map(drvRow).join('') + '</ul>' + (r.more ? '<p class="lvmore"><button type="button" class="btn small line" data-drvmore="' + esc(r.more) + '">' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
+        : empty(Tx('SayNothingHereYet', "Nothing here yet"), r.tab === 'files' ? Tx('SayAPhotoAVideoOrAVoiceNoteYouSendShowsHere1uk4', "A photo, a video or a voice note you send shows here.") : Tx('SayOpenAPostAsASheetADocumentOrAPresentationAnd4tk3', "Open a post as a sheet, a document or a presentation and it is kept here. So is every file you send.")));
+  };
+  document.addEventListener('submit', e => { if (e.target.id !== 'drvnew') return; e.preventDefault();
+    const tag = ($('drvtag').value || '').trim().replace(/^#/, ''), by = e.submitter && e.submitter.dataset.drvopen, say = $('drvsay');
+    if (!/^[A-Za-z0-9]{1,55}$/.test(tag)) { if (say) say.textContent = Tx('SayTypeTheHashtagOfAPostFirst0wox', "Type the hashtag of a post first."); $('drvtag').focus(); return; }
+    if (by) go('/' + by.toLowerCase() + '/' + tag); });
+  document.addEventListener('click', async e => {
+    const x = e.target.closest('[data-drvx]');
+    if (x) { if (!(await sure(Tx('SayTakeThisOutOfYourDrive1dtv', "Take this out of your Drive?"), Tx('SayTakeItOut', "Take it out"), Tx('SayThePostIsNotChangedOpenItThisWayAgainAndItIs3qzz', "The post is not changed. Open it this way again and it is kept again.")))) return;
+      const r = await post('/api/drive/remove', { id: x.dataset.drvx }).catch(() => null); if (r && r.ok) render(); return; }
+    const m = e.target.closest('[data-drvmore]');
+    if (m) { m.disabled = true; const r = await get('/api/drive?n=40&before=' + encodeURIComponent(m.dataset.drvmore) + (drv.tab ? '&tab=' + encodeURIComponent(drv.tab) : '')).catch(() => null);
+      if (!r || !r.rows) { m.disabled = false; return; }
+      $('drvlist').insertAdjacentHTML('beforeend', r.rows.map(drvRow).join('')); if (r.more) { m.dataset.drvmore = r.more; m.disabled = false; } else m.parentNode.remove(); return; }
+    if (e.target.closest('[data-drvup]')) { const f = $('drvfile'); if (f) f.click(); } });
+  document.addEventListener('change', async e => { if (e.target.id !== 'drvfile') return;
+    const files = [...e.target.files], say = $('drvsay'); let sent = 0, bad = '';
+    for (const f of files) { if (say) say.textContent = Tx('SaySendingOf4q4y', "Sending {} of {}…", sent + 1, files.length);
+      const r = await sendFile(/^image\//.test(f.type) ? await smaller(f) : f, () => {}); if (r && r.ok) sent++; else bad = (r && r.error) || bad; }
+    if (bad && say) { say.textContent = bad; setTimeout(render, 2500); } else render(); });
+
+  /* Presentation (the ledger's own app @presentation, brought to life on 12 December): a post's whole tree as slides, one
+     post a slide, in the order the tree is read. Arrow keys, the space bar, the two buttons or a swipe move through it. */
+  const pres = { tag: '', i: 0, n: 0, x: null };
+  const presShow = i => { const box = $('pres'); if (!box) return; pres.i = Math.max(0, Math.min(pres.n - 1, i));
+    box.querySelectorAll('.psl').forEach((s, j) => { s.hidden = j !== pres.i; if (s.hidden) s.querySelectorAll('video, audio').forEach(v => v.pause()); });
+    const c = $('presn'); if (c) c.textContent = (pres.i + 1) + ' / ' + pres.n;
+    const bar = $('presat'); if (bar) bar.style.width = (pres.n > 1 ? pres.i / (pres.n - 1) * 100 : 100) + '%';
+    box.querySelectorAll('[data-pnav="-1"]').forEach(b => { b.disabled = pres.i === 0; }); box.querySelectorAll('[data-pnav="1"]').forEach(b => { b.disabled = pres.i >= pres.n - 1; }); };
+  document.addEventListener('click', e => { if (!$('pres')) return;
+    const b = e.target.closest('[data-pnav]'); if (b) { presShow(pres.i + Number(b.dataset.pnav)); return; }
+    if (e.target.closest('[data-pfull]')) { const el = $('pres'); if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); } });
+  document.addEventListener('keydown', e => { if (!$('pres') || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test((e.target && e.target.tagName) || '')) return;
+    const k = e.key; if (k === 'ArrowRight' || k === 'PageDown' || k === ' ') { e.preventDefault(); presShow(pres.i + 1); } else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); presShow(pres.i - 1); } else if (k === 'Home') presShow(0); else if (k === 'End') presShow(pres.n - 1); });
+  document.addEventListener('touchstart', e => { pres.x = e.target.closest && e.target.closest('#pres') ? e.changedTouches[0].clientX : null; }, { passive: true });
+  document.addEventListener('touchend', e => { if (pres.x === null) return; const dx = e.changedTouches[0].clientX - pres.x; pres.x = null; if (Math.abs(dx) > 60) presShow(pres.i + (dx < 0 ? 1 : -1)); }, { passive: true });
+  const presView = async tag => {
+    const t = tag ? await get('/api/tree/' + encodeURIComponent(tag)) : null;
+    if (!t) return head(W('presentation'), true) + empty(Tx('SayDoesNotExist966y', "#{} does not exist", (tag || '')), Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The hashtag may have been renamed or removed."));
+    if (t.posts[0] && t.posts[0].closed) return head(W('presentation'), true) + '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsLimited6huj', "#{} is limited", esc(t.root)) + '</b>' + Hx('SayItsAuthorOpenedItOnlyToCertainPeople8ojo', "Its author opened it only to certain people.") + '</div>';
+    document.title = ((t.posts[0] || {}).title || '#' + t.root) + ' | ' + SITE.name;
+    const slides = t.posts.filter(p => !p.closed);
+    if (pres.tag !== t.root) { pres.tag = t.root; pres.i = 0; }
+    pres.n = slides.length; pres.i = Math.min(pres.i, Math.max(0, pres.n - 1));
+    return head(W('presentation'), true, '<a class="btn line small" href="/' + esc(t.root) + '">#' + esc(t.root) + '</a>')
+      + '<div class="pres" id="pres"><div class="presbar"><i id="presat" style="width:' + (pres.n > 1 ? pres.i / (pres.n - 1) * 100 : 100) + '%"></i></div>'
+      + slides.map((p, j) => { const body = rich(p.text, p.known, p.files);
+          return '<section class="psl' + (j ? '' : ' first') + '"' + (j === pres.i ? '' : ' hidden') + ' aria-label="' + Hx('SaySlideOf7rd7', "Slide {} of {}", j + 1, slides.length) + '"><h2>' + esc(p.title || '#' + p.hashtag) + '</h2><div class="text">' + body.html + '</div>' + mediaOf(p, body.media) + '<p class="pslf"><a class="dim" href="/' + esc(p.hashtag) + '">#' + esc(p.hashtag) + '</a></p></section>'; }).join('')
+      + '<div class="presnav"><button type="button" class="btn line" data-pnav="-1"' + (pres.i === 0 ? ' disabled' : '') + ' aria-label="' + Hx('SayPreviousSlide', "Previous slide") + '">' + icon('chevron-left') + '</button><span id="presn" class="dim">' + (pres.i + 1) + ' / ' + pres.n + '</span><button type="button" class="btn" data-pnav="1"' + (pres.i >= pres.n - 1 ? ' disabled' : '') + ' aria-label="' + Hx('SayNextSlide', "Next slide") + '">' + icon('chevron-right') + '</button>'
+      + '<button type="button" class="btn line small" data-pfull>' + Hx('SayFullScreen', "Full screen") + '</button></div>'
+      + (t.more ? '<p class="hint">' + Hx('SayTheSequenceGoesOnBeyondTheSlidesShownHere5kem', "The sequence goes on beyond the slides shown here.") + '</p>' : '') + '</div>';
+  };
   const recentView = async () => {
     if (!ME) return signInFirst();
     document.title = W('RecentlyCreated') + ' | ' + SITE.name;
@@ -5222,7 +5302,7 @@
       const more = l.more ? moreAt('/api/post/' + encodeURIComponent(p.hashtag) + '?links=' + encodeURIComponent(l.tab) + (l.only ? '&type=' + l.only : '') + '&before=' + l.more) : '';
       const refs = menuOf(p.menu, l.tab, l.first, key => base + (key ? '?links=' + encodeURIComponent(key) : ''), true)
         + noteOf(cur, p.mine ? '' : '@' + p.author.handle) + (cur ? chipsOf(l.types, l.only, cur.count, base + '?links=' + encodeURIComponent(l.tab), l.shape === 'views') : '') + linkRows(l) + more;
-      const tools = (p.follow ? tagFollowBtn(p.hashtag, p.follow.on, p.follow.count) : '') + (p.every ? '<a class="btn line small" href="' + urlOf('sheet') + '/' + encodeURIComponent(p.hashtag) + '">' + esc(W('sheet')) + '</a>' : '') + dd('post', { post: p.hashtag, mine: p.mine, page: true });
+      const tools = (p.follow ? tagFollowBtn(p.hashtag, p.follow.on, p.follow.count) : '') + dd('post', { post: p.hashtag, mine: p.mine, page: true });      // (its sheet, document and presentation stand under the post: driveBar)
       views.backHref = p.previous ? '/' + p.previous : '/';
       // the conversation above it, oldest first, joined by a line down the side as on X; the page opens on the post itself
       const up = p.above || [], upRow = x => x.locked
@@ -5244,7 +5324,7 @@
         + (up.length ? '<div class="thread" aria-label="' + Hx('SayTheConversationAboveThisPost', "The conversation above this post") + '">' + (p.aboveMore ? '<a class="upmore" href="/' + esc((up[0] || {}).hashtag || '') + '">' + icon('ellipsis') + ' ' + Hx('SayMoreOfTheConversationAbove', "More of the conversation above") + '</a>' : '') + up.map(upRow).join('') + '</div>' : '')
         + (p.previous ? '<div class="prog">' + icon('link') + '<span>' + Hx('SayFollows', "Follows") + ' <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
         + '<div class="now' + (up.length ? ' replied' : '') + '" data-view="' + esc(p.hashtag) + '"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p, true) + (p.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div></div>'
-        + '<div class="text"><p class="t">' + titleOf(p) + '</p>' + body.html + '</div>' + mediaOf(p, body.media) + pollOf(p) + askedOf(p) + quotesOf(p) + packBar(p) + flowBar(p) + rankBar(p) + transBar(p)
+        + '<div class="text"><p class="t">' + titleOf(p) + '</p>' + body.html + '</div>' + mediaOf(p, body.media) + driveBar(p) + pollOf(p) + askedOf(p) + quotesOf(p) + packBar(p) + flowBar(p) + rankBar(p) + transBar(p)
         + (choice ? '<div class="opts">' + p.nexts.map(x => '<a class="opt" href="/' + esc(x.hashtag) + '" data-focus="' + esc(p.hashtag) + '" data-pick-first="' + esc(x.hashtag) + '">' + esc(x.title || x.hashtag) + '</a>').join('') + '</div>' : '')
         + '<div class="go">' + (views.focusTag ? '<button type="button" class="btn" data-focus="' + esc(p.hashtag) + '">' + esc(p.start || !p.previous ? W('start') : W('NextStep')) + '</button>' : '')
         + '<span class="hint">' + (p.tree > 1 ? Hx('SayASequenceOfPostsBy4m3a', "A sequence of {} posts by @{}.", p.tree, esc(p.author.handle)) + ' <a class="at" href="' + urlOf('doc') + '/' + esc(p.hashtag) + '">' + Hx('SayReadItAsOneDocument1ltl', "Read it as one document.") + '</a>' : '') + (views.focusTag ? ' ' + Hx('SaySwipeUpOrPressToGoThroughItOnePostAtATime9f1f', "Swipe up or press ↓ to go through it one post at a time.") : '') + (p.closedNexts ? ' ' + Hx('SayFurtherLimited9oup', "{} further {} limited.", p.closedNexts, (p.closedNexts === 1 ? Hx('SayStepIs3l9l', "step is") : Hx('SayStepsAre41t5', "steps are"))) : '') + '</span></div>'
@@ -7106,6 +7186,7 @@
       + '<button type="button" class="btn small" data-vadd>' + icon('plus') + '<span>' + Hx('SayAdd', "Add") + '</span></button><button type="button" class="btn small line" data-vimport>' + icon('upload') + '<span>' + Hx('SayBringIn', "Bring in") + '</span></button></div>'
       + '<ul class="vlist" id="vlist">' + (r.rows.map(vRow).join('') || '<li class="mmnone">' + Hx('SayYourVaultIsEmptyAddACredentialOrBringInAnExp3cgg', "Your vault is empty. Add a credential, or bring in an export.") + '</li>') + '</ul>';
   };
+  views.drive = driveView; views.presentation = presView;      // Drive, and the presentation of a post (drawn above, beside Recently Created)
   views.recent = recentView;                                 // Recently Created (drawn with its list at the foot of the menu, above)
   views.notifications = async () => {
     if (!ME) return signInFirst();

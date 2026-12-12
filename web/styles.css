@@ -3670,3 +3670,32 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .wdrop .wai > .wline > [role="menuitem"] { flex: 1; min-width: 0; order: 0; }
 .wdrop .wai > .gcount { order: 1; }
 .wdrop .wai > .wline > .winfo { order: 2; }
+
+/* Drive (12 December): the shortcuts under a post, the app's page, and a presentation's slides */
+.drvbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+.drvchip { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 14px; border: 1px dashed var(--line); border-radius: 999px; color: var(--muted); font-size: 14px; text-decoration: none; }
+.drvchip svg, .drvchip i { width: 15px; height: 15px; font-size: 14px; }
+.drvchip.on { border: 1px solid var(--blue); background: var(--blue); color: #fff; font-weight: 600; font-size: 15px; }
+.drvchip:hover { border-color: var(--blue); color: var(--blue); } .drvchip.on:hover { color: #fff; filter: brightness(1.08); }
+.drvtabs { display: flex; gap: 6px; padding: 0 16px 10px; overflow-x: auto; }
+.drvtab { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); font-size: 14px; text-decoration: none; }
+.drvtab svg, .drvtab i { width: 14px; height: 14px; font-size: 13px; } .drvtab b { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.drvtab.on { background: var(--ink); border-color: var(--ink); color: var(--bg); } .drvtab.on b { color: inherit; opacity: .75; }
+.drvnew { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 16px 6px; } .drvnew label { font-size: 14px; color: var(--muted); }
+.drvnew .field { flex: 1; min-width: 150px; max-width: 260px; } .drvnew .btn { display: inline-flex; align-items: center; gap: 6px; } .drvnew .btn svg, .drvnew .btn i { width: 14px; height: 14px; font-size: 13px; }
+.drvup { margin-left: auto; } .drvsay { margin: 0; padding: 0 16px 8px; min-height: 0; font-size: 13.5px; } .drvsay:empty { display: none; }
+.drvlist { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.drvlist li { display: flex; align-items: center; gap: 10px; padding: 9px 16px; border-bottom: 1px solid var(--line); min-width: 0; }
+.drvmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
+.drvth { flex: none; width: 40px; height: 40px; display: inline-grid; place-items: center; border-radius: 8px; background: var(--soft); color: var(--muted); object-fit: cover; }
+.drvth svg, .drvth i { width: 18px; height: 18px; font-size: 17px; }
+.drvn { min-width: 0; display: flex; flex-direction: column; gap: 1px; } .drvn b, .drvn small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .drvn small { font-size: 13px; }
+.drvlist time { flex: none; font-size: 13px; } .drvlist .btn { flex: none; display: inline-flex; align-items: center; }
+.pres { padding: 0 16px 28px; background: var(--bg); } .pres:fullscreen { padding: 28px 6vw; overflow: auto; display: flex; flex-direction: column; }
+.presbar { height: 3px; margin: 0 0 14px; border-radius: 3px; background: var(--line); overflow: hidden; } .presbar i { display: block; height: 100%; background: var(--blue); transition: width .2s; }
+.psl { min-height: min(56vh, 520px); display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 18px 2px; } .psl[hidden] { display: none; }
+.pres:fullscreen .psl { flex: 1; min-height: 0; }
+.psl h2 { margin: 0; font-size: clamp(26px, 4.2vw, 46px); line-height: 1.15; } .psl.first h2 { font-size: clamp(32px, 5.4vw, 60px); }
+.psl .text { font-size: clamp(17px, 2vw, 24px); line-height: 1.5; } .psl .pslf { margin: 4px 0 0; font-size: 13px; }
+.presnav { display: flex; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); } .presnav #presn { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; } .presnav [data-pfull] { margin-left: auto; }
+.presnav .btn { display: inline-flex; align-items: center; } @media (prefers-reduced-motion: reduce) { .presbar i { transition: none; } }

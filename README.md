@@ -20,6 +20,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `social.js` | What a member does with one press: like, save, follow, subscribe, mute, block, and reporting. Each is a link of a type the ledger already has. |
 | `ai.js` | AI apps: a member's own key for one, kept on their Follow link as a private value, and the public reply it writes when they reference it. |
 | `route.js` | `@Auto`'s rules: which of a member's connected models answers a post, by fixed tests on the post, each model's price and score, and the member's choice. No AI is asked and no token is spent to choose. |
+| `drive.js` | Drive: a member's files and the posts they opened as a sheet, a document or a presentation. The link that remembers an opening, what a post shows under it, a member's list, and taking one out. |
 | `rank.js` | A ranking: what a post that asks several models to rank is made of. Whether its words ask for one, the things a model listed, the order a model gave, and the table of every order with each thing's average place. Pure: `ai.js` reads the ledger and writes the posts. |
 | `harness.js` | The harness as the ledger holds it: `@Auto` under `@AIApps`, the dynamic profile `@AIHarness` with its fields and options, `@OpenRouter`, the profile every AI app takes (`@AIEndpoint`), the cache's counts and price lists, and what an answer says of a choice made for its member. |
 | `brief.js` | What an AI is told beyond the post it answers: its member's instructions, the skills that fit, what they asked it to remember, and the parts of their documents that bear on the question. Each is a post that mentions `@AIInstructions`, `@AISkills`, `@AIMemory` or `@AIKnowledge`; what applies is found by fixed rules, with no AI asked. Also reads and writes a skill as `SKILL.md`. |
@@ -944,6 +945,16 @@ A pin is a link of the hidden type `@MenuPin`: from the user to the member, or f
 - `POST /api/vault { read: text }` reads an export or pasted cells and says what it found (which column is which, how many, the first few by name) without keeping anything; `{ import: text }` keeps them, 2,000 at once and 5,000 in a vault at the most.
 
 The columns are told by their headings (LastPass, Apple Passwords, Chrome, Bitwarden, a hand-made sheet) or by the usual order when there is none. No AI is shown any of it, an API key or a loop cannot open the vault, and the answers are never cached. On the page a password is not in the document until it is asked for: Copy puts it on the clipboard, Show writes it out for half a minute. A spreadsheet is brought in by pasting its cells or saving it as CSV. Sharing an entry with a project or an agent is not built.
+
+### Drive, and a post as a sheet, a document or a presentation
+
+Asked by Shervin on 12 December 2026 (`drive.js`). Drive is one page for a member's files and for every post they opened as a sheet, a document or a presentation.
+
+- **Three apps open on a post**, each a view of its whole tree read from the ledger as it stands: Sheet (`/sheet/hashtag`, the members of a post and what each answered, for its author and administrators), Document (`/doc/hashtag`, the tree as one document) and Presentation (`/presentation/hashtag`, the tree as slides, one post a slide; arrow keys, the space bar, two buttons or a swipe). The presentation is the ledger's own app `@presentation`, which had no page until now.
+- **Opening one is remembered.** The page says which app it arrived at and on which post (`/api/seen`); for one of Drive's apps the server writes a link of the hidden type `@DriveShortcut`: the member at the post, its number the app. One for a member, a post and an app, the first time only.
+- **Under the post.** From then on the post shows that app as a button right below its words, for everyone who can open the post (the sheet only for who may open the sheet). A signed-in member is also offered the apps the post has not been opened with yet, more quietly: pressing one opens it, and so writes it.
+- **In Drive** (`/drive`, `/api/drive`): the member's own shortcuts and the files they sent (the users they created under `@Image`, `@Video` and `@Audio`), newest first, with a tab for each app and one for files. A shortcut taken out is the member's own link voided, asked first; the post keeps its button while anyone else's link stands.
+- **Which apps Drive collects is a list on the ledger**: the users placed under `@Drive`, in the order of those links. Who opened what is hidden, as visits are; that a post has been opened as one of them is all a reader is shown.
 
 ### Recently Created
 
