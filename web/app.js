@@ -5464,13 +5464,16 @@
       const why = agentRefused(at.get('refused') || ''), refused = why ? '<p class="agno" role="status">' + icon('circle-xmark') + '<span>' + why + '</span></p>' : '';
       // One whose app has no connector yet is not live: it is Initiating, in a list of its own between the two, there
       // only while something waits (Shervin, 11 December, 5:55 pm: "it would show the user that it is initiating").
-      const list = (mine = []) => { const rows = [...mine.map(c => ({ at: pmsAt$(c), html: pmsCard(c, r), bad: pmsBad(c), wait: !c.reads })), ...(agSeen ? agentRows(agSeen) : [])].sort((x, y) => (new Date(y.at || 0) - new Date(x.at || 0)));
+      // Live Connections stand group by group (Shervin, 12 December, 2:38 pm): each group of connectors that has a
+      // connection, in the order of the filter above, under its name in grey. The name is not a control of the list; pressing
+      // it sets the filter above to that group, so its connectors can be browsed. Within a group, the latest active first.
+      const list = (mine = []) => { const rows = [...mine.map(c => ({ at: pmsAt$(c), html: pmsCard(c, r), bad: pmsBad(c), wait: !c.reads, group: cnGroupOf('p:' + (c.pms ? c.pms.handle : '')) })), ...(agSeen ? agentRows(agSeen).map(x => ({ ...x, group: aiG.handle })) : [])].sort((x, y) => (new Date(y.at || 0) - new Date(x.at || 0)));
         const wrong = rows.filter(x => x.bad), waits = rows.filter(x => !x.bad && x.wait), live = rows.filter(x => !x.bad && !x.wait);
         return (wrong.length ? '<h2 class="sec cnxbadh" id="connectionerrors"><span>' + icon('circle-xmark') + Hx('SayConnectionErrors8wyc', "Connection Errors") + '</span><b>' + n(wrong.length) + '</b></h2><div class="pmscs cnx cnxbad">' + wrong.map(x => x.html).join('') + '</div>' : '')
           // the title, its number and the clock over the times are one line (Shervin, 11 December, 3:32 pm): the list has no line of column titles
           + (waits.length ? '<h2 class="sec cnxh cnxwaith" id="initiating"><span>' + pic('ConnectorRequests', 'clock') + Hx('SayInitiating', "Initiating") + '<b>' + n(waits.length) + '</b></span></h2><div class="pmscs cnx cnxwait">' + waits.map(x => x.html).join('') + '</div>' : '')
           + '<h2 class="sec cnxh" id="connections"><span>' + pic('PMSConnections', 'link') + Hx('SayLiveConnections6h2o', "Live Connections") + '<b>' + n(live.length) + '</b></span>' + (live.length ? cnxClock() : '') + '</h2>'
-          + (live.length ? '<div class="pmscs cnx">' + live.map(x => x.html).join('') + '</div>' : rows.length ? '' : empty(Tx('SayNoConnectionsYet', "No connections yet"), Tx('SayChooseAConnectorAboveToAddYourFirstConnectio29sx', "Choose a connector above to add your first connection.")))
+          + (live.length ? cnByGroup(live) : rows.length ? '' : empty(Tx('SayNoConnectionsYet', "No connections yet"), Tx('SayChooseAConnectorAboveToAddYourFirstConnectio29sx', "Choose a connector above to add your first connection.")))
           + (agSeen ? agentAddress(agSeen) : ''); };
       // a member who may not connect the other apps yet: AI Models, which every member connects, and their connections
       const aiOnly = () => { cnSet(null, agSeen, aiG); ready = cnReady(fresh); return (agSeen ? cnBar() + '<div id="cnshelf">' + cnShelf() + '</div>' : '') + refused + list(); };
@@ -7667,12 +7670,34 @@
         + '<button type="button" class="btn small line" data-cnpage="1"' + (cnP < pages - 1 ? '' : ' disabled') + '><span>' + Hx('SayNext', "Next") + '</span>' + icon('chevron-right') + '</button></nav>' : '');
   }
   const cnDraw = () => { const at = $('cnshelf'); if (at) at.innerHTML = cnShelf(); };
+  // The group a connector belongs to (the first that lists it), by its key on the shelf; '' for one no group lists.
+  const cnGroupOf = key => { const it = cnAll.find(x => x.key === key); return (it && it.groups[0]) || ''; };
+  // Rows of connections, group by group in the filter's order; one whose connector no group lists comes last, under "Other".
+  // A group's name is grey text; where the filter is on the page it is a button that sets the filter to that group.
+  function cnByGroup(rows) {
+    const by = new Map(cnGroups.map(g => [g.handle, []])), rest = [], pick = cnGroups.length > 1;
+    for (const x of rows) (by.get(x.group) || rest).push(x);
+    const part = (handle, name, of) => !of.length ? '' : '<section class="cnxg">'
+      + (handle && pick ? '<button type="button" class="cnxgh" data-cngo="' + esc(handle) + '" title="' + Hx('SayShowTheAbove26gd', "Show the {} above", esc(name)) + '">' + esc(name) + '<b>' + n(of.length) + '</b></button>'
+        : '<p class="cnxgh">' + esc(name) + '<b>' + n(of.length) + '</b></p>')
+      + '<div class="pmscs cnx">' + of.map(x => x.html).join('') + '</div></section>';
+    return cnGroups.map(g => part(g.handle, g.name, by.get(g.handle))).join('') + part('', Tx('SayOtherConnectors582j', "Other Connectors"), rest);
+  }
   // a connector's picture that does not load (its maker's icon is fetched from the maker's own address): its first letter stands in, as for an app with no picture
   document.addEventListener('error', e => { const t = e.target, tile = t && t.tagName === 'IMG' && t.classList.contains('cvi') ? t.closest('.cnt') : null; if (!tile) return; const b = tile.querySelector('b'); t.outerHTML = avatar({ cover: '', name: b ? b.textContent : '' }); }, true);
   // once the page stands: what was typed is in its box again, and the box is ready to type in
   const cnReady = focus => () => { const b = $('cnq'); if (!b) return; b.value = cnQ; const d = $('dlg'); if (focus && !(d && d.open) && document.activeElement === document.body && matchMedia('(hover: hover)').matches) b.focus({ preventScroll: true }); };      // (not on a phone, where its keyboard would cover the shelf)
   document.addEventListener('input', e => { if (e.target.id !== 'cnq') return; cnQ = e.target.value; cnP = 0; cnDraw(); });
   document.addEventListener('change', e => { if (e.target.id !== 'cng') return; cnG = e.target.value; cnP = 0; cnDraw(); });
+  // a group's name over its live connections: the filter above is set to that group, and brought into view
+  document.addEventListener('click', e => {
+    const go = e.target.closest && e.target.closest('[data-cngo]'), pick = $('cng');
+    if (!go || !pick || !cnGroups.some(g => g.handle === go.dataset.cngo)) return;
+    e.preventDefault();
+    cnG = go.dataset.cngo; cnP = 0; pick.value = cnG; cnDraw();
+    const bar = document.querySelector('.cnbar');
+    if (bar) bar.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
   document.addEventListener('click', e => {
     const pg = e.target.closest && e.target.closest('[data-cnpage]');
     if (pg) { e.preventDefault(); cnP += Number(pg.dataset.cnpage) || 0; cnDraw(); const bar = document.querySelector('.cnbar'); if (bar && bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: 'start' }); return; }

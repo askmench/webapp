@@ -2246,7 +2246,7 @@ button.pmschip { cursor: pointer; }
 .pmssite>i,.pmssite>img,.pmssite>.emo{flex:0 0 auto;margin-top:2px}
 /* Connectors: every connector on one shelf, as the apps are (Shervin, 11 December): a filter and a box to find one above
    it, a page of them at a time. The pointer on one fades it under a plus: pressing it adds a connection */
-.cnbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 14px 16px 4px; }
+.cnbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 14px 16px 4px; scroll-margin-top: 58px; }
 .cnpick { position: relative; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--muted); }
 .cnpick:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 10%, transparent); }
 .cnpick select { appearance: none; -webkit-appearance: none; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; font-weight: 600; height: 42px; padding: 0 22px 0 0; max-width: 62vw; outline: 0; cursor: pointer; text-overflow: ellipsis; }
@@ -2993,6 +2993,13 @@ body.folded #nav a { width: fit-content; }
 .aikl small.agbad svg, .aikl small.agbad i { color: var(--red, #e0245e); }
 
 /* Connectors: one list of every connection, each row whether it is live and when it was last synced or used (10 December) */
+/* Live Connections, group by group: each group's name in grey over its connections; pressing it sets the filter above */
+.cnxg + .cnxg { margin-top: 6px; }
+.cnxgh { display: flex; align-items: baseline; gap: 8px; width: 100%; margin: 0; padding: 12px 16px 6px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; letter-spacing: .02em; text-align: left; }
+.cnxgh b { font-weight: 400; font-variant-numeric: tabular-nums; }
+button.cnxgh { cursor: pointer; }
+button.cnxgh:hover, button.cnxgh:focus-visible { color: var(--ink); outline: none; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 690px) { .cnbar { scroll-margin-top: 108px; } }      /* a phone: the page's title bar stands under the logo's */
 .cnx .pmsth, .cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(44px, auto) 130px 36px; }
 .cnx .pmsst { display: flex; justify-content: center; align-items: center; min-width: 0; font-size: 13px; }
 .cnx .pmswhen { font-size: 13px; color: var(--muted); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
