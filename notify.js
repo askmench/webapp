@@ -111,6 +111,8 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born,
     const client = await pool.connect();
     try {
       await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+      // asked again once the ledger is held: the page open in two windows says "opened" twice in one moment, and the second must find nothing new (12 December: two such views were written in one second)
+      if (!(await count(me)).unread) { await client.query('ROLLBACK'); return { ok: true, chains: 0 }; }
       await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $2, p_value => $5)`, [site.id, me.id, social.TYPE.seenUser, id, await noise(social.TYPE.seenUser)]);
       await client.query('COMMIT');
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }

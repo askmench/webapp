@@ -6894,12 +6894,24 @@
     toast(Tx('SayConnectedTheIndexIsBeingReadFromArtificialAn0icj', "Connected. The index is being read from Artificial Analysis")); setTimeout(() => { if (route()[0] === 'allmodels') render(); }, 8000);
   });
 
+  // the lines that were new settle into the list: one flash each, then they read like the rest (at once, for a reader who asked for less motion)
+  function notesRead() {
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.querySelectorAll('.notes li.unread').forEach(li => {
+      if (calm) return li.classList.remove('unread');
+      li.addEventListener('animationend', () => li.classList.remove('unread', 'cleared'), { once: true });
+      li.classList.add('cleared');
+    });
+  }
   views.notifications = async () => {
     if (!ME) return signInFirst();
     document.title = W('Notifications') + ' | ' + SITE.name;
     const r = await get('/api/notifications');
     if (!r || !r.items) return appHead('Notifications') + empty(Tx('SayNotificationsCouldNotBeRead', "Notifications could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
-    ready = () => { if (r.unread) post('/api/notifications/opened', {}).then(() => bell(true)).catch(() => {}); };
+    // What is new stands out in the list itself, and nowhere else. Once it has been shown the server is told it was opened;
+    // then each new line flashes once and settles to read like the rest (Shervin, 12 December, 1:29 pm). A line keeps its
+    // mark when the server could not be told.
+    ready = () => { if (r.unread) post('/api/notifications/opened', {}).then(() => { bell(true); setTimeout(notesRead, 1400); }).catch(() => {}); };
     const who = u => u ? '<b>' + esc(u.name || u.handle) + '</b>' : Tx('SaySomeone', "Someone");
     const titled = c => c ? (c.closed ? '#' + esc(c.hashtag) : esc(c.title || '#' + c.hashtag)) : '';
     const line = x => {
@@ -6911,7 +6923,7 @@
           x.more || !x.post ? urlOf('tasks') + '?' + (x.ws ? 'ws=' + encodeURIComponent(x.ws.handle) + '&' : '') + 'view=free' : urlOf('tasks') + '?task=' + encodeURIComponent(x.post.hashtag)]
         : ['at', who(x.by) + ' mentioned you', '/' + x.post.hashtag];
       const quote = x.post && x.kind !== 'follow' ? '<span class="ntext">' + titled(x.post) + '</span>' : '';
-      return '<li' + (x.fresh ? ' class="fresh"' : '') + '><a href="' + esc(href) + '"><span class="nic">' + icon(ic) + '</span>' + (x.by ? avatar(x.by) : '')
+      return '<li' + (x.fresh ? ' class="unread"' : '') + '><a href="' + esc(href) + '"><span class="nic">' + icon(ic) + '</span>' + (x.by ? avatar(x.by) : '')
         + '<span class="nmid"><span>' + says + '</span>' + quote + '</span><span class="dim nwhen">' + (x.at ? ago(x.at) : '') + '</span></a></li>';
     };
     return appHead('Notifications') + (r.items.length ? '<ul class="notes">' + r.items.map(line).join('') + '</ul>'
