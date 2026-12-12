@@ -1365,4 +1365,22 @@ async function model(pool, { domain, creator, by = 'Shervin', spec, log = () => 
   return { users, links };
 }
 
-module.exports = { REHANDLE, rehandle, KINDED, ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, PMS_FIELDS, PMS_ASKS, pmsAsks, seed, place, rename, review, describe, REWORD, reword, revalue, order, arrange, unlist, model };
+// A write of the start that met a database that was away (restarting, being moved to another plan) waits for it and is tried
+// again, instead of being left unwritten until the next deploy (12 December: a restart of the database two minutes after a
+// deploy left Drive, the harness and the left menu unwritten). Each of these writes only what the ledger lacks, so a second
+// try writes nothing twice.
+const AWAY_CODES = ['57P01', '57P02', '57P03', '08000', '08001', '08003', '08006', 'ECONNREFUSED', 'ECONNRESET', 'EPIPE', 'ETIMEDOUT'];
+const away = e => !!e && (AWAY_CODES.includes(e.code) || /shutting down|starting up|in recovery mode|terminating connection|Connection terminated|connection timeout|ECONNREFUSED|ECONNRESET/i.test(String(e.message || '')));
+const patient = (fn, { tries = 40, wait = Number(process.env.REGISTRY_WAIT_MS) || 15000 } = {}) => async (pool, opts = {}) => {
+  for (let n = 1; ; n++) {
+    try { return await fn(pool, opts); }
+    catch (e) {
+      if (!away(e) || n >= tries) throw e;
+      if (n === 1 && typeof opts.log === 'function') opts.log('the database is away, so this waits for it and is tried again');
+      await new Promise(r => setTimeout(r, wait));
+    }
+  }
+};
+[seed, rename, reword, revalue, describe, retire, model] = [seed, rename, reword, revalue, describe, retire, model].map(f => patient(f));
+
+module.exports = { away, patient, REHANDLE, rehandle, KINDED, ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, PMS_FIELDS, PMS_ASKS, pmsAsks, seed, place, rename, review, describe, REWORD, reword, revalue, order, arrange, unlist, model };
