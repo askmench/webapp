@@ -2317,14 +2317,24 @@ const api = {
     const rows = await q(`SELECT u.id, u.handle, ${born.BORN('u')} AS born, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
         ARRAY(SELECT ${born.BORN('g')} FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.post_in IS NULL AND x.post_out IS NULL) AS groups,
         ARRAY(SELECT g.name FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.post_in IS NULL AND x.post_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%' ORDER BY x.id LIMIT 1) AS powers,
-        ARRAY(SELECT x.user_in FROM mench.links x WHERE x.user_out = u.id AND x.type = ${pub.INCLUDE} AND x.post_in IS NULL AND x.post_out IS NULL) AS ids
+        ARRAY(SELECT x.user_in FROM mench.links x WHERE x.user_out = u.id AND x.type = ${pub.INCLUDE} AND x.post_in IS NULL AND x.post_out IS NULL) AS ids,
+        EXISTS (SELECT 1 FROM mench.links x JOIN mench.links gx ON gx.user_out = x.user_in AND gx.user_in = $3 AND gx.type = ${pub.INCLUDE} AND gx.post_in IS NULL AND gx.post_out IS NULL
+          WHERE x.user_out = u.id AND x.type = ${pub.INCLUDE} AND x.post_in IS NULL AND x.post_out IS NULL) AS connector
       FROM mench.links l JOIN mench.users u ON u.id = l.user_out
       WHERE l.user_in = $1 AND l.type = ${pub.INCLUDE} AND l.post_in IS NULL AND l.post_out IS NULL AND u.id <> $1      -- placed under @apps: another kind of link (a site that blocks @apps from its menu) is not
         AND NOT EXISTS (SELECT 1 FROM mench.links c WHERE c.user_out = u.id AND c.user_in = ANY($2))         -- a person listed under @apps is not an app
-      ORDER BY lower(u.name)`, [APPS_HOME, [EMAIL, PHONE]]);
+      ORDER BY lower(u.name)`, [APPS_HOME, [EMAIL, PHONE], (await born.idOf(q, 'ConnectorGroups')) || 0]);
     const talks = new Map((await ai.apps()).map(a => [a.id, a]));                       // the AI apps: live where this code can speak to them, or need no key of their own
+    // Apps and connectors are apart (Shervin, 12 December 2026, 12:04 pm: "any kind of app that must be connected externally,
+    // we would label that as a connector ... Let's keep it that way moving forward"). An app that needs a connection to
+    // something outside Mench is a connector, and is in Connectors alone, not in the App Store: an AI app that speaks to an
+    // outside service (ChatGPT, Claude, Gemini AI, Grok: Connectors lists them under AI Models), and any app placed in one of
+    // Connectors' groups. What works on Mench itself (stats, sheets, messages, All AI Agents, which asks the member's own
+    // connections) stays an app. Its page and its place on the ledger are as they were.
+    const connector = r => r.connector === true || !!(talks.get(Number(r.id)) || {}).service;
     const fid = await born.idOf(q, 'FeaturedApps'), featured = new Map(fid ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL ORDER BY num NULLS LAST, id DESC`, [fid, pub.INCLUDE])).map((x, i) => [Number(x.user_out), i + 1]) : []);
     // an app with a page of its own opens that page, an AI app among them (All AI Agents asks for no post: Shervin, 8 December)
+    const connectors = new Set(rows.filter(connector).map(r => Number(r.id)));
     const apps = rows.map(r => { const bot = talks.get(Number(r.id)), own = APP_STATE[r.born], paged = !!own && own[0] === 'live' && own[1] === 'self',
         st = paged ? own : bot && (bot.service || bot.all || bot.every || bot.makes) ? ['live', '', () => Sx('SayFollowItAndConnectYourOwnKeyItAnswersThePost0kc8', "Follow it and connect your own key: it answers the posts where you reference it")] : own || ['waiting', '', WAIT.new], power = (r.powers || [])[0] || '';      // the superpower it needs, by the name the ledger gives it today
       const to = st[1] === 'self' ? r.handle : String(st[1] || '').startsWith('@') ? (rows.find(x => x.born === st[1].slice(1).toLowerCase()) || {}).handle : '';      // a page's address is the handle of its app, as the ledger spells it today
@@ -2334,7 +2344,7 @@ const api = {
         // where the app opens once it has what it asks for: an address with {post} or {user} in it, or what the page does with them
         open: st[0] !== 'live' || paged ? '' : bot ? 'ask:{post}' : APP_OPEN[r.born] || '' }; })
       .map(a => ({ ...a, inputs: a.open ? ['post', 'user'].filter(k => a.open.includes('{' + k + '}')).join(' ') : a.href ? '' : a.inputs }));      // what it is asked before it opens; an app that opens at its own address asks for nothing
-    const real = apps.filter(a => a.status !== 'word');
+    const real = apps.filter(a => a.status !== 'word' && !connectors.has(a.id));
     return { admin, apps: admin ? real : real.filter(a => a.status === 'live' && (a.href || a.open) && !a.hidden && !a.power) };
   },
   // A look behind one of the numbers on a card or a row: the first eight of what it counts, with where the whole list is.

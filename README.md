@@ -1066,6 +1066,8 @@ One limit: an email address or phone number is found at sign-in in its one plain
 
 The 2017 to 2026 platform had some eighty apps, each a user under `@apps` with a PHP view of the same name. `/apps` lists them from the ledger with where each stands here: live, ready to build, waiting on a named piece, or to retire. Members see the live ones; the members in `ADMINS` see all of them. The table that says where each stands is `APP_STATE` in `server.js`.
 
+**Apps and connectors are apart** (12 December). An app that needs a connection to something outside Mench is a connector: it is in Connectors alone, and `/apps` (the App Store, and the apps offered for the menu) leaves it out. That is every AI app that speaks to an outside service (ChatGPT, Claude, Gemini AI, Grok, listed in Connectors under AI Models) and any app placed in one of Connectors' groups (under `@ConnectorGroups`). What works on Mench itself stays an app: stats, sheets, messages, All AI Agents (which asks the member's own connections). This is a rule in `api.apps`, so an app that becomes a connector leaves the App Store by itself; its page and its place on the ledger stay as they were.
+
 Two are back as they were addressed before: `/json/hashtag` answers a post and everything it leads to as JSON, each post once and in reading order, and `/doc/hashtag` shows the same as one document.
 
 `/sheet/hashtag` (and `/list/hashtag`, as before) is the sheet of a post: its members down the side, its columns across the top.
