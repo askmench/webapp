@@ -3,16 +3,23 @@
 // Nothing on the ledger is encrypted (Shervin, 10 December 2026): every value is written as it reads, and the database is
 // kept private to whoever runs it. One secret is left, and it never protects a value on the ledger:
 //
-//   the site key   32 random bytes, row 0 of mench.keyring, made the first time a database starts. Kept plainly in the
-//                  database itself, so nothing outside it (no MENCH_SECRET) is needed to start. From it come:
+//   the site key   32 random bytes, in the setting MENCH_SITE_KEY (base64, 44 characters). From it come:
 //     session      what signs a member's session cookie, a sign-in code and a website's verification token
 //     index        the fingerprint of a value (blind below): the identity an import gives a record it brought in, so it
 //                  finds that record again; and the mark by which a member is found from an email or an API key
 //     files        the key of a file of a limited post: the file store is a public bucket, so such a file is kept there
 //                  encrypted and handed only to a reader who may open the post (media.js)
 //
-// Until 10 December the site key was locked with MENCH_SECRET. The first start after that opens it with the secret once
-// and keeps it open (open below); from then on MENCH_SECRET is not read.
+// Where it is kept (Shervin, 12 December 2026). Until then it was row 0 of the table mench.keyring, and that table was
+// dropped by mistake that day (it was put back from a copy of the database). It now lives outside the database, in the
+// host's settings, where no change to the database can lose it and no copy of the database (a backup, a fork) carries it.
+// Until the setting is made the key is read from mench.keyring as before. The first start that has both checks that they
+// hold the same key, and then drops the table: from then on the setting is the only place the key is. If they differ (or
+// the setting is not a key at all), the site goes on with the key in the table, drops nothing, and says so at every start
+// until the setting is put right: a different key would sign every member out, stop every API key, lock the files of
+// limited posts and make an import write every record a second time.
+//
+// Whoever runs the site keeps a copy of the key somewhere safe (a password manager): lost, it cannot be made again.
 'use strict';
 const crypto = require('crypto');
 
@@ -29,30 +36,40 @@ const phone = s => {
 };
 
 /* ---------- the site key ---------- */
-// q(sql, args) runs one statement and resolves to its rows. `secret`: MENCH_SECRET, read only while the key is still locked with it.
-// `mayMake`: may this database be given a new key? A key is made for a database that has never had one (a new Mench).
-// On a ledger that has members a missing key is a lost key (12 December 2026: production's keyring table was gone), and a
-// new one must not quietly take its place: every session and API key would stop, the files of limited posts would stay
-// locked, and an import would no longer find what it brought in, so it would write every record a second time.
-const LOST = 'The site key is missing (row 0 of mench.keyring) on a ledger that has members. A new key is not made: it would sign every member out, stop every API key, lock the files of limited posts, and an import would no longer find what it brought in. Put that row back from a backup of this database';
-async function open(q, secret, mayMake = async () => true) {
-  const read = async () => (await q('SELECT key FROM mench.keyring WHERE user_id = 0'))[0];
-  let row = await read();
-  if (!row) {
-    if (!(await mayMake())) throw new Error(LOST);
-    await q('INSERT INTO mench.keyring (user_id, key) VALUES (0, $1) ON CONFLICT (user_id) DO NOTHING', [crypto.randomBytes(32)]);
-    row = await read();
+// q(sql, args) runs one statement and resolves to its rows. The rest:
+//   given      MENCH_SITE_KEY as it is set (base64), or nothing
+//   mayMake    may this site be given a key of its own for the run? Only one with no member yet (a new Mench) may
+//   temporary  MENCH_DEV on a computer of one's own: with no key set, a key for this run only (sign-ins end when it stops)
+//   log        where it says what it did
+// On a ledger that has members a missing key is a lost key (12 December 2026), and a new one never quietly takes its place.
+const LOST = 'The site key is missing on a ledger that has members: MENCH_SITE_KEY is not set and mench.keyring holds no key. A new key is not made: it would sign every member out, stop every API key, lock the files of limited posts and make an import write every record a second time. Set MENCH_SITE_KEY to the key this site had (from the copy you kept, or from a backup of the database, row 0 of mench.keyring), or, to start over on purpose, MENCH_NEW_SITE_KEY=yes with a new one.';
+const NONE = 'There is no site key. Make one (openssl rand -base64 32), keep a copy somewhere safe, and set it as MENCH_SITE_KEY.';
+const DIFFERENT = 'MENCH_SITE_KEY is not the key mench.keyring holds, so the key in the table is used and the table is kept. Set MENCH_SITE_KEY to the key in mench.keyring (row 0, in base64: 44 characters, no quotes), and the next start drops the table.';
+const LOCKED = 'The site key in mench.keyring is still locked with MENCH_SECRET, as it was before 10 December 2026: it cannot be read by this version.';
+function decode(given) {
+  const t = String(given).trim(), b = /^[A-Za-z0-9+/_-]+={0,2}$/.test(t) ? Buffer.from(t.replace(/-/g, '+').replace(/_/g, '/'), 'base64') : Buffer.alloc(0);
+  if (b.length !== 32) throw new Error('MENCH_SITE_KEY is not a site key: it has to be 32 bytes in base64 (44 characters, as openssl rand -base64 32 makes them).');
+  return b;
+}
+const keysOf = root => ({ root, index: derive(root, 'index'), session: derive(root, 'session'), files: derive(root, 'files') });
+async function open(q, { given, mayMake = async () => true, temporary = false, log = () => {} } = {}) {
+  const there = !!(await q(`SELECT to_regclass('mench.keyring') IS NOT NULL AS there`))[0].there;
+  const row = there ? (await q('SELECT key FROM mench.keyring WHERE user_id = 0'))[0] : null;
+  if (row && row.key.length !== 32) throw new Error(LOCKED);
+  let set = null;
+  try { set = given ? decode(given) : null; } catch (e) { if (!row) throw e; log(e.message + ' ' + DIFFERENT); return keysOf(row.key); }
+  if (set) {
+    if (row && !crypto.timingSafeEqual(row.key, set)) { log(DIFFERENT); return keysOf(row.key); }
+    if (there) {
+      await q('DROP TABLE IF EXISTS mench.keyring');
+      log(row ? 'MENCH_SITE_KEY is the key mench.keyring held: the table is dropped, and the key is read from the setting alone' : 'mench.keyring held no key: the table is dropped');
+    }
+    return keysOf(set);
   }
-  let root = row.key;
-  if (root.length !== 32) {                                  // locked with MENCH_SECRET before 10 December: opened once, kept open
-    if (!secret || String(secret).trim().length < 32) throw new Error('The site key is still locked with MENCH_SECRET: start once with it set, and from then on it is not needed');
-    const host = derive(Buffer.from(String(secret).trim()), 'host'), d = crypto.createDecipheriv('aes-256-gcm', host, row.key.subarray(0, 12));
-    d.setAAD(Buffer.from('site')); d.setAuthTag(row.key.subarray(row.key.length - 16));
-    try { root = Buffer.concat([d.update(row.key.subarray(12, row.key.length - 16)), d.final()]); }
-    catch (e) { throw new Error('MENCH_SECRET is not the one the site key was locked with'); }
-    await q('UPDATE mench.keyring SET key = $1 WHERE user_id = 0 AND key = $2', [root, row.key]);
-  }
-  return { root, index: derive(root, 'index'), session: derive(root, 'session'), files: derive(root, 'files') };
+  if (row) { log('the site key is read from mench.keyring: copy it into the setting MENCH_SITE_KEY, and the next start drops the table'); return keysOf(row.key); }
+  if (!(await mayMake())) throw new Error(LOST);
+  if (temporary) { log('no MENCH_SITE_KEY: a key for this run only (MENCH_DEV), so sign-ins end when it stops'); return keysOf(crypto.randomBytes(32)); }
+  throw new Error(NONE);
 }
 
 /* ---------- the fingerprint ---------- */

@@ -13,7 +13,8 @@
 //   not in it    anyone: no member, nobody with an email or a phone, nothing a member wrote, no site but the home one
 //                (user 2738), no workspace. No private value: nothing under a private field (@PrivateValues, the contacts, the old
 //                service secrets), no value kept on a Follow, no link of a hidden type, no value that reads like an
-//                address or a key. No views, no sessions, no keys: the fork makes its own site key at its first start.
+//                address or a key. No views, no sessions, no keys: whoever starts the fork makes its site key and sets it
+//                as MENCH_SITE_KEY (sitekey.js).
 //   rewritten    a fork starts its own ledger, so every chain is written by its home site (domain 2738), and a chain
 //                whose writer is not in it is written by the home site too. A link starts there as it is now, with no
 //                history. A user keeps two chains: the one it was born with (its id, and the handle the code finds it

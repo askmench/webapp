@@ -5,7 +5,9 @@
 --   mench.users    cache of @users      8 columns   live users only
 --   mench.posts    cache of #posts      6 columns   live posts only
 --   mench.links    cache of links       9 columns   live links only
---   mench.keyring  the site key         2 columns   the one secret a chain cannot hold (row 0)
+--
+-- The one secret, the site key, is not in the database: it is the setting MENCH_SITE_KEY (sitekey.js; until 12 December
+-- 2026 it was a table here, mench.keyring, which a start drops once the setting holds the same key).
 --
 -- Every value is written as it reads: nothing is encrypted and nothing is hashed (Shervin, 10 December 2026). The
 -- database is private to whoever runs it; it is not published, so there is nothing to prove to anyone.
@@ -347,11 +349,6 @@ END $$;
 -- ---------------------------------------------------------------------------
 -- 6. THE SITE KEY
 -- ---------------------------------------------------------------------------
--- Row 0 is the site key: 32 random bytes made at the first start, kept here as they are. It signs sessions and sign-in
--- codes, makes the fingerprint an import finds its records by, and locks the files of limited posts in the public file
--- store. It protects no value on the ledger. See sitekey.js. (Until 10 December 2026 the other rows held the keys values
--- were sealed with; db/unseal.js opens what they sealed and then deletes them.)
-CREATE TABLE mench.keyring (
-  user_id bigint PRIMARY KEY,
-  key     bytea  NOT NULL
-);
+-- Not here. It signs sessions and sign-in codes, makes the fingerprint an import finds its records by, and locks the
+-- files of limited posts in the public file store; it protects no value on the ledger. It is the setting MENCH_SITE_KEY,
+-- outside the database, so that no change to the database can lose it and no copy of it carries it. See sitekey.js.

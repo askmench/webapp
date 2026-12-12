@@ -3478,7 +3478,11 @@ let keyring = null;
 // (a key is made only for a ledger with no member on it, a new Mench: where anyone has an email or a phone, a missing key
 // is a lost one and is never replaced by a new one, see sitekey.js. MENCH_NEW_SITE_KEY=yes is for whoever means to.)
 const newKeyAllowed = async () => process.env.MENCH_NEW_SITE_KEY === 'yes' || !(await q(`SELECT 1 FROM mench.links WHERE user_in = ANY($1::bigint[]) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [[EMAIL, PHONE]])).length;
-async function keys() { return keyring || (keyring = await siteKey.open(q, process.env.MENCH_SECRET, newKeyAllowed)); }
+// The site key lives in the setting MENCH_SITE_KEY (sitekey.js; Shervin, 12 December): until it is set, in mench.keyring,
+// and the first start that has both drops the table once they match.
+async function keys() { return keyring || (keyring = await siteKey.open(q, { given: process.env.MENCH_SITE_KEY, mayMake: newKeyAllowed, temporary: process.env.MENCH_DEV === '1' && !process.env.RENDER, log: line => console.log('[keys] ' + line) })); }
+// the member keys that opened what was encrypted before 10 December: none left, and no table to hold them once the key is in the setting
+const memberKeysLeft = async () => (await q(`SELECT to_regclass('mench.keyring') IS NOT NULL AS there`))[0].there ? Number((await q(`SELECT count(*) AS n FROM mench.keyring WHERE user_id <> 0`))[0].n) : 0;
 
 /* ---------- limited posts: read only by who may read them ---------- */
 // A post that carries any of the limits (publish.js) is read by its author and the members it names, with ;@ (Includes
@@ -3883,7 +3887,7 @@ const health = require('./health')({
   now: Date.now, started: STARTED, q, get state() { return state; }, keys: () => keys().catch(() => null), get: healthGet, limits: LIMITS,
   room: () => ({ total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount, most: pool.options.max }),
   // the member keys still kept: they are deleted once nothing on the ledger is encrypted (db/unseal.js)
-  sealedLeft: async () => Number((await q(`SELECT count(*) AS n FROM mench.keyring WHERE user_id <> 0`))[0].n),
+  sealedLeft: memberKeysLeft,
   privates: async () => { const f = await privateFields(); return { id: privateValues.id, fields: f.size }; },
   words: () => ({ want: SAYS.want ? SAYS.want.words.length : 0, held: SAYS.ids.size, lists: SAYS.want ? SAYS.want.lists.length : 0 }),
   icons: async () => { const w = (await legend()).words, want = registry.ICONS.map(([name]) => registry.iconHandle(name)); return { want: want.length, missing: want.filter(h => !w[h.toLowerCase()]) }; },
@@ -4155,7 +4159,7 @@ const state = { ledger: false, ready: false, trouble: '', tries: 0, unsealed: nu
 // deleted, and from then on a start does not look again. The fields whose values were encrypted are placed under
 // @PrivateValues, as @Shervin, so no list shows them.
 async function unsealAll(when) {
-  if (!Number((await q(`SELECT count(*) AS n FROM mench.keyring WHERE user_id <> 0`))[0].n)) return { opened: 0, failed: 0, left: 0, fields: [] };      // no member key: nothing could still be encrypted
+  if (!(await memberKeysLeft())) return { opened: 0, failed: 0, left: 0, fields: [] };      // no member key: nothing could still be encrypted
   const k = await keys(), r = await unseal(pool, k.root, line => console.log('[unseal] ' + line));
   state.unsealed = { opened: (state.unsealed ? state.unsealed.opened : 0) + r.opened, failed: r.failed, left: r.left, at: new Date().toISOString() };
   if (r.fields.length) state.unsealedFields = [...new Set([...(state.unsealedFields || []), ...r.fields])];
@@ -4331,8 +4335,9 @@ async function start() {
     await applayer.as(0, () => dropHash(pool, line => console.log('[start] ' + line)));      // once: no chain carries a hash (Shervin, 10 December). Not done: the start is tried again in a minute
     await appColumn();                                                 // every chain says the app it was written through (Shervin, 12 December): its column, once, and the write path
     await q(ledgerView()).catch(e => console.error('[start] the mench.ledger view was not created: ' + e.message));
-    // a site key dropped by mistake is read back from a restored copy of the database (db/keyringrestore.js; 12 December)
-    await require('./db/keyringrestore').restore(pool, { from: process.env.KEYRING_FROM, own: process.env.DATABASE_URL, log: line => console.log('[keys] ' + line) });
+    // a site key dropped by mistake is read back from a restored copy of the database (db/keyringrestore.js; 12 December),
+    // while the key is still kept there: once MENCH_SITE_KEY is set, the table is gone on purpose
+    if (!process.env.MENCH_SITE_KEY) await require('./db/keyringrestore').restore(pool, { from: process.env.KEYRING_FROM, own: process.env.DATABASE_URL, log: line => console.log('[keys] ' + line) });
     await keys();
     console.log('[keys] the site key is ready');
     await unsealAll('at the start');

@@ -6816,18 +6816,18 @@
       + '<p class="forkbtns"><a class="btn" href="' + esc(r && r.repo ? r.repo + '/fork' : 'https://github.com/askmench/webapp/fork') + '" target="_blank" rel="noopener">' + icon('code-fork') + '<span>' + Hx('SayForkTheCodeOnGitHub9oqz', "Fork the code on GitHub") + '</span></a></p>'
       + '<h2>' + Hx('Say2TheLedger3rgw', "2. The ledger") + '</h2>'
       + '<p>' + Hx('SayOneSQLFileTheSchemaAndTheUsersTheCodeFindsBy68td', "One SQL file: the schema, and the users the code finds by their ids and names, as they read here today: its words, its link types, its apps, menus, icons and settings.") + '</p>'
-      + '<p>' + Hx('SayNotInItNoMemberNoPostNoWorkspaceNoOtherSiteN4ghj', "Not in it: no member, no post, no workspace, no other site, no private value and no key. Your Mench makes its own key the first time it starts.") + '</p>'
+      + '<p>' + Hx('SayNotInItNoMemberNoPostNoWorkspaceNoOtherSiteN2ax2', "Not in it: no member, no post, no workspace, no other site, no private value and no key. Your Mench's key is your own: you make it in step 3.") + '</p>'
       + '<p class="forkbtns"><a class="btn" href="/fork.sql" download="' + esc(file) + '">' + icon('download') + '<span>' + Hx('SayDownloadTheBasicMench9qql', "Download the basic Mench") + '</span></a></p>' + facts
       + '<h2>' + Hx('Say3StartIt7lt3', "3. Start it") + '</h2>'
       + '<p>' + Hx('SayLoadTheFileOnceIntoAnEmptyPostgreSQLDatabase1bxv', "Load the file once, into an empty PostgreSQL database (version 14 or later):") + '</p>'
       + code('psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ' + file)
-      + '<p>' + Hx('SayThenInYourCopyOfTheCodeRunItOnThatDatabaseWi3tos', "Then, in your copy of the code, run it on that database. With MENCH_DEV=1 on your own computer, each sign-in code is printed in the log instead of sent:") + '</p>'
-      + code('npm install\nDATABASE_URL=postgres://… MENCH_DEV=1 node server.js')
+      + '<p>' + Hx('SayThenMakeYourSitesKeyKeepACopyOfItSomewhereSa75ab', "Then make your site's key, keep a copy of it somewhere safe (a password manager), and run your copy of the code on that database with it. With MENCH_DEV=1 on your own computer, each sign-in code is printed in the log instead of sent:") + '</p>'
+      + code('npm install\nopenssl rand -base64 32\nDATABASE_URL=postgres://… MENCH_SITE_KEY=… MENCH_DEV=1 node server.js')
       + '<p>' + Hx('SaySignUpOnItAsItsFirstMemberYourMemberIdIsAtAp0bcr', "Sign up on it as its first member. Your member id is at /api/me: put it in ADMINS and start it again, and you are its administrator.") + '</p>'
       + '<h2>' + Hx('Say4MakeItYours2df7', "4. Make it yours") + '</h2>'
       + '<ul><li>' + Hx('SayYourSiteIsUserGiveItYourNameAndPictureInTheU3rq4', "Your site is user {}: give it your name and picture in the User Editor, and its name in HOME at the top of server.js.", r && r.home ? r.home : 2738) + '</li>'
       + '<li>' + Hx('SayYourMenuIsTheAppsLeftMenuListsFollowAnAppToA7g9r', "Your menu is the apps @LeftMenu lists: follow an app to add it, block one to take it out.") + '</li>'
-      + '<li>' + Hx('SayToPutItOnlineSetEMAILFROMAndTheAWSKeysSoSign460v', "To put it online, set EMAIL_FROM and the AWS keys so sign-in codes go out by email (Twilio for texts), and leave out MENCH_DEV.") + '</li></ul>'
+      + '<li>' + Hx('SayToPutItOnlineSetMENCHSITEKEYAndTheDatabaseOn5y5r', "To put it online, set MENCH_SITE_KEY and the database on your host, EMAIL_FROM and the AWS keys so sign-in codes go out by email (Twilio for texts), and leave out MENCH_DEV. Never change MENCH_SITE_KEY afterwards: a new key signs everyone out.") + '</li></ul>'
       + '</div>';
   };
   views.allmodels = async () => {
