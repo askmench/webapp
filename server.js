@@ -3941,7 +3941,7 @@ const manage = require('./manage')({ idsOf: born.idsOf, pool, q, pub, hidden: as
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, noise });      // like, save, follow, subscribe, mute, block, report
 // PMS Importer: a member's connections to the property management systems they use (pms.js), and the one it speaks to so far (guesty.js)
 const standIn = name => process.env.RENDER ? undefined : process.env[name] || undefined;      // a test points Guesty's addresses at a stand-in; on Render they are never anything but Guesty's own
-const pms = require('./pms')({ pool, q, pub, sitekey: siteKey, keys, freeHandle, admins: ADMINS, task: (site, me, body) => tasks.create(site, me, body), log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
+const pms = require('./pms')({ pool, q, pub, sitekey: siteKey, keys, freeHandle, admins: ADMINS, task: (site, me, body) => tasks.create(site, me, body), log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, domains: T.domains, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
   // a site by its user's id, as the ledger names it, with the address it answers at: PMS Importer says which site a connection belongs to
   siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s ? { id: Number(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', host: String(s.hosts || '').split(/[^a-z0-9.-]+/).filter(h => h.includes('.'))[0] || '' } : Number(id) === HOME.id ? { id: HOME.id, handle: HOME.handle, name: HOME.name, cover: '', host: 'mench.com' } : null; },
   adapters: [require('./guesty')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined, note: m => console.log(m) }),
@@ -3965,6 +3965,18 @@ const pms = require('./pms')({ pool, q, pub, sitekey: siteKey, keys, freeHandle,
 // connection an administrator made in Connectors, which the site follows on the ledger. See the senders (sendEmail,
 // sendText) and the file store (readFileStore).
 const uses = require('./siteuses')({ q, pool, pms, admins: ADMINS, home: HOME.id, version: () => pulse(), moved: () => { beat.at = 0; }, log: m => console.log(m) });
+// Assigning a connection to the home project is how Shervin says the whole platform uses it (12 December 2026, 2:47 and
+// 2:57 pm: "anything that's assigned to MENCH ... applicable to the entire website"). So when an administrator assigns a
+// Twilio, Amazon Web Services or PayPal connection to @MENCH (pms.js tells), the home site is set to use it by the rule
+// above; taken out of @MENCH, that is taken back. One the home site already uses is left as it is, with the number its
+// texts go out from. Assigning to any other project changes nothing here.
+pms.onHome(async (me, conn, on) => {
+  const app = conn && conn.pms && conn.pms.adapter ? conn.pms.adapter.born : '';
+  if (!Object.values(uses.USES).includes(app)) return;
+  const now = await uses.of(app, HOME.id).catch(() => null), using = !!(now && now.own && now.conn && now.conn.id === conn.id);
+  if (on === using) return;
+  await uses.set(HOME, me, { connection: conn.handle, on });
+});
 // Where files are kept: the bucket of the AWS connection the home site uses, read at the start, then every minute and
 // whenever a site is set to use another. media.js asks for it each time it keeps or reads a file.
 let fileStore = null, fileStoreIs = null;
@@ -4568,6 +4580,11 @@ async function start() {
     if (!state.adminsEvery) state.adminsEvery = setInterval(() => readAdmins('a minute on').catch(e => console.error('[admins] not read again: ' + e.message)), 60000).unref();
     state.ready = true; state.trouble = '';
     console.log('[start] sign-in is open');
+    // The projects that stand from the start (Shervin, 12 December 2026, 2:47 pm): "add MENCH as a project and
+    // TalkToGenie as a project, along with Superhost Management ... I belong to all those three projects with on-chain
+    // links". Each is placed under @Workspaces and he is placed under each, in words (pms.stand). Written once, as
+    // @Shervin, before anything asks who belongs where: belonging to a project that is a site is read from these links alone.
+    await asApp('Workspaces', () => pms.stand(HOME, { projects: [HOME.id, 'TalkToGenieAI', 'SuperhostManagement'], members: ['Shervin'], by: 'Shervin' })).catch(e => console.error('[workspaces] the standing projects were not written: ' + e.message));
     // One name, one thing after the slash, and the app has it (Shervin, 9 December): a post that shares its name with an app
     // is renamed, as its own author, to that name with Post after it. Its words and its links stay as they are.
     (async () => {
@@ -4605,6 +4622,8 @@ async function start() {
       const made = await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: await connectors.spec(held, ours, line => console.log('[connectors] ' + line)), log: line => console.log('[connectors] ' + line) });
       if (made.users || made.links) { console.log('[connectors] the groups and their apps: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; }
       if (await connectors.dress(pool, { domain: HOME.id, creator: HOME.id, USER: 12274, log: line => console.log('[connectors] ' + line) })) beat.at = 0;
+      // (and once more here, for a ledger whose @Workspaces was only just written: a second time writes nothing)
+      await asApp('Workspaces', () => pms.stand(HOME, { projects: [HOME.id, 'TalkToGenieAI', 'SuperhostManagement'], members: ['Shervin'], by: 'Shervin' })).catch(e => console.error('[workspaces] the standing projects were not written: ' + e.message));
       const said = await registry.describe(pool, { domain: HOME.id, creator: HOME.id, said: connectors.DESCRIBE, log: line => console.log('[connectors] ' + line) });
       if (said.length) beat.at = 0;
     })().catch(e => console.error('[connectors] the groups were not written: ' + e.message));

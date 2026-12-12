@@ -6679,6 +6679,7 @@
         + '<small class="dim">' + (w.connections === 1 ? Hx('Say1Connection6h2b', "1 connection") : Hx('SayConnections8lre', "{} connections", n(w.connections))) + '</small></div>'
         + (w.now ? '<span class="wsin">' + icon('check') + Hx('SayInUse', "In use") + '</span>' : '<button type="button" class="btn small" data-wsuse="' + esc(w.handle) + '">' + Hx('SayUse', "Use") + '</button>')
         + (w.people && w.people.length && !w.personal ? '<p class="wspeople dim">' + w.people.slice(0, 12).map(who).join(', ') + (w.members > 12 ? ' ' + Hx('SayAndMore9k2r', "and {} more", n(w.members - 12)) : '') + '</p>' : '')
+        + (w.everywhere ? '<p class="wspeople wsall">' + icon('globe') + ' ' + Hx('SayThisOneStandsForTheWholePlatformATwilioAmazo8tuz', "This one stands for the whole platform. A Twilio, Amazon Web Services or PayPal connection an administrator assigns to it is used by every site, for its texts, its email and files, and its payments.") + '</p>' : '')
         + (w.asking && w.asking.length ? '<ul class="wsask">' + w.asking.map(u => '<li>' + Hx('SayAskedToJoin4yt9', "{} asked to join", who(u)) + ' <button type="button" class="btn small" data-wsletin="' + esc(w.handle) + '" data-member="' + esc(u.handle) + '">' + Hx('SayLetIn', "Let in") + '</button> <button type="button" class="btn small line" data-wsdecline="' + esc(w.handle) + '" data-member="' + esc(u.handle) + '" data-name="' + esc(u.name) + '">' + Hx('SayDecline', "Decline") + '</button></li>').join('') + '</ul>' : '')
         + '</li>';
     const yours = '<h2 class="sec">' + Hx('SayYourWorkspaces', "Your workspaces") + '</h2><ul class="wslist">' + r.list.map(row).join('') + '</ul>'
@@ -7567,6 +7568,20 @@
     + '<div class="pmscochosen" data-pmscochosen hidden></div>'
     + '<input class="field" type="search" data-pmscoq placeholder="' + Hx('SaySearchForTheWorkspaceByItsName', "Search for the workspace by its name") + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + Hx('SaySearchForTheWorkspaceByItsName', "Search for the workspace by its name") + '">'
     + '<div class="pmscol" data-pmscolist aria-live="polite"></div><small>' + Hx('SayWhatThisConnectionBringsInIsReadByTheMembers7kn9', "What this connection brings in is read by the members of this workspace too. Choose Personal to keep it to yourself; share it with more workspaces in Workspaces.") + '</small></div>';
+  // A new connection goes to one or more projects, or to none (Shervin, 12 December 2026, 2:57 pm: "the user gets to select
+  // one or more of the projects, or none of the projects (which is their personal)"). The ones the member belongs to, each
+  // a box to tick; none ticked is their own. The home site's project stands for the whole platform, and says so.
+  const pmsProjectsField = () => '<fieldset class="pmspj" data-pmspj><legend>' + esc(W('Workspaces')) + '</legend><div class="pmspjl" data-pmspjlist><span class="dim">' + Hx('SayReadingYours3907', "Reading yours…") + '</span></div>'
+    + '<small>' + Hx('SayTickOneOrMoreOrNoneWithNoneTickedTheConnecti9gct', "Tick one or more, or none. With none ticked the connection is yours alone. What it brings in is read by the members of what you tick, and you can change this later in {}.", esc(W('Workspaces'))) + '</small></fieldset>';
+  async function pmsProjectsFill() {
+    const at = document.querySelector('#dlg [data-pmspjlist]'); if (!at) return;
+    const r = await get('/api/workspaces').catch(() => null), list = r && r.ok ? r.list.filter(w => !w.personal) : null;
+    if (!document.body.contains(at)) return;
+    at.innerHTML = !list ? '<span class="dim">' + Hx('SayTheyCouldNotBeReadTheConnectionWillBeYoursAl6irn', "They could not be read. The connection will be yours alone; share it afterwards in {}.", esc(W('Workspaces'))) + '</span>'
+      : !list.length ? '<span class="dim">' + Hx('SayYouBelongToNoneYetSoTheConnectionWillBeYours92lu', "You belong to none yet, so the connection will be yours alone.") + '</span>'
+      : list.map(w => '<label class="pmspji"><input type="checkbox" name="project" value="' + esc(w.handle) + '">' + (coverIcon(w.cover, '') || avatar({ cover: w.cover, name: w.name })) + '<b>' + esc(w.name) + '</b>'
+        + (w.everywhere ? '<small class="pmspjall">' + icon('globe') + ' ' + Hx('SayTheWholePlatformUsesIt3rqu', "the whole platform uses it") + '</small>' : '') + '</label>').join('');
+  }
   let pmsCoAsked = 0;
   async function pmsCompanySearch(box) {
     const input = box.querySelector('[data-pmscoq]'), list = box.querySelector('[data-pmscolist]'), asked = ++pmsCoAsked;
@@ -7749,8 +7764,8 @@
         ? Hx('SayHasBeenRequestedAndItsConnectorIsNotBuiltYet9a8y', "{} has been requested and its connector is not built yet. Your request joins the others: this connection starts working once it is built.", esc(p.name))
         : Hx('SayIsNotConnectedToMenchYetYoursWouldBeTheFirst5j04', "{} is not connected to Mench yet. Yours would be the first request: it goes to an administrator to review and have its connector built. This connection then starts working.", esc(p.name))) + '</span></p>')
       + fl('pmsname', Tx('SayNameOfThisConnection', "Name of this connection"), '<input class="field" id="pmsname" name="name" maxlength="60" placeholder="' + (p.example ? esc(p.example) : esc(p.name) + ' ' + Hx('SayCanada', "Canada")) + '" autocomplete="off" required>', Tx('SayYouCanConnectSeveralAccountsOfOneAppTheNameT2ecf', "You can connect several accounts of one app: the name tells them apart."))
-      + pmsCompanyField()
-      + '<p class="hint">' + icon('home') + ' ' + Hx('SayItWillBelongToPlacedUnderTheWorkspaceAboveAn3vzm', "It will belong to {}: placed under @{}, the workspace above and you. Everything it imports is placed under the connection itself.", (esc(pmsSiteOf().name)), (esc(pmsSiteOf().handle))) + '</p>'
+      + pmsProjectsField()
+      + '<p class="hint">' + icon('home') + ' ' + Hx('SayItWillBelongToPlacedUnderWhatYouTickedAboveA4a5v', "It will belong to {}: placed under @{}, what you ticked above and you. Everything it imports is placed under the connection itself.", (esc(pmsSiteOf().name)), (esc(pmsSiteOf().handle))) + '</p>'
       + (p.signs ? '<p class="hint pmsret">' + icon('link') + ' <span>' + Hx('SayReturnAddressToListInItsApplicationAuthorize5jmg', "Return address to list in its application (authorized redirect URI): {}", '<code>' + (esc(/^https?:/.test(p.returns) ? p.returns : location.origin + p.returns)) + '</code>') + '</span></p>' : '')
       + p.asks.map((a, i) => fl('pmsv' + i, a.name, '<input class="field" id="pmsv' + i + '" name="v' + i + '" data-field="' + esc(a.handle) + '" type="' + (a.secret ? 'password' : 'text') + '" maxlength="' + (Number(a.most) || 400) + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"' + (a.optional ? '' : ' required') + '>', esc(a.about) + (a.optional ? ' ' + Hx('SayOptional72u3', "Optional.") : ''))).join('')
       // a mailbox asks how far back to go (Shervin, 9 December): a day, a week, or a month at the most
@@ -7762,6 +7777,7 @@
           : Hx('SayKeptAsAPrivateValueAsSoonAsItIsSentYouAreThe2zxc', "Kept as a private value as soon as it is sent. You are then taken to {} to sign in as the mailbox: no password of it is ever seen here, and it is read only, never sent from or changed.", esc(p.name))) + '</p>' : p.reads ? '<p class="hint">' + icon('lock') + ' ' + Hx('SayTriedWithFirstThenKeptAsAPrivateValueWhatYou3we5', "Tried with {} first, then kept as a private value. What you gave it to read is then brought in, and kept in step from there on.", esc(p.name)) + '</p>'
         : '<p class="hint">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsKeptAsAPrivateValueAsSoonAsItI7uqd', "What you enter is kept as a private value as soon as it is sent, for when the connector is built. It is not tried with {} until then, so a mistake in it will not show before.", esc(p.name)) + '</p>')
       + dlgEnd(verb), { pmsform: p.handle });
+    pmsProjectsFill();
   }
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches('form[data-pmsform]')) return;
@@ -7769,7 +7785,7 @@
     const go = f.querySelector('button[type=submit]'); if (go.disabled) return;
     const values = {}; for (const i of f.querySelectorAll('[data-field]')) values[i.dataset.field] = i.value.trim();
     if (!f.name.value.trim()) return sayIn(f, Tx('SayGiveTheConnectionAName', "Give the connection a name"));
-    if (!f.company.value) return sayIn(f, Tx('SaySearchForTheWorkspaceThisConnectionImportsFo0xqy', "Search for the workspace this connection imports for, and choose it"));
+    const projects = [...f.querySelectorAll('input[name="project"]:checked')].map(i => i.value);      // none ticked: the member's own
     if ([...f.querySelectorAll('[data-field][required]')].some(i => !i.value.trim())) return sayIn(f, Tx('SayFillInEveryField', "Fill in every field"));
     const pms = pmsSeen && pmsSeen.pmss.find(x => x.handle === f.dataset.pmsform), called = pms ? pms.name : f.dataset.pmsform;
     sayIn(f, ''); go.disabled = true; const was = go.textContent; go.textContent = pms && !pms.reads ? Tx('SaySendingYourRequest1lgj', "Sending your request…") : Tx('SayCheckingWith3wj2', "Checking with {}…", called);
@@ -7778,7 +7794,7 @@
       if (f.querySelector('input[name=back]') && !back) { go.disabled = false; go.textContent = was; return sayIn(f, Tx('SaySayHowFarBackToGo', "Say how far back to go")); }
       const permissions = {}; for (const sel of f.querySelectorAll('select[name=perm]')) permissions[sel.dataset.kind] = sel.value;      // what it may do with each kind its app holds
       const today = new Date(), day = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');      // the member's own day: a first request is reviewed the day it was made
-      const r = await post('/api/pms/connect', { pms: f.dataset.pmsform, name: f.name.value.trim(), company: f.company.value, values, permissions, day, ...(back ? { back: Number(back.value) } : {}) });
+      const r = await post('/api/pms/connect', { pms: f.dataset.pmsform, name: f.name.value.trim(), projects, values, permissions, day, ...(back ? { back: Number(back.value) } : {}) });
       for (const i of f.querySelectorAll('[data-field]')) i.value = '';      // what was typed is not kept on the page a moment longer than it takes to send
       if (!r.ok) { sayIn(f, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); go.disabled = false; go.textContent = was; return; }
       if (r.signin) { go.textContent = Tx('SayTakingYouToSignIn7rel', "Taking you to sign in…"); location.href = r.signin; return; }      // on to the app's maker, to sign in there: it sends the member back to Connectors

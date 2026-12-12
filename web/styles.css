@@ -3307,7 +3307,17 @@ a.chc:hover { background: var(--hover); }
 .cnx .pmsth, .cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 48px 36px; }
 .sec.cnxh { align-items: center; }
 /* Initiating: a connection whose app has no connector yet (Shervin, 11 December). Quiet, between what is wrong and what is live */
-.pmsinit { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); }
+/* the projects a new connection goes to: boxes to tick, none ticked being the member's own (Shervin, 12 December) */
+.pmspj { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; margin: 0 0 12px; min-width: 0; }
+.pmspj legend { padding: 0 6px; font-weight: 600; }
+.pmspjl { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 8px; }
+.pmspji { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.pmspji input { flex: none; }
+.pmspji .av, .pmspji .cvi { width: 22px; height: 22px; flex: none; }
+.pmspjall { color: var(--muted); margin-left: auto; white-space: nowrap; }
+.pmspj > small { color: var(--muted); display: block; }
+.wsall { color: var(--ink); }
+.pmsinit { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
 .pmsinitsay { display: flex; gap: 8px; align-items: baseline; }
 .pmsinitsay > span { flex: 1 1 0; min-width: 0; }
 .sec.cnxh > span { align-items: baseline; }
