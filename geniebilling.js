@@ -84,7 +84,11 @@ module.exports = ({ pool, q, pub, pms, portfolio, admins = new Set(), log = () =
     // each property: how it is reached, its rate, since when Genie is on, and this month
     const thisMonth = months[1], row = id => thisMonth.props.find(p => p.id === id);
     out.months = months.map(m => ({ month: m.month, name: m.name, when: m.when, totals: m.totals, props: m.props.length }));
+    const feeOf = f => typeof f === 'number' ? f : Object.values(f || {}).reduce((a, v) => a + (+v || 0), 0);
+    const owing = new Set(months.flatMap(m => m.props.filter(x => feeOf(x.fee) >= 0.005).map(x => x.id)));
+    const owes = new Set(props.filter(p => owing.has(p.id)).map(p => p.h));
     out.props = props.map(p => { const r = row(p.id); return { h: p.h, title: p.title, kind: p.kind, rate: B.rateOf(p.kind, set.rates), via: p.via, multi: p.multi || undefined, on: p.on, since: p.intervals.length ? new Date(p.intervals[p.intervals.length - 1][0]).toISOString() : '', share: r ? Math.round(r.share * 1000) / 1000 : 0, income: r ? r.income : {}, fee: r ? r.fee : {} }; })
+      .filter(p => p.on || owes.has(p.h))      // one on for a few minutes and off again, owing nothing in any of the three months, is not listed
       .sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || a.title.localeCompare(b.title, undefined, { numeric: true }));
     out.invoices = (await invoicesOf(K, co.id)).map(({ post, ...x }) => x);
     // its cards, as Stripe holds them, in the order they are tried
