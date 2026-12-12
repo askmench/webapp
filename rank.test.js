@@ -12,6 +12,16 @@ test('a post asks for a ranking when its own words say rank, in any of its forms
   assert.strictEqual(asksFor('The rankings so far'), 'rankings');
   assert.strictEqual(asksFor('It ranks them. Agree?'), 'ranks');
 });
+test('or when they say compare, in any of its forms: it is what Shervin calls a ranking as often as not', () => {
+  assert.strictEqual(asksFor('Can you compare the eight vacuums in this photo?'), 'compare');
+  assert.strictEqual(asksFor('A comparison of these, please'), 'comparison');
+  assert.strictEqual(asksFor('COMPARED on price, which wins?'), 'compared');
+  assert.strictEqual(asksFor('Comparing them:\nwhich one?'), 'comparing');
+  assert.strictEqual(asksFor('She compares two. You?'), 'compares');
+  assert.strictEqual(asksFor('Two comparisons'), 'comparisons');
+  assert.strictEqual(asksFor('Compare and rank these'), 'compare', 'the first word that asks is the one said');
+  for (const t of ['Their prices are comparable', 'An incomparable view', 'A comparative study', 'What is #CompareThese @Compare?', 'compar', 'comparer']) assert.strictEqual(asksFor(t), '', t);
+});
 test('a word that only holds those letters does not ask, and neither does a reference', () => {
   for (const t of ['To be frank, which one?', 'Shrank in the wash', 'A prank on the cranky', 'rankle', 'Franklin', 'What is PageRanking2?'])
     assert.strictEqual(asksFor(t), '', t);
@@ -148,5 +158,14 @@ test('who goes first offers a choice of its own for each AI app: under the field
   for (const o of got) { assert.ok(/^[A-Za-z0-9]{1,55}$/.test(o.handle)); assert.ok(!/[@#]/.test(o.bio), 'what it says of itself references nothing'); assert.ok(!/versions$|models$/i.test(o.handle), 'never read as a list of versions or of models'); }
   assert.deepStrictEqual(harness.leadOptions([]), []);
   assert.deepStrictEqual(harness.leadOptions(null), []);
+});
+test('what the ledger says of AI Ranking names both words, and what production held is reworded only from exactly what was written', () => {
+  assert.strictEqual(harness.REWORD.length, 1);
+  const [handle, was, now] = harness.REWORD[0];
+  assert.strictEqual(handle, 'AIRanking');
+  assert.strictEqual(now, harness.RANKING.bio);
+  assert.ok(was !== now && /the word rank in the post is enough/.test(was) && /the word rank or compare in the post is enough/.test(now));
+  assert.strictEqual(now.replace('the word rank or compare in the post', 'the word rank in the post'), was, 'nothing else of it changed');
+  assert.ok(!/\\/.test(was) && !/\n/.test(was), 'as the ledger holds it: one line, no escapes');
 });
 console.log('rank: ' + n + ' tests passed');

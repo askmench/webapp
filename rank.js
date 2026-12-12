@@ -23,10 +23,12 @@
 const N = Number;
 const MOST = { things: 12, name: 120, about: 240, facts: 200, place: 999, handleWords: 5, handle: 40 };
 
-// Does a post ask for a ranking? A fixed test on its own words: rank, ranks, ranked, ranking, rankings. No AI is asked
+// Does a post ask for a ranking? A fixed test on its own words: rank, ranks, ranked, ranking, rankings; and, since
+// Shervin calls it "the prompt to compare the eight vacuums" as often as a ranking (11 December, 11:30 pm), compare,
+// compares, compared, comparing, comparison, comparisons. Not comparable or incomparable: those ask for nothing. No AI is asked
 // and no token is spent to find out. References are left out first, so a handle such as @AIRanking or a hashtag such
 // as #RankMyOptions says nothing by itself. Returns the word that says so, or ''.
-const ASKS = /(?:^|[^A-Za-z0-9_])(rank(?:s|ed|ing|ings)?)(?![A-Za-z0-9_])/i;
+const ASKS = /(?:^|[^A-Za-z0-9_])(rank(?:s|ed|ing|ings)?|compar(?:e|es|ed|ing|ison|isons))(?![A-Za-z0-9_])/i;
 function asksFor(text) {
   const words = String(text || '').replace(/[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9_]+/g, ' ');
   const m = ASKS.exec(words);
