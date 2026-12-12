@@ -1832,6 +1832,7 @@ async function shapes(roots) {
   return new Map(roots.map(id => [String(id), shapeMemo.get(String(id))]));
 }
 const { measure } = require('./shape');
+const REPORT_KINDS = new Set(['monthlytokens', 'ideaduplicates', 'ideaorphaned', 'sourceduplicates', 'sourceorphaned', 'iconsearch', 'treelister', 'flattentree', 'discoverytreeinfo']);
 const api = {
   async site(site) { return site; },
   async ledger() {
@@ -2948,6 +2949,11 @@ const api = {
   async report(site, kind, { post, q: words } = {}, me) {
     const key = String(kind || '').toLowerCase(), at = h => ({ t: '@' + h, h: '/@' + h }), tag = (h, t) => ({ t: t || '#' + h, h: '/' + h });
     const OPENP = OPEN.replace('$L', '$1'), ICON = /^(fa[srlbd]?|far|fas|fal|fat|fad|fab|fa-solid|fa-regular|fa-light|fa-thin|fa-duotone|fa-brands)( |$)/;
+    // Authority (Shervin, 12 December, 1:46 and 3:48 pm): a report reads the whole ledger, so it is for an administrator or a
+    // member who holds @SuperpowerOfIdeation, asked on the site. Until then the address answered anyone, signed in or not,
+    // though the App Store listed these apps under a superpower. Nobody else is told a row, and an API key is not enough.
+    if (REPORT_KINDS.has(key) && !(isAdmin(me) || (!!me && !me.viaKey && !me.viaLoop && await holds(me.id, 'SuperpowerOfIdeation').catch(() => false))))
+      return { cols: [], rows: [], locked: true, note: Sx('SayThisReportReadsTheWholeLedgerItIsForMembersW02nf', "This report reads the whole ledger: it is for members who hold the superpower of Ideation") };
     const memo = report.memo.get(key + ':' + (post || '') + ':' + (words || ''));
     if (memo && memo.key === beat.v) return memo.data;
     let data = null;

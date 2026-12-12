@@ -783,6 +783,7 @@ const PLACE = [...KINDED, ...PRIVATE, ...['Listings', 'Reservations', 'Channels'
   // an administrator's, as the window itself is. And View App, the type the earlier platform kept for a member loading an
   // app: a kind of link between two users, among the types of a chain, and hidden as View User and View Post are.
   ['apps', 'NewIdea', 'Shervin'], ['RequireMemberApps', 'NewIdea', 'Shervin'], ['InputsNothing', 'NewIdea', 'Shervin'],
+  ['SuperpowerOfIdeation', 'TreeLister', 'Shervin'],      // the one report the store listed with no superpower: every report reads the whole ledger (12 December, 3:48 pm)
   ['apps', 'NewSource', 'Shervin'], ['RequireMemberApps', 'NewSource', 'Shervin'], ['InputsNothing', 'NewSource', 'Shervin'], ['SuperpowerOfIdeation', 'NewSource', 'Shervin'],
   ['apps', 'IdeaEditor', 'Shervin'], ['apps', 'SourceEditor', 'Shervin'],
   ['chaintype', 'AppViewed', 'Shervin'], ['Follows', 'AppViewed', 'Shervin'], ['HiddenTransaction', 'AppViewed', 'Shervin'],
