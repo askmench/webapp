@@ -4231,6 +4231,8 @@ async function start() {
     await applayer.as(0, () => dropHash(pool, line => console.log('[start] ' + line)));      // once: no chain carries a hash (Shervin, 10 December). Not done: the start is tried again in a minute
     await appColumn();                                                 // every chain says the app it was written through (Shervin, 12 December): its column, once, and the write path
     await q(ledgerView()).catch(e => console.error('[start] the mench.ledger view was not created: ' + e.message));
+    // a site key dropped by mistake is read back from a restored copy of the database (db/keyringrestore.js; 12 December)
+    await require('./db/keyringrestore').restore(pool, { from: process.env.KEYRING_FROM, own: process.env.DATABASE_URL, log: line => console.log('[keys] ' + line) });
     await keys();
     console.log('[keys] the site key is ready');
     await unsealAll('at the start');
