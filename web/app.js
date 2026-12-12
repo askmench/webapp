@@ -3656,6 +3656,15 @@
   // too little to look for yet: the box shows its guide
   const searchIdle = text => { const t = String(text || '').trim(); return t.replace(/^[@#]/, '').length < 2 && !/^[@#]?\d$/.test(t); };
   const pageRing = () => '<div class="pageload small" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>';
+  // what a result was found by when it was a value on one of its links (a listing by its nickname): the field, then the value
+  const sMatched = (m, words, below) => '<div class="dim clamp smatch' + (below ? ' below' : '') + '">' + (m.field ? '<span>' + esc(m.field) + '</span> ' : '') + mark(m.value, words) + '</div>';
+  document.addEventListener('click', e => {      // an imported listing, booking or person found by search opens in its own window, as in its app
+    const o = e.target.closest && e.target.closest('[data-sopen]');
+    if (!o || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault(); e.stopPropagation();
+    const h = o.dataset.h, k = o.dataset.sopen;
+    if (k === 'listing') pfListingOpen(h); else if (k === 'booking') pfBookOpen(h); else pfPersonOpen(h);
+  }, true);
   let xkept = { text: null, html: '' };                     // the last search drawn, so the same one opened again shows at once
   async function exploreHtml(text) {
     const t = String(text || '').trim();
@@ -3670,9 +3679,9 @@
       // apps first, each at its address with a slash; the same user follows among the users, with its @ (Shervin, 8 December)
       + (r.apps || []).map(x => '<a class="post sapp" href="' + esc(x.href) + '"><span class="sappic">' + (coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name })) + '</span><div><div class="who"><b>' + mark(x.name, words) + '</b><span class="sappsl">/' + mark(x.handle.toLowerCase(), words) + ' · ' + esc(W('apps')) + '</span></div>'
         + (x.about ? '<div class="dim clamp">' + esc(x.about) + '</div>' : '') + '</div></a>').join('')
-      + r.users.map(u => beside('<a class="post" href="/@' + esc(u.handle) + '">' + avatar(u) + '<div><div class="who"><b>' + mark(u.name || u.handle, words) + '</b><span>@' + mark(u.handle, words) + (u.posts && !u.counts ? ' · ' + n(u.posts) + (u.posts === 1 ? ' ' + Hx('SayPost90sz', "post") : ' ' + Hx('SayPosts0hxy', "posts")) : '') + '</span></div>'
-        + (u.bio ? '<div class="dim clamp">' + mark(u.bio, words) + '</div>' : '') + userStats(u) + '</div></a>', dd('user', { user: u.handle, own: !!ME && ME.handle === u.handle }))).join('')
-      + r.posts.map(p => card(p, false, 'post')).join('')
+      + r.users.map(u => beside('<a class="post" href="/@' + esc(u.handle) + '"' + (u.opens ? ' data-sopen="' + esc(u.opens) + '" data-h="' + esc(u.handle) + '"' : '') + '>' + avatar(u) + '<div><div class="who"><b>' + mark(u.name || u.handle, words) + '</b><span>@' + mark(u.handle, words) + (u.posts && !u.counts ? ' · ' + n(u.posts) + (u.posts === 1 ? ' ' + Hx('SayPost90sz', "post") : ' ' + Hx('SayPosts0hxy', "posts")) : '') + '</span></div>'
+        + (u.matched ? sMatched(u.matched, words) : u.bio ? '<div class="dim clamp">' + mark(u.bio, words) + '</div>' : '') + userStats(u) + '</div></a>', dd('user', { user: u.handle, own: !!ME && ME.handle === u.handle }))).join('')
+      + r.posts.map(p => card(p, false, 'post') + (p.matched ? sMatched(p.matched, words, true) : '')).join('')
       + (!r.users.length && !r.posts.length && !(r.apps || []).length ? empty(Tx('SayNoResults', "No results"), lost ? (lost.found ? Tx('SayIsNotAMarkThatNarrowsASearch2pl4', "{} is not a mark that narrows a search.", esc(lost.mark)) : Tx('SayNamesNothingOnTheLedgerSoThereIsNothingInsid1vzo', "{} names nothing on the ledger, so there is nothing inside it.", (esc(lost.mark + lost.name)))) : Tx('SayNothingMatchesTryFewerOrDifferentWords701d', "Nothing matches “{}”. Try fewer or different words.", t)) : '');
   }
 

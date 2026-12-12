@@ -824,5 +824,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const stats = () => ({ stores: stores.size, objects: [...stores.values()].reduce((s, x) => s + x.objs.size, 0) });
   // what was read of who reads which connections, forgotten when a workspace changes (pms.js tells)
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
-  return { forget, listings, listing, setGenie, people, person, reservations, reservation, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, counts, stats, SECTIONS };
+  // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
+  const keepersOf = async me => (await readerOf(me)).keepers;
+  return { keepersOf, forget, listings, listing, setGenie, people, person, reservations, reservation, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, counts, stats, SECTIONS };
 };

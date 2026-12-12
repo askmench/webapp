@@ -3540,3 +3540,7 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .wspick.wsnow { font-weight: 600; }
 .wspick svg { width: 14px; height: 14px; }
 @media (max-width: 600px) { .wsconns thead { display: none; } .wsconns tr { display: grid; grid-template-columns: 1fr; border-bottom: 1px solid var(--line); } .wsconns th, .wsconns td { border: 0; padding: 4px 0; } }
+
+/* search: a result found by a value on one of its links shows the field and the value (11 December) */
+.smatch span { font-weight: 600; }
+.smatch.below { margin: -6px 16px 10px 64px; font-size: 13px; }

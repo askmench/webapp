@@ -2932,13 +2932,13 @@ const api = {
             OR p.id IN (SELECT j.post_in FROM mench.links j WHERE j.post_out = ${x.id} AND j.post_in IS NOT NULL AND j.user_in IS NULL AND j.user_out IS NULL))` };
     const hay = { u: `lower(u.handle || ' ' || coalesce(u.name, '') || ' ' || coalesce(u.bio, ''))`, p: `lower(p.hashtag || ' ' || coalesce(p.body, ''))` };
     const likeAny = x => '%' + x.replace(/[\\%_]/g, '\\$&') + '%';
-    const narrow = (k, at) => {                               // k: 'u' or 'p'; at: the number of the next free parameter
+    const narrow = (k, at, loose = false) => {                // k: 'u' or 'p'; at: the number of the next free parameter; loose: found by a value, which holds the quoted words itself
       const parts = [], args = [], set = m => named.filter(x => x.mark === m).map(belongs[k]);
       if (set(':').length) parts.push(set(':').join(' AND '));                            // all of these
       if (set(';').length) parts.push('(' + set(';').join(' OR ') + ')');                 // any of these
       if (set(',').length) parts.push('NOT (' + set(',').join(' OR ') + ')');             // none of these
       if (set('.').length) parts.push('NOT (' + set('.').join(' AND ') + ')');            // not all of these
-      for (const ph of phrases) { parts.push(`${hay[k]} LIKE $${at + args.length}`); args.push(likeAny(ph)); }
+      if (!loose) for (const ph of phrases) { parts.push(`${hay[k]} LIKE $${at + args.length}`); args.push(likeAny(ph)); }
       for (const no of minus) { parts.push(`${hay[k]} NOT LIKE $${at + args.length}`); args.push(likeAny(no)); }
       return { sql: parts.length ? ' AND ' + parts.map(x => '(' + x + ')').join(' AND ') : '', args };
     };
@@ -2946,8 +2946,8 @@ const api = {
     const tq = words.map(w => w + ':*').join(' & '), id = /^\d{1,15}$/.test(s) ? s : null, long = compact.length >= 3;
     const U = `u.id, u.handle, u.name, u.cover, left(coalesce(u.bio, ''), 160) AS bio, (SELECT count(*) FROM mench.posts c WHERE c.creator = u.id) AS posts`;
     const VIEWS = `coalesce((p.stats->>'${T.start}')::bigint, 0) + coalesce((p.stats->>'${T.cont}')::bigint, 0) + coalesce((p.stats->>'${T.seen}')::bigint, 0)`;
-    const users = (where, tier, order, limit, args) => { const n = narrow('u', args.length + 1); return q(`SELECT ${U}, ${tier} AS tier FROM mench.users u WHERE (${where})${n.sql}${quietUsers('u', raw)} ORDER BY ${order} LIMIT ${limit}`, [...args, ...n.args]); };
-    const posts = (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60) => { const n = narrow('p', 4 + args.length);
+    const users = (where, tier, order, limit, args, loose) => { const n = narrow('u', args.length + 1, loose); return q(`SELECT ${U}, ${tier} AS tier FROM mench.users u WHERE (${where})${n.sql}${quietUsers('u', raw)} ORDER BY ${order} LIMIT ${limit}`, [...args, ...n.args]); };
+    const posts = (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60, loose = false) => { const n = narrow('p', 4 + args.length, loose);
       return q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, lower(${TITLE('p.body')}) AS low
       FROM (SELECT p.id, ${tier} AS tier FROM mench.posts p WHERE (${where})${n.sql} ORDER BY ${order} LIMIT ${limit}) x JOIN mench.posts p ON p.id = x.id
       WHERE (${OPEN.replace('$L', '$1')} OR p.creator = $2 OR $3 OR ${GRANTED('p', '$2')})`, [LIMITS, mine, admin, ...args, ...n.args]); };
@@ -2969,6 +2969,29 @@ const api = {
         only === 'users' || !long ? [] : posts(`${DOC(P_TEXT('p.'))} @@ to_tsquery('simple', $4)`, '30', [tq])]);
       for (const r of pb) if (r.low === s) r.tier = 95; else if (s && String(r.low || '').startsWith(s)) r.tier = 75;      // a title that is, or opens with, what was typed
       out.users = [...ua, ...ub, ...uc]; out.posts = [...pa, ...pb, ...pc];
+      // the values on links (valueHits): what was found by a value is shown with it, a little below what was found by its name
+      const vw = [...new Set([...rest.join(' ').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [], ...phrases])].filter(w => w.length >= 3).slice(0, 10);      // a quoted phrase is looked for whole
+      if (searching.values && vw.length) {
+        // every word in one value first; finding nothing so, each word on its own, and what holds every word in its values or its
+        // name is kept (a listing called "Listing" whose nickname is SL2, for "listing sl2")
+        let hits = await valueHits(vw, me), spread = null;
+        if (!hits.length && vw.length > 1 && vw.length <= 4) { const each = await Promise.all(vw.map(w => valueHits([w], me))); hits = [...each].sort((a, b) => a.length - b.length).flat(); spread = each.map(hs => new Set(hs.map(h => String(h.post_in ?? h.post_out ?? 'u' + h.user_out)))); }
+        const holds = (r, key, hay) => !spread || vw.every((w, i) => spread[i].has(key) || hay.includes(w));
+        const whole = (s + ' ' + phrases.join(' ')).trim(), rank = v => { const low = String(v || '').replace(/\s+/g, ' ').trim().toLowerCase(); return low === whole ? 90 : whole && low.startsWith(whole) ? 85 : 65; };
+        const byUser = new Map(), byPost = new Map(), keep = (m, id, h) => { const had = m.get(id); if (!had || rank(h.value) > rank(had.value)) m.set(id, h); };
+        for (const h of hits) { if (minus.some(no => String(h.value || '').toLowerCase().includes(no))) continue; const pid = h.post_in ?? h.post_out; if (pid != null) keep(byPost, String(pid), h); else if (h.user_out != null) keep(byUser, String(h.user_out), h); }
+        const [vu, vp] = await Promise.all([
+          only === 'posts' || !byUser.size ? [] : users(`u.id = ANY($1::bigint[])`, '65', 'posts DESC, u.id', 60, [[...byUser.keys()]], true),
+          only === 'users' || !byPost.size ? [] : posts(`p.id = ANY($4::bigint[])`, '65', [[...byPost.keys()]], undefined, 60, true)]);
+        const fields = [...new Set(hits.map(h => Number(h.user_in)).filter(Boolean))];
+        const fname = new Map(fields.length ? (await q(`SELECT id, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = ANY($1::bigint[])`, [fields])).map(r => [Number(r.id), r.name]) : []);
+        const said = h => ({ field: fname.get(Number(h.user_in)) || '', value: String(h.value || '').replace(/\s+/g, ' ').trim().slice(0, 160) });
+        for (const r of vu) { const h = byUser.get(String(r.id)); r.tier = rank(h.value); r.matched = said(h); }
+        for (const r of vp) { const h = byPost.get(String(r.id)); r.tier = rank(h.value); r.matched = said(h); }
+        await importedNames(vu, me);
+        out.users.push(...vu.filter(r => holds(r, 'u' + r.id, (r.handle + ' ' + (r.name || '') + ' ' + (r.title || '') + ' ' + (r.bio || '')).toLowerCase())));
+        out.posts.push(...vp.filter(r => holds(r, String(r.id), (r.hashtag + ' ' + (r.body || '')).toLowerCase())));
+      }
       if (searching.fuzzy && !named.length && !phrases.length && !minus.length && out.users.length + out.posts.length < 3 && compact.length >= 4) {      // almost nothing: names spelled nearly the same
         const G = searching.trgm, NEAR = `OPERATOR(${G}.%)`;
         const [fu, fp] = await Promise.all([
@@ -2983,14 +3006,17 @@ const api = {
     const best = (rows, weight) => { const m = new Map(); for (const r of rows) { const k = String(r.id), had = m.get(k); if (!had || Number(r.tier) > Number(had.tier)) m.set(k, r); }
       return [...m.values()].sort((a, b) => Number(b.tier) - Number(a.tier) || weight(b) - weight(a) || Number(b.id) - Number(a.id)); };
     const views = r => Number((r.stats || {})[T.start] || 0) + Number((r.stats || {})[T.cont] || 0) + Number((r.stats || {})[T.seen] || 0);
-    out.users = best(out.users, r => Number(r.posts)).slice(0, nU).map(u => ({ id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: String(u.bio || '').split('\n')[0], posts: Number(u.posts) }));
+    const topU = best(out.users, r => Number(r.posts)).slice(0, nU);
+    await importedNames(topU.filter(r => r.opens === undefined), me);      // an imported object found by its name too: its title, and its window
+    out.users = topU.map(u => ({ id: Number(u.id), handle: u.handle, name: u.title || u.name || '', cover: u.cover || '', bio: String(u.bio || '').split('\n')[0], posts: Number(u.posts), matched: u.matched, opens: u.opens || undefined }));
     if (full) { const cs = await countsOf(out.users.map(u => u.id), admin); out.users = out.users.map(u => ({ ...u, counts: cs.get(u.id) })); }      // on the search page a user shows its counts, as a post does
-    const cards = await present(best(out.posts, views).slice(0, nP));
+    const chosen = best(out.posts, views).slice(0, nP), byValue = new Map(chosen.filter(r => r.matched).map(r => [String(r.id), r.matched]));
+    const cards = (await present(chosen)).map(c => byValue.has(String(c.id)) ? { ...c, matched: byValue.get(String(c.id)) } : c);
     const lit = [...new Set([...(s.match(/[\p{L}\p{N}]+/gu) || []), ...phrases.flatMap(x => x.match(/[\p{L}\p{N}]+/gu) || [])])];
     const snip = body => { const low = body.toLowerCase(); let at = -1; for (const w of lit) { const i = low.search(new RegExp('(^|[^\\p{L}\\p{N}])' + w, 'u')); if (i >= 0 && (at < 0 || i < at)) at = i; }
       return at < 0 ? '' : (at > 40 ? '…' : '') + body.slice(Math.max(0, at - 40), at + 90).replace(/\s+/g, ' ').trim() + (at + 90 < body.length ? '…' : ''); };
     out.posts = full ? cards : cards.map(c => ({ id: c.id, hashtag: c.hashtag, title: c.title, limited: c.limited, author: { handle: c.author.handle, name: c.author.name },
-      snippet: lit.every(w => (c.title + ' ' + c.hashtag).toLowerCase().includes(w)) ? '' : snip(c.text) }));
+      snippet: lit.every(w => (c.title + ' ' + c.hashtag).toLowerCase().includes(w)) ? '' : snip(c.text) || (c.matched ? (c.matched.field ? c.matched.field + ': ' : '') + c.matched.value : '') }));
     // the apps whose name or handle holds every word (Shervin, 8 December): a third kind of result, which opens the app at
     // its address (/handle). The same user is listed among the users too (@handle), for its profile.
     const appWords = [...rest, ...phrases].map(w => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')).filter(Boolean);
@@ -3079,7 +3105,65 @@ async function aboutIndex(site, where) {
 const U_NAME = a => `mench.words(${a}handle) || ' ' || lower(${a}handle) || ' ' || coalesce(${a}name, '')`, U_BIO = a => `coalesce(${a}bio, '')`;
 const P_NAME = a => `mench.words(${a}hashtag) || ' ' || lower(${a}hashtag) || ' ' || coalesce(${pub.TITLE_INDEXED(a + 'body')}, '')`, P_TEXT = a => `coalesce(${a}body, '')`;
 const DOC = text => `to_tsvector('simple', ${text})`;
-const searching = { ready: false, fuzzy: false, trgm: '' };   // trgm: the schema the pg_trgm extension lives in
+const searching = { ready: false, fuzzy: false, trgm: '', values: false };   // trgm: the schema the pg_trgm extension lives in
+// The values on links (Shervin, 11 December 2026, 11:30 pm: "it doesn't just search the main objects of the user and post,
+// but it also searches all the link values of those users and posts"). Every word of three letters or more must be in one
+// value, read through the index on the words inside values (chains_value_like; a link's id is the id of the chain that wrote
+// it, so only live links answer). A value no list shows (hiddenValue) is never matched, except the data a connection brought
+// in, for a member who reads that connection in the workspace they are in. A value finds the post it is on, or else the user
+// it was written to (a listing by its nickname, say); a post is shown only to whoever may open it (search's own check).
+async function valueHits(words, me) {
+  await privateFields();
+  const hidden = [...SECRET_FIELDS, ...privateValues.fields], imported = [...privateValues.imported];
+  const keepers = me && imported.length ? await portfolio.keepersOf(me).catch(() => []) : [];
+  const client = await (slowPool || pool).connect();      // the ledger's own two connections (see slowPool): reading values never holds up the rest of the site
+  try {
+    await client.query('BEGIN');
+    await client.query('SET LOCAL statement_timeout = 2500');      // a word in a great many values: the other passes answer without it
+    const { rows } = await client.query(`SELECT l.user_in, l.user_out, l.post_in, l.post_out, left(c.value, 300) AS value, coalesce(l.user_in = ANY($3::bigint[]), false) AS imported FROM mench.chains c JOIN mench.links l ON l.id = c.id
+      WHERE c.value IS NOT NULL AND left(c.value, 6) <> 'enc:1:' AND ${words.map((w, i) => `lower(c.value) LIKE $${i + 5}`).join(' AND ')}
+        AND l.type <> $1 AND (l.user_out IS NOT NULL OR l.post_in IS NOT NULL OR l.post_out IS NOT NULL)
+        AND (NOT (coalesce(l.user_in, 0) = ANY($2::bigint[])) OR (l.user_in = ANY($3::bigint[]) AND l.creator = ANY($4::bigint[])))
+      LIMIT 600`, [Number(social.TYPE.follow), hidden, imported, keepers, ...words.map(w => '%' + w.replace(/[\\%_]/g, '\\$&') + '%')]);
+    await client.query('COMMIT');
+    // a word is found where a word starts (or where letters turn to digits, VAN2903), not in the middle of a number or a key;
+    // and an email or a phone number written as a value is not something to look people up by, unless the member's own
+    // connection brought it in
+    return rows.filter(r => words.every(w => startsIn(String(r.value || ''), w)) && (r.imported || !contactish(String(r.value || '').trim())));
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (!/statement timeout|canceling statement/i.test(e.message)) console.error('[search] values: ' + e.message);
+    return [];
+  } finally { client.release(); }
+}
+const contactish = v => /^\S+@\S+\.\S+$/.test(v) || (/^\+?[\d\s().-]+$/.test(v) && (v.match(/\d/g) || []).length >= 9 && !/^\d{4}-\d{2}-\d{2}/.test(v));      // an email, or a phone number (not a date)
+function startsIn(value, w) {
+  const low = value.toLowerCase(), L = /\p{L}/u, D = /\p{N}/u;
+  for (let i = low.indexOf(w); i >= 0; i = low.indexOf(w, i + 1)) {
+    const c = low[i - 1];
+    if (i === 0 || !(L.test(c) || D.test(c)) || (L.test(c) && D.test(w[0])) || (D.test(c) && L.test(w[0]))) return true;
+  }
+  return false;
+}
+// What an imported object found by search is called (its title field, as the member's connections hold it), and which window
+// opens it: a listing, a booking, a person
+const PEOPLE_KINDS = ['Guests', 'TeamUsers', 'HomeOwners', 'Vendors', 'PhoneBook'], IMPORTED = /^S[0-9a-f]{14}$/;
+async function importedNames(rows, me) {
+  const objs = rows.filter(r => IMPORTED.test(r.handle));
+  if (!objs.length || !me) return;
+  await privateFields();
+  const keepers = await portfolio.keepersOf(me).catch(() => []);
+  if (!keepers.length) return;
+  const E = await pms.engine.ids(), titles = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => Number(E.field.get(k))).filter(Boolean);
+  const links = await q(`SELECT user_in, user_out, value FROM mench.links WHERE user_out = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND creator = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL`,
+    [objs.map(r => Number(r.id)), [...titles, ...privateValues.kinds.keys()], keepers]);
+  for (const r of objs) {
+    const its = links.filter(l => Number(l.user_out) === Number(r.id));
+    const t = titles.map(f => its.find(l => Number(l.user_in) === f && l.value)).find(Boolean), k = its.map(l => privateValues.kinds.get(Number(l.user_in))).find(Boolean) || '';
+    if (t) r.title = String(t.value).replace(/\s+/g, ' ').trim().slice(0, 120);
+    r.opens = k === 'Listings' ? 'listing' : k === 'Reservations' ? 'booking' : PEOPLE_KINDS.includes(k) ? 'person' : '';
+  }
+}
 async function prepareSearch() {
   const run = async (sql, what) => { try { await q(sql); return true; } catch (e) { console.error('[search] ' + what + ': ' + e.message); return false; } };
   const t0 = Date.now();
@@ -3145,6 +3229,7 @@ async function prepareLedger() {
       await q(`CREATE INDEX IF NOT EXISTS chains_value_like ON mench.chains USING gin (lower(value) ${searching.trgm}.gin_trgm_ops) WHERE value IS NOT NULL AND left(value, 6) <> 'enc:1:'`);
       made.push('chains_value_like');
     }
+    searching.values = !!searching.trgm && await there('chains_value_like');      // the values on links are searched once the index on them is there
     if (made.length) await q('VACUUM (ANALYZE) mench.chains');      // the planner learns the new indexes, and a count can be read from an index alone
     console.log('[ledger] indexes ready' + (made.length ? ': created ' + made.join(', ') : '') + ', ' + (Date.now() - t0) + ' ms');
   } catch (e) { console.error('[ledger] indexes: ' + e.message); }
@@ -3254,14 +3339,20 @@ pub.limitWith({ limits: LIMITS });
 // and kind of the model a connection writes what it brings in by (pmsmodel.js). The code that needs such a value reads it
 // where it is; no list, page or download shows it.
 const SECRET_FIELDS = new Set([EMAIL, PHONE, 30860, 30859, 44355, 44354]);      // the contacts, and four fields that once held service secrets
-const privateValues = { fields: new Set(), at: -1, id: 0 };
+const privateValues = { fields: new Set(), imported: new Set(), kinds: new Map(), at: -1, id: 0 };
 async function privateFields() {
   const v = await pulse().catch(() => 0);
   if (privateValues.at === v) return privateValues.fields;
   const id = privateValues.id || (privateValues.id = await born.idOf(q, 'PrivateValues').catch(() => 0));
-  let model = [];
-  try { const E = await pms.engine.ids(); model = [...E.field.values(), ...E.kind.values()].map(Number).filter(Boolean); } catch (e) { model = []; }
-  privateValues.fields = new Set([...(id ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [id, pub.INCLUDE])).map(r => Number(r.user_out)) : []), ...model]);
+  let model = [], fields = [], kinds = new Map();
+  try { const E = await pms.engine.ids(); fields = [...E.field.values()].map(Number).filter(Boolean); kinds = new Map([...E.kind].map(([k, i]) => [Number(i), k]).filter(([i]) => i)); model = [...fields, ...kinds.keys()]; } catch (e) { model = []; }
+  const listed = id ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [id, pub.INCLUDE])).map(r => Number(r.user_out)) : [];
+  privateValues.fields = new Set([...listed, ...model]);
+  // what a connection brought in (its data fields): private, but read by the members of the workspaces it is shared with, so
+  // search finds it for them (Shervin, 11 December, 11:30 pm). Never a value listed under @PrivateValues, nor a contact or a
+  // secret field, nor an object's identity (a blind key)
+  privateValues.imported = new Set(fields.filter(f => !listed.includes(f) && !SECRET_FIELDS.has(f)));
+  privateValues.kinds = kinds;
   privateValues.at = v;
   return privateValues.fields;
 }
