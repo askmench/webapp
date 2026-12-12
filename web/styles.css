@@ -3269,6 +3269,10 @@ a.chc:hover { background: var(--hover); }
 /* Live Connections, its number and the clock over the times on one line; each time as short as it is said (Shervin, 11 December, 3:32 pm) */
 .cnx .pmsth, .cnx .pmsl { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 48px 36px; }
 .sec.cnxh { align-items: center; }
+/* Initiating: a connection whose app has no connector yet (Shervin, 11 December). Quiet, between what is wrong and what is live */
+.pmsinit { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); }
+.pmsinitsay { display: flex; gap: 8px; align-items: baseline; }
+.pmsinitsay > span { flex: 1 1 0; min-width: 0; }
 .sec.cnxh > span { align-items: baseline; }
 .cnxclock { display: inline-flex; align-items: center; justify-content: flex-end; width: 48px; margin-right: 49px; color: var(--muted); cursor: help; border-radius: 6px; }      /* its right edge on the right edge of the times */
 .cnxclock .ic, .cnxclock i { width: 15px; height: 15px; font-size: 15px; fill: currentColor; }

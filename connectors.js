@@ -61,18 +61,18 @@ const LISTS = [
 const APPS = {
   EmailApps: [
     ['GoogleWorkspace', 'Google Workspace', '📧', 'Gmail for a company on its own domain, business and enterprise editions. A mailbox connects through the company\'s own Google application (a client ID and secret) and a Google sign-in as the mailbox. Each email comes in as a post, a thread at a time, and is read in Messages.'],
-    ['Gmail', 'Gmail', 'far fa-envelope-open', 'A personal Gmail account. Not connectable yet: it will connect with a Google sign-in, once Google has reviewed Mench for it.'],
-    ['Microsoft365', 'Microsoft 365', '📨', 'Outlook for a company, shared mailboxes included. Not connectable yet: it will connect through an application in the company\'s own Microsoft tenant.'],
-    ['OutlookMail', 'Outlook.com', '📨', 'A personal Outlook, Hotmail or Live account. Not connectable yet: it will connect with a Microsoft sign-in.'],
-    ['YahooMail', 'Yahoo Mail', '✉️', 'A Yahoo mailbox. Not connectable yet: it will connect over IMAP and SMTP with an app password made in the Yahoo account.'],
-    ['iCloudMail', 'iCloud Mail', '☁️', 'An Apple mailbox. Not connectable yet: it will connect over IMAP and SMTP with an app-specific password made at Apple.'],
-    ['ZohoMail', 'Zoho Mail', '✉️', 'A Zoho mailbox, on Zoho\'s domain or a company\'s own. Not connectable yet: it will connect over IMAP and SMTP with an app password made in the Zoho account.'],
-    ['Fastmail', 'Fastmail', '✉️', 'A Fastmail mailbox. Not connectable yet: it will connect over IMAP and SMTP with an app password made in Fastmail.'],
-    ['IMAPSMTP', 'IMAP & SMTP', '📬', 'Any other mailbox, such as a web host\'s or a company\'s own mail server. Not connectable yet: it will connect with the server names, the address and a password made for applications.']],
+    ['Gmail', 'Gmail', 'far fa-envelope-open', 'A personal Gmail account. Useful for answering mail from Messages beside every other conversation. Would bring in each email as a post, a thread at a time, with the people in it; could send the replies you approve. Its connector is not built yet: it will connect with a Google sign-in, once Google has reviewed Mench for it.'],
+    ['Microsoft365', 'Microsoft 365', '📨', 'Outlook for a company, shared mailboxes included. Useful for a team\'s inbox answered from Messages. Would bring in each email as a post, a thread at a time, with the people in it; could send the replies you approve. Its connector is not built yet: it will connect through an application in the company\'s own Microsoft tenant.'],
+    ['OutlookMail', 'Outlook.com', '📨', 'A personal Outlook, Hotmail or Live account. Useful for answering its mail from Messages. Would bring in each email as a post, a thread at a time, with the people in it; could send the replies you approve. Its connector is not built yet: it will connect with a Microsoft sign-in.'],
+    ['YahooMail', 'Yahoo Mail', '✉️', 'A Yahoo mailbox. Useful for answering its mail from Messages. Would bring in each email as a post, a thread at a time, with the people in it; could send the replies you approve. Its connector is not built yet: it will connect over IMAP and SMTP with an app password made in the Yahoo account.'],
+    ['iCloudMail', 'iCloud Mail', '☁️', 'An Apple mailbox. Useful for answering its mail from Messages. Would bring in each email as a post, a thread at a time, with the people in it; could send the replies you approve. Its connector is not built yet: it will connect over IMAP and SMTP with an app-specific password made at Apple.'],
+    ['ZohoMail', 'Zoho Mail', '✉️', 'A Zoho mailbox, on Zoho\'s domain or a company\'s own. Useful for a company mailbox answered from Messages. Would bring in each email as a post, a thread at a time, with the people in it; could send the replies you approve. Its connector is not built yet: it will connect over IMAP and SMTP with an app password made in the Zoho account.'],
+    ['Fastmail', 'Fastmail', '✉️', 'A Fastmail mailbox. Useful for answering its mail from Messages. Would bring in each email as a post, a thread at a time, with the people in it; could send the replies you approve. Its connector is not built yet: it will connect over IMAP and SMTP with an app password made in Fastmail.'],
+    ['IMAPSMTP', 'IMAP & SMTP', '📬', 'Any other mailbox, such as a web host\'s or a company\'s own mail server. Useful for a mailbox no other connector covers, answered from Messages. Would bring in each email as a post, a thread at a time, with the people in it; could send the replies you approve. Its connector is not built yet: it will connect with the server names, the address and a password made for applications.']],
   FinanceApps: [
     ['PriceLabs', 'PriceLabs', '📈', 'Dynamic pricing and revenue management for short-term rentals. Connectors reads the base, minimum and maximum price PriceLabs holds for each listing onto the listing a PMS brought in, and makes no listing of its own. A change of those prices is sent to PriceLabs from here once an administrator has confirmed it.'],
-    ['Quickbooks', 'QuickBooks', '📒', 'Accounting by Intuit (QuickBooks Online). Not connectable yet: it will connect with a sign-in at Intuit.'],
-    ['Xero', 'Xero', '📒', 'Accounting. Not connectable yet: it will connect with a sign-in at Xero.']],
+    ['Quickbooks', 'QuickBooks', '📒', 'Accounting by Intuit (QuickBooks Online). Useful for owner statements, and for seeing what each property earns and costs. Would bring in customers, vendors, invoices, bills, payments and the chart of accounts; could send invoices and expenses once an administrator approves them. Its connector is not built yet: it will connect with a sign-in at Intuit.'],
+    ['Xero', 'Xero', '📒', 'Accounting. Useful for owner statements, and for seeing what each property earns and costs. Would bring in contacts, invoices, bills, payments and the chart of accounts; could send invoices and expenses once an administrator approves them. Its connector is not built yet: it will connect with a sign-in at Xero.']],
   // both were on the ledger before this (@twilio among the partners, @Whatsapp among the companies), so each is placed as it is
   MessagingApps: [
     ['twilio', 'Twilio', '☎️', 'Phone numbers for texts and calls. A Twilio account connects with its Account SID and Auth Token: its numbers are brought in, texts and calls through them are read as threads in Messages, and a text or a call is sent from there. A number answers on Mench only once its member switches it over, and is given back the same way.'],
@@ -127,26 +127,84 @@ const ASKS = {
 // A field an app asks for that the ledger held before Connectors did: placed under @PMSCredentials too, where every
 // question an app asks is listed. [the handle it was born with, its place there]
 const FIELDS = [['TwilioAccountSID', 16], ['TwilioAuthToken', 17]];
+// The catalogue of apps that can be asked for (catalog.js; Shervin, 11 December): 163 more apps in the groups they belong
+// to, none read from yet. Each is listed like any other and asks only what can be asked before its connector exists.
+const catalog = require('./catalog');
+const EVERY_LIST = [...LISTS, ...catalog.LISTS];
+// what a request is: the field that says what the member needs, and the list its tasks name
+const REQUESTS = { handle: 'ConnectorRequests', name: 'Connector Requests', cover: 'far fa-hourglass-half', bio: 'The requests for connectors that are not built yet. The first request for an app writes a task that names it and this list, given to the site\'s administrators for that day: they review it and have its connector built.' };
+const SCOPE = { handle: 'ConnectorRequestScope', name: 'What You Need', cover: 'far fa-comment-dots', bio: 'What a member needs from an app they asked to have connected: what it should bring in, or do. Read by an administrator with the request.' };
 // What the apps the ledger held already are, where they say nothing of themselves: [handle, description, written as]
-const DESCRIBE = Object.values(APPS).flat().map(([handle, , , bio]) => [handle, bio, 'Shervin']);
+const DESCRIBE = Object.values(APPS).flat().map(([handle, , , bio]) => [handle, bio, 'Shervin']);      // (the catalogue's apps are described by dress(), below, in one pass)
 
 // What the ledger is asked to hold, in the shape registry.model() takes: the groups, their apps, and each app's
 // questions. `held(handle)` answers the id of the user that wears a handle today, or 0: such a user is placed under
 // its group as it is and never written again, whatever handle it was born with.
-async function spec(held = async () => 0) {
-  const users = [{ ...GROUPS, under: [['PMSImporter', 20]] }, { ...PERMISSIONS, under: [['PMSImporter', 21]] }, { ...AI_MODELS, under: [[GROUPS.handle, 0]] }], place = [[GROUPS.handle, 'PMSApps', 1]], known = new Map();
+async function spec(held = async () => 0, ours = async () => true, log = () => {}) {
+  const users = [{ ...GROUPS, under: [['PMSImporter', 20]] }, { ...PERMISSIONS, under: [['PMSImporter', 21]] }, { ...AI_MODELS, under: [[GROUPS.handle, 0]] }, { ...REQUESTS, under: [['PMSImporter', 22]] }, { ...SCOPE, under: [['PMSCredentials', 18]] }], place = [[GROUPS.handle, 'PMSApps', 1]], known = new Map();
   PERMITS.forEach(([handle, name, cover, bio], i) => users.push({ handle, name, cover, bio, under: [[PERMISSIONS.handle, i + 1]] }));
-  LISTS.forEach(([handle, name, cover, bio], i) => users.push({ handle, name, cover, bio, under: [[GROUPS.handle, i + 2]] }));
+  EVERY_LIST.forEach(([handle, name, cover, bio], i) => users.push({ handle, name, cover, bio, under: [[GROUPS.handle, i + 2]] }));
+  const count = new Map();
   for (const [list, apps] of Object.entries(APPS)) {
     let n = 0;
     for (const [handle, name, cover, bio] of apps) {
       const id = Number(await held(handle)) || 0; n++;
       if (id) { place.push([list, id, n]); known.set(handle, id); } else users.push({ handle, name, cover, bio, under: [[list, n]] });
     }
+    count.set(list, n);
+  }
+  // the catalogue, after the apps each group had. A user the ledger held already under one of its handles is the app
+  // itself where that was looked up (catalog.REUSE) or where this code wrote it; any other is somebody else, left alone
+  const asks = {}, groupCover = new Map(EVERY_LIST.map(([handle, , cover]) => [handle, cover]));
+  for (const [list, apps] of Object.entries(catalog.APPS)) {
+    let n = count.get(list) || 0;
+    for (const [handle, name, domain, auth, bio] of apps) {
+      const id = Number(await held(handle)) || 0; n++;
+      if (id && !catalog.REUSE.has(handle.toLowerCase()) && !(await ours(id))) { log('@' + handle + ' is somebody else on this ledger: ' + name + ' is not listed'); continue; }
+      if (id) { place.push([list, id, n]); known.set(handle, id); } else users.push({ handle, name, cover: catalog.coverOf(domain) || groupCover.get(list) || 'far fa-plug', bio, under: [[list, n]] });
+      asks[handle] = catalog.asksOf(name, auth);
+    }
   }
   for (const [field, n] of FIELDS) place.push(['PMSCredentials', field, n]);
   for (const [app, asks] of Object.entries(ASKS)) asks.forEach(([field, label, where], i) => place.push([known.get(app) || app, field, i + 1, label + '\n' + where]));
+  const named = new Map(Object.values(APPS).flat().map(([handle, name]) => [handle, name]));
+  for (const app of catalog.ALSO) if (named.has(app) && !ASKS[app]) asks[app] = catalog.asksOf(named.get(app), 's');
+  // (a third line, "optional": an answer that may be left empty, as everything asked before a connector exists is)
+  for (const [app, list] of Object.entries(asks)) list.forEach(([field, label, where], i) => place.push([known.get(app) || app, field, i + 1, label + '\n' + where + '\noptional']));
   return { users, place };
+}
+
+// The catalogue's apps as they should look, and the earlier apps that wore an emoji (Shervin, 11 December: "nice icons
+// to display their logo ... For any other app currently in the connectors that doesn't have a nice logo, make sure to
+// also find their proper company logo"). One pass over the users the ledger holds under those handles: a cover that is
+// not a picture becomes the maker's own picture; a user that says nothing of itself is described; a name that differs
+// from the app's own only by its capitals takes them. Each change is one new version of the user, written as @Shervin,
+// and a user that already reads right is not touched, so a second start writes nothing. USER: the type of a user chain.
+async function dress(pool, { domain, creator, by = 'Shervin', USER, log = () => {} }) {
+  const q = async (sql, args) => (await pool.query(sql, args)).rows, line = v => String(v == null ? '' : v).replace(/\s*\n\s*/g, ' ').trim(), want = new Map();
+  for (const apps of Object.values(catalog.APPS)) for (const [handle, name, at, , bio] of apps) want.set(handle.toLowerCase(), { name, cover: catalog.coverOf(at), bio });
+  for (const [handle, at] of catalog.EARLIER) want.set(handle.toLowerCase(), { cover: catalog.coverOf(at) });
+  const next = u => { const w = want.get(String(u.handle).toLowerCase()) || {}, picture = /^https:\/\//.test(String(u.cover || ''));
+    return { cover: w.cover && !picture ? w.cover : u.cover || '', bio: w.bio && !String(u.bio || '').trim() ? w.bio : u.bio || '', name: w.name && u.name !== w.name && String(u.name || '').toLowerCase() === w.name.toLowerCase() ? w.name : u.name || '' }; };
+  const differs = u => { const n = next(u); return n.cover !== (u.cover || '') || n.bio !== (u.bio || '') || n.name !== (u.name || ''); };
+  const find = run => run(`SELECT u.id, u.version, u.handle, u.name, u.cover, u.bio FROM mench.users u WHERE lower(u.handle) = ANY($1::text[]) ORDER BY u.id`, [[...want.keys()]]);
+  if (!(await find(q)).some(differs)) return 0;
+  const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+  let made = 0;
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(64167)');
+    const [who] = by ? await run(`SELECT id FROM mench.users WHERE lower(handle) = lower($1) ORDER BY id LIMIT 1`, [by]) : [];
+    for (const u of await find(run)) {
+      if (!differs(u)) continue;
+      const n = next(u);
+      await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [domain, who ? Number(who.id) : creator, USER, u.id, u.version, '@' + u.handle + '\n' + line(n.cover) + '\n' + line(n.name) + '\n' + String(n.bio).trim()]);
+      made++;
+    }
+    await client.query('COMMIT');
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  if (made) log(made + ' apps now wear their maker\'s picture, or say what they are');
+  return made;
 }
 
 // What an app said it was when the ledger was first given it, and what it says now that it is read from: brought up to
@@ -156,4 +214,19 @@ const REWORD = [['AIToolApps', 'The tools an AI app reaches through an open prot
   ['GoogleWorkspace', 'Gmail for a company on its own domain, business and enterprise editions. Not connectable yet: a mailbox will connect through the company\'s own Google application and a Google sign-in, and each email will come in as a post its team can read.', 'Gmail for a company on its own domain, business and enterprise editions. A mailbox connects through the company\'s own Google application (a client ID and secret) and a Google sign-in as the mailbox. Each email comes in as a post, a thread at a time, and is read in Messages.'],
   ['PriceLabs', 'Dynamic pricing and revenue management for short-term rentals. Connectors keeps a PriceLabs API key as a private value; its importer is not built yet.', 'Dynamic pricing and revenue management for short-term rentals. Connectors reads the base, minimum and maximum price PriceLabs holds for each listing onto the listing a PMS brought in, and makes no listing of its own. A change of those prices is sent to PriceLabs from here once an administrator has confirmed it.']];
 
-module.exports = { GROUPS, AI_MODELS, LISTS, APPS, ASKS, FIELDS, PERMISSIONS, PERMITS, DESCRIBE, REWORD, spec };
+// The apps that could not be connected at all can be asked for since 11 December, so each says what it is useful for and
+// what would pass, as the catalogue's apps do (Shervin, 6:04 pm). Reworded only where it still reads as first written.
+REWORD.push(
+  ['Gmail', 'A personal Gmail account. Not connectable yet: it will connect with a Google sign-in, once Google has reviewed Mench for it.', 'A personal Gmail account. Useful for answering mail from Messages beside every other conversation. Would bring in each email as a post, a thread at a time, with the people in it; could send the replies you approve. Its connector is not built yet: it will connect with a Google sign-in, once Google has reviewed Mench for it.'],
+  ['Microsoft365', 'Outlook for a company, shared mailboxes included. Not connectable yet: it will connect through an application in the company\'s own Microsoft tenant.', 'Outlook for a company, shared mailboxes included. Useful for a team\'s inbox answered from Messages. Would bring in each email as a post, a thread at a time, with the people in it; could send the replies you approve. Its connector is not built yet: it will connect through an application in the company\'s own Microsoft tenant.'],
+  ['OutlookMail', 'A personal Outlook, Hotmail or Live account. Not connectable yet: it will connect with a Microsoft sign-in.', 'A personal Outlook, Hotmail or Live account. Useful for answering its mail from Messages. Would bring in each email as a post, a thread at a time, with the people in it; could send the replies you approve. Its connector is not built yet: it will connect with a Microsoft sign-in.'],
+  ['YahooMail', 'A Yahoo mailbox. Not connectable yet: it will connect over IMAP and SMTP with an app password made in the Yahoo account.', 'A Yahoo mailbox. Useful for answering its mail from Messages. Would bring in each email as a post, a thread at a time, with the people in it; could send the replies you approve. Its connector is not built yet: it will connect over IMAP and SMTP with an app password made in the Yahoo account.'],
+  ['iCloudMail', 'An Apple mailbox. Not connectable yet: it will connect over IMAP and SMTP with an app-specific password made at Apple.', 'An Apple mailbox. Useful for answering its mail from Messages. Would bring in each email as a post, a thread at a time, with the people in it; could send the replies you approve. Its connector is not built yet: it will connect over IMAP and SMTP with an app-specific password made at Apple.'],
+  ['ZohoMail', 'A Zoho mailbox, on Zoho\'s domain or a company\'s own. Not connectable yet: it will connect over IMAP and SMTP with an app password made in the Zoho account.', 'A Zoho mailbox, on Zoho\'s domain or a company\'s own. Useful for a company mailbox answered from Messages. Would bring in each email as a post, a thread at a time, with the people in it; could send the replies you approve. Its connector is not built yet: it will connect over IMAP and SMTP with an app password made in the Zoho account.'],
+  ['Fastmail', 'A Fastmail mailbox. Not connectable yet: it will connect over IMAP and SMTP with an app password made in Fastmail.', 'A Fastmail mailbox. Useful for answering its mail from Messages. Would bring in each email as a post, a thread at a time, with the people in it; could send the replies you approve. Its connector is not built yet: it will connect over IMAP and SMTP with an app password made in Fastmail.'],
+  ['IMAPSMTP', 'Any other mailbox, such as a web host\'s or a company\'s own mail server. Not connectable yet: it will connect with the server names, the address and a password made for applications.', 'Any other mailbox, such as a web host\'s or a company\'s own mail server. Useful for a mailbox no other connector covers, answered from Messages. Would bring in each email as a post, a thread at a time, with the people in it; could send the replies you approve. Its connector is not built yet: it will connect with the server names, the address and a password made for applications.'],
+  ['Quickbooks', 'Accounting by Intuit (QuickBooks Online). Not connectable yet: it will connect with a sign-in at Intuit.', 'Accounting by Intuit (QuickBooks Online). Useful for owner statements, and for seeing what each property earns and costs. Would bring in customers, vendors, invoices, bills, payments and the chart of accounts; could send invoices and expenses once an administrator approves them. Its connector is not built yet: it will connect with a sign-in at Intuit.'],
+  ['Xero', 'Accounting. Not connectable yet: it will connect with a sign-in at Xero.', 'Accounting. Useful for owner statements, and for seeing what each property earns and costs. Would bring in contacts, invoices, bills, payments and the chart of accounts; could send invoices and expenses once an administrator approves them. Its connector is not built yet: it will connect with a sign-in at Xero.'],
+);
+
+module.exports = { GROUPS, AI_MODELS, LISTS, APPS, ASKS, FIELDS, PERMISSIONS, PERMITS, DESCRIBE, REWORD, REQUESTS, spec, dress };

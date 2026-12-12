@@ -4,6 +4,7 @@
 const assert = require('assert');
 const connectors = require('./connectors');
 const registry = require('./registry');
+const catalog = require('./catalog');
 
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
@@ -14,7 +15,9 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.deepStrictEqual(users[0].under, [['PMSImporter', 20]]);
     assert.strictEqual(users[0].handle, 'ConnectorGroups');
     assert.deepStrictEqual(place[0], ['ConnectorGroups', 'PMSApps', 1]);
-    assert.deepStrictEqual(users.filter(u => u.under[0][0] === 'ConnectorGroups').map(u => [u.handle, u.under[0][1]]), [['AIModels', 0], ['EmailApps', 2], ['FinanceApps', 3], ['MessagingApps', 4], ['DevOpsApps', 5], ['CodingApps', 6], ['AIToolApps', 7]]);      // messaging apps are the fourth group; DevOps apps and coding apps the fifth and sixth (Shervin, 9 December)
+    const groups = users.filter(u => u.under[0][0] === 'ConnectorGroups').map(u => [u.handle, u.under[0][1]]);
+    assert.deepStrictEqual(groups.slice(0, 7), [['AIModels', 0], ['EmailApps', 2], ['FinanceApps', 3], ['MessagingApps', 4], ['DevOpsApps', 5], ['CodingApps', 6], ['AIToolApps', 7]]);
+    assert.deepStrictEqual(groups.slice(7), catalog.LISTS.map(([handle], i) => [handle, i + 8]), 'the catalogue\'s groups follow, in its order');      // messaging apps are the fourth group; DevOps apps and coding apps the fifth and sixth (Shervin, 9 December)
     assert.deepStrictEqual(users.filter(u => u.under[0][0] === 'ConnectorPermissions').map(u => [u.handle, u.name, u.under[0][1]]), [['ConnectorNone', 'None', 1], ['ConnectorRead', 'Read', 2], ['ConnectorReadWrite', 'Read and write', 3]]);      // what a connection may do with a kind (Shervin, 9 December)
     assert.deepStrictEqual(users.find(u => u.handle === 'ConnectorPermissions').under, [['PMSImporter', 21]]);
   });
@@ -35,7 +38,8 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   await test('the apps of a group keep their order, and the email apps begin with Google Workspace and Gmail', async () => {
     const { users } = await connectors.spec(), under = list => users.filter(u => u.under[0][0] === list).sort((a, b) => a.under[0][1] - b.under[0][1]).map(u => u.handle);
     assert.deepStrictEqual(under('EmailApps').slice(0, 3), ['GoogleWorkspace', 'Gmail', 'Microsoft365']);
-    assert.deepStrictEqual(under('FinanceApps'), ['PriceLabs', 'Quickbooks', 'Xero']);
+    assert.deepStrictEqual(under('FinanceApps').slice(0, 3), ['PriceLabs', 'Quickbooks', 'Xero']);
+    assert.deepStrictEqual(under('FinanceApps').slice(3), catalog.APPS.FinanceApps.map(a => a[0]), 'the catalogue\'s apps come after the ones a group had');
     assert.strictEqual(under('EmailApps').length, connectors.APPS.EmailApps.length);
   });
 
@@ -47,7 +51,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.ok(place.some(p => p[0] === 'FinanceApps' && p[1] === 43026 && p[2] === 2));
     // and when every app is held, nothing but the lists is asked for
     const all = await connectors.spec(async () => 7);
-    assert.deepStrictEqual(all.users.map(u => u.handle), ['ConnectorGroups', 'ConnectorPermissions', 'AIModels', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'EmailApps', 'FinanceApps', 'MessagingApps', 'DevOpsApps', 'CodingApps', 'AIToolApps']);
+    assert.deepStrictEqual(all.users.map(u => u.handle), ['ConnectorGroups', 'ConnectorPermissions', 'AIModels', 'ConnectorRequests', 'ConnectorRequestScope', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'EmailApps', 'FinanceApps', 'MessagingApps', 'DevOpsApps', 'CodingApps', 'AIToolApps', ...catalog.LISTS.map(l => l[0])]);
   });
 
   await test('what an app asks for is a field the PMSs share, with the question in the app\'s own words', async () => {
@@ -70,14 +74,16 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   await test('an app that says nothing of itself on the ledger is described once, as @Shervin', async () => {
     assert.strictEqual(connectors.DESCRIBE.length, Object.values(connectors.APPS).flat().length);
     for (const [handle, bio, who] of connectors.DESCRIBE) assert.ok(handle && bio && who === 'Shervin');
-    // an app that cannot be connected yet says so, since the page shows these words when it is chosen
+    // an app whose connector is not built says so, and what it is useful for, since the page shows these words when it is chosen
     const asked = new Set(Object.keys(connectors.ASKS));
-    for (const [handle, , , bio] of Object.values(connectors.APPS).flat()) if (!asked.has(handle)) assert.ok(/Not connectable yet/.test(bio), handle + ' says it cannot be connected yet');
+    for (const [handle, , , bio] of Object.values(connectors.APPS).flat()) if (!asked.has(handle)) assert.ok(/Useful for .+Would bring in .+Its connector is not built yet/.test(bio), handle + ' says what it is for and that it is not built yet');
+    // and each of those is reworded on a ledger that still holds its first words
+    for (const [handle, , , bio] of Object.values(connectors.APPS).flat()) if (!asked.has(handle)) assert.ok(connectors.REWORD.some(r => r[0] === handle && /Not connectable yet/.test(r[1]) && r[2] === bio), handle);
   });
 
   await test('the messaging apps: Twilio then WhatsApp, each one the ledger held already and placed as it is, with the fields Twilio asks listed among the credentials', async () => {
     const fresh = await connectors.spec(), under = fresh.users.filter(u => u.under[0][0] === 'MessagingApps').sort((a, b) => a.under[0][1] - b.under[0][1]).map(u => u.handle);
-    assert.deepStrictEqual(under, ['twilio', 'WhatsApp']);
+    assert.deepStrictEqual(under.slice(0, 2), ['twilio', 'WhatsApp']);
     const held = await connectors.spec(async h => ({ twilio: 42935, whatsapp: 20382 })[h.toLowerCase()] || 0);
     assert.ok(!held.users.some(u => /^(twilio|whatsapp)$/i.test(u.handle)), 'neither is written again');
     assert.ok(held.place.some(p => p[0] === 'MessagingApps' && p[1] === 42935 && p[2] === 1) && held.place.some(p => p[0] === 'MessagingApps' && p[1] === 20382 && p[2] === 2));
@@ -85,6 +91,52 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     for (const [field, n] of connectors.FIELDS) assert.ok(held.place.some(p => p[0] === 'PMSCredentials' && p[1] === field && p[2] === n), field + ' is listed among the credentials');
     // the account's number is typed in the open and its token is not: by the ending of the handle each field was born with (pms.js)
     assert.ok(/(id|username|domain|scope)$/.test('twilioaccountsid') && !/(id|username|domain|scope)$/.test('twilioauthtoken'));
+  });
+
+  // The catalogue (Shervin, 11 December): the apps that can be asked for before their connector is built
+  await test('the catalogue: 163 apps, each once, in a group that exists, with a description that says what it is useful for and what passes', async () => {
+    const apps = Object.entries(catalog.APPS).flatMap(([list, rows]) => rows.map(r => [list, ...r])), lists = new Set([...connectors.LISTS.map(l => l[0]), ...catalog.LISTS.map(l => l[0])]);
+    assert.strictEqual(apps.length, 163);
+    assert.strictEqual(new Set(apps.map(a => a[1].toLowerCase())).size, 163, 'no handle twice');
+    const earlier = new Set(Object.values(connectors.APPS).flat().map(a => a[0].toLowerCase()));
+    for (const [list, handle, name, domain, auth, bio] of apps) {
+      assert.ok(lists.has(list), list); assert.ok(!earlier.has(handle.toLowerCase()), handle + ' is not listed twice');
+      assert.ok(/^[A-Za-z0-9]{2,55}$/.test(handle) && name && /^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain) && /^[ks]$/.test(auth), handle);
+      assert.ok(/Useful (for|as) /.test(bio) && /could |Would let|wait for approval|places no trades|Nothing of an account|Read only/.test(bio) && !/\n/.test(bio), handle + ': ' + bio);
+    }
+    for (const [list] of catalog.LISTS) assert.ok((catalog.APPS[list] || []).length > 0, list + ' has apps');
+  });
+
+  await test('a catalogue app asks only what may be left empty: a key where its maker gives one, and what the member needs', async () => {
+    const { place, users } = await connectors.spec(), of = app => place.filter(p => p[0] === app && typeof p[1] === 'string' && p.length === 4);
+    assert.deepStrictEqual(of('Stripe').map(p => [p[1], p[2]]), [['PMSAPIKey', 1], ['ConnectorRequestScope', 2]]);
+    assert.deepStrictEqual(of('Airbnb').map(p => [p[1], p[2]]), [['ConnectorRequestScope', 1]]);
+    for (const app of Object.values(catalog.APPS).flat().map(a => a[0])) { assert.ok(of(app).length >= 1, app + ' asks something, so it can be requested'); for (const p of of(app)) assert.ok(/^[^\n]+\n[^\n]+\noptional$/.test(p[3]), app + ': ' + p[3]); }
+    // the apps that could not be connected at all are asked for the same way; one with a connector keeps its own questions
+    for (const app of catalog.ALSO) assert.deepStrictEqual(of(app).map(p => p[1]), ['ConnectorRequestScope'], app);
+    assert.ok(of('PriceLabs').every(p => !/optional$/.test(p[3])));
+    // what the member needs is typed in the open, by the ending of the handle the field was born with (pms.js), and is listed among the credentials
+    assert.ok(/(id|username|domain|scope)$/.test('connectorrequestscope'));
+    assert.deepStrictEqual(users.find(u => u.handle === 'ConnectorRequestScope').under, [['PMSCredentials', 18]]);
+    assert.deepStrictEqual(users.find(u => u.handle === 'ConnectorRequests').under, [['PMSImporter', 22]]);
+  });
+
+  await test('a handle of the catalogue the ledger holds: the app itself where that was looked up, and nobody else\'s user is ever taken for an app', async () => {
+    const said = [], held = async h => ({ airbnb: 19976, turno: 555, minut: 777 })[h.toLowerCase()] || 0;
+    const { users, place } = await connectors.spec(held, async id => id === 777, line => said.push(line));
+    assert.ok(!users.some(u => /^(airbnb|turno|minut)$/i.test(u.handle)), 'none is written again');
+    assert.ok(place.some(p => p[0] === 'BookingChannels' && p[1] === 19976) && place.some(p => p[0] === 19976 && p[1] === 'ConnectorRequestScope'), '@Airbnb was looked up: placed as it is and asked through its id');
+    assert.ok(place.some(p => p[0] === 'SmartHomeApps' && p[1] === 777), 'one an administrator wrote is the app');
+    assert.ok(!place.some(p => p[1] === 555 || p[0] === 555 || p[0] === 'Turno') && said.some(l => /@Turno is somebody else/.test(l)), 'a member who wears the handle is left alone, and the app is not listed');
+  });
+
+  await test('pictures: each app wears its maker\'s own icon, and one whose maker publishes none that is sharp wears its group\'s', async () => {
+    const { users } = await connectors.spec();
+    assert.strictEqual(users.find(u => u.handle === 'Stripe').cover, 'https://www.google.com/s2/favicons?domain=stripe.com&sz=128');
+    assert.strictEqual(catalog.coverOf('schlage.com'), '');
+    assert.strictEqual(users.find(u => u.handle === 'Schlage').cover, catalog.LISTS.find(l => l[0] === 'AccessApps')[2]);
+    for (const [handle, domain] of catalog.EARLIER) assert.ok(/^https:\/\//.test(catalog.coverOf(domain)), handle);
+    for (const u of users) if (/^https?:/.test(u.cover)) assert.ok(/^https:\/\/\S+$/.test(u.cover), u.handle + ': a picture the page draws');
   });
 
   console.log(process.exitCode ? 'connectors: some tests failed' : 'connectors: ' + passed + ' tests passed');
