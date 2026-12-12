@@ -449,7 +449,10 @@ async function loopLinks(only) {
   const id = await born.idOf(q, 'Loops').catch(() => 0); if (!id) return [];
   const kinds = (await pub.types(q)).kinds.find(k => k.key === 'mentions').types.map(x => x.id);
   const rows = await q(`SELECT l.post_in AS post, l.value, p.hashtag, p.creator, p.version FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
-    WHERE l.user_in = $1 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($2)${only ? ' AND p.creator = $3' : ''} ORDER BY l.id DESC`, only ? [id, kinds, only] : [id, kinds]);
+    WHERE l.user_in = $1 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.type = ANY($2)${only ? ' AND p.creator = $3' : ''}
+      -- a post a model wrote is never a loop, whatever its words (an answer that repeated its question's @Loops line became one on 12 December)
+      AND NOT EXISTS (SELECT 1 FROM mench.links lv JOIN mench.users v ON v.id = lv.user_in WHERE lv.user_out = p.creator AND lv.type = ${pub.INCLUDE} AND lv.post_in IS NULL AND lv.post_out IS NULL AND ${born.BORN('v')} LIKE '%versions')
+      ORDER BY l.id DESC`, only ? [id, kinds, only] : [id, kinds]);
   const out = [], met = new Set();
   for (const r of rows) {
     if (met.has(String(r.post))) continue; met.add(String(r.post));                 // one schedule a post: its first @Loops line
@@ -3849,7 +3852,8 @@ const ai = require('./ai')({ pool, q, pub, LIMITS, OPEN, acts, pms, freeHandle, 
   context: (site, me, text, postId) => aiContext(site, me, text, postId),
   // each version's score, as All Models adds it up from what the ledger holds (models.js): what @Auto's rules read
   scores: async () => new Map((await models.index(null)).models.filter(x => x.score !== null && x.h).map(x => [String(x.h).toLowerCase(), x.score])),
-  settings: () => quietIds(), openBody: (row, me) => bodyFor(row, me) });      // a member's own connection to an AI app, and its answers
+  settings: async () => { const ids = new Set(await quietIds()), loop = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (loop) ids.add(loop); return ids; },      // (and @Loops: a loop is made by its member, never by an answer's own words, 12 December)
+  openBody: (row, me) => bodyFor(row, me) });      // a member's own connection to an AI app, and its answers
 // Messaging apps (Shervin, 9 December): what is sent through a connected number, the calls its service makes to Mench, which
 // numbers are answered here, and the AI assistant of a WhatsApp number, asked with its member's own key.
 const messaging = require('./messaging')({ q, pool, pub, sitekey: siteKey, keys, findMember: (field, text) => memberBy(q, field, text), pms, inbox, ai, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; }, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', wait: Number(standIn('MSG_WAIT_MS')) || undefined, pace: Number(standIn('MSG_PACE')) || undefined });
