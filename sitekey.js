@@ -3,7 +3,8 @@
 // Nothing on the ledger is encrypted (Shervin, 10 December 2026): every value is written as it reads, and the database is
 // kept private to whoever runs it. One secret is left, and it never protects a value on the ledger:
 //
-//   the site key   32 random bytes, in the setting MENCH_SITE_KEY (base64, 44 characters). From it come:
+//   the site key   32 random bytes, in the setting MENCH_SITE_KEY: in base64 (44 characters), or in hex (64 characters,
+//                  with or without the 0x or \x a database tool puts in front of a bytea). From it come:
 //     session      what signs a member's session cookie, a sign-in code and a website's verification token
 //     index        the fingerprint of a value (blind below): the identity an import gives a record it brought in, so it
 //                  finds that record again; and the mark by which a member is found from an email or an API key
@@ -44,11 +45,12 @@ const phone = s => {
 // On a ledger that has members a missing key is a lost key (12 December 2026), and a new one never quietly takes its place.
 const LOST = 'The site key is missing on a ledger that has members: MENCH_SITE_KEY is not set and mench.keyring holds no key. A new key is not made: it would sign every member out, stop every API key, lock the files of limited posts and make an import write every record a second time. Set MENCH_SITE_KEY to the key this site had (from the copy you kept, or from a backup of the database, row 0 of mench.keyring), or, to start over on purpose, MENCH_NEW_SITE_KEY=yes with a new one.';
 const NONE = 'There is no site key. Make one (openssl rand -base64 32), keep a copy somewhere safe, and set it as MENCH_SITE_KEY.';
-const DIFFERENT = 'MENCH_SITE_KEY is not the key mench.keyring holds, so the key in the table is used and the table is kept. Set MENCH_SITE_KEY to the key in mench.keyring (row 0, in base64: 44 characters, no quotes), and the next start drops the table.';
+const DIFFERENT = 'MENCH_SITE_KEY is not the key mench.keyring holds, so the key in the table is used and the table is kept. Set MENCH_SITE_KEY to the key in mench.keyring (row 0, in base64 or hex, no quotes), and the next start drops the table.';
 const LOCKED = 'The site key in mench.keyring is still locked with MENCH_SECRET, as it was before 10 December 2026: it cannot be read by this version.';
 function decode(given) {
-  const t = String(given).trim(), b = /^[A-Za-z0-9+/_-]+={0,2}$/.test(t) ? Buffer.from(t.replace(/-/g, '+').replace(/_/g, '/'), 'base64') : Buffer.alloc(0);
-  if (b.length !== 32) throw new Error('MENCH_SITE_KEY is not a site key: it has to be 32 bytes in base64 (44 characters, as openssl rand -base64 32 makes them).');
+  const t = String(given).trim(), hex = /^(?:0x|\\x)?([0-9a-fA-F]{64})$/.exec(t);      // as DataGrip or psql shows a bytea: 0xFB09… or \xfb09…
+  const b = hex ? Buffer.from(hex[1], 'hex') : /^[A-Za-z0-9+/_-]+={0,2}$/.test(t) ? Buffer.from(t.replace(/-/g, '+').replace(/_/g, '/'), 'base64') : Buffer.alloc(0);
+  if (b.length !== 32) throw new Error('MENCH_SITE_KEY is not a site key: it has to be 32 bytes, in base64 (44 characters, as openssl rand -base64 32 makes them) or in hex (64 characters).');
   return b;
 }
 const keysOf = root => ({ root, index: derive(root, 'index'), session: derive(root, 'session'), files: derive(root, 'files') });

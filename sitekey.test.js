@@ -37,8 +37,17 @@ const b64 = b => b.toString('base64');
     assert.strictEqual(new Set([k.root, k.session, k.index, k.files].map(b => b.toString('hex'))).size, 4);
     assert.ok(!db.sent.some(s => /DROP|INSERT|UPDATE/.test(s)), 'nothing is written when there is no table');
   });
-  await test('with no table to fall back on, a setting that is not 32 bytes in base64 stops the start, and says what it has to be', async () => {
-    for (const bad of ['hello', b64(crypto.randomBytes(16)), b64(crypto.randomBytes(48)), 'not base64 at all!!']) await assert.rejects(sitekey.open(fakeDb().q, { given: bad }), /32 bytes in base64/, bad);
+  await test('with no table to fall back on, a setting that is not 32 bytes stops the start, and says what it has to be', async () => {
+    for (const bad of ['hello', b64(crypto.randomBytes(16)), b64(crypto.randomBytes(48)), 'not base64 at all!!', '0x' + crypto.randomBytes(31).toString('hex'), '0x' + 'g'.repeat(64)]) await assert.rejects(sitekey.open(fakeDb().q, { given: bad }), /has to be 32 bytes/, bad);
+  });
+  await test('the key is taken in hex too, as a database tool shows a bytea (0x…, \\x…, or bare), and it is the same key', async () => {
+    const root = crypto.randomBytes(32), hex = root.toString('hex');
+    for (const given of ['0x' + hex.toUpperCase(), '\\x' + hex, hex, ' 0x' + hex + '\n']) assert.ok((await sitekey.open(fakeDb().q, { given })).root.equals(root), given.slice(0, 6));
+    const db = fakeDb(root), said = [];
+    const k = await sitekey.open(db.q, { given: '0x' + hex.toUpperCase(), log: l => said.push(l) });
+    assert.ok(k.root.equals(root) && !db.table && /the table is dropped/.test(said.join(' ')), 'a hex setting that matches the table drops it');
+    const other = fakeDb(root);
+    assert.ok((await sitekey.open(other.q, { given: '0x' + crypto.randomBytes(32).toString('hex') })).root.equals(root) && other.table, 'one that does not match keeps the table and its key');
   });
   await test('until the setting is made, the key is read from mench.keyring as before, and the table is kept', async () => {
     const root = crypto.randomBytes(32), db = fakeDb(root), said = [];
