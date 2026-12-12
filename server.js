@@ -3379,7 +3379,10 @@ const { dropHash } = require('./db/nohash');
 const { addApp } = require('./db/app');
 const EMAIL = 3288, PHONE = 4783;                       // the fields a member's email and phone are stored under
 let keyring = null;
-async function keys() { return keyring || (keyring = await siteKey.open(q, process.env.MENCH_SECRET)); }
+// (a key is made only for a ledger with no member on it, a new Mench: where anyone has an email or a phone, a missing key
+// is a lost one and is never replaced by a new one, see sitekey.js. MENCH_NEW_SITE_KEY=yes is for whoever means to.)
+const newKeyAllowed = async () => process.env.MENCH_NEW_SITE_KEY === 'yes' || !(await q(`SELECT 1 FROM mench.links WHERE user_in = ANY($1::bigint[]) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [[EMAIL, PHONE]])).length;
+async function keys() { return keyring || (keyring = await siteKey.open(q, process.env.MENCH_SECRET, newKeyAllowed)); }
 
 /* ---------- limited posts: read only by who may read them ---------- */
 // A post that carries any of the limits (publish.js) is read by its author and the members it names, with ;@ (Includes
@@ -4391,7 +4394,7 @@ async function start() {
     media.check().catch(e => console.error('[media] the check did not run: ' + e.message));      // can this server write to the bucket? said once in the log
   } catch (e) {
     console.error('[start] ' + e.message);
-    if (!state.ready) { state.trouble = e.message; keyring = null; if (++state.tries < 30) setTimeout(start, 60000).unref(); }   // try again each minute for half an hour
+    if (!state.ready) { state.trouble = e.message; keyring = null; setTimeout(start, ++state.tries < 30 ? 60000 : 300000).unref(); }   // try again each minute for half an hour, then every five minutes: a ledger that is put right opens by itself
   }
 }
 

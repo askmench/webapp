@@ -30,10 +30,16 @@ const phone = s => {
 
 /* ---------- the site key ---------- */
 // q(sql, args) runs one statement and resolves to its rows. `secret`: MENCH_SECRET, read only while the key is still locked with it.
-async function open(q, secret) {
+// `mayMake`: may this database be given a new key? A key is made for a database that has never had one (a new Mench).
+// On a ledger that has members a missing key is a lost key (12 December 2026: production's keyring table was gone), and a
+// new one must not quietly take its place: every session and API key would stop, the files of limited posts would stay
+// locked, and an import would no longer find what it brought in, so it would write every record a second time.
+const LOST = 'The site key is missing (row 0 of mench.keyring) on a ledger that has members. A new key is not made: it would sign every member out, stop every API key, lock the files of limited posts, and an import would no longer find what it brought in. Put that row back from a backup of this database';
+async function open(q, secret, mayMake = async () => true) {
   const read = async () => (await q('SELECT key FROM mench.keyring WHERE user_id = 0'))[0];
   let row = await read();
   if (!row) {
+    if (!(await mayMake())) throw new Error(LOST);
     await q('INSERT INTO mench.keyring (user_id, key) VALUES (0, $1) ON CONFLICT (user_id) DO NOTHING', [crypto.randomBytes(32)]);
     row = await read();
   }

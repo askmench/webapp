@@ -68,5 +68,13 @@ const SECRET = 'a secret for this test only, forty characters';
     assert.strictEqual(sitekey.fileKey(k, name).length, 32);
     assert.ok(!sitekey.fileKey(k, name).equals(sitekey.fileKey(k, sitekey.fileName(k, 'b'.repeat(64)))));
   });
+  await test('a ledger that has members is never given a new key: a missing key there is a lost one', async () => {
+    const { q, rows } = fakeDb();
+    await assert.rejects(sitekey.open(q, '', async () => false), /site key is missing[\s\S]*A new key is not made/);
+    assert.strictEqual(rows.size, 0, 'nothing was written');
+    const made = await sitekey.open(q, '', async () => true);                     // a new Mench: no member yet, so its key is made
+    assert.strictEqual(made.root.length, 32);
+    assert.ok((await sitekey.open(q, '', async () => false)).root.equals(made.root), 'and a key that is there is read whoever asks');
+  });
   console.log(passed + ' site key tests passed' + (process.exitCode ? ', some failed' : ''));
 })();
