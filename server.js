@@ -2977,10 +2977,10 @@ const api = {
         let hits = await valueHits(vw, me), spread = null;
         if (!hits.length && vw.length > 1 && vw.length <= 4) { const each = await Promise.all(vw.map(w => valueHits([w], me))); hits = [...each].sort((a, b) => a.length - b.length).flat(); spread = each.map(hs => new Set(hs.map(h => String(h.post_in ?? h.post_out ?? 'u' + h.user_out)))); }
         const holds = (r, key, hay) => !spread || vw.every((w, i) => spread[i].has(key) || hay.includes(w));
-        // the value is what was typed, or opens with it; then a value in what the thing is called (a nickname, a title, a name);
-        // then any other value
+        // a value in what the thing is called (a nickname, a title, a name) first, and among those the one that is what was typed,
+        // then one that opens with it; then any other value, in the same order
         const E = await pms.engine.ids().catch(() => null), named$ = new Set(E ? ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => Number(E.field.get(k))).filter(Boolean) : []);
-        const whole = (s + ' ' + phrases.join(' ')).trim(), rank = h => { const low = String(h.value || '').replace(/\s+/g, ' ').trim().toLowerCase(); return low === whole ? 90 : whole && low.startsWith(whole) ? 85 : named$.has(Number(h.user_in)) ? 80 : 65; };
+        const whole = (s + ' ' + phrases.join(' ')).trim(), rank = h => { const low = String(h.value || '').replace(/\s+/g, ' ').trim().toLowerCase(); const at = low === whole ? 2 : whole && low.startsWith(whole) ? 1 : 0; return named$.has(Number(h.user_in)) ? [86, 89, 90][at] : [65, 75, 80][at]; };
         const byUser = new Map(), byPost = new Map(), keep = (m, id, h) => { const had = m.get(id); if (!had || rank(h) > rank(had)) m.set(id, h); };
         for (const h of hits) { if (minus.some(no => String(h.value || '').toLowerCase().includes(no))) continue; const pid = h.post_in ?? h.post_out; if (pid != null) keep(byPost, String(pid), h); else if (h.user_out != null) keep(byUser, String(h.user_out), h); }
         const [vu, vp] = await Promise.all([
