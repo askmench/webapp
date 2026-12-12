@@ -38,9 +38,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { drive: 'Drive', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', flattentree: 'FlattenTree', treelister: 'TreeLister', treeinfo: 'DiscoveryTreeInfo', monthlytokens: 'MonthlyTokens', postdupes: 'IdeaDuplicates', postorphans: 'IdeaOrphaned', userdupes: 'SourceDuplicates', userorphans: 'SourceOrphaned', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials' };
+  const APP_VIEWS = { drive: 'Drive', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', treelister: 'TreeLister', postdupes: 'IdeaDuplicates', userdupes: 'SourceDuplicates', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['drive', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'flattentree', 'treelister', 'treeinfo', 'monthlytokens', 'postdupes', 'postorphans', 'userdupes', 'userorphans', 'iconsearch', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['drive', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'treelister', 'postdupes', 'userdupes', 'iconsearch', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   /* The app in front (Shervin, 12 December 2026: "anything that must be displayed on Mench must be loaded on an app").
@@ -49,7 +49,7 @@
      one in front (its dialog says which: data-app). The server is told with every request (x-mench-app), and writes it on
      each chain the request leads to. It is a note of where a thing was done, and never opens anything. */
   const PAGE_APPS = { home: 'home', user: 'Profile', post: 'Post' };      // (an app is found by its handle whatever the case: @Home)
-  const ON_A_POST = new Set(['presentation', 'sheet', 'doc', 'flattentree', 'treelister', 'treeinfo']);      // the pages that open on a post, after their app's address (/sheet/hashtag)
+  const ON_A_POST = new Set(['presentation', 'sheet', 'doc', 'treelister']);      // the pages that open on a post, after their app's address (/sheet/hashtag)
   let appPage = '';                                         // the app of the page on screen, set as each page starts to load
   const appOf = view => PAGE_APPS[view] || APP_VIEWS[view] || '';
   const appNow = () => { const open = document.querySelectorAll('dialog[open][data-app]'); for (let i = open.length - 1; i >= 0; i--) if (open[i].dataset.app) return open[i].dataset.app; return appPage; };
@@ -3022,7 +3022,7 @@
         + pt(Tx('SayOneShapeForEveryAnswer', "One shape for every answer"), Tx('SayWhicheverAIAnswersTheAnswerIsLaidOutTheSameW9z7m', "Whichever AI answers, the answer is laid out the same way: a lead post that replies to yours and a post for each idea. So answers line up, can be compared idea by idea, and can be answered, referenced or disputed by people and by other AIs. An answer keeps the limits of the post it answers."))
         + pt(Tx('SayTheLedgerIsSharedMemory', "The ledger is shared memory"), Tx('SayAnAIIsShownThePostTheConversationAboveItItsP2z32', "An AI is shown the post, the conversation above it, its photos and videos, and the users and posts on Mench that bear on it. It may refer only to what it was shown. What one model writes, the next can read."))
         + pt(Tx('SayAnswersThatMakeThings', "Answers that make things"), Tx('SayWhereItsMakerCanAnAIAddsPicturesAndVideoToIt6ev3', "Where its maker can, an AI adds pictures and video to its answer. Each is kept on Mench as a file of its own, written by the version that made it, and shown where the answer references it. See {}.", to('media', 'photos and video')))
-        + pt(Tx('SayEveryCostOnTheRecord', "Every cost on the record"), Tx('SayEachAnswerSaysOnItsOwnPostWhatItTookTokensPi5b34', "Each answer says on its own post what it took: tokens, pictures, seconds of video, and one cost for all of it in the currency its models are priced in. {} adds up yours across every app and model, and {} the whole ledger's. See {}.", (esc(W('AIUsage'))), (esc(W('MonthlyTokens'))), (to('costs', Tx('SayWhatAICosts32d7', "what AI costs")))))
+        + pt(Tx('SayEveryCostOnTheRecord', "Every cost on the record"), Tx('SayEachAnswerSaysOnItsOwnPostWhatItTookTokensPi5jd9', "Each answer says on its own post what it took: tokens, pictures, seconds of video, and one cost for all of it in the currency its models are priced in. {} adds up yours across every app and model. See {}.", (esc(W('AIUsage'))), (to('costs', Tx('SayWhatAICosts32d7', "what AI costs")))))
         + pt(Tx('SayTranslateWithYourOwnAI8rsc', "Translate with your own AI"), Tx('SayAMemberWithAnAIConnectedCanPutAnyOpenPostInt7i6y', "A member with an AI connected can put any open post into another language. The translation is a post of its own, open to everyone, so nobody pays for the same one twice. See {}.", to('languages', 'languages')))
         + pt(Tx('SayReadableByMachines', "Readable by machines"), Tx('SayEveryPageHasTheDataBehindItAndTheWholeOfThis4t7h', "Every page has the data behind it, and the whole of this page is plain text for any AI to read. See {}.", to('machines', 'for machines'))) + '</dl>'
         + '<h3>' + Hx('SayOneQuestionStepByStep0lgx', "One question, step by step") + '</h3><ol class="steps">'
@@ -3104,7 +3104,7 @@
         + keyList('ai', ['aiusage', 'inputtokens', 'outputtokens', 'imagesmade', 'videoseconds', 'aicostusd', 'aicostcad', 'inputprice', 'outputprice', 'imageprice', 'videoprice', 'paymentcurrency'])
         + '<dl class="pts">' + pt(Tx('SayAtListPrice', "At list price"), Tx('SayTheCostIsWorkedOutAtTheMakersListPriceOnTheD3l9x', "The cost is worked out at the maker's list price on the day of the answer, from the prices on the ledger. A price change is a new link: answers already written keep what they cost."))
         + pt(Tx('SayOneTotalPerAnswer', "One total per answer"), Tx('SayWordsPicturesAndVideoAddUpToOneCostInTheCurr3nao', "Words, pictures and video add up to one cost, in the currency their models are priced in. Currencies are never added together."))
-        + pt(Tx('SayYoursAndEveryones51qf', "Yours, and everyone's"), '<a class="u" href="' + urlOf('usage') + '">' + esc(W('AIUsage')) + '</a> ' + Hx('SayShowsYourOwnAnswersByAppVersionAndMonthShows66gr', "shows your own answers by app, version and month. {} shows the whole ledger by month.", '<a class="u" href="' + urlOf('monthlytokens') + '">' + (esc(W('MonthlyTokens'))) + '</a>'))
+        + pt(Tx('SayYourOwnUsage', "Your own usage"), '<a class="u" href="' + urlOf('usage') + '">' + esc(W('AIUsage')) + '</a> ' + Hx('SayShowsYourOwnAnswersByAppVersionAndMonth2hwb', "shows your own answers by app, version and month."))
         + pt(Tx('SayYourMakersBillIsTheFinalWord25jx', "Your maker's bill is the final word"), Tx('SayCachingBatchPricesAndTaxesCanMakeABillDiffer0gz5', "Caching, batch prices and taxes can make a bill differ from the list price.")) + '</dl>')
       + sec('privacy', Tx('SayWhoReadsWhat', "Who reads what"),
         '<dl class="pts">' + pt(Tx('SayPostsAreOpen', "Posts are open"), Tx('SayAnyoneCanReadAPostUnlessItsAuthorLimitsIt6foy', "Anyone can read a post unless its author limits it."))
@@ -3170,9 +3170,9 @@
         + pt(esc(W('doc')), Tx('SayAPostAndEverythingItLeadsToAsOnePageAt34d8', "A post and everything it leads to as one page, at {}.", (c(urlOf('doc') + '/hashtag'))))
         + pt(esc(W('JSON')), Tx('SayTheSameAsDataAt35qf', "The same as data, at {}.", (c(urlOf('json') + '/hashtag'))))
         + pt(esc(W('sheet')), Tx('SayForAPostsAuthorItsMembersAndTheirAnswersAsAT5ze9', "For a post's author: its members and their answers as a table, at {}.", (c(urlOf('sheet') + '/hashtag'))))
-        + pt('<a class="u" href="' + urlOf('treelister') + '">' + esc(W('TreeLister')) + '</a>, <a class="u" href="' + urlOf('flattentree') + '">' + esc(W('FlattenTree')) + '</a>, <a class="u" href="' + urlOf('treeinfo') + '">' + esc(W('DiscoveryTreeInfo')) + '</a>', Tx('SayThePostsThatStartATreeAnyTreeAsOneFlatListAn0pfc', "The posts that start a tree; any tree as one flat list; and what the ledger holds about it: its posts, levels, authors, walks and replies."))
-        + pt('<a class="u" href="' + urlOf('postdupes') + '">' + esc(W('IdeaDuplicates')) + '</a>, <a class="u" href="' + urlOf('postorphans') + '">' + esc(W('IdeaOrphaned')) + '</a>, <a class="u" href="' + urlOf('userdupes') + '">' + esc(W('SourceDuplicates')) + '</a>, <a class="u" href="' + urlOf('userorphans') + '">' + esc(W('SourceOrphaned')) + '</a>', Tx('SayHousekeepingReadLivePostsAndUsersThatSayTheS5mue', "Housekeeping, read live: posts and users that say the same, and the ones linked to nothing."))
-        + pt('<a class="u" href="' + urlOf('monthlytokens') + '">' + esc(W('MonthlyTokens')) + '</a>, <a class="u" href="' + urlOf('usage') + '">' + esc(W('AIUsage')) + '</a>', Tx('SayWhatAIAnswersTookAndCostTheWholeLedgerByMont4310', "What AI answers took and cost: the whole ledger by month, and your own by app and version."))
+        + pt('<a class="u" href="' + urlOf('treelister') + '">' + esc(W('TreeLister')) + '</a>', Tx('SayThePostsThatStartATree3yrh', "The posts that start a tree."))
+        + pt('<a class="u" href="' + urlOf('postdupes') + '">' + esc(W('IdeaDuplicates')) + '</a>, <a class="u" href="' + urlOf('userdupes') + '">' + esc(W('SourceDuplicates')) + '</a>', Tx('SayHousekeepingReadLivePostsAndUsersThatSayTheS3dkt', "Housekeeping, read live: posts and users that say the same."))
+        + pt('<a class="u" href="' + urlOf('usage') + '">' + esc(W('AIUsage')) + '</a>', Tx('SayWhatYourAIAnswersTookAndCostByAppAndVersion52j3', "What your AI answers took and cost, by app and version."))
         + pt('<a class="u" href="' + urlOf('iconsearch') + '">' + esc(W('IconSearch')) + '</a>', Tx('SayTheIconsUsersWearAsCoversToSearch28g6', "The icons users wear as covers, to search.")) + '</dl>'
         + '<p class="dim">' + Hx('SayWhatAnAppAsksForBeforeItOpensAPostAUserOrNot9hu2', "What an app asks for before it opens, a post, a user or nothing, is on the ledger too: {}.", keyAt('appinputs')) + '</p>'
         + '<p><a class="u" href="' + urlOf('apps') + '">' + Hx('SayTheThatAreLive3s6x', "{}: the {} that are live.", (esc(W('apps'))), b('apps')) + '</a></p>')
@@ -5505,32 +5505,9 @@
        that links to the Connectors app for managing those AI agents"). How many AI agents there are, which this member has
        connected and how, and the way to Connectors, where every key is added, changed and removed and agents are let in.
        Referenced in a post, @AllAIAgents still has every agent the member connected answer it (ai.js). */
-    async agents() {
-      document.title = W('AllAIAgents') + ' | ' + SITE.name;
-      if (!ME) return signInFirst();
-      const manage = urlOf('pms') + '#aimodels';
-      // an agent's sign-in that still comes here (an address given out before) goes on to Connectors, as it was asked
-      const at = new URLSearchParams(location.search);
-      if (at.has('connect') || at.has('refused')) { location.replace(urlOf('pms') + location.search); return appHead('AllAIAgents') + '<p class="hint pad">' + Hx('SayTakingYouTo3bpy', "Taking you to {}…", esc(W('PMSImporter'))) + '</p>'; }
-      const d = await get('/api/agents');
-      if (!d || !d.agents) return appHead('AllAIAgents') + empty(W('AllAIAgents'), '');
-      const conn = a => a.key && a.key.conn, mine = d.agents.filter(a => conn(a) || a.connections.length);
-      const inside = d.agents.reduce((t, a) => t + a.connections.length, 0) + d.connections.length;
-      const go = '<a class="btn" href="' + esc(manage) + '">' + pic('PMSImporter', 'plug') + '<span>' + Hx('SayManageIn3udo', "Manage in {}", esc(W('PMSImporter'))) + '</span></a>';
-      const card = (big, what) => '<li><span class="pfbig">' + n(big) + '</span><small>' + what + '</small></li>';
-      // a connected agent, as it stands: its connection (a user of the member's), the version that answers, and the agents that bring Mench in through it
-      const line = a => '<li><a href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + avatar(a, 's') + '<span><b>' + esc(a.name) + '</b><small>'
-        + [conn(a) ? esc(conn(a).name) + (a.key.version ? ' · ' + Hx('SayAnswersWith49le', "answers with {}", esc(a.key.version.name)) : '') : '',
-            a.connections.length ? esc(d.full ? d.full.name : '') + ' ' + n(a.connections.length) : '', a.last && !a.last.ok ? icon('circle-xmark') + ' ' + esc(a.last.error) : ''].filter(Boolean).join(' · ') + '</small></span></a></li>';
-      const chip = a => '<li><a href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + avatar(a, 's') + '<span>' + esc(a.name) + '</span>' + (mine.includes(a) ? icon('circle-check') : '') + '</a></li>';
-      return appHead('AllAIAgents') + '<div class="agdash">'
-        + '<p class="lead">' + esc((d.app && d.app.about) || '') + '</p>'
-        + '<ul class="pfcards">' + card(d.agents.length, Hx('SayAIAgentsAvailable4efm', "AI agents available")) + card(mine.length, Hx('SayConnectedByYou01ij', "connected by you"))
-          + card(inside, Hx('SayAgentsThatBringMenchIn2dc8', "agents that bring Mench in")) + '</ul>'
-        + '<p class="agdgo">' + go + '<span class="hint">' + Hx('SayConnectionsAreMadeChangedAndRemovedInWhereAg8p5o', "Connections are made, changed and removed in {}, where agents are let into Mench too.", esc(W('PMSImporter'))) + '</span></p>'
-        + '<h2 class="sec"><span>' + icon('circle-check') + Hx('SayYourAgents', "Your agents") + '</span><b>' + n(mine.length) + '</b></h2>'
-        + (mine.length ? '<ul class="agdl">' + mine.map(line).join('') + '</ul>' : '<p class="hint pad">' + Hx('SayNoneYetConnectOneInAndReferenceItInAPost72a5', "None yet. Connect one in {} and reference it in a post.", '<a class="u" href="' + esc(manage) + '">' + esc(W('PMSImporter')) + '</a>') + '</p>')
-        + '<h2 class="sec"><span>' + pic('AIApps', 'robot') + esc(W('AIApps')) + '</span><b>' + n(d.agents.length) + '</b></h2><ul class="agdc">' + d.agents.map(chip).join('') + '</ul></div>';
+    async agents() {      // off the App Store on 12 December (Shervin): the AI apps are in Connectors, so its address leads there, an agent's sign-in included
+      location.replace(urlOf('pms') + location.search + '#aimodels');
+      return appHead('AllAIAgents') + '<p class="hint pad">' + Hx('SayTakingYouTo3bpy', "Taking you to {}…", esc(W('PMSImporter'))) + '</p>';
     },
     /* The API (Shervin, 8 December): a member's own keys, and every endpoint the API answers at. Every word here is the name
        or the description of a user on the ledger: the endpoints, what a key may do, the use cases and the page's own
@@ -5640,14 +5617,9 @@
     // restored (8 December): these views were lost by mistake in 8557d94
     // The apps that read what the ledger already holds (built 7 December): one table each, read live, with the app's own
     // name and description. A post or a search goes in the address: /flattentree/Hashtag, /iconsearch?q=robot.
-    async flattentree(arg) { return reportPage('FlattenTree', arg); },
     async treelister(arg) { return reportPage('TreeLister', arg); },
-    async treeinfo(arg) { return reportPage('DiscoveryTreeInfo', arg); },
-    async monthlytokens(arg) { return reportPage('MonthlyTokens', arg); },
     async postdupes(arg) { return reportPage('IdeaDuplicates', arg); },
-    async postorphans(arg) { return reportPage('IdeaOrphaned', arg); },
     async userdupes(arg) { return reportPage('SourceDuplicates', arg); },
-    async userorphans(arg) { return reportPage('SourceOrphaned', arg); },
     async iconsearch(arg) { return reportPage('IconSearch', arg); },
     // Messages: direct and group chats. A chat is the posts limited with ;@ to the same members; a message is one of them,
     // read by its members alone. /messages lists the chats; /messages/Ana+Bo is the chat with @Ana and @Bo.

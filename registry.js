@@ -783,7 +783,8 @@ const PLACE = [...KINDED, ...PRIVATE, ...['Listings', 'Reservations', 'Channels'
   // an administrator's, as the window itself is. And View App, the type the earlier platform kept for a member loading an
   // app: a kind of link between two users, among the types of a chain, and hidden as View User and View Post are.
   ['apps', 'NewIdea', 'Shervin'], ['RequireMemberApps', 'NewIdea', 'Shervin'], ['InputsNothing', 'NewIdea', 'Shervin'],
-  ['SuperpowerOfIdeation', 'TreeLister', 'Shervin'],      // the one report the store listed with no superpower: every report reads the whole ledger (12 December, 3:48 pm)
+  ['SuperpowerOfIdeation', 'TreeLister', 'Shervin'],
+  ['HiddenApp', 'logout', 'Shervin'], ['HiddenApp', 'AllAIAgents', 'Shervin'],      // off the App Store's shelf, and still apps (12 December, 4:43 pm)      // the one report the store listed with no superpower: every report reads the whole ledger (12 December, 3:48 pm)
   ['apps', 'NewSource', 'Shervin'], ['RequireMemberApps', 'NewSource', 'Shervin'], ['InputsNothing', 'NewSource', 'Shervin'], ['SuperpowerOfIdeation', 'NewSource', 'Shervin'],
   ['apps', 'IdeaEditor', 'Shervin'], ['apps', 'SourceEditor', 'Shervin'],
   ['chaintype', 'AppViewed', 'Shervin'], ['Follows', 'AppViewed', 'Shervin'], ['HiddenTransaction', 'AppViewed', 'Shervin'],
@@ -1282,7 +1283,14 @@ const UNLIST = [['apps', ['memory', 'CacheAppSeconds', 'CronJobs', 'SyncPosts', 
   // the waiting apps Shervin did not choose to build (7 December, night)
   ['apps', ['MatchPattern', 'CleanupPattern', 'GuestLogin', 'EventReminder', 'SnoozingSubscriber', 'SourceRandomAvatars', 'SyncAddFollower'], 'Shervin'],
   // and these, which Messages and the AI apps replace, and Login As, a risk (Shervin, 7 December)
-  ['apps', ['Messenger', 'Sora', 'LoginAs', 'Prompt'], 'Shervin']];
+  ['apps', ['Messenger', 'Sora', 'LoginAs', 'Prompt'], 'Shervin'],
+  // The App Store cleanup (Shervin, 12 December, 4:25 and 4:43 pm): the 18 apps he ticked on the checklist. These sixteen
+  // are taken off @apps: nine that were never built, Communities, the list of notification states (the list stays: it was
+  // never an app), and five reports whose pages are removed with them. Logout and All AI Agents are hidden instead
+  // (PLACE): signing out is still logged as a view of its app, and what the agents write in the background still names theirs.
+  ['apps', ['slide', 'TimeLimit', 'ResetDiscoveries', 'Contacts', 'SourceSearchReplace', 'Reports', 'Communities', 'EmailImporter', 'ReceivedSMS', 'PaypalWebhook', 'NotificationLevel',
+    'MonthlyTokens', 'FlattenTree', 'DiscoveryTreeInfo', 'IdeaOrphaned', 'SourceOrphaned'], 'Shervin'],
+  ['FeaturedApps', ['AllAIAgents'], 'Shervin']];      // hidden, so no longer featured on the shelf
 async function unlist(pool, { domain, creator, lists = UNLIST, log = () => {} }) {
   const made = [];
   for (const [list, handles, by] of lists) {
