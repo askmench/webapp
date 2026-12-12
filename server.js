@@ -1303,8 +1303,9 @@ async function legend() {
 }
 
 /* ---------- sites: one per domain ---------- */
-let SITES_ENV = {};
-try { SITES_ENV = JSON.parse(process.env.SITES || '{}'); } catch (e) { console.error('SITES is not valid JSON'); }
+// What a domain is called, its tagline, picture and background are the ledger's to say: the site's own user, its links
+// under @Domains and @Background. Until 12 December 2026 a setting, SITES, could say otherwise for a host; what it still
+// held was moved onto the ledger (sitesToLedger) and it is not read to serve a page any more.
 const HOME = { id: 2738, handle: 'MENCH', name: 'Mench', tagline: '', cover: '', background: '' };
 let sites = { at: 0, list: [] };
 async function loadSites() {
@@ -1321,8 +1322,9 @@ async function siteFor(req) {
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase().split(':')[0].replace(/^www\./, '');
   let found = null;
   try { found = (await loadSites()).find(s => host && s.hosts.includes(host)) || null; } catch (e) { console.error('sites', e.message); }
-  const env = SITES_ENV[host] || (found ? null : SITES_ENV['mench.com']) || {};
-  const s = { ...HOME, ...(found || {}), ...env, host };
+  // a host no site names (the server's own address at its host, a new domain not yet on the ledger) is the home site, as the ledger describes it
+  if (!found) { try { found = (await loadSites()).find(x => Number(x.id) === HOME.id) || null; } catch (e) { found = null; } }
+  const s = { ...HOME, ...(found || {}), host };
   // every site wears its own name and logo; Mench's own home keeps the mark in /logo.svg
   return { id: Number(s.id), handle: s.handle, name: s.name, tagline: (s.tagline || '').split('\n')[0], cover: s.cover || '',
     logo: Number(s.id) === HOME.id ? '/logo.svg' : s.cover || '', background: s.background || '', ink: s.dark || s.ink === 'dark' ? 'dark' : 'light', host,
@@ -4394,7 +4396,52 @@ async function keepPrivate() {
 // say it yet; from then on the ledger is what is read, and the log says the setting can be deleted.
 //   EMAIL_FROM   the home site's own address: the value of the link that places it under @EmailUs, as for every site
 //   PASS_HOSTS   each host under @PassHosts, as the value of the link that places the site it belongs to there
-// (SITES is not moved here: what it says of mench.com differs from what the ledger says, and which stands is Shervin's to say.)
+// (SITES is moved by sitesToLedger, above, before sign-in opens.)
+// SITES (Shervin, 12 December 2026, 3:39 pm: "I want to delete sites as well ... why can't you ... move that on-chain?").
+// The setting was JSON keyed by host, each entry saying a site's name, tagline, picture or background over the ledger's
+// head. This reads it once more, at the start, only to move it: where an entry's tagline is not the first line of the
+// site's own description, it is written there as @Shervin, above what the description says already, so nothing the
+// ledger held is lost. Anything else an entry says that the ledger does not is named in the log and left to the ledger.
+// Once the log says everything is on the ledger the setting can be deleted; with no setting this does nothing.
+async function sitesToLedger() {
+  let said = {}; try { said = JSON.parse(process.env.SITES || '{}') || {}; } catch (e) { return console.error('[settings] SITES is not valid JSON: nothing of it was moved'); }
+  const hosts = Object.keys(said).filter(h => said[h] && typeof said[h] === 'object');
+  if (!hosts.length) return;
+  const [sh] = await q(`SELECT id FROM mench.users WHERE lower(handle) = 'shervin' ORDER BY id LIMIT 1`), by = sh ? Number(sh.id) : HOME.id;
+  const one = v => String(v == null ? '' : v).replace(/\s*\n\s*/g, ' ').trim(), differs = [];
+  let moved = 0;
+  for (const host of hosts) {
+    sites.at = 0;
+    const env = said[host], site = (await loadSites()).find(x => String(x.hosts || '').split(/[^a-z0-9.-]+/).includes(host.toLowerCase()));
+    if (!site) { differs.push(host + ' is no site on the ledger'); continue; }
+    const tagline = one(env.tagline);
+    if (tagline && tagline !== one(String(site.tagline || '').split('\n')[0])) {
+      const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+      try {
+        await client.query('BEGIN');
+        await client.query('SELECT pg_advisory_xact_lock(64167)');
+        const [u] = await run(`SELECT id, version, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio FROM mench.users WHERE id = $1`, [Number(site.id)]);
+        const rest = String(u.bio).split('\n').map(l => l.trim()).filter(l => l && l !== tagline).join('\n');      // what it said already stays, under the tagline
+        if (one(String(u.bio).split('\n')[0]) !== tagline) {
+          await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [HOME.id, by, 12274, Number(u.id), u.version, '@' + u.handle + '\n' + one(u.cover) + '\n' + one(u.name) + '\n' + tagline + (rest ? '\n' + rest : '')]);
+          moved++; console.log('[settings] SITES: the tagline of ' + host + ' is written as the first line of @' + u.handle + '\'s description, as @Shervin, above what it said');
+        }
+        await client.query('COMMIT');
+      } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    }
+    // the rest of what the entry says, beside what the ledger says: named where they differ, never written
+    const led = { id: String(Number(site.id)), handle: site.handle, name: site.name || site.handle, cover: site.cover || '', background: site.background || '', ink: site.dark ? 'dark' : 'light' };
+    for (const [k, v] of Object.entries(env)) {
+      if (k === 'tagline') continue;
+      if (!(k in led)) { differs.push(host + ' says "' + k + '", which nothing read'); continue; }
+      const a = k === 'ink' ? (one(v) === 'dark' ? 'dark' : 'light') : one(v);
+      if (a !== one(led[k]) && !(k === 'handle' && a.toLowerCase() === one(led[k]).toLowerCase())) differs.push(host + ': ' + k + ' differs (the ledger\'s stands)');
+    }
+  }
+  if (moved) { sites.at = 0; lists.clear(); beat.at = 0; }
+  console.log('[settings] SITES ' + (differs.length ? 'says ' + differs.length + ' thing' + (differs.length === 1 ? '' : 's') + ' the ledger does not: ' + differs.join('; ') + '. It is not read to serve a page any more'
+    : 'can be deleted: everything it says of ' + hosts.join(' and ') + ' is on the ledger, and it is not read to serve a page any more'));
+}
 async function settingsToLedger() {
   const [sh] = await q(`SELECT id FROM mench.users WHERE lower(handle) = 'shervin' ORDER BY id LIMIT 1`), by = sh ? Number(sh.id) : HOME.id;
   // the home site's address
@@ -4577,6 +4624,7 @@ async function start() {
     await q(`CREATE INDEX IF NOT EXISTS links_contact ON mench.links (user_in, value) WHERE user_in IN (${EMAIL}, ${PHONE}) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`)      // a member found by an email or a phone number
       .catch(e => console.error('[start] the index of contacts was not created: ' + e.message));
     await readAdmins('at the start').catch(e => console.error('[admins] not read at the start, tried again in a minute: ' + e.message));      // who is an administrator: the ledger says (see ADMINS)
+    await sitesToLedger().catch(e => console.error('[settings] SITES was not moved onto the ledger: ' + e.message));      // what the setting SITES still says of a domain, once
     if (!state.adminsEvery) state.adminsEvery = setInterval(() => readAdmins('a minute on').catch(e => console.error('[admins] not read again: ' + e.message)), 60000).unref();
     state.ready = true; state.trouble = '';
     console.log('[start] sign-in is open');
