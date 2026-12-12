@@ -3517,7 +3517,7 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .ws .sec { padding-left: 16px; }
 .wslist { list-style: none; margin: 0; padding: 0 16px; }
 .wsrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-.wsrow.now .wsname b { text-decoration: underline; text-underline-offset: 4px; }
+.wsrow.wsnow .wsname b { text-decoration: underline; text-underline-offset: 4px; }
 .wsname { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .wsname svg { width: 14px; height: 14px; align-self: center; }
 .wsin { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); }
@@ -3537,6 +3537,6 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .wspick { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .wspick:hover, .wspick:focus-visible { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .wspick span { flex: 1; }
-.wspick.now { font-weight: 600; }
+.wspick.wsnow { font-weight: 600; }
 .wspick svg { width: 14px; height: 14px; }
 @media (max-width: 600px) { .wsconns thead { display: none; } .wsconns tr { display: grid; grid-template-columns: 1fr; border-bottom: 1px solid var(--line); } .wsconns th, .wsconns td { border: 0; padding: 4px 0; } }

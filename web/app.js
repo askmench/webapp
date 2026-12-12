@@ -6471,7 +6471,7 @@
     if (!r || !r.ok) return appHead('Workspaces') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
     wsSeen = r;
     const who = u => '<a href="/@' + esc(u.handle) + '">' + esc(u.name) + '</a>';
-    const row = w => '<li class="wsrow' + (w.now ? ' now' : '') + '"><div class="wsname">' + icon(w.personal ? 'user' : 'building') + '<b>' + esc(w.name) + '</b>'
+    const row = w => '<li class="wsrow' + (w.now ? ' wsnow' : '') + '"><div class="wsname">' + icon(w.personal ? 'user' : 'building') + '<b>' + esc(w.name) + '</b>'
         + (w.personal ? '<small class="dim">' + Hx('SayJustYou271x', "just you") + '</small>' : '<small class="dim">' + (w.members === 1 ? Hx('Say1Member437x', "1 member") : Hx('SayMembers2ptg', "{} members", n(w.members))) + '</small>')
         + '<small class="dim">' + (w.connections === 1 ? Hx('Say1Connection6h2b', "1 connection") : Hx('SayConnections8lre', "{} connections", n(w.connections))) + '</small></div>'
         + (w.now ? '<span class="wsin">' + icon('check') + Hx('SayInUse', "In use") + '</span>' : '<button type="button" class="btn small" data-wsuse="' + esc(w.handle) + '">' + Hx('SayUse', "Use") + '</button>')
@@ -6502,13 +6502,13 @@
       e.preventDefault();
       const r = wsSeen || await wsLoad(); if (!r || !r.list) return;
       const d = document.createElement('dialog'); d.className = 'sheet wsdlg'; d.setAttribute('aria-label', Tx('SaySwitchWorkspace', "Switch workspace"));
-      d.innerHTML = '<p class="q">' + Hx('SaySwitchWorkspace', "Switch workspace") + '</p><ul class="wslist">' + r.list.map(w => '<li><button type="button" class="wspick' + (w.now ? ' now' : '') + '" data-wspick="' + esc(w.handle) + '"' + (w.now ? ' aria-current="true"' : '') + '>' + icon(w.personal ? 'user' : 'building') + '<span>' + esc(w.name) + '</span>' + (w.now ? icon('check') : '') + '</button></li>').join('') + '</ul><div class="row"><a class="btn line" href="' + urlOf('workspaces') + '">' + Hx('SayManageWorkspaces', "Manage workspaces") + '</a><button type="button" class="btn line" data-no>' + Hx('SayClose', "Close") + '</button></div>';
+      d.innerHTML = '<p class="q">' + Hx('SaySwitchWorkspace', "Switch workspace") + '</p><ul class="wslist">' + r.list.map(w => '<li><button type="button" class="wspick' + (w.now ? ' wsnow' : '') + '" data-wspick="' + esc(w.handle) + '"' + (w.now ? ' aria-current="true"' : '') + '>' + icon(w.personal ? 'user' : 'building') + '<span>' + esc(w.name) + '</span>' + (w.now ? icon('check') : '') + '</button></li>').join('') + '</ul><div class="row"><a class="btn line" href="' + urlOf('workspaces') + '">' + Hx('SayManageWorkspaces', "Manage workspaces") + '</a><button type="button" class="btn line" data-no>' + Hx('SayClose', "Close") + '</button></div>';
       document.body.appendChild(d); d.showModal();
       d.addEventListener('close', () => d.remove());
       d.addEventListener('click', async ev => {
         if (ev.target === d || ev.target.closest('[data-no]') || ev.target.closest('a')) return d.close();
         const b = ev.target.closest('[data-wspick]'); if (!b) return;
-        if (b.classList.contains('now')) return d.close();
+        if (b.classList.contains('wsnow')) return d.close();
         b.disabled = true; d.close(); await wsSwitch(b.dataset.wspick);
       });
       return;
