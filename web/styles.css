@@ -3450,3 +3450,12 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .rtbar.hi .rtbf { background: var(--green); }
 .rtbar .rtbk { align-self: center; font-size: 12.5px; color: var(--muted); text-align: center; border-top: 1px solid var(--line); padding-top: 2px; }
 .rtbarlist { max-height: 62vh; overflow: auto; margin: 0 -20px; border-top: 1px solid var(--line); }
+
+/* Channels grid (7:11 pm): where there is a rating, it is the dot, coloured as the dot would be; how many ratings made it
+   shows only while the line is pointed at, so every cell stays narrow */
+.chg-c.live b { color: var(--green); }
+.chg-c.quiet b { color: #dd8a0b; }
+.chg-c.off b { color: var(--red); }
+.chgrid tbody td.chg-c small { display: none; }
+.chgrid tbody tr:hover td.chg-c small, .chgrid tbody tr:focus-within td.chg-c small { display: inline; }
+.chgrid .chg-h.wide { min-width: 44px; }
