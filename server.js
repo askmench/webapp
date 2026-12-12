@@ -4188,7 +4188,7 @@ function healthGet(path, { host, method = 'GET', body, api, me = null } = {}) {
     if (data) { headers['content-type'] = 'application/json'; headers['content-length'] = data.length; }
     const r = http.request({ host: '127.0.0.1', port: process.env.PORT || 3000, method, path, headers }, res => {
       const parts = []; let size = 0;
-      res.on('data', d => { size += d.length; if (size <= 262144) parts.push(d); });
+      res.on('data', d => { size += d.length; if (size <= 4194304) parts.push(d); });      // 4 MB: what Connectors and Listings read is past a quarter of that already, and one cut short read as no answer at all
       res.on('end', () => {
         const text = Buffer.concat(parts).toString('utf8'), type = String(res.headers['content-type'] || ''); let said = null;
         if (/json/.test(type)) { try { said = JSON.parse(text); } catch (e) { said = null; } }
@@ -4224,7 +4224,9 @@ async function testCases(me, fresh) {
 // a service outside is asked at most once in five minutes, however often the app is opened
 const outside = async (what, ask) => { const had = askedOutside.get(what); if (had && Date.now() - had.at < 300000) return had.said; const said = await ask(); askedOutside.set(what, { at: Date.now(), said }); return said; };
 const health = require('./health')({
-  now: Date.now, started: STARTED, q, get state() { return state; }, keys: () => keys().catch(() => null), get: healthGet, limits: LIMITS,
+  now: Date.now, started: STARTED, q, get state() { return state; }, keys: () => keys().catch(() => null), get: healthGet,
+  // where the site key is read from: the setting, a keyring table a ledger still holds, or made for this run alone
+  keyKept: async () => (await q(`SELECT to_regclass('mench.keyring') IS NOT NULL AS there`))[0].there ? 'table' : process.env.MENCH_SITE_KEY ? 'setting' : 'run', limits: LIMITS,
   room: () => ({ total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount, most: pool.options.max }),
   // the member keys still kept: they are deleted once nothing on the ledger is encrypted (db/unseal.js)
   sealedLeft: memberKeysLeft,

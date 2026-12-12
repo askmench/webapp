@@ -119,7 +119,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     const fails = async (over, handle, says) => { const { x } = world(over), c = caseOf(await health(x).run({ me: { id: 1 } }), handle); assert.ok(!c.ok, handle + ' passed'); assert.ok(says.test(c.says), handle + ': ' + c.says); };
     await fails({ sealedLeft: async () => 3 }, 'TestNothingSealed', /3 member keys are still kept: something written before 10 December is still encrypted/);
     await fails({ sealedLeft: async () => 1 }, 'TestNothingSealed', /^1 member key is still kept/);
-    await fails({ keys: async () => null }, 'TestSiteKeyReady', /could not be read from the database/);
+    await fails({ keys: async () => null }, 'TestSiteKeyReady', /could not be read: neither the setting MENCH_SITE_KEY nor a keyring/);
     await fails({ privates: async () => ({ id: 0, fields: 0 }) }, 'TestPrivateListed', /@PrivateValues is not on the ledger yet/);
     await fails({ room: () => ({ total: 8, idle: 0, waiting: 3, most: 8 }) }, 'TestDatabaseRoom', /3 pages are waiting for a connection: all 8 are taken/);
     await fails({ words: () => ({ want: 1087, held: 1080, lists: 47 }) }, 'TestWordsHeld', /7 of the 1087 texts/);
@@ -167,7 +167,10 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
   await test('private values: nothing encrypted is left, the site key is read, and what stays private is listed', async () => {
     const r = await health(world().x).run();
     assert.ok(/Nothing on the ledger is encrypted/.test(caseOf(r, 'TestNothingSealed').says));
-    assert.ok(/Kept in the database/.test(caseOf(r, 'TestSiteKeyReady').says));
+    assert.ok(/Read from the table mench\.keyring/.test(caseOf(r, 'TestSiteKeyReady').says), 'a ledger that still holds the table says so');
+    // the key is a setting, and the table is gone (Shervin, 12 December 2026)
+    assert.ok(/Read from the setting MENCH_SITE_KEY and kept nowhere in the database/.test(caseOf(await health(world({ keyKept: async () => 'setting' }).x).run(), 'TestSiteKeyReady').says));
+    assert.ok(/A key for this run only/.test(caseOf(await health(world({ keyKept: async () => 'run' }).x).run(), 'TestSiteKeyReady').says));
     assert.ok(/@PrivateValues lists 41 fields and link types/.test(caseOf(r, 'TestPrivateListed').says));
   });
   await test('the post a visitor is shown is one everyone may read: a limited post is never asked for', async () => {

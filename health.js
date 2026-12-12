@@ -47,7 +47,7 @@ const GROUPS = [
     ['TestDatabaseQuick', 'No question has been running for long', '🐢', 'A question to the database that is still running after half a minute is holding a connection, and often a page.']]],
   ['TestPrivate', 'Private Values', '🙈', 'Whether what is private stays private now that every value is written as it reads: nothing is encrypted, and what is nobody else\'s to see is never shown.', [
     ['TestNothingSealed', 'Every value on the ledger reads as it was written', '📖', 'Until 10 December 2026 some values were encrypted on the ledger. The server opened each one at its start and wrote it back as it reads; the member keys that opened them are deleted once none is left.'],
-    ['TestSiteKeyReady', 'The site key is ready', '🗝️', 'One key is left, kept in the database itself: it signs sessions and sign-in codes, and makes the fingerprints an import finds its records by. It never hides a value on the ledger.'],
+    ['TestSiteKeyReady', 'The site key is ready', '🗝️', 'One key is left, the setting MENCH_SITE_KEY of the server: it signs sessions and sign-in codes, and makes the fingerprints an import finds its records by. It never hides a value on the ledger, and is kept nowhere in the database.'],
     ['TestPrivateListed', 'What stays private is listed on the ledger', '🗂️', 'The fields and link types whose values are never shown in a list, the history or a download are the users under @PrivateValues.']]],
   ['TestLists', 'The Ledger\'s Own Lists', '🗂️', 'Whether the ledger holds every user this code reads its names, pictures and structure from.', [
     ['TestWordsHeld', 'Every text the page writes is a user on the ledger', '💬', 'Each label, heading and sentence of the page is a user under @Words. The texts in the code are counted against the users the ledger holds.'],
@@ -153,7 +153,12 @@ const RUN = {
   },
   async TestSiteKeyReady(x) {
     const k = await x.keys();
-    return !k ? fail(Sx('SayTheSiteKeyCouldNotBeReadFromTheDatabase', "The site key could not be read from the database")) : pass(Sx('SayKeptInTheDatabaseSessionsSignInCodesAndFinge6m31', "Kept in the database: sessions, sign-in codes and fingerprints are made from it"));
+    if (!k) return fail(Sx('SayTheSiteKeyCouldNotBeReadNeitherTheSettingMEN8dkm', "The site key could not be read: neither the setting MENCH_SITE_KEY nor a keyring in the database holds one"));
+    // where it is read from (Shervin, 12 December 2026: the key is a setting, and the table that held it is gone)
+    const where = x.keyKept ? await x.keyKept() : 'table';
+    return pass(where === 'setting' ? Sx('SayReadFromTheSettingMENCHSITEKEYAndKeptNowhere3fgq', "Read from the setting MENCH_SITE_KEY and kept nowhere in the database: sessions, sign-in codes and fingerprints are made from it")
+      : where === 'table' ? Sx('SayReadFromTheTableMenchKeyringWhereItIsStillKe6pi0', "Read from the table mench.keyring, where it is still kept: set MENCH_SITE_KEY to the same key, and the next start drops the table")
+      : Sx('SayAKeyForThisRunOnlyEverySignInEndsWhenTheServ67ze', "A key for this run only: every sign-in ends when the server stops"));
   },
   async TestPrivateListed(x) {
     const p = await x.privates();
@@ -384,5 +389,6 @@ const RETIRE = ['TestSealed', 'TestKeyringOpens', 'TestSealHolds', 'TestContacts
 const REWORD = [
   ["TestCases", "Everything that has to hold for Mench and its chain to work, checked each time this is opened: the chain, the database, what is sealed, the ledger's own lists, every page, every endpoint of the API, every site, the services outside and what runs by itself. When every case passes, the site is whole.", "Everything that has to hold for Mench and its chain to work, checked each time this is opened: the chain, the database, what is private, the ledger's own lists, every page, every endpoint of the API, every site, the services outside and what runs by itself. When every case passes, the site is whole."],
   ["TestChain", "Whether the ledger itself holds: every chain built on the one before, and the pages reading what the chain says.", "Whether the ledger itself holds: nothing written on it changes or goes, it is written one chain at a time, and the pages read what the chain says."],
+  ["TestSiteKeyReady", "One key is left, kept in the database itself: it signs sessions and sign-in codes, and makes the fingerprints an import finds its records by. It never hides a value on the ledger.", "One key is left, the setting MENCH_SITE_KEY of the server: it signs sessions and sign-in codes, and makes the fingerprints an import finds its records by. It never hides a value on the ledger, and is kept nowhere in the database."],
   ["TestStartedWhole", "At its start the server reads the ledger, opens its keys and seals what must be sealed. Sign-in opens only when all of it went well.", "At its start the server reads the ledger, opens the site key and makes sure every value on the ledger reads as it was written. Sign-in opens only when all of it went well."]];
 Object.assign(module.exports, { APP, AGAIN, COPY, GROUPS, HANDLES, RUN, ROWS, spec, shell, within, RETIRE, REWORD });
