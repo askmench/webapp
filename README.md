@@ -244,9 +244,12 @@ A conversation a PMS brought in is a thread in Messages, under its connection as
 
 ### Projects, and what assigning a connection to MENCH means
 
-Shervin, 12 December 2026, 2:47 and 2:57 pm. A workspace is what he calls a project; the app is still named by the ledger's `@Workspaces`.
+Shervin, 12 December 2026, 2:47, 2:57 and 3:41 pm. A workspace is a project: the app is **Projects**, at `/projects`. Its user was born `@Workspaces`, which is the name this code finds it by (`asApp('Workspaces')`, `APP_VIEWS.workspaces`, `/api/workspaces`); on the ledger it is renamed, re-handled and re-described once, as `@Shervin` (`RENAME`, `REHANDLE`, `REWORD` in `registry.js`). `/workspaces` goes on leading to it, as any old handle does. A post that held the name `#Projects` is moved aside to `#ProjectsPost` first, as its own author, by the rule that a name after the slash is an app's. The words on screen say project wherever they mean one of these; the Tasks app's workspaces, the users under `@workspace` that group tasks, are another thing and keep their name.
 
-- **Three stand from the start**: `@MENCH`, Talk To Genie (`@TalkToGenieAI`) and Superhost Management, each placed under `@Workspaces`, with `@Shervin` a member of each. `pms.stand()` writes those links once at start, as `@Shervin`.
+- **Every site with a domain is a project**, with `@Shervin` a member of each (`standProjects` in `server.js`): the three he named first, then "all the active domains of Mench". The sites are read from the ledger (`loadSites`); a domain the ledger gains later becomes a project at the next look, within five minutes. A domain taken away leaves its project standing.
+- **A user that is, or ever was, a site counts its members in words**, read from the chains themselves (`SITE` in `pms.js`): were a site to lose its domain, the thousands who signed up under it would otherwise become members of its project.
+
+- **They stand from the start**: `@MENCH`, Talk To Genie (`@TalkToGenieAI`), Superhost Management and every other site, each placed under the app's user, with `@Shervin` a member of each. `pms.stand()` writes those links once, as `@Shervin`; a start with nothing to write does not take the ledger's lock.
 - **Belonging to a project that is a site is said in words.** A site's user has thousands of users placed under it for other reasons (on production 3,029 of the 3,196 under `@MENCH` were placed by an administrator). So for a workspace that has a domain, a member is one the workspace is linked to with the value `member`, written by an administrator; whoever made the site's user does not belong for that alone, and only administrators run it. Every other workspace keeps the rule it had.
 - **The home site's project is the whole platform.** When an administrator assigns a connection of Twilio, Amazon Web Services or PayPal to `@MENCH` (ticked when it is made, or shared on the Workspaces page), the home site is set to use it by the rule of `siteuses.js`: its user follows the connection, and every site that follows none of its own uses it too. Taking the connection out of `@MENCH` takes that back. A connection the home site already uses is left as it is, with the number its texts go out from. Assigning a connection to any other project never makes a site use it: that is said on the connection itself, in Connectors.
 - **A new connection goes to one or more projects, or to none.** The connect window lists the projects the member belongs to, each a box to tick; none ticked is their own. The first ticked is the one the connection imports for, and it is shared with each of the others (`connect` in `pms.js`, `projects` in the request). The Workspaces page still moves any connection in and out of any project afterwards.
@@ -941,6 +944,8 @@ When a new post is named (the first press of Publish, where its hashtag is propo
 - The reading writes nothing on the ledger; what it took is said in the server's log, and is not yet counted against the writer's budgets.
 
 ### Workspaces
+
+(Named **Projects** on the ledger and on screen since 12 December 2026: see "Projects, and what assigning a connection to MENCH means" above. This part keeps the word the code uses.)
 
 Workspaces (`pms.js`, 11 December) is what was called a company. It is in the fixed menu of Talk To Genie, and the workspace a member is in shows beside the name of Listings, Reservations, Ratings, Channels and Genie Billing, where it is switched.
 

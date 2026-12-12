@@ -23,7 +23,7 @@ function ledger(users, posts = []) {
 const APP = { id: 9, version: 90, handle: 'ListingChannels', name: 'Channels', cover: 'far fa-tower-broadcast', bio: 'The channels.\nSecond line.' }, SHERVIN = { id: 1, version: 1, handle: 'Shervin', name: 'Shervin' };
 
 (async () => {
-  await test('the new Channels app is the one move asked for', () => assert.deepStrictEqual(registry.REHANDLE, [['ListingChannels', 'Channels', 'Shervin']]));
+  await test('the moves asked for: the Channels app, and Workspaces to Projects', () => assert.deepStrictEqual(registry.REHANDLE, [['ListingChannels', 'Channels', 'Shervin'], ['Workspaces', 'Projects', 'Shervin']]));
   await test('it takes the handle where it is free, as a new version over the old, written as @Shervin', async () => {
     const L = ledger([APP, SHERVIN, { id: 5, version: 5, handle: 'Ratings', name: 'Ratings' }]);
     assert.deepStrictEqual(await registry.rehandle(L.pool, { domain: 2, creator: 2 }), [['ListingChannels', 'Channels']]);

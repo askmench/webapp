@@ -66,7 +66,7 @@ module.exports = ({ q, pool, pms, admins, home, version = async () => String(Dat
     const want = String(connection || '').replace(/^@/, '').toLowerCase();
     let found = null, app = '';
     for (const bornAs of new Set(Object.values(USES))) { const c = (await read(bornAs)).conns.find(x => x.handle.toLowerCase() === want); if (c) { found = c; app = bornAs; break; } }
-    if (!found) throw new Say(Sx('SayASiteUsesAConnectionOfTwilioAmazonWebService2iag', "A site uses a connection of Twilio, Amazon Web Services or PayPal that an administrator made and that imports for a workspace"));
+    if (!found) throw new Say(Sx('SayASiteUsesAConnectionOfTwilioAmazonWebService2t7g', "A site uses a connection of Twilio, Amazon Web Services or PayPal that an administrator made and that imports for a project"));
     // the number texts go out from: asked of a Twilio connection alone, and nothing for any other
     const number = app === 'twilio' ? String(from || '').replace(/[\s().-]/g, '') : '';
     if (number && !PHONE.test(number)) throw new Say(Sx('SayWriteTheNumberTextsGoOutFromInFullWithItsCou6f5s', "Write the number texts go out from in full, with its country code: +17785550123"));

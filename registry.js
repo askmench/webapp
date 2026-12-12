@@ -738,7 +738,11 @@ const RENAME = [['WhoToFollow', 'Suggested Users to Follow', 'Who to Follow'],
   ['AppViewed', 'App Viewed', 'View App'],      // Shervin, 12 December: the third of the views, named as View User and View Post are
   ['FoldMenu', 'Fold the menu', 'Minimize Menu'],      // Shervin, 11 December, 12:32 pm
   ['PMSConnections', 'PMS Connections', 'Connections'],      // Shervin, 10 December: a connection can be to any app, not only a PMS
-  ['IconLock', 'Sealed', 'Locked']];      // Shervin, 10 December: nothing is sealed any more; the lock says a thing is locked to its readers
+  ['IconLock', 'Sealed', 'Locked'],      // Shervin, 10 December: nothing is sealed any more; the lock says a thing is locked to its readers
+  // Shervin, 12 December, 3:41 pm: "Workspaces is still not renamed to Projects". A fourth name is who asked: the new name
+  // is then written as that user. (Its handle follows, in REHANDLE, and its description in REWORD.)
+  ['Workspaces', 'Workspaces', 'Projects', 'Shervin'],
+  ['WorkspaceNow', 'Workspace In Use', 'Project In Use', 'Shervin']];
 // A list this registry was asked to put in a new order: [the list, its entries as they stood, its entries as asked].
 // It is changed only while the list still holds exactly the entries it held then, in that order: once anyone has
 // reordered it on the ledger, the ledger's order stands. Entries are placed by the number on the links that list them.
@@ -924,7 +928,8 @@ async function link(pool, { domain, creator, links = LINK, log = () => {} }) {
 // handle is held it keeps its own, and nothing is written. [the handle it was born with, the handle to take, who asked]
 //   Shervin, 11 December, 1:06 pm: the new Channels app. @Channels is the birth of the kind the booking sites are listed
 //   under, whose page is Ratings now and whose handle he changed to Ratings, so the address /channels can be the new app's.
-const REHANDLE = [['ListingChannels', 'Channels', 'Shervin']];
+const REHANDLE = [['ListingChannels', 'Channels', 'Shervin'],
+  ['Workspaces', 'Projects', 'Shervin']];      // Shervin, 12 December, 3:41 pm: the app is Projects, at /projects (a post that held the name is moved aside first: server.js)
 async function rehandle(pool, { domain, creator, moves = REHANDLE, log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
   for (const [was, now, by] of moves) {
@@ -949,15 +954,16 @@ async function rehandle(pool, { domain, creator, moves = REHANDLE, log = () => {
 // Give a user the registry wrote its new name, as a new version of that user (the old one is voided, nothing is edited).
 async function rename(pool, { domain, creator, names = RENAME, log = () => {} }) {
   const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
-  for (const [handle, was, now] of names) {
+  for (const [handle, was, now, by] of names) {
     if (!(await q(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1) AND name = $2`, [handle, was])).length) continue;
     const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
     try {
       await client.query('BEGIN');
       await client.query('SELECT pg_advisory_xact_lock(64167)');
       const [u] = await run(`SELECT id, version, handle, cover, bio FROM mench.users WHERE lower(handle) = lower($1) AND name = $2`, [handle, was]);
+      const [w] = by ? await run(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [by]) : [];
       if (u) {
-        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [domain, creator, USER, u.id, u.version, '@' + u.handle + '\n' + line(u.cover) + '\n' + line(now) + (u.bio ? '\n' + String(u.bio).trim() : '')]);
+        await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [domain, w ? Number(w.id) : creator, USER, u.id, u.version, '@' + u.handle + '\n' + line(u.cover) + '\n' + line(now) + (u.bio ? '\n' + String(u.bio).trim() : '')]);
         made.push([u.handle, was, now]); log('@' + u.handle + ' is now named "' + now + '" (it was "' + was + '")');
       }
       await client.query('COMMIT');
@@ -1026,6 +1032,11 @@ const REWORD = [['AIUsage', 'The tokens your AI answers took and what they cost 
 REWORD.push(      // a conversation a PMS brought in is answered from Messages (Shervin, 11 December 2026)
   ['Conversations', 'The message threads between an operator and its guests or owners.', 'The message threads between an operator and its guests or owners. Read brings them into Messages. Read and write also answers one from there, sent through the PMS the way the guest wrote.']);
 REWORD.push(['Stripe', 'Online payments. Useful for seeing what each guest paid and what is disputed. Would bring in customers, payments, refunds, payouts and disputes; could send payment links and refunds once an administrator approves them.', 'Online payments: a connected account is what Genie Billing charges its clients through, each company a customer of it, its cards kept at Stripe and never on Mench. The account itself is brought in; customers, cards and payments stay at Stripe.']);      // its connector is built: Genie Billing charges through it (Shervin, 11 December 2026, 7:02 pm)
+REWORD.push(      // Workspaces is Projects (Shervin, 12 December 2026, 3:41 pm): the app and the type that says which one a member is in say so
+  ['Workspaces', 'The workspaces you belong to, and the one you are in. Your personal workspace is your own; a shared one, such as a company, has members, and the connections shared with it are read by all of them. Switch, and Listings, Reservations, Ratings, Channels and Genie Billing show that workspace. Make a new one, ask to join one, and choose which workspaces each of your connections is shared with.',
+    'The projects you belong to, and the one you are in. Your personal project is your own; a shared one, such as a company or a site, has members, and the connections shared with it are read by all of them. Switch, and Listings, Reservations, Ratings, Channels and Genie Billing show that project. Make a new one, ask to join one, and choose which projects each of your connections is shared with. Every site with a domain is a project, and what an administrator shares with the home site\'s project is used by the whole platform.'],
+  ['WorkspaceNow', 'The workspace a member is in: a link from this to the member, written by them, whose number is the workspace (their own id for their personal one). One of the hidden types.',
+    'The project a member is in: a link from this to the member, written by them, whose number is the project (their own id for their personal one). One of the hidden types.']);
 REWORD.push(      // the windows that write a post or a user are apps (Shervin, 12 December 2026): each says what it is, not which button opens it
   ['NewIdea', 'The button that opens the window to write a post.', 'The window a post is written in: its words, the users and posts it references, and who may read it. A reply is written here too.'],
   ['NewSource', 'The button that creates a user.', 'The window a new user is made in: its name, its handle, its picture and what it is. For members who hold the superpower of Ideation.']);

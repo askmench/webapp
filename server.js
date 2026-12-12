@@ -1316,7 +1316,22 @@ async function loadSites() {
       EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = $5 AND k.user_out = d.user_out AND k.type = $4 AND k.post_in IS NULL AND k.post_out IS NULL) AS tree
     FROM mench.links d JOIN mench.users u ON u.id = d.user_out WHERE d.user_in = $1 AND d.value ~ '[.]'`, [T.domains, T.background, T.blackFont, pub.INCLUDE, (await born.idOf(q, 'HomeTree')) || 0]);
   sites = { at: Date.now(), list: rows };
+  // a domain the ledger gained since the projects were last stood becomes a project too (standProjects, below)
+  const now = rows.map(r => Number(r.id)).sort((a, b) => a - b).join(',');
+  if (projectsStood !== null && now !== projectsStood) standProjects().catch(e => console.error('[workspaces] the standing projects were not written: ' + e.message));
   return rows;
+}
+// Every site the ledger gives a domain is a project, and @Shervin belongs to each (Shervin, 12 December 2026, 2:47 pm:
+// "add MENCH as a project and TalkToGenie as a project, along with Superhost Management ... I belong to all those three
+// projects with on-chain links"; and 3:41 pm: "Add all my domains to my project list as well. All the active domains of
+// Mench should be in my projects list"). Each is placed under the Projects app's user (born @Workspaces) and he is placed
+// under each, in words (pms.stand). Written once, as @Shervin; a later start, or a later look at the sites, writes only
+// for a domain that is new. A domain taken away leaves its project standing: taking one back is a person's to do.
+let projectsStood = null;                                   // the sites the projects were last stood for; null until the start has done it
+async function standProjects() {
+  const all = await loadSites(), ids = all.map(s => Number(s.id)).sort((a, b) => a - b);
+  projectsStood = ids.join(',');
+  return asApp('Workspaces', () => pms.stand(HOME, { projects: [HOME.id, ...ids.filter(id => id !== HOME.id)], members: ['Shervin'], by: 'Shervin' }));
 }
 async function siteFor(req) {
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase().split(':')[0].replace(/^www\./, '');
@@ -1586,8 +1601,8 @@ const APP_STATE = { recentlycreated: ['live', 'self', () => Sx('SayTheUsersAndPo
   listings: ['live', 'self', () => Sx('SayEveryListingYourPMSConnectionsBroughtInFilte8jrc', "Every listing your PMS connections brought in, filtered by tag, with Genie turned on or off for one or many")],
   people: ['live', 'self', () => Sx('SayTheGuestsTeamOwnersVendorsAndContactsYourPMS5215', "The guests, team, owners, vendors and contacts your PMS connections brought in, each with their bookings and tasks")],
   reservations: ['live', 'self', () => Sx('SayTheBookingsOfTheListingsGenieIsOnForAsAListA7z9a', "The bookings of the listings Genie is on for, as a list and on a calendar")],
-  workspaces: ['live', 'self', () => Sx('SayTheWorkspacesYouBelongToAndTheOneYouAreInSwi91cw', "The workspaces you belong to and the one you are in: switch, and Listings, Reservations, Ratings, Channels and Genie Billing show that workspace")],
-  geniebilling: ['live', 'self', () => Sx('SayWhatGenieCostsYourWorkspaceLastMonthThisMont727c', "What Genie costs your workspace: last month, this month and next, your cards and your invoices")],
+  workspaces: ['live', 'self', () => Sx('SayTheProjectsYouBelongToAndTheOneYouAreInSwitc9s0g', "The projects you belong to and the one you are in: switch, and Listings, Reservations, Ratings, Channels and Genie Billing show that project")],
+  geniebilling: ['live', 'self', () => Sx('SayWhatGenieCostsYourProjectLastMonthThisMonthA9c1r', "What Genie costs your project: last month, this month and next, your cards and your invoices")],
   listingchannels: ['live', 'self', () => Sx('SayEveryChannelYourGenieListingsAreLiveOnAndWhe2hhu', "Every channel your Genie listings are live on, and whether each is taking reservations")],
   channels: ['live', 'self', () => Sx('SayTheBookingSitesYourGenieListingsAreOnWithThe7dyk', "The booking sites your Genie listings are on, with their pages and ratings there")],
   // every view is an app (Shervin, 12 December, 12:10 pm): the two pages that had none, and the four windows that write a post or a user
@@ -4628,11 +4643,9 @@ async function start() {
     if (!state.adminsEvery) state.adminsEvery = setInterval(() => readAdmins('a minute on').catch(e => console.error('[admins] not read again: ' + e.message)), 60000).unref();
     state.ready = true; state.trouble = '';
     console.log('[start] sign-in is open');
-    // The projects that stand from the start (Shervin, 12 December 2026, 2:47 pm): "add MENCH as a project and
-    // TalkToGenie as a project, along with Superhost Management ... I belong to all those three projects with on-chain
-    // links". Each is placed under @Workspaces and he is placed under each, in words (pms.stand). Written once, as
-    // @Shervin, before anything asks who belongs where: belonging to a project that is a site is read from these links alone.
-    await asApp('Workspaces', () => pms.stand(HOME, { projects: [HOME.id, 'TalkToGenieAI', 'SuperhostManagement'], members: ['Shervin'], by: 'Shervin' })).catch(e => console.error('[workspaces] the standing projects were not written: ' + e.message));
+    // The projects that stand from the start (standProjects): before anything asks who belongs where, since belonging to
+    // a project that is a site is read from these links alone.
+    await standProjects().catch(e => console.error('[workspaces] the standing projects were not written: ' + e.message));
     // One name, one thing after the slash, and the app has it (Shervin, 9 December): a post that shares its name with an app
     // is renamed, as its own author, to that name with Post after it. Its words and its links stay as they are.
     (async () => {
@@ -4671,7 +4684,7 @@ async function start() {
       if (made.users || made.links) { console.log('[connectors] the groups and their apps: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; }
       if (await connectors.dress(pool, { domain: HOME.id, creator: HOME.id, USER: 12274, log: line => console.log('[connectors] ' + line) })) beat.at = 0;
       // (and once more here, for a ledger whose @Workspaces was only just written: a second time writes nothing)
-      await asApp('Workspaces', () => pms.stand(HOME, { projects: [HOME.id, 'TalkToGenieAI', 'SuperhostManagement'], members: ['Shervin'], by: 'Shervin' })).catch(e => console.error('[workspaces] the standing projects were not written: ' + e.message));
+      await standProjects().catch(e => console.error('[workspaces] the standing projects were not written: ' + e.message));
       const said = await registry.describe(pool, { domain: HOME.id, creator: HOME.id, said: connectors.DESCRIBE, log: line => console.log('[connectors] ' + line) });
       if (said.length) beat.at = 0;
     })().catch(e => console.error('[connectors] the groups were not written: ' + e.message));
@@ -4731,6 +4744,16 @@ async function start() {
     })().catch(e => console.error('[menu] a site\'s own menu was not written: ' + e.message));
     await registry.retire(pool, { domain: HOME.id, creator: HOME.id, gone: [...registry.RETIRE, ...require('./health').RETIRE], log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a removal was not written: ' + e.message));
     await registry.rename(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a rename was not written: ' + e.message));
+    // The name an app is about to take is the app's (one name, one thing after the slash; Shervin, 9 December): a post that
+    // holds it is renamed first, as its own author, to that name with Post after it, so the app can be given the handle.
+    for (const [was, now] of registry.REHANDLE) {
+      const [held] = await q(`SELECT p.id, p.hashtag, p.creator, p.body FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND p.body IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM mench.users t WHERE lower(t.handle) = lower($1))
+        AND EXISTS (SELECT 1 FROM mench.users u JOIN mench.links l ON l.user_out = u.id AND l.user_in = $3 AND l.type = $4 AND l.post_in IS NULL AND l.post_out IS NULL WHERE u.handle = $2) LIMIT 1`, [now, was, T.apps, pub.INCLUDE]).catch(() => []);
+      if (!held) continue;
+      try { const to = await pub.freeTag(q, held.hashtag + 'Post'); await pub.publish(pool, q, { site: HOME, me: { id: Number(held.creator), admin: true }, text: held.body, hashtag: to, edit: Number(held.id), language: 'en' }); console.log('[names] #' + held.hashtag + ' is now #' + to + ': the app @' + was + ' takes the name ' + now); }
+      catch (e) { console.error('[names] #' + held.hashtag + ' was not renamed, so @' + was + ' keeps its handle: ' + e.message); }
+    }
     await registry.rehandle(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).then(made => { if (made.length) { beat.at = 0; menuMemo.clear(); } }).catch(e => console.error('[registry] a handle was not given: ' + e.message));
     await registry.describe(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) }).catch(e => console.error('[registry] a description was not written: ' + e.message));
     // descriptions the code wrote and has since changed (a review's ratings are from 1 to 10 now): brought up to date where nobody changed them on the ledger

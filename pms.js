@@ -186,7 +186,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // ledger). Thousands of users are placed under a site's user for other reasons, many by an administrator's hand: its
   // members, its lists. So belonging to it as a project is said in words: a link under it to the member whose value is
   // `member`, written by an administrator. Whoever made the site's user long ago does not belong for that alone.
-  const SITE = co => N(domains) ? `EXISTS (SELECT 1 FROM mench.links sd WHERE sd.user_in = ${N(domains)} AND sd.user_out = ${co} AND sd.value ~ '[.]')` : 'false';
+  // (Is, or ever was: the second half reads the chains themselves. A site whose domain is taken away is still a user
+  // thousands signed up under, so it goes on counting its members in words; Shervin, 12 December 2026, 3:41 pm, made every
+  // active domain a project.)
+  const SITE = co => N(domains) ? `(EXISTS (SELECT 1 FROM mench.links sd WHERE sd.user_in = ${N(domains)} AND sd.user_out = ${co} AND sd.value ~ '[.]')
+      OR EXISTS (SELECT 1 FROM mench.chains sc WHERE sc.user_out = ${co} AND sc.user_in = ${N(domains)} AND sc.type = ${INCLUDE} AND sc.value ~ '[.]'))` : 'false';
   const BELONGS = (co, who, adm) => `(EXISTS (SELECT 1 FROM mench.links bm JOIN mench.users bc ON bc.id = bm.user_in WHERE bm.user_in = ${co} AND bm.user_out = ${who} AND bm.type = ${INCLUDE} AND ${LIVE('bm')}
       AND CASE WHEN ${SITE(co)} THEN bm.value = 'member' AND bm.creator = ANY(${adm}::bigint[]) ELSE (bm.creator = ANY(${adm}::bigint[]) OR bm.creator = bc.creator) END)
     OR (NOT ${SITE(co)} AND EXISTS (SELECT 1 FROM mench.users bo WHERE bo.id = ${co} AND bo.creator = ${who})))`;
@@ -327,18 +331,18 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const out = rows.map(u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover, about: oneLine(u.about, 160), belongs: u.belongs === true, can: u.belongs === true || isAdmin }));
     // with nothing typed, the member's personal workspace first: a connection made for it is read by them alone
     const [self] = typed.length < 2 ? await q(`SELECT handle, coalesce(cover, '') AS cover FROM mench.users WHERE id = $1`, [me.id]) : [];
-    const personal = self ? [{ handle: self.handle, name: Sx('SayPersonalJustYou2egs', "Personal: just you"), cover: self.cover, about: Sx('SayYourOwnWorkspaceWhatThisConnectionBringsInIs2oub', "Your own workspace: what this connection brings in is read by you alone"), belongs: true, can: true, personal: true }] : [];
+    const personal = self ? [{ handle: self.handle, name: Sx('SayPersonalJustYou2egs', "Personal: just you"), cover: self.cover, about: Sx('SayYourOwnProjectWhatThisConnectionBringsInIsRe4due', "Your own project: what this connection brings in is read by you alone"), belongs: true, can: true, personal: true }] : [];
     return { ok: true, typed, companies: [...personal, ...out.filter(c => c.belongs), ...out.filter(c => !c.belongs)].slice(0, 10) };
   }
   // The company a member asks for, checked: it is a user that can stand as one, and the member belongs to it. An
   // administrator who does not yet is placed under it when it is chosen (`place`), which is theirs to do for anyone.
   async function companyFor(me, at, handle) {
     const want = String(handle || '').replace(/^@/, '').trim();
-    if (!want) throw new Say(Sx('SayChooseTheWorkspaceThisConnectionImportsFor', "Choose the workspace this connection imports for"));
+    if (!want) throw new Say(Sx('SayChooseTheProjectThisConnectionImportsFor', "Choose the project this connection imports for"));
     const [u] = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, ${COMPANY_OK('u', '$2', '$3')} AS fits, ${BELONGS('u.id', '$2', '$4')} AS belongs FROM mench.users u WHERE CASE WHEN lower($1) = 'personal' THEN u.id = $2 ELSE lower(u.handle) = lower($1) END`, [want, me.id, at.pmsconnections, [...admins]]);
     if (!u) throw new Say(Sx('SayNoUserIsCalled2wgl', "No user is called @{}", want.slice(0, 60)));
     if (N(u.id) === me.id) return { id: me.id, handle: u.handle, name: u.name || u.handle, cover: u.cover, personal: true, place: false };      // your personal workspace: read by you alone
-    if (!u.fits) throw new Say(Sx('SayCannotStandAsAWorkspace86ho', "@{} cannot stand as a workspace", u.handle));
+    if (!u.fits) throw new Say(Sx('SayCannotStandAsAProject8dbc', "@{} cannot stand as a project", u.handle));
     if (!u.belongs && !admins.has(me.id)) throw new Say(Sx('SayYouDoNotBelongToAnAdministratorPlacesYouUnde02f4', "You do not belong to @{}. An administrator places you under it first", u.handle));
     return { id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover, place: !u.belongs };
   }
@@ -360,7 +364,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (r && r.state === 'running') throw new Say(Sx('SayWaitForWhatIsUnderWayToFinishFirst', "Wait for what is under way to finish first"));
     const company = await companyFor(me, at, body.company);
     if (conn.company === company.id) return { ok: true, connection: conn.handle, company: { handle: company.handle, name: company.name, cover: company.cover } };
-    if (conn.company) { const t = await engine.totals(conn.id); if (Object.values(t.kinds).some(n => n > 0)) throw new Say(Sx('SayThisConnectionHasAlreadyImportedForItsWorksp5c5v', "This connection has already imported for its workspace. Share it with more workspaces in Workspaces")); }
+    if (conn.company) { const t = await engine.totals(conn.id); if (Object.values(t.kinds).some(n => n > 0)) throw new Say(Sx('SayThisConnectionHasAlreadyImportedForItsProjec7lta', "This connection has already imported for its project. Share it with more projects in Projects")); }
     await write(async run => {
       for (const l of await run(`SELECT l.id FROM mench.links l WHERE l.user_out = $1 AND l.type = $2 AND ${LIVE('l')} AND (l.user_in = $3 OR (l.user_in = $4 AND l.user_in <> $5)) ORDER BY l.id`, [conn.id, INCLUDE, at.pmscompanyof, conn.company || 0, conn.site])) await add(run, own, me.id, VOID, { voids: N(l.id) });
       await companyLinks(run, own, me, at, conn.id, company);
@@ -452,8 +456,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function usable(me, at, handle) {
     if (/^@?personal$/i.test(String(handle || '').trim())) return { id: me.id, handle: 'personal', personal: true };
     const w = await workspaceRow(at, handle);
-    if (!w) throw new Say(Sx('SayThatIsNotAWorkspace', "That is not a workspace"));
-    if (w.id !== me.id && !(await belongs(me, w.id))) throw new Say(Sx('SayYouDoNotBelongToThatWorkspace', "You do not belong to that workspace"));
+    if (!w) throw new Say(Sx('SayThatIsNotAProject', "That is not a project"));
+    if (w.id !== me.id && !(await belongs(me, w.id))) throw new Say(Sx('SayYouDoNotBelongToThatProject', "You do not belong to that project"));
     return w;
   }
   // use | new | join | letin | decline | share | unshare
@@ -474,7 +478,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     if (act === 'new') {
       const name = oneLine(String(body.name || ''), 60);
-      if (name.length < 2) throw new Say(Sx('SayGiveTheWorkspaceAName', "Give the workspace a name"));
+      if (name.length < 2) throw new Say(Sx('SayGiveTheProjectAName', "Give the project a name"));
       if (!within(searches, me.id, 900)) throw new Say(Sx('SayThatIsALotOfSearchesInOneHourTryAgainALittle6652', "That is a lot of searches in one hour. Try again a little later"));
       const made = await write(async run => {
         const handle = await freeHandle(run, name);
@@ -487,7 +491,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       return { ok: true, workspace: made.handle };
     }
     const w = await workspaceRow(at, body.workspace);
-    if (!w) throw new Say(Sx('SayThatIsNotAWorkspace', "That is not a workspace"));
+    if (!w) throw new Say(Sx('SayThatIsNotAProject', "That is not a project"));
     if (act === 'join') {
       if (w.id === me.id || await belongs(me, w.id)) return { ok: true, already: true };
       // asking: the member places themself under it, saying so (a link a member writes on signing up to a site says nothing)
@@ -495,7 +499,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       return { ok: true, asked: w.handle };
     }
     if (act === 'letin' || act === 'decline') {
-      if (!runsIt(me, w)) throw new Refuse(Sx('SayOnlyWhoeverMadeThisWorkspaceOrAnAdministrato0r06', "Only whoever made this workspace, or an administrator, does that"));
+      if (!runsIt(me, w)) throw new Refuse(Sx('SayOnlyWhoeverMadeThisProjectOrAnAdministratorD4xpc', "Only whoever made this project, or an administrator, does that"));
       const p = await peopleOf(at, w), who = p.asking.find(u => u.handle.toLowerCase() === String(body.member || '').replace(/^@/, '').toLowerCase());
       if (!who) throw new Say(Sx('SayThatMemberHasNotAskedToJoin', "That member has not asked to join"));
       const [u] = await q(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [who.handle]);
@@ -509,7 +513,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     }
     if (act === 'share' || act === 'unshare') {
       const { conn, own } = await mine(me, body.connection);
-      if (w.id !== me.id && !(await belongs(me, w.id))) throw new Say(Sx('SayYouDoNotBelongToThatWorkspace', "You do not belong to that workspace"));
+      if (w.id !== me.id && !(await belongs(me, w.id))) throw new Say(Sx('SayYouDoNotBelongToThatProject', "You do not belong to that project"));
       if (act === 'unshare' && body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));
       await write(async run => {
         const has = await run(`SELECT id, num FROM mench.links WHERE user_in = $1 AND user_out = $2 AND creator = $3 AND type = $4 AND ${LIVE('mench.links')} ORDER BY id`, [at.pmscompanyof, conn.id, conn.creator, INCLUDE]);
@@ -850,7 +854,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   const NOT = { refused: () => Sx('SayNotOfferedToThisAccount', "Not offered to this account"), missing: () => Sx('SayThisAccountHasNoSuchList', "This account has no such list"), busy: () => Sx('SayThePMSKeptRefusingForBeingAskedTooOften7l5h', "The PMS kept refusing for being asked too often"), network: () => Sx('SayThePMSDidNotAnswer22qm', "The PMS did not answer"), pair: () => Sx('SayThePMSNoLongerAcceptsThisConnection51u8', "The PMS no longer accepts this connection") };      // each read when it is said, so it follows the ledger
   // what an import creates is placed under its connection alone (Shervin, 9 December, 2:44 am); the connection is under its site, its company and its member
   const holdersOf = conn => [conn.id];
-  const NEEDS = () => Sx('SayChooseTheWorkspaceThisConnectionImportsForFi3ryt', "Choose the workspace this connection imports for first");
+  const NEEDS = () => Sx('SayChooseTheProjectThisConnectionImportsForFirs1num', "Choose the project this connection imports for first");
   async function preview(site, me, body) {
     const { at, conn, own } = await mine(me, body.connection);
     if (!conn.pms || !conn.pms.adapter) throw new Say(conn.pms ? Sx('SayCannotBeReadFromYetItsCredentialsAreKeptUnti22km', "{} cannot be read from yet: its credentials are kept until it can", conn.pms.name) : Sx('SayThisConnectionsPMSCannotBeAskedYet7ugi', "This connection's PMS cannot be asked yet"));
@@ -895,7 +899,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
               k.est = { users: 0, posts: 0, links: Math.round(per * Math.max(0, fit.matched - k.have)) + held.reduce((a, b) => a + b, 0), held };
               k.matched = fit.matched; k.left = fit.missing.length; k.missing = fit.missing.slice(0, 60);
               const through = from.filter(x => fit.through[x.id]).map(x => '@' + x.handle);
-              k.note = !from.length ? Sx('SayNoPMSConnectionOfThisWorkspaceCanBeMatchedYe1g9m', "No PMS connection of this workspace can be matched yet: import its PMS first, then preview again")
+              k.note = !from.length ? Sx('SayNoPMSConnectionOfThisProjectCanBeMatchedYetI5nbw', "No PMS connection of this project can be matched yet: import its PMS first, then preview again")
                 : (!fit.matched ? Sx('SayNoneOfTheIsAListingAlreadyOnTheLedger9jg7', "None of the {} is a listing already on the ledger", k.total)
                   : fit.matched === 1 ? Sx('Say1OfIsAListingAlreadyOnTheLedgerThrough8np5', "1 of {} is a listing already on the ledger, through {}", k.total, through.join(', '))
                   : Sx('SayOfAreListingsAlreadyOnTheLedgerThrough7mjb', "{} of {} are listings already on the ledger, through {}", fit.matched, k.total, through.join(', ')))
@@ -1094,7 +1098,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       if (!conn.pms || !conn.pms.adapter) why = Sx('SayItCannotBeReadFromYet2lj6', "it cannot be read from yet");
       else if (had && had.state === 'running') why = had.what === 'import' ? Sx('SayItIsBeingBroughtInRightNow3un0', "it is being brought in right now") : Sx('SayItsPreviewIsUnderWay40q7', "its preview is under way");
       else if (changing.has(conn.id)) why = Sx('SayAChangeIsBeingSentThroughItRightNow90oo', "a change is being sent through it right now");
-      else if (!conn.company) why = Sx('SayItHasNoWorkspaceYet4i8y', "it has no workspace yet");
+      else if (!conn.company) why = Sx('SayItHasNoProjectYet4wge', "it has no project yet");
       const kinds = why ? [] : (await lastKinds(at, conn)).kinds;
       if (!why && !kinds.length) why = Sx('SayNothingWasImportedThroughItYet1jxf', "nothing was imported through it yet");
       if (!why && !within(starts, me.id, 60)) why = Sx('SayThatIsALotOfRunsInOneHour8kxf', "that is a lot of runs in one hour");
@@ -1740,14 +1744,20 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const who = by ? await find(by) : null;
     if (!who || !admins.has(N(who.id))) { log('[workspaces] the standing projects were not written: @' + by + ' is not an administrator on this ledger'); return 0; }
     const ps = (await Promise.all(projects.map(find))).filter(Boolean), ms = (await Promise.all(members.map(find))).filter(Boolean);
-    let made = 0;
+    const placed = (run, p) => run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND ${LIVE('mench.links')} LIMIT 1`, [at.workspaces, p.id, INCLUDE]);
+    const member = (run, p, m) => run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND value = 'member' AND creator = ANY($4::bigint[]) AND ${LIVE('mench.links')} LIMIT 1`, [p.id, m.id, INCLUDE, [...admins]]);
+    // read first, outside the ledger's lock: a start that has nothing to write does not wait for it
+    let lacking = false;
+    for (const p of ps) { if (!(await placed(q, p)).length) lacking = true; for (const m of ms) if (!lacking && !(await member(q, p, m)).length) lacking = true; if (lacking) break; }
+    if (!lacking) return 0;
+    let made = 0; const wrote = new Set();
     await write(async run => {
       for (const p of ps) {
-        if (!(await run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND ${LIVE('mench.links')} LIMIT 1`, [at.workspaces, p.id, INCLUDE])).length) { await add(run, site, N(who.id), INCLUDE, { user_in: at.workspaces, user_out: N(p.id) }); made++; }
-        for (const m of ms) if (!(await run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND value = 'member' AND creator = ANY($4::bigint[]) AND ${LIVE('mench.links')} LIMIT 1`, [p.id, m.id, INCLUDE, [...admins]])).length) { await add(run, site, N(who.id), INCLUDE, { user_in: N(p.id), user_out: N(m.id), value: 'member' }); made++; }
+        if (!(await placed(run, p)).length) { await add(run, site, N(who.id), INCLUDE, { user_in: at.workspaces, user_out: N(p.id) }); made++; wrote.add(p.handle); }
+        for (const m of ms) if (!(await member(run, p, m)).length) { await add(run, site, N(who.id), INCLUDE, { user_in: N(p.id), user_out: N(m.id), value: 'member' }); made++; wrote.add(p.handle); }
       }
     });
-    if (made) { nows.clear(); changed(); log('[workspaces] the standing projects: ' + ps.map(p => '@' + p.handle).join(', ') + ' with ' + ms.map(m => '@' + m.handle).join(', ') + ', ' + made + ' links written as @' + who.handle); }
+    if (made) { nows.clear(); changed(); log('[workspaces] the standing projects: ' + [...wrote].map(h => '@' + h).join(', ') + ' with ' + ms.map(m => '@' + m.handle).join(', ') + ', ' + made + ' links written as @' + who.handle + ' (' + ps.length + ' projects stand in all)'); }
     return made;
   }
   // A way to ask that connection's service, with its own credentials.
