@@ -759,7 +759,7 @@ const KINDED = [['Follows', 'Draft', 'Shervin'], ['Follows', 'Passkey', 'Shervin
 // A third name is who asked for it: the link is then written as that user (Shervin, 7 December: Tasks among the featured apps).
 // what stays private (@PrivateValues): the answers a PMS asks for, what a connection keeps on itself, a member's API keys,
 // drafts and passkeys
-const PRIVATE = [...PMS_FIELDS.map(f => f[0]), 'ClientSecret', 'PMSAccessToken', 'PMSAccount', 'PMSWebhook', 'PMSLines', 'PMSRunning', 'PMSImportReports',
+const PRIVATE = [...PMS_FIELDS.map(f => f[0]), 'ClientID', 'ClientSecret', 'AWSRegion', 'AWSBucket', 'PMSAccessToken', 'PMSAccount', 'PMSWebhook', 'PMSLines', 'PMSRunning', 'PMSImportReports',
   'PMSPriceChanges', 'PMSChanges', 'PMSActions', 'APIKeys', 'Draft', 'Passkey', 'RatingReason', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'WorkspaceNow'].map(h => ['PrivateValues', h, 'Shervin']);
 const PLACE = [...KINDED, ...PRIVATE, ...['Listings', 'Reservations', 'Channels'].flatMap(h => [['apps', h, 'Shervin'], ['InputsNothing', h, 'Shervin'], ['RequireMemberApps', h, 'Shervin']]),      // apps over what PMS connections brought in (Shervin, 9 December, 9:35 pm)
   // Every view is an app (Shervin, 12 December, 12:10 pm). The four windows that write a post or a user were users already

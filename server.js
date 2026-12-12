@@ -3870,6 +3870,8 @@ const pms = require('./pms')({ pool, q, pub, sitekey: siteKey, keys, freeHandle,
     // DevOps apps and coding apps: the services of a hosting account and the repositories of a code account, which an AI app a member asks reads and proposes changes through (render.js, github.js; Shervin, 9 December, 11:03 pm)
     // a payment account: what Genie Billing charges its clients through (stripe.js, geniebilling.js; Shervin, 11 December, 7:02 pm)
     require('./stripe')({ base: standIn('PMS_BASE_STRIPE') }),
+    // the accounts a site's own email, files and payments go through (aws.js, paypal.js; Shervin, 12 December 2026: they were settings of the server)
+    require('./aws')({ endpoint: standIn('PMS_BASE_AWS') ? () => standIn('PMS_BASE_AWS') : undefined }), require('./paypal')({ base: standIn('PMS_BASE_PAYPAL') }),
     require('./render')({ base: standIn('PMS_BASE_RENDER') }), require('./github')({ base: standIn('PMS_BASE_GITHUB'), tokenUrl: standIn('PMS_TOKEN_GITHUB'), authUrl: standIn('PMS_AUTH_GITHUB') }),
     // AI tool apps: any MCP server a member connects by its address. Its tools are what an AI app a member asks calls through the connection (mcpserver.js; Shervin, 10 December)
     require('./mcpserver')({ standIn: standIn('PMS_BASE_MCP') || '', log: m => console.log(m) }),

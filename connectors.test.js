@@ -51,15 +51,18 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.ok(place.some(p => p[0] === 'FinanceApps' && p[1] === 43026 && p[2] === 2));
     // and when every app is held, nothing but the lists is asked for
     const all = await connectors.spec(async () => 7);
-    assert.deepStrictEqual(all.users.map(u => u.handle), ['ConnectorGroups', 'ConnectorPermissions', 'AIModels', 'ConnectorRequests', 'ConnectorRequestScope', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'EmailApps', 'FinanceApps', 'MessagingApps', 'DevOpsApps', 'CodingApps', 'AIToolApps', ...catalog.LISTS.map(l => l[0])]);
+    assert.deepStrictEqual(all.users.map(u => u.handle), ['ConnectorGroups', 'ConnectorPermissions', 'AIModels', 'ConnectorRequests', 'ConnectorRequestScope', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'AWSRegion', 'AWSBucket', 'EmailApps', 'FinanceApps', 'MessagingApps', 'DevOpsApps', 'CodingApps', 'AIToolApps', ...catalog.LISTS.map(l => l[0])]);
   });
 
   await test('what an app asks for is a field the PMSs share, with the question in the app\'s own words', async () => {
-    const { place } = await connectors.spec(), fields = new Set(['clientid', 'clientsecret', ...registry.PMS_FIELDS.map(f => f[0].toLowerCase()), ...connectors.FIELDS.map(f => f[0].toLowerCase())]);
+    const { place } = await connectors.spec(), fields = new Set(['clientid', 'clientsecret', ...registry.PMS_FIELDS.map(f => f[0].toLowerCase()), ...connectors.FIELDS.map(f => f[0].toLowerCase()), ...connectors.NEW_FIELDS.map(f => f[0].toLowerCase())]);
     const asks = place.filter(p => Object.keys(connectors.ASKS).includes(p[0]));
     assert.deepStrictEqual(asks.map(p => [p[0], p[1], p[2]]), [['PriceLabs', 'PMSAPIKey', 1], ['GoogleWorkspace', 'ClientID', 1], ['GoogleWorkspace', 'ClientSecret', 2],      // a mailbox of a company's own Google Workspace connects (gmail.js)
       ['twilio', 'TwilioAccountSID', 1], ['twilio', 'TwilioAuthToken', 2], ['WhatsApp', 'PMSAccountID', 1], ['WhatsApp', 'PMSPersonalToken', 2], ['WhatsApp', 'PMSAPISecret', 3],      // the messaging apps (twilio.js, whatsapp.js)
-      ['Render', 'PMSAPIKey', 1], ['GitHub', 'ClientID', 1], ['GitHub', 'ClientSecret', 2],      // a hosting account by its key, a code account by an application of its member's own and a sign-in (render.js, github.js)
+      ['Render', 'PMSAPIKey', 1],
+      ['AWS', 'ClientID', 1], ['AWS', 'ClientSecret', 2], ['AWS', 'AWSRegion', 3], ['AWS', 'AWSBucket', 4],      // an access key, where it works, and the bucket files are kept in (aws.js)
+      ['PayPal', 'ClientID', 1], ['PayPal', 'ClientSecret', 2],      // a catalogue app whose connector is built asks its own questions, and no longer the catalogue's (paypal.js)
+      ['GitHub', 'ClientID', 1], ['GitHub', 'ClientSecret', 2],      // a hosting account by its key, a code account by an application of its member's own and a sign-in (render.js, github.js)
       ['MCPServer', 'PMSDomain', 1], ['MCPServer', 'PMSPersonalToken', 2],      // any MCP server by its address, with a token where it asks for one (mcpserver.js)
       ['A2AAgent', 'PMSDomain', 1], ['A2AAgent', 'PMSPersonalToken', 2]]);      // and any A2A agent the same way (a2aagent.js)
     for (const [, field, , says] of asks) { assert.ok(fields.has(field.toLowerCase()), field); assert.ok(/^[^\n]+\n[^\n]+$/.test(says), 'a question, then where its answer is found'); }
@@ -107,11 +110,26 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     for (const [list] of catalog.LISTS) assert.ok((catalog.APPS[list] || []).length > 0, list + ' has apps');
   });
 
+  await test('AWS and PayPal connect (Shervin, 12 December 2026): AWS among the DevOps apps with a key, a region and a bucket; PayPal with its client pair', async () => {
+    const { users, place } = await connectors.spec();
+    const aws = users.find(u => u.handle === 'AWS');
+    assert.deepStrictEqual(aws.under, [['DevOpsApps', 2]], 'after Render');
+    assert.deepStrictEqual(users.filter(u => /^AWS(Region|Bucket)$/.test(u.handle)).map(u => u.under), [[['PMSCredentials', 19]], [['PMSCredentials', 20]]], 'two fields of its own, after what a member needs (18)');
+    // where the ledger held @AWS and @Paypal already, each is placed and asked through its id
+    const held = await connectors.spec(async h => ({ aws: 19997, paypal: 6290 })[h.toLowerCase()] || 0);
+    assert.ok(!held.users.some(u => /^(aws|paypal)$/i.test(u.handle)) && held.place.some(p => p[0] === 'DevOpsApps' && p[1] === 19997 && p[2] === 2));
+    assert.deepStrictEqual(held.place.filter(p => p[0] === 19997).map(p => p[1]), ['ClientID', 'ClientSecret', 'AWSRegion', 'AWSBucket']);
+    assert.deepStrictEqual(held.place.filter(p => p[0] === 6290).map(p => p[1]), ['ClientID', 'ClientSecret'], 'and none of the catalogue\'s questions');
+    // what each connector asks is what the ledger lists for it (pms.js matches them by the handle each field was born with)
+    for (const [file, app] of [['./aws', 'AWS'], ['./paypal', 'PayPal']]) assert.deepStrictEqual(require(file)().asks.map(a => a.born), connectors.ASKS[app].map(a => a[0]), app);
+    assert.ok(registry.PLACE.some(p => p[0] === 'PrivateValues' && p[1] === 'AWSRegion') && registry.PLACE.some(p => p[0] === 'PrivateValues' && p[1] === 'AWSBucket') && registry.PLACE.some(p => p[0] === 'PrivateValues' && p[1] === 'ClientID'), 'every answer is a private value');
+    assert.ok(catalog.EARLIER.some(([h, at]) => h === 'AWS' && at === 'aws.amazon.com'), 'and it wears its maker\'s picture');
+  });
   await test('a catalogue app asks only what may be left empty: a key where its maker gives one, and what the member needs', async () => {
     const { place, users } = await connectors.spec(), of = app => place.filter(p => p[0] === app && typeof p[1] === 'string' && p.length === 4);
     assert.deepStrictEqual(of('Stripe').map(p => [p[1], p[2]]), [['PMSAPIKey', 1], ['ConnectorRequestScope', 2]]);
     assert.deepStrictEqual(of('Airbnb').map(p => [p[1], p[2]]), [['ConnectorRequestScope', 1]]);
-    for (const app of Object.values(catalog.APPS).flat().map(a => a[0])) { assert.ok(of(app).length >= 1, app + ' asks something, so it can be requested'); for (const p of of(app)) assert.ok(/^[^\n]+\n[^\n]+\noptional$/.test(p[3]), app + ': ' + p[3]); }
+    for (const app of Object.values(catalog.APPS).flat().map(a => a[0]).filter(a => !connectors.ASKS[a])) { assert.ok(of(app).length >= 1, app + ' asks something, so it can be requested'); for (const p of of(app)) assert.ok(/^[^\n]+\n[^\n]+\noptional$/.test(p[3]), app + ': ' + p[3]); }
     // the apps that could not be connected at all are asked for the same way; one with a connector keeps its own questions
     for (const app of catalog.ALSO) assert.deepStrictEqual(of(app).map(p => p[1]), ['ConnectorRequestScope'], app);
     assert.ok(of('PriceLabs').every(p => !/optional$/.test(p[3])));

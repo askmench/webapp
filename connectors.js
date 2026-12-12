@@ -78,7 +78,9 @@ const APPS = {
     ['twilio', 'Twilio', '☎️', 'Phone numbers for texts and calls. A Twilio account connects with its Account SID and Auth Token: its numbers are brought in, texts and calls through them are read as threads in Messages, and a text or a call is sent from there. A number answers on Mench only once its member switches it over, and is given back the same way.'],
     ['WhatsApp', 'WhatsApp', '🟢', 'WhatsApp for a business (Meta\'s WhatsApp Business Platform). An account connects with its WhatsApp Business Account ID, an access token and its app secret: its numbers are brought in, what people write to a number comes in as it arrives and is read in Messages, and an AI assistant can answer for it with its member\'s own AI key, knowing who on Mench is writing by their number.']],
   DevOpsApps: [
-    ['Render', 'Render', '🚀', 'Hosting for web services, static sites, workers, cron jobs and databases. A Render account connects with an API key: its services are brought in, each a user a post can name. An AI app you ask in such a post reads a service, its deploys and its logs through the connection, and proposes a deploy, a restart, a rollback or a suspension, which is carried out once you approve it. The value of an environment variable is never read.']],
+    ['Render', 'Render', '🚀', 'Hosting for web services, static sites, workers, cron jobs and databases. A Render account connects with an API key: its services are brought in, each a user a post can name. An AI app you ask in such a post reads a service, its deploys and its logs through the connection, and proposes a deploy, a restart, a rollback or a suspension, which is carried out once you approve it. The value of an environment variable is never read.'],
+    // @AWS was on the ledger before this, among the partners, so it is placed as it is (Shervin, 12 December 2026: "AWS ... should be a connection")
+    ['AWS', 'Amazon Web Services', 'fab fa-aws', 'Amazon\'s cloud. An account connects with an access key of an IAM user: its Access Key ID and Secret Access Key, the region it works in and, where files are kept, their S3 bucket. A site that an administrator sets to use the connection sends its sign-in codes and notices through it (Amazon SES) and keeps its photos and videos in that bucket (Amazon S3). The account itself is brought in; nothing else is read.']],
   // @Github was on the ledger before this, among the social networks (the link to a member's own GitHub), so it is placed as it is
   CodingApps: [
     ['GitHub', 'GitHub', 'fab fa-github', 'Where code is kept: repositories, branches and pull requests. On a profile it is the link to a member\'s own GitHub. In Connectors an account connects through a GitHub application of the member\'s own (a client ID and secret) and a sign-in at GitHub: its repositories are brought in, each a user a post can name. An AI app you ask in such a post reads the code through the connection, and proposes a commit or a pull request, which is made once you approve it.']],
@@ -115,6 +117,14 @@ const ASKS = {
     ['PMSAPISecret', 'App Secret', 'In Meta for Developers, in your app under App settings, Basic. It proves that a call to Mench really comes from Meta.']],
   // Render (render.js): the key is all it asks for. It opens every workspace its maker belongs to
   Render: [['PMSAPIKey', 'API Key', 'In the Render Dashboard, under Account Settings, API Keys: press Create API Key. It starts with rnd_ and is shown once.']],
+  // Amazon Web Services (aws.js): an access key of an IAM user, where it works and, where files are kept, their bucket
+  AWS: [['ClientID', 'Access Key ID', 'In the AWS Console, under IAM, Users: choose the user Mench acts as, then Security credentials, Create access key. It starts with AKIA.'],
+    ['ClientSecret', 'Secret Access Key', 'Shown once, with the Access Key ID, when the key is made.'],
+    ['AWSRegion', 'Region', 'The region the account sends email from and keeps its files in, as AWS writes it: us-west-2, eu-central-1.'],
+    ['AWSBucket', 'File Bucket', 'The S3 bucket photos and videos are kept in. Leave it empty for a key that only sends email.']],
+  // PayPal (paypal.js): the client of a REST application made in PayPal's developer dashboard, live or sandbox
+  PayPal: [['ClientID', 'Client ID', 'At developer.paypal.com, under Apps & Credentials: the application you made for Mench. Switch to Live for real payments; a sandbox application connects too and moves no money.'],
+    ['ClientSecret', 'Secret', 'On the same page, under the Client ID: press Show.']],
   // GitHub (github.js): the client of an application the member makes at GitHub, then a sign-in there
   GitHub: [['ClientID', 'Client ID', 'At GitHub, under Settings, Developer settings, OAuth Apps: the application you made for Mench, with the return address shown below as its Authorization callback URL.'],
     ['ClientSecret', 'Client Secret', 'On the same page: press Generate a new client secret. It is shown once.']],
@@ -127,6 +137,11 @@ const ASKS = {
 // A field an app asks for that the ledger held before Connectors did: placed under @PMSCredentials too, where every
 // question an app asks is listed. [the handle it was born with, its place there]
 const FIELDS = [['TwilioAccountSID', 16], ['TwilioAuthToken', 17]];
+// A field an app asks for that nothing asked before: a user of its own under @PMSCredentials, after what a member needs (18).
+// [handle, name, cover, what it is, its place there]. Each is a private value (registry.js, PRIVATE).
+const NEW_FIELDS = [
+  ['AWSRegion', 'Region', 'far fa-earth-americas', 'The region an account of Amazon Web Services works in, as AWS writes it: us-west-2. A private value, like every other answer.', 19],
+  ['AWSBucket', 'File Bucket', 'far fa-bucket', 'The S3 bucket an account of Amazon Web Services keeps a site\'s photos and videos in. A private value, like every other answer.', 20]];
 // The catalogue of apps that can be asked for (catalog.js; Shervin, 11 December): 163 more apps in the groups they belong
 // to, none read from yet. Each is listed like any other and asks only what can be asked before its connector exists.
 const catalog = require('./catalog');
@@ -143,6 +158,7 @@ const DESCRIBE = Object.values(APPS).flat().map(([handle, , , bio]) => [handle, 
 async function spec(held = async () => 0, ours = async () => true, log = () => {}) {
   const users = [{ ...GROUPS, under: [['PMSImporter', 20]] }, { ...PERMISSIONS, under: [['PMSImporter', 21]] }, { ...AI_MODELS, under: [[GROUPS.handle, 0]] }, { ...REQUESTS, under: [['PMSImporter', 22]] }, { ...SCOPE, under: [['PMSCredentials', 18]] }], place = [[GROUPS.handle, 'PMSApps', 1]], known = new Map();
   PERMITS.forEach(([handle, name, cover, bio], i) => users.push({ handle, name, cover, bio, under: [[PERMISSIONS.handle, i + 1]] }));
+  for (const [handle, name, cover, bio, n] of NEW_FIELDS) users.push({ handle, name, cover, bio, under: [['PMSCredentials', n]] });
   EVERY_LIST.forEach(([handle, name, cover, bio], i) => users.push({ handle, name, cover, bio, under: [[GROUPS.handle, i + 2]] }));
   const count = new Map();
   for (const [list, apps] of Object.entries(APPS)) {
@@ -162,7 +178,7 @@ async function spec(held = async () => 0, ours = async () => true, log = () => {
       const id = Number(await held(handle)) || 0; n++;
       if (id && !catalog.REUSE.has(handle.toLowerCase()) && !(await ours(id))) { log('@' + handle + ' is somebody else on this ledger: ' + name + ' is not listed'); continue; }
       if (id) { place.push([list, id, n]); known.set(handle, id); } else users.push({ handle, name, cover: catalog.coverOf(domain) || groupCover.get(list) || 'far fa-plug', bio, under: [[list, n]] });
-      asks[handle] = catalog.asksOf(name, auth);
+      if (!ASKS[handle]) asks[handle] = catalog.asksOf(name, auth);      // one whose connector is built asks its own questions (PayPal)
     }
   }
   for (const [field, n] of FIELDS) place.push(['PMSCredentials', field, n]);
@@ -214,6 +230,8 @@ const REWORD = [['AIToolApps', 'The tools an AI app reaches through an open prot
   ['GoogleWorkspace', 'Gmail for a company on its own domain, business and enterprise editions. Not connectable yet: a mailbox will connect through the company\'s own Google application and a Google sign-in, and each email will come in as a post its team can read.', 'Gmail for a company on its own domain, business and enterprise editions. A mailbox connects through the company\'s own Google application (a client ID and secret) and a Google sign-in as the mailbox. Each email comes in as a post, a thread at a time, and is read in Messages.'],
   ['PriceLabs', 'Dynamic pricing and revenue management for short-term rentals. Connectors keeps a PriceLabs API key as a private value; its importer is not built yet.', 'Dynamic pricing and revenue management for short-term rentals. Connectors reads the base, minimum and maximum price PriceLabs holds for each listing onto the listing a PMS brought in, and makes no listing of its own. A change of those prices is sent to PriceLabs from here once an administrator has confirmed it.']];
 
+// PayPal connects (paypal.js; Shervin, 12 December 2026, 2:26 pm: "including the PayPal connector as well"): it says so where it still reads as the catalogue wrote it
+REWORD.push(['PayPal', 'Payments and invoices. Useful for matching payments and refunds to the stays they belong to. Would bring in transactions, invoices and disputes; could send invoices.', 'Payments and invoices. A PayPal business account connects with the Client ID and Secret of a REST application made at developer.paypal.com, live or sandbox. The account itself is brought in, and the connection is what a site takes payments through once that is built; transactions and invoices stay at PayPal.']);
 // The apps that could not be connected at all can be asked for since 11 December, so each says what it is useful for and
 // what would pass, as the catalogue's apps do (Shervin, 6:04 pm). Reworded only where it still reads as first written.
 REWORD.push(
@@ -229,4 +247,4 @@ REWORD.push(
   ['Xero', 'Accounting. Not connectable yet: it will connect with a sign-in at Xero.', 'Accounting. Useful for owner statements, and for seeing what each property earns and costs. Would bring in contacts, invoices, bills, payments and the chart of accounts; could send invoices and expenses once an administrator approves them. Its connector is not built yet: it will connect with a sign-in at Xero.'],
 );
 
-module.exports = { GROUPS, AI_MODELS, LISTS, APPS, ASKS, FIELDS, PERMISSIONS, PERMITS, DESCRIBE, REWORD, REQUESTS, spec, dress };
+module.exports = { GROUPS, AI_MODELS, LISTS, APPS, ASKS, FIELDS, NEW_FIELDS, PERMISSIONS, PERMITS, DESCRIBE, REWORD, REQUESTS, spec, dress };

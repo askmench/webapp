@@ -347,7 +347,7 @@ const EARLIER = [
   ['Lodgix', 'lodgix.com'], ['CiiRUS', 'ciirus.com'], ['DirectSoftware', 'directsoftware.com'], ['Smily', 'smily.com'], ['SuperControl', 'supercontrol.co.uk'], ['Hostex', 'hostex.io'],
   ['Hosthub', 'hosthub.com'], ['Apaleo', 'apaleo.com'], ['RMSCloud', 'rmscloud.com'], ['LittleHotelier', 'littlehotelier.com'], ['Kigo', 'kigo.net'], ['GoogleWorkspace', 'google.com'], ['Gmail', 'gmail.com'], ['Microsoft365', 'microsoft365.com'],
   ['OutlookMail', 'outlook.com'], ['YahooMail', 'mail.yahoo.com'], ['iCloudMail', 'icloud.com'], ['ZohoMail', 'zoho.com'], ['Fastmail', 'fastmail.com'], ['PriceLabs', 'pricelabs.co'],
-  ['Xero', 'xero.com'], ['Whatsapp', 'whatsapp.com'], ['Render', 'render.com'], ['Github', 'github.com'],
+  ['Xero', 'xero.com'], ['Whatsapp', 'whatsapp.com'], ['Render', 'render.com'], ['Github', 'github.com'], ['AWS', 'aws.amazon.com'],
 ];
 // The handles the ledger held before this catalogue, each the same app under its own name (looked up on 11 December):
 // such a user is placed in its group as it is. Any other user found under a handle of the catalogue is somebody else,
