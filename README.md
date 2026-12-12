@@ -20,6 +20,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `social.js` | What a member does with one press: like, save, follow, subscribe, mute, block, and reporting. Each is a link of a type the ledger already has. |
 | `ai.js` | AI apps: a member's own key for one, kept on their Follow link as a private value, and the public reply it writes when they reference it. |
 | `route.js` | `@Auto`'s rules: which of a member's connected models answers a post, by fixed tests on the post, each model's price and score, and the member's choice. No AI is asked and no token is spent to choose. |
+| `agreements.js` | Agreements: the form `@AgreementSign` that makes a post ask for a signature, how a signature is kept (the name, and the pen strokes of a drawn one, as the value of the walk's own link), what such a post shows under it, the lists of the Agreements page, and taking a signature back. |
 | `drive.js` | Drive: a member's files and the posts they opened as a sheet, a document or a presentation. The link that remembers an opening, what a post shows under it, a member's list, and taking one out. |
 | `rank.js` | A ranking: what a post that asks several models to rank is made of. Whether its words ask for one, the things a model listed, the order a model gave, and the table of every order with each thing's average place. Pure: `ai.js` reads the ledger and writes the posts. |
 | `harness.js` | The harness as the ledger holds it: `@Auto` under `@AIApps`, the dynamic profile `@AIHarness` with its fields and options, `@OpenRouter`, the profile every AI app takes (`@AIEndpoint`), the cache's counts and price lists, and what an answer says of a choice made for its member. |
@@ -1018,6 +1019,16 @@ Asked by Shervin on 12 December 2026 (`drive.js`). Drive is one page for a membe
 - **In the left menu**: the latest eight at the foot, above Recently Created (`['AIChats', 'foot']` in `leftmenu.js`), for a signed-in member on every page but the home page. A site or a member leaves it out as any entry, asked once more, and puts it back from the page.
 - **The plus** opens the writing window with the reference to all the member's agents (`@AllAIAgents`, by the handle it has today) already in it.
 - **The page** has two sections: every chat, and the agents themselves, each leading to the talk kept with it in Messages.
+### Agreements, and the form that asks for a signature
+
+Asked by Shervin on 12 December 2026 (`agreements.js`). A post asks for a signature by referencing the form `@AgreementSign` ("Agreement Sign"), which the ledger lists with the other forms under `@PostType`, so the New Post forms menu offers it like the rest.
+
+- **Signing.** The post shows a Sign button and says under its words that it asks for a signature. Sign opens the walk on a signature box: the member's full name, shown as a signature in a hand, or a signature drawn by hand in the box, and the terms of signing with a tick to agree to them. The step cannot be passed: the walk goes on only once it is signed. A key, an agent or a loop never signs; the member does, signed in on the site.
+- **On the ledger.** A signature is the link the walk has always written for an answer: Next, by the member, at the post. Its value is the full name; a drawn signature follows on a second line as the strokes of the pen (`M x y L x y ...`) on a sheet of 600 by 200. No picture and no file is made of it. Its time is when it was signed. Nothing is written unless the terms were agreed to.
+- **Agreements** (`/agreements`). "Collected by you" lists the posts that ask for a signature which the member wrote or administers (as a task's administrators do), each with every signature on it: who signed, the signature, the name, when, and a mark where the post's words were changed after the signature. "Signed by you" lists what the member signed. An administrator of the site can also list every such post of the site.
+- **Taking one back.** The post's author, one of its administrators, or the member who signed can take a signature back, after being asked once more. It is voided on the ledger, which keeps both that it was given and that it was taken back, and the post can be signed again.
+- **Who reads a signature.** The member who gave it, the post's author and its administrators. A reader of the post is told only that it asks for a signature. The post's sheet shows the name, never the strokes.
+- The terms of signing are a text of the site, on the ledger like every other text. They have not been reviewed by a lawyer.
 
 ### Recently Created
 

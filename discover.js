@@ -28,12 +28,14 @@ const MARKS = [...Object.keys(ASKS).map(Number), ...PAY, INVOICE, REQUIRED];
 const VOID = 44395, N = Number, MOST = 5000;                // the longest written answer
 
 // The marks of many posts at once: id → { input, required, pay }
-async function marksOf(q, ids) {
+// (`sign` is the id of @AgreementSign, a form written after this list was: a post that references it asks for a signature, agreements.js)
+async function marksOf(q, ids, sign = 0) {
   const out = new Map();
   if (!ids.length) return out;
-  for (const r of await q(`SELECT post_in, user_in FROM mench.links WHERE type = $1 AND post_in = ANY($2) AND user_in = ANY($3) AND post_out IS NULL ORDER BY id`, [TYPE.mention, ids, MARKS])) {
+  for (const r of await q(`SELECT post_in, user_in FROM mench.links WHERE type = $1 AND post_in = ANY($2) AND user_in = ANY($3) AND post_out IS NULL ORDER BY id`, [TYPE.mention, ids, sign ? [...MARKS, sign] : MARKS])) {
     const m = out.get(String(r.post_in)) || { input: null, required: false, pay: false, invoice: false }, u = N(r.user_in);
-    if (ASKS[u] && !m.input) m.input = ASKS[u];
+    if (sign && u === N(sign)) { m.input = 'sign'; m.required = true; }      // a signature is never passed, and comes before any other form the post names
+    else if (ASKS[u] && !m.input) m.input = ASKS[u];
     if (u === REQUIRED) m.required = true;
     if (PAY.includes(u)) m.pay = true;
     if (u === INVOICE) m.invoice = true;
@@ -52,7 +54,7 @@ const clean = (input, raw) => {
 };
 
 const QUIET = /^\u2063[0-9a-f]{32}$/;      // the random value a hidden link carries (see noise in server.js): not an answer
-module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false', noise = async () => null, perStart = async () => 0 }) => {
+module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false', noise = async () => null, perStart = async () => 0, sign = async () => 0, signature = () => ({ bad: 'x' }) }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   const IS_OPEN = OPEN.replace('$L', '$2');
@@ -109,6 +111,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
   //   picks   the posts picked, by hashtag, where the post is a choice
   //   value   what was written, where it asks for words, a number, a date or an address
   //   file    the handle of the user that stands for a file the member sent, where it asks for one
+  //   value, drawn, agree   a signature, where it asks for one: the full name, the strokes of a drawn one, and the terms agreed to
   async function step(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!mayStep(me.id)) throw new Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
@@ -124,7 +127,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       for (const p of [root, post]) if (!p.open && !p.granted && N(p.creator) !== me.id && !me.admin) throw new Refuse(Sx('SayThatPostIsNotOpenToYou', "That post is not open to you"));
       const isRoot = String(root.id) === String(post.id);
       if (!isRoot && !(await run(`WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.post_out FROM t JOIN mench.links l ON l.post_in = t.id AND l.type = $2 AND l.post_out IS NOT NULL) SELECT 1 FROM t WHERE t.id = $3 LIMIT 1`, [root.id, TYPE.next, post.id])).length) throw new Say(Sx('SayThatPostIsNotPartOfThisTree', "That post is not part of this tree"));
-      const m = (await marksOf(run, [String(post.id)])).get(String(post.id)) || { input: null, required: false, pay: false };
+      const m = (await marksOf(run, [String(post.id)], await sign())).get(String(post.id)) || { input: null, required: false, pay: false };
       if (m.pay) throw new Say(Sx('SayThisStepTakesAPaymentAndPaymentsAreNotConnec4qvl', "This step takes a payment, and payments are not connected yet"));
       const kids = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $3 AND l.post_in = $1 AND l.user_in IS NULL AND l.user_out IS NULL`, [post.id, LIMITS, TYPE.next]);
       const open = kids.filter(k => k.open || k.granted || N(k.creator) === me.id || me.admin);
@@ -145,6 +148,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
         const h = String(body.file || '').replace(/^@/, '');
         if (h) { [file] = await run(`SELECT u.id FROM mench.users u WHERE lower(u.handle) = lower($1) AND ${IS_FILE('u')}`, [h]); if (!file) throw new Say(Sx('SayThatFileIsNotOnTheLedgerSendItAgain104a', "That file is not on the ledger. Send it again")); }
         else if (m.required) throw new Say(Sx('SayThisStepAsksForAPhotoOrAVideo', "This step asks for a photo or a video"));
+      } else if (m.input === 'sign') {                      // a signature: the full name, the drawing where there is one, and the terms agreed to (agreements.js)
+        if (me.viaKey || me.viaLoop) throw new Refuse(Sx('SayASignatureIsGivenByTheMemberSignedInOnTheSit3rle', "A signature is given by the member, signed in on the site"));
+        const c = signature(body);
+        if (c.bad) throw new Say(c.bad);
+        value = c.v;
       } else if (m.input && !choice) {
         const c = clean(m.input, body.value);
         if (c.bad) throw new Say(c.bad);
@@ -174,5 +182,5 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
   }
 
-  return { TYPE, ASKS, Refuse, marksOf: ids => marksOf(q, ids), mine, step };
+  return { TYPE, ASKS, Refuse, marksOf: async ids => marksOf(q, ids, await sign()), mine, step };
 };

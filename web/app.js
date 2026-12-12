@@ -38,9 +38,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { drive: 'Drive', forms: 'Forms', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', backgroundview: 'BackgroundView', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', treelister: 'TreeLister', postdupes: 'IdeaDuplicates', userdupes: 'SourceDuplicates', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats' };
+  const APP_VIEWS = { agreements: 'Agreements', drive: 'Drive', forms: 'Forms', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', backgroundview: 'BackgroundView', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', treelister: 'TreeLister', postdupes: 'IdeaDuplicates', userdupes: 'SourceDuplicates', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['aichats', 'drive', 'forms', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'treelister', 'postdupes', 'userdupes', 'iconsearch', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['aichats', 'agreements', 'drive', 'forms', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'treelister', 'postdupes', 'userdupes', 'iconsearch', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   /* The app in front (Shervin, 12 December 2026: "anything that must be displayed on Mench must be loaded on an app").
@@ -4729,15 +4729,19 @@
   const fx = { box: null, data: null, path: [], ans: {}, sent: {}, saving: Promise.resolve(), failed: '', moving: false, done: false, wheelAt: 0, y0: null, bill: null };
   const fxCur = () => fx.path[fx.path.length - 1];
   const fxPost = tag => fx.data.posts[tag];
-  const fxAns = tag => fx.ans[tag] || (fx.ans[tag] = { picks: [], value: '', file: '' });
+  const fxAns = tag => fx.ans[tag] || (fx.ans[tag] = { picks: [], value: '', file: '', drawn: '', mode: 'type', agree: false });
   const fxChoice = p => !!p.options && p.options.length > 0;
   const fxTyped = p => ['text', 'number', 'date', 'url'].includes(p.input);
-  const fxAnswered = p => { const a = fxAns(p.hashtag); return fxChoice(p) ? a.picks.length > 0 : p.input === 'file' ? !!a.file : fxTyped(p) ? !!a.value.trim() : true; };
+  const fxAnswered = p => { const a = fxAns(p.hashtag); return fxChoice(p) ? a.picks.length > 0 : p.input === 'file' ? !!a.file : p.input === 'sign' ? !!a.value.trim() && a.agree && (a.mode !== 'draw' || !!a.drawn) : fxTyped(p) ? !!a.value.trim() : true; };
+  // what a step sends to the ledger: the picks, the words, the file, or the signature (the full name, the drawing where there is one, the terms agreed to)
+  const fxBody = tag => { const p = fxPost(tag), a = fxAns(tag), sign = p.input === 'sign';
+    return { root: fx.data.root, post: tag, picks: fxChoice(p) ? a.picks : undefined, value: fxTyped(p) || sign ? a.value : undefined, file: p.input === 'file' ? a.file : undefined, drawn: sign ? (a.mode === 'draw' ? a.drawn : '') : undefined, agree: sign ? !!a.agree : undefined }; };
   // why the reader cannot go on from here, or '' when they can
   function fxHeld(p) {
     if (p.pay) return Tx('SayThisStepTakesAPaymentAndPaymentsAreNotConnec8k98', "This step takes a payment, and payments are not connected yet.");
     if (fxAnswered(p)) return '';
     if (p.input === 'single') return Tx('SayPickOneToGoOn', "Pick one to go on");
+    if (p.input === 'sign') { const a = fxAns(p.hashtag); return !fx.data.signed ? Tx('SaySignInToSignThis', "Sign in to sign this") : !a.value.trim() ? Tx('SayWriteYourFullNameToSign', "Write your full name to sign") : a.mode === 'draw' && !a.drawn ? Tx('SayDrawYourSignatureInTheBoxOrWriteItInstead43jr', "Draw your signature in the box, or write it instead") : Tx('SayAgreeToTheTermsOfSigningToSign', "Agree to the terms of signing to sign"); }
     if (!p.required) return '';
     return !fx.data.signed && !fxChoice(p) ? Tx('SaySignInToAnswerThisStep', "Sign in to answer this step") : p.input === 'multi' ? Tx('SayPickAtLeastOneToGoOn', "Pick at least one to go on") : p.input === 'file' ? Tx('SayThisStepAsksForAPhotoOrAVideo', "This step asks for a photo or a video") : Tx('SayThisStepAsksForAnAnswer', "This step asks for an answer");
   }
@@ -4750,6 +4754,54 @@
   // An answer that was picked and has nothing more to it (no text, no file, no question, nothing it leads to) was read in
   // full when it was picked: landing on it would be the same thing twice, so the walk passes through it without stopping.
   const fxEcho = tag => { const p = fxPost(tag); return !!p && !p.text.trim() && !(p.files || []).length && !p.input && !p.pay && !p.next.length && fx.path.some(x => fxChoice(fxPost(x.tag)) && fxAns(x.tag).picks.includes(tag)); };
+  /* A signature (Shervin, 12 December 2026, 4:13 pm): a post that references @AgreementSign asks whoever walks through it to
+     sign. The full name is written and shown as a signature, or the signature is drawn by hand in the box; either way the
+     terms of signing are agreed to first. What is kept is the name and, for a drawn one, the strokes of the pen on a sheet
+     of 600 by 200 (agreements.js): no picture is made of it. */
+  const SIG = { w: 600, h: 200, most: 4400, strokes: [], pen: null };
+  const SIG_OK = /^(?:M\d{1,3} \d{1,3}(?:L\d{1,3} \d{1,3})*){1,200}$/;
+  const sigParse = v => { const t = String(v || ''), at = t.indexOf('\n'), rest = at < 0 ? '' : t.slice(at + 1).trim(); return { name: (at < 0 ? t : t.slice(0, at)).trim(), drawn: SIG_OK.test(rest) ? rest : '' }; };
+  const sigStrokes = path => (String(path || '').match(/M[^M]+/g) || []).map(st => (st.match(/\d{1,3} \d{1,3}/g) || []).map(x => x.split(' ').map(Number)));
+  // the strokes as one line of pen moves, thinned until it fits what the ledger keeps
+  const sigPath = strokes => { for (let gap = 2; gap < 40; gap += 2) {
+    const out = strokes.slice(0, 200).map(st => { const keep = []; for (const pt of st) { const l = keep[keep.length - 1]; if (!l || Math.hypot(pt[0] - l[0], pt[1] - l[1]) >= gap || pt === st[st.length - 1]) keep.push(pt); } return keep.map((pt, i) => (i ? 'L' : 'M') + pt[0] + ' ' + pt[1]).join(''); }).join('');
+    if (out.length <= SIG.most) return out; } return ''; };
+  const sigPoints = path => (String(path || '').match(/\d{1,3} \d{1,3}/g) || []).length;
+  // a signature as it is shown: the drawing, or the name in a hand
+  const sigShow = (name, drawn, cls) => drawn && SIG_OK.test(drawn)
+    ? '<svg class="agrsig drawn ' + (cls || '') + '" viewBox="0 0 ' + SIG.w + ' ' + SIG.h + '" role="img" aria-label="' + Hx('SayTheDrawnSignatureOf13a2', "The drawn signature of {}", esc(name)) + '"><path d="' + esc(drawn) + '" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    : '<span class="agrsig hand ' + (cls || '') + '">' + esc(name) + '</span>';
+  const sigPaint = () => { const c = fx.box && fx.box.querySelector('.fxslide:not(.out) #fxsigc'); if (!c) return; const g = c.getContext('2d');
+    g.clearRect(0, 0, c.width, c.height); g.lineWidth = 3.5; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = getComputedStyle(c).color || '#111';
+    for (const st of SIG.strokes) { if (!st.length) continue; g.beginPath(); g.moveTo(st[0][0], st[0][1]); if (st.length === 1) g.lineTo(st[0][0] + 0.1, st[0][1]); for (const pt of st.slice(1)) g.lineTo(pt[0], pt[1]); g.stroke(); } };
+  function fxSign(p, a) {
+    const blank = Tx('SayYourName', "Your name"), draw = a.mode === 'draw';
+    SIG.strokes = sigStrokes(a.drawn); setTimeout(sigPaint, 0);
+    return '<div class="fxsign"><p class="fxhow">' + esc(W('AgreementSign')) + ' <span class="fxmust">' + esc(W('Required')) + '</span></p>'
+      + '<label class="fxfield"><span class="fxhow">' + Hx('SayYourFullName', "Your full name") + '</span><input id="fxv" type="text" maxlength="120" autocomplete="name" value="' + esc(a.value) + '"></label>'
+      + '<div class="fxsigmode" role="group" aria-label="' + Hx('SayHowYouSign', "How you sign") + '"><button type="button" class="btn small line" data-fx="sigtype" aria-pressed="' + !draw + '">' + icon('keyboard') + ' ' + Hx('SayWriteIt', "Write it") + '</button><button type="button" class="btn small line" data-fx="sigdraw" aria-pressed="' + draw + '">' + icon('pen') + ' ' + Hx('SayDrawIt', "Draw it") + '</button></div>'
+      + '<div class="fxsigbox write" id="fxsigtb"' + (draw ? ' hidden' : '') + '><span class="agrsig hand" id="fxsigt" data-blank="' + esc(blank) + '">' + esc(a.value.trim() || blank) + '</span></div>'
+      + '<div class="fxsigbox draw" id="fxsigdb"' + (draw ? '' : ' hidden') + '><canvas id="fxsigc" width="' + SIG.w + '" height="' + SIG.h + '" aria-label="' + Hx('SayDrawYourSignatureHere', "Draw your signature here") + '"></canvas><span class="fxsighint dim">' + Hx('SayDrawYourSignatureHere', "Draw your signature here") + '</span><button type="button" class="btn small line" data-fx="sigclear">' + Hx('SayClear', "Clear") + '</button></div>'
+      + '<details class="fxterms"><summary>' + Hx('SayTheTermsOfSigning', "The terms of signing") + '</summary><p>' + Hx('SayBySigningYouAgreeThatTheNameYouWriteOrTheSig65z9', "By signing you agree that the name you write or the signature you draw here is your electronic signature and stands for your handwritten one; that you have read this post and agree to what it says; that you sign as yourself, with the account you are signed in to; and that your name, your signature and the time you signed are kept on the Mench ledger, where the author of this post and its administrators can read them. They, or you, can take the signature back later, which is recorded too.") + '</p></details>'
+      + '<label class="fxagree"><input type="checkbox" id="fxagree"' + (a.agree ? ' checked' : '') + '><span>' + Hx('SayIHaveReadThisPostAndIAgreeToTheTermsOfSignin9o5v', "I have read this post and I agree to the terms of signing") + '</span></label></div>';
+  }
+  function fxSigDoes(does) {
+    const c = fxCur(), a = fxAns(c.tag), s = fx.box.querySelector('.fxslide:not(.out)'); if (!s || fxPost(c.tag).input !== 'sign') return;
+    if (does === 'sigclear') { SIG.strokes = []; a.drawn = ''; sigPaint(); }
+    else { a.mode = does === 'sigdraw' ? 'draw' : 'type'; s.querySelector('#fxsigtb').hidden = a.mode === 'draw'; s.querySelector('#fxsigdb').hidden = a.mode !== 'draw';
+      s.querySelector('[data-fx=sigtype]').setAttribute('aria-pressed', String(a.mode !== 'draw')); s.querySelector('[data-fx=sigdraw]').setAttribute('aria-pressed', String(a.mode === 'draw')); if (a.mode === 'draw') sigPaint(); }
+    const h = s.querySelector('.fxsighint'); if (h) h.hidden = SIG.strokes.length > 0;
+    fx.failed = ''; fxFoot();
+  }
+  // drawing in the box: the pen's way is kept as whole numbers on the sheet, whatever size the box is drawn at
+  function sigPad(d) {
+    const at = (c, e) => { const r = c.getBoundingClientRect(); return [Math.max(0, Math.min(SIG.w, Math.round((e.clientX - r.left) * SIG.w / r.width))), Math.max(0, Math.min(SIG.h, Math.round((e.clientY - r.top) * SIG.h / r.height)))]; };
+    const end = e => { if (!SIG.pen) return; SIG.pen = null; const a = fxAns(fxCur().tag), path = sigPath(SIG.strokes); a.drawn = sigPoints(path) >= 8 ? path : ''; fx.failed = ''; fxFoot(); };
+    d.addEventListener('pointerdown', e => { const c = e.target.closest && e.target.closest('#fxsigc'); if (!c || !fx.data || (e.button && e.pointerType === 'mouse')) return;
+      e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch (x) { /* drawn all the same */ } if (SIG.strokes.length >= 200) return; SIG.pen = [at(c, e)]; SIG.strokes.push(SIG.pen); const h = d.querySelector('.fxslide:not(.out) .fxsighint'); if (h) h.hidden = true; sigPaint(); });
+    d.addEventListener('pointermove', e => { if (!SIG.pen) return; const c = d.querySelector('.fxslide:not(.out) #fxsigc'); if (!c) return; const pt = at(c, e), l = SIG.pen[SIG.pen.length - 1]; if (pt[0] !== l[0] || pt[1] !== l[1]) { SIG.pen.push(pt); sigPaint(); } });
+    d.addEventListener('pointerup', end); d.addEventListener('pointercancel', end);
+  }
   function fxSlide(p) {
     const body = rich(p.text, p.known, p.files, true), a = fxAns(p.hashtag), signed = fx.data.signed, must = p.required ? ' <span class="fxmust">' + esc(W('Required')) + '</span>' : '';
     const login = '<p class="fxnote">' + icon('lock') + '<span><a href="' + urlOf('login') + '">' + esc(W('login')) + '</a> ' + Hx('SayToAnswerThisStep68ko', "to answer this step.") + (p.required ? '' : ' ' + Hx('SayYouCanPassIt8zm3', "You can pass it.")) + '</span></p>';
@@ -4759,6 +4811,7 @@
       + p.options.map((o, i) => '<button type="button" class="fxopt" data-pick="' + esc(o.hashtag) + '" aria-pressed="' + a.picks.includes(o.hashtag) + '">' + (i < 9 ? '<kbd>' + (i + 1) + '</kbd>' : '<kbd></kbd>') + '<span>' + esc(o.title) + '</span>' + icon('check') + '</button>').join('') + '</div>';
     else if (p.input === 'file') ask = !signed ? login : '<div class="fxfile"><p class="fxhow">' + esc(W('FileUpload')) + must + '</p><button type="button" class="btn line" data-fx="file">' + icon('image') + Hx('SayChooseAPhotoOrAVideo', "Choose a photo or a video") + '</button><input type="file" id="fxup" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" hidden>'
       + '<p class="fxfiled" id="fxfiled"' + (a.file ? '' : ' hidden') + '>' + icon('check') + '<span>' + (a.file ? Hx('SaySent90d1', "Sent: @{}", esc(a.file)) : '') + '</span></p></div>';
+    else if (p.input === 'sign') ask = !signed ? login : fxSign(p, a);
     else if (fxTyped(p)) ask = !signed ? login : '<label class="fxfield"><span class="fxhow">' + ({ text: Tx('SayYourAnswer', "Your answer"), number: Tx('SayANumber', "A number"), date: Tx('SayADate', "A date"), url: 'A web address' })[p.input] + must + '</span>'
       + (p.input === 'text' ? '<textarea id="fxv" rows="4" maxlength="5000">' + esc(a.value) + '</textarea>'
         : '<input id="fxv" ' + (p.input === 'number' ? 'type="text" inputmode="decimal"' : p.input === 'date' ? 'type="date"' : 'type="url" placeholder="https://"') + ' value="' + esc(a.value) + '">') + '</label>';
@@ -4794,7 +4847,7 @@
     if (fx.done) { back.hidden = true; next.disabled = false; next.textContent = Tx('SayDone', "Done"); say.textContent = fx.failed || ''; say.classList.toggle('bad', !!fx.failed); box.querySelector('.fxbar i').style.width = '100%'; box.querySelector('.fxn').textContent = ''; return; }
     const p = fxPost(c.tag), held = fxHeld(p), passing = !held && !!p.input && !fxAnswered(p);
     back.hidden = fx.path.length < 2; back.textContent = W('Back');
-    next.disabled = !!held; next.textContent = passing ? W('Skip') : fx.path.length === 1 && !fx.data.started ? W('start') : W('NextStep');
+    next.disabled = !!held; next.textContent = p.input === 'sign' && fx.data.signed ? Tx('SaySign', "Sign") : passing ? W('Skip') : fx.path.length === 1 && !fx.data.started ? W('start') : W('NextStep');
     say.textContent = fx.failed || held; say.classList.toggle('bad', !!fx.failed);
     const to = fxAfter(c), all = fx.path.length + (to ? to.pending.length + 1 : c.pending.length);      // what is known to be left: a choice not yet made may add to it
     box.querySelector('.fxbar i').style.width = Math.round(100 * (fx.path.length - 1) / Math.max(1, all)) + '%';
@@ -4819,7 +4872,7 @@
   }
   function fxSave(tag) {                                     // what the member left at a step, to the ledger, one after another and without making them wait
     if (!fx.data.signed) return;
-    const p = fxPost(tag), a = fxAns(tag), body = { root: fx.data.root, post: tag, picks: fxChoice(p) ? a.picks : undefined, value: fxTyped(p) ? a.value : undefined, file: p.input === 'file' ? a.file : undefined }, key = JSON.stringify(body);
+    const body = fxBody(tag), key = JSON.stringify(body);
     if (fx.sent[tag] === key) return;
     fx.sent[tag] = key;
     fx.saving = fx.saving.then(async () => {
@@ -4877,10 +4930,12 @@
       const a = e.target.closest('a[href]');
       if (a && !a.closest('.media')) { const href = a.getAttribute('href'); if (href.startsWith('/') && !a.target) { e.preventDefault(); fxLeave(href); } return; }
       const b = e.target.closest('[data-fx]'), pick = e.target.closest('[data-pick]');
-      if (b) { const does = b.dataset.fx; if (does === 'leave') fxLeave(); else if (does === 'next') fxNext(); else if (does === 'back') fxBack(); else if (does === 'file') d.querySelector('#fxup').click(); return; }
+      if (b) { const does = b.dataset.fx; if (does === 'leave') fxLeave(); else if (does === 'next') fxNext(); else if (does === 'back') fxBack(); else if (does === 'file') d.querySelector('#fxup').click(); else if (does === 'sigtype' || does === 'sigdraw' || does === 'sigclear') fxSigDoes(does); return; }
       if (pick && fx.data && !fx.done) fxPick(pick.dataset.pick);
     });
-    d.addEventListener('input', e => { if (e.target.id === 'fxv' && fx.data) { fxAns(fxCur().tag).value = e.target.value; fx.failed = ''; fxFoot(); } });
+    d.addEventListener('input', e => { if (e.target.id === 'fxv' && fx.data) { fxAns(fxCur().tag).value = e.target.value; fx.failed = ''; const t = d.querySelector('.fxslide:not(.out) #fxsigt'); if (t) t.textContent = e.target.value.trim() || t.dataset.blank; fxFoot(); } });
+    d.addEventListener('change', e => { if (e.target.id === 'fxagree' && fx.data) { fxAns(fxCur().tag).agree = e.target.checked; fx.failed = ''; fxFoot(); } });
+    sigPad(d);
     d.addEventListener('change', async e => {
       if (e.target.id !== 'fxup' || !e.target.files.length || !fx.data) return;
       const f = e.target.files[0], tag = fxCur().tag, lim = SITE.uploads, out = d.querySelector('#fxfiled'), say = t => { out.hidden = false; out.querySelector('span').textContent = t; };
@@ -4894,14 +4949,14 @@
     });
     // a swipe: up goes on, down goes back, once the post itself has no further to scroll that way
     const edge = dir => { const s = d.querySelector('.fxslide:not(.out)'); return !s || (dir > 0 ? s.scrollTop + s.clientHeight >= s.scrollHeight - 4 : s.scrollTop <= 2); };
-    d.addEventListener('touchstart', e => { fx.y0 = e.target.closest('.fxfoot, .fxtop, textarea') ? null : e.touches[0].clientY; fx.edge0 = [edge(-1), edge(1)]; }, { passive: true });
+    d.addEventListener('touchstart', e => { fx.y0 = e.target.closest('.fxfoot, .fxtop, textarea, .fxsigbox') ? null : e.touches[0].clientY; fx.edge0 = [edge(-1), edge(1)]; }, { passive: true });
     d.addEventListener('touchend', e => {
       if (fx.y0 === null || !fx.data) return;
       const dy = fx.y0 - e.changedTouches[0].clientY; fx.y0 = null;
       if (dy > 70 && fx.edge0[1] && edge(1)) fxNext(); else if (dy < -70 && fx.edge0[0] && edge(-1)) fxBack();
     }, { passive: true });
     d.addEventListener('wheel', e => {
-      if (!fx.data || Math.abs(e.deltaY) < 30 || e.target.closest('textarea')) return;
+      if (!fx.data || Math.abs(e.deltaY) < 30 || e.target.closest('textarea, .fxsigbox')) return;
       const dir = e.deltaY > 0 ? 1 : -1, now = Date.now();
       if (!edge(dir) || now - fx.wheelAt < 700) return;
       fx.wheelAt = now; if (dir > 0) fxNext(); else fxBack();
@@ -4943,7 +4998,8 @@
       for (const v of fx.had) for (const k of document.querySelectorAll('[data-fxhad]')) if (k.dataset.fxhad === v.post) { k.innerHTML = fxHadSays(v); k.hidden = false; }
       const end = document.getElementById('fxbill'); if (end && fx.had.length) { end.innerHTML = fx.had.map(fxHadSays).join('<br>'); end.hidden = false; }
     }).catch(() => {});
-    for (const [t, was] of Object.entries(data.done || {})) { fx.ans[t] = { picks: (was.picks || []).filter(x => data.posts[x]), value: was.value || '', file: was.file || '' }; }
+    for (const [t, was] of Object.entries(data.done || {})) { fx.ans[t] = { picks: (was.picks || []).filter(x => data.posts[x]), value: was.value || '', file: was.file || '', drawn: '', mode: 'type', agree: false };
+      if ((data.posts[t] || {}).input === 'sign') { const s = sigParse(was.value); Object.assign(fx.ans[t], { value: s.name, drawn: s.drawn, mode: s.drawn ? 'draw' : 'type', agree: !!s.name }); } }      // signed before: the name, the drawing, and the terms agreed to then
     if (pick && data.posts[data.root].next.includes(pick) && fxChoice(data.posts[data.root])) { const a = fxAns(data.root); a.picks = data.posts[data.root].input === 'single' ? [pick] : [...new Set([...a.picks, pick])]; }
     // every picture of every post, asked for now, so no step waits for one
     Object.values(data.posts).flatMap(p => p.files || []).filter(f => f.kind !== 'video').slice(0, 200).forEach(f => { const im = new Image(); im.decoding = 'async'; im.src = f.url; });
@@ -4952,7 +5008,7 @@
     if (data.started && !pick) {
       for (let i = 0; i < 2000; i++) { const c = fxCur(), p = fxPost(c.tag); if ((!data.done[c.tag] && !c.echo) || fxHeld(p)) break; const to = fxAfter(c); if (!to) { fx.path = [{ tag: data.root, pending: [] }]; break; } fx.path.push(fxEcho(to.tag) ? { ...to, echo: true } : to); }
       while (fx.path.length > 1 && fxCur().echo) fx.path.pop();
-      for (const x of fx.path.slice(0, -1)) { const p = fxPost(x.tag), a = fxAns(x.tag); fx.sent[x.tag] = JSON.stringify({ root: data.root, post: x.tag, picks: fxChoice(p) ? a.picks : undefined, value: fxTyped(p) ? a.value : undefined, file: p.input === 'file' ? a.file : undefined }); }
+      for (const x of fx.path.slice(0, -1)) fx.sent[x.tag] = JSON.stringify(fxBody(x.tag));
     }
     fxShow(fxSlide(fxPost(fxCur().tag)), 0);
     if (fx.path.length > 1) d.querySelector('.fxsay').textContent = Tx('SayPickingUpWhereYouLeftOff', "Picking up where you left off");
@@ -5136,6 +5192,55 @@
      a post, read from the ledger (drive.js). A post opened with one of those apps shows that shortcut under it from then
      on, for everyone who can open the post; a signed-in member is also offered the ones not opened yet, more quietly, and
      opening one is what writes it. The apps are named and drawn by their own users on the ledger. */
+  /* Agreements (Shervin, 12 December 2026, 4:13 pm): the posts of the member that ask for a signature, with every signature
+     collected on each, and what the member signed themselves, read from the ledger (agreements.js). A post that asks for a
+     signature says so under its words: signed or not for its reader, and how many signed for who manages it. */
+  const agrWhen = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+  const agrBar = p => { const a = p.agreement; if (!a) return '';
+    return '<div class="agrbar">' + (a.signed ? '<span class="agrchip on">' + coverIcon('far fa-signature', 'check') + '<span>' + Hx('SayYouSignedThisOn162v', "You signed this on {}", esc(agrWhen(a.signed))) + '</span></span>'
+        : '<span class="agrchip">' + coverIcon('far fa-signature', 'pen') + '<span>' + (ME ? Hx('SayThisPostAsksForYourSignature', "This post asks for your signature") : Hx('SayThisPostAsksForASignature', "This post asks for a signature")) + '</span></span>')
+      + (a.manage ? '<a class="agrchip link" href="' + urlOf('agreements') + '"><span>' + Hx('SaySigned9f25', "{} signed", '<b>' + n(a.count || 0) + '</b>') + ' · ' + esc(W('Agreements')) + '</span></a>' : '') + '</div>'; };
+  const agr = { tab: '', all: false };
+  const agrFlag = x => x.before ? '<small class="agrold" title="' + Hx('SayTheWordsOfThePostWereChangedAfterThisSignatu6d9a', "The words of the post were changed after this signature") + '">' + icon('warning') + ' ' + Hx('SaySignedBeforeThePostLastChanged', "Signed before the post last changed") + '</small>' : '';
+  const agrSig = (s, own) => '<li class="agrline"><a class="agrwho" href="/@' + esc(s.by.handle) + '">' + avatar(s.by, 's') + '<span><b>' + esc(s.by.name) + '</b><small class="dim">@' + esc(s.by.handle) + '</small></span></a>'
+    + '<span class="agrink">' + sigShow(s.name, s.drawn) + '<small class="dim">' + esc(s.name) + (s.drawn ? ' · ' + Hx('SayDrawn30je', "drawn") : ' · ' + Hx('SayWritten6ri1', "written")) + '</small></span>'
+    + '<span class="agrat"><time class="dim" datetime="' + esc(s.at || '') + '">' + esc(agrWhen(s.at)) + '</time>' + agrFlag(s) + '</span>'
+    + '<button type="button" class="btn small line" data-agrx="' + esc(s.id) + '" data-agrwho="' + esc(s.by.name) + '" aria-label="' + Hx('SayTakeBackTheSignatureOf33g2', "Take back the signature of {}", esc(s.by.name)) + '">' + icon('times') + '</button></li>';
+  const agrRow = x => x.signatures
+    ? '<li class="agrpost"><div class="agrhead"><a href="/' + esc(x.hashtag) + '"><b>' + esc(x.title) + '</b></a><small class="dim">#' + esc(x.hashtag) + ' · ' + Hx('SaySigned9f25', "{} signed", n(x.signatures.length)) + '</small>'
+      + '<a class="btn small line" href="/sheet/' + esc(x.hashtag) + '">' + esc(W('sheet')) + '</a></div>'
+      + (x.signatures.length ? '<ul class="agrsigs">' + x.signatures.map(s => agrSig(s)).join('') + '</ul>' : '<p class="dim agrnone">' + Hx('SayNobodySignedThisYetSendItsLinkToWhoShouldSig7ieh', "Nobody signed this yet. Send its link to who should sign: they press Sign on the post.") + '</p>') + '</li>'
+    : '<li class="agrpost mine"><div class="agrhead"><a href="/' + esc(x.hashtag) + '"><b>' + esc(x.title) + '</b></a><small class="dim">#' + esc(x.hashtag) + ' · ' + Hx('SayBy0l3o', "by {}", esc(x.author.name)) + '</small></div>'
+      + '<ul class="agrsigs"><li class="agrline"><span class="agrink">' + sigShow(x.name, x.drawn) + '<small class="dim">' + esc(x.name) + (x.drawn ? ' · ' + Hx('SayDrawn30je', "drawn") : ' · ' + Hx('SayWritten6ri1', "written")) + '</small></span>'
+      + '<span class="agrat"><time class="dim" datetime="' + esc(x.at || '') + '">' + esc(agrWhen(x.at)) + '</time>' + agrFlag(x) + '</span>'
+      + '<button type="button" class="btn small line" data-agrx="' + esc(x.id) + '" data-agrown="1">' + Hx('SayTakeItBack', "Take it back") + '</button></li></ul></li>';
+  const agrUrl = (tab, all, before) => '/api/agreements?n=20' + (tab ? '&tab=' + encodeURIComponent(tab) : '') + (all ? '&all=1' : '') + (before ? '&before=' + encodeURIComponent(before) : '');
+  const agreementsView = async () => {
+    if (!ME) return signInFirst();
+    document.title = W('Agreements') + ' | ' + SITE.name;
+    const qs = new URLSearchParams(location.search), want = qs.get('tab') || '', all = qs.get('all') === '1';
+    const r = await get(agrUrl(want, all));
+    if (!r || !r.rows) return appHead('Agreements') + empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
+    agr.tab = r.tab; agr.all = !!r.all;
+    const tabOf = (key, label, n0) => '<a class="drvtab' + (r.tab === key && !r.all ? ' on' : '') + '" href="' + urlOf('agreements') + (key === 'signed' ? '?tab=signed' : '') + '"' + (r.tab === key && !r.all ? ' aria-current="page"' : '') + '><span>' + esc(label) + '</span><b>' + n(n0) + '</b></a>';
+    const count = k => (r.tabs.find(t => t.key === k) || { n: 0 }).n, form = W('AgreementSign');
+    return appHead('Agreements', '<b class="hnum">' + n(count('collected')) + '</b>')
+      + '<nav class="drvtabs" aria-label="' + esc(W('Agreements')) + '">' + tabOf('collected', Tx('SayCollectedByYou', "Collected by you"), count('collected')) + tabOf('signed', Tx('SaySignedByYou', "Signed by you"), count('signed'))
+      + (r.admin ? '<a class="drvtab' + (r.all ? ' on' : '') + '" href="' + urlOf('agreements') + '?all=1"' + (r.all ? ' aria-current="page"' : '') + '><span>' + Hx('SayEveryPostOfTheSite', "Every post of the site") + '</span></a>' : '') + '</nav>'
+      + '<p class="dim agrhow">' + Hx('SayAPostAsksForASignatureWhenItReferencesInNewP9hjg', "A post asks for a signature when it references {}: in New Post, open the forms and pick {}. Whoever presses Sign on it writes their full name or draws their signature, and agrees to the terms of signing.", '<code>@AgreementSign</code>', '<b>' + esc(form) + '</b>') + '</p>'
+      + (r.rows.length ? '<ul class="agrlist" id="agrlist">' + r.rows.map(agrRow).join('') + '</ul>' + (r.more ? '<p class="lvmore"><button type="button" class="btn small line" data-agrmore="' + esc(r.more) + '">' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
+        : empty(Tx('SayNothingHereYet', "Nothing here yet"), r.tab === 'signed' ? Tx('SayWhatYouSignShowsHereWithTheSignatureYouGaveA9j9m', "What you sign shows here, with the signature you gave and when.") : Tx('SayAPostOfYoursThatAsksForASignatureShowsHereWi2k8e', "A post of yours that asks for a signature shows here, with everyone who signed it.")));
+  };
+  document.addEventListener('click', async e => {
+    const x = e.target.closest('[data-agrx]');
+    if (x) { const own = x.dataset.agrown;
+      if (!(await sure(own ? Tx('SayTakeYourSignatureBack392g', "Take your signature back?") : Tx('SayTakeBackTheSignatureOf6n4l', "Take back the signature of {}?", x.dataset.agrwho || ''), Tx('SayTakeItBack', "Take it back"), Tx('SayTheSignatureIsVoidedOnTheLedgerWhichKeepsTha1xqw', "The signature is voided on the ledger, which keeps that it was given and that it was taken back. The post can be signed again.")))) return;
+      const r = await post('/api/agreements/remove', { id: x.dataset.agrx }).catch(() => null); if (r && r.ok) render(); else if (r && r.error) toast(r.error); return; }
+    const m = e.target.closest('[data-agrmore]');
+    if (m) { m.disabled = true; const r = await get(agrUrl(agr.tab, agr.all, m.dataset.agrmore)).catch(() => null);
+      if (!r || !r.rows) { m.disabled = false; return; }
+      $('agrlist').insertAdjacentHTML('beforeend', r.rows.map(agrRow).join('')); if (r.more) { m.dataset.agrmore = r.more; m.disabled = false; } else m.parentNode.remove(); } });
+
   const driveHref = (a, tag) => '/' + String(a.handle).toLowerCase() + '/' + encodeURIComponent(tag);
   const driveBar = p => { const list = p.drive || []; if (!list.length) return '';
     const on = list.filter(a => a.on), off = list.filter(a => !a.on);
@@ -5555,7 +5660,7 @@
       document.title = (p.title || '#' + p.hashtag) + ' | ' + SITE.name;
       // a walk starts at a post that references @start, and goes on from a post that a walk led to; any other post is read as it is
       // (Shervin, 9 December: a post that neither references @start nor leads anywhere is not a tree, and is never walked.)
-      views.nextHref = null; views.focusTag = (p.starts && (next || p.input)) || (p.previous && next) ? p.hashtag : null;
+      views.nextHref = null; views.focusTag = p.agreement || (p.starts && (next || p.input)) || (p.previous && next) ? p.hashtag : null;      // (a post that asks for a signature always opens its walk: that is where it is signed)
       const base = '/' + esc(p.hashtag), l = p.list, cur = p.menu.find(t => t.key === l.tab);
       const more = l.more ? moreAt('/api/post/' + encodeURIComponent(p.hashtag) + '?links=' + encodeURIComponent(l.tab) + (l.only ? '&type=' + l.only : '') + '&before=' + l.more) : '';
       const refs = menuOf(p.menu, l.tab, l.first, key => base + (key ? '?links=' + encodeURIComponent(key) : ''), true)
@@ -5582,9 +5687,9 @@
         + (up.length ? '<div class="thread" aria-label="' + Hx('SayTheConversationAboveThisPost', "The conversation above this post") + '">' + (p.aboveMore ? '<a class="upmore" href="/' + esc((up[0] || {}).hashtag || '') + '">' + icon('ellipsis') + ' ' + Hx('SayMoreOfTheConversationAbove', "More of the conversation above") + '</a>' : '') + up.map(upRow).join('') + '</div>' : '')
         + (p.previous ? '<div class="prog">' + icon('link') + '<span>' + Hx('SayFollows', "Follows") + ' <a class="tag" href="/' + esc(p.previous) + '">' + esc(p.previous) + '</a></span></div>' : '')
         + '<div class="now' + (up.length ? ' replied' : '') + '" data-view="' + esc(p.hashtag) + '"><div class="who" style="align-items:center;gap:10px"><a href="/@' + esc(p.author.handle) + '">' + avatar(p.author) + '</a><div><b>' + esc(p.author.name || p.author.handle) + '</b><br><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p, true) + (p.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div></div>'
-        + '<div class="text"><p class="t">' + titleOf(p) + '</p>' + body.html + '</div>' + mediaOf(p, body.media) + driveBar(p) + pollOf(p) + askedOf(p) + quotesOf(p) + packBar(p) + flowBar(p) + rankBar(p) + transBar(p)
+        + '<div class="text"><p class="t">' + titleOf(p) + '</p>' + body.html + '</div>' + mediaOf(p, body.media) + agrBar(p) + driveBar(p) + pollOf(p) + askedOf(p) + quotesOf(p) + packBar(p) + flowBar(p) + rankBar(p) + transBar(p)
         + (choice ? '<div class="opts">' + p.nexts.map(x => '<a class="opt" href="/' + esc(x.hashtag) + '" data-focus="' + esc(p.hashtag) + '" data-pick-first="' + esc(x.hashtag) + '">' + esc(x.title || x.hashtag) + '</a>').join('') + '</div>' : '')
-        + '<div class="go">' + (views.focusTag ? '<button type="button" class="btn" data-focus="' + esc(p.hashtag) + '">' + esc(p.start || !p.previous ? W('start') : W('NextStep')) + '</button>' : '')
+        + '<div class="go">' + (views.focusTag ? '<button type="button" class="btn" data-focus="' + esc(p.hashtag) + '">' + esc(p.agreement && ME && !p.agreement.signed ? Tx('SaySign', "Sign") : p.start || !p.previous ? W('start') : W('NextStep')) + '</button>' : '')
         + '<span class="hint">' + (p.tree > 1 ? Hx('SayASequenceOfPostsBy4m3a', "A sequence of {} posts by @{}.", p.tree, esc(p.author.handle)) + ' <a class="at" href="' + urlOf('doc') + '/' + esc(p.hashtag) + '">' + Hx('SayReadItAsOneDocument1ltl', "Read it as one document.") + '</a>' : '') + (views.focusTag ? ' ' + Hx('SaySwipeUpOrPressToGoThroughItOnePostAtATime9f1f', "Swipe up or press ↓ to go through it one post at a time.") : '') + (p.closedNexts ? ' ' + Hx('SayFurtherLimited9oup', "{} further {} limited.", p.closedNexts, (p.closedNexts === 1 ? Hx('SayStepIs3l9l', "step is") : Hx('SayStepsAre41t5', "steps are"))) : '') + '</span></div>'
         + actsOf(p, true) + '</div>' + replyBox(p)
         + (!choice && p.nexts.length > 1 ? '<div class="card" style="margin:14px 16px"><h2>' + Hx('SayAlsoLeadsTo', "Also leads to") + '</h2>' + p.nexts.slice(1).map(x => '<a class="li" href="/' + esc(x.hashtag) + '"><div><b>' + esc(x.title || x.hashtag) + '</b><br><span class="dim">#' + esc(x.hashtag) + '</span></div>' + icon('chevron-right') + '</a>').join('') + '</div>' : '')
@@ -7559,7 +7664,7 @@
       + '<button type="button" class="btn small" data-vadd>' + icon('plus') + '<span>' + Hx('SayAdd', "Add") + '</span></button><button type="button" class="btn small line" data-vimport>' + icon('upload') + '<span>' + Hx('SayBringIn', "Bring in") + '</span></button></div>'
       + '<ul class="vlist" id="vlist">' + (r.rows.map(vRow).join('') || '<li class="mmnone">' + Hx('SayYourVaultIsEmptyAddACredentialOrBringInAnExp3cgg', "Your vault is empty. Add a credential, or bring in an export.") + '</li>') + '</ul>';
   };
-  views.drive = driveView; views.presentation = presView; views.forms = formView;      // Drive, and the presentation of a post (drawn above, beside Recently Created)
+  views.agreements = agreementsView; views.drive = driveView; views.presentation = presView; views.forms = formView;      // Drive, and the presentation of a post (drawn above, beside Recently Created)
   views.recent = recentView; views.aichats = aiChatsView;                                 // Recently Created (drawn with its list at the foot of the menu, above)
   views.notifications = async () => {
     if (!ME) return signInFirst();
