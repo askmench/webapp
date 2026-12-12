@@ -170,6 +170,7 @@ const FIELDS = [
   // what is brought in as a post (Shervin, 8 December: what is conversational and takes space is a post): a conversation, a review, a saved reply
   ['RecordPrint', 'PMSRecordPrint', 'Record Print', '🧬', 'decimal', 'A number an import keeps on a post it brought in. It changes when the record changes in the PMS, so an update writes only what changed. It says nothing about the record.'],
   ['ConversationStatus', 'PMSConversationStatus', 'Conversation Status', '📬', 'text', 'Where a conversation with a guest stands in the PMS inbox: open, closed and so on.'],
+  ['ConversationID', 'PMSConversationID', 'Conversation ID', '🆔', 'text', 'What a PMS knows a conversation by. An answer written in Messages is sent to it.'],
   ['MessageCount', 'PMSMessageCount', 'Messages', '🔢', 'decimal', 'How many messages a conversation holds, from the first to the last.'],
   ['PartNumber', 'PMSPartNumber', 'Part', '📑', 'decimal', 'Which part of a long conversation a post holds. A conversation too long for one post goes on in the next part.'],
   ['FirstMessageAt', 'PMSFirstMessageAt', 'First Message', '🕐', 'time', 'When the first message of a conversation was sent.'],
@@ -283,7 +284,7 @@ const PROFILE_LIST = [
       'TotalTaxes', 'TotalFees', 'HostServiceFee', 'HostPayout', 'TotalPaid', 'TotalRefunded', 'BalanceDue', 'FullyPaid', 'Commission', 'OwnerRevenue', 'NetIncome']],
   ['PMSTaskProfile', 'PMS Task Profile', '✅', 'What a PMS holds about a task: what it asks for, where it stands and when it is due.',
     ['TaskTitle', 'TaskStatus', 'TaskType', 'TaskNumber', 'ScheduledFor', 'EndTime', 'CanStartAfter', 'MustFinishBefore']],
-  ['PMSConversationProfile', 'PMS Conversation Profile', '💬', 'What a PMS holds about a conversation with a guest besides its messages.', ['ConversationStatus', 'MessageCount', 'PartNumber', 'FirstMessageAt', 'LastMessageAt', 'MessageAt', 'RecordPrint']],
+  ['PMSConversationProfile', 'PMS Conversation Profile', '💬', 'What a PMS holds about a conversation with a guest besides its messages.', ['ConversationStatus', 'ConversationID', 'MessageCount', 'PartNumber', 'FirstMessageAt', 'LastMessageAt', 'MessageAt', 'RecordPrint']],
   ['PMSReviewProfile', 'PMS Review Profile', '⭐', 'What a PMS holds about a guest\'s review besides its words.',
     ['ReviewRating', 'RatingOutOf', 'ReviewedAt', 'RatingCleanliness', 'RatingAccuracy', 'RatingCheckIn', 'RatingCommunication', 'RatingLocation', 'RatingValue', 'RatingComfort', 'RatingFacilities', 'RatingStaff', 'Language', 'MessageAt', 'RecordPrint']],
   ['PMSSavedReplyProfile', 'PMS Saved Reply Profile', '📝', 'What a PMS holds about a saved reply besides its words.', ['ReplyFolder', 'ReplyType', 'Language', 'RecordPrint']],

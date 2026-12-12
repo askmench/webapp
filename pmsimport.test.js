@@ -298,7 +298,7 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     // a team member Guesty names is the sender; a message it sent by itself, a line of its log and a note have nobody to answer for them but the connection or the team
     const told = kind.shape(row('t1', { posts: [msg(2, { from: { _id: 'u7', type: 'user', fullName: 'Tom Host' } }), msg(4, { from: { _id: 'u7', type: 'user' }, isAutomatic: true }), msg(6, { module: { type: 'note' }, from: { _id: 'u7', fullName: 'Tom Host' } }), msg(8, { module: { type: 'log' } })] }));
     assert.deepStrictEqual(told.msgs.map(m => [m.side, m.from, m.to.length]), [['out', { kind: 'TeamUsers', id: 'u7' }, 1], ['out', null, 1], ['note', { kind: 'TeamUsers', id: 'u7' }, 0], ['note', null, 0]]);
-    assert.deepStrictEqual([rec.fields, rec.lang], [{}, 'en']);      // what moves (how many messages, when the last came, where it stands in Guesty's inbox) is not kept on its first post
+    assert.deepStrictEqual([rec.fields, rec.lang], [{ ConversationID: 'new1' }, 'en']);      // what Guesty knows it by is kept, for an answer; what moves (how many messages, when the last came, where it stands in Guesty's inbox) is not kept on its first post
     assert.deepStrictEqual([rec.links, rec.options], [{ Guests: ['g1'], Reservations: ['r1'], Listings: ['l1'] }, { Channels: ['Airbnb'] }]);
     assert.deepStrictEqual(kind.shape(by('old1')), { id: 'old1', unchanged: true });
     // its stamp reads the same while the inbox row does, and differently once the row is unread

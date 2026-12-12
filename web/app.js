@@ -247,8 +247,10 @@
     const key = 'in:' + r.tag;
     if (chatState.key !== key) { chatState.key = key; chatState.bottom = true; chatState.files = []; chatState.reply = null; }
     // a thread of texts, calls or chat messages is answered from here, through the number it runs through (Shervin, 9 December)
-    const a = r.kind === 'PMSTexts' || r.kind === 'PMSWhatsApp' ? await get('/api/msg/thread?thread=' + encodeURIComponent(r.tag)).catch(() => null) : null, can = (a && a.ok && a.can) || {};
-    if (inDraft.key !== key) { inDraft.key = key; inDraft.text = ''; }
+    // (11 December: a conversation a PMS brought in is answered too, sent through that PMS the way the guest last wrote, or another way chosen here)
+    const a = r.kind === 'PMSTexts' || r.kind === 'PMSWhatsApp' || r.kind === 'Conversations' ? await get('/api/msg/thread?thread=' + encodeURIComponent(r.tag)).catch(() => null) : null, can = (a && a.ok && a.can) || {};
+    if (inDraft.key !== key) { inDraft.key = key; inDraft.text = ''; inDraft.way = ''; }
+    const ways = (a && a.ways) || [], wayNow = ways.some(w => w.key === inDraft.way) ? inDraft.way : ways.length ? ways[0].key : '';
     ready = () => { if (chatState.bottom) window.scrollTo(0, document.documentElement.scrollHeight); };
     // (a message here is not reported as seen, as one of a chat is: nobody waits for a receipt, and every one would be a chain)
     const msg = m => '<li class="msg' + (m.way === 'out' ? ' own' : m.way === 'note' ? ' note' : '') + '" data-inmid="' + esc(m.tag) + '"><div class="bubble"><b class="msgby">' + (m.by ? '<a href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + esc(m.who || m.by.name) + '</a>' : esc(m.who || r.source.name)) + '</b>'
@@ -261,15 +263,17 @@
       + (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '?before=' + esc(r.older) + '">' + Hx('SayEarlierMessages', "Earlier messages") + '</a></p>' : '')
       + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '">' + Hx('SayTheLatestMessages', "The latest messages") + '</a></p>' : '')
       + (r.messages.length ? '<ol class="msgs">' + r.messages.map(msg).join('') + '</ol>' : '<p class="dim chatfirst">' + Hx('SayNothingHasBeenSaidInItYet59wn', "Nothing has been said in it yet.") + '</p>')
-      + (can.text ? '<form class="insend" data-insend="' + esc(r.tag) + '"><textarea class="field" name="text" rows="2" maxlength="' + esc(a.most || 1600) + '" placeholder="' + (r.kind === 'PMSWhatsApp' ? Hx('SayWriteAWhatsAppMessage2249', "Write a WhatsApp message") : Hx('SayWriteAText', "Write a text")) + '" aria-label="' + Hx('SayYourAnswer', "Your answer") + '" required>' + esc(inDraft.text) + '</textarea>'
+      + (can.text ? '<form class="insend" data-insend="' + esc(r.tag) + '"><textarea class="field" name="text" rows="2" maxlength="' + esc(a.most || 1600) + '" placeholder="' + (r.kind === 'PMSWhatsApp' ? Hx('SayWriteAWhatsAppMessage2249', "Write a WhatsApp message") : r.kind === 'Conversations' ? Hx('SayWriteAnAnswer', "Write an answer") : Hx('SayWriteAText', "Write a text")) + '" aria-label="' + Hx('SayYourAnswer', "Your answer") + '" required>' + esc(inDraft.text) + '</textarea>'
           + '<div class="insendrow"><span class="dim">' + icon('lock') + ' ' + Hx('SaySentThroughAndWrittenHereAsYourPostReadOnlyB70tc', "Sent through {} and written here as your post, read only by the members of this connection.", '<b>' + esc(a.through || r.source.name) + '</b>') + (a.assistant ? ' ' + icon('robot') + ' ' + Hx('SayAnAIAssistantAnswersThisNumberToo253o', "An AI assistant answers this number too.") : '') + '</span>'
-          + (can.call ? '<button type="button" class="btn small line" data-incall="' + esc(r.tag) + '" data-with="' + esc(a.with || '') + '">' + pic('PMSCall', 'microphone') + '<span>' + esc(W('PMSCall')) + '</span></button>' : '')
+          + (ways.length > 1 ? '<label class="insway"><span class="dim">' + Hx('SaySendBy', "Send by") + '</span><select name="way" class="field" aria-label="' + Hx('SaySendBy', "Send by") + '">' + ways.map(w => '<option value="' + esc(w.key) + '"' + (w.key === wayNow ? ' selected' : '') + '>' + esc(w.name) + '</option>').join('') + '</select></label>' : '')
+          + (can.call ? '<button type="button" class="btn small line" data-incall=""' + esc(r.tag) + '" data-with="' + esc(a.with || '') + '">' + pic('PMSCall', 'microphone') + '<span>' + esc(W('PMSCall')) + '</span></button>' : '')
           + '<button type="submit" class="btn small">' + pic('PMSSendMessage', 'arrow-right') + '<span>' + esc(W('PMSSendMessage')) + '</span></button></div></form>'
         : '<div class="inreply"><p class="dim">' + icon('lock') + ' ' + (a ? Hx('SayPrivateReadByWhoeverMadeThisConnectionAndThe36uw', "Private: read by whoever made this connection and the members of its company.") + (a.why ? ' ' + esc(a.why) + '.' : '') : Hx('SayPrivateReadByWhoeverMadeThisConnectionAndThe9l3g', "Private: read by whoever made this connection and the members of its company. It is answered where it came from for now: answering from here is not built yet.")) + '</p>' + inDoneBtn(r.tag, r.done) + '</div>');
   }
   // what is being written in answer to a thread, kept while the page is open: drawing the page again does not lose it
-  const inDraft = { key: '', text: '' };
+  const inDraft = { key: '', text: '', way: '' };
   document.addEventListener('input', e => { const box = e.target; if (box && box.matches && box.matches('form[data-insend] textarea')) inDraft.text = box.value; });
+  document.addEventListener('change', e => { const box = e.target; if (box && box.matches && box.matches('form[data-insend] select[name=way]')) inDraft.way = box.value; });
   document.addEventListener('keydown', e => { const box = e.target; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && box && box.matches && box.matches('form[data-insend] textarea')) { e.preventDefault(); box.form.requestSubmit(); } });
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches) return;
@@ -277,7 +281,7 @@
       e.preventDefault();
       const btn = f.querySelector('button[type=submit]'), text = f.text.value.trim(); if (btn.disabled || !text) return;
       btn.disabled = true;
-      const r = await post('/api/msg/send', { thread: f.dataset.insend, text }).catch(() => null);
+      const r = await post('/api/msg/send', { thread: f.dataset.insend, text, way: f.way ? f.way.value : undefined }).catch(() => null);
       btn.disabled = false;
       if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
       inDraft.text = ''; f.text.value = ''; chatState.bottom = true; if (document.activeElement) document.activeElement.blur();

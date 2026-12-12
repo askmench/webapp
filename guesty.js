@@ -347,11 +347,47 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
         text: '[' + [String(when(m.createdAt) || '').slice(0, 16).replace('T', ' ') + (m.createdAt ? ' UTC' : ''), said, VIA[via] || (via && via !== 'note' && via !== 'log' ? title(via) : '')].filter(Boolean).join(' · ') + ']\n' + (body || '(no words)') + (files ? '\n(' + files + (files === 1 ? ' attachment)' : ' attachments)') : '') };
     };
     return { id: first(cv._id, cv.id), title: 'Conversation with ' + (text(g.fullName) || 'a guest'), msgs: msgs.map(one), lang: 'en', stamp: convStamp(cv),      // its words are in as many languages as its guests and templates: none is named for it
-      fields: {},
+      fields: { ConversationID: String(first(cv._id, cv.id) || '') },      // what Guesty knows it by: what an answer from Messages is sent to
       options: { Channels: [...new Set(rs.map(r => channel(r.source)).filter(Boolean))].slice(0, 3) },
       // what it is about: its guest, its bookings, the listing of each and the listing it names itself. The import adds each booking's own listing and guest, and a unit's multi-unit (pmsimport.js, settle)
       links: { Guests: ids(guest), Reservations: ids(...rs.map(r => first(r._id, r.id))), Listings: ids(...rs.flatMap(r => [r.listing, r.listingId, r.unitId]), pick(cv, 'meta', 'listing'), cv.listingId) } };
   }
+  /* ---------- answering a conversation from Messages (Shervin, 11 December 2026) ---------- */
+  // "If I respond via the messages app, it should be sent via the Guesty API to the guest." Guesty sends a message into a
+  // conversation by the way it is told: POST /communication/conversations/{id}/send-message { module: { type }, body },
+  // where type is the booking channel (airbnb2 for Airbnb, platform for any other), email, sms or whatsapp. It answers
+  // with the message as it keeps it. A request that got no answer is not sent again: a guest is never written to twice.
+  const OWN_WAYS = ['Email', 'SMS', 'WhatsApp'], SENT_AS = { Airbnb: 'airbnb2', 'Booking.com': 'bookingCom', Vrbo: 'homeaway2' };
+  const answers = {
+    born: 'Conversations', most: 5000,
+    // The ways this conversation can be answered, the one to offer first: [{ key, name, channel? }]. `said`: what its
+    // messages say of themselves, oldest first ({ way: 'in' | 'out' | 'note', via }). The booking channel is offered only
+    // where a message went through one, and the way the guest last wrote comes first.
+    ways(said) {
+      const real = list(said).filter(m => m && m.way !== 'note' && m.via), chan = [...real].reverse().map(m => m.via).find(v => !OWN_WAYS.includes(v)) || '';
+      const all = [...(chan ? [{ key: 'channel', name: chan, channel: chan }] : []), { key: 'email', name: 'Email' }, { key: 'sms', name: 'SMS' }, { key: 'whatsapp', name: 'WhatsApp' }];
+      const last = [...real].reverse().find(m => m.way === 'in') || real[real.length - 1], pickd = (last && all.find(w => w.name === last.via)) || all[0];
+      return [pickd, ...all.filter(w => w !== pickd)];
+    },
+    // Send it. Gives { id, at, way } as Guesty kept it.
+    async send(c, id, { text: words, way }) {
+      const type = way && way.key === 'channel' ? (way.channel === 'Airbnb' ? 'airbnb2' : 'platform') : way && ['email', 'sms', 'whatsapp'].includes(way.key) ? way.key : '';
+      if (!id || !type) throw new PmsError(Sx('SayGuestyWasNotToldHowToSendIt', "Guesty was not told how to send it"), { kind: 'error' });
+      const r = await c.send('POST', '/communication/conversations/' + encodeURIComponent(id) + '/send-message', { module: { type }, body: String(words) });
+      const d = (r && typeof r.data === 'object' && r.data) || (r && typeof r === 'object' ? r : {}) || {};
+      return { id: first(d._id, d.id), at: d.createdAt || '', way };
+    },
+    // The record of that one message, as the import reads a conversation: it is added to the thread the ledger holds, in
+    // the name of the member who sent it. `to`: whom it went to, as a user on the ledger.
+    said(id, sent, { text: words, who, user, to }) {
+      const rec = conversation({ _id: id, posts: [{ _id: sent.id, createdAt: sent.at || new Date(now()).toISOString(), module: { type: sent.way.key === 'channel' ? SENT_AS[sent.way.channel] || sent.way.channel : sent.way.key }, sentBy: 'host', from: { fullName: who || '' }, body: String(words) }] });
+      rec.title = ''; delete rec.stamp;                         // (no word of Guesty's list: the next look reads the conversation whole again)
+      rec.options = {}; rec.links = {};
+      for (const m of rec.msgs) { m.from = user ? { user } : null; m.to = to ? [{ user: to }] : []; }
+      return rec;
+    },
+  };
+
   // Every message of a conversation: Guesty gives them a page at a time, newest first.
   async function messagesOf(c, id) {
     const out = [];
@@ -577,7 +613,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     { born: 'SavedReplies', read: counted('/saved-replies', {}), ...shaped('/saved-replies', {}), shape: savedReply }
   ];
 
-  return { born: 'Guesty', who: 'Guesty', asks, looksRight, issue, open, account, kinds, writes, one, hooks, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In Guesty: Integrations, then OAuth Applications. Make a new application for Mench and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
+  return { born: 'Guesty', who: 'Guesty', asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true }, answers, one, hooks, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In Guesty: Integrations, then OAuth Applications. Make a new application for Mench and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.PmsError = PmsError;
 module.exports.parse = parse;
