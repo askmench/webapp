@@ -769,7 +769,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (!h) throw new Say(Sx('SayConnectWithYourOwnKeyFirst1k31', "Connect @{} with your own key first", app.handle));
     const [w] = ws ? await q(`SELECT w.id, w.handle, w.name FROM mench.users w JOIN mench.links wl ON wl.user_in = $1 AND wl.user_out = w.id AND wl.type = $3 AND wl.post_in IS NULL AND wl.post_out IS NULL
       WHERE lower(w.handle) = lower($4) AND (w.creator = $2 OR EXISTS (SELECT 1 FROM mench.links mm WHERE mm.user_in = w.id AND mm.user_out = $2 AND mm.type = $3 AND mm.post_in IS NULL AND mm.post_out IS NULL))`, [ws, me.id, INCLUDE, String(body.workspace || '').replace(/^@/, '').slice(0, 60)]) : [];
-    if (!w) throw new Say(Sx('SayShareAKeyWithAWorkspaceYouMadeOrOneYouAreAMe6dpg', "Share a key with a workspace you made, or one you are a member of"));
+    if (!w) throw new Say(Sx('SayShareAKeyWithAProjectYouMadeOrOneYouAreAMemb013b', "Share a key with a project you made, or one you are a member of"));
     const on = body.on !== false;
     return write(async run => {
       const has = await run(`SELECT id FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND creator = $4 AND post_in IS NULL AND post_out IS NULL`, [h.conn, w.id, INCLUDE, me.id]);

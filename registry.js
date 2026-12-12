@@ -144,7 +144,7 @@ const USAGE = [
   // belongs to a workspace by referencing one (a user placed under @workspace), is due by the date on its @DueDate link,
   // and moves through the four states under @TaskStatus. A state is a type of link: a member who sets one writes it from
   // themselves, at the task (or at a step of it: a post the task leads to), and the one it replaces is voided.
-  { handle: 'workspace', name: 'Workspace', cover: 'far fa-folder-open', by: 'Shervin',
+  { handle: 'workspace', name: 'Project', cover: 'far fa-folder-open', by: 'Shervin',
     bio: 'A user placed under @workspace is a workspace: a group of tasks. A task joins one by referencing it. Its creator and the members placed under it see its tasks in @tasks, and so does anyone who follows it, for the tasks open to them.',
     under: [['todo', 1]] },
   { handle: 'DueDate', name: 'Due Date', cover: 'far fa-calendar-day', by: 'Shervin',
@@ -392,8 +392,8 @@ WANT.push(
 // Channels and Genie Billing show them. A workspace is a user placed under @Workspaces (or one a connection already imports
 // for); who belongs to it, by the rule connections always used: placed under it by whoever made it or by an administrator.
 WANT.push(
-  { handle: 'Workspaces', name: 'Workspaces', cover: 'far fa-building', by: 'Shervin',
-    bio: 'The workspaces you belong to, and the one you are in. Your personal workspace is your own; a shared one, such as a company, has members, and the connections shared with it are read by all of them. Switch, and Listings, Reservations, Ratings, Channels and Genie Billing show that workspace. Make a new one, ask to join one, and choose which workspaces each of your connections is shared with.',
+  { handle: 'Workspaces', name: 'Projects', cover: 'far fa-building', by: 'Shervin',
+    bio: 'The projects you belong to, and the one you are in. Your personal project is your own; a shared one, such as a company, has members, and the connections shared with it are read by all of them. Switch, and Listings, Reservations, Ratings, Channels and Genie Billing show that project. Make a new one, ask to join one, and choose which projects each of your connections is shared with.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   { handle: 'WorkspaceNow', name: 'Workspace In Use', cover: 'far fa-building', by: 'Shervin',
     bio: 'The workspace a member is in: a link from this to the member, written by them, whose number is the workspace (their own id for their personal one). One of the hidden types.',
@@ -734,7 +734,7 @@ const DESCRIBE = [['Guesty', 'Property management software and channel manager f
 
 // A name this registry gave and was later asked to change. It is changed only while the user still carries exactly the
 // name written here: once anyone has renamed it on the ledger, the ledger's name stands. [handle, the name given, the new name]
-const RENAME = [['WhoToFollow', 'Suggested Users to Follow', 'Who to Follow'],
+const RENAME = [['Workspaces', 'Workspaces', 'Projects'], ['WorkspaceNow', 'Workspace In Use', 'Project In Use'], ['workspace', 'Workspace', 'Project'], ['WhoToFollow', 'Suggested Users to Follow', 'Who to Follow'],
   ['AppViewed', 'App Viewed', 'View App'],      // Shervin, 12 December: the third of the views, named as View User and View Post are
   ['FoldMenu', 'Fold the menu', 'Minimize Menu'],      // Shervin, 11 December, 12:32 pm
   ['PMSConnections', 'PMS Connections', 'Connections'],      // Shervin, 10 December: a connection can be to any app, not only a PMS
@@ -1026,7 +1026,9 @@ async function review(pool, { domain, creator, by = 'Shervin', rows, log = () =>
 
 // A description this registry gave and was later asked to change. It is changed only while the user still reads exactly
 // as written here: once anyone has described it otherwise on the ledger, the ledger's words stand. [handle, as it read, as it reads]
-const REWORD = [['AIUsage', 'The tokens your AI answers took and what they cost at list price: by app, by version and by month.', 'The tokens your AI answers took and what they cost at list price, by app and version, over the stretch of time you choose.']];
+const REWORD = [['Workspaces', 'The workspaces you belong to, and the one you are in. Your personal workspace is your own; a shared one, such as a company, has members, and the connections shared with it are read by all of them. Switch, and Listings, Reservations, Ratings, Channels and Genie Billing show that workspace. Make a new one, ask to join one, and choose which workspaces each of your connections is shared with.',
+  'The projects you belong to, and the one you are in. Your personal project is your own; a shared one, such as a company, has members, and the connections shared with it are read by all of them. Switch, and Listings, Reservations, Ratings, Channels and Genie Billing show that project. Make a new one, ask to join one, and choose which projects each of your connections is shared with.'],
+  ['AIUsage', 'The tokens your AI answers took and what they cost at list price: by app, by version and by month.', 'The tokens your AI answers took and what they cost at list price, by app and version, over the stretch of time you choose.']];
 // Nothing on the ledger is sealed any more (Shervin, 10 December 2026): the descriptions that said a value was sealed say
 // how it is kept now. Each is changed only while the user still carries the description written before.
 REWORD.push(      // a conversation a PMS brought in is answered from Messages (Shervin, 11 December 2026)
