@@ -6863,7 +6863,7 @@
       + code('psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ' + file)
       + '<p>' + Hx('SayThenMakeYourSitesKeyKeepACopyOfItSomewhereSa75ab', "Then make your site's key, keep a copy of it somewhere safe (a password manager), and run your copy of the code on that database with it. With MENCH_DEV=1 on your own computer, each sign-in code is printed in the log instead of sent:") + '</p>'
       + code('npm install\nopenssl rand -base64 32\nDATABASE_URL=postgres://… MENCH_SITE_KEY=… MENCH_DEV=1 node server.js')
-      + '<p>' + Hx('SaySignUpOnItAsItsFirstMemberYourMemberIdIsAtAp0bcr', "Sign up on it as its first member. Your member id is at /api/me: put it in ADMINS and start it again, and you are its administrator.") + '</p>'
+      + '<p>' + Hx('SaySignUpOnItAsItsFirstMemberOnANewMenchTheFirs5zpq', "Sign up on it as its first member: on a new Mench the first member to join is given the superpower of Ideation, so they are its administrator. Others are made administrators on the ledger, by placing them under @SuperpowerOfIdeation.") + '</p>'
       + '<h2>' + Hx('Say4MakeItYours2df7', "4. Make it yours") + '</h2>'
       + '<ul><li>' + Hx('SayYourSiteIsUserGiveItYourNameAndPictureInTheU3rq4', "Your site is user {}: give it your name and picture in the User Editor, and its name in HOME at the top of server.js.", r && r.home ? r.home : 2738) + '</li>'
       + '<li>' + Hx('SayYourMenuIsTheAppsLeftMenuListsFollowAnAppToA7g9r', "Your menu is the apps @LeftMenu lists: follow an app to add it, block one to take it out.") + '</li>'

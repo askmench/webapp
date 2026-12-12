@@ -79,7 +79,7 @@ DATABASE_URL=postgres://... npm start
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `EMAIL_FROM` | Email through Amazon SES. `EMAIL_FROM` is used only when the ledger holds no address for the home site (see "Signing in"). |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Text messages through Twilio. |
 | `SITES` | Optional JSON, keyed by host name, that overrides what the ledger says about a domain. |
-| `ADMINS` | Member ids, separated by commas, who may read every post and every relation on every profile. Empty means nobody. |
+| `ADMINS` | Not read any more (12 December 2026): administrators are named on the ledger, see "Administrators" below. It can be deleted. |
 | `PASS_HOSTS` | Optional. Hosts, separated by commas, that a pass may be made out to besides `app.` in front of a site's domain (see "Signing in"). |
 | `SMS_COUNTRIES`, `SMS_BLOCK` | Optional. Calling codes new numbers are texted at (all, when empty), and prefixes never texted. |
 | `MENCH_DEV` | Set to `1` on your own machine to print sign-in codes instead of sending them. Ignored on Render. |
@@ -199,7 +199,7 @@ A chain has thirteen columns. The last, `app`, is the app it was written through
 - **Updating.** Once a connection has imported, **Update** (`@PMSUpdate`) brings in what changed since, for the same kinds, without a preview. A member can also have it done by itself: the connection is placed under an option of `@PMSUpdateSchedule` (`@PMSUpdateHourly`, `@PMSUpdateDaily`), a link the member writes. The server looks at those links every five minutes and starts an update, as that member, when the last run ended longer ago than the option says. A run by the schedule that changed nothing writes nothing at all. Nothing else ever starts on its own.
 - **Reading back.** What a connection brought in is read thirty objects at a time, each with its values opened under the names of the ledger's fields, by the member who made the connection and by the members who belong to its company (the same rule as above). Nobody else does.
 - **Pacing.** Guesty allows an account 15 requests a second, 120 a minute and 5,000 an hour, whatever asks, and refuses more than 15 at once. Every request to one account goes through one lane: one a second, two at once at most, slower when Guesty's own headers say little is left, and still for as long as `Retry-After` says after a 429.
-- **Who.** The member who made a connection manages it, and nobody else: a colleague of its company reads what it imported (their page lists it under *From your companies*) and can neither preview, import, update, schedule or remove it, nor see anything of its credentials. Being under a site's user records that the site holds a thing, and opens nothing by itself. While `@PMSImporter` sits under a superpower (`@SuperpowerOfAdministration`, where it starts), only the members in `ADMINS` may connect and import; colleagues of a company still read. Unlink it there and every member may connect their own.
+- **Who.** The member who made a connection manages it, and nobody else: a colleague of its company reads what it imported (their page lists it under *From your companies*) and can neither preview, import, update, schedule or remove it, nor see anything of its credentials. Being under a site's user records that the site holds a thing, and opens nothing by itself. While `@PMSImporter` sits under a superpower (`@SuperpowerOfAdministration`, where it starts), only the administrators may connect and import; colleagues of a company still read. Unlink it there and every member may connect their own.
 
 ### A pricing tool: PriceLabs
 
@@ -320,12 +320,20 @@ The second app of `@AIToolApps` (Shervin, 10 December 2026: "A2A agent cards"): 
 - **Not built**: signing in at an agent (OAuth), so an agent that takes nothing but that cannot be connected unless its token is pasted; streaming and push notifications (a task is asked for instead); the gRPC and HTTP+JSON bindings; sending a file to an agent; an AI app asking an agent by itself, and an agent as a step of a workflow. What an agent itself spends is not known here and is not counted.
 - Tests: `a2aagent.test.js`, `a2aout.test.js`. On a development copy both versions were asked of an agent built with the protocol's own reference SDK (`a2a-sdk` 1.4.1 for Python). A test may point `PMS_BASE_A2A` at a stand-in; on Render it is never read.
 
+## Administrators
+
+Who is an administrator is said on the ledger, not in a setting (Shervin, 12 December 2026). An administrator is a member who holds `@SuperpowerOfIdeation` (placed under it, or following it; a superpower cannot be followed by a member's own press, an administrator gives it) and is an active human: placed under `@ActiveUsers`, or under another list that `@ActiveSubscriber` ("Active Humans") holds. Someone placed under the superpower who is not an active human is not an administrator.
+
+- The server reads the list from the ledger before sign-in opens and again every minute, and checks a member afresh as they sign in or join, so their session carries what the chain says. Taking someone out from under the superpower ends their administrator rights within a minute.
+- An API key made as Administrator carries those rights only while its member is one.
+- On a new Mench (a fork), the first member to join a ledger with no other member and no administrator is given the superpower by the site.
+
 ## Fork: a Mench of your own
 
 `@fork` at `/fork` is a public page for anyone who wants to start their own Mench, as TalkToGenie.ai may: the same code on their own database, beginning from scratch (Shervin, 10 December 2026).
 
 - **The code** is this repository, which is open: GitHub's own Fork button makes a copy.
-- **The ledger** is one file, `/fork.sql`: the schema, then the basic users loaded in one transaction. Load it once into an empty PostgreSQL database with `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f mench-basic-<day>.sql`, run the code on it with `MENCH_DEV=1` (the sign-in code is printed in the log), sign up, and put your member id in `ADMINS`.
+- **The ledger** is one file, `/fork.sql`: the schema, then the basic users loaded in one transaction. Load it once into an empty PostgreSQL database with `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f mench-basic-<day>.sql`, run the code on it with `MENCH_DEV=1` (the sign-in code is printed in the log), and sign up: the first member to join a new Mench is given `@SuperpowerOfIdeation`, so is its administrator.
 - **What is in it** (`fork.js`): every user the code names, by the handle it was born with written in quotes anywhere in the code or by its id written as a number, that the founder (the writer of the home site), the site or another of these users wrote. Also every link type under the four kinds, and the live links between them. Each user keeps the chain it was born with (its id and the handle the code finds it by) and the one it reads as now. The caches are written from that last state. Every chain is written by the home site, user 2738, which the new owner renames.
 - **What is not**: no member, nobody with an email or a phone, nothing a member wrote, no post, no workspace, no other site, nothing under a private field, no value kept on a Follow, no link of a hidden type, no value that reads like an address, a phone number or a key, no session and no key. The fork makes its own site key the first time it starts, and the registry writes, as the site, whatever else the code needs (its icons, for one).
 - It is made from the ledger when it is first asked for, at most once in six hours. `/api/fork` says what it holds.
@@ -385,7 +393,7 @@ The site invents no names, and that holds for its own sentences too. Every text 
 
 **Keys.** A key is `mench_` and 43 random characters. It is shown once, to the member who made it, and the ledger never holds it: what is written is a link that places the member under `@APIKeys`, as an email places them under `@EmailAddress`. The link's number is a fingerprint of the key's digest, by which the server finds it when the key is sent; its value, a private value, holds the digest, the name the member gave the key, what it may do and its last four characters. Revoking a key voids the link. A member holds 10 at most. Keys are made and revoked on the site only, never with another key, and no key is ever logged.
 
-**What a key may do.** One of three things, chosen when it is made, each a user under `@APIScopes`: read; read and write; or administrator, which only a member in `ADMINS` can make. A key made for less carries none of its member's administrator rights, even on the site's own checks (`isAdmin` in `server.js`).
+**What a key may do.** One of three things, chosen when it is made, each a user under `@APIScopes`: read; read and write; or administrator, which only an administrator can make. A key made for less carries none of its member's administrator rights, even on the site's own checks (`isAdmin` in `server.js`).
 
 **How an endpoint runs.** An endpoint does nothing of its own to the ledger. The gateway finds the member a key belongs to, then calls the same address the site's own pages call, on the same server, as that member. Who that is travels as a ticket: a random word kept in memory for a few seconds, taken once, and honoured only from the machine itself. So every right and limit that holds on the site holds in the API, and a new rule on the site needs nothing changed here. The API never reads cookies, and answers a browser on any site (`Access-Control-Allow-Origin: *`).
 
@@ -405,7 +413,7 @@ The site invents no names, and that holds for its own sentences too. Every text 
 
 `/history` (the app `@history`) shows everyone what the ledger holds: how many chains, users, posts and live links, and the latest chain.
 
-To the members in `ADMINS` the same address is also `@history`, the app that reads the ledger itself, chain by chain. The ledger places it under the Administration superpower, so nobody else is given the list.
+To the administrators the same address is also `@history`, the app that reads the ledger itself, chain by chain. The ledger places it under the Administration superpower, so nobody else is given the list.
 
 - **One line for each chain, newest first.** What it is (a user, a post, a link between them, a void), its type, who created it, on which site, and when. The list goes on by itself as the reader scrolls, a page at a time.
 - **A chain opens in place** to show every field it has. The fields are the users the ledger lists under `@ideachains`, in its order and under its names: Chain ID, Chain Voided, Chain Time, Chain Type, Chain Domain, Chain Creator, Chain Up, Chain Down, Chain Left, Chain Right, Chain Key, Chain Value, Chain App (the app it was written through, since 12 December). Rename, reorder or unlist one on the ledger and the page follows.
@@ -416,7 +424,7 @@ To the members in `ADMINS` the same address is also `@history`, the app that rea
 - **It keeps itself current.** Every five seconds the page asks what was written since, and new chains arrive at the top. A reader further down the list is told instead and decides.
 - **History of one thing.** The ledger lists History in the dropdowns of a user, a post and a link (see "Managing by hand"). There it opens this page on every chain that names that user or that post, or on the chain of that link.
 
-`GET /api/chains` is what the page reads, and it answers only `{"locked": true}` to anyone outside `ADMINS`. `type=`, `site=`, `by=`, `up=`, `down=`, `left=`, `right=` and `app=` name one field each (`app=0` is the chains written through no app); `user=` and `post=` look on either side; `kind=` is `user`, `post`, `link`, `follows`, `views`, `mentions` or `ideas`; `not=` leaves types out, by id or handle with commas between and twelve at most, and a user the ledger lists types under (`@HiddenTransaction`) stands for all of them; `from=` and `to=` are days or instants; `state=` is `live` or `voided`; `q=` is words in the value; `order=` is `new`, `old`, `late`, `early` or `long`. `before=` asks for the next batch, `after=` for what was written since, `id=` for one chain, and `count=1` for how many chains the list holds. A private value, and anything under the email and phone fields, is only ever reported as hidden, to an administrator as to anyone.
+`GET /api/chains` is what the page reads, and it answers only `{"locked": true}` to anyone who is not an administrator. `type=`, `site=`, `by=`, `up=`, `down=`, `left=`, `right=` and `app=` name one field each (`app=0` is the chains written through no app); `user=` and `post=` look on either side; `kind=` is `user`, `post`, `link`, `follows`, `views`, `mentions` or `ideas`; `not=` leaves types out, by id or handle with commas between and twelve at most, and a user the ledger lists types under (`@HiddenTransaction`) stands for all of them; `from=` and `to=` are days or instants; `state=` is `live` or `voided`; `q=` is words in the value; `order=` is `new`, `old`, `late`, `early` or `long`. `before=` asks for the next batch, `after=` for what was written since, `id=` for one chain, and `count=1` for how many chains the list holds. A private value, and anything under the email and phone fields, is only ever reported as hidden, to an administrator as to anyone.
 
 - **Indexes.** The page is the one place that reads `mench.chains` itself, so the ledger carries eleven more indexes for it (about 130 MB beside a ledger of 800,000 chains): type, creator, domain and time, each ending with the chain id so a narrowed list is read already in order; the four places where a chain names a user or a post; the length of the value; the app, for the chains that have one; and, where the database has `pg_trgm`, the words inside values. They are in `db/schema.sql`, and the server creates the missing ones at its start.
 - **Its own connections.** These reads go through two database connections of their own, and the database stops any of them after five seconds, so an administrator browsing the ledger cannot slow the rest of the site. A list that takes too long says so and asks to be narrowed.
@@ -1057,7 +1065,7 @@ On a profile's Followings and Followers an administrator also has a box to add w
 
 Nothing is edited in place. A change is a new version that voids the one before, a removal is a void, and each is appended through `mench.append()` by the member who did it, in one transaction. The ledger keeps all of it.
 
-- **Who.** An administrator (`ADMINS`) may do all of it. A member edits their own name, handle, picture and words. An author edits and removes their own post. The server decides again on every request.
+- **Who.** An administrator may do all of it. A member edits their own name, handle, picture and words. An author edits and removes their own post. The server decides again on every request.
 - **Removing a user.** An administrator, or whoever made that user themselves (a photo they sent, say). The one who made it may remove it only while it is not a member and nobody else has linked to it: once another person's post shows that photo, only an administrator can take it away. Nobody else is offered the removal or told what it would take.
 - **Asked first.** Every removal, of a user or a post, opens a window that says what goes with it, and the server refuses a removal that does not say it was confirmed.
 - **Kept safe.** Every handle can be changed: the code finds the users it needs by id, or by the handle each was born with, never by the handle it has today. A site, a user that types chains, a user the code finds by its id, and a user who still has posts are not removed. A removal that voids more than 25 links asks for the name to be typed, and one removal voids 3,000 links at most. A member's contact is shown as private and is never changed here.
@@ -1099,7 +1107,7 @@ One limit: an email address or phone number is found at sign-in in its one plain
 
 ## The apps of the old platform
 
-The 2017 to 2026 platform had some eighty apps, each a user under `@apps` with a PHP view of the same name. `/apps` lists them from the ledger with where each stands here: live, ready to build, waiting on a named piece, or to retire. Members see the live ones; the members in `ADMINS` see all of them. The table that says where each stands is `APP_STATE` in `server.js`.
+The 2017 to 2026 platform had some eighty apps, each a user under `@apps` with a PHP view of the same name. `/apps` lists them from the ledger with where each stands here: live, ready to build, waiting on a named piece, or to retire. Members see the live ones; the administrators see all of them. The table that says where each stands is `APP_STATE` in `server.js`.
 
 **Apps and connectors are apart** (12 December). An app that needs a connection to something outside Mench is a connector: it is in Connectors alone, and `/apps` (the App Store, and the apps offered for the menu) leaves it out. That is every AI app that speaks to an outside service (ChatGPT, Claude, Gemini AI, Grok, listed in Connectors under AI Models) and any app placed in one of Connectors' groups (under `@ConnectorGroups`). What works on Mench itself stays an app: stats, sheets, messages, All AI Agents (which asks the member's own connections). This is a rule in `api.apps`, so an app that becomes a connector leaves the App Store by itself; its page and its place on the ledger stay as they were.
 
@@ -1110,9 +1118,9 @@ Two are back as they were addressed before: `/json/hashtag` answers a post and e
 - **Members.** The eight limits that open or close a post decide who is on its sheet: went through all or any of these posts (`:#`, `;#`), or not (`.#`, `,#`); is under all or any of these users (`:@`, `;@`), or not (`.@`, `,@`). With no limit, the members are whoever went through the post. "Went through" means one of the view types the ledger lists as interactions (start, next, reply, skip).
 - **Columns.** A user that pins the post supplies them: each user listed under it is a column, and so is each post that mentions it. With nothing pinned, the columns are the posts the post leads to and the users it mentions. A column whose user is under a kind of number (dollars, a percentage) adds up.
 - **Cells.** Under a user: a mark, a value or a link. Under a post: a mark for having gone through it, the written answer, the options chosen, or the text of a post the member wrote in answer.
-- **Who may open it.** The members in `ADMINS` see the whole sheet. The post's author sees the members and the columns that are posts, with the answers to their own posts and the answers given inside their own sequences; what a member has under a user is not shown to them. Anything under the email and phone fields, and any private value, is only ever reported as hidden.
+- **Who may open it.** Administrators see the whole sheet. The post's author sees the members and the columns that are posts, with the answers to their own posts and the answers given inside their own sequences; what a member has under a user is not shown to them. Anything under the email and phone fields, and any private value, is only ever reported as hidden.
 
-The count of views on a post opens the list of its views for the post's author and the members in `ADMINS`: who, when, the type of view and what was answered. A profile has the same list, turned the other way: every view that member made.
+The count of views on a post opens the list of its views for the post's author and the administrators: who, when, the type of view and what was answered. A profile has the same list, turned the other way: every view that member made.
 
 ## Search
 
@@ -1124,7 +1132,7 @@ Search runs on PostgreSQL's own text indexes; no outside search engine is involv
 - **Private values stay private.** A value no list shows (contacts, keys and secrets, everything under `@PrivateValues`, follows) is never matched. The exception is what a connection brought in (its data fields): those are found by the members who read that connection in the workspace they are in, and an imported listing, booking or person found this way shows its title and opens in its own window, as in Listings, Reservations or People. An email or a phone number written as an ordinary value is not matched either, so search is no way to look people up.
 - `@` in front looks at people only, `#` at posts only, and a number finds the user or the post with that id.
 - When almost nothing is found, names spelled nearly the same are offered. This uses the `pg_trgm` extension where the database has it, and is skipped where it does not.
-- Posts are chosen first and checked for access after, so a post with a limit is found only by its author and the members in `ADMINS`.
+- Posts are chosen first and checked for access after, so a post with a limit is found only by its author and the administrators.
 
 The function and the indexes are in `db/schema.sql`, and the server creates them at its start if they are missing.
 
@@ -1133,14 +1141,14 @@ The function and the indexes are in `db/schema.sql`, and the server creates them
 | What | Who |
 |---|---|
 | A profile, its open posts, the open posts that mention it | Everyone |
-| A post with a limit on it (`:@`, `;@`, `.@`, `,@`, `:#`, `;#`, `.#`, `,#`) | Its author and the members in `ADMINS`. Checking a reader against the limit is not connected yet. |
-| The other entries of a profile's menu: Ideas, Views, Players, Followings, Followers, Follows | That member and `ADMINS`. They hold what a member did and the values kept about them, so the site keeps them closed although the ledger asks no superpower for them. |
+| A post with a limit on it (`:@`, `;@`, `.@`, `,@`, `:#`, `;#`, `.#`, `,#`) | Its author and the administrators. Checking a reader against the limit is not connected yet. |
+| The other entries of a profile's menu: Ideas, Views, Players, Followings, Followers, Follows | That member and administrators. They hold what a member did and the values kept about them, so the site keeps them closed although the ledger asks no superpower for them. |
 | A post's References and Mentions | Everyone who can open the post |
-| A post's Replies and Views | Its author and `ADMINS`. The ledger asks the Ideation superpower for Replies; Views name the members who came. |
+| A post's Replies and Views | Its author and administrators. The ledger asks the Ideation superpower for Replies; Views name the members who came. |
 | A member's email and phone | That member alone, on their own profile |
 | Changing a user, a post or a link | See "Managing by hand" |
 | What the ledger holds, and its latest chain (`/history`) | Everyone |
-| The ledger chain by chain, and one chain shown whole (`/history`, `/history/123`, `GET /api/chains`) | `ADMINS`. On the ledger `@history` sits under the Administration superpower. A private value, and anything under the email and phone fields, stays hidden there too. |
+| The ledger chain by chain, and one chain shown whole (`/history`, `/history/123`, `GET /api/chains`) | Administrators. On the ledger `@history` sits under the Administration superpower. A private value, and anything under the email and phone fields, stays hidden there too. |
 
 ## Signing in
 

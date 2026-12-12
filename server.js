@@ -54,8 +54,14 @@ const pass = require('./pass');
 const PASS_HOSTS = pass.hostsIn(process.env.PASS_HOSTS);    // hosts a pass may be made out to, besides "app." in front of a site's own domain
 let passKey = null;
 const signer = async () => passKey || (passKey = pass.keyFrom((await keys()).root));      // made from the site key (until 10 December 2026, from MENCH_SECRET)
-// Members who may see every relation on every profile. Ids, separated by commas. Empty means nobody.
-const ADMINS = new Set(String(process.env.ADMINS || '').split(',').map(x => Number(x.trim())).filter(n => n > 0));
+// Administrators, as the ledger says (Shervin, 12 December 2026: "ADMINS should be removed, and instead, we should consider
+// whoever is following this superpower of ideation as the admin ... only the ones who are also following active humans").
+// An administrator is a member who holds @SuperpowerOfIdeation (placed under it or following it) and is an active human:
+// placed under @ActiveUsers, or under another list @ActiveSubscriber ("Active Humans") holds. There is no setting for it.
+// This one set, shared by every module, is filled from the ledger before sign-in opens and read again every minute, and a
+// member is checked afresh as they sign in or join, so their session is given what the chain says they are (readAdmins,
+// checkAdmin below).
+const ADMINS = new Set();
 // An administrator signed in on the site, or acting through an API key that was made as Administrator. A key made for less
 // carries none of its member's administrator rights, whatever it asks for (apiv1.js).
 const isAdmin = me => !!me && ADMINS.has(Number(me.id)) && !(me.viaKey && me.scope !== 'admin');
@@ -241,11 +247,15 @@ const menuMemo = new Map();
 // button under the left menu is theirs, and only theirs. The superpower's id is read once in ten minutes, since finding a
 // user by the handle it was born with reads every user (decision 38); whether a member holds it is asked each time.
 const powerIds = new Map();
-async function holds(uid, power) {
-  if (!uid) return false;
+async function powerId(power) {
   const key = power.toLowerCase(), had = powerIds.get(key);
   let id = had && Date.now() - had.at < 600000 ? had.id : 0;
   if (!id) { id = Number(await born.idOf(q, power).catch(() => 0)) || 0; powerIds.set(key, { id, at: Date.now() }); }
+  return id;
+}
+async function holds(uid, power) {
+  if (!uid) return false;
+  const id = await powerId(power);
   if (!id) return false;
   return (await q(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [id, uid, [pub.INCLUDE, social.TYPE.follow]])).length > 0;
 }
@@ -1325,6 +1335,31 @@ async function realPeople(ids, reader) {
       AND (m.user_in = $3 OR EXISTS (SELECT 1 FROM mench.links g WHERE g.user_in = $4 AND g.user_out = m.user_in AND g.type = ANY($2) AND g.post_in IS NULL AND g.post_out IS NULL))`, [list, placed, ACTIVE, group])) out.human.add(Number(r.id));
   if (reader) for (const r of await q(`SELECT l.user_in AS id FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL`, [reader, list, social.TYPE.follow])) out.followed.add(Number(r.id));
   return out;
+}
+
+// The administrators the ledger names (see ADMINS): who holds @SuperpowerOfIdeation and is an active human. `only` asks
+// about one member.
+async function ledgerAdmins(only) {
+  const power = await powerId('SuperpowerOfIdeation');
+  if (!power) return [];
+  return (await q(`SELECT DISTINCT p.user_out AS id FROM mench.links p WHERE p.user_in = $1 AND p.type = ANY($2::bigint[]) AND p.user_out IS NOT NULL AND p.post_in IS NULL AND p.post_out IS NULL
+      ${only ? 'AND p.user_out = $6' : ''}
+      AND EXISTS (SELECT 1 FROM mench.links m WHERE m.user_out = p.user_out AND m.type = ANY($3::bigint[]) AND m.post_in IS NULL AND m.post_out IS NULL
+        AND (m.user_in = $4 OR EXISTS (SELECT 1 FROM mench.links g WHERE g.user_in = $5 AND g.user_out = m.user_in AND g.type = ANY($3::bigint[]) AND g.post_in IS NULL AND g.post_out IS NULL)))`,
+    [power, [pub.INCLUDE, social.TYPE.follow], [pub.INCLUDE, 41011], ACTIVE, HUMANS, ...(only ? [Number(only)] : [])])).map(r => Number(r.id));
+}
+// the set, read again from the ledger; a change is said in the log
+async function readAdmins(why) {
+  const ids = await ledgerAdmins(), was = [...ADMINS].sort((a, b) => a - b).join(',');
+  ADMINS.clear(); for (const id of ids) ADMINS.add(id);
+  const now = [...ADMINS].sort((a, b) => a - b).join(',');
+  if (now !== was) console.log('[admins] the administrators, as the ledger names them (' + why + '): ' + (now ? ids.map(id => 'member ' + id).join(', ') : 'none'));
+}
+// one member, as they sign in or join: their session is given what the chain says now
+async function checkAdmin(uid) {
+  const yes = (await ledgerAdmins(uid)).includes(Number(uid));
+  if (yes) ADMINS.add(Number(uid)); else ADMINS.delete(Number(uid));
+  return yes;
 }
 
 /* ---------- reading posts ---------- */
@@ -3696,7 +3731,7 @@ async function loginVerify(body) {
   if (++c.tries > 5) { codes.delete(key); return wrong; }
   if (sha(String(body.code || '').replace(/\D/g, '')) !== c.hash) return wrong;
   codes.delete(key);
-  if (c.user) { await backAgain(Number(c.user)).catch(() => {}); return { ok: true, cookie: await sessionCookie(c.user) }; }
+  if (c.user) { await backAgain(Number(c.user)).catch(() => {}); await checkAdmin(c.user).catch(e => console.error('[admins] member ' + c.user + ' was not checked: ' + e.message)); return { ok: true, cookie: await sessionCookie(c.user) }; }
   // someone new has shown the address is theirs: they are handed a pass, good for half an hour, to finish the account with
   const until = Date.now() + 1800000, pass = c.field + '.' + Buffer.from(key).toString('base64url') + '.' + until;
   return { ok: true, fresh: true, ticket: pass + '.' + await sign('signup:' + pass), suggest: c.field === EMAIL ? key.split('@')[0].replace(/[._-]+/g, ' ').replace(/\d+$/, '').trim().slice(0, 60) : '' };
@@ -3779,6 +3814,13 @@ async function signup(site, body, ip) {
     await add(id, pub.INCLUDE, { user_in: field, user_out: id, value: text });
     await add(id, pub.INCLUDE, { user_in: ACTIVE, user_out: id });
     if (!(await run(`SELECT 1 FROM mench.links WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [site.id, id, pub.INCLUDE])).length) await add(id, pub.INCLUDE, { user_in: site.id, user_out: id });
+    // a new Mench (a fork, 12 December): the first member to join a ledger that has no other member and no administrator is
+    // given the superpower of Ideation by the site, so it has its administrator. A ledger with members never does this.
+    const power = await powerId('SuperpowerOfIdeation');
+    if (power && !(await ledgerAdmins()).length && Number((await run(`SELECT count(*) AS n FROM mench.links WHERE user_in = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL`, [ACTIVE, pub.INCLUDE]))[0].n) === 1) {
+      await add(site.id, pub.INCLUDE, { user_in: power, user_out: id });
+      console.log('[admins] member ' + id + ' is the first to join this Mench: given the superpower of Ideation by the site');
+    }
     // an invitation (Shervin, 8 December): whoever joins through a member's invite link is linked to them as @Invited, and
     // the two follow each other from the start. The inviter's follow is written as the inviter: sharing the link asked for it.
     const inv = String(body.invite || '').trim().replace(/^@/, ''), invited = /^[A-Za-z0-9]{1,55}$/.test(inv) ? await born.idOf(q, 'Invited').catch(() => 0) : 0;
@@ -3795,6 +3837,7 @@ async function signup(site, body, ip) {
     await client.query('COMMIT');
     beat.at = 0;
     console.log('[sign-up] member ' + id + ' joined on site ' + site.id + ' by ' + (field === PHONE ? 'text' : 'email') + (invitedBy ? ', invited by @' + invitedBy : ''));
+    await checkAdmin(id).catch(e => console.error('[admins] member ' + id + ' was not checked: ' + e.message));
     return { ok: true, handle, cookie: await sessionCookie(id) };
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
@@ -4360,6 +4403,8 @@ async function start() {
     await unsealAll('at the start');
     await q(`CREATE INDEX IF NOT EXISTS links_contact ON mench.links (user_in, value) WHERE user_in IN (${EMAIL}, ${PHONE}) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`)      // a member found by an email or a phone number
       .catch(e => console.error('[start] the index of contacts was not created: ' + e.message));
+    await readAdmins('at the start').catch(e => console.error('[admins] not read at the start, tried again in a minute: ' + e.message));      // who is an administrator: the ledger says (see ADMINS)
+    if (!state.adminsEvery) state.adminsEvery = setInterval(() => readAdmins('a minute on').catch(e => console.error('[admins] not read again: ' + e.message)), 60000).unref();
     state.ready = true; state.trouble = '';
     console.log('[start] sign-in is open');
     // One name, one thing after the slash, and the app has it (Shervin, 9 December): a post that shares its name with an app
