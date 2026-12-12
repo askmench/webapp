@@ -240,14 +240,18 @@ body.lit .sheet::before { content: ""; position: absolute; inset: 0; z-index: -1
 body.lit .sheet .head { background: rgba(0, 0, 0, .42); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 body.lit .sheet .post, body.lit .sheet .text { text-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
 @media (prefers-reduced-transparency: reduce) { body.lit .sheet::before { background: rgba(0, 0, 0, .88); backdrop-filter: none; -webkit-backdrop-filter: none; } body.lit .sheet .head { background: #000; } }
-body.lit .rail { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8), 0 0 12px rgba(0, 0, 0, .55), 0 2px 22px rgba(0, 0, 0, .5); }
-body.lit .nav a svg, body.lit .nav a i { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .75)) drop-shadow(0 0 8px rgba(0, 0, 0, .4)); }
+/* One ink and one edge for the whole menu over a picture (Shervin, 12 December): icons, names and numbers are all white with
+   the same thin dark edge, or all black with the same thin light edge, and nothing wider. The icons used to carry the rail's
+   wide glow as well as a shadow of their own, which sat behind each of them as a dark patch the names and numbers did not have. */
+body.lit { --menu-ink: #fff; --menu-back: #000; --menu-edge: 0 1px 2px rgba(0, 0, 0, .5); --menu-edge-color: rgba(0, 0, 0, .5); }
+body.ink-dark { --menu-ink: #000; --menu-back: #fff; --menu-edge: 0 1px 2px rgba(255, 255, 255, .6); --menu-edge-color: rgba(255, 255, 255, .6); }
+body.lit .rail { color: var(--menu-ink); text-shadow: var(--menu-edge); }
+body.lit .nav a svg, body.lit .nav a i { text-shadow: none; filter: drop-shadow(0 1px 2px var(--menu-edge-color)); }
 body.lit .nav a:hover { background: rgba(255, 255, 255, .16); }
 body.lit .rail .btn.big, body.lit .brand .av.b { background: #fff; color: #000; text-shadow: none; }
 body.lit .rail .btn.big { box-shadow: 0 2px 14px rgba(0, 0, 0, .22); }                 /* so a white button does not vanish into a bright sky */
 /* A site the ledger lists under @HomeBlackFont has a bright picture: its menu and its name are written in black, as before. */
-body.ink-dark .rail, body.ink-dark .hero { color: #000; text-shadow: 0 1px 2px rgba(255, 255, 255, .85), 0 0 12px rgba(255, 255, 255, .6); }
-body.ink-dark .nav a svg, body.ink-dark .nav a i { filter: drop-shadow(0 1px 2px rgba(255, 255, 255, .8)); }
+body.ink-dark .hero { color: #000; text-shadow: 0 1px 2px rgba(255, 255, 255, .85), 0 0 12px rgba(255, 255, 255, .6); }
 body.ink-dark .nav a:hover { background: rgba(0, 0, 0, .1); }
 body.ink-dark .rail .btn.big { background: #000; color: #fff; }
 /* on a phone the bar of tabs at the foot of a home page is dark glass too, and the button that writes a post is white */
@@ -2645,8 +2649,7 @@ pre.apc { margin: 8px 0 0; padding: 12px 14px; background: var(--soft); border-r
 
 /* The left menu over a site's picture (Shervin, 9 December): the wide dark glow behind each name read as a dark square.
    The names keep only a thin edge so they stay readable; the icons keep their shadow. */
-body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.lit .rail .me div { text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
-body.ink-dark .nav a > span:last-child, body.ink-dark .rail .brand > span:not(.av), body.ink-dark .rail .me div { text-shadow: 0 1px 2px rgba(255, 255, 255, .8); }
+body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.lit .rail .me div { text-shadow: var(--menu-edge); }
 
 /* Tasks (Shervin, 9 December): a box at the top that keeps the tasks holding what is typed; groups that open and close at
    their heading; and a tighter second line, meant to stay on one line: two faces, then status, date and workspace. */
@@ -3013,8 +3016,9 @@ body.folded #nav a { width: fit-content; }
 body.lit .pagespin { border-color: rgba(255, 255, 255, .3); border-top-color: #fff; }
 /* On a site with a picture behind it, the menu's numbers are white like its words, with the same light shadow: not the
    rail's heavy glow, which sat around them like a dark patch (Shervin, 10 December, 3:10 pm). Folded, on an icon's corner, a white chip */
-body.lit #nav .mnum { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
-body.lit.folded #nav .mnum, body.lit #tabbar .mnum.new { background: #fff; color: #000; text-shadow: none; }
+body.lit #nav .mnum { color: var(--menu-ink); text-shadow: var(--menu-edge); }
+body.lit.folded #nav .mnum { background: var(--menu-ink); color: var(--menu-back); text-shadow: none; }
+body.lit #tabbar .mnum.new { background: #fff; color: #000; text-shadow: none; }
 .pageload.small { min-height: 30vh; }      /* under a box that is already there: what a search finds, on its way */
 
 /* ---------- AI Usage: the harness (Shervin, 10 December) ----------
