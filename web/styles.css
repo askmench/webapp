@@ -3979,3 +3979,27 @@ dialog.sortdlg.mmdlg.lme { width: min(780px, calc(100vw - 24px)); }
 /* the forms menu says when the PayPal forms are not offered on this domain */
 .wdrop .wnote.wpp { margin: 6px 0 0; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
 .wdrop .wnote.wpp a { color: var(--blue); }
+
+/* ---------- the left menu is exactly as tall minimized as open (Shervin, 13 December, 3:42 pm) ----------
+   Minimized on a wide screen, the menu loses its words and nothing else: an entry keeps the open menu's size of text,
+   its icon's size and its five pixels of air above and below, and its name stays in the line with no width. So every
+   row is the same height either way, whatever its picture (an icon, a member's photo, an emoji), the font or the size
+   of text chosen, and a screen reader still hears each entry's name. The row of Minimize Menu and the cog keeps its
+   height the same way (the cog is there with no width), and so does the logo's row, however many lines the site's
+   name takes. Logo, entries, buttons and that row end at the same place open or minimized. Phones and screens up to
+   960 wide, which have no Minimize Menu, are left as they were. */
+@media (min-width: 961px) {
+  #nav a { gap: 11px; padding: 5px 12px; font-size: 15px; }
+  #nav .ic, #nav i { font-size: 17px; }
+  #nav a > span:last-child { min-width: 0; }
+  body.folded #nav a { gap: 0; }
+  body.folded #nav a > span:last-child { display: block; width: 0; overflow: hidden; }
+  body.folded #nav .mnum { top: -4px; }      /* the count on the icon's corner sits on the shorter row as it sat on the taller */
+  .railtools [data-fold] > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }      /* one line, open or not */
+  body.folded .railtools [data-fold] { padding-block: 5px; gap: 0; }
+  body.folded .railtools [data-fold] > span:last-child { display: block; width: 0; }
+  body.folded .railtools .mcog { display: flex; width: 0; padding: 9px 0; overflow: hidden; visibility: hidden; }
+  /* the site's name, unseen, keeps the width it has in the open menu (250 less the menu's and the logo's own 12px each
+     side, the 34px picture and the 10px between), so it takes as many lines as it does open, and the row as much height */
+  body.folded .rail .brand > span:not(.av) { display: block; flex: none; visibility: hidden; width: calc(250px - 48px - 34px - 10px); margin-right: calc(-250px + 48px + 34px); }
+}
