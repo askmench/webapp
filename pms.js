@@ -2060,7 +2060,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       const r = runs.get(N(c.id));
       if (r && r.state === 'running') { if (r.what === 'import') out.running++; continue; }
       const cut = await engine.marked(N(c.id)).catch(() => null), last = cut ? null : await engine.lastReport(N(c.id)).catch(() => null);
-      if (cut) out.troubled.push({ handle: c.handle, why: Sx('SayItsImportWasCutShortAndHasNotBeenTakenUpAgai9grj', "its import was cut short and has not been taken up again") });
+      if (cut) out.troubled.push({ handle: c.handle, cut: true, why: Sx('SayItsImportWasCutShortAndHasNotBeenTakenUpAgai9grj', "its import was cut short and has not been taken up again") });      // (cut: a server that is still starting takes it up as its start ends)
       else if (last && last.data && last.data.state === 'failed') out.troubled.push({ handle: c.handle, why: Sx('SayItsLastImportStoppedOnAnError3ijm', "its last import stopped on an error") });
     }
     return out;

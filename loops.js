@@ -11,13 +11,26 @@
 //   nothing           the run looked and found nothing to add or change
 //   words             what it added or changed
 //   "Not done: …"     the run could not do its work, and why: a run that failed is never read as "nothing new"
-//   "Under way: …"    a run that takes time (a connection being updated), while it goes. When it ends, the view is
-//                     replaced by one of the three above (a new link that voids this one), so a run is one view
+//   "Under way: …"    a run while it goes: "started" from the moment it begins, then what it has done so far while a
+//                     connection is being updated. When it ends, the view is replaced by one of the three above (a new
+//                     link that voids this one), so a run is one view
+//   "Not done: cut off…"  a run whose server stopped while it ran: written in place of its unfinished view, and the run
+//                     is made again (so that minute has this view and the view of the run that was made again)
 //
 // This file is the words and the reading of them, with nothing of the server in it: server.js runs the loops.
 'use strict';
 
 const NOT_DONE = 'Not done: ', UNDER_WAY = 'Under way: ', BY_HAND = 'run by hand: ';
+// A run that begins when its time came says so at once (Shervin, 12 December, 4:47 pm: a loop cut off by a deploy is
+// known and run again): its view is "Under way: started" until its end replaces it. One that never ends, with nobody
+// running it, was cut off. What is written in its place begins with CUT: it says a run was cut off and is made again, not
+// how a run ended, so the minute is still owed its run. After being cut off too often the minute is left, said otherwise.
+// Only a run still at its first view is made again: see cutLate for one that was cut off later.
+const STARTED = UNDER_WAY + 'started', CUT = NOT_DONE + 'cut off';
+const cutOff = () => CUT + ': the server stopped while it was running (a deploy or a restart). It is run again';
+const leftCut = n => NOT_DONE + 'left after being cut off ' + n + ' times: the server stopped each time it ran. It runs again at its next time';
+const isCut = value => String(value == null ? '' : value).startsWith(CUT);
+const isStarted = value => String(value == null ? '' : value).trim() === STARTED;      // still at its first view: nothing it does was seen to be done
 const N = v => Number(v) || 0, many = (n, one, more) => n + ' ' + (n === 1 ? one : more);
 
 // What one run came to. run: { asked: [handles of the AI apps that were asked],
@@ -82,4 +95,20 @@ function tally(values) {
   return out;
 }
 
-module.exports = { NOT_DONE, UNDER_WAY, BY_HAND, outcome, read, tally };
+// A run cut off after its first view. It had said what it had done so far: "Under way: asked @Claude; updating @GuestyCanada"
+// (its connections were still being updated when the server stopped), or "Under way: asked @Claude; emailed 7 members: …"
+// (the email had gone out and the run had not ended). It is not made again: the AI apps would answer twice and the email
+// would go out twice. An update that was cut short is taken up again by Connectors itself. What is written in place of the
+// unfinished view keeps what the run had done, and says what was not seen or not done.
+function cutLate(value) {
+  // (the connections still being updated are the last thing an unfinished view names: "…; updating @A @B", see outcome)
+  const parts = read(value).said.split('; '), up = /^updating (@\S+(?: @\S+)*)$/.exec(parts[parts.length - 1] || ''), did = (up ? parts.slice(0, -1) : parts).join('; ').trim(), who = up ? up[1] : '';
+  const lost = who ? who + ': the server stopped while ' + (who.includes(' ') ? 'they were' : 'it was') + ' being updated (a deploy or a restart), so how that ended was not seen here. The update is taken up again by itself'
+    : 'the server stopped before this run had ended (a deploy or a restart). What it had done is not done a second time';
+  const out = (did ? did + '. ' : '') + NOT_DONE + lost;
+  return out.length > 1500 ? out.slice(0, 1499) + '…' : out;
+}
+// what a run that goes on says it has done so far: its view until its end replaces it (see cutLate)
+const soFar = run => UNDER_WAY + [...((run.asked || []).length ? ['asked ' + run.asked.map(h => '@' + h).join(' ')] : []), ...(run.did || [])].join('; ');
+
+module.exports = { NOT_DONE, UNDER_WAY, BY_HAND, STARTED, CUT, cutOff, leftCut, cutLate, soFar, isCut, isStarted, outcome, read, tally };

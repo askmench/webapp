@@ -3757,3 +3757,31 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .fmsteps .fmk { flex: none; width: 16px; color: var(--blue); } .fmsteps .fmk svg, .fmsteps .fmk i { width: 13px; height: 13px; font-size: 12px; }
 .fmsteps .fmt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fmsteps small { flex: none; font-size: 13px; }
+/* Background View: the jobs listed as the Loops page lists its loops, with one column fewer, and how the server stands above them */
+.bgv { max-width: 820px; }
+.bgv .lph, .bgv .loop .lpl { grid-template-columns: minmax(0, 1fr) 104px 84px 44px 36px; }
+.bgv .loop .lpt > svg, .bgv .loop .lpt > i, .bgv .loop .lpt > img { width: 14px; height: 14px; font-size: 13px; color: var(--muted); }
+.bgv .loop .lps:not(:empty) { flex: 0 0 auto; min-width: 0; }      /* how it stands, said in a word beside its name: the name keeps the room */
+.bgv .loop .lps.bad, .bgv .lphn small.bad { color: var(--red); font-weight: 500; }
+.bgv .bgsum { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin: 0 0 20px; }
+.bgv .bgt { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px 11px; border: 1px solid var(--line); border-radius: 12px; }
+.bgv .bgt small { color: var(--muted); font-size: 12.5px; }
+.bgv .bgt b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bgv .bgt b a { color: inherit; }
+.bgv .bgt b a:hover { text-decoration: underline; }
+.bgv .bgt span { color: var(--muted); font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.bgv .bgt.bad { border-color: var(--red); }
+.bgv .bgt.bad b { color: var(--red); }
+.bgv .loop .bgabout { margin: 10px 0 0; font-size: 14px; max-width: 70ch; }
+.bgv .loop .bgbad { display: flex; align-items: baseline; gap: 8px; margin: 10px 0 0; color: var(--red); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.bgv .loop .bgbad svg, .bgv .loop .bgbad i { flex: none; width: 13px; height: 13px; font-size: 13px; align-self: center; }
+.bgv .loop .bgcounts { margin: 10px 0 0; font-size: 13.5px; }
+.bgv .loop .lv { grid-template-columns: 10px 96px 68px minmax(0, 1fr); }      /* a turn: when, how long it took, what it came to */
+.bgv .loop .lvl.kept .lv { grid-template-columns: 10px 122px minmax(0, 136px) minmax(0, 1fr); }      /* a turn kept on the ledger: when, who started it, what it came to */
+.bgv .loop .lvsaid a.dim { white-space: nowrap; }
+.bgv .bghow { margin: 14px 2px 0; max-width: 70ch; }
+@media (max-width: 640px) { .bgv .loop .lv, .bgv .loop .lvl.kept .lv { grid-template-columns: 10px minmax(0, 1fr) auto; } }
+@media (max-width: 560px) {
+  .bgv .lph, .bgv .loop .lpl { grid-template-columns: minmax(0, 1fr) auto 34px 32px; }
+  .bgv .bgsum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

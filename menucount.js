@@ -37,6 +37,7 @@ const KINDS = {
   loops: 'total',           // their loops
   allmodels: 'total',       // the AI versions Mench lists and ranks
   testcases: 'new',         // the cases failing at the last run: an alert
+  backgroundview: 'total',  // the background jobs the server runs (Shervin, 12 December, 4:47 pm). One that is late, stuck or failing fails a test case, and is an alert there
   whotofollow: null, moderation: null, history: null, stats: null, api: null, namesearch: null, feed: null, about: null, calendar: null, aiusage: null,
   firststeps: null, relaunch: null, fork: null, treelister: null,
   ideaduplicates: null, sourceduplicates: null, iconsearch: null, login: null, logout: null,
@@ -69,6 +70,7 @@ const MEANS = {
   loops: () => Sx('SayYourLoopsPostsThatRunOnASchedule5rvo', "Your loops: posts that run on a schedule"),
   allmodels: () => Sx('SayAIModelsListedAndRanked64ur', "AI models listed and ranked"),
   testcases: () => Sx('SayTestCasesThatFailedAtTheLastRun', "Test cases that failed at the last run"),
+  backgroundview: () => Sx('SayBackgroundJobsTheServerRunsByItself', "Background jobs the server runs by itself"),
 };
 const meansAll = () => Object.fromEntries(Object.keys(MEANS).map(k => [k, MEANS[k]()]));
 

@@ -27,6 +27,14 @@ if (process.env.DATABASE_URL) {
   slowPool.on('error', e => console.error('database', e.message));
 }
 const q = async (sql, args = []) => (await pool.query(sql, args)).rows;
+// Claims (claims.js): what this server is doing that no other may do meanwhile (a loop being run, a background job that is
+// one server's at a time). Each is a lock held on one connection this server keeps for that alone, so no page waits for
+// it, and every claim is free the moment the server stops: that is how a run its server left unfinished is known.
+const claimsOf = require('./claims');
+const claims = claimsOf({ log: line => console.log('[claims] ' + line), open: async () => {
+  const { Client } = require('pg'), url = process.env.DATABASE_URL; if (!url) throw new Error('there is no database');
+  const c = new Client({ connectionString: url, ssl: /render\.com/.test(url) ? { rejectUnauthorized: false } : false, connectionTimeoutMillis: 8000, keepAlive: true, application_name: 'mench claims' });
+  await c.connect(); return c; } });
 // A read through those two connections. Its lists stop after one page of rows, so where a database compiles its plans
 // first that costs more than it saves: each connection is told so once. A reader who has waited eight seconds for a
 // connection is told the ledger is busy, and the queue does not grow without end.
@@ -155,7 +163,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
   followings: 42279, followers: 42373, replies: 11019, references: 12840 }; // entries of those menus that are lists of types in their own right
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
-const WORDS = { AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIPacks: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, AIInstructions: 0, AISkills: 0, AIMemory: 0, AIKnowledge: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
+const WORDS = { BackgroundView: 0, RunJobNow: 0, PauseJob: 0, ResumeJob: 0, AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIPacks: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, AIInstructions: 0, AISkills: 0, AIMemory: 0, AIKnowledge: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
   AIChats: 0, Forms: 0, Drive: 0, InSync: 0, LastSyncedOrUsed: 0, Relaunch: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, Credentials: 0, AppViewed: 14067, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, TreeLister: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaDuplicates: 0, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, IconSearch: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, list: 43762, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
@@ -222,19 +230,20 @@ async function homeFeed(site, before) {
   homeMemo.set(site.id, { cp, feed, at: Date.now() });
   return feed;
 }
-setInterval(async () => {                                     // the warmer: a home page read in the last hour is made again as soon as its content changes
-  try {
-    if (!pool) return;
-    const cp = await contentPulse();
-    for (const [id, r] of homeRead) {
-      if (Date.now() - r.at > 3600000) { homeRead.delete(id); continue; }
-      const h = homeMemo.get(id);
-      if (h && h.cp === cp) continue;
-      const feed = await api.feed(r.site); homeMemo.set(id, { cp, feed, at: Date.now() });
-      if (r.site.homeKind === 'tree') await api.forest(r.site).catch(() => {});
-    }
-  } catch (e) { /* the next round tries again */ }
-}, 4000).unref();
+// The warmer: a home page read in the last hour is made again as soon as its content changes. A background job
+// (@JobHomePages, every four seconds): what it makes is not said, turn by turn, and a turn that fails is.
+async function warmHomes() {
+  if (!pool || !state.ledger) return '';
+  const cp = await contentPulse();
+  for (const [id, r] of homeRead) {
+    if (Date.now() - r.at > 3600000) { homeRead.delete(id); continue; }
+    const h = homeMemo.get(id);
+    if (h && h.cp === cp) continue;
+    const feed = await api.feed(r.site); homeMemo.set(id, { cp, feed, at: Date.now() });
+    if (r.site.homeKind === 'tree') await api.forest(r.site).catch(() => {});
+  }
+  return '';
+}
 // A list of the ledger with what the composer needs to offer each entry: its handle to reference, its name, cover and first line.
 // The AI apps as the composer offers them: each app, and under it its versions, newest first, to reference one by one.
 async function aiList() {
@@ -468,7 +477,7 @@ async function draftSave(site, me, body) {
 // something carries what, as its value; one that could not do its work says why ("Not done: …"). A loop its member
 // paused (a link of the hidden type @LoopPaused at the post, voided to resume) is passed over when its time comes.
 const cron = require('./cron'), loops = require('./loops');
-const LOOP_MOST = 30, LOOP_WAIT = 3 * 3600 * 1000, loopState = { minute: 0 };
+const LOOP_MOST = 30, LOOP_WAIT = 3 * 3600 * 1000;
 const LOOP_HELP = 'is followed by when to run, as five cron fields in UTC: minute, hour, day of month, month, day of week. "@Loops 0 9 * * *" runs every day at 9:00, "@Loops */15 * * * *" every 15 minutes';
 const loopSpec = value => cron.parse(String(value || '').trim().split(/\s+/).slice(0, 5).join(' '));
 async function loopLinks(only) {
@@ -740,26 +749,34 @@ async function loopEmail(site, me, loop, tip, brief) {
   return out;
 }
 // One run of a loop, and its view. by: the member who runs it by hand; nobody when its time came, and the Loops app is then who started it.
-async function loopRun(loop, minute, by) {
+async function loopRun(loop, minute, by, { done = null } = {}) {      // done(): called once the run has said how it ended, where that is after this returns ({ open: true })
   const byHand = !!by;
   const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [loop.creator]); if (!u) return null;
   const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) };
   const [dom] = await q(`SELECT domain FROM mench.chains WHERE id = $1`, [loop.version]), home = dom ? (await loadSites().catch(() => [])).find(x => Number(x.id) === Number(dom.domain)) : null;
   const site = await siteFor({ headers: { host: (home && home.hosts && home.hosts[0]) || 'mench.com' } }), type = await born.idOf(q, 'LoopRun').catch(() => 0);
-  // the views so far: a minute is run once, whatever restarts in it
-  const [was] = type ? await q(`SELECT l.num, l.value FROM mench.links l WHERE l.post_out = $1 AND l.type = $2 ORDER BY l.id DESC LIMIT 1`, [loop.post, type]) : [];
-  if (!byHand && was && Number(was.num) === minute) return null;
-  // nor once a view of this minute or a later one is anywhere among them: another server ran it, or a run made up is overtaken
-  if (!byHand && type && (await q(`SELECT 1 FROM mench.links WHERE post_out = $1 AND type = $2 AND num >= $3 LIMIT 1`, [loop.post, type, minute])).length) return null;
+  // the views so far that say how a run stands or ended (one that says a run was cut off and is made again does not): a
+  // minute is run once, whatever restarts in it, and not once a view of a later minute stands: another server made this
+  // run since it was found owed
+  const [was] = type ? await q(`SELECT l.num, l.value FROM mench.links l WHERE l.post_out = $1 AND l.type = $2 AND coalesce(l.value, '') NOT LIKE $3 ORDER BY l.id DESC LIMIT 1`, [loop.post, type, loops.CUT + '%']) : [];
+  if (!byHand && was && Number(was.num) >= minute) return null;
   // the least minutes between two runs of one loop, where its writer set it (@AILoopEvery, in their AI Harness): the schedule is kept, and a run that comes sooner is passed over
   if (!byHand && was) { const every = (await ai.harnessOf(me).catch(() => ({}))).loopEvery; if (every && minute - Number(was.num) < every) return null; }
   const starter = byHand ? Number(by.id) : Number(await born.idOf(q, 'Loops').catch(() => 0)) || me.id;      // who started this run writes its view
   const run = { asked: [], synced: [], scouted: null, why: '', stopped: false };
+  const write = async (value, voids) => { if (!type) return 0;
+    try { const [r] = await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`, [site.id, starter, type, me.id, loop.post, minute, value || null, voids || null]); beat.at = 0; return Number(r.id); }
+    catch (e) { console.error('[loops] the view of a run of #' + loop.hashtag + ' was not written: ' + quiet(e)); return 0; } };
+  // A run whose time came says at once that it has begun: its view is "Under way: started" until its end replaces it. If
+  // its server stops meanwhile, that view is what tells the next server the run was cut off (loopsDue). A run by hand
+  // leaves none: who pressed it is there to press again.
+  let marker = 0;
   // a new account's loops wait, as its own posts are held back for its first days
   if (!byHand && await isFresh(me)) {
     run.why = Sx('SayANewAccountsLoopsStartAfterItsFirstDays98nu', "a new account's loops start after its first {} days", FRESH_DAYS);
     if (was && /a new account's loops start after/.test(String(was.value || ''))) return null;      // it is not run at all while it waits: that is said once, not every time its time comes
   } else try {
+    if (!byHand) marker = await write(loops.STARTED);
     // What the agent is told, by its writer's authority (Shervin, 12 December, 1:46 pm): the ledger's numbers only where the
     // writer holds the superpower of Ideation, since an agent may read no more than the member it answers for.
     const brief = await loopBrief(me, loop).catch(e => { console.error('[loops] #' + loop.hashtag + ' was not briefed: ' + quiet(e)); return { told: '', rows: null, email: false }; });
@@ -767,7 +784,10 @@ async function loopRun(loop, minute, by) {
     run.asked = await ai.wake(site, { ...me, viaLoop: true, loopTold: brief.told }, { id: loop.post, hashtag: loop.hashtag }); run.stopped = !!run.asked.stopped;
     // a loop that asks for an email sends what its agent answered to the members its post is limited to, where its writer has authority over each of them
     if (brief.email && run.asked.length) { const sent = await loopEmail(site, me, loop, Number(tip.id), { ...brief, wait: byHand ? 60000 : 180000 }).catch(e => { console.error('[loops] the email of #' + loop.hashtag + ' was not sent: ' + quiet(e)); return { undone: ['the email was not sent: it did not work this time'] }; });
-      run.did = sent.did || []; run.undone = sent.undone || []; }
+      run.did = sent.did || []; run.undone = sent.undone || [];
+      // The email has gone out: the run says so at once, in place of its first view. A run cut off from here on is past
+      // the point where making it again would write to everyone twice, so it is closed and not made again (loopclock.js).
+      if (marker && run.did.length) marker = (await write(loops.soFar(run), marker)) || marker; }
     else if (brief.email) run.undone = ['no email was sent: no agent answered'];
   } catch (e) { run.why = Sx('SayItCouldNotBeRun0nh6', "it could not be run"); console.error('[loops] #' + loop.hashtag + ' was not run: ' + quiet(e)); }
   // a loop that names connections of its writer (Connectors) updates each. An update takes time: each says how it ended, and the view is settled when the last one has
@@ -777,21 +797,18 @@ async function loopRun(loop, minute, by) {
   // a loop that references @NewModels asks each AI app its writer connected which models their key can use, and adds the new ones (Shervin, 9 December)
   if (!run.why) try { const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)); if (nm && (await loopRefs(loop.post)).includes(nm)) run.scouted = await newModelsRun(site, me, loop); }
     catch (e) { console.error('[models] #' + loop.hashtag + ' did not look for new models: ' + quiet(e)); run.scouted = { said: 'new models were not looked for: it did not work this time', added: [], found: [], trouble: ['new models were not looked for: it did not work this time'] }; }
-  const write = async (value, voids) => { if (!type) return 0;
-    try { const [r] = await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`, [site.id, starter, type, me.id, loop.post, minute, value || null, voids || null]); beat.at = 0; return Number(r.id); }
-    catch (e) { console.error('[loops] the view of a run of #' + loop.hashtag + ' was not written: ' + quiet(e)); return 0; } };
   const told = () => { for (const x of run.synced) if (!x.told && ended.has(x.handle)) x.told = ended.get(x.handle); return loops.outcome(run); };
   const says = o => '[loops] #' + loop.hashtag + ' of member ' + me.id + (byHand ? ' was run by hand by member ' + starter : ' ran') + ': ' + (o.state === 'none' ? 'nothing to add or change' : o.state === 'open' ? 'under way' : o.state === 'trouble' ? 'not done' : 'something was added or changed')
     + (run.asked.length ? ', asked ' + run.asked.join(', ') : '') + (run.synced.length ? ', ' + run.synced.filter(x => x.started).length + ' of ' + run.synced.length + ' connections' : '');
   let o = told();
-  if (o.state !== 'open') { await write(o.value); console.log(says(o)); return { asked: run.asked, value: o.value, state: o.state }; }
+  if (o.state !== 'open') { await write(o.value, marker); console.log(says(o)); return { asked: run.asked, value: o.value, state: o.state }; }
   // under way: its view says so now, and is replaced when the last connection has said how it ended, or after three hours
-  const first = await write(o.value); let closed = false;
-  settle = async () => { if (closed) return; const now = told(); if (now.state === 'open') return; closed = true; await write(now.value, first); console.log(says(now)); };
+  const first = await write(o.value, marker); let closed = false;
+  settle = async () => { if (closed) return; const now = told(); if (now.state === 'open') return; closed = true; await write(now.value, first); console.log(says(now)); if (done) done(); };
   { const t = setTimeout(() => { for (const x of run.synced) if (x.started && !x.told && !ended.has(x.handle)) x.lost = true; settle().catch(() => {}); }, LOOP_WAIT); if (t.unref) t.unref(); }
   console.log(says(o));
   await settle();                                              // all of them may have ended while the view was being written
-  return { asked: run.asked, value: o.value, state: o.state };
+  return { asked: run.asked, value: o.value, state: o.state, open: !closed };      // open: it goes on after this, and says so itself when it ends (done)
 }
 // New Models (Shervin, 9 December, 10:07 pm): "Every day, at the end of the day, if you did find a new model in that loop,
 // also send me an email notification giving me a report that new models have been added. If the loop runs and there are
@@ -886,6 +903,8 @@ const menuCount = require('./menucount')({
   loops: async (site, me) => (await loopLinks(me.admin ? null : me.id)).length,
   allmodels: async (site, me) => { const r = await models.index(me); return r && Array.isArray(r.models) ? r.models.length : null; },
   testcases: async (site, me) => { const r = health.last(); return isAdmin(me) && r ? r.failed : null; },
+  // Background View: how many background jobs the server runs, for an administrator (one that is late, stuck or failing fails a test case)
+  backgroundview: async (site, me) => (isAdmin(me) ? jobs.keys().length : null),
   // the chats where someone else wrote since the member last did: the latest of those messages, by chat, for the page to hold
   // against what the member has looked at in this browser. Requests, talk with AI apps and imported conversations are left out.
   messages: async (site, me) => {
@@ -964,77 +983,91 @@ async function newModelsRepair() {
   await ai.catchUp(site, me).catch(e => console.error('[models] the picture models were not caught up: ' + quiet(e)));
   if (await ai.strayReplies(site, me).catch(e => { console.error('[ai] the replies of ideas were not taken back: ' + quiet(e)); return 0; })) beat.at = 0;
 }
-// every loop whose time is this minute, once a minute (a minute the server was down for is not made up, as with cron)
-// Loops run once, and a run missed is made up (Shervin, 12 December 2026):
-// - Once. Each run is claimed first with a lock in the database, held for as long as it runs, on a connection of its own:
-//   another server that reaches the same loop meanwhile (two servers side by side during every deploy, or several if the
-//   service is ever scaled out) passes it over, and once the lock is free finds the view the run wrote. A server that
-//   stops mid-run lets the lock go with its connection.
-// - Made up. The minutes each server looks at run on from the last it looked at. After a start, that is the minute the
-//   ledger last heard from any server (its newest chain before this start), at most a day back: a run a loop was owed while
-//   no server was running loops runs as soon as this one does, once, as the latest it was owed. A loop that ran meanwhile,
-//   or was paused, is passed over as at any other time.
-const LOOP_CATCHUP = 24 * 60;
-async function loopClaim(post, run) {
-  const c = await pool.connect(); let freed = false;
-  // a connection checked out of the pool has no listener of the pool's: one that drops mid-run (the database restarts) would
-  // otherwise stop the whole server. The run goes on; the lock went with the connection; it is not given back to the pool
-  const lost = e => { freed = false; console.error('[loops] the connection holding the claim of a run ended: ' + quiet(e)); };
-  c.on('error', lost);
-  try {
-    const [r] = (await c.query(`SELECT pg_try_advisory_lock(hashtextextended('mench-loop-' || $1::text, 0)) AS got`, [post])).rows;
-    if (!r.got) { freed = true; return null; }
-    try { return await run(); }
-    finally { await c.query(`SELECT pg_advisory_unlock(hashtextextended('mench-loop-' || $1::text, 0))`, [post]).then(() => { freed = true; }, () => {}); }
-  } finally { c.removeListener('error', lost); c.release(freed ? undefined : true); }        // a lock that could not be let go goes with its connection
+// Loops run once, a run that was missed is made up, and a run that was cut off is known and run again (Shervin, 12 December
+// 2026). Which loops are owed a run, and the making of each once, is loopclock.js: here is how it reads and writes the
+// ledger, and the run itself (loopRun).
+const loopClockOf = require('./loopclock'), LOOP_OPEN = LOOP_WAIT / 60000 + 10, loopKey = loopClockOf.keyOf;
+// the newest view of each of these loops that says how a run stands or ended: { post → { id, num, value } }
+async function loopLast(posts) {
+  const type = Number(await born.idOf(q, 'LoopRun').catch(() => 0)), out = new Map(); if (!type || !posts.length) return out;
+  for (const r of await q(`SELECT DISTINCT ON (l.post_out) l.post_out, l.id, l.num, l.value FROM mench.links l
+    WHERE l.type = $1 AND l.post_out = ANY($2::bigint[]) AND coalesce(l.value, '') NOT LIKE $3 ORDER BY l.post_out, l.id DESC`, [type, posts, loops.CUT + '%'])) out.set(Number(r.post_out), { id: Number(r.id), num: Number(r.num), value: r.value });
+  return out;
 }
-async function loopsDue() {
-  if (state.ready) loopState.looked = Date.now();           // said by Test Cases: a loop runs when its minute comes, so this has to keep being asked
-  const minute = Math.floor(Date.now() / 60000); if (!state.ready || minute === loopState.minute) return;
-  const since = loopState.minute; loopState.minute = minute;
-  const from = Math.max(minute - LOOP_CATCHUP, since ? since + 1 : (loopState.downFrom || minute));
-  const due = [];
-  for (const loop of await loopLinks()) { const at = loop.spec ? cron.last(loop.spec, minute, from) : 0; if (at) due.push({ loop, at }); }
-  const paused = await loopPaused(due.map(d => d.loop.post)).catch(() => new Map());
-  for (const { loop, at } of due) {
-    if (paused.has(loop.post)) continue;
-    const r = await loopClaim(loop.post, () => loopRun(loop, at, null)).catch(e => { console.error('[loops] ' + quiet(e)); return null; });
-    if (r && at < minute) console.log('[loops] #' + loop.hashtag + ' was owed its run of ' + new Date(at * 60000).toISOString().slice(0, 16) + ' UTC, missed while no server ran loops: made up now');
-  }
+// the minute up to which a loop is owed nothing: when its post was last written, or when it was last set going again
+async function loopFloor(loop) {
+  const paused = Number(await born.idOf(q, 'LoopPaused').catch(() => 0));
+  const [r] = await q(`SELECT greatest((SELECT time FROM mench.chains WHERE id = $1), (SELECT max(v.time) FROM mench.chains p JOIN mench.chains v ON v.voids = p.id WHERE p.post_out = $2 AND p.type = $3)) AS at`, [loop.version, loop.post, paused]);
+  return r && r.at ? Math.floor(new Date(r.at).getTime() / 60000) : 0;
 }
+// A deploy stops the old server once the new one answers (see below): from then on this server begins nothing.
+const stopping = { at: 0 };
+const loopClock = loopClockOf({ log: line => console.log(line), error: line => console.error(line), quiet: e => quiet(e), claims, cron, loops, open: LOOP_OPEN, ready: () => !!state.ready, stopping: () => !!stopping.at,
+  loopsOf: () => loopLinks(), lastOf: posts => loopLast(posts), pausedOf: posts => loopPaused(posts), floorOf: loop => loopFloor(loop),
+  // how many times the run of that minute was already found cut off: each time left a view that says so
+  cutsOf: async (loop, num) => { const type = Number(await born.idOf(q, 'LoopRun').catch(() => 0)); return type ? Number((await q(`SELECT count(*)::int AS n FROM mench.links WHERE post_out = $1 AND type = $2 AND num = $3 AND value LIKE $4`, [loop.post, type, num, loops.CUT + '%']))[0].n) : 0; },
+  // what became of an unfinished view is written in its place, by Loops, as the view of a run whose time came is
+  writeCut: async (loop, view, value) => {
+    const type = Number(await born.idOf(q, 'LoopRun').catch(() => 0)), app = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (!type) throw new Error('@LoopRun is not on the ledger');
+    const [dom] = await q(`SELECT domain FROM mench.chains WHERE id = $1`, [loop.version]);
+    await asApp('Loops', () => q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_post_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [dom ? Number(dom.domain) : HOME.id, app || loop.creator, type, loop.creator, loop.post, view.num, value, view.id]));
+    beat.at = 0;
+  },
+  run: (loop, minute, o) => asApp('Loops', () => loopRun(loop, minute, null, o)) });
+// (a run begun by the clock goes on after the turn of @JobLoops that found it: it is the doing of Loops all the same, see asApp)
+const loopsDue = () => loopClock.due();
+// A deploy stops the old server once the new one answers: it is asked to stop (SIGTERM) and given thirty seconds. It used
+// to stop at once, in the middle of whatever it was doing. Now no job has another turn and no run is begun, the loop runs
+// under way are given twenty seconds to end, and then it goes. A run that is still not done by then is cut off: its view
+// says it is under way, nobody holds its claim once this server is gone, and the next server finds it so and runs it again.
+process.on('SIGTERM', () => {
+  if (stopping.at) return; stopping.at = Date.now();
+  const under = () => loopClock.runs().filter(r => r.began);
+  console.log('[stop] asked to stop' + (under().length ? ': ' + under().map(r => '#' + r.hashtag).join(', ') + (under().length === 1 ? ' is' : ' are') + ' given twenty seconds to end' : ', with no loop running'));
+  try { jobs.stop(); } catch (e) { /* not set up yet */ }
+  const wait = setInterval(() => {
+    let left = []; try { left = under(); } catch (e) { /* it goes all the same */ }
+    if (left.length && Date.now() - stopping.at < 20000) return;
+    clearInterval(wait);
+    if (left.length) console.log('[stop] stopped with ' + left.map(r => '#' + r.hashtag).join(', ') + ' still running: cut off, and run again by the next server');
+    process.exit(0);
+  }, 200);
+});
 // @Batch (ai.js; Shervin, 10 December): a post that can wait is with its maker's batch service, and a hidden link at the
 // post says so. Once a minute every such link is looked at: the maker is asked, with its member's own key, whether the
 // batch has come back (no tokens), and when it has the answer is written. AI_BATCH_SECONDS: how often, for a test.
 const batchState = { busy: false };
 async function batchesDue() {
-  if (!state.ready || batchState.busy) return;
-  batchState.busy = true;
+  if (!state.ready || batchState.busy) return '';
+  batchState.busy = true; let n = 0;
   try {
     for (const run of await ai.batchRuns()) {
       const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [run.member]); if (!u) continue;
       const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) };
       const home = (await loadSites().catch(() => [])).find(x => Number(x.id) === run.site), site = await siteFor({ headers: { host: (home && home.hosts && home.hosts[0]) || 'mench.com' } });
       const did = await ai.batchLook(site, me, run).catch(e => { console.error('[ai] a batch of member ' + me.id + ' was not looked at: ' + quiet(e)); return ''; });
-      if (did) beat.at = 0;
+      if (did) { beat.at = 0; n++; }
     }
   } finally { batchState.busy = false; }
+  return n ? (n === 1 ? '1 batch came back and was answered' : n + ' batches came back and were answered') : '';
 }
 // A2A agents (a2aout.js; Shervin, 10 December): a task an agent is still working at is a hidden link at the post that
 // asked. Once a minute every such link is looked at: the agent is asked where its task stands (no tokens), and when it
 // has ended its answer is written. So a task that takes an hour, or outlives a deploy, is still answered.
 const agentState = { busy: false };
 async function agentsDue() {
-  if (!state.ready || agentState.busy) return;
-  agentState.busy = true;
+  if (!state.ready || agentState.busy) return '';
+  agentState.busy = true; let n = 0;
   try {
     for (const run of await ai.agentRuns()) {
       const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [run.member]); if (!u) continue;
       const me = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) };
       const home = (await loadSites().catch(() => [])).find(x => Number(x.id) === run.site), site = await siteFor({ headers: { host: (home && home.hosts && home.hosts[0]) || 'mench.com' } });
       const did = await ai.agentLook(site, me, run).catch(e => { console.error('[a2a] a task an agent works at for member ' + me.id + ' was not looked at: ' + quiet(e)); return ''; });
-      if (did) beat.at = 0;
+      if (did) { beat.at = 0; n++; }
     }
   } finally { agentState.busy = false; }
+  return n ? (n === 1 ? '1 task of an agent ended and was answered' : n + ' tasks of agents ended and were answered') : '';
 }
 // the connections among these users, as the Loops app and a connection's card name them
 const connsOf = async users => { const list = await born.idOf(q, 'PMSConnections').catch(() => 0);
@@ -1107,7 +1140,13 @@ async function loopNow(me, body) {
   const loop = await loopMine(me, body.hashtag);
   if (!loop) throw new pub.Say(Sx('SayThatLoopWasNotFoundAmongYours', "That loop was not found among yours"));
   if (!mayPost(me.id)) throw new pub.Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
-  const r = await loopRun(loop, Math.floor(Date.now() / 60000), me);
+  // a run by hand holds the loop's claim as any run does: one loop is run by one server at a time, and a run that goes on
+  // (a connection being updated) is known to be alive for as long as its claim is held
+  const key = loopKey(loop.post);
+  if (!(await claims.take(key).catch(() => false))) throw new pub.Say(Sx('SayThatLoopIsRunningNowTryAgainOnceItHasEnded4qzx', "That loop is running now. Try again once it has ended"));
+  let keep = false, r = null;
+  try { r = await loopRun(loop, Math.floor(Date.now() / 60000), me, { done: () => { claims.free(key).catch(() => {}); } }); keep = !!(r && r.open); }
+  finally { if (!keep) await claims.free(key).catch(() => {}); }
   const v = r ? loops.read(r.value) : null;
   return { ok: true, asked: r ? r.asked : [], said: v ? v.said : '', state: v ? v.state : '' };
 }
@@ -1783,6 +1822,7 @@ const APP_STATE = { aichats: ['live', 'self', () => Sx('SayTheConversationsYouSt
   post: ['live', '', () => Sx('SayAPostOnItsOwnPageAtItsHashtag5uah', "A post on its own page, at its hashtag")], profile: ['live', '', () => Sx('SayAUserOnTheirOwnPageAtAndTheirHandle51jx', "A user on their own page, at @ and their handle")],
   newidea: ['live', '', () => Sx('SayTheWindowAPostOrAReplyIsWrittenIn', "The window a post or a reply is written in")], newsource: ['live', '', () => Sx('SayTheWindowANewUserIsMadeInForMembersWhoHoldTh21e1', "The window a new user is made in, for members who hold the superpower of Ideation")],
   ideaeditor: ['live', '', () => Sx('SayTheWindowWhereAnAuthorChangesAPost', "The window where an author changes a post")], sourceeditor: ['live', '', () => Sx('SayTheWindowWhereAUserIsChangedItsNameHandlePic719d', "The window where a user is changed: its name, handle, picture and description")],
+  backgroundview: ['live', 'self', () => Sx('SayEverythingTheServerDoesByItselfEachBackgroun6h5l', "Everything the server does by itself: each background job with when it last ran and will next, what it did, and whether one is late, failing or paused")],
   testcases: ['live', 'self', () => Sx('SayEverythingThatHasToHoldForMenchAndItsChainTo2de2', "Everything that has to hold for Mench and its chain to work, checked each time it is opened")], loops: ['live', 'self', () => Sx('SayPostsThatRunAgainAndAgainAtTheTimesEachOneSa880n', "Posts that run again and again, at the times each one says: the AI apps a loop references answer it afresh every time")], api: ['live', 'self', () => Sx('SayKeysAndDocumentationForReadingAndWritingTheL2hv7', "Keys and documentation for reading and writing the ledger from your own code")], allaiagents: ['live', 'self', () => Sx('SayEveryAIAgentInOnePlaceWhichYouFollowWhichAre3c60', "Every AI agent in one place: which you follow, which are connected, and how to connect each")], firststeps: ['live', 'self', () => Sx('SayWhereANewMemberStartsPeopleAndHashtagsToFoll1pml', "Where a new member starts: people and hashtags to follow, an AI app to connect, a first post")], feed: ['live', 'self', () => Sx('SayPostsFromAcrossMenchForYouRankedForEachReade23ku', "Posts from across Mench: For You, ranked for each reader, and Following")], aiusage: ['live', 'self', () => Sx('SayTheTokensAndCostOfYourAIAnswersByAppVersionA4lnt', "The tokens and cost of your AI answers, by app, version and month")], pmsimporter: ['live', 'self', () => Sx('SayConnectThePropertyManagementSystemsYouUseAnd6t8n', "Connect the property management systems you use, and preview what each holds")], whotofollow: ['live', 'self', () => Sx('SayWhoToFollowStartingWithTheAIAppsAtTheFootOfT08b2', "Who to follow, starting with the AI apps: at the foot of the menu, and on a page of its own")], namesearch: ['live', 'self', () => Sx('SayWhetherANameIsTakenAsAHandleAndAsAHashtagWhi6fnn', "Whether a name is taken, as a handle and as a hashtag, while you type")], home: ['live', '/'], login: ['live', 'self'], logout: ['live', 'self', () => Sx('SaySignOutOfThisSiteFromAnyPageItsAddressSignsY8qfe', "Sign out of this site, from any page: its address signs you out")], stats: ['live', 'self'], apps: ['live', 'self'], about: ['live', 'self', () => Sx('SayMenchExplainedOnOnePage', "Mench explained on one page")], ideation: ['live', '', () => Sx('SayWritingAndEditingPostsInAWindowOverAnyPage261v', "Writing and editing posts, in a window over any page")], search: ['live', 'self', () => Sx('SayPeopleAndPostsWhileYouType02d3', "People and posts, while you type")], saved: ['live', 'self'], moderation: ['live', 'self'], pass: ['live', '', () => Sx('SaySignsAMemberInToAnAppBesideMench33jh', "Signs a member in to an app beside Mench")], media: ['live', '', () => Sx('SayWhereAPhotoOrAVideoIsReadFromWhenTheFileStor9bh9', "Where a photo or a video is read from when the file store keeps its files closed")],
   history: ['live', 'self', () => Sx('SayEveryChainNewestFirstWithFiltersAndOrdersAdm7y9n', "Every chain, newest first, with filters and orders (administrators)")], ideachains: ['word'], chainusertype: ['word'],      /* words of the ledger, not apps (Shervin, 11 December, 12:24 pm): the chain itself and a chain's type are users History and Stats name their parts by. The old platform listed them under @apps, and each was given the other page's address: they are left out of the Apps list, and have no address but their user's */ 
   json: ['live', '', () => Sx('SayAPostsWholeSequenceAsJSONAtItsAddressFollowe1htj', "A post's whole sequence as JSON, at its address followed by a hashtag")], doc: ['live', '', () => Sx('SayAPostsWholeSequenceAsOneDocumentAtItsAddress8bw4', "A post's whole sequence as one document, at its address followed by a hashtag")], checkmy: ['live', '', () => Sx('SayYourOwnLinksUnderFollowingOnYourProfile96ow', "Your own links, under Following on your profile")],
@@ -4233,7 +4273,7 @@ const healthPassed = req => !!req.headers['x-mench-health'] && fromHere(req) && 
 // administrator who opened Test Cases, since most pages are for members. null: the page reads nothing until its reader
 // does something (the sign-in form; a report, which is worked out only when it is asked for), or reading it would write
 // (Who to Follow notes what it showed). A page with no line here fails health.test.js: a new app says what it reads.
-const PAGE_DATA = { aichats: '/api/aichats', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/workspaces', geniebilling: '/api/geniebilling', fork: '/api/fork', relaunch: '/api/relaunch', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
+const PAGE_DATA = { backgroundview: '/api/background', aichats: '/api/aichats', drive: '/api/drive', credentials: '/api/vault', recentlycreated: '/api/created', workspaces: '/api/workspaces', geniebilling: '/api/geniebilling', fork: '/api/fork', relaunch: '/api/relaunch', allmodels: '/api/allmodels', listings: '/api/listings', people: '/api/people', reservations: '/api/reservations', channels: '/api/channels', listingchannels: '/api/listingchannels', testcases: null, loops: '/api/loops', api: '/api/apidocs', allaiagents: '/api/agents', firststeps: '/api/firststeps', feed: '/api/timeline', aiusage: '/api/ai/usage?tz=UTC', pmsimporter: '/api/pms',
   whotofollow: null, namesearch: '/api/names?q=mench&kind=users', login: null, logout: null, stats: '/api/stats', apps: '/api/apps', about: '/api/about', search: '/api/search?full=1&q=mench', saved: '/api/saved',
   moderation: '/api/reports', history: '/api/chains', treelister: null, ideaduplicates: null, sourceduplicates: null,
   iconsearch: null, messages: '/api/messages', tasks: '/api/tasks', notifications: '/api/notifications', calendar: () => { const d = new Date(), ymd = x => x.toISOString().slice(0, 10); return '/api/calendar?from=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1))) + '&to=' + ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))); } };
@@ -4264,18 +4304,20 @@ function healthGet(path, { host, method = 'GET', body, api, me = null } = {}) {
 // Who reads the cases: administrators, and every member once the ledger no longer keeps the app under a superpower. Everyone
 // else is told how many pass, from a run that may be a few minutes old, so a stranger cannot make the server run it over and over.
 let testCasesLogged = '';
+// each run once in the log, with what failed and what it found (a case says what it found, never a private value), so a
+// failure can be read from the logs too: whoever started the run, a reader or the clock (@JobTestCases)
+function testCasesSay(r) {
+  if (!r || !r.at || r.at === testCasesLogged) return;
+  testCasesLogged = r.at;
+  const bad = [], twice = []; for (const g of r.groups || []) for (const c of g.cases || []) { if (!c.ok) bad.push('@' + c.handle + ': ' + String(c.says || '').slice(0, 300)); else if (c.again) twice.push('@' + c.handle + ' (the first time: ' + String(c.first || '').slice(0, 160) + ')'); }
+  console.log('[testcases] ' + r.passed + ' of ' + r.total + ' pass, in ' + r.took + ' ms' + (twice.length ? '; passed at the second asking: ' + [...new Set(twice)].join(' | ') : '') + (bad.length ? '; failing: ' + [...new Set(bad)].join(' | ') : ''));
+}
 async function testCases(me, fresh) {
   const app = Number(await born.idOf(q, 'TestCases').catch(() => 0)) || 0, admin = isAdmin(me);
   const gated = !app || (await q(`SELECT 1 FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = $1 AND x.type = $2 AND x.post_in IS NULL AND x.post_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%' LIMIT 1`, [app, pub.INCLUDE])).length > 0;
   if (admin || (me && !me.viaKey && !gated)) {
     const r = await health.run({ fresh: fresh && admin, me });
-    // each run once in the log, with what failed and what it found (a case says what it found, never a private value), so a failure can be read from the logs too
-    if (r && r.at && r.at !== testCasesLogged) {
-      testCasesLogged = r.at;
-      const bad = [], walk = o => { if (Array.isArray(o)) return o.forEach(walk); if (o && typeof o === 'object') { if (o.handle && o.ok === false && typeof o.says === 'string') bad.push('@' + o.handle + ': ' + o.says.slice(0, 300)); Object.values(o).forEach(v => { if (v && typeof v === 'object') walk(v); }); } };
-      walk(r.groups || []);
-      console.log('[testcases] ' + r.passed + ' of ' + r.total + ' pass, in ' + r.took + ' ms' + (bad.length ? '; failing: ' + [...new Set(bad)].join(' | ') : ''));
-    }
+    testCasesSay(r);
     return { ...r, full: true };
   }
   const last = health.last();                              // nobody else starts a run: they are told what the last one found, in numbers
@@ -4343,7 +4385,17 @@ const health = require('./health')({
     } catch (e) { return { set: true, error: Sx('SayNoAnswer6mnp', "no answer") }; }
   }),
   files: () => media.tried(), ffmpeg: () => media.hasFfmpeg(),
-  loops: () => loopState.looked || 0,
+  loops: () => loopClock.looked(),
+  // when the server finished its start, and when it took up the imports a restart cut short (0: not yet)
+  whole: () => state.whole || 0, resumed: () => state.resumed || 0,
+  // every background job as it stands, each under the name the ledger gives it (jobs.js). A job another part keeps (the
+  // connections, kept by Connectors) is left out: whether its clock looks, and whether an import stands stopped, are cases of their own
+  jobs: async () => { const [list, paused, users] = await Promise.all([jobs.list(), jobsPaused().catch(() => new Map()), jobUsers().catch(() => ({}))]);
+    return list.filter(j => !j.kept).map(j => { const p = j.can.pause ? paused.get(j.key) : null, u = users[j.key.toLowerCase()];
+      return { key: j.key, handle: u ? u.handle : j.key, state: p ? 'paused' : j.state, by: p ? p.by : '', every: j.every, said: j.lastFail && j.state === 'failing' ? j.lastFail.said : j.state === 'failing' && j.last ? j.last.said : '' }; }); },
+  loopsStand: () => loopsStand(),
+  memory: () => vitals.memory(), lag: () => vitals.lag(), answers: () => vitals.answers(15),
+  starts: () => serverStarts(12), code: () => BUILD.slice(0, 7),
   // the cases and groups as the ledger names them today, by the handles they were born with
   named: async handles => { const at = await born.idsOf(q, handles), rows = Object.keys(at).length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\n', 1) AS about FROM mench.users WHERE id = ANY($1::bigint[])`, [Object.values(at)]) : [];
     const byId = new Map(rows.map(r => [Number(r.id), r])); return Object.fromEntries(Object.entries(at).filter(([, id]) => byId.has(id)).map(([h, id]) => { const r = byId.get(id); return [h, { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about }]; })); }
@@ -4639,14 +4691,194 @@ async function trimImportedNames() {
   }
   if (n) { beat.at = 0; console.log('[monday] ' + n + ' imported workspaces renamed without the emoji of their picture, as @Shervin'); }
 }
+/* ---------- background jobs (jobs.js; Shervin, 12 December 2026, 4:47 pm) ---------- */
+// "Enable logs for background jobs and perhaps create another app called Background View that allows visibility into
+// background jobs for centralized monitoring and management." What the server does by itself is kept in one place: each
+// job a user on the ledger, each turn counted and said in the log, the turns worth going back to written on the ledger
+// as views of the job, and all of it shown and managed in Background View (/backgroundview, administrators).
+const jobsOf = require('./jobs');
+const jobMemo = { users: null, usersAt: 0, paused: null, pausedAt: 0 };
+// the app, its list, its buttons, its two types and its jobs as the ledger names them today, by the handles they were born with (in lower case)
+async function jobUsers() {
+  if (jobMemo.users && Date.now() - jobMemo.usersAt < 60000) return jobMemo.users;
+  const at = await born.idsOf(q, jobsOf.HANDLES), ids = Object.values(at), out = {};
+  const rows = ids.length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\n', 1) AS about FROM mench.users WHERE id = ANY($1::bigint[])`, [ids]) : [];
+  const byId = new Map(rows.map(r => [Number(r.id), r]));
+  for (const [h, id] of Object.entries(at)) { const r = byId.get(Number(id)); if (r) out[h.toLowerCase()] = { id: Number(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about }; }
+  if (Object.keys(out).length) { jobMemo.users = out; jobMemo.usersAt = Date.now(); }
+  return out;
+}
+// The jobs an administrator paused: { key → { link, by, at } }. A link of the hidden type @JobPaused at the job, read from
+// the ledger at most every fifteen seconds: a job paused on one server is passed over on every one.
+async function jobsPaused() {
+  if (jobMemo.paused && Date.now() - jobMemo.pausedAt < 15000) return jobMemo.paused;
+  const users = await jobUsers(), type = users.jobpaused, out = new Map(), keyOf = new Map(jobsOf.JOBS.map(j => [users[j[0].toLowerCase()] ? users[j[0].toLowerCase()].id : 0, j[0]]).filter(x => x[0]));
+  if (type && keyOf.size) for (const r of await q(`SELECT l.id, l.user_in, c.time, u.handle FROM mench.links l JOIN mench.chains c ON c.id = l.id JOIN mench.users u ON u.id = l.creator
+    WHERE l.type = $1 AND l.user_in = ANY($2::bigint[]) AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id`, [type.id, [...keyOf.keys()]])) { const key = keyOf.get(Number(r.user_in)); if (key) out.set(key, { link: Number(r.id), by: r.handle, at: r.time }); }
+  jobMemo.paused = out; jobMemo.pausedAt = Date.now();
+  return out;
+}
+// A turn kept on the ledger: a view of the job (a link of the hidden type @JobRun: the job, and who it ran for), written
+// by who started it: Background View when its time came, the member who ran it by hand. Its number is the minute it
+// began in; its value is read as a loop's view is: words for what it did, "Not done: …" for why it could not.
+async function jobRecord(j, e, by) {
+  const users = await jobUsers(), type = users.jobrun, job = users[j.key.toLowerCase()], app = users.backgroundview;
+  if (!type || !job || !state.ledger) return;
+  const who = by && Number(by.id) > 0 ? Number(by.id) : 0;
+  await asApp(jobsOf.APP.handle, () => q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7)`, [HOME.id, who || (app ? app.id : HOME.id), type.id, job.id, who || HOME.id, Math.floor(e.at / 60000), e.state === 'failed' ? loops.NOT_DONE + e.said : e.said || null]));
+  beat.at = 0;
+}
+// the turns of a job that were kept on the ledger, newest first
+async function jobViews(job, limit = 8) {
+  const users = await jobUsers(), type = users.jobrun, app = users.backgroundview ? users.backgroundview.id : 0; if (!type || !job) return [];
+  return (await q(`SELECT l.id, l.value, l.creator, c.time, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.chains c ON c.id = l.id JOIN mench.users u ON u.id = l.creator
+    WHERE l.type = $1 AND l.user_in = $2 AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id DESC LIMIT $3`, [type.id, job, limit]))
+    .map(r => { const v = loops.read(r.value); return { id: String(r.id), at: r.time, state: v.state, said: v.said, hand: Number(r.creator) !== app && Number(r.creator) !== HOME.id, by: { handle: r.handle, name: r.name || r.handle, cover: r.cover } }; });
+}
+
+// What this server can say of itself (Test Cases, Background View): the memory it uses against what it may, how long it
+// was held up, and how many of its answers were errors. Kept in memory, a minute at a time; nothing of it is written.
+const vitals = (() => {
+  const os = require('os'), { monitorEventLoopDelay } = require('perf_hooks'), STEP = 20;
+  const held = monitorEventLoopDelay({ resolution: STEP }), lags = [];      // how late the server came to its own work, in ten-second samples of the last minute
+  held.enable();
+  const peak = { max: 0, sum: 0, n: 0 };                     // the same, since the log last said it
+  setInterval(() => { const one = { mean: Math.max(0, (held.mean || 0) / 1e6 - STEP), max: Math.max(0, (held.max || 0) / 1e6 - STEP) };
+    lags.push(one); if (lags.length > 6) lags.shift(); peak.max = Math.max(peak.max, one.max); peak.sum += one.mean; peak.n++; held.reset(); }, 10000).unref();
+  let limit = 0;
+  const most = () => {                                       // what this server may use: its container's limit, or the machine's memory where it has none
+    if (limit) return limit;
+    for (const f of ['/sys/fs/cgroup/memory.max', '/sys/fs/cgroup/memory/memory.limit_in_bytes']) { try { const n = Number(String(fs.readFileSync(f, 'utf8')).trim()); if (n > 0 && n < 1e15) { limit = n; return limit; } } catch (e) { /* not this kind of container */ } }
+    limit = os.totalmem(); return limit;
+  };
+  const minutes = new Map(), bad = [];                       // minute → { n, bad, early }; the last answers that were an error: { at, path, status }
+  // Every answer is counted once it has gone out. An address is kept without what was asked of it (no words searched for,
+  // no key). An error answered before sign-in opened is counted apart (early): a server that is still reading the ledger
+  // says "not ready yet" to whoever asks, and that is its start, not a fault of the page asked for.
+  function count(req, res) {
+    res.on('finish', () => {
+      const m = Math.floor(Date.now() / 60000); let b = minutes.get(m);
+      if (!b) { b = { n: 0, bad: 0, early: 0 }; minutes.set(m, b); for (const k of minutes.keys()) if (k < m - 60) minutes.delete(k); }
+      b.n++;
+      if (res.statusCode < 500) return;
+      if (!state.ready) { b.early++; return; }
+      b.bad++; bad.unshift({ at: Date.now(), path: String(req.url || '').split('?')[0].slice(0, 80), status: res.statusCode }); if (bad.length > 8) bad.length = 8;
+    });
+  }
+  const answers = (over = 15) => { const m = Math.floor(Date.now() / 60000); let n = 0, wrong = 0, early = 0; for (const [k, b] of minutes) if (k > m - over) { n += b.n; wrong += b.bad; early += b.early; }
+    return { minutes: over, total: n, bad: wrong, early, last: bad.filter(x => Date.now() - x.at < over * 60000).slice(0, 3).map(x => ({ at: new Date(x.at).toISOString(), path: x.path, status: x.status })) }; };
+  const memory = () => { const u = process.memoryUsage(); return { used: u.rss, heap: u.heapUsed, most: most() }; };
+  const lag = () => ({ mean: lags.length ? Math.round(lags.reduce((t, l) => t + l.mean, 0) / lags.length) : 0, max: Math.round(Math.max(0, ...lags.map(l => l.max))), samples: lags.length });
+  // what the log says of the while since it last said it → { max, mean }, and the count begins again
+  const since = () => { const out = { max: Math.round(peak.max), mean: peak.n ? Math.round(peak.sum / peak.n) : 0 }; peak.max = 0; peak.sum = 0; peak.n = 0; return out; };
+  return { count, answers, memory, lag, since };
+})();
+// the name of this server among the servers of the service: the last part of what Render calls it (a server started again
+// where it stood keeps its name; one made for a deploy has a new one)
+const SERVER = String(process.env.RENDER_INSTANCE_ID || '').split('-').pop().replace(/[^A-Za-z0-9]/g, '').slice(0, 12) || 'local';
+// Once in ten minutes the log says how this server stands: the memory it uses, how long it was held up by its own work,
+// its answers and how many were errors, its connections to the database. What Test Cases reads at the moment it is opened
+// is in the log for the whole day.
+setInterval(() => { try {
+  const m = vitals.memory(), l = vitals.since(), a = vitals.answers(10), mb = n => Math.round(n / 1048576);
+  console.log('[server] ' + SERVER + ' on code ' + BUILD.slice(0, 7) + ', in the last 10 min: memory ' + mb(m.used) + ' of ' + mb(m.most) + ' MB (' + mb(m.heap) + ' MB held by the code), held up at most ' + l.max + ' ms (' + l.mean + ' ms on average), '
+    + a.total + ' answers of which ' + a.bad + ' errors' + (a.bad ? ' (' + a.last.map(e => e.status + ' at ' + e.path).join(', ') + ')' : '') + (a.early ? ' and ' + a.early + ' "not ready yet" while it started' : '') + (pool ? ', ' + (pool.totalCount - pool.idleCount) + ' of ' + pool.options.max + ' connections in use and ' + pool.waitingCount + ' waited for' : '') + ', ' + claims.mine().length + ' claims held');
+} catch (e) { console.error('[server] ' + quiet(e)); } }, 600000).unref();
+// an administrator for work that reads as one and has no member behind it (the test cases checked by the clock)
+async function anAdministrator() {
+  const id = Math.min(...ADMINS); if (!Number.isFinite(id)) return null;
+  const [u] = await q(`SELECT id, handle, name, cover FROM mench.users WHERE id = $1`, [id]);
+  return u ? { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: true } : null;
+}
+// Test Cases by the clock (@JobTestCases, every fifteen minutes): a case that fails is known, and said in the log, without
+// anyone opening the page. A run a reader started in the last ten minutes will do. Kept on the ledger only when which cases
+// fail has changed since the last turn that was kept, so a site that is whole writes nothing.
+async function testCasesByClock() {
+  if (!state.ready) return '';
+  const me = await anAdministrator(); if (!me) return '';
+  const r = await health.run({ old: 600000, me }); testCasesSay(r);
+  const failing = []; for (const g of r.groups || []) for (const c of g.cases || []) if (!c.ok) failing.push('@' + c.handle);
+  const said = r.passed + ' of ' + r.total + ' pass' + (failing.length ? '. Failing: ' + [...new Set(failing)].sort().join(' ') : '');
+  const users = await jobUsers(), job = users.jobtestcases, [was] = job ? await jobViews(job.id, 1) : [];
+  const before = was && was.said.includes('Failing: ') ? was.said.split('Failing: ')[1].trim() : '', now = failing.length ? [...new Set(failing)].sort().join(' ') : '';
+  return { said, keep: before !== now };
+}
+// how the loops stand, for Background View and Test Cases: how many there are, are paused, are under way now, and which were
+// cut off and are still waiting to be taken up (under way for two minutes and more with nobody holding their claim)
+async function loopsStand() {
+  const all = (await loopLinks()).filter(l => l.spec), posts = all.map(l => l.post), minute = Math.floor(Date.now() / 60000);
+  const [last, paused] = await Promise.all([loopLast(posts), loopPaused(posts).catch(() => new Map())]);
+  const open = all.filter(l => { const v = last.get(l.post); return !!v && loops.read(v.value).state === 'open' && minute - v.num <= LOOP_OPEN; });
+  const taken = open.length ? await claimsOf.taken(q, open.map(l => loopKey(l.post))).catch(() => null) : new Set();
+  // under way with nobody at it for two minutes and more: not held in the database, and not a run this server is still making
+  const waiting = taken ? open.filter(l => !taken.has(loopKey(l.post)) && !claims.has(loopKey(l.post)) && !paused.has(l.post) && minute - last.get(l.post).num >= 2).map(l => l.hashtag) : [];
+  // a run this server began more than half an hour ago and has not ended: what it asks (an AI, an email) takes minutes
+  const mine = loopClock.runs().filter(r => r.began), long = mine.filter(r => Date.now() - r.began > 1800000).map(r => ({ hashtag: r.hashtag, minutes: Math.round((Date.now() - r.began) / 60000) }));
+  return { loops: all.length, paused: all.filter(l => paused.has(l.post)).length, open: open.length, running: mine.length, waiting, long, ...loopClock.counts() };
+}
+// the last starts of a server, newest first: each a turn of @JobServerStart kept on the ledger → [{ at, code, server }]
+async function serverStarts(limit = 12) {
+  const users = await jobUsers(), job = users.jobserverstart; if (!job) return [];
+  return (await jobViews(job.id, limit)).map(v => ({ at: v.at, code: (/code (\w+)/.exec(v.said) || [])[1] || '', server: (/server (\w+)/.exec(v.said) || [])[1] || '' }));
+}
+const BATCH_EVERY = Math.max(3, Number(process.env.AI_BATCH_SECONDS) || 60) * 1000;
+const jobs = jobsOf({ log: line => console.log(line), claims, as: (app, work) => (app ? asApp(app, work) : work()), paused: jobsPaused, record: jobRecord });
+// (work with no page behind it is the doing of its app: each job starts as the app it belongs to, see asApp)
+jobs.add({ key: 'JobLoops', every: 20000, app: 'Loops', most: 1800000, run: () => loopsDue() });                                  // loops run when their minute comes; each run is claimed on its own
+jobs.add({ key: 'JobAIBatches', every: BATCH_EVERY, app: 'AllAIAgents', single: true, run: () => batchesDue() });                   // a batch is answered when it comes back, by one server
+jobs.add({ key: 'JobAgentTasks', every: BATCH_EVERY, app: 'AllAIAgents', single: true, run: () => agentsDue() });                   // an agent's task is answered when it ends, by one server
+jobs.add({ key: 'JobConnections', kept: 'Connectors', reads: async () => { const h = await pms.health();                             // Connectors keeps its own clock: how it stands is read from it
+  return { every: h.every || 0, turned: h.looked || 0, busy: h.running > 0, said: h.connections + (h.connections === 1 ? ' connection' : ' connections') + (h.running ? ', ' + h.running + (h.running === 1 ? ' import' : ' imports') + ' under way' : ''),
+    trouble: (h.troubled || []).filter(c => !c.cut || state.resumed).map(c => '@' + c.handle + ': ' + c.why).join('; ') }; } });
+jobs.add({ key: 'JobGenieBilling', every: 3600000, first: 600000, app: 'GenieBilling', single: true, run: async () => { await genieBilling.tick({ id: HOME.id }); return ''; } });      // a month's Genie invoices, made once it is over
+jobs.add({ key: 'JobTestCases', every: 900000, first: 240000, app: 'TestCases', single: true, most: 300000, run: () => testCasesByClock() });
+jobs.add({ key: 'JobAdministrators', every: 60000, fixed: true, run: async () => { await readAdmins('a minute on'); return ''; } });      // who is an administrator: the ledger says, and each server reads it
+jobs.add({ key: 'JobFileStore', every: 60000, fixed: true, run: async () => { await readFileStore('a minute on'); return ''; } });        // the connection that keeps files
+jobs.add({ key: 'JobHomePages', every: 4000, fixed: true, run: () => warmHomes() });
+jobs.add({ key: 'JobServerStart', once: true });
+jobs.start(['JobHomePages']);                                 // as it always did: from the moment the server is up
+// Background View's own page: every job as it stands, for administrators. Everyone else is told that it is theirs to read.
+async function backgroundOf(me) {
+  if (!me) return { signin: true };
+  const users = await jobUsers(), app = users.backgroundview || null;
+  if (!isAdmin(me)) return { ok: true, locked: true, app };
+  const [list, paused, stand] = await Promise.all([jobs.list(), jobsPaused().catch(() => new Map()), loopsStand().catch(() => null)]), out = [];
+  for (const j of list) {
+    const u = users[j.key.toLowerCase()] || { id: 0, handle: j.key, name: j.key, cover: '', about: '' }, p = j.can.pause ? paused.get(j.key) || null : null;
+    out.push({ ...j, handle: u.handle, name: u.name, cover: u.cover, about: u.about, state: p ? 'paused' : j.state, paused: p ? { by: p.by, at: p.at } : null, views: u.id ? await jobViews(u.id, 8).catch(() => []) : [] });
+  }
+  const t = health.last();
+  return { ok: true, app, jobs: out, loops: stand, server: { started: new Date(STARTED).toISOString(), whole: state.whole ? new Date(state.whole).toISOString() : null, code: BUILD.slice(0, 7), instance: SERVER,
+    memory: vitals.memory(), lag: vitals.lag(), answers: vitals.answers(15), claims: claims.mine().length, tests: t ? { at: t.at, total: t.total, passed: t.passed, failed: t.failed } : null } };
+}
+// A job run once now, or paused, or set going again, by an administrator. body: { job: its handle, pause: true | false }
+async function backgroundDo(site, me, body, what) {
+  if (!isAdmin(me)) throw new pub.Say(Sx('SayBackgroundJobsAreManagedByAdministrators', "Background jobs are managed by administrators"));
+  const users = await jobUsers(), want = String(body.job || '').replace(/^@/, '').toLowerCase(), key = jobsOf.JOBS.map(j => j[0]).find(k => users[k.toLowerCase()] && users[k.toLowerCase()].handle.toLowerCase() === want) || jobsOf.JOBS.map(j => j[0]).find(k => k.toLowerCase() === want);
+  const j = key ? (await jobs.list()).find(x => x.key === key) : null, u = key ? users[key.toLowerCase()] : null;
+  if (!j || !u) throw new pub.Say(Sx('SayThatJobWasNotFound', "That job was not found"));
+  if (what === 'run') {
+    if (!j.can.run) throw new pub.Say(Sx('SayThatJobIsNotRunFromHere', "That job is not run from here"));
+    const e = await jobs.run(key, { id: me.id, handle: me.handle });
+    return { ok: true, job: u.handle, run: e };
+  }
+  if (!j.can.pause) throw new pub.Say(Sx('SayThatJobIsNotPausedFromHere', "That job is not paused from here"));
+  const type = users.jobpaused; if (!type) throw new pub.Say(Sx('SayAJobCannotBePausedHereYet', "A job cannot be paused here yet"));
+  jobMemo.paused = null;
+  const now = (await jobsPaused()).get(key), want$ = body.pause !== false;
+  if (want$ && !now) await q(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $2)`, [site.id, me.id, type.id, u.id]);
+  if (!want$ && now) await q(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, LEDGER.voided, now.link]);
+  jobMemo.paused = null;
+  if (want$ !== !!now) { beat.at = 0; console.log('[jobs] ' + key + ' was ' + (want$ ? 'paused' : 'set going again') + ' by member ' + me.id); }
+  return { ok: true, job: u.handle, paused: want$ };
+}
+
 async function start() {
   if (!pool) return;
   try {
     if (!(await q(`SELECT to_regclass('mench.chains') IS NOT NULL AS there`))[0].there) throw new Error('the database is connected but holds no ledger yet');
     state.ledger = true;
-    const [last] = await q(`SELECT id, time, (SELECT count(*) FROM mench.chains) AS chains FROM mench.chains ORDER BY id DESC LIMIT 1`);
-    // the minute the ledger last heard from a server before this one: loops owed since then are made up once loops run here (loopsDue)
-    if (!loopState.downFrom && last && last.time) loopState.downFrom = Math.floor(new Date(last.time).getTime() / 60000);
+    const [last] = await q(`SELECT id, (SELECT count(*) FROM mench.chains) AS chains FROM mench.chains ORDER BY id DESC LIMIT 1`);
     console.log('[start] ledger: ' + last.chains + ' chains, latest ' + last.id);
     await applayer.as(0, () => dropHash(pool, line => console.log('[start] ' + line)));      // once: no chain carries a hash (Shervin, 10 December). Not done: the start is tried again in a minute
     await appColumn();                                                 // every chain says the app it was written through (Shervin, 12 December): its column, once, and the write path
@@ -4657,7 +4889,7 @@ async function start() {
     await q(`CREATE INDEX IF NOT EXISTS links_contact ON mench.links (user_in, value) WHERE user_in IN (${EMAIL}, ${PHONE}) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`)      // a member found by an email or a phone number
       .catch(e => console.error('[start] the index of contacts was not created: ' + e.message));
     await readAdmins('at the start').catch(e => console.error('[admins] not read at the start, tried again in a minute: ' + e.message));      // who is an administrator: the ledger says (see ADMINS)
-    if (!state.adminsEvery) state.adminsEvery = setInterval(() => readAdmins('a minute on').catch(e => console.error('[admins] not read again: ' + e.message)), 60000).unref();
+    jobs.start(['JobAdministrators']);                         // and read again every minute, from now: a background job (jobs.js)
     state.ready = true; state.trouble = '';
     console.log('[start] sign-in is open');
     // The projects that stand from the start (standProjects): before anything asks who belongs where, since belonging to
@@ -4712,6 +4944,9 @@ async function start() {
     // Test Cases (health.js; Shervin, 9 December): the app, its groups and its cases, written once as @Shervin. Before the left menu is looked at, which lists every app that is a page
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./health').spec(), log: line => console.log('[tests] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[tests] the test cases: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; } }, e => console.error('[tests] the test cases were not written: ' + e.message));
+    // Background View (jobs.js; Shervin, 12 December, 4:47 pm): the app, the list of its jobs, the two hidden types of link and its buttons, written once as @Shervin
+    await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: jobsOf.spec(), log: line => console.log('[jobs] ' + line) })
+      .then(made => { if (made.users || made.links) { console.log('[jobs] Background View: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; jobMemo.users = null; } }, e => console.error('[jobs] Background View was not written: ' + e.message));
     // The harness (harness.js; Shervin, 10 December): @Auto, the profile @AIHarness with its fields and their options, written once as @Shervin
     // (who goes first in a ranking, @AIOrchestrator, offers a choice for each AI app that answers: a user of its own, under the field and under its app, written once for the apps the ledger lists today)
     const harnessSpec = require('./harness').spec();
@@ -4817,22 +5052,25 @@ async function start() {
     social.extend(Object.fromEntries(await Promise.all(Object.entries({ fewer: 'ShowFewer', repost: 'Reposted' }).map(async ([verb, h]) => [verb, await born.idOf(q, h).catch(() => 0)]))),
       { acceptMessages: await born.idOf(q, 'MessageAccepted').catch(() => 0) });
     social.TYPE.reaction = (await born.idOf(q, 'MessageReaction').catch(() => 0)) || 0;
-    asApp('PMSImporter', () => pms.resume()).catch(e => console.error('[pms] imports were not taken up again: ' + e.message));      // an import a restart cut short goes on; not awaited: the site opens meanwhile
-    // (work with no page behind it is the doing of its app: each of these starts as the app it belongs to, see asApp)
-    setInterval(() => { asApp('Loops', () => loopsDue()).catch(e => console.error('[loops] ' + quiet(e))); }, 20000).unref();          // loops run when their minute comes
-    { const bill = () => asApp('GenieBilling', () => genieBilling.tick({ id: HOME.id })).catch(e => console.error('[billing] ' + quiet(e))); setTimeout(bill, 10 * 60000).unref(); setInterval(bill, 3600000).unref(); }      // a month's Genie invoices, made once it is over
-    setInterval(() => { asApp('AllAIAgents', () => batchesDue()).catch(e => console.error('[ai] the batches in flight were not looked at: ' + quiet(e))); }, Math.max(3, Number(process.env.AI_BATCH_SECONDS) || 60) * 1000).unref();      // a batch is answered when it comes back
-    setInterval(() => { asApp('AllAIAgents', () => agentsDue()).catch(e => console.error('[a2a] the tasks agents work at were not looked at: ' + quiet(e))); }, Math.max(3, Number(process.env.AI_BATCH_SECONDS) || 60) * 1000).unref();      // an agent's task is answered when it ends
+    asApp('PMSImporter', () => pms.resume()).catch(e => console.error('[pms] imports were not taken up again: ' + e.message)).finally(() => { state.resumed = Date.now(); });      // an import a restart cut short goes on; not awaited: the site opens meanwhile
+    // What the server does by itself from here on is its background jobs (jobs.js, and the list above start()): loops when
+    // their minute comes, AI batches and agents' tasks as they come back, a month's Genie invoices once it is over, the
+    // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.
+    jobs.start();
     asApp('Loops', () => newModelsRepair().then(() => newModelsLoop()).then(() => modelsFirst())).catch(e => console.error('[models] the loop that adds new AI models was not written or set right: ' + quiet(e)));      // once, as Shervin, and run at once (9 December)
     asApp('PMSImporter', () => pms.watch()).catch(() => {});                                        // and the connections a member set to update by themselves are looked at every few minutes
     trimImportedNames().catch(e => console.error('[monday] ' + quiet(e)));
     profiles.survey().then(lines => lines.forEach(l => console.log('[profiles] ' + l.slice(0, 1800)))).catch(e => console.error('[profiles] the ledger\'s profiles were not read: ' + e.message));      // what the ledger holds of dynamic profiles, said once
     await passList().catch(e => console.error('[pass] @PassHosts was not written: ' + e.message));      // the list of hosts a pass may be made out to, on a ledger that has none yet
     await readFileStore('at the start').catch(e => console.error('[media] the connection that keeps files was not read: ' + e.message));      // the AWS connection the home site uses, if it uses one
-    if (!state.fileStoreEvery) state.fileStoreEvery = setInterval(() => readFileStore('a minute on').catch(e => console.error('[media] the connection that keeps files was not read again: ' + e.message)), 60000).unref();
     media.check().catch(e => console.error('[media] the check did not run: ' + e.message));      // can this server write to the bucket? said once in the log
+    // the start is whole: said once, and kept on the ledger as a turn of @JobServerStart, so that a server which starts again and again on the same code is known
+    if (!state.whole) { state.whole = Date.now(); const m = vitals.memory();
+      jobs.said('JobServerStart', 'started on code ' + BUILD.slice(0, 7) + ', server ' + SERVER + ', whole after ' + Math.round((state.whole - STARTED) / 1000) + ' s, using ' + Math.round(m.used / 1048576) + ' of ' + Math.round(m.most / 1048576) + ' MB', { ms: state.whole - STARTED }).catch(() => {}); }
   } catch (e) {
     console.error('[start] ' + e.message);
+    if (state.ready) { jobs.start();                         // a start that stumbled after sign-in opened still does its work by itself, and says so where the jobs are read
+      jobs.said('JobServerStart', 'started on code ' + BUILD.slice(0, 7) + ', server ' + SERVER + ', and stumbled after sign-in opened: ' + jobsOf.quiet(e), { failed: true, ms: Date.now() - STARTED }).catch(() => {}); }
     if (!state.ready) { state.trouble = e.message; keyring = null; setTimeout(start, ++state.tries < 30 ? 60000 : 300000).unref(); }   // try again each minute for half an hour, then every five minutes: a ledger that is put right opens by itself
   }
 }
@@ -5245,6 +5483,7 @@ async function connectAsk(req, site, me, word) {
   return { ok: true, name: a.client.name, known: a.client.document, agent: await agents.agentOf(a.back.uri), back: { host: a.back.host, local: a.back.loop }, scopes, left: a.left, address: oauth.resourceOf(whereOf(req)), full: mine >= agentsOf.MOST, most: agentsOf.MOST };
 }
 http.createServer(async (req, res) => {
+  vitals.count(req, res);                                    // how many answers, and how many of them errors: for Test Cases and Background View
   try {
     const u = new URL(req.url || '/', 'http://x'), url = decodeURIComponent(u.pathname);
     if (url === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
@@ -5690,6 +5929,11 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
+        if (url === '/api/background/run' || url === '/api/background/pause') {      // a background job run once now, paused or set going again, by an administrator (jobs.js)
+          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
+          try { return json(res, 200, await backgroundDo(site, me, body, url.endsWith('/run') ? 'run' : 'pause')); }
+          catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
+        }
         if (url === '/api/loops/run') {                                               // a loop run once now, by its writer
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try { return json(res, 200, await loopNow(me, body)); }
@@ -5971,6 +6215,7 @@ http.createServer(async (req, res) => {
         : name === 'geniebilling' ? (!me ? { signin: true } : await genieBilling.overview(site, me, { company: arg('company') }))
         : name === 'loops' ? (!me ? { signin: true } : rest[0] === 'views' ? await loopViewsOf(me, arg('loop'), arg('only'), arg('before')) : await loopsOf(me))
         : name === 'testcases' ? await testCases(me, arg('fresh') === '1')
+        : name === 'background' ? await backgroundOf(me)
         : name === 'calendar' ? (me ? await calendar.range(site, me, arg('from'), arg('to')).catch(e => ({ error: e.message })) : { signin: true })
         : name === 'notifications' ? (me ? (rest[0] === 'count' ? await notify.count(me) : await notify.list(site, me)) : { signin: true })
         : name === 'formsettings' ? await formSettings()

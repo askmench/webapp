@@ -86,6 +86,30 @@ test('runs written before 11 December are read by their words', () => {
   assert.strictEqual(r('asked @Claude').state, 'found');
 });
 
+test('a run says it has begun, and what became of one that was cut off (12 December, 4:47 pm)', () => {
+  assert.deepStrictEqual([loops.read(loops.STARTED).state, loops.read(loops.STARTED).said], ['open', 'started'], 'a run that has begun reads as under way');
+  assert.deepStrictEqual([loops.read(loops.cutOff()).state, loops.isCut(loops.cutOff())], ['trouble', true]);
+  assert.ok(/^cut off: the server stopped while it was running \(a deploy or a restart\)\. It is run again$/.test(loops.read(loops.cutOff()).said));
+  // left after being cut off too often: how that minute ended, so it does not begin with what marks a run still owed
+  assert.deepStrictEqual([loops.read(loops.leftCut(3)).state, loops.isCut(loops.leftCut(3))], ['trouble', false]);
+  assert.ok(/left after being cut off 3 times/.test(loops.read(loops.leftCut(3)).said));
+  assert.ok(!loops.isCut('Not done: it could not be run') && !loops.isCut(null) && !loops.isCut(loops.STARTED));
+  assert.deepStrictEqual(loops.tally([loops.STARTED, loops.cutOff(), loops.leftCut(3)]), { found: 0, trouble: 2, open: 1, none: 0 });
+});
+
+test('a run cut off after its first view is closed with what it had done, and what was not seen', () => {
+  assert.strictEqual(loops.cutLate('Under way: asked @Claude; updating @GuestyCanada @GuestyUSA'),
+    'asked @Claude. Not done: @GuestyCanada @GuestyUSA: the server stopped while they were being updated (a deploy or a restart), so how that ended was not seen here. The update is taken up again by itself');
+  assert.strictEqual(loops.cutLate('Under way: updating @GuestyCanada'), 'Not done: @GuestyCanada: the server stopped while it was being updated (a deploy or a restart), so how that ended was not seen here. The update is taken up again by itself');
+  // an email that had gone out: said by the run at once, and never sent a second time
+  const sent = loops.soFar({ asked: ['Claude'], did: ['emailed 7 members of @SuperpowerOfIdeation: We are updating our rules'] });
+  assert.strictEqual(sent, 'Under way: asked @Claude; emailed 7 members of @SuperpowerOfIdeation: We are updating our rules');
+  assert.strictEqual(loops.cutLate(sent), 'asked @Claude; emailed 7 members of @SuperpowerOfIdeation: We are updating our rules. Not done: the server stopped before this run had ended (a deploy or a restart). What it had done is not done a second time');
+  for (const v of [loops.cutLate(sent), loops.cutLate('Under way: updating @X')]) assert.ok(!loops.isCut(v) && !loops.isStarted(v) && loops.read(v).state !== 'open', 'it is how that minute ended');
+  assert.strictEqual(loops.read(loops.cutLate(sent)).state, 'found'); assert.strictEqual(loops.read(loops.cutLate('Under way: updating @X')).state, 'trouble');
+  assert.deepStrictEqual([loops.isStarted(loops.STARTED), loops.isStarted(sent), loops.isStarted(null)], [true, false, false]);
+});
+
 test('a tally of the views that say anything', () => {
   assert.deepStrictEqual(loops.tally(['asked @Claude', 'Not done: it could not be run', 'Under way: updating @X', '@X: 1 new', 'no new model at @ChatGPT']), { found: 2, trouble: 1, open: 1, none: 1 });
 });

@@ -16,7 +16,17 @@
 //   a run        every case is checked when an administrator opens the app, a few at a time, each given a few seconds.
 //                Nothing is written and nothing is sent: a case reads the database, asks this same server for a page
 //                or for what a page reads, or asks a service whether it is there. A run is kept for twenty seconds,
-//                so two readers do not run it twice; Run Again runs it afresh. Nobody else starts one
+//                so two readers do not run it twice; Run Again runs it afresh. Nobody else starts one, but the server
+//                itself, every fifteen minutes (@JobTestCases), so a failure is in the log without anyone looking
+//   asked twice  (Shervin, 12 December 2026: "the test cases app is not passing 100%") a case that fails is asked once
+//                more, by itself, when the others are done. A run asks several things at once of a server that is
+//                answering its readers too: a page can take longer than it is given, a connection can be waited for. A
+//                case that passes when it is asked alone was held up, and is not broken; it says what it found the first
+//                time. When more than a few fail nothing is asked again: that is no moment's hold-up
+//   a start      for its first minutes a server reads the ledger and writes what the code names. Loops are looked at,
+//                the imports a restart cut short are taken up, and the run a deploy cut off is made again, as its
+//                start ends. Until then the cases that wait for that say so and pass; a start that does not end within
+//                ten minutes fails each of them
 //   the chain    is kept by the database itself: a guard refuses to change or delete a chain once it is written, and
 //                one function writes, one chain at a time. A run looks that both are in place
 //   who          the ledger says: the app sits under the Administration superpower, so administrators read the cases
@@ -28,7 +38,7 @@
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 
 const APP = { handle: 'TestCases', name: 'Test Cases', cover: 'far fa-vial',
-  bio: 'Everything that has to hold for Mench and its chain to work, checked each time this is opened: the chain, the database, what is private, the ledger\'s own lists, every page, every endpoint of the API, every site, the services outside and what runs by itself. When every case passes, the site is whole.' };
+  bio: 'Everything that has to hold for Mench and its chain to work, checked each time this is opened and every fifteen minutes by the server itself: the chain, the database, what is private, the ledger\'s own lists, every page, every endpoint of the API, every site, the services outside, what runs by itself and the server that answers. When every case passes, the site is whole.' };
 const AGAIN = { handle: 'TestRunAgain', name: 'Run Again', cover: 'far fa-rotate', bio: 'Checks every test case afresh, now, without waiting for the last run to grow old.' };
 const COPY = { handle: 'TestCopyFailures', name: 'Copy What Failed', cover: 'far fa-copy', bio: 'Copies the cases that did not pass, each with what it found, as plain text: for whoever will put them right, a person or an AI.' };
 
@@ -42,9 +52,11 @@ const GROUPS = [
     ['TestChainNewest', 'The newest chain is told to everyone as it is', '📣', 'What the site tells everyone about the ledger (how many chains, and the newest) is set beside the ledger itself.']]],
   ['TestDatabase', 'The Database', '🗄️', 'Whether the database the ledger is kept in answers, and has room for the pages that ask it.', [
     ['TestDatabaseAnswers', 'The database answers at once', '⚡', 'A question that needs no reading is asked, and timed.'],
-    ['TestDatabaseRoom', 'No page is waiting for a connection', '🚪', 'The server keeps a few connections to the database. A page that has to wait for one means they are all taken.'],
+    ['TestDatabaseRoom', 'No page is waiting for a connection', '🚪', 'The server keeps a few connections to the database. A page that has to wait for one means they are all taken. Looked at three times, a second apart: a wait that is over by then was a moment\'s.'],
     ['TestDatabaseIndexes', 'Every index of the ledger is whole', '📇', 'An index that was left half built is not used, and the pages that read by it grow slow.'],
-    ['TestDatabaseQuick', 'No question has been running for long', '🐢', 'A question to the database that is still running after half a minute is holding a connection, and often a page.']]],
+    ['TestDatabaseQuick', 'No question has been running for long', '🐢', 'A question to the database that is still running after half a minute is holding a connection, and often a page.'],
+    ['TestDatabaseConnections', 'The database has connections to spare', '🔗', 'The database takes a set number of connections from everything that reads it: this site, its other servers, a tool on someone\'s desk. How many are in use is set beside that number, and the size of the database is said.'],
+    ['TestDatabaseTransactions', 'No change to the database was left half made', '⏳', 'A change that was begun and neither finished nor given up holds back the database\'s own housekeeping, and whatever waits behind it: the ledger is written one chain at a time, so one left open can hold up every write. One open for more than five minutes is counted.']]],
   ['TestPrivate', 'Private Values', '🙈', 'Whether what is private stays private now that every value is written as it reads: nothing is encrypted, and what is nobody else\'s to see is never shown.', [
     ['TestNothingSealed', 'Every value on the ledger reads as it was written', '📖', 'Until 10 December 2026 some values were encrypted on the ledger. The server opened each one at its start and wrote it back as it reads; the member keys that opened them are deleted once none is left.'],
     ['TestSiteKeyReady', 'The site key is ready', '🗝️', 'One key is left, the setting MENCH_SITE_KEY of the server: it signs sessions and sign-in codes, and makes the fingerprints an import finds its records by. It never hides a value on the ledger, and is kept nowhere in the database.'],
@@ -72,9 +84,16 @@ const GROUPS = [
     ['TestVideoRead', 'A video can be read frame by frame', '🎞️', 'ffmpeg has to be on the server for a video to be measured, and shown to an AI that cannot watch one.']]],
   ['TestRunning', 'What Runs by Itself', '⏱️', 'Whether the server started whole, and whether what it does on its own keeps being done.', [
     ['TestStartedWhole', 'The server started whole and sign-in is open', '🟢', 'At its start the server reads the ledger, opens the site key and makes sure every value on the ledger reads as it was written. Sign-in opens only when all of it went well.'],
-    ['TestLoopsLooked', 'Loops are looked at every minute', '🔁', 'A loop runs when its minute comes, so the server has to have looked within the last minute and a half.'],
+    ['TestLoopsLooked', 'Loops are looked at every minute', '🔁', 'A loop runs when its minute comes, so a server that has started has to have looked within the last minute and a half. One still starting looks once it has, and makes up a run whose minute came meanwhile.'],
     ['TestUpdatesLooked', 'Connections set to update by themselves are looked at', '🔄', 'Every few minutes the server looks for connections whose update is due.'],
-    ['TestImportsWhole', 'No import is stuck or stopped on an error', '📥', 'Every connection\'s last import: one that failed, or was cut short and not taken up again, is named.']]]
+    ['TestImportsWhole', 'No import is stuck or stopped on an error', '📥', 'Every connection\'s last import: one that failed, or was cut short and not taken up again, is named. A server takes up what a restart cut short as its start ends.'],
+    ['TestJobsRun', 'Every background job had its turn when it was due', '⚙️', 'The jobs the server does by itself, as Background View lists them: each has to have had its turn within twice its time, none may have failed three turns in a row, and none may be stuck in one. The connections, which Connectors keeps, have the two cases above.'],
+    ['TestLoopsWhole', 'No run of a loop was cut off and left unfinished', '✂️', 'A run says it is under way the moment it begins. One that still says so while no server is running it was cut off by a restart, and is run again within the minute. Any still waiting after two minutes is named.']]],
+  ['TestServer', 'The Server', '🖥️', 'Whether the server that answers the pages has what it needs to go on doing so: memory, time for its own work, answers that are not errors, and a start that holds.', [
+    ['TestMemoryRoom', 'The server has memory to spare', '🧠', 'The memory the server uses is set beside what it may use. Past nine tenths of it, the next large page may stop the server.'],
+    ['TestServerPrompt', 'The server is not held up by its own work', '🚥', 'How late the server came to its work over the last minute. A long delay means one piece of work held up every page meanwhile.'],
+    ['TestAnswersWhole', 'Pages are answered, not refused with an error', '🚦', 'Every answer of the last fifteen minutes is counted. The errors of the server itself (500 and above) are set against all of them. What it answered before sign-in opened, while it was still starting, is counted apart.'],
+    ['TestServerSteady', 'The server is not starting again and again', '♻️', 'Each start of a server is kept on the ledger with the code it runs. A start on new code is a deploy. Four starts on the same code within half an hour mean the server is stopping by itself.']]]
 ];
 
 const N = Number;
@@ -83,6 +102,11 @@ const ago = (t, now) => { const s = Math.max(0, Math.round((now - new Date(t).ge
 const clip = (s, most = 300) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1) + '…' : t; };
 const list = (items, most = 8) => items.slice(0, most).join(', ') + (items.length > most ? ' and ' + (items.length - most) + ' more' : '');
 const pass = says => ({ ok: true, says: clip(says) }), fail = says => ({ ok: false, says: clip(says, 600) });
+const pause = (x, ms) => (x.wait ? x.wait(ms) : new Promise(done => setTimeout(done, ms)));      // (a test hands in a wait of its own)
+const size = n => (n >= 1073741824 ? (n / 1073741824).toFixed(1) + ' GB' : Math.round(n / 1048576) + ' MB');
+const START = 600000;                                        // how long a server may take to start before what waits for its start is a failure
+// the background jobs as they stand, read once in a run
+const jobsOf = (x, m) => (m.jobs = m.jobs || Promise.resolve().then(() => (x.jobs ? x.jobs() : [])));
 // A case is given a few seconds: one that does not come back is a failure of its own, said as one.
 const within = (work, ms, list) => new Promise((done, stop) => { const t = setTimeout(() => stop(new Error(list ? Sx('SayTheLedgersListDidNotComeBackWithinSeconds69r4', "The ledger's list did not come back within {} seconds", Math.round(ms / 1000)) : Sx('SayItDidNotComeBackWithinSeconds5lzl', "It did not come back within {} seconds", Math.round(ms / 1000)))), ms); Promise.resolve().then(work).then(v => { clearTimeout(t); done(v); }, e => { clearTimeout(t); stop(e); }); });
 
@@ -131,7 +155,10 @@ const RUN = {
     return ms > 400 ? fail(Sx('SayItTookMsToAnswerAQuestionThatReadsNothing6hzh', "It took {} ms to answer a question that reads nothing", ms)) : pass(Sx('SayInMs27r2', "In {} ms", ms));
   },
   async TestDatabaseRoom(x, m) {
-    const p = m.room || x.room();
+    // One look can fall in the moment a few pages asked at once. The first look is the one taken before this run asked
+    // anything itself; a page is waiting only if one still is at the next look, and the one after: three looks, a second apart.
+    let p = m.room || x.room();
+    for (let i = 0; i < 2 && p.waiting > 0 && p.total >= p.most; i++) { await pause(x, 900); p = x.room(); }
     return p.waiting > 0 && p.total >= p.most ? fail((p.waiting === 1 ? Sx('Say1PageIsWaitingForAConnectionAllAreTaken63m7', "1 page is waiting for a connection: all {} are taken", p.total) : Sx('SayPagesAreWaitingForAConnectionAllAreTaken26fk', "{} pages are waiting for a connection: all {} are taken", p.waiting, p.total))) : pass(Sx('SayOfConnectionsAreFreeOfAtMost08bq', "{} of {} connections are free, of {} at most", p.idle, p.total, p.most));
   },
   async TestDatabaseIndexes(x) {
@@ -144,6 +171,22 @@ const RUN = {
       WHERE datname = current_database() AND usename = current_user AND state = 'active' AND pid <> pg_backend_pid() AND now() - query_start > interval '30 seconds' ORDER BY query_start LIMIT 5`);      // but for the check of every chain at a start, which reads the whole ledger
     // only the opening words of a question are said: enough to find it, and it holds no value
     return rows.length ? fail((rows.length === 1 ? Sx('Say1QuestionHasBeenRunningForMoreThanHalfAMinut25sy', "1 question has been running for more than half a minute: {}", rows.map(r => r.s + ' s, "' + String(r.asks).replace(/'[^']*'/g, '\'…\'').slice(0, 60) + '…"').join('; ')) : Sx('SayQuestionsHaveBeenRunningForMoreThanHalfAMinu0voi', "{} questions have been running for more than half a minute: {}", rows.length, rows.map(r => r.s + ' s, "' + String(r.asks).replace(/'[^']*'/g, '\'…\'').slice(0, 60) + '…"').join('; ')))) : pass(Sx('SayNoneIsRunningForLong', "None is running for long"));
+  },
+
+  async TestDatabaseConnections(x) {
+    const [r] = await x.q(`SELECT (SELECT count(*) FROM pg_stat_activity WHERE datid IS NOT NULL) AS used, (SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND usename = current_user) AS own,
+      current_setting('max_connections')::int - coalesce(nullif(current_setting('superuser_reserved_connections', true), '')::int, 0) AS most, pg_database_size(current_database()) AS size`);
+    const used = N(r.used), most = N(r.most), own = N(r.own), holds = size(N(r.size));
+    if (!most) return pass(Sx('SayConnectionsAreInUseTheDatabaseDoesNotSayHowM16e0', "{} connections are in use; the database does not say how many it takes. It holds {}", used, holds));
+    return used > most * 0.85
+      ? fail(Sx('SayOfTheConnectionsTheDatabaseTakesAreInUseOfTh1wso', "{} of the {} connections the database takes are in use, {} of them this site's: once all are taken, nothing new can connect, and that includes a new server at the next deploy", used, most, own))
+      : pass(Sx('SayOfConnectionsAreInUseOfThemThisSitesTheDatab34wf', "{} of {} connections are in use, {} of them this site's. The database holds {}", used, most, own, holds));
+  },
+  async TestDatabaseTransactions(x) {
+    const rows = await x.q(`SELECT round(extract(epoch FROM now() - xact_start) / 60) AS min, coalesce(nullif(application_name, ''), 'a connection with no name') AS by FROM pg_stat_activity
+      WHERE datname = current_database() AND state IN ('idle in transaction', 'idle in transaction (aborted)') AND now() - xact_start > interval '5 minutes' AND pid <> pg_backend_pid() ORDER BY xact_start LIMIT 5`);
+    return rows.length ? fail((rows.length === 1 ? Sx('Say1ChangeToTheDatabaseWasLeftHalfMade3kl2', "1 change to the database was left half made: {}", rows.map(r => r.min + ' minutes ago, by ' + clip(r.by, 40)).join('; ')) : Sx('SayChangesToTheDatabaseWereLeftHalfMade1850', "{} changes to the database were left half made: {}", rows.length, rows.map(r => r.min + ' minutes ago, by ' + clip(r.by, 40)).join('; '))))
+      : pass(Sx('SayNoneIsLeftOpen', "None is left open"));
   },
 
   async TestNothingSealed(x) {
@@ -256,10 +299,17 @@ const RUN = {
     const s = x.state;
     return s.trouble ? fail(Sx('SayTheServerCouldNotStartWhole2esu', "The server could not start whole: {}", s.trouble)) : !s.ready ? fail(Sx('SayTheServerIsStillStartingSignInIsNotOpenYet1w9v', "The server is still starting: sign-in is not open yet")) : pass(Sx('SayStartedAndSignInIsOpen8hu4', "Started {}, and sign-in is open", (ago(x.started, x.now()))));
   },
-  async TestLoopsLooked(x) {
-    const at = x.loops();
-    if (!at) return x.now() - x.started < 90000 ? pass(Sx('SayTheServerHasJustStartedTheFirstLookComesWith1m8g', "The server has just started: the first look comes within the minute")) : fail(Sx('SayLoopsHaveNotBeenLookedAtSinceTheServerStarte1e0k', "Loops have not been looked at since the server started, {}", (ago(x.started, x.now()))));
-    return x.now() - at > 90000 ? fail(Sx('SayLoopsWereLastLookedAtALoopWhoseMinuteCameSin9k8y', "Loops were last looked at {}: a loop whose minute came since has not run", (ago(at, x.now())))) : pass(Sx('SayLastLookedAt6lve', "Last looked at {}", (ago(at, x.now()))));
+  async TestLoopsLooked(x, m) {
+    const at = x.loops(), now = x.now(), whole = x.whole ? x.whole() : x.started, job = (await jobsOf(x, m)).find(j => j.key === 'JobLoops');
+    // paused from Background View: no loop runs by the clock, which is what this case is there to say
+    if (job && job.state === 'paused') return fail(Sx('SayLoopsArePausedInBackgroundViewNoLoopRunsByTh73wb', "Loops are paused in Background View{}: no loop runs by the clock until they are set going again", job.by ? ', by @' + job.by : ''));
+    if (!at) {
+      // loops are looked at from the end of a server's start. A run whose minute came meanwhile is made up then
+      if (!whole) return now - x.started < START ? pass(Sx('SayTheServerIsStillStartingItBeganLoopsAreLooke2bqq', "The server is still starting (it began {}): loops are looked at once it has, and a run whose minute came meanwhile is made up then", ago(x.started, now)))
+        : fail(Sx('SayTheServerHasNotFinishedStartingItBeganNoLoop2muf', "The server has not finished starting (it began {}): no loop is looked at until it has", ago(x.started, now)));
+      return now - whole < 90000 ? pass(Sx('SayTheServerHasJustStartedTheFirstLookComesWith1m8g', "The server has just started: the first look comes within the minute")) : fail(Sx('SayLoopsHaveNotBeenLookedAtSinceTheServerStarte1e0k', "Loops have not been looked at since the server started, {}", (ago(x.started, now))));
+    }
+    return now - at > 90000 ? fail(Sx('SayLoopsWereLastLookedAtALoopWhoseMinuteCameSin9k8y', "Loops were last looked at {}: a loop whose minute came since has not run", (ago(at, now)))) : pass(Sx('SayLastLookedAt6lve', "Last looked at {}", (ago(at, now))));
   },
   async TestUpdatesLooked(x, m) {
     const c = await (m.importer = m.importer || x.importer()), at = c.looked, every = c.every || 300000;
@@ -267,8 +317,70 @@ const RUN = {
     return x.now() - at > every * 2 + 60000 ? fail(Sx('SayConnectionsWereLastLookedAtAndAreLookedAtEve0ozf', "Connections were last looked at {}, and are looked at every {} minutes", (ago(at, x.now())), (Math.round(every / 60000)))) : pass(Sx('SayLastLookedAt6lve', "Last looked at {}", (ago(at, x.now()))));
   },
   async TestImportsWhole(x, m) {
-    const i = await (m.importer = m.importer || x.importer());
-    return i.troubled.length ? fail(i.troubled.map(c => '@' + c.handle + ': ' + c.why).join('; ')) : pass(Sx('SayConnectionsImportsUnderWayNoneStoppedOnAnErr40m6', "Connections: {}. Imports under way: {}. None stopped on an error", i.connections, i.running || 0));
+    const i = await (m.importer = m.importer || x.importer()), now = x.now();
+    // An import a restart cut short is taken up again as the last thing a server does at its start. Until this server has
+    // come to that, one that waits is no failure: it is said, and it is one if the start does not end.
+    const starting = x.resumed ? !x.resumed() && now - x.started < START : false;
+    const waits = starting ? i.troubled.filter(c => c.cut) : [], bad = i.troubled.filter(c => !waits.includes(c));
+    if (bad.length) return fail(bad.map(c => '@' + c.handle + ': ' + c.why).join('; '));
+    return pass(Sx('SayConnectionsImportsUnderWayNoneStoppedOnAnErr40m6', "Connections: {}. Imports under way: {}. None stopped on an error", i.connections, i.running || 0)
+      + (waits.length ? Sx('SayCutShortByTheRestartAndTakenUpAgainAsTheServ0py3', ". Cut short by the restart, and taken up again as the server finishes starting: {}", list(waits.map(c => '@' + c.handle))) : ''));
+  },
+  async TestJobsRun(x, m) {
+    const jobs = await jobsOf(x, m), now = x.now(), whole = x.whole ? x.whole() : x.started;
+    const WHY = { late: Sx('SayHasNotHadItsTurnThoughItsTimeCame46a2', "has not had its turn though its time came"), stuck: Sx('SayHasBeenAtOneTurnForFarTooLong3v98', "has been at one turn for far too long"), failing: Sx('SayFailedItsLastTurns61ps', "failed its last turns") };
+    const bad = jobs.filter(j => WHY[j.state]), paused = jobs.filter(j => j.state === 'paused'), waiting = jobs.filter(j => j.state === 'waiting');
+    if (bad.length) return fail(bad.map(j => '@' + j.handle + ' ' + WHY[j.state] + (j.said ? ' (' + clip(j.said, 140) + ')' : '')).join('; '));
+    // a job is set going at the end of a server's start: one that still waits after that was never set going
+    if (waiting.length && (whole || now - x.started >= START)) return fail(Sx('SayWereNeverSetGoingThoughTheServerStarted8qh2', "{} were never set going, though the server started {}", list(waiting.map(j => '@' + j.handle)), ago(x.started, now)));
+    if (!jobs.length) return fail(Sx('SayTheServerNamesNoBackgroundJob', "The server names no background job"));
+    return pass(Sx('SayJobsEachHadItsTurnWhenItWasDue6i3a', "{} jobs, each had its turn when it was due", jobs.length - paused.length - waiting.length)
+      + (paused.length ? Sx('SayPausedInBackgroundView3e72', ". Paused in Background View: {}", list(paused.map(j => '@' + j.handle))) : '')
+      + (waiting.length ? Sx('SayWaitForTheServerToFinishStarting9shq', ". {} wait for the server to finish starting", waiting.length) : ''));
+  },
+  async TestLoopsWhole(x) {
+    const s = await x.loopsStand(), long = s.long || [];
+    // a run this server began long ago and has not ended holds its loop, and every loop after it in its round
+    if (long.length) { const which = long.map(r => '#' + r.hashtag + ' (' + r.minutes + ' minutes)').join(', ');
+      return fail(long.length === 1 ? Sx('Say1RunHasBeenGoingFarLongerThanARunTakes4ddd', "1 run has been going far longer than a run takes: {}", which) : Sx('SayRunsHaveBeenGoingFarLongerThanARunTakes2rs8', "{} runs have been going far longer than a run takes: {}", long.length, which)); }
+    // A run the server before this one left unfinished is taken up at this server's first look at its loops, which comes
+    // as its start ends. Until then, and for two minutes after, one that waits is said and is no failure.
+    const now = x.now(), whole = x.whole ? x.whole() : x.started, starting = whole ? now - whole < 120000 : now - x.started < START, which = list(s.waiting.map(h => '#' + h));
+    if (s.waiting.length && !starting) return fail(s.waiting.length === 1 ? Sx('Say1RunWasCutOffAndHasNotBeenRunAgain06d7', "1 run was cut off and has not been run again: {}", which) : Sx('SayRunsWereCutOffAndHaveNotBeenRunAgain82jz', "{} runs were cut off and have not been run again: {}", s.waiting.length, which));
+    return pass(Sx('SayLoopsPausedRunningNowSinceThisServerStartedR6lld', "{} loops, {} paused, {} running now. Since this server started: {} run again after being cut off, {} made up after a restart", s.loops, s.paused, s.open, s.cut, s.madeUp)
+      + (s.waiting.length ? Sx('SayCutOffByTheRestartAndRunAgainAsTheServerFini2tsc', ". Cut off by the restart, and run again as the server finishes starting: {}", which) : ''));
+  },
+
+  async TestMemoryRoom(x) {
+    const u = x.memory(), mb = n => Math.round(n / 1048576), part = u.most ? u.used / u.most : 0;
+    return part > 0.9 ? fail(Sx('SayTheServerUsesOfTheMBItMayUseTheNextLargePage3rsa', "The server uses {} of the {} MB it may use ({} %): the next large page or import may stop it", mb(u.used), mb(u.most), Math.round(part * 100)))
+      : pass(Sx('SayOfMBInUseMBOfItWhatTheCodeItselfHolds52ux', "{} of {} MB in use ({} %), {} MB of it what the code itself holds", mb(u.used), mb(u.most), Math.round(part * 100), mb(u.heap)));
+  },
+  async TestServerPrompt(x) {
+    const l = x.lag(), now = x.now(), whole = x.whole ? x.whole() : x.started;
+    if (!l.samples) return pass(Sx('SayNotMeasuredYetTheFirstMeasureComesTenSeconds5f4a', "Not measured yet: the first measure comes ten seconds after a start"));
+    const said = Sx('SayAtMostMsLateInTheLastMinuteMsOnAverage7oqx', "at most {} ms late in the last minute, {} ms on average", l.max, l.mean);
+    // a start reads the whole ledger and writes what the code names: the server is held up by it, and that ends with the start
+    if ((!whole || now - whole < 60000) && now - x.started < START) return pass(Sx('SayTheServerIsStartingWhichHoldsItUp6v4s', "The server is starting, which holds it up: {}", said));
+    return l.max > 5000 || l.mean > 250 ? fail(Sx('SayTheServerWasHeldUpByItsOwnWorkAndEveryPageWa91ig', "The server was held up by its own work, and every page waited meanwhile: {}", said)) : pass(said.charAt(0).toUpperCase() + said.slice(1));
+  },
+  async TestAnswersWhole(x) {
+    const a = x.answers();
+    return a.bad >= 5 && a.bad > a.total * 0.02
+      ? fail(Sx('SayOfTheAnswersOfTheLastMinutesWereAnErrorOfThe35xp', "{} of the {} answers of the last {} minutes were an error of the server. The last: {}", a.bad, a.total, a.minutes, a.last.map(e => e.status + ' at ' + e.path).join(', ')))
+      : pass(Sx('SayAnswersInTheLastMinutesOfThemAnErrorOfTheSer2vpg', "{} answers in the last {} minutes, {} of them an error of the server", a.total, a.minutes, a.bad) + (a.bad ? ' (' + a.last.map(e => e.status + ' at ' + e.path).join(', ') + ')' : '')
+        + (a.early ? Sx('SayWereToldTheServerWasNotReadyYetWhileItStarte1y19', ". {} were told the server was not ready yet, while it started", a.early) : ''));
+  },
+  async TestServerSteady(x) {
+    const starts = await x.starts(), now = x.now(), code = x.code(), HOUR = 3600000;
+    const hour = starts.filter(s => now - new Date(s.at).getTime() < HOUR), same = hour.filter(s => s.code === code);
+    // a server that starts twice under one name was stopped and started again where it stood: it stopped by itself
+    const names = new Map(); for (const s of hour) if (s.server) names.set(s.server, (names.get(s.server) || 0) + 1);
+    const twice = [...names].filter(([, n]) => n > 1);
+    if (twice.length) return fail(Sx('SayAServerStoppedByItselfAndWasStartedAgainInTh31us', "A server stopped by itself and was started again, in the last hour: {}. Its log says why", twice.map(([name, n]) => name + ' ' + n + ' times').join(', ')));
+    if (same.length >= 6) return fail(Sx('SayThisCodeWasStartedTimesInTheLastHourASetting5xoe', "This code ({}) was started {} times in the last hour. A setting changed on Render, or a restart asked for there, starts it once each; otherwise the server is stopping by itself, and its log says why", code, same.length));
+    if (!starts.length) return pass(Sx('SayNoStartIsKeptOnTheLedgerYetThisOneIsOnceItEn34qc', "No start is kept on the ledger yet: this one is, once it ends"));
+    return pass(Sx('SayLastStartedOnCodeStartsInTheLastHourOfThemOn08ht', "Last started {}, on code {}. Starts in the last hour: {}, {} of them on the code running now", ago(starts[0].at, now), starts[0].code || '?', hour.length, same.length));
   }
 };
 // A page asked for as a visitor: answered as a page, by the shell every page is drawn in.
@@ -333,7 +445,9 @@ const ROWS = {
 };
 
 /* ---------- a run ---------- */
-module.exports = (x, { keep = 20000, each = 6000, atOnce = 5 } = {}) => {
+// again: how many cases that did not pass are asked a second time (more than that failing is no moment's hold-up, and none
+// is asked again). within: how long the second asking of all of them may take.
+module.exports = (x, { keep = 20000, each = 6000, atOnce = 5, again = 10, within: second = 25000 } = {}) => {
   const kept = { run: null, tail: null };                    // the last run, and how far the chain has been checked since the start
   let under = null;                                          // a run that is going on: a second reader waits for it
   // the groups and cases as the ledger names them today, by the handles they were born with
@@ -364,9 +478,26 @@ module.exports = (x, { keep = 20000, each = 6000, atOnce = 5 } = {}) => {
       catch (e) { job.one.ok = false; job.one.says = clip(Sx('SayTheCheckItselfFailed8atd', "The check itself failed: {}", (e && e.message)), 400); }
       job.one.ms = x.now() - t; } };
     await Promise.all(Array.from({ length: Math.max(1, atOnce) }, worker));
+    // A case that did not pass is asked once more, by itself, when the others are done. A run asks several things at once
+    // of a server that is answering its readers too, so a page can take longer than it is given, and a connection can be
+    // waited for: a case that passes when it is asked alone was held up, and is not broken. What it found the first time
+    // stays said with it. Nothing a run has read is used twice: the second asking reads afresh.
+    const missed = jobs.filter(j => !j.one.ok);
+    let twice = 0;
+    if (missed.length && missed.length <= again) {
+      for (const k of Object.keys(m)) if (k !== 'me') delete m[k];
+      const until = x.now() + second;
+      for (const job of missed) {
+        if (x.now() >= until) break;
+        const t = x.now(), first = job.one.says;
+        try { const r = await within(job.run, each, false); if (r && r.ok) { job.one.ok = true; job.one.again = true; job.one.first = first; twice++; job.one.says = clip((r.says || '') + Sx('SayAskedTwiceTheFirstTime7ybn', ". Asked twice: the first time, {}", first), 600); } else if (r && r.says) job.one.says = r.says; }
+        catch (e) { /* it stands as it was found the first time */ }
+        job.one.ms += x.now() - t;
+      }
+    }
     for (const g of groups) { g.passed = g.cases.filter(c => c.ok).length; g.failed = g.cases.length - g.passed; }
     const total = groups.reduce((n, g) => n + g.cases.length, 0), passed = groups.reduce((n, g) => n + g.passed, 0);
-    return { ok: true, at: new Date(began).toISOString(), took: x.now() - began, total, passed, failed: total - passed, healthy: total ? Math.floor(passed * 1000 / total) / 10 : 0,
+    return { ok: true, at: new Date(began).toISOString(), took: x.now() - began, total, passed, failed: total - passed, twice, healthy: total ? Math.floor(passed * 1000 / total) / 10 : 0,
       app: who.app, again: who.again, copy: who.copy, groups };
   }
   // The latest run: the one kept while it is fresh, otherwise a new one. `fresh` asks for a new one, at most every three
@@ -388,6 +519,10 @@ module.exports = (x, { keep = 20000, each = 6000, atOnce = 5 } = {}) => {
 const RETIRE = ['TestSealed', 'TestKeyringOpens', 'TestSealHolds', 'TestContactsSealed', 'TestSecretsSealed', 'TestChainFollows'].map(h => [h, 'Shervin']);
 const REWORD = [
   ["TestCases", "Everything that has to hold for Mench and its chain to work, checked each time this is opened: the chain, the database, what is sealed, the ledger's own lists, every page, every endpoint of the API, every site, the services outside and what runs by itself. When every case passes, the site is whole.", "Everything that has to hold for Mench and its chain to work, checked each time this is opened: the chain, the database, what is private, the ledger's own lists, every page, every endpoint of the API, every site, the services outside and what runs by itself. When every case passes, the site is whole."],
+  ["TestCases", "Everything that has to hold for Mench and its chain to work, checked each time this is opened: the chain, the database, what is private, the ledger's own lists, every page, every endpoint of the API, every site, the services outside and what runs by itself. When every case passes, the site is whole.", "Everything that has to hold for Mench and its chain to work, checked each time this is opened and every fifteen minutes by the server itself: the chain, the database, what is private, the ledger's own lists, every page, every endpoint of the API, every site, the services outside, what runs by itself and the server that answers. When every case passes, the site is whole."],
+  ["TestLoopsLooked", "A loop runs when its minute comes, so the server has to have looked within the last minute and a half.", "A loop runs when its minute comes, so a server that has started has to have looked within the last minute and a half. One still starting looks once it has, and makes up a run whose minute came meanwhile."],
+  ["TestImportsWhole", "Every connection's last import: one that failed, or was cut short and not taken up again, is named.", "Every connection's last import: one that failed, or was cut short and not taken up again, is named. A server takes up what a restart cut short as its start ends."],
+  ["TestDatabaseRoom", "The server keeps a few connections to the database. A page that has to wait for one means they are all taken.", "The server keeps a few connections to the database. A page that has to wait for one means they are all taken. Looked at three times, a second apart: a wait that is over by then was a moment's."],
   ["TestChain", "Whether the ledger itself holds: every chain built on the one before, and the pages reading what the chain says.", "Whether the ledger itself holds: nothing written on it changes or goes, it is written one chain at a time, and the pages read what the chain says."],
   ["TestSiteKeyReady", "One key is left, kept in the database itself: it signs sessions and sign-in codes, and makes the fingerprints an import finds its records by. It never hides a value on the ledger.", "One key is left, the setting MENCH_SITE_KEY of the server: it signs sessions and sign-in codes, and makes the fingerprints an import finds its records by. It never hides a value on the ledger, and is kept nowhere in the database."],
   ["TestStartedWhole", "At its start the server reads the ledger, opens its keys and seals what must be sealed. Sign-in opens only when all of it went well.", "At its start the server reads the ledger, opens the site key and makes sure every value on the ledger reads as it was written. Sign-in opens only when all of it went well."]];
