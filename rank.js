@@ -23,17 +23,10 @@
 const N = Number;
 const MOST = { things: 12, name: 120, about: 240, facts: 200, place: 999, handleWords: 5, handle: 40 };
 
-// Does a post ask for a ranking? A fixed test on its own words: rank, ranks, ranked, ranking, rankings; and, since
-// Shervin calls it "the prompt to compare the eight vacuums" as often as a ranking (11 December, 11:30 pm), compare,
-// compares, compared, comparing, comparison, comparisons. Not comparable or incomparable: those ask for nothing. No AI is asked
-// and no token is spent to find out. References are left out first, so a handle such as @AIRanking or a hashtag such
-// as #RankMyOptions says nothing by itself. Returns the word that says so, or ''.
-const ASKS = /(?:^|[^A-Za-z0-9_])(rank(?:s|ed|ing|ings)?|compar(?:e|es|ed|ing|ison|isons))(?![A-Za-z0-9_])/i;
-function asksFor(text) {
-  const words = String(text || '').replace(/[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9_]+/g, ' ');
-  const m = ASKS.exec(words);
-  return m ? m[1].toLowerCase() : '';
-}
+// What asks for a ranking is a reference to @AIRanking in the post, and nothing else (ai.js). Until 13 December 2026 a
+// fixed test on the post's own words (rank, compare and their forms) asked for one too. It was taken out: what a post
+// asks of an AI is said by a user it references, which the ledger names and anyone can see, never by a word this code
+// picked.
 
 // One line of plain words: nothing a post would read as a reference, no line breaks, no more than `most` characters.
 const plain = (v, most) => String(v ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029]+/g, ' ').replace(/[@#]/g, '').replace(/\s+/g, ' ').trim().slice(0, most).trim();
@@ -141,4 +134,4 @@ function tableOf(things, columns) {
 // an average place as it is said: one decimal, always ("1.0", "2.5"), so it is never read as a place itself
 const meanSays = mean => (Math.round(N(mean) * 10) / 10).toFixed(1);
 
-module.exports = { MOST, asksFor, plain, key, handleFor, factsFor, read, thingsOf, ranksOf, placeOf, tableOf, meanSays };
+module.exports = { MOST, plain, key, handleFor, factsFor, read, thingsOf, ranksOf, placeOf, tableOf, meanSays };

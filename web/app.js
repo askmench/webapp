@@ -3912,7 +3912,7 @@
     const ta = $('ta'), L = (LEDGER.lists || {}).ai; if (!ta || !L) return;
     const h = b.dataset.insline.slice(1).trim(), low = h.toLowerCase(), on = aiRefs(ta.value), has = u => !!u && on.has(u.handle.toLowerCase());
     const all = L.items.find(u => u.role === 'all'), every = L.items.find(u => u.role === 'every'), agents = L.items.filter(u => u.role === 'agent'), models = agents.flatMap(u => u.versions || []);
-    const me0 = [...L.items, ...models].find(u => u.handle.toLowerCase() === low) || { handle: h, name: h };
+    const me0 = [...L.items, ...models, ...((L.commands || {}).items || [])].find(u => u.handle.toLowerCase() === low) || { handle: h, name: h };
     aiNote('');
     if (on.has(low)) return refTake([h]);                    // pressed again: out of the post
     const what = u => u === every ? Tx('SayAsksEveryModelOfEveryAIAppYouHaveConnected0ptl', "{} asks every model of every AI app you have connected.", u.name) : Tx('SayAsksEveryAIAppYouHaveConnectedEachWithItsNew3rh3', "{} asks every AI app you have connected, each with its newest model.", u.name);
@@ -3933,6 +3933,14 @@
     }
     insLine('@' + h);
   }
+  // The AI commands, under the AI apps of the menu (Shervin, 13 December 2026, 3:35 pm): "create a new reference list under
+  // the AI agents of the new post ... This allows the user to see these special AI references that they can reference".
+  // The list is the ledger's own (@AICommands, which @AIApps holds): its name heads the part, its information button says
+  // what a command is, and each command under it is referenced, ticked and taken out of the post as every entry of the
+  // menu is. What a command does is said by its own user, behind its information button.
+  const wcmds = l => !l || !l.items || !l.items.length ? '' : '<div class="wgrp" role="group" aria-labelledby="wgrph"><div class="wline whead"><span class="wht" id="wgrph">' + wic(l.cover) + '<span>' + esc(l.name) + '</span></span>'
+    + '<button type="button" class="winfo" data-winfo="' + esc(l.handle) + '" aria-label="' + Hx('SayWhatIs6kxw', "What is @{}?", esc(l.handle)) + '" aria-expanded="false">' + icon('circle-info') + '</button></div>'
+    + l.items.map(u => wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('') + '</div>';
   const refShut = () => { wiClose(); const box = $('wdrop'); if (box) box.hidden = true; document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', 'false')); };
   async function refDrop(btn) {
     const box = $('wdrop'), kind = btn.dataset.wdrop; if (!box) return;
@@ -3951,7 +3959,8 @@
     else html = '<p class="wnote" id="wnote" role="status" hidden></p>' + L.ai.items.map((u, i) => { const vs = u.versions || [], id = 'wsub' + i;
       return '<div class="wai">' + wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)
         + (vs.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="false" aria-controls="' + id + '" aria-label="' + Hx('SayTheVersionsOf6i7y', "The versions of {}", esc(u.name)) + '">' + n(vs.length) + icon('chevron-down') + '</button>' : '') + '</div>'
-        + (vs.length ? '<div class="gsub" id="' + id + '" hidden>' + vs.map(v => wrow('data-insline="@' + esc(v.handle) + '"', '<span>' + esc(v.name) + '</span>' + wsel(), v.handle, wage(v))).join('') + '</div>' : ''); }).join('');
+        + (vs.length ? '<div class="gsub" id="' + id + '" hidden>' + vs.map(v => wrow('data-insline="@' + esc(v.handle) + '"', '<span>' + esc(v.name) + '</span>' + wsel(), v.handle, wage(v))).join('') + '</div>' : ''); }).join('')
+      + wcmds(L.ai.commands);
     box.innerHTML = html; box.dataset.kind = kind; box.hidden = false; aiSync(); wdropFit();
     document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', String(b === btn)));
     const row = btn.closest('.row'); box.style.marginLeft = Math.max(0, Math.min(btn.offsetLeft - row.offsetLeft, row.clientWidth - box.offsetWidth)) + 'px';      // right under its button
@@ -4365,7 +4374,7 @@
      connected reads the draft and its photos, on their own key, and names the particular things in it. Each is shown
      with whether Mench holds it already: one that is there is a user to reference, one that is not can be made. What
      is ticked is referenced in the post as it is published, each on a line of its own, so the AIs the post is sent to
-     are handed the same users from the start. Where the post asks to rank or compare them, all are ticked. Nothing
+     are handed the same users from the start. Where the post references the ranking (@AIRanking), all are ticked. Nothing
      waits on it: the post can be published while it is still reading. A draft that was read is not read again until
      its words change. */
   let readTurn = 0;
@@ -4383,7 +4392,7 @@
     const box = $('refs'); if (!box) return;
     if (!r || !r.ok || r.none) { box.innerHTML = ''; return; }
     if (!r.things.length && !r.posts.length) { box.innerHTML = '<p class="hint">' + Hx('SayReadYourPostAndFoundNothingMoreToReference7bqc', "{} read your post and found nothing more to reference.", '<b>' + esc(r.by.name) + '</b>') + '</p>'; return; }
-    const on = t => t.found ? (t.found.thing || r.set) : r.set;      // a thing Mench holds is referenced; where the post ranks or compares, every one is
+    const on = t => t.found ? (t.found.thing || r.set) : r.set;      // a thing Mench holds is referenced; where the post references the ranking (@AIRanking), every one is
     const row = (t, i) => '<label class="refrow"><input type="checkbox" data-refthing="' + i + '"' + (on(t) ? ' checked' : '') + '><span class="refwho"><b>@' + esc(t.handle) + '</b><span>' + esc(t.name) + (t.facts ? ' · ' + esc(t.facts) : '') + '</span></span>'
       + '<i class="' + (t.found ? 'refon' : 'refnew') + '">' + (t.found ? Hx('SayOnMench3uok', "On Mench") : Hx('SayNewUser', "New user")) + '</i></label>';
     const fresh = r.things.filter(t => !t.found).length;

@@ -1,34 +1,19 @@
 // A ranking (rank.js): what a post asks, what a model listed, the order it gave, and the table of every order. Pure: no ledger.
 'use strict';
 const assert = require('assert');
-const { MOST, asksFor, plain, key, handleFor, factsFor, thingsOf, ranksOf, placeOf, tableOf, meanSays } = require('./rank');
+const { MOST, plain, key, handleFor, factsFor, thingsOf, ranksOf, placeOf, tableOf, meanSays } = require('./rank');
 const harness = require('./harness');
 let n = 0; const test = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } };
 
-test('a post asks for a ranking when its own words say rank, in any of its forms', () => {
-  assert.strictEqual(asksFor('Please rank these eight vacuums from first to last'), 'rank');
-  assert.strictEqual(asksFor('RANKED by price, which wins?'), 'ranked');
-  assert.strictEqual(asksFor('My ranking:\nwhich of these?'), 'ranking');
-  assert.strictEqual(asksFor('The rankings so far'), 'rankings');
-  assert.strictEqual(asksFor('It ranks them. Agree?'), 'ranks');
-});
-test('or when they say compare, in any of its forms: it is what Shervin calls a ranking as often as not', () => {
-  assert.strictEqual(asksFor('Can you compare the eight vacuums in this photo?'), 'compare');
-  assert.strictEqual(asksFor('A comparison of these, please'), 'comparison');
-  assert.strictEqual(asksFor('COMPARED on price, which wins?'), 'compared');
-  assert.strictEqual(asksFor('Comparing them:\nwhich one?'), 'comparing');
-  assert.strictEqual(asksFor('She compares two. You?'), 'compares');
-  assert.strictEqual(asksFor('Two comparisons'), 'comparisons');
-  assert.strictEqual(asksFor('Compare and rank these'), 'compare', 'the first word that asks is the one said');
-  for (const t of ['Their prices are comparable', 'An incomparable view', 'A comparative study', 'What is #CompareThese @Compare?', 'compar', 'comparer']) assert.strictEqual(asksFor(t), '', t);
-});
-test('a word that only holds those letters does not ask, and neither does a reference', () => {
-  for (const t of ['To be frank, which one?', 'Shrank in the wash', 'A prank on the cranky', 'rankle', 'Franklin', 'What is PageRanking2?'])
-    assert.strictEqual(asksFor(t), '', t);
-  assert.strictEqual(asksFor('Which is best? @AIRanking @AllAgents #RankMyOptions +#rank'), '');
-  assert.strictEqual(asksFor('Which is best? @AIRanking then rank them'), 'rank');
-  assert.strictEqual(asksFor(''), '');
-  assert.strictEqual(asksFor(null), '');
+test('no word of a post asks for a ranking: the rules hold no test of its words, and the reference to @AIRanking is what asks (ai.js)', () => {
+  assert.strictEqual(require('./rank').asksFor, undefined);
+  assert.ok(/^Reference it in a post/.test(harness.RANKING.bio), 'its description on the ledger says how it is asked for');
+  assert.ok(!/\bthe word\b/i.test(harness.RANKING.bio), 'and names no word that would ask for it');
+  // what the ledger held before is brought up to date where nobody changed it since: both earlier wordings lead to today's
+  const moves = harness.REWORD.filter(r => r[0] === harness.RANKING.handle);
+  assert.strictEqual(moves.length, 2);
+  for (const [, was, now] of moves) { assert.ok(/the word rank/.test(was)); assert.strictEqual(now, harness.RANKING.bio); }
+  assert.notStrictEqual(moves[0][1], moves[1][1]);
 });
 test('plain words hold nothing a post would read as a reference, on one line, cut to their most', () => {
   assert.strictEqual(plain('  Dyson @R2\n#Nurovi\tWash  ', 80), 'Dyson R2 Nurovi Wash');
@@ -158,14 +143,15 @@ test('an average is said with one decimal, so it is never read as a place', () =
 });
 test('what the ledger says of a ranking never reads as a reference, and a place the sum-up writes is not a place a model gave', () => {
   const says = [harness.rankListSays(8, 6, 2), harness.rankListSays(8, 8, 0), harness.rankListSays(3, 0, 3), harness.rankLeadSays('named', '@Claude #Fable', ''), harness.rankLeadSays('chosen', 'Claude Fable 5.2', 'AI Orchestrator'),
-    harness.rankLeadSays('best', 'GPT-6.2 Astra', 5), harness.rankLeadSays('only', 'Grok 4.7', ''), harness.rankWordSays('rank'), harness.rankSays(8, 8, '#EightVacuums'), harness.rankSays(6, 8, 'EightVacuums'), harness.rankNoneSays('EightVacuums'),
+    harness.rankLeadSays('best', 'GPT-6.2 Astra', 5), harness.rankLeadSays('only', 'Grok 4.7', ''), harness.rankSays(8, 8, '#EightVacuums'), harness.rankSays(6, 8, 'EightVacuums'), harness.rankNoneSays('EightVacuums'),
     harness.rankSumSays(5, 8, 'EightVacuums'), harness.rankPlaceSays(1, 8, '1.6', 5), harness.rankNothingSays()];
   for (const s of says) { assert.ok(s && typeof s === 'string', s); assert.ok(!/[@#]/.test(s), s); assert.strictEqual(placeOf(s), null, s); }
   assert.ok(/8/.test(says[0]) && /6/.test(says[0]) && /2/.test(says[0]));
 });
 test('the ledger is asked to hold the ranking\'s three users: the app, the list, and who goes first as a choice of one', () => {
   const spec = harness.spec(), by = h => spec.users.find(u => u.handle === h);
-  assert.deepStrictEqual(by('AIRanking').under, [['AIApps', 8]]);
+  assert.deepStrictEqual(by('AIRanking').under, [['AICommands', 1]], 'first of the AI commands, and no longer among the AI apps');
+  assert.strictEqual(harness.rankWordSays, undefined, 'no answer says a word asked for it');
   assert.ok(by('RankedThings') && !by('RankedThings').under, 'the list stands alone');
   const lead = by(harness.LEAD[0]);
   assert.deepStrictEqual(lead.under.map(u => u[0]), ['AIHarness', 42179, 33331], 'a field of AI Harness, a choice of one');
@@ -182,13 +168,17 @@ test('who goes first offers a choice of its own for each AI app: under the field
   assert.deepStrictEqual(harness.leadOptions([]), []);
   assert.deepStrictEqual(harness.leadOptions(null), []);
 });
-test('what the ledger says of AI Ranking names both words, and what production held is reworded only from exactly what was written', () => {
-  assert.strictEqual(harness.REWORD.length, 1);
-  const [handle, was, now] = harness.REWORD[0];
-  assert.strictEqual(handle, 'AIRanking');
-  assert.strictEqual(now, harness.RANKING.bio);
-  assert.ok(was !== now && /the word rank in the post is enough/.test(was) && /the word rank or compare in the post is enough/.test(now));
-  assert.strictEqual(now.replace('the word rank or compare in the post', 'the word rank in the post'), was, 'nothing else of it changed');
-  assert.ok(!/\\/.test(was) && !/\n/.test(was), 'as the ledger holds it: one line, no escapes');
+test('the AI commands are a list of their own under the AI apps: the ranking first, then the four that stood among the apps with it', () => {
+  const spec = harness.spec(), by = h => spec.users.find(u => u.handle === h);
+  assert.deepStrictEqual(harness.COMMANDS_FIRST, ['AIRanking', 'AITeam', 'AIWorkflow', 'CodeSandbox', 'Batch']);
+  assert.deepStrictEqual(by('AICommands').under, [['AIApps', 9]], 'the list is placed under the AI apps, after them');
+  assert.strictEqual(harness.BORN.commands, 'aicommands');
+  harness.COMMANDS_FIRST.forEach((h, i) => {
+    assert.deepStrictEqual(by(h).under, [['AICommands', i + 1]], h + ' is born under the commands on a ledger that never held it');
+    assert.ok(spec.place.some(p => p[0] === 'AICommands' && p[1] === h && p[2] === i + 1), h + ' is placed under them on a ledger that held it among the apps');
+  });
+  assert.deepStrictEqual(spec.users.filter(u => (u.under || []).some(x => x[0] === 'AIApps')).map(u => u.handle).sort(), ['AICommands', 'Auto', 'OpenAICompatible', 'OpenRouter'], 'what this file still places among the AI apps');
+  assert.ok(!/[@#]/.test(harness.COMMANDS.bio) && /^[A-Za-z0-9]+$/.test(harness.COMMANDS.handle) && !/versions$|models$/i.test(harness.COMMANDS.handle));
+  assert.ok(!/\n/.test(harness.COMMANDS.bio), 'one line: the first line is what a list says of itself');
 });
 console.log('rank: ' + n + ' tests passed');

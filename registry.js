@@ -1367,6 +1367,37 @@ async function unlist(pool, { domain, creator, lists = UNLIST, log = () => {} })
   return made;
 }
 
+// A user that moved from one list to another (harness.js, 13 December 2026: the AI commands leave @AIApps for @AICommands):
+// [from, to, handles, by], the lists and the users by the handles they were born with. A user's placement under `from` is
+// voided where it is older than the first time the user was ever placed under `to`: so the move is made once. A user
+// placed under `from` again afterwards, by hand, stays in both lists whatever is done to either since: the ledger's later
+// word stands. A user never placed under `to` is not touched. Nothing is locked when nothing is to move.
+const MOVED = `SELECT a.id, u.handle FROM mench.links a JOIN mench.users u ON u.id = a.user_out
+  WHERE a.user_in = $1 AND a.user_out = ANY($3::bigint[]) AND a.type = $4 AND a.post_in IS NULL AND a.post_out IS NULL
+    AND a.id < (SELECT min(c.id) FROM mench.chains c WHERE c.type = $4 AND c.user_in = $2 AND c.user_out = a.user_out AND c.post_in IS NULL AND c.post_out IS NULL)
+  ORDER BY a.id`;
+async function move(pool, { domain, creator, moves = [], log = () => {} }) {
+  const { idsOf } = require('./born');
+  const q = async (sql, args) => (await pool.query(sql, args)).rows, low = h => String(h).toLowerCase(), made = [];
+  for (const [from, to, handles, by] of moves) {
+    const ids = await idsOf(q, [from, to, ...handles]), users = handles.map(h => ids[low(h)]).filter(Boolean);
+    if (!ids[low(from)] || !ids[low(to)] || !users.length) continue;
+    const args = [ids[low(from)], ids[low(to)], users, INCLUDE];
+    if (!(await q(MOVED, args)).length) continue;            // the usual start
+    const client = await pool.connect(), run = async (sql, a) => (await client.query(sql, a)).rows;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(64167)');
+      const [who] = by ? await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [by]) : [];
+      const rows = await run(MOVED, args);
+      for (const r of rows) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [domain, who ? Number(who.id) : creator, VOID, r.id]);
+      await client.query('COMMIT');
+      if (rows.length) { made.push(...rows.map(r => r.handle)); log(rows.map(r => '@' + r.handle).join(', ') + ' moved from @' + from + ' to @' + to + (who ? ', as @' + by : '')); }
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+  return made;
+}
+
 // The users of a whole model at once (pmsmodel.js: every profile, field and option a PMS import writes into): { users:
 // [{ handle, name, cover, bio, under: [[parent, place]] }], place: [[parent, child, place, the link's value]] }, a parent or child being a
 // handle as it was born, or an id. Each is written once, as `by`: a handle the ledger ever held is not written again, and
@@ -1432,6 +1463,6 @@ const patient = (fn, { tries = 40, wait = Number(process.env.REGISTRY_WAIT_MS) |
     }
   }
 };
-[seed, rename, reword, revalue, describe, retire, model] = [seed, rename, reword, revalue, describe, retire, model].map(f => patient(f));
+[seed, rename, reword, revalue, describe, retire, model, move] = [seed, rename, reword, revalue, describe, retire, model, move].map(f => patient(f));
 
-module.exports = { FOLD, fold, away, patient, REHANDLE, rehandle, KINDED, ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, PMS_FIELDS, PMS_ASKS, pmsAsks, seed, place, rename, review, describe, REWORD, reword, revalue, order, arrange, unlist, model };
+module.exports = { FOLD, fold, away, patient, REHANDLE, rehandle, KINDED, ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, PMS_FIELDS, PMS_ASKS, pmsAsks, seed, place, rename, review, describe, REWORD, reword, revalue, order, arrange, unlist, move, model };

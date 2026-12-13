@@ -252,6 +252,12 @@ async function aiList() {
   // what each is, for the menu that marks and sorts out what a post references (13 December, 1:19 pm): an app that answers
   // (agent), @AllAIAgents (all), or the one that asks every model of every app (every); the others add to how a post is answered
   const kinds = l ? new Map((await ai.apps()).map(a => [a.id, a.all ? 'all' : a.every ? 'every' : a.service ? 'agent' : ''])) : new Map();
+  // The AI commands (harness.js; Shervin, 13 December, 3:35 pm: "create a new reference list under the AI agents of the new
+  // post ... This allows the user to see these special AI references"). The list @AIApps holds is no entry to reference:
+  // it is given apart, by its own name, with the commands under it in its own order, and the writing window lists them
+  // under the AI apps. What a post references to change how its AIs answer is one of those users, and nothing else.
+  const cid = l ? await ai.commandsId().catch(() => 0) : 0;
+  if (cid && l.items.some(u => Number(u.id) === cid)) { l.items = l.items.filter(u => Number(u.id) !== cid); l.commands = await ledgerList(cid); }
   if (l) for (const u of l.items) { u.role = kinds.get(Number(u.id)) || undefined; const vs = await ai.versions(u); if (!vs.length) continue;
     // each with the day it came out, the most recently released first (Shervin, 13 December); one with no day keeps its place after them
     const out = await models.released(vs.map(v => v.id)).catch(() => new Map());
@@ -1951,7 +1957,7 @@ const SOON = [() => Sx('SayOpeningALimitedPostToTheMembersOfItsGroup3i7q', "open
 // renamed one is still found. [group, the handles] — what each one does is said on the page (web/app.js, KEY_SAYS).
 const KEY_USERS = [
   ['ledger', ['ideachains', 'stats', 'nodes', 'links', 'chainvoid', 'chainusertype', 'users', 'posts', 'usertype', 'hiddentransaction']],
-  ['ai', ['aiapps', 'allaiagents', 'allmodels', 'allphotoagents', 'allvideoagents', 'aiusage', 'inputtokens', 'outputtokens', 'imagesmade', 'videoseconds', 'aicostusd', 'aicostcad', 'inputprice', 'outputprice', 'imageprice', 'videoprice', 'paymentcurrency', 'translation']],
+  ['ai', ['aiapps', 'aicommands', 'allaiagents', 'allmodels', 'allphotoagents', 'allvideoagents', 'aiusage', 'inputtokens', 'outputtokens', 'imagesmade', 'videoseconds', 'aicostusd', 'aicostcad', 'inputprice', 'outputprice', 'imageprice', 'videoprice', 'paymentcurrency', 'translation']],
   ['forms', ['posttype', 'start', 'singlechoice', 'multiplechoice', 'longtext', 'fileupload', 'required', 'todo', 'viewperstart', 'image', 'video']],
   ['people', ['languages', 'whotofollow', 'sourceloadingorder', 'sourcemenu', 'ideationmenu', 'hometree', 'emailus', 'sourcesettings']],
   ['apps', ['apps', 'appinputs', 'dropdowns', 'search', 'saved', 'moderation']]];
@@ -5139,6 +5145,11 @@ async function start() {
     try { harnessSpec.users.push(...require('./harness').leadOptions((await ai.apps()).filter(a => a.service))); } catch (e) { console.error('[harness] the AI apps were not read: ' + e.message); }
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: harnessSpec, log: line => console.log('[harness] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[harness] the harness: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; ai.reread(); } }, e => console.error('[harness] the harness was not written: ' + e.message));
+    // The AI commands (Shervin, 13 December, 3:35 pm): @AIRanking and the four others a post references to change how its AIs
+    // answer stood among the AI apps. Once each is under @AICommands (the harness, just above), it leaves the list of apps,
+    // as him. Made once: one he places among the apps again later stays there (registry.move).
+    await registry.move(pool, { domain: HOME.id, creator: HOME.id, moves: [['AIApps', require('./harness').COMMANDS.handle, require('./harness').COMMANDS_FIRST, 'Shervin']], log: line => console.log('[harness] ' + line) })
+      .then(moved => { if (moved.length) { beat.at = 0; ai.reread(); } }, e => console.error('[harness] the AI commands were not moved: ' + e.message));
     // Agreements (agreements.js; Shervin, 12 December): the app, and the form @AgreementSign listed with the other forms, written once as @Shervin
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./agreements').SPEC, log: line => console.log('[agreements] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[agreements] Agreements: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; agreements.reread(); } }, e => console.error('[agreements] Agreements was not written: ' + e.message));

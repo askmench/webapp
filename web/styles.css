@@ -3632,6 +3632,11 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .winfo:hover, .winfo:focus-visible, .winfo[aria-expanded="true"] { opacity: 1; color: var(--blue); background: var(--hover); }
 .winfo svg, .winfo i { width: 14px; height: 14px; font-size: 14px; }
 .wline:hover .winfo { opacity: .85; }
+/* The AI commands, under the AI apps of the menu (13 December): the list's own name heads them, with its information button */
+.wdrop .wgrp { margin-top: 6px; padding-top: 4px; border-top: 1px solid var(--line); }
+.wdrop .whead { min-height: 30px; padding: 0 0 0 10px; }
+.wdrop .whead .wht { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; font-weight: 600; letter-spacing: .01em; }
+.wdrop .whead .wht > span:not(.wic) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wtip { position: fixed; z-index: 2147483000; width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); box-shadow: 0 6px 22px rgba(0, 0, 0, .14); font-size: 13.5px; line-height: 1.4; }
 .wtip b { font-weight: 600; margin-right: 6px; }
 .wtip code { font: 500 12px/1 var(--mono); color: var(--muted); }

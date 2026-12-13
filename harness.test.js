@@ -10,8 +10,8 @@ const under = (u, parent) => (u.under || []).find(x => x[0] === parent);
 const SECRETISH_OF = () => eval(/const SECRETISH = (\/.+?\/i);/.exec(fs.readFileSync(path.join(__dirname, 'profiles.js'), 'utf8'))[1]);
 
 test('everything is a user: @Auto under @AIApps, a profile, its five fields and their options', () => {
-  assert.strictEqual(spec.users.length, 63);      // (58, and @AIResponseDelay with its four choices, 13 December)
-  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 63, 'no handle twice');
+  assert.strictEqual(spec.users.length, 64);      // (58, @AIResponseDelay with its four choices, and the list @AICommands, 13 December)
+  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 64, 'no handle twice');
   for (const u of spec.users) { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,30}$/.test(u.handle), u.handle); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover), u.handle + ' has a name, a cover and what it is'); }
   assert.ok(under(by.get('Auto'), 'AIApps'), '@Auto is an AI app');
   assert.ok(under(by.get('AIHarness'), PROFILES), 'the profile is a dynamic profile');
@@ -57,7 +57,7 @@ test('the cache is counted and priced on the ledger: two counts under @AIUsage, 
   }
 });
 test('work that can wait: @Batch, the makers that answer in batches with their share, and the hidden link of a batch in flight', () => {
-  assert.ok(under(by.get('Batch'), 'AIApps'), '@Batch is found among the AI apps');
+  assert.ok(under(by.get('Batch'), 'AICommands'), '@Batch is one of the AI commands');
   assert.ok(under(by.get('BatchRun'), 'Views') && under(by.get('BatchRun'), 'HiddenTransaction'), 'a batch in flight is a hidden view: the member at the post');
   const makers = spec.place.filter(p => p[0] === 'Batch');
   assert.deepStrictEqual(makers.map(p => [p[1], p[3]]), harness.BATCHES);
@@ -94,7 +94,7 @@ test('a pack is the fifth user under @AIContext, after the four kinds a post is 
   harness.KINDS.forEach((k, i) => assert.deepStrictEqual(by.get(k.handle).under, [['AIContext', i + 1]]));
 });
 test('a team is an AI app beside @Auto, and its answers say which part they are and what the lead had in view', () => {
-  assert.deepStrictEqual(by.get('AITeam').under, [['AIApps', 8]]);
+  assert.deepStrictEqual(by.get('AITeam').under, [['AICommands', 2]]);
   assert.strictEqual(harness.BORN.team, 'aiteam');
   assert.strictEqual(harness.teamPartSays(2, 3, '#PlanSpringOpening'), "Part 2 of 3 of the team's work on PlanSpringOpening.");
   assert.strictEqual(harness.teamLeadSays(3, 3, 'Claude Opus 5.5, @Gemini 4 Hydrogen'), "Answered with the team's 3 parts in view, each answered by: Claude Opus 5.5, Gemini 4 Hydrogen.");
@@ -111,7 +111,7 @@ test('shared keys: who an answer is billed to is a list of lists, and a workspac
   assert.strictEqual(harness.sharedOwnerSays('Clean Vancouver'), 'Not asked: the member whose key Clean Vancouver shares has spent their own AI budget.');
 });
 test('a workflow is an AI app beside the team, a run of one a hidden view, and both say what they did', () => {
-  assert.deepStrictEqual(by.get('AIWorkflow').under, [['AIApps', 8]]);
+  assert.deepStrictEqual(by.get('AIWorkflow').under, [['AICommands', 3]]);
   assert.ok(under(by.get('WorkflowRun'), 'Views') && under(by.get('WorkflowRun'), 'HiddenTransaction'), 'a run is a hidden view');
   assert.strictEqual(harness.BORN.flow, 'aiworkflow'); assert.strictEqual(harness.BORN.flowRun, 'workflowrun');
   assert.strictEqual(harness.flowStepSays(2, 3, 'Draft a reply to the #guest', '#GuestMessageWorkflow'), 'Step 2 of 3 of the workflow GuestMessageWorkflow: Draft a reply to the guest.');
@@ -171,8 +171,8 @@ test('money reads to the cent, and finer under a cent', () => {
   assert.strictEqual(harness.money(12.345), 'US$12.35'); assert.strictEqual(harness.money(1), 'US$1.00');
   assert.strictEqual(harness.money(0.0123), 'US$0.012'); assert.strictEqual(harness.money(0.00042), 'US$0.00042');
 });
-test('the code sandbox is a user under @AIApps, the apps whose makers have one are placed under it, and an answer says its runs with a user under @AIUsage', () => {
-  assert.ok(under(by.get('CodeSandbox'), 'AIApps'), '@CodeSandbox is an AI app');
+test('the code sandbox is a user under @AICommands, the apps whose makers have one are placed under it, and an answer says its runs with a user under @AIUsage', () => {
+  assert.ok(under(by.get('CodeSandbox'), 'AICommands'), '@CodeSandbox is one of the AI commands');
   assert.deepStrictEqual(harness.SANDBOX_APPS.map(a => spec.place.some(p => p[0] === 'CodeSandbox' && p[1] === a)), harness.SANDBOX_APPS.map(() => true));
   assert.ok(under(by.get('CodeRuns'), 'AIUsage'), '@CodeRuns is a measure of AI usage');
   assert.deepStrictEqual([harness.BORN.sandbox, harness.BORN.runs], ['codesandbox', 'coderuns']);
