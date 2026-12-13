@@ -6560,13 +6560,16 @@
     const sp = new URLSearchParams(location.search), today = ymd(new Date());
     const m = /^(\d{4})-(\d{2})$/.exec(sp.get('m') || '') || /^(\d{4})-(\d{2})/.exec(today), year = Number(m[1]), month = Number(m[2]) - 1;
     const first = new Date(year, month, 1), start = new Date(year, month, 1 - first.getDay()), end = new Date(start); end.setDate(start.getDate() + 41);
-    const r = await get('/api/calendar?from=' + ymd(start) + '&to=' + ymd(end));
+    // Upcoming, past or all (Shervin, 13 December, 2:34 pm). It opens on the upcoming events, those still running included:
+    // the number on that choice is the number beside Calendar in the left menu, and what is over is not drawn at all.
+    const show = ['past', 'all'].includes(sp.get('show')) ? sp.get('show') : 'upcoming', keep = show === 'upcoming' ? '' : '&show=' + show;
+    const r = await get('/api/calendar?from=' + ymd(start) + '&to=' + ymd(end) + '&show=' + show + '&today=' + today);
     if (!r || !r.items) return appHead('calendar') + empty(Tx('SayTheCalendarCouldNotBeRead', "The calendar could not be read"), (r && r.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     const byDay = new Map(), put = (d, x) => { if (!byDay.has(d)) byDay.set(d, { dates: [], posted: [] }); byDay.get(d)[x.kind === 'date' ? 'dates' : 'posted'].push(x); };
     for (const x of r.items) put(x.kind === 'date' ? x.date : ymd(new Date(x.at)), x);
     for (const v of byDay.values()) v.dates.sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
     const pick = /^\d{4}-\d{2}-\d{2}$/.test(sp.get('d') || '') ? sp.get('d') : (today.slice(0, 7) === year + '-' + pad(month + 1) ? today : ymd(first));
-    const monthHref = (y, mo) => { const d = new Date(y, mo, 1); return urlOf('calendar') + '?m=' + d.getFullYear() + '-' + pad(d.getMonth() + 1); };
+    const monthHref = (y, mo) => { const d = new Date(y, mo, 1); return urlOf('calendar') + '?m=' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + keep; };
     const label = new Date(year, month, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
     const hrefOf = p => p.task ? urlOf('tasks') + '?task=' + encodeURIComponent(p.hashtag) : '/' + p.hashtag;
     const named = p => p.closed ? '#' + esc(p.hashtag) : esc(p.title || '#' + p.hashtag);
@@ -6576,7 +6579,7 @@
       const d = new Date(start); d.setDate(start.getDate() + i);
       const key = ymd(d), v = byDay.get(key) || { dates: [], posted: [] }, out = d.getMonth() !== month;
       days.push('<div class="cday' + (out ? ' out' : '') + (key === today ? ' today' : '') + (key === pick ? ' on' : '') + '" role="gridcell">'
-        + '<a class="cnum" href="' + esc(urlOf('calendar') + '?m=' + year + '-' + pad(month + 1) + '&d=' + key) + '" aria-label="' + esc(d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })) + (v.dates.length ? ', ' + v.dates.length + ' dated' : '') + '">' + d.getDate() + '</a>'
+        + '<a class="cnum" href="' + esc(urlOf('calendar') + '?m=' + year + '-' + pad(month + 1) + '&d=' + key + keep) + '" aria-label="' + esc(d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })) + (v.dates.length ? ', ' + v.dates.length + ' dated' : '') + '">' + d.getDate() + '</a>'
         + v.dates.slice(0, 3).map(chip).join('') + (v.dates.length > 3 ? '<span class="cmore">' + (v.dates.length - 3) + ' more</span>' : '')
         + (v.posted.length ? '<span class="cposted" title="' + v.posted.length + ' posts written">' + v.posted.length + ' written</span>' : '') + '</div>');
     }
@@ -6585,9 +6588,12 @@
     const agenda = '<section class="cagenda" aria-live="polite"><h2>' + esc(pickDate.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + '</h2>'
       + (sel.dates.length || sel.posted.length ? '<ul>' + sel.dates.map(x => '<li><span class="ctime">' + esc(x.time || Tx('SayAllDay', "All day")) + '</span><a href="' + esc(hrefOf(x.post)) + '">' + (x.post.task ? icon('list-check') : icon('hashtag')) + '<span><b>' + named(x.post) + '</b><small>' + esc(x.field.name) + '</small></span></a></li>').join('')
           + sel.posted.map(x => '<li class="wrote"><span class="ctime">' + esc(new Date(x.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })) + '</span><a href="/' + esc(x.post.hashtag) + '">' + icon('feather') + '<span><b>' + named(x.post) + '</b><small>' + Hx('SayYouWroteIt', "You wrote it") + '</small></span></a></li>').join('') + '</ul>'
-        : '<p class="dim">' + Hx('SayNothingOnThisDay7r0e', "Nothing on this day.") + '</p>') + '</section>';
-    return appHead('calendar', '<span class="cnav"><a class="btn line small" href="' + esc(monthHref(year, month - 1)) + '" aria-label="The month before">' + icon('chevron-left') + '</a><a class="btn line small" href="' + esc(urlOf('calendar')) + '">Today</a><a class="btn line small" href="' + esc(monthHref(year, month + 1)) + '" aria-label="The month after">' + icon('chevron-right') + '</a></span>')
-      + '<div class="cal"><div class="cmonth"><h2 class="ctitle">' + esc(label) + '</h2><div class="cgrid" role="grid" aria-label="' + esc(label) + '">' + heads + days.join('') + '</div></div>' + agenda + '</div>';
+        : '<p class="dim">' + (show === 'upcoming' && pick < today ? Hx('SayThisDayIsOverItsEventsAreUnderPast62hc', "This day is over: its events are under Past.") : Hx('SayNothingOnThisDay7r0e', "Nothing on this day.")) + '</p>') + '</section>';
+    const c = r.counts || { upcoming: 0, past: 0, all: 0 }, at = '?m=' + year + '-' + pad(month + 1) + (sp.get('d') ? '&d=' + sp.get('d') : '');
+    const choice = (k, label) => '<a href="' + esc(urlOf('calendar') + at + (k === 'upcoming' ? '' : '&show=' + k)) + '"' + (show === k ? ' aria-current="page"' : '') + '><span>' + label + '<i>' + n(c[k]) + '</i></span></a>';
+    const shows = '<nav class="tabs cshow" aria-label="' + Hx('SayWhichEvents', "Which events") + '">' + choice('upcoming', Hx('SayUpcoming', "Upcoming")) + choice('past', Hx('SayPast', "Past")) + choice('all', Hx('SayAll', "All")) + '</nav>';
+    return appHead('calendar', '<span class="cnav"><a class="btn line small" href="' + esc(monthHref(year, month - 1)) + '" aria-label="The month before">' + icon('chevron-left') + '</a><a class="btn line small" href="' + esc(urlOf('calendar') + (keep ? '?' + keep.slice(1) : '')) + '">Today</a><a class="btn line small" href="' + esc(monthHref(year, month + 1)) + '" aria-label="The month after">' + icon('chevron-right') + '</a></span>')
+      + shows + '<div class="cal"><div class="cmonth"><h2 class="ctitle">' + esc(label) + '</h2><div class="cgrid" role="grid" aria-label="' + esc(label) + '">' + heads + days.join('') + '</div></div>' + agenda + '</div>';
   };
   /* ---------- Listings, People, Reservations and Channels (Shervin, 9 December, 9:35 and 10:28 pm) ----------
      What a member's PMS connections brought in, opened for them by the server (portfolio.js). Listings come whole and

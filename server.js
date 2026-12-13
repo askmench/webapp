@@ -927,6 +927,7 @@ const menuCount = require('./menucount')({
   credentials: async (site, me) => (await vaultList(me).catch(() => ({ total: 0 }))).total,      // Credentials: how many the member keeps
   agreements: async (site, me) => agreements.total(site, me),      // Agreements: the posts that ask for a signature which the member wrote or administers
   drive: async (site, me) => drive.total(me),      // Drive: the member's files and the sheets, documents and presentations they opened
+  calendar: async (site, me, { day } = {}) => (await calendar.counts(site, me, day)).upcoming,      // the member's events that are not yet over on their day (Shervin, 13 December, 2:34 pm)
   aichats: async (site, me) => (await aiChats(me, { n: 1 })).total,      // AI Chats: the conversations the member started with AI agents
   recentlycreated: async (site, me) => (await createdBy(me, 0, 1)).total,      // Recently Created: every user and post the member made
   workspaces: async (site, me) => pms.workspaceCount(me),      // Workspaces: the workspaces they belong to, their own included      // Genie Billing: invoices of their companies still to be paid
@@ -6311,7 +6312,7 @@ http.createServer(async (req, res) => {
         : name === 'loops' ? (!me ? { signin: true } : rest[0] === 'views' ? await loopViewsOf(me, arg('loop'), arg('only'), arg('before')) : await loopsOf(me))
         : name === 'testcases' ? await testCases(me, arg('fresh') === '1')
         : name === 'background' ? await backgroundOf(me)
-        : name === 'calendar' ? (me ? await calendar.range(site, me, arg('from'), arg('to')).catch(e => ({ error: e.message })) : { signin: true })
+        : name === 'calendar' ? (me ? await calendar.range(site, me, arg('from'), arg('to'), arg('show'), arg('today')).catch(e => ({ error: e.message })) : { signin: true })
         : name === 'notifications' ? (me ? (rest[0] === 'count' ? await notify.count(me) : await notify.list(site, me)) : { signin: true })
         : name === 'formsettings' ? await formSettings()
         : name === 'fonts' ? await fonts.offered()

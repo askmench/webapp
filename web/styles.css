@@ -3901,3 +3901,6 @@ dialog.sheet.choose .col { display: grid; gap: 10px; margin-top: 18px; } dialog.
 .amtable tbody th { width: auto; }
 .amtable tbody th small { overflow-wrap: anywhere; }
 .amtable .amscore { min-width: 56px; }
+
+/* Calendar (13 December, 2:34 pm): upcoming, past or all, each with its number */
+.cshow { border-bottom: 1px solid var(--line); }
