@@ -10,8 +10,8 @@ const under = (u, parent) => (u.under || []).find(x => x[0] === parent);
 const SECRETISH_OF = () => eval(/const SECRETISH = (\/.+?\/i);/.exec(fs.readFileSync(path.join(__dirname, 'profiles.js'), 'utf8'))[1]);
 
 test('everything is a user: @Auto under @AIApps, a profile, its five fields and their options', () => {
-  assert.strictEqual(spec.users.length, 64);      // (58, @AIResponseDelay with its four choices, and the list @AICommands, 13 December)
-  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 64, 'no handle twice');
+  assert.strictEqual(spec.users.length, 70);      // (58, @AIResponseDelay with its four choices, the list @AICommands, and the six commands that stand where a test on words stood, 13 December)
+  assert.strictEqual(new Set(spec.users.map(u => u.handle.toLowerCase())).size, 70, 'no handle twice');
   for (const u of spec.users) { assert.ok(/^[A-Za-z][A-Za-z0-9]{1,30}$/.test(u.handle), u.handle); assert.ok(u.name && u.bio && /^fa[rsb] fa-[a-z-]+$/.test(u.cover), u.handle + ' has a name, a cover and what it is'); }
   assert.ok(under(by.get('Auto'), 'AIApps'), '@Auto is an AI app');
   assert.ok(under(by.get('AIHarness'), PROFILES), 'the profile is a dynamic profile');
@@ -179,5 +179,25 @@ test('the code sandbox is a user under @AICommands, the apps whose makers have o
   assert.ok(/Mench runs no code/.test(by.get('CodeSandbox').bio) && /not counted here/.test(by.get('CodeSandbox').bio), 'its page says who runs the code and what the cost leaves out');
   assert.ok(!SECRETISH_OF().test('Code Sandbox CodeSandbox') && !SECRETISH_OF().test('Code Runs CodeRuns'));
   assert.strictEqual(harness.sandboxNoneSays('OpenAI'), 'OpenAI has no sandbox this site can ask for, so it answered without running code.');
+});
+test('six commands stand where a test on the words of a post stood: each a user under @AICommands, and what it asks is said by its reference alone', () => {
+  assert.deepStrictEqual(harness.COMMANDS_MORE.map(c => c.handle), ['DeepThinking', 'QuickAnswer', 'WebSearch', 'MakePicture', 'MakeVideo', 'EmailAnswer']);
+  harness.COMMANDS_MORE.forEach((c, i) => {
+    const u = by.get(c.handle); assert.ok(u, c.handle);
+    assert.deepStrictEqual(u.under, [['AICommands', harness.COMMANDS_FIRST.length + i + 1]], c.handle + ' follows the five the list began with');
+    assert.ok(!('asks' in u), 'what the code is told of it is no part of what the ledger is asked to hold');
+    assert.ok(/[Oo]nly this reference does/.test(u.bio) && !/\n/.test(u.bio) && u.bio.length < 520, c.handle + ' says no word asks for it');
+    assert.ok(/^far fa-[a-z-]+$/.test(u.cover) && /^[A-Za-z0-9]+$/.test(u.handle) && !/versions$|models$/i.test(u.handle));
+  });
+  assert.deepStrictEqual(harness.ASKS, { deepthinking: 'deep', quickanswer: 'quick', websearch: 'web', makepicture: 'draws', makevideo: 'films' });
+  assert.strictEqual(harness.BORN.emails, 'emailanswer');
+  // what the rules are told is what a reference says, and nothing a word could
+  assert.deepStrictEqual(route.weigh({ text: 'Analyze and compare these', deep: false }).weight, 'light');
+  assert.deepStrictEqual(route.needs({ web: true, draws: true }, { admin: true }), { video: false, draws: true, films: false, web: true });
+  // and an answer says which command weighed its post, by the name the ledger gives the command today
+  const pick = { policy: 'balanced', among: 4, within: 2, share: 0.97, cost: 0.02, kept: [], priced: true };
+  assert.ok(/The post is heavy: it references Think Hard\.$/.test(harness.autoSays(pick, { weight: 'heavy', why: 'deep', by: '@Think #Hard' }, 'Claude Fable 5.2', 0, 'Balanced').replace(/ About .*$/, '')), harness.autoSays(pick, { weight: 'heavy', why: 'deep', by: '@Think #Hard' }, 'Claude Fable 5.2', 0, 'Balanced'));
+  assert.ok(/The post is light: it references Quick Answer\./.test(harness.autoSays({ ...pick, share: 0.6 }, { weight: 'light', why: 'quick' }, 'Grok 4.7', 0, 'Balanced')), 'the name it was born with where none was handed along');
+  assert.ok(!/thought|reword/.test(fs.readFileSync(path.join(__dirname, 'harness.js'), 'utf8').split('\n').filter(l => /weightSays|deep: Sx|acts: Sx|video: Sx|short: Sx/.test(l)).join('\n')), 'no answer says a word weighed its post');
 });
 if (!process.exitCode) console.log('harness: ' + passed + ' tests passed');

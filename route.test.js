@@ -12,11 +12,16 @@ const KEYS = [C('fable', 'claude', 8, 40, 100, { web: true }), C('opus', 'claude
 const est = w => route.estimate(w, 800, 0);
 test('a post is light, standard or heavy by fixed tests', () => {
   assert.strictEqual(route.weigh({ text: 'What is the capital of Canada?' }).weight, 'light');
-  assert.strictEqual(route.weigh({ text: 'Translate this into French:\n' + 'word '.repeat(200) }).weight, 'light');
+  assert.strictEqual(route.weigh({ text: 'Translate this into French:\n' + 'word '.repeat(200) }).weight, 'standard', 'no word makes a post light: past 400 characters it is standard');
   assert.strictEqual(route.weigh({ text: 'x'.repeat(900) }).weight, 'standard');
   assert.strictEqual(route.weigh({ text: 'Tell me about Vancouver', files: 1 }).weight, 'standard');
   assert.strictEqual(route.weigh({ text: 'Tell me about Vancouver', thread: 2 }).weight, 'standard');
-  assert.deepStrictEqual(route.weigh({ text: 'Compare these two leases and analyze the risk' }), { weight: 'heavy', why: 'thought' });
+  assert.deepStrictEqual(route.weigh({ text: 'Compare these two leases and analyze the risk' }), { weight: 'light', why: 'short' }, 'no word makes a post heavy');
+  assert.deepStrictEqual(route.weigh({ text: 'Analyze the strategy, compare the roadmap and audit the contract. ' + 'x'.repeat(900) }), { weight: 'standard', why: '' });
+  // what a post references says so (the AI commands @DeepThinking and @QuickAnswer), whatever else is true of it
+  assert.deepStrictEqual(route.weigh({ text: 'Which one?', deep: true }), { weight: 'heavy', why: 'deep' });
+  assert.deepStrictEqual(route.weigh({ text: 'x'.repeat(9000), tree: 8, acts: true, quick: true }), { weight: 'light', why: 'quick' });
+  assert.deepStrictEqual(route.weigh({ text: 'Which one?', deep: true, quick: true }), { weight: 'heavy', why: 'deep' }, 'the deeper of the two where both are referenced');
   assert.deepStrictEqual(route.weigh({ text: 'Restart it', acts: true }), { weight: 'heavy', why: 'acts' });
   assert.deepStrictEqual(route.weigh({ text: 'Go', tree: 8 }), { weight: 'heavy', why: 'tree' });
   assert.deepStrictEqual(route.weigh({ text: 'Why does this fail?\n```\nconst a = 1;\n```' }), { weight: 'heavy', why: 'code' });
@@ -62,12 +67,17 @@ test('a model with no score is taken as the scored one nearest its price; nothin
   const none = route.scored([C('big', 'x', 8, 40, null), C('small', 'x', 0.1, 0.5, null)]);
   assert.ok(none[0].rate === 100 && none[1].rate < 20, JSON.stringify(none.map(x => x.rate)));
 });
-test('needs are read from the words; the web only for an administrator', () => {
-  assert.deepStrictEqual(route.needs('Draw a logo for my cafe'), { video: false, draws: true, films: false, web: false });
-  assert.strictEqual(route.needs('Make me a video of a sunrise').films, true);
-  assert.strictEqual(route.needs('What is the latest news on rates?', { admin: true }).web, true);
-  assert.strictEqual(route.needs('What is the latest news on rates?', { admin: false }).web, false);
-  assert.strictEqual(route.needs('Hello', { videos: 1 }).video, true);
+test('needs are said by the AI commands a post references, never read from its words; the web only for an administrator', () => {
+  assert.deepStrictEqual(route.needs({ draws: true }), { video: false, draws: true, films: false, web: false });
+  assert.strictEqual(route.needs({ films: true }).films, true);
+  assert.strictEqual(route.needs({ web: true }, { admin: true }).web, true);
+  assert.strictEqual(route.needs({ web: true }, { admin: false }).web, false);
+  assert.strictEqual(route.needs({}, { videos: 1 }).video, true);
+  for (const words of ['Draw a logo for my cafe', 'Make me a video of a sunrise', 'What is the latest news on rates today? https://example.com'])
+    assert.deepStrictEqual(route.needs(words, { admin: true }), { video: false, draws: false, films: false, web: false }, 'words ask for nothing: ' + words);
+  assert.deepStrictEqual(route.needs(null), { video: false, draws: false, films: false, web: false });
+  const src = require('fs').readFileSync(require('path').join(__dirname, 'route.js'), 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
+  assert.ok(!/analy|strategy|summari|translate|sketch|illustrat|latest|tonight|weather/i.test(src), 'the rules hold no word a writer might use');
 });
 test('the cost of an answer is its tokens at the model\'s prices', () => {
   const e = route.estimate('standard', 4000, 2);

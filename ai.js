@@ -665,7 +665,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return (await q(`SELECT u.id, u.handle, ${BORN('u')} AS born, u.name, u.cover, u.bio, (l.user_in = $3) AS command FROM mench.links l JOIN mench.users u ON u.id = l.user_out
         WHERE l.type = $2 AND l.user_in = ANY($1::bigint[]) AND u.id <> $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY (l.user_in = $3), l.num NULLS LAST, l.id`, [[AI_APPS, list].filter(Boolean), INCLUDE, list]))
       .filter(u => !seen.has(N(u.id)) && seen.add(N(u.id)))
-      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', command: u.command === true || undefined, all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, makes: MAKES[u.born] || undefined, auto: u.born === harness.BORN.auto || undefined, batch: u.born === harness.BORN.batch || undefined, team: u.born === harness.BORN.team || undefined, flow: u.born === harness.BORN.flow || undefined, sandbox: u.born === harness.BORN.sandbox || undefined, rank: u.born === harness.BORN.rank || undefined, born: u.born, service: SERVICES[N(u.id)] || SERVICES[u.born] || given(u) }));
+      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', command: u.command === true || undefined, asks: harness.ASKS[u.born] || undefined, emails: u.born === harness.BORN.emails || undefined, all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, makes: MAKES[u.born] || undefined, auto: u.born === harness.BORN.auto || undefined, batch: u.born === harness.BORN.batch || undefined, team: u.born === harness.BORN.team || undefined, flow: u.born === harness.BORN.flow || undefined, sandbox: u.born === harness.BORN.sandbox || undefined, rank: u.born === harness.BORN.rank || undefined, born: u.born, service: SERVICES[N(u.id)] || SERVICES[u.born] || given(u) }));
   }
   // The versions of an app, as the ledger lists them: the users under its list of versions (the user under the app whose
   // handle ends in "Versions"), in the list's order, newest first. Each answers as one model: the model id is the value of
@@ -1526,7 +1526,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const shapeFor = async (post, kept) => {
       const tree = await treeOf(me, post, kept.length > 0), names = await pub.lookup(q, [post.body], []), files = [...(await filesOf(post.id)).slice(0, 12), ...tree.files];
       const text = pub.named(String(post.body || ''), names).trim(), told = await toldFor(site, me, post, text, g);
-      const s = shapeOf(me, text, { tree, files, thread: 0, through: false, extra: Math.min(told.chars, 60000) });
+      const s = shapeOf(me, text, { tree, files, thread: 0, through: false, extra: Math.min(told.chars, 60000), asks: await askedBy(p.id, post.id) });
       if (code) s.need.code = true;
       return { tree, s };
     };
@@ -1619,11 +1619,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
           + 'You are doing step ' + (i + 1) + ' of ' + total + ', #' + step.hashtag + '. It says:\n' + words.slice(0, 6000)
           + (done.length ? '\n\nThe steps before it came to this (each is what one model wrote):\n\n' + done.map(d => 'Step ' + d.n + ', #' + d.step.hashtag + ' ("' + d.title + '"), answered by @' + d.by + ' in #' + d.hashtag + ':\n' + d.words).join('\n\n') : '')
           + '\n\nDo this step now, for the post above, and nothing beyond it: the steps after it are done next, by whoever answers them. Reference an earlier step\'s answer by its #hashtag where you rely on it.';
-        // who answers it: the app the workflow names, or the model the rules choose for this step's own words
+        // who answers it: the app the workflow names, or the model the rules choose for this step (by what it is and the AI commands it references)
         let app = null, h = null, auto = '', policy = set.policy;
         if (leads.length) ({ app, h } = leads[0]);
         else {
-          const told = await toldFor(site, me, input, pub.named(String(input.body || ''), await pub.lookup(q, [input.body], [])).trim(), g), s = shapeOf(me, words + '\n' + String(input.body || ''), { tree: null, files: [], thread: 1, through: false, extra: Math.min(told.chars, 60000) + also.length });
+          const told = await toldFor(site, me, input, pub.named(String(input.body || ''), await pub.lookup(q, [input.body], [])).trim(), g), s = shapeOf(me, words + '\n' + String(input.body || ''), { tree: null, files: [], thread: 1, through: false, extra: Math.min(told.chars, 60000) + also.length, asks: await askedBy(w.id, step.id) });
           const mine = set.policy === 'picks' ? await picksOf(me, route.kindOf(step.hashtag)) : null;
           if (code) s.need.code = true;
           const r = route.choose(await candidates(me, f, new Set(), shared), { policy: set.policy, weight: s.w.weight, need: s.need, est: s.est, picks: mine ? mine.by : null, picksFor: mine ? mine.kind : '', cap: set.answer });
@@ -1954,7 +1954,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       const [up] = await q(`SELECT 1 AS n FROM mench.links WHERE post_in = $1 AND type = $2 AND post_out IS NOT NULL AND user_in IS NULL AND user_out IS NULL LIMIT 1`, [p.id, REPLY]);
       const through = acts && !me.viaKey && !me.viaLoop ? (await acts.named(me, p.id).catch(() => [])).length > 0 : false;
       const text = pub.named(String(p.body || ''), names).trim(), told = await toldFor(site, me, p, text, g);      // what it will be told is part of what it costs
-      const s = shapeOf(me, text, { tree, files, thread: up ? 1 : 0, through, extra: Math.min(told.chars, 60000) });
+      const s = shapeOf(me, text, { tree, files, thread: up ? 1 : 0, through, extra: Math.min(told.chars, 60000), asks: await askedBy(p.id) });
       if (boxApp) s.need.code = true;                         // the post asks for the sandbox: kept to the models that can run code, where one can
       return s;
     };
@@ -2455,10 +2455,23 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // it answers, and whether it acts through a connection. { w: { weight, why }, need, est, tree }
   // `extra`: the characters of what the post is told beyond itself (brief.js). They are part of what is sent, so they count
   // toward what the answer is taken to cost; how heavy the post is, is the post's own.
-  function shapeOf(me, text, { tree = null, files = [], thread = 0, through = false, extra = 0 }) {
+  // `asks`: what the post asks of the model that answers it, said by the AI commands it references (askedBy). Until 13
+  // December 2026 words of the post said it (analyze, translate, draw, latest ...): no word is read for it any more.
+  function shapeOf(me, text, { tree = null, files = [], thread = 0, through = false, extra = 0, asks = {} }) {
     const videos = files.filter(x => x.kind === 'video').length, chars = String(text).length + (tree ? tree.text.length : 0);
-    const w = route.weigh({ text, chars, files: files.length, videos, tree: tree ? tree.posts : 0, thread, acts: through });
-    return { w, need: route.needs(text, { videos, admin: !!me.admin }), est: route.estimate(w.weight, chars + (N(extra) || 0), files.length), tree: tree ? tree.posts : 0 };
+    const w = route.weigh({ text, chars, files: files.length, videos, tree: tree ? tree.posts : 0, thread, acts: through, deep: !!asks.deep, quick: !!asks.quick });
+    if ((w.why === 'deep' || w.why === 'quick') && asks.names && asks.names[w.why]) w.by = asks.names[w.why];      // the command, by the name the ledger gives it today
+    return { w, need: route.needs(asks, { videos, admin: !!me.admin }), est: route.estimate(w.weight, chars + (N(extra) || 0), files.length), tree: tree ? tree.posts : 0 };
+  }
+  // What these posts ask of the model that answers them: the AI commands they reference (harness.js ASKS), each by what
+  // route.js is told of it. { deep, quick, web, draws, films, names: { deep: 'Deep Thinking', ... } }. A part of a team
+  // and a step of a workflow are asked what their own post references and what the post above them does.
+  async function askedBy(...posts) {
+    const out = { names: {} }, ids = [...new Set(posts.map(x => N(x)).filter(Boolean))], cmds = ids.length ? (await apps()).filter(a => a.asks) : [];
+    if (!cmds.length) return out;
+    for (const r of await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = ANY($1::bigint[]) AND user_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [ids, cmds.map(a => a.id)])) {
+      const c = cmds.find(a => a.id === N(r.user_in)); if (c) { out[c.asks] = true; out.names[c.asks] = c.name; } }
+    return out;
   }
   // What a post is told beyond itself, read once for the choosing and the answering of one post (brief.js): kept twenty seconds.
   // A guardrail's words never sent (guard.js) leave out what holds one.
@@ -2628,7 +2641,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     let through = null;
     if (acts && !me.viaKey && !me.viaLoop && !via.batch) { try { through = await acts.acting(me, via.actPost || p, { model: by.handle, signs: 'Proposed by @' + by.handle + ' on Mench, asked by @' + me.handle + '.' }); } catch (e) { through = null; log('[ai] the connections #' + p.hashtag + ' names could not be read: ' + String(e && e.message).slice(0, 160)); } }
     // what this answer is taken to cost, at this version's price, counts against the member's budgets until it is written
-    const f = await fields(), shape = shapeOf(me, say(p.body), { tree, files, thread: thread.length, through: !!through, extra: Math.min(told.chars, 60000) });
+    const f = await fields(), shape = shapeOf(me, say(p.body), { tree, files, thread: thread.length, through: !!through, extra: Math.min(told.chars, 60000), asks: await askedBy(p.id) });
     { const at = await listPrice(f, by.id), cost = route.costOf(at, shape.est), cap = via.got ? null : (await harnessOf(h.shared ? h.shared.workspace : me)).answer;      // a shared key answers under its workspace's budget for one answer
       // the member's budget for one answer (@AIBudgetAnswer): a model that would cost more is not asked
       if (cap && cost && cost > cap) {
@@ -3132,7 +3145,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return 'answered';
   }
   const reread = () => { ends.at = 0; batches.at = 0; boxes.at = 0; rankAt.at = 0; commandsAt.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, askedBy, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)

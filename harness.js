@@ -203,6 +203,26 @@ const COMMANDS = { handle: 'AICommands', name: 'AI Commands', cover: 'far fa-spa
   bio: 'What a post references beside its AI apps to change how they answer it. Each command is a user: reference one in a post and the AI apps you asked answer that way, for that post alone. No word of a post does this: only these references do.' };
 // the commands the list starts with, in its order, by the handles they were born with
 const COMMANDS_FIRST = ['AIRanking', 'AITeam', 'AIWorkflow', 'CodeSandbox', 'Batch'];
+// Six more (Shervin, 13 December 2026, 4:11 pm): "Every time you have done this assignment of a logic to a keyword or a
+// phrase without indicating it as a Mench user ... create new users to identify that logic, to synchronize the backend
+// code and logic with the frontend chain through Mench users". Each stands where a test on the words of a post stood
+// until that day. The tests are gone (route.js, server.js loopBrief): the reference asks, and nothing else does.
+//   @DeepThinking, @QuickAnswer            how heavy @Auto takes a post to be. Words such as analyze or translate decided it
+//   @WebSearch, @MakePicture, @MakeVideo   what the model @Auto chooses must be able to do. Words such as latest or draw decided it
+//   @EmailAnswer                           a loop's answer is emailed. The word email in the loop's own words decided it
+const COMMANDS_MORE = [
+  { handle: 'DeepThinking', name: 'Deep Thinking', cover: 'far fa-microscope', asks: 'deep',
+    bio: 'Reference it beside @Auto and the post is taken as heavy, whatever its length: one of the strongest models your keys offer answers, as your AI Routing weighs a heavy post. The same holds for each part a team works on and each step of a workflow. No word of a post makes it heavy: only this reference does. Beside an AI app you name yourself, that app answers as always.' },
+  { handle: 'QuickAnswer', name: 'Quick Answer', cover: 'far fa-bolt', asks: 'quick',
+    bio: 'Reference it beside @Auto and the post is taken as light, whatever its length: a low cost model answers, as your AI Routing weighs a light post. The same holds for each part a team works on and each step of a workflow. No word of a post makes it light: only this reference does. Referenced together with Deep Thinking, Deep Thinking holds.' },
+  { handle: 'WebSearch', name: 'Web Search', cover: 'far fa-globe', asks: 'web',
+    bio: 'Reference it beside @Auto and the model chosen is one that can search the web and read pages for its answer. For an administrator, for now. No word of a post, such as latest or today, asks for this: only this reference does.' },
+  { handle: 'MakePicture', name: 'Make a Picture', cover: 'far fa-image', asks: 'draws',
+    bio: 'Reference it beside @Auto and the model chosen is one that can make pictures, so its answer can come with one. No word of a post, such as draw, asks for this: only this reference does. To have every AI app you connected make a picture, reference All Photo Agents instead.' },
+  { handle: 'MakeVideo', name: 'Make a Video', cover: 'far fa-film', asks: 'films',
+    bio: 'Reference it beside @Auto and the model chosen is one that can make video, so its answer can come with one. No word of a post asks for this: only this reference does. To have every AI app you connected make a video, reference All Video Agents instead.' },
+  { handle: 'EmailAnswer', name: 'Email the Answer', cover: 'far fa-envelope',
+    bio: 'Reference it in a loop and what its AI answers at each run is emailed: to the members the post is limited to, and to you alone when it has no limit. The first line of the answer is the subject. You must have made each list the post is limited to, or be an administrator. No word of a post, such as email, sends anything: only this reference does.' }];
 // which of a member\'s AI apps goes first: a field of @AIHarness, a choice of one. What it offers is a choice for every AI app that answers (leadOptions), written when the server starts (server.js)
 const LEAD = ['AIOrchestrator', 'AI Orchestrator', 'far fa-wand-magic-sparkles', 'Which of your AI apps goes first when a post asks several of them to rank the same things: it lists the things, each a user on Mench, and sums the rankings up at the end. It goes first when it is one of the apps the post asks. An AI app the post names itself goes first instead. With nothing chosen here, the best scored model of those asked does.'];
 // The choices @AIOrchestrator offers: one for each AI app that answers, a user of its own placed under the field and
@@ -286,21 +306,28 @@ function spec() {
   // that held a command under @AIApps (every one before 13 December), this is what places it here
   users.push({ ...COMMANDS, under: [['AIApps', 9]] });
   COMMANDS_FIRST.forEach((h, i) => placed.push([COMMANDS.handle, h, i + 1]));
+  // and the six that stand where a test on words stood, after them
+  COMMANDS_MORE.forEach(({ asks, ...u }, i) => users.push({ ...u, under: [[COMMANDS.handle, COMMANDS_FIRST.length + i + 1]] }));
   return { users, place: placed };
 }
 // every handle above, as it was born: what ai.js looks up
 const BORN = { auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost', best: 'routebestquality', picks: 'routemypicks', seconds: 'answerseconds', rounds: 'actionrounds', failed: 'failedanswer', bestAnswer: 'bestanswer', fallback: 'aifallback', fallbackOff: 'fallbackoff',
   day: 'aibudgetdaily', month: 'aibudgetmonthly', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown', batch: 'batch', batchRun: 'batchrun',
-  answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', delay5: 'delay5seconds', delay10: 'delay10seconds', delay30: 'delay30seconds', guard: 'aiguardrails', team: 'aiteam', billedTo: 'aibilledto', flow: 'aiworkflow', flowRun: 'workflowrun', sandbox: 'codesandbox', runs: 'coderuns', rank: 'airanking', things: 'rankedthings', lead: 'aiorchestrator', commands: 'aicommands' };
+  answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', delay5: 'delay5seconds', delay10: 'delay10seconds', delay30: 'delay30seconds', guard: 'aiguardrails', team: 'aiteam', billedTo: 'aibilledto', flow: 'aiworkflow', flowRun: 'workflowrun', sandbox: 'codesandbox', runs: 'coderuns', rank: 'airanking', things: 'rankedthings', lead: 'aiorchestrator', commands: 'aicommands', emails: 'emailanswer' };
+// what a post asks of the model that answers it, by the command it references: the handle a command was born with → what route.js is told
+const ASKS = Object.fromEntries(COMMANDS_MORE.filter(c => c.asks).map(c => [c.handle.toLowerCase(), c.asks]));
 
 /* ---------- what an answer says of a choice made for its member: each the value of a mention on its lead ---------- */
 const money = x => 'US$' + (x >= 1 ? (Math.round(x * 100) / 100).toFixed(2) : x >= 0.01 ? (Math.round(x * 1000) / 1000).toFixed(3) : (Math.round(x * 100000) / 100000).toFixed(5).replace(/0+$/, '').replace(/\.$/, '.0'));
 const pct = share => Math.round(share * 100) + '%';
 // the test that weighed the post, as a sentence (route.weigh)
+// (the name a command was born with, where the ledger's own name for it today was not handed along)
+const bornName = asks => (COMMANDS_MORE.find(c => c.asks === asks) || {}).name || '';
 const weightSays = (w, tree) => ({
+  deep: Sx('SayThePostIsHeavyItReferences49if', "The post is heavy: it references {}.", plainName(w.by || bornName('deep'))), quick: Sx('SayThePostIsLightItReferences50gn', "The post is light: it references {}.", plainName(w.by || bornName('quick'))),
   acts: Sx('SayThePostIsHeavyItActsThroughAConnection5apn', "The post is heavy: it acts through a connection."), tree: Sx('SayThePostIsHeavyItStartsATreeOfPosts4zb1', "The post is heavy: it starts a tree of {} posts.", tree), long: Sx('SayThePostIsHeavyItIsLong06k7', "The post is heavy: it is long."),
-  video: Sx('SayThePostIsHeavyItShowsAVideo0tuz', "The post is heavy: it shows a video."), code: Sx('SayThePostIsHeavyItHoldsCode1i6c', "The post is heavy: it holds code."), thought: Sx('SayThePostIsHeavyItAsksForWorkThatTakesThought2r74', "The post is heavy: it asks for work that takes thought."),
-  short: Sx('SayThePostIsLightItIsShort13r8', "The post is light: it is short."), reword: Sx('SayThePostIsLightItAsksToRewordWhatIsThere3kb0', "The post is light: it asks to reword what is there.") })[w.why] || Sx('SayThePostIsOfStandardWeight45md', "The post is of standard weight.");
+  video: Sx('SayThePostIsHeavyItShowsAVideo0tuz', "The post is heavy: it shows a video."), code: Sx('SayThePostIsHeavyItHoldsCode1i6c', "The post is heavy: it holds code."),
+  short: Sx('SayThePostIsLightItIsShort13r8', "The post is light: it is short.") })[w.why] || Sx('SayThePostIsOfStandardWeight45md', "The post is of standard weight.");
 const needSays = kept => kept.map(k => ({ video: Sx('SayWatchesVideo5pah', "watches video"), films: Sx('SayMakesVideo9sxv', "makes video"), draws: Sx('SayMakesPictures1shz', "makes pictures"), web: Sx('SaySearchesTheWeb84zs', "searches the web"), code: Sx('SayRunsCode0y9g', "runs code") })[k]).filter(Boolean);
 // Why @Auto chose this model: a line or two, with nothing in it a post would read as a reference. `label`: what the
 // ledger calls the member's choice of routing at this moment (the option's name, which is its to change).
@@ -372,4 +399,4 @@ const lostSays = (who, why) => why === 'late' ? Sx('SayTheBatchSentToDidNotComeB
 const spentSays = (b, profile) => Sx('SayYourAIBudgetIsSpentOfInNothingMoreIsAskedUnt1sbp', "Your AI budget is spent: {} of {} in {}. Nothing more is asked until that stretch of time moves on, or you raise the budget under {} in your profile", money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which), profile || PROFILE.name);
 const noneSays = handle => Sx('SayConnectAnAIAppWithYourOwnKeyFirstChoosesAmon8tjb', "Connect an AI app with your own key first: @{} chooses among the apps you have connected", handle);
 
-module.exports = { REWORD, RANKING, RANKED, COMMANDS, COMMANDS_FIRST, LEAD, leadOptions, leadHandle, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankFewSays, rankLeftSays, SANDBOX, SANDBOX_APPS, CODE_RUNS, sandboxNoneSays, sandboxBatchSays, FLOW, FLOW_RUN, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, BILLED_TO, BILLED_LISTS, sharedSpentSays, sharedOwnerSays, TEAM, teamPartSays, teamLeadSays, teamNoneSays, PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
+module.exports = { REWORD, RANKING, RANKED, COMMANDS, COMMANDS_FIRST, COMMANDS_MORE, ASKS, LEAD, leadOptions, leadHandle, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankFewSays, rankLeftSays, SANDBOX, SANDBOX_APPS, CODE_RUNS, sandboxNoneSays, sandboxBatchSays, FLOW, FLOW_RUN, flowNoneSays, flowStepSays, flowRunSays, flowStopSays, BILLED_TO, BILLED_LISTS, sharedSpentSays, sharedOwnerSays, TEAM, teamPartSays, teamLeadSays, teamNoneSays, PACKS, spec, BORN, ORDER, CHOICES, NUMBERS, AUTO, PROFILE, GUARD, MASK, LISTS, GUARD_ORDER, MEMBERS, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, CACHE_PRICES, BATCHES, KINDS, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
