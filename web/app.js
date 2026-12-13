@@ -3865,8 +3865,24 @@
       box.querySelectorAll('[data-insline]').forEach(b => { const is = on.has(b.dataset.insline.slice(1).trim().toLowerCase()); b.classList.toggle('on', is); const m = b.querySelector('.wsel'); if (m) m.hidden = !is; });
       box.querySelectorAll('.wai').forEach(w => { const g = w.querySelector('.gcount'), sub = w.nextElementSibling; if (g) g.classList.toggle('has', !!sub && sub.classList.contains('gsub') && !!sub.querySelector('[data-insline].on')); });
     }
-    setsSync(on, ta.value); };
+    setsSync(on, ta.value); choiceSync(on); };
   document.addEventListener('input', e => { if (e.target.id === 'ta') aiSync(); });
+  /* The answers of a choice (Shervin, 13 December 2026, 1:32 pm): "Remove the poll functionality ... still have the poll
+     functionality, but in the form of single choice or multiple choice. When they ... select single choice or multiple
+     choice, you can give them similar options as a poll to create their next post ... They can either reference an
+     existing hashtag, or they can type in something new, in which case it would create a hashtag." While a new post
+     references Single Choice or Multiple Choice, a list of answers stands under the words: each is new words, which
+     become a post of their own, or the #hashtag of a post that exists. When the reference leaves the words the list
+     goes with it, and comes back as it was if the reference does. Which of the two forms it is says one or several. */
+  // the two forms that pick among answers, as the ledger's list of forms has them today (by their ids, so a rename is followed)
+  const choiceForm = multi => formsOf().find(u => Number(u.id) === (multi ? 7231 : 6684)) || { handle: multi ? 'MultipleChoice' : 'SingleChoice', name: multi ? Tx('SayMultipleChoice4fdi', "Multiple Choice") : Tx('SaySingleChoice2153', "Single Choice"), cover: '' };
+  function choiceSync(on) {
+    if (draft.edit) return;
+    const one = choiceForm(false).handle.toLowerCase(), many = choiceForm(true).handle.toLowerCase(), kind = on.has(one) ? 'single' : on.has(many) ? 'multi' : '';
+    if (kind && !draft.poll) { draft.poll = draft.pollWas || { options: ['', ''], multi: false }; draft.pollWas = null; draft.poll.multi = kind === 'multi'; redrawIns(); }
+    else if (kind && draft.poll && draft.poll.multi !== (kind === 'multi')) { draft.poll.multi = kind === 'multi'; redrawIns(); }
+    else if (!kind && draft.poll) { draft.pollWas = draft.poll; draft.poll = null; redrawIns(); }
+  }
   const aiNote = text => { const n0 = $('wnote'); if (!n0) return; n0.textContent = text || ''; n0.hidden = !text; wdropFit(); };
   // a line of the post, added where the caret is, on a line of its own
   const insLine = line => { const ta = $('ta'); if (!ta) return; const at = ta.selectionStart, before = ta.value.slice(0, at), after = ta.value.slice(ta.selectionEnd), lead = before && !before.endsWith('\n') ? '\n' : '';
@@ -3928,9 +3944,10 @@
     let html = '';
     if (kind === 'user' || kind === 'post') html = ((d.s.kinds.find(k => k.key === (kind === 'user' ? 'mentions' : 'ideas')) || {}).types || []).filter(t => t.mark)
       .map(t => wrow('data-ins="' + esc(t.mark) + '"', '<code>' + esc(t.mark) + '</code><span>' + esc(t.name) + '</span>', t.handle)).join('');
-    else if (kind === 'form') html = '<p class="wnote" id="wnote" role="status" hidden></p>' + L.forms.items.filter(u => u.handle !== pollH || !(draft.edit || draft.reply))      // a poll is only for a new post
-      .map(u => u.handle === pollH ? wrow('data-pollbtn', wic(u.cover) + '<span>' + esc(u.name) + '</span>', u.handle)
-        : wrow('data-wform="' + u.id + '" data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('');
+    else if (kind === 'form') html = '<p class="wnote" id="wnote" role="status" hidden></p>' + L.forms.items.filter(u => u.handle !== pollH && (SITE.paypal || ![26560, 43758].includes(Number(u.id))))      // (Poll is not a form of its own since 13 December: Single Choice and Multiple Choice have its answers)
+      .map(u => wrow('data-wform="' + u.id + '" data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('')
+      // the PayPal forms are offered on a domain that has a PayPal connection of its own (13 December, 1:37 pm); until then it says how
+      + (!SITE.paypal && L.forms.items.some(u => [26560, 43758].includes(Number(u.id))) ? '<p class="wnote wpp">' + Hx('SayThePayPalFormsAreOfferedOnceAPayPalConnectio2ym6', "The PayPal forms are offered once a PayPal connection is assigned to {} on the {} page.", esc(SITE.host || SITE.name || ''), '<a href="/projects">' + Hx('SayProjects', "Projects") + '</a>') + '</p>' : '');
     else html = '<p class="wnote" id="wnote" role="status" hidden></p>' + L.ai.items.map((u, i) => { const vs = u.versions || [], id = 'wsub' + i;
       return '<div class="wai">' + wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)
         + (vs.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="false" aria-controls="' + id + '" aria-label="' + Hx('SayTheVersionsOf6i7y', "The versions of {}", esc(u.name)) + '">' + n(vs.length) + icon('chevron-down') + '</button>' : '') + '</div>'
@@ -4288,13 +4305,12 @@
       + '<div class="emo" id="emo" hidden></div></div></div></form>';
   }
   // A poll's options, under the question: two to ten, one answer or several
-  const pollIn = () => !draft.poll ? '' : '<fieldset class="pollset"><legend>' + pic('Poll', 'square-poll-horizontal') + ' ' + esc(W('Poll')) + '</legend>'
-    + draft.poll.options.map((o, i) => '<div class="popt"><input data-popt="' + i + '" maxlength="120" value="' + esc(o) + '" placeholder="' + Hx('SayOption2xjr', "Option {}", (i + 1)) + '" aria-label="' + Hx('SayOption2xjr', "Option {}", (i + 1)) + '">'
-      + (draft.poll.options.length > 2 ? '<button type="button" class="ins" data-pdrop="' + i + '" aria-label="' + Hx('SayRemoveOption0i2r', "Remove option {}", (i + 1)) + '">' + icon('times') + '</button>' : '') + '</div>').join('')
-    + '<div class="pollrow">' + (draft.poll.options.length < 10 ? '<button type="button" class="linkish" data-padd>' + icon('plus') + ' ' + Hx('SayAddAnOption', "Add an option") + '</button>' : '<span></span>')
-    + '<label class="pmulti"><input type="checkbox" data-pmulti' + (draft.poll.multi ? ' checked' : '') + '> ' + Hx('SayMoreThanOneAnswer', "More than one answer") + '</label>'
-    + '<button type="button" class="linkish" data-poff>' + Hx('SayRemoveThePoll', "Remove the poll") + '</button></div></fieldset>';
-  const redrawIns = () => { const b = $('pollin'), pb = document.querySelector('[data-pollbtn]'); if (b) b.innerHTML = pollIn(); if (pb) pb.setAttribute('aria-pressed', String(!!draft.poll)); };
+  const pollIn = () => !draft.poll ? '' : '<fieldset class="pollset"><legend>' + coverIcon(choiceForm(draft.poll.multi).cover, 'list-check') + ' ' + esc(choiceForm(draft.poll.multi).name) + '</legend>'
+    + '<p class="hint polhint">' + Hx('SayTheAnswersToPickAmongTypeWordsForANewAnswerW50gz', "The answers to pick among. Type words for a new answer, which becomes a post of its own, or the #hashtag of a post that exists.") + '</p>'
+    + draft.poll.options.map((o, i) => '<div class="popt"><input data-popt="' + i + '" maxlength="120" value="' + esc(o) + '" placeholder="' + Hx('SayAnswer1jfi', "Answer {}", (i + 1)) + '" aria-label="' + Hx('SayAnswer1jfi', "Answer {}", (i + 1)) + '" autocomplete="off">'
+      + (draft.poll.options.length > 1 ? '<button type="button" class="ins" data-pdrop="' + i + '" aria-label="' + Hx('SayRemoveAnswer9jfj', "Remove answer {}", (i + 1)) + '">' + icon('times') + '</button>' : '') + '</div>').join('')
+    + '<div class="pollrow">' + (draft.poll.options.length < 20 ? '<button type="button" class="linkish" data-padd>' + icon('plus') + ' ' + Hx('SayAddAnAnswer', "Add an answer") + '</button>' : '<span></span>') + '</div></fieldset>';
+  const redrawIns = () => { const b = $('pollin'); if (b) b.innerHTML = pollIn(); };
   document.addEventListener('input', e => {
     const t = e.target;
     if (t.dataset && t.dataset.popt !== undefined && draft.poll) draft.poll.options[Number(t.dataset.popt)] = t.value;
@@ -4302,16 +4318,11 @@
   });
   document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.pmulti !== undefined && draft.poll) draft.poll.multi = e.target.checked; });
   document.addEventListener('click', async e => {
-    const b = e.target.closest('[data-pollbtn], [data-padd], [data-pdrop], [data-poff]');
+    const b = e.target.closest('[data-padd], [data-pdrop]');
     if (!b || !b.closest('[data-write]')) return;
     e.preventDefault();
-    if (b.matches('[data-pollbtn]')) {
-      if (draft.poll) { if (draft.poll.options.some(o => o.trim()) && !(await sure(Tx('SayRemoveThePoll6emd', "Remove the poll?"), Tx('SayRemove', "Remove"), Tx('SayItsOptionsGo7nbs', "Its options go.")))) return; draft.poll = null; }
-      else draft.poll = { options: ['', ''], multi: false };
-      redrawIns(); const first = document.querySelector('[data-popt]'); if (first) first.focus();
-    } else if (b.matches('[data-padd]') && draft.poll) { draft.poll.options.push(''); redrawIns(); const all = document.querySelectorAll('[data-popt]'); all[all.length - 1].focus(); }
+    if (b.matches('[data-padd]') && draft.poll) { draft.poll.options.push(''); redrawIns(); const all = document.querySelectorAll('[data-popt]'); all[all.length - 1].focus(); }
     else if (b.matches('[data-pdrop]') && draft.poll) { draft.poll.options.splice(Number(b.dataset.pdrop), 1); redrawIns(); }
-    else if (b.matches('[data-poff]') && draft.poll) { if (draft.poll.options.some(o => o.trim()) && !(await sure(Tx('SayRemoveThePoll6emd', "Remove the poll?"), Tx('SayRemove', "Remove"), Tx('SayItsOptionsGo7nbs', "Its options go.")))) return; draft.poll = null; redrawIns(); }
   });
   const tagLine = () => '<label class="tagin"><span>#</span><input id="tag" name="hashtag" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + Hx('SayHashtag', "Hashtag") + '" value="' + esc(draft.hashtag) + '" placeholder="' + Hx('SayChosenFromYourFirstLine0o38', "chosen from your first line") + '"></label><p class="tagsay" id="tagsay" role="status" aria-live="polite"></p>';
   const pubWord = () => draft.edit ? 'Save' : draft.reply ? W('PublicReply') : Tx('SayPublish', "Publish");
@@ -9454,8 +9465,8 @@
     if (!draft.edit && f.dataset.named !== '1') return nameIt(f);      // the first press names the post; the second publishes it
     btn.disabled = true;
     try {
-      const options = !draft.edit && draft.poll ? draft.poll.options.filter(o => o.trim()) : null;
-      if (options && options.length < 2) { msg.textContent = Tx('SayAPollNeedsTwoOptionsAtLeast', "A poll needs two options at least"); btn.disabled = false; return; }
+      // the answers typed under a choice, if any (a choice may also name its answers in its own words, as #hashtags)
+      const typed = !draft.edit && draft.poll ? draft.poll.options.map(o => o.trim()).filter(Boolean) : [], options = typed.length ? typed : null;
       // what the writer ticked of the reading of their post is referenced in it, each on a line of its own (readIt)
       const add = draft.edit || draft.reply ? { lines: [] } : await readLines();
       if (add.error) { msg.textContent = add.error; btn.disabled = false; return; }

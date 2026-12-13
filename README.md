@@ -1056,6 +1056,14 @@ Asked by Shervin on 13 December 2026. A post asks for every form it references, 
 
 The list of forms was set right the same day, as him: `@start` is named Start Form and `@Event` Event RSVP; Text Upload left the list, because File Upload and Text referenced together ask for exactly that (a post that still references `@TextUpload` asks for those two); and View Per Start is no longer a form but a setting, offered under every form as Required is.
 
+### A choice's answers, in place of the poll
+
+Asked by Shervin on 13 December 2026. Poll is no longer a form. While a new post references Single Choice or Multiple Choice, New Post shows a list of answers under the words: each is new words, which become a post of their own written with the question, or the `#hashtag` of a post that exists, which is referenced as it is. The question leads to each, as any post that asks to pick does, and is answered by walking it. When the reference leaves the words the list goes with it, and comes back as it was. A post that references `@Poll` already keeps its one-press votes, and so does a request the server itself writes for an administrator to approve.
+
+### The PayPal forms belong to a domain's own PayPal connection
+
+Asked by Shervin on 13 December 2026. PayPal Pay and PayPal Invoice are offered in New Post only on a domain that has a PayPal connection of its own: one assigned to that domain's project on the Projects page, or one the site itself was set to use. A PayPal connection of the home site is not everyone's, as other connectors are. Where a domain has none, the forms menu says how to get them, a new post that references one is refused with the same words, and an invoice part walked there is held back and says so. `/site.json` says `paypal: true | false`.
+
 ### One model, several services
 
 Asked by Shervin on 13 December 2026. A model is one user on the ledger, whoever serves it. Its maker is the app whose list of versions holds it. A service that is a route to other makers' models (`@OpenRouter`) **follows** each maker's model it answers with: a Follow from the route to the model's user, its value the id the route knows the model by (`meta/muse-ember-1.1:free`), written by the route the first time the model answers through it (`ai.js`, `routeFollows`). A model the route once made a second user for is taken off the route's list at the start, as @Shervin, and followed instead (`oneUserEach`); that user stays on the ledger with what it wrote. All Models lists the model once and says who offers it ("Offered by Meta, OpenRouter"), and it is found under each of them in the page's filter.

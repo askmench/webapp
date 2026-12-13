@@ -313,25 +313,44 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
   // A poll (Shervin, 8 December): each option becomes a post of its own, and the question references @Poll, the ledger's
   // own @SingleChoice or @MultipleChoice, and each option on a line of its own, so it leads on to them in their order.
   // A vote is a Choose link, as an answer in a walk is.
+  // The answers of a choice (Shervin, 13 December 2026, 1:32 pm): "Remove the poll functionality ... still have the poll
+  // functionality, but in the form of single choice or multiple choice ... They can either reference an existing hashtag,
+  // or they can type in something new, in which case it would create a hashtag." `options` are the answers typed under a
+  // new post that references Single Choice or Multiple Choice: the #hashtag of a post the member can open is referenced
+  // as it is; any other words become a post of their own, written with the question or not at all. The question then
+  // references each on a line of its own, as a post that leads to them does. Nothing references @Poll any more.
   if (Array.isArray(options) && options.length) {
-    if (edit) throw new Say(Sx('SayTheOptionsOfAPollAreSetWhenItIsPublished', "The options of a poll are set when it is published"));
-    const opts = options.map(o => clean(String(o || '')).replace(/[@#\r\n]+/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
-    if (opts.length < 2) throw new Say(Sx('SayAPollNeedsTwoOptionsAtLeast', "A poll needs two options at least"));
-    if (opts.length > 10) throw new Say(Sx('SayAPollHasTenOptionsAtMost', "A poll has ten options at most"));
-    if (opts.some(o => o.length > 120)) throw new Say(Sx('SayAnOptionIs120CharactersAtMost8oho', "An option is 120 characters at most"));
-    if (new Set(opts.map(o => o.toLowerCase())).size !== opts.length) throw new Say(Sx('SayTwoOfTheOptionsSayTheSameThing', "Two of the options say the same thing"));
+    if (edit) throw new Say(Sx('SayTheAnswersOfAChoiceAreSetWhenItIsPublishedEd3o0v', "The answers of a choice are set when it is published. Edit the words to change what it references"));
+    const typed = options.map(o => String(o || '').replace(/[\r\n]+/g, ' ').trim()).filter(Boolean);
+    if (typed.length > 20) throw new Say(Sx('SayAChoiceHasTwentyAnswersAtMost', "A choice has twenty answers at most"));
     const pre = await parse(run, text);
-    // (a form the server itself writes for the few who may open a limited post, such as the task that asks an administrator
-    // to approve or decline a request, carries its choices too: `form`, which no request from a page can set)
-    if (isLimited(pre) && !form) throw new Say(Sx('SayAPollIsOpenToEveryoneUnlockThePostToAddOne0jyn', "A poll is open to everyone: unlock the post to add one"));
-    const pollId = await born.idOf(run, 'Poll'), [poll] = pollId ? await run(`SELECT handle FROM mench.users WHERE id = $1`, [pollId]) : [];
     const [choice] = await run(`SELECT handle FROM mench.users WHERE id = $1`, [multi ? 7231 : 6684]);
-    if (!poll || !choice) throw new Say(Sx('SayPollsAreNotSetUpOnThisLedgerYet', "Polls are not set up on this ledger yet"));
-    const lines = [];
-    // each option's hashtag starts with the question's first words, so a poll's options do not take the hashtags of plain words
+    if (!choice) throw new Say(Sx('SayChoicesAreNotSetUpOnThisLedgerYet', "Choices are not set up on this ledger yet"));
+    const lines = [], seen = new Set();
+    // each new answer's hashtag starts with the question's first words, so answers do not take the hashtags of plain words
     const lead = String(pre.title || '').replace(/[^A-Za-z0-9 ]+/g, ' ').trim().split(/\s+/).filter(w => w.length > 2).slice(0, 3).join(' ');
-    for (const o of opts) { const ot = await freeTag(run, baseTag((lead ? lead + ' ' : '') + o)); await add({ type: POST, value: '#' + ot + '\n' + o }); lines.push('#' + ot); }
-    text = text.replace(/\s+$/, '') + '\n@' + poll.handle + '\n@' + choice.handle + '\n' + lines.join('\n');
+    for (const t of typed) {
+      const named = /^#([A-Za-z0-9]{1,55})$/.exec(t);
+      if (named) {                                            // a post that exists, by its hashtag: referenced, never written again
+        const [p] = await run(`SELECT p.hashtag FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND p.body IS NOT NULL`, [named[1]]);
+        if (!p) throw new Say(Sx('SayIsNotAPostTypeWordsForANewAnswerOrTheHashtag051z', "#{} is not a post. Type words for a new answer, or the hashtag of a post that exists", named[1]));
+        if (seen.has(p.hashtag.toLowerCase())) throw new Say(Sx('SayTwoOfTheOptionsSayTheSameThing', "Two of the options say the same thing"));
+        seen.add(p.hashtag.toLowerCase()); lines.push('#' + p.hashtag); continue;
+      }
+      const o = clean(t).replace(/[@#]+/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!o) continue;
+      if (o.length > 120) throw new Say(Sx('SayAnOptionIs120CharactersAtMost8oho', "An option is 120 characters at most"));
+      if (seen.has('w:' + o.toLowerCase())) throw new Say(Sx('SayTwoOfTheOptionsSayTheSameThing', "Two of the options say the same thing"));
+      seen.add('w:' + o.toLowerCase());
+      const ot = await freeTag(run, baseTag((lead ? lead + ' ' : '') + o)); await add({ type: POST, value: '#' + ot + '\n' + o }); lines.push('#' + ot);
+    }
+    // the form itself is referenced once: by the words already, or here
+    const has = new RegExp('(^|[^A-Za-z0-9_@])@' + choice.handle + '(?![A-Za-z0-9_])', 'i').test(text);
+    // (a form the server writes itself, a request an administrator approves or declines with one press, keeps that press: it
+    // still references @Poll, which is how the page knows to offer it; `form` is something no request from a page can set)
+    let press = '';
+    if (form) { const pollId = await born.idOf(run, 'Poll'), [poll] = pollId ? await run(`SELECT handle FROM mench.users WHERE id = $1`, [pollId]) : []; if (poll) press = '\n@' + poll.handle; }
+    if (lines.length) text = text.replace(/\s+$/, '') + press + (has ? '' : '\n@' + choice.handle) + '\n' + lines.join('\n');
   }
   let parsed = await parse(run, text);
   const said = await spoken(run, text, parsed, language);                               // its language, referenced before it is written, when it is not English and names none

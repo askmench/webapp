@@ -272,7 +272,9 @@ async function aiList() {
 async function formTypesSetRight() {
   const log = line => console.log('[forms] ' + line), base = { domain: HOME.id, creator: HOME.id, log };
   await registry.rename(pool, { ...base, names: [['start', 'Start', 'Start Form', 'Shervin'], ['Event', 'Event', 'Event RSVP', 'Shervin']] });
-  const off = await registry.unlist(pool, { ...base, lists: [['PostType', ['TextUpload', 'ViewPerStart'], 'Shervin']] });
+  // (1:32 pm: "Remove the poll functionality ... still have the poll functionality, but in the form of single choice or
+  // multiple choice": @Poll leaves the list of forms too; a post that references it already keeps its votes)
+  const off = await registry.unlist(pool, { ...base, lists: [['PostType', ['TextUpload', 'ViewPerStart', 'Poll'], 'Shervin']] });
   const per = await born.idOf(q, 'ViewPerStart').catch(() => 0);
   let made = { users: 0, links: 0 };
   if (per) {
@@ -4320,9 +4322,32 @@ const uses = require('./siteuses')({ q, pool, pms, admins: ADMINS, home: HOME.id
 async function paypalFor(site) {
   const all = (await pms.ofApp('Paypal').catch(() => [])).filter(c => c.company && ADMINS.has(Number(c.creator)));
   const own = all.filter(c => (c.workspaces || []).includes(Number(site.id)) || Number(c.company) === Number(site.id)).sort((a, b) => b.id - a.id)[0];
+  // A domain's PayPal is its own (Shervin, 13 December 2026, 1:37 pm): "the PayPal connection must be explicitly set to a
+  // website, and it does not work like other connectors that, when applied to Mench, apply globally. Because every domain
+  // has its own PayPal connection that they need to set up ... make sure that that connection is set to that specific
+  // project, which would be the domain." So there is no falling back to the home site's connection: a domain with none of
+  // its own has none, its PayPal forms are not offered, and an invoice part walked there is held back and says so.
   if (own) return own;
+  // (a site that was itself set to use a PayPal connection has that one: set for the site, never the home site's by default)
   const via = await uses.of('Paypal', site.id).catch(() => null);
-  return via && via.conn ? via.conn : null;
+  return via && via.own && via.conn ? via.conn : null;
+}
+// Whether this domain has a PayPal connection of its own, which is what offers the PayPal forms there (read again when the ledger moves)
+const paypalMemo = new Map(), PAYPAL_FORMS = [26560, 43758];      // @Ticket ("PayPal Pay") and @PayPalInvoice
+async function paypalOn(site) {
+  if (!site) return false;
+  const v = await pulse().catch(() => 0), had = paypalMemo.get(Number(site.id));
+  if (had && had.v === v && v) return had.on;
+  const on = !!(await paypalFor(site).catch(() => null));
+  paypalMemo.set(Number(site.id), { v, on });
+  return on;
+}
+// a new post that references a PayPal form on a domain that has no PayPal connection of its own: said, and not published
+async function paypalRefused(site, text) {
+  if (await paypalOn(site)) return '';
+  const names = (await q(`SELECT handle FROM mench.users WHERE id = ANY($1::bigint[])`, [PAYPAL_FORMS])).map(r => r.handle);
+  if (!names.some(h => new RegExp('(^|[^A-Za-z0-9_@])@' + h + '(?![A-Za-z0-9_])', 'i').test(String(text || '')))) return '';
+  return Sx('SayThePayPalFormsNeedAPayPalConnectionOfThisDom7xu4', "The PayPal forms need a PayPal connection of this domain's own. Connect PayPal and assign it to {} on the Projects page first", site.host || site.name || '');
 }
 const invoices = require('./invoices')({ q, pool, admins: ADMINS, connFor: paypalFor, clientFor: id => pms.clientFor(id), emailOf: id => contactOf(Number(id), EMAIL), log: m => console.log(m) });
 pms.onHome(async (me, conn, on) => {
@@ -5770,7 +5795,7 @@ http.createServer(async (req, res) => {
       return tree ? json(res, 200, tree) : json(res, 404, { error: Sx('SayNotFound', "Not found") });
     }
     if (url.startsWith('/api/') || url === '/ledger.json' || url === '/site.json' || url === '/status.json') {
-      if (url === '/site.json' || url === '/api/site') return json(res, 200, site);
+      if (url === '/site.json' || url === '/api/site') return json(res, 200, { ...site, paypal: await paypalOn(site).catch(() => false) });      // (paypal: this domain has a PayPal connection of its own, so its PayPal forms are offered)
       // how things stand, in words that give nothing away: the detail is in the server's log
       if (url === '/status.json') return json(res, 200, { database: !pool ? 'not connected' : state.ledger ? 'ledger loaded' : 'connected, no ledger found yet',
         signIn: state.ready ? 'open' : state.trouble ? 'not available' : pool ? 'being prepared' : 'waiting for the database', unsealed: state.unsealed || undefined });
@@ -5822,6 +5847,7 @@ http.createServer(async (req, res) => {
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInToPost', "Sign in to post") });
           try {
             const edit = /^\d{1,18}$/.test(String(body.edit || '')) ? String(body.edit) : null;
+            if (url === '/api/posts' && !edit) { const no = await paypalRefused(site, body.text); if (no) return json(res, 400, { ok: false, error: no }); }
             if (url === '/api/preview') {
               const pv = await pub.preview(q, body.text, me, edit), files = await filesAmong(pv.refs.filter(x => x.sign === '@' && x.id).map(x => Number(x.id)));
               for (const x of pv.refs) { const f = x.sign === '@' && x.id ? files.get(Number(x.id)) : null; if (f) x.file = { url: f.url, kind: f.kind }; }      // a reference to a photo or a video: shown as one
@@ -6449,7 +6475,7 @@ http.createServer(async (req, res) => {
           const reader = pool && state.ledger && /mench_session=/.test(req.headers.cookie || '') ? await whoIs(req).catch(() => null) : null;
           const worn = fontsOf.head(fontsOf.resolve(site.design, reader ? await fonts.pieces(reader.id).catch(() => null) : null));
           const fillIn = { name: esc(site.name), tagline: esc(site.tagline || site.name), icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? site.logo : '/apple-touch-icon.png'),
-            site: JSON.stringify(site).replace(/</g, '\\u003c'), words: JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD, design: worn };
+            site: JSON.stringify({ ...site, paypal: await paypalOn(site).catch(() => false) }).replace(/</g, '\\u003c'), words: JSON.stringify(words || { words: {} }).replace(/</g, '\\u003c'), v: BUILD, design: worn };
           let page$ = data.toString('utf8').replace(/\{\{(name|tagline|icon|touch|site|words|v|design)\}\}/g, (all, key) => fillIn[key]);
           if (pool && state.ledger && decodeURIComponent(u.pathname).toLowerCase() === String(await pathOf('Relaunch').catch(() => '')).toLowerCase()) page$ = await relaunchPage(page$, site, (/^(localhost|127\.)/.test(String(req.headers.host || '')) ? 'http://' : 'https://') + (String(req.headers.host || '').toLowerCase().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || 'mench.com')).catch(e => { console.error('[relaunch] the page was not filled: ' + quiet(e)); return page$; });
           if (pool && state.ledger && decodeURIComponent(u.pathname).toLowerCase() === String(await pathOf('AllModels').catch(() => '')).toLowerCase()) page$ = await allModelsPage(page$, site).catch(e => { console.error('[models] the index page was not filled: ' + quiet(e)); return page$; });
