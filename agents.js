@@ -104,6 +104,8 @@ const FIRST = w => ['Connect an AI agent to Mench',
   'The steps for each agent are in the replies to this post, and on the {app} page, which also shows which agents you follow and which are connected.',
   '@' + w.partial, '@' + w.full];
 // Every post to write: [hashtag, the lines]. apps: the agents as ai.js reads them; w: the handles of today.
+// an AI app a member connects, as the Agents page and Connectors list them: see list()
+const isAgent = a => !a.all && !a.every && !a.makes && !a.auto && !a.batch && !a.team && !a.flow && !a.sandbox && !a.rank && !a.command && !a.beside;
 function posts(apps, w, mark = '+#') {
   // a post's hashtag is made from the handle its agent was born with, so a renamed agent is not written about twice
   const out = [[ROOT, FIRST(w)]], tail = (agent, kind) => ['@' + agent, '@' + kind, mark + ROOT], tag = a => TAGS[a.born] || String(a.born || a.handle).replace(/[^A-Za-z0-9]/g, '').replace(/^./, c => c.toUpperCase());
@@ -139,8 +141,10 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admi
   async function agentOf(back) { const g = await ground(), id = agentAt(g.returns, back), app = id ? (await ai.apps()).find(a => a.id === id) : null; return app ? { handle: app.handle, name: app.name, cover: app.cover } : null; }
 
   // The page: every agent with what this member has with it, and the post that says how to connect it each way.
+  // An agent is an AI app: not a collection of them (@AllAIAgents, @Auto and the like), and not an AI command, which a
+  // post references beside an agent (@AIRanking, @DeepThinking and the rest of @AICommands).
   async function list(me, where) {
-    const g = await ground(), apps = (await ai.apps()).filter(a => !a.all && !a.every && !a.makes && !a.auto && !a.batch && !a.team && !a.flow && !a.sandbox), kinds = [g.partial, g.full].filter(Boolean).map(k => k.id);
+    const g = await ground(), apps = (await ai.apps()).filter(isAgent), kinds = [g.partial, g.full].filter(Boolean).map(k => k.id);
     const said = new Map();
     const about = [...apps.map(a => a.id), ...(g.app ? [g.app.id] : [])];
     if (kinds.length && about.length) {
@@ -219,4 +223,4 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admi
   }
   return { ground, agentOf, agentAt, list, write, settle, scopes };
 };
-Object.assign(module.exports, { SEED, MODEL, PLACE, RETURNS, ROOT, MOST, SAYS, posts });
+Object.assign(module.exports, { SEED, MODEL, PLACE, RETURNS, ROOT, MOST, SAYS, posts, isAgent });

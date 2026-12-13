@@ -659,13 +659,17 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // commands in their own order (`command`): a command is no app, and what each does is known by the handle it was born
   // with, as it was while they stood among the apps. The list of commands itself is neither, and is left out. A user
   // the ledger places under both is said once, as the list of apps has it.
+  // `beside`: a command that only says something beside an AI app (how heavy the post is, what the model must be able
+  // to do, that a loop's answer is emailed). By itself it asks nobody, so wherever AI apps are listed to be connected,
+  // followed or asked (All Agents, Connectors, who to follow, AI Chats, the Agent Card) it is no entry of the list,
+  // and a message or a ranking that names it alone names no AI app.
   async function apps() {
     const named = await endpoints(), given = u => named.has(N(u.id)) ? (named.get(N(u.id)) ? compatible(u.name || u.handle, named.get(N(u.id))) : ownAddress(u.name || u.handle)) : null;
     const list = await commandsId(), seen = new Set();
     return (await q(`SELECT u.id, u.handle, ${BORN('u')} AS born, u.name, u.cover, u.bio, (l.user_in = $3) AS command FROM mench.links l JOIN mench.users u ON u.id = l.user_out
         WHERE l.type = $2 AND l.user_in = ANY($1::bigint[]) AND u.id <> $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY (l.user_in = $3), l.num NULLS LAST, l.id`, [[AI_APPS, list].filter(Boolean), INCLUDE, list]))
       .filter(u => !seen.has(N(u.id)) && seen.add(N(u.id)))
-      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', command: u.command === true || undefined, asks: harness.ASKS[u.born] || undefined, emails: u.born === harness.BORN.emails || undefined, all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, makes: MAKES[u.born] || undefined, auto: u.born === harness.BORN.auto || undefined, batch: u.born === harness.BORN.batch || undefined, team: u.born === harness.BORN.team || undefined, flow: u.born === harness.BORN.flow || undefined, sandbox: u.born === harness.BORN.sandbox || undefined, rank: u.born === harness.BORN.rank || undefined, born: u.born, service: SERVICES[N(u.id)] || SERVICES[u.born] || given(u) }));
+      .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', command: u.command === true || undefined, asks: harness.ASKS[u.born] || undefined, emails: u.born === harness.BORN.emails || undefined, beside: !!harness.ASKS[u.born] || u.born === harness.BORN.emails || undefined, all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, makes: MAKES[u.born] || undefined, auto: u.born === harness.BORN.auto || undefined, batch: u.born === harness.BORN.batch || undefined, team: u.born === harness.BORN.team || undefined, flow: u.born === harness.BORN.flow || undefined, sandbox: u.born === harness.BORN.sandbox || undefined, rank: u.born === harness.BORN.rank || undefined, born: u.born, service: SERVICES[N(u.id)] || SERVICES[u.born] || given(u) }));
   }
   // The versions of an app, as the ledger lists them: the users under its list of versions (the user under the app whose
   // handle ends in "Versions"), in the list's order, newest first. Each answers as one model: the model id is the value of
@@ -1878,7 +1882,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const each = all.some(a => a.every && refs.includes(a.id));
     // @AIRanking (rank.js): referenced with no AI app beside it, every app its writer connected ranks, as with @AllAIAgents
     const rankApp = all.find(a => a.rank), ranksNamed = !!rankApp && refs.includes(rankApp.id);
-    const everyone = refs.includes(ALL) || (ranksNamed && !named.length && !all.some(a => a.id !== rankApp.id && refs.includes(a.id)));
+    // (a command that only says something beside an AI app, as @DeepThinking does, is no AI app beside it: rank.js, alone)
+    const everyone = refs.includes(ALL) || (ranksNamed && ranking.alone(all, refs, rankApp.id, named.length));
     for (const a of all) if (a.service) {
       if (refs.includes(a.id) || everyone) add(a.id, LATEST);
       if (each) add(a.id, EACH);

@@ -61,6 +61,17 @@ test('the card is made from the ledger\'s AI apps, and says where the agent is a
   for (const s of c.skills) assert.ok(s.id && s.name && s.description && s.tags.length && s.examples[0].startsWith('@' + s.id + ' '), 'a skill has what the protocol requires');
   assert.ok(/answered by @Auto/.test(c.description) && /publishes each message it is sent as a post/.test(c.description));
 });
+test('an AI command on the card is a command, never a model; one that only says something beside an AI app is shown beside @Auto, and one for loops alone is no skill', () => {
+  const apps = [{ handle: 'Claude', name: 'Claude', about: 'Answers as Claude.' }, { handle: 'Auto', name: 'Auto', about: 'Chooses.', auto: true },
+    { handle: 'AIRanking', name: 'AI Ranking', about: 'Ranks.', rank: true, command: true }, { handle: 'Batch', name: 'Batch', about: 'Later, for less.', batch: true, command: true },
+    { handle: 'DeepThinking', name: 'Deep Thinking', about: 'Heavy.', command: true, asks: 'deep', beside: true }, { handle: 'EmailAnswer', name: 'Email the Answer', about: 'Emails a loop.', command: true, emails: true, beside: true }];
+  const c = card({ name: 'Mench', where: 'https://mench.com', page: '/api', version: '2.4.0', apps });
+  assert.deepStrictEqual(c.skills.map(s => [s.id, s.tags[1]]), [['Claude', 'model'], ['Auto', 'router'], ['AIRanking', 'ranking'], ['Batch', 'batch'], ['DeepThinking', 'command']]);
+  assert.deepStrictEqual(c.skills.map(s => s.examples[0].split(' What')[0]), ['@Claude', '@Auto', '@AIRanking', '@Batch', '@Auto @DeepThinking']);
+  // on a ledger with no @Auto the command is shown by itself: there is nobody to show it beside
+  assert.strictEqual(card({ name: 'M', where: 'https://m.test', page: '/api', apps: apps.filter(a => !a.auto) }).skills.find(s => s.id === 'DeepThinking').examples[0].split(' What')[0], '@DeepThinking');
+});
+
 test('a message is its text parts; a file or structured data is not taken, and what is missing is said', () => {
   assert.strictEqual(wordsOf({ messageId: 'a', role: 'ROLE_USER', parts: [{ text: ' Hello ' }, { text: 'again\r\n', mediaType: 'text/plain' }] }), 'Hello \nagain');
   throws(() => wordsOf({ messageId: 'a', role: 'ROLE_USER', parts: [{ url: 'https://x/y.png' }] }), CODE.contentType);
@@ -153,6 +164,18 @@ test('a message that names no AI app is answered by @Auto; one that answers a po
   assert.strictEqual(none.published[0].body, 'Just a note.', 'on a ledger with no @Auto nothing is added');
   assert.deepStrictEqual([r.body.result.task.status.state, /nobody could be asked/.test(r.body.result.task.status.message.parts[0].text)], ['TASK_STATE_REJECTED', true]);
 });
+test('a message that names only a command that says something beside an AI app names nobody: @Auto answers it; @AIRanking alone asks as it always did', async () => {
+  const apps = [{ id: 1, handle: 'Claude', name: 'Claude', about: '' }, { id: 2, handle: 'Auto', name: 'Auto', about: '', auto: true }, { id: 5, handle: 'AIRanking', name: 'AI Ranking', about: '', rank: true, command: true },
+    { id: 6, handle: 'DeepThinking', name: 'Deep Thinking', about: '', command: true, asks: 'deep', beside: true }];
+  const w = world({ apps });
+  await w.call(me, 'SendMessage', { message: M('@DeepThinking Is this lease fair?'), configuration: { returnImmediately: true } });
+  assert.strictEqual(w.published[0].body, '@DeepThinking Is this lease fair?\n@Auto', 'the command asks nobody, so @Auto is given the message');
+  await w.call(me, 'SendMessage', { message: M('@Claude @DeepThinking Is this lease fair?'), configuration: { returnImmediately: true } });
+  assert.strictEqual(w.published[1].body, '@Claude @DeepThinking Is this lease fair?', 'beside an AI app nothing is added');
+  await w.call(me, 'SendMessage', { message: M('@AIRanking which of these three?'), configuration: { returnImmediately: true } });
+  assert.strictEqual(w.published[2].body, '@AIRanking which of these three?', 'a ranking referenced alone asks every connected app itself');
+});
+
 test('a send waits for its task unless it is told not to, and gives it as it stands when the wait is up', async () => {
   const w = world(), began = w.now();
   const r = await w.call(me, 'SendMessage', { message: M('Slow one\n@Claude') });

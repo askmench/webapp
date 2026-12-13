@@ -134,4 +134,10 @@ function tableOf(things, columns) {
 // an average place as it is said: one decimal, always ("1.0", "2.5"), so it is never read as a place itself
 const meanSays = mean => (Math.round(N(mean) * 10) / 10).toFixed(1);
 
-module.exports = { MOST, plain, key, handleFor, factsFor, read, thingsOf, ranksOf, placeOf, tableOf, meanSays };
+// @AIRanking referenced with no AI app beside it: every app its writer connected ranks, as with @AllAIAgents. `apps`: the
+// AI apps and commands as ai.apps() lists them; `refs`: the ids of the users the post references; `rankId`: @AIRanking;
+// `named`: how many versions of an app the post names itself. A command that only says something beside an AI app
+// (`beside`: @DeepThinking and the like) is no AI app beside it, so "@AIRanking @DeepThinking" still asks them all.
+const alone = (apps, refs, rankId, named = 0) => !N(named) && !(apps || []).some(a => a.id !== rankId && !a.beside && refs.includes(a.id));
+
+module.exports = { MOST, plain, key, handleFor, factsFor, read, thingsOf, ranksOf, placeOf, tableOf, meanSays, alone };

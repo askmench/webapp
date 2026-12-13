@@ -1,7 +1,7 @@
 // A ranking (rank.js): what a post asks, what a model listed, the order it gave, and the table of every order. Pure: no ledger.
 'use strict';
 const assert = require('assert');
-const { MOST, plain, key, handleFor, factsFor, thingsOf, ranksOf, placeOf, tableOf, meanSays } = require('./rank');
+const rank = require('./rank'), { MOST, plain, key, handleFor, factsFor, thingsOf, ranksOf, placeOf, tableOf, meanSays } = rank;
 const harness = require('./harness');
 let n = 0; const test = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } };
 
@@ -180,5 +180,17 @@ test('the AI commands are a list of their own under the AI apps: the ranking fir
   assert.deepStrictEqual(spec.users.filter(u => (u.under || []).some(x => x[0] === 'AIApps')).map(u => u.handle).sort(), ['AICommands', 'Auto', 'OpenAICompatible', 'OpenRouter'], 'what this file still places among the AI apps');
   assert.ok(!/[@#]/.test(harness.COMMANDS.bio) && /^[A-Za-z0-9]+$/.test(harness.COMMANDS.handle) && !/versions$|models$/i.test(harness.COMMANDS.handle));
   assert.ok(!/\n/.test(harness.COMMANDS.bio), 'one line: the first line is what a list says of itself');
+});
+test('a ranking referenced with no AI app beside it asks every connected app; a command that only says something beside an app is none', () => {
+  const apps = [{ id: 1, service: {} }, { id: 2, auto: true }, { id: 3, all: true }, { id: 9, rank: true, command: true }, { id: 10, batch: true, command: true },
+    { id: 11, command: true, asks: 'deep', beside: true }, { id: 12, command: true, emails: true, beside: true }];
+  assert.strictEqual(rank.alone(apps, [9], 9), true, '@AIRanking by itself');
+  assert.strictEqual(rank.alone(apps, [9, 500, 501], 9), true, 'the things it ranks are users too, and are no AI app');
+  assert.strictEqual(rank.alone(apps, [9, 11], 9), true, '@AIRanking @DeepThinking');
+  assert.strictEqual(rank.alone(apps, [9, 11, 12], 9), true, 'and with @EmailAnswer in a loop');
+  assert.strictEqual(rank.alone(apps, [9, 1], 9), false, 'an AI app is named: it answers');
+  assert.strictEqual(rank.alone(apps, [9, 2, 11], 9), false, '@Auto is named beside the command');
+  assert.strictEqual(rank.alone(apps, [9, 10], 9), false, '@Batch beside it, as before 13 December');
+  assert.strictEqual(rank.alone(apps, [9, 11], 9, 2), false, 'two versions are named: those answer');
 });
 console.log('rank: ' + n + ' tests passed');

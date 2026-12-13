@@ -116,7 +116,10 @@ function stateOf({ asked = 0, answers = 0, failures = 0, flow = false, ran = fal
 // The Agent Card: who this agent is, where it is asked, how a sender proves who it sends for, and what it can be asked.
 // `apps`: the AI apps of the ledger, as ai.apps() lists them. Every word in it is the ledger's or a text of the site.
 function card({ name, where, page, version, apps = [] }) {
-  const tagsOf = a => ['ai', a.auto ? 'router' : a.all || a.every ? 'every-model' : a.makes === 'image' ? 'pictures' : a.makes === 'video' ? 'video' : a.batch ? 'batch' : a.team ? 'team' : a.flow ? 'workflow' : a.sandbox ? 'code' : 'model'];
+  const tagsOf = a => ['ai', a.auto ? 'router' : a.all || a.every ? 'every-model' : a.makes === 'image' ? 'pictures' : a.makes === 'video' ? 'video' : a.batch ? 'batch' : a.team ? 'team' : a.flow ? 'workflow' : a.sandbox ? 'code' : a.rank ? 'ranking' : a.command || a.beside ? 'command' : 'model'];
+  // a command that only says something beside an AI app (@DeepThinking) is shown beside the one that chooses a model;
+  // one that is for loops alone (@EmailAnswer) does nothing for a message, and is no skill
+  const auto = apps.find(a => a.auto), askOf = a => a.beside && auto ? auto.handle + ' @' + a.handle : a.handle;
   return {
     name: String(name), description: Sx('SayIsASocialNetworkKeptAsAnOpenLedgerOfUsersAnd6yg4', "{} is a social network kept as an open ledger of users and posts. As an agent, it publishes each message it is sent as a post written by the member whose API key came with it, and the AI apps that post names answer it with that member's own AI keys. Name an app with @ and its handle, as each skill says. A message that names none is answered by @Auto, the one model that member's own rules choose. The answers are the task's artifacts.", String(name)),
     supportedInterfaces: [{ url: where + PATH, protocolBinding: 'JSONRPC', protocolVersion: VERSION }],
@@ -126,8 +129,8 @@ function card({ name, where, page, version, apps = [] }) {
     securitySchemes: { memberKey: { httpAuthSecurityScheme: { scheme: 'Bearer', description: Sx('SayAnAPIKeyOfAMemberMadeByThatMemberAtAKeyThatM7e2c', "An API key of a member, made by that member at {}. A key that may write sends messages; any key reads the tasks it made.", where + page) } } },
     securityRequirements: [{ schemes: { memberKey: { list: [] } } }],
     defaultInputModes: ['text/plain'], defaultOutputModes: ['text/plain'],
-    skills: apps.map(a => ({ id: a.handle, name: a.name || a.handle, description: (String(a.about || '').replace(/\s+/g, ' ').trim() || (a.name || a.handle)).slice(0, 700), tags: tagsOf(a),
-      examples: [Sx('SayWhatShouldAHostCheckBeforeAGuestArrives4j6o', "@{} What should a host check before a guest arrives?", a.handle)] }))
+    skills: apps.filter(a => !a.emails).map(a => ({ id: a.handle, name: a.name || a.handle, description: (String(a.about || '').replace(/\s+/g, ' ').trim() || (a.name || a.handle)).slice(0, 700), tags: tagsOf(a),
+      examples: [Sx('SayWhatShouldAHostCheckBeforeAGuestArrives4j6o', "@{} What should a host check before a guest arrives?", askOf(a))] }))
   };
 }
 
@@ -211,7 +214,8 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
     if (m.contextId !== undefined) { reply = /^\d{1,18}$/.test(m.contextId) ? await tipOf(me, m.contextId) : null; if (!reply) throw new Fail(CODE.params, Sx('SayThatContextIsNotOneThisKeyBeganLeaveContextI4zgx', "That context is not one this key began: leave contextId out to begin a new one")); }
     // an agent that is sent a message is asked a question: one that names no AI app is answered by @Auto
     // (one that answers a post with a line of its own, as a reply to a workflow of its member does, is published as it is)
-    const apps = ctx.apps || [], auto = apps.find(a => a.auto), asksSomeone = names(text, apps.map(a => a.handle)) || /^[ \t]*\+#[A-Za-z0-9_]/m.test(text);
+    // (an AI command that only says something beside an AI app, as @DeepThinking does, names nobody to answer)
+    const apps = ctx.apps || [], auto = apps.find(a => a.auto), asksSomeone = names(text, apps.filter(a => !a.beside).map(a => a.handle)) || /^[ \t]*\+#[A-Za-z0-9_]/m.test(text);
     const body = text + (asksSomeone || !auto ? '' : '\n@' + auto.handle) + (reply ? '\n' + (await ctx.replyMark()) + reply : '');
     const r = await ctx.publish(body), d = (r && r.data) || {};
     if (!r || r.status >= 400 || d.ok === false || !d.id) throw Object.assign(new Fail(r && r.status >= 500 ? CODE.internal : CODE.params, String(d.error || Sx('SayTheMessageCouldNotBePublished', "The message could not be published")).slice(0, 300)), r && r.status === 429 ? { status: 429 } : {});
