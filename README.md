@@ -1150,7 +1150,7 @@ Genie Billing (`billing.js` the arithmetic, `geniebilling.js` the ledger and the
 
 ### Ratings: ranked by when they came, and read for what lies behind them
 
-The Ratings app (born `@Channels`; `portfolio.js`, `ratings.js`, `ratingsread.js`; 11 December) counts the guest ratings of the listings Genie is on for.
+The Ratings app (born `@Channels`; `portfolio.js`, `ratings.js`, `ratingsread.js`; 11 December) counts the guest ratings of the listings Genie is on for. Its main number is shown as a share of a perfect 10 (Shervin, 13 December 2026, 4:24 pm: 8.1 reads 81%), in two places: the score at the top of the page and the number beside the app's entry in the menu. Everything under that top line (the averages of the last 10, 100 and 1,000, each rating, the tables) stays out of 10.
 
 - **Ranked by when they were received.** The latest rating is number 1, the one before it 2, and so on. The rating is the average of the latest 100. A line in the list says where those end; the ratings under it keep their numbers (101, 102, ...) and are shown as no longer counting.
 - **Three windows.** Last 10, last 100 (the default) and last 1,000, each with what it comes to; choosing one moves the line (`?window=10`).

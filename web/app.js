@@ -6637,7 +6637,7 @@
       const v = ME ? val(k) : null, isNew = g.kinds[k] === 'new', inBar = !!a.closest('#tabbar');
       b.hidden = !Number.isFinite(v) || (inBar && (!isNew || !v)) || (k === 'notifications' && inBar);      // the bar keeps the bell's own badge
       if (b.hidden) return;
-      b.textContent = isNew && v > 99 ? '99+' : k === 'channels' ? Number(v).toFixed(1) : shortNum(v); b.classList.toggle('new', isNew); b.classList.toggle('zero', !v);      // Ratings: an average out of 10, to one decimal
+      b.textContent = isNew && v > 99 ? '99+' : k === 'channels' ? Math.round(Number(v) * 10) + '%' : shortNum(v); b.classList.toggle('new', isNew); b.classList.toggle('zero', !v);      // Ratings: the average out of 10 as a share of a perfect 10, 8.1 as 81% (Shervin, 13 December, 4:24 pm)
       // where the pointer rests: what the number is, in words (Shervin, 10 December, 4:21 pm), and the whole number
       const said = g.means[k] ? g.means[k] + ': ' + Number(v).toLocaleString() : Number(v).toLocaleString();
       b.title = said; b.setAttribute('aria-label', said);
@@ -7326,7 +7326,12 @@
   const RT_KEYS = ['tab', 'channel', 'connection', 'property', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo'];
   const rt = { q: { tab: 'ratings', channel: '', connection: '', property: '', window: '', min: '', max: '', below: '', pattern: '', feel: '', todo: '' }, eye: null, turn: 0, lined: false, size: 100, poll: 0 };
   const rtTen = v => v === null || v === undefined ? '–' : (Math.round(v * 10) / 10).toFixed(1);
-  const rtScore = (v, cls) => '<span class="rtscore' + (cls ? ' ' + cls : '') + (v === null || v === undefined ? ' none' : v >= 9 ? ' hi' : v >= 8 ? ' mid' : ' lo') + '">' + rtTen(v) + '</span>';
+  // The app's main number as a share of a perfect 10 (Shervin, 13 December 2026, 4:24 pm: "Instead of 8.1, for example,
+  // show it as 81% ... change the very top review score to a percentage as well, but leave everything else below that
+  // top line the same"): at the top of the page and beside the app's entry in the menu. Under that top line every
+  // rating and every average stays out of 10.
+  const rtPct = v => v === null || v === undefined ? '–' : Math.round(v * 10) + '%';
+  const rtScore = (v, cls, said = rtTen) => '<span class="rtscore' + (cls ? ' ' + cls : '') + (v === null || v === undefined ? ' none' : v >= 9 ? ' hi' : v >= 8 ? ' mid' : ' lo') + '">' + said(v) + '</span>';
   const rtDay = t => { if (!t) return ''; try { return new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); } catch (e) { return ''; } };
   const rtQuery = (extra = {}) => { const o = { ...rt.q, ...extra }, sp = new URLSearchParams(); for (const k of [...RT_KEYS, 'skip']) if (o[k] && !(k === 'tab' && o[k] === 'ratings') && !(k === 'window' && String(o[k]) === '100')) sp.set(k, o[k]); const t = sp.toString(); return t ? '?' + t : ''; };
   const rtChip = z => '<i class="rtchip ' + (z.feel > 0 ? 'praise' : 'lack') + '" title="' + esc(z.feel > 0 ? Tx('SayPraised3alh', "Praised: {}", z.name) : Tx('SayLacking88w3', "Lacking: {}", z.name)) + '">' + (z.cover && !/\bfa-/.test(z.cover) ? '<span aria-hidden="true">' + esc(z.cover) + '</span>' : '') + esc(z.name) + '</i>';
@@ -7509,7 +7514,7 @@
     if (r && r.loading) return pfLoading('Channels', 'channels', r);
     if (!r || r.none) return pfNone('Channels');
     const roll = r.rolling || {}, tabs = [['ratings', Hx('SayRatings', "Ratings")], ['patterns', Hx('SayPatterns', "Patterns")], ['connections', esc(W('PMSConnections'))], ['channels', Hx('SayChannels', "Channels")], ['properties', Hx('SayProperties', "Properties")]];
-    const headline = '<div class="rthead">' + rtScore(roll.rating, 'big') + '<span class="rtof">/10</span><p>' + (roll.of ? (roll.of < r.window ? Hx('SayTheAverageOfTheRatingsThereAreSoFarItBecomes8lqv', "The average of the {} ratings there are so far{}. It becomes the average of the latest {} once there are more.", n(roll.of), r.narrowed ? ' ' + Hx('SayThatTheseFiltersKeep1sn4', "that these filters keep") : '', n(r.window))
+    const headline = '<div class="rthead">' + rtScore(roll.rating, 'big', rtPct) + '<p>' + (roll.of ? (roll.of < r.window ? Hx('SayTheAverageOfTheRatingsThereAreSoFarItBecomes8lqv', "The average of the {} ratings there are so far{}. It becomes the average of the latest {} once there are more.", n(roll.of), r.narrowed ? ' ' + Hx('SayThatTheseFiltersKeep1sn4', "that these filters keep") : '', n(r.window))
         : r.narrowed ? Hx('SayTheAverageOfTheLatestRatingsThatTheseFilters1ben', "The average of the latest {} ratings that these filters keep. {} of them in all.", n(r.window), n(roll.total))
         : Hx('SayTheAverageOfTheLatestRatingsOfTheListingsGen9wap', "The average of the latest {} ratings of the listings Genie is on for, from every channel. {} ratings in all.", n(r.window), n(roll.total)))
       : r.genie === 0 ? Hx('SayGenieIsOnForNoListingYetTurnItOnInRatingsAre90uv', "Genie is on for no listing yet. Turn it on in {}: ratings are counted for the listings Genie is on for.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>')
