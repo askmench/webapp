@@ -3819,11 +3819,13 @@
     const place = () => { const r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight; let x = Math.min(window.innerWidth - w - 8, Math.max(8, r.right - w)), y = r.bottom + 6;
       if (y + h > window.innerHeight - 8 && r.top - h - 6 > 8) y = r.top - h - 6; tip.style.left = x + 'px'; tip.style.top = y + 'px'; };
     place();
-    const key = '@' + handle.toLowerCase(); let hit = gl.memo.get(key);
-    if (!hit || Date.now() - hit.at > 60000) { let r = null, ok = true; try { r = await get('/api/glance?user=' + encodeURIComponent(handle)); } catch (e) { ok = false; } hit = { at: ok ? Date.now() : 0, r }; if (gl.memo.size > 300) gl.memo.clear(); gl.memo.set(key, hit); }
+    // a row that stands for a post (a post pinned in the left menu) names it as "#hashtag": what it is, is its title and its own words
+    const isPost = handle[0] === '#', name = isPost ? handle.slice(1) : handle;
+    const key = (isPost ? '#' : '@') + name.toLowerCase(); let hit = gl.memo.get(key);
+    if (!hit || Date.now() - hit.at > 60000) { let r = null, ok = true; try { r = await get('/api/glance?' + (isPost ? 'post=' : 'user=') + encodeURIComponent(name)); } catch (e) { ok = false; } hit = { at: ok ? Date.now() : 0, r }; if (gl.memo.size > 300) gl.memo.clear(); gl.memo.set(key, hit); }
     if (wi.tip !== tip) return;
-    const r = hit.r, about = r && r.bio ? String(r.bio).trim() : '', short = about.length > 320 ? about.slice(0, 320).replace(/\s+\S*$/, '') + '…' : about;
-    tip.innerHTML = '<b>' + esc(r && r.name ? r.name : '@' + handle) + '</b><code>@' + esc(handle) + '</code>' + (short ? '<p>' + esc(short) + '</p>' : '<p class="dim">' + Hx('SayNoDescriptionYet', "No description yet") + '</p>');
+    const r = hit.r, about = r && (isPost ? r.text : r.bio) ? String(isPost ? r.text : r.bio).trim() : '', short = about.length > 320 ? about.slice(0, 320).replace(/\s+\S*$/, '') + '…' : about;
+    tip.innerHTML = '<b>' + esc(isPost ? (r && r.title && r.title !== '#' + r.post ? r.title : '#' + name) : r && r.name ? r.name : '@' + name) + '</b><code>' + (isPost ? '#' : '@') + esc(name) + '</code>' + (short ? '<p>' + esc(short) + '</p>' : '<p class="dim">' + Hx('SayNoDescriptionYet', "No description yet") + '</p>');
     place();
   }
   document.addEventListener('click', e => {                 // a press opens it, and a second press, or one anywhere else, closes it
@@ -3837,7 +3839,7 @@
     if (b) { clearTimeout(wi.wait); if (wi.for !== b) wi.wait = setTimeout(() => { if (b.matches(':hover') && document.contains(b)) wiOpen(b); }, 200); return; }
     if (wi.tip && !e.target.closest('.wtip')) { clearTimeout(wi.wait); wi.wait = setTimeout(() => { if (wi.for && !wi.for.matches(':hover') && !(wi.tip && wi.tip.matches(':hover'))) wiClose(); }, 200); }
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && wi.tip) { e.stopPropagation(); const b = wi.for; wiClose(); if (b) b.focus(); } }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && wi.tip) { e.preventDefault(); e.stopPropagation(); const b = wi.for; wiClose(); if (b) b.focus(); } }, true);      // Escape closes the tip alone: the window it stands over stays open, with what was changed in it
   document.addEventListener('scroll', e => { if (wi.tip && !(e.target.closest && e.target.closest('.wtip'))) wiClose(); }, true);
   // The menu of the writing window is as tall as what it holds, a submenu opened in it included, so nothing in it has to
   // be scrolled to (Shervin, 12 December 2026, 4:14 pm). Only where the screen is too short for the window with the whole
@@ -4503,15 +4505,19 @@
     d.addEventListener('drop', e => e.preventDefault());
     d.addEventListener('close', () => d.remove());
   }
-  /* The Left Menu Editor (Shervin, 13 December 2026, 1:44 to 2:17 pm), from the cog at the foot of the open menu. Its name
-     is the ledger's (@LeftMenuEditor). Two columns on top (2:49 pm: "a double-column design where the left column is the
-     existing apps that are shown in the left menu, and the right column is the apps you can add ... The search should be at
-     the top of the right column"). Left: everything in the menu in one list, apps, pinned users and pinned posts, in short
-     rows, put in order by dragging a row or with its arrows, taken out with its x. Right: one search on top (plain words
-     find apps, @ finds users, # finds posts) and under it every app that is not in the menu; a plus puts one into the left
-     column, where it blinks. On a narrow screen the two stand one above the other. Under them the widgets, each on or off
-     and in the order this member wants on this site (@LeftMenuWidgets). Nothing is written until Save menu, which saves
-     all of it; Restore Default Menu gives back the site's apps and widgets. */
+  /* The Left Menu Editor (Shervin, 13 December 2026, 1:44 to 3:50 pm), from the cog at the foot of the open menu. Its name
+     is the ledger's (@LeftMenuEditor). Three columns on a wide screen, one under the other on a phone (3:50 pm: "three
+     columns in the expanded view, but in mobile, it's one column"):
+       1. In your menu: everything in the menu in one list, apps, pinned users and pinned posts, each taken out with its x.
+       2. Apps you can add: one search on top (plain words find apps, @ finds users, # finds posts) and under it every
+          app that is not in the menu; a plus puts one into the first column, where it blinks.
+       3. The widgets (@LeftMenuWidgets), each on or off for this member on this site.
+     Every row of the three is one line of the same height: its picture, its name, an "i" that says what it is (the
+     description the ledger keeps for it, on the pointer over the "i" or on a press) and, last, what its column does
+     with it: an x, a plus, a switch. There are no arrows ("the overall sorting could happen on them. Maybe you just want
+     to show some indicator upon hover that's sortable"): a row of the menu or of the widgets is put in order by dragging
+     it, and a grip at its left edge shows that when the pointer is on the row. Nothing is written until Save menu, which
+     saves all of it; Restore Default Menu gives back the site's apps and widgets. */
   async function menuEdit() {
     if (!ME) return go(loginFor());
     const [r, pn] = await Promise.all([ask('/api/mymenu').catch(() => null), get('/api/pins').catch(() => null)]);
@@ -4524,47 +4530,60 @@
     const wid = Object.fromEntries((r.widgets || []).map(w => [w.handle, !!w.on])), widWas = { ...wid };
     let wlist = (r.widgets || []).slice();                    // the widgets in this member's order
     const title = W('LeftMenuEditor') === 'LeftMenuEditor' ? Tx('SayLeftMenuEditor0bms', "Left Menu Editor") : W('LeftMenuEditor');
-    const d = document.createElement('dialog'); d.className = 'dlg wr sortdlg mmdlg lme'; d.setAttribute('aria-label', title);
+    const widgetsName = W('LeftMenuWidgets') === 'LeftMenuWidgets' ? Tx('SayLeftMenuWidgets8n01', "Left Menu Widgets") : W('LeftMenuWidgets');
+    const d = document.createElement('dialog'); d.className = 'dlg wr sortdlg lme'; d.setAttribute('aria-label', title);
     const pic = x => '<span class="mmic">' + (x.kind === 'user' ? avatar(x) : x.kind === 'post' ? (x.cover ? coverIcon(x.cover, 'hashtag') : icon('hashtag')) : coverIcon(x.cover, 'grid')) + '</span>';
     const say = w => { d.querySelector('[data-msg]').textContent = w; };
+    // What every row is made of, whichever column it stands in. The "i": what the row is, as the ledger describes it
+    // (its user's description; a post's own words), shown as the writing window's menus show theirs.
+    const about = x => '<button type="button" class="winfo" data-winfo="' + esc(x.kind === 'post' ? '#' + x.hashtag : x.handle) + '" aria-label="' + (x.kind === 'post' ? Hx('SayWhatIs7if7', "What is #{}?", esc(x.hashtag)) : Hx('SayWhatIs6kxw', "What is @{}?", esc(x.handle))) + '" aria-expanded="false">' + icon('circle-info') + '</button>';
+    // the grip: the dots at a row's left edge that say it can be moved, and where a finger or the arrow keys move it from
+    const grip = x => '<button type="button" class="lmegrip" data-lmegrip aria-label="' + Hx('SayMoveDragItOrPressTheUpOrDownArrowKey6fj1', "Move {}: drag it, or press the up or down arrow key", esc(x.name)) + '"></button>';
+    const help = label => '<button type="button" class="winfo" data-lmeinfo aria-expanded="false" aria-label="' + label + '">' + icon('circle-info') + '</button>';
     const drawList = () => {
-      d.querySelector('ol').innerHTML = list.map((x, i) => '<li draggable="true" data-k="' + esc(keyOf(x)) + '"' + (fresh && fresh === keyOf(x) ? ' class="lmenew"' : '') + ' title="' + esc((i + 1) + '. ' + x.name) + '">' + pic(x)
-        + '<span class="sname"><b>' + esc(x.name) + '</b>' + (x.kind === 'user' ? ' <span class="dim">@' + esc(x.handle) + '</span>' : '') + '</span>'
-        + '<button type="button" class="tdots" data-smove="-1" aria-label="' + Hx('SayMoveUp9hqu', "Move {} up", esc(x.name)) + '"' + (i ? '' : ' disabled') + '>' + icon('chevron-up') + '</button><button type="button" class="tdots" data-smove="1" aria-label="' + Hx('SayMoveDown4jvk', "Move {} down", esc(x.name)) + '"' + (i < list.length - 1 ? '' : ' disabled') + '>' + icon('chevron-down') + '</button>'
+      d.querySelector('.lmelist').innerHTML = list.map(x => '<li class="lmer' + (fresh && fresh === keyOf(x) ? ' lmenew' : '') + '" data-k="' + esc(keyOf(x)) + '">' + grip(x) + pic(x)
+        + '<span class="sname"><b>' + esc(x.name) + '</b>' + (x.kind === 'user' ? ' <span class="dim">@' + esc(x.handle) + '</span>' : '') + '</span>' + about(x)
         + '<button type="button" class="tdots mmx" data-mmdrop aria-label="' + Hx('SayTakeOutOfTheMenu780e', "Take {} out of the menu", esc(x.name)) + '" title="' + Hx('SayTakeOutOfTheMenu780e', "Take {} out of the menu", esc(x.name)) + '">' + icon('times') + '</button></li>').join('')
-        || '<li class="mmnone">' + Hx('SayNothingInYourMenuYetPressThePlusOfAnAppOnThe6mum', "Nothing in your menu yet. Press the plus of an app on the right, or search there for a user or a post.") + '</li>';
-      const apps = list.filter(x => x.kind === 'app').length;
-      d.querySelector('[data-mmcount]').textContent = Tx('SayAppsOfAtTheMostPinsOf2dhz', "{} apps of {} at the most, {} pins of {}", apps, r.most, list.length - apps, pinsMost);
+        || '<li class="mmnone">' + Hx('SayNothingInYourMenuYetPressThePlusOfAnAppYouCa2qq4', "Nothing in your menu yet. Press the plus of an app you can add, or search for a user or a post.") + '</li>';
+      counted();
     };
-    // what can be added: apps by plain words (the next twenty not in the menu when nothing is typed), users after @, posts after #
+    const counted = () => { const apps = list.filter(x => x.kind === 'app').length;
+      d.querySelector('[data-mmcount]').textContent = Tx('SayAppsOfAtTheMostPinsOf2dhz', "{} apps of {} at the most, {} pins of {}", apps, r.most, list.length - apps, pinsMost); };
+    // what can be added: apps by plain words (every app not in the menu when nothing is typed), users after @, posts after #
     const drawFound = () => {
       const q = find.trim(), have = new Set(list.map(x => keyOf(x).toLowerCase())), out = d.querySelector('.mmfound');
-      const row = (x, label) => '<li><button type="button" data-mmadd="' + esc(keyOf(x)) + '">' + pic(x) + '<span>' + label + '</span>' + icon('plus') + '</button></li>';
+      const row = (x, label) => '<li class="lmer" data-add="' + esc(keyOf(x)) + '">' + pic(x) + '<span class="sname">' + label + '</span>' + about(x)
+        + '<button type="button" class="tdots lmeplus" data-mmadd="' + esc(keyOf(x)) + '" aria-label="' + Hx('SayAddToYourMenu9nwz', "Add {} to your menu", esc(x.name)) + '" title="' + Hx('SayAddToYourMenu9nwz', "Add {} to your menu", esc(x.name)) + '">' + icon('plus') + '</button></li>';
       if (q[0] === '@' || q[0] === '#') { const left = hits.filter(x => !have.has(keyOf(x).toLowerCase()));
-        out.innerHTML = left.map(x => row(x, x.kind === 'user' ? esc(x.name) + ' <span class="dim">@' + esc(x.handle) + '</span>' : '#' + esc(x.hashtag))).join('')
+        out.innerHTML = left.map(x => row(x, x.kind === 'user' ? '<b>' + esc(x.name) + '</b> <span class="dim">@' + esc(x.handle) + '</span>' : '<b>#' + esc(x.hashtag) + '</b>')).join('')
           || '<li class="mmnone">' + (q.length < 3 ? (q[0] === '@' ? Hx('SayTypeANameOrAHandleAfter1n2f', "Type a name or a handle after @") : Hx('SayTypeATitleOrAHashtagAfter385x', "Type a title or a hashtag after #")) : Hx('SayNoUserOrPostByThatName', "No user or post by that name")) + '</li>'; return; }
       const words = q.toLowerCase().split(/\s+/).filter(Boolean), first = new Set((chromeMenu.now || []).map(x => String(x.handle).toLowerCase()));
       const left = r.apps.filter(a => !have.has('@' + a.handle.toLowerCase()) && words.every(w => (a.name + ' ' + a.handle).toLowerCase().includes(w)))
         .sort((a, b) => (first.has(b.handle.toLowerCase()) - first.has(a.handle.toLowerCase())) || a.name.localeCompare(b.name));
-      out.innerHTML = (words.length ? '' : left.length ? '<li class="lmehead dim">' + Hx('SayAppsYouCanAdd', "Apps you can add") + '</li>' : '')
-        + (left.map(a => row({ kind: 'app', handle: a.handle, name: a.name, cover: a.cover }, esc(a.name))).join('') || '<li class="mmnone">' + (words.length ? Hx('SayNoAppByThatNameIsLeftToAdd', "No app by that name is left to add") : Hx('SayEveryAppYouCanOpenIsInYourMenu', "Every app you can open is in your menu")) + '</li>');
+      out.innerHTML = left.map(a => row({ kind: 'app', handle: a.handle, name: a.name, cover: a.cover }, '<b>' + esc(a.name) + '</b>')).join('')
+        || '<li class="mmnone">' + (words.length ? Hx('SayNoAppByThatNameIsLeftToAdd', "No app by that name is left to add") : Hx('SayEveryAppYouCanOpenIsInYourMenu', "Every app you can open is in your menu")) + '</li>';
     };
-    const drawWidgets = () => { d.querySelector('.lmewl').innerHTML = wlist.map((w, i) => '<li draggable="true" data-w="' + esc(w.handle) + '"><span class="mmic">' + coverIcon(w.cover, 'grid') + '</span><span class="lmewn"><b>' + esc(w.name) + '</b>' + (w.about ? '<small class="dim">' + esc(w.about) + '</small>' : '') + '</span>'
-      + '<button type="button" class="tdots" data-wmove="-1" aria-label="' + Hx('SayMoveUp9hqu', "Move {} up", esc(w.name)) + '"' + (i ? '' : ' disabled') + '>' + icon('chevron-up') + '</button><button type="button" class="tdots" data-wmove="1" aria-label="' + Hx('SayMoveDown4jvk', "Move {} down", esc(w.name)) + '"' + (i < wlist.length - 1 ? '' : ' disabled') + '>' + icon('chevron-down') + '</button>'
+    // a widget's row ends in its switch alone: its description is behind its "i", and its place is where it is dragged to
+    const drawWidgets = () => { d.querySelector('.lmewl').innerHTML = wlist.map(w => '<li class="lmer" data-w="' + esc(w.handle) + '">' + grip(w) + '<span class="mmic">' + coverIcon(w.cover, 'grid') + '</span><span class="sname"><b>' + esc(w.name) + '</b></span>' + about({ kind: 'app', handle: w.handle })
       + '<button type="button" class="lmesw" role="switch" aria-checked="' + !!wid[w.handle] + '" data-lmew="' + esc(w.handle) + '" aria-label="' + esc(w.name) + '"><i></i></button></li>').join(''); };
     d.innerHTML = '<form method="dialog" class="sortform"><div class="dhead"><b>' + esc(title) + ' <span class="dim lmesite">' + esc(r.site) + '</span></b><button type="button" class="tdots" data-sclose aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
       + '<div class="lmebody"><div class="lmecols">'
-        + '<section class="lmecol" aria-label="' + Hx('SayInYourMenu', "In your menu") + '"><b class="lmecolh">' + Hx('SayInYourMenu', "In your menu") + '</b><ol class="slist mmlist lmelist"></ol></section>'
-        + '<section class="lmecol lmeadd" aria-label="' + Hx('SayAppsYouCanAdd', "Apps you can add") + '"><div class="tfind mmfind">' + icon('search') + '<input type="search" class="field" data-mmfind placeholder="' + Hx('SaySearchAppsToAddForUsersForPosts5bhv', "Search apps to add, @ for users, # for posts") + '" aria-label="' + Hx('SaySearchAppsToAddForUsersForPosts5bhv', "Search apps to add, @ for users, # for posts") + '" autocomplete="off">'
-          + '<button type="button" class="winfo" data-lmeinfo aria-expanded="false" aria-label="' + Hx('SayHowThisSearchWorks', "How this search works") + '">' + icon('circle-info') + '</button></div>'
-          + '<p class="hint lmehelp" hidden>' + Hx('SayTypeANameToSearchTheAppsStartWithToSearchUse9114', "Type a name to search the apps. Start with @ to search users, or with # to search posts. Press the plus of one to add it: it goes into your menu on the left, where you can move it or take it out. Nothing is saved until you press Save menu.") + '</p>'
-          + '<ul class="mmfound" aria-live="polite"></ul></section></div>'
-      + '<p class="dim mmsay"><span data-mmcount></span>' + (r.user ? ' · <a class="at" href="/@' + esc(r.user.handle) + '">@' + esc(r.user.handle) + '</a>' : ' · ' + Hx('SaySavedAs6a5d', "Saved as {}", '<b>' + esc(r.title) + '</b>')) + '</p>'
-      + '<div class="lmew"><b>' + esc(W('LeftMenuWidgets') === 'LeftMenuWidgets' ? Tx('SayLeftMenuWidgets8n01', "Left Menu Widgets") : W('LeftMenuWidgets')) + '</b><p class="dim">' + Hx('SayShownUnderYourMenuForYouOnTurnEachOnOrOffAnd1p4d', "Shown under your menu, for you, on {}. Turn each on or off, and put them in the order you want.", esc(r.site)) + '</p><ol class="lmewl"></ol></div></div>'
+        + '<section class="lmecol lmemenu" aria-label="' + Hx('SayInYourMenu', "In your menu") + '"><div class="lmecolh"><b>' + Hx('SayInYourMenu', "In your menu") + '</b>' + help(Hx('SayHowYourMenuIsPutInOrder', "How your menu is put in order")) + '</div>'
+          + '<p class="hint lmehelp" hidden>' + Hx('SayDragARowToWhereYouWantItTheDotsAtItsLeftEdge58mh', "Drag a row to where you want it. The dots at its left edge show when the pointer is on the row, and the up and down arrow keys move it from there. Press the x of a row to take it out. Nothing is saved until you press Save menu.") + '</p>'
+          + '<ol class="lmerows lmelist"></ol>'
+          // under the menu's own list: how much it holds of what it may, and the user on the ledger that keeps it
+          + '<p class="dim mmsay"><span data-mmcount></span>' + (r.user ? ' · <a class="at" href="/@' + esc(r.user.handle) + '">@' + esc(r.user.handle) + '</a>' : ' · ' + Hx('SaySavedAs6a5d', "Saved as {}", '<b>' + esc(r.title) + '</b>')) + '</p></section>'
+        + '<section class="lmecol lmeadd" aria-label="' + Hx('SayAppsYouCanAdd', "Apps you can add") + '"><div class="lmecolh tfind mmfind">' + icon('search') + '<input type="search" class="field" data-mmfind placeholder="' + Hx('SaySearchAppsToAddForUsersForPosts5bhv', "Search apps to add, @ for users, # for posts") + '" aria-label="' + Hx('SaySearchAppsToAddForUsersForPosts5bhv', "Search apps to add, @ for users, # for posts") + '" autocomplete="off">'
+          + help(Hx('SayHowThisSearchWorks', "How this search works")) + '</div>'
+          + '<p class="hint lmehelp" hidden>' + Hx('SayTypeANameToSearchTheAppsStartWithToSearchUse8f4n', "Type a name to search the apps. Start with @ to search users, or with # to search posts. Press the plus of one to add it to your menu, where you can drag it into place or take it out. Nothing is saved until you press Save menu.") + '</p>'
+          + '<ul class="lmerows mmfound" aria-live="polite"></ul></section>'
+        + '<section class="lmecol lmew" aria-label="' + esc(widgetsName) + '"><div class="lmecolh"><b>' + esc(widgetsName) + '</b>' + help(Hx('SayHowTheWidgetsWork', "How the widgets work")) + '</div>'
+          + '<p class="hint lmehelp" hidden>' + Hx('SayShownUnderYourMenuForYouOnTurnEachOnOrOffAnd50wn', "Shown under your menu, for you, on {}. Turn each on or off, and drag them into the order you want.", esc(r.site)) + '</p>'
+          + '<ol class="lmerows lmewl"></ol></section></div>'
+      + '<span class="vh" role="status" aria-live="polite" data-lmelive></span></div>'
       + '<p class="err" data-msg role="status"></p>'
       + '<div class="dfoot">' + (r.own || r.sorted ? '<button type="button" class="btn line" data-mmreset>' + Hx('SayRestoreDefaultMenu3a5k', "Restore Default Menu") + '</button>' : '<span></span>') + '<span><button type="button" class="btn line" data-sclose>' + Hx('SayCancel', "Cancel") + '</button> <button type="button" class="btn" data-ssave>' + Hx('SaySaveMenu', "Save menu") + '</button></span></div></form>';
     document.body.appendChild(d); drawList(); drawFound(); drawWidgets(); d.showModal();
-    let dragged = null;
     const done = async body => { const b = d.querySelector('[data-ssave]'); b.disabled = true;
       const res = await post('/api/mymenu', body).catch(() => null);
       if (!res || !res.ok) { b.disabled = false; return say((res && res.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
@@ -4575,42 +4594,67 @@
         const f = await get('/api/search?q=' + encodeURIComponent(q.slice(1))).catch(() => null); if (mine !== turn || !f) return;
         hits = q[0] === '@' ? (f.users || []).slice(0, 12).map(u => ({ kind: 'user', handle: u.handle, name: u.name || u.handle, cover: u.cover || '' })) : (f.posts || []).slice(0, 12).map(p => ({ kind: 'post', hashtag: p.hashtag, name: p.hashtag, cover: '' })); }
       drawFound(); });
-    d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-mmfind]')) { e.preventDefault(); const first = d.querySelector('[data-mmadd]'); if (first) first.click(); } });
+    /* Putting rows in order. A row of the menu or of the widgets is moved among the rows of its own list: with a mouse
+       from anywhere on the row, with a finger by its grip (so the list still scrolls under a finger anywhere else), and
+       from the keyboard with the up and down arrows on the grip. The row that is held is never taken out of the page:
+       the rows it passes are put on its other side, so the pointer and the keyboard keep hold of it. What the lists
+       hold is read back from the page when the row is let go. */
+    const sortable = el => el && el.closest ? el.closest('.lmelist > li[data-k], .lmewl > li[data-w]') : null;
+    const rowsOf = ol => [...ol.children].filter(x => x.dataset.k || x.dataset.w);
+    const moveTo = (li, to) => { const ol = li.parentNode, rows = rowsOf(ol), cur = rows.indexOf(li); if (to === cur || to < 0 || to >= rows.length) return false;
+      if (to > cur) for (let i = cur + 1; i <= to; i++) ol.insertBefore(rows[i], li); else for (let i = cur - 1; i >= to; i--) ol.insertBefore(rows[i], li.nextSibling);
+      return true; };
+    const keep = ol => { if (ol.classList.contains('lmewl')) { const by = new Map(wlist.map(w => [w.handle, w])); wlist = rowsOf(ol).map(li => by.get(li.dataset.w)).filter(Boolean); }
+      else { const by = new Map(list.map(x => [keyOf(x), x])); list = rowsOf(ol).map(li => by.get(li.dataset.k)).filter(Boolean); } };
+    let drag = null;
+    // where the held row belongs: after every other row whose middle the pointer has passed
+    const dragAt = y => { let to = 0; for (const s of rowsOf(drag.ol)) { if (s === drag.li) continue; const b = s.getBoundingClientRect(); if (y > b.top + b.height / 2) to++; } if (moveTo(drag.li, to)) drag.moved = true; };
+    // held near the top or the foot of a list longer than its box, the list moves under the row
+    const dragRun = () => { if (!drag || !drag.on) return; const b = drag.box.getBoundingClientRect(), step = drag.y < b.top + 24 ? -6 : drag.y > b.bottom - 24 ? 6 : 0;
+      if (step) { const was = drag.box.scrollTop; drag.box.scrollTop = was + step; if (drag.box.scrollTop !== was) dragAt(drag.y); }
+      drag.raf = requestAnimationFrame(dragRun); };
+    const dragEnd = () => { if (!drag) return; const g = drag; drag = null; cancelAnimationFrame(g.raf); g.li.classList.remove('dragging'); d.classList.remove('lmedrag');
+      try { g.ol.releasePointerCapture(g.id); } catch (err) { /* it was not held, or is gone */ }
+      if (g.moved) { keep(g.ol); say(''); } };
+    d.addEventListener('pointerdown', e => { if (drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      const li = sortable(e.target); if (!li) return; const g = e.target.closest('[data-lmegrip]');
+      if (!g && (e.pointerType !== 'mouse' || e.target.closest('button, a, input'))) return;
+      const ol = li.parentNode;
+      drag = { li, ol, id: e.pointerId, y0: e.clientY, y: e.clientY, on: false, moved: false, raf: 0, box: ol.scrollHeight > ol.clientHeight + 1 ? ol : d.querySelector('.lmebody') };
+      if (e.pointerType !== 'mouse') { try { ol.setPointerCapture(e.pointerId); } catch (err) { /* the finger is gone already */ } } });
+    d.addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return;
+      if (e.pointerType === 'mouse' && !(e.buttons & 1)) return dragEnd();      // the button was let go outside the window
+      drag.y = e.clientY;
+      if (!drag.on) { if (Math.abs(e.clientY - drag.y0) < 4) return; drag.on = true; drag.li.classList.add('dragging'); d.classList.add('lmedrag'); wiClose();
+        try { drag.ol.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is gone already */ } drag.raf = requestAnimationFrame(dragRun); }
+      dragAt(e.clientY); });
+    for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) d.addEventListener(k, e => { if (drag && e.pointerId === drag.id) dragEnd(); });
+    d.addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('.lmer')) e.preventDefault(); });      // a picture in a row is not carried off by itself
+    d.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.target.matches('[data-mmfind]')) { e.preventDefault(); const first = d.querySelector('[data-mmadd]'); if (first) first.click(); return; }
+      const g = (e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.target.closest ? e.target.closest('[data-lmegrip]') : null; if (!g) return;
+      e.preventDefault(); const li = g.closest('li'), rows = rowsOf(li.parentNode), j = rows.indexOf(li) + (e.key === 'ArrowUp' ? -1 : 1);
+      if (!moveTo(li, j)) return; keep(li.parentNode); say(''); li.scrollIntoView({ block: 'nearest' });
+      d.querySelector('[data-lmelive]').textContent = Tx('SayIsNowOf26j8', "{} is now {} of {}", li.querySelector('.sname b').textContent, j + 1, rows.length); });
     d.addEventListener('click', async e => {
       if (e.target.closest('[data-sclose]')) return d.close();
-      const info = e.target.closest('[data-lmeinfo]'); if (info) { const h = d.querySelector('.lmehelp'); h.hidden = !h.hidden; info.setAttribute('aria-expanded', String(!h.hidden)); return; }
+      const info = e.target.closest('[data-lmeinfo]'); if (info) { const h = info.closest('.lmecol').querySelector('.lmehelp'); h.hidden = !h.hidden; info.setAttribute('aria-expanded', String(!h.hidden)); return; }
       const sw = e.target.closest('[data-lmew]'); if (sw) { wid[sw.dataset.lmew] = !wid[sw.dataset.lmew]; sw.setAttribute('aria-checked', String(wid[sw.dataset.lmew])); return; }
-      const addIt = e.target.closest('[data-mmadd]'), drop = e.target.closest('[data-mmdrop]'), mv = e.target.closest('[data-smove]');
-      if (addIt) { const k = addIt.dataset.mmadd, app = k[0] === '@' ? can.get(k.slice(1).toLowerCase()) : null;
+      const addIt = e.target.closest('[data-mmadd], li[data-add]'), drop = e.target.closest('[data-mmdrop]');
+      if (addIt) { const k = addIt.dataset.mmadd || addIt.dataset.add, app = k[0] === '@' ? can.get(k.slice(1).toLowerCase()) : null;
         const x = app ? { kind: 'app', handle: app.handle, name: app.name, cover: app.cover } : hits.find(h => keyOf(h) === k); if (!x || list.some(y => same(x, y))) return;
         if (x.kind === 'app' && list.filter(y => y.kind === 'app').length >= r.most) return say(Tx('SayAMenuHoldsAppsAtTheMost4lkq', "A menu holds {} apps at the most", r.most));
         if (x.kind !== 'app' && list.filter(y => y.kind !== 'app').length >= pinsMost) return say(Tx('SayAMenuHoldsPinsAtTheMost4v9u', "A menu holds {} pins at the most", pinsMost));
         list.push(x); fresh = keyOf(x); say(''); find = ''; hits = []; turn++; d.querySelector('[data-mmfind]').value = ''; drawList(); drawFound();
-        // what was added is brought into view on top and blinks a few times
+        // what was added is brought into view in the first column and blinks a few times
         const li = d.querySelector('li.lmenew'); if (li) li.scrollIntoView({ block: 'nearest' }); setTimeout(() => { if (fresh === keyOf(x)) fresh = ''; }, 2600); return; }
       if (drop) { const k = drop.closest('li').dataset.k; list = list.filter(x => keyOf(x) !== k); say(''); drawList(); return drawFound(); }
-      if (mv) { const li = mv.closest('li'), i = list.findIndex(x => keyOf(x) === li.dataset.k), j = i + Number(mv.dataset.smove); if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; drawList();
-        const again = d.querySelector('li[data-k="' + CSS.escape(keyOf(list[j])) + '"] [data-smove="' + mv.dataset.smove + '"]'); if (again && !again.disabled) again.focus(); return; }
-      const wm = e.target.closest('[data-wmove]');           // a widget one place up or down
-      if (wm) { const h = wm.closest('li').dataset.w, i = wlist.findIndex(w => w.handle === h), j = i + Number(wm.dataset.wmove); if (j < 0 || j >= wlist.length) return; [wlist[i], wlist[j]] = [wlist[j], wlist[i]]; drawWidgets();
-        const again = d.querySelector('li[data-w="' + CSS.escape(h) + '"] [data-wmove="' + wm.dataset.wmove + '"]'); if (again && !again.disabled) again.focus(); return; }
       // Save menu saves all of it (2:49 pm): what is in the menu and its order, which widgets are on, and the widgets' order
       if (e.target.closest('[data-ssave]')) { const turned = Object.fromEntries(Object.keys(wid).filter(h => wid[h] !== widWas[h]).map(h => [h, wid[h]]));
         return done({ items: list.map(keyOf), widgets: turned, widgetOrder: wlist.map(w => w.handle) }); }
       if (e.target.closest('[data-mmreset]')) { if (await sure(Tx('SayRestoreTheDefaultMenu5hkd', "Restore the default menu?"), Tx('SayRestoreDefaultMenu3a5k', "Restore Default Menu"), Tx('SayTheAppsAndWidgetsYouChoseForThisSiteGoBackTo3i2t', "The apps and widgets you chose for this site go back to the site's own, in its order. Your pinned users and posts stay. You can make a new menu at any time."))) done({ reset: true }); }
     });
-    let draggedW = null;
-    d.addEventListener('dragstart', e => { const w = e.target.closest('li[data-w]'); if (w) { draggedW = w.dataset.w; w.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; return; }
-      const li = e.target.closest('li[data-k]'); if (!li) return; dragged = li.dataset.k; li.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
-    d.addEventListener('dragend', () => { dragged = null; draggedW = null; d.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging')); });
-    d.addEventListener('dragover', e => { const w = e.target.closest('li[data-w]');
-      if (w && draggedW) { e.preventDefault(); const to = w.dataset.w; if (to === draggedW) return; const i = wlist.findIndex(x => x.handle === draggedW), j = wlist.findIndex(x => x.handle === to); const [m] = wlist.splice(i, 1); wlist.splice(j, 0, m); drawWidgets();
-        const now = d.querySelector('li[data-w="' + CSS.escape(draggedW) + '"]'); if (now) now.classList.add('dragging'); return; }
-      const li = e.target.closest('li[data-k]'); if (!li || !dragged) return; e.preventDefault();
-      const to = li.dataset.k; if (to === dragged) return; const i = list.findIndex(x => keyOf(x) === dragged), j = list.findIndex(x => keyOf(x) === to); const [m] = list.splice(i, 1); list.splice(j, 0, m); drawList();
-      const now = d.querySelector('li[data-k="' + CSS.escape(dragged) + '"]'); if (now) now.classList.add('dragging'); });
-    d.addEventListener('drop', e => e.preventDefault());
-    d.addEventListener('close', () => d.remove());
+    d.addEventListener('close', () => { dragEnd(); d.remove(); });
   }
   document.addEventListener('click', e => { if (e.target.closest('[data-mymenu]')) { e.preventDefault(); menuEdit(); } });
   // A new workspace: a user like any other, in the same window as a new user, written by the member who makes it and
@@ -9110,16 +9154,29 @@
     const drawn = e => { const h = draw(e); return isCur(e) ? h.replace(/(<i class="(?:[^"]*\s)?)far (?=[^"]*")/, '$1fas ') : h; };
     const numKey = e => e === mine ? 'myprofile' : e[6] && e[6].born ? String(e[6].born).toLowerCase() : String(e[5] || e[0] || '').toLowerCase(), num = e => e[6] && e[6].pin ? '<b class="mnum">' + n(e[6].count || 0) + '</b>' : '<b class="mnum" data-mnum hidden></b>';
     $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + cur(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
-    const sign = button('visitor'), bar = ledgers ? (ME ? [...menu.filter(x => !x[6].says.nobar).slice(0, 6), mine] : [...all, ...(sign ? [[sign.href, '', 'user', sign.name, coverIcon(sign.cover, 'user'), sign.key || sign.born, sign]] : [])])
-      : (ME ? [...menu.filter(x => x[0] !== 'saved').slice(0, 6), mine] : [...all, ['login', 'login', 'user']]);
-    $('tabbar').innerHTML = bar.map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '</a>').join('');
+    // the one big button: write when signed in, sign in when not. On a ledger that lists the menu, it is the entry the list marks as the button
+    const big = ledgers ? button(ME ? 'member' : 'visitor') : null, bigName = big ? big.name : ME ? W('NewIdea') : W('login');
+    /* The bar at the foot of a phone is the left menu (Shervin, 13 December 2026, 4:06 pm). First, and always there, the
+       button that writes a post, "in a very clear plus way that's different from the menu"; then the member's own
+       profile, always there too; then every entry of the menu in its order, in a strip that moves sideways: "the top 5
+       are shown. The 6th one needs to be kind of half shown to indicate that there is more". A visitor has the button
+       that signs in where the plus is. Last in the strip is the cog that opens the Left Menu Editor, which a wide
+       screen keeps at the foot of its open menu. The strip stays where the reader left it from page to page; arriving
+       on a page whose entry is past the edge, it opens on that entry. */
+    const barRow = (e, cls) => '<a' + (cls ? ' class="' + cls + '"' : '') + ' href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '</a>';
+    const stripWas = $('tabstrip'), stripAt = stripWas ? stripWas.scrollLeft : -1;
+    $('tabbar').innerHTML = (ME ? '<a class="tabnew" href="#" data-compose aria-label="' + esc(bigName) + '" title="' + esc(bigName) + '">' + icon('plus') + '</a>' + barRow(mine, 'tabme')
+        : ledgers && !big ? '' : '<a class="tabnew" href="' + esc(big ? big.href : urlOf('login')) + '" aria-label="' + esc(bigName) + '" title="' + esc(bigName) + '">' + (big ? coverIcon(big.cover, 'user') : pic('login', 'user')) + '</a>')
+      + '<div class="tabstrip" id="tabstrip">' + all.filter(e => e !== mine).map(e => barRow(e)).join('')
+      + (ME && !ME.viaKey ? '<button type="button" class="tabcog" data-mymenu aria-label="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '" title="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '">' + icon('gear') + '</button>' : '') + '</div>';
+    const strip = $('tabstrip'), here = strip.querySelector('[aria-current="page"]');
+    if (stripAt >= 0) strip.scrollLeft = stripAt;
+    else if (here && strip.clientWidth) { const at = here.getBoundingClientRect().left - strip.getBoundingClientRect().left; if (at + here.offsetWidth > strip.clientWidth) strip.scrollLeft = at - (strip.clientWidth - here.offsetWidth) / 2; }
     if (!sug.all && (chromeMenu.foot || !ledgers)) sugLoad(); else sugDraw();
     pinsDraw(); recentDraw(); aiChatsDraw(); widgetsDraw();
     if (ME && !refRead) setTimeout(() => { if (!refRead) refData(); }, 1500);      // the writing window's menus, read once the page has settled, so they open at once      // a site that does not offer the list does not ask for it
     bell(); menuNums(); menuPaint();
     chromeAt = name; document.body.classList.toggle('folded', folded()); tools(); lookOwn(); designOwn();
-    // the one big button: write when signed in, sign in when not. On a ledger that lists the menu, it is the entry the list marks as the button
-    const big = ledgers ? button(ME ? 'member' : 'visitor') : null, bigName = big ? big.name : ME ? W('NewIdea') : W('login');
     $('postbtn').innerHTML = big ? coverIcon(big.cover, ME ? 'feather' : 'user') + '<span>' + esc(big.name) + '</span>' : ME ? pic('NewIdea', 'feather') + '<span>' + esc(W('NewIdea')) + '</span>' : pic('login', 'user') + '<span>' + esc(W('login')) + '</span>';
     $('postbtn').href = ME ? '#' : big ? big.href : urlOf('login'); $('postbtn').toggleAttribute('data-compose', !!ME);      // signed in, it opens the composer over the page; it has no page of its own
     $('postbtn').setAttribute('aria-label', bigName);
@@ -9132,12 +9189,9 @@
     if (ME && ME.ideation && !ub) { ub = document.createElement('button'); ub.type = 'button'; ub.id = 'userbtn'; ub.className = 'btn line big'; ub.setAttribute('data-newuser', ''); $('postbtn').after(ub); }
     const second = ledgers ? button('admin') : null, secondName = second ? second.name : W('NewSource');
     if (ub) { ub.hidden = !(ME && ME.ideation) || (ledgers && !second); ub.innerHTML = (second ? coverIcon(second.cover, 'user') : pic('NewSource', 'user')) + '<span>' + esc(secondName) + '</span>'; ub.setAttribute('aria-label', secondName); ub.title = secondName + ' (U)'; }          // on the sign-in page itself the button would lead nowhere new
-    $('fab').innerHTML = icon('plus');
-    $('fab').href = '#'; $('fab').setAttribute('data-compose', '');
-    $('fab').hidden = !ME || name === 'messages' || name === 'tasks';               // the floating button writes a post, so it shows only to someone signed in (and not over a chat's own box)
     for (const el of [$('brand'), $('mbrand')]) {            // every site wears its own name and logo
       el.innerHTML = avatar({ cover: SITE.logo, name: SITE.name }, 'b') + '<span>' + esc(SITE.name) + '</span>';
-      el.classList.toggle('long', String(SITE.name).length > 11);
+      el.classList.toggle('long', String(SITE.name).length > (el.id === 'brand' ? 9 : 11));      // in the menu, a tenth narrower since 13 December, a name of ten letters is set smaller too, so it stays on one line (Atlas Camp)
     }
   }
   // On a site's home page its background picture or video fills the whole window, behind the three columns.

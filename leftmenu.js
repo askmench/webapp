@@ -11,7 +11,8 @@
 // of everyone who can open it:
 //
 //     follow     it is in the menu of a member who follows it, and of everyone on a site that follows it
-//     no bar     it is left out of the short bar at the bottom of a phone
+//     no bar     (until 13 December 2026) it was left out of the short bar at the bottom of a phone; that bar now holds the
+//                whole menu and scrolls, so the word changes nothing
 //     profile    it stands for the member's own profile: shown under their own name, leading to their own page
 //     button     it is the big button under the menu, for a member (New Prompt)
 //     visitor    with button: the big button a visitor sees instead (Log in)

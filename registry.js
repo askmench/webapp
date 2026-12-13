@@ -794,6 +794,11 @@ const PLACE = [...KINDED, ...PRIVATE, ...['Listings', 'Reservations', 'Channels'
   // that share an email or a phone number, waiting for an administrator (unique.js). (@JSON, @pass, @up and @Media were hidden already.)
   ['HiddenApp', 'FirstSteps', 'Shervin'], ['HiddenApp', 'Post', 'Shervin'], ['HiddenApp', 'TreeMap', 'Shervin'], ['HiddenApp', 'SourceDuplicates', 'Shervin'],
   ['HiddenApp', 'logout', 'Shervin'], ['HiddenApp', 'AllAIAgents', 'Shervin'],      // off the App Store's shelf, and still apps (12 December, 4:43 pm)      // the one report the store listed with no superpower: every report reads the whole ledger (12 December, 3:48 pm)
+  // Shervin, 13 December 2026, 3:54 pm: "All the left menu widgets should be hidden as apps and not shown in the App Store."
+  // The five widgets that are apps (the other four, Trending Posts, My Tasks Due, Recently Viewed and Upcoming Events, are
+  // users under @LeftMenuWidgets alone and were on no shelf). Each still opens at its address, which is where its widget's
+  // title leads; Saved stays in the menu, where the ledger's own list has it. Unlinked on the ledger, one is on the shelf again.
+  ['HiddenApp', 'AIChats', 'Shervin'], ['HiddenApp', 'RecentlyCreated', 'Shervin'], ['HiddenApp', 'WhoToFollow', 'Shervin'], ['HiddenApp', 'saved', 'Shervin'], ['HiddenApp', 'AIUsage', 'Shervin'],
   ['apps', 'NewSource', 'Shervin'], ['RequireMemberApps', 'NewSource', 'Shervin'], ['InputsNothing', 'NewSource', 'Shervin'], ['SuperpowerOfIdeation', 'NewSource', 'Shervin'],
   ['apps', 'IdeaEditor', 'Shervin'], ['apps', 'SourceEditor', 'Shervin'],
   ['chaintype', 'AppViewed', 'Shervin'], ['Follows', 'AppViewed', 'Shervin'], ['HiddenTransaction', 'AppViewed', 'Shervin'],
