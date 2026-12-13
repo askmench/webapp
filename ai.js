@@ -973,6 +973,21 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return { moved, dropped };
   }
 
+  // The same model, whoever serves it: its id without the maker's name in front or a route's ending, dots and dashes
+  // read alike ("meta/muse-ember-1.1:free" and "muse-ember-1.1" are one model).
+  const plainId = id => String(id).toLowerCase().replace(/^.*\//, '').replace(/:.*$/, '').replace(/[._]/g, '-');
+  // Of these versions ([{ id, handle, model }]), the one that is this model
+  const twinAmong = (list, model) => { const k = plainId(model); return (k && list.find(v => v.model && plainId(v.model) === k)) || null; };
+  // For a service that is a route to other makers' models (`open`): the user its maker's own app lists for this model
+  async function twinOf(app, model) {
+    if (!app || !app.service || !app.service.open) return null;
+    const theirs = [];
+    for (const a of (await apps()).filter(x => x.service && !x.service.open && x.id !== app.id)) theirs.push(...await versions(a));
+    const t = twinAmong(theirs, model);
+    return t ? { id: t.id, handle: t.handle, name: t.name } : null;
+  }
+  // What a model is called on the ledger: by this app's own list, or by its maker's where this app is a route to it
+  const titleOf = async (app, model) => { const v = (await versions(app).catch(() => [])).find(x => x.model === model) || await twinOf(app, model).catch(() => null); return (v && v.name) || model; };
   // The user that stands for one exact model: found by its name in the app's list of versions, or by its handle, or
   // written under that list the first time that model answers (the list itself is written under the app when the
   // ledger has none).
@@ -986,6 +1001,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const listHandle = app.handle + 'Versions';
     const [found] = await q(`SELECT v.id FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out WHERE lv.user_in = $1 AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lv.id LIMIT 1`, [app.id, INCLUDE]);
     const listId = found ? N(found.id) : 0;
+    // One model, one user (Shervin, 13 December 2026): a model its maker lists is that user, by whatever service it was
+    // reached. Asked through a route (@OpenRouter's "meta/muse-ember-1.1:free"), it answers as @MuseEmber11, and no
+    // second user is written for it.
+    const twin = await twinOf(app, model);
+    if (twin) return twin;
     return write(async run => {
       const [known] = await run(`SELECT u.id, u.handle FROM mench.users u JOIN mench.links l ON l.user_out = u.id AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL
         JOIN mench.users v ON v.id = l.user_in WHERE l.user_in = $1 AND lower(coalesce(nullif(l.value, ''), u.name)) = lower($2) ORDER BY u.id LIMIT 1`, [listId, model, INCLUDE]);
@@ -1098,6 +1118,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // { made: [{ handle, name, model, kind, place, list, first, lead }], gone: [{ handle, model }], moved: [{ handle, model, place }] }
   async function settle(site, me, app, kind, list, { fresh = [], again = [] } = {}) {
     const imgPrice = kind === 'image' && fresh.some(m => EACH[snapOf(m.id)]) ? (await fields()).imgPrice : null;
+    const routeApps = kind === 'chat' && fresh.length ? (await apps()).filter(a => a.service && a.service.open && a.id !== app.id).map(a => a.id) : [];      // the services that are routes to other makers' models
+    const routePrices = routeApps.length ? (f => [f.inPrice, f.outPrice, f.cachedPrice, f.writePrice].filter(Boolean).map(x => N(x.id)))(await fields()) : [];
     return write(async run => {
       const rows = (await run(`SELECT l.id, l.user_out, l.num, l.value, u.handle, u.name FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [list.id, INCLUDE]))
         .map(r => ({ ...r, model: String(r.value || r.name || '') }));
@@ -1106,9 +1128,31 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       const twice = new Set(again.map(h => String(h).toLowerCase())), moved = stay.filter(r => twice.has(String(r.handle).toLowerCase())), kept = stay.filter(r => !moved.includes(r));
       const held = new Set(rows.flatMap(r => [r.model.toLowerCase(), snapOf(r.model)]));
       const todo = fresh.filter(m => !held.has(String(m.id).toLowerCase()) && !held.has(snapOf(m.id)));      // looked at again under the lock: another run may have written it meanwhile
-      const maker = (app.service && app.service.who) || app.name, made = [];
+      const maker = (app.service && app.service.who) || app.name, made = [], dup = [];
+      // One model, one user (Shervin, 13 December 2026: "do not have duplicate models entered any longer"). A model
+      // that is on this list already under another id but the same name is not written again. One that a route made a
+      // user for the first time it answered there (@OpenRouter) is not written again either: that user is taken up as
+      // this maker's version, with its id, its handle and its posts, listed here under the maker's own model id, and
+      // taken off the route's list.
+      const routes = kind === 'chat' && routeApps.length ? (await run(`SELECT u.id, u.handle, u.name, u.version, lu.id AS link, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out
+          JOIN mench.links lu ON lu.user_in = v.id AND lu.type = $2 AND lu.post_in IS NULL AND lu.post_out IS NULL JOIN mench.users u ON u.id = lu.user_out
+        WHERE lv.user_in = ANY($1::bigint[]) AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lu.id`, [routeApps, INCLUDE])).map(r => ({ ...r, id: N(r.id) })) : [];
       for (const m of todo) {
         const name = nameOf(m), base = (name.replace(/[^A-Za-z0-9]/g, '') || 'Model').slice(0, 50);
+        const named = rows.concat(made).find(r => String(r.name || '').trim().toLowerCase() === name.toLowerCase());
+        if (named) { dup.push({ model: String(m.id), handle: named.handle, why: 'name' }); continue; }
+        const twin = twinAmong(routes.filter(r => !made.some(x => x.id === r.id) && !rows.some(x => N(x.user_out) === r.id)), m.id);
+        if (twin) {
+          const cover = 'far fa-robot', bio = name + ', made by ' + maker + ' (' + m.id + '). Reference @' + twin.handle + ' in a post and this version answers it, with your own key for @' + app.handle + '.';
+          await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [site.id, me.id, USER, twin.id, twin.version, '@' + twin.handle + '\n' + cover + '\n' + name + '\n' + bio]);
+          await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, twin.link]);
+          // the prices the route listed were the route's own (nothing, for a free one): the maker's version is priced as any new model is
+          if (routePrices.length) for (const l of await run(`SELECT id FROM mench.links WHERE user_in = ANY($1::bigint[]) AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL`, [routePrices, twin.id, INCLUDE]))
+            await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, l.id]);
+          made.push({ id: twin.id, handle: twin.handle, name, model: String(m.id), created: m.created || 0, was: String(twin.model) });
+          dup.push({ model: String(m.id), handle: twin.handle, why: 'route', was: String(twin.model) });
+          continue;
+        }
         let handle = base;
         for (let i = 2; (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [handle])).length; i++) handle = base + (i === 2 ? 'Model' : i - 1);
         const cover = kind === 'chat' ? 'far fa-robot' : kind === 'image' ? 'far fa-image' : 'far fa-film';
@@ -1119,7 +1163,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
         const each = kind === 'image' && imgPrice ? EACH[snapOf(m.id)] : '';
         if (each) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, INCLUDE, imgPrice.id, N(id), each]);
       }
-      if (!made.length && !gone.length && !moved.length) return { made: [], gone: [], moved: [] };
+      if (!made.length && !gone.length && !moved.length) return { made: [], gone: [], moved: [], twice: dup };
       for (const r of gone) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, r.id]);
       const order = arrange(kept, [...moved, ...made]);      // a picture or video model is placed as a version is: the next one of the model that is first takes its place
       for (const [i, x] of order.entries()) {
@@ -1130,7 +1174,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       }
       const lead = order[0] ? { handle: order[0].handle, name: order[0].name || order[0].handle, model: order[0].model } : null;
       return { made: made.map(x => ({ handle: x.handle, name: x.name, model: x.model, kind, place: x.place, list: list.handle, first: x.place === 1, lead })),
-        gone: gone.map(r => ({ handle: r.handle, model: r.model })), moved: moved.map(r => ({ handle: r.handle, model: r.model, place: r.place })), lead };
+        gone: gone.map(r => ({ handle: r.handle, model: r.model })), moved: moved.map(r => ({ handle: r.handle, model: r.model, place: r.place })), lead, twice: dup };
     });
   }
   // Whether a model answers in writing: asked one short question with the member's key (a few tokens of theirs). A model
@@ -1149,7 +1193,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   async function discover(site, me) {
     const out = []; out.made = new Map();
     for (const app of (await apps()).filter(a => a.service && typeof a.service.catalog === 'function')) {
-      const row = { app: app.handle, name: app.name, who: app.service.who || '', added: [], failed: [], gone: [], offered: 0, note: '' };
+      const row = { app: app.handle, name: app.name, who: app.service.who || '', added: [], failed: [], gone: [], twice: [], offered: 0, note: '' };
       out.push(row);
       const h = await held(q, me, app.id);
       if (!h) { row.note = Sx('SayNotConnected3fnt', "not connected"); row.off = true; continue; }
@@ -1171,13 +1215,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
           fresh = ok;
         }
         const mute = kind === 'chat' && typeof app.service.mute === 'function' && listed.some(m => app.service.mute(m));      // a version on the list that does not write
-        if (fresh.length || mute) { const r = await settle(site, me, app, kind, list, { fresh }); row.added.push(...r.made); row.gone.push(...r.gone); }
+        if (fresh.length || mute) { const r = await settle(site, me, app, kind, list, { fresh }); row.added.push(...r.made); row.gone.push(...r.gone); row.twice.push(...(r.twice || [])); }
       }
     }
     const added = out.flatMap(r => r.added);
-    const failed = out.flatMap(r => r.failed), gone = out.flatMap(r => r.gone);
+    const failed = out.flatMap(r => r.failed), gone = out.flatMap(r => r.gone), twice = out.flatMap(r => r.twice);
     log('[ai] new models for member ' + me.id + ': ' + (added.length ? added.map(a => a.model + ' (@' + a.handle + ', ' + a.kind + ', place ' + a.place + ')').join(', ') : 'none')
-      + (failed.length ? '; did not answer: ' + failed.join(', ') : '') + (gone.length ? '; taken off a list: ' + gone.map(g => g.model + ' (@' + g.handle + ')').join(', ') : '') + '; asked ' + out.filter(r => !r.note || r.offered).map(r => '@' + r.app + ' ' + r.offered).join(', ') + (out.some(r => r.note) ? '; ' + out.filter(r => r.note).map(r => '@' + r.app + ': ' + r.note).join('; ') : ''));
+      + (failed.length ? '; did not answer: ' + failed.join(', ') : '') + (gone.length ? '; taken off a list: ' + gone.map(g => g.model + ' (@' + g.handle + ')').join(', ') : '')
+      + (twice.length ? '; a user already, so not written again: ' + twice.map(t => t.model + ' (@' + t.handle + (t.why === 'route' ? ', until now ' + t.was + ' on a route' : ', the same name') + ')').join(', ') : '') + '; asked ' + out.filter(r => !r.note || r.offered).map(r => '@' + r.app + ' ' + r.offered).join(', ') + (out.some(r => r.note) ? '; ' + out.filter(r => r.note).map(r => '@' + r.app + ': ' + r.note).join('; ') : ''));
     return out;
   }
 
@@ -2213,7 +2258,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // A model reached through another service ("anthropic/claude-opus-5.5" at @OpenRouter) is the same model as the one
   // its maker lists ("claude-opus-5-5" under @Claude), so it is taken to score the same: matched by its id without the
   // maker's name in front, dots and dashes read alike. Kept ten minutes.
-  const plainId = id => String(id).toLowerCase().replace(/^.*\//, '').replace(/:.*$/, '').replace(/[._]/g, '-');
   let twins = { at: 0, by: new Map() };
   async function sameModel(all, by, model) {
     if (Date.now() - twins.at > 600000) {
@@ -2447,7 +2491,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     { const at = await listPrice(f, by.id), cost = route.costOf(at, shape.est), cap = via.got ? null : (await harnessOf(h.shared ? h.shared.workspace : me)).answer;      // a shared key answers under its workspace's budget for one answer
       // the member's budget for one answer (@AIBudgetAnswer): a model that would cost more is not asked
       if (cap && cost && cost > cap) {
-        last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.capSays(((await versions(app)).find(v => v.model === h.model) || {}).name || h.model, cost, cap, (await titles([harness.BORN.answerCap]))[harness.BORN.answerCap] || ''), guard: true });
+        last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: harness.capSays(await titleOf(app, h.model), cost, cap, (await titles([harness.BORN.answerCap]))[harness.BORN.answerCap] || ''), guard: true });
         await failedAt(site, me, p.id, app.id, h.model, harness.BORN.answerCap);
         log('[ai] #' + p.hashtag + ' was not asked of @' + app.handle + ' for member ' + me.id + ': over their budget for one answer');
         return;
@@ -2491,7 +2535,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // an app that was asked and did not answer leaves a link of the hidden type @FailedAnswer at the post: the member at
     // the post, its number the app, its value the model and the kind of trouble. Never the service's own words
     const failed = kind => failedAt(site, me, p.id, app.id, h.model, kind);
-    const called = async () => ((await versions(app)).find(v => v.model === h.model) || {}).name || h.model;      // what this version is called on the ledger
+    const called = () => titleOf(app, h.model);      // what this version is called on the ledger
     if (got.error) {
       last.set(me.id + ':' + app.id, { ok: false, at: Date.now(), error: got.error, ...(got.trouble ? { trouble: got.trouble } : {}) }); log('[ai] @' + app.handle + ' did not answer #' + p.hashtag + ' for member ' + me.id + (got.how ? ': ' + got.how : ''));
       await failed(got.trouble || 'error');
@@ -2888,8 +2932,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     if (lastRead.size > 3000) lastRead.clear();
     lastRead.set(me.id, { at: Date.now(), by, site: site.id, things: out });
     log('[ai] @' + by.handle + ' read a draft of member ' + me.id + ': ' + out.length + ' things named, ' + out.filter(t => t.found).length + ' on the ledger' + (files.length ? ', ' + files.length + ' files shown' : '') + (got.used ? '; ' + got.used.input + ' tokens in, ' + got.used.output + ' out' : ''));
-    const version = (await versions(app).catch(() => [])).find(v => v.model === model);
-    return { ok: true, by: { handle: by.handle, name: (version && version.name) || model, app: app.handle }, set: !!(j && j.set === true) && out.length > 1, things: out, posts: posts.map(x => ({ hashtag: x.hashtag, title: String(x.title || '').slice(0, 120) })),
+    return { ok: true, by: { handle: by.handle, name: await titleOf(app, model), app: app.handle }, set: !!(j && j.set === true) && out.length > 1, things: out, posts: posts.map(x => ({ hashtag: x.hashtag, title: String(x.title || '').slice(0, 120) })),
       used: got.used ? { input: got.used.input, output: got.used.output } : null };
   }
   // What the writer chose of the last reading: each is a user to reference. One on the ledger already is handed back as
@@ -2945,7 +2988,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return 'answered';
   }
   const reread = () => { ends.at = 0; batches.at = 0; boxes.at = 0; rankAt.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { readDraft, draftThings, AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { plainId, twinAmong, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)

@@ -86,6 +86,15 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
   await test('a model newer than the newest one listed is new; an older one, a snapshot and a -latest name are not', async () => {
     assert.deepStrictEqual(fresh([{ id: 'gpt-6.2-astra', created: 100 }, { id: 'gpt-4o', created: 10 }, { id: 'gpt-6.3-sol', created: 120 }, { id: 'gpt-6.3-sol-2026-12-08', created: 121 }, { id: 'chatgpt-6-latest', created: 130 }], ['gpt-6.2-astra', 'gpt-6.2-sol']), ['gpt-6.3-sol']);
   });
+  await test('one model, one user: a model reached through a route is the one its maker lists', async () => {
+    assert.strictEqual(nm.plainId('meta/muse-ember-1.1:free'), nm.plainId('muse-ember-1.1'));
+    assert.strictEqual(nm.plainId('anthropic/claude-opus-5.5'), nm.plainId('claude-opus-5-5'));
+    const theirs = [{ id: 1, handle: 'MuseSpark11', model: 'muse-spark-1.1' }, { id: 2, handle: 'MuseEmber10', model: 'muse-ember-1.0' }, { id: 3, handle: 'MuseEmber11', model: 'muse-ember-1.1' }];
+    assert.strictEqual(nm.twinAmong(theirs, 'meta/muse-ember-1.1:free').handle, 'MuseEmber11');
+    assert.strictEqual(nm.twinAmong(theirs, 'meta/muse-ember-1.2:free'), null);      // another version is another model
+    assert.strictEqual(nm.twinAmong(theirs, 'openrouter/auto'), null);
+    assert.strictEqual(nm.twinAmong([{ id: 4, handle: 'X', model: '' }], ''), null);
+  });
   await test('a dated id whose plain name is listed is the same model; a dated id of a new one is new', async () => {
     assert.deepStrictEqual(fresh([{ id: 'claude-opus-5-5-20261001', created: 100 }, { id: 'claude-opus-5-6-20261208', created: 200 }, { id: 'claude-3-haiku-20240307', created: 5 }], ['claude-opus-5-5']), ['claude-opus-5-6-20261208']);
   });
