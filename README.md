@@ -1064,6 +1064,10 @@ Asked by Shervin on 13 December 2026. Poll is no longer a form. While a new post
 
 Asked by Shervin on 13 December 2026. PayPal Pay and PayPal Invoice are offered in New Post only on a domain that has a PayPal connection of its own: one assigned to that domain's project on the Projects page, or one the site itself was set to use. A PayPal connection of the home site is not everyone's, as other connectors are. Where a domain has none, the forms menu says how to get them, a new post that references one is refused with the same words, and an invoice part walked there is held back and says so. `/site.json` says `paypal: true | false`.
 
+### AI Response Delay
+
+Asked by Shervin on 13 December 2026, as the first setting of AI Settings. `@AIResponseDelay` is a field of the `@AIHarness` profile with four choices: Instant (where nothing is chosen), 5 Seconds, 10 Seconds, 30 Seconds. A member chooses it where they edit their AI Harness (AI Usage, Edit). An answer to their post is asked for that long after the post; an app that stands in for one that could not answer, and the further parts of a team or a workflow, do not wait again.
+
 ### One model, several services
 
 Asked by Shervin on 13 December 2026. A model is one user on the ledger, whoever serves it. Its maker is the app whose list of versions holds it. A service that is a route to other makers' models (`@OpenRouter`) **follows** each maker's model it answers with: a Follow from the route to the model's user, its value the id the route knows the model by (`meta/muse-ember-1.1:free`), written by the route the first time the model answers through it (`ai.js`, `routeFollows`). A model the route once made a second user for is taken off the route's list at the start, as @Shervin, and followed instead (`oneUserEach`); that user stays on the ledger with what it wrote. All Models lists the model once and says who offers it ("Offered by Meta, OpenRouter"), and it is found under each of them in the page's filter.

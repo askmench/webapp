@@ -2248,7 +2248,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
      said on the answer it was decided for. Nothing below asks an AI anything. */
   // What a member chose: { policy: balanced | lowest | best, fallback, day, month (US dollars, or null), over: stop | cheapest }
   async function harnessOf(me) {
-    const B = harness.BORN, at = await idsOf(q, [B.lowest, B.best, B.picks, B.fallbackOff, B.day, B.month, B.cheapest, B.answerCap, B.loopEvery, B.lead]), ids = Object.values(at).filter(id => id !== at[B.lead]);
+    const B = harness.BORN, at = await idsOf(q, [B.lowest, B.best, B.picks, B.fallbackOff, B.day, B.month, B.cheapest, B.answerCap, B.loopEvery, B.lead, B.delay5, B.delay10, B.delay30]), ids = Object.values(at).filter(id => id !== at[B.lead]);
     // the AI app chosen to go first in a ranking (@AIOrchestrator): this user is placed under one of the field's choices (the
     // newest, should there be two), and that choice is placed under its AI app (harness.leadOptions)
     const [lead] = at[B.lead] ? await q(`SELECT a.user_in AS app FROM mench.links l JOIN mench.links o ON o.user_in = $2 AND o.user_out = l.user_in AND o.type = ANY($3) AND o.post_in IS NULL AND o.post_out IS NULL
@@ -2257,7 +2257,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const rows = ids.length ? await q(`SELECT l.user_in, l.value FROM mench.links l WHERE l.user_out = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = ANY($3) AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id`, [me.id, ids, PLACED]) : [];
     const on = h => !!at[h] && rows.some(r => N(r.user_in) === at[h]);
     const amount = h => { const r = rows.filter(x => N(x.user_in) === at[h]).pop(), v = r ? Number(String(r.value || '').replace(/[$,\s]/g, '')) : NaN; return Number.isFinite(v) && v > 0 ? v : null; };
-    return { policy: on(B.lowest) ? 'lowest' : on(B.best) ? 'best' : on(B.picks) ? 'picks' : 'balanced', fallback: !on(B.fallbackOff), day: amount(B.day), month: amount(B.month), over: on(B.cheapest) ? 'cheapest' : 'stop', answer: amount(B.answerCap), loopEvery: amount(B.loopEvery), lead: lead ? N(lead.app) : null };
+    return { policy: on(B.lowest) ? 'lowest' : on(B.best) ? 'best' : on(B.picks) ? 'picks' : 'balanced', fallback: !on(B.fallbackOff), day: amount(B.day), month: amount(B.month), over: on(B.cheapest) ? 'cheapest' : 'stop', answer: amount(B.answerCap), loopEvery: amount(B.loopEvery), lead: lead ? N(lead.app) : null,
+      delay: on(B.delay30) ? 30 : on(B.delay10) ? 10 : on(B.delay5) ? 5 : 0 };      // seconds between a post and its answer (@AIResponseDelay; 13 December)
   }
   // What a member's answers cost in the last 24 hours and the last 30 days, in US dollars: the @AICostUSD values on the
   // posts an AI's own users wrote (a version, a picture or video model, an app) that name the member as the one who
@@ -2493,6 +2494,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // What an answer is taken to cost counts against its member's budgets while it is being written.
   async function answer(site, me, p, app, h, opts) {
     const air = { cost: 0, ids: [me.id] };
+    // the member's own wait between a post and its answer (@AIResponseDelay): 5, 10 or 30 seconds, or none. Once for a
+    // post: an app that stands in for one that could not answer, and the further parts of a team or a workflow, do not wait again
+    const via = (opts && opts.via) || {};
+    if (!via.fell && !via.tried && !via.flow && !via.team && !via.teamSaid) { const set = await harnessOf(me).catch(() => null); if (set && set.delay > 0) await new Promise(r => setTimeout(r, Math.min(30, set.delay) * 1000)); }
     try { return await answerNow(site, me, p, app, h, opts, air); }
     finally { for (const id of air.ids) { if (air.cost) { const left = (flying.get(id) || 0) - air.cost; if (left > 1e-9) flying.set(id, left); else flying.delete(id); } for (const k of [...paid.keys()]) if (k === id || String(k).startsWith(id + ':')) paid.delete(k); } }
   }

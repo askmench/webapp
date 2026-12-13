@@ -85,6 +85,14 @@ const CHOICES = [
   ['AIBudgetSpent', 'When an AI Budget Is Spent', 'far fa-hand', 'What happens once your answers have cost as much as a budget allows.', [
     ['BudgetStop', 'Stop Asking', 'far fa-circle-stop', 'Nothing more is asked until the stretch of time moves on or the budget is raised. Chosen where nothing is.'],
     ['BudgetCheapest', 'Use the Lowest Cost Model', 'far fa-piggy-bank', 'Posts are still answered, by the lowest cost model your keys offer, and each answer says so. Pictures and video are not made.']]]];
+// AI Response Delay (Shervin, 13 December 2026, 2:21 pm): "By default, it could be instant, or it could be 5 seconds, 10
+// seconds, or 30 seconds. If we want to give it some delay from the time that we post to the time that the AI responds,
+// we can define it in that setting." The first of the settings of AI Settings; a field of this profile like the others.
+CHOICES.push(['AIResponseDelay', 'AI Response Delay', 'far fa-hourglass-half', 'How long your AI apps wait between a post and their answer to it.', [
+  ['DelayInstant', 'Instant', 'far fa-bolt', 'An answer is asked for as soon as the post is published. Chosen where nothing is.'],
+  ['Delay5Seconds', '5 Seconds', 'far fa-hourglass-start', 'An answer is asked for 5 seconds after the post is published.'],
+  ['Delay10Seconds', '10 Seconds', 'far fa-hourglass-half', 'An answer is asked for 10 seconds after the post is published.'],
+  ['Delay30Seconds', '30 Seconds', 'far fa-hourglass-end', 'An answer is asked for 30 seconds after the post is published.']]]);
 // [handle, name, cover, what it is, what the empty box says]
 const NUMBERS = [
   ['AIBudgetDaily', 'AI Budget for 24 Hours', 'far fa-hourglass-half', 'The most your AI answers may cost in any 24 hours, in US dollars at list price. Left empty, there is no limit.', 'US dollars, such as 2.50'],
@@ -193,7 +201,7 @@ const leadOptions = apps => (apps || []).filter(a => a && Number(a.id) > 0 && le
   under: [[LEAD[0], i + 1], [Number(a.id)]] }));
 const LEAD_PLACE = 2;
 // the order the profile lists its fields in
-const ORDER = ['AIRouting', 'AIFallback', 'AIBudgetDaily', 'AIBudgetMonthly', 'AIBudgetSpent', 'AIBudgetAnswer', 'AILoopEvery'];
+const ORDER = ['AIRouting', 'AIFallback', 'AIBudgetDaily', 'AIBudgetMonthly', 'AIBudgetSpent', 'AIBudgetAnswer', 'AILoopEvery', 'AIResponseDelay'];
 // Guardrails (guard.js; 10 December): a profile of its own, for every member
 const GUARD = { handle: 'AIGuardrails', name: 'AI Guardrails', cover: 'far fa-shield-halved',
   bio: 'What an AI may be sent, and what it may say to you. Each rule is a fixed test, run before your post is sent and before an answer is written: no AI is asked and no tokens are spent to check. The answer says what a rule changed, and a post a rule stopped is listed on AI Usage.' };
@@ -265,7 +273,7 @@ function spec() {
 // every handle above, as it was born: what ai.js looks up
 const BORN = { auto: 'auto', balanced: 'routebalanced', lowest: 'routelowestcost', best: 'routebestquality', picks: 'routemypicks', seconds: 'answerseconds', rounds: 'actionrounds', failed: 'failedanswer', bestAnswer: 'bestanswer', fallback: 'aifallback', fallbackOff: 'fallbackoff',
   day: 'aibudgetdaily', month: 'aibudgetmonthly', spent: 'aibudgetspent', cheapest: 'budgetcheapest', endpoint: 'aiendpoint', endpointOwn: 'aiendpointown', batch: 'batch', batchRun: 'batchrun',
-  answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', guard: 'aiguardrails', team: 'aiteam', billedTo: 'aibilledto', flow: 'aiworkflow', flowRun: 'workflowrun', sandbox: 'codesandbox', runs: 'coderuns', rank: 'airanking', things: 'rankedthings', lead: 'aiorchestrator' };
+  answerCap: 'aibudgetanswer', loopEvery: 'ailoopevery', delay5: 'delay5seconds', delay10: 'delay10seconds', delay30: 'delay30seconds', guard: 'aiguardrails', team: 'aiteam', billedTo: 'aibilledto', flow: 'aiworkflow', flowRun: 'workflowrun', sandbox: 'codesandbox', runs: 'coderuns', rank: 'airanking', things: 'rankedthings', lead: 'aiorchestrator' };
 
 /* ---------- what an answer says of a choice made for its member: each the value of a mention on its lead ---------- */
 const money = x => 'US$' + (x >= 1 ? (Math.round(x * 100) / 100).toFixed(2) : x >= 0.01 ? (Math.round(x * 1000) / 1000).toFixed(3) : (Math.round(x * 100000) / 100000).toFixed(5).replace(/0+$/, '').replace(/\.$/, '.0'));
