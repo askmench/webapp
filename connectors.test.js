@@ -52,7 +52,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.ok(place.some(p => p[0] === 'FinanceApps' && p[1] === 43026 && p[2] === 2));
     // and when every app is held, nothing but the lists is asked for
     const all = await connectors.spec(async () => 7);
-    assert.deepStrictEqual(all.users.map(u => u.handle), ['ConnectorGroups', 'ConnectorPermissions', 'AIModels', 'ConnectorRequests', 'ConnectorRequestScope', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'AWSRegion', 'AWSBucket', 'EmailApps', 'FinanceApps', 'MessagingApps', 'DevOpsApps', 'CodingApps', 'AIToolApps', ...catalog.LISTS.map(l => l[0])]);
+    assert.deepStrictEqual(all.users.map(u => u.handle), ['ConnectorGroups', 'ConnectorPermissions', 'AIModels', 'ConnectorRequests', 'ConnectorApproved', 'ConnectorDeclined', 'ConnectorRequestScope', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'AWSRegion', 'AWSBucket', 'EmailApps', 'FinanceApps', 'MessagingApps', 'DevOpsApps', 'CodingApps', 'AIToolApps', ...catalog.LISTS.map(l => l[0])]);
   });
 
   await test('what an app asks for is a field the PMSs share, with the question in the app\'s own words', async () => {
@@ -131,11 +131,12 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   });
   await test('a catalogue app asks only what may be left empty: a key where its maker gives one, and what the member needs', async () => {
     const { place, users } = await connectors.spec(), of = app => place.filter(p => p[0] === app && typeof p[1] === 'string' && p.length === 4);
-    assert.deepStrictEqual(of('Stripe').map(p => [p[1], p[2]]), [['PMSAPIKey', 1], ['ConnectorRequestScope', 2]]);
-    assert.deepStrictEqual(of('Airbnb').map(p => [p[1], p[2]]), [['ConnectorRequestScope', 1]]);
+    // what a connection first needs to work (Shervin, 12 December): the key, its secret and the account where the maker gives keys; the sign-in address where it has none
+    assert.deepStrictEqual(of('Stripe').map(p => [p[1], p[2]]), [['PMSAPIKey', 1], ['PMSAPISecret', 1], ['PMSAccountID', 1], ['ConnectorRequestScope', 2]]);
+    assert.deepStrictEqual(of('Airbnb').map(p => [p[1], p[2]]), [['PMSUsername', 0], ['ConnectorRequestScope', 1]]);
     for (const app of Object.values(catalog.APPS).flat().map(a => a[0]).filter(a => !connectors.ASKS[a])) { assert.ok(of(app).length >= 1, app + ' asks something, so it can be requested'); for (const p of of(app)) assert.ok(/^[^\n]+\n[^\n]+\noptional$/.test(p[3]), app + ': ' + p[3]); }
     // the apps that could not be connected at all are asked for the same way; one with a connector keeps its own questions
-    for (const app of catalog.ALSO) assert.deepStrictEqual(of(app).map(p => p[1]), ['ConnectorRequestScope'], app);
+    for (const app of catalog.ALSO) assert.deepStrictEqual(of(app).map(p => p[1]), ['PMSUsername', 'ConnectorRequestScope'], app);
     assert.ok(of('PriceLabs').every(p => !/optional$/.test(p[3])));
     // what the member needs is typed in the open, by the ending of the handle the field was born with (pms.js), and is listed among the credentials
     assert.ok(/(id|username|domain|scope)$/.test('connectorrequestscope'));

@@ -75,8 +75,9 @@ const M = require('./pmsmodel');
 const crypto = require('crypto');
 const N = Number;
 const INCLUDE = 4230, VOID = 44395, USER = 12274, FOLLOW = 3453406;
+const NEXT = 4228, CHOOSE = 7712;                            // what a post leads to, and what a member picked of it: a task that is a form is read by these
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
-const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'ConnectorRequests', 'Workspaces', 'WorkspaceNow'];
+const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'ConnectorRequests', 'ConnectorApproved', 'ConnectorDeclined', 'Workspaces', 'WorkspaceNow'];
 const plain = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');      // a name a PMS goes by, brought to its letters: how a pricing tool's word for a PMS meets the ledger's
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const PLAIN = /(id|username|domain|scope)$/;                 // a field born with such a handle is typed in the open (an account's number, a sign-in name, an address); every other one as a password. All are kept alike, as private values
@@ -100,7 +101,7 @@ function coverage(rows, most = 300) {
   return [...seen].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, most).map(([path, filled]) => ({ path, filled }));
 }
 
-module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(), adapters = [], task = null, log = () => {}, now = Date.now, moved = () => {}, home = 0, domains = 0, every = 300000, speed = 1, siteOf = async () => null, hookBase = 'https://mench.com', syncs = true }) => {
+module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(), adapters = [], task = null, tell = null, log = () => {}, now = Date.now, moved = () => {}, home = 0, domains = 0, every = 300000, speed = 1, siteOf = async () => null, hookBase = 'https://mench.com', syncs = true }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   const tries = new Map();                                   // pairs tried an hour by one member: a wrong pair is not guessed at
@@ -150,12 +151,15 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       ORDER BY f.num NULLS LAST, f.id`, [rows.map(r => r.id), INCLUDE, at.pmscredentials]) : [];
     // the apps somebody has asked for, each on @ConnectorRequests with the task that reviews it
     const asked = new Set(rows.length && at.connectorrequests ? (await q(`SELECT l.user_out AS id FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')}`, [at.connectorrequests, INCLUDE])).map(x => N(x.id)) : []);
+    // and what an administrator decided of it: approved (its connector is being built) or declined
+    const under = async list => new Set(rows.length && list ? (await q(`SELECT l.user_out AS id FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')}`, [list, INCLUDE])).map(x => N(x.id)) : []);
+    const approved = await under(at.connectorapproved), declined = await under(at.connectordeclined);
     return rows.map(r => {
       const adapter = adapterFor(r), listed = fields.filter(f => N(f.pms) === N(r.id));
       // a question as this PMS words it: the first line of the link that lists the field under the PMS, then where the answer is found. Without one, the field's own name and description
       // (a third line, "optional": an answer that may be left empty, as everything an app asks before its connector is built is)
       const ask = f => { const [label, where, how] = String(f.says || '').split('\n'); return { ...word(f), born: f.born, name: oneLine(label, 60) || f.name || f.handle, about: oneLine(where, 240) || f.about || '', ...(String(how || '').trim() === 'optional' ? { optional: true } : {}) }; };
-      if (!adapter) return { ...word(r), group: r.group, adapter: null, asked: asked.has(N(r.id)), asks: listed.map(f => ({ ...ask(f), key: f.born, secret: !PLAIN.test(f.born) })), where: '' };      // kept until this PMS can be read: what the ledger lists is what is asked
+      if (!adapter) return { ...word(r), group: r.group, adapter: null, asked: asked.has(N(r.id)), approved: approved.has(N(r.id)), declined: declined.has(N(r.id)) && !asked.has(N(r.id)), asks: listed.map(f => ({ ...ask(f), key: f.born, secret: !PLAIN.test(f.born) })), where: '' };      // kept until this PMS can be read: what the ledger lists is what is asked
       // with an adapter: the fields it needs, each as the ledger names it. One the ledger does not list leaves the PMS unconnectable
       // (a link written while the app could only be asked for says "optional" and words the question for that: once the app is built, the field's own name and description stand, and only the adapter says what may be left empty)
       const built = f => { const x = ask(f); if (x.optional) { delete x.optional; x.name = f.name || f.handle; x.about = f.about || ''; } return x; };
@@ -292,14 +296,14 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       // the groups, each as the ledger names it, with its apps in the ledger's order: the page shows a dropdown for each
       // (born: what the group was born as, by which the page knows @AIModels, whose models are the AI apps: Shervin, 10 December)
       groups: (await groups(at)).map(g => ({ handle: g.handle, born: g.born, name: g.name || g.handle, cover: g.cover || '', about: g.about || '', apps: all.filter(p => p.group === g.handle).map(p => p.handle) })),
-      pmss: all.map(p => ({ handle: p.handle, name: p.name, cover: p.cover, about: p.about, group: p.group, connectable: p.asks.length > 0, reads: !!p.adapter, asked: (!p.adapter && p.asked) || undefined, where: p.where, example: (p.adapter && p.adapter.example) || undefined,
+      pmss: all.map(p => ({ handle: p.handle, name: p.name, cover: p.cover, about: p.about, group: p.group, connectable: p.asks.length > 0, reads: !!p.adapter, asked: (!p.adapter && p.asked) || undefined, approved: (!p.adapter && p.approved) || undefined, declined: (!p.adapter && p.declined) || undefined, where: p.where, example: (p.adapter && p.adapter.example) || undefined,
         // an app the member signs in to at its maker (a mailbox at Google): the address its maker sends them back to, which its application has to list; and how far back it may be asked to go, in days
         ...(p.adapter && p.adapter.signin ? { signs: true, returns: returnTo(), back: p.adapter.back || undefined } : {}),
         // a messaging app: how far back its texts and calls may be asked for, and that its numbers can be answered on Mench (messaging.js)
         ...(p.adapter && !p.adapter.signin && p.adapter.back ? { back: p.adapter.back } : {}), ...(p.adapter && p.adapter.lines ? { lines: p.adapter.lines } : {}),
         // what can be chosen before a preview: every kind its adapter reads but the account itself, which is always brought in
         kinds: p.adapter ? offers(p.adapter).map(k => { const u = offered.find(x => x.born === k.born.toLowerCase()); return u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '', sends: mayChange(p.adapter, k.born), every: paceOf(p.adapter, k.born), calls: !!(p.adapter.one && p.adapter.one[k.born] && (p.adapter.hooks || p.adapter.poll)) } : null; }).filter(Boolean) : undefined, asks: p.asks.map(a => ({ handle: a.handle, name: a.name, cover: a.cover, about: a.about, secret: a.secret, optional: a.optional || undefined, most: a.most || undefined })) })),
-      connections: mine.map(c => ({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: accounts.get(c.id) || '', reads: !!(c.pms && c.pms.adapter), lines: (c.pms && c.pms.adapter && c.pms.adapter.lines) || undefined, perf: !!(c.pms && c.pms.adapter && typeof c.pms.adapter.performance === 'function') || undefined, signs: !!(c.pms && c.pms.adapter && c.pms.adapter.signin) || undefined, signin: !!(c.pms && c.pms.adapter && c.pms.adapter.signin && !accounts.get(c.id)) || undefined, site: sited.get(c.site), here: c.site === site.id, company: called.get(c.company) || null, pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, run: brief(runs.get(c.id)), ...brought.get(c.id), ...(both.get(c.id) || {}) })) };
+      connections: mine.map(c => ({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: accounts.get(c.id) || '', reads: !!(c.pms && c.pms.adapter), lines: (c.pms && c.pms.adapter && c.pms.adapter.lines) || undefined, perf: !!(c.pms && c.pms.adapter && typeof c.pms.adapter.performance === 'function') || undefined, signs: !!(c.pms && c.pms.adapter && c.pms.adapter.signin) || undefined, signin: !!(c.pms && c.pms.adapter && c.pms.adapter.signin && !accounts.get(c.id)) || undefined, site: sited.get(c.site), here: c.site === site.id, company: called.get(c.company) || null, pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, ...(c.pms && !c.pms.adapter ? { decided: c.pms.approved ? 'approved' : c.pms.declined ? 'declined' : undefined } : {}), run: brief(runs.get(c.id)), ...brought.get(c.id), ...(both.get(c.id) || {}) })) };
   }
 
   /* ---------- the company a connection imports for ---------- */
@@ -661,28 +665,88 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   const reviewing = new Set();
   const dayFor = said => { const t = new Date(now()), m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(said || '')), d = m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : NaN;
     return m && Math.abs(d - Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate())) <= 86400000 ? m[0] : t.toISOString().slice(0, 10); };      // the member's own day, where the page said it and it is a day near the server's
+  // (12 December, 4:28 pm: "send me an instant email ... add it as a task, and assign it to me directly so I can go in my
+  // task, review your request, and then the two choices are: Yes, approve; No, decline ... It's a task that's also a form
+  // that has two choices, and it also gets emailed to me." The task carries the two choices, as a poll carries its
+  // options; each administrator is emailed as it is written (`tell.requested`, the server's); being given the task is
+  // their notification. What they choose is read by decide(), below.)
+  const CHOICES = ['Yes, approve', 'No, decline'];
   async function review(site, me, at, pms, kept, company, creds, body) {
     if (!task || !at.connectorrequests || pms.asked || reviewing.has(pms.id)) return {};
     reviewing.add(pms.id);
     try {
       if ((await q(`SELECT 1 FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [at.connectorrequests, pms.id, INCLUDE])).length) return {};
-      const people = admins.size ? await q(`SELECT handle FROM mench.users WHERE id = ANY($1::bigint[]) ORDER BY id`, [[...admins]]) : [];
+      const people = admins.size ? await q(`SELECT id, handle, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = ANY($1::bigint[]) ORDER BY id`, [[...admins]]) : [];
       if (!people.length) return {};
       const [list] = await q(`SELECT handle FROM mench.users WHERE id = $1`, [at.connectorrequests]);
       // what they said they need, as plain words: a name or a hashtag in it is not made a reference of the task
       const scope = pms.asks.find(a => a.born === 'connectorrequestscope'), need = scope ? oneLine(String(creds[scope.key] || '').replace(/(^|[^A-Za-z0-9])[@#;:_]+(?=[A-Za-z0-9])/g, '$1'), 400) : '';
-      const text = ['Review the request to connect ' + pms.name, '',
+      // what they entered, by the name of each question and never by what was answered: a key stays a private value
+      const gave = pms.asks.filter(a => a !== scope && creds[a.key] !== undefined && String(creds[a.key]).trim()).map(a => a.name), left = pms.asks.filter(a => a !== scope && !(creds[a.key] !== undefined && String(creds[a.key]).trim())).map(a => a.name);
+      const text = ['Approve the connector for ' + pms.name + '?', '',
         '@' + me.handle + ' asked for @' + pms.handle + ' as @' + kept.connection + ', for @' + company.handle + '. It is the first request for ' + pms.name + ', and nothing is read from it yet.',
         ...(need ? ['What they need: ' + need] : []),
-        'Review it, and have its connector built so that this connection and the next ones start working.', '',
+        gave.length ? 'What they entered: ' + gave.join(', ') + ' (kept as private values on the connection).' : 'They entered nothing to connect with yet.',
+        ...(left.length ? ['Left empty: ' + left.join(', ') + '.'] : []),
+        'Choose Yes to have its connector built, so that this connection and the next ones start working. Choose No to decline it.', '',
         '@' + list.handle, ...people.map(p => '_@' + p.handle), '@DueDate ' + dayFor(body.day)].join('\n');
-      const done = await task(site, me, { text, private: true });
-      await write(run => add(run, site, me.id, INCLUDE, { user_in: at.connectorrequests, user_out: pms.id, value: '#' + done.hashtag }));
-      log('[pms] the first request for @' + pms.handle + ': task #' + done.hashtag + ' given to ' + people.map(p => '@' + p.handle).join(', '));
+      const done = await task(site, me, { text, private: true }, { options: CHOICES });
+      // a request made again after one was declined starts over: the app is no longer among the declined
+      await write(async run => {
+        await add(run, site, me.id, INCLUDE, { user_in: at.connectorrequests, user_out: pms.id, value: '#' + done.hashtag });
+        if (at.connectordeclined) for (const l of await run(`SELECT id FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')}`, [at.connectordeclined, pms.id, INCLUDE])) await add(run, site, me.id, VOID, { voids: N(l.id) });
+      });
+      log('[pms] the first request for @' + pms.handle + ': task #' + done.hashtag + ' given to ' + people.map(p => '@' + p.handle).join(', ') + ', with the choice to approve or decline');
       moved();
+      if (tell && tell.requested) tell.requested(site, { app: { handle: pms.handle, name: pms.name, about: pms.about || '' }, by: { id: me.id, handle: me.handle }, connection: kept.connection, project: company.handle, need, gave, left, task: done.hashtag, admins: people.map(p => ({ id: N(p.id), handle: p.handle, name: p.name })) })
+        .catch(e => log('[pms] the administrators were not emailed the request for @' + pms.handle + ': ' + String(e && e.message).slice(0, 200)));
       return { first: true, task: done.hashtag };
     } catch (e) { log('[pms] the task that reviews the first request for @' + pms.handle + ' was not written: ' + String(e && e.message).slice(0, 200)); return {}; }
     finally { reviewing.delete(pms.id); }
+  }
+  // What an administrator chose in such a task: asked after every choice an administrator makes anywhere (the server's
+  // /api/step), so it answers null at once for a post that reviews no request. Yes places the app under
+  // @ConnectorApproved; No places it under @ConnectorDeclined and takes its request back, so the next request for it is
+  // reviewed anew. A choice changed is followed: the other placement is voided. Written as the administrator who chose.
+  async function decide(site, me, post) {
+    const at = await ids(), tagOf = String(post || '').replace(/^#/, '');
+    if (!me || !admins.has(N(me.id)) || !at.connectorrequests || !at.connectorapproved || !at.connectordeclined || !tagOf) return null;
+    const find = async list => (await q(`SELECT l.id, l.user_out AS app, l.creator FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} AND lower(l.value) = lower($3) ORDER BY l.id DESC LIMIT 1`, [list, INCLUDE, '#' + tagOf]))[0];
+    const req = await find(at.connectorrequests), was = req ? null : (await find(at.connectordeclined)) || null;
+    if (!req && !was) return null;
+    const appId = N((req || was).app);
+    // the choice as it stands: the option this administrator picked, the first of the task's two being Yes
+    const [p] = await q(`SELECT id, hashtag, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tagOf]);
+    if (!p) return null;
+    const options = await q(`SELECT o.id, o.body FROM mench.links n JOIN mench.posts o ON o.id = n.post_out WHERE n.post_in = $1 AND n.type = $2 AND n.user_in IS NULL AND n.user_out IS NULL ORDER BY n.num NULLS LAST, n.id`, [p.id, NEXT]);
+    const [pick] = await q(`SELECT post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = $3 AND post_out = ANY($4::bigint[]) ORDER BY id DESC LIMIT 1`, [CHOOSE, me.id, p.id, options.map(o => N(o.id))]);
+    if (!pick) return null;
+    const said = String((options.find(o => String(o.id) === String(pick.post_out)) || {}).body || '').split('\n')[0].trim().toLowerCase();
+    const yes = said === CHOICES[0].toLowerCase() ? true : said === CHOICES[1].toLowerCase() ? false : String(options[0] && options[0].id) === String(pick.post_out);      // by its words, or by its place: Yes is the first
+    const [app] = await q(`SELECT ${WORD('u')} FROM mench.users u WHERE u.id = $1`, [appId]);
+    if (!app) return null;
+    let wrote = false;
+    await write(async run => {
+      const live = async list => run(`SELECT id FROM mench.links l WHERE l.user_in = $1 AND l.user_out = $2 AND l.type = $3 AND ${LIVE('l')}`, [list, appId, INCLUDE]);
+      const [ok, no, asked] = [await live(at.connectorapproved), await live(at.connectordeclined), await live(at.connectorrequests)];
+      if (yes) {
+        for (const l of no) { await add(run, site, me.id, VOID, { voids: N(l.id) }); wrote = true; }
+        if (!asked.length) { await add(run, site, me.id, INCLUDE, { user_in: at.connectorrequests, user_out: appId, value: '#' + p.hashtag }); wrote = true; }      // declined before, approved now: it is asked for again
+        if (!ok.length) { await add(run, site, me.id, INCLUDE, { user_in: at.connectorapproved, user_out: appId, value: '#' + p.hashtag }); wrote = true; }
+      } else {
+        for (const l of [...ok, ...asked]) { await add(run, site, me.id, VOID, { voids: N(l.id) }); wrote = true; }
+        if (!no.length) { await add(run, site, me.id, INCLUDE, { user_in: at.connectordeclined, user_out: appId, value: '#' + p.hashtag }); wrote = true; }
+      }
+    });
+    if (!wrote) return null;
+    changed(); moved();
+    // who asked, and through which connections: each is told, and their connection says what was decided
+    const conns = at.pmsconnections ? await q(`SELECT c.id, c.handle, c.creator, m.handle AS by FROM mench.links a JOIN mench.users c ON c.id = a.user_out JOIN mench.users m ON m.id = c.creator
+      WHERE a.user_in = $1 AND a.type = $2 AND ${LIVE('a')} AND EXISTS (SELECT 1 FROM mench.links l WHERE l.user_in = $3 AND l.user_out = c.id AND l.type = $2 AND ${LIVE('l')}) ORDER BY c.id`, [appId, INCLUDE, at.pmsconnections]) : [];
+    const out = { app: { handle: app.handle, name: app.name || app.handle }, decision: yes ? 'approved' : 'declined', by: { id: N(me.id), handle: me.handle }, task: p.hashtag, asked: conns.map(c => ({ id: N(c.creator), handle: c.by, connection: c.handle })) };
+    log('[pms] the request for @' + app.handle + ' was ' + out.decision + ' by @' + me.handle + ' in task #' + p.hashtag + (yes ? ': its connector is to be built' : '') + (conns.length ? ' (asked for as ' + conns.map(c => '@' + c.handle).join(', ') + ')' : ''));
+    if (tell && tell.decided) tell.decided(site, out).catch(e => log('[pms] the decision on @' + app.handle + ' was not told to who asked: ' + String(e && e.message).slice(0, 200)));
+    return out;
   }
 
   /* ---------- an app the member signs in to at its maker: a mailbox at Google (Shervin, 9 December) ---------- */
@@ -1995,7 +2059,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return out;
   }
 
-  return { workspaces, workspaceDo, workspaceCount, scopeOf, nowOf, forgetNow, onChange, Refuse, state, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readable, engine, signin, oauthBack, startedAt,
+  return { workspaces, workspaceDo, workspaceCount, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readable, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

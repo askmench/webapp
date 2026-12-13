@@ -18,6 +18,14 @@
 //                                                      → { access_token, token_type: "Bearer", app_id, expires_in }; 401 for a pair it does not know
 //   GET  /v1/identity/oauth2/userinfo?schema=paypalv1.1  Authorization: Bearer <token> → { user_id, name, payer_id, emails: [{ value, primary }] }
 //                                                      (answered only for an app allowed to read its own account: where it is not, the app's id stands for the account)
+// Invoices (Shervin, 12 December 2026, 3:52 pm: "this invoice app would send them an invoice via the PayPal API"), read
+// from PayPal's Invoicing API reference (developer.paypal.com/invoicing/reference, 12 December 2026):
+//   POST /v2/invoicing/invoices                        a draft: { detail, invoicer?, primary_recipients, items, configuration?, amount? }
+//                                                      → 201 with a link to it ({ rel: "self", href: ".../invoices/INV2-…" }), or the invoice itself
+//   POST /v2/invoicing/invoices/{id}/send              { send_to_recipient, send_to_invoicer } → 200 (sent now) or 202 (scheduled): PayPal emails it
+//   GET  /v2/invoicing/invoices/{id}                   → { id, status, detail: { invoice_number, metadata: { recipient_view_url } }, amount, due_amount }
+//   POST /v2/invoicing/invoices/{id}/cancel            { send_to_recipient, send_to_invoicer } → 204: a sent invoice is cancelled, and kept
+//   DELETE /v2/invoicing/invoices/{id}                 a draft that was never sent
 //   live: https://api-m.paypal.com        sandbox: https://api-m.sandbox.paypal.com
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
@@ -66,10 +74,10 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = LIVE, sandbox = SANDBO
     read(token);
     const lane = { made: 0, limited: 0 };
     let renewed = false;
-    async function call(method, path) {
+    async function call(method, path, body) {
       for (let attempt = 1; ; attempt++) {
         lane.made++;
-        const r = await send((bases[k.m] || bases.live) + path, { method, headers: { authorization: 'Bearer ' + String(k.t || ''), accept: 'application/json' } });
+        const r = await send((bases[k.m] || bases.live) + path, { method, headers: { authorization: 'Bearer ' + String(k.t || ''), accept: 'application/json', ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
         if (!r) { if (attempt >= 3) throw new PmsError(Sx('SayPayPalDidNotAnswer806s', "PayPal did not answer"), { kind: 'network', path }); await sleep(800 * attempt); continue; }
         if (r.status === 401 && renew && !renewed) { renewed = true; read(await renew()); continue; }
         if (r.status === 429 && attempt < 4) { lane.limited++; await sleep(1500 * attempt); continue; }
@@ -86,7 +94,19 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = LIVE, sandbox = SANDBO
       const id = text(r.json.payer_id) || text(r.json.user_id).split('/').pop();
       return id ? { id, name: text(r.json.name), email: text(mail.value) } : null;
     }
-    return { me, mode: () => k.m === 'sandbox' ? 'sandbox' : 'live', app: () => text(k.a),
+    // Invoices. Each answers what PayPal said, or throws in PayPal's own words when it refused.
+    const said = r => { const j = r.json || {}, d = Array.isArray(j.details) && j.details[0] ? (text(j.details[0].description) || text(j.details[0].issue)) : ''; return [text(j.message), d].filter(Boolean).join(': ') || 'PayPal answered ' + r.status; };
+    const refuse = (r, path) => { throw new PmsError(Sx('SayPayPalDidNotTakeTheInvoice5kiz', "PayPal did not take the invoice: {}", said(r)), { kind: r.status === 401 || r.status === 403 ? 'auth' : 'error', path, status: r.status }); };
+    const idIn = j => { if (!j) return ''; if (text(j.id)) return text(j.id); const href = text(j.href) || text(((j.links || []).find(l => l && l.rel === 'self') || {}).href); return href ? href.split('?')[0].split('/').filter(Boolean).pop() : ''; };
+    const shown = j => ({ id: text(j.id), status: text(j.status).toUpperCase(), number: text(j.detail && j.detail.invoice_number), url: text(j.detail && j.detail.metadata && j.detail.metadata.recipient_view_url),
+      total: j.amount && j.amount.value !== undefined ? String(j.amount.value) : '', due: j.due_amount && j.due_amount.value !== undefined ? String(j.due_amount.value) : '', currency: text((j.amount && j.amount.currency_code) || (j.detail && j.detail.currency_code)) });
+    const invoices = {
+      async create(body) { const r = await call('POST', '/v2/invoicing/invoices', body); if (r.status !== 201 && r.status !== 200) refuse(r, '/v2/invoicing/invoices'); const id = idIn(r.json); if (!id) throw new PmsError(Sx('SayPayPalMadeTheInvoiceAndDidNotSayWhichItIs3hda', "PayPal made the invoice and did not say which it is"), { kind: 'error', path: '/v2/invoicing/invoices' }); return id; },
+      async send(id) { const path = '/v2/invoicing/invoices/' + encodeURIComponent(id) + '/send', r = await call('POST', path, { send_to_recipient: true, send_to_invoicer: false }); if (r.status !== 200 && r.status !== 202) refuse(r, path); return { scheduled: r.status === 202 }; },
+      async get(id) { const path = '/v2/invoicing/invoices/' + encodeURIComponent(id), r = await call('GET', path); if (r.status === 404) return null; if (r.status !== 200 || !r.json) refuse(r, path); return shown(r.json); },
+      async cancel(id) { const path = '/v2/invoicing/invoices/' + encodeURIComponent(id) + '/cancel', r = await call('POST', path, { send_to_recipient: true, send_to_invoicer: false }); if (r.status !== 204 && r.status !== 200 && r.status !== 404) refuse(r, path); return true; },
+      async remove(id) { const path = '/v2/invoicing/invoices/' + encodeURIComponent(id), r = await call('DELETE', path); return r.status === 204 || r.status === 200 || r.status === 404; } };
+    return { me, invoices, mode: () => k.m === 'sandbox' ? 'sandbox' : 'live', app: () => text(k.a),
       spent: () => ({ requests: lane.made, limited: lane.limited }), ring: crypto.createHash('sha256').update('paypal:' + String(k.a || '') + ':' + String(k.m || '')).digest('hex').slice(0, 32) };
   }
 

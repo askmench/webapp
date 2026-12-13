@@ -21,8 +21,10 @@ const Sx = require('./say');                                  // what the server
 const TYPE = { next: 4228, mention: 31835, start: 4235, went: 4559, skip: 31022, choose: 7712 };
 // What a post asks of whoever walks through it: each is a user the post mentions, as the ledger lists them under @PostType.
 const ASKS = { 6684: 'single', 7231: 'multi', 6683: 'text', 30350: 'date', 31794: 'number', 42915: 'url', 7637: 'file' };
-const PAY = [26560, 43758], REQUIRED = 28239;               // @Ticket and @PayPalInvoice take a payment; @Required: no passing without an answer
-const MARKS = [...Object.keys(ASKS).map(Number), ...PAY, REQUIRED];
+const PAY = [26560], INVOICE = 43758, REQUIRED = 28239;     // @Ticket takes a payment on the spot, which is not connected; @Required: no passing without an answer
+// @PayPalInvoice starts the part of a tree an invoice is made from (invoices.js; Shervin, 12 December 2026): it is gone
+// through like any post, and the invoice goes out once the member has finished that part
+const MARKS = [...Object.keys(ASKS).map(Number), ...PAY, INVOICE, REQUIRED];
 const VOID = 44395, N = Number, MOST = 5000;                // the longest written answer
 
 // The marks of many posts at once: id → { input, required, pay }
@@ -30,10 +32,11 @@ async function marksOf(q, ids) {
   const out = new Map();
   if (!ids.length) return out;
   for (const r of await q(`SELECT post_in, user_in FROM mench.links WHERE type = $1 AND post_in = ANY($2) AND user_in = ANY($3) AND post_out IS NULL ORDER BY id`, [TYPE.mention, ids, MARKS])) {
-    const m = out.get(String(r.post_in)) || { input: null, required: false, pay: false }, u = N(r.user_in);
+    const m = out.get(String(r.post_in)) || { input: null, required: false, pay: false, invoice: false }, u = N(r.user_in);
     if (ASKS[u] && !m.input) m.input = ASKS[u];
     if (u === REQUIRED) m.required = true;
     if (PAY.includes(u)) m.pay = true;
+    if (u === INVOICE) m.invoice = true;
     out.set(String(r.post_in), m);
   }
   return out;

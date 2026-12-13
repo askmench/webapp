@@ -50,6 +50,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   class Refuse extends Say {}
   const N = Number;
   const INCLUDE = 4230, FOLLOW = 3453406, USER = 12274, VOID = 44395, NEXT = 4228, POST = 12273, REPLY = 31834;
+  const CHOICE_MARKS = [6684, 7231], CHOOSE = 7712;         // @SingleChoice and @MultipleChoice: a post that asks to pick; and the link that says what a member picked
   const NAMED = 27984, ALL_OF = 43513, GRANT = 3453361;
   // the references that put a member on a post: Mention, Includes Any, Includes All, Admin User, User Include, User Notify
   const ASSIGN = [31835, NAMED, ALL_OF, GRANT, 7545, 10573];
@@ -146,6 +147,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   async function stepsOf(run, roots, me, k, all = false) {
     const own = new Map(roots.map(r => [String(r), { list: [], tasks: new Set(), kids: new Map(), shut: new Set() }]));
     let front = new Map(roots.map(r => [String(r), [String(r)]]));
+    // A task that is also a form (it references @SingleChoice or @MultipleChoice, as a poll does) leads to its choices:
+    // they are what is picked in it, not steps to check off (Shervin, 12 December: "a task that's also a form that has
+    // two choices"). What a choice leads to is not walked either.
+    const forms = new Set((await run(`SELECT DISTINCT post_in FROM mench.links WHERE user_in = ANY($1::bigint[]) AND post_in = ANY($2::bigint[]) AND user_out IS NULL AND post_out IS NULL`, [CHOICE_MARKS, roots.map(r => String(r))])).map(r => String(r.post_in)));
     const opened = new Set(), isTask = new Map();
     for (let level = 0; level < DEPTH && front.size; level++) {
       const from = [...new Set([...front.values()].flat())], kids = new Map(), fresh = new Set();
@@ -168,6 +173,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       for (const [root, nodes] of front) {
         const o = own.get(root), on = [];
         for (const n of nodes) for (const c of kids.get(n) || []) {
+          if (n === root && forms.has(root)) continue;      // a form's choices
           const closed = !opened.has(c);
           if (c === root || (closed && !(all && isTask.get(c))) || o.list.includes(c) || o.list.length >= STEPS_MOST) continue;
           o.list.push(c); if (closed) o.shut.add(c);
@@ -442,7 +448,17 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     // and the time on the tasks among its steps, all the way down: what a task took with everything under it
     const below = await stretchesOf(q, k, [...subIds]);
     const stepsTime = below.length ? { spent: below.reduce((sum, x) => sum + secondsOf(x.start, x.end), 0), since: below.filter(x => !x.end).map(x => x.start) } : undefined;
-    return { ...t, isTask, text: card.text, known: card.known, files: card.files, may: { state: t.on, set: t.set, edit: t.edit, give: !!t.give, pick: !!t.pick, time: t.on && !!k.time }, entries, stepsTime,
+    // a task that is a form: its choices in their order, and the one(s) this member picked
+    let form;
+    const marks = (await q(`SELECT user_in FROM mench.links WHERE user_in = ANY($1::bigint[]) AND post_in = $2 AND user_out IS NULL AND post_out IS NULL`, [CHOICE_MARKS, row.id])).map(r => N(r.user_in));
+    if (marks.length) {
+      const opts = await q(`SELECT o.id, o.hashtag, o.body FROM mench.links n JOIN mench.posts o ON o.id = n.post_out WHERE n.post_in = $1 AND n.type = $2 AND n.user_in IS NULL AND n.user_out IS NULL ORDER BY n.num NULLS LAST, n.id LIMIT 20`, [row.id, NEXT]);
+      const picked = new Set(opts.length ? (await q(`SELECT post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = $3 AND post_out = ANY($4::bigint[])`, [CHOOSE, me.id, row.id, opts.map(o => o.id)])).map(r => String(r.post_out)) : []);
+      const byAll = opts.length ? await q(`SELECT l.post_out, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.type = $1 AND l.post_in = $2 AND l.post_out = ANY($3::bigint[]) ORDER BY l.id`, [CHOOSE, row.id, opts.map(o => o.id)]) : [];
+      if (opts.length) form = { multi: marks.includes(7231) && !marks.includes(6684), options: opts.map(o => ({ hashtag: o.hashtag, title: String(o.body || '').split('\n')[0].trim() || o.hashtag, picked: picked.has(String(o.id)) || undefined,
+        by: byAll.filter(b => String(b.post_out) === String(o.id)).map(b => b.handle) })) };
+    }
+    return { ...t, isTask, form, text: card.text, known: card.known, files: card.files, may: { state: t.on, set: t.set, edit: t.edit, give: !!t.give, pick: !!t.pick, time: t.on && !!k.time }, entries, stepsTime,
       stateBy: own ? who.get(own.by) : undefined, stateAt: own ? own.at : undefined, parents: parents.length ? parents : undefined,
       progress: t.steps, steps: stepsList, terms: termsIn(terms, card.text), comments, history: await historyOf(row, me, k, stepsList, comments, [...subIds]) };
   }
@@ -697,7 +713,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   //                   people it is given to, and is added to it as a step. The people that task is given to, and its
   //                   creator, add a step to it.
   // The older form is still read: title, details, due, people (handles: who it is given to), steps (a hashtag).
-  async function create(site, me, body) {
+  async function create(site, me, body, form = null) {      // `form`: choices the server itself gives the task (pms.js: approve or decline), never read from a page's request
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!(body.importing && me.admin) && !allowed('made', me.id, 200)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of tasks and comments in one hour. Try again a little later"));
     const k = await ready();
@@ -763,7 +779,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const text = lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
     await social.guard(me, text);
     // a hashtag of its own is chosen only by the server, for a task it writes as an administrator (cleaning.js); everyone else's is made
-    const done = await pub.publish(pool, q, { site, me, text, hashtag: body.importing && me.admin && body.hashtag ? String(body.hashtag) : undefined });
+    // (a task that is also a form: its choices are written with it, as a poll's are, and whoever it is given to picks one)
+    const done = await pub.publish(pool, q, { site, me, text, hashtag: body.importing && me.admin && body.hashtag ? String(body.hashtag) : undefined, ...(form && Array.isArray(form.options) && form.options.length ? { options: form.options, form: true } : {}) });
     let chains = done.chains;
     // A hashtag nobody had yet was started as a post of its own. Here it starts as a task of its own: in the workspace of
     // the task that names it, behind the same limits when that task is private, and given to the same people.

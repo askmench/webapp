@@ -1792,8 +1792,7 @@ const APP_STATE = { aichats: ['live', 'self', () => Sx('SayTheConversationsYouSt
   
   
   messages: ['live', 'self', () => Sx('SayDirectAndGroupMessagesEachAPostLimitedWithTo31a9', "Direct and group messages: each a post limited with ;@ to the members of its chat")], tasks: ['live', 'self', () => Sx('SayYourTasksByWhenTheyAreDueWithTheirProjectsPe2oax', "Your tasks by when they are due, with their projects, people, steps, comments and history")], notifications: ['live', 'self', () => Sx('SayWhatOthersDidThatConcernsYouTasksMessagesMen4log', "What others did that concerns you: tasks, messages, mentions, replies and follows")], calendar: ['live', 'self', () => Sx('SayEveryDateThatBearsOnYouFromYourPostsAndTheLi9ksj', "Every date that bears on you, from your posts and the links on them, tasks included, by month")],
-  paypalinvoice: ['waiting', '', WAIT.pay], 
-  
+  paypalinvoice: ['live', '', () => Sx('SayAPostThatReferencesItStartsThePartOfATreeAnI0pjk', "A post that references it starts the part of a tree an invoice is made from: what a member picks there that has a price is added up, and PayPal emails them the invoice once they finish that part")],
   chatgpt: ['waiting', '', WAIT.ai], claude: ['waiting', '', WAIT.ai], geminiai: ['waiting', '', WAIT.ai], grok: ['waiting', '', WAIT.ai], 
   presentation: ['live', '', () => Sx('SayAPostsWholeTreeAsSlidesOnePostASlideAtItsAdd2mxm', "A post's whole tree as slides, one post a slide, at its address followed by a hashtag")],
   drive: ['live', 'self', () => Sx('SayYourFilesAndEverySheetDocumentAndPresentatio215e', "Your files, and every sheet, document and presentation you opened of a post")],
@@ -3253,7 +3252,7 @@ const api = {
     const posts = {};
     for (const p of open) {
       const m = marks.get(String(p.id)) || { input: null, required: false, pay: false }, next = p.next.filter(h => by.has(h));
-      posts[p.hashtag] = { id: String(p.id), hashtag: p.hashtag, title: p.title, text: p.text, known: p.known, files: p.files, author: p.author, input: m.input, required: m.required, pay: m.pay || undefined,
+      posts[p.hashtag] = { id: String(p.id), hashtag: p.hashtag, title: p.title, text: p.text, known: p.known, files: p.files, author: p.author, input: m.input, required: m.required, pay: m.pay || undefined, invoice: m.invoice || undefined,
         next, options: m.input === 'single' || m.input === 'multi' ? next.map(h => ({ hashtag: h, title: by.get(h).title || '#' + h })) : undefined, closed: p.next.length - next.length || undefined };
     }
     const done = {};
@@ -4088,7 +4087,55 @@ const manage = require('./manage')({ idsOf: born.idsOf, pool, q, pub, hidden: as
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, noise });      // like, save, follow, subscribe, mute, block, report
 // PMS Importer: a member's connections to the property management systems they use (pms.js), and the one it speaks to so far (guesty.js)
 const standIn = name => process.env.RENDER ? undefined : process.env[name] || undefined;      // a test points Guesty's addresses at a stand-in; on Render they are never anything but Guesty's own
-const pms = require('./pms')({ pool, q, pub, sitekey: siteKey, keys, freeHandle, admins: ADMINS, task: (site, me, body) => tasks.create(site, me, body), log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, domains: T.domains, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
+// A request for a connector that is not built yet, told to who decides and to who asked (Shervin, 12 December 2026, 4:28
+// pm: "you need to send me an instant email to the admin, which is me ... so that I can approve that connection for you
+// to develop it. The notification/communication step is critical ... it also gets emailed to me because I need to decide
+// on it"). The task that carries the two choices is their notification (notify.js: a task given to a member); this is the
+// email, sent as the task is written, to every administrator who keeps an address. It goes out whatever an
+// administrator's own notification level is: a decision is waited for, and this is how they hear of it. No key or
+// other answer is in it, only the names of the questions that were answered.
+const hostOf = site => 'https://' + (/\./.test(String(site && site.host || '')) ? site.host : 'mench.com');
+const connectorTell = {
+  async requested(site, r) {
+    const origin = hostOf(site);
+    const lines = ['@' + r.by.handle + ' asked to connect ' + r.app.name + ' on ' + site.name + ', as @' + r.connection + ', for @' + r.project + '.',
+      'It is the first request for ' + r.app.name + ': its connector is not built yet, and nothing is read from it.', '',
+      ...(r.app.about ? ['What ' + r.app.name + ' is: ' + r.app.about, ''] : []),
+      ...(r.need ? ['What they need: ' + r.need] : []),
+      r.gave.length ? 'What they entered: ' + r.gave.join(', ') + '. Each is kept as a private value on the connection and is not in this email.' : 'They entered nothing to connect with yet.',
+      ...(r.left.length ? ['Left empty: ' + r.left.join(', ') + '.'] : []), '',
+      'The decision is a task given to you, with two choices:',
+      '  Yes, approve: its connector is built, and this connection and the next ones start working.',
+      '  No, decline: the request is closed, and @' + r.by.handle + ' is told.', '',
+      'Open the task and choose: ' + origin + '/' + r.task,
+      'Every task given to you: ' + origin + (await pathOf('tasks').catch(() => '/tasks'))];
+    const subject = 'Approve the connector for ' + r.app.name + '? @' + r.by.handle + ' asked for it on ' + site.name;
+    let sent = 0;
+    for (const a of r.admins) {
+      const address = await contactOf(Number(a.id), EMAIL).catch(() => null);
+      if (!address) { console.log('[pms] administrator ' + a.id + ' keeps no email address: not emailed the request for @' + r.app.handle); continue; }
+      if (DEV) { console.log('[dev] connector request email for member ' + a.id + ': ' + subject + '\n' + lines.join('\n')); sent++; continue; }
+      try { await sendEmail(address, subject, lines.join('\n'), site); sent++; } catch (e) { console.error('[pms] administrator ' + a.id + ' was not emailed the request for @' + r.app.handle + ': ' + quiet(e)); }
+    }
+    console.log('[pms] the request for @' + r.app.handle + ' was emailed to ' + sent + ' of ' + r.admins.length + ' administrators');
+  },
+  // what was decided, told to each member who asked (the administrator who chose is not written to about their own choice)
+  async decided(site, d) {
+    const origin = hostOf(site), yes = d.decision === 'approved', told = new Set();
+    for (const a of d.asked) {
+      if (Number(a.id) === Number(d.by.id) || told.has(Number(a.id))) continue;
+      told.add(Number(a.id));
+      const address = await contactOf(Number(a.id), EMAIL).catch(() => null);
+      if (!address || await quietNow(Number(a.id)).catch(() => false)) continue;
+      const subject = d.app.name + ': your request was ' + d.decision, lines = [yes
+        ? '@' + d.by.handle + ' approved your request to connect ' + d.app.name + ' on ' + site.name + '. Its connector is being built: your connection @' + a.connection + ' starts working once it is, with nothing more to do.'
+        : '@' + d.by.handle + ' declined your request to connect ' + d.app.name + ' on ' + site.name + '. Your connection @' + a.connection + ' stays as it is and reads nothing. You can ask again from Connectors.',
+        '', 'Your connections: ' + origin + (await pathOf('PMSImporter').catch(() => '/connectors'))];
+      if (DEV) { console.log('[dev] connector decision email for member ' + a.id + ': ' + subject + '\n' + lines.join('\n')); continue; }
+      try { await sendEmail(address, subject, lines.join('\n'), site); } catch (e) { console.error('[pms] member ' + a.id + ' was not emailed the decision on @' + d.app.handle + ': ' + quiet(e)); }
+    }
+  } };
+const pms = require('./pms')({ pool, q, pub, sitekey: siteKey, keys, freeHandle, admins: ADMINS, task: (site, me, body, form) => tasks.create(site, me, body, form), tell: connectorTell, log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, domains: T.domains, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
   // a site by its user's id, as the ledger names it, with the address it answers at: PMS Importer says which site a connection belongs to
   siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s ? { id: Number(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', host: String(s.hosts || '').split(/[^a-z0-9.-]+/).filter(h => h.includes('.'))[0] || '' } : Number(id) === HOME.id ? { id: HOME.id, handle: HOME.handle, name: HOME.name, cover: '', host: 'mench.com' } : null; },
   adapters: [require('./guesty')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined, note: m => console.log(m) }),
@@ -4117,6 +4164,18 @@ const uses = require('./siteuses')({ q, pool, pms, admins: ADMINS, home: HOME.id
 // Twilio, Amazon Web Services or PayPal connection to @MENCH (pms.js tells), the home site is set to use it by the rule
 // above; taken out of @MENCH, that is taken back. One the home site already uses is left as it is, with the number its
 // texts go out from. Assigning to any other project changes nothing here.
+// Invoices from a walk (invoices.js; Shervin, 12 December 2026, 3:52 and 4:28 pm). The PayPal account a site's invoices go
+// out through: a PayPal connection an administrator made and assigned to the site's own project ("any project that's
+// assigned to that connection can use" it), the newest of them; failing that, the one the site uses by the rule above,
+// which is the home site's where the site follows none.
+async function paypalFor(site) {
+  const all = (await pms.ofApp('Paypal').catch(() => [])).filter(c => c.company && ADMINS.has(Number(c.creator)));
+  const own = all.filter(c => (c.workspaces || []).includes(Number(site.id)) || Number(c.company) === Number(site.id)).sort((a, b) => b.id - a.id)[0];
+  if (own) return own;
+  const via = await uses.of('Paypal', site.id).catch(() => null);
+  return via && via.conn ? via.conn : null;
+}
+const invoices = require('./invoices')({ q, pool, admins: ADMINS, connFor: paypalFor, clientFor: id => pms.clientFor(id), emailOf: id => contactOf(Number(id), EMAIL), log: m => console.log(m) });
 pms.onHome(async (me, conn, on) => {
   const app = conn && conn.pms && conn.pms.adapter ? conn.pms.adapter.born : '';
   if (!Object.values(uses.USES).includes(app)) return;
@@ -5700,9 +5759,31 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
+        if (url === '/api/invoices') {                                               // a member's own invoices in a tree they walked: asked of PayPal again, so one paid there says so here
+          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
+          try { return json(res, 200, { ok: true, invoices: await asApp('PayPalInvoice', () => invoices.mine(site, me, body.root)) }); }
+          catch (e) { console.error('[invoice] not read for member ' + me.id + ': ' + quiet(e)); return json(res, 200, { ok: true, invoices: [] }); }
+        }
         if (url === '/api/step') {                                                    // one step through a tree: went through, answered, picked or passed
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          try { const done = await discover.step(site, me, body); beat.at = 0; return json(res, 200, done); }
+          try {
+            const done = await discover.step(site, me, body); beat.at = 0;
+            // a part of the tree that makes a PayPal invoice, finished with this step: the invoice is made and sent (invoices.js).
+            // What PayPal refuses is said to the member and never undoes the step, which is on the ledger already.
+            const inv = await asApp('PayPalInvoice', () => invoices.after(site, me, body)).catch(e => { console.error('[invoice] not sent for member ' + me.id + ': ' + quiet(e)); return { held: Sx('SayYourInvoiceCouldNotBeSentJustNowYourAnswersA73cy', "Your invoice could not be sent just now: {}. Your answers are kept; go through this step again in a little while", String(e && e.message || e).slice(0, 200)) }; });
+            if (inv) done.invoice = inv;
+            // an administrator's choice in the task that reviews a request for a connector is their decision (pms.decide):
+            // asked only of administrators, and of a post chosen in as a form is (the post is its own start)
+            if (isAdmin(me) && !me.viaKey && String(body.root || '').toLowerCase() === String(body.post || '').toLowerCase() && Array.isArray(body.picks) && body.picks.length) {
+              const decided = await asApp('PMSImporter', () => pms.decide(site, me, done.post)).catch(e => { console.error('[pms] a choice was not read as a decision: ' + quiet(e)); return null; });
+              if (decided) {
+                done.decided = { app: decided.app.name, decision: decided.decision };
+                // the task is done once it is decided: finished by the administrator who chose, as any task they finish is
+                await tasks.setState(site, me, { task: done.post, state: 'Finished' }).catch(e => console.error('[pms] the task #' + done.post + ' was decided but not set to Finished: ' + quiet(e)));
+              }
+            }
+            return json(res, 200, done);
+          }
           catch (e) {
             if (e instanceof discover.Refuse) return json(res, 403, { ok: false, error: e.message });
             if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });

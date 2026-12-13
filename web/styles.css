@@ -3318,6 +3318,11 @@ a.chc:hover { background: var(--hover); }
 .pmspj > small { color: var(--muted); display: block; }
 .wsall { color: var(--ink); }
 .pmsinit { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.pmsinit.pmsyes { color: var(--green); }
+.pmsinit.pmsno { color: var(--red); }
+.fxbilled { font-weight: 600; }
+.tform { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 8px; }
+.tform .btn { min-width: 150px; justify-content: center; }
 .pmsinitsay { display: flex; gap: 8px; align-items: baseline; }
 .pmsinitsay > span { flex: 1 1 0; min-width: 0; }
 .sec.cnxh > span { align-items: baseline; }

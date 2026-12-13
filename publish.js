@@ -303,7 +303,7 @@ const editWith = r => { editRules = { ...editRules, ...r }; };
 // when that is not its writer: a message a guest sent, brought in by a connection. The post is theirs: it reads as their
 // post. Every link of it is the writer's own chain, which is how the ledger still says who
 // brought it in. An edit never changes whose a post is.
-async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi, as, trusted = false }) {
+async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi, as, trusted = false, form = false }) {
   text = clean(text);
   if (!text.trim()) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
   if (text.length > 20000) throw new Say(Sx('SayThatIsTooLong20000CharactersAtMost0rbs', "That is too long: 20,000 characters at most"));
@@ -321,7 +321,9 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     if (opts.some(o => o.length > 120)) throw new Say(Sx('SayAnOptionIs120CharactersAtMost8oho', "An option is 120 characters at most"));
     if (new Set(opts.map(o => o.toLowerCase())).size !== opts.length) throw new Say(Sx('SayTwoOfTheOptionsSayTheSameThing', "Two of the options say the same thing"));
     const pre = await parse(run, text);
-    if (isLimited(pre)) throw new Say(Sx('SayAPollIsOpenToEveryoneUnlockThePostToAddOne0jyn', "A poll is open to everyone: unlock the post to add one"));
+    // (a form the server itself writes for the few who may open a limited post, such as the task that asks an administrator
+    // to approve or decline a request, carries its choices too: `form`, which no request from a page can set)
+    if (isLimited(pre) && !form) throw new Say(Sx('SayAPollIsOpenToEveryoneUnlockThePostToAddOne0jyn', "A poll is open to everyone: unlock the post to add one"));
     const pollId = await born.idOf(run, 'Poll'), [poll] = pollId ? await run(`SELECT handle FROM mench.users WHERE id = $1`, [pollId]) : [];
     const [choice] = await run(`SELECT handle FROM mench.users WHERE id = $1`, [multi ? 7231 : 6684]);
     if (!poll || !choice) throw new Say(Sx('SayPollsAreNotSetUpOnThisLedgerYet', "Polls are not set up on this ledger yet"));
@@ -386,13 +388,13 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
 }
 // A post, written in one transaction. (For a day, 8 December, several posts could be written here at once as a thread;
 // Shervin retired that on 9 December: posts are joined by referencing each other with hashtags, as the protocol has it.)
-async function publish(pool, q, { site, me, text, hashtag, edit, language, options, multi, trusted }) {
+async function publish(pool, q, { site, me, text, hashtag, edit, language, options, multi, trusted, form }) {
   const client = await pool.connect();
   const run = async (sql, args) => (await client.query(sql, args)).rows;
   try {
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock(64167)');                       // the ledger's writer lock, taken first so the checks stay true
-    const out = await writeOne(run, { site, me, text: clean(String(text || '')), hashtag, edit, language, options, multi, trusted: trusted === true });
+    const out = await writeOne(run, { site, me, text: clean(String(text || '')), hashtag, edit, language, options, multi, trusted: trusted === true, form: form === true });
     await client.query('COMMIT');
     return out;
   } catch (e) {

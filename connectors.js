@@ -148,6 +148,10 @@ const catalog = require('./catalog');
 const EVERY_LIST = [...LISTS, ...catalog.LISTS];
 // what a request is: the field that says what the member needs, and the list its tasks name
 const REQUESTS = { handle: 'ConnectorRequests', name: 'Connector Requests', cover: 'far fa-hourglass-half', bio: 'The requests for connectors that are not built yet. The first request for an app writes a task that names it and this list, given to the site\'s administrators for that day: they review it and have its connector built.' };
+// What an administrator decided of a request (Shervin, 12 December, 4:28 pm: "the two choices are: Yes, approve; No,
+// decline"): the app is placed under one of these by the administrator who chose, with the task they chose in.
+const APPROVED = { handle: 'ConnectorApproved', name: 'Approved Connectors', cover: 'far fa-circle-check', bio: 'The apps whose connector an administrator approved to be built. An app is placed here by the administrator who chose Yes in the task that reviews its first request, and stays until its connector is built.' };
+const DECLINED = { handle: 'ConnectorDeclined', name: 'Declined Connectors', cover: 'far fa-circle-xmark', bio: 'The apps whose connector an administrator declined to have built. An app is placed here by the administrator who chose No in the task that reviews its request. The next request for it starts a new review.' };
 const SCOPE = { handle: 'ConnectorRequestScope', name: 'What You Need', cover: 'far fa-comment-dots', bio: 'What a member needs from an app they asked to have connected: what it should bring in, or do. Read by an administrator with the request.' };
 // What the apps the ledger held already are, where they say nothing of themselves: [handle, description, written as]
 const DESCRIBE = Object.values(APPS).flat().map(([handle, , , bio]) => [handle, bio, 'Shervin']);      // (the catalogue's apps are described by dress(), below, in one pass)
@@ -156,7 +160,7 @@ const DESCRIBE = Object.values(APPS).flat().map(([handle, , , bio]) => [handle, 
 // questions. `held(handle)` answers the id of the user that wears a handle today, or 0: such a user is placed under
 // its group as it is and never written again, whatever handle it was born with.
 async function spec(held = async () => 0, ours = async () => true, log = () => {}) {
-  const users = [{ ...GROUPS, under: [['PMSImporter', 20]] }, { ...PERMISSIONS, under: [['PMSImporter', 21]] }, { ...AI_MODELS, under: [[GROUPS.handle, 0]] }, { ...REQUESTS, under: [['PMSImporter', 22]] }, { ...SCOPE, under: [['PMSCredentials', 18]] }], place = [[GROUPS.handle, 'PMSApps', 1]], known = new Map();
+  const users = [{ ...GROUPS, under: [['PMSImporter', 20]] }, { ...PERMISSIONS, under: [['PMSImporter', 21]] }, { ...AI_MODELS, under: [[GROUPS.handle, 0]] }, { ...REQUESTS, under: [['PMSImporter', 22]] }, { ...APPROVED, under: [['PMSImporter', 23]] }, { ...DECLINED, under: [['PMSImporter', 24]] }, { ...SCOPE, under: [['PMSCredentials', 18]] }], place = [[GROUPS.handle, 'PMSApps', 1]], known = new Map();
   PERMITS.forEach(([handle, name, cover, bio], i) => users.push({ handle, name, cover, bio, under: [[PERMISSIONS.handle, i + 1]] }));
   for (const [handle, name, cover, bio, n] of NEW_FIELDS) users.push({ handle, name, cover, bio, under: [['PMSCredentials', n]] });
   EVERY_LIST.forEach(([handle, name, cover, bio], i) => users.push({ handle, name, cover, bio, under: [[GROUPS.handle, i + 2]] }));
@@ -188,7 +192,7 @@ async function spec(held = async () => 0, ours = async () => true, log = () => {
   const named = new Map(Object.values(APPS).flat().map(([handle, name]) => [handle, name]));
   for (const app of catalog.ALSO) if (named.has(app) && !ASKS[app]) asks[app] = catalog.asksOf(named.get(app), 's');
   // (a third line, "optional": an answer that may be left empty, as everything asked before a connector exists is)
-  for (const [app, list] of Object.entries(asks)) list.forEach(([field, label, where], i) => place.push([known.get(app) || app, field, i + 1, label + '\n' + where + '\noptional']));
+  for (const [app, list] of Object.entries(asks)) list.forEach(([field, label, where, num], i) => place.push([known.get(app) || app, field, num ?? i + 1, label + '\n' + where + '\noptional']));
   return { users, place };
 }
 

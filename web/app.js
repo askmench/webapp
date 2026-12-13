@@ -843,6 +843,12 @@
       + '<dl class="tmeta">' + meta.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + v + '</dd>').join('') + '</dl>'
       // The task description is the post itself, title and all, read as written: every reference, limit and step is a line
       // of it, and it is changed in the same box as any post, where a new line adds whatever it names (Shervin, 7 December).
+      // a task that is also a form (Shervin, 12 December: "a task that's also a form that has two choices"): its choices,
+      // picked here; what was picked, and by whom, shows on each
+      + (t.form && t.form.options.length ? '<section class="tsec tformsec"><h3>' + (t.form.multi ? Hx('SayYourChoices', "Your choices") : Hx('SayYourDecision', "Your decision")) + '</h3><div class="tform" data-tform="' + esc(t.hashtag) + '"' + (t.form.multi ? ' data-multi="1"' : '') + '>'
+          + t.form.options.map(o => '<button type="button" class="btn' + (o.picked ? '' : ' line') + '" data-tpick="' + esc(o.hashtag) + '" aria-pressed="' + (o.picked ? 'true' : 'false') + '">' + (o.picked ? icon('check') + ' ' : '') + esc(o.title) + '</button>').join('') + '</div>'
+          + (t.form.options.some(o => (o.by || []).length) ? '<p class="hint">' + t.form.options.filter(o => (o.by || []).length).map(o => Hx('SayChosenBy8hrr', "{}: chosen by {}", esc(o.title), o.by.map(h => '@' + esc(h)).join(', '))).join(' · ') + '</p>' : '<p class="hint">' + Hx('SayNobodyHasChosenYet48r4', "Nobody has chosen yet.") + '</p>')
+          + '</section>' : '')
       + '<section class="tsec tdescsec"><h3>' + Hx('SayTaskDescription', "Task description") + (t.may && t.may.edit ? '<button type="button" class="btn line small" data-tedit="' + esc(t.hashtag) + '">' + pic('IdeaEditor', 'feather') + ' ' + Hx('SayEdit', "Edit") + '</button>' : '') + '</h3>'
       + '<div class="text tdesc">' + body.html + mediaOf({ files: body.media }, body.media) + '</div>'
       + '<p class="tlinks"><a class="btn line small" href="/' + esc(t.hashtag) + '">' + icon('hashtag') + ' ' + Hx('SayThePost', "The post") + '</a></p></section>'
@@ -1258,6 +1264,18 @@
     if (e.target.id === 'tadd') return taskSugSoon(e.target);
     const fld = e.target.closest('[data-tfield]');
     if (fld) { e.preventDefault(); return taskPop(fld); }
+    // a choice picked in a task that is a form: written as a pick in a poll is, and what it decided is said
+    const pickB = e.target.closest('[data-tpick]');
+    if (pickB) {
+      const box = pickB.closest('[data-tform]'), tag = box.dataset.tform, multi = box.dataset.multi === '1';
+      const now = [...box.querySelectorAll('[data-tpick][aria-pressed="true"]')].map(b => b.dataset.tpick), one = pickB.dataset.tpick;
+      const picks = multi ? (now.includes(one) ? now.filter(x => x !== one) : [...now, one]) : [one];
+      box.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      const r = await post('/api/step', { root: tag, post: tag, picks }).catch(() => null);
+      if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatChoiceWasNotKeptTryAgain4vza', "That choice was not kept. Try again")); box.querySelectorAll('button').forEach(b => { b.disabled = false; }); return; }
+      toast(r.decided ? (r.decided.decision === 'approved' ? Tx('SayApprovedTheConnectorForIsToBeBuilt9voq', "Approved: the connector for {} is to be built", r.decided.app) : Tx('SayDeclinedTheRequestForIsClosed8lvn', "Declined: the request for {} is closed", r.decided.app)) : Tx('SayYourChoiceIsKept', "Your choice is kept"));
+      return taskOpen(tag);
+    }
     const st = e.target.closest('[data-tstate]'), item = e.target.closest('.tsmenu [data-tset]');
     if (item && tk.menu) {
       e.preventDefault();
@@ -4586,7 +4604,7 @@
      was picked, and what the other posts lead to waits its turn, in the author's order. A member's steps and answers are
      written to the ledger as they go (see discover.js); at the end the reader is back on the page they started from.
      It is a way of reading, not a page: it has no address of its own. */
-  const fx = { box: null, data: null, path: [], ans: {}, sent: {}, saving: Promise.resolve(), failed: '', moving: false, done: false, wheelAt: 0, y0: null };
+  const fx = { box: null, data: null, path: [], ans: {}, sent: {}, saving: Promise.resolve(), failed: '', moving: false, done: false, wheelAt: 0, y0: null, bill: null };
   const fxCur = () => fx.path[fx.path.length - 1];
   const fxPost = tag => fx.data.posts[tag];
   const fxAns = tag => fx.ans[tag] || (fx.ans[tag] = { picks: [], value: '', file: '' });
@@ -4622,7 +4640,32 @@
     else if (fxTyped(p)) ask = !signed ? login : '<label class="fxfield"><span class="fxhow">' + ({ text: Tx('SayYourAnswer', "Your answer"), number: Tx('SayANumber', "A number"), date: Tx('SayADate', "A date"), url: 'A web address' })[p.input] + must + '</span>'
       + (p.input === 'text' ? '<textarea id="fxv" rows="4" maxlength="5000">' + esc(a.value) + '</textarea>'
         : '<input id="fxv" ' + (p.input === 'number' ? 'type="text" inputmode="decimal"' : p.input === 'date' ? 'type="date"' : 'type="url" placeholder="https://"') + ' value="' + esc(a.value) + '">') + '</label>';
-    return '<div class="fxin"><h2 class="fxt">' + esc(p.title || '#' + p.hashtag) + '</h2><div class="text">' + body.html + '</div>' + mediaOf(p, body.media) + ask + '</div>';
+    // the post that starts the part of a tree an invoice is made from (Shervin, 12 December): said before anything is picked
+    const bill = p.invoice ? '<p class="fxnote fxbill">' + icon('file-invoice') + '<span>' + (signed ? Hx('SayFromHereOnWhatYouChooseThatHasAPriceIsAddedU5f1p', "From here on, what you choose that has a price is added up. When you finish this part, PayPal emails you the invoice, at the address you sign in with.") : Hx('SayFromHereOnWhatYouChooseThatHasAPriceIsAddedU0b52', "From here on, what you choose that has a price is added up into a PayPal invoice. {} to get yours.", '<a href="' + urlOf('login') + '">' + esc(W('login')) + '</a>')) + '</span></p>' : '';
+    const had = p.invoice && fx.had ? fx.had.find(v => v.post === p.hashtag) : null;
+    const hadLine = p.invoice ? '<p class="fxkept fxbilled" data-fxhad="' + esc(p.hashtag) + '"' + (had ? '' : ' hidden') + '>' + (had ? fxHadSays(had) : '') + '</p>' : '';
+    return '<div class="fxin"><h2 class="fxt">' + esc(p.title || '#' + p.hashtag) + '</h2><div class="text">' + body.html + '</div>' + mediaOf(p, body.media) + bill + hadLine + ask + '</div>';
+  }
+  // An invoice this member was sent on an earlier visit, as PayPal says it stands now (POST /api/invoices, asked once when the walk opens)
+  const fxHadSays = v => {
+    const st = String(v.status || ''), n = esc(v.number || ''), c = esc(v.currency || ''), t = esc(v.total || ''), settled = /^(PAID|MARKED_AS_PAID)$/.test(st), over = settled || st === 'CANCELLED' || /REFUND/.test(st);
+    const says = settled ? Hx('SayYourInvoiceForIsPaid207h', "Your invoice {} for {} {} is paid.", n, c, t) : st === 'PARTIALLY_PAID' ? Hx('SayYourInvoiceForIsPartlyPaid260q', "Your invoice {} for {} {} is partly paid.", n, c, t)
+      : st === 'CANCELLED' ? Hx('SayYourInvoiceForWasCancelled87um', "Your invoice {} for {} {} was cancelled.", n, c, t) : /REFUND/.test(st) ? Hx('SayYourInvoiceForWasRefunded23ng', "Your invoice {} for {} {} was refunded.", n, c, t)
+      : Hx('SayYourInvoiceForWasSentAndIsNotPaidYet9dpz', "Your invoice {} for {} {} was sent and is not paid yet.", n, c, t);
+    return says + (v.url && /^https:\/\//.test(v.url) ? ' <a class="u" href="' + esc(v.url) + '" target="_blank" rel="noopener">' + (over ? Hx('SayViewTheInvoice', "View the invoice") : Hx('SayViewAndPay', "View and pay")) + '</a>' : '');
+  };
+  // What the server said of an invoice after a step: sent (or already standing), held back and why, or nothing to bill.
+  // Said at once, and kept for the last screen of the walk.
+  const fxBillSays = v => v.sent ? Hx('SayYourInvoiceForWasEmailedToByPayPal3oni', "Your invoice {} for {} {} was emailed to {} by PayPal.", esc(v.sent.number || ''), esc(v.sent.currency), esc(v.sent.total), esc(v.to || ''))
+    : v.stands ? (v.paid ? esc(v.paid) : Hx('SayYourInvoiceForStandsAsItWasSent372z', "Your invoice {} for {} {} stands as it was sent.", esc(v.stands.number || ''), esc(v.stands.currency), esc(v.stands.total)))
+    : esc(v.held || v.nothing || '');
+  const fxBillLink = v => { const u = (v.sent || v.stands || {}).url; return u && /^https:\/\//.test(u) ? ' <a class="u" href="' + esc(u) + '" target="_blank" rel="noopener">' + Hx('SayViewAndPay', "View and pay") + '</a>' : ''; };
+  function fxBilled(v) {
+    fx.bill = v;
+    if (v.sent) { fx.had = null; for (const k of document.querySelectorAll('[data-fxhad]')) k.hidden = true; }      // the one read when the walk opened is not the last word any more
+    const text = (v.sent ? Tx('SayYourInvoiceWasEmailedToYouByPayPal3l2t', "Your invoice was emailed to you by PayPal") : v.stands ? Tx('SayYourInvoiceStandsAsItWasSent', "Your invoice stands as it was sent") : v.held || v.nothing || '');
+    if (text) toast(text);
+    const k = document.getElementById('fxbill'); if (k) { k.innerHTML = fxBillSays(v) + fxBillLink(v); k.hidden = false; }
   }
   function fxFoot() {
     const box = fx.box, c = fxCur(), back = box.querySelector('[data-fx=back]'), next = box.querySelector('[data-fx=next]'), say = box.querySelector('.fxsay');
@@ -4660,6 +4703,7 @@
     fx.saving = fx.saving.then(async () => {
       let r = null; try { r = await post('/api/step', body); } catch (e) { /* said below */ }
       if (!r || !r.ok) { delete fx.sent[tag]; fx.failed = (r && r.error) || Tx('SayAStepWasNotSavedCheckYourConnection0ozc', "A step was not saved. Check your connection"); } else { fx.failed = ''; fx.data.started = true; }
+      if (r && r.ok && r.invoice) fxBilled(r.invoice);
       if (fx.box && fx.box.open) fxFoot();
     });
   }
@@ -4687,6 +4731,7 @@
     fx.done = true;
     const count = fx.path.filter(x => !x.echo).length, signed = fx.data.signed;
     fxShow('<div class="fxin fxdone"><span class="fxcheck">' + icon('check') + '</span><h2 class="fxt">' + esc(W('Youre100Done')) + '</h2><p class="dim">' + Hx('SayStartToEnd9o0w', "{}, start to end.", '' + count + (count === 1 ? ' ' + Hx('SayPost90sz', "post") : ' ' + Hx('SayPosts0hxy', "posts"))) + '</p>'
+      + '<p class="fxkept fxbilled" id="fxbill"' + (fx.bill || (fx.had && fx.had.length) ? '' : ' hidden') + '>' + (fx.bill ? fxBillSays(fx.bill) + fxBillLink(fx.bill) : fx.had && fx.had.length ? fx.had.map(fxHadSays).join('<br>') : '') + '</p>'
       + '<p class="fxkept" id="fxkept">' + (signed ? Hx('SaySavingYourSteps9vuj', "Saving your steps…") : Hx('SayNothingWasKeptYouAreNotSignedInAndYourStepsA5u5m', "Nothing was kept: you are not signed in. {} and your steps and answers stay with you.", '<a href="' + urlOf('login') + '">' + (esc(W('login'))) + '</a>')) + '</p></div>', 1);
     if (signed) fx.saving.then(() => { const k = document.getElementById('fxkept'); if (k) k.textContent = fx.failed ? Tx('SayNotEverythingWasSaved35do', "Not everything was saved: {}", fx.failed) : Tx('SayYourStepsAndAnswersAreOnTheLedger26kl', "Your steps and answers are on the ledger."); if (fx.box && fx.box.open) fxFoot(); });
   }
@@ -4759,7 +4804,7 @@
   }
   async function focusOpen(tag, pick) {
     const d = fxBox();
-    Object.assign(fx, { data: null, path: [], ans: {}, sent: {}, saving: Promise.resolve(), failed: '', moving: false, done: false });
+    Object.assign(fx, { data: null, path: [], ans: {}, sent: {}, saving: Promise.resolve(), failed: '', moving: false, done: false, bill: null, had: null });
     d.querySelector('.fxstage').innerHTML = '<div class="fxslide"><div class="fxin"><p class="dim" role="status">' + Hx('SayReadingTheTree0b5u', "Reading the tree…") + '</p></div></div>';
     d.querySelector('[data-fx=back]').hidden = true; const nx = d.querySelector('[data-fx=next]'); nx.disabled = true; nx.textContent = W('NextStep'); d.querySelector('.fxsay').textContent = ''; d.querySelector('.fxn').textContent = ''; d.querySelector('.fxbar i').style.width = '0';
     if (!d.open) { d.showModal(); history.pushState({ fx: 1 }, '', location.href); }
@@ -4769,6 +4814,13 @@
     // one post that leads nowhere and asks nothing is not a tree: there is nothing to walk and nothing to be done with
     if (Object.keys(data.posts).length < 2 && !(data.posts[data.root] || {}).input) { fxLeave(); return; }
     fx.data = data;
+    // a member who was sent an invoice here before sees how it stands now: PayPal is asked again, so one paid there says so
+    if (data.signed && data.started && Object.values(data.posts).some(p => p.invoice)) post('/api/invoices', { root: data.root }).then(r => {
+      if (fx.data !== data || fx.bill) return;
+      fx.had = (r && r.invoices) || [];
+      for (const v of fx.had) for (const k of document.querySelectorAll('[data-fxhad]')) if (k.dataset.fxhad === v.post) { k.innerHTML = fxHadSays(v); k.hidden = false; }
+      const end = document.getElementById('fxbill'); if (end && fx.had.length) { end.innerHTML = fx.had.map(fxHadSays).join('<br>'); end.hidden = false; }
+    }).catch(() => {});
     for (const [t, was] of Object.entries(data.done || {})) { fx.ans[t] = { picks: (was.picks || []).filter(x => data.posts[x]), value: was.value || '', file: was.file || '' }; }
     if (pick && data.posts[data.root].next.includes(pick) && fxChoice(data.posts[data.root])) { const a = fxAns(data.root); a.picks = data.posts[data.root].input === 'single' ? [pick] : [...new Set([...a.picks, pick])]; }
     // every picture of every post, asked for now, so no step waits for one
@@ -7273,7 +7325,10 @@
     // a run the clock started is not news: the line says so only while something is brought in for the first time
     if (run && run.state === 'running' && run.how !== 'sync') return '<span class="pmsdot"></span> ' + (run.what !== 'import' ? Hx('SayReadingOfKinds9ka4', "Reading: {} of {} kinds", of[0], of[1]) : Hx('SayBringingInOfKinds60cg', "Bringing in: {} of {} kinds", of[0], of[1]));
     if (!shared && c.signin && c.company) return '<button type="button" class="u bad" data-pmssignin="' + esc(c.handle) + '">' + Hx('SaySignInAtToFinish6jsn', "Sign in at {} to finish", (esc(c.pms ? c.pms.name : ''))) + '</button>';
-    if (!shared && !c.reads) return '<span class="pmsinit" title="' + Hx('SayItsConnectorIsNotBuiltYetAnAdministratorRevi7v0l', "Its connector is not built yet. An administrator reviews the request, and it starts working once the connector is built") + '">' + pic('ConnectorRequests', 'clock') + ' ' + Hx('SayInitiating', "Initiating") + '</span>';
+    // (what an administrator decided of its app's request: approved and being built, or declined; until then it waits)
+    if (!shared && !c.reads) return c.decided === 'approved' ? '<span class="pmsinit pmsyes" title="' + Hx('SayAnAdministratorApprovedThisRequestItsConnect8qgp', "An administrator approved this request. Its connector is being built, and this connection starts working once it is") + '">' + icon('circle-check') + ' ' + Hx('SayApprovedBeingBuilt1iry', "Approved, being built") + '</span>'
+      : c.decided === 'declined' ? '<span class="pmsinit pmsno" title="' + Hx('SayAnAdministratorDeclinedThisRequestTheConnect5tww', "An administrator declined this request. The connection reads nothing. Asking for the app again starts a new review") + '">' + icon('circle-xmark') + ' ' + Hx('SayDeclined', "Declined") + '</span>'
+      : '<span class="pmsinit" title="' + Hx('SayItsConnectorIsNotBuiltYetAnAdministratorWasE46vu', "Its connector is not built yet. An administrator was emailed and given a task to approve or decline it, and it starts working once the connector is built") + '">' + pic('ConnectorRequests', 'clock') + ' ' + Hx('SayInitiating', "Initiating") + '</span>';
     if (!shared && !c.company) return '<button type="button" class="u bad" data-pmscompany="' + esc(c.handle) + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button>';
     if (run && run.state === 'failed') return bad(esc(run.error || Tx('SayItCouldNotBeReadJustNowItIsTriedAgainByItsel80he', "It could not be read just now. It is tried again by itself")));
     const t = c.totals, reads = shared ? null : (c.elements || []).filter(e => e.perm !== 'none');
@@ -7358,7 +7413,10 @@
       // made before a company was asked for: it is chosen here, and nothing is previewed or brought in before it is
       + (c.company ? '' : '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + Hx('SayThisConnectionHasNoProjectYetAConnectionIsPl4ick', "This connection has no project yet. A connection is placed under its site, its project and you before it brings anything in, so the project comes first.") + ' <button type="button" class="btn small" data-pmscompany="' + h + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button></span></p>')
       // a PMS Mench cannot read from yet: its credentials are kept, and that is all there is to show
-      + (!c.reads ? '<p class="pmsrun">' + icon('lock') + ' <span>' + Hx('SayInitiatingTheConnectorForIsNotBuiltYetAnAdmi77vs', "Initiating: the connector for {} is not built yet. An administrator reviews the request and has it built; this connection then starts working by itself. What you entered is kept on the ledger as private values and was not tried with {}.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))), (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS")))) + '</span></p>'
+      + (!c.reads ? '<p class="pmsrun">' + icon(c.decided === 'approved' ? 'circle-check' : c.decided === 'declined' ? 'circle-xmark' : 'lock') + ' <span>' + (c.decided === 'approved'
+          ? Hx('SayApprovedAnAdministratorApprovedTheConnectorF5g85', "Approved: an administrator approved the connector for {}, and it is being built. This connection starts working by itself once it is. What you entered is kept on the ledger as private values.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))))
+          : c.decided === 'declined' ? Hx('SayDeclinedAnAdministratorDeclinedTheConnectorF8r5d', "Declined: an administrator declined the connector for {}. This connection reads nothing. Asking for {} again starts a new review.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))), (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))))
+          : Hx('SayInitiatingTheConnectorForIsNotBuiltYetAnAdmi4b8d', "Initiating: the connector for {} is not built yet. An administrator was emailed and given a task to approve or decline it; once approved it is built, and this connection then starts working by itself. What you entered is kept on the ledger as private values and was not tried with {}.", (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))), (esc(c.pms ? c.pms.name : Tx('SayItsPMS1vmy', "its PMS"))))) + '</span></p>'
         : pmsElements(c) + pmsUses(c, r)
         + (c.changes && (c.changes.waiting || c.changes.refused) ? '<p class="pmsev"><span>' + pic('PMSChanges', 'right-left') + ' ' + Hx('SayChangedHereWaitingToBeSentNotTaken0565', "Changed here: {} waiting to be sent, {} not taken.", String(c.changes.waiting), String(c.changes.refused)) + '</span></p>' : '')
         + (c.lines ? pmsLines(c) : '')
@@ -8041,7 +8099,7 @@
       if (!r.ok) { sayIn(f, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); go.disabled = false; go.textContent = was; return; }
       if (r.signin) { go.textContent = Tx('SayTakingYouToSignIn7rel', "Taking you to sign in…"); location.href = r.signin; return; }      // on to the app's maker, to sign in there: it sends the member back to Connectors
       if (r.connection && r.reads !== false) pmsWide.add(String(r.connection).toLowerCase());      // its details stand open, so what is being brought in shows as it goes
-      $('dlg').close(); toast(r.reads === false ? (r.first ? Tx('SayIsInitiatingYourRequestForWentToAnAdministra051w', "@{} is initiating. Your request for {} went to an administrator to review", r.connection, called) : Tx('SayIsInitiatingItStartsWorkingOnceTheConnectorF89ao', "@{} is initiating. It starts working once the connector for {} is built", r.connection, called)) : Tx('SayIsConnected20we', "@{} is connected", r.connection) + (r.account ? ' ' + Tx('SayTo8yns', "to {}", r.account) : '')); render();
+      $('dlg').close(); toast(r.reads === false ? (r.first ? Tx('SayIsInitiatingAnAdministratorWasEmailedYourReq26c7', "@{} is initiating. An administrator was emailed your request for {}, and decides it in a task", r.connection, called) : Tx('SayIsInitiatingItStartsWorkingOnceTheConnectorF89ao', "@{} is initiating. It starts working once the connector for {} is built", r.connection, called)) : Tx('SayIsConnected20we', "@{} is connected", r.connection) + (r.account ? ' ' + Tx('SayTo8yns', "to {}", r.account) : '')); render();
     } catch (err) { sayIn(f, Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); go.disabled = false; go.textContent = was; }
   });
   document.addEventListener('click', async e => {

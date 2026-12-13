@@ -374,6 +374,18 @@ const NOTE = ['ConnectorRequestScope', 'What do you need from it?', 'What it sho
 // The apps Connectors listed before that could not be connected at all (the mailboxes but Google Workspace, QuickBooks
 // and Xero): each can be asked for like the rest of the catalogue, with nothing but what the member needs from it.
 const ALSO = ['Gmail', 'Microsoft365', 'OutlookMail', 'YahooMail', 'iCloudMail', 'ZohoMail', 'Fastmail', 'IMAPSMTP', 'Quickbooks', 'Xero'];
-const asksOf = (name, auth) => [...(auth === 'k' ? [['PMSAPIKey', 'API key or access token', 'If ' + name + ' gives your account one. It is kept as a private value and is used once its connector is built.']] : []), NOTE];
+// (Shervin, 12 December, 4:28 pm: "for any single one of them, if a user requests it, they should be asked to give the
+// initial information that is necessary for the connection to actually work." What a maker's API needs is only known for
+// certain when its connector is built, so each is asked what such a connection usually takes, and any of it may be left
+// empty: the key or token, the second half some makers give with it, and how the maker names the account; one signed in
+// to at its maker says which account it is, and never a password. A fourth value is the field's place among the app's
+// questions: the ones added on 12 December stand before what the member needs, which keeps the place it had.)
+const asksOf = (name, auth) => auth === 'k' ? [
+  ['PMSAPIKey', 'API key or access token', 'If ' + name + ' gives your account one. It is kept as a private value and is used once its connector is built.', 1],
+  ['PMSAPISecret', 'API secret, if it comes with one', 'The second half some makers give with a key: a client secret or a token secret. Leave it empty if ' + name + ' gives a single value.', 1],
+  ['PMSAccountID', 'Account ID or subdomain', 'How ' + name + ' names your account, if it does: a number, a subdomain or an address of its own. Leave it empty if it has none.', 1],
+  [...NOTE, 2]] : [
+  ['PMSUsername', 'The email your account signs in with', 'So an administrator knows which ' + name + ' account this is. Never your password: you sign in at ' + name + ' itself once its connector is built.', 0],
+  [...NOTE, 1]];
 
 module.exports = { LISTS, APPS, EARLIER, REUSE, ALSO, coverOf, asksOf };
