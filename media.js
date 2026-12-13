@@ -4,10 +4,8 @@
 // the file (server.js, fileUser), and posts reference that user. The name is the file's own hash, so the same bytes are
 // always the same file and the same user, and anyone can check that a file is the one its user says it is.
 //
-// Credentials come from the AWS connection the home site uses (server.js hands them in), or else from the environment
-// (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY); nothing here logs them.
-//   MEDIA_BUCKET   the bucket (default s3foundation, where the old platform kept its files)
-//   MEDIA_REGION   its region (default us-west-2)
+// Credentials, bucket and region come from the AWS connection the home site uses (server.js hands them in): nothing is
+// read from the server's settings, and nothing here logs a key.
 //   MEDIA_PREFIX   the folder inside it (default "m/")
 //   MEDIA_DIR      development only: keep files in this local folder instead, served at the address of the app @Media
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
@@ -136,15 +134,14 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
   // Where files are kept (Shervin, 12 December 2026: the AWS key is a connection, not a setting): the bucket of the AWS
   // connection the home site uses, which server.js reads from the ledger and hands in as `store`, a function answering
   // { bucket, region, credentials: { accessKeyId, secretAccessKey }, via: the connection's handle } or null. Without one,
-  // the bucket and the key the server was set up with, as before. Asked each time, so a site set to use another
-  // connection keeps its files there from the next upload on. The files already kept stay in the bucket they are in:
-  // a connection should name the same bucket.
-  const set = !dir && !!env.AWS_ACCESS_KEY_ID && !!env.AWS_SECRET_ACCESS_KEY ? { bucket: env.MEDIA_BUCKET || 's3foundation', region: env.MEDIA_REGION || 'us-west-2', credentials: null, via: '' } : null;
-  const at = () => { if (dir) return null; const s = given ? given() : null; return s && s.bucket && s.region && s.credentials ? s : set; };
+  // nothing is kept: no key or bucket is read from the server's settings (Shervin, 13 December 2026). Asked each time,
+  // so a site set to use another connection keeps its files there from the next upload on. The files already kept
+  // stay in the bucket they are in: a connection should name the same bucket.
+  const at = () => { if (dir) return null; const s = given ? given() : null; return s && s.bucket && s.region && s.credentials ? s : null; };
   const cloud = () => !!at(), isOn = () => !!dir || cloud();
-  const idOf = s => s.bucket + '\n' + s.region + '\n' + (s.credentials ? s.credentials.accessKeyId : '');
+  const idOf = s => s.bucket + '\n' + s.region + '\n' + s.credentials.accessKeyId;
   let s3 = null, s3Of = '', open = null, openOf = '';                             // open: whether the bucket hands its files to anyone who asks (found out once for a bucket)
-  const client = () => { const s = at(), id = idOf(s); if (!s3 || s3Of !== id) { const { S3Client } = require('@aws-sdk/client-s3'); s3 = new S3Client({ region: s.region, ...(s.credentials ? { credentials: s.credentials } : {}) }); s3Of = id; } return s3; };
+  const client = () => { const s = at(), id = idOf(s); if (!s3 || s3Of !== id) { const { S3Client } = require('@aws-sdk/client-s3'); s3 = new S3Client({ region: s.region, credentials: s.credentials }); s3Of = id; } return s3; };
   const publicUrl = name => { const s = at(); return 'https://' + s.bucket + '.s3.' + s.region + '.amazonaws.com/' + prefix + name; };
   const opened = () => { const s = at(); return s && openOf === s.bucket + '\n' + s.region ? open : null; };
 
@@ -374,9 +371,9 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
   async function check() {
     hasFfmpeg().then(yes => log('[media] ffmpeg ' + (yes ? 'is here: an AI that cannot watch a video is shown frames of it' : 'is not on this server: an AI that cannot watch a video is told it is there')));
     Object.assign(tried, { ok: null, at: null, where: '', why: '', off: '' });
-    if (!cloud()) { if (dir) Object.assign(tried, { ok: true, at: new Date().toISOString(), where: 'a local folder' }); else tried.off = 'no AWS connection with a file bucket serves this site, and no AWS key is set on the server'; return void log('[media] ' + (dir ? 'development: files are kept in a local folder' : 'uploads are off: no AWS connection with a bucket serves the site, and no AWS key is in the environment')); }
+    if (!cloud()) { if (dir) Object.assign(tried, { ok: true, at: new Date().toISOString(), where: 'a local folder' }); else tried.off = 'no Amazon Web Services connection with a file bucket serves this site'; return void log('[media] ' + (dir ? 'development: files are kept in a local folder' : 'uploads are off: no AWS connection with a bucket serves the site')); }
     const { bucket, region, via } = at();
-    tried.where = bucket + ' (' + region + ')' + (via ? ', through @' + via : ', with the key set on the server');
+    tried.where = bucket + ' (' + region + '), through @' + via;
     const dot = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64'), name = crypto.createHash('sha256').update(dot).digest('hex') + '.gif';
     const tmp = path.join(os.tmpdir(), 'mench-up-check-' + process.pid);
     try {
@@ -384,7 +381,7 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
       await keep(tmp, name, 'image/gif', dot.length);
       await isOpen(name);
       Object.assign(tried, { ok: true, at: new Date().toISOString(), why: '' });
-      log('[media] uploads are ready: ' + bucket + ' (' + region + '), folder ' + (prefix || '/') + (via ? ', through the connection @' + via : ', with the key set on the server'));
+      log('[media] uploads are ready: ' + bucket + ' (' + region + '), folder ' + (prefix || '/') + ', through the connection @' + via);
     } catch (e) { Object.assign(tried, { ok: false, at: new Date().toISOString(), why: (e.name || 'Error') + (e.$metadata ? ' (' + e.$metadata.httpStatusCode + ')' : '') });
       log('[media] uploads will fail: ' + (e.name || 'Error') + (e.$metadata ? ' (' + e.$metadata.httpStatusCode + ')' : '') + ' writing to ' + bucket + ' in ' + region); }
     finally { fs.unlink(tmp, () => {}); }

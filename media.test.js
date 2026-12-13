@@ -54,8 +54,8 @@ const req = (body, headers = {}) => Object.assign(Readable.from([body]), { heade
   ok('nothing is left behind in the temporary folder', fs.readdirSync(os.tmpdir()).filter(f => f.startsWith('mench-up-')).length === 0);
   const off = require('./media.js')({ env: {} });
   ok('with no key in the environment uploads are off, and say so', off.on === false && (await (async () => { try { await off.take(req(jpeg), 'https://x/media'); } catch (x) { return x; } })()).status === 503 && await off.where(name) === null);
-  ok('a server with a key keeps files in the bucket and region it is told, or the old platform\'s by default', require('./media.js')({ env: { AWS_ACCESS_KEY_ID: 'test', AWS_SECRET_ACCESS_KEY: 'test' } }).on === true);
-  // the bucket and key of a connection (Shervin, 12 December 2026): handed in by server.js, asked each time, and used before what the server was set up with
+  ok('a key in the server\'s settings turns nothing on: only a connection does (Shervin, 13 December 2026)', require('./media.js')({ env: { AWS_ACCESS_KEY_ID: 'test', AWS_SECRET_ACCESS_KEY: 'test', MEDIA_BUCKET: 'x' } }).on === false);
+  // the bucket and key of a connection (Shervin, 12 December 2026): handed in by server.js and asked each time
   let conn = null;
   const led = require('./media.js')({ env: {}, store: () => conn });
   ok('with no connection and no key uploads are off', led.on === false);
@@ -68,7 +68,7 @@ const req = (body, headers = {}) => Object.assign(Readable.from([body]), { heade
   conn = { bucket: '', region: 'us-west-2', credentials: conn.credentials, via: 'MailOnly' };
   ok('a connection that names no bucket keeps no files', led.on === false);
   const both = require('./media.js')({ env: { AWS_ACCESS_KEY_ID: 'test', AWS_SECRET_ACCESS_KEY: 'test' }, store: () => conn });
-  ok('and the key the server was set up with is used where no connection keeps files', both.on === true && /^https:\/\/s3foundation\.s3\.us-west-2\.amazonaws\.com\/m\//.test((await both.where(name)).to));
+  ok('and a key in the settings does not stand in where no connection keeps files', both.on === false && await both.where(name) === null);
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(n + ' media checks passed');
 })().catch(e => { console.error(e); process.exit(1); });

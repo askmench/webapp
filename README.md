@@ -75,14 +75,12 @@ npm install
 DATABASE_URL=postgres://... npm start
 ```
 
-The live site runs on two settings, `DATABASE_URL` and `MENCH_SITE_KEY` (12 December 2026). What used to be settings is on the ledger: administrators ("Administrators"), each site's name, tagline, picture, background and address (its own user, `@Domains`, `@Background`, `@EmailUs`), the hosts a pass may be made out to (`@PassHosts`), and the accounts email, texts and files go through ("The connection a site uses").
+The live site runs on two settings, `DATABASE_URL` and `MENCH_SITE_KEY` (12 December 2026). What used to be settings is on the ledger: administrators ("Administrators"), each site's name, tagline, picture, background and address (its own user, `@Domains`, `@Background`, `@EmailUs`), the hosts a pass may be made out to (`@PassHosts`), and the accounts email, texts and files go through ("The connection a site uses"). No AWS or Twilio key is read from the settings any more (13 December 2026).
 
 | Variable | What it is for |
 |---|---|
 | `DATABASE_URL` | The PostgreSQL database that holds the `mench` schema. Without it the server starts and serves the app, with no data. |
 | `MENCH_SITE_KEY` | The site key: 32 random bytes, in base64 (`openssl rand -base64 32`) or in hex (64 characters, with or without `0x`). It signs sessions and sign-in codes, makes the fingerprint an import finds its records by, and locks the files of limited posts. Keep a copy somewhere safe and never change it: a new key signs everyone out, stops every API key and locks those files. Until 12 December 2026 the key was row 0 of the table `mench.keyring`; a start that finds both drops the table once they match; if they differ, the site goes on with the table's key and says so. With no key at all on a ledger that has members the start waits; on a new ledger with `MENCH_DEV=1` it runs on a key for that run only. |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` | A way back in only (12 December 2026): email and files go through the AWS connection the site uses (see "The connection a site uses"). These are read when no connection serves the site, or when one fails, and the log says so each time. Not needed once a connection serves. |
-| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | The same for texts: read only when no Twilio connection serves the site, or when one fails. |
 | `SMS_COUNTRIES`, `SMS_BLOCK` | Optional. Calling codes new numbers are texted at (all, when empty), and prefixes never texted. |
 | `MENCH_DEV` | Set to `1` on your own machine to print sign-in codes instead of sending them. Ignored on Render. |
 
@@ -109,7 +107,7 @@ What a site itself sends, and where it keeps its files, goes through a connectio
 - **The number texts go out from** is the value of the site's follow of a Twilio connection. With none, the account's first number that can text.
 - **Only an administrator's word counts.** The follow must be written by an administrator, at a connection an administrator made that still stands in Connectors and imports for a workspace. A connection that was removed serves nobody.
 - **Files** are kept through the home site's AWS connection, where it names a bucket. Read at the start, then every minute and whenever a site is set to use another.
-- **A way back in.** Where no connection serves, or one fails, the server uses the `AWS_*` and `TWILIO_*` settings if they are still there, and says so in the log. Without them, sending fails with the reason. Test Cases says which route email, texts and files take.
+- **No setting stands in** (13 December 2026). Where no connection serves a site, or one fails, nothing goes out and the reason is said, in the log and in Test Cases; the `AWS_*` and `TWILIO_*` settings are not read. The ways back in when a sign-in code cannot be sent: a code by the other route (email and text go through different connections), a passkey, or the code run on a computer of one's own against the same database with `MENCH_DEV=1`, which prints each sign-in code in its log; signed in there, the connection is set right on the ledger.
 
 ## Writing posts
 
@@ -520,13 +518,10 @@ A member adds a file in the composer: the Upload button (named by `@FileUpload`)
 - **What is taken.** JPEG, PNG, GIF and WebP up to 25 MB; MP4, MOV and WebM up to 300 MB. A file is known by its first bytes, never by its name or by what the sender calls it, so a page or a script dressed as a picture is refused. HEIC is refused with a note to send a JPEG. Forty files an hour for one member.
 - **What is taken out.** The server removes from every JPEG, PNG and WebP what the camera wrote beside the picture: where it was taken, on which device, when, comments. Which way up a JPEG is stays. A video is kept as sent: its own record of where it was filmed is **not** removed.
 - **Its name is its hash.** A file is kept as `<SHA-256 of its bytes>.<ext>`, taken after the cleaning above, so anyone can check that a file is the one its user says it is.
-- **Where it is kept.** An S3 bucket: the bucket of the AWS connection the home site uses (see "The connection a site uses"), or else the bucket below with the server's AWS key from the environment. A connection should name the bucket the files are already in: the ones kept before stay where they are. If the bucket hands its files to anyone who asks, the user's cover is the bucket's own address. If it keeps them closed, the cover is `https://<site>/media/<name>`, which passes each reader on to the file for an hour.
+- **Where it is kept.** An S3 bucket: the bucket of the AWS connection the home site uses (see "The connection a site uses"). With no such connection uploads are off and the button is not shown; nothing is read from the server's settings. A connection should name the bucket the files are already in: the ones kept before stay where they are. If the bucket hands its files to anyone who asks, the user's cover is the bucket's own address. If it keeps them closed, the cover is `https://<site>/media/<name>`, which passes each reader on to the file for an hour.
 
 | Setting | Default | |
 |---|---|---|
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | | Read only where no AWS connection with a bucket serves the home site: the key that may write to the bucket (`s3:PutObject`, `s3:GetObject`). With neither, uploads are off and the button is not shown. |
-| `MEDIA_BUCKET` | `s3foundation` | |
-| `MEDIA_REGION` | `us-west-2` | The bucket's region, which need not be the one email is sent from. |
 | `MEDIA_PREFIX` | `m/` | The folder inside the bucket. |
 | `MEDIA_DIR` | | Development only: keep files in this local folder instead. |
 

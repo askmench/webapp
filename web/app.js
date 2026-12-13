@@ -7542,7 +7542,8 @@
       + '<h2>' + Hx('Say4MakeItYours2df7', "4. Make it yours") + '</h2>'
       + '<ul><li>' + Hx('SayYourSiteIsUserGiveItYourNameAndPictureInTheU3rq4', "Your site is user {}: give it your name and picture in the User Editor, and its name in HOME at the top of server.js.", r && r.home ? r.home : 2738) + '</li>'
       + '<li>' + Hx('SayYourMenuIsTheAppsLeftMenuListsFollowAnAppToA7g9r', "Your menu is the apps @LeftMenu lists: follow an app to add it, block one to take it out.") + '</li>'
-      + '<li>' + Hx('SayToPutItOnlineSetMENCHSITEKEYAndTheDatabaseOn5y5r', "To put it online, set MENCH_SITE_KEY and the database on your host, EMAIL_FROM and the AWS keys so sign-in codes go out by email (Twilio for texts), and leave out MENCH_DEV. Never change MENCH_SITE_KEY afterwards: a new key signs everyone out.") + '</li></ul>'
+      + '<li>' + Hx('SayBeforeItGoesOnlineWhileItStillRunsOnYourComp4ybr', "Before it goes online, while it still runs on your computer: in Connectors, connect Amazon Web Services (sign-in codes and notices by email, and the bucket photos and videos are kept in) and Twilio (codes by text), and in each connection's details press \"Use it for\" your site. Then place your site under @EmailUs, with the address its email goes out from as the value of the link.") + '</li>'
+      + '<li>' + Hx('SayToPutItOnlineSetDATABASEURLAndMENCHSITEKEYOn8xpd', "To put it online, set DATABASE_URL and MENCH_SITE_KEY on your host and leave out MENCH_DEV. No other setting is read: what your site sends goes through the connections it uses. Never change MENCH_SITE_KEY afterwards: a new key signs everyone out.") + '</li></ul>'
       + '</div>';
   };
   views.allmodels = async () => {

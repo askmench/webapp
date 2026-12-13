@@ -1722,10 +1722,23 @@ async function pollsOf(ids) {
   for (const v of voters) out.get(String(v.post_in)).voters = Number(v.n);
   return out;
 }
-const trendMemo = new Map();
+// What is trending is worked out from the last day's chains, which takes several seconds on a ledger of production's size
+// (imports write many chains a day). So a reader never waits for it twice: what was found last time is shown at once, and
+// once that is two minutes old it is worked out again behind the answer, once for a site however many ask at that moment.
+// Only the very first asking of a site after a start waits, and the home site's is asked for at the start itself. (Found
+// 13 December 2026: First Steps read it afresh at every look of Test Cases, took ten seconds, and failed its case.)
+const trendMemo = new Map(), trendBusy = new Map();
 async function trending(site, hiddenFrom) {
   const memo = trendMemo.get(site.id);
   if (memo && Date.now() - memo.at < 120000) return filterTrend(memo, hiddenFrom);
+  if (!trendBusy.has(site.id)) {
+    const work = trendFresh(site).finally(() => trendBusy.delete(site.id));
+    trendBusy.set(site.id, work);
+    work.catch(e => console.error('[trending] not worked out for site ' + site.id + ': ' + (e && e.message)));
+  }
+  return filterTrend(memo || await trendBusy.get(site.id), hiddenFrom);
+}
+async function trendFresh(site) {
   const W8 = new Map([[T.reply, 4], [42337, 3], [T.agree, 3], [T.save, 3], [T.seen, 1], [T.start, 2], [T.cont, 2]]);
   if (social.TYPE.repost) W8.set(social.TYPE.repost, 4);
   const read = async own => q(`SELECT coalesce(l.post_out, l.post_in) AS post, l.type, count(*) AS n FROM mench.chains c JOIN mench.links l ON l.id = c.id
@@ -1745,7 +1758,7 @@ async function trending(site, hiddenFrom) {
   const fresh = { at: Date.now(), posts, tags: tags.map(t => ({ hashtag: t.hashtag, title: t.title || '', count: Number(t.n) })) };
   if (trendMemo.size > 50) trendMemo.clear();
   trendMemo.set(site.id, fresh);
-  return filterTrend(fresh, hiddenFrom);
+  return fresh;
 }
 function filterTrend(m, hiddenFrom) {
   const posts = m.posts.filter(x => !hiddenFrom.has(x.by)), score = new Map();
@@ -3730,13 +3743,12 @@ async function prepareLedger() {
 /* ---------- messages: email through Amazon SES, texts through Twilio ---------- */
 // Each goes through the connection the site uses (siteuses.js; Shervin, 12 December 2026): an AWS connection for email, a
 // Twilio connection for texts, made in Connectors by an administrator and followed by the site. A site that follows none
-// uses the home site's. Where no connection serves, or one fails, what the server was set up with is used instead and the
-// log says so: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM.
+// uses the home site's. No setting of the server is read for either (Shervin, 13 December 2026: the AWS_* and TWILIO_*
+// settings, kept one day as a way back in, are not read at all): where no connection serves a site, or one fails,
+// nothing goes out and the reason is said. The ways back in are in the README, under "The connection a site uses".
 // An email goes out from the address the site keeps for itself on the ledger, under @EmailUs (mail.js says how, and what
 // happens when Amazon SES has not verified that address).
 const mail = require('./mail');
-const ENV_AWS = () => !!process.env.AWS_ACCESS_KEY_ID && !!process.env.AWS_SECRET_ACCESS_KEY;
-const ENV_TWILIO = () => !!process.env.TWILIO_ACCOUNT_SID && !!process.env.TWILIO_AUTH_TOKEN && !!process.env.TWILIO_FROM;
 // The key of the AWS connection a site uses, as Amazon's own SDK takes it: read from the ledger, where it is kept, and
 // held here for a minute. Never logged. null where no connection serves the site.
 const awsHeld = new Map();
@@ -3754,30 +3766,24 @@ async function awsOf(siteId) {
     return got;
   } catch (e) { console.error('[aws] the key of @' + via.conn.handle + ' could not be read: ' + quiet(e)); return null; }
 }
-// how each of the three last went out, said in the log when it changes: through which connection, or with the server's own settings
+// how email and texts last went out, said in the log when it changes: through which connection
 const wentBy = {};
 const went = (what, how) => { if (wentBy[what] !== how) { wentBy[what] = how; console.log('[' + what + '] ' + how); } };
 const sesHeld = new Map();
 function sesFor(via) {
   const { SESv2Client } = require('@aws-sdk/client-sesv2');
-  const key = via ? via.conn.id + '\n' + via.region + '\n' + via.credentials.accessKeyId : '';
-  if (!sesHeld.has(key)) { if (sesHeld.size > 20) sesHeld.clear(); sesHeld.set(key, via ? new SESv2Client({ region: via.region, credentials: via.credentials }) : new SESv2Client({ region: process.env.AWS_REGION || 'us-west-2' })); }
+  const key = via.conn.id + '\n' + via.region + '\n' + via.credentials.accessKeyId;
+  if (!sesHeld.has(key)) { if (sesHeld.size > 20) sesHeld.clear(); sesHeld.set(key, new SESv2Client({ region: via.region, credentials: via.credentials })); }
   return sesHeld.get(key);
 }
 async function sendEmail(to, subject, text, site, html) {
   const { SendEmailCommand } = require('@aws-sdk/client-sesv2');
   const via = await awsOf(site ? site.id : HOME.id);
-  if (!via && !ENV_AWS()) throw new Error('no AWS connection serves this site, and the server has no AWS key of its own');
+  if (!via) throw new Error('no Amazon Web Services connection serves this site: connect one in Connectors and set the site to use it');
   const from = mail.sender(site, pool ? await under(LEDGER.emailUs).catch(() => []) : [], HOME.id);
-  const through = ses => mail.send(async written => (await ses.send(new SendEmailCommand({ FromEmailAddress: written, Destination: { ToAddresses: [to] },
+  const out = await mail.send(async written => (await sesFor(via).send(new SendEmailCommand({ FromEmailAddress: written, Destination: { ToAddresses: [to] },
     Content: { Simple: { Subject: { Data: subject }, Body: { Text: { Data: text }, ...(html ? { Html: { Data: html } } : {}) } } } }))).MessageId, from);
-  let out;
-  try { out = await through(sesFor(via)); went('email', via ? 'email goes out through the connection @' + via.conn.handle + ' (' + via.region + ')' : 'email goes out with the AWS key set on the server: no connection serves the site'); }
-  catch (e) {
-    if (!via || !ENV_AWS()) throw e;
-    console.error('[email] @' + via.conn.handle + ' did not send it (' + quiet(e) + '): sent with the AWS key set on the server instead');
-    out = await through(sesFor(null)); wentBy.email = '';
-  }
+  went('email', 'email goes out through the connection @' + via.conn.handle + ' (' + via.region + ')');
   if (out.refused) console.error('[email] Amazon SES has not verified the address site ' + (site ? site.id : '') + ' keeps under @EmailUs: sent from the default instead');
   return out.id;
 }
@@ -3794,27 +3800,13 @@ async function numberOf(via, client) {
 }
 async function sendText(to, body, site) {
   const via = pool ? await uses.of('twilio', site ? site.id : HOME.id).catch(() => null) : null;
-  if (via && via.conn) {
-    try {
-      if ((await pms.permOf(via.conn.id, 'PMSTexts')) !== 'write') throw new Error('its Texts & Calls are not set to Read and write, so nothing is sent through it');
-      const client = await pms.clientFor(via.conn.id), from = await numberOf(via, client);
-      if (!from) throw new Error('its account has no number that can text');
-      const sent = await client.send({ from, to, body });
-      went('text', 'texts go out through the connection @' + via.conn.handle);
-      return sent && sent.sid;
-    } catch (e) {
-      if (!ENV_TWILIO()) throw e;
-      console.error('[text] @' + via.conn.handle + ' did not send it (' + quiet(e) + '): sent with the Twilio account set on the server instead'); wentBy.text = '';
-    }
-  } else if (!ENV_TWILIO()) throw new Error('no Twilio connection serves this site, and the server has no Twilio account of its own');
-  else went('text', 'texts go out with the Twilio account set on the server: no connection serves the site');
-  const sid = process.env.TWILIO_ACCOUNT_SID || '', auth = Buffer.from(sid + ':' + (process.env.TWILIO_AUTH_TOKEN || '')).toString('base64');
-  const r = await fetch('https://api.twilio.com/2010-04-01/Accounts/' + encodeURIComponent(sid) + '/Messages.json', { method: 'POST',
-    headers: { authorization: 'Basic ' + auth, 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ To: to, From: process.env.TWILIO_FROM || '', Body: body }) });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error('Twilio answered ' + r.status + ': ' + (j.message || 'no detail'));
-  return j.sid;
+  if (!via || !via.conn) throw new Error('no Twilio connection serves this site: connect one in Connectors and set the site to use it');
+  if ((await pms.permOf(via.conn.id, 'PMSTexts')) !== 'write') throw new Error('the connection @' + via.conn.handle + ' has its Texts & Calls below Read and write, so nothing is sent through it');
+  const client = await pms.clientFor(via.conn.id), from = await numberOf(via, client);
+  if (!from) throw new Error('the account of the connection @' + via.conn.handle + ' has no number that can text');
+  const sent = await client.send({ from, to, body });
+  went('text', 'texts go out through the connection @' + via.conn.handle);
+  return sent && sent.sid;
 }
 // A direct message, sent on to the member it is for at the email address they keep on the ledger. A member with no
 // address gets none, and so does one who cannot be written to (the sender is refused before this, when either has muted
@@ -4272,7 +4264,7 @@ async function readFileStore(why) {
   const next = via && via.bucket ? { bucket: via.bucket, region: via.region, credentials: via.credentials, via: via.conn.handle } : null;
   const is = next ? next.via + '\n' + next.bucket + '\n' + next.region + '\n' + next.credentials.accessKeyId : '';
   fileStore = next;
-  if (fileStoreIs !== null && is !== fileStoreIs) { console.log('[media] ' + why + ': files are kept ' + (next ? 'through the connection @' + next.via + ' now' : 'with the key set on the server again')); media.check().catch(e => console.error('[media] the check did not run: ' + e.message)); }
+  if (fileStoreIs !== null && is !== fileStoreIs) { console.log('[media] ' + why + ': files are kept ' + (next ? 'through the connection @' + next.via + ' now' : 'nowhere now: no connection with a bucket serves the site, so uploads are off')); media.check().catch(e => console.error('[media] the check did not run: ' + e.message)); }
   fileStoreIs = is;
 }
 // What a site's follow of a connection is for, as the page says it: by the app the connection is of
@@ -4400,7 +4392,7 @@ const health = require('./health')({
   // the services outside: each is asked whether it is there, and nothing is sent through it
   email: () => outside('email', async () => {
     const via = await awsOf(HOME.id).catch(() => null), by = via ? via.conn.handle : '';
-    if (!via && !ENV_AWS()) return { set: false };
+    if (!via) return { set: false };
     try {
       const { GetAccountCommand } = require('@aws-sdk/client-sesv2'), a = await sesFor(via).send(new GetAccountCommand({})), quota = a.SendQuota || {};
       return { set: true, via: by, sending: a.SendingEnabled !== false, sandbox: a.ProductionAccessEnabled === false, max: Number(quota.Max24HourSend) || 0, sent: Number(quota.SentLast24Hours) || 0 };
@@ -4416,14 +4408,7 @@ const health = require('./health')({
         return { set: true, via: via.conn.handle, from, status: String((me && me.status) || '') };
       } catch (e) { return { set: true, via: via.conn.handle, error: quiet(e) }; }
     }
-    const sid = process.env.TWILIO_ACCOUNT_SID || '', token = process.env.TWILIO_AUTH_TOKEN || '';
-    if (!sid || !token || !process.env.TWILIO_FROM) return { set: false };
-    try {
-      const res = await fetch('https://api.twilio.com/2010-04-01/Accounts/' + encodeURIComponent(sid) + '.json', { headers: { authorization: 'Basic ' + Buffer.from(sid + ':' + token).toString('base64') }, signal: AbortSignal.timeout(5000) });
-      if (res.status === 401 || res.status === 403) return { set: true, error: Sx('SayItDoesNotAcceptTheAccountsCredentials5gyl', "it does not accept the account's credentials ({})", res.status) };
-      if (res.status !== 200) return { set: true, error: Sx('SayItAnswered3fzj', "it answered {}", res.status) };
-      return { set: true, status: String((await res.json()).status || '') };
-    } catch (e) { return { set: true, error: Sx('SayNoAnswer6mnp', "no answer") }; }
+    return { set: false };
   }),
   files: () => media.tried(), ffmpeg: () => media.hasFfmpeg(),
   loops: () => loopClock.looked(),
@@ -5107,6 +5092,7 @@ async function start() {
     asApp('PMSImporter', () => pms.watch()).catch(() => {});                                        // and the connections a member set to update by themselves are looked at every few minutes
     trimImportedNames().catch(e => console.error('[monday] ' + quiet(e)));
     profiles.survey().then(lines => lines.forEach(l => console.log('[profiles] ' + l.slice(0, 1800)))).catch(e => console.error('[profiles] the ledger\'s profiles were not read: ' + e.message));      // what the ledger holds of dynamic profiles, said once
+    trending({ id: HOME.id }, new Set()).catch(() => {});      // not awaited: what is trending on the home site, worked out once before anyone asks
     await passList().catch(e => console.error('[pass] @PassHosts was not written: ' + e.message));      // the list of hosts a pass may be made out to, on a ledger that has none yet
     await readFileStore('at the start').catch(e => console.error('[media] the connection that keeps files was not read: ' + e.message));      // the AWS connection the home site uses, if it uses one
     media.check().catch(e => console.error('[media] the check did not run: ' + e.message));      // can this server write to the bucket? said once in the log
