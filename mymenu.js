@@ -54,6 +54,16 @@ module.exports = ({ pool, q, pub, freeHandle, offer, pulse = async () => '', mov
     const { user } = await holder(q, site, me);
     return new Map(!user ? [] : (await entries(q, user.id)).filter(isState).map(r => [N(r.user_out), String(r.value) === 'on']));
   }
+  // Where a member put each widget on this site (Shervin, 13 December 2026, 2:49 pm: "widgets that I can activate and
+  // sort as needed"): the number of its link under their menu. A widget they never touched stands where the list of
+  // everyone's widgets has it. `rows` in that list's order come back in the member's.
+  const WIDGETS_FROM = 1000;
+  async function placed(site, me) {
+    if (!me || me.viaKey || !site) return new Map();
+    const { user } = await holder(q, site, me);
+    return new Map(!user ? [] : (await entries(q, user.id)).filter(isState).filter(r => r.num !== null && r.num !== undefined).map(r => [N(r.user_out), N(r.num)]));
+  }
+  const inOrder = (rows, at) => rows.map((w, i) => ({ w, n: at.has(w.id) ? at.get(w.id) : WIDGETS_FROM + i, i })).sort((a, b) => a.n - b.n || a.i - b.i).map(x => x.w);
 
   // The member's own menu on this site, as the page draws it: its entries in order, each one the member can open today
   // (an app that was removed, or that they may no longer open, is left out). null: they have the site's menu.
@@ -80,15 +90,18 @@ module.exports = ({ pool, q, pub, freeHandle, offer, pulse = async () => '', mov
     if (!me || me.viaKey) throw new pub.Say(Sx('SaySignInFirst', "Sign in first"));
     const { kind, user } = await holder(q, site, me);
     if (!kind) throw new pub.Say(Sx('SayYourOwnMenuIsNotSetUpOnThisLedgerYet', "Your own menu is not set up on this ledger yet"));
-    const picked = await chosen(site, me);
-    return { ok: true, own: await own(site, me), user: user ? { handle: user.handle, name: user.name } : null, title: user ? user.name : titleOf(site, me), site: site.host || site.name || '', most: MOST,
+    const picked = await chosen(site, me), at = await placed(site, me);
+    return { ok: true, own: await own(site, me), sorted: picked.size > 0 || undefined, user: user ? { handle: user.handle, name: user.name } : null, title: user ? user.name : titleOf(site, me), site: site.host || site.name || '', most: MOST,
       apps: (await offer(site, me)).map(shown).sort((a, b) => a.name.localeCompare(b.name)),
-      widgets: (await widgets()).map(w => ({ handle: w.handle, name: w.name, cover: w.cover, about: w.about, on: picked.has(w.id) ? picked.get(w.id) : w.on })) };
+      widgets: inOrder(await widgets(), at).map(w => ({ handle: w.handle, name: w.name, cover: w.cover, about: w.about, on: picked.has(w.id) ? picked.get(w.id) : w.on })) };
   }
 
   // Save: body.items, everything in the menu in the order wanted (13 December, 2:17 pm): "@handle" for an app or a pinned
   // user, "#hashtag" for a pinned post, with body.widgets, { handle: on? }; or body.apps, the handles of the apps alone, as
   // before; or body.reset, to have the site's menu again. A place in the order is one number over apps and pins alike.
+  // body.widgetOrder, the handles of the widgets in the order wanted: each is then written under the menu with its place
+  // where that differs from what the member has, or from what everyone has. A reset takes the member's widgets back too
+  // (which are on, and their order), so the default menu is whole again; their pinned users and posts stay.
   // The menu's user is written the first time, by the member. An entry that keeps its place is left as it is; one that
   // moves is written again with its new number over the old link; one that is gone has its link voided.
   async function save(site, me, body = {}) {
@@ -100,7 +113,7 @@ module.exports = ({ pool, q, pub, freeHandle, offer, pulse = async () => '', mov
       if (!post && byHandle.has(h)) place.set(h, i + 1); else pinned.push({ kind: post ? 'post' : 'user', name, num: i + 1 }); });
     const asked = body.reset ? [] : whole ? [...place.keys()] : (Array.isArray(body.apps) ? body.apps : []).map(h => String(h || '').replace(/^@/, '').toLowerCase()).filter(Boolean);
     if (!body.reset) {
-      if (!asked.length && !whole) throw new pub.Say(Sx('SayAddAtLeastOneAppToYourMenuOrUseTheSitesMenu72uk', "Add at least one app to your menu, or use the site's menu"));
+      if (!asked.length && !whole) throw new pub.Say(Sx('SayAddAtLeastOneAppToYourMenuOrRestoreTheDefaul8h4d', "Add at least one app to your menu, or restore the default menu"));
       if (asked.length > MOST) throw new pub.Say(Sx('SayAMenuHoldsAppsAtTheMost4lkq', "A menu holds {} apps at the most", MOST));
       if (new Set(asked).size !== asked.length) throw new pub.Say(Sx('SayAnAppIsInTheListTwice', "An app is in the list twice"));
       const none = asked.find(h => !byHandle.has(h));
@@ -110,6 +123,10 @@ module.exports = ({ pool, q, pub, freeHandle, offer, pulse = async () => '', mov
     // the widgets turned on or off: each by its handle, among the ones the ledger lists
     const every = await widgets(), turned = body.widgets && typeof body.widgets === 'object' && !body.reset ? every.filter(w => typeof body.widgets[w.handle] === 'boolean' || typeof body.widgets[String(w.handle).toLowerCase()] === 'boolean')
       .map(w => ({ ...w, to: body.widgets[w.handle] ?? body.widgets[String(w.handle).toLowerCase()] })) : [];
+    // the order asked for: the widgets named, once each, then any the ledger lists that were not named, as they stand there
+    const named = Array.isArray(body.widgetOrder) && !body.reset ? body.widgetOrder.slice(0, 200).map(h => String(h || '').replace(/^@/, '').toLowerCase()) : null;
+    const seq = named ? [...new Set(named)].map(h => every.find(w => String(w.handle).toLowerCase() === h)).filter(Boolean) : null;
+    if (seq) for (const w of every) if (!seq.includes(w)) seq.push(w);
     const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
     const add = async (type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8) AS id`,
       [N(site.id), N(me.id), type, c.user_in ?? null, c.user_out ?? null, c.num ?? null, c.value ?? null, c.voids ?? null]))[0].id);
@@ -121,8 +138,11 @@ module.exports = ({ pool, q, pub, freeHandle, offer, pulse = async () => '', mov
       if (!at.kind) throw new pub.Say(Sx('SayYourOwnMenuIsNotSetUpOnThisLedgerYet', "Your own menu is not set up on this ledger yet"));
       user = at.user;
       const states = user ? (await entries(run, user.id)).filter(isState) : [];
-      // a widget is written under the menu once the member's choice differs from what everyone has, and from then on
-      const moves = turned.filter(w => { const had = states.find(r => N(r.user_out) === w.id); return had ? (String(had.value) === 'on') !== w.to : w.to !== w.on; });
+      // a widget is written under the menu once the member's choice (on or off, or its place) differs from what everyone
+      // has, and from then on
+      const moves = (seq || turned).map(w => { const had = states.find(r => N(r.user_out) === w.id), t = turned.find(x => x.id === w.id);
+        const to = t ? !!t.to : had ? String(had.value) === 'on' : w.on, std = WIDGETS_FROM + every.findIndex(x => x.id === w.id), num = seq ? WIDGETS_FROM + seq.indexOf(w) : had && had.num !== null && had.num !== undefined ? N(had.num) : std;
+        return { ...w, to, num, had, changed: had ? (String(had.value) === 'on') !== to || N(had.num) !== num : to !== w.on || num !== std }; }).filter(w => w.changed);
       if (!user && (want.length || moves.length)) {
         const name = titleOf(site, me), handle = await freeHandle(run, name);
         const id = await add(USER, { value: '@' + handle + '\nfar fa-bars\n' + name + '\nThe left menu of @' + me.handle + ' on ' + (site.host || site.name) + ': the apps placed under it, in the order of their numbers. Made and changed from the cog at the foot of the open menu.' });
@@ -139,8 +159,9 @@ module.exports = ({ pool, q, pub, freeHandle, offer, pulse = async () => '', mov
         }
         for (const r of now) if (!kept.has(r.id)) { await add(VOID, { voids: N(r.id) }); chains++; }
         // the widgets, after every entry ("store it at the bottom of their left menu"): on or off, as the value of the link
-        for (const w of moves) { const had = states.find(r => N(r.user_out) === w.id);
-          await add(INCLUDE, { user_in: user.id, user_out: w.id, num: 1000 + every.findIndex(x => x.id === w.id), value: w.to ? 'on' : 'off', voids: had ? N(had.id) : null }); chains++; }
+        for (const w of moves) { await add(INCLUDE, { user_in: user.id, user_out: w.id, num: w.num, value: w.to ? 'on' : 'off', voids: w.had ? N(w.had.id) : null }); chains++; }
+        // the default menu again: the member's own choice of widgets is taken back with their apps
+        if (body.reset) for (const r of states) { await add(VOID, { voids: N(r.id) }); chains++; }
       }
       // the users and posts pinned among the apps: each keeps its place in the one order (server.js writes the pins)
       if (whole && pins) chains += await pins(run, site, me, pinned);
@@ -151,7 +172,7 @@ module.exports = ({ pool, q, pub, freeHandle, offer, pulse = async () => '', mov
     return { ok: true, chains, made: made || undefined, user: user ? { handle: user.handle, name: user.name } : null, own: want.length ? want.map(shown) : null };
   }
 
-  return { own, read, save, holder, chosen };
+  return { own, read, save, holder, chosen, placed, inOrder };
 };
 module.exports.SEED = SEED;
 module.exports.KIND = KIND;

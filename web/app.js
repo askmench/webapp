@@ -4484,11 +4484,14 @@
     d.addEventListener('close', () => d.remove());
   }
   /* The Left Menu Editor (Shervin, 13 December 2026, 1:44 to 2:17 pm), from the cog at the foot of the open menu. Its name
-     is the ledger's (@LeftMenuEditor). On top, everything in the menu in one list: apps, pinned users and pinned posts, in
-     short rows so all of it shows, put in order by dragging a row or with its arrows, taken out with its x. Under it one
-     search: plain words find apps, @ finds users, # finds posts; with nothing typed it offers the next twenty apps that
-     are not in the menu. What is added goes into the list on top and blinks there. Then the widgets, each on or off for
-     this member on this site (@LeftMenuWidgets). Nothing is written until Save menu. */
+     is the ledger's (@LeftMenuEditor). Two columns on top (2:49 pm: "a double-column design where the left column is the
+     existing apps that are shown in the left menu, and the right column is the apps you can add ... The search should be at
+     the top of the right column"). Left: everything in the menu in one list, apps, pinned users and pinned posts, in short
+     rows, put in order by dragging a row or with its arrows, taken out with its x. Right: one search on top (plain words
+     find apps, @ finds users, # finds posts) and under it every app that is not in the menu; a plus puts one into the left
+     column, where it blinks. On a narrow screen the two stand one above the other. Under them the widgets, each on or off
+     and in the order this member wants on this site (@LeftMenuWidgets). Nothing is written until Save menu, which saves
+     all of it; Restore Default Menu gives back the site's apps and widgets. */
   async function menuEdit() {
     if (!ME) return go(loginFor());
     const [r, pn] = await Promise.all([ask('/api/mymenu').catch(() => null), get('/api/pins').catch(() => null)]);
@@ -4499,6 +4502,7 @@
     const pins0 = ((pn && pn.pins) || []).map((p, i) => p.kind === 'user' ? { kind: 'user', handle: p.handle, name: p.name, cover: p.cover, count: p.count, at: p.num ?? 1e9 + i } : { kind: 'post', hashtag: p.hashtag, name: p.hashtag, cover: p.cover || '', count: p.count, at: p.num ?? 1e9 + i });
     let list = [...apps0, ...pins0].sort((a, b) => a.at - b.at), find = '', turn = 0, hits = [], fresh = '';
     const wid = Object.fromEntries((r.widgets || []).map(w => [w.handle, !!w.on])), widWas = { ...wid };
+    let wlist = (r.widgets || []).slice();                    // the widgets in this member's order
     const title = W('LeftMenuEditor') === 'LeftMenuEditor' ? Tx('SayLeftMenuEditor0bms', "Left Menu Editor") : W('LeftMenuEditor');
     const d = document.createElement('dialog'); d.className = 'dlg wr sortdlg mmdlg lme'; d.setAttribute('aria-label', title);
     const pic = x => '<span class="mmic">' + (x.kind === 'user' ? avatar(x) : x.kind === 'post' ? (x.cover ? coverIcon(x.cover, 'hashtag') : icon('hashtag')) : coverIcon(x.cover, 'grid')) + '</span>';
@@ -4508,7 +4512,7 @@
         + '<span class="sname"><b>' + esc(x.name) + '</b>' + (x.kind === 'user' ? ' <span class="dim">@' + esc(x.handle) + '</span>' : '') + '</span>'
         + '<button type="button" class="tdots" data-smove="-1" aria-label="' + Hx('SayMoveUp9hqu', "Move {} up", esc(x.name)) + '"' + (i ? '' : ' disabled') + '>' + icon('chevron-up') + '</button><button type="button" class="tdots" data-smove="1" aria-label="' + Hx('SayMoveDown4jvk', "Move {} down", esc(x.name)) + '"' + (i < list.length - 1 ? '' : ' disabled') + '>' + icon('chevron-down') + '</button>'
         + '<button type="button" class="tdots mmx" data-mmdrop aria-label="' + Hx('SayTakeOutOfTheMenu780e', "Take {} out of the menu", esc(x.name)) + '" title="' + Hx('SayTakeOutOfTheMenu780e', "Take {} out of the menu", esc(x.name)) + '">' + icon('times') + '</button></li>').join('')
-        || '<li class="mmnone">' + Hx('SayNothingInYourMenuYetSearchBelowToAddAnAppAUs8pnu', "Nothing in your menu yet. Search below to add an app, a user or a post.") + '</li>';
+        || '<li class="mmnone">' + Hx('SayNothingInYourMenuYetPressThePlusOfAnAppOnThe6mum', "Nothing in your menu yet. Press the plus of an app on the right, or search there for a user or a post.") + '</li>';
       const apps = list.filter(x => x.kind === 'app').length;
       d.querySelector('[data-mmcount]').textContent = Tx('SayAppsOfAtTheMostPinsOf2dhz', "{} apps of {} at the most, {} pins of {}", apps, r.most, list.length - apps, pinsMost);
     };
@@ -4521,29 +4525,31 @@
           || '<li class="mmnone">' + (q.length < 3 ? (q[0] === '@' ? Hx('SayTypeANameOrAHandleAfter1n2f', "Type a name or a handle after @") : Hx('SayTypeATitleOrAHashtagAfter385x', "Type a title or a hashtag after #")) : Hx('SayNoUserOrPostByThatName', "No user or post by that name")) + '</li>'; return; }
       const words = q.toLowerCase().split(/\s+/).filter(Boolean), first = new Set((chromeMenu.now || []).map(x => String(x.handle).toLowerCase()));
       const left = r.apps.filter(a => !have.has('@' + a.handle.toLowerCase()) && words.every(w => (a.name + ' ' + a.handle).toLowerCase().includes(w)))
-        .sort((a, b) => (first.has(b.handle.toLowerCase()) - first.has(a.handle.toLowerCase())) || a.name.localeCompare(b.name)).slice(0, 20);
+        .sort((a, b) => (first.has(b.handle.toLowerCase()) - first.has(a.handle.toLowerCase())) || a.name.localeCompare(b.name));
       out.innerHTML = (words.length ? '' : left.length ? '<li class="lmehead dim">' + Hx('SayAppsYouCanAdd', "Apps you can add") + '</li>' : '')
         + (left.map(a => row({ kind: 'app', handle: a.handle, name: a.name, cover: a.cover }, esc(a.name))).join('') || '<li class="mmnone">' + (words.length ? Hx('SayNoAppByThatNameIsLeftToAdd', "No app by that name is left to add") : Hx('SayEveryAppYouCanOpenIsInYourMenu', "Every app you can open is in your menu")) + '</li>');
     };
-    const drawWidgets = () => { d.querySelector('.lmewl').innerHTML = (r.widgets || []).map(w => '<li><span class="mmic">' + coverIcon(w.cover, 'grid') + '</span><span class="lmewn"><b>' + esc(w.name) + '</b>' + (w.about ? '<small class="dim">' + esc(w.about) + '</small>' : '') + '</span>'
+    const drawWidgets = () => { d.querySelector('.lmewl').innerHTML = wlist.map((w, i) => '<li draggable="true" data-w="' + esc(w.handle) + '"><span class="mmic">' + coverIcon(w.cover, 'grid') + '</span><span class="lmewn"><b>' + esc(w.name) + '</b>' + (w.about ? '<small class="dim">' + esc(w.about) + '</small>' : '') + '</span>'
+      + '<button type="button" class="tdots" data-wmove="-1" aria-label="' + Hx('SayMoveUp9hqu', "Move {} up", esc(w.name)) + '"' + (i ? '' : ' disabled') + '>' + icon('chevron-up') + '</button><button type="button" class="tdots" data-wmove="1" aria-label="' + Hx('SayMoveDown4jvk', "Move {} down", esc(w.name)) + '"' + (i < wlist.length - 1 ? '' : ' disabled') + '>' + icon('chevron-down') + '</button>'
       + '<button type="button" class="lmesw" role="switch" aria-checked="' + !!wid[w.handle] + '" data-lmew="' + esc(w.handle) + '" aria-label="' + esc(w.name) + '"><i></i></button></li>').join(''); };
     d.innerHTML = '<form method="dialog" class="sortform"><div class="dhead"><b>' + esc(title) + ' <span class="dim lmesite">' + esc(r.site) + '</span></b><button type="button" class="tdots" data-sclose aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>'
-      + '<div class="lmebody"><ol class="slist mmlist lmelist"></ol>'
+      + '<div class="lmebody"><div class="lmecols">'
+        + '<section class="lmecol" aria-label="' + Hx('SayInYourMenu', "In your menu") + '"><b class="lmecolh">' + Hx('SayInYourMenu', "In your menu") + '</b><ol class="slist mmlist lmelist"></ol></section>'
+        + '<section class="lmecol lmeadd" aria-label="' + Hx('SayAppsYouCanAdd', "Apps you can add") + '"><div class="tfind mmfind">' + icon('search') + '<input type="search" class="field" data-mmfind placeholder="' + Hx('SaySearchAppsToAddForUsersForPosts5bhv', "Search apps to add, @ for users, # for posts") + '" aria-label="' + Hx('SaySearchAppsToAddForUsersForPosts5bhv', "Search apps to add, @ for users, # for posts") + '" autocomplete="off">'
+          + '<button type="button" class="winfo" data-lmeinfo aria-expanded="false" aria-label="' + Hx('SayHowThisSearchWorks', "How this search works") + '">' + icon('circle-info') + '</button></div>'
+          + '<p class="hint lmehelp" hidden>' + Hx('SayTypeANameToSearchTheAppsStartWithToSearchUse9114', "Type a name to search the apps. Start with @ to search users, or with # to search posts. Press the plus of one to add it: it goes into your menu on the left, where you can move it or take it out. Nothing is saved until you press Save menu.") + '</p>'
+          + '<ul class="mmfound" aria-live="polite"></ul></section></div>'
       + '<p class="dim mmsay"><span data-mmcount></span>' + (r.user ? ' · <a class="at" href="/@' + esc(r.user.handle) + '">@' + esc(r.user.handle) + '</a>' : ' · ' + Hx('SaySavedAs6a5d', "Saved as {}", '<b>' + esc(r.title) + '</b>')) + '</p>'
-      + '<div class="lmeadd"><div class="tfind mmfind">' + icon('search') + '<input type="search" class="field" data-mmfind placeholder="' + Hx('SaySearchAppsToAddForUsersForPosts5bhv', "Search apps to add, @ for users, # for posts") + '" aria-label="' + Hx('SaySearchAppsToAddForUsersForPosts5bhv', "Search apps to add, @ for users, # for posts") + '" autocomplete="off">'
-        + '<button type="button" class="winfo" data-lmeinfo aria-expanded="false" aria-label="' + Hx('SayHowThisSearchWorks', "How this search works") + '">' + icon('circle-info') + '</button></div>'
-        + '<p class="hint lmehelp" hidden>' + Hx('SayTypeANameToSearchTheAppsStartWithToSearchUse3n4z', "Type a name to search the apps. Start with @ to search users, or with # to search posts. Press one to add it: it goes into your menu above, where you can move it or take it out. Nothing is saved until you press Save menu.") + '</p>'
-        + '<ul class="mmfound" aria-live="polite"></ul></div>'
-      + '<div class="lmew"><b>' + esc(W('LeftMenuWidgets') === 'LeftMenuWidgets' ? Tx('SayLeftMenuWidgets8n01', "Left Menu Widgets") : W('LeftMenuWidgets')) + '</b><p class="dim">' + Hx('SayShownUnderYourMenuForYouOnTurnEachOnOrOff666p', "Shown under your menu, for you, on {}. Turn each on or off.", esc(r.site)) + '</p><ul class="lmewl"></ul></div></div>'
+      + '<div class="lmew"><b>' + esc(W('LeftMenuWidgets') === 'LeftMenuWidgets' ? Tx('SayLeftMenuWidgets8n01', "Left Menu Widgets") : W('LeftMenuWidgets')) + '</b><p class="dim">' + Hx('SayShownUnderYourMenuForYouOnTurnEachOnOrOffAnd1p4d', "Shown under your menu, for you, on {}. Turn each on or off, and put them in the order you want.", esc(r.site)) + '</p><ol class="lmewl"></ol></div></div>'
       + '<p class="err" data-msg role="status"></p>'
-      + '<div class="dfoot">' + (r.own ? '<button type="button" class="btn line" data-mmreset>' + Hx('SayUseTheSitesMenu9nt7', "Use the site's menu") + '</button>' : '<span></span>') + '<span><button type="button" class="btn line" data-sclose>' + Hx('SayCancel', "Cancel") + '</button> <button type="button" class="btn" data-ssave>' + Hx('SaySaveMenu', "Save menu") + '</button></span></div></form>';
+      + '<div class="dfoot">' + (r.own || r.sorted ? '<button type="button" class="btn line" data-mmreset>' + Hx('SayRestoreDefaultMenu3a5k', "Restore Default Menu") + '</button>' : '<span></span>') + '<span><button type="button" class="btn line" data-sclose>' + Hx('SayCancel', "Cancel") + '</button> <button type="button" class="btn" data-ssave>' + Hx('SaySaveMenu', "Save menu") + '</button></span></div></form>';
     document.body.appendChild(d); drawList(); drawFound(); drawWidgets(); d.showModal();
     let dragged = null;
     const done = async body => { const b = d.querySelector('[data-ssave]'); b.disabled = true;
       const res = await post('/api/mymenu', body).catch(() => null);
       if (!res || !res.ok) { b.disabled = false; return say((res && res.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
       d.close(); const me = await get('/api/me').catch(() => null); if (me && me.user) ME = me.user;
-      wdg.at = ''; chrome(chromeAt); menuNums(true); toast(body.reset ? Tx('SayYouHaveTheSitesMenuAgain9972', "You have the site's menu again") : Tx('SayYourMenuIsSaved', "Your menu is saved")); };
+      wdg.at = ''; chrome(chromeAt); menuNums(true); toast(body.reset ? Tx('SayTheDefaultMenuIsRestored', "The default menu is restored") : Tx('SayYourMenuIsSaved', "Your menu is saved")); };
     d.addEventListener('input', async e => { if (!e.target.matches('[data-mmfind]')) return; find = e.target.value; const q = find.trim(), mine = ++turn;
       if (q[0] === '@' || q[0] === '#') { hits = []; drawFound(); if (q.length < 3) return;
         const f = await get('/api/search?q=' + encodeURIComponent(q.slice(1))).catch(() => null); if (mine !== turn || !f) return;
@@ -4565,13 +4571,22 @@
       if (drop) { const k = drop.closest('li').dataset.k; list = list.filter(x => keyOf(x) !== k); say(''); drawList(); return drawFound(); }
       if (mv) { const li = mv.closest('li'), i = list.findIndex(x => keyOf(x) === li.dataset.k), j = i + Number(mv.dataset.smove); if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; drawList();
         const again = d.querySelector('li[data-k="' + CSS.escape(keyOf(list[j])) + '"] [data-smove="' + mv.dataset.smove + '"]'); if (again && !again.disabled) again.focus(); return; }
+      const wm = e.target.closest('[data-wmove]');           // a widget one place up or down
+      if (wm) { const h = wm.closest('li').dataset.w, i = wlist.findIndex(w => w.handle === h), j = i + Number(wm.dataset.wmove); if (j < 0 || j >= wlist.length) return; [wlist[i], wlist[j]] = [wlist[j], wlist[i]]; drawWidgets();
+        const again = d.querySelector('li[data-w="' + CSS.escape(h) + '"] [data-wmove="' + wm.dataset.wmove + '"]'); if (again && !again.disabled) again.focus(); return; }
+      // Save menu saves all of it (2:49 pm): what is in the menu and its order, which widgets are on, and the widgets' order
       if (e.target.closest('[data-ssave]')) { const turned = Object.fromEntries(Object.keys(wid).filter(h => wid[h] !== widWas[h]).map(h => [h, wid[h]]));
-        return done({ items: list.map(keyOf), widgets: turned }); }
-      if (e.target.closest('[data-mmreset]')) { if (await sure(Tx('SayUseTheSitesMenuAgain0p8w', "Use the site's menu again?"), Tx('SayUseTheSitesMenu9nt7', "Use the site's menu"), Tx('SayTheMenuYouMadeForThisSiteIsEmptiedYouCanMake3bbb', "The menu you made for this site is emptied. You can make a new one at any time."))) done({ reset: true }); }
+        return done({ items: list.map(keyOf), widgets: turned, widgetOrder: wlist.map(w => w.handle) }); }
+      if (e.target.closest('[data-mmreset]')) { if (await sure(Tx('SayRestoreTheDefaultMenu5hkd', "Restore the default menu?"), Tx('SayRestoreDefaultMenu3a5k', "Restore Default Menu"), Tx('SayTheAppsAndWidgetsYouChoseForThisSiteGoBackTo3i2t', "The apps and widgets you chose for this site go back to the site's own, in its order. Your pinned users and posts stay. You can make a new menu at any time."))) done({ reset: true }); }
     });
-    d.addEventListener('dragstart', e => { const li = e.target.closest('li[data-k]'); if (!li) return; dragged = li.dataset.k; li.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
-    d.addEventListener('dragend', () => { dragged = null; d.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging')); });
-    d.addEventListener('dragover', e => { const li = e.target.closest('li[data-k]'); if (!li || !dragged) return; e.preventDefault();
+    let draggedW = null;
+    d.addEventListener('dragstart', e => { const w = e.target.closest('li[data-w]'); if (w) { draggedW = w.dataset.w; w.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; return; }
+      const li = e.target.closest('li[data-k]'); if (!li) return; dragged = li.dataset.k; li.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+    d.addEventListener('dragend', () => { dragged = null; draggedW = null; d.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging')); });
+    d.addEventListener('dragover', e => { const w = e.target.closest('li[data-w]');
+      if (w && draggedW) { e.preventDefault(); const to = w.dataset.w; if (to === draggedW) return; const i = wlist.findIndex(x => x.handle === draggedW), j = wlist.findIndex(x => x.handle === to); const [m] = wlist.splice(i, 1); wlist.splice(j, 0, m); drawWidgets();
+        const now = d.querySelector('li[data-w="' + CSS.escape(draggedW) + '"]'); if (now) now.classList.add('dragging'); return; }
+      const li = e.target.closest('li[data-k]'); if (!li || !dragged) return; e.preventDefault();
       const to = li.dataset.k; if (to === dragged) return; const i = list.findIndex(x => keyOf(x) === dragged), j = list.findIndex(x => keyOf(x) === to); const [m] = list.splice(i, 1); list.splice(j, 0, m); drawList();
       const now = d.querySelector('li[data-k="' + CSS.escape(dragged) + '"]'); if (now) now.classList.add('dragging'); });
     d.addEventListener('drop', e => e.preventDefault());
@@ -5380,7 +5395,7 @@
     return '<h2><a href="' + (foot ? esc(foot.href) : urlOf('suggest')) + '">' + (foot ? coverIcon(foot.cover, 'user') : pic('WhoToFollow', 'user')) + '<span>' + esc(foot ? foot.name : W('WhoToFollow')) + '</span></a></h2><ul>' + sug.all.slice(0, sug.shown).map(sugRow).join('') + '</ul>'; };
   function sugDraw() {
     let box = $('sugg'); if (!box) { const rail = document.querySelector('.rail'); if (!rail) return; box = document.createElement('section'); box.id = 'sugg'; box.className = 'sugg'; rail.appendChild(box); }
-    box.setAttribute('aria-label', chromeMenu.foot ? chromeMenu.foot.name : W('WhoToFollow')); box.innerHTML = wdgOn('whotofollow') ? sugHtml() : ''; box.hidden = !box.innerHTML;
+    box.setAttribute('aria-label', chromeMenu.foot ? chromeMenu.foot.name : W('WhoToFollow')); box.innerHTML = wdgOn('whotofollow') ? sugHtml() : ''; box.hidden = !box.innerHTML; wdgOrder(box, 'whotofollow');
     if (!box.hidden && box.offsetParent !== null) sugTell();      // only what is on screen: on a narrow screen the menu, and the list in it, are hidden
   }
   /* Pins (Shervin, 12 December, 1:31 and 3:48 pm): the users and posts a member pinned in their own left menu, under its
@@ -5406,6 +5421,10 @@
      as they were, when they are on; the others are read here, a few lines each, after everything else in the menu. */
   const wdg = { at: '', list: null };
   const wdgOn = key => { const w = wdg.list && wdg.list.find(x => x.key === key); return w ? !!w.on : true; };
+  // Each widget stands where this member put it in the Left Menu Editor (13 December, 2:49 pm: "widgets that I can
+  // activate and sort as needed"): the three drawn by their own code and the ones drawn here are all boxes of the
+  // menu's one column, so each is given its place there, after everything else in the menu.
+  const wdgOrder = (el, key) => { const i = wdg.list ? wdg.list.findIndex(x => x.key === key) : -1; if (el) el.style.order = i < 0 ? '' : String(1000 + i); };
   function widgetsDraw() {
     let box = $('wdg'); const rail = document.querySelector('.rail');
     if (!ME || !rail) { if (box) box.hidden = true; return; }
@@ -5414,7 +5433,7 @@
     const key = pulseSeen + ':' + ME.handle + ':' + location.host;
     if (wdg.at !== key) { wdg.at = key; get('/api/widgets').then(r => { if (r && r.widgets) { wdg.list = r.widgets; recentDraw(); aiChatsDraw(); sugDraw(); widgetsDraw(); } }).catch(() => {}); }
     const row = x => '<li><a href="' + esc(x.href) + '" title="' + esc(x.title) + '"><span>' + (x.done ? icon('check') + ' ' : '') + esc(x.title) + (x.sub ? ' <small class="dim">' + esc(x.sub) + '</small>' : '') + '</span>' + (x.count !== undefined && x.count !== null ? '<b>' + esc(typeof x.count === 'number' ? n(x.count) : x.count) + '</b>' : '') + '</a></li>';
-    box.innerHTML = (wdg.list || []).filter(w => w.on && Array.isArray(w.rows) && w.rows.length).map(w => '<section class="sugg recent" aria-label="' + esc(w.name) + '"><h2>' + (w.href ? '<a href="' + esc(w.href) + '">' : '<a>') + coverIcon(w.cover, 'grid') + '<span>' + esc(w.name) + '</span></a></h2><ul>' + w.rows.map(row).join('') + '</ul></section>').join('');
+    box.innerHTML = (wdg.list || []).filter(w => w.on && Array.isArray(w.rows) && w.rows.length).map(w => '<section class="sugg recent" style="order:' + (1000 + wdg.list.indexOf(w)) + '" aria-label="' + esc(w.name) + '"><h2>' + (w.href ? '<a href="' + esc(w.href) + '">' : '<a>') + coverIcon(w.cover, 'grid') + '<span>' + esc(w.name) + '</span></a></h2><ul>' + w.rows.map(row).join('') + '</ul></section>').join('');
     box.hidden = !box.innerHTML;
   }
   document.addEventListener('click', e => { if (e.target.closest('[data-menuedit]')) { e.preventDefault(); menuEdit(); } });
@@ -5429,6 +5448,7 @@
     let box = $('recent'); const on = wdgOn('recentlycreated') ? chromeMenu.recent : null;
     if (!on) { if (box) box.hidden = true; return; }
     if (!box) { const rail = document.querySelector('.rail'); if (!rail) return; box = document.createElement('section'); box.id = 'recent'; box.className = 'sugg recent'; const s = $('sugg'); if (s) rail.insertBefore(box, s); else rail.appendChild(box); }
+    wdgOrder(box, 'recentlycreated');
     const key = pulseSeen + ':' + (ME ? ME.handle : '');
     if (rc.at !== key) { rc.at = key; get('/api/created?n=10').then(r => { if (r && r.rows) { rc.rows = r.rows; rc.total = r.total; recentDraw(); } }).catch(() => {}); }
     box.setAttribute('aria-label', on.name);
@@ -5659,6 +5679,7 @@
     let box = $('aichats'); const on = wdgOn('aichats') ? chromeMenu.aichats : null;
     if (!on) { if (box) box.hidden = true; return; }
     if (!box) { const rail = document.querySelector('.rail'); if (!rail) return; box = document.createElement('section'); box.id = 'aichats'; box.className = 'sugg recent aichats'; const s = $('recent') || $('sugg'); if (s) rail.insertBefore(box, s); else rail.appendChild(box); }
+    wdgOrder(box, 'aichats');
     const key = pulseSeen + ':' + (ME ? ME.handle : '');
     if (ac.at !== key) { ac.at = key; get('/api/aichats?n=8').then(r => { if (r && r.rows) { ac.rows = r.rows; ac.total = r.total; aiChatsDraw(); } }).catch(() => {}); }
     box.setAttribute('aria-label', on.name);

@@ -4648,7 +4648,8 @@ const widgetRows = {
 const widgetMore = { saved: '/saved', aiusage: '/aiusage', mytasksdue: '/tasks', upcomingevents: '/calendar' };
 async function widgetsFor(site, me) {
   if (!me || me.viaKey) return { ok: true, widgets: [] };
-  const all = widgetsApp.forMember(await widgetsApp.list(), await mymenu.chosen(site, me).catch(() => new Map())), out = [];
+  // in the member's own order where they sorted them (the Left Menu Editor), else as the ledger lists them
+  const all = mymenu.inOrder(widgetsApp.forMember(await widgetsApp.list(), await mymenu.chosen(site, me).catch(() => new Map())), await mymenu.placed(site, me).catch(() => new Map())), out = [];
   for (const w of all) { const key = String(w.born || w.handle).toLowerCase(), read = widgetRows[key];
     out.push({ key, handle: w.handle, name: w.name, cover: w.cover, on: w.on, href: widgetMore[key] || undefined, rows: w.on && read ? await read(site, me).catch(e => { console.error('[widgets] ' + key + ': ' + e.message); return []; }) : undefined }); }
   return { ok: true, widgets: out };

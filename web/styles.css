@@ -3951,3 +3951,26 @@ dialog.sortdlg.mmdlg.lme { height: auto; max-height: calc(100dvh - 24px); width:
 body.folded .wdg, .rail .wdg[hidden] { display: none; }
 .lme .lmewl { grid-template-columns: minmax(0, 1fr); }
 .lme .lmewl li { min-width: 0; }
+/* The Left Menu Editor in two columns (Shervin, 13 December 2026, 2:49 pm): what is in the menu on the left, what can be
+   added on the right with its search on top. Each column scrolls by itself, so the widgets under them stay in reach. On a
+   narrow screen the two stand one above the other. */
+dialog.sortdlg.mmdlg.lme { width: min(780px, calc(100vw - 24px)); }
+.lme form.sortform { display: flex; flex-direction: column; }             /* (.dlg form is a grid: as one, the body would not give way and the buttons at the foot were pushed out of the window) */
+.lme .lmecols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 14px; padding-top: 10px; }
+.lme .lmecol { min-width: 0; display: flex; flex-direction: column; }
+.lme .lmecolh { display: flex; align-items: center; min-height: 36px; padding: 0 6px; font-size: 13.5px; }
+.lme .lmecols .lmeadd { margin-top: 0; padding-top: 0; border-top: 0; padding-left: 14px; border-left: 1px solid var(--line); }
+.lme .lmecols .mmfind.tfind { min-height: 36px; }
+.lme .lmecol .slist.mmlist.lmelist, .lme .lmecol .mmfound { max-height: min(44dvh, 400px); overflow-y: auto; overscroll-behavior: contain; align-content: start; }
+.lme .lmecol .mmfound { padding-top: 4px; }
+.lme .lmecol .mmfound .lmehead { display: none; }                         /* the column says what it is */
+.lme .lmewl li { cursor: grab; }
+.lme .lmewl li.dragging { opacity: .45; }
+.lme .lmewl .tdots { flex: none; width: 22px; height: 22px; }
+@media (max-width: 690px) {
+  dialog.sortdlg.mmdlg.lme { width: 100vw; height: 100dvh; max-height: none; }      /* the whole screen on a phone, as every window is */
+  .lme form.sortform { height: 100%; max-height: none; }
+  .lme .lmecols { grid-template-columns: minmax(0, 1fr); gap: 10px 0; }
+  .lme .lmecols .lmeadd { padding-left: 0; border-left: 0; padding-top: 10px; border-top: 1px solid var(--line); }
+  .lme .lmecol .slist.mmlist.lmelist, .lme .lmecol .mmfound { max-height: 30dvh; }
+}

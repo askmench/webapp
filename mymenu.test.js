@@ -22,14 +22,16 @@ function ledger() {
       state.chains.push({ id, domain, creator, type, user_in, user_out, num, value, voids });
       if (voids) state.links = state.links.filter(l => l.id !== voids);
       if (type === 12274) state.users.push({ id, creator, handle: /^@(\S+)/.exec(value)[1], name: value.split('\n')[2] });
-      else if (type === 4230) state.links.push({ id, user_in, user_out, num });
+      else if (type === 4230) state.links.push({ id, user_in, user_out, num, value });
       return [{ id }]; }
     return [];
   };
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: /^(BEGIN|COMMIT|ROLLBACK|SELECT pg_advisory)/.test(sql) ? [] : await run(sql, args) }), release() {} }) };
   return { state, run, pool };
 }
-const make = L => mymenu({ pool: L.pool, q: L.run, pub: { Say }, freeHandle: async (run, name) => name.replace(/[^A-Za-z0-9]/g, ''), offer: async () => APPS, pulse: async () => String(L.state.chains.length) });
+const WIDGETS = [{ id: 71, handle: 'AIChats', name: 'AI Chats', cover: '', about: '', on: true }, { id: 72, handle: 'WhoToFollow', name: 'Who to Follow', cover: '', about: '', on: true },
+  { id: 73, handle: 'TrendingPosts', name: 'Trending Posts', cover: '', about: '', on: false }, { id: 74, handle: 'saved', name: 'Saved', cover: '', about: '', on: false }];
+const make = L => mymenu({ pool: L.pool, q: L.run, pub: { Say }, freeHandle: async (run, name) => name.replace(/[^A-Za-z0-9]/g, ''), offer: async () => APPS, pulse: async () => String(L.state.chains.length), widgets: async () => WIDGETS });
 
 (async () => {
   await test('a menu is named after its member and its site', () => {
@@ -69,6 +71,29 @@ const make = L => mymenu({ pool: L.pool, q: L.run, pub: { Say }, freeHandle: asy
     assert.strictEqual(r.chains, 2); assert.strictEqual(r.own, null); assert.strictEqual(await m.own(SITE, ME), null);
     const again = await m.save(SITE, ME, { apps: ['tasks'] });
     assert.strictEqual(again.made, undefined); assert.strictEqual(L.state.users.length, 1);
+  });
+  // Shervin, 13 December 2026, 2:49 pm: "widgets that I can activate and sort as needed"; "Once I click Save Menu, all my defaults should be saved"
+  await test('widgets stand as the ledger lists them until a member sorts them; a saved order and what is on are read back', async () => {
+    const L = ledger(), m = make(L); await m.save(SITE, ME, { apps: ['Search'] });
+    assert.deepStrictEqual((await m.read(SITE, ME)).widgets.map(w => w.handle + (w.on ? '+' : '-')), ['AIChats+', 'WhoToFollow+', 'TrendingPosts-', 'saved-']);
+    const before = L.state.chains.length, r = await m.save(SITE, ME, { items: ['@Search'], widgets: { TrendingPosts: true }, widgetOrder: ['TrendingPosts', 'AIChats', 'WhoToFollow', 'saved'] }), wrote = L.state.chains.slice(before);
+    // Trending Posts is first and on; AI Chats and Who to Follow each moved one place down; Saved stands where it stood and is not written
+    assert.deepStrictEqual(wrote.map(c => [c.user_out, c.num, c.value]), [[73, 1000, 'on'], [71, 1001, 'on'], [72, 1002, 'on']]); assert.strictEqual(r.chains, 3);
+    assert.deepStrictEqual((await m.read(SITE, ME)).widgets.map(w => w.handle + (w.on ? '+' : '-')), ['TrendingPosts+', 'AIChats+', 'WhoToFollow+', 'saved-']);
+    assert.deepStrictEqual(m.inOrder(WIDGETS, await m.placed(SITE, ME)).map(w => w.handle), ['TrendingPosts', 'AIChats', 'WhoToFollow', 'saved']);
+    assert.strictEqual((await m.save(SITE, ME, { items: ['@Search'], widgets: {}, widgetOrder: ['TrendingPosts', 'AIChats', 'WhoToFollow', 'saved'] })).chains, 0, 'the same again writes nothing');
+    // turned off without a new order: it keeps its place
+    const mid = L.state.chains.length; await m.save(SITE, ME, { items: ['@Search'], widgets: { AIChats: false } });
+    assert.deepStrictEqual(L.state.chains.slice(mid).map(c => [c.user_out, c.num, c.value, !!c.voids]), [[71, 1001, 'off', true]]);
+    assert.deepStrictEqual((await m.own(SITE, ME)).map(x => x.handle), ['Search'], 'a widget is never an entry of the menu');
+  });
+  await test('the default menu restored takes back the member\'s apps and their widgets', async () => {
+    const L = ledger(), m = make(L); await m.save(SITE, ME, { items: ['@Search', '@tasks'], widgets: { saved: true }, widgetOrder: ['saved', 'AIChats', 'WhoToFollow', 'TrendingPosts'] });
+    assert.deepStrictEqual((await m.read(SITE, ME)).widgets.map(w => w.handle + (w.on ? '+' : '-'))[0], 'saved+');
+    await m.save(SITE, ME, { reset: true });
+    const r = await m.read(SITE, ME);
+    assert.strictEqual(r.own, null); assert.deepStrictEqual(r.widgets.map(w => w.handle + (w.on ? '+' : '-')), ['AIChats+', 'WhoToFollow+', 'TrendingPosts-', 'saved-']);
+    assert.ok(r.user, 'its user stays for the next one'); assert.strictEqual(L.state.links.filter(l => l.value === 'on' || l.value === 'off').length, 0, 'no widget of theirs is left under it');
   });
   await test('each site and each member has their own', async () => {
     const L = ledger(), m = make(L); await m.save(SITE, ME, { apps: ['Search'] });
