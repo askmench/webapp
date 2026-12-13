@@ -3419,11 +3419,11 @@ const api = {
       out.users = [...ua, ...ub, ...uc]; out.posts = [...pa, ...pb, ...pc];
       // the values on links (valueHits): what was found by a value is shown with it, a little below what was found by its name
       const vw = [...new Set([...rest.join(' ').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [], ...phrases])].filter(w => w.length >= 3).slice(0, 10);      // a quoted phrase is looked for whole
-      if (searching.values && vw.length) {
+      if (searching.values && (vw.length || /^[+\d\s().-]+$/.test(raw))) {      // words of three letters or more, or a phone number however it is typed
         // every word in one value first; finding nothing so, each word on its own, and what holds every word in its values or its
         // name is kept (a listing called "Listing" whose nickname is SL2, for "listing sl2")
-        let hits = await valueHits(vw, me), spread = null;
-        if (!hits.length && vw.length > 1 && vw.length <= 4) { const each = await Promise.all(vw.map(w => valueHits([w], me))); hits = [...each].sort((a, b) => a.length - b.length).flat(); spread = each.map(hs => new Set(hs.map(h => String(h.post_in ?? h.post_out ?? 'u' + h.user_out)))); }
+        let hits = await valueHits(vw, me, raw), spread = null;
+        if (!hits.length && vw.length > 1 && vw.length <= 4 && !/^[+\d\s().-]+$/.test(raw)) { const each = await Promise.all(vw.map(w => valueHits([w], me))); hits = [...each].sort((a, b) => a.length - b.length).flat(); spread = each.map(hs => new Set(hs.map(h => String(h.post_in ?? h.post_out ?? 'u' + h.user_out)))); }
         const holds = (r, key, hay) => !spread || vw.every((w, i) => spread[i].has(key) || hay.includes(w));
         // a value in what the thing is called (a nickname, a title, a name) first, and among those the one that is what was typed,
         // then one that opens with it; then any other value, in the same order
@@ -3560,33 +3560,60 @@ const searching = { ready: false, fuzzy: false, trgm: '', values: false };   // 
 // The values on links (Shervin, 11 December 2026, 11:30 pm: "it doesn't just search the main objects of the user and post,
 // but it also searches all the link values of those users and posts"). Every word of three letters or more must be in one
 // value, read through the index on the words inside values (chains_value_like; a link's id is the id of the chain that wrote
-// it, so only live links answer). A value no list shows (hiddenValue) is never matched, except the data a connection brought
-// in, for a member who reads that connection in the workspace they are in. A value finds the post it is on, or else the user
-// it was written to (a listing by its nickname, say); a post is shown only to whoever may open it (search's own check).
-async function valueHits(words, me) {
+// it, so only live links answer). Which values a reader may find is said just below. A value finds the post it is on, or
+// else the user it was written to (a listing by its nickname, say); a post is shown only to whoever may open it (search's own check).
+// Who finds what by a value (Shervin, 13 December 2026, 12:19 pm: "As an administrator who is assigned to the superpower of
+// ideation, I need to be able to search all emails, phone numbers, and any other data point on chain. For any other user,
+// they should also be able to search for all the link values of all the users that they have access to as an admin."):
+//   - a value any list shows: everyone, as before;
+//   - a member's email or phone (the two contact fields): an administrator, for every user; anyone else, for themselves
+//     and for the users they made, which is the authority over a user the rest of the code goes by;
+//   - what a connection brought in (a guest's name, email, phone, a booking's code): an administrator, for every
+//     connection; anyone else, for the connections they read in the project they are in, as before;
+//   - a credential, a key, a passkey, a draft, a vault entry, what a member keeps on their Follow of an app: nobody.
+// The wider reading is for a person signed in on the site: an API key, a loop and an AI app search as a visitor would.
+async function valueHits(words, me, raw = '') {
   await privateFields();
-  const hidden = [...SECRET_FIELDS, ...privateValues.fields], imported = [...privateValues.imported];
-  const keepers = me && imported.length ? await portfolio.keepersOf(me).catch(() => []) : [];
+  const onSite = !!me && !me.viaKey && !me.viaLoop, admin = onSite && isAdmin(me), mine = onSite ? Number(me.id) : 0;
+  const hidden = [...SECRET_FIELDS, ...privateValues.fields], imported = [...privateValues.imported], contacts = [EMAIL, PHONE];
+  const never = [...new Set([...SECRET_FIELDS, ...privateValues.listed])].filter(f => f !== EMAIL && f !== PHONE);
+  const keepers = me && imported.length && !admin ? await portfolio.keepersOf(me).catch(() => []) : [];
+  // a phone number is found by its digits, however it was typed or kept (604-555-0123 finds +1 604 555 0123): looked for
+  // among the phone fields alone, since a run of digits is in a great many other values
+  const digits = /^[+\d\s().-]+$/.test(String(raw).trim()) ? String(raw).replace(/\D/g, '') : '';
+  let phones = [];
+  if (digits.length >= 5) { const E = await pms.engine.ids().catch(() => null); phones = [PHONE, ...(E ? ['Phone', 'OtherPhones'].map(k => Number(E.field.get(k))).filter(Boolean) : [])]; }
+  // $1 the Follow type, $2 every hidden field, $3 what connections brought in, $4 the connections this reader reads,
+  // $5 what nobody searches, $6 the contact fields, $7 an administrator, $8 the reader
+  const MAY = `l.type <> $1 AND NOT (l.type = ANY($5::bigint[])) AND NOT (coalesce(l.user_in, 0) = ANY($5::bigint[])) AND (l.user_out IS NOT NULL OR l.post_in IS NOT NULL OR l.post_out IS NOT NULL)
+        AND (NOT (coalesce(l.user_in, 0) = ANY($2::bigint[]))
+          OR (l.user_in = ANY($3::bigint[]) AND ($7::boolean OR l.creator = ANY($4::bigint[])))
+          OR (l.user_in = ANY($6::bigint[]) AND ($7::boolean OR ($8::bigint > 0 AND (l.user_out = $8 OR EXISTS (SELECT 1 FROM mench.users o WHERE o.id = l.user_out AND o.creator = $8))))))`;
+  const args = [Number(social.TYPE.follow), hidden, imported, keepers, never, contacts, admin, mine];
+  const SHOWN = `l.user_in, l.user_out, l.post_in, l.post_out, coalesce(l.user_in = ANY($3::bigint[]), false) AS imported, coalesce(l.user_in = ANY($6::bigint[]), false) AS contact`;
   const client = await (slowPool || pool).connect();      // the ledger's own two connections (see slowPool): reading values never holds up the rest of the site
   try {
     await client.query('BEGIN');
     await client.query('SET LOCAL statement_timeout = 2500');      // a word in a great many values: the other passes answer without it
-    const { rows } = await client.query(`SELECT l.user_in, l.user_out, l.post_in, l.post_out, left(c.value, 300) AS value, coalesce(l.user_in = ANY($3::bigint[]), false) AS imported FROM mench.chains c JOIN mench.links l ON l.id = c.id
-      WHERE c.value IS NOT NULL AND left(c.value, 6) <> 'enc:1:' AND ${words.map((w, i) => `lower(c.value) LIKE $${i + 5}`).join(' AND ')}
-        AND l.type <> $1 AND (l.user_out IS NOT NULL OR l.post_in IS NOT NULL OR l.post_out IS NOT NULL)
-        AND (NOT (coalesce(l.user_in, 0) = ANY($2::bigint[])) OR (l.user_in = ANY($3::bigint[]) AND l.creator = ANY($4::bigint[])))
-      LIMIT 600`, [Number(social.TYPE.follow), hidden, imported, keepers, ...words.map(w => '%' + w.replace(/[\\%_]/g, '\\$&') + '%')]);
+    const { rows } = !words.length ? { rows: [] } : await client.query(`SELECT ${SHOWN}, left(c.value, 300) AS value FROM mench.chains c JOIN mench.links l ON l.id = c.id
+      WHERE c.value IS NOT NULL AND left(c.value, 6) <> 'enc:1:' AND ${words.map((w, i) => `lower(c.value) LIKE $${i + 9}`).join(' AND ')}
+        AND ${MAY}
+      LIMIT 600`, [...args, ...words.map(w => '%' + w.replace(/[\\%_]/g, '\\$&') + '%')]);
+    const byDigits = !phones.length ? [] : (await client.query(`SELECT ${SHOWN}, left(l.value, 300) AS value FROM mench.links l
+      WHERE l.user_in = ANY($9::bigint[]) AND l.value IS NOT NULL AND regexp_replace(l.value, '\\D', '', 'g') LIKE $10 AND ${MAY} LIMIT 200`, [...args, phones, '%' + digits + '%'])).rows;
     await client.query('COMMIT');
     // a word is found where a word starts (or where letters turn to digits, VAN2903), not in the middle of a number or a key;
-    // and an email or a phone number written as a value is not something to look people up by, unless the member's own
-    // connection brought it in
-    return rows.filter(r => words.every(w => startsIn(String(r.value || ''), w)) && (r.imported || !contactish(String(r.value || '').trim())));
+    // and an email or a phone number written as some other value is not something to look people up by: it is found where
+    // it is a contact this reader may search (above), or what a connection of theirs brought in, or by an administrator
+    const seen = new Set(), one = r => { const k = [r.user_in, r.user_out, r.post_in, r.post_out, r.value].join(':'); if (seen.has(k)) return false; seen.add(k); return true; };
+    return [...byDigits, ...rows.filter(r => words.every(w => startsIn(String(r.value || ''), w)) && (admin || r.imported || r.contact || !(contactish(String(r.value || '').trim()) || holdsEmail(String(r.value || '')))))].filter(one);
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
     if (!/statement timeout|canceling statement/i.test(e.message)) console.error('[search] values: ' + e.message);
     return [];
   } finally { client.release(); }
 }
+const holdsEmail = v => /[^\s@<>"']+@[^\s@<>"']+\.[A-Za-z]{2,}/.test(v);      // an email anywhere in a longer value (an old list that kept one beside a note): not what a visitor looks people up by either
 const contactish = v => /^\S+@\S+\.\S+$/.test(v) || (/^\+?[\d\s().-]+$/.test(v) && (v.match(/\d/g) || []).length >= 9 && !/^\d{4}-\d{2}-\d{2}/.test(v));      // an email, or a phone number (not a date)
 function startsIn(value, w) {
   const low = value.toLowerCase(), L = /\p{L}/u, D = /\p{N}/u;
@@ -3849,7 +3876,7 @@ pub.limitWith({ limits: LIMITS });
 // and kind of the model a connection writes what it brings in by (pmsmodel.js). The code that needs such a value reads it
 // where it is; no list, page or download shows it.
 const SECRET_FIELDS = new Set([EMAIL, PHONE, 30860, 30859, 44355, 44354]);      // the contacts, and four fields that once held service secrets
-const privateValues = { fields: new Set(), imported: new Set(), kinds: new Map(), at: -1, id: 0 };
+const privateValues = { fields: new Set(), imported: new Set(), listed: new Set(), kinds: new Map(), at: -1, id: 0 };      // listed: what is placed under @PrivateValues itself (credentials, keys, passkeys, drafts): never searched by anyone
 async function privateFields() {
   const v = await pulse().catch(() => 0);
   if (privateValues.at === v) return privateValues.fields;
@@ -3862,7 +3889,7 @@ async function privateFields() {
   // search finds it for them (Shervin, 11 December, 11:30 pm). Never a value listed under @PrivateValues, nor a contact or a
   // secret field, nor an object's identity (a blind key)
   privateValues.imported = new Set(fields.filter(f => !listed.includes(f) && !SECRET_FIELDS.has(f)));
-  privateValues.kinds = kinds;
+  privateValues.kinds = kinds; privateValues.listed = new Set(listed);
   privateValues.at = v;
   return privateValues.fields;
 }
