@@ -194,7 +194,11 @@
     const form = r.input ? '<form class="rpin" data-report="' + esc(app.toLowerCase()) + '" data-field="' + esc(r.input.name) + '"><input name="v" value="' + esc(r.input.value) + '" placeholder="' + esc(r.input.placeholder) + '" aria-label="' + esc(r.input.placeholder) + '" autocomplete="off"><button class="btn small">' + (r.input.name === 'q' ? Hx('SaySearch', "Search") : Hx('SayOpen', "Open")) + '</button></form>' : '';
     return appHead(app) + ((word(app) || {}).about ? '<p class="note dim">' + esc(word(app).about) + '</p>' : '') + form + (r.note ? '<p class="hint pad">' + esc(r.note) + '</p>' : '')
       + (r.rows.length ? '<div class="utw"><table class="utab rtab">' + (r.cols.some(Boolean) ? '<thead><tr>' + r.cols.map(c => '<th scope="col">' + esc(c) + '</th>').join('') + '</tr></thead>' : '') + '<tbody>'
-        + r.rows.map(row => '<tr>' + row.map((c, i) => i === 0 ? '<th scope="row">' + cell(c) + '</th>' : '<td>' + cell(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' : (r.cols.length ? empty(Tx('SayNothingHere', "Nothing here"), Tx('SayTheLedgerHoldsNothingOfThisKindRightNow3vgs', "The ledger holds nothing of this kind right now.")) : ''));
+        + r.rows.map(row => '<tr>' + row.map((c, i) => i === 0 ? '<th scope="row">' + cell(c) + '</th>' : '<td>' + cell(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' : (r.cols.length ? empty(Tx('SayNothingHere', "Nothing here"), Tx('SayTheLedgerHoldsNothingOfThisKindRightNow3vgs', "The ledger holds nothing of this kind right now.")) : ''))
+      // a further table of the same report, under a heading of its own (the users that share an email or a phone number)
+      + (r.sections || []).map(x => '<section class="rsec"><h2>' + esc(x.title) + '</h2>' + (x.note ? '<p class="hint pad">' + esc(x.note) + '</p>' : '')
+        + (x.rows.length ? '<div class="utw"><table class="utab rtab"><thead><tr>' + x.cols.map(c => '<th scope="col">' + esc(c) + '</th>').join('') + '</tr></thead><tbody>'
+          + x.rows.map(row => '<tr>' + row.map((c, i) => i === 0 ? '<th scope="row">' + cell(c) + '</th>' : '<td>' + cell(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' : '') + '</section>').join('');
   }
   document.addEventListener('submit', e => {
     const f = e.target; if (!f.matches('[data-report]')) return;
@@ -4903,17 +4907,39 @@
   const fx = { box: null, data: null, path: [], ans: {}, sent: {}, saving: Promise.resolve(), failed: '', moving: false, done: false, wheelAt: 0, y0: null, bill: null };
   const fxCur = () => fx.path[fx.path.length - 1];
   const fxPost = tag => fx.data.posts[tag];
-  const fxAns = tag => fx.ans[tag] || (fx.ans[tag] = { picks: [], value: '', file: '', drawn: '', mode: 'type', agree: false });
+  const fxAns = tag => fx.ans[tag] || (fx.ans[tag] = { picks: [], value: '', vals: {}, file: '', drawn: '', mode: 'type', agree: false });
   const fxChoice = p => !!p.options && p.options.length > 0;
   const fxTyped = p => ['text', 'number', 'date', 'url'].includes(p.input);
-  const fxAnswered = p => { const a = fxAns(p.hashtag); return fxChoice(p) ? a.picks.length > 0 : p.input === 'file' ? !!a.file : p.input === 'sign' ? !!a.value.trim() && a.agree && (a.mode !== 'draw' || !!a.drawn) : fxTyped(p) ? !!a.value.trim() : true; };
+  /* A post of several forms (Shervin, 13 December 2026, 1:28 pm): "the same post can be a starting post ... but it could also
+     collect text, and it could collect a URL. If all of those options are selected, the user would only complete that form
+     when they submit all those answers together." Such a post says every form it asks in `inputs`; each is answered on
+     the one slide and they go to the ledger in one step, kept together in the value of that step (answers.js). */
+  const FX_WRITTEN = ['text', 'date', 'number', 'url'];
+  const fxKinds = p => p.inputs && p.inputs.length ? p.inputs : p.input ? [p.input] : [];
+  const fxMulti = p => fxKinds(p).length > 1;
+  const fxPickKind = p => p.pick || (p.input === 'single' || p.input === 'multi' ? p.input : '');
+  const fxSigned = a => !!a.value.trim() && a.agree && (a.mode !== 'draw' || !!a.drawn);
+  // each thing a post of several forms asks, with whether it has been given
+  const fxParts = p => { const a = fxAns(p.hashtag); return fxKinds(p).filter(k => !(k === 'single' || k === 'multi') || fxChoice(p)).map(k => ({ kind: k,
+    given: k === 'single' || k === 'multi' ? a.picks.length > 0 : k === 'file' ? !!a.file : k === 'sign' ? fxSigned(a) : !!String(a.vals[k] || '').trim() })); };
+  const fxAnswered = p => { const a = fxAns(p.hashtag); if (fxMulti(p)) return fxParts(p).every(x => x.given);
+    return fxChoice(p) ? a.picks.length > 0 : p.input === 'file' ? !!a.file : p.input === 'sign' ? fxSigned(a) : fxTyped(p) ? !!a.value.trim() : true; };
   // what a step sends to the ledger: the picks, the words, the file, or the signature (the full name, the drawing where there is one, the terms agreed to)
-  const fxBody = tag => { const p = fxPost(tag), a = fxAns(tag), sign = p.input === 'sign';
+  const fxBody = tag => { const p = fxPost(tag), a = fxAns(tag), kinds = fxKinds(p), sign = kinds.includes('sign');
+    if (fxMulti(p)) { const values = {}; for (const k of kinds) if (FX_WRITTEN.includes(k)) values[k] = String(a.vals[k] || '');
+      return { root: fx.data.root, post: tag, picks: fxChoice(p) ? a.picks : undefined, values, value: sign ? a.value : undefined, file: kinds.includes('file') ? a.file : undefined, drawn: sign ? (a.mode === 'draw' ? a.drawn : '') : undefined, agree: sign ? !!a.agree : undefined }; }
     return { root: fx.data.root, post: tag, picks: fxChoice(p) ? a.picks : undefined, value: fxTyped(p) || sign ? a.value : undefined, file: p.input === 'file' ? a.file : undefined, drawn: sign ? (a.mode === 'draw' ? a.drawn : '') : undefined, agree: sign ? !!a.agree : undefined }; };
   // why the reader cannot go on from here, or '' when they can
   function fxHeld(p) {
     if (p.pay) return Tx('SayThisStepTakesAPaymentAndPaymentsAreNotConnec8k98', "This step takes a payment, and payments are not connected yet.");
     if (fxAnswered(p)) return '';
+    if (fxMulti(p)) {                                         // several things asked: all of them, or (where the step may be passed) none
+      const parts = fxParts(p), any = parts.some(x => x.given), must = p.required || parts.some(x => x.kind === 'single' || x.kind === 'sign');
+      if (!any && !must) return '';
+      if (!fx.data.signed && parts.some(x => x.kind !== 'single' && x.kind !== 'multi')) return Tx('SaySignInToAnswerThisStep', "Sign in to answer this step");
+      const names = { single: Tx('SayAChoice9jyv', "a choice"), multi: Tx('SayAChoice9jyv', "a choice"), file: Tx('SayAPhotoOrAVideo5d0s', "a photo or a video"), sign: Tx('SayYourSignature40c8', "your signature"), text: Tx('SayYourAnswerInWords8kad', "your answer in words"), date: Tx('SayADate8qf0', "a date"), number: Tx('SayANumber5ci0', "a number"), url: Tx('SayAWebAddress6v3w', "a web address") };
+      return Tx('SayThisStepAsksForAllOfItsAnswersTogetherStillM5wgp', "This step asks for all of its answers together. Still missing: {}", parts.filter(x => !x.given).map(x => names[x.kind]).join(', '));
+    }
     if (p.input === 'single') return Tx('SayPickOneToGoOn', "Pick one to go on");
     if (p.input === 'sign') { const a = fxAns(p.hashtag); return !fx.data.signed ? Tx('SaySignInToSignThis', "Sign in to sign this") : !a.value.trim() ? Tx('SayWriteYourFullNameToSign', "Write your full name to sign") : a.mode === 'draw' && !a.drawn ? Tx('SayDrawYourSignatureInTheBoxOrWriteItInstead43jr', "Draw your signature in the box, or write it instead") : Tx('SayAgreeToTheTermsOfSigningToSign', "Agree to the terms of signing to sign"); }
     if (!p.required) return '';
@@ -4979,16 +5005,29 @@
   function fxSlide(p) {
     const body = rich(p.text, p.known, p.files, true), a = fxAns(p.hashtag), signed = fx.data.signed, must = p.required ? ' <span class="fxmust">' + esc(W('Required')) + '</span>' : '';
     const login = '<p class="fxnote">' + icon('lock') + '<span><a href="' + urlOf('login') + '">' + esc(W('login')) + '</a> ' + Hx('SayToAnswerThisStep68ko', "to answer this step.") + (p.required ? '' : ' ' + Hx('SayYouCanPassIt8zm3', "You can pass it.")) + '</span></p>';
+    const several = fxMulti(p), mark = several ? '' : must, pk = fxPickKind(p);
+    // each thing a post can ask, drawn the same whether it asks one of them or several
+    const opts = () => '<div class="fxopts" role="group" aria-label="' + (pk === 'single' ? Hx('SayPickOne', "Pick one") : Hx('SayPickAnyThatApply', "Pick any that apply")) + '"><p class="fxhow">' + (pk === 'single' ? Hx('SayPickOne', "Pick one") : Hx('SayPickAnyThatApply', "Pick any that apply")) + mark + '</p>'
+      + p.options.map((o, i) => '<button type="button" class="fxopt" data-pick="' + esc(o.hashtag) + '" aria-pressed="' + a.picks.includes(o.hashtag) + '">' + (i < 9 ? '<kbd>' + (i + 1) + '</kbd>' : '<kbd></kbd>') + '<span>' + esc(o.title) + '</span>' + icon('check') + '</button>').join('') + '</div>';
+    const file = () => '<div class="fxfile"><p class="fxhow">' + esc(W('FileUpload')) + mark + '</p><button type="button" class="btn line" data-fx="file">' + icon('image') + Hx('SayChooseAPhotoOrAVideo', "Choose a photo or a video") + '</button><input type="file" id="fxup" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" hidden>'
+      + '<p class="fxfiled" id="fxfiled"' + (a.file ? '' : ' hidden') + '>' + icon('check') + '<span>' + (a.file ? Hx('SaySent90d1', "Sent: @{}", esc(a.file)) : '') + '</span></p></div>';
+    // (one written answer is the field #fxv; among several each is told apart by its kind)
+    const typed = k => { const v = several ? String(a.vals[k] || '') : a.value, id = several ? 'data-fxk="' + k + '"' : 'id="fxv"';
+      return '<label class="fxfield"><span class="fxhow">' + ({ text: Tx('SayYourAnswer', "Your answer"), number: Tx('SayANumber', "A number"), date: Tx('SayADate', "A date"), url: Tx('SayAWebAddress', "A web address") })[k] + mark + '</span>'
+        + (k === 'text' ? '<textarea ' + id + ' rows="' + (several ? 3 : 4) + '" maxlength="5000">' + esc(v) + '</textarea>'
+          : '<input ' + id + ' ' + (k === 'number' ? 'type="text" inputmode="decimal"' : k === 'date' ? 'type="date"' : 'type="url" placeholder="https://"') + ' value="' + esc(v) + '">') + '</label>'; };
     let ask = '';
     if (p.pay) ask = '<p class="fxnote">' + icon('lock') + '<span>' + Hx('SayThisStepTakesAPaymentAndPaymentsAreNotConnec8k98', "This step takes a payment, and payments are not connected yet.") + '</span></p>';
-    else if (fxChoice(p)) ask = '<div class="fxopts" role="group" aria-label="' + (p.input === 'single' ? Hx('SayPickOne', "Pick one") : Hx('SayPickAnyThatApply', "Pick any that apply")) + '"><p class="fxhow">' + (p.input === 'single' ? Hx('SayPickOne', "Pick one") : Hx('SayPickAnyThatApply', "Pick any that apply")) + must + '</p>'
-      + p.options.map((o, i) => '<button type="button" class="fxopt" data-pick="' + esc(o.hashtag) + '" aria-pressed="' + a.picks.includes(o.hashtag) + '">' + (i < 9 ? '<kbd>' + (i + 1) + '</kbd>' : '<kbd></kbd>') + '<span>' + esc(o.title) + '</span>' + icon('check') + '</button>').join('') + '</div>';
-    else if (p.input === 'file') ask = !signed ? login : '<div class="fxfile"><p class="fxhow">' + esc(W('FileUpload')) + must + '</p><button type="button" class="btn line" data-fx="file">' + icon('image') + Hx('SayChooseAPhotoOrAVideo', "Choose a photo or a video") + '</button><input type="file" id="fxup" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" hidden>'
-      + '<p class="fxfiled" id="fxfiled"' + (a.file ? '' : ' hidden') + '>' + icon('check') + '<span>' + (a.file ? Hx('SaySent90d1', "Sent: @{}", esc(a.file)) : '') + '</span></p></div>';
+    else if (several) {                                       // everything it asks, in the order the post names it, answered together
+      const kinds = fxKinds(p), mine = kinds.filter(k => !(k === 'single' || k === 'multi'));
+      ask = '<div class="fxmany"><p class="fxhow fxall">' + Hx('SayThisStepAsksForThingsAnswerThemAllToGoOn4jja', "This step asks for {} things. Answer them all to go on.", String(kinds.filter(k => !(k === 'single' || k === 'multi') || fxChoice(p)).length)) + must + '</p>'
+        + kinds.map(k => k === 'single' || k === 'multi' ? (fxChoice(p) ? opts() : '') : !signed ? '' : k === 'file' ? file() : k === 'sign' ? fxSign(p, a) : typed(k)).join('')
+        + (!signed && mine.length ? login : '') + '</div>';
+    }
+    else if (fxChoice(p)) ask = opts();
+    else if (p.input === 'file') ask = !signed ? login : file();
     else if (p.input === 'sign') ask = !signed ? login : fxSign(p, a);
-    else if (fxTyped(p)) ask = !signed ? login : '<label class="fxfield"><span class="fxhow">' + ({ text: Tx('SayYourAnswer', "Your answer"), number: Tx('SayANumber', "A number"), date: Tx('SayADate', "A date"), url: 'A web address' })[p.input] + must + '</span>'
-      + (p.input === 'text' ? '<textarea id="fxv" rows="4" maxlength="5000">' + esc(a.value) + '</textarea>'
-        : '<input id="fxv" ' + (p.input === 'number' ? 'type="text" inputmode="decimal"' : p.input === 'date' ? 'type="date"' : 'type="url" placeholder="https://"') + ' value="' + esc(a.value) + '">') + '</label>';
+    else if (fxTyped(p)) ask = !signed ? login : typed(p.input);
     // the post that starts the part of a tree an invoice is made from (Shervin, 12 December): said before anything is picked
     const bill = p.invoice ? '<p class="fxnote fxbill">' + icon('file-invoice') + '<span>' + (signed ? Hx('SayFromHereOnWhatYouChooseThatHasAPriceIsAddedU5f1p', "From here on, what you choose that has a price is added up. When you finish this part, PayPal emails you the invoice, at the address you sign in with.") : Hx('SayFromHereOnWhatYouChooseThatHasAPriceIsAddedU0b52', "From here on, what you choose that has a price is added up into a PayPal invoice. {} to get yours.", '<a href="' + urlOf('login') + '">' + esc(W('login')) + '</a>')) + '</span></p>' : '';
     const had = p.invoice && fx.had ? fx.had.find(v => v.post === p.hashtag) : null;
@@ -5041,7 +5080,7 @@
       setTimeout(() => { old.remove(); fx.moving = false; }, 300);
     }
     fxFoot();
-    const typing = el.querySelector('#fxv');
+    const typing = el.querySelector('#fxv, [data-fxk]');
     if (typing && window.matchMedia('(pointer: fine)').matches) setTimeout(() => typing.focus({ preventScroll: true }), calm ? 0 : 310); else el.focus({ preventScroll: true });
   }
   function fxSave(tag) {                                     // what the member left at a step, to the ledger, one after another and without making them wait
@@ -5057,14 +5096,18 @@
       if (fx.box && fx.box.open) fxFoot();
     });
   }
+  // what is written in each field of a step that asks several things, kept as it stands
+  function fxTake() { if (!fx.box || !fx.data || fx.done) return; const a = fxAns(fxCur().tag); for (const el of fx.box.querySelectorAll('.fxslide:not(.out) [data-fxk]')) a.vals[el.dataset.fxk] = el.value; }
   function fxNext() {
     if (!fx.data) return;
     if (fx.done) return fxLeave();
     if (fx.moving) return;
-    const c = fxCur(), p = fxPost(c.tag), v = fx.box.querySelector('#fxv');
+    const c = fxCur(), p = fxPost(c.tag), v = fx.box.querySelector('.fxslide:not(.out) #fxv') || fx.box.querySelector('#fxv');
     if (v) fxAns(c.tag).value = v.value;
+    fxTake();
     if (fxHeld(p)) return fxFoot();
     if (v && v.value.trim() && !v.checkValidity()) { fx.box.querySelector('.fxsay').textContent = p.input === 'url' ? Tx('SayThatIsNotAWebAddress', "That is not a web address") : Tx('SayThatIsNotA060n', "That is not a {}", p.input); return; }
+    for (const el of fx.box.querySelectorAll('.fxslide:not(.out) [data-fxk]')) if (el.value.trim() && !el.checkValidity()) { fx.box.querySelector('.fxsay').textContent = el.dataset.fxk === 'url' ? Tx('SayThatIsNotAWebAddress', "That is not a web address") : Tx('SayThatIsNotA060n', "That is not a {}", el.dataset.fxk); el.focus(); return; }
     fxSave(c.tag);
     let to = fxAfter(c);
     while (to && fxEcho(to.tag)) { fx.path.push({ ...to, echo: true }); fxSave(to.tag); to = fxAfter(fxCur()); }
@@ -5074,6 +5117,7 @@
   function fxBack() {
     if (fx.moving || !fx.data || fx.done || fx.path.length < 2) return;
     const v = fx.box.querySelector('#fxv'); if (v) fxAns(fxCur().tag).value = v.value;
+    fxTake();
     fx.path.pop(); while (fx.path.length > 1 && fxCur().echo) fx.path.pop();
     fxShow(fxSlide(fxPost(fxCur().tag)), -1);
   }
@@ -5109,6 +5153,7 @@
       if (b) { const does = b.dataset.fx; if (does === 'leave') fxLeave(); else if (does === 'next') fxNext(); else if (does === 'back') fxBack(); else if (does === 'file') d.querySelector('#fxup').click(); else if (does === 'sigtype' || does === 'sigdraw' || does === 'sigclear') fxSigDoes(does); return; }
       if (pick && fx.data && !fx.done) fxPick(pick.dataset.pick);
     });
+    d.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.fxk && fx.data && !fx.done) { fxAns(fxCur().tag).vals[e.target.dataset.fxk] = e.target.value; fx.failed = ''; fxFoot(); } });
     d.addEventListener('input', e => { if (e.target.id === 'fxv' && fx.data) { fxAns(fxCur().tag).value = e.target.value; fx.failed = ''; const t = d.querySelector('.fxslide:not(.out) #fxsigt'); if (t) t.textContent = e.target.value.trim() || t.dataset.blank; fxFoot(); } });
     d.addEventListener('change', e => { if (e.target.id === 'fxagree' && fx.data) { fxAns(fxCur().tag).agree = e.target.checked; fx.failed = ''; fxFoot(); } });
     sigPad(d);
@@ -5151,7 +5196,7 @@
   function fxPick(tag) {
     const c = fxCur(), p = fxPost(c.tag), a = fxAns(c.tag);
     if (!fxChoice(p) || !p.next.includes(tag)) return;
-    a.picks = p.input === 'single' ? [tag] : a.picks.includes(tag) ? a.picks.filter(x => x !== tag) : [...a.picks, tag];
+    a.picks = fxPickKind(p) === 'single' ? [tag] : a.picks.includes(tag) ? a.picks.filter(x => x !== tag) : [...a.picks, tag];
     fx.box.querySelectorAll('.fxslide:not(.out) [data-pick]').forEach(b => b.setAttribute('aria-pressed', String(a.picks.includes(b.dataset.pick))));
     fx.failed = ''; fxFoot();
   }
@@ -5174,9 +5219,16 @@
       for (const v of fx.had) for (const k of document.querySelectorAll('[data-fxhad]')) if (k.dataset.fxhad === v.post) { k.innerHTML = fxHadSays(v); k.hidden = false; }
       const end = document.getElementById('fxbill'); if (end && fx.had.length) { end.innerHTML = fx.had.map(fxHadSays).join('<br>'); end.hidden = false; }
     }).catch(() => {});
-    for (const [t, was] of Object.entries(data.done || {})) { fx.ans[t] = { picks: (was.picks || []).filter(x => data.posts[x]), value: was.value || '', file: was.file || '', drawn: '', mode: 'type', agree: false };
-      if ((data.posts[t] || {}).input === 'sign') { const s = sigParse(was.value); Object.assign(fx.ans[t], { value: s.name, drawn: s.drawn, mode: s.drawn ? 'draw' : 'type', agree: !!s.name }); } }      // signed before: the name, the drawing, and the terms agreed to then
-    if (pick && data.posts[data.root].next.includes(pick) && fxChoice(data.posts[data.root])) { const a = fxAns(data.root); a.picks = data.posts[data.root].input === 'single' ? [pick] : [...new Set([...a.picks, pick])]; }
+    for (const [t, was] of Object.entries(data.done || {})) { fx.ans[t] = { picks: (was.picks || []).filter(x => data.posts[x]), value: was.value || '', vals: {}, file: was.file || '', drawn: '', mode: 'type', agree: false };
+      const pt = data.posts[t] || {}, kinds = fxKinds(pt), signs = kinds.includes('sign');
+      if (kinds.length > 1) {                               // several things were asked: each written part back in its field, the signature apart
+        const parts = was.values || null, written = kinds.filter(k => FX_WRITTEN.includes(k));
+        for (const k of written) fx.ans[t].vals[k] = parts ? String(parts[k] || '') : !signs && written.length === 1 ? was.value || '' : '';
+        fx.ans[t].value = '';
+        if (signs) { const s = sigParse(parts ? parts.sign : was.value); Object.assign(fx.ans[t], { value: s.name, drawn: s.drawn, mode: s.drawn ? 'draw' : 'type', agree: !!s.name }); }
+      }
+      else if (pt.input === 'sign') { const s = sigParse(was.value); Object.assign(fx.ans[t], { value: s.name, drawn: s.drawn, mode: s.drawn ? 'draw' : 'type', agree: !!s.name }); } }      // signed before: the name, the drawing, and the terms agreed to then
+    if (pick && data.posts[data.root].next.includes(pick) && fxChoice(data.posts[data.root])) { const a = fxAns(data.root); a.picks = fxPickKind(data.posts[data.root]) === 'single' ? [pick] : [...new Set([...a.picks, pick])]; }
     // every picture of every post, asked for now, so no step waits for one
     Object.values(data.posts).flatMap(p => p.files || []).filter(f => f.kind !== 'video').slice(0, 200).forEach(f => { const im = new Image(); im.decoding = 'async'; im.src = f.url; });
     // a member who walked part of it before picks up at the first post they have not been through
@@ -5397,11 +5449,12 @@
   const agrUrl = (tab, all, before) => '/api/agreements?n=20' + (tab ? '&tab=' + encodeURIComponent(tab) : '') + (all ? '&all=1' : '') + (before ? '&before=' + encodeURIComponent(before) : '');
   // One agreement, whole: the post that asks for the signature and the tree after it, as its signer went through it.
   const agrStep = (x, i) => { const body = rich(x.text, x.known, x.files, true);
-    const ans = x.sign ? '<div class="agrsigned">' + sigShow(x.sign.name, x.sign.drawn) + '<small class="dim">' + esc(x.sign.name) + (x.sign.drawn ? ' · ' + Hx('SayDrawn30je', "drawn") : ' · ' + Hx('SayWritten6ri1', "written")) + '</small></div>'
-      : (x.picks && x.picks.length ? '<p class="agrans">' + icon('check') + '<span>' + x.picks.map(esc).join(', ') + '</span></p>' : '')
+    const ans = (x.sign ? '<div class="agrsigned">' + sigShow(x.sign.name, x.sign.drawn) + '<small class="dim">' + esc(x.sign.name) + (x.sign.drawn ? ' · ' + Hx('SayDrawn30je', "drawn") : ' · ' + Hx('SayWritten6ri1', "written")) + '</small></div>' : '')
+      + ((x.picks && x.picks.length ? '<p class="agrans">' + icon('check') + '<span>' + x.picks.map(esc).join(', ') + '</span></p>' : '')
         + (x.value ? '<p class="agrans">' + icon('pen') + '<span>' + esc(x.value) + '</span></p>' : '')
+        + (x.values || []).map(v => '<p class="agrans">' + icon('pen') + '<span>' + esc(v) + '</span></p>').join('')
         + (x.file ? '<p class="agrans">' + icon('image') + '<a href="/@' + esc(x.file) + '">@' + esc(x.file) + '</a></p>' : '')
-        + (x.skipped ? '<p class="agrans dim">' + Hx('SayPassedWithoutAnAnswer', "Passed without an answer") + '</p>' : '');
+        + (x.skipped ? '<p class="agrans dim">' + Hx('SayPassedWithoutAnAnswer', "Passed without an answer") + '</p>' : ''));
     return '<section class="agrstep"><h2><span class="agrno">' + (i + 1) + '</span><a href="/' + esc(x.hashtag) + '">' + esc(x.title || '#' + x.hashtag) + '</a></h2><div class="text">' + body.html + '</div>' + mediaOf(x, body.media) + ans + '</section>'; };
   const agreementView = async tag => {
     const by = new URLSearchParams(location.search).get('by') || '';
@@ -7742,7 +7795,7 @@
       + '<th scope="row"><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><small>' + esc(m.app.who || m.app.name) + ' · <code>' + esc(m.model) + '</code></small>' + (m.offered ? '<small class="amby">' + Hx('SayOfferedBy3cyq', "Offered by {}", m.offered.map(o => '<a href="/@' + esc(o.handle) + '"' + (o.ids ? ' title="' + esc(o.ids.join(', ')) + '"' : '') + '>' + esc(o.who) + '</a>').join(', ')) + '</small>' : '')
       + (m.first ? '<small class="amnow">' + Hx('SayAnswersWithIt7w18', "{} answers with it", '@' + esc(m.app.handle)) + '</small>' : '') + (m.promo ? '<small class="ampr">' + icon('badge-percent') + esc(m.promo) + '</small>' : '') + '</th>'
       + '<td>' + (m.score === null ? '–' : '<span class="amscore"><b>' + m.score + '</b><i style="width:' + Math.round(m.score / Math.max(1, best) * 100) + '%"></i></span>') + '</td>'
-      + '<td>' + esc(m.released ? pfDay(m.released, true) : '–') + '</td><td>' + (m.arena ?? '–') + '</td>'
+      + '<td class="amage">' + (m.released ? wage(m) : '–') + '</td><td>' + (m.arena ?? '–') + '</td>'      // its age as the New Post menu says it (13 December, 1:45 pm): the day it was released on hovering
       + '<td>' + amMoney(m.input) + ' <span class="dim">/</span> ' + amMoney(m.output) + '</td></tr>').join('') + '</tbody></table>';
     document.querySelectorAll('[data-ammaker]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ammaker === am.maker)));
   }

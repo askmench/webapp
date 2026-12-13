@@ -1041,8 +1041,18 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
         await routeFollows(site, r, t.id, d.model);
         done.push({ route: r.handle, was: d.handle, model: String(d.model), now: t.handle });
       }
+      // and the ones taken off the route's list before the route followed anything (by hand, or taken up as their maker's
+      // version): the ledger still says under which id the route listed each, and the route follows the maker's user
+      const [list] = await q(`SELECT v.id FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out WHERE lv.user_in = $1 AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lv.id LIMIT 1`, [r.id, INCLUDE]);
+      const were = list ? await q(`SELECT DISTINCT ON (c.user_out) c.user_out AS id, u.handle, coalesce(nullif(c.value, ''), u.name) AS model FROM mench.chains c JOIN mench.users u ON u.id = c.user_out
+        WHERE c.type = $2 AND c.user_in = $1 AND c.post_in IS NULL AND c.post_out IS NULL AND NOT EXISTS (SELECT 1 FROM mench.links l WHERE l.id = c.id) ORDER BY c.user_out, c.id DESC`, [list.id, INCLUDE]) : [];
+      for (const d of were) {
+        if (!/\//.test(String(d.model))) continue;                // only an id of the route's own shape ("maker/model"): a name tells nothing of which model it was
+        const t = theirs.find(v => v.id === N(d.id)) || twinAmong(theirs, d.model); if (!t) continue;
+        if (await routeFollows(site, r, t.id, d.model)) done.push({ route: r.handle, was: d.handle, model: String(d.model), now: t.handle, off: true });
+      }
     }
-    if (done.length) log('[ai] one model, one user: ' + done.map(x => '@' + x.was + ' (' + x.model + ') is off the list of @' + x.route + ', which follows @' + x.now + ' instead').join('; '));
+    if (done.length) log('[ai] one model, one user: ' + done.map(x => '@' + x.was + ' (' + x.model + ') ' + (x.off ? 'was' : 'is') + ' off the list of @' + x.route + ', which follows @' + x.now + (x.off ? ' now' : ' instead')).join('; '));
     return done;
   }
   // What a model is called on the ledger: by this app's own list, or by its maker's where this app is a route to it

@@ -3879,3 +3879,25 @@ dialog.sheet.choose .col { display: grid; gap: 10px; margin-top: 18px; } dialog.
 .wsets .wsval input, .wsets .wsval select { flex: 1 1 160px; min-width: 0; min-height: 36px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--ink); font: inherit; font-size: 15px; }
 .wsets .wsval input:focus, .wsets .wsval select:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
 .wsets .wsval .err { margin: 8px 0 0; font-size: 13px; color: var(--red); }
+
+/* a step that asks several things at once (Shervin, 13 December 2026, 1:28 pm): each under the last, answered together */
+.fxmany { display: grid; gap: 18px; margin-top: 18px; }
+.fxmany > * { margin: 0; }
+.fxmany .fxall { font-weight: 600; }
+.fxmany .fxsign { margin-top: 0; }
+
+/* a further table of a report, under its own heading */
+.rsec { margin-top: 28px; }
+.rsec > h2 { font-size: 1.05rem; margin: 0 0 6px; padding: 0 var(--pad, 16px); }
+
+/* All Models, tighter (Shervin, 13 December 2026, 1:45 pm): the release as an age badge, and every column as narrow as what it holds */
+.amtable table { width: 100%; }
+.amtable th, .amtable td { padding-left: 8px; padding-right: 8px; }
+.amtable thead th { white-space: normal; font-size: 12px; line-height: 1.25; vertical-align: bottom; }
+.amtable td { width: 1%; white-space: nowrap; }
+.amtable td.amrank { text-align: right; padding-right: 4px; }
+.amtable td.amage { text-align: center; }
+.amtable td.amage .wage { display: inline-block; }
+.amtable tbody th { width: auto; }
+.amtable tbody th small { overflow-wrap: anywhere; }
+.amtable .amscore { min-width: 56px; }

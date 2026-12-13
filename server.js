@@ -46,6 +46,7 @@ const lq = async (sql, args = []) => {
   } finally { client.release(); }
 };
 const pub = require('./publish');
+const answersOf = require('./answers');                       // several answers to one post, kept as one value (13 December)
 const registry = require('./registry');
 const born = require('./born');                              // a user the code knows by name is found by the handle it was born with: every handle can change
 const wording = require('./words');                           // the texts the site writes in its own words, each a user on the ledger
@@ -257,6 +258,29 @@ async function aiList() {
     u.versions = vs.map((v, i) => ({ handle: v.handle, name: v.name, cover: v.cover, model: v.model, released: out.get(v.id) || undefined, i }))
       .sort((a, b) => String(b.released || '').localeCompare(String(a.released || '')) || a.i - b.i).map(({ i, ...v }) => v); }
   return l;
+}
+// The form types, set right on the ledger as @Shervin (13 December 2026, 1:33 to 1:36 pm):
+//   "Rename Start to Start Form and rename event to Event RSVP."
+//   "Text Upload ... can be achieved by selecting both File Upload and Text Answer together ... we can completely remove
+//    and delete Text Upload." It is taken off the list of forms; a post that still references it asks for a file and for
+//    words, as those two together do (discover.js).
+//   "View per start should not be a form type, but rather it should be a setting that gets applied to every single form
+//    type ... such as required." It is taken off the list of forms, placed under the settings of forms, and under every
+//    form the ledger lists, so the composer suggests it with each. A form listed later gets it at the next start; one it
+//    was taken off by hand is left alone (a placement the ledger ever held is not made again).
+// Each step writes only what is not so yet.
+async function formTypesSetRight() {
+  const log = line => console.log('[forms] ' + line), base = { domain: HOME.id, creator: HOME.id, log };
+  await registry.rename(pool, { ...base, names: [['start', 'Start', 'Start Form', 'Shervin'], ['Event', 'Event', 'Event RSVP', 'Shervin']] });
+  const off = await registry.unlist(pool, { ...base, lists: [['PostType', ['TextUpload', 'ViewPerStart'], 'Shervin']] });
+  const per = await born.idOf(q, 'ViewPerStart').catch(() => 0);
+  let made = { users: 0, links: 0 };
+  if (per) {
+    const forms = await q(`SELECT l.user_out AS id FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [4737, pub.INCLUDE]);
+    made = await registry.model(pool, { ...base, spec: { users: [], place: [[FORM_SETTINGS, Number(per), null], ...forms.filter(f => Number(f.id) !== Number(per)).map(f => [Number(f.id), Number(per), null])] } });
+    if (made.links) log('@ViewPerStart is a setting of ' + (made.links - 1 < 0 ? 0 : made.links) + ' placements: under the settings of forms and under each form');
+  }
+  if (off.length || made.links) { lists.clear(); settingsMemo.key = null; beat.at = 0; }
 }
 // The settings of each form, read from the ledger: a user placed under a form (a user under @PostType) that is also placed
 // under @FormSettings (user 42179) is a setting of that form, in the order the form lists them. What a setting takes is the
@@ -1389,7 +1413,7 @@ async function exportData(res, site, me, kind) {
       FROM mench.links l LEFT JOIN mench.users t ON t.id = l.type LEFT JOIN mench.users w ON w.id = l.creator LEFT JOIN mench.users ui ON ui.id = l.user_in LEFT JOIN mench.users uo ON uo.id = l.user_out
         LEFT JOIN mench.posts pi ON pi.id = l.post_in LEFT JOIN mench.posts po ON po.id = l.post_out WHERE l.id = ANY($1::bigint[]) ORDER BY l.id`, [ids.slice(i, i + 2000)]);
     for (const r of rows) {
-      let value = NOISE.test(r.value || '') || hiddenValue(r) ? '' : String(r.value || '');      // a value no list shows is left out (their email and phone are given above)
+      let value = NOISE.test(r.value || '') || hiddenValue(r) ? '' : answersOf.unpack(r.value) ? answersOf.plain(r.value) : String(r.value || '');      // (several answers kept together read as their words)      // a value no list shows is left out (their email and phone are given above)
       res.write((first ? '' : ',') + J({ id: Number(r.id), time: r.time, type: r.type_name || String(r.type), by: r.by ? '@' + r.by : undefined, userUp: r.ui ? '@' + r.ui : undefined, userDown: r.uo ? '@' + r.uo : undefined,
         postLeft: r.pi ? '#' + r.pi : undefined, postRight: r.po ? '#' + r.po : undefined, number: r.num === null ? undefined : Number(r.num), value: value || undefined }));
       first = false; links++;
@@ -2205,7 +2229,7 @@ const api = {
           FROM mench.links l WHERE l.post_in = ANY($1) AND l.user_in = ANY($2) AND l.type = ANY($3) ORDER BY l.id`, [postCols, members, went])) {
         if (!admin && !ownPost(N(r.post_in)) && N(r.top_by) !== me.id) continue;
         const row = cells.get(N(r.user_in)), key = 'p' + r.post_in, cell = row[key] && row[key] !== 1 ? row[key] : {};
-        const v0 = String(r.value || '').trim(), sg = v0.includes('\n') ? agreements.parse(v0) : null, v = sg && sg.drawn ? sg.name : v0;      // a drawn signature (agreements.js) is its name here: the drawing is shown in Agreements
+        const v0 = String(r.value || '').trim(), many = answersOf.unpack(v0), sg = !many && v0.includes('\n') ? agreements.parse(v0) : null, v = many ? answersOf.plain(v0) : sg && sg.drawn ? sg.name : v0;      // (several answers kept together read as their parts; a signature as its name)      // a drawn signature (agreements.js) is its name here: the drawing is shown in Agreements
         if (v) cell.t = v.slice(0, 500);                                                 // a written answer: the latest one stands
         if (N(r.type) === T.choose && r.post_out && N(r.post_out) !== post) { (cell.c = cell.c || []).includes(N(r.post_out)) || cell.c.push(N(r.post_out)); optionIds.add(N(r.post_out)); }
         row[key] = cell.t || cell.c ? cell : 1;
@@ -2709,7 +2733,7 @@ const api = {
     const ORDER = k.byNum ? `ORDER BY nullif(l.num, 0) NULLS LAST, l.id DESC LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY ${k.at} DESC LIMIT ${PER + 1}`;      // sorted by hand (1, 2, 3 ...), else the newest first
     const page = (rows, id) => { out.more = rows.length > PER ? (k.byNum ? 'o' + (skip + PER) : String(rows[PER - 1][id])) : null; return rows.slice(0, PER); };
     await privateFields();
-    const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, shown = r => hiddenValue(r) || NOISE.test(r.value || '') ? '' : String(r.value || '').slice(0, 400);
+    const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, shown = r => hiddenValue(r) || NOISE.test(r.value || '') ? '' : (answersOf.unpack(r.value) ? answersOf.plain(r.value) : String(r.value || '')).slice(0, 400);
     const typeOf = r => viaOf(r.type) || { name: '' };
     if (k.shape === 'posts') {
       out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open FROM ${k.from}${cut} ${ORDER}`, e.args), 'id'));
@@ -3083,7 +3107,23 @@ const api = {
     } else return null;
     report.memo.set(key + ':' + (post || '') + ':' + (words || ''), { key: beat.v, data });
     if (report.memo.size > 300) report.memo.clear();
-    return data;
+    return key === 'sourceduplicates' ? await api.sharedValues(data, me) : data;
+  },
+  // Users that share a value no two users may share (an email, a phone number: the fields that follow @UniquePerUser),
+  // listed for an administrator signed in on the site, before anything is merged (Shervin, 13 December 2026, 1:54 pm:
+  // "just give me a list of those users that overlap in this way, so I can approve their merger into their most
+  // prominent user that has the most links"). Who and how many links each has; the value itself is never shown.
+  async sharedValues(data, me) {
+    if (!isAdmin(me) || !me || me.viaKey || me.viaLoop) return data;
+    const o = await uniq.overlaps().catch(() => null);
+    if (!o) return data;
+    const at = u => ({ t: '@' + u.handle, h: '/@' + u.handle }), count = u => u.name + ': ' + u.links.toLocaleString() + (u.posts ? ' + ' + u.posts.toLocaleString() : '');
+    const section = { title: Sx('SayUsersThatShareAnEmailOrAPhoneNumber', "Users that share an email or a phone number"),
+      note: o.groups.length ? Sx('SayGroupsUsersNoTwoUsersMayShareAValueUnderInEa6ivv', "{} groups, {} users. No two users may share a value under {}. In each group the user with the most links is named first: the others would be merged into it. Nothing is merged until an administrator approves it. The numbers are each user's links, then the posts they wrote.", o.groups.length.toLocaleString(), o.groups.reduce((n, g) => n + g.users.length, 0).toLocaleString(), o.fields.map(f => f.name).join(', '))
+        : Sx('SayNoTwoUsersShareAValueUnder97vy', "No two users share a value under {}.", o.fields.map(f => f.name).join(', ') || '@UniquePerUser'),
+      cols: [Sx('SayWouldBeKept', "Would be kept"), Sx('SayWouldBeMergedIntoIt', "Would be merged into it"), Sx('SayTheyShare', "They share"), Sx('SayLinksAndPosts', "Links and posts")],
+      rows: o.groups.slice(0, 500).map(g => [at(g.users[0]), g.users.slice(1, 40).map(at), g.share.join(', '), g.users.slice(0, 40).map(count).join(' · ')]) };
+    return { ...data, sections: [section] };
   },
   // Direct and group messages. A message is a post limited with ;@ (Includes Any) to the members of its chat, its author
   // among them, and to nobody else: no other limit on it. A chat is every such post that names the same members, in the
@@ -3323,8 +3363,10 @@ const api = {
     const posts = {};
     for (const p of open) {
       const m = marks.get(String(p.id)) || { input: null, required: false, pay: false }, next = p.next.filter(h => by.has(h));
-      posts[p.hashtag] = { id: String(p.id), hashtag: p.hashtag, title: p.title, text: p.text, known: p.known, files: p.files, author: p.author, input: m.input, required: m.required, pay: m.pay || undefined, invoice: m.invoice || undefined,
-        next, options: m.input === 'single' || m.input === 'multi' ? next.map(h => ({ hashtag: h, title: by.get(h).title || '#' + h })) : undefined, closed: p.next.length - next.length || undefined };
+      // (a post may ask several things at once: `inputs` lists them all where there is more than one, and `pick` says whether its choice is one or several)
+      const kinds = m.inputs && m.inputs.length ? m.inputs : m.input ? [m.input] : [], pick = kinds.find(k => k === 'single' || k === 'multi') || null;
+      posts[p.hashtag] = { id: String(p.id), hashtag: p.hashtag, title: p.title, text: p.text, known: p.known, files: p.files, author: p.author, input: m.input, inputs: kinds.length > 1 ? kinds : undefined, pick: pick || undefined, required: m.required, pay: m.pay || undefined, invoice: m.invoice || undefined,
+        next, options: pick ? next.map(h => ({ hashtag: h, title: by.get(h).title || '#' + h })) : undefined, closed: p.next.length - next.length || undefined };
     }
     const done = {};
     for (const [id, d] of Object.entries(mine.done)) if (tagOf.has(id)) done[tagOf.get(id)] = { ...d, picks: d.picks ? d.picks.map(x => tagOf.get(x)).filter(Boolean) : undefined };
@@ -3907,11 +3949,22 @@ const hiddenValue = r => !!r && (Number(r.type) === social.TYPE.follow || SECRET
 
 // Who signs in with this email or phone number, and where a member can be reached.
 // A member's email or phone, by its one plain form under its field: the one who had it first, when several do.
+// One phone number, however it is typed or kept (Shervin, 13 December 2026, 1:53 pm): "The +1 or 1 country code should not
+// be required, and the + sign ... should not be required. And those should map to the same phone numbers." A number is
+// looked up in its plain form first (+ and its digits), then as it may have been kept before that form was the rule:
+// without the +, and a North American one without its 1; last, by its digits alone, for one kept with spaces or dashes.
+const phoneForms = text => { const d = String(text || '').replace(/\D/g, ''); return !d ? [] : [...new Set(['+' + d, d, ...(d.length === 11 && d[0] === '1' ? [d.slice(1), '+' + d.slice(1)] : [])])]; };
 async function memberBy(run, field, text) {
   if (![EMAIL, PHONE].includes(Number(field)) || !text) return null;
+  const phone = Number(field) === PHONE, forms = phone ? phoneForms(text) : [String(text)];
   const [r] = await run(`SELECT l.user_out AS id FROM mench.links l JOIN mench.users u ON u.id = l.user_out
-    WHERE l.user_in = ${Number(field)} AND l.value = $1 AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id LIMIT 1`, [text]);      // the field written out, so the index of contacts (start) is used
-  return r ? Number(r.id) : null;
+    WHERE l.user_in = ${Number(field)} AND l.value = ANY($1::text[]) AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id LIMIT 1`, [forms]);      // the field written out, so the index of contacts (start) is used
+  if (r) return Number(r.id);
+  // not in any plain form: one kept as it was once typed (an email in capitals, a number with spaces, brackets or dashes)
+  const [s] = await run(`SELECT l.user_out AS id FROM mench.links l JOIN mench.users u ON u.id = l.user_out
+    WHERE l.user_in = ${Number(field)} AND l.value IS NOT NULL AND left(l.value, 4) <> 'enc:' AND ${phone ? `l.value ~ '[^0-9+]' AND regexp_replace(l.value, '\\D', '', 'g') = ANY($1::text[])` : `l.value <> lower(btrim(l.value)) AND lower(btrim(l.value)) = ANY($1::text[])`}
+      AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.id LIMIT 1`, [phone ? forms.filter(f => f[0] !== '+') : forms]);
+  return s ? Number(s.id) : null;
 }
 // a member's own values under one of the two fields, newest first
 const contactsOf = async (field, id) => (await q(`SELECT value FROM mench.links WHERE user_in = $1 AND user_out = $2 AND post_in IS NULL AND post_out IS NULL AND value IS NOT NULL ORDER BY id DESC LIMIT 4`, [field, id])).map(r => String(r.value));
@@ -4114,7 +4167,8 @@ async function signup(site, body, ip) {
   try {
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock(64167)');                       // the ledger's writer lock, so the checks below stay true until the commit
-    if (await memberBy(run, field, text)) throw new pub.Say(Sx('SayThatAddressAlreadyHasAnAccountSignInWithIt1nh3', "That address already has an account. Sign in with it"));
+    // one account to an email, one to a phone number (Shervin, 13 December, 1:54 pm): said by what it is, with what to do
+    if (await memberBy(run, field, text)) throw new pub.Say(field === PHONE ? Sx('SayThatPhoneNumberIsAlreadyRegisteredSignInWith84ur', "That phone number is already registered. Sign in with it instead") : Sx('SayThatEmailAddressIsAlreadyRegisteredSignInWit7upz', "That email address is already registered. Sign in with it instead"));
     if (asked && (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [asked])).length) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another handle", asked));
     const handle = asked || await freeHandle(run, name);
     const [pick] = await run(`SELECT u.cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND u.cover ~ '^fa' ORDER BY random() LIMIT 1`, [ANIMALS, pub.INCLUDE]);
@@ -4157,10 +4211,13 @@ async function signup(site, body, ip) {
 // Managing users, posts and links by hand (manage.js). The users this code finds by id are kept from being removed there.
 const HELD = new Set([...Object.values(LEDGER), ...Object.values(WORDS), ...CHAIN_FIELD.keys(), ...Object.values(pub.KIND), ...Object.values(T), ...LIMITS, HOME.id, GUEST, ACTIVE, ANIMALS, EMAIL, PHONE, NOTIFY, UNTIL_BACK, ...Object.keys(SNOOZE).map(Number), ...require('./profiles').IDS, APPS_HOME, pub.POST, pub.VOID, pub.INCLUDE].filter(Boolean));
 const fonts = fontsOf({ q, pulse, log: line => console.log('[fonts] ' + line.slice(0, 1800)) });      // what each font and size draws, and what a member or a site chose
-const profiles = require('./profiles')({ q, pub, under, contact: [EMAIL, PHONE], kept: [30860, 30859, 44355, 44354],
+// Unique per User (13 December): the fields that follow @UniquePerUser hold values no two users share (unique.js)
+const uniq = require('./unique')({ pool, q, registry, born, pulse, log: m => console.log('[unique] ' + m) });
+const uniqueOr = (run, field, user, value) => uniq.refuse(run, field, user, value);
+const profiles = require('./profiles')({ q, pub, under, unique: uniqueOr, contact: [EMAIL, PHONE], kept: [30860, 30859, 44355, 44354],
   reveal: async (id, field) => [...new Set((await contactsOf(field, id)).map(tidyContact(field)).filter(Boolean))],
   open: (me, id, links) => pms.profileOf(me, id, links), change: (run, site, me, u, list) => pms.record(run, site, me, Number(u.id), list) });      // dynamic profiles: the fields the ledger asks of a user (a member's contact and the old service secrets are shown, never changed)
-const manage = require('./manage')({ idsOf: born.idsOf, pool, q, pub, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: (me, u) => tasks.ownsWorkspace(me, u), profiles,
+const manage = require('./manage')({ idsOf: born.idsOf, pool, q, pub, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: (me, u) => tasks.ownsWorkspace(me, u), profiles, unique: uniqueOr,
   sourceOf: async id => { const [p] = await q(`SELECT id, body, creator FROM mench.posts WHERE id = $1`, [id]); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
 const social = require('./social')({ pool, q, pub, LIMITS, OPEN, GRANTED, noise });      // like, save, follow, subscribe, mute, block, report
 // PMS Importer: a member's connections to the property management systems they use (pms.js), and the one it speaks to so far (guesty.js)
@@ -4989,6 +5046,11 @@ async function start() {
     // Agreements (agreements.js; Shervin, 12 December): the app, and the form @AgreementSign listed with the other forms, written once as @Shervin
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./agreements').SPEC, log: line => console.log('[agreements] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[agreements] Agreements: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; agreements.reread(); } }, e => console.error('[agreements] Agreements was not written: ' + e.message));
+    await formTypesSetRight().catch(e => console.error('[forms] the form types were not set right: ' + e.message));
+    // Unique per User (Shervin, 13 December, 1:57 pm): the user, followed by @EmailAddress and @Phone, written as him; then
+    // how many users share a value today, in numbers only (who they are is read by an administrator, on the site)
+    await uniq.ensure({ domain: HOME.id, creator: HOME.id }).then(async () => { const o = await uniq.overlaps(); console.log('[unique] ' + o.fields.length + ' fields are unique per user; ' + o.groups.length + ' groups of users share a value today (' + o.groups.reduce((n, g) => n + g.users.length, 0) + ' users): nothing is merged until it is approved'); })
+      .catch(e => console.error('[unique] not set up: ' + e.message));
     // Drive (drive.js; Shervin, 12 December): the app, the hidden link that remembers a post opened as a sheet, a document or a presentation, and those three apps placed under it, written once as @Shervin
     await registry.model(pool, { domain: HOME.id, creator: HOME.id, spec: require('./drive').SPEC, log: line => console.log('[drive] ' + line) })
       .then(made => { if (made.users || made.links) { console.log('[drive] Drive: ' + made.users + ' users and ' + made.links + ' links written'); beat.at = 0; drive.reread(); } }, e => console.error('[drive] Drive was not written: ' + e.message));

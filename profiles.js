@@ -40,7 +40,7 @@ const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 const SECRETISH = /(secret|token|password|passcode|api ?key|\bauth\b|credential|private ?key|\bsid\b)/i;      // a field that reads like a credential is shown locked and its value is never sent, whoever asks
 const MOST = 400;                                              // the most options one choice offers, and the most fields one profile shows
 
-module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () => [], open = null, change = null }) => {
+module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () => [], open = null, change = null, unique = async () => '' }) => {
   const { Say } = pub;
   class Ask extends Error { constructor(list) { super('ask'); this.list = list; } }      // a save that takes something back: asked once more before it is written
   const first = s => String(s || '').split('\n')[0].trim();
@@ -225,6 +225,8 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     }
     if (add.length + gone.length > 300) throw new Say(Sx('SayThatIsALotToChangeAtOnceSaveItInParts69w3', "That is a lot to change at once. Save it in parts"));
     if (lost.length && body.sure !== true) throw new Ask(lost.slice(0, 40));
+    // a value under a field that is unique per user (unique.js) is not written while another user holds it
+    for (const a of add) if (a.value) { const no = await unique(run, a.user_in, id, a.value); if (no) throw new Say(no); }
     for (const a of add) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6, p_voids => $7)`, [site.id, me.id, INCLUDE, a.user_in, id, a.value, a.voids || null]);
     if (gone.length) await run(`SELECT count(mench.append($1, $2, $3, p_voids => x.id)) FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x`, [site.id, me.id, VOID, [...new Set(gone)]]);
     const sent = toPms.length && change ? await change(run, site, me, u, toPms) : 0;

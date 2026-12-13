@@ -29,6 +29,7 @@
 // taken: no signature is written without that agreement.
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 const { idsOf } = require('./born');
+const answers = require('./answers');                         // a post that asks for a signature and for other things keeps them in one value
 
 const INCLUDE = 4230, MENTION = 31835, VOID = 44395, WENT = 4559, GRANT = 3453361;
 const BORN = { app: 'Agreements', form: 'AgreementSign' };
@@ -59,7 +60,7 @@ function compose(body) {
 }
 // what the ledger keeps, read back: { name, drawn }
 function parse(value) {
-  const v = String(value || ''), at = v.indexOf('\n'), name = (at < 0 ? v : v.slice(0, at)).trim(), rest = at < 0 ? '' : v.slice(at + 1).trim();
+  const v = answers.unpack(value) ? answers.partOf(value, 'sign') : String(value || ''), at = v.indexOf('\n'), name = (at < 0 ? v : v.slice(0, at)).trim(), rest = at < 0 ? '' : v.slice(at + 1).trim();
   return { name, drawn: DRAWN.test(rest) ? rest : '' };
 }
 const isSigned = value => !!parse(value).name;
@@ -78,7 +79,7 @@ function wayOf(walk) {
     const p = posts[cur.tag], d = done[cur.tag], choice = !!(p.options && p.options.length);
     const echo = picked.has(cur.tag) && !String(p.text || '').trim() && !(p.files || []).length && !p.input && !p.pay && !p.next.length;
     if (!d && !echo) return out;                                // the way stops here: not gone through yet
-    if (p.input === 'sign' && !isSigned((d || {}).value)) return out;      // a further signature in the tree, not given yet
+    if ((p.inputs || [p.input]).includes('sign') && !isSigned((d || {}).value)) return out;      // a further signature in the tree, not given yet
     seen.add(cur.tag); out.steps.push(cur.tag);
     const picks = choice ? ((d || {}).picks || []).filter(t => p.next.includes(t)) : [];
     if (choice && p.input === 'single' && !picks.length) return out;
@@ -114,7 +115,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   // the posts that ask for a signature: the ones that reference the form
   const ASKS = (alias, form) => `EXISTS (SELECT 1 FROM mench.links s WHERE s.post_in = ${alias}.id AND s.type = ${MENTION} AND s.user_in = ${N(form)} AND s.post_out IS NULL)`;
   // the signatures that stand on a post: each member's latest Next there that carries a name
-  const SIGNED = `l.type = ${WENT} AND l.user_in IS NOT NULL AND l.value IS NOT NULL AND l.value <> '' AND left(l.value, 1) <> E'\\u2063'`;
+  const SIGNED = `l.type = ${WENT} AND l.user_in IS NOT NULL AND l.value IS NOT NULL AND l.value <> '' AND (left(l.value, 1) <> E'\\u2063' OR left(l.value, 2) = E'\\u2063{')`;      // (words, or several answers kept together; never the random value of a link with none)
   const lineOf = r => { const s = parse(r.value); return { id: String(r.id), uid: String(r.user_in), by: { handle: r.handle, name: r.uname || r.handle, cover: r.cover || '' }, name: s.name, drawn: s.drawn || undefined, at: r.at }; };
   async function signaturesOf(postIds) {
     const out = new Map(postIds.map(id => [String(id), []]));
@@ -181,6 +182,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   // Where a member stands in one agreement: signed, and gone through to its end or not, with the way they went.
   async function standing(site, member, tag) {
     const walk = await walkOf(site, tag, { id: N(member) }).catch(() => null);
+    // Signed on the way through a larger tree (a form that starts earlier and reaches this post): the signature stands here
+    // as it does there, and the tree after this post is the agreement. The walk reads a first post only from its own
+    // start, so the member's signature at this post is read from the ledger itself.
+    if (walk && walk.posts && walk.posts[walk.root] && !isSigned(((walk.done || {})[walk.root] || {}).value)) {
+      const [r] = await q(`SELECT l.value FROM mench.links l WHERE l.user_in = $1 AND l.post_in = $2 AND ${SIGNED} ORDER BY l.id DESC LIMIT 1`, [N(member), walk.posts[walk.root].id]);
+      if (r && isSigned(r.value)) { const u = answers.unpack(r.value); walk.done = { ...(walk.done || {}), [walk.root]: { ...((walk.done || {})[walk.root] || {}), value: r.value, values: u || undefined, skipped: false, elsewhere: true } }; }
+    }
     return { walk, ...wayOf(walk) };
   }
   // The agreements a member signed that are not kept as whole yet: each is looked at, and kept the moment it is whole.
@@ -214,9 +222,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     const st = await standing(site, sig.uid, p.hashtag), posts = (st.walk || {}).posts || {}, done = (st.walk || {}).done || {};
     return { ...out, signed: true, mine: sig.uid === String(me.id) || undefined, by: sig.by, signature: { id: sig.id, name: sig.name, drawn: sig.drawn, at: sig.at },
       complete: kept.get(p.id + ':' + sig.uid) || (st.complete ? sig.at : undefined), whole: st.complete, before: p.changed && Date.parse(sig.at) < Date.parse(p.changed) || undefined,
-      steps: st.steps.map(t => { const x = posts[t], d = done[t] || {}, s = x.input === 'sign' ? parse(d.value) : null;
+      steps: st.steps.map(t => { const x = posts[t], d = done[t] || {}, kinds = x.inputs && x.inputs.length ? x.inputs : x.input ? [x.input] : [], s = kinds.includes('sign') ? parse(d.value) : null, u = answers.unpack(d.value);
+        // what was written at the step: the words of one answer, or each part of several (the signature apart)
+        const said = u ? answers.PARTS.filter(k => k !== 'sign' && u[k]).map(k => u[k]) : !s && d.value ? [d.value] : [];
         return { hashtag: x.hashtag, title: x.title, text: x.text, known: x.known, files: x.files, input: x.input || undefined,
-          sign: s ? { name: s.name, drawn: s.drawn || undefined } : undefined, value: !s && d.value ? d.value : undefined, file: d.file || undefined, skipped: d.skipped || undefined,
+          sign: s && s.name ? { name: s.name, drawn: s.drawn || undefined } : undefined, value: said.length === 1 ? said[0] : undefined, values: said.length > 1 ? said : undefined, file: d.file || undefined, skipped: d.skipped || undefined,
           picks: d.picks && x.options ? x.options.filter(o => d.picks.includes(o.hashtag)).map(o => o.title) : undefined }; }) };
   }
 

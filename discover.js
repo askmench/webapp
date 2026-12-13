@@ -16,7 +16,8 @@
 // only in the tree it was gone through from, so every new start goes through it again (a cleaning's checklist is done
 // at every cleaning). The links are the same either way; only what is read back as done differs.
 'use strict';
-const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const Sx = require('./say');
+const { pack, unpack } = require('./answers');                 // several answers to one post, kept as one value                                  // what the server says in its own words: each text a user on the ledger
 
 const TYPE = { next: 4228, mention: 31835, start: 4235, went: 4559, skip: 31022, choose: 7712 };
 // What a post asks of whoever walks through it: each is a user the post mentions, as the ledger lists them under @PostType.
@@ -24,7 +25,12 @@ const ASKS = { 6684: 'single', 7231: 'multi', 6683: 'text', 30350: 'date', 31794
 const PAY = [26560], INVOICE = 43758, REQUIRED = 28239;     // @Ticket takes a payment on the spot, which is not connected; @Required: no passing without an answer
 // @PayPalInvoice starts the part of a tree an invoice is made from (invoices.js; Shervin, 12 December 2026): it is gone
 // through like any post, and the invoice goes out once the member has finished that part
-const MARKS = [...Object.keys(ASKS).map(Number), ...PAY, INVOICE, REQUIRED];
+// @TextUpload (Shervin, 13 December 2026, 1:33 pm): "Text Upload can be achieved by selecting both File Upload and Text Answer
+// together ... we can completely remove and delete Text Upload." It is off the list of forms; a post that still references it
+// asks for what those two ask for together.
+const BOTH = { 42994: ['file', 'text'] };
+const WRITTEN = ['text', 'date', 'number', 'url'];            // the forms answered in writing
+const MARKS = [...Object.keys(ASKS).map(Number), ...Object.keys(BOTH).map(Number), ...PAY, INVOICE, REQUIRED];
 const VOID = 44395, N = Number, MOST = 5000;                // the longest written answer
 
 // The marks of many posts at once: id → { input, required, pay }
@@ -33,9 +39,14 @@ async function marksOf(q, ids, sign = 0) {
   const out = new Map();
   if (!ids.length) return out;
   for (const r of await q(`SELECT post_in, user_in FROM mench.links WHERE type = $1 AND post_in = ANY($2) AND user_in = ANY($3) AND post_out IS NULL ORDER BY id`, [TYPE.mention, ids, sign ? [...MARKS, sign] : MARKS])) {
-    const m = out.get(String(r.post_in)) || { input: null, required: false, pay: false, invoice: false }, u = N(r.user_in);
-    if (sign && u === N(sign)) { m.input = 'sign'; m.required = true; }      // a signature is never passed, and comes before any other form the post names
-    else if (ASKS[u] && !m.input) m.input = ASKS[u];
+    const m = out.get(String(r.post_in)) || { input: null, inputs: [], required: false, pay: false, invoice: false }, u = N(r.user_in);
+    // every form the post references is asked, together (Shervin, 13 December, 1:28 pm), in the order the post names them;
+    // a post picks one or several, never both: the first of the two it names
+    const ask = k => { if (m.inputs.includes(k) || ((k === 'single' || k === 'multi') && m.inputs.some(x => x === 'single' || x === 'multi'))) return; m.inputs.push(k); };
+    if (sign && u === N(sign)) { ask('sign'); m.required = true; }      // a signature is never passed
+    else if (ASKS[u]) ask(ASKS[u]);
+    else if (BOTH[u]) BOTH[u].forEach(ask);
+    m.input = m.inputs.includes('sign') ? 'sign' : m.inputs[0] || null;      // (what it asks first, for whoever reads one)
     if (u === REQUIRED) m.required = true;
     if (PAY.includes(u)) m.pay = true;
     if (u === INVOICE) m.invoice = true;
@@ -84,6 +95,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       d.skipped = t === TYPE.skip;
       const v = String(r.value || '');
       if (v && !QUIET.test(v)) d.value = v; else delete d.value;
+      const parts = d.value ? unpack(d.value) : null; if (parts) d.values = parts; else delete d.values;      // several answers kept together (answers.js)
       if (r.file) d.file = r.file; else delete d.file;
     }
     // what was gone through from another start counts here too, for a post that does not reference @ViewPerStart
@@ -135,31 +147,46 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       const add = async (type, c) => { await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_post_in => $6, p_post_out => $7, p_value => $8)`, [site.id, me.id, type, me.id, c.user_out ?? null, c.post_in, c.post_out, c.value || await noise(type)]); chains++; };
       const gone = async ids => { for (const id of ids) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, id]); chains++; } };
 
-      // what was answered
-      const choice = m.input === 'single' || m.input === 'multi';
-      let picks = [], value = '', file = null;
+      // what was answered. A post asks for whatever forms it references, all together: what it picks among, the file it is
+      // sent, and each thing it is answered in writing. One written answer is kept as its words; several, as one value with
+      // a part for each (answers.js). Where it asks for several, they are given together or not at all.
+      const kinds = m.inputs && m.inputs.length ? m.inputs : m.input ? [m.input] : [], many = kinds.length > 1;
+      const pickKind = kinds.find(k => k === 'single' || k === 'multi') || null, choice = !!pickKind, written = kinds.filter(k => WRITTEN.includes(k)), asksFile = kinds.includes('file'), asksSign = kinds.includes('sign');
+      let picks = [], value = '', file = null; const parts = {}, missing = [];
       if (choice && open.length) {
         const want = [...new Set((Array.isArray(body.picks) ? body.picks : []).slice(0, 200).map(tag))];
         picks = open.filter(k => want.includes(k.hashtag.toLowerCase()));
         if (picks.length !== want.length) throw new Say(Sx('SayOneOfThoseAnswersIsNoLongerThereOpenTheTreeA7t3w', "One of those answers is no longer there. Open the tree again"));
-        if (m.input === 'single' && picks.length !== 1) throw new Say(Sx('SayPickOneToGoOn', "Pick one to go on"));
-        if (m.input === 'multi' && !picks.length && m.required) throw new Say(Sx('SayPickAtLeastOneToGoOn', "Pick at least one to go on"));
-      } else if (m.input === 'file') {
+        if (pickKind === 'single' && picks.length !== 1) { if (!many || picks.length > 1) throw new Say(Sx('SayPickOneToGoOn', "Pick one to go on")); missing.push(Sx('SayAChoice9jyv', "a choice")); }
+        if (pickKind === 'multi' && !picks.length) { if (!many && m.required) throw new Say(Sx('SayPickAtLeastOneToGoOn', "Pick at least one to go on")); if (many) missing.push(Sx('SayAChoice9jyv', "a choice")); }
+      }
+      if (asksFile) {
         const h = String(body.file || '').replace(/^@/, '');
         if (h) { [file] = await run(`SELECT u.id FROM mench.users u WHERE lower(u.handle) = lower($1) AND ${IS_FILE('u')}`, [h]); if (!file) throw new Say(Sx('SayThatFileIsNotOnTheLedgerSendItAgain104a', "That file is not on the ledger. Send it again")); }
-        else if (m.required) throw new Say(Sx('SayThisStepAsksForAPhotoOrAVideo', "This step asks for a photo or a video"));
-      } else if (m.input === 'sign') {                      // a signature: the full name, the drawing where there is one, and the terms agreed to (agreements.js)
+        else if (!many && m.required) throw new Say(Sx('SayThisStepAsksForAPhotoOrAVideo', "This step asks for a photo or a video"));
+        else if (many) missing.push(Sx('SayAPhotoOrAVideo5d0s', "a photo or a video"));
+      }
+      if (asksSign) {                                       // a signature: the full name, the drawing where there is one, and the terms agreed to (agreements.js)
         if (me.viaKey || me.viaLoop) throw new Refuse(Sx('SayASignatureIsGivenByTheMemberSignedInOnTheSit3rle', "A signature is given by the member, signed in on the site"));
         const c = signature(body);
         if (c.bad) throw new Say(c.bad);
-        value = c.v;
-      } else if (m.input && !choice) {
-        const c = clean(m.input, body.value);
-        if (c.bad) throw new Say(c.bad);
-        if (!c.v && m.required) throw new Say(Sx('SayThisStepAsksForAnAnswer', "This step asks for an answer"));
-        value = c.v;
+        parts.sign = c.v;
       }
-      const skipped = !!m.input && (choice ? open.length > 0 && !picks.length : m.input === 'file' ? !file : !value);
+      for (const k of written) {
+        const c = clean(k, many ? (body.values && typeof body.values === 'object' ? body.values[k] : '') : body.value);
+        if (c.bad) throw new Say(c.bad);
+        if (c.v) parts[k] = c.v;
+        else if (!many && m.required) throw new Say(Sx('SayThisStepAsksForAnAnswer', "This step asks for an answer"));
+        else if (many) missing.push(k === 'text' ? Sx('SayYourAnswerInWords8kad', "your answer in words") : k === 'date' ? Sx('SayADate8qf0', "a date") : k === 'number' ? Sx('SayANumber5ci0', "a number") : Sx('SayAWebAddress6v3w', "a web address"));
+      }
+      const inWriting = [...written, ...(asksSign ? ['sign'] : [])];
+      value = inWriting.length > 1 ? pack(parts) : parts[inWriting[0]] || '';
+      if (value.length > 2 * MOST) throw new Say(Sx('SayThoseAnswersAreTooLongTogetherCharactersAtMo96xw', "Those answers are too long together: {} characters at most", (2 * MOST).toLocaleString()));
+      const any = picks.length > 0 || !!file || !!value;
+      // several things asked: all of them, or (where it may be passed) none
+      if (many && missing.length && (any || m.required || (pickKind === 'single' && open.length > 0)))
+        throw new Say(Sx('SayThisStepAsksForAllOfItsAnswersTogetherStillM5wgp', "This step asks for all of its answers together. Still missing: {}", missing.join(', ')));
+      const skipped = kinds.length > 0 && (many ? !any : choice ? open.length > 0 && !picks.length : asksFile ? !file : !value);
 
       // the tree is started once, at its first post
       if (!(await run(`SELECT 1 FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = $3 AND post_out = $3 LIMIT 1`, [TYPE.start, me.id, root.id])).length) await add(TYPE.start, { post_in: root.id, post_out: root.id });
