@@ -83,10 +83,10 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   }
   function storeOf(r) {
     const now = Date.now();
-    for (const [k, s] of stores) if (now - s.used > 20 * 60000 && !s.loading.size) stores.delete(k);
+    for (const [k, s] of stores) if (now - s.used > KEPT && !s.loading.size) stores.delete(k);
     let st = stores.get(r.key);
     if (!st) {
-      st = { key: r.key, keepers: r.keepers, own: new Set(r.keepers), last: 0, checked: 0, used: now, objs: new Map(), handles: new Map(), loaded: new Set(), loading: new Map(), progress: {}, opts: null, optsAt: 0, chain: Promise.resolve() };
+      st = { key: r.key, keepers: r.keepers, own: new Set(r.keepers), last: 0, checked: 0, used: now, objs: new Map(), handles: new Map(), loaded: new Set(), loading: new Map(), queue: [], busy: false, progress: {}, opts: null, optsAt: 0, chain: Promise.resolve() };
       stores.set(r.key, st);
       if (stores.size > 6) { const old = [...stores.values()].filter(s => s !== st && !s.loading.size).sort((a, b) => a.used - b.used)[0]; if (old) stores.delete(old.key); }
     }
@@ -94,12 +94,29 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     return st;
   }
   const serial = (st, work) => { const p = st.chain.then(work, work); st.chain = p.catch(() => {}); return p; };      // one read of the ledger at a time on a store
+  // Why Listings was slow to open (Shervin, 13 December 2026, 4:26 pm: "Aren't all those listings mapped on Mench chain and
+  // easily indexed ... What takes so long?"). They are, and the 602 of them are read in a tenth of a second. But a store
+  // reads one part at a time, and the parts stood in the order they were asked for: the left menu's numbers ask for the
+  // people (25,000) and the bookings (27,000) at the same moment a page opens, so the listings waited seconds behind them
+  // while the page said it was opening. Three things, then:
+  // - the small part is read first: of the parts waiting, listings before people before bookings (FIRST);
+  // - a store is kept for hours, not twenty minutes (KEPT): what a connection writes meanwhile is caught up as before;
+  // - warm(): the server reads an administrator's store soon after it starts, before anyone opens the app, since every
+  //   start empties what was in memory.
+  const FIRST = ['listings', 'people', 'bookings'], KEPT = 6 * 3600000;
+  function pump(st) {
+    if (st.busy || !st.queue.length) return;
+    st.queue.sort((a, b) => FIRST.indexOf(a.name) - FIRST.indexOf(b.name));
+    const next = st.queue.shift(); st.busy = true;
+    serial(st, () => load(st, next.name)).then(next.done, next.fail).finally(() => { st.busy = false; st.loading.delete(next.name); pump(st); });
+  }
   // The parts these apps need, read: true once they are, false when they are still being read after `wait` milliseconds
   async function ensure(st, names, wait = 1500) {
     if (!st.loading.size) await serial(st, () => catchUp(st));
     const todo = names.filter(n => !st.loaded.has(n));
     if (!todo.length) return true;
-    for (const n of todo) if (!st.loading.has(n)) st.loading.set(n, serial(st, () => load(st, n)).finally(() => st.loading.delete(n)));
+    for (const n of todo) if (!st.loading.has(n)) { const p = new Promise((done, fail) => st.queue.push({ name: n, done, fail })); p.catch(() => {}); st.loading.set(n, p); }
+    pump(st);
     const all = Promise.all(todo.map(n => st.loading.get(n)));
     return Promise.race([all.then(() => true), new Promise(r => setTimeout(() => r(false), wait))]);
   }
@@ -230,6 +247,8 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     return { r, st: r.keepers.length ? storeOf(r) : null };
   };
   const waiting = st => ({ ok: true, loading: true, progress: progressOf(st) });
+  // What a member's connections brought in, read ahead of their first click: nothing is waited for, and nothing is said
+  async function warm(me) { const { st } = await begin(me); if (st) ensure(st, FIRST, 0).catch(() => {}); return !!st; }
   const kindOfListing = o => TYPE[low((o.o.ListingType || [])[0])] || 'single';
   const titleOf = o => o.f.Nickname || o.f.Title || '';
   const parentOf = (st, o) => o.rel.map(id => st.objs.get(id)).find(x => x && x.kind === 'Listings' && x.id !== o.id) || null;
@@ -853,5 +872,5 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { keepersOf, forget, listings, listing, setGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, listings, listing, setGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, counts, stats, SECTIONS };
 };

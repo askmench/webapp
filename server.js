@@ -4700,6 +4700,10 @@ async function widgetsFor(site, me) {
   return { ok: true, widgets: out };
 }
 const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, scopeOf: pms.scopeOf, admins: ADMINS, Say: pub.Say, Refuse: pms.Refuse, tasks, log: m => console.log(m) });
+// What the connections brought in is kept in the server's memory, and every start empties it (portfolio.js, warm; Shervin,
+// 13 December 2026, 4:26 pm: "when I click on the listings app, it takes so long to load"). It is read again for the
+// administrators shortly after a start, so the first click on Listings, People or Reservations finds it there.
+if (pool) { const t = setTimeout(() => { for (const id of ADMINS) portfolio.warm({ id, admin: true }).catch(e => console.error('[portfolio] not read ahead for member ' + id + ': ' + quiet(e))); }, 25000); if (t.unref) t.unref(); }
 // bookings made at a PMS from the Reservations app: a new one, one like another, an owner's stay (reserve.js; Shervin, 12 December 2026, 3:55 pm)
 const reserve = require('./reserve')({ pms, engine: pms.engine, portfolio, Say: pub.Say, Refuse: pms.Refuse, log: m => console.log(m) });
 pms.onChange(id => portfolio.forget(id));      // a workspace switched, a connection shared or taken back: what each member reads is read again
