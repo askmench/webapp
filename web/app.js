@@ -3794,13 +3794,12 @@
   // An entry of the writing bar's menus (Shervin, 12 December): pointing at it opens nothing. What it is waits behind the
   // info button at its right, which says it in a line or two (the user's description, never the whole card): on the pointer
   // over that button, and on a press, so a phone has it too.
-  // How long a model has been out (Shervin, 13 December 2026): "5H or 6D indicating 5 hours or 6 days", on the left of the
-  // information icon, and the exact date it was released on hovering over it. The ledger keeps the day a model came out
-  // (@ReleasedOn), not the hour, so the hours of its first day are counted from the start of that day (UTC).
+  // How long a model has been out (Shervin, 13 December 2026), on the left of the information icon, with the exact date it
+  // was released on hovering over it. In days, counted from the day the ledger keeps (@ReleasedOn, UTC).
   const wage = v => { if (!v.released) return ''; const t = Date.parse(v.released + 'T00:00:00Z'); if (isNaN(t)) return '';
-    const h = Math.max(0, Math.floor((Date.now() - t) / 3600000)), said = h < 24 ? h + 'H' : Math.floor(h / 24) + 'D';
+    const d = Math.max(0, Math.floor((Date.now() - t) / 86400000)), said = d < 1 ? Tx('SayNew', "New") : d < 365 ? d + 'D' : Math.floor(d / 365) + 'Y';      // days only (13 December, 1:11 pm): "New" on its first day, then 1D, 2D, 180D, and 1Y, 2Y from a year on
     const day = new Date(v.released + 'T12:00:00Z').toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }), tip = Tx('SayReleasedOn33cj', "Released on {}", day);
-    return '<span class="wage" tabindex="0" title="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + said + '</span>'; };
+    return '<span class="wage" tabindex="0" title="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + esc(said) + '</span>'; };
   const wrow = (attr, inner, handle, extra) => { const b = '<button type="button" role="menuitem" ' + attr + '>' + inner + '</button>';
     return handle ? '<div class="wline">' + b + (extra || '') + '<button type="button" class="winfo" data-winfo="' + esc(handle) + '" aria-label="' + Hx('SayWhatIs6kxw', "What is @{}?", esc(handle)) + '" aria-expanded="false">' + icon('circle-info') + '</button></div>' : b; };
   const wi = { tip: null, for: null, wait: 0 };
