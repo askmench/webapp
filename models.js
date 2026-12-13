@@ -132,8 +132,11 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
     const at = await ids(), out = [];
     for (const app of await ai.apps()) {
       if (!app.service) continue;
-      for (const [i, v] of (await ai.versions(app)).entries()) out.push({ app: { handle: app.handle, name: app.name, who: app.service.who || '' }, place: i + 1, ...v });
+      for (const [i, v] of (await ai.versions(app)).entries()) if (!out.some(x => x.id === v.id)) out.push({ app: { handle: app.handle, name: app.name, who: app.service.who || '' }, place: i + 1, ...v });
     }
+    // who offers each (Shervin, 13 December, 1:13 pm): its maker's own app, and every service that follows it (@OpenRouter; ai.js, routeFollows)
+    const routes = ai.offeredBy ? await ai.offeredBy(out.map(v => v.id)).catch(() => new Map()) : new Map();
+    for (const v of out) v.offered = [{ handle: v.app.handle, who: v.app.who || v.app.name }, ...(routes.get(v.id) || []).filter(r => r.handle !== v.app.handle).map(r => ({ handle: r.handle, who: r.who, ids: r.ids }))];
     const users = out.map(v => v.id), measures = ['InputPrice', 'OutputPrice', ...FACTS].map(h => [h, at[h.toLowerCase()]]).filter(x => x[1]);
     const facts = new Map();
     if (users.length && measures.length) for (const l of await q(`SELECT l.id, l.user_in, l.user_out, l.value FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.user_out = ANY($2::bigint[]) AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id`, [measures.map(x => x[1]), users, INCLUDE])) {
@@ -200,7 +203,7 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
       const index = n(v, 'IntelligenceIndex'), arena = n(v, 'ArenaScore'), parts = [];
       if (index !== null && best.index) parts.push(index / best.index * 100);
       if (arena !== null && best.arena > 1000) parts.push(Math.max(0, arena - 1000) / (best.arena - 1000) * 100);
-      return { h: v.handle, name: v.name, model: v.model, app: v.app, first: v.place === 1 || undefined, released: f(v, 'ReleasedOn'), arena,
+      return { h: v.handle, name: v.name, model: v.model, app: v.app, offered: v.offered.length > 1 ? v.offered : undefined, first: v.place === 1 || undefined, released: f(v, 'ReleasedOn'), arena,
         input: n(v, 'InputPrice'), output: n(v, 'OutputPrice'), promo: f(v, 'ModelPromo'), score: parts.length ? Math.round(parts.reduce((s, x) => s + x, 0) / parts.length * 10) / 10 : null };
     }).sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || String(b.released).localeCompare(String(a.released)) || a.name.localeCompare(b.name));
     list.forEach((x, i) => { x.rank = x.score === null ? null : i + 1; });

@@ -3797,7 +3797,11 @@
   // How long a model has been out (Shervin, 13 December 2026), on the left of the information icon, with the exact date it
   // was released on hovering over it. In days, counted from the day the ledger keeps (@ReleasedOn, UTC).
   const wage = v => { if (!v.released) return ''; const t = Date.parse(v.released + 'T00:00:00Z'); if (isNaN(t)) return '';
-    const d = Math.max(0, Math.floor((Date.now() - t) / 86400000)), said = d < 1 ? Tx('SayNew', "New") : d < 365 ? d + 'D' : Math.floor(d / 365) + 'Y';      // days only (13 December, 1:11 pm): "New" on its first day, then 1D, 2D, 180D, and 1Y, 2Y from a year on
+    // in days, months and years (13 December, 1:11 and 1:16 pm): "New" on its first day, then 1D, 2D, 3D, then 1M, 2M from a
+    // month on, then 1Y, 2Y from a year on. Months and years are counted on the calendar, in UTC, as the day is kept.
+    const now = new Date(), r = new Date(t), d = Math.max(0, Math.floor((Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - t) / 86400000));
+    const months = Math.max(0, (now.getUTCFullYear() - r.getUTCFullYear()) * 12 + now.getUTCMonth() - r.getUTCMonth() - (now.getUTCDate() < r.getUTCDate() ? 1 : 0));
+    const said = d < 1 ? Tx('SayNew', "New") : months < 1 ? d + 'D' : months < 12 ? months + 'M' : Math.floor(months / 12) + 'Y';
     const day = new Date(v.released + 'T12:00:00Z').toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }), tip = Tx('SayReleasedOn33cj', "Released on {}", day);
     return '<span class="wage" tabindex="0" title="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + esc(said) + '</span>'; };
   const wrow = (attr, inner, handle, extra) => { const b = '<button type="button" role="menuitem" ' + attr + '>' + inner + '</button>';
@@ -7550,7 +7554,7 @@
     const r = await get('/api/allmodels');
     am.data = r;
     ready = () => amDraw();
-    const makers = [...new Set(r.models.map(m => m.app.who || m.app.name))];
+    const makers = [...new Set(r.models.flatMap(m => [m.app.who || m.app.name, ...(m.offered || []).map(o => o.who)]))];
     return appHead('AllModels', r.admin ? '<span class="btns"><button type="button" class="btn small line" data-amkey>' + icon('key') + '<span>' + (r.sources.aa.connected ? Hx('SayArtificialAnalysisConnected0csd', "Artificial Analysis connected") : Hx('SayConnectArtificialAnalysis7dic', "Connect Artificial Analysis")) + '</span></button>'
         + '<button type="button" class="btn small line" data-amread>' + icon('redo') + '<span>' + Hx('SayReadTheSourcesNow', "Read the sources now") + '</span></button></span>' : '')
       + '<div class="am"><p class="amlead">' + Hx('SayAIModelsOnRankedByTotalScoreWhatEachCostsWhe4yww', "{} AI models on {}, ranked by total score: what each costs, when it came out and how it scores. Reference {} in a post and every version you have connected answers it.", '<b>' + n(r.models.length) + '</b>', esc(SITE.name), '<a class="at" href="/@' + esc(H('AllModels')) + '">@' + esc(H('AllModels')) + '</a>') + '</p>'
@@ -7562,7 +7566,7 @@
   };
   function amDraw() {
     const r = am.data; if (!r || !$('amtable')) return;
-    const list = r.models.filter(m => !am.maker || (m.app.who || m.app.name) === am.maker), key = am.sort;
+    const list = r.models.filter(m => !am.maker || (m.app.who || m.app.name) === am.maker || (m.offered || []).some(o => o.who === am.maker)), key = am.sort;      // (a model is found under each service that offers it)
     const val = m => key === 'name' ? m.name.toLowerCase() : key === 'rank' ? (m.rank ?? 1e9) : m[key];
     list.sort((a, b) => { const x = val(a), y = val(b); if (x === null || x === undefined || x === '') return 1; if (y === null || y === undefined || y === '') return -1; return (x < y ? -1 : x > y ? 1 : 0) * (key === 'rank' ? 1 : am.dir) || ((a.rank ?? 1e9) - (b.rank ?? 1e9)); });
     const promos = r.models.filter(m => m.promo);
@@ -7571,7 +7575,8 @@
     const best = Math.max(0, ...list.map(m => m.score || 0));
     $('amtable').innerHTML = '<table><thead><tr>' + AM_COLS.map(th).join('') + '</tr></thead><tbody>' + list.map(m => '<tr' + (m.first ? ' class="amfirst"' : '') + '>'
       + '<td class="amrank">' + (m.rank ?? '–') + '</td>'
-      + '<th scope="row"><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><small>' + esc(m.app.who || m.app.name) + ' · <code>' + esc(m.model) + '</code></small>' + (m.first ? '<small class="amnow">' + Hx('SayAnswersWithIt7w18', "{} answers with it", '@' + esc(m.app.handle)) + '</small>' : '') + (m.promo ? '<small class="ampr">' + icon('badge-percent') + esc(m.promo) + '</small>' : '') + '</th>'
+      + '<th scope="row"><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><small>' + esc(m.app.who || m.app.name) + ' · <code>' + esc(m.model) + '</code></small>' + (m.offered ? '<small class="amby">' + Hx('SayOfferedBy3cyq', "Offered by {}", m.offered.map(o => '<a href="/@' + esc(o.handle) + '"' + (o.ids ? ' title="' + esc(o.ids.join(', ')) + '"' : '') + '>' + esc(o.who) + '</a>').join(', ')) + '</small>' : '')
+      + (m.first ? '<small class="amnow">' + Hx('SayAnswersWithIt7w18', "{} answers with it", '@' + esc(m.app.handle)) + '</small>' : '') + (m.promo ? '<small class="ampr">' + icon('badge-percent') + esc(m.promo) + '</small>' : '') + '</th>'
       + '<td>' + (m.score === null ? '–' : '<span class="amscore"><b>' + m.score + '</b><i style="width:' + Math.round(m.score / Math.max(1, best) * 100) + '%"></i></span>') + '</td>'
       + '<td>' + esc(m.released ? pfDay(m.released, true) : '–') + '</td><td>' + (m.arena ?? '–') + '</td>'
       + '<td>' + amMoney(m.input) + ' <span class="dim">/</span> ' + amMoney(m.output) + '</td></tr>').join('') + '</tbody></table>';

@@ -986,6 +986,65 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     const t = twinAmong(theirs, model);
     return t ? { id: t.id, handle: t.handle, name: t.name } : null;
   }
+  /* One model, several services (Shervin, 13 December 2026, 1:13 and 1:14 pm): "The same model can be offered from
+     different providers. In that case, we should have the single user for the model ... and have the same model followed
+     by different providers", and "Since OpenRouter offers many different models, you can make it follow those models that
+     it offers ... If OpenRouter has a specific identification for that model, when you create the following link between
+     OpenRouter and that model, you can store that unique data in the link message value (so that you can later use that
+     as needed)."
+     So a service that is a route to other makers' models follows each maker's model it answers with:
+       Follow   user_in = the model's user, user_out = the route (@OpenRouter), value = the id the route knows the model by
+     ("meta/muse-ember-1.1:free"; where it knows it by more than one, each on a line of its own). Written by the route,
+     once, the first time the model answers through it. The model's maker is the app whose list of versions holds it. */
+  async function routeFollows(site, app, userId, model) {
+    const id = String(model || '').trim().slice(0, 200);
+    if (!app || !app.service || !app.service.open || !userId || !id) return 0;
+    const idsOn = l => String(l.value || '').split('\n').map(x => x.trim()).filter(Boolean);
+    const live = run => run(`SELECT id, value FROM mench.links WHERE type = $1 AND user_in = $2 AND user_out = $3 AND post_in IS NULL AND post_out IS NULL ORDER BY id DESC`, [FOLLOW, userId, app.id]);
+    if ((await live(q)).some(l => idsOn(l).includes(id))) return 0;                       // it follows the model under this id already
+    return write(async run => {
+      const had = await live(run);
+      if (had.some(l => idsOn(l).includes(id))) return 0;
+      const ids = [...new Set([...had.flatMap(idsOn), id])].slice(0, 12);
+      for (const l of had.slice(1)) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, app.id, VOID, l.id]);      // one follow between the two, never several
+      const [{ n }] = had.length ? [{ n: null }] : await run(`SELECT coalesce(max(num), 0) + 1 AS n FROM mench.links WHERE user_in = $1 AND type = ANY($2::bigint[]) AND user_out IS NOT NULL AND post_in IS NULL AND post_out IS NULL`, [userId, [FOLLOW, INCLUDE]]);
+      await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6, p_value => $7, p_voids => $8)`, [site.id, app.id, FOLLOW, userId, app.id, n, ids.join('\n'), had.length ? had[0].id : null]);
+      log('[ai] @' + app.handle + ' follows user ' + userId + ' as ' + ids.join(', '));
+      return 1;
+    });
+  }
+  // The routes that follow each of these models: a model's user id → [{ handle, name, who, ids }], in the order they began to
+  async function offeredBy(userIds) {
+    const routes = (await apps()).filter(a => a.service && a.service.open), out = new Map();
+    if (!routes.length || !userIds.length) return out;
+    for (const l of await q(`SELECT user_in, user_out, value FROM mench.links WHERE type = $1 AND user_in = ANY($2::bigint[]) AND user_out = ANY($3::bigint[]) AND post_in IS NULL AND post_out IS NULL ORDER BY id`, [FOLLOW, userIds, routes.map(a => a.id)])) {
+      const a = routes.find(x => x.id === N(l.user_out)), list = out.get(N(l.user_in)) || [];
+      if (!list.some(x => x.handle === a.handle)) list.push({ handle: a.handle, name: a.name, who: a.service.who || a.name, ids: String(l.value || '').split('\n').map(x => x.trim()).filter(Boolean) });
+      out.set(N(l.user_in), list);
+    }
+    return out;
+  }
+  // The models a route made a user for that their maker's own app lists too (written before 13 December, when a route
+  // wrote a user for every model the first time it answered there): two users, one model. The route's own user is taken
+  // off the route's list, as `me`, and the route follows the maker's user instead, under the id it knew the model by.
+  // The user taken off stays on the ledger with the answers it wrote; nothing lists it any more. Returns what was done.
+  async function oneUserEach(site, me) {
+    const all = (await apps()).filter(a => a.service), theirs = [], done = [];
+    for (const a of all.filter(x => !x.service.open)) theirs.push(...await versions(a));
+    for (const r of all.filter(x => x.service.open)) {
+      const rows = await q(`SELECT lu.id AS link, u.id, u.handle, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out
+          JOIN mench.links lu ON lu.user_in = v.id AND lu.type = $2 AND lu.post_in IS NULL AND lu.post_out IS NULL JOIN mench.users u ON u.id = lu.user_out
+        WHERE lv.user_in = $1 AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lu.id`, [r.id, INCLUDE]);
+      for (const d of rows) {
+        const t = twinAmong(theirs.filter(v => v.id !== N(d.id)), d.model); if (!t) continue;
+        await write(run => run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, d.link]));
+        await routeFollows(site, r, t.id, d.model);
+        done.push({ route: r.handle, was: d.handle, model: String(d.model), now: t.handle });
+      }
+    }
+    if (done.length) log('[ai] one model, one user: ' + done.map(x => '@' + x.was + ' (' + x.model + ') is off the list of @' + x.route + ', which follows @' + x.now + ' instead').join('; '));
+    return done;
+  }
   // What a model is called on the ledger: by this app's own list, or by its maker's where this app is a route to it
   const titleOf = async (app, model) => { const v = (await versions(app).catch(() => [])).find(x => x.model === model) || await twinOf(app, model).catch(() => null); return (v && v.name) || model; };
   // The user that stands for one exact model: found by its name in the app's list of versions, or by its handle, or
@@ -1005,7 +1064,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     // reached. Asked through a route (@OpenRouter's "meta/muse-ember-1.1:free"), it answers as @MuseEmber11, and no
     // second user is written for it.
     const twin = await twinOf(app, model);
-    if (twin) return twin;
+    if (twin) { await routeFollows(site, app, twin.id, model).catch(e => log('[ai] @' + app.handle + ' could not follow @' + twin.handle + ': ' + e.message)); return twin; }      // and the route follows it, under its own id for it
     return write(async run => {
       const [known] = await run(`SELECT u.id, u.handle FROM mench.users u JOIN mench.links l ON l.user_out = u.id AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL
         JOIN mench.users v ON v.id = l.user_in WHERE l.user_in = $1 AND lower(coalesce(nullif(l.value, ''), u.name)) = lower($2) ORDER BY u.id LIMIT 1`, [listId, model, INCLUDE]);
@@ -2988,7 +3047,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return 'answered';
   }
   const reread = () => { ends.at = 0; batches.at = 0; boxes.at = 0; rankAt.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { plainId, twinAmong, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)

@@ -3854,3 +3854,6 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 /* New Post, the models of an AI app (13 December 2026): how long each has been out, on the left of its information icon */
 .wdrop .wline > .wage { flex: none; min-width: 34px; padding: 2px 6px; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; letter-spacing: .02em; cursor: default; }
 .wdrop .wline > .wage:hover, .wdrop .wline > .wage:focus-visible { color: var(--ink); outline: none; box-shadow: 0 0 0 1.5px var(--line); }
+
+/* All Models (13 December): a model more than one service offers says who */
+.amtable small.amby { display: block; color: var(--muted); } .amtable small.amby a { color: var(--blue); text-decoration: none; } .amtable small.amby a:hover { text-decoration: underline; }

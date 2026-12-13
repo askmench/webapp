@@ -953,7 +953,7 @@ async function allModelsPage(html, site) {
   const origin = 'https://' + (/\./.test(String(site.host || '')) ? site.host : 'mench.com'), path = await pathOf('AllModels'), key = origin + path;
   if (!allModelsMemo.body || allModelsMemo.key !== key || Date.now() - allModelsMemo.at > 300000) {
     const r = await models.index(null), list = r.models, n$ = v => v === null || v === undefined ? '–' : String(v), money = v => v === null ? '–' : '$' + (Math.round(v * 100) / 100);
-    const rows = list.map(m => '<tr><td>' + n$(m.rank) + '</td><th scope="row"><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><br><small>' + esc(m.app.who || m.app.name) + ' · ' + esc(m.model) + '</small></th><td>' + n$(m.score) + '</td><td>' + esc(m.released || '–') + '</td><td>' + n$(m.arena) + '</td>'
+    const rows = list.map(m => '<tr><td>' + n$(m.rank) + '</td><th scope="row"><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><br><small>' + esc(m.app.who || m.app.name) + ' · ' + esc(m.model) + (m.offered ? ' · offered by ' + esc(m.offered.map(o => o.who).join(', ')) : '') + '</small></th><td>' + n$(m.score) + '</td><td>' + esc(m.released || '–') + '</td><td>' + n$(m.arena) + '</td>'
       + '<td>' + money(m.input) + ' / ' + money(m.output) + '</td></tr>').join('');
     const promos = list.filter(m => m.promo);
     const title = 'All AI models, ranked: prices, release dates and scores', about = list.length + ' AI models on ' + site.name + ', ranked by total score, with their input and output prices, release dates and Arena score.';
@@ -982,6 +982,8 @@ async function modelsFirst() {
 // The release days looked up by hand (models.js, RELEASED), for the versions that still have none: at each start, as Shervin
 async function modelsReleased() {
   const sh = await born.idOf(q, 'Shervin').catch(() => 0); if (!sh) return;
+  // one model, one user (ai.js, oneUserEach): a model a route once made a second user for is followed by the route instead
+  if ((await ai.oneUserEach(await siteFor({ headers: { host: 'mench.com' } }), { id: Number(sh) }).catch(e => { console.error('[ai] the models two users stood for were not set right: ' + quiet(e)); return []; })).length) { lists.clear(); beat.at = 0; }
   if (await models.seedReleased(await siteFor({ headers: { host: 'mench.com' } }), { id: Number(sh) })) { lists.clear(); beat.at = 0; }
 }
 async function newModelsRepair() {
