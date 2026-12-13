@@ -7856,13 +7856,45 @@
     return appHead('Relaunch', '<a class="btn line small" href="' + esc(r.text) + '">' + icon('file-lines') + '<span>' + Hx('SayPlainText', "Plain text") + '</span></a>') + '<div class="relaunch">' + r.html + '</div>';
   };
   // The fork (fork.js; Shervin, 10 December): a Mench of your own, from the open code and one file with the basic users
+  let forkLast = null;      // the fork just made, kept so the page still says it when it draws itself again
+  const forkDone = r => '<div class="forkdone"><b>' + Hx('SayTheForkIsMade3qvz', "The fork {} is made", esc(r.postfix)) + '</b>'
+      + '<ul><li>' + Hx('SayTables065b', "Tables: {}", '<code>' + esc(r.tables.join(', ')) + '</code>') + '</li>'
+      + '<li>' + Hx('SayChainsUsersLinksPostsSitesWithTheirDomains05mr', "{} chains: {} users, {} links, {} posts. {} sites with their domains.", n(r.chains), n(r.users), n(r.links), n(r.posts), n(r.sites)) + '</li>'
+      + '<li>' + Hx('SayLaunchesOnTheSite9e68', "Launches on {}, the site {}.", '<b>' + esc(r.domain) + '</b>', esc(r.site.name)) + '</li>'
+      + '<li>' + Hx('SayFirstAdministratorMemberUnderSuperpowerOfIde9h75', "First administrator: @{}, member {}, under @SuperpowerOfIdeation. They sign in with the email or the phone you gave.", esc(r.admin.handle), esc(r.admin.id)) + '</li>'
+      + '<li>' + Hx('SayChainIdsRunFromTo4ufm', "Chain ids run from {} to {}.", esc(r.lowest), esc(r.highest)) + '</li></ul></div>';
+  const forkRows = list => (list || []).map(f => '<li><b>' + esc(f.postfix) + '</b><span class="dim">' + Hx('SayChainsUsersLinksPosts3i9s', "{} chains, {} users, {} links, {} posts", n(f.chains), n(f.users), n(f.links), n(f.posts)) + '</span><code>' + esc(f.tables.join(' ')) + '</code></li>').join('') || '<li class="dim">' + Hx('SayNoneYet39id', "None yet.") + '</li>';
+  document.addEventListener('submit', async e => {
+    const f = e.target.closest('#forkform'); if (!f) return; e.preventDefault();
+    const v = k => f.elements[k].value.trim(), msg = f.querySelector('[data-forkmsg]'), b = f.querySelector('button[type=submit]'); msg.textContent = '';
+    const sfx = v('postfix').toLowerCase();
+    if (!(await sure(Tx('SayMakeTheFork1tpg', "Make the fork {}?", sfx), Tx('SayMakeTheFork', "Make the fork"), Tx('SayFourTablesNamedWithAreMadeInThisDatabaseLaun8up3', "Four tables named with _{} are made in this database, launching on {}, with @{} as the first administrator. This ledger's own tables are not changed.", sfx, v('domain'), v('handle').replace(/^@/, ''))))) return;
+    b.disabled = true; const r = await post('/api/fork/make', { postfix: sfx, domain: v('domain'), handle: v('handle'), email: v('email'), phone: v('phone') }).catch(() => null); b.disabled = false;
+    if (!r || !r.ok) return void (msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    forkLast = r; $('forkmade').innerHTML = forkDone(r);
+    f.reset(); const again = await get('/api/fork').catch(() => null); if (again && again.forks) $('forklist').innerHTML = forkRows(again.forks);
+  });
   views.fork = async () => {
     document.title = W('fork') + ' | ' + SITE.name;
     const r = await get('/api/fork').catch(() => null);
     const code = t => '<pre class="forkcode"><code>' + esc(t) + '</code></pre>', file = r && r.ok ? r.file : 'mench-basic.sql';
     const facts = r && r.ok ? '<p class="hint">' + Hx('SayUsersAndLinksInChainsKBMadeFromThisLedgerAga40lt', "{} users and {} links, in {} chains ({} KB). Made from this ledger {}, again at most every six hours.", r.users.toLocaleString(), r.links.toLocaleString(), r.chains.toLocaleString(), Math.round(r.bytes / 1024).toLocaleString(), ago(r.made)) + '</p>'
       : '<p class="err">' + esc((r && r.error) || Tx('SayTheBasicMenchCouldNotBeMadeJustNowTryAgainIn078t', "The basic Mench could not be made just now. Try again in a minute")) + '</p>';
-    return appHead('fork') + '<div class="relaunch forkpg">'
+    // A fork inside this database (Shervin, 13 December, 4:09 pm): an administrator names a postfix, the domain it launches
+    // on and its first administrator, and four tables are made under that postfix beside this ledger's own.
+    const inside = !(r && r.domains) ? '' : '<section class="forkin"><h2>' + Hx('SayAForkInsideThisDatabase', "A fork inside this database") + '</h2>'
+      + '<p>' + Hx('SayMakesFourTablesBesideThisLedgersOwnNamedWith2qj5', "Makes four tables beside this ledger's own, named with your postfix: mench.chains_postfix, mench.users_postfix, mench.posts_postfix and mench.links_postfix. They start with the basic users every Mench needs, every domain this Mench serves, and the fork's first administrator. No member, no post and no private value of this ledger goes in.") + '</p>'
+      + '<form class="forkform" id="forkform" autocomplete="off">'
+      + '<label><span>' + Hx('SayPostfix', "Postfix") + '</span><input class="field" name="postfix" required pattern="[A-Za-z][A-Za-z0-9]{1,15}" maxlength="16" placeholder="' + Hx('SayGenie1gi5', "genie") + '" spellcheck="false"><small class="dim">' + Hx('SayRequired2To16LettersAndDigitsStartingWithALe1v4v', "Required. 2 to 16 letters and digits, starting with a letter.") + '</small></label>'
+      + '<label><span>' + Hx('SayDomainItLaunchesOn', "Domain it launches on") + '</span><select class="field" name="domain" required><option value="">' + Hx('SayChooseADomain', "Choose a domain") + '</option>' + r.domains.map(d => '<option value="' + esc(d.host) + '">' + esc(d.host) + ' · ' + esc(d.site) + '</option>').join('') + '</select></label>'
+      + '<label><span>' + Hx('SayFirstAdministratorsUsername683q', "First administrator's username") + '</span><input class="field" name="handle" required pattern="[A-Za-z0-9]{1,55}" maxlength="55" spellcheck="false"></label>'
+      + '<label><span>' + Hx('SayTheirEmail', "Their email") + '</span><input class="field" name="email" type="email" required></label>'
+      + '<label><span>' + Hx('SayTheirPhoneNumber', "Their phone number") + '</span><input class="field" name="phone" type="tel" required placeholder="+1 604 555 0123"><small class="dim">' + Hx('SayWithItsCountryCode0y4a', "With its country code.") + '</small></label>'
+      + '<p class="err" data-forkmsg role="status"></p><p><button type="submit" class="btn">' + icon('code-fork') + '<span>' + Hx('SayMakeTheFork', "Make the fork") + '</span></button></p></form>'
+      + '<div id="forkmade">' + (forkLast ? forkDone(forkLast) : '') + '</div>'
+      + '<h3>' + Hx('SayForksInThisDatabase', "Forks in this database") + '</h3><ul class="forklist" id="forklist">' + forkRows(r.forks) + '</ul>'
+      + '<p class="hint">' + Hx('SayAForkKeepsTheIdsItsUsersHaveHereBecauseTheCo2429', "A fork keeps the ids its users have here, because the code names many of them by number; its own chains are numbered on from there. Nothing on this page removes a fork.") + '</p></section>';
+    return appHead('fork') + '<div class="relaunch forkpg">' + inside
       + '<p>' + Hx('SayStartAMenchOfYourOwnTheSameCodeOnYourOwnData4mw6', "Start a Mench of your own: the same code, on your own database, beginning from the users every Mench needs. Nothing of anyone on {} comes with it.", esc(SITE.name)) + '</p>'
       + '<h2>' + Hx('Say1TheCode6gka', "1. The code") + '</h2>'
       + '<p>' + Hx('SayItIsOpenForkItOnGitHubAndYourCopyIsYoursToCh1y7l', "It is open. Fork it on GitHub, and your copy is yours to change.") + '</p>'

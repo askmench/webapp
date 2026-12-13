@@ -38,6 +38,24 @@ t('the file it makes starts the schema in an empty database and loads the chains
   assert.ok(!sql.includes('somebody'), 'a user the code does not name is not in it');
   assert.strictEqual(about.users, 2);
 });
+t('a fork inside this database: the schema under a postfix names nothing of this ledger', async () => {
+  const fork = f({ q: async () => [], born: { BORN: () => "'x'", idOf: async () => 0 }, HOME: 2738, INCLUDE: 4230, FOLLOW: 1, ACTIVE: 2, NOTIFY: 3, CONTACTS: [4, 5], SECRET: [], KINDS: [], LIMITS: [], privateFields: async () => [], hiddenTypes: async () => [] });
+  const schema = require('fs').readFileSync(require('path').join(__dirname, 'db', 'schema.sql'), 'utf8'), sql = fork.under(schema, 'genie');
+  assert.ok(!/CREATE SCHEMA/.test(sql), 'the schema itself is there already');
+  for (const name of ['chains', 'users', 'posts', 'links']) assert.ok(sql.includes('CREATE TABLE mench.' + name + '_genie ('), name + ' is made under the postfix');
+  // every object the schema makes, and every mention of one, carries the postfix: nothing is left that names this ledger's own
+  const made = [...schema.matchAll(/\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:TABLE|SEQUENCE|FUNCTION|VIEW)\s+mench\.([a-z_0-9]+)/gi)].map(m => m[1]);
+  assert.ok(made.length >= 15, 'the tables, the sequence, the view and the functions are found');
+  for (const name of made) assert.ok(!new RegExp('\\bmench\\.' + name + '\\b').test(sql), 'mench.' + name + ' is not named without the postfix');
+  // an index is named beside its table, so each takes the postfix too
+  const idx = [...sql.matchAll(/CREATE\s+(?:UNIQUE\s+)?INDEX\s+([a-z_0-9]+)\s+ON/gi)].map(m => m[1]);
+  assert.ok(idx.length >= 20 && idx.every(n => n.endsWith('_genie')), 'every index is named under the postfix');
+  assert.ok(sql.includes("nextval('mench.chains_id_seq_genie')") && sql.includes('mench.append_via_genie('), 'the fork appends to its own chains from its own sequence');
+  // what is asked for is checked before anything is made
+  for (const bad of ['', '1x', 'has space', 'x'.repeat(17)]) { const r = await fork.inside({ postfix: bad, domain: 'a.example', handle: 'Ada', email: 'a@example.com', phone: '+16045550123' }); assert.ok(r.ok === false && /postfix/.test(r.error)); }
+  const noSite = await fork.inside({ postfix: 'genie', domain: 'a.example', handle: 'Ada', email: 'a@example.com', phone: '+16045550123' });
+  assert.ok(noSite.ok === false && /domain/.test(noSite.error), 'a domain this Mench does not serve is refused');
+});
 (async () => {
   for (const [name, fn] of list) { try { await fn(); n++; } catch (e) { console.error('fork: ' + name + ' failed'); throw e; } }
   console.log('fork: ' + n + ' tests passed');

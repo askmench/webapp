@@ -991,7 +991,7 @@ const menuCount = require('./menucount')({
 // The fork (fork.js; Shervin, 10 December): one file with the schema and the basic users, for anyone to start a Mench of
 // their own from. Made from the ledger when first asked for, at most once in six hours; nothing of anyone is in it.
 let forkApp = null;
-const forkOf = () => forkApp || (forkApp = require('./fork')({ q, born, HOME: HOME.id, INCLUDE: pub.INCLUDE, FOLLOW: social.TYPE.follow, ACTIVE, NOTIFY, CONTACTS: [EMAIL, PHONE],
+const forkOf = () => forkApp || (forkApp = require('./fork')({ q, pool, GUEST, USER: USER_CHAIN, sites: loadSites, email: siteKey.email, phone: siteKey.phone, born, HOME: HOME.id, INCLUDE: pub.INCLUDE, FOLLOW: social.TYPE.follow, ACTIVE, NOTIFY, CONTACTS: [EMAIL, PHONE],
   SECRET: [...SECRET_FIELDS], KINDS: [...Object.values(pub.KIND), 31770], LIMITS, DOMAINS: T.domains, privateFields, hiddenTypes,
   build: process.env.RENDER_GIT_COMMIT ? BUILD.slice(0, 7) : '', log: line => console.log('[fork] ' + line) }));
 // Relaunch (relaunch.js): what the briefing is written from, read when it is asked for and kept five minutes
@@ -6194,6 +6194,13 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
+        if (url === '/api/fork/make') {                                              // a fork inside this database, under a postfix (fork.js): an administrator's, signed in on the site
+          if (!me || me.viaKey || me.viaLoop) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
+          if (!isAdmin(me)) return json(res, 403, { ok: false, error: Sx('SayAForkInsideThisDatabaseIsMadeByAnAdministrat1h0e', "A fork inside this database is made by an administrator") });
+          const made = await forkOf().inside({ postfix: body.postfix, domain: body.domain, handle: body.handle, name: body.name, email: body.email, phone: body.phone });
+          if (made.ok) console.log('[fork] made by member ' + me.id + ' under the postfix ' + made.postfix);
+          res.setHeader('cache-control', 'no-store'); return json(res, made.ok ? 200 : 400, made);
+        }
         if (url === '/api/vault') {                                                  // the member's own credentials: added, changed, removed, or one opened
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try { res.setHeader('cache-control', 'no-store'); return json(res, 200, await vaultDo(site, me, body)); } catch (e) { if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message }); throw e; }
@@ -6375,7 +6382,9 @@ http.createServer(async (req, res) => {
       }
       if (name === 'allmodels') return json(res, 200, await models.index(me));        // the index of every model: open to everyone, as its page is
       if (name === 'fork') {                                                          // what the basic Mench holds, and where the code is: open to everyone, as its page is
-        try { return json(res, 200, { ok: true, ...(await forkOf().about()), repo: 'https://github.com/askmench/webapp', download: '/fork.sql', home: HOME.id }); }
+        // an administrator is also told the forks this database holds and the domains one can launch on (a fork inside this database, 13 December)
+        try { const inside = isAdmin(me) && !me.viaKey ? { forks: await forkOf().forks(), domains: await forkOf().domains() } : {};
+          return json(res, 200, { ok: true, ...(await forkOf().about()), ...inside, repo: 'https://github.com/askmench/webapp', download: '/fork.sql', home: HOME.id }); }
         catch (e) { console.error('[fork] the basic Mench was not made: ' + quiet(e)); return json(res, 503, { ok: false, error: Sx('SayTheBasicMenchCouldNotBeMadeJustNowTryAgainIn078t', "The basic Mench could not be made just now. Try again in a minute") }); }
       }
       if (name === 'listings' || name === 'people' || name === 'reservations' || name === 'channels' || name === 'listingchannels') {     // the apps over what PMS connections brought in (portfolio.js)
