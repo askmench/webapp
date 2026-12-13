@@ -821,10 +821,37 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   }
 
   // for the health page and the log: how much is kept, never what
+  /* ---------- what making a booking needs (reserve.js; Shervin, 12 December 2026, 3:55 pm) ---------- */
+  // Of what a member's connections brought in, in the project they are in: every listing with the connections that keep it
+  // and the owners it names; one booking opened, to make another like it; one person; and the bookings the ledger holds on
+  // a listing over some nights. { none } with nothing to read, { loading } while it is still being read after `wait`.
+  async function forBooking(me, wait = 20000) {
+    const { r, st } = await begin(me);
+    if (!st) return { none: true };
+    if (!(await ensure(st, ['listings', 'bookings', 'people'], wait))) return { loading: true, progress: progressOf(st) };
+    const byHandle = (h, kinds) => { const want = low(String(h || '').replace(/^@/, '')); return want ? [...st.objs.values()].find(x => kinds.includes(x.kind) && low(x.handle) === want) || null : null; };
+    const on = await genieOf(st), live = o => on.has(o.id) || !!(parentOf(st, o) && on.has(parentOf(st, o).id));      // Reservations shows the bookings of the listings Genie is on for
+    const personOf = o => o ? { id: o.id, h: o.handle, kind: o.kind, name: o.f.FullName || o.f.BusinessName || '', email: o.f.Email || '', phone: o.f.Phone || '', keepers: [...o.keepers] } : null;
+    const listingOf = o => { if (!o) return null; const p = parentOf(st, o); return { id: o.id, h: o.handle, t: titleOf(o), parent: p ? titleOf(p) : '', type: kindOfListing(o), active: yes(o.f.Active) !== false, genie: live(o), max: num(o.f.Accommodates), cur: o.f.Currency || '', keepers: [...o.keepers],
+      owners: o.rel.map(id => st.objs.get(id)).filter(x => x && x.kind === 'HomeOwners').map(personOf) }; };
+    // the listings whose nights a booking on this one takes: itself, its units and the multi-unit it belongs to
+    const around = o => { const p = parentOf(st, o), ids = new Set([o.id]); if (p) ids.add(p.id); for (const x of st.objs.values()) if (x.kind === 'Listings' && x.id !== o.id && (parentOf(st, x) || {}).id === o.id) ids.add(x.id); return ids; };
+    return {
+      names: r.names,
+      listings: () => [...st.objs.values()].filter(o => o.kind === 'Listings').map(listingOf).sort((a, b) => a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' })),
+      listing: h => listingOf(byHandle(h, ['Listings'])),
+      person: h => personOf(byHandle(h, PEOPLE)),
+      booking: h => { const o = byHandle(h, ['Reservations']); if (!o) return null; const b = bookingRow(st, o), g = o.rel.map(id => st.objs.get(id)).find(x => x && x.kind === 'Guests') || null;
+        return { ...b, by: o.by, keepers: [...o.keepers], guestOf: personOf(g), fare: num(o.f.AccommodationFare), cleaning: num(o.f.CleaningFare) }; },
+      clashes: (h, a, b) => { const o = byHandle(h, ['Listings']); if (!o || !a || !b) return []; const ids = around(o);
+        return [...st.objs.values()].filter(x => x.kind === 'Reservations' && x.rel.some(id => ids.has(id))).map(x => bookingRow(st, x)).filter(x => x.in && x.out && x.in < b && x.out > a && isBooked(x.status) && x.status)
+          .sort((x, y) => x.in.localeCompare(y.in)).slice(0, 8).map(x => ({ h: x.h, code: x.code, guest: x.guest, in: x.in, out: x.out, status: x.status, listing: x.listing ? x.listing.t : '' })); }
+    };
+  }
   const stats = () => ({ stores: stores.size, objects: [...stores.values()].reduce((s, x) => s + x.objs.size, 0) });
   // what was read of who reads which connections, forgotten when a workspace changes (pms.js tells)
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { keepersOf, forget, listings, listing, setGenie, people, person, reservations, reservation, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, counts, stats, SECTIONS };
+  return { keepersOf, forget, listings, listing, setGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, counts, stats, SECTIONS };
 };

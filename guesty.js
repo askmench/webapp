@@ -126,7 +126,9 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     // A request that changes something at Guesty (a value of a listing, a subscription of its calls): paced like every other.
     // Asked again only where that cannot do a thing twice: when Guesty asked to wait, and a PUT that got no answer (it says the
     // same thing each time). What Guesty says of a refusal is kept on the error as `said`, for the member, and never logged.
-    async function send(method, path, body) {
+    // `plain401`: a 401 here is Guesty's answer to what was asked (it declines a booking on taken dates that way), so no
+    // new token is asked for: a pair has five a day.
+    async function send(method, path, body, { plain401 = false } = {}) {
       const url = base + path;
       for (let attempt = 1; ; attempt++) {
         let res, text = '';
@@ -138,9 +140,9 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
         note(res);
         if (res.status >= 200 && res.status < 300) { if (!text) return null; try { return parse(text); } catch (e) { return null; } }
         if (res.status === 429 && attempt < 6) { const w = N(res.headers.get('retry-after')); lane.limited++; lane.until = Math.max(lane.until, now() + Math.min(120, w > 0 ? w : 2 * attempt) * 1000 + 250); continue; }
-        if (res.status === 401 && renew && !renewed) { renewed = true; token = await renew(); continue; }
+        if (res.status === 401 && renew && !renewed && !plain401) { renewed = true; token = await renew(); continue; }
         let said = ''; try { const j = JSON.parse(text), m = j && (j.message || (j.error && (j.error.message || j.error))); said = typeof m === 'string' ? m.replace(/\s+/g, ' ').trim().slice(0, 200) : ''; } catch (e) { said = ''; }
-        throw new PmsError(Sx('SayGuestyAnswered36cc', "Guesty answered {}", res.status), { kind: res.status === 401 ? 'pair' : res.status === 403 ? 'refused' : res.status === 404 ? 'missing' : res.status === 429 ? 'busy' : 'error', path, status: res.status, said });
+        throw new PmsError(Sx('SayGuestyAnswered36cc', "Guesty answered {}", res.status), { kind: res.status === 401 && !plain401 ? 'pair' : res.status === 403 ? 'refused' : res.status === 404 ? 'missing' : res.status === 429 ? 'busy' : 'error', path, status: res.status, said });
       }
     }
     return { get, send, pages, cursor, spent: () => ({ requests: lane.made, limited: lane.limited }) };
@@ -522,6 +524,55 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     },
     PMSTasks: async (c, ctx, id) => { const t = await c.get('/tasks-open-api/tasks/' + encodeURIComponent(id), { columns: TASK_COLUMNS }), x = t && t.data && !t._id && !t.id ? t.data : t; return x && first(x._id, x.id) ? x : null; }
   };
+  /* ---------- making a booking (Shervin, 12 December 2026, 3:55 pm) ---------- */
+  // "See if there is an option to create a reservation, basically giving it read and write power ... This would be useful
+  // for duplicating reservations or creating homeowner reservations." Guesty makes one in a single request (read from
+  // open-api-docs.guesty.com on 12 December 2026):
+  //   POST /reservations-v3                    a guest's booking without a quote: listingId, the two days as the property
+  //                                            counts them, status (inquiry, awaiting_payment, reserved or confirmed),
+  //                                            guestsCount and source; a guest Guesty holds (guestId) or a new one
+  //                                            (first and last name, phones, email: all four); optionally a fare and a
+  //                                            cleaning fee in place of its own price, and whether the calendar and the
+  //                                            listing's terms may be passed over
+  //   POST /reservations-v3/owner/confirmed    an owner's stay, confirmed at once: source `owner`, or `owner-guest` for
+  //                                            their friends and family, and who made it (creationInfo.owner._id)
+  // Both answer with reservationId, confirmationCode and status. Guesty declines dates that are taken, or a stay its terms
+  // do not allow, with a 401: that is its answer and not a token that ran out, so no new token is asked for. A request
+  // that got no answer is never sent again: a booking is not made twice.
+  const DAY = /^\d{4}-\d{2}-\d{2}$/, count = v => { const n = N(v); return Number.isInteger(n) && n >= 0 ? n : 0; };
+  const guestOf = g => ({ firstName: String(g.first).trim(), lastName: String(g.last).trim(), phones: [String(g.phone).trim()], email: String(g.email).trim() });
+  const madeOf = r => { const d = (r && typeof r === 'object' && r) || {}; return { id: String(first(d.reservationId, d._id, d.id) || ''), code: String(d.confirmationCode || ''), status: String(d.status || '') }; };
+  const stayOf = w => {
+    if (!w || !w.listing || !DAY.test(String(w.in)) || !DAY.test(String(w.out)) || String(w.out) <= String(w.in)) throw new PmsError(Sx('SayGuestyWasNotToldWhichListingAndWhichNights', "Guesty was not told which listing and which nights"), { kind: 'error' });
+    const adults = Math.max(1, count(w.adults)), children = count(w.children), infants = count(w.infants), pets = count(w.pets);
+    return { listingId: String(w.listing), checkInDateLocalized: String(w.in), checkOutDateLocalized: String(w.out), guestsCount: adults + children,
+      numberOfGuests: { numberOfAdults: adults, ...(children ? { numberOfChildren: children } : {}), ...(infants ? { numberOfInfants: infants } : {}), ...(pets ? { numberOfPets: pets } : {}) },
+      ...(w.guestId ? { guestId: String(w.guestId) } : w.guest ? { guest: guestOf(w.guest) } : {}) };
+  };
+  const books = {
+    born: 'Reservations', statuses: ['confirmed', 'reserved', 'awaiting_payment', 'inquiry'], owners: 'HomeOwners', guests: 'Guests',
+    // A guest's booking. want: { listing, in, out, status, adults, children, infants, pets, guestId | guest: { first, last, email, phone },
+    // fare, cleaning, skip: { calendar, terms }, source }. Gives { id, code, status } as Guesty made it.
+    async make(c, want) {
+      const body = stayOf(want);
+      if (!body.guestId && !body.guest) throw new PmsError(Sx('SayGuestyWasNotToldWhoTheGuestIs', "Guesty was not told who the guest is"), { kind: 'error' });
+      if (!books.statuses.includes(want.status)) throw new PmsError(Sx('SayGuestyDoesNotMakeABookingInThatState', "Guesty does not make a booking in that state"), { kind: 'error' });
+      const fare = want.fare === undefined || want.fare === null || want.fare === '' ? null : N(want.fare), cleaning = want.cleaning === undefined || want.cleaning === null || want.cleaning === '' ? null : N(want.cleaning), skip = want.skip || {};
+      return madeOf(await c.send('POST', '/reservations-v3', { ...body, status: want.status, source: String(want.source || 'Mench').slice(0, 50),
+        ...(fare !== null && fare >= 0 ? { accommodationFare: fare } : {}), ...(cleaning !== null && cleaning >= 0 ? { cleaningFee: cleaning } : {}),
+        ...(skip.calendar ? { ignoreCalendar: true } : {}), ...(skip.terms ? { ignoreTerms: true, ignoreBlocks: true } : {}) }, { plain401: true }));
+    },
+    // An owner's stay, confirmed at once. want: { listing, in, out, owner: { id, name, email, phone }, family, adults..., guestId | guest, note }.
+    // `family`: friends or family of the owner stay, not the owner.
+    async owner(c, want) {
+      const body = stayOf(want), o = want.owner || {};
+      if (!o.id) throw new PmsError(Sx('SayGuestyWasNotToldWhichOwnerItIsFor', "Guesty was not told which owner it is for"), { kind: 'error' });
+      const note = String(want.note || '').trim().slice(0, 2000);
+      return madeOf(await c.send('POST', '/reservations-v3/owner/confirmed', { ...body, source: want.family ? 'owner-guest' : 'owner',
+        creationInfo: { owner: { _id: String(o.id), ...(o.name ? { fullName: String(o.name) } : {}), ...(o.email ? { email: String(o.email) } : {}), ...(o.phone ? { phone: String(o.phone) } : {}) } },
+        ...(note ? { notes: { other: note } } : {}) }, { plain401: true }));
+    },
+  };
   // Guesty's calls (webhooks). Subscribed through its API for one address, signed with a key of that address's own
   // (Guesty sends them through Svix: the id, the time and the body, signed with HMAC-SHA256 under the key after "whsec_").
   const HOOK_EVENTS = ['reservation.created.v2', 'reservation.updated.v2', 'reservation.messageReceived', 'reservation.messageSent', 'guest.created', 'guest.updated', 'listing.new', 'listing.updated', 'task.created', 'task.updated', 'guest-folio.created', 'guest-folio.updated'];
@@ -613,7 +664,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     { born: 'SavedReplies', read: counted('/saved-replies', {}), ...shaped('/saved-replies', {}), shape: savedReply }
   ];
 
-  return { born: 'Guesty', who: 'Guesty', asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true }, answers, one, hooks, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In Guesty: Integrations, then OAuth Applications. Make a new application for Mench and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
+  return { born: 'Guesty', who: 'Guesty', asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true, Reservations: true }, answers, books, one, hooks, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In Guesty: Integrations, then OAuth Applications. Make a new application for Mench and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.PmsError = PmsError;
 module.exports.parse = parse;

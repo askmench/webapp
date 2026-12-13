@@ -4445,6 +4445,8 @@ async function menuOffer(site, me) {
 }
 const mymenu = require('./mymenu')({ pool, q, pub, freeHandle, offer: menuOffer, pulse, moved: () => { beat.at = 0; }, log: m => console.log(m) });
 const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, scopeOf: pms.scopeOf, admins: ADMINS, Say: pub.Say, Refuse: pms.Refuse, tasks, log: m => console.log(m) });
+// bookings made at a PMS from the Reservations app: a new one, one like another, an owner's stay (reserve.js; Shervin, 12 December 2026, 3:55 pm)
+const reserve = require('./reserve')({ pms, engine: pms.engine, portfolio, Say: pub.Say, Refuse: pms.Refuse, log: m => console.log(m) });
 pms.onChange(id => portfolio.forget(id));      // a workspace switched, a connection shared or taken back: what each member reads is read again
 // Ratings read for what lies behind them (ratingsread.js): on the member's own key, as a run they start
 const ratingsRead = require('./ratingsread')({ pool, q, pub, ai, portfolio, log: m => console.log(m), moved: () => { beat.at = 0; } });
@@ -5761,6 +5763,15 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
+        if (url === '/api/reservations/new') {                                       // a booking made at the PMS: what would be made, and with `confirm` it is made (reserve.js)
+          if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
+          try { return json(res, 200, await reserve.make(site, me, body)); }
+          catch (e) {
+            if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
+            if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
+            throw e;
+          }
+        }
         if (url === '/api/invoices') {                                               // a member's own invoices in a tree they walked: asked of PayPal again, so one paid there says so here
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try { return json(res, 200, { ok: true, invoices: await asApp('PayPalInvoice', () => invoices.mine(site, me, body.root)) }); }
@@ -5902,7 +5913,7 @@ http.createServer(async (req, res) => {
         try {
           const got = name === 'listings' ? (rest[0] === 'one' ? await portfolio.listing(me, arg('listing')) : await portfolio.listings(me))
             : name === 'people' ? (rest[0] === 'one' ? await portfolio.person(me, arg('person')) : await portfolio.people(me, { q: arg('q'), kind: arg('kind'), skip: arg('skip') }))
-            : name === 'reservations' ? (rest[0] === 'one' ? await portfolio.reservation(me, arg('booking')) : await portfolio.reservations(me, Object.fromEntries(['view', 'in', 'out', 'stay', 'booked', 'nights', 'guests', 'min', 'max', 'per', 'status', 'channel', 'listing', 'q', 'sort', 'skip', 'from', 'days'].map(k => [k, arg(k)]))))
+            : name === 'reservations' ? (rest[0] === 'new' ? await reserve.form(me, { from: arg('from'), listing: arg('listing') }) : rest[0] === 'one' ? await portfolio.reservation(me, arg('booking')) : await portfolio.reservations(me, Object.fromEntries(['view', 'in', 'out', 'stay', 'booked', 'nights', 'guests', 'min', 'max', 'per', 'status', 'channel', 'listing', 'q', 'sort', 'skip', 'from', 'days'].map(k => [k, arg(k)]))))
             : name === 'listingchannels' ? await portfolio.exposure(me, { day: arg('day') })
             : rest[0] === 'one' ? await portfolio.ratings(me, { rating: arg('rating'), window: arg('window') })
             : { ...(await portfolio.ratings(me, Object.fromEntries(['tab', 'channel', 'connection', 'property', 'skip', 'window', 'min', 'max', 'below', 'pattern', 'feel', 'todo', 'inwindow'].map(k => [k, arg(k)])))), reading: ratingsRead.status(me) || undefined };

@@ -2804,6 +2804,23 @@ body.lit .nav a > span:last-child, body.lit .rail .brand > span:not(.av), body.l
 .pfdate .field { width: 150px; padding: 6px 8px; }
 .pfdate input[type=number] { width: 110px; }
 .pfrsum { margin: 0; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px; }
+/* making a booking at the PMS: the window's rows, the guest it finds, and what is read back before it is made */
+.pfrow > .btn.small[data-pfnew] { margin-left: auto; }
+.pfnkind { margin: 4px 0 12px; }
+.pfnrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+.pfnrow.four { grid-template-columns: repeat(4, 1fr); }
+.pfng { margin: 12px 0; }
+.pfng .pfnrow, .pfng .pfnfind { flex: 1 1 100%; margin: 4px 0 0; }
+.pfng label.fl { display: grid; gap: 5px; align-items: stretch; }
+.pfnfound { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pfnfound .pfchip small { color: var(--muted); font-weight: 400; margin-left: 4px; }
+.ck { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; font-size: 14px; }
+.pfnsee { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-size: 15px; }
+.pfnsee th { text-align: left; font-weight: 500; color: var(--muted); padding: 6px 12px 6px 0; vertical-align: top; white-space: nowrap; width: 1%; }
+.pfnsee td { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.pfnclash { display: grid; gap: 4px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--soft); font-size: 14px; }
+.pfnwarn { color: var(--red); }
+@media (max-width: 560px) { .pfnrow.four { grid-template-columns: 1fr 1fr; } }
 .pfr { grid-template-columns: 150px minmax(0, 1fr) auto auto 112px; }
 .pfrd, .pfrt, .pfrc { display: grid; }
 .pfrd small, .pfrt small, .pfrc small { color: var(--muted); font-size: 12px; }

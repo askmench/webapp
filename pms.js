@@ -2015,6 +2015,13 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       }
     } finally { line.busy = false; }
   }
+  // One record a member just made at the app through this connection (a booking, reserve.js): read on its own and written
+  // as a call from the app about it would be, in the same line, so a run under way is waited for and nothing is written twice.
+  function readSoon(connId, born, id, hint = {}) {
+    const key = N(connId), line = hookLine.get(key) || { items: new Map(), busy: false }; hookLine.set(key, line);
+    if (id && line.items.size < 5000) line.items.set(born + ':' + id, { born, id: String(id), hint, event: 'made on Mench' });
+    if (!line.busy) drain(key).catch(e => log('[pms] what was made through connection ' + key + ' was not read back: ' + String(e && e.message).slice(0, 160)));
+  }
   async function readOne(connId, item) {
     const at = await ids(), conn = await connById(at, connId);
     if (!conn || !conn.pms || !conn.pms.adapter || !conn.company) return;
@@ -2027,7 +2034,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     if (!raw) { log('[pms] a call from @' + conn.pms.handle + ' (' + item.event + ') named one ' + item.born + ' of connection ' + connId + ' that could not be read on its own: left to the next update'); return; }
     const rec = kind.shape(raw, ctx); if (!rec) return;
     const res = await writeOne(at, conn, me, item.born, [rec], kinds), stat = hookStat.get(connId); if (stat) stat.read++;
-    log('[pms] a call from @' + conn.pms.handle + ' (' + item.event + ') about one ' + item.born + ' of connection ' + connId + ': ' + (res.made ? 'new' : res.changed || res.posts ? 'changed' : 'the same') + ', ' + res.chains + ' chains');
+    log((item.event === 'made on Mench' ? '[pms] one ' + item.born + ' made on Mench through connection ' + connId + ' was read back from @' + conn.pms.handle : '[pms] a call from @' + conn.pms.handle + ' (' + item.event + ') about one ' + item.born + ' of connection ' + connId) + ': ' + (res.made ? 'new' : res.changed || res.posts ? 'changed' : 'the same') + ', ' + res.chains + ' chains');
   }
   // The preview as far as it has come, for the member who owns the connection.
   async function report(site, me, handle) {
@@ -2059,7 +2066,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return out;
   }
 
-  return { workspaces, workspaceDo, workspaceCount, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readable, engine, signin, oauthBack, startedAt,
+  return { workspaces, workspaceDo, workspaceCount, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

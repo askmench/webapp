@@ -217,5 +217,44 @@ function stub(c, routes) {
     assert.strictEqual(rec.msgs[0].text, '[2026-12-11 20:00 UTC · Host, Shervin · Booking.com]\nStall 14');
   });
 
+  await test('a booking is made as Guesty takes one, once, and a decline costs no token', async () => {
+    const c = clock(); let renewed = 0;
+    const s = stub(c, call => call.method !== 'POST' ? null
+      : call.path === '/v1/reservations-v3/owner/confirmed' ? answer(200, { reservationId: 'r2', confirmationCode: 'GY-own', status: 'confirmed' })
+      : JSON.parse(call.body).checkInDateLocalized === '2027-02-12' ? answer(401, { message: 'Listing is not available for the requested dates' })
+      : answer(201, { reservationId: 'r1', confirmationCode: 'GY-abc', status: 'confirmed', guestId: 'g1' }));
+    const g = guesty({ fetch: s.fetch, ...c }), cl = g.open({ lane: 'b', token: 'T', renew: async () => { renewed++; return 'T2'; } }), B = g.books;
+    assert.ok(g.sends.Reservations, 'so a connection can be given Read and write for Reservations');
+    assert.deepStrictEqual(B.statuses, ['confirmed', 'reserved', 'awaiting_payment', 'inquiry']);
+    // a guest Guesty holds, a fare in place of its own price, and nothing passed over unless asked
+    assert.deepStrictEqual(await B.make(cl, { listing: 'L1', in: '2027-03-01', out: '2027-03-05', status: 'confirmed', adults: 2, children: 1, guestId: 'g1', fare: '800', cleaning: 90 }), { id: 'r1', code: 'GY-abc', status: 'confirmed' });
+    assert.deepStrictEqual(JSON.parse(s.calls[0].body), { listingId: 'L1', checkInDateLocalized: '2027-03-01', checkOutDateLocalized: '2027-03-05', guestsCount: 3, numberOfGuests: { numberOfAdults: 2, numberOfChildren: 1 }, guestId: 'g1', status: 'confirmed', source: 'Mench', accommodationFare: 800, cleaningFee: 90 });
+    assert.strictEqual(s.calls[0].path, '/v1/reservations-v3');
+    // a new guest goes with all four of what Guesty asks, and the calendar and the terms are passed over only when said
+    await B.make(cl, { listing: 'L1', in: '2027-04-01', out: '2027-04-02', status: 'reserved', adults: 1, guest: { first: 'Ana', last: 'Lima', email: 'ana@example.test', phone: '+16045550100' }, skip: { calendar: true, terms: true } });
+    const b2 = JSON.parse(s.calls[1].body);
+    assert.deepStrictEqual([b2.guest, b2.status, b2.ignoreCalendar, b2.ignoreTerms, b2.ignoreBlocks, b2.accommodationFare], [{ firstName: 'Ana', lastName: 'Lima', phones: ['+16045550100'], email: 'ana@example.test' }, 'reserved', true, true, true, undefined]);
+    // taken nights: Guesty's 401 is its answer, said to the member in its own words, and no new token is asked for
+    await assert.rejects(B.make(cl, { listing: 'L1', in: '2027-02-12', out: '2027-02-16', status: 'confirmed', adults: 2, guestId: 'g1' }), e => e.status === 401 && e.kind === 'error' && e.said === 'Listing is not available for the requested dates');
+    assert.strictEqual(renewed, 0);
+    // an owner's stay: who it is for, and `owner-guest` for their friends and family
+    assert.deepStrictEqual(await B.owner(cl, { listing: 'L1', in: '2027-05-01', out: '2027-05-04', adults: 2, owner: { id: 'o1', name: 'Olive Owner', email: 'o@example.test' }, note: 'Late' }), { id: 'r2', code: 'GY-own', status: 'confirmed' });
+    const b3 = JSON.parse(s.calls[3].body);
+    assert.deepStrictEqual([s.calls[3].path, b3.source, b3.creationInfo, b3.notes, b3.status], ['/v1/reservations-v3/owner/confirmed', 'owner', { owner: { _id: 'o1', fullName: 'Olive Owner', email: 'o@example.test' } }, { other: 'Late' }, undefined]);
+    await B.owner(cl, { listing: 'L1', in: '2027-05-01', out: '2027-05-04', adults: 2, owner: { id: 'o1' }, family: true });
+    assert.strictEqual(JSON.parse(s.calls[4].body).source, 'owner-guest');
+    // what cannot be a booking is never sent: no nights, no guest, no owner
+    const before = s.calls.length;
+    await assert.rejects(B.make(cl, { listing: 'L1', in: '2027-03-05', out: '2027-03-05', status: 'confirmed', guestId: 'g1' }), e => e.kind === 'error');
+    await assert.rejects(B.make(cl, { listing: 'L1', in: '2027-03-01', out: '2027-03-05', status: 'confirmed' }), e => e.kind === 'error');
+    await assert.rejects(B.make(cl, { listing: 'L1', in: '2027-03-01', out: '2027-03-05', status: 'checked_in', guestId: 'g1' }), e => e.kind === 'error');
+    await assert.rejects(B.owner(cl, { listing: 'L1', in: '2027-03-01', out: '2027-03-05' }), e => e.kind === 'error');
+    assert.strictEqual(s.calls.length, before);
+    // a request that got no answer is not sent again: a booking is not made twice
+    let asked = 0; const dead = guesty({ fetch: async () => { asked++; throw new Error('down'); }, ...c });
+    await assert.rejects(dead.books.make(dead.open({ lane: 'd', token: 'T' }), { listing: 'L1', in: '2027-03-01', out: '2027-03-05', status: 'confirmed', guestId: 'g1' }), e => e.kind === 'network');
+    assert.strictEqual(asked, 1);
+  });
+
   console.log(passed + ' Guesty tests passed' + (process.exitCode ? ', some failed' : ''));
 })();
