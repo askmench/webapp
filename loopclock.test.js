@@ -78,7 +78,7 @@ const test = async (name, f) => { try { await f(); passed++; } catch (e) { conso
     const w = world(), a = w.server('a');
     assert.strictEqual(await a.look(), ''); await a.clock.idle();
     assert.deepStrictEqual(a.began, [], 'two minutes before nine, nothing is owed');
-    w.at(M0 + 2); await a.look(); assert.strictEqual(await a.settle(), 'ran #Morning');
+    w.at(M0 + 2); await a.look(); assert.strictEqual(await a.settle(), 'ran #Morning in 0 ms');
     assert.deepStrictEqual(w.L.of(1), [(M0 + 2) + ': (blank)'], 'its first view, under way, was replaced by how it ended');
     w.now += 20000; await a.look(); await a.clock.idle();
     w.at(M0 + 3); await a.look(); await a.clock.idle();
@@ -95,7 +95,7 @@ const test = async (name, f) => { try { await f(); passed++; } catch (e) { conso
     w.at(M0 + 3); await b.look(); await b.clock.idle();
     assert.deepStrictEqual(b.began, [], 'a minute on, the run is still under way on a, and is left alone');
     assert.deepStrictEqual(w.L.of(1), [(M0 + 2) + ': ' + loops.STARTED]);
-    a.gates.shift()(); assert.strictEqual(await a.settle(), 'ran #Morning');
+    a.gates.shift()(); assert.strictEqual(await a.settle(), 'ran #Morning in 60.0 s', 'and says how long the run took');
     w.at(M0 + 4); await b.look(); await b.clock.idle(); await a.look(); await a.clock.idle();
     assert.deepStrictEqual([a.began, b.began], [['Morning 2'], []]);
     assert.strictEqual(w.L.views.filter(v => !v.voided).length, 1, 'one view of one run');
@@ -104,7 +104,7 @@ const test = async (name, f) => { try { await f(); passed++; } catch (e) { conso
   await test('a run no server made is made up by the first server that looks, once, and says which minute it was for', async () => {
     const w = world(), a = w.server('a');
     w.at(M0 + 47);                                             // the server comes up at 09:45: nine o'clock went by with none running
-    await a.look(); assert.strictEqual(await a.settle(), 'made up #Morning for ' + clockOf.at(M0 + 2) + '; made up #Hourly for ' + clockOf.at(M0 + 32));
+    await a.look(); assert.strictEqual(await a.settle(), 'made up #Morning for ' + clockOf.at(M0 + 2) + ' in 0 ms; made up #Hourly for ' + clockOf.at(M0 + 32) + ' in 0 ms');
     assert.deepStrictEqual(a.began, ['Morning 2', 'Hourly 32'], 'each for the minute it was owed, the latest its schedule names');
     assert.deepStrictEqual(a.clock.counts(), { cut: 0, madeUp: 2 });
     w.at(M0 + 48); await a.look(); await a.clock.idle();
@@ -134,7 +134,7 @@ const test = async (name, f) => { try { await f(); passed++; } catch (e) { conso
     assert.deepStrictEqual(w.L.of(1), [(M0 + 2) + ': ' + loops.STARTED]);
     a.die();                                                   // the deploy stops the old server in the middle of the run
     w.at(M0 + 3); await b.look(); const said = await b.settle();
-    assert.strictEqual(said, 'ran #Morning again after it was cut off');
+    assert.strictEqual(said, 'ran #Morning again after it was cut off in 0 ms');
     assert.deepStrictEqual(b.began, ['Morning 2'], 'run again for the minute it was owed');
     assert.deepStrictEqual(w.L.of(1), [(M0 + 2) + ': ' + loops.cutOff(), (M0 + 2) + ': (blank)'], 'the unfinished view was replaced by what became of it, and the run that followed left its own');
     assert.ok(w.logs.some(l => /^b \[loops\] #Morning: its run of .* was cut off, the server running it stopped: run again now$/.test(l)), w.logs.join('\n'));
@@ -196,7 +196,7 @@ const test = async (name, f) => { try { await f(); passed++; } catch (e) { conso
     // and a view that has said "under way" for longer than a run can last is a leftover, not a run to make again
     const old = world({ list: [LOOPS()[1]] }), c = old.server('c');
     old.L.write(2, M0 + 32 - 600, 'Under way: updating @GuestyCanada');
-    old.at(M0 + 32); await c.look(); assert.strictEqual(await c.settle(), 'ran #Hourly');
+    old.at(M0 + 32); await c.look(); assert.strictEqual(await c.settle(), 'ran #Hourly in 0 ms');
   });
 
   await test('a run that takes long holds up neither the next look nor a loop whose minute comes meanwhile, and is not begun twice', async () => {
@@ -210,7 +210,7 @@ const test = async (name, f) => { try { await f(); passed++; } catch (e) { conso
     w.at(M0 + 33); await a.look(); await tick(); await tick();
     assert.deepStrictEqual(a.began.length, 2, 'the loop still running is passed over');
     a.gates.shift()(); a.gates.shift()();
-    assert.strictEqual(await a.settle(), 'ran #Morning; ran #Hourly');
+    assert.strictEqual(await a.settle(), 'ran #Morning in 31 min; ran #Hourly in 60.0 s');
     assert.deepStrictEqual(a.clock.runs(), []);
   });
 
@@ -224,8 +224,8 @@ const test = async (name, f) => { try { await f(); passed++; } catch (e) { conso
     a.stop = true;                                             // SIGTERM: the deploy has a new server up
     a.gates.shift()(); await a.clock.idle();
     assert.deepStrictEqual([a.began, a.ended], [['First 2'], ['First 2']], 'the run under way was let end; the one that waited was not begun');
-    assert.strictEqual(await a.look(), 'ran #First'); assert.deepStrictEqual(a.clock.runs(), []);
-    w.at(M0 + 3); await b.look(); assert.strictEqual(await b.settle(), 'made up #Second for ' + clockOf.at(M0 + 2));
+    assert.strictEqual(await a.look(), 'ran #First in 0 ms'); assert.deepStrictEqual(a.clock.runs(), []);
+    w.at(M0 + 3); await b.look(); assert.strictEqual(await b.settle(), 'made up #Second for ' + clockOf.at(M0 + 2) + ' in 0 ms');
     assert.deepStrictEqual(b.began, ['Second 2'], 'the next server finds it owed, and makes it');
   });
 
@@ -235,7 +235,7 @@ const test = async (name, f) => { try { await f(); passed++; } catch (e) { conso
     a.claims.take = async name => { if (down) throw new Error('the database is not answering'); return take(name); };
     w.at(M0 + 2); await a.look(); await a.clock.idle();
     assert.deepStrictEqual(a.began, []); assert.ok(w.logs.some(l => /#Morning: the database is not answering/.test(l)));
-    down = false; w.at(M0 + 3); await a.look(); assert.strictEqual(await a.settle(), 'made up #Morning for ' + clockOf.at(M0 + 2));
+    down = false; w.at(M0 + 3); await a.look(); assert.strictEqual(await a.settle(), 'made up #Morning for ' + clockOf.at(M0 + 2) + ' in 0 ms');
   });
 
   console.log('loopclock: ' + passed + ' tests passed' + (process.exitCode ? ', some failed' : ''));

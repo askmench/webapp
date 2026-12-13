@@ -4309,8 +4309,10 @@ let testCasesLogged = '';
 function testCasesSay(r) {
   if (!r || !r.at || r.at === testCasesLogged) return;
   testCasesLogged = r.at;
-  const bad = [], twice = []; for (const g of r.groups || []) for (const c of g.cases || []) { if (!c.ok) bad.push('@' + c.handle + ': ' + String(c.says || '').slice(0, 300)); else if (c.again) twice.push('@' + c.handle + ' (the first time: ' + String(c.first || '').slice(0, 160) + ')'); }
-  console.log('[testcases] ' + r.passed + ' of ' + r.total + ' pass, in ' + r.took + ' ms' + (twice.length ? '; passed at the second asking: ' + [...new Set(twice)].join(' | ') : '') + (bad.length ? '; failing: ' + [...new Set(bad)].join(' | ') : ''));
+  const bad = [], twice = [], all = []; for (const g of r.groups || []) for (const c of g.cases || []) { all.push(c); if (!c.ok) bad.push('@' + c.handle + ': ' + String(c.says || '').slice(0, 300)); else if (c.again) twice.push('@' + c.handle + ' (the first time: ' + String(c.first || '').slice(0, 160) + ')'); }
+  // the three cases that took longest, each with its time (both askings, for one asked twice): a page that is slow is seen here before it fails
+  const slow = all.filter(c => c.ms >= 1000).sort((a, b) => b.ms - a.ms).slice(0, 3).map(c => '@' + c.handle + ' ' + c.ms + ' ms');
+  console.log('[testcases] ' + r.passed + ' of ' + r.total + ' pass, in ' + r.took + ' ms' + (twice.length ? '; passed at the second asking: ' + [...new Set(twice)].join(' | ') : '') + (bad.length ? '; failing: ' + [...new Set(bad)].join(' | ') : '') + (slow.length ? '; slowest: ' + slow.join(', ') : ''));
 }
 async function testCases(me, fresh) {
   const app = Number(await born.idOf(q, 'TestCases').catch(() => 0)) || 0, admin = isAdmin(me);

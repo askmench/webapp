@@ -34,6 +34,7 @@
 const CATCHUP = 24 * 60, AGAIN = 2;
 const keyOf = post => 'mench-loop-' + post;                   // the name of a loop's claim
 const at = minute => new Date(minute * 60000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+const took = ms => (ms < 1000 ? Math.max(0, Math.round(ms)) + ' ms' : ms < 90000 ? (ms / 1000).toFixed(1) + ' s' : Math.round(ms / 60000) + ' min');      // how long a run took, said shortly
 
 // now(): the time. log(line), error(line). claims: claims.js. cron: cron.js. loops: loops.js (how a view reads).
 // open: for how many minutes a view that says "under way" may stand before it is a leftover. ready(): has the server
@@ -111,12 +112,14 @@ module.exports = ({ now = Date.now, log = () => {}, error = null, quiet = e => S
             if (left) { state.did.push('left #' + loop.hashtag + ' after it was cut off ' + (cut + 1) + ' times'); continue; }
             owed = v.num; again = cut + 1;
           }
-          const r = await run(loop, owed, { done: () => { claims.free(key).catch(() => {}); } });
+          const began = now(), r = await run(loop, owed, { done: () => { claims.free(key).catch(() => {}); } });
           keep = !!(r && r.open);                              // it goes on (a connection being updated): the claim is its own to free when it ends
           if (!r) continue;
-          if (again) state.did.push('ran #' + loop.hashtag + ' again after it was cut off');
-          else if (owed < minute) { state.did.push('made up #' + loop.hashtag + ' for ' + at(owed)); state.madeUp++; log('[loops] #' + loop.hashtag + ' was owed its run of ' + at(owed) + ', which no server had made: made up now'); }
-          else state.did.push('ran #' + loop.hashtag);
+          // what the turn of @JobLoops that comes after says: which loop, and how long its run took (the turn itself only reports it)
+          const how = ' in ' + took(now() - began) + (keep ? ', and it goes on' : '');
+          if (again) state.did.push('ran #' + loop.hashtag + ' again after it was cut off' + how);
+          else if (owed < minute) { state.did.push('made up #' + loop.hashtag + ' for ' + at(owed) + how); state.madeUp++; log('[loops] #' + loop.hashtag + ' was owed its run of ' + at(owed) + ', which no server had made: made up now'); }
+          else state.did.push('ran #' + loop.hashtag + how);
         } finally { if (!keep) await claims.free(key).catch(() => {}); }
       } catch (e) { trouble('[loops] #' + loop.hashtag + ': ' + quiet(e)); }
       finally { runs.delete(loop.post); }
