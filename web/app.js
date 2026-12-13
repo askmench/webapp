@@ -38,9 +38,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { drive: 'Drive', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', treelister: 'TreeLister', postdupes: 'IdeaDuplicates', userdupes: 'SourceDuplicates', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials' };
+  const APP_VIEWS = { drive: 'Drive', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', treelister: 'TreeLister', postdupes: 'IdeaDuplicates', userdupes: 'SourceDuplicates', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['drive', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'treelister', 'postdupes', 'userdupes', 'iconsearch', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['aichats', 'drive', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'treelister', 'postdupes', 'userdupes', 'iconsearch', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   /* The app in front (Shervin, 12 December 2026: "anything that must be displayed on Mench must be loaded on an app").
@@ -5047,6 +5047,55 @@
       + '<button type="button" class="btn line small" data-pfull>' + Hx('SayFullScreen', "Full screen") + '</button></div>'
       + (t.more ? '<p class="hint">' + Hx('SayTheSequenceGoesOnBeyondTheSlidesShownHere5kem', "The sequence goes on beyond the slides shown here.") + '</p>' : '') + '</div>';
   };
+  /* AI Chats (Shervin, 12 December 2026, 4:44 pm): the conversations the member started with AI agents. Its latest stand at
+     the foot of the left menu, above Recently Created, one line each with how many answers it has; the plus opens the
+     writing window with the reference to all the member's agents already in it, so they type the rest. The title leads to
+     the page: every chat, and under it the agents themselves, each with the talk kept with it. Left out and put back as
+     Recently Created is. */
+  const ac = { at: '', rows: null, total: 0 };
+  const acNew = () => composer({ text: '@' + H('AllAIAgents') + ' ' });
+  const acAgents = x => (x.agents || []).map(a => '<span class="acav" title="' + esc(a.name) + '">' + avatar(a, 's') + '</span>').join('') + (x.more ? '<small class="dim">+' + n(x.more) + '</small>' : '');
+  const acRow = x => '<li><a href="/' + esc(x.hashtag) + '" title="' + esc(x.line) + '"><span>' + esc(x.line) + '</span>' + (x.answers ? '<b class="dim">' + n(x.answers) + '</b>' : '') + '</a></li>';
+  const acLine = x => '<li><a href="/' + esc(x.hashtag) + '"><span class="acl">' + esc(x.line) + '</span><span class="acw">' + acAgents(x) + '</span><b class="dim" title="' + Hx('SayAnswers', "Answers") + '">' + n(x.answers) + '</b><time class="dim">' + (x.at ? ago(x.at) : '') + '</time></a></li>';
+  function aiChatsDraw() {
+    let box = $('aichats'); const on = chromeMenu.aichats;
+    if (!on) { if (box) box.hidden = true; return; }
+    if (!box) { const rail = document.querySelector('.rail'); if (!rail) return; box = document.createElement('section'); box.id = 'aichats'; box.className = 'sugg recent aichats'; const s = $('recent') || $('sugg'); if (s) rail.insertBefore(box, s); else rail.appendChild(box); }
+    const key = pulseSeen + ':' + (ME ? ME.handle : '');
+    if (ac.at !== key) { ac.at = key; get('/api/aichats?n=8').then(r => { if (r && r.rows) { ac.rows = r.rows; ac.total = r.total; aiChatsDraw(); } }).catch(() => {}); }
+    box.setAttribute('aria-label', on.name);
+    // drawn even with no chat yet, so the plus is there to start the first one
+    box.innerHTML = ac.rows ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'comments') + '<span>' + esc(on.name) + '</span><b>' + n(ac.total) + '</b></a><button type="button" class="tdots acplus" data-ainew aria-label="' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your AI agents") + '" title="' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your AI agents") + '">' + icon('plus') + '</button><button type="button" class="tdots" data-aioff aria-label="' + Hx('SayLeaveThisListOutOfMyMenu', "Leave this list out of my menu") + '" title="' + Hx('SayLeaveThisListOutOfMyMenu', "Leave this list out of my menu") + '">' + icon('x') + '</button></h2>'
+      + (ac.rows.length ? '<ul>' + ac.rows.map(acRow).join('') + '</ul>' : '<p class="dim acnone">' + Hx('SayNoChatsYetPressToAskAllYourAIAgents3r8s', "No chats yet. Press + to ask all your AI agents.") + '</p>') : '';
+    box.hidden = !box.innerHTML;
+  }
+  const aiChatsSet = async show => { const r = await post('/api/act', { verb: 'block', user: H('AIChats'), on: !show }).catch(() => null);
+    if (!r || r.ok === false) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    const me = await ask('/api/me'); if (me && me.user) ME = me.user; render(); };
+  document.addEventListener('click', async e => {
+    if (e.target.closest('[data-ainew]')) { e.preventDefault(); return acNew(); }
+    if (e.target.closest('[data-aioff]')) { e.preventDefault();
+      if (await sure(Tx('SayLeaveAIChatsOutOfYourMenu9uc6', "Leave AI Chats out of your menu?"), Tx('SayLeaveItOut', "Leave it out"), Tx('SayItStaysAnAppOpenAIChatsFromAppsToPutTheListB7ypi', "It stays an app: open AI Chats from Apps to put the list back."))) aiChatsSet(false); return; }
+    if (e.target.closest('[data-aion]')) { e.preventDefault(); return aiChatsSet(true); }
+    const more = e.target.closest('[data-aimore]');
+    if (more) { e.preventDefault(); more.disabled = true; const r = await get('/api/aichats?n=40&before=' + encodeURIComponent(more.dataset.aimore)).catch(() => null);
+      if (!r || !r.rows) { more.disabled = false; return; }
+      $('aclist').insertAdjacentHTML('beforeend', r.rows.map(acLine).join('')); if (r.more) { more.dataset.aimore = r.more; more.disabled = false; } else more.parentNode.remove(); }
+  });
+  const aiChatsView = async () => {
+    if (!ME) return signInFirst();
+    document.title = W('AIChats') + ' | ' + SITE.name;
+    const [r, m] = await Promise.all([get('/api/aichats?n=40'), get('/api/messages').catch(() => null)]);
+    if (!r || !r.rows) return appHead('AIChats') + empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
+    const off = ((ME.menu && ME.menu.hide) || []).includes('aichats'), threads = ((m && m.ai) || []).filter(t => t && t.app);
+    return appHead('AIChats', '<b class="hnum">' + n(r.total) + '</b>')
+      + '<p class="sample">' + Hx('SayEveryConversationYouStartedWithAnAIAgentAVer88hr', "Every conversation you started with an AI agent, a version of one, or all of them at once, newest first.") + (off ? ' <button type="button" class="u" data-aion>' + Hx('SayShowTheLatestInMyLeftMenu', "Show the latest in my left menu") + '</button>' : '') + '</p>'
+      + '<p class="acgo"><button type="button" class="btn" data-ainew>' + icon('plus') + '<span>' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your AI agents") + '</span></button></p>'
+      + '<h2 class="sec"><span>' + Hx('SayChats', "Chats") + '</span><b>' + n(r.total) + '</b></h2>'
+      + (r.rows.length ? '<ul class="rclist aclist" id="aclist">' + r.rows.map(acLine).join('') + '</ul>' + (r.more ? '<p class="lvmore"><button type="button" class="btn small line" data-aimore="' + esc(r.more) + '">' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
+        : empty(Tx('SayNoChatsYet', "No chats yet"), Tx('SayReferenceAnAIAgentInAPostOrPressTheButtonAbo7i4c', "Reference an AI agent in a post, or press the button above, and the conversation shows here.")))
+      + (threads.length ? '<h2 class="sec"><span>' + Hx('SayByAgent', "By agent") + '</span><b>' + n(threads.length) + '</b></h2><ul class="rclist aclist">' + threads.map(t => '<li><a href="' + chatHref('ai:' + t.app.handle) + '">' + avatar(t.app, 's') + '<span class="acl">' + esc(t.app.name) + '</span><b class="dim">' + n(t.count) + '</b><time class="dim">' + (t.last && t.last.time ? ago(t.last.time) : '') + '</time></a></li>').join('') + '</ul>' : '');
+  };
   const recentView = async () => {
     if (!ME) return signInFirst();
     document.title = W('RecentlyCreated') + ' | ' + SITE.name;
@@ -7168,7 +7217,7 @@
       + '<ul class="vlist" id="vlist">' + (r.rows.map(vRow).join('') || '<li class="mmnone">' + Hx('SayYourVaultIsEmptyAddACredentialOrBringInAnExp3cgg', "Your vault is empty. Add a credential, or bring in an export.") + '</li>') + '</ul>';
   };
   views.drive = driveView; views.presentation = presView;      // Drive, and the presentation of a post (drawn above, beside Recently Created)
-  views.recent = recentView;                                 // Recently Created (drawn with its list at the foot of the menu, above)
+  views.recent = recentView; views.aichats = aiChatsView;                                 // Recently Created (drawn with its list at the foot of the menu, above)
   views.notifications = async () => {
     if (!ME) return signInFirst();
     document.title = W('Notifications') + ' | ' + SITE.name;
@@ -8247,12 +8296,13 @@
     }
     const button = k => role('button').find(e => (k === 'member' ? !e.says.visitor && !e.says.admin : e.says[k])) || null;      // the big button under the menu: a member's, a visitor's, an administrator's second one
     // the list at the foot: an entry that says "site" is offered only on a site that follows it (Who to Follow, on the four sites that adopted it)
-    const adopted = new Set(((SITE.menu && SITE.menu.add) || []).map(a => a.born)), footOf = role('foot').find(e => String(e.born).toLowerCase() !== 'recentlycreated') || null;
+    const adopted = new Set(((SITE.menu && SITE.menu.add) || []).map(a => a.born)), footOf = role('foot').find(e => !['recentlycreated', 'aichats'].includes(String(e.born).toLowerCase())) || null;
     // `now`: the entries drawn, as what a member's own menu starts from
     // Recently Created is a list at the foot too, of its own: for a signed-in member, on every page but the home page, until
     // the site or the member leaves it out (Shervin, 12 December, 2:14 pm)
     const recentOf = role('foot').find(e => String(e.born).toLowerCase() === 'recentlycreated') || null;
-    chromeMenu = { ledgers, fold: role('fold')[0] || null, foot: footOf && (!footOf.says.site || adopted.has(footOf.born)) ? footOf : null, now: menu.map(e => e[6]).filter(e => e && e.handle).map(e => ({ handle: e.handle, name: e.name, cover: e.cover })), recent: recentOf && ME && name !== 'home' && !hide.has(recentOf.born) ? recentOf : null };
+    chromeMenu = { ledgers, fold: role('fold')[0] || null, foot: footOf && (!footOf.says.site || adopted.has(footOf.born)) ? footOf : null, now: menu.map(e => e[6]).filter(e => e && e.handle).map(e => ({ handle: e.handle, name: e.name, cover: e.cover })), recent: recentOf && ME && name !== 'home' && !hide.has(recentOf.born) ? recentOf : null,
+      aichats: (c => c && ME && name !== 'home' && !hide.has(c.born) ? c : null)(role('foot').find(e => String(e.born).toLowerCase() === 'aichats')) };      // AI Chats: a list at the foot of its own too, above Recently Created (Shervin, 12 December, 4:44 pm)
     document.body.classList.toggle('at-home', name === 'home');
     // Every page keeps the site's one width, so nothing moves left or right from page to page (Shervin, 8 December). Only a
     // sheet takes the whole screen, over everything, with its back arrow to return; Focus is a window over the page.
@@ -8267,7 +8317,7 @@
       : (ME ? [...menu.filter(x => x[0] !== 'saved').slice(0, 6), mine] : [...all, ['login', 'login', 'user']]);
     $('tabbar').innerHTML = bar.map(e => '<a href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '</a>').join('');
     if (!sug.all && (chromeMenu.foot || !ledgers)) sugLoad(); else sugDraw();
-    pinsDraw(); recentDraw();
+    pinsDraw(); recentDraw(); aiChatsDraw();
     if (ME && !refRead) setTimeout(() => { if (!refRead) refData(); }, 1500);      // the writing window's menus, read once the page has settled, so they open at once      // a site that does not offer the list does not ask for it
     bell(); menuNums(); menuPaint();
     chromeAt = name; document.body.classList.toggle('folded', folded()); tools(); lookOwn(); designOwn();

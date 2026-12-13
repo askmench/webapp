@@ -952,6 +952,14 @@ Asked by Shervin on 12 December 2026 (`drive.js`). Drive is one page for a membe
 - **Six folders** (Shervin, 12 December, 4:43 pm): Drive opens on Users, Posts, Files, Sheet, Document and Presentation, each with how many it holds, and the newest of everything under them. Users are the users the member made (the site's texts and their own files left out), Posts every post they wrote, opened with one of the three apps or not. Inside a folder the rows are the same as everywhere in Drive, with the way back. `/api/drive?tab=users|posts|files|<app>`.
 - **Which apps Drive collects is a list on the ledger**: the users placed under `@Drive`, in the order of those links. Who opened what is hidden, as visits are; that a post has been opened as one of them is all a reader is shown.
 
+### AI Chats
+
+`@AIChats` at `/aichats` (Shervin, 12 December 2026, 4:44 pm): the conversations a member started with AI agents, newest first. A chat starts with a post of theirs that references an AI app, a version of one, or a collection of them (all agents, every model, `@Auto`) and that does not itself answer an AI's post; a reply to an answer belongs to the chat it continues. The guides to connecting an agent (`agents.js`) are left out. `GET /api/aichats?n=&before=` gives each chat's first line of words, how many answers agents wrote under it, and which agents.
+
+- **In the left menu**: the latest eight at the foot, above Recently Created (`['AIChats', 'foot']` in `leftmenu.js`), for a signed-in member on every page but the home page. A site or a member leaves it out as any entry, asked once more, and puts it back from the page.
+- **The plus** opens the writing window with the reference to all the member's agents (`@AllAIAgents`, by the handle it has today) already in it.
+- **The page** has two sections: every chat, and the agents themselves, each leading to the talk kept with it in Messages.
+
 ### Recently Created
 
 `@RecentlyCreated` at `/recentlycreated` (Shervin, 12 December 2026): the users and posts a member created themselves, newest first, with their total. The ten latest stand at the foot of the left menu, above Who to Follow, one line each: a user is its picture and name, a post the first line of its words with no hashtag. The title leads to the page, which has all of them.

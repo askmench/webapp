@@ -40,6 +40,11 @@ const WANT = [
   // following one is how a member connects it with their own key; after those, the members most followed.
   // Recently Created (Shervin, 12 December 2026, 2:14 pm): the users and posts a member made, newest first. A short list at
   // the foot of the menu, one line each, and a page of its own with all of them.
+  // AI Chats (Shervin, 12 December, 4:44 pm): the conversations a member started with AI agents, at the foot of the left
+  // menu above Recently Created, with a page of its own
+  { handle: 'AIChats', name: 'AI Chats', cover: 'far fa-comments', by: 'Shervin',
+    bio: 'The conversations you started with AI agents, newest first: every post of yours that references an AI agent, a version of one or all of them at once. The latest stand at the foot of the left menu, above Recently Created; the plus starts a new one with all your agents.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   { handle: 'RecentlyCreated', name: 'Recently Created', cover: 'far fa-clock-rotate-left', by: 'Shervin',
     bio: 'The users and posts you created, newest first. The ten latest stand at the foot of the left menu, one line each; this page has all of them.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
