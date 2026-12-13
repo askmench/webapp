@@ -3858,10 +3858,13 @@
                      told it is included already, and chooses between asking only that one and keeping the wider one */
   const wsel = () => '<span class="wsel" hidden>' + icon('check') + '<span class="vh">' + Hx('SayReferencedInYourPost6xq2', "referenced in your post") + '</span></span>';
   const aiRefs = text => new Set((String(text || '').match(/(^|[^A-Za-z0-9_@])@[A-Za-z0-9_]+/g) || []).map(m => m.slice(m.indexOf('@') + 1).toLowerCase()));
-  const aiSync = () => { const box = $('wdrop'), ta = $('ta'); if (!box || box.hidden || box.dataset.kind !== 'ai' || !ta) return;
+  const aiSync = () => { const box = $('wdrop'), ta = $('ta'); if (!ta) return;
     const on = aiRefs(ta.value);
-    box.querySelectorAll('[data-insline]').forEach(b => { const is = on.has(b.dataset.insline.slice(1).trim().toLowerCase()); b.classList.toggle('on', is); const m = b.querySelector('.wsel'); if (m) m.hidden = !is; });
-    box.querySelectorAll('.wai').forEach(w => { const g = w.querySelector('.gcount'), sub = w.nextElementSibling; if (g) g.classList.toggle('has', !!sub && sub.classList.contains('gsub') && !!sub.querySelector('[data-insline].on')); }); };
+    if (box && !box.hidden && (box.dataset.kind === 'ai' || box.dataset.kind === 'form')) {
+      box.querySelectorAll('[data-insline]').forEach(b => { const is = on.has(b.dataset.insline.slice(1).trim().toLowerCase()); b.classList.toggle('on', is); const m = b.querySelector('.wsel'); if (m) m.hidden = !is; });
+      box.querySelectorAll('.wai').forEach(w => { const g = w.querySelector('.gcount'), sub = w.nextElementSibling; if (g) g.classList.toggle('has', !!sub && sub.classList.contains('gsub') && !!sub.querySelector('[data-insline].on')); });
+    }
+    setsSync(on, ta.value); };
   document.addEventListener('input', e => { if (e.target.id === 'ta') aiSync(); });
   const aiNote = text => { const n0 = $('wnote'); if (!n0) return; n0.textContent = text || ''; n0.hidden = !text; wdropFit(); };
   // a line of the post, added where the caret is, on a line of its own
@@ -3924,9 +3927,9 @@
     let html = '';
     if (kind === 'user' || kind === 'post') html = ((d.s.kinds.find(k => k.key === (kind === 'user' ? 'mentions' : 'ideas')) || {}).types || []).filter(t => t.mark)
       .map(t => wrow('data-ins="' + esc(t.mark) + '"', '<code>' + esc(t.mark) + '</code><span>' + esc(t.name) + '</span>', t.handle)).join('');
-    else if (kind === 'form') html = L.forms.items.filter(u => u.handle !== pollH || !(draft.edit || draft.reply))      // a poll is only for a new post
+    else if (kind === 'form') html = '<p class="wnote" id="wnote" role="status" hidden></p>' + L.forms.items.filter(u => u.handle !== pollH || !(draft.edit || draft.reply))      // a poll is only for a new post
       .map(u => u.handle === pollH ? wrow('data-pollbtn', wic(u.cover) + '<span>' + esc(u.name) + '</span>', u.handle)
-        : wrow('data-wform="' + u.id + '" data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>', u.handle)).join('');
+        : wrow('data-wform="' + u.id + '" data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)).join('');
     else html = '<p class="wnote" id="wnote" role="status" hidden></p>' + L.ai.items.map((u, i) => { const vs = u.versions || [], id = 'wsub' + i;
       return '<div class="wai">' + wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)
         + (vs.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="false" aria-controls="' + id + '" aria-label="' + Hx('SayTheVersionsOf6i7y', "The versions of {}", esc(u.name)) + '">' + n(vs.length) + icon('chevron-down') + '</button>' : '') + '</div>'
@@ -3935,14 +3938,109 @@
     document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', String(b === btn)));
     const row = btn.closest('.row'); box.style.marginLeft = Math.max(0, Math.min(btn.offsetLeft - row.offsetLeft, row.clientWidth - box.offsetWidth)) + 'px';      // right under its button
   }
-  // a form is in the text: its settings open under the bar, each one line to add (a setting that takes a value waits for it)
+  /* The settings of a form, under the bar of the writing window (Shervin, 13 December 2026, 1:27 and 1:30 pm).
+       follows the words   the panel is the settings of a form the post references. When that reference leaves the words,
+                           by the menu or by deleting it, the panel goes to another form the post still references, or
+                           closes. Each setting the post references is ticked, with its value where it has one.
+       a switch            (a setting that takes nothing) is added when pressed, and taken out when pressed again
+       takes a value       (a number, words, an address, a day ...): pressing it first asks for the value, right in the
+                           panel, with OK and Cancel. Only OK adds the setting, whole, as "@Setting value" on a line of
+                           its own. Pressed again it shows its value, to change it or to remove the setting. */
+  const formsOf = () => (((LEDGER.lists || {}).forms || {}).items || []), setsOf = id => refHeld && refHeld.fs ? (refHeld.fs.forms || {})[String(id)] || [] : [];
+  const lineOf = (text, handle) => { const m = new RegExp('^[ \\t]*@' + String(handle).replace(/[^A-Za-z0-9_]/g, '') + '(?![A-Za-z0-9_])[ \\t]*(.*)$', 'im').exec(String(text || '')); return m ? m[1].trim() : null; };
+  // whole lines that begin with one of these references, taken out of the words
+  const linesTake = handles => { const ta = $('ta'); if (!ta || !handles.length) return; const at = ta.selectionStart, low = handles.map(h => String(h).toLowerCase());
+    ta.value = ta.value.split('\n').filter(l => { const m = /^[ \t]*@([A-Za-z0-9_]+)/.exec(l); return !(m && low.includes(m[1].toLowerCase())); }).join('\n');
+    const caret = Math.min(at, ta.value.length); ta.setSelectionRange(caret, caret); ta.dispatchEvent(new Event('input', { bubbles: true })); clearTimeout(sg.timer); closeSug(); };
   function refSets(id) {
-    const box = $('wsets'), u = (((LEDGER.lists || {}).forms || {}).items || []).find(x => String(x.id) === String(id)), list = u && refHeld && refHeld.fs ? (refHeld.fs.forms || {})[String(id)] || [] : [];
+    const box = $('wsets'), u = formsOf().find(x => String(x.id) === String(id)), list = u ? setsOf(id) : [];
     if (!box) return;
-    if (!u || !list.length) { box.hidden = true; return; }
+    if (!u || !list.length) { box.hidden = true; box.dataset.form = ''; return; }
+    const drop = $('wdrop'); if (drop && box.previousElementSibling === drop) drop.parentNode.insertBefore(box, drop);      // above the menu, so it is seen with the menu open
+    box.dataset.form = String(u.id);
     box.innerHTML = '<div class="wshead">' + coverIcon(u.cover, '') + '<b>' + esc(u.name) + '</b><span class="dim">' + Hx('SayItsSettingsAddTheOnesYouWant4i55', "Its settings: add the ones you want.") + '</span><button type="button" class="ins" data-wsetsx aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div><div class="wslist">'
-      + list.map(x => wrow('data-insline="@' + esc(x.handle) + (x.kind ? ' ' : '') + '"', '<span>' + esc(x.name) + '</span>' + (x.kind ? '<small>' + esc(x.kind.name.replace(/^Data\s+/i, '')) + '</small>' : ''), x.handle)).join('') + '</div>';
-    box.hidden = false;
+      + list.map(x => wrow('data-wset="' + esc(x.handle) + '"', '<span>' + esc(x.name) + '</span>' + wsel() + '<small data-kind="' + esc(x.kind ? x.kind.name.replace(/^Data\s+/i, '') : '') + '">' + esc(x.kind ? x.kind.name.replace(/^Data\s+/i, '') : '') + '</small>', x.handle)).join('') + '</div><div class="wsval" id="wsval" hidden></div>';
+    box.hidden = false; const ta = $('ta'); if (ta) setsSync(aiRefs(ta.value), ta.value);
+  }
+  // the panel as the words now stand
+  function setsSync(on, text) {
+    const box = $('wsets'); if (!box || box.hidden || !box.dataset.form) return;
+    const u = formsOf().find(x => String(x.id) === box.dataset.form);
+    if (!u || !on.has(u.handle.toLowerCase())) {            // its form left the post: another the post references, or nothing
+      const order = [...String(text).matchAll(/(^|[^A-Za-z0-9_@])@([A-Za-z0-9_]+)/g)].map(m => m[2].toLowerCase());
+      const next = formsOf().filter(x => on.has(x.handle.toLowerCase()) && setsOf(x.id).length).sort((a, b) => order.lastIndexOf(b.handle.toLowerCase()) - order.lastIndexOf(a.handle.toLowerCase()))[0];
+      if (next) return refSets(next.id);
+      box.hidden = true; box.dataset.form = ''; box.innerHTML = ''; wdropFit(); return;
+    }
+    box.querySelectorAll('[data-wset]').forEach(b => { const is = on.has(b.dataset.wset.toLowerCase()), v = is ? lineOf(text, b.dataset.wset) : null, sm = b.querySelector('small');
+      b.classList.toggle('on', is); const m = b.querySelector('.wsel'); if (m) m.hidden = !is;
+      if (sm) { sm.textContent = is && v ? v : sm.dataset.kind; sm.classList.toggle('val', !!(is && v)); } });
+  }
+  // what a setting takes, by the data type it is placed under: how it is asked for, and whether what was typed will do
+  const SET_KINDS = {
+    decimal: { type: 'text', mode: 'decimal', ok: v => /^-?\d+(\.\d+)?$/.test(v), bad: () => Tx('SayEnterANumber', "Enter a number") },
+    percent: { type: 'text', mode: 'decimal', ok: v => /^\d+(\.\d+)?%?$/.test(v) && parseFloat(v) <= 100, bad: () => Tx('SayEnterAPercentageFrom0To1002pcl', "Enter a percentage, from 0 to 100"), put: v => v.replace(/%$/, '') },
+    url: { type: 'url', hold: 'https://', ok: v => /^https?:\/\/[^\s.]+\.[^\s]+$/i.test(v), bad: () => Tx('SayEnterAWebAddressThatStartsWithHttps31or', "Enter a web address that starts with https://") },
+    email: { type: 'email', ok: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), bad: () => Tx('SayEnterAnEmailAddress', "Enter an email address") },
+    phonenumber: { type: 'tel', ok: v => /^\+?[\d\s().-]{7,20}$/.test(v) && v.replace(/\D/g, '').length >= 7, bad: () => Tx('SayEnterAPhoneNumber', "Enter a phone number") },
+    date: { type: 'date', ok: v => /^\d{4}-\d{2}-\d{2}$/.test(v), bad: () => Tx('SayChooseADay', "Choose a day") },
+    time: { type: 'datetime-local', ok: v => /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(v), bad: () => Tx('SayChooseADayAndATime', "Choose a day and a time"), put: v => v.replace('T', ' ').slice(0, 16), read: v => String(v).replace(' ', 'T') },
+    boolean: { pick: true, ok: v => v === 'yes' || v === 'no', bad: () => Tx('SayChooseYesOrNo', "Choose yes or no") },
+    text: { type: 'text', ok: v => v.length > 0 && v.length <= 200, bad: () => Tx('SayEnterUpTo200Characters76k6', "Enter up to 200 characters") } };
+  const setKind = x => x && x.kind ? SET_KINDS[String(x.kind.handle || '').toLowerCase()] || SET_KINDS[String(x.kind.name || '').replace(/^Data\s+/i, '').replace(/\s+/g, '').toLowerCase()] || SET_KINDS.text : null;
+  const setsShut = () => { const v = $('wsval'); if (v) { v.hidden = true; v.innerHTML = ''; v.dataset.set = ''; } };
+  function setAsk(x) {
+    const v = $('wsval'), ta = $('ta'), k = setKind(x); if (!v || !ta || !k) return;
+    const had = lineOf(ta.value, x.handle), was = had === null ? '' : (k.read ? k.read(had) : had), kindName = x.kind.name.replace(/^Data\s+/i, '');
+    v.dataset.set = x.handle; v.hidden = false;
+    v.innerHTML = '<div data-wsvalform><label for="wsvin"><b>' + esc(x.name) + '</b><span class="dim">' + esc(x.about || x.says || kindName) + '</span></label><div class="wsrow">'
+      + (k.pick ? '<select id="wsvin"><option value="yes"' + (was === 'yes' ? ' selected' : '') + '>' + Hx('SayYes', "Yes") + '</option><option value="no"' + (was === 'no' ? ' selected' : '') + '>' + Hx('SayNo', "No") + '</option></select>'
+        : '<input id="wsvin" type="' + k.type + '"' + (k.mode ? ' inputmode="' + k.mode + '"' : '') + ' placeholder="' + esc(x.kind.sample || k.hold || kindName) + '" value="' + esc(was) + '" autocomplete="off">')
+      + '<button type="button" class="btn small" data-wsvok>' + Hx('SayOK7q6c', "OK") + '</button><button type="button" class="btn small line" data-wsvx>' + Hx('SayCancel', "Cancel") + '</button>'
+      + (had !== null ? '<button type="button" class="btn small line danger" data-wsvgone>' + Hx('SayRemove', "Remove") + '</button>' : '') + '</div><p class="err" id="wsverr" role="alert" hidden></p></div>';      // (no form of its own: it stands inside the window's form, whose Publish it must never press)
+    const inp = $('wsvin'); inp.focus(); if (inp.select) inp.select(); v.scrollIntoView({ block: 'nearest' });
+  }
+  function setPut(x, raw) {
+    const ta = $('ta'), k = setKind(x), err = $('wsverr'), val = String(raw || '').replace(/\s+/g, ' ').trim(); if (!ta || !k) return;
+    if (!k.ok(val)) { if (err) { err.textContent = k.bad(); err.hidden = false; } const inp = $('wsvin'); if (inp) inp.focus(); return; }
+    const out = '@' + x.handle + ' ' + (k.put ? k.put(val) : val);
+    if (lineOf(ta.value, x.handle) !== null) {                // set already: its line is written again with the new value
+      const re = new RegExp('^[ \\t]*@' + x.handle.replace(/[^A-Za-z0-9_]/g, '') + '(?![A-Za-z0-9_]).*$', 'im');
+      ta.value = ta.value.replace(re, out); ta.dispatchEvent(new Event('input', { bubbles: true })); clearTimeout(sg.timer); closeSug();
+    } else insLine(out);
+    setsShut();
+  }
+  document.addEventListener('click', e => {
+    const row = e.target.closest('#wsets [data-wset]');
+    if (row) { const box = $('wsets'), x = setsOf(box.dataset.form).find(s => s.handle === row.dataset.wset), ta = $('ta'); if (!x || !ta) return;
+      if (sg.open) closeSug();
+      if (setKind(x)) return setAsk(x);                       // it takes a value: asked for first
+      setsShut(); return aiRefs(ta.value).has(x.handle.toLowerCase()) ? linesTake([x.handle]) : insLine('@' + x.handle); }
+    if (e.target.closest('[data-wsvx]')) return setsShut();
+    const gone = e.target.closest('[data-wsvgone]');
+    if (gone) { const v = $('wsval'); if (v && v.dataset.set) linesTake([v.dataset.set]); return setsShut(); }
+  });
+  const setOk = () => { const box = $('wsets'), v = $('wsval'), x = box && v ? setsOf(box.dataset.form).find(s => s.handle === v.dataset.set) : null; if (x) setPut(x, $('wsvin').value); };
+  document.addEventListener('click', e => { if (e.target.closest('[data-wsvok]')) setOk(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'wsvin') { e.preventDefault(); e.stopPropagation(); setOk(); } }, true);      // Enter is OK here, never Publish
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.closest && e.target.closest('#wsval')) { e.preventDefault(); e.stopPropagation(); setsShut(); } }, true);
+  // a form pressed in the menu: added and its settings opened; pressed again, taken out with the settings that were only its own
+  function formPick(b) {
+    const ta = $('ta'); if (!ta) return;
+    const h = b.dataset.insline.slice(1).trim(), on = aiRefs(ta.value), u = formsOf().find(x => String(x.id) === String(b.dataset.wform));
+    aiNote('');
+    if (on.has(h.toLowerCase())) {
+      const others = new Set(formsOf().filter(x => x !== u && on.has(x.handle.toLowerCase())).flatMap(x => setsOf(x.id).map(s => s.handle.toLowerCase())));
+      const mine = u ? setsOf(u.id).map(s => s.handle).filter(s => on.has(s.toLowerCase()) && !others.has(s.toLowerCase())) : [];
+      refTake([h]); if (mine.length) linesTake(mine);
+      return;
+    }
+    // a post asks to pick one, or any that apply, never both: the other one leaves the post
+    const PICKS = ['6684', '7231'], twin = u && PICKS.includes(String(u.id)) ? formsOf().find(x => x !== u && PICKS.includes(String(x.id)) && on.has(x.handle.toLowerCase())) : null;
+    if (twin) refTake([twin.handle]);
+    insLine('@' + h);
+    if (u) refSets(u.id);
+    if (twin) aiNote(Tx('SayAPostAsksToPickOneOrToPickSeveralNotBothSoLe3iz4', "A post asks to pick one or to pick several, not both. So {} left your post.", twin.name));
   }
   // an AI app's versions open under it, from the number at its right
   const gOpen = (b, open) => { const list = $(b.getAttribute('aria-controls')); if (!list) return;
@@ -3958,9 +4056,8 @@
     if (e.target.closest('[data-wsetsx]')) { const s = $('wsets'); if (s) s.hidden = true; return; }
     const box = $('wdrop'); if (!box || box.hidden) return;
     const item = e.target.closest('#wdrop [role="menuitem"]');
-    if (!item) { if (!e.target.closest('#wdrop') && !e.target.closest('dialog.sheet') && !(box.dataset.kind === 'ai' && e.target.id === 'ta')) refShut(); return; }        // a press anywhere else closes the menu (the AI apps stay open over the words of the post, so a reference taken out there is seen unticked here)
-    if (item.dataset.wform) refSets(item.dataset.wform);
-    if (box.dataset.kind !== 'ai') refShut();                                 // the AI apps stay open: several can be chosen, one after another
+    if (!item) { if (document.contains(e.target) && !e.target.closest('#wdrop') && !e.target.closest('dialog.sheet') && !((box.dataset.kind === 'ai' || box.dataset.kind === 'form') && (e.target.id === 'ta' || e.target.closest('#wsets')))) refShut(); return; }      // (what was pressed and is gone already, a button of the settings, was inside)        // a press anywhere else closes the menu (the AI apps stay open over the words of the post, so a reference taken out there is seen unticked here)
+    if (box.dataset.kind !== 'ai' && box.dataset.kind !== 'form') refShut();      // the AI apps and the forms stay open: several can be chosen, one after another, each ticked while the post references it
   });
 
   /* ---------- search: results while typing, under the search box and on Explore ---------- */
@@ -9231,7 +9328,7 @@
   document.addEventListener('click', e => {
     if (e.target.id === 'ta') return suggestSoon(e.target);
     const whole = e.target.closest('[data-insline]');
-    if (whole) { if (sg.open) closeSug(); if (whole.closest('#wdrop[data-kind="ai"]')) aiPick(whole); else insLine(whole.dataset.insline); return; }
+    if (whole) { if (sg.open) closeSug(); if (whole.closest('#wdrop[data-kind="ai"]')) aiPick(whole); else if (whole.closest('#wdrop[data-kind="form"]') && whole.dataset.wform) formPick(whole); else insLine(whole.dataset.insline); return; }
     const ins = e.target.closest('[data-ins]');
     if (ins) insert(ins.dataset.ins); else if (sg.open && !e.target.closest('#sug')) closeSug();
   });

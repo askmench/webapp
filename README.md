@@ -1027,6 +1027,13 @@ Asked by Shervin on 13 December 2026. In the AI menu of the writing window, what
 - **The reverse is asked.** Choosing an app while one of those two is in the post, or a model while the second is, opens a question with two choices: remove the wider one and add this one, or keep the wider one, which includes it. Leaving the question changes nothing.
 - What each entry is (an app that answers, all agents, every model) is said by the legend (`role`), from the ledger's own list of AI apps.
 
+### The forms menu of New Post, and a form's settings
+
+Asked by Shervin on 13 December 2026. The forms menu ticks what the post references, as the AI menu does, and stays open so several forms can be chosen. A ticked form pressed again leaves the post, with the settings that were only its own. Choosing to pick one while the post asks to pick several (or the reverse) takes the other out and says so.
+
+- **A form's settings follow the words.** The panel under the bar is the settings of a form the post references. When that reference leaves the words, by the menu or by deleting it, the panel goes to another form the post still references, or closes. Each setting the post references is ticked, with its value where it has one.
+- **A setting that takes a value is asked for first.** Pressing a setting placed under a data type (a number, a percentage, words, a web address, an email, a phone number, a day, a day and time, yes or no) opens a field for it in the panel, with OK and Cancel. Only OK adds it, whole, as `@Setting value` on a line of its own; what does not fit the type is refused there. Pressed again it shows its value, to change it or to remove the setting. A setting that takes nothing is added when pressed and taken out when pressed again.
+
 ### One model, several services
 
 Asked by Shervin on 13 December 2026. A model is one user on the ledger, whoever serves it. Its maker is the app whose list of versions holds it. A service that is a route to other makers' models (`@OpenRouter`) **follows** each maker's model it answers with: a Follow from the route to the model's user, its value the id the route knows the model by (`meta/muse-ember-1.1:free`), written by the route the first time the model answers through it (`ai.js`, `routeFollows`). A model the route once made a second user for is taken off the route's list at the start, as @Shervin, and followed instead (`oneUserEach`); that user stays on the ledger with what it wrote. All Models lists the model once and says who offers it ("Offered by Meta, OpenRouter"), and it is found under each of them in the page's filter.

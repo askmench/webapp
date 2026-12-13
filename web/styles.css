@@ -3868,3 +3868,14 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .wdrop .wnote { margin: 2px 6px 8px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--green) 12%, transparent); color: var(--ink); font-size: 13px; line-height: 1.4; }
 .wdrop .wnote[hidden] { display: none; }
 dialog.sheet.choose .col { display: grid; gap: 10px; margin-top: 18px; } dialog.sheet.choose .col .btn { width: 100%; white-space: normal; text-align: center; }
+
+/* New Post, a form's settings (13 December 2026): ticked while the post references them, with the value where one was given; a value is asked for in the panel before the setting is added */
+.wsets [data-wset] .wsel { flex: none; display: inline-flex; align-items: center; margin-left: -2px; color: var(--green); } .wsets [data-wset] .wsel[hidden] { display: none; }
+.wsets [data-wset] .wsel svg, .wsets [data-wset] .wsel i { width: 14px; height: 14px; font-size: 13px; }
+.wsets [data-wset].on > span:not(.wsel) { font-weight: 600; } .wsets [data-wset] small.val { color: var(--ink); font-weight: 600; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wsets .wsval { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); } .wsets .wsval[hidden] { display: none; }
+.wsets .wsval label { display: flex; flex-direction: column; gap: 2px; font-size: 14px; } .wsets .wsval label .dim { font-size: 13px; }
+.wsets .wsval .wsrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.wsets .wsval input, .wsets .wsval select { flex: 1 1 160px; min-width: 0; min-height: 36px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--ink); font: inherit; font-size: 15px; }
+.wsets .wsval input:focus, .wsets .wsval select:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
+.wsets .wsval .err { margin: 8px 0 0; font-size: 13px; color: var(--red); }
