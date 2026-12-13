@@ -28,6 +28,11 @@ module.exports = ({ open, log = () => {} } = {}) => {
     if (!opening) opening = (async () => { const c = await open(); const gone = lost(c); c.on('error', gone); c.on('end', gone); client = c; return c; })().finally(() => { opening = null; });
     return opening;
   }
+  // One question at a time on that connection, each sent when the one before it has been answered. Two jobs whose time
+  // comes in the same moment both reach for a claim; a connection takes one question at a time (seen on the live service,
+  // 12 December: the database's client said that sending a second meanwhile will stop working).
+  let tail = Promise.resolve();
+  const inTurn = work => { const next = tail.then(work, work); tail = next.catch(() => {}); return next; };
   // true: this server has it from now until it frees it. false: it is taken, by this server or by another.
   // Throws when the database cannot be asked: the work is then left for the next time, never done unclaimed.
   async function take(name) {
@@ -35,7 +40,7 @@ module.exports = ({ open, log = () => {} } = {}) => {
     if (held.has(name)) return false;
     held.add(name);                                          // at once: two askers in this server cannot both go to the database
     try {
-      const c = await conn(), r = await c.query(`SELECT pg_try_advisory_lock(${KEY}) AS got`, [name]);
+      const r = await inTurn(async () => (await conn()).query(`SELECT pg_try_advisory_lock(${KEY}) AS got`, [name]));
       if (r.rows[0] && r.rows[0].got) return true;
     } catch (e) { held.delete(name); throw e; }
     held.delete(name); return false;
@@ -44,7 +49,7 @@ module.exports = ({ open, log = () => {} } = {}) => {
   async function free(name) {
     name = String(name);
     if (!held.delete(name)) return false;
-    try { if (client) await client.query(`SELECT pg_advisory_unlock(${KEY})`, [name]); } catch (e) { /* the claim goes with the connection */ }
+    try { await inTurn(async () => { if (client) await client.query(`SELECT pg_advisory_unlock(${KEY})`, [name]); }); } catch (e) { /* the claim goes with the connection */ }
     return true;
   }
   const has = name => held.has(String(name));
