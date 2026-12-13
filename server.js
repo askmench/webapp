@@ -1049,6 +1049,15 @@ async function modelsReleased() {
   // one model, one user (ai.js, oneUserEach): a model a route once made a second user for is followed by the route instead
   if ((await ai.oneUserEach(await siteFor({ headers: { host: 'mench.com' } }), { id: Number(sh) }).catch(e => { console.error('[ai] the models two users stood for were not set right: ' + quiet(e)); return []; })).length) { lists.clear(); beat.at = 0; }
   if (await models.seedReleased(await siteFor({ headers: { host: 'mench.com' } }), { id: Number(sh) })) { lists.clear(); beat.at = 0; }
+  await modelIcons();
+}
+// A model wears the icon of its AI app (ai.js, icons; Shervin, 13 December 2026, 4:16 pm): set right at each start and
+// when an administrator saves an AI app, as Shervin. Nothing is written when every model has it.
+async function modelIcons() {
+  const sh = await born.idOf(q, 'Shervin').catch(() => 0); if (!sh) return 0;
+  const done = await ai.icons(await siteFor({ headers: { host: 'mench.com' } }), { id: Number(sh) }).catch(e => { console.error('[ai] the models were not given the icon of their AI app: ' + quiet(e)); return []; });
+  if (done.length) { lists.clear(); beat.at = 0; }
+  return done.length;
 }
 async function newModelsRepair() {
   const sh = await born.idOf(q, 'Shervin').catch(() => 0); if (!sh) return;
@@ -6300,6 +6309,7 @@ http.createServer(async (req, res) => {
               : undefined;
             if (done === undefined) return json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") });
             beat.at = 0;                                                             // the server's own write: read the pulse again for the very next answer
+            if (what === 'user' && id && !verb && body && body.cover !== undefined) modelIcons().catch(() => {});      // an AI app's new icon is its models' too (it writes only where one differs)
             console.log('[manage] member ' + me.id + ' ' + (what === 'bulk' ? 'bulk on ' + (Array.isArray(body.ids) ? body.ids.length : 0) + ' ' + String(body.on).replace(/[^a-z]/g, '') + ': ' + done.done + ' changed, ' + done.skipped.length + ' left,'
               : (verb || (what === 'link' ? 'linked' : 'saved')) + ' ' + what + ' ' + (id || done.link || '')) + ' in ' + done.chains + ' chains');
             return json(res, 200, done);

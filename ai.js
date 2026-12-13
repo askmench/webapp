@@ -1043,6 +1043,55 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   // wrote a user for every model the first time it answered there): two users, one model. The route's own user is taken
   // off the route's list, as `me`, and the route follows the maker's user instead, under the id it knew the model by.
   // The user taken off stays on the ledger with the answers it wrote; nothing lists it any more. Returns what was done.
+  // A model wears the icon of its AI app (Shervin, 13 December 2026, 4:16 pm: "Change the user icons for all the models to
+  // inherit the icon of the AI company itself ... Gemini Omni 1.2 Flash ... should inherit the Gemini icon, or, if not, the
+  // Google icon. Either way, if it has a Gemini agent icon, that's the one"). The app's own picture or icon where it has
+  // one; else that of the company the app is placed under (a user under one of the kinds @OrganizationType lists); else
+  // the robot every model had.
+  const PLAIN = new Set(['', 'far fa-robot', 'far fa-circle', 'far fa-at', 'far fa-image', 'far fa-film']);      // what a model was given when nobody chose: the robot, a circle, the earlier platform's @, a picture, a film
+  async function iconOf(app, run = q) {
+    const own = String(app.cover || '').trim();
+    if (own && !PLAIN.has(own)) return own;
+    const [firm] = await run(`SELECT p.cover FROM mench.links l JOIN mench.users p ON p.id = l.user_in
+      WHERE l.user_out = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND coalesce(p.cover, '') <> ''
+        AND EXISTS (SELECT 1 FROM mench.links k JOIN mench.links t ON t.user_out = k.user_in AND t.type = $2 AND t.post_in IS NULL AND t.post_out IS NULL JOIN mench.users o ON o.id = t.user_in
+          WHERE k.user_out = p.id AND k.type = $2 AND k.post_in IS NULL AND k.post_out IS NULL AND ${BORN('o')} = 'organizationtype')
+      ORDER BY l.id LIMIT 1`, [app.id, INCLUDE]);
+    const theirs = firm ? String(firm.cover || '').trim() : '';
+    return theirs && !PLAIN.has(theirs) ? theirs : 'far fa-robot';
+  }
+  // The models already on the ledger, set right: every user on an app's lists (its versions, its picture models, its video
+  // models) whose icon is a plain one, or one its app wore before, is written again with the app's icon, as `me`. An icon
+  // a person chose for one model is neither: it stays. So the icon follows its app when the app's changes, and nothing is
+  // written when all is as it should be. A maker's lists are read before a route's, and a user is written once.
+  // -> [{ app, handle, from, to }]
+  async function icons(site, me) {
+    const all = await apps(), out = [], seen = new Set();
+    for (const app of [...all.filter(a => !(a.service && a.service.open)), ...all.filter(a => a.service && a.service.open)]) {
+      const to = await iconOf(app); if (PLAIN.has(to)) continue;                       // the app has no icon of its own to hand on
+      const was = new Set((await q(`SELECT value FROM mench.chains WHERE type = $2 AND (id = $1 OR user_in = $1) AND user_out IS NULL AND post_in IS NULL AND post_out IS NULL`, [app.id, USER]))
+        .map(c => String(String(c.value || '').split('\n')[1] || '').trim()));          // every icon the app has worn
+      const rows = await q(`SELECT DISTINCT u.id, u.handle FROM mench.links lv JOIN mench.users v ON v.id = lv.user_out
+          JOIN mench.links lu ON lu.user_in = v.id AND lu.type = $2 AND lu.post_in IS NULL AND lu.post_out IS NULL JOIN mench.users u ON u.id = lu.user_out
+        WHERE lv.user_in = $1 AND lv.type = $2 AND lv.post_in IS NULL AND lv.post_out IS NULL AND (${BORN('v')} LIKE '%versions' OR ${BORN('v')} LIKE '%imagemodels' OR ${BORN('v')} LIKE '%videomodels') ORDER BY u.id`, [app.id, INCLUDE]);
+      const todo = rows.filter(r => !seen.has(N(r.id)) && seen.add(N(r.id)));
+      if (!todo.length) continue;
+      const made = await write(async run => {
+        const done = [];
+        for (const r of todo) {
+          const [u] = await run(`SELECT id, version, handle, name, cover, bio FROM mench.users WHERE id = $1`, [r.id]); if (!u) continue;
+          const from = String(u.cover || '').trim();
+          if (from === to || !(PLAIN.has(from) || was.has(from))) continue;
+          await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [site.id, me.id, USER, u.id, u.version, '@' + u.handle + '\n' + to + '\n' + (u.name || '') + '\n' + (u.bio || '')]);
+          done.push({ app: app.handle, handle: u.handle, from, to });
+        }
+        return done;
+      });
+      out.push(...made);
+    }
+    if (out.length) log('[ai] ' + out.length + ' models wear the icon of their AI app, written as member ' + me.id + ': ' + [...new Set(out.map(x => x.app))].map(a => '@' + a + ' ' + out.filter(x => x.app === a).length).join(', '));
+    return out;
+  }
   async function oneUserEach(site, me) {
     const all = (await apps()).filter(a => a.service), theirs = [], done = [];
     for (const a of all.filter(x => !x.service.open)) theirs.push(...await versions(a));
@@ -1212,7 +1261,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
       const twice = new Set(again.map(h => String(h).toLowerCase())), moved = stay.filter(r => twice.has(String(r.handle).toLowerCase())), kept = stay.filter(r => !moved.includes(r));
       const held = new Set(rows.flatMap(r => [r.model.toLowerCase(), snapOf(r.model)]));
       const todo = fresh.filter(m => !held.has(String(m.id).toLowerCase()) && !held.has(snapOf(m.id)));      // looked at again under the lock: another run may have written it meanwhile
-      const maker = (app.service && app.service.who) || app.name, made = [], dup = [];
+      const maker = (app.service && app.service.who) || app.name, made = [], dup = [], icon = await iconOf(app, run);      // a model wears the icon of its app
       // One model, one user (Shervin, 13 December 2026: "do not have duplicate models entered any longer"). A model
       // that is on this list already under another id but the same name is not written again. One that a route made a
       // user for the first time it answered there (@OpenRouter) is not written again either: that user is taken up as
@@ -1227,7 +1276,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
         if (named) { dup.push({ model: String(m.id), handle: named.handle, why: 'name' }); continue; }
         const twin = twinAmong(routes.filter(r => !made.some(x => x.id === r.id) && !rows.some(x => N(x.user_out) === r.id)), m.id);
         if (twin) {
-          const cover = 'far fa-robot', bio = name + ', made by ' + maker + ' (' + m.id + '). Reference @' + twin.handle + ' in a post and this version answers it, with your own key for @' + app.handle + '.';
+          const cover = icon, bio = name + ', made by ' + maker + ' (' + m.id + '). Reference @' + twin.handle + ' in a post and this version answers it, with your own key for @' + app.handle + '.';
           await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_voids => $5, p_value => $6)`, [site.id, me.id, USER, twin.id, twin.version, '@' + twin.handle + '\n' + cover + '\n' + name + '\n' + bio]);
           await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, twin.link]);
           // the prices the route listed were the route's own (nothing, for a free one): the maker's version is priced as any new model is
@@ -1239,7 +1288,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
         }
         let handle = base;
         for (let i = 2; (await run(`SELECT 1 FROM mench.users WHERE lower(handle) = lower($1)`, [handle])).length; i++) handle = base + (i === 2 ? 'Model' : i - 1);
-        const cover = kind === 'chat' ? 'far fa-robot' : kind === 'image' ? 'far fa-image' : 'far fa-film';
+        const cover = !PLAIN.has(icon) ? icon : kind === 'chat' ? 'far fa-robot' : kind === 'image' ? 'far fa-image' : 'far fa-film';
         const bio = kind === 'chat' ? name + ', made by ' + maker + ' (' + m.id + '). Reference @' + handle + ' in a post and this version answers it, with your own key for @' + app.handle + '.'
           : name + ', made by ' + maker + ' (' + m.id + '). It makes the ' + (kind === 'image' ? 'pictures' : 'video') + ' in the answers of @' + app.handle + ', with your own key.';
         const [{ id }] = await run(`SELECT mench.append($1, $2, $3, p_value => $4) AS id`, [site.id, me.id, USER, '@' + handle + '\n' + cover + '\n' + name + '\n' + bio]);
@@ -3083,7 +3132,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
     return 'answered';
   }
   const reread = () => { ends.at = 0; batches.at = 0; boxes.at = 0; rankAt.at = 0; commandsAt.at = 0; guard.reread(); };      // the ledger was just given users this file reads at most once a minute: read them again at once
-  return { plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
+  return { icons, iconOf, plainId, twinAmong, routeFollows, offeredBy, oneUserEach, modelUser, settle, listOf, readDraft, draftThings, AI_APPS, commandsId, GRANT, Refuse, apps, versions, mediaOf, spent, totals, budget, reread, rankingOf, rankingFor, batchRuns, batchLook, agentRuns: async () => (agentsOut ? agentsOut.waiting() : []), agentLook: (site, me, run) => agentsOut.lookAt(site, me, run), brief, traces, standing, split, share, shares, flowOf, pickBest, picksAll, harnessOf, guard, mine, translate, translationsOf, state, stateOf, connect, models, setModel, disconnect, moveKeys, wake, planOf, converse, discover, repairFirstRun, catchUp, strayReplies, newOnes, nameOf, arrange, SERVICES };
 };
 module.exports.call = call;
 module.exports.SERVICES = SERVICES;      // for the tests of how each service is asked (ai.test.js)

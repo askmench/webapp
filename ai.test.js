@@ -86,6 +86,18 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
   await test('a model newer than the newest one listed is new; an older one, a snapshot and a -latest name are not', async () => {
     assert.deepStrictEqual(fresh([{ id: 'gpt-6.2-astra', created: 100 }, { id: 'gpt-4o', created: 10 }, { id: 'gpt-6.3-sol', created: 120 }, { id: 'gpt-6.3-sol-2026-12-08', created: 121 }, { id: 'chatgpt-6-latest', created: 130 }], ['gpt-6.2-astra', 'gpt-6.2-sol']), ['gpt-6.3-sol']);
   });
+  // Shervin, 13 December 2026, 4:16 pm: "each unique model inherits the parent company's icon ... the Gemini icon, or, if not, the Google icon"
+  await test('a model wears the icon of its AI app, else of the company the app is under, else the robot', async () => {
+    const asked = [], firm = cover => async (sql, args) => { asked.push(args[0]); return cover === null ? [] : [{ cover }]; };
+    assert.strictEqual(await nm.iconOf({ id: 1, cover: 'https://example.test/gemini.png' }, firm('https://example.test/google.png')), 'https://example.test/gemini.png');
+    assert.strictEqual(await nm.iconOf({ id: 2, cover: 'far fa-sparkles' }, firm(null)), 'far fa-sparkles');
+    assert.deepStrictEqual(asked, [], 'an app with an icon of its own is not asked for its company');
+    assert.strictEqual(await nm.iconOf({ id: 3, cover: '' }, firm('https://example.test/google.png')), 'https://example.test/google.png');
+    assert.strictEqual(await nm.iconOf({ id: 4, cover: 'far fa-robot' }, firm('https://example.test/google.png')), 'https://example.test/google.png');
+    assert.strictEqual(await nm.iconOf({ id: 5, cover: '' }, firm(null)), 'far fa-robot');
+    assert.strictEqual(await nm.iconOf({ id: 6, cover: '' }, firm('far fa-at')), 'far fa-robot', 'a company with a plain icon hands nothing on');
+    assert.deepStrictEqual(asked, [3, 4, 5, 6]);
+  });
   await test('one model, one user: a model reached through a route is the one its maker lists', async () => {
     assert.strictEqual(nm.plainId('meta/muse-ember-1.1:free'), nm.plainId('muse-ember-1.1'));
     assert.strictEqual(nm.plainId('anthropic/claude-opus-5.5'), nm.plainId('claude-opus-5-5'));
