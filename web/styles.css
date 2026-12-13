@@ -3727,3 +3727,16 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .aclist a .acw .acav { display: inline-flex; flex: none; } .aclist a .acw .av { width: 22px; height: 22px; font-size: 10px; }
 .aclist a b { flex: none; min-width: 2ch; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
 .aclist a time { flex: none; min-width: 3.5ch; text-align: right; font-size: 13px; }
+
+/* Forms (12 December, 5:08 pm): a form's page, its first step, the way in and its steps as they stand */
+.formpg { padding: 4px 16px 24px; max-width: 720px; }
+.formpg .fmh { margin: 8px 0 6px; font-size: 24px; line-height: 1.25; }
+.formpg .fmmeta { margin: 10px 0 0; font-size: 14px; }
+.formpg .fmgo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 6px; } .formpg .fmgo .btn { display: inline-flex; align-items: center; gap: 8px; }
+.formpg h3.sec { margin: 22px 0 0; padding: 0 0 8px; display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--line); font-size: 16px; } .formpg h3.sec b { color: var(--muted); font-weight: 500; }
+.fmsteps { list-style: none; margin: 0; padding: 0; counter-reset: fm; }
+.fmsteps li { counter-increment: fm; display: flex; align-items: baseline; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.fmsteps li::before { content: counter(fm); flex: none; width: 2ch; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 14px; }
+.fmsteps .fmk { flex: none; width: 16px; color: var(--blue); } .fmsteps .fmk svg, .fmsteps .fmk i { width: 13px; height: 13px; font-size: 12px; }
+.fmsteps .fmt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fmsteps small { flex: none; font-size: 13px; }

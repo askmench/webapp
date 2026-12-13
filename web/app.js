@@ -38,9 +38,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { drive: 'Drive', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', treelister: 'TreeLister', postdupes: 'IdeaDuplicates', userdupes: 'SourceDuplicates', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats' };
+  const APP_VIEWS = { drive: 'Drive', forms: 'Forms', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', treelister: 'TreeLister', postdupes: 'IdeaDuplicates', userdupes: 'SourceDuplicates', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['aichats', 'drive', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'treelister', 'postdupes', 'userdupes', 'iconsearch', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['aichats', 'drive', 'forms', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'treelister', 'postdupes', 'userdupes', 'iconsearch', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   /* The app in front (Shervin, 12 December 2026: "anything that must be displayed on Mench must be loaded on an app").
@@ -49,7 +49,7 @@
      one in front (its dialog says which: data-app). The server is told with every request (x-mench-app), and writes it on
      each chain the request leads to. It is a note of where a thing was done, and never opens anything. */
   const PAGE_APPS = { home: 'home', user: 'Profile', post: 'Post' };      // (an app is found by its handle whatever the case: @Home)
-  const ON_A_POST = new Set(['presentation', 'sheet', 'doc', 'treelister']);      // the pages that open on a post, after their app's address (/sheet/hashtag)
+  const ON_A_POST = new Set(['forms', 'presentation', 'sheet', 'doc', 'treelister']);      // the pages that open on a post, after their app's address (/sheet/hashtag)
   let appPage = '';                                         // the app of the page on screen, set as each page starts to load
   const appOf = view => PAGE_APPS[view] || APP_VIEWS[view] || '';
   const appNow = () => { const open = document.querySelectorAll('dialog[open][data-app]'); for (let i = open.length - 1; i >= 0; i--) if (open[i].dataset.app) return open[i].dataset.app; return appPage; };
@@ -5026,7 +5026,7 @@
     ? '<li class="dpost"><a class="drvmain" href="/' + esc(x.hashtag) + '"><span class="drvth">' + icon('hashtag') + '</span><span class="drvn"><b>' + esc(x.title) + '</b><small class="dim">#' + esc(x.hashtag) + '</small></span></a><time class="dim">' + (x.at ? ago(x.at) : '') + '</time></li>'
     : x.kind === 'file'
     ? '<li class="file"><a class="drvmain" href="/@' + esc(x.handle) + '">' + (x.file === 'photo' && x.url ? '<img class="drvth" src="' + esc(x.url) + '" alt="" loading="lazy">' : '<span class="drvth">' + icon(x.file === 'video' ? 'play' : x.file === 'audio' ? 'volume' : 'image') + '</span>') + '<span class="drvn"><b>' + esc(x.name) + '</b><small class="dim">' + esc(x.about || '') + '</small></span></a><time class="dim">' + (x.at ? ago(x.at) : '') + '</time>' + (x.url ? '<a class="btn small line" href="' + esc(x.url) + '" target="_blank" rel="noopener">' + Hx('SayOpenFile', "Open file") + '</a>' : '') + '</li>'
-    : '<li class="cut"><a class="drvmain" href="' + driveHref(x.app, x.hashtag) + '"><span class="drvth">' + coverIcon(x.app.cover, 'file') + '</span><span class="drvn"><b>' + esc(x.title) + '</b><small class="dim">' + esc(x.app.name) + ' · #' + esc(x.hashtag) + '</small></span></a><time class="dim">' + (x.at ? ago(x.at) : '') + '</time><button type="button" class="btn small line" data-drvx="' + esc(x.id) + '" aria-label="' + Hx('SayTakeOutOfYourDrive4w4v', "Take {} out of your Drive", esc(x.title)) + '">' + icon('times') + '</button></li>';
+    : '<li class="cut"><a class="drvmain" href="' + driveHref(x.app, x.hashtag) + '"><span class="drvth">' + coverIcon(x.app.cover, 'file') + '</span><span class="drvn"><b>' + esc(x.title) + '</b><small class="dim">' + esc(x.app.name) + ' · #' + esc(x.hashtag) + '</small></span></a><time class="dim">' + (x.at ? ago(x.at) : '') + '</time>' + (x.cut === null ? '' : '<button type="button" class="btn small line" data-drvx="' + esc(x.cut || x.id) + '" aria-label="' + Hx('SayTakeOutOfYourDrive4w4v', "Take {} out of your Drive", esc(x.title)) + '">' + icon('times') + '</button>') + '</li>';
   const driveView = async () => {
     if (!ME) return signInFirst();
     document.title = W('Drive') + ' | ' + SITE.name;
@@ -5047,7 +5047,7 @@
       + '<span class="drvup"><input type="file" id="drvfile" accept="image/*,video/*,audio/*" multiple hidden><button type="button" class="btn small" data-drvup>' + icon('upload') + ' ' + Hx('SayUploadFiles', "Upload files") + '</button></span></form><p class="dim drvsay" id="drvsay" role="status"></p>'
       + (here || !r.rows.length ? '' : '<h2 class="sec"><span>' + Hx('SayNewest', "Newest") + '</span></h2>')
       + (r.rows.length ? '<ul class="drvlist" id="drvlist">' + r.rows.map(drvRow).join('') + '</ul>' + (r.more ? '<p class="lvmore"><button type="button" class="btn small line" data-drvmore="' + esc(r.more) + '">' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
-        : empty(Tx('SayNothingHereYet', "Nothing here yet"), r.tab === 'files' ? Tx('SayAPhotoAVideoOrAVoiceNoteYouSendShowsHere1uk4', "A photo, a video or a voice note you send shows here.") : r.tab === 'users' ? Tx('SayAUserYouMakeShowsHere6ufj', "A user you make shows here.") : r.tab === 'posts' ? Tx('SayAPostYouWriteShowsHere8n88', "A post you write shows here.") : Tx('SayOpenAPostAsASheetADocumentOrAPresentationAnd4tk3', "Open a post as a sheet, a document or a presentation and it is kept here. So is every file you send.")));
+        : empty(Tx('SayNothingHereYet', "Nothing here yet"), r.tab === 'files' ? Tx('SayAPhotoAVideoOrAVoiceNoteYouSendShowsHere1uk4', "A photo, a video or a voice note you send shows here.") : r.tab === 'forms' ? Tx('SayAPostThatReferencesStartIsAFormWriteOneOrOpe4jwy', "A post that references @Start is a form. Write one, or open one, and it is kept here.") : r.tab === 'users' ? Tx('SayAUserYouMakeShowsHere6ufj', "A user you make shows here.") : r.tab === 'posts' ? Tx('SayAPostYouWriteShowsHere8n88', "A post you write shows here.") : Tx('SayOpenAPostAsASheetADocumentOrAPresentationAnd4tk3', "Open a post as a sheet, a document or a presentation and it is kept here. So is every file you send.")));
   };
   document.addEventListener('submit', e => { if (e.target.id !== 'drvnew') return; e.preventDefault();
     const tag = ($('drvtag').value || '').trim().replace(/^#/, ''), by = e.submitter && e.submitter.dataset.drvopen, say = $('drvsay');
@@ -5067,6 +5067,32 @@
     for (const f of files) { if (say) say.textContent = Tx('SaySendingOf4q4y', "Sending {} of {}…", sent + 1, files.length);
       const r = await sendFile(/^image\//.test(f.type) ? await smaller(f) : f, () => {}); if (r && r.ok) sent++; else bad = (r && r.error) || bad; }
     if (bad && say) { say.textContent = bad; setTimeout(render, 2500); } else render(); });
+
+  /* Forms (Shervin, 12 December 2026, 5:08 pm): a post that references @Start is a form, and the tree it leads to is the
+     form. This page is the form as it stands now, read from the ledger each time: its steps in the order the tree is read,
+     what each asks (a choice, several, words, or nothing but reading), which are required, and how far this member has
+     come. The button fills it in, step by step; which step comes next follows what is picked, so the form changes with
+     its tree. The answers are the form's sheet. */
+  const formView = async tag => {
+    const d = tag ? await get('/api/discover/' + encodeURIComponent(tag)).catch(() => null) : null;
+    if (!tag) return head(W('Forms'), true) + empty(W('Forms'), Tx('SayAFormIsAPostThatReferencesStartOpenOneAtThis14cs', "A form is a post that references @Start. Open one at this address followed by its hashtag, or find yours in Drive.")) + '<p class="acgo"><a class="btn" href="' + urlOf('drive') + '?tab=forms">' + esc(W('Drive')) + '</a></p>';
+    if (!d || !d.posts) return head(W('Forms'), true) + empty(Tx('SayDoesNotExist966y', "#{} does not exist", (tag || '')), Tx('SayTheHashtagMayHaveBeenRenamedOrRemovedOrItsAu2xko', "The hashtag may have been renamed or removed, or its author opened it only to certain people."));
+    const steps = Object.values(d.posts), first = d.posts[d.root] || steps[0], asks = steps.filter(p => p.input), done = steps.filter(p => d.done && d.done[p.hashtag]).length;
+    document.title = (first.title || '#' + d.root) + ' | ' + SITE.name;
+    const KIND = { single: Tx('SayOneChoice', "One choice"), multi: Tx('SaySeveralChoices', "Several choices"), text: Tx('SayWords', "Words"), number: Tx('SayANumber', "A number"), date: Tx('SayADate', "A date"), url: Tx('SayALink', "A link"), file: Tx('SayFilesToSend', "Files to send") };
+    const top = head(W('Forms'), true, '<a class="btn line small" href="/' + esc(d.root) + '">#' + esc(d.root) + '</a>');
+    if (!d.form) return top + '<div class="empty">' + icon('list-check') + '<b>' + Hx('SayDoesNotStartAForm9n4y', "#{} does not start a form", esc(d.root)) + '</b>' + Hx('SayAFormBeginsAtAPostThatReferencesStartAddThat3td5', "A form begins at a post that references @Start. Add that reference to this post and it becomes one.") + '</div>';
+    const body = rich(first.text, first.known, first.files);
+    const row = p => { const got = d.done && d.done[p.hashtag];
+      return '<li' + (got ? ' class="got"' : '') + '><span class="fmk">' + (got ? icon('check') : '') + '</span><span class="fmt">' + esc(p.title || '#' + p.hashtag) + '</span>'
+        + '<small class="dim">' + (p.input ? esc(KIND[p.input] || p.input) + (p.options ? ' · ' + n(p.options.length) : '') : Hx('SayToRead', "To read")) + (p.required ? ' · ' + Hx('SayRequired8dng', "required") : '') + '</small></li>'; };
+    return top + '<div class="formpg"><h2 class="fmh">' + esc(first.title || '#' + d.root) + '</h2><div class="text">' + body.html + '</div>'
+      + '<p class="fmmeta dim">' + Hx('SayStepsOfThemAskSomething4pkq', "{} steps, {} of them ask something.", n(d.count), n(asks.length)) + (d.signed && done ? ' ' + Hx('SayYouHaveBeenThrough1v2j', "You have been through {}.", n(done)) : '') + (d.more ? ' ' + Hx('SayTheTreeGoesOnBeyondTheStepsShownHere11ht', "The tree goes on beyond the steps shown here.") : '') + '</p>'
+      + '<p class="fmgo">' + (steps.length > 1 || first.input ? '<button type="button" class="btn" data-focus="' + esc(d.root) + '">' + icon('list-check') + '<span>' + (done ? Hx('SayGoOnWithTheForm', "Go on with the form") : Hx('SayFillInTheForm', "Fill in the form")) + '</span></button>' : '<span class="dim">' + Hx('SayThisFormHasOneStepAndAsksNothingYetGiveItsPo9dam', "This form has one step and asks nothing yet: give its post a question, or posts to lead to.") + '</span>')
+        + (ME && first.author && (ME.id === first.author.id || ME.admin) ? ' <a class="btn line" href="/sheet/' + esc(d.root) + '">' + Hx('SaySeeTheAnswers', "See the answers") + '</a>' : '') + '</p>'
+      + '<h3 class="sec"><span>' + Hx('SaySteps', "Steps") + '</span><b>' + n(steps.length) + '</b></h3><ol class="fmsteps">' + steps.map(row).join('') + '</ol>'
+      + '<p class="hint">' + Hx('SayTheStepsAreReadFromTheTreeAsItStandsNowWhich44uh', "The steps are read from the tree as it stands now. Which ones you meet depends on what you pick.") + '</p></div>';
+  };
 
   /* Presentation (the ledger's own app @presentation, brought to life on 12 December): a post's whole tree as slides, one
      post a slide, in the order the tree is read. Arrow keys, the space bar, the two buttons or a swipe move through it. */
@@ -7268,7 +7294,7 @@
       + '<button type="button" class="btn small" data-vadd>' + icon('plus') + '<span>' + Hx('SayAdd', "Add") + '</span></button><button type="button" class="btn small line" data-vimport>' + icon('upload') + '<span>' + Hx('SayBringIn', "Bring in") + '</span></button></div>'
       + '<ul class="vlist" id="vlist">' + (r.rows.map(vRow).join('') || '<li class="mmnone">' + Hx('SayYourVaultIsEmptyAddACredentialOrBringInAnExp3cgg', "Your vault is empty. Add a credential, or bring in an export.") + '</li>') + '</ul>';
   };
-  views.drive = driveView; views.presentation = presView;      // Drive, and the presentation of a post (drawn above, beside Recently Created)
+  views.drive = driveView; views.presentation = presView; views.forms = formView;      // Drive, and the presentation of a post (drawn above, beside Recently Created)
   views.recent = recentView; views.aichats = aiChatsView;                                 // Recently Created (drawn with its list at the foot of the menu, above)
   views.notifications = async () => {
     if (!ME) return signInFirst();
