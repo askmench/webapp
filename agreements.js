@@ -16,6 +16,13 @@
 //                    600 by 200 sheet. Its time is when they signed. Nothing is kept beside it: no picture, no file.
 //   taken back       a signature the post's author or an administrator takes back is voided, like any link, and the member
 //                    can sign again. A member who signs again voids their own earlier one the same way.
+//   the agreement    is the whole tree after the post that asks for the signature (Shervin, 12 December, 5:09 pm): "the entire
+//                    tree after that would be part of that agreement. And once that whole agreement is discovered, that
+//                    agreement essentially would be ready and complete and finalized". A member's agreement is complete
+//                    once they have signed and gone through every post their way through the tree leads to, to its end
+//                    (a choice leads to what was picked). That moment is written once as the member's Drive shortcut at
+//                    the post, its number @Agreements (drive.js, keep): the agreement is then in their Drive, and marked
+//                    complete in Agreements. Taking the signature back voids it.
 //   @Agreements      the app: the posts that ask for a signature which the member wrote or administers, with every
 //                    signature collected on each, and the agreements the member signed themselves.
 // The terms of signing are a text of the site (a user under @Words), shown in the box and agreed to before the signature is
@@ -57,7 +64,33 @@ function parse(value) {
 }
 const isSigned = value => !!parse(value).name;
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, isAdmin = () => false, manages = async () => false, log = () => {} }) => {
+// A member's way through an agreement, from what the walk reads (api.discover): the posts in the order they are gone
+// through, and whether the way was gone to its end. A choice leads to what was picked; an answer that was picked and has
+// nothing more to it is passed through, as the walk itself does.
+function wayOf(walk) {
+  const out = { signed: false, complete: false, steps: [] };
+  if (!walk || !walk.posts || !walk.posts[walk.root]) return out;
+  const posts = walk.posts, done = walk.done || {}, seen = new Set(), picked = new Set();
+  out.signed = isSigned((done[walk.root] || {}).value);
+  if (!out.signed) return out;
+  let cur = { tag: walk.root, pending: [] };
+  for (let i = 0; i < 5000 && cur; i++) {
+    const p = posts[cur.tag], d = done[cur.tag], choice = !!(p.options && p.options.length);
+    const echo = picked.has(cur.tag) && !String(p.text || '').trim() && !(p.files || []).length && !p.input && !p.pay && !p.next.length;
+    if (!d && !echo) return out;                                // the way stops here: not gone through yet
+    if (p.input === 'sign' && !isSigned((d || {}).value)) return out;      // a further signature in the tree, not given yet
+    seen.add(cur.tag); out.steps.push(cur.tag);
+    const picks = choice ? ((d || {}).picks || []).filter(t => p.next.includes(t)) : [];
+    if (choice && p.input === 'single' && !picks.length) return out;
+    for (const t of picks) picked.add(t);
+    const line = [...(choice ? picks : p.next), ...cur.pending].filter((t, j, all) => posts[t] && !seen.has(t) && all.indexOf(t) === j);
+    cur = line.length ? { tag: line[0], pending: line.slice(1) } : null;
+  }
+  out.complete = !cur;
+  return out;
+}
+
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, isAdmin = () => false, manages = async () => false, walkOf = async () => null, drive = () => null, log = () => {} }) => {
   const { Say } = pub;
   class Refuse extends Say {}
   async function write(work) {                               // one change, under the ledger's writer lock
@@ -82,7 +115,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   const ASKS = (alias, form) => `EXISTS (SELECT 1 FROM mench.links s WHERE s.post_in = ${alias}.id AND s.type = ${MENTION} AND s.user_in = ${N(form)} AND s.post_out IS NULL)`;
   // the signatures that stand on a post: each member's latest Next there that carries a name
   const SIGNED = `l.type = ${WENT} AND l.user_in IS NOT NULL AND l.value IS NOT NULL AND l.value <> '' AND left(l.value, 1) <> E'\\u2063'`;
-  const lineOf = r => { const s = parse(r.value); return { id: String(r.id), by: { handle: r.handle, name: r.uname || r.handle, cover: r.cover || '' }, name: s.name, drawn: s.drawn || undefined, at: r.at }; };
+  const lineOf = r => { const s = parse(r.value); return { id: String(r.id), uid: String(r.user_in), by: { handle: r.handle, name: r.uname || r.handle, cover: r.cover || '' }, name: s.name, drawn: s.drawn || undefined, at: r.at }; };
   async function signaturesOf(postIds) {
     const out = new Map(postIds.map(id => [String(id), []]));
     if (!postIds.length) return out;
@@ -100,14 +133,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     const out = { asks: true };
     if (!me) return out;
     const [own] = await q(`SELECT l.id, l.value, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS at FROM mench.links l WHERE l.post_in = $1 AND l.user_in = $2 AND ${SIGNED} ORDER BY l.id DESC LIMIT 1`, [p.id, me.id]);
-    if (own && isSigned(own.value)) out.signed = own.at;
+    if (own && isSigned(own.value)) { out.signed = own.at; const kept = drive() ? await drive().keptAt('agreements', [p.id], [me.id]).catch(() => new Map()) : new Map(); if (kept.size) out.complete = [...kept.values()][0]; }
     if (N(p.creator) === me.id || isAdmin(me) || await manages(me, p)) { out.manage = true; out.count = (await signaturesOf([p.id])).get(String(p.id)).length; }
     return out;
   }
 
   // A member's Agreements. `tab` is collected (the posts they wrote or administer, with their signatures) or signed (what
   // they signed themselves); an administrator of the site may ask for every post of the site with `all`.
-  async function mine(me, { tab = '', before = '', all = false, n = 20 } = {}) {
+  async function mine(site, me, { tab = '', before = '', all = false, n = 20 } = {}) {
     const k = await known(), most = Math.min(Math.max(N(n) || 20, 1), 50), from = /^\d{1,18}$/.test(String(before || '')) ? N(before) : 0, admin = isAdmin(me);
     const want = String(tab || '').toLowerCase() === 'signed' ? 'signed' : 'collected', every = !!all && admin;
     if (!k.form) return { ok: true, tab: want, tabs: [{ key: 'collected', n: 0 }, { key: 'signed', n: 0 }], rows: [], more: null, total: 0, admin };
@@ -118,6 +151,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
       for (const p of rows) if (N(p.creator) === me.id || admin || await manages(me, p)) keep.push(String(p.id));
       return keep;
     };
+    await settle(site, me).catch(e => log('[agreements] an agreement was not settled: ' + e.message));      // what became whole since is kept now
     const own = await mineIds();
     const [sg] = await q(`SELECT count(DISTINCT l.post_in)::int AS n FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND ${SIGNED} AND ${ASKS('p', k.form)}`, [me.id]);
     const tabs = [{ key: 'collected', n: own.length }, { key: 'signed', n: N(sg.n) }];
@@ -126,23 +160,65 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
       const posts = every
         ? await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS changed FROM mench.posts p WHERE p.body IS NOT NULL AND ${ASKS('p', k.form)} AND ($1::bigint = 0 OR p.id < $1) ORDER BY p.id DESC LIMIT $2`, [from, most + 1])
         : await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS changed FROM mench.posts p WHERE p.id = ANY($1) AND ($2::bigint = 0 OR p.id < $2) ORDER BY p.id DESC LIMIT $3`, [own, from, most + 1]);
-      const page = posts.slice(0, most), sigs = await signaturesOf(page.map(p => p.id));
+      const page = posts.slice(0, most), sigs = await signaturesOf(page.map(p => p.id)), kept = drive() ? await drive().keptAt('agreements', page.map(p => p.id), null) : new Map();
       rows = page.map(p => { const list = sigs.get(String(p.id)) || [], changed = p.changed ? Date.parse(p.changed) : 0;
         return { id: String(p.id), hashtag: p.hashtag, title: p.title || '#' + p.hashtag, mine: N(p.creator) === me.id, changed: p.changed,
-          signatures: list.map(s => ({ ...s, before: changed && Date.parse(s.at) < changed || undefined })) }; });      // before: signed before the post's words last changed
+          signatures: list.map(s => ({ ...s, complete: kept.get(p.id + ':' + s.uid) || undefined, uid: undefined, before: changed && Date.parse(s.at) < changed || undefined })) }; });      // before: signed before the post's words last changed
       return { ok: true, tab: want, tabs, total: tabs[0].n + tabs[1].n, admin, all: every || undefined, rows, more: posts.length > most ? String(page[page.length - 1].id) : null };
     }
-    const signed = await q(`SELECT * FROM (SELECT DISTINCT ON (l.post_in) l.id, l.value, p.hashtag, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS at, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS changed,
+    const signed = await q(`SELECT * FROM (SELECT DISTINCT ON (l.post_in) l.id, l.value, p.id AS pid, p.hashtag, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS at, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS changed,
         a.handle, a.name AS uname, a.cover, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted, p.creator
         FROM mench.links l JOIN mench.posts p ON p.id = l.post_in JOIN mench.users a ON a.id = p.creator WHERE l.user_in = $1 AND ${SIGNED} AND ${ASKS('p', k.form)} ORDER BY l.post_in, l.id DESC) x
       WHERE ($3::bigint = 0 OR x.id < $3) ORDER BY x.id DESC LIMIT $4`, [me.id, LIMITS, from, most + 1]);
-    const page = signed.slice(0, most);
+    const page = signed.slice(0, most), keptMine = drive() ? await drive().keptAt('agreements', page.map(r => r.pid), [me.id]) : new Map();
     rows = page.filter(r => isSigned(r.value)).map(r => { const s = parse(r.value), may = r.open || r.granted || N(r.creator) === me.id || admin;
-      return { id: String(r.id), hashtag: r.hashtag, title: may ? r.title || '#' + r.hashtag : '#' + r.hashtag, author: { handle: r.handle, name: r.uname || r.handle, cover: r.cover || '' }, name: s.name, drawn: s.drawn || undefined, at: r.at,
+      return { id: String(r.id), hashtag: r.hashtag, title: may ? r.title || '#' + r.hashtag : '#' + r.hashtag, author: { handle: r.handle, name: r.uname || r.handle, cover: r.cover || '' }, name: s.name, drawn: s.drawn || undefined, at: r.at, complete: keptMine.get(r.pid + ':' + me.id) || undefined,
         before: r.changed && Date.parse(r.at) < Date.parse(r.changed) || undefined }; });
     return { ok: true, tab: want, tabs, total: tabs[0].n + tabs[1].n, admin, rows, more: signed.length > most ? String(page[page.length - 1].id) : null };
   }
-  const total = async me => { const d = await mine(me, { n: 1 }); return d.tabs[0].n; };
+  const total = async (site, me) => { const d = await mine(site, me, { n: 1 }); return d.tabs[0].n; };
+
+  // Where a member stands in one agreement: signed, and gone through to its end or not, with the way they went.
+  async function standing(site, member, tag) {
+    const walk = await walkOf(site, tag, { id: N(member) }).catch(() => null);
+    return { walk, ...wayOf(walk) };
+  }
+  // The agreements a member signed that are not kept as whole yet: each is looked at, and kept the moment it is whole.
+  // Called after a step of a walk and when Agreements is read; with nothing waiting it is one short question to the ledger.
+  async function settle(site, me) {
+    const k = await known(), d = drive(), dk = d ? await d.known() : null, app = dk ? dk.byKey.get('agreements') : null;
+    if (!k.form || !app || !dk.type || !me) return 0;
+    const waiting = await q(`SELECT DISTINCT p.id, p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = $1 AND ${SIGNED} AND p.body IS NOT NULL AND ${ASKS('p', k.form)}
+      AND NOT EXISTS (SELECT 1 FROM mench.links s WHERE s.type = $2 AND s.user_in = $1 AND s.post_in = p.id AND s.num = $3 AND s.user_out IS NULL AND s.post_out IS NULL) ORDER BY p.id DESC LIMIT 12`, [me.id, dk.type, app.id]);
+    let made = 0;
+    for (const p of waiting) { const st = await standing(site, me.id, p.hashtag); if (st.complete) made += await d.keep(site, me.id, p.id, 'agreements'); }
+    return made;
+  }
+
+  // One agreement, whole: the post that asks for the signature and the tree after it as its signer went through it, what
+  // they answered on the way, their signature, and whether it is complete. Read by its signer, and by who manages the
+  // post for any of its signers (`by`, a handle).
+  async function one(site, me, tag, by = '') {
+    const form = await formId();
+    const [p] = form ? await q(`SELECT p.id, p.hashtag, p.creator, ${TITLE('p.body')} AS title, (SELECT c.time FROM mench.chains c WHERE c.id = p.version) AS changed FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND p.body IS NOT NULL AND ${ASKS('p', form)}`, [String(tag || '').replace(/^#/, '')]) : [];
+    if (!p) return null;
+    await settle(site, me).catch(() => 0);
+    const manage = N(p.creator) === me.id || isAdmin(me) || await manages(me, p);
+    const sigs = (await signaturesOf([p.id])).get(String(p.id)), kept = drive() ? await drive().keptAt('agreements', [p.id], null) : new Map();
+    const want = String(by || '').replace(/^@/, '').toLowerCase();
+    const sig = want ? sigs.find(s => s.by.handle.toLowerCase() === want) : sigs.find(s => s.uid === String(me.id)) || (manage ? sigs[0] : null);
+    if (sig && sig.uid !== String(me.id) && !manage) return { locked: true, hashtag: p.hashtag };
+    const out = { ok: true, hashtag: p.hashtag, title: p.title || '#' + p.hashtag, manage: manage || undefined,
+      signers: manage ? sigs.map(s => ({ handle: s.by.handle, name: s.by.name, cover: s.by.cover, at: s.at, complete: kept.get(p.id + ':' + s.uid) || undefined })) : undefined };
+    if (!sig) return { ...out, signed: false };
+    const st = await standing(site, sig.uid, p.hashtag), posts = (st.walk || {}).posts || {}, done = (st.walk || {}).done || {};
+    return { ...out, signed: true, mine: sig.uid === String(me.id) || undefined, by: sig.by, signature: { id: sig.id, name: sig.name, drawn: sig.drawn, at: sig.at },
+      complete: kept.get(p.id + ':' + sig.uid) || (st.complete ? sig.at : undefined), whole: st.complete, before: p.changed && Date.parse(sig.at) < Date.parse(p.changed) || undefined,
+      steps: st.steps.map(t => { const x = posts[t], d = done[t] || {}, s = x.input === 'sign' ? parse(d.value) : null;
+        return { hashtag: x.hashtag, title: x.title, text: x.text, known: x.known, files: x.files, input: x.input || undefined,
+          sign: s ? { name: s.name, drawn: s.drawn || undefined } : undefined, value: !s && d.value ? d.value : undefined, file: d.file || undefined, skipped: d.skipped || undefined,
+          picks: d.picks && x.options ? x.options.filter(o => d.picks.includes(o.hashtag)).map(o => o.title) : undefined }; }) };
+  }
 
   // Taking a signature back: the author of the post or one of its administrators voids it, and so may the member who signed.
   // Every Next of that member at that post that carries a name goes with it, so an earlier signature does not stand in its place.
@@ -156,10 +232,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
     return write(async run => {
       const all = await run(`SELECT l.id FROM mench.links l WHERE l.post_in = $1 AND l.user_in = $2 AND ${SIGNED} ORDER BY l.id`, [l.post_in, l.user_in]);
       for (const x of all) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, x.id]);
-      return { ok: true, chains: all.length };
+      const gone = drive() ? await drive().unkeep(site, me.id, N(l.user_in), l.post_in, 'agreements', run) : 0;      // and it is no longer a whole agreement in their Drive
+      return { ok: true, chains: all.length + gone };
     });
   }
 
-  return { SPEC, BORN, known, reread, formId, compose, parse, at, mine, total, remove, signaturesOf, Refuse };
+  return { SPEC, BORN, known, reread, formId, compose, parse, at, mine, total, remove, signaturesOf, standing, settle, one, Refuse };
 };
-Object.assign(module.exports, { SPEC, BORN, compose, parse, isSigned, SHEET, NAME_MOST, DRAWN_MOST });
+Object.assign(module.exports, { SPEC, BORN, compose, parse, isSigned, wayOf, SHEET, NAME_MOST, DRAWN_MOST });

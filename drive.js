@@ -14,6 +14,8 @@
 //                     back, it is voided, and opening the post that way again writes a new one.
 //   a file            is the user the ledger already writes for every photo, video and voice note (server.js, fileUser),
 //                     under @Image, @Video or @Audio. A member's files are the ones they sent: the users they created there.
+//   an agreement      is kept by itself: once a member has signed a post that asks for a signature and gone through the whole
+//                     tree after it, agreements.js writes the same shortcut for them, its number @Agreements (KEEPS).
 // Nothing is kept beside those links: what a post shows under it, and what a member's Drive lists, is read from them.
 // Who opened what stays hidden, as visits do; that a post has been opened as a sheet, a document or a presentation is all a
 // reader of the post is shown.
@@ -28,6 +30,9 @@ const OPENS = ['forms', 'sheet', 'doc', 'presentation'];      // the apps this c
 // and Presentation. Those 4 apps load a tree of posts that they represent, and they dynamically manage that tree." A form
 // is a post that references @Start: the tree it leads to is the form, each post a step, what a step asks said by the
 // post itself, and which step comes next decided by what is picked. @Forms opens it; it is the first of Drive's apps.
+// The apps Drive keeps without their being opened (Shervin, 12 December, 5:09 pm): an agreement is kept once it is whole,
+// signed and gone through to its end, and agreements.js writes that shortcut (keep) and takes it back (unkeep).
+const KEEPS = ['Agreements'], COLLECTS = [...OPENS, ...KEEPS], keyOf = h => String(h).toLowerCase();
 const SPEC = { users: [
   { handle: BORN.app, name: 'Drive', cover: 'far fa-hard-drive',
     bio: 'Your files, and every sheet, document and presentation you opened of a post, in one place. A post opened as one of them shows that shortcut under it from then on.',
@@ -39,7 +44,7 @@ const SPEC = { users: [
     bio: 'A post that references @Start is a form: the tree it leads to, one post a step, filled in from its first step to its last. Which step comes next follows what you pick, so the form changes with the tree. Open one at this address followed by its hashtag.',
     under: [['apps'], ['IdeaViews']] }],
   // Forms first among Drive's apps; and it asks for a post, as the other three do (@RequiredIdeaInput: the list named InputsPostOnly today)
-  place: [[BORN.app, 'Forms', 0], [BORN.app, 'sheet', 1], [BORN.app, 'doc', 2], [BORN.app, 'presentation', 3], ['RequiredIdeaInput', 'Forms']] };
+  place: [[BORN.app, 'Forms', 0], [BORN.app, 'sheet', 1], [BORN.app, 'doc', 2], [BORN.app, 'presentation', 3], [BORN.app, 'Agreements', 4], ['RequiredIdeaInput', 'Forms']] };
 const N = Number;
 
 module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KIND, TITLE, isAdmin = () => false, maySheet = async () => false, created = async () => ({ users: 0, posts: 0, rows: [] }), START = 0, log = () => {} }) => {      // START: the id of @Start, which a post references to be a form
@@ -57,12 +62,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
   let held = { at: 0, v: null };
   async function known() {
     if (held.v && Date.now() - held.at < 60000) return held.v;
-    const at = await idsOf(q, [BORN.app, BORN.type, ...OPENS]), app = N(at[BORN.app.toLowerCase()] || at[BORN.app]) || 0, type = N(at[BORN.type.toLowerCase()] || at[BORN.type]) || 0;
-    const bornOf = new Map(OPENS.map(h => [N(at[h] || at[h.toLowerCase()]) || 0, h]).filter(x => x[0]));
+    const at = await idsOf(q, [BORN.app, BORN.type, ...COLLECTS]), app = N(at[BORN.app.toLowerCase()] || at[BORN.app]) || 0, type = N(at[BORN.type.toLowerCase()] || at[BORN.type]) || 0;
+    const bornOf = new Map(COLLECTS.map(h => [N(at[h] || at[keyOf(h)]) || 0, keyOf(h)]).filter(x => x[0])), kept = new Set(KEEPS.map(keyOf));
     const rows = app ? await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out
       WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [app, INCLUDE]) : [];
     const apps = rows.filter(r => bornOf.has(N(r.id))).map(r => ({ id: N(r.id), key: bornOf.get(N(r.id)), handle: r.handle, name: r.name, cover: r.cover }));
-    const v = { app, type, apps, byId: new Map(apps.map(a => [a.id, a])), byKey: new Map(apps.map(a => [a.key, a])) };
+    const v = { app, type, apps, kept, byId: new Map(apps.map(a => [a.id, a])), byKey: new Map(apps.map(a => [a.key, a])) };
     if (app && type) held = { at: Date.now(), v };
     return v;
   }
@@ -73,7 +78,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
   async function opened(site, me, tag, appKey) {
     if (!me || me.viaKey || me.viaLoop) return { ok: true, chains: 0 };
     const k = await known(), app = k.byKey.get(String(appKey || '').toLowerCase());
-    if (!k.type || !app) return { ok: true, chains: 0 };
+    if (!k.type || !app || k.kept.has(app.key)) return { ok: true, chains: 0 };      // (what Drive keeps by itself is never written by opening a page)
     const [p] = await q(`SELECT p.id, p.creator, p.hashtag, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.posts p WHERE lower(p.hashtag) = lower($1)`, [String(tag || '').replace(/^#/, ''), LIMITS]);
     if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !isAdmin(me))) return { ok: true, chains: 0 };
     if (app.key === 'sheet' && !(await maySheet(me, p))) return { ok: true, chains: 0 };
@@ -101,7 +106,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     if (!rows.length && !me && !form) return null;
     // a signed-in member is also offered the apps the post has not been opened with yet (`on` false): opening one is what writes its shortcut
     const by = new Map(rows.map(r => [N(r.num), r])), sheet = !!me && k.byKey.has('sheet') && await maySheet(me, p);
-    const out = k.apps.filter(a => a.key === 'forms' ? form : (by.has(a.id) || !!me) && (a.key !== 'sheet' || sheet)).map(a => ({ key: a.key, handle: a.handle, name: a.name, cover: a.cover, on: a.key === 'forms' || by.has(a.id), mine: !!(by.get(a.id) || {}).mine }));
+    const out = k.apps.filter(a => a.key === 'forms' ? form : !k.kept.has(a.key) && (by.has(a.id) || !!me) && (a.key !== 'sheet' || sheet)).map(a => ({ key: a.key, handle: a.handle, name: a.name, cover: a.cover, on: a.key === 'forms' || by.has(a.id), mine: !!(by.get(a.id) || {}).mine }));
     return out.length ? out : null;
   }
 
@@ -144,19 +149,46 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
   }
   const total = async me => { const d = await mine(me, { n: 1 }); return d.total; };
 
+  // What Drive keeps by itself: the shortcut of `member` at a post for one of the KEEPS apps, written once as that member
+  // (keep), and voided by whoever takes it back (unkeep). Both run inside the caller's own change where one is given.
+  async function keep(site, member, postId, key, run0) {
+    const k = await known(), app = k.byKey.get(keyOf(key));
+    if (!k.type || !app || !k.kept.has(app.key)) return 0;
+    const work = async run => {
+      if ((await run(`SELECT 1 FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = $3 AND num = $4 AND user_out IS NULL AND post_out IS NULL LIMIT 1`, [k.type, member, postId, app.id])).length) return 0;
+      await run(`SELECT mench.append($1, $2, $3, p_user_in => $2, p_post_in => $4, p_num => $5)`, [site.id, member, k.type, postId, app.id]); return 1; };
+    return run0 ? work(run0) : write(work);
+  }
+  async function unkeep(site, by, member, postId, key, run0) {
+    const k = await known(), app = k.byKey.get(keyOf(key));
+    if (!k.type || !app) return 0;
+    const work = async run => { const rows = await run(`SELECT id FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = $3 AND num = $4 AND user_out IS NULL AND post_out IS NULL`, [k.type, member, postId, app.id]);
+      for (const r of rows) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, by, VOID, r.id]); return rows.length; };
+    return run0 ? work(run0) : write(work);
+  }
+  // which of these (post, member) pairs are kept for an app, and since when: 'post:member' → time
+  async function keptAt(key, postIds, members) {
+    const k = await known(), app = k.byKey.get(keyOf(key)), out = new Map();
+    if (!k.type || !app || !postIds.length) return out;
+    for (const r of await q(`SELECT l.post_in, l.user_in, (SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS at FROM mench.links l WHERE l.type = $1 AND l.num = $2 AND l.post_in = ANY($3) AND ($4::bigint[] IS NULL OR l.user_in = ANY($4)) AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id`, [k.type, app.id, postIds, members || null]))
+      out.set(r.post_in + ':' + r.user_in, r.at);
+    return out;
+  }
+
   // Taking a shortcut out of a member's Drive voids their own link. The post keeps its shortcut while anyone else's stands.
   async function remove(site, me, id) {
     if (!me || me.viaKey) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const k = await known();
     if (!/^\d{1,18}$/.test(String(id || '')) || !k.type) throw new Refuse(Sx('SayThatIsNotInYourDrive1287', "That is not in your Drive"));
     return write(async run => {
-      const [l] = await run(`SELECT id FROM mench.links WHERE id = $1 AND type = $2 AND user_in = $3 AND user_out IS NULL AND post_out IS NULL`, [N(id), k.type, me.id]);
+      const [l] = await run(`SELECT id, num FROM mench.links WHERE id = $1 AND type = $2 AND user_in = $3 AND user_out IS NULL AND post_out IS NULL`, [N(id), k.type, me.id]);
       if (!l) throw new Refuse(Sx('SayThatIsNotInYourDrive1287', "That is not in your Drive"));
+      if (k.kept.has((k.byId.get(N(l.num)) || {}).key)) throw new Refuse(Sx('SayAFinishedAgreementStaysInYourDriveWhileYourS0kua', "A finished agreement stays in your Drive while your signature stands. Take the signature back in Agreements"));
       await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, VOID, l.id]);
       return { ok: true, chains: 1 };
     });
   }
 
-  return { SPEC, BORN, OPENS, known, reread, opened, at, mine, total, remove, Refuse };
+  return { SPEC, BORN, OPENS, KEEPS, known, reread, opened, at, mine, total, remove, keep, unkeep, keptAt, Refuse };
 };
 module.exports.SPEC = SPEC; module.exports.BORN = BORN; module.exports.OPENS = OPENS;

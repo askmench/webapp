@@ -894,7 +894,7 @@ const menuCount = require('./menucount')({
   reservations: async (site, me, { day }) => portfolio.counts(me, 'reservations', { day }),      // confirmed, checking out after the member's today (Shervin, 10 December, 2:14 pm)
   geniebilling: async (site, me) => genieBilling.unpaid(me),
   credentials: async (site, me) => (await vaultList(me).catch(() => ({ total: 0 }))).total,      // Credentials: how many the member keeps
-  agreements: async (site, me) => agreements.total(me),      // Agreements: the posts that ask for a signature which the member wrote or administers
+  agreements: async (site, me) => agreements.total(site, me),      // Agreements: the posts that ask for a signature which the member wrote or administers
   drive: async (site, me) => drive.total(me),      // Drive: the member's files and the sheets, documents and presentations they opened
   aichats: async (site, me) => (await aiChats(me, { n: 1 })).total,      // AI Chats: the conversations the member started with AI agents
   recentlycreated: async (site, me) => (await createdBy(me, 0, 1)).total,      // Recently Created: every user and post the member made
@@ -4489,7 +4489,7 @@ function mayUpload(id, now = Date.now()) {
 const FILE_KIND = { photo: 4260, video: 4258, audio: 4259 };   // @Image, @Video and @Audio (a voice note)
 const kindOfFile = k => Number(k) === FILE_KIND.video ? 'video' : Number(k) === FILE_KIND.audio ? 'audio' : 'photo';
 // Agreements (agreements.js; Shervin, 12 December, 4:13 pm): the form that asks for a signature, and the signatures a post collected, for who wrote it or administers it
-const agreements = require('./agreements')({ pool, q, pub, LIMITS, OPEN, GRANTED, TITLE, isAdmin: me => isAdmin(me), manages: async (me, p) => !!(await tasks.adminOf(me, p).catch(() => false)), log: m => console.log(m) });
+const agreements = require('./agreements')({ pool, q, pub, LIMITS, OPEN, GRANTED, TITLE, isAdmin: me => isAdmin(me), manages: async (me, p) => !!(await tasks.adminOf(me, p).catch(() => false)), walkOf: (site, tag, who) => api.discover(site, tag, who), drive: () => drive, log: m => console.log(m) });
 // Drive (drive.js; Shervin, 12 December, 4:08 pm): a member's files and the sheets, documents and presentations they opened of a post
 const drive = require('./drive')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_KIND, TITLE, created: (me, before, n, only) => createdBy(me, before, n, { only, noFiles: true }), START: T.startUser, isAdmin: me => isAdmin(me), maySheet: async (me, p) => Number(p.creator) === me.id || isAdmin(me) || !!(await tasks.adminOf(me, p).catch(() => false)), log: m => console.log(m) });
 const IS_FILE = `EXISTS (SELECT 1 FROM mench.links k WHERE k.user_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.user_out = u.id AND k.type = ${pub.INCLUDE} AND k.post_in IS NULL AND k.post_out IS NULL)`;
@@ -5880,8 +5880,8 @@ http.createServer(async (req, res) => {
         }
         if (url === '/api/drive/remove') {                                            // a shortcut taken out of the member's Drive: their own link is voided
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
-          const done = await drive.remove(site, me, body.id); beat.at = 0;
-          return json(res, 200, done);
+          try { const done = await drive.remove(site, me, body.id); beat.at = 0; return json(res, 200, done); }
+          catch (e) { if (e instanceof drive.Refuse) return json(res, 403, { ok: false, error: e.message }); throw e; }
         }
         if (url === '/api/seen') {                                                    // a member opened a profile or a post: written as View User or View Post
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
@@ -6067,6 +6067,8 @@ http.createServer(async (req, res) => {
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") });
           try {
             const done = await discover.step(site, me, body); beat.at = 0;
+            // an agreement this member signed, gone through to its end with this step, is whole from now: kept in their Drive and marked complete in Agreements (agreements.js)
+            if (await agreements.settle(site, me).catch(e => { console.error('[agreements] an agreement was not settled for member ' + me.id + ': ' + quiet(e)); return 0; })) done.agreement = true;
             // a part of the tree that makes a PayPal invoice, finished with this step: the invoice is made and sent (invoices.js).
             // What PayPal refuses is said to the member and never undoes the step, which is on the ledger already.
             const inv = await asApp('PayPalInvoice', () => invoices.after(site, me, body)).catch(e => { console.error('[invoice] not sent for member ' + me.id + ': ' + quiet(e)); return { held: Sx('SayYourInvoiceCouldNotBeSentJustNowYourAnswersA73cy', "Your invoice could not be sent just now: {}. Your answers are kept; go through this step again in a little while", String(e && e.message || e).slice(0, 200)) }; });
@@ -6250,7 +6252,7 @@ http.createServer(async (req, res) => {
         : name === 'drafts' ? (me ? await drafts(me) : { signin: true })
         : name === 'vault' ? (!me ? { signin: true } : await vaultList(me).catch(e => { if (e instanceof pub.Say) return { error: e.message }; throw e; }))
         : name === 'pins' ? (!me ? { signin: true } : await pinsOf(me))
-        : name === 'agreements' ? (!me ? { signin: true } : await agreements.mine(me, { tab: arg('tab'), before: arg('before'), all: arg('all') === '1', n: arg('n') }))
+        : name === 'agreements' ? (!me ? { signin: true } : rest.length ? await agreements.one(site, me, rest.join('/'), arg('by')) : await agreements.mine(site, me, { tab: arg('tab'), before: arg('before'), all: arg('all') === '1', n: arg('n') }))
         : name === 'drive' ? (!me ? { signin: true } : await drive.mine(me, { tab: arg('tab'), before: arg('before'), n: arg('n') }))
         : name === 'aichats' ? (!me ? { signin: true } : await aiChats(me, { before: arg('before'), n: arg('n') }))
         : name === 'created' ? (!me ? { signin: true } : await createdBy(me, arg('before'), arg('n')))

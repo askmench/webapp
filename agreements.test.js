@@ -37,4 +37,29 @@ test('the ledger is asked for the app under @apps and the form under @PostType',
   assert.deepStrictEqual(by.AgreementSign.under.map(u => u[0]), ['PostType']);
   assert.ok(by.Agreements.bio && by.AgreementSign.bio && by.AgreementSign.name === 'Agreement Sign');
 });
+const { wayOf } = require('./agreements');
+const P = (hashtag, next = [], more = {}) => ({ hashtag, title: hashtag, text: 'words', files: [], next, ...more });
+const tree = () => ({ root: 'A', posts: { A: P('A', ['Q', 'N', 'Z'], { input: 'sign' }), Q: P('Q', ['Yes', 'No'], { input: 'single', options: [{ hashtag: 'Yes' }, { hashtag: 'No' }] }), Yes: P('Yes', ['Rules']), No: P('No', [], { text: '' }), Rules: P('Rules'), N: P('N', [], { input: 'text' }), Z: P('Z') } });
+test('an agreement is whole once it is signed and gone through to the end of the way the answers lead', () => {
+  const w = tree(); w.done = {};
+  assert.deepStrictEqual(wayOf(w), { signed: false, complete: false, steps: [] });
+  w.done = { A: { value: 'Ada Lovelace' } };
+  assert.deepStrictEqual(wayOf(w), { signed: true, complete: false, steps: ['A'] });
+  w.done = { A: { value: 'Ada Lovelace' }, Q: { picks: ['Yes'] }, Yes: {}, Rules: {}, N: { skipped: true } };
+  assert.deepStrictEqual(wayOf(w), { signed: true, complete: false, steps: ['A', 'Q', 'Yes', 'Rules', 'N'] });
+  w.done.Z = {};
+  assert.deepStrictEqual(wayOf(w), { signed: true, complete: true, steps: ['A', 'Q', 'Yes', 'Rules', 'N', 'Z'] });
+});
+test('a choice leads only to what was picked, and a bare picked answer is passed through', () => {
+  const w = tree(); w.done = { A: { value: 'Ada Lovelace' }, Q: { picks: ['No'] }, N: { value: 'late' }, Z: {} };
+  assert.deepStrictEqual(wayOf(w), { signed: true, complete: true, steps: ['A', 'Q', 'No', 'N', 'Z'] });
+  w.done.Q = { picks: [] };
+  assert.strictEqual(wayOf(w).complete, false);
+});
+test('one post that asks for a signature is whole when signed; a second signature further on has to be given too', () => {
+  assert.deepStrictEqual(wayOf({ root: 'A', posts: { A: P('A', [], { input: 'sign' }) }, done: { A: { value: 'Ada' } } }), { signed: true, complete: true, steps: ['A'] });
+  const two = { root: 'A', posts: { A: P('A', ['B'], { input: 'sign' }), B: P('B', [], { input: 'sign' }) }, done: { A: { value: 'Ada' }, B: {} } };
+  assert.strictEqual(wayOf(two).complete, false); two.done.B = { value: 'Ada' }; assert.strictEqual(wayOf(two).complete, true);
+  assert.deepStrictEqual(wayOf(null), { signed: false, complete: false, steps: [] });
+});
 console.log('agreements: ' + n + ' tests passed');

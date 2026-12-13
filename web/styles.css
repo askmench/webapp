@@ -3829,3 +3829,24 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .agrold { color: var(--red, #c0392b); font-size: 12px; } .agrold svg, .agrold i { width: 12px; height: 12px; font-size: 11px; }
 .agrline .btn { flex: none; display: inline-flex; align-items: center; }
 @media (max-width: 640px) { .agrline { flex-wrap: wrap; } .agrwho { flex-basis: 100%; } .agrat { align-items: flex-start; text-align: left; flex: 1; } }
+/* One agreement, whole (12 December, 5:09 pm): the post that asks for the signature and the tree after it, as its signer went through it */
+.agrchip.done { background: var(--blue); border-color: var(--blue); color: #fff; } .agrchip.on:hover { filter: brightness(1.05); }
+.agrstate { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); text-decoration: underline; } .agrstate.done { color: var(--green, #1a7f37); font-weight: 600; text-decoration: none; }
+.agrstate svg, .agrstate i { width: 12px; height: 12px; font-size: 11px; }
+.agrback { margin: 0; padding: 0 16px 8px; font-size: 14px; } .agrback a { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); text-decoration: none; }
+.agrdoc { padding: 4px 16px 28px; }
+.agrdoc header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; } .agrdoc h1 { margin: 6px 0 10px; font-size: 26px; line-height: 1.2; } .agrdoc h1 a { color: inherit; text-decoration: none; }
+.agrdoc header .btn { flex: none; margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; }
+.agrstand { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: var(--soft); font-size: 15px; line-height: 1.45; }
+.agrstand > span { flex: 1; min-width: 200px; } .agrstand svg, .agrstand i { flex: none; width: 16px; height: 16px; }
+.agrstand.done { background: color-mix(in srgb, var(--green, #1a7f37) 12%, transparent); } .agrstand.done > svg, .agrstand.done > i { color: var(--green, #1a7f37); }
+.agrstand.old { color: var(--red, #c0392b); }
+.agrstep { padding: 16px 0; border-top: 1px solid var(--line); } .agrstep h2 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px; font-size: 18px; } .agrstep h2 a { color: inherit; text-decoration: none; }
+.agrno { flex: none; min-width: 22px; color: var(--muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.agrans { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; padding: 10px 12px; border-left: 3px solid var(--blue); background: var(--soft); border-radius: 0 10px 10px 0; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.agrans svg, .agrans i { flex: none; width: 14px; height: 14px; margin-top: 3px; }
+.agrsigned { display: flex; flex-direction: column; gap: 2px; margin: 12px 0 0; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 12px; width: fit-content; max-width: 100%; }
+.agrsigned .agrsig.drawn, .agrfoot .agrsig.drawn { width: 240px; } .agrfoot .agrsig.hand { font-size: 36px; }
+.agrfoot { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24px; margin-top: 8px; padding-top: 18px; border-top: 2px solid var(--ink); } .agrfoot p { margin: 0; font-size: 14px; line-height: 1.5; }
+@media print { .agrback, .drvtabs, [data-agrprint], .agrstand .btn { display: none !important; } .agrstep { break-inside: avoid; } }
+.agrstand > span { display: block; text-align: left; } .agrstand b { display: inline; font: inherit; font-weight: 700; }
