@@ -112,7 +112,7 @@ const within = (work, ms, list) => new Promise((done, stop) => { const t = setTi
 
 // What registry.model() takes: the app, its two buttons, the groups and their cases. Written once, as @Shervin.
 function spec() {
-  const users = [{ ...APP, under: [['apps'], ['InputsNothing'], ['RequireMemberApps'], ['SuperpowerOfAdministration']] }, { ...AGAIN, under: [[APP.handle, 90]] }, { ...COPY, under: [[APP.handle, 91]] }];
+  const users = [{ ...APP, under: [['apps'], ['InputsNothing'], ['RequireMemberApps'], ['SuperpowerOfIdeation']] }, { ...AGAIN, under: [[APP.handle, 90]] }, { ...COPY, under: [[APP.handle, 91]] }];
   GROUPS.forEach(([handle, name, cover, bio, cases], i) => {
     users.push({ handle, name, cover, bio, under: [[APP.handle, i + 1]] });
     cases.forEach(([h, n, c, b], k) => users.push({ handle: h, name: n, cover: c, bio: b, under: [[handle, k + 1]] }));

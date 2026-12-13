@@ -22,7 +22,7 @@ const ON_POST = { like: TYPE.like, save: TYPE.save, followPost: TYPE.follow }, O
 // open: being "under" a user in this way does not pass a post's limits (see walk.js).
 const SELF = [TYPE.follow, TYPE.subscribe, TYPE.mute, TYPE.block, TYPE.seenUser, TYPE.seenApp];
 const PUBLIC_REPLIES = [TYPE.reply, TYPE.notes];              // the replies everyone who can open a post may read
-const MODERATORS = 12700, VOID = 44395;                       // @SuperpowerOfModeration: reports are limited to the users under it
+const MODERATORS = 10939, VOID = 44395;                       // @SuperpowerOfIdeation, the one superpower (Shervin, 13 December 2026): reports are limited to the users under it
 const N = Number;
 
 module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise = async () => null }) => {
@@ -216,7 +216,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', noise =
   }
 
   // A report is a post: its first line says why, a line "?@handle" or "?#hashtag" names what is reported, and a line
-  // ":@moderators" limits it to the users under @SuperpowerOfModeration. It is the reporter's own post, on the ledger.
+  // ":@moderators" limits it to the users under @SuperpowerOfIdeation, who moderate. It is the reporter's own post, on the ledger.
   async function report(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const now = Date.now(), log = (reported.get(me.id) || []).filter(t => now - t < 3600000);

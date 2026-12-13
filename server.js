@@ -4506,7 +4506,7 @@ const ai = require('./ai')({ pool, q, pub, LIMITS, OPEN, acts, pms, freeHandle, 
 // Messaging apps (Shervin, 9 December): what is sent through a connected number, the calls its service makes to Mench, which
 // numbers are answered here, and the AI assistant of a WhatsApp number, asked with its member's own key.
 const messaging = require('./messaging')({ q, pool, pub, sitekey: siteKey, keys, findMember: (field, text) => memberBy(q, field, text), pms, inbox, ai, admins: ADMINS, log: m => console.log(m), moved: () => { beat.at = 0; }, hookBase: standIn('PMS_HOOK_BASE') || 'https://mench.com', wait: Number(standIn('MSG_WAIT_MS')) || undefined, pace: Number(standIn('MSG_PACE')) || undefined });
-for (const id of [...Object.values(social.TYPE), 12700]) HELD.add(id);     // the types those presses write are users the site reads by id, so they stay
+for (const id of [...Object.values(social.TYPE), 10939]) HELD.add(id);     // the types those presses write are users the site reads by id, so they stay
 const looked = new Map();                                  // searches and suggestions: 240 a minute from one address
 function mayLook(ip, now = Date.now()) {
   if (looked.size > 5000) for (const [k, v] of looked) if (now - v.at > 60000) looked.delete(k);
@@ -5001,6 +5001,9 @@ async function start() {
     await prepareLedger();
     api.timeline(HOME, null, () => null).catch(e => console.error('[feed] ' + e.message));      // read the feed's posts once now, so its first reader does not wait for it
     await q(`CREATE INDEX IF NOT EXISTS links_by ON mench.links (creator, id DESC)`).catch(e => console.error('[start] the index on who made a link was not created: ' + e.message));   // "the links this user made", for the user menu
+    // one superpower (Shervin, 13 December 2026): the others are folded into Ideation and leave the ledger, before anything is placed under one
+    await registry.fold(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
+      .then(made => { if (made.length) { beat.at = 0; menuMemo.clear(); } }, e => console.error('[registry] a superpower was not folded: ' + e.message));
     // the users the platform itself needs (registry.js): written once, by the site's own user, when the ledger has never held them
     await registry.seed(pool, { domain: HOME.id, creator: HOME.id, log: line => console.log('[registry] ' + line) })
       .then(made => { for (const m of made) console.log('[registry] wrote @' + m.handle + ' as user ' + m.id + (m.under.length ? ', under ' + m.under.map(g => '@' + g).join(', ') : '') + (m.holds && m.holds.length ? ', holding ' + m.holds.map(g => '@' + g).join(', ') : '')); if (made.length) beat.at = 0; },

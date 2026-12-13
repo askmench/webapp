@@ -15,7 +15,7 @@ const world = () => { const w = { t: 1e12, lines: [], kept: [], paused: new Set(
   await test('the ledger is handed the app, its list, two hidden types, three buttons and every job, each job under the list in order', async () => {
     const s = jobsOf.spec(), by = Object.fromEntries(s.users.map(u => [u.handle, u]));
     assert.strictEqual(new Set(s.users.map(u => u.handle.toLowerCase())).size, s.users.length, 'no handle twice');
-    assert.deepStrictEqual(by.BackgroundView.under.map(u => u[0]), ['apps', 'InputsNothing', 'RequireMemberApps', 'SuperpowerOfAdministration']);
+    assert.deepStrictEqual(by.BackgroundView.under.map(u => u[0]), ['apps', 'InputsNothing', 'RequireMemberApps', 'SuperpowerOfIdeation']);
     assert.deepStrictEqual(by.JobRun.under, [['Follows'], ['HiddenTransaction']], 'a link between two users is of the kind @Follows'); assert.deepStrictEqual(by.JobPaused.under, [['Follows'], ['HiddenTransaction']]);
     jobsOf.JOBS.forEach(([h], i) => assert.deepStrictEqual(by[h].under, [['BackgroundJobs', i + 1]]));
     for (const u of s.users) assert.ok(/[A-Za-z]/.test(u.handle) && u.name && u.cover && u.bio.length > 30, u.handle);

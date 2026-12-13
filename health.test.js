@@ -79,7 +79,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     const s = health.spec(), handles = s.users.map(u => u.handle.toLowerCase());
     assert.strictEqual(new Set(handles).size, handles.length, 'a handle is written twice');
     assert.strictEqual(s.users.length, 3 + health.GROUPS.length + health.GROUPS.reduce((n, g) => n + g[4].length, 0));
-    assert.deepStrictEqual(s.users[0].under, [['apps'], ['InputsNothing'], ['RequireMemberApps'], ['SuperpowerOfAdministration']], 'the app is a page for administrators');
+    assert.deepStrictEqual(s.users[0].under, [['apps'], ['InputsNothing'], ['RequireMemberApps'], ['SuperpowerOfIdeation']], 'the app is a page for administrators');
     health.GROUPS.forEach(([handle, , , , cases], i) => {
       assert.deepStrictEqual(s.users.find(u => u.handle === handle).under, [['TestCases', i + 1]]);
       cases.forEach(([h, name, cover, about], k) => { assert.deepStrictEqual(s.users.find(u => u.handle === h).under, [[handle, k + 1]]); assert.ok(name && cover && about.length > 20, h + ' says what it is'); assert.strictEqual(typeof health.RUN[h], 'function', h + ' has no check'); });

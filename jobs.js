@@ -51,7 +51,7 @@ const JOBS = [
 // What registry.model() takes: the app, the list of its jobs, the two hidden types and the three buttons. Written once, as @Shervin.
 function spec() {
   return { users: [
-    { ...APP, under: [['apps'], ['InputsNothing'], ['RequireMemberApps'], ['SuperpowerOfAdministration']] },
+    { ...APP, under: [['apps'], ['InputsNothing'], ['RequireMemberApps'], ['SuperpowerOfIdeation']] },
     { ...LIST, under: [[APP.handle, 1]] },
     // a link from a job to who started its turn (or paused it) is between two users: of the kind @Follows, as View App and
     // a draft are, so Stats counts it among its kind; hidden, so it is in no list of a profile and in no fork

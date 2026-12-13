@@ -27,7 +27,7 @@ const WANT = [
   { handle: 'saved', name: 'Saved', cover: 'far fa-bookmark', bio: 'The posts you saved, newest first.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
   { handle: 'moderation', name: 'Moderation', cover: 'far fa-flag', bio: 'What members reported: each report is a post, limited to the moderators.',
-    under: ['apps', 'InputsNothing', 'SuperpowerOfModeration'] },
+    under: ['apps', 'InputsNothing', 'SuperpowerOfIdeation'] },
   { handle: 'pass', name: 'Pass', cover: 'far fa-key',
     bio: 'Signs a member in to an app that runs beside Mench: the address a member is sent through, and the key such an app checks the pass with.',
     under: ['apps', 'InputsNothing', 'HiddenApp'] },
@@ -709,7 +709,7 @@ WANT.push(
   // the app: for members, and for administrators only while it sits under a superpower. Unlink it there to open it to every member
   { handle: 'PMSImporter', name: 'PMS Importer', cover: 'far fa-cloud-arrow-down', by: 'Shervin',
     bio: 'Connect the apps you run on, and what they hold is brought onto Mench and kept in sync by itself. For each kind of thing an app holds you choose what Mench may do with it: none, read, or read and write.',
-    under: ['apps', 'InputsNothing', 'RequireMemberApps', 'SuperpowerOfAdministration'] },
+    under: ['apps', 'InputsNothing', 'RequireMemberApps', 'SuperpowerOfIdeation'] },
   { handle: 'PMSApps', name: 'PMS Apps', cover: 'far fa-hotel', by: 'Shervin',
     bio: 'The property management systems PMS Importer lists, in order. Guesty is the first it can connect.', under: [['PMSImporter', 1]], holds: ['Guesty'] },
   { handle: 'PMSConnections', name: 'PMS Connections', cover: 'far fa-plug', by: 'Shervin',
@@ -1278,6 +1278,50 @@ async function retire(pool, { domain, creator, gone = RETIRE, log = () => {} }) 
   return made;
 }
 
+// One superpower (Shervin, 13 December 2026): "it's too early to distribute the powers in different roles ... only keep
+// the superpower of ideation and remove any other superpowers ... merge everything into one superpower: ideation.
+// Whoever follows that is admin." A superpower that is folded into another leaves the ledger: what was placed under it
+// (apps, and the earlier platform's features) is placed under the one that stays, where it is not there already, and
+// then every link of the one that goes is taken back, and the user itself. People are not carried over: a member who
+// held only the one that goes holds none afterwards, since being placed under the one that stays makes an administrator.
+// A person is a user who keeps an email address or a phone number on the ledger. Done once: found by the handles they
+// were born with, and nothing is written when the one that goes is gone. [goes, stays, who asked]
+const FOLD = [['SuperpowerOfModeration', 'SuperpowerOfIdeation', 'Shervin'], ['SuperpowerOfAdministration', 'SuperpowerOfIdeation', 'Shervin']];
+const CONTACT = [3288, 4783];                             // @EmailAddress, @Phone
+async function fold(pool, { domain, creator, folds = FOLD, log = () => {} }) {
+  const q = async (sql, args) => (await pool.query(sql, args)).rows, made = [];
+  const find = (run, handle) => run(`SELECT u.id, u.version, u.handle FROM mench.users u WHERE ${BORN('u')} = lower($1) ORDER BY u.id LIMIT 1`, [handle]);
+  for (const [goes, stays, model] of folds) {
+    if (!(await find(q, goes)).length) continue;                                         // the usual start: it is gone already
+    const client = await pool.connect(), run = async (sql, args) => (await client.query(sql, args)).rows;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(64167)');
+      const [from] = await find(run, goes), [into] = await find(run, stays);
+      if (from && !into) log('@' + from.handle + ' was not folded: @' + stays + ' is not on this ledger');
+      // a post that names it (a report limited to it) would be opened to everyone by taking the link back: left for a person
+      const named = from && into ? Number((await run(`SELECT count(*) AS n FROM mench.links WHERE (user_in = $1 OR user_out = $1) AND (post_in IS NOT NULL OR post_out IS NOT NULL)`, [from.id]))[0].n) : 0;
+      if (named) log('@' + from.handle + ' was not folded: ' + named + ' links between it and a post would be taken back with it');
+      if (from && into && !named) {
+        const [by] = await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [model]), author = by ? Number(by.id) : creator;
+        const under = await run(`SELECT l.user_out AS id, u.handle, min(l.num) AS num,
+            EXISTS (SELECT 1 FROM mench.links c WHERE c.user_in = ANY($3::bigint[]) AND c.user_out = l.user_out AND c.post_in IS NULL AND c.post_out IS NULL) AS person,
+            EXISTS (SELECT 1 FROM mench.links h WHERE h.user_in = $4 AND h.user_out = l.user_out AND h.type = $2 AND h.post_in IS NULL AND h.post_out IS NULL) AS there
+          FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND l.user_out <> $4 GROUP BY l.user_out, u.handle ORDER BY min(l.id)`, [from.id, INCLUDE, CONTACT, into.id]);
+        const moved = under.filter(x => !x.person && !x.there), people = under.filter(x => x.person);
+        for (const x of moved) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_num => $6)`, [domain, author, INCLUDE, into.id, x.id, x.num]);
+        const links = (await run(`SELECT id FROM mench.links WHERE user_in = $1 OR user_out = $1 ORDER BY id`, [from.id])).map(x => x.id);
+        for (const id of [...links, from.version]) await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [domain, author, VOID, id]);
+        made.push({ goes: from.handle, stays: into.handle, moved: moved.map(x => x.handle), people: people.map(x => x.handle), links: links.length });
+        log('@' + from.handle + ' (user ' + from.id + ') is folded into @' + into.handle + ', as @' + model + ': ' + moved.length + ' placed under it (' + moved.map(x => '@' + x.handle).join(' ') + '), ' + (under.length - moved.length - people.length) + ' there already, '
+          + people.length + ' people not carried over (' + people.map(x => '@' + x.handle).join(' ') + '), its ' + links.length + ' links and the user removed');
+      }
+      await client.query('COMMIT');
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+  return made;
+}
+
 // Users taken off a list: the link that lists each is voided, written as the one who asked for it. Only a link that is
 // there is voided, so this is done once. Retired by Shervin on 7 December: the old platform's apps that this server
 // does in its own way (it reads the ledger itself, and memoizes only until the ledger moves). Lists, users and the one
@@ -1383,4 +1427,4 @@ const patient = (fn, { tries = 40, wait = Number(process.env.REGISTRY_WAIT_MS) |
 };
 [seed, rename, reword, revalue, describe, retire, model] = [seed, rename, reword, revalue, describe, retire, model].map(f => patient(f));
 
-module.exports = { away, patient, REHANDLE, rehandle, KINDED, ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, PMS_FIELDS, PMS_ASKS, pmsAsks, seed, place, rename, review, describe, REWORD, reword, revalue, order, arrange, unlist, model };
+module.exports = { FOLD, fold, away, patient, REHANDLE, rehandle, KINDED, ICONS, ICON_HANDLE, iconHandle, LINK, link, RETIRE, retire, WANT, PLACE, RENAME, VERSIONS, MEDIA, ARRANGE, UNLIST, DESCRIBE, PMS_LIST, PMS_KINDS, PMS_FIELDS, PMS_ASKS, pmsAsks, seed, place, rename, review, describe, REWORD, reword, revalue, order, arrange, unlist, model };

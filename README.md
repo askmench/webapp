@@ -373,6 +373,8 @@ The second app of `@AIToolApps` (Shervin, 10 December 2026: "A2A agent cards"): 
 
 Who is an administrator is said on the ledger, not in a setting (Shervin, 12 December 2026). An administrator is a member who holds `@SuperpowerOfIdeation` (placed under it, or following it; a superpower cannot be followed by a member's own press, an administrator gives it) and is an active human: placed under `@ActiveUsers`, or under another list that `@ActiveSubscriber` ("Active Humans") holds. Someone placed under the superpower who is not an active human is not an administrator.
 
+**One superpower** (Shervin, 13 December 2026: "it's too early to distribute the powers in different roles ... merge everything into one superpower: ideation. Whoever follows that is admin"). `@SuperpowerOfIdeation` is the only superpower on the ledger. The two the earlier platform also kept, `@SuperpowerOfModeration` and `@SuperpowerOfAdministration`, are folded into it once, at the start, as `@Shervin` (`registry.fold`): every app and feature that was placed under one of them is placed under Ideation, then the superpower and its links are taken back. People are not carried over, since being placed under Ideation makes an administrator: a member who held only one of the two holds none afterwards. Reports are limited to the holders of Ideation, and every app the site places under a superpower is placed under Ideation. A superpower that a post names (a report limited to it) is left for a person to deal with, and the log says so, since taking the link back would open the post. Dividing Ideation into smaller superpowers is put off until the network has more moderators (the proposal is the project doc "Superpowers proposal, 13 December").
+
 - The server reads the list from the ledger before sign-in opens and again every minute, and checks a member afresh as they sign in or join, so their session carries what the chain says. Taking someone out from under the superpower ends their administrator rights within a minute.
 - An API key made as Administrator carries those rights only while its member is one.
 - On a new Mench (a fork), the first member to join a ledger with no other member and no administrator is given the superpower by the site.
@@ -1206,7 +1208,7 @@ Under every post there is a row named by the ledger's own types: Public Reply, V
 | Save | the member → the post (`user_in` the member, `post_in` and `post_out` the post). `/saved` lists them. |
 | Follow, Subscribe, Mute, Block | a link with the user above and the member under it |
 | Reply | a post like any other, whose text names the post it answers with `+#` (Public Reply) |
-| Report | a post the reporter writes with `?@handle` or `?#hashtag`, limited with `:@` to the users under `@SuperpowerOfModeration`. Administrators read them at `/moderation`. |
+| Report | a post the reporter writes with `?@handle` or `?#hashtag`, limited with `:@` to the users under `@SuperpowerOfIdeation`. Administrators read them at `/moderation`. |
 
 - **Who sees what.** Public replies and community notes are read by everyone who can open the post; the rest of a post's Replies entry stays with its author and administrators. Who follows whom (the Follow type alone, without values) is public on a profile, with the two counts; every other link there stays private.
 - **Mute and block.** A member does not meet the replies of people they muted or blocked. Blocking ends the following both ways, and the blocked cannot follow again or reference the blocker's posts.
