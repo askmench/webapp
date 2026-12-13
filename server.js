@@ -165,7 +165,7 @@ const LEDGER = { stats: 33292, nodes: 28956, links: 31770, voided: 44395, chains
 // The users whose names the interface borrows. Each is kept by its id on the ledger, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is a user this code writes itself (registry.js), found by its handle.
 const WORDS = { HiddenApp: 0, BackgroundView: 0, RunJobNow: 0, PauseJob: 0, ResumeJob: 0, AIRanking: 0, RankedThings: 0, CodeSandbox: 0, CodeRuns: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AIPacks: 0, AIGuardrails: 0, AIMask: 0, AIMaskWords: 0, AINeverSend: 0, AINeverAnswer: 0, AIBudgetAnswer: 0, AILoopEvery: 0, AnswerSeconds: 0, BestAnswer: 0, FailedAnswer: 0, ActionRounds: 0, AIContext: 0, AIInstructions: 0, AISkills: 0, AIMemory: 0, AIKnowledge: 0, CachedInputTokens: 0, Auto: 0, AIHarness: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
-  AIChats: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, Relaunch: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, Credentials: 0, AppViewed: 14067, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
+  LeftMenuEditor: 0, LeftMenuWidgets: 0, AIChats: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, Relaunch: 0, fork: 0, PMSActions: 0, ConnectorRequests: 0, ArtificialAnalysis: 0, ArenaAI: 0, ReleasedOn: 0, IntelligenceIndex: 0, CostPerTask: 0, FirstTokenSeconds: 0, OutputSpeed: 0, ArenaScore: 0, ModelPromo: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, GenieActivated: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, Vendors: 0, PhoneBook: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, AllAIAgents: 3467947, PartialAccess: 0, FullAccess: 0, FeaturedApps: 30841, PMSImporter: 0, ConnectorPermissions: 0, ConnectorNone: 0, ConnectorRead: 0, ConnectorReadWrite: 0, PMSApps: 0, PMSConnections: 0, PMSObjects: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSWebhook: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenTransaction: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessageAccepted: 0, MessageReaction: 0, DownloadMyData: 0, MutedWords: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, SchedulePost: 0, VoiceNote: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Workspaces: 0, Post: 0, Profile: 0, ChainApp: 0, RecentlyCreated: 0, Credentials: 0, AppViewed: 14067, Passkey: 0, Passkeys: 0, PasskeySignIn: 0, saved: 0, moderation: 0, pass: 0, NameSearch: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, FlattenTree: 0, DiscoveryTreeInfo: 0, MonthlyTokens: 0, Messages: 3541686, IdeaOrphaned: 0, SourceDuplicates: 0, SourceOrphaned: 0, AIApps: 3467924, Media: 12524, FileUpload: 7637, Image: 4260, Video: 4258, Search: 7256, stats: 33292, login: 4269, logout: 7291, apps: 6287, about: 0, HomeTree: 0, LearnMore: 0, NewIdea: 44403, NewSource: 42819, username: 6197, userhandle: 32338, UserBio: 3423966, IdeaEditor: 31911, SourceEditor: 31912,
   SeeMore: 14538, ideachains: 4341, history: 3445693, doc: 44348, JSON: 44184, sheet: 13790, NextStep: 26104, start: 4235, Skip: 31022, Required: 28239, TreeMap: 44335, Youre100Done: 14730, Back: 12991, Save: 12896,
   ViewProfile: 26105, EditProfile: 42246, Home: 14565, LoginCode: 32078, EmailAddress: 3288, Phone: 4783, Undiscovered: 43010, Subscriber: 10573, posts: 12273, users: 12274, nodes: 28956, links: 31770,
   chainvoid: 44395, memory: 4527, Followings: 42279, Followers: 42373, Views: 31777, Mentions: 13550, Ideas: 4486, Follows: 32292, Quoted: 11019, Quotes: 12840,
@@ -614,13 +614,41 @@ const PINS_MOST = 24;
 async function pinType() { return Number(await born.idOf(q, 'MenuPin').catch(() => 0)) || 0; }
 async function pinsOf(me) {
   const type = await pinType(); if (!type || !me) return { ok: true, pins: [], most: PINS_MOST };
-  const users = await q(`SELECT l.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, (SELECT count(*) FROM mench.posts p WHERE p.creator = u.id) AS n
+  const users = await q(`SELECT l.id, l.num, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, (SELECT count(*) FROM mench.posts p WHERE p.creator = u.id) AS n
     FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.type = $1 AND l.user_out = $2 AND l.post_in IS NULL AND l.post_out IS NULL`, [type, me.id]);
-  const posts = await q(`SELECT l.id, p.id AS post, p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.type = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_out IS NULL
-    AND (p.creator = $2 OR ${OPEN.replace('$L', '$3')} OR ${GRANTED('p', '$2')})`, [type, me.id, LIMITS]);
+  // a post has no picture of its own: a hashtag, or the picture of the AI app it references (Shervin, 13 December, 2:17 pm)
+  const posts = await q(`SELECT l.id, l.num, p.id AS post, p.hashtag, (SELECT coalesce(a.cover, '') FROM mench.links m JOIN mench.links ai ON ai.user_in = $4 AND ai.user_out = m.user_in AND ai.type = $5 AND ai.post_in IS NULL AND ai.post_out IS NULL
+        JOIN mench.users a ON a.id = m.user_in WHERE m.type = $6 AND m.post_in = p.id AND m.user_out IS NULL AND m.post_out IS NULL ORDER BY m.id LIMIT 1) AS cover
+    FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.type = $1 AND l.user_in = $2 AND l.user_out IS NULL AND l.post_out IS NULL
+    AND (p.creator = $2 OR ${OPEN.replace('$L', '$3')} OR ${GRANTED('p', '$2')})`, [type, me.id, LIMITS, ai.AI_APPS, pub.INCLUDE, T.mention]);
   for (const p of posts) p.n = Number((await q(REACH, [p.post, T.next]))[0].n);
-  return { ok: true, most: PINS_MOST, pins: [...users.map(u => ({ id: Number(u.id), kind: 'user', handle: u.handle, name: u.name, cover: u.cover, count: Number(u.n) })),
-    ...posts.map(p => ({ id: Number(p.id), kind: 'post', hashtag: p.hashtag, count: p.n }))].sort((a, b) => a.id - b.id).map(({ id, ...x }) => x) };
+  const placed = x => x.num === null || x.num === undefined ? null : Number(x.num);
+  // in the order of their places among the menu's entries; one with no place yet (pinned before places were kept) comes after
+  return { ok: true, most: PINS_MOST, pins: [...users.map(u => ({ id: Number(u.id), num: placed(u), kind: 'user', handle: u.handle, name: u.name, cover: u.cover, count: Number(u.n) })),
+    ...posts.map(p => ({ id: Number(p.id), num: placed(p), kind: 'post', hashtag: p.hashtag, cover: p.cover || '', count: p.n }))].sort((a, b) => (a.num ?? 1e9) - (b.num ?? 1e9) || a.id - b.id).map(({ id, ...x }) => x) };
+}
+// Every pin of a member's menu written in one go, each with its place in the one order of apps, users and posts (Shervin,
+// 13 December 2026, 2:17 pm: "The post and user pins are going to be sorted in between the apps that are pinned as well").
+// `wanted`: [{ kind: 'user' | 'post', name, num }]. A pin that keeps its place is left as it is; one that moves is written
+// again with its new number over the old link; one that is no longer wanted is voided. Inside the menu's own write.
+async function pinsPlace(run, site, me, wanted) {
+  const type = await pinType();
+  if (!type) { if (wanted.length) throw new pub.Say(Sx('SayPinsAreNotSetUpOnThisLedgerYet', "Pins are not set up on this ledger yet")); return 0; }
+  if (wanted.length > PINS_MOST) throw new pub.Say(Sx('SayAMenuHoldsPinsAtTheMost4v9u', "A menu holds {} pins at the most", PINS_MOST));
+  const now = await run(`SELECT l.id, l.num, l.user_in, l.post_in FROM mench.links l WHERE l.type = $1 AND ((l.user_out = $2 AND l.post_in IS NULL) OR (l.user_in = $2 AND l.post_in IS NOT NULL AND l.user_out IS NULL)) AND l.post_out IS NULL`, [type, me.id]);
+  const kept = new Set(); let chains = 0;
+  for (const w of wanted) {
+    const post = w.kind === 'post';
+    if (!/^[A-Za-z0-9_]{1,80}$/.test(w.name)) throw new pub.Say(Sx('SayNameAUserAsHandleOrAPostAsHashtag9ahw', "Name a user as @handle or a post as #hashtag"));
+    const [t] = post ? await run(`SELECT p.id FROM mench.posts p WHERE lower(p.hashtag) = lower($1) AND (p.creator = $2 OR ${OPEN.replace('$L', '$3')} OR ${GRANTED('p', '$2')})`, [w.name, me.id, LIMITS])
+      : await run(`SELECT id FROM mench.users WHERE lower(handle) = lower($1)`, [w.name]);
+    if (!t) throw new pub.Say(post ? Sx('SayIsNotAPostYouCanOpen7ji5', "#{} is not a post you can open", w.name) : Sx('SayIsNotAUser0d4h', "@{} is not a user", w.name));
+    const had = now.find(l => !kept.has(l.id) && (post ? String(l.post_in) === String(t.id) : l.post_in === null && String(l.user_in) === String(t.id)));
+    if (had) { kept.add(had.id); if (had.num !== null && Number(had.num) === w.num) continue; }
+    await run(post ? `SELECT mench.append($1, $2, $3, p_user_in => $2, p_post_in => $4, p_num => $5, p_voids => $6)` : `SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $2, p_num => $5, p_voids => $6)`, [site.id, me.id, type, t.id, w.num, had ? had.id : null]); chains++;
+  }
+  for (const l of now) if (!kept.has(l.id)) { await run(`SELECT mench.append($1, $2, $3, p_voids => $4)`, [site.id, me.id, pub.VOID, l.id]); chains++; }
+  return chains;
 }
 async function pinSet(site, me, body = {}) {
   const type = await pinType(); if (!type) throw new pub.Say(Sx('SayPinsAreNotSetUpOnThisLedgerYet', "Pins are not set up on this ledger yet"));
@@ -4571,7 +4599,60 @@ async function menuOffer(site, me) {
   for (const a of apps) out.set(a.id, { id: a.id, born: borns.get(a.id) || String(a.handle).toLowerCase(), handle: a.handle, name: a.name, cover: a.cover, href: a.href });
   return [...out.values()];
 }
-const mymenu = require('./mymenu')({ pool, q, pub, freeHandle, offer: menuOffer, pulse, moved: () => { beat.at = 0; }, log: m => console.log(m) });
+const widgetsApp = require('./widgets')({ pool, q, registry, pulse, log: m => console.log('[widgets] ' + m) });      // the widgets of the left menu, and its editor (13 December)
+const mymenu = require('./mymenu')({ pool, q, pub, freeHandle, offer: menuOffer, pulse, moved: () => { beat.at = 0; }, log: m => console.log(m), widgets: () => widgetsApp.list(), pins: pinsPlace });
+// A member's menu as the page draws it: their apps and their pins in the one order they put them in. With no menu of
+// their own they have the site's, and their pins come after it.
+const pinEntry = p => ({ pin: p.kind, born: '', handle: p.kind === 'user' ? p.handle : '', hashtag: p.kind === 'post' ? p.hashtag : undefined, name: p.kind === 'user' ? p.name : '#' + p.hashtag, cover: p.cover || '', href: p.kind === 'user' ? '/@' + p.handle : '/' + p.hashtag, count: p.count });
+async function menuWhole(site, me) {
+  const own = await mymenu.own(site, me).catch(e => { console.error('[menu] ' + e.message); return null; });
+  const pins = ((await pinsOf(me).catch(() => null)) || { pins: [] }).pins;
+  if (!own) return { own: null, pins: pins.map(pinEntry) };
+  const all = [...own.map((a, i) => ({ at: a.num ?? i + 1, e: a })), ...pins.map((p, i) => ({ at: p.num ?? 1e9 + i, e: pinEntry(p) }))].sort((x, y) => x.at - y.at);
+  return { own: all.map(x => x.e), pins: [] };
+}
+/* What each widget shows a member, eight lines at the most: { href, title, sub, count, done }. The three the menu had
+   before (AI Chats, Recently Created, Who to Follow) are drawn by the page as they were; these are the ones added on
+   13 December. Each is read from the ledger as that member may read it. */
+const trend = { at: 0, key: '', rows: [] };
+const widgetRows = {
+  // the posts open to everyone that the most members viewed among the latest views on the ledger
+  trendingposts: async () => {
+    if (Date.now() - trend.at < 300000) return trend.rows;
+    const rows = await q(`WITH v AS (SELECT l.post_in, l.user_in FROM mench.links l WHERE l.id > (SELECT max(id) FROM mench.links) - 300000 AND l.type = ANY($1::bigint[]) AND l.post_in IS NOT NULL AND l.user_in IS NOT NULL AND l.user_out IS NULL),
+        t AS (SELECT post_in, count(DISTINCT user_in)::int AS n FROM v GROUP BY 1 ORDER BY 2 DESC, 1 DESC LIMIT 40)
+      SELECT p.hashtag, ${TITLE('p.body')} AS title, t.n FROM t JOIN mench.posts p ON p.id = t.post_in WHERE p.body IS NOT NULL AND ${OPEN.replace('$L', '$2')} ORDER BY t.n DESC, p.id DESC LIMIT 8`, [[T.seen, T.start, T.cont], LIMITS]);
+    trend.at = Date.now(); trend.rows = rows.map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag, count: r.n }));
+    return trend.rows;
+  },
+  recentlyviewed: async (site, me) => (await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title FROM (SELECT l.post_in, max(l.id) AS last FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NOT NULL AND l.user_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 40) v
+      JOIN mench.posts p ON p.id = v.post_in WHERE p.body IS NOT NULL AND ${OPEN.replace('$L', '$3')} ORDER BY v.last DESC LIMIT 8`, [me.id, T.seen, LIMITS])).map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag })),
+  saved: async (site, me) => (await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
+      WHERE l.type = $3 AND l.user_in = $1 AND l.user_out IS NULL AND p.body IS NOT NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR ${GRANTED('p', '$1')}) ORDER BY l.id DESC LIMIT 8`, [me.id, LIMITS, T.save])).map(r => ({ href: '/' + r.hashtag, title: r.title || '#' + r.hashtag })),
+  // the member's open tasks that have a due date, the soonest first
+  mytasksdue: async (site, me) => { const r = await tasks.list(site, me); const list = (r && r.tasks) || [];
+    return list.filter(t => t.due && !/done|complete|archiv|cancel/i.test(String(t.state || ''))).sort((a, b) => String(a.due).localeCompare(String(b.due))).slice(0, 8)
+      .map(t => ({ href: '/' + t.hashtag, title: t.title || '#' + t.hashtag, sub: String(t.due).slice(0, 10) })); },
+  // the member's upcoming events as the Calendar has them (calendar.js): every date not over yet on a post that bears on
+  // them in the next four months (the most a calendar reads at once), the soonest first. A post that says its @EventDate is one of them
+  upcomingevents: async (site, me) => { const today = new Date().toISOString().slice(0, 10), to = new Date(Date.now() + 118 * 86400000).toISOString().slice(0, 10);
+    const r = await calendar.range(site, me, today, to, 'upcoming', today);
+    return ((r && r.items) || []).filter(x => x.kind === 'date' && x.post && x.date >= today).sort((x, y) => (x.date + ' ' + x.time).localeCompare(y.date + ' ' + y.time)).slice(0, 8)
+      .map(x => ({ href: '/' + x.post.hashtag, title: x.post.title || '#' + x.post.hashtag, sub: x.date + (x.time ? ' ' + x.time : '') + (x.field && x.field.name ? ' · ' + x.field.name : '') })); },
+  // what the answers this member's keys paid for cost today and this month (the days and months of UTC)
+  aiusage: async (site, me) => { const now = new Date(), day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())), month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const [d, m] = await Promise.all([ai.spent(me, { from: day.toISOString() }), ai.spent(me, { from: month.toISOString() })]);
+    const money = r => ((r && r.currencies) || []).map(c => ((c.currency && c.currency.name) || c.name || '') + ' ' + (Math.round((r.total.cost[c.cost] || 0) * 100) / 100).toFixed(2)).join(', ') || '0.00';
+    const line = (title, r) => ({ href: '/aiusage', title, sub: Sx('SayAnswers0bff', "{} answers", ((r && r.total && r.total.answers) || 0).toLocaleString()), count: money(r) });
+    return [line(Sx('SayToday', "Today"), d), line(Sx('SayThisMonth', "This month"), m)]; } };
+const widgetMore = { saved: '/saved', aiusage: '/aiusage', mytasksdue: '/tasks', upcomingevents: '/calendar' };
+async function widgetsFor(site, me) {
+  if (!me || me.viaKey) return { ok: true, widgets: [] };
+  const all = widgetsApp.forMember(await widgetsApp.list(), await mymenu.chosen(site, me).catch(() => new Map())), out = [];
+  for (const w of all) { const key = String(w.born || w.handle).toLowerCase(), read = widgetRows[key];
+    out.push({ key, handle: w.handle, name: w.name, cover: w.cover, on: w.on, href: widgetMore[key] || undefined, rows: w.on && read ? await read(site, me).catch(e => { console.error('[widgets] ' + key + ': ' + e.message); return []; }) : undefined }); }
+  return { ok: true, widgets: out };
+}
 const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, scopeOf: pms.scopeOf, admins: ADMINS, Say: pub.Say, Refuse: pms.Refuse, tasks, log: m => console.log(m) });
 // bookings made at a PMS from the Reservations app: a new one, one like another, an owner's stay (reserve.js; Shervin, 12 December 2026, 3:55 pm)
 const reserve = require('./reserve')({ pms, engine: pms.engine, portfolio, Say: pub.Say, Refuse: pms.Refuse, log: m => console.log(m) });
@@ -5038,6 +5119,8 @@ async function start() {
     await formTypesSetRight().catch(e => console.error('[forms] the form types were not set right: ' + e.message));
     // Unique per User (Shervin, 13 December, 1:57 pm): the user, followed by @EmailAddress and @Phone, written as him; then
     // how many users share a value today, in numbers only (who they are is read by an administrator, on the site)
+    // the left menu's editor and its widgets (Shervin, 13 December, 1:44 to 2:17 pm), as him
+    await widgetsApp.ensure({ domain: HOME.id, creator: HOME.id }).then(m => { if (m && (m.users || m.links)) { lists.clear(); beat.at = 0; console.log('[widgets] ' + m.users + ' users and ' + m.links + ' links written'); } }).catch(e => console.error('[widgets] not set up: ' + e.message));
     await uniq.ensure({ domain: HOME.id, creator: HOME.id }).then(async () => { const o = await uniq.overlaps(); console.log('[unique] ' + o.fields.length + ' fields are unique per user; ' + o.groups.length + ' groups of users share a value today (' + o.groups.reduce((n, g) => n + g.users.length, 0) + ' users): nothing is merged until it is approved'); })
       .catch(e => console.error('[unique] not set up: ' + e.message));
     // Drive (drive.js; Shervin, 12 December): the app, the hidden link that remembers a post opened as a sheet, a document or a presentation, and those three apps placed under it, written once as @Shervin
@@ -6201,7 +6284,7 @@ http.createServer(async (req, res) => {
         if (!me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
         return exportData(res, site, me, url.endsWith('.md') ? 'md' : 'json');
       }
-      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), own: await mymenu.own(site, me).catch(e => { console.error('[menu] ' + e.message); return null; }) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), widths: await widthsOf(me.id).catch(() => ({})) } : me });
+      if (url === '/api/me') return json(res, 200, { user: me ? { ...me, ideation: await holds(me.id, 'SuperpowerOfIdeation').catch(() => false), menu: { ...(await menuOf(me.id).catch(() => ({ hide: [], add: [] }))), ...(await menuWhole(site, me)) }, appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), widths: await widthsOf(me.id).catch(() => ({})) } : me });
       if (url === '/api/legend') return json(res, 200, await legend());
       if ((url === '/api/search' || url === '/api/suggest') && !mayLook(String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim())) return json(res, 429, { error: Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute") });
       const [, , name, ...rest] = url.split('/'), arg = k => u.searchParams.get(k);
@@ -6303,6 +6386,7 @@ http.createServer(async (req, res) => {
         : name === 'drafts' ? (me ? await drafts(me) : { signin: true })
         : name === 'vault' ? (!me ? { signin: true } : await vaultList(me).catch(e => { if (e instanceof pub.Say) return { error: e.message }; throw e; }))
         : name === 'pins' ? (!me ? { signin: true } : await pinsOf(me))
+        : name === 'widgets' ? await widgetsFor(site, me)
         : name === 'agreements' ? (!me ? { signin: true } : rest.length ? await agreements.one(site, me, rest.join('/'), arg('by')) : await agreements.mine(site, me, { tab: arg('tab'), before: arg('before'), all: arg('all') === '1', n: arg('n') }))
         : name === 'drive' ? (!me ? { signin: true } : await drive.mine(me, { tab: arg('tab'), before: arg('before'), n: arg('n') }))
         : name === 'aichats' ? (!me ? { signin: true } : await aiChats(me, { before: arg('before'), n: arg('n') }))

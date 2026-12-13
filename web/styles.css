@@ -3904,3 +3904,51 @@ dialog.sheet.choose .col { display: grid; gap: 10px; margin-top: 18px; } dialog.
 
 /* Calendar (13 December, 2:34 pm): upcoming, past or all, each with its number */
 .cshow { border-bottom: 1px solid var(--line); }
+
+/* ---------- the Left Menu Editor (Shervin, 13 December 2026, 1:44 pm): everything in the menu in short rows, all in view;
+   the search and the widgets under it; one inset for every part ---------- */
+dialog.sortdlg.mmdlg.lme { height: auto; max-height: calc(100dvh - 24px); width: min(560px, calc(100vw - 24px)); }
+.lme .sortform { height: auto; max-height: calc(100dvh - 24px); gap: 0; }
+.lme .dhead { padding: 14px 16px 10px; }
+.lme .lmesite { font-weight: 400; font-size: 13.5px; margin-left: 6px; }
+.lme .lmebody { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 16px 12px; border-top: 1px solid var(--line); }
+.lme .slist.mmlist.lmelist { flex: none; overflow: visible; min-height: 0; padding: 6px 0 0; border-top: 0; }
+.lme .slist.mmlist.lmelist li { grid-template-columns: 20px minmax(0, 1fr) 20px 20px 20px; height: 22px; line-height: 22px; font-size: 13.5px; padding: 0 6px; gap: 6px; }
+.lme .slist.mmlist.lmelist .tdots { width: 20px; height: 20px; }
+.lme .lmelist .mmic { width: 18px; }
+.lme .lmelist .mmic .ic, .lme .lmelist .mmic i { width: 13px; height: 13px; font-size: 13px; }
+.lme .lmelist .mmic .av, .lme .lmelist .mmic .cvi { width: 16px; height: 16px; font-size: 9px; }
+.lme .mmsay { margin: 6px 0 10px; padding: 0 6px; }
+.lme .lmeadd, .lme .lmew { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.lme .mmfind.tfind { margin: 0; display: flex; align-items: center; gap: 8px; }
+.lme .mmfind .field { flex: 1; min-width: 0; }
+.lme .mmfind .winfo { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.lme .mmfind .winfo:hover, .lme .mmfind .winfo[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+.lme .lmehelp { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--soft); font-size: 13px; }
+.lme .mmfound { padding: 6px 0 0; }
+.lme .mmfound button { padding: 4px 6px; font-size: 13.5px; gap: 8px; }
+.lme .mmfound .lmehead { padding: 2px 6px 4px; font-size: 12px; }
+.lme .lmew > b { display: block; padding: 0 6px; }
+.lme .lmew > p { margin: 2px 0 6px; padding: 0 6px; font-size: 12.5px; }
+.lme .lmewl { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.lme .lmewl li { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 8px; }
+.lme .lmewl li:hover { background: var(--hover); }
+.lme .lmewn { flex: 1; min-width: 0; font-size: 13.5px; }
+.lme .lmewn b { font-weight: 500; }
+.lme .lmewn small { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lmesw { flex: none; position: relative; width: 36px; height: 20px; padding: 0; border: 0; border-radius: 999px; background: var(--line); cursor: pointer; transition: background .15s; }
+.lmesw i { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform .15s; }
+.lmesw[aria-checked="true"] { background: var(--green, #16a34a); }
+.lmesw[aria-checked="true"] i { transform: translateX(16px); }
+.lme .err:empty { display: none; }
+.lme .err { margin: 0; padding: 6px 16px 0; }
+/* what was just added blinks a few times in the list on top */
+@keyframes lmeblink { 0%, 100% { background: transparent; } 50% { background: var(--yellow-soft, #fde68a); } }
+.lme .lmelist li.lmenew { animation: lmeblink .8s ease-in-out 3; }
+@media (prefers-reduced-motion: reduce) { .lme .lmelist li.lmenew { animation: none; background: var(--yellow-soft, #fde68a); } }
+/* the widgets under the menu */
+.wdg { display: contents; }
+.wdg .sugg small { font-size: 11.5px; }
+body.folded .wdg, .rail .wdg[hidden] { display: none; }
+.lme .lmewl { grid-template-columns: minmax(0, 1fr); }
+.lme .lmewl li { min-width: 0; }

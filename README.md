@@ -981,6 +981,14 @@ Shervin, 12 December 2026: "Apps are used for everything on Mench. Every single 
 - **Reading it back.** The ledger page shows the app on each chain (the field `@ChainApp`, Chain App) and filters by it: `GET /api/chains?app=<handle>`, or `app=0` for the chains with none. The index `chains_app` covers only chains that have one.
 - **A new view** needs three things and nothing else: a user under `@apps` (the registry writes it), its entry in `APP_VIEWS` in `web/app.js`, and its state in `APP_STATE` in `server.js`. Its loads and its chains are then counted with no further code.
 
+### The Left Menu Editor, pins among the apps, and the widgets
+
+Asked by Shervin on 13 December 2026. The cog at the foot of the open menu opens the Left Menu Editor (`@LeftMenuEditor`). On top is everything in the menu in one list, in short rows so all of it shows: apps, pinned users and pinned posts together, put in order by dragging or with a row's arrows. A pinned user wears its own picture; a pinned post wears a hashtag, or the picture of the AI app it references. Under the list is one search: plain words find apps, `@` finds users, `#` finds posts, and the info button beside it says so. With nothing typed it offers the next twenty apps that are not in the menu. What is added goes into the list on top and blinks there. Nothing is written until Save menu.
+
+A place in the order is one number over apps and pins alike: an app's is the number of its link under the member's menu (`mymenu.js`), a pin's is the number of its `@MenuPin` link. `POST /api/mymenu { items: ["@app", "@user", "#post", ...], widgets: { handle: true | false } }` writes all of it in one go.
+
+The widgets are the users the ledger lists under `@LeftMenuWidgets` (`widgets.js`), drawn under the menu's entries: AI Chats, Recently Created and Who to Follow, on for everyone (the value `on` of their link in that list), and Trending Posts, My Tasks Due, Recently Viewed, Saved, Upcoming Events and AI Usage, off until a member turns one on. The editor has a switch for each. A member's choice is for them on that site: a link from their own menu to the widget, after the menu's entries, whose value is `on` or `off`. `GET /api/widgets` reads them with what each shows. Upcoming Events is the member's upcoming events as the Calendar has them; a post that references Event RSVP says when it is with `@EventDate`, a setting that takes a day and time.
+
 ### Pins in the left menu
 
 A member pins any user, or any post they can open, under the apps of their own left menu (Shervin, 12 December 2026). A pinned user shows its picture, its name and the number of posts it wrote. A pinned post is shown by its hashtag alone, wherever it is pinned, with the number of posts in the tree it leads to. A press opens it. Pins are added in the menu's own window (the cog): search users and posts there, and a pin is saved as it is added; taking one out is asked once more. Twenty-four at the most.
