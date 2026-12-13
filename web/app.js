@@ -5420,7 +5420,8 @@
   document.addEventListener('click', e => { if (e.target.closest('[data-menuedit]')) { e.preventDefault(); menuEdit(); } });
   /* Recently Created at the foot of the menu: the ten latest users and posts the member made, one line each. A user is its
      picture and its name; a post is the first line of its words, with no hashtag. Its title leads to the app, which has
-     all of them; the x beside it leaves the list out of this member's menu (asked once more), and the app puts it back. */
+     all of them. A widget carries no x (Shervin, 13 December, 2:40 pm): it is turned on or off in the Left Menu Editor
+     alone. Its number ends the line, at the far right; a plus, where a widget has one, stands just before the number. */
   const rc = { rows: null, total: 0, at: '' };
   const rcRow = x => x.kind === 'user' ? '<li><a href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '" title="' + esc(x.name) + '">' + avatar(x) + '<span>' + esc(x.name) + '</span></a></li>'
     : '<li><a href="/' + esc(x.hashtag) + '" title="' + esc(x.line) + '"><span>' + esc(x.line) + '</span></a></li>';
@@ -5431,15 +5432,13 @@
     const key = pulseSeen + ':' + (ME ? ME.handle : '');
     if (rc.at !== key) { rc.at = key; get('/api/created?n=10').then(r => { if (r && r.rows) { rc.rows = r.rows; rc.total = r.total; recentDraw(); } }).catch(() => {}); }
     box.setAttribute('aria-label', on.name);
-    box.innerHTML = rc.rows && rc.rows.length ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'clock') + '<span>' + esc(on.name) + '</span><b>' + n(rc.total) + '</b></a><button type="button" class="tdots" data-recentoff aria-label="' + Hx('SayLeaveThisListOutOfMyMenu', "Leave this list out of my menu") + '" title="' + Hx('SayLeaveThisListOutOfMyMenu', "Leave this list out of my menu") + '">' + icon('x') + '</button></h2><ul>' + rc.rows.map(rcRow).join('') + '</ul>' : '';
+    box.innerHTML = rc.rows && rc.rows.length ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'clock') + '<span>' + esc(on.name) + '</span></a><b>' + n(rc.total) + '</b></h2><ul>' + rc.rows.map(rcRow).join('') + '</ul>' : '';
     box.hidden = !box.innerHTML;
   }
   const recentSet = async show => { const r = await post('/api/act', { verb: 'block', user: H('RecentlyCreated'), on: !show }).catch(() => null);
     if (!r || r.ok === false) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     const me = await ask('/api/me'); if (me && me.user) ME = me.user; render(); };
   document.addEventListener('click', async e => {
-    if (e.target.closest('[data-recentoff]')) { e.preventDefault();
-      if (await sure(Tx('SayLeaveRecentlyCreatedOutOfYourMenu8dn4', "Leave Recently Created out of your menu?"), Tx('SayLeaveItOut', "Leave it out"), Tx('SayItStaysAnAppOpenRecentlyCreatedFromAppsToPut2uwa', "It stays an app: open Recently Created from Apps to put the list back."))) recentSet(false); return; }
     if (e.target.closest('[data-recenton]')) { e.preventDefault(); return recentSet(true); }
     const more = e.target.closest('[data-recentmore]');
     if (more) { e.preventDefault(); more.disabled = true; const r = await get('/api/created?n=50&before=' + encodeURIComponent(more.dataset.recentmore)).catch(() => null);
@@ -5664,7 +5663,7 @@
     if (ac.at !== key) { ac.at = key; get('/api/aichats?n=8').then(r => { if (r && r.rows) { ac.rows = r.rows; ac.total = r.total; aiChatsDraw(); } }).catch(() => {}); }
     box.setAttribute('aria-label', on.name);
     // drawn even with no chat yet, so the plus is there to start the first one
-    box.innerHTML = ac.rows ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'comments') + '<span>' + esc(on.name) + '</span><b>' + n(ac.total) + '</b></a><button type="button" class="tdots acplus" data-ainew aria-label="' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your AI agents") + '" title="' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your AI agents") + '">' + icon('plus') + '</button><button type="button" class="tdots" data-aioff aria-label="' + Hx('SayLeaveThisListOutOfMyMenu', "Leave this list out of my menu") + '" title="' + Hx('SayLeaveThisListOutOfMyMenu', "Leave this list out of my menu") + '">' + icon('x') + '</button></h2>'
+    box.innerHTML = ac.rows ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'comments') + '<span>' + esc(on.name) + '</span></a><button type="button" class="tdots acplus" data-ainew aria-label="' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your AI agents") + '" title="' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your AI agents") + '">' + icon('plus') + '</button><b>' + n(ac.total) + '</b></h2>'
       + (ac.rows.length ? '<ul>' + ac.rows.map(acRow).join('') + '</ul>' : '<p class="dim acnone">' + Hx('SayNoChatsYetPressToAskAllYourAIAgents3r8s', "No chats yet. Press + to ask all your AI agents.") + '</p>') : '';
     box.hidden = !box.innerHTML;
   }
@@ -5673,8 +5672,6 @@
     const me = await ask('/api/me'); if (me && me.user) ME = me.user; render(); };
   document.addEventListener('click', async e => {
     if (e.target.closest('[data-ainew]')) { e.preventDefault(); return acNew(); }
-    if (e.target.closest('[data-aioff]')) { e.preventDefault();
-      if (await sure(Tx('SayLeaveAIChatsOutOfYourMenu9uc6', "Leave AI Chats out of your menu?"), Tx('SayLeaveItOut', "Leave it out"), Tx('SayItStaysAnAppOpenAIChatsFromAppsToPutTheListB7ypi', "It stays an app: open AI Chats from Apps to put the list back."))) aiChatsSet(false); return; }
     if (e.target.closest('[data-aion]')) { e.preventDefault(); return aiChatsSet(true); }
     const more = e.target.closest('[data-aimore]');
     if (more) { e.preventDefault(); more.disabled = true; const r = await get('/api/aichats?n=40&before=' + encodeURIComponent(more.dataset.aimore)).catch(() => null);

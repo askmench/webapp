@@ -3640,9 +3640,8 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 /* Recently Created (12 December): at the foot of the menu, one line a user or a post; and its own page */
 .recent h2 { display: flex; align-items: center; gap: 4px; }
 .recent h2 a { flex: 1; min-width: 0; }
-.recent h2 a b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
-.recent h2 .tdots { opacity: 0; flex: none; }
-.recent:hover h2 .tdots, .recent h2 .tdots:focus-visible { opacity: 1; }
+.recent h2 > b { flex: none; min-width: 2ch; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }      /* the widget's number, at the far right (13 December, 2:40 pm) */
+.recent h2 .tdots { flex: none; }      /* a plus, where a widget has one: just left of the number */
 .recent li a { padding: 4px; gap: 7px; }
 .recent li a span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .recent .av { width: 20px; height: 20px; font-size: 10px; }
