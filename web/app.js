@@ -3794,8 +3794,15 @@
   // An entry of the writing bar's menus (Shervin, 12 December): pointing at it opens nothing. What it is waits behind the
   // info button at its right, which says it in a line or two (the user's description, never the whole card): on the pointer
   // over that button, and on a press, so a phone has it too.
-  const wrow = (attr, inner, handle) => { const b = '<button type="button" role="menuitem" ' + attr + '>' + inner + '</button>';
-    return handle ? '<div class="wline">' + b + '<button type="button" class="winfo" data-winfo="' + esc(handle) + '" aria-label="' + Hx('SayWhatIs6kxw', "What is @{}?", esc(handle)) + '" aria-expanded="false">' + icon('circle-info') + '</button></div>' : b; };
+  // How long a model has been out (Shervin, 13 December 2026): "5H or 6D indicating 5 hours or 6 days", on the left of the
+  // information icon, and the exact date it was released on hovering over it. The ledger keeps the day a model came out
+  // (@ReleasedOn), not the hour, so the hours of its first day are counted from the start of that day (UTC).
+  const wage = v => { if (!v.released) return ''; const t = Date.parse(v.released + 'T00:00:00Z'); if (isNaN(t)) return '';
+    const h = Math.max(0, Math.floor((Date.now() - t) / 3600000)), said = h < 24 ? h + 'H' : Math.floor(h / 24) + 'D';
+    const day = new Date(v.released + 'T12:00:00Z').toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }), tip = Tx('SayReleasedOn33cj', "Released on {}", day);
+    return '<span class="wage" tabindex="0" title="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + said + '</span>'; };
+  const wrow = (attr, inner, handle, extra) => { const b = '<button type="button" role="menuitem" ' + attr + '>' + inner + '</button>';
+    return handle ? '<div class="wline">' + b + (extra || '') + '<button type="button" class="winfo" data-winfo="' + esc(handle) + '" aria-label="' + Hx('SayWhatIs6kxw', "What is @{}?", esc(handle)) + '" aria-expanded="false">' + icon('circle-info') + '</button></div>' : b; };
   const wi = { tip: null, for: null, wait: 0 };
   const wiClose = () => { clearTimeout(wi.wait); if (wi.tip) wi.tip.remove(); if (wi.for) wi.for.setAttribute('aria-expanded', 'false'); wi.tip = null; wi.for = null; };
   async function wiOpen(b) {
@@ -3853,7 +3860,7 @@
     else html = L.ai.items.map((u, i) => { const vs = u.versions || [], id = 'wsub' + i;
       return '<div class="wai">' + wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>', u.handle)
         + (vs.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="false" aria-controls="' + id + '" aria-label="' + Hx('SayTheVersionsOf6i7y', "The versions of {}", esc(u.name)) + '">' + n(vs.length) + icon('chevron-down') + '</button>' : '') + '</div>'
-        + (vs.length ? '<div class="gsub" id="' + id + '" hidden>' + vs.map((v, j) => wrow('data-insline="@' + esc(v.handle) + '"', '<span>' + esc(v.name) + '</span>' + (j ? '' : '<small>' + Hx('SayNewest39yc', "newest") + '</small>'), v.handle)).join('') + '</div>' : ''); }).join('');
+        + (vs.length ? '<div class="gsub" id="' + id + '" hidden>' + vs.map(v => wrow('data-insline="@' + esc(v.handle) + '"', '<span>' + esc(v.name) + '</span>', v.handle, wage(v))).join('') + '</div>' : ''); }).join('');
     box.innerHTML = html; box.dataset.kind = kind; box.hidden = false; wdropFit();
     document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', String(b === btn)));
     const row = btn.closest('.row'); box.style.marginLeft = Math.max(0, Math.min(btn.offsetLeft - row.offsetLeft, row.clientWidth - box.offsetWidth)) + 'px';      // right under its button
@@ -7501,8 +7508,8 @@
      open to everyone. What is known of each is read from the ledger (models.js); Artificial Analysis and Arena are named
      as the sources. An administrator connects the Artificial Analysis key here, and can have the sources read again. */
   const am = { sort: 'score', dir: -1, maker: '', data: null };
-  const AM_COLS = [['rank', () => Tx('SayRank', "Rank")], ['name', () => Tx('SayModel', "Model")], ['score', () => Tx('SayTotalScore', "Total score")], ['released', () => W('ReleasedOn')], ['index', () => W('IntelligenceIndex')], ['arena', () => W('ArenaScore')], ['picked', () => W('BestAnswer')],
-    ['input', () => Tx('SayPricePer1MTokens1s2u', "Price per 1M tokens")], ['perTask', () => W('CostPerTask')], ['latency', () => W('FirstTokenSeconds')], ['speed', () => W('OutputSpeed')]];
+  const AM_COLS = [['rank', () => Tx('SayRank', "Rank")], ['name', () => Tx('SayModel', "Model")], ['score', () => Tx('SayTotalScore', "Total score")], ['released', () => W('ReleasedOn')], ['arena', () => W('ArenaScore')],
+    ['input', () => Tx('SayPricePer1MTokens1s2u', "Price per 1M tokens")]];      // (the Intelligence Index, Best Answer, cost per task, latency and output speed were taken out on 13 December: no model had any of them)
   const amMoney = v => v === null || v === undefined ? '–' : '$' + (v >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100);
   /* Relaunch: the briefing for whoever joins the work, as the server wrote it (relaunch.js) */
   views.relaunch = async () => {
@@ -7546,13 +7553,12 @@
     const makers = [...new Set(r.models.map(m => m.app.who || m.app.name))];
     return appHead('AllModels', r.admin ? '<span class="btns"><button type="button" class="btn small line" data-amkey>' + icon('key') + '<span>' + (r.sources.aa.connected ? Hx('SayArtificialAnalysisConnected0csd', "Artificial Analysis connected") : Hx('SayConnectArtificialAnalysis7dic', "Connect Artificial Analysis")) + '</span></button>'
         + '<button type="button" class="btn small line" data-amread>' + icon('redo') + '<span>' + Hx('SayReadTheSourcesNow', "Read the sources now") + '</span></button></span>' : '')
-      + '<div class="am"><p class="amlead">' + Hx('SayAIModelsOnRankedByTotalScoreWhatEachCostsWhe0fgl', "{} AI models on {}, ranked by total score: what each costs, when it came out, how it scores and how fast it answers. Reference {} in a post and every version you have connected answers it.", '<b>' + n(r.models.length) + '</b>', esc(SITE.name), '<a class="at" href="/@' + esc(H('AllModels')) + '">@' + esc(H('AllModels')) + '</a>') + '</p>'
+      + '<div class="am"><p class="amlead">' + Hx('SayAIModelsOnRankedByTotalScoreWhatEachCostsWhe4yww', "{} AI models on {}, ranked by total score: what each costs, when it came out and how it scores. Reference {} in a post and every version you have connected answers it.", '<b>' + n(r.models.length) + '</b>', esc(SITE.name), '<a class="at" href="/@' + esc(H('AllModels')) + '">@' + esc(H('AllModels')) + '</a>') + '</p>'
       + '<div id="ampromo"></div>'
       + '<div class="pfchips amchips" role="group" aria-label="' + Hx('SayMaker', "Maker") + '"><button type="button" class="pfchip" data-ammaker="" aria-pressed="true">' + Hx('SayEveryMaker', "Every maker") + '</button>' + makers.map(m => '<button type="button" class="pfchip" data-ammaker="' + esc(m) + '" aria-pressed="false">' + esc(m) + '</button>').join('') + '</div>'
       + '<div class="pftable amtable" id="amtable"></div>'
-      + '<p class="hint amsrc">' + Hx('SayTotalScoreTheIntelligenceIndexAndTheArenaSco8ro1', "Total score: the Intelligence Index and the Arena score, each as a share of the best on this list (the Arena score from 1,000 up), then their mean; a model with one of them has that one.") + '</p>'
-      + '<p class="hint amsrc">' + Hx('SayHowManyOfAModelsAnswersOnTheMemberWhoAskedPi4ci9', "{}: how many of a model's answers on {} the member who asked picked as the best. It is shown beside the scores and is no part of the total score.", esc(W('BestAnswer')), esc(SITE.name)) + '</p>'
-      + '<p class="hint amsrc">' + Hx('SayIntelligenceIndexCostPerTaskLatencyAndSpeedR3z18', "Intelligence Index, cost per task, latency and speed: {}, read {}. Arena score: {}, text leaderboard with style control, read {}. Prices are the makers' list prices in US dollars.", '<a class="at" href="https://artificialanalysis.ai/" target="_blank" rel="noopener">Artificial Analysis</a>', esc(r.sources.aa.at ? ago(r.sources.aa.at) : Tx('SayNotYet2nm1', "not yet")), '<a class="at" href="https://arena.ai/leaderboard/text" target="_blank" rel="noopener">Arena</a>', esc(r.sources.arena.at ? ago(r.sources.arena.at) : Tx('SayNotYet2nm1', "not yet"))) + '</p></div>';
+      + '<p class="hint amsrc">' + Hx('SayTotalScoreTheArenaScoreAsAShareOfTheBestOnTh83wz', "Total score: the Arena score as a share of the best on this list, counted from 1,000 up. Press a column's name to order the list by it: {} puts the most recently released first.", esc(W('ReleasedOn'))) + '</p>'
+      + '<p class="hint amsrc">' + Hx('SayArenaScoreTextLeaderboardWithStyleControlRea4o7s', "Arena score: {}, text leaderboard with style control, read {}. Release dates: {}, each maker's own list, and its announcement where neither says. Prices are the makers' list prices in US dollars.", '<a class="at" href="https://arena.ai/leaderboard/text" target="_blank" rel="noopener">Arena</a>', esc(r.sources.arena.at ? ago(r.sources.arena.at) : Tx('SayNotYet2nm1', "not yet")), '<a class="at" href="https://artificialanalysis.ai/" target="_blank" rel="noopener">Artificial Analysis</a>') + '</p></div>';
   };
   function amDraw() {
     const r = am.data; if (!r || !$('amtable')) return;
@@ -7567,9 +7573,8 @@
       + '<td class="amrank">' + (m.rank ?? '–') + '</td>'
       + '<th scope="row"><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><small>' + esc(m.app.who || m.app.name) + ' · <code>' + esc(m.model) + '</code></small>' + (m.first ? '<small class="amnow">' + Hx('SayAnswersWithIt7w18', "{} answers with it", '@' + esc(m.app.handle)) + '</small>' : '') + (m.promo ? '<small class="ampr">' + icon('badge-percent') + esc(m.promo) + '</small>' : '') + '</th>'
       + '<td>' + (m.score === null ? '–' : '<span class="amscore"><b>' + m.score + '</b><i style="width:' + Math.round(m.score / Math.max(1, best) * 100) + '%"></i></span>') + '</td>'
-      + '<td>' + esc(m.released ? pfDay(m.released, true) : '–') + '</td><td>' + (m.index ?? '–') + '</td><td>' + (m.arena ?? '–') + '</td><td>' + (m.picked ? n(m.picked) : '–') + '</td>'
-      + '<td>' + amMoney(m.input) + ' <span class="dim">/</span> ' + amMoney(m.output) + '</td><td>' + (m.perTask === null ? '–' : '$' + m.perTask) + '</td>'
-      + '<td>' + (m.latency === null ? '–' : Hx('SayS4n1c', "{} s", m.latency)) + '</td><td>' + (m.speed === null ? '–' : n(m.speed)) + '</td></tr>').join('') + '</tbody></table>';
+      + '<td>' + esc(m.released ? pfDay(m.released, true) : '–') + '</td><td>' + (m.arena ?? '–') + '</td>'
+      + '<td>' + amMoney(m.input) + ' <span class="dim">/</span> ' + amMoney(m.output) + '</td></tr>').join('') + '</tbody></table>';
     document.querySelectorAll('[data-ammaker]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ammaker === am.maker)));
   }
   document.addEventListener('click', async e => {

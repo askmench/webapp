@@ -1019,6 +1019,10 @@ Asked by Shervin on 12 December 2026 (`drive.js`). Drive is one page for a membe
 - **In the left menu**: the latest eight at the foot, above Recently Created (`['AIChats', 'foot']` in `leftmenu.js`), for a signed-in member on every page but the home page. A site or a member leaves it out as any entry, asked once more, and puts it back from the page.
 - **The plus** opens the writing window with the reference to all the member's agents (`@AllAIAgents`, by the handle it has today) already in it.
 - **The page** has two sections: every chat, and the agents themselves, each leading to the talk kept with it in Messages.
+### How long a model has been out
+
+Asked by Shervin on 13 December 2026. In New Post, the models under each AI app are listed with the most recently released first, and each says how long it has been out on the left of its information icon: `5H` for hours on its first day, `6D` for days after. Hovering over it shows the exact date. The day is the ledger's own: `@ReleasedOn`'s link to the version, written from Artificial Analysis, else from the maker's list, else from the days looked up by hand in `models.js` (`RELEASED`), which are written once as @Shervin for versions that have none. The ledger keeps a day and no hour, so the hours of a first day count from the start of that day (UTC). All Models lists rank, model, total score, release day, Arena score and prices; the Intelligence Index, Best Answer, cost per task, latency and output speed were taken out, since no model had any of them. Pressing a column's name orders the list by it.
+
 ### Agreements, and the form that asks for a signature
 
 Asked by Shervin on 12 December 2026 (`agreements.js`). A post asks for a signature by referencing the form `@AgreementSign` ("Agreement Sign"), which the ledger lists with the other forms under `@PostType`, so the New Post forms menu offers it like the rest.

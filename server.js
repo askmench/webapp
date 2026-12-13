@@ -248,7 +248,11 @@ async function warmHomes() {
 // The AI apps as the composer offers them: each app, and under it its versions, newest first, to reference one by one.
 async function aiList() {
   const l = await ledgerList(3467924);
-  if (l) for (const u of l.items) { const vs = await ai.versions(u); if (vs.length) u.versions = vs.map(v => ({ handle: v.handle, name: v.name, cover: v.cover, model: v.model })); }
+  if (l) for (const u of l.items) { const vs = await ai.versions(u); if (!vs.length) continue;
+    // each with the day it came out, the most recently released first (Shervin, 13 December); one with no day keeps its place after them
+    const out = await models.released(vs.map(v => v.id)).catch(() => new Map());
+    u.versions = vs.map((v, i) => ({ handle: v.handle, name: v.name, cover: v.cover, model: v.model, released: out.get(v.id) || undefined, i }))
+      .sort((a, b) => String(b.released || '').localeCompare(String(a.released || '')) || a.i - b.i).map(({ i, ...v }) => v); }
   return l;
 }
 // The settings of each form, read from the ledger: a user placed under a form (a user under @PostType) that is also placed
@@ -949,14 +953,14 @@ async function allModelsPage(html, site) {
   const origin = 'https://' + (/\./.test(String(site.host || '')) ? site.host : 'mench.com'), path = await pathOf('AllModels'), key = origin + path;
   if (!allModelsMemo.body || allModelsMemo.key !== key || Date.now() - allModelsMemo.at > 300000) {
     const r = await models.index(null), list = r.models, n$ = v => v === null || v === undefined ? '–' : String(v), money = v => v === null ? '–' : '$' + (Math.round(v * 100) / 100);
-    const rows = list.map(m => '<tr><td>' + n$(m.rank) + '</td><th scope="row"><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><br><small>' + esc(m.app.who || m.app.name) + ' · ' + esc(m.model) + '</small></th><td>' + n$(m.score) + '</td><td>' + esc(m.released || '–') + '</td><td>' + n$(m.index) + '</td><td>' + n$(m.arena) + '</td>'
-      + '<td>' + money(m.input) + ' / ' + money(m.output) + '</td><td>' + (m.perTask === null ? '–' : '$' + m.perTask) + '</td><td>' + (m.latency === null ? '–' : m.latency + ' s') + '</td><td>' + (m.speed === null ? '–' : m.speed) + '</td></tr>').join('');
+    const rows = list.map(m => '<tr><td>' + n$(m.rank) + '</td><th scope="row"><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a><br><small>' + esc(m.app.who || m.app.name) + ' · ' + esc(m.model) + '</small></th><td>' + n$(m.score) + '</td><td>' + esc(m.released || '–') + '</td><td>' + n$(m.arena) + '</td>'
+      + '<td>' + money(m.input) + ' / ' + money(m.output) + '</td></tr>').join('');
     const promos = list.filter(m => m.promo);
-    const title = 'All AI models, ranked: prices, release dates and scores', about = list.length + ' AI models on ' + site.name + ', ranked by total score, with their input and output prices, release dates, Artificial Analysis Intelligence Index, latency, cost per task and Arena score.';
+    const title = 'All AI models, ranked: prices, release dates and scores', about = list.length + ' AI models on ' + site.name + ', ranked by total score, with their input and output prices, release dates and Arena score.';
     const body = '<div class="head"><h1>' + esc(title) + '</h1></div><div class="amseo"><p>' + esc(about) + '</p>'
       + (promos.length ? '<h2>Free periods and promotions</h2><ul>' + promos.map(m => '<li><a href="/@' + esc(m.h) + '">' + esc(m.name) + '</a>: ' + esc(m.promo) + '</li>').join('') + '</ul>' : '')
-      + '<table><thead><tr><th>Rank</th><th>Model</th><th>Total score</th><th>Released</th><th>Intelligence Index</th><th>Arena score</th><th>Price per 1M tokens, in / out</th><th>Cost per task</th><th>Latency</th><th>Tokens a second</th></tr></thead><tbody>' + rows + '</tbody></table>'
-      + '<p>Intelligence Index, cost per task, latency and speed: <a href="https://artificialanalysis.ai/">Artificial Analysis</a>. Arena score: <a href="https://arena.ai/leaderboard/text">Arena</a>, text, with style control.</p></div>';
+      + '<table><thead><tr><th>Rank</th><th>Model</th><th>Total score</th><th>Released</th><th>Arena score</th><th>Price per 1M tokens, in / out</th></tr></thead><tbody>' + rows + '</tbody></table>'
+      + '<p>Arena score: <a href="https://arena.ai/leaderboard/text">Arena</a>, text, with style control. Release dates: <a href="https://artificialanalysis.ai/">Artificial Analysis</a>, each maker\'s own lists and announcements.</p></div>';
     const ld = { '@context': 'https://schema.org', '@type': 'ItemList', name: title, description: about, url: key, numberOfItems: list.length,
       itemListElement: list.slice(0, 200).map((m, i) => ({ '@type': 'ListItem', position: i + 1, item: { '@type': 'SoftwareApplication', name: m.name, applicationCategory: 'AI model', url: origin + '/@' + m.h, ...(m.released ? { datePublished: m.released } : {}), ...(m.app.who ? { author: { '@type': 'Organization', name: m.app.who } } : {}),
         ...(m.input !== null ? { offers: { '@type': 'Offer', price: String(m.input), priceCurrency: 'USD', description: 'per million input tokens' } } : {}) } })) };
@@ -974,6 +978,11 @@ async function modelsFirst() {
   if (!sh || !arena || (await q(`SELECT 1 FROM mench.links WHERE user_in = $1 LIMIT 1`, [arena])).length) return;
   const [u] = await q(`SELECT id, handle FROM mench.users WHERE id = $1`, [sh]); if (!u) return;
   await models.collect(await siteFor({ headers: { host: 'mench.com' } }), { id: Number(u.id), handle: u.handle, admin: ADMINS.has(Number(u.id)) });
+}
+// The release days looked up by hand (models.js, RELEASED), for the versions that still have none: at each start, as Shervin
+async function modelsReleased() {
+  const sh = await born.idOf(q, 'Shervin').catch(() => 0); if (!sh) return;
+  if (await models.seedReleased(await siteFor({ headers: { host: 'mench.com' } }), { id: Number(sh) })) { lists.clear(); beat.at = 0; }
 }
 async function newModelsRepair() {
   const sh = await born.idOf(q, 'Shervin').catch(() => 0); if (!sh) return;
@@ -5094,7 +5103,7 @@ async function start() {
     // their minute comes, AI batches and agents' tasks as they come back, a month's Genie invoices once it is over, the
     // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.
     jobs.start();
-    asApp('Loops', () => newModelsRepair().then(() => newModelsLoop()).then(() => modelsFirst())).catch(e => console.error('[models] the loop that adds new AI models was not written or set right: ' + quiet(e)));      // once, as Shervin, and run at once (9 December)
+    asApp('Loops', () => newModelsRepair().then(() => newModelsLoop()).then(() => modelsFirst()).then(() => modelsReleased())).catch(e => console.error('[models] the loop that adds new AI models was not written or set right: ' + quiet(e)));      // once, as Shervin, and run at once (9 December)
     asApp('PMSImporter', () => pms.watch()).catch(() => {});                                        // and the connections a member set to update by themselves are looked at every few minutes
     trimImportedNames().catch(e => console.error('[monday] ' + quiet(e)));
     profiles.survey().then(lines => lines.forEach(l => console.log('[profiles] ' + l.slice(0, 1800)))).catch(e => console.error('[profiles] the ledger\'s profiles were not read: ' + e.message));      // what the ledger holds of dynamic profiles, said once

@@ -30,6 +30,19 @@ const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 const FACTS = ['ReleasedOn', 'IntelligenceIndex', 'CostPerTask', 'FirstTokenSeconds', 'OutputSpeed', 'ArenaScore', 'ModelPromo'];
 const AA = process.env.MODELS_AA_URL || 'https://artificialanalysis.ai/api/v2/language/models/free',      // (each read from a stand-in on the local test site only)
   ARENA = process.env.MODELS_ARENA_URL || 'https://datasets-server.huggingface.co/rows?dataset=lmarena-ai%2Fleaderboard-dataset&config=text_style_control&split=latest';
+// Release days looked up by hand (Shervin, 13 December 2026: "For the models that you do not have a release date for, search
+// online and find their release date, so we have one for every single model"). Neither source gave these a day. Each is
+// written to the ledger once, as @ReleasedOn's link to the version, only while the version has none: a day a source or a
+// person gives later stays. By model id; the day is the maker's own (general availability, or the first public preview
+// where the id is a preview's).
+const RELEASED = {
+  'gemini-4-neon': '2026-11-18', 'gemini-4-hydrogen': '2026-11-12', 'gemini-4-carbon': '2026-11-10', 'gemini-4-argon': '2026-10-13',      // Gemini API changelog
+  'gemini-3.8-flash': '2026-09-02', 'gemini-3.7-flash': '2026-08-13', 'gemini-3.6-flash': '2026-07-21', 'gemini-3.5-flash-lite': '2026-07-21',      // Gemini API changelog
+  'gemini-3.5-flash': '2026-05-19', 'gemini-3.1-flash-lite': '2026-05-07', 'gemini-3.1-pro-preview': '2026-02-19',      // Google Cloud model pages; Google's announcement of the preview
+  'muse-spark-1.3': '2026-09-02', 'muse-spark-1.2': '2026-08-05', 'muse-spark-1.1': '2026-07-09',      // Meta's announcements
+  'muse-wonder-1.0': '2026-10-12', 'muse-ember-1.0': '2026-11-09', 'muse-ember-1.1': '2026-12-08', 'meta/muse-ember-1.1:free': '2026-12-08',
+  'gpt-3.5-turbo': '2023-03-01' };                             // the day OpenAI opened it in its API
+const releasedOf = model => RELEASED[String(model || '').toLowerCase()] || '';
 const VARIANT = new Set(['max', 'xhigh', 'high', 'medium', 'low', 'minimal', 'thinking', 'reasoning', 'nonreasoning', 'non', 'adaptive', 'preview', 'latest', 'instruct', 'chat', 'experimental', 'exp', 'beta', 'style', 'control']);
 // what a model is called, reduced so the same model is met under each source's spelling: "GPT-6.2 Astra (max)", "gpt-6-2-astra" and "gpt-6.2-astra" are one
 const keyOf = s => String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[-_](\d{4}-?\d{2}-?\d{2}|\d{8})\b/g, ' ').split(/[^a-z0-9]+/).filter(w => w && !VARIANT.has(w)).join('');
@@ -144,6 +157,7 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
       const set = (h, value) => { if (value === '' || value === null || value === undefined) return; const had = v.facts[h]; if (!had || had.value !== String(value)) want.push({ v: v.id, h, value: String(value), old: had ? had.id : null }); };
       if (a) { set('ReleasedOn', a.released); set('IntelligenceIndex', short(a.index, 1)); set('CostPerTask', short(a.perTask, 4)); set('FirstTokenSeconds', short(a.latency, 2)); set('OutputSpeed', short(a.speed, 1)); }
       if (!v.facts.ReleasedOn && !(a && a.released) && made) set('ReleasedOn', made);
+      else if (!v.facts.ReleasedOn && !(a && a.released) && releasedOf(v.model)) set('ReleasedOn', releasedOf(v.model));      // looked up by hand, where no source says
       if (r) set('ArenaScore', short(r.score, 0));
       if (a && a.input !== null && !v.facts.InputPrice) set('InputPrice', short(a.input, 4));
       if (a && a.output !== null && !v.facts.OutputPrice) set('OutputPrice', short(a.output, 4));
@@ -156,19 +170,38 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
     return { ...said, wrote: want.length };
   }
 
+  // The release days looked up by hand, written for every version that still has none: at the start, as the member given
+  // (Shervin). Asks no outside source. Returns how many were written.
+  async function seedReleased(site, me) {
+    const { at, versions } = await rows();
+    if (!at.releasedon) return 0;
+    const want = versions.filter(v => !v.facts.ReleasedOn && releasedOf(v.model));
+    if (want.length) await write(async run => { for (const v of want) await run(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5, p_value => $6)`, [site.id, me.id, INCLUDE, at.releasedon, v.id, releasedOf(v.model)]); });
+    if (want.length) log('[models] ' + want.length + ' release days written, looked up by hand: ' + want.map(v => '@' + v.handle + ' ' + releasedOf(v.model)).join(', '));
+    return want.length;
+  }
+  // the day each of these versions came out, as the ledger has it: version id → 'YYYY-MM-DD'
+  async function released(ids) {
+    const at = await born.idsOf(q, ['ReleasedOn']), out = new Map();
+    if (!at.releasedon || !ids.length) return out;
+    for (const l of await q(`SELECT l.user_out, l.value FROM mench.links l WHERE l.user_in = $1 AND l.user_out = ANY($2::bigint[]) AND l.type = $3 AND ${LIVE('l')} ORDER BY l.id`, [at.releasedon, ids, INCLUDE]))
+      if (/^\d{4}-\d{2}-\d{2}/.test(String(l.value || ''))) out.set(N(l.user_out), String(l.value).slice(0, 10));
+    return out;
+  }
+
   /* ---------- the index ---------- */
   async function index(me) {
     const { at, versions } = await rows();
     const f = (v, h) => v.facts[h] ? v.facts[h].value : '', n = (v, h) => num(f(v, h));
     const best = { index: Math.max(0, ...versions.map(v => n(v, 'IntelligenceIndex') || 0)), arena: Math.max(0, ...versions.map(v => n(v, 'ArenaScore') || 0)) };
-    // how often a model's answer was picked as the best by the member who asked (@BestAnswer; the harness, 10 December): shown, and no part of the total score
-    const picks = ai.picksAll ? await ai.picksAll().catch(() => new Map()) : new Map();
+    // (Shervin, 13 December: the Intelligence Index, Best Answer, cost per task, latency and output speed are no longer listed,
+    // "as none of those columns are generated for any of the models". An index a source gives still counts in the total score.)
     const list = versions.map(v => {
       const index = n(v, 'IntelligenceIndex'), arena = n(v, 'ArenaScore'), parts = [];
       if (index !== null && best.index) parts.push(index / best.index * 100);
       if (arena !== null && best.arena > 1000) parts.push(Math.max(0, arena - 1000) / (best.arena - 1000) * 100);
-      return { h: v.handle, name: v.name, model: v.model, app: v.app, first: v.place === 1 || undefined, released: f(v, 'ReleasedOn'), index, arena, perTask: n(v, 'CostPerTask'), latency: n(v, 'FirstTokenSeconds'), speed: n(v, 'OutputSpeed'),
-        input: n(v, 'InputPrice'), output: n(v, 'OutputPrice'), promo: f(v, 'ModelPromo'), picked: picks.get(v.id) || 0, score: parts.length ? Math.round(parts.reduce((s, x) => s + x, 0) / parts.length * 10) / 10 : null };
+      return { h: v.handle, name: v.name, model: v.model, app: v.app, first: v.place === 1 || undefined, released: f(v, 'ReleasedOn'), arena,
+        input: n(v, 'InputPrice'), output: n(v, 'OutputPrice'), promo: f(v, 'ModelPromo'), score: parts.length ? Math.round(parts.reduce((s, x) => s + x, 0) / parts.length * 10) / 10 : null };
     }).sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || String(b.released).localeCompare(String(a.released)) || a.name.localeCompare(b.name));
     list.forEach((x, i) => { x.rank = x.score === null ? null : i + 1; });
     const when = async h => { const id = at[h.toLowerCase()]; if (!id) return null; const [r] = await q(`SELECT max(c.time) AS t FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.user_in = $1 AND l.type = $2`, [id, INCLUDE]); return r && r.t ? new Date(r.t).toISOString() : null; };
@@ -176,5 +209,5 @@ module.exports = ({ q, pool, ai, log = () => {}, Say, Refuse }) => {
     return { ok: true, models: list, sources: { aa: { at: await when('IntelligenceIndex'), connected: aaOn }, arena: { at: await when('ArenaScore') } }, admin: !!(me && me.admin) || undefined };
   }
 
-  return { connect, collect, index, keyOf, FACTS };
+  return { connect, collect, index, seedReleased, released, keyOf, FACTS };
 };
