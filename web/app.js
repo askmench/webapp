@@ -3846,6 +3846,73 @@
     const rest = d ? d.scrollHeight - box.offsetHeight : 0, room = innerHeight - (d && getComputedStyle(d).height === innerHeight + 'px' ? 0 : 24) - rest;
     if (box.scrollHeight > room) box.style.maxHeight = Math.max(room, 200) + 'px'; };
   addEventListener('resize', () => wdropFit());
+  /* The AI menu marks what the post references, both ways (Shervin, 13 December 2026, 1:19 pm): "every time one of those AI
+     agents is selected ... show a green check mark next to that agent (indicating that agent is referenced within the text
+     of the post) ... If the user ... deletes or removes that reference from the post, that check mark ... should
+     automatically be removed as well ... Also, put smart logic in that."
+       ticked        whatever the words of the post reference, read from the words themselves each time they change
+       pressed again a ticked entry is taken out of the post
+       @AllAIAgents  asks every AI app the member connected, so choosing it takes the single apps out of the post
+       every model   (the entry that asks every model of every app) takes out the apps, their models and @AllAIAgents
+       the reverse   an app chosen while one of those two is in the post, or a model while the second is: the member is
+                     told it is included already, and chooses between asking only that one and keeping the wider one */
+  const wsel = () => '<span class="wsel" hidden>' + icon('check') + '<span class="vh">' + Hx('SayReferencedInYourPost6xq2', "referenced in your post") + '</span></span>';
+  const aiRefs = text => new Set((String(text || '').match(/(^|[^A-Za-z0-9_@])@[A-Za-z0-9_]+/g) || []).map(m => m.slice(m.indexOf('@') + 1).toLowerCase()));
+  const aiSync = () => { const box = $('wdrop'), ta = $('ta'); if (!box || box.hidden || box.dataset.kind !== 'ai' || !ta) return;
+    const on = aiRefs(ta.value);
+    box.querySelectorAll('[data-insline]').forEach(b => { const is = on.has(b.dataset.insline.slice(1).trim().toLowerCase()); b.classList.toggle('on', is); const m = b.querySelector('.wsel'); if (m) m.hidden = !is; });
+    box.querySelectorAll('.wai').forEach(w => { const g = w.querySelector('.gcount'), sub = w.nextElementSibling; if (g) g.classList.toggle('has', !!sub && sub.classList.contains('gsub') && !!sub.querySelector('[data-insline].on')); }); };
+  document.addEventListener('input', e => { if (e.target.id === 'ta') aiSync(); });
+  const aiNote = text => { const n0 = $('wnote'); if (!n0) return; n0.textContent = text || ''; n0.hidden = !text; wdropFit(); };
+  // a line of the post, added where the caret is, on a line of its own
+  const insLine = line => { const ta = $('ta'); if (!ta) return; const at = ta.selectionStart, before = ta.value.slice(0, at), after = ta.value.slice(ta.selectionEnd), lead = before && !before.endsWith('\n') ? '\n' : '';
+    ta.setRangeText(lead + line + (after.startsWith('\n') ? '' : '\n'), at, ta.selectionEnd, 'end');
+    if (/ $/.test(line)) { const caret = at + lead.length + line.length; ta.setSelectionRange(caret, caret); }      // a setting that takes a value: the caret waits after it, on its line
+    ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); };
+  // these references, taken out of the words of the post: the line goes with one that stood alone on it
+  const refTake = handles => { const ta = $('ta'); if (!ta || !handles.length) return; const at = ta.selectionStart;
+    let lines = ta.value.split('\n');
+    for (const h of handles) { const re = new RegExp('(^|[^A-Za-z0-9_@])@' + h.replace(/[^A-Za-z0-9_]/g, '') + '(?![A-Za-z0-9_])', 'gi');
+      lines = lines.map(l => { re.lastIndex = 0; if (!re.test(l)) return l; re.lastIndex = 0; const out = l.replace(re, '$1').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+$/, ''); return out.trim() === '' ? null : out; }).filter(l => l !== null); }
+    ta.value = lines.join('\n'); const caret = Math.min(at, ta.value.length); ta.setSelectionRange(caret, caret);
+    ta.dispatchEvent(new Event('input', { bubbles: true })); clearTimeout(sg.timer); closeSug(); };      // (no names are offered for a change the menu made: they would cover it)
+  // one of two, asked in a sheet over the window: 'a', 'b', or null when it is left without choosing
+  function pickOne(question, note, a, b) {
+    return new Promise(done => {
+      const d = document.createElement('dialog'); d.className = 'sheet choose'; d.setAttribute('aria-label', question);
+      d.innerHTML = '<p class="q">' + esc(question) + '</p>' + (note ? '<p class="dim">' + esc(note) + '</p>' : '') + '<div class="col"><button type="button" class="btn" data-pick="a">' + esc(a) + '</button><button type="button" class="btn line" data-pick="b">' + esc(b) + '</button></div>';
+      let said = false; const end = v => { if (said) return; said = true; d.close(); d.remove(); done(v); };
+      d.addEventListener('click', e => { const k = e.target.closest('[data-pick]'); if (k) end(k.dataset.pick); else if (e.target === d) end(null); });
+      d.addEventListener('cancel', e => { e.preventDefault(); end(null); });
+      document.body.appendChild(d); d.showModal(); d.querySelector('[data-pick="b"]').focus();
+    });
+  }
+  const namesOf = list => list.length < 2 ? list.join('') : Tx('SayAnd8uyy', "{} and {}", list.slice(0, -1).join(', '), list[list.length - 1]);
+  async function aiPick(b) {
+    const ta = $('ta'), L = (LEDGER.lists || {}).ai; if (!ta || !L) return;
+    const h = b.dataset.insline.slice(1).trim(), low = h.toLowerCase(), on = aiRefs(ta.value), has = u => !!u && on.has(u.handle.toLowerCase());
+    const all = L.items.find(u => u.role === 'all'), every = L.items.find(u => u.role === 'every'), agents = L.items.filter(u => u.role === 'agent'), models = agents.flatMap(u => u.versions || []);
+    const me0 = [...L.items, ...models].find(u => u.handle.toLowerCase() === low) || { handle: h, name: h };
+    aiNote('');
+    if (on.has(low)) return refTake([h]);                    // pressed again: out of the post
+    const what = u => u === every ? Tx('SayAsksEveryModelOfEveryAIAppYouHaveConnected0ptl', "{} asks every model of every AI app you have connected.", u.name) : Tx('SayAsksEveryAIAppYouHaveConnectedEachWithItsNew3rh3', "{} asks every AI app you have connected, each with its newest model.", u.name);
+    if (me0 === all || me0 === every) {
+      // the wider one is chosen: what it covers leaves the post, and the member is told
+      if (me0 === all && has(every)) return aiNote(Tx('SayIsInYourPostAlreadyAndIncludesThisItAsksEver92zo', "{} is in your post already and includes this: it asks every model of every AI app you have connected.", every.name));
+      const gone = (me0 === every ? [...agents, ...models, all] : agents).filter(has);
+      if (gone.length) refTake(gone.map(u => u.handle));
+      insLine('@' + h);
+      if (gone.length) aiNote(what(me0) + ' ' + Tx('SaySoLeftYourPost1pca', "So {} left your post.", namesOf(gone.map(u => u.name))));
+      return;
+    }
+    const isAgent = agents.includes(me0), isModel = models.includes(me0), wide = (isAgent || isModel) && has(every) ? every : isAgent && has(all) ? all : null;
+    if (wide) {
+      const c = await pickOne(Tx('SayIsAlreadyInYourPostAndItIncludes4130', "{} is already in your post, and it includes {}", wide.name, me0.name), what(wide), Tx('SayRemoveAndAdd17zd', "Remove {} and add {}", wide.name, me0.name), Tx('SayKeepWhichIncludes6eyq', "Keep {}, which includes {}", wide.name, me0.name));
+      if (c !== 'a') { if (c === 'b') aiNote(Tx('SayKeptAnswersWithTheRest5edi', "Kept {}: {} answers with the rest.", wide.name, me0.name)); return; }
+      refTake([wide.handle]);
+    }
+    insLine('@' + h);
+  }
   const refShut = () => { wiClose(); const box = $('wdrop'); if (box) box.hidden = true; document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', 'false')); };
   async function refDrop(btn) {
     const box = $('wdrop'), kind = btn.dataset.wdrop; if (!box) return;
@@ -3860,11 +3927,11 @@
     else if (kind === 'form') html = L.forms.items.filter(u => u.handle !== pollH || !(draft.edit || draft.reply))      // a poll is only for a new post
       .map(u => u.handle === pollH ? wrow('data-pollbtn', wic(u.cover) + '<span>' + esc(u.name) + '</span>', u.handle)
         : wrow('data-wform="' + u.id + '" data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>', u.handle)).join('');
-    else html = L.ai.items.map((u, i) => { const vs = u.versions || [], id = 'wsub' + i;
-      return '<div class="wai">' + wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>', u.handle)
+    else html = '<p class="wnote" id="wnote" role="status" hidden></p>' + L.ai.items.map((u, i) => { const vs = u.versions || [], id = 'wsub' + i;
+      return '<div class="wai">' + wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)
         + (vs.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="false" aria-controls="' + id + '" aria-label="' + Hx('SayTheVersionsOf6i7y', "The versions of {}", esc(u.name)) + '">' + n(vs.length) + icon('chevron-down') + '</button>' : '') + '</div>'
-        + (vs.length ? '<div class="gsub" id="' + id + '" hidden>' + vs.map(v => wrow('data-insline="@' + esc(v.handle) + '"', '<span>' + esc(v.name) + '</span>', v.handle, wage(v))).join('') + '</div>' : ''); }).join('');
-    box.innerHTML = html; box.dataset.kind = kind; box.hidden = false; wdropFit();
+        + (vs.length ? '<div class="gsub" id="' + id + '" hidden>' + vs.map(v => wrow('data-insline="@' + esc(v.handle) + '"', '<span>' + esc(v.name) + '</span>' + wsel(), v.handle, wage(v))).join('') + '</div>' : ''); }).join('');
+    box.innerHTML = html; box.dataset.kind = kind; box.hidden = false; aiSync(); wdropFit();
     document.querySelectorAll('[data-wdrop]').forEach(b => b.setAttribute('aria-expanded', String(b === btn)));
     const row = btn.closest('.row'); box.style.marginLeft = Math.max(0, Math.min(btn.offsetLeft - row.offsetLeft, row.clientWidth - box.offsetWidth)) + 'px';      // right under its button
   }
@@ -3891,7 +3958,7 @@
     if (e.target.closest('[data-wsetsx]')) { const s = $('wsets'); if (s) s.hidden = true; return; }
     const box = $('wdrop'); if (!box || box.hidden) return;
     const item = e.target.closest('#wdrop [role="menuitem"]');
-    if (!item) { if (!e.target.closest('#wdrop')) refShut(); return; }        // a press anywhere else closes the menu
+    if (!item) { if (!e.target.closest('#wdrop') && !e.target.closest('dialog.sheet') && !(box.dataset.kind === 'ai' && e.target.id === 'ta')) refShut(); return; }        // a press anywhere else closes the menu (the AI apps stay open over the words of the post, so a reference taken out there is seen unticked here)
     if (item.dataset.wform) refSets(item.dataset.wform);
     if (box.dataset.kind !== 'ai') refShut();                                 // the AI apps stay open: several can be chosen, one after another
   });
@@ -9164,11 +9231,7 @@
   document.addEventListener('click', e => {
     if (e.target.id === 'ta') return suggestSoon(e.target);
     const whole = e.target.closest('[data-insline]');
-    if (whole) { const ta = $('ta'); if (ta) { const at = ta.selectionStart, before = ta.value.slice(0, at), after = ta.value.slice(ta.selectionEnd);
-      const line = whole.dataset.insline, lead = before && !before.endsWith('\n') ? '\n' : '';
-      ta.setRangeText(lead + line + (after.startsWith('\n') ? '' : '\n'), at, ta.selectionEnd, 'end');
-      if (/ $/.test(line)) { const caret = at + lead.length + line.length; ta.setSelectionRange(caret, caret); }      // a setting that takes a value: the caret waits after it, on its line
-      ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); } return; }
+    if (whole) { if (sg.open) closeSug(); if (whole.closest('#wdrop[data-kind="ai"]')) aiPick(whole); else insLine(whole.dataset.insline); return; }
     const ins = e.target.closest('[data-ins]');
     if (ins) insert(ins.dataset.ins); else if (sg.open && !e.target.closest('#sug')) closeSug();
   });

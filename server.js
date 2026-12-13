@@ -248,7 +248,10 @@ async function warmHomes() {
 // The AI apps as the composer offers them: each app, and under it its versions, newest first, to reference one by one.
 async function aiList() {
   const l = await ledgerList(3467924);
-  if (l) for (const u of l.items) { const vs = await ai.versions(u); if (!vs.length) continue;
+  // what each is, for the menu that marks and sorts out what a post references (13 December, 1:19 pm): an app that answers
+  // (agent), @AllAIAgents (all), or the one that asks every model of every app (every); the others add to how a post is answered
+  const kinds = l ? new Map((await ai.apps()).map(a => [a.id, a.all ? 'all' : a.every ? 'every' : a.service ? 'agent' : ''])) : new Map();
+  if (l) for (const u of l.items) { u.role = kinds.get(Number(u.id)) || undefined; const vs = await ai.versions(u); if (!vs.length) continue;
     // each with the day it came out, the most recently released first (Shervin, 13 December); one with no day keeps its place after them
     const out = await models.released(vs.map(v => v.id)).catch(() => new Map());
     u.versions = vs.map((v, i) => ({ handle: v.handle, name: v.name, cover: v.cover, model: v.model, released: out.get(v.id) || undefined, i }))
