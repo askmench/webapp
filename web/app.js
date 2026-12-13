@@ -38,9 +38,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { agreements: 'Agreements', drive: 'Drive', forms: 'Forms', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', backgroundview: 'BackgroundView', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', list: 'list', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', treelister: 'TreeLister', postdupes: 'IdeaDuplicates', userdupes: 'SourceDuplicates', iconsearch: 'IconSearch', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats' };
+  const APP_VIEWS = { agreements: 'Agreements', drive: 'Drive', forms: 'Forms', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', backgroundview: 'BackgroundView', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', userdupes: 'SourceDuplicates', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['aichats', 'agreements', 'drive', 'forms', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'list', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'treelister', 'postdupes', 'userdupes', 'iconsearch', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['aichats', 'agreements', 'drive', 'forms', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'userdupes', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   /* The app in front (Shervin, 12 December 2026: "anything that must be displayed on Mench must be loaded on an app").
@@ -49,7 +49,7 @@
      one in front (its dialog says which: data-app). The server is told with every request (x-mench-app), and writes it on
      each chain the request leads to. It is a note of where a thing was done, and never opens anything. */
   const PAGE_APPS = { home: 'home', user: 'Profile', post: 'Post' };      // (an app is found by its handle whatever the case: @Home)
-  const ON_A_POST = new Set(['forms', 'presentation', 'sheet', 'doc', 'treelister']);      // the pages that open on a post, after their app's address (/sheet/hashtag)
+  const ON_A_POST = new Set(['forms', 'presentation', 'sheet', 'doc']);      // the pages that open on a post, after their app's address (/sheet/hashtag)
   let appPage = '';                                         // the app of the page on screen, set as each page starts to load
   const appOf = view => PAGE_APPS[view] || APP_VIEWS[view] || '';
   const appNow = () => { const open = document.querySelectorAll('dialog[open][data-app]'); for (let i = open.length - 1; i >= 0; i--) if (open[i].dataset.app) return open[i].dataset.app; return appPage; };
@@ -3314,10 +3314,7 @@
         + pt(esc(W('doc')), Tx('SayAPostAndEverythingItLeadsToAsOnePageAt34d8', "A post and everything it leads to as one page, at {}.", (c(urlOf('doc') + '/hashtag'))))
         + pt(esc(W('JSON')), Tx('SayTheSameAsDataAt35qf', "The same as data, at {}.", (c(urlOf('json') + '/hashtag'))))
         + pt(esc(W('sheet')), Tx('SayForAPostsAuthorItsMembersAndTheirAnswersAsAT5ze9', "For a post's author: its members and their answers as a table, at {}.", (c(urlOf('sheet') + '/hashtag'))))
-        + pt('<a class="u" href="' + urlOf('treelister') + '">' + esc(W('TreeLister')) + '</a>', Tx('SayThePostsThatStartATree3yrh', "The posts that start a tree."))
-        + pt('<a class="u" href="' + urlOf('postdupes') + '">' + esc(W('IdeaDuplicates')) + '</a>, <a class="u" href="' + urlOf('userdupes') + '">' + esc(W('SourceDuplicates')) + '</a>', Tx('SayHousekeepingReadLivePostsAndUsersThatSayTheS3dkt', "Housekeeping, read live: posts and users that say the same."))
-        + pt('<a class="u" href="' + urlOf('usage') + '">' + esc(W('AIUsage')) + '</a>', Tx('SayWhatYourAIAnswersTookAndCostByAppAndVersion52j3', "What your AI answers took and cost, by app and version."))
-        + pt('<a class="u" href="' + urlOf('iconsearch') + '">' + esc(W('IconSearch')) + '</a>', Tx('SayTheIconsUsersWearAsCoversToSearch28g6', "The icons users wear as covers, to search.")) + '</dl>'
+        + pt('<a class="u" href="' + urlOf('usage') + '">' + esc(W('AIUsage')) + '</a>', Tx('SayWhatYourAIAnswersTookAndCostByAppAndVersion52j3', "What your AI answers took and cost, by app and version.")) + '</dl>'
         + '<p class="dim">' + Hx('SayWhatAnAppAsksForBeforeItOpensAPostAUserOrNot9hu2', "What an app asks for before it opens, a post, a user or nothing, is on the ledger too: {}.", keyAt('appinputs')) + '</p>'
         + '<p><a class="u" href="' + urlOf('apps') + '">' + Hx('SayTheThatAreLive3s6x', "{}: the {} that are live.", (esc(W('apps'))), b('apps')) + '</a></p>')
       + sec('machines', Tx('SayForMachines', "For machines"),
@@ -6242,11 +6239,9 @@
     },
     // restored (8 December): these views were lost by mistake in 8557d94
     // The apps that read what the ledger already holds (built 7 December): one table each, read live, with the app's own
-    // name and description. A post or a search goes in the address: /flattentree/Hashtag, /iconsearch?q=robot.
-    async treelister(arg) { return reportPage('TreeLister', arg); },
-    async postdupes(arg) { return reportPage('IdeaDuplicates', arg); },
+    // name and description. One is left (Shervin, 13 December 2026: Duplicate Posts, Icon Search and Tree Lister are removed):
+    // the users that share a name, an email or a phone number, hidden from the App Store.
     async userdupes(arg) { return reportPage('SourceDuplicates', arg); },
-    async iconsearch(arg) { return reportPage('IconSearch', arg); },
     // Messages: direct and group chats. A chat is the posts limited with ;@ to the same members; a message is one of them,
     // read by its members alone. /messages lists the chats; /messages/Ana+Bo is the chat with @Ana and @Bo.
     async messages(arg) {
@@ -6275,7 +6270,8 @@
           + (r.admin && (x.note || flags) ? ' title="' + esc([x.note, flags].filter(Boolean).join(' · ')) + '"' : '') + '><span class="appic">' + (coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name })) + '</span><b>' + esc(x.name) + '</b>' + '</' + tag + '>'; };
       document.title = W('apps') + ' | ' + SITE.name;
       // the featured apps first, in the order @FeaturedApps lists them, then the rest. Leaving is an app for a member only.
-      const usable = x => x.status === 'live' && (x.href || x.open), apps = r.apps.filter(x => ME || x.handle.toLowerCase() !== String(H('logout')).toLowerCase());
+      // A hidden app is on no shelf, an administrator's included (Shervin, 13 December 2026: "make them a hidden app so they're not shown in the app store"). It is still an app: it opens at its address, and the ledger lists it under @HiddenApp.
+      const usable = x => x.status === 'live' && (x.href || x.open), apps = r.apps.filter(x => !x.hidden && (ME || x.handle.toLowerCase() !== String(H('logout')).toLowerCase()));
       const top = apps.filter(x => x.featured && usable(x)).sort((a, b) => a.featured - b.featured), rest = apps.filter(x => !top.includes(x));
       const shelfOf = list => '<div class="shelf">' + list.map(tile).join('') + '</div>';
       // a search box at the top, ready to type in when the page opens: the apps below narrow as it is typed (Shervin, 8 December)
@@ -6284,7 +6280,7 @@
       if (appsOpen) { const want = appShelf.get(String(H(appsOpen)).toLowerCase()); appsOpen = '';      // its address had nothing to open on: the page is the Apps page, asking for it
         if (want && want.open) ready = (was => () => { if (was) was(); history.replaceState(null, '', urlOf('apps')); if (want.inputs) appAsk(want); else appEnter(want); })(ready); }
       return appHead('apps') + '<div class="appqbox"><label class="appqin">' + pic('Search', 'search') + '<input id="appq" type="search" placeholder="' + Hx('SaySearchApps', "Search apps") + '" aria-label="' + Hx('SaySearchApps', "Search apps") + '" autocomplete="off" spellcheck="false" enterkeyhint="go"></label><p class="appnone dim" id="appnone" hidden>' + Hx('SayNoAppIsCalledThat381n', "No app is called that.") + '</p></div>'
-        + (r.admin ? '<div class="sample">' + icon('lock') + ' ' + Hx('SayMembersSeeTheLiveAppsOnlyYouSeeAllThatTheOld3ti3', "Members see the live apps only. You see all {} that the old platform registered, and where each one stands.", r.apps.length) + '</div>' : '')
+        + (r.admin ? '<div class="sample">' + icon('lock') + ' ' + Hx('SayMembersSeeTheLiveAppsOnlyYouSeeAllThatAreNot5iob', "Members see the live apps only. You see all {} that are not hidden, and where each one stands. The {} hidden apps are listed under {}.", apps.length, r.apps.length - apps.length, '<a class=\"u\" href=\"/@' + esc(H('HiddenApp')) + '\">@' + esc(H('HiddenApp')) + '</a>') + '</div>' : '')
         + (top.length ? '<h2 class="sec"><span>' + esc(W('FeaturedApps')) + '</span><b>' + top.length + '</b></h2>' + shelfOf(top) + (r.admin || !rest.length ? '' : '<h2 class="sec"><span>' + Hx('SayMoreApps', "More apps") + '</span><b>' + rest.length + '</b></h2>') : '')
         + GROUP.map(([k, title, line]) => { const list = rest.filter(x => x.status === k); return !list.length ? '' : (r.admin ? '<h2 class="sec"><span>' + title + '</span><b>' + list.length + '</b></h2><p class="hint pad">' + line + '</p>' : '') + '<div class="shelf">' + list.map(tile).join('') + '</div>'; }).join('')
         + (r.apps.length ? '' : empty(Tx('SayNoAppsYet', "No apps yet"), Tx('SayAppsWillBeListedHereAsTheyOpen1pvy', "Apps will be listed here as they open.")));
@@ -8827,7 +8823,7 @@
     if (!path) return ['home'];
     if (path.startsWith('@')) return ['user', path.slice(1)];
     const [first, second] = path.split('/'), spelled = '/' + first.toLowerCase();
-    for (const view of PAGES) if (spelled === urlOf(view)) return [view === 'list' ? 'sheet' : view, second || ''];      // an app, at the handle the ledger gives it
+    for (const view of PAGES) if (spelled === urlOf(view)) return [view, second || ''];      // an app, at the handle the ledger gives it
     // A post's page and a user's page are apps too (@Post, @Profile): each also opens at its app's own address followed by
     // what it opens on, like every app that asks for a post or a user. /profile alone is the member's own; /post alone
     // has nothing to open, so it is the Apps page asking which post.

@@ -40,8 +40,8 @@ const KINDS = {
   testcases: 'new',         // the cases failing at the last run: an alert
   backgroundview: 'total',  // the background jobs the server runs (Shervin, 12 December, 4:47 pm). One that is late, stuck or failing fails a test case, and is an alert there
   whotofollow: null, moderation: null, history: null, stats: null, api: null, namesearch: null, feed: null, about: null, calendar: null, aiusage: null,
-  firststeps: null, relaunch: null, fork: null, treelister: null,
-  ideaduplicates: null, sourceduplicates: null, iconsearch: null, login: null, logout: null,
+  firststeps: null, relaunch: null, fork: null,
+  sourceduplicates: null, login: null, logout: null,
 };
 
 // What each number is, in words a member understands, shown where the pointer rests on it (Shervin, 10 December, 4:21 pm:

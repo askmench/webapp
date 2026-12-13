@@ -788,7 +788,11 @@ const PLACE = [...KINDED, ...PRIVATE, ...['Listings', 'Reservations', 'Channels'
   // an administrator's, as the window itself is. And View App, the type the earlier platform kept for a member loading an
   // app: a kind of link between two users, among the types of a chain, and hidden as View User and View Post are.
   ['apps', 'NewIdea', 'Shervin'], ['RequireMemberApps', 'NewIdea', 'Shervin'], ['InputsNothing', 'NewIdea', 'Shervin'],
-  ['SuperpowerOfIdeation', 'TreeLister', 'Shervin'],
+  // Shervin, 13 December 2026, 2:30 pm: "if they are part of the core functionality of the website and they must remain as an
+  // app, then just make them a hidden app so they're not shown in the app store". First Steps is where a new member lands,
+  // Post is the page of every post, Tree Map is the tree a post's "See the tree" opens, and Duplicate Users holds the users
+  // that share an email or a phone number, waiting for an administrator (unique.js). (@JSON, @pass, @up and @Media were hidden already.)
+  ['HiddenApp', 'FirstSteps', 'Shervin'], ['HiddenApp', 'Post', 'Shervin'], ['HiddenApp', 'TreeMap', 'Shervin'], ['HiddenApp', 'SourceDuplicates', 'Shervin'],
   ['HiddenApp', 'logout', 'Shervin'], ['HiddenApp', 'AllAIAgents', 'Shervin'],      // off the App Store's shelf, and still apps (12 December, 4:43 pm)      // the one report the store listed with no superpower: every report reads the whole ledger (12 December, 3:48 pm)
   ['apps', 'NewSource', 'Shervin'], ['RequireMemberApps', 'NewSource', 'Shervin'], ['InputsNothing', 'NewSource', 'Shervin'], ['SuperpowerOfIdeation', 'NewSource', 'Shervin'],
   ['apps', 'IdeaEditor', 'Shervin'], ['apps', 'SourceEditor', 'Shervin'],
@@ -1253,7 +1257,10 @@ const RETIRE = [
   ['AddToThread', 'Shervin'],
   // Shervin, 10 December 2026: "delete the chain hash as well since we don't need to prove anything to anyone". A chain no
   // longer carries a hash or the one before it, so the two fields that named them leave the list of what a chain holds
-  ['chainhash', 'Shervin'], ['chainprevious', 'Shervin']
+  ['chainhash', 'Shervin'], ['chainprevious', 'Shervin'],
+  // Shervin, 13 December 2026, 2:30 pm: "Remove these apps entirely to clean up the App Store further." Duplicate Posts, Icon
+  // Search, Tree Lister and List (the sheet at a second address) leave the ledger, and their pages left the code with them.
+  ['ideaduplicates', 'Shervin'], ['iconsearch', 'Shervin'], ['treelister', 'Shervin'], ['list', 'Shervin']
 ];
 const VOID = 44395;
 async function retire(pool, { domain, creator, gone = RETIRE, log = () => {} }) {
