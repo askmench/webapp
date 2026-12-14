@@ -1107,6 +1107,25 @@ body.lit .rail .sugg { display: none; }
 .leads { margin: 8px 0 2px; padding: 0 0 0 22px; display: grid; gap: 3px; font-size: 15px; }
 .leads li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
 .leads a.tag { font-weight: 600; }
+/* A post shown inside the post that references it (Shervin, 14 December 2026): the line that references it on top, with a
+   toggle on its left; under it, indented along a line, its title, its words, its photos and its videos. Open until closed. */
+.emb { margin: 4px 0 8px; }
+.embh { display: flex; align-items: flex-start; gap: 2px; margin-left: -6px; }
+.embh > p { flex: 1; min-width: 0; margin: 0; }
+.embt { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; margin-top: calc((1.4em - 24px) / 2); border-radius: 6px; color: var(--muted); }
+.embt:hover, .embt:focus-visible { background: var(--hover); color: var(--ink); }
+.embt .ic { width: 11px; height: 11px; transition: transform .15s; }
+.embt i { font-size: 11px; transition: transform .15s; }
+.emb.shut .embt .ic, .emb.shut .embt i { transform: rotate(-90deg); }
+.embb { margin: 2px 0 0 5px; padding: 2px 0 2px 15px; border-left: 2px solid var(--line); font-size: 15px; line-height: 1.4; }
+.emb:hover > .embb { border-left-color: color-mix(in srgb, var(--muted) 55%, var(--line)); }
+.emb.shut > .embb { display: none; }
+.emb .embb .text { margin: 0; font-size: inherit; line-height: inherit; }
+.emb .embb .text .t { font-weight: 600; }
+.embb .media { margin: 8px 0 4px; }
+.embby { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; color: var(--muted); font-size: 13px; font-weight: 400; vertical-align: middle; }
+.embby .av.s { width: 18px; height: 18px; font-size: 9px; }
+.now .embb { font-size: 17px; }
 
 /* an AI app's versions: in the reference guide, and in its window */
 .gcount { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 8px 0 10px; border-radius: 999px; color: var(--muted); font-size: 13px; white-space: nowrap; }

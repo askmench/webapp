@@ -1878,7 +1878,7 @@ function readable(body, names, known) {
   const shown = String(body || '').split('\n').map(l => named(l, names, known)), first = shown.findIndex(l => l.trim());
   return { title: first < 0 ? '' : shown[first].trim(), text: first < 0 ? '' : shown.slice(first + 1).join('\n').trim() };
 }
-async function present(rows) {
+async function present(rows, { embeds = false } = {}) {      // embeds: each post comes with the posts it leads on to (embedsOf), for the views that show them inside it
   typeTree = await pub.types(q); await quietIds();
   // a limited post's words, for this reader where they may read them; a post they may not open shows its hashtag alone
   const { bodies, limited, opened } = await readFor(rows);
@@ -1912,6 +1912,8 @@ async function present(rows) {
     if (l.length < 2) l.push({ hashtag: x.hashtag, title: x.title || '#' + x.hashtag, author: { handle: x.handle, name: x.name || '', cover: x.cover || '' } });
     quoting.set(k, l);
   }
+  // the posts each one leads on to, shown inside it (embedsOf): only where its reader may read its words, and never a poll's options, which are the poll
+  const inside = embeds ? await embedsOf(rows.filter(r => bodies.get(String(r.id)) !== null && !polls.get(String(r.id)))) : new Map();
   const tongues = await pub.languages(q), langOf = body => { for (const m of String(body || '').matchAll(/(^|[\s(\[{"'])@(\d+)(?![A-Za-z0-9])/g)) { const l = tongues.byId.get(Number(m[2])); if (l) return { handle: l.handle, name: l.name, code: l.code }; } return undefined; };
   return rows.map(r => {
     const known = new Set(), { title, text } = readable(textOf(r), names, known), a = names.un.get(Number(r.creator)) || {};
@@ -1925,8 +1927,33 @@ async function present(rows) {
       via: r.via ? viaOf(r.via) : undefined,
       link: r.said !== undefined && r.link ? String(r.link) : undefined,                                    // the link this card is listed by, where it can carry a value
       said: said ? String(said) : undefined, hidden: r.said && !said ? true : undefined,
-      secret: secret || undefined, closed: secret && !opened.has(String(r.id)) ? true : undefined, starts: starts.has(String(r.id)) || undefined };
+      secret: secret || undefined, closed: secret && !opened.has(String(r.id)) ? true : undefined, starts: starts.has(String(r.id)) || undefined,
+      embeds: inside.get(String(r.id)) };
   });
+}
+// The posts each of these leads on to, shown inside it, indented under the line that references them (Shervin, 14 December
+// 2026: "In a post, if there are immediate hashtag references, their content should be visible with an indentation, and
+// the user should be able to toggle each hashtag reference's content open and closed. By default, it's open"). A post
+// leads on to another by a #hashtag in its words: a Next link. Only those: the post a reply answers (+#) stands above it,
+// and a copy's original (=#) or a limit (:# and the rest) is not what a post says. One level: what a post shown inside
+// another leads on to stays a link. One this reader may not open comes with its hashtag alone, closed. A post shows the
+// first EMBED_EACH it leads on to, and one page EMBED_ALL at the most; a reference past them stays a link.
+const EMBED_EACH = 12, EMBED_ALL = 240;
+async function embedsOf(rows) {
+  const ids = rows.map(r => r.id), out = new Map();
+  if (!ids.length) return out;
+  const each = new Map(), want = new Set();
+  for (const l of await q(`SELECT l.post_in, l.post_out FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.post_out IS NOT NULL AND l.post_out <> l.post_in
+      AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.post_in, ${ledgerOrder.LEADS('l')}`, [ids, T.next])) {
+    const k = String(l.post_in), id = String(l.post_out), list = each.get(k) || [];
+    if (list.length >= EMBED_EACH || list.includes(id) || (!want.has(id) && want.size >= EMBED_ALL)) continue;
+    list.push(id); want.add(id); each.set(k, list);
+  }
+  if (!want.size) return out;
+  const shown = new Map((await present(await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open FROM mench.posts p WHERE p.id = ANY($1::bigint[])`, [[...want], LIMITS]))).map(c => [String(c.id), c]));
+  for (const [k, list] of each) out.set(k, list.map(id => shown.get(id)).filter(Boolean).map(c => c.closed ? { id: c.id, hashtag: c.hashtag, closed: true }      // (nothing of it but its hashtag, which the words that reference it hold already)
+    : { id: c.id, hashtag: c.hashtag, title: c.title, text: c.text, known: c.known, files: c.files, time: c.time, author: c.author, lang: c.lang, limited: c.limited || undefined }));
+  return out;
 }
 const shapeOut = x => x && { min: x.min, max: x.max, dmin: x.dmin, dmax: x.dmax, more: x.more };
 let feedPool = { at: 0, rows: null };                         // the posts the feed may show, with their worth: see api.timeline
@@ -2490,7 +2517,7 @@ const api = {
     }
     if (!p.open && !p.granted && Number(p.creator) !== mine && !admin) return { locked: true, hashtag: p.hashtag };
     const quick = tab === COUNTS_ONLY;                                              // a glance: only the entries of its menu and their counts
-    const [card] = quick ? [null] : await present([p]);
+    const [card] = quick ? [null] : await present([p], { embeds: true });
     const nexts = quick ? [] : await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = $1 AND l.type = $2 ORDER BY ${ledgerOrder.LEADS('l')}`, [p.id, T.next, LIMITS]);
     const prev = quick ? [] : await q(`SELECT p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5 OR ${GRANTED('p', '$4')}) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine, admin]);
     const marks = (await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND type = $2 AND user_in = ANY($3)`, [p.id, T.mention, [T.single, T.multi, T.text, T.required, T.startUser]])).map(x => Number(x.user_in));
@@ -2554,7 +2581,7 @@ const api = {
       // a value on a link is the member's own (what they answered, a name they gave): read by its author and administrators only
       const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, typeOf = r => viaOf(r.type) || { name: '' }, plain = v => shut || NOISE.test(v || '') || (!every && k.shape === 'views') ? '' : String(v || '').slice(0, 400);
       if (k.shape === 'replies') {                           // the posts that answer this one, as the posts they are, newest first
-        list.posts = await leadsOf((await present(page(await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, l.id AS link, l.type AS via FROM ${k.from}${cut} ${ORDER}`, e.args)))).map(c => ({ ...c, pinned: false })), mine, admin);
+        list.posts = await leadsOf((await present(page(await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, l.id AS link, l.type AS via FROM ${k.from}${cut} ${ORDER}`, e.args)), { embeds: true })).map(c => ({ ...c, pinned: false })), mine, admin);
       } else if (k.shape === 'references') {
         // a post this reader may not open is named by its hashtag alone, as it is in the text: its words are kept back
         const rows = await q(`SELECT l.id, l.type, ${TIME}, b.id AS post, b.hashtag, ${TITLE('b.body')} AS title, ${admin ? 'true' : `(${B_OPEN} OR b.creator = ${Number(mine)})`} AS may FROM ${k.from}${cut} ${ORDER}`, e.args);
@@ -2584,7 +2611,7 @@ const api = {
       if (thread.length >= 12) { more = true; break; }
       metUp.add(String(r.id)); thread.unshift(r); up = r.id;
     }
-    const shownUp = await present(thread.filter(r => r.open || r.granted || Number(r.creator) === mine || admin)), byId = new Map(shownUp.map(c => [c.id, c]));
+    const shownUp = await present(thread.filter(r => r.open || r.granted || Number(r.creator) === mine || admin), { embeds: true }), byId = new Map(shownUp.map(c => [c.id, c]));
     const above = thread.map(r => byId.get(Number(r.id)) || { id: Number(r.id), hashtag: r.hashtag, locked: true });
     // its translations, and whether this reader can ask for one: only with an AI app of their own connected
     const translations = await ai.translationsOf(p.id).catch(() => []), translators = p.open && me ? (await ai.mine(me).catch(() => [])).map(a => ({ handle: a.handle, name: a.name })) : [];
@@ -2626,7 +2653,7 @@ const api = {
     const PER = (await legend()).perPage, cut = /^\d{1,18}$/.test(before || '') ? ` AND l.id < ${before}` : '';
     const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$2')}) AS open, l.id AS link FROM mench.links l JOIN mench.posts p ON p.id = l.post_in
       WHERE l.type = $3 AND l.user_in = $1 AND l.user_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.creator = $1 OR $4 OR ${GRANTED('p', '$1')})${cut} ORDER BY l.id DESC LIMIT ${PER + 1}`, [me.id, LIMITS, T.save, isAdmin(me)]);
-    return { shape: 'posts', posts: await present(rows.slice(0, PER)), rows: [], more: rows.length > PER ? String(rows[PER - 1].link) : null };
+    return { shape: 'posts', posts: await present(rows.slice(0, PER), { embeds: true }), rows: [], more: rows.length > PER ? String(rows[PER - 1].link) : null };
   },
   // The feed (@feed): posts from across the ledger, one after another, in the two lists the ledger places under it.
   //
@@ -2670,7 +2697,7 @@ const api = {
       const t = await trending(site, hiddenFrom);
       const at = Math.max(0, Math.min(400, N(/^\d{1,3}$/.test(arg('before') || '') ? arg('before') : 0))), ids = t.ids.slice(at, at + PER);
       const rows = ids.length ? await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($2) AND ${OPEN.replace('$L', '$1')}`, [LIMITS, ids]) : [];
-      const byId = new Map(rows.map(r => [N(r.id), r])), cards = await present(ids.map(id => byId.get(id)).filter(Boolean));
+      const byId = new Map(rows.map(r => [N(r.id), r])), cards = await present(ids.map(id => byId.get(id)).filter(Boolean), { embeds: true });
       for (const c of cards) { const n = t.score.get(c.id); if (n) c.why = n.say; }
       const mutedT = await mutedOf(mine0);
       return out({ posts: cards.filter(c => !isMuted(c, mutedT)), tags: at ? undefined : t.tags.filter(x => !mutedT.includes('#' + x.hashtag.toLowerCase())), more: at + PER < t.ids.length ? String(at + PER) : null });
@@ -2689,7 +2716,7 @@ const api = {
         d AS (SELECT DISTINCT ON (id) id, at, by FROM c WHERE ($6::bigint IS NULL OR at < $6) ORDER BY id, at DESC)
         SELECT ${CARD}, d.at AS feed_at, d.by AS reposted_by FROM mench.posts p JOIN d ON d.id = p.id WHERE ${ALONE} AND NOT (p.creator = ANY($5)) ORDER BY d.at DESC LIMIT ${PER + 1}`,
         [LIMITS, REPLIES, follows, tags, [...hiddenFrom], before, rt]);
-      const cards = await present(rows.slice(0, PER)), followed = new Set(follows);
+      const cards = await present(rows.slice(0, PER), { embeds: true }), followed = new Set(follows);
       const via = await tagsReferenced(cards.filter(c => !followed.has(c.author.id)).map(c => c.id), tags);
       const byIds = [...new Set(rows.map(r => r.reposted_by).filter(Boolean).map(Number))], who = new Map(byIds.length ? (await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1)`, [byIds])).map(u => [Number(u.id), u.handle]) : []);
       rows.slice(0, PER).forEach((r, i) => { const c = cards[i]; if (!c) return; if (r.reposted_by) c.why = Sx('SayReposted3o4y', "@{} reposted", (who.get(Number(r.reposted_by)) || '')); else if (via.has(c.id)) c.why = Sx('SayReferencesWhichYouFollow9tyk', "References #{}, which you follow", via.get(c.id)); });
@@ -2779,7 +2806,7 @@ const api = {
     const whys = (feedOrders.get(key) || {}).whys || new Map();
     const ids = order.slice(at, at + PER);
     const rows = ids.length ? await q(`SELECT ${CARD} FROM mench.posts p WHERE p.id = ANY($2) AND ${OPEN.replace('$L', '$1')}`, [LIMITS, ids]) : [];
-    const byId = new Map(rows.map(r => [N(r.id), r])), cards = await present(ids.map(id => byId.get(id)).filter(Boolean));
+    const byId = new Map(rows.map(r => [N(r.id), r])), cards = await present(ids.map(id => byId.get(id)).filter(Boolean), { embeds: true });
     await whyOf(cards, whys, { me, site, follows, tags });
     if (me && fewerType) for (const c of cards) c.fewer = true;      // each carries Show fewer like this
     const mutedY = await mutedOf(mine0);
@@ -2941,9 +2968,9 @@ const api = {
     const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, shown = r => hiddenValue(r) || NOISE.test(r.value || '') ? '' : (answersOf.unpack(r.value) ? answersOf.plain(r.value) : String(r.value || '')).slice(0, 400);
     const typeOf = r => viaOf(r.type) || { name: '' };
     if (k.shape === 'posts') {
-      out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open FROM ${k.from}${cut} ${ORDER}`, e.args), 'id'));
+      out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open FROM ${k.from}${cut} ${ORDER}`, e.args), 'id'), { embeds: true });
     } else if (k.shape === 'mentions') {
-      out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open, ${GRANTED('p', mine)} AS granted, l.id AS link, l.type AS via, l.value AS said FROM ${k.from}${cut} ${ORDER}`, e.args), 'link'));
+      out.posts = await present(page(await q(`SELECT ${CARD}, (${IS_OPEN}) AS open, ${GRANTED('p', mine)} AS granted, l.id AS link, l.type AS via, l.value AS said FROM ${k.from}${cut} ${ORDER}`, e.args), 'link'), { embeds: true });
       // a post this reader may not open is listed, since the link is theirs, but its words are kept back
       if (!admin) out.posts = out.posts.map(c => c.limited && !c.granted && c.author.id !== mine ? { ...c, title: '', text: '', known: [], files: [], locked: true, said: undefined, hidden: undefined } : c);
       out.posts = out.posts.map(c => ({ ...c, of: u.handle }));                         // whose link it is: the value on it is changed from this row
@@ -3725,7 +3752,7 @@ const api = {
     out.users = topU.map(u => ({ id: Number(u.id), handle: u.handle, name: u.title || u.name || '', cover: u.cover || '', bio: String(u.bio || '').split('\n')[0], posts: Number(u.posts), matched: u.matched, opens: u.opens || undefined }));
     if (full) { const cs = await countsOf(out.users.map(u => u.id), admin); out.users = out.users.map(u => ({ ...u, counts: cs.get(u.id) })); }      // on the search page a user shows its counts, as a post does
     const chosen = best(out.posts, views).slice(0, nP), byValue = new Map(chosen.filter(r => r.matched).map(r => [String(r.id), r.matched]));
-    const cards = (await present(chosen)).map(c => byValue.has(String(c.id)) ? { ...c, matched: byValue.get(String(c.id)) } : c);
+    const cards = (await present(chosen, { embeds: full === 'page' })).map(c => byValue.has(String(c.id)) ? { ...c, matched: byValue.get(String(c.id)) } : c);
     const lit = [...new Set([...(s.match(/[\p{L}\p{N}]+/gu) || []), ...phrases.flatMap(x => x.match(/[\p{L}\p{N}]+/gu) || [])])];
     const snip = body => { const low = body.toLowerCase(); let at = -1; for (const w of lit) { const i = low.search(new RegExp('(^|[^\\p{L}\\p{N}])' + w, 'u')); if (i >= 0 && (at < 0 || i < at)) at = i; }
       return at < 0 ? '' : (at > 40 ? '…' : '') + body.slice(Math.max(0, at - 40), at + 90).replace(/\s+/g, ' ').trim() + (at + 90 < body.length ? '…' : ''); };
@@ -6800,7 +6827,7 @@ http.createServer(async (req, res) => {
               app: user('API'), lists: { endpoints: user('APIEndpoints'), scopes: user('APIScopes'), cases: user('APIUseCases'), keys: user('APIKeys') },
               endpoints: apiv1.listing(d.where, n), needs: Object.fromEntries(Object.entries(apiv1.NEEDS).map(([k, w]) => [k, n(w).name])),
               scopes: apiv1.ordered(apiv1.SCOPES, n, x => x[1]).map(([key, h]) => ({ ...user(h), key })), cases: apiv1.ordered(apiv1.CASES, n, x => x[0]).map(([h]) => user(h)) }; })()
-        : name === 'search' ? await api.search(site, arg('q'), me, arg('full') === '1') : undefined;
+        : name === 'search' ? await api.search(site, arg('q'), me, arg('full') === '1' ? 'page' : false) : undefined;      // ('page': the search page, whose cards show the posts each leads on to)
       return out === undefined ? json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") }) : out === null ? json(res, 404, { error: Sx('SayNotFound', "Not found") }) : json(res, 200, out);
     }
     // a visitor who opens an app that is for members goes straight to the sign-in page, which brings them back here after

@@ -143,6 +143,18 @@ A chain has thirteen columns. The last, `app`, is the app it was written through
 
 `/stats` shows the totals and every type of link with its count, read from the ledger's own type tree and checked as often as the ledger says (see "What things are called").
 
+## Posts shown inside the post that references them
+
+A post that leads on to another, by a `#hashtag` in its words (a Next link), shows that post inside it (Shervin, 14 December 2026: "In a post, if there are immediate hashtag references, their content should be visible with an indentation, and the user should be able to toggle each hashtag reference's content open and closed. By default, it's open").
+
+- **Where.** Under the line that references it, indented along a line. The line itself is its top line, with a toggle on its left; a line with other words around the reference stays as written, with the post under it. Then the post's title, the rest of its words, its photos and its videos. A post by someone else says whose it is.
+- **Open until closed.** The toggle closes it and opens it again, and the page keeps it closed while it is open. A press on what it says opens that post.
+- **One level.** What a post shown inside another leads on to stays a link. Only a plain `#`: the post a reply answers (`+#`) stands above it, and a copy's original (`=#`) or a limit (`:#` and the rest) is not what a post says. A poll's options are the poll.
+- **What a reader may not open** shows its hashtag and a lock, and nothing else of it is sent.
+- **How much.** In a list, the first 280 characters of each, with Show more in place; on the post's own page, 1,500. A post shows the first 12 posts it leads on to, a page 240 at the most; a reference past them stays a link.
+- **Every post view**: the post's page, the conversation above it, its replies, feeds, profiles, saved posts and the search page. A site's home page, Focus, a document and chats read posts their own way and are as they were. A quoted post shown inside is not quoted again beneath, and a list of what a post leads on to, or "Also leads to", names only what is not shown inside it.
+- **Code.** `embedsOf` in `server.js` (asked for with `present(rows, { embeds: true })`), `embedsOf`, `embedBlock` and `rich` in `web/app.js`, `.emb` in `web/styles.css`.
+
 ## The feed
 
 `/feed` is the app `@feed`, in the menu above Messages. It offers the two lists the ledger places under it, `@ForYou` and `@Following`, under their own names and in the order of the `num` on those links: renumber them and the other opens first.

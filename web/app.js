@@ -1507,19 +1507,59 @@
     const b = e.target.closest('[data-pmore]'); if (!b) return;
     e.preventDefault(); e.stopPropagation();
     const p = longPosts.get(b.dataset.pmore), box = b.closest('.text'); if (!p || !box) return;
-    const body = rich(p.text, p.known, p.files, undefined, b.dataset.keep ? undefined : dropOf(p)), rest = box.parentNode.querySelector(':scope > .pmedia');
+    const body = rich(p.text, p.known, p.files, undefined, b.dataset.keep ? undefined : dropOf(p), embedsOf(p, EMB_CARD)), rest = box.parentNode.querySelector(':scope > .pmedia');
     b.remove(); box.querySelector('.pbody').innerHTML = body.html;
     if (rest) rest.innerHTML = mediaOf(p, body.media);
+    const leads = box.parentNode.querySelector(':scope > .leads');      // what it leads on to, by title: the ones now shown inside it go
+    if (leads) { for (const a of leads.querySelectorAll('a.tag')) if (body.embedded.has(a.getAttribute('href').slice(1).toLowerCase())) a.closest('li').remove(); if (!leads.children.length) leads.remove(); }
+  }, true);
+  // The posts a post leads on to, shown inside it (Shervin, 14 December 2026: "In a post, if there are immediate hashtag
+  // references, their content should be visible with an indentation, and the user should be able to toggle each hashtag
+  // reference's content open and closed. By default, it's open"). The server sends them with the post (embedsOf in
+  // server.js): each one stands under the line that references it, indented, the line itself at the top with a toggle on
+  // its left, then the post's title, then the rest of its words, its photos and its videos. One level: what a post shown
+  // inside another leads on to stays a link. Every post view has them: the post's page, the conversation above it, its
+  // replies, feeds, profiles, saved posts, search. A site's home page, Focus and chats read posts their own way.
+  const EMB_CARD = 280, EMB_PAGE = 1500;                    // how much of a post shown inside another is shown before Show more: in a list, and on the post's own page
+  const embedsOf = (p, most) => p && p.embeds && p.embeds.length ? { map: new Map(p.embeds.map(e => [String(e.hashtag).toLowerCase(), { ...e, inside: true }])), at: String(p.hashtag || '').toLowerCase(), by: p.author ? p.author.id : 0, most } : null;
+  const embShut = new Set();                                // the ones the reader closed, so the page keeps them closed when it is drawn again
+  const embSay = (shut, tag) => shut ? Tx('SayShowWhatSays7n09', "Show what #{} says", tag) : Tx('SayHideWhatSays0agc', "Hide what #{} says", tag);
+  // the posts a line references that are shown inside: each once in a post, where it is first referenced, and only a plain #
+  // (no mark): the reference that leads on to it
+  const embedsIn = (line, real, E, shown) => { const out = [];
+    for (const m of line.matchAll(/(^|[\s(\[{"'])#([A-Za-z0-9][A-Za-z0-9._]{0,80})/g)) {
+      const name = m[2].replace(/[._]+$/, ''), k = name.toLowerCase(), e = E.map.get(k);
+      if (!e || shown.has(k) || (real && !real.has('#' + name) && !real.has('#' + k))) continue;
+      shown.add(k); out.push(e);
+    }
+    return out; };
+  function embedBlock(e, line, E) {                          // line: the line that references it, drawn, when it is that reference alone (and what it says of it)
+    const key = E.at + '>' + String(e.hashtag).toLowerCase(), shut = embShut.has(key), other = e.author && E.by && e.author.id !== E.by;
+    const top = line || '<a class="tag ref" href="/' + esc(e.hashtag) + '">#' + esc(e.hashtag) + '</a>';
+    const inner = e.closed ? '<p class="dim">' + icon('lock') + ' ' + Hx('SayIsOpenToSomeMembersOnly8bor', "#{} is open to some members only.", esc(e.hashtag)) + '</p>'
+      : (() => { const b = cardBody(e, E.most, true); return '<div class="text"><p class="t">' + titleOf(e) + '</p>' + b.html + '</div>' + b.media; })();
+    return '<div class="emb' + (shut ? ' shut' : '') + '" data-go="/' + esc(e.hashtag) + '" data-emb="' + esc(key) + '">'
+      + '<div class="embh"><button type="button" class="embt" data-embt="' + esc(e.hashtag) + '" aria-expanded="' + (shut ? 'false' : 'true') + '" aria-label="' + esc(embSay(shut, e.hashtag)) + '" title="' + esc(embSay(shut, e.hashtag)) + '">' + icon('chevron-down') + '</button>'
+      + '<p>' + top + (other ? '<span class="embby">' + avatar(e.author, 's') + '<span>' + esc(e.author.name || e.author.handle) + '</span></span>' : '') + '</p></div>'
+      + '<div class="embb">' + inner + '</div></div>';
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-embt]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();                // a press on the toggle is not a press on the post around it
+    const box = b.closest('.emb'); if (!box) return;
+    const shut = box.classList.toggle('shut');
+    b.setAttribute('aria-expanded', shut ? 'false' : 'true'); b.setAttribute('aria-label', embSay(shut, b.dataset.embt)); b.title = embSay(shut, b.dataset.embt);
+    if (shut) embShut.add(box.dataset.emb); else embShut.delete(box.dataset.emb);
   }, true);
   // a post's words as a card shows them: the whole of them, or a preview cut cleanly with Show more under it
   function cardBody(p, most, keep) {                       // keep: no line is left out to be shown otherwise (a reply above a post shows no quotes or polls)
-    const short = shortOf(p.text, most), body = rich(short.text, p.known, p.files, undefined, keep ? undefined : dropOf(p));
-    if (!short.cut) return { html: body.html, media: mediaOf(p, body.media) };
-    const key = String(p.id || p.hashtag); longPosts.set(key, p);
-    return { html: '<div class="pbody">' + body.html + '</div>' + moreBtn(key, keep), media: '<div class="pmedia">' + mediaOf(p, body.media) + '</div>' };
+    const short = shortOf(p.text, most), body = rich(short.text, p.known, p.files, undefined, keep ? undefined : dropOf(p), embedsOf(p, EMB_CARD));
+    if (!short.cut) return { html: body.html, media: mediaOf(p, body.media), embedded: body.embedded };
+    const key = (p.inside ? 'in:' : '') + String(p.id || p.hashtag); longPosts.set(key, p);      // (a post shown inside another has a key of its own: it carries nothing inside it)
+    return { html: '<div class="pbody">' + body.html + '</div>' + moreBtn(key, keep), media: '<div class="pmedia">' + mediaOf(p, body.media) + '</div>', embedded: body.embedded };
   }
-  function rich(text, known, files, minimal, drop) {              // known: the references the ledger resolved; without it every name is linked. files: the post's photos and videos
-    const real = known ? new Set(known) : null, byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [];
+  function rich(text, known, files, minimal, drop, E) {           // known: the references the ledger resolved; without it every name is linked. files: the post's photos and videos. E: the posts shown inside it (embedsOf)
+    const real = known ? new Set(known) : null, byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [], embedded = new Set();
     let group = [];
     const flush = () => { if (group.length) { out.push(mediaBlock(group)); group = []; } };
     for (const line of String(text || '').split('\n')) {
@@ -1532,19 +1572,28 @@
       if (minimal === 'home') { if (/^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t)) continue; if (!t && (!out.length || /^<p>\s*<\/p>$/.test(out[out.length - 1]))) continue; }
       else if (minimal === 'chat' ? /^;@[A-Za-z0-9_]+$/.test(t) : minimal && (/^([+\-!?:;.,|=_~^*][@#][A-Za-z0-9]|[@#][A-Za-z0-9._]+$)/.test(t) || (minimal === 'task' && (dueLine().test(t) || /^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t))))) continue;      // a chat leaves out only the lines that say who it is for; a task, the lines its fields show
       flush();
-      out.push('<p>' + refsIn(esc(line), real).replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (all, lead, url) => lead + '<a href="' + url + '" rel="noopener nofollow" target="_blank">' + url.replace(/^https?:\/\//, '').slice(0, 48) + '</a>') + '</p>');
+      const drawn = refsIn(esc(line), real).replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (all, lead, url) => lead + '<a href="' + url + '" rel="noopener nofollow" target="_blank">' + url.replace(/^https?:\/\//, '').slice(0, 48) + '</a>');
+      const inside = E && !minimal ? embedsIn(line, real, E, embedded) : [];
+      if (inside.length) {                                 // the posts it references, each under it; a line that is one of them alone is that post's top line
+        const alone = inside.length === 1 && new RegExp('^#' + inside[0].hashtag + '(?![A-Za-z0-9])', 'i').test(t);
+        if (!alone) out.push('<p>' + drawn + '</p>');
+        for (const e of inside) out.push(embedBlock(e, alone ? drawn : '', E));
+        continue;
+      }
+      out.push('<p>' + drawn + '</p>');
     }
     flush();
     if (minimal === 'home') while (out.length && /^<p>\s*<\/p>$/.test(out[out.length - 1])) out.pop();      // and no empty lines left after them
-    return { html: out.join(''), media: (files || []).filter(f => !placed.has(f.handle)) };      // media: the photos and videos it did not place
+    return { html: out.join(''), media: (files || []).filter(f => !placed.has(f.handle)), embedded };      // media: the photos and videos it did not place; embedded: the posts shown inside it
   }
   const via = v => v && v.name ? '<span class="via">' + (v.mark ? '<code>' + esc(v.mark) + '</code>' : '') + esc(v.name) + '</span>' : '';
   // The lines of a post shown otherwise than as text: the posts it quotes, and a poll's options and marks
-  const dropOf = p => { const d = new Set((p.quoting || []).map(x => '#' + x.hashtag.toLowerCase()));
+  const insideOf = p => new Set((p.embeds || []).map(e => String(e.hashtag).toLowerCase()));      // the posts shown inside it: a quote among them is shown there, not beneath
+  const dropOf = p => { const ins = insideOf(p), d = new Set((p.quoting || []).filter(x => !ins.has(x.hashtag.toLowerCase())).map(x => '#' + x.hashtag.toLowerCase()));
     if (p.poll) { for (const o of p.poll.options) d.add('#' + o.hashtag.toLowerCase()); for (const h of [H('Poll'), 'SingleChoice', 'MultipleChoice']) if (h) d.add('@' + h.toLowerCase()); }
     return d.size ? d : null; };
   // A quoted post, beneath the words that quote it (Shervin, 8 December)
-  const quotesOf = p => (p.quoting || []).map(x => '<a class="qpost" href="/' + esc(x.hashtag) + '"><span class="qwho">' + avatar(x.author, 's') + '<b>' + esc(x.author.name || x.author.handle) + '</b><span>@' + esc(x.author.handle) + '</span></span><span class="qt">' + esc(x.title) + '</span></a>').join('');
+  const quotesOf = p => (p.quoting || []).filter(x => !insideOf(p).has(x.hashtag.toLowerCase())).map(x => '<a class="qpost" href="/' + esc(x.hashtag) + '"><span class="qwho">' + avatar(x.author, 's') + '<b>' + esc(x.author.name || x.author.handle) + '</b><span>@' + esc(x.author.handle) + '</span></span><span class="qt">' + esc(x.title) + '</span></a>').join('');
   // A poll (Shervin, 8 December): its options, voted on where it is read. How many chose each is shown once the reader
   // has voted, and to its author; a vote can be changed by pressing another option.
   const pollOf = p => { const P = p.poll; if (!P) return '';
@@ -1601,7 +1650,7 @@
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p) + (p.pinned ? ' ' + Hx('SayPinned6pov', "· Pinned") : '') + (p.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div>'
       + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + titleOf(p) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorAndThePeopleItNamesCanRe02r7', "Private: only its author and the people it names can read it.") + '</p>' : body.html) + '</div>' + body.media + pollOf(p) + askedOf(p) + quotesOf(p)
       // what it leads on to, by title: an AI's answer shows the ideas it was divided into, each a post of its own
-      + (p.leads && p.leads.length ? '<ol class="leads">' + p.leads.map(x => '<li><a class="tag" href="/' + esc(x.hashtag) + '">' + esc(x.title) + '</a></li>').join('') + '</ol>' : '')
+      + ((leads => leads.length ? '<ol class="leads">' + leads.map(x => '<li><a class="tag" href="/' + esc(x.hashtag) + '">' + esc(x.title) + '</a></li>').join('') + '</ol>' : '')((p.leads || []).filter(x => !(body.embedded || new Set()).has(String(x.hashtag).toLowerCase()))))
       + (bare === true || p.locked ? '' : actsOf(p))
       + '</div></article>';
   }
@@ -6068,7 +6117,8 @@
       if (!p) return head('#' + tag, true) + empty(Tx('SayDoesNotExist966y', "#{} does not exist", tag), Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The hashtag may have been renamed or removed."));
       if (p.hashtag && p.hashtag !== tag && p.hashtag.toLowerCase() === tag.toLowerCase()) history.replaceState(null, '', '/' + p.hashtag + location.search + location.hash);      // the address is spelled as the ledger spells the hashtag
       if (p.locked) return head('#' + p.hashtag, true) + '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsLimited6huj', "#{} is limited", esc(p.hashtag)) + '</b>' + (ME ? Hx('SayItsAuthorOpenedItOnlyToCertainPeople8ojo', "Its author opened it only to certain people.") : Hx('SaySignInToSeeWhetherItIsOpenToYou7t2k', "Sign in to see whether it is open to you.") + '<br><br><a class="btn" href="' + urlOf('login') + '">' + Hx('SaySignIn', "Sign in") + '</a>') + '</div>';
-      const body = rich(p.text, p.known, p.files, undefined, dropOf(p)), choice = !p.poll && (p.input === 'single' || p.input === 'multi');
+      const body = rich(p.text, p.known, p.files, undefined, dropOf(p), embedsOf(p, EMB_PAGE)), choice = !p.poll && (p.input === 'single' || p.input === 'multi');
+      const alsoLeads = p.nexts.slice(1).filter(x => !body.embedded.has(String(x.hashtag).toLowerCase()));      // what it leads on to that its words do not show inside them
       transFor = p;
       const next = p.nexts[0];
       document.title = (p.title || '#' + p.hashtag) + ' | ' + SITE.name;
@@ -6106,7 +6156,7 @@
         + '<div class="go">' + (views.focusTag ? '<button type="button" class="btn" data-focus="' + esc(p.hashtag) + '">' + esc(p.agreement && ME && !p.agreement.signed ? Tx('SaySign', "Sign") : p.start || !p.previous ? W('start') : W('NextStep')) + '</button>' : '')
         + '<span class="hint">' + (p.tree > 1 ? Hx('SayASequenceOfPostsBy4m3a', "A sequence of {} posts by @{}.", p.tree, esc(p.author.handle)) + ' <a class="at" href="' + urlOf('doc') + '/' + esc(p.hashtag) + '">' + Hx('SayReadItAsOneDocument1ltl', "Read it as one document.") + '</a>' : '') + (views.focusTag ? ' ' + Hx('SaySwipeUpOrPressToGoThroughItOnePostAtATime9f1f', "Swipe up or press ↓ to go through it one post at a time.") : '') + (p.closedNexts ? ' ' + Hx('SayFurtherLimited9oup', "{} further {} limited.", p.closedNexts, (p.closedNexts === 1 ? Hx('SayStepIs3l9l', "step is") : Hx('SayStepsAre41t5', "steps are"))) : '') + '</span></div>'
         + actsOf(p, true) + '</div>' + replyBox(p)
-        + (!choice && p.nexts.length > 1 ? '<div class="card" style="margin:14px 16px"><h2>' + Hx('SayAlsoLeadsTo', "Also leads to") + '</h2>' + p.nexts.slice(1).map(x => '<a class="li" href="/' + esc(x.hashtag) + '"><div><b>' + esc(x.title || x.hashtag) + '</b><br><span class="dim">#' + esc(x.hashtag) + '</span></div>' + icon('chevron-right') + '</a>').join('') + '</div>' : '')
+        + (!choice && alsoLeads.length ? '<div class="card" style="margin:14px 16px"><h2>' + Hx('SayAlsoLeadsTo', "Also leads to") + '</h2>' + alsoLeads.map(x => '<a class="li" href="/' + esc(x.hashtag) + '"><div><b>' + esc(x.title || x.hashtag) + '</b><br><span class="dim">#' + esc(x.hashtag) + '</span></div>' + icon('chevron-right') + '</a>').join('') + '</div>' : '')
         + (!p.nexts.length && !p.closedNexts ? '<div class="done"><b>' + esc(W('Youre100Done')) + '</b></div>' : '')
         + refs + (up.length ? '<div id="uproom" aria-hidden="true"></div>' : '');
     },
