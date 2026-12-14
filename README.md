@@ -1209,6 +1209,17 @@ The Ratings app (born `@Channels`; `portfolio.js`, `ratings.js`, `ratingsread.js
 
 `GET /api/channels?window=&min=&max=&below=&pattern=&feel=&todo=` the list; `GET /api/channels/one?rating=<hashtag>` one rating in full; `?tab=patterns`; `POST /api/channels/read {}` starts a reading (`{ stop: true }` stops it); `POST /api/channels/task { tag, do: make | dismiss | restore }`.
 
+### People: who is on Genie
+
+Genie is on for people as it is for listings (Shervin, 13 December 2026, 7:38 pm): it says which stakeholders are enrolled in Genie, to sign in and see what they are linked to: properties, reservations and messages. (The sign-in for them is not built yet; this is the list it will go by.)
+
+- **Guests are on by being guests**: everyone who booked a listing Genie is on for. Their row says Guest with a check, and there is nothing to switch.
+- **Team users, home owners and vendors are switched** one at a time on their row or in their window, or everyone the search and filters show with "Turn Genie on for N" / "Turn Genie off for N". On is a link from `@GenieUserActivated` (born as @Shervin, under @PMSImporter) placed over the person by a member who reads them; a link from anyone else counts for nothing. Off voids those links and is confirmed in a second step. Contacts of the phone book are not enrolled.
+- **Two filters under the search**: Genie status (active on Genie, a guest included, or not) and Brought in by (the connection whose import placed itself over the person, an earlier connection to the same account counting for the one that took it over: already on the ledger, nothing new written). Each choice says how many it would show.
+- **Each row says what the person is tied to**: their bookings, the listings they own or stayed at, and those listings' tags. Their window has a Genie section and "Listings they are linked to", each marked Owns it or Stayed there, with the tags.
+
+`GET /api/people?q=&kind=&genie=on|off&source=<connection handle>&skip=` the page; `POST /api/people/genie { on, people: [handles] }` or `{ on, filter: { q, kind, genie, source } }`, with `confirmed: true` to turn off. Never through an API key.
+
 ### Multi Calendar
 
 Every property Genie is on for, one calendar each, side by side (Shervin, 13 December 2026, 7:23 pm). It is the calendar Reservations drew, moved to an app of its own (born `@MultiCalendar`, address `/multicalendar`); the Calendar chip in Reservations now opens it. It is in the left menu of everyone on Talk To Genie who may open it (`leftmenu.js` SITE_MENUS, written once as @Shervin).

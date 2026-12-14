@@ -497,6 +497,10 @@ WANT.push(
   { handle: 'GenieActivated', name: 'Genie Activated', cover: 'far fa-wand-magic-sparkles', by: 'Shervin',
     bio: 'Placed over a listing a PMS brought in, by a member who reads that listing: Genie is on for it, and for the units of a multi-unit it is placed over. A link from anyone else counts for nothing. Turned on and off in the Listings app, one listing at a time or every listing a filter shows; turning it off is confirmed in a second step.',
     under: [['PMSImporter', 40]] },
+  // Shervin, 13 December 2026, 7:38 pm: the people who use Genie, "on top of the properties that are using Genie"
+  { handle: 'GenieUserActivated', name: 'Genie User Activated', cover: 'far fa-user-check', by: 'Shervin',
+    bio: 'Placed over a team user, home owner or vendor a PMS brought in, by a member who reads them: they are enrolled in Genie, to sign in and see what they are linked to: properties, reservations and messages. Every guest of a Genie listing is enrolled already. A link from anyone else counts for nothing. Turned on and off in the People app, one person at a time or everyone a filter shows; turning it off is confirmed in a second step.',
+    under: [['PMSImporter', 41]] },
   { handle: 'People', name: 'People', cover: 'far fa-address-book', by: 'Shervin',
     bio: 'Everyone your PMS connections brought in: guests, team users, home owners, vendors and contacts. Search them by name, email or phone, and open one for their bookings, the tasks given to them and the listings they own.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] },

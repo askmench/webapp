@@ -236,6 +236,42 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     }
     return out;
   }
+  /* Genie for people (Shervin, 13 December 2026, 7:38 pm): "allow team users, homeowners, vendors to be set as active or
+     inactive on Genie. This indicates which of these stakeholders are going to be enrolled and using Genie ... All the
+     guests would be enrolled automatically since they are a stakeholder. Others need to be selected one by one or through
+     a mass selector." A person is on when a link from @GenieUserActivated is placed over them by a member who reads them,
+     the same rule as a listing's; a guest of a Genie listing is on without one. Turning it off is confirmed in a second step. */
+  const ENROLLED = ['TeamUsers', 'HomeOwners', 'Vendors'];
+  let userGenie = { at: 0, id: 0 };
+  const userGenieId = async () => { if (!userGenie.id || Date.now() - userGenie.at > 600000) userGenie = { at: Date.now(), id: N(await born.idOf(q, 'GenieUserActivated').catch(() => 0)) }; return userGenie.id; };
+  async function peopleOn(st) {
+    const id = await userGenieId(), out = new Map();
+    if (!id) return out;
+    const can = new Map();
+    for (const r of await q(`SELECT l.id, l.user_out, l.creator, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id WHERE l.user_in = $1 AND l.type = $2 AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [id, INCLUDE])) {
+      const o = st.objs.get(N(r.user_out));
+      if (!o || !ENROLLED.includes(o.kind)) continue;
+      const by = N(r.creator); if (!can.has(by)) can.set(by, new Set((await readerOf({ id: by, admin: admins.has(by) }, true)).keepers));
+      if (![...o.keepers].some(k => can.get(by).has(k))) continue;
+      const had = out.get(o.id);
+      if (had) had.links.push(N(r.id)); else out.set(o.id, { links: [N(r.id)], by, at: r.time });
+    }
+    return out;
+  }
+  // where a person stands with Genie: 'auto' (a guest), 'on', 'off', or null (a contact of the phone book, not enrolled)
+  const genieSays = (o, on) => o.kind === 'Guests' ? 'auto' : ENROLLED.includes(o.kind) ? (on.has(o.id) ? 'on' : 'off') : null;
+  // the connections that brought a person in, by their handles (an earlier connection to the same account counts for the one that took it over)
+  const handlesOf = (r, o) => { const out = new Set(); for (const k of o.keepers) { const c = r.names.get(k) || (() => { const x = r.conns.find(c => (c.kin || []).map(N).includes(k)); return x ? r.names.get(N(x.id)) : null; })(); if (c) out.add(c.handle); } return [...out]; };
+  // each person's listings and reservations: the listings they own, the ones they stayed at, their bookings
+  function personTies(st) {
+    const ls = new Map(), add = (who, l, how) => { let m = ls.get(who); if (!m) ls.set(who, m = new Map()); if (!m.has(l)) m.set(l, how); };
+    for (const o of st.objs.values()) {
+      if (o.kind === 'Listings') { for (const id of o.rel) { const x = st.objs.get(id); if (x && PEOPLE.includes(x.kind)) add(id, o.id, 'owns'); } }
+      else if (o.kind === 'Reservations') { const l = o.rel.find(id => (st.objs.get(id) || {}).kind === 'Listings'); if (l) for (const id of o.rel) { const x = st.objs.get(id); if (x && PEOPLE.includes(x.kind)) add(id, l, 'stayed'); } }
+    }
+    return ls;
+  }
+  const tagsOf = (st, lists) => { const t = new Map(); for (const id of lists) for (const g of (st.objs.get(id) || { o: {} }).o.ListingTags || []) t.set(low(g), g); return [...t.values()].sort((a, b) => a.localeCompare(b)); };
   // Genie first (Shervin, 11 December, 11:21 am): "the first step is for Genie to activate listings. Then, for those
   // related listings, you would generate all these other statistics." Ratings, Reservations and People count and show
   // only what belongs to a listing Genie is on for: itself, or the multi-unit it is a unit of.
@@ -314,25 +350,71 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     const kinds = PEOPLE.map(k => ({ kind: k, n: 0 }));
     if (!st) return { ok: true, none: true, rows: [], total: 0, kinds };
     if (!(await ensure(st, ['people', 'listings', 'bookings']))) return waiting(st);
+    const on = await peopleOn(st), fit = await peopleFit(r, st, query, on, kinds), skip = Math.max(0, N(query.skip)), PAGE = 60;
+    const bookings = bookedBy(st), ties = personTies(st);
+    const rows = fit.list.slice(skip, skip + PAGE).map(({ o, name }) => { const ls = [...(ties.get(o.id) || new Map()).keys()];
+      return { h: o.handle, k: o.kind, name, sub: [o.f.JobTitle || o.f.Company, o.f.Email, o.f.Phone].filter(Boolean).filter(x => x !== name).join(' · ').slice(0, 160),
+        pic: /^https:\/\//.test(o.f.Picture || '') ? o.f.Picture : '', where: [o.f.City, o.f.Country].filter(Boolean).join(', '), n: bookings ? (bookings.get(o.id) || 0) : undefined, src: sources(r, o),
+        g: genieSays(o, on), ls: ls.length, tags: tagsOf(st, ls).slice(0, 4) }; });
+    return { ok: true, rows, total: fit.list.length, more: fit.list.length > skip + PAGE, skip, kinds, genie: fit.genie, sources: fit.sources, bulk: fit.bulk, enrolled: ENROLLED, can: !!(await userGenieId()) };
+  }
+  // Who fits the People page's search and filters: kind, Genie ('on' a person who uses it, a guest included; 'off' one who
+  // does not) and the connection that brought them in. With how many each choice would leave, and how many of those shown
+  // the mass switch would turn on or off.
+  async function peopleFit(r, st, query, on, kinds = PEOPLE.map(k => ({ kind: k, n: 0 }))) {
     // Genie first: a guest is one who booked a listing Genie is on for, an owner one who owns such a listing. Team members,
     // vendors and the phone book belong to the account and to no listing, so they stay
     const live = liveOf(st, await genieOf(st)), tied = new Set();
     for (const o of st.objs.values()) { if (o.kind === 'Reservations' ? o.rel.some(live) : o.kind === 'Listings' && live(o.id)) for (const id of o.rel) tied.add(id); }
-    const want = PEOPLE.includes(String(query.kind || '')) ? String(query.kind) : '', asked = words(String(query.q || '').slice(0, 120)), skip = Math.max(0, N(query.skip)), PAGE = 60;
-    const bookings = bookedBy(st), counted = new Map(kinds.map(k => [k.kind, k]));
-    const fit = [];
+    const want = PEOPLE.includes(String(query.kind || '')) ? String(query.kind) : '', asked = words(String(query.q || '').slice(0, 120));
+    const g = ['on', 'off'].includes(query.genie) ? query.genie : '', src = low(String(query.source || '').replace(/^@/, ''));
+    const counted = new Map(kinds.map(k => [k.kind, k])), genie = { on: 0, off: 0 }, srcN = new Map(), list = [], bulk = { on: 0, off: 0 };
+    const isOn = x => x === 'auto' || x === 'on';
     for (const o of st.objs.values()) {
       if (!PEOPLE.includes(o.kind) || ((o.kind === 'Guests' || o.kind === 'HomeOwners') && !tied.has(o.id))) continue;
       const f = o.f, name = f.FullName || f.BusinessName || f.Company || f.Email || f.Phone || '';
       if (asked.length) { const hay = words([f.FullName, f.BusinessName, f.Company, f.Email, f.Phone, String(f.Phone || '').replace(/\D/g, ''), f.JobTitle].filter(Boolean).join(' ')).join(' '); if (!asked.every(w => hay.includes(w))) continue; }
-      counted.get(o.kind).n++;
-      if (want && o.kind !== want) continue;
-      fit.push({ o, name });
+      const says = genieSays(o, on), hs = handlesOf(r, o);
+      // each filter's counts leave out only that filter, so a choice says how many it would show
+      const okKind = !want || o.kind === want, okG = !g || (g === 'on' ? isOn(says) : !isOn(says)), okSrc = !src || hs.some(h => low(h) === src);
+      if (okG && okSrc) counted.get(o.kind).n++;
+      if (okKind && okSrc) genie[isOn(says) ? 'on' : 'off']++;
+      if (okKind && okG) for (const h of hs) srcN.set(h, (srcN.get(h) || 0) + 1);
+      if (!okKind || !okG || !okSrc) continue;
+      if (says === 'off') bulk.on++; else if (says === 'on') bulk.off++;
+      list.push({ o, name, says });
     }
-    fit.sort((a, b) => (!a.name - !b.name) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
-    const rows = fit.slice(skip, skip + PAGE).map(({ o, name }) => ({ h: o.handle, k: o.kind, name, sub: [o.f.JobTitle || o.f.Company, o.f.Email, o.f.Phone].filter(Boolean).filter(x => x !== name).join(' · ').slice(0, 160),
-      pic: /^https:\/\//.test(o.f.Picture || '') ? o.f.Picture : '', where: [o.f.City, o.f.Country].filter(Boolean).join(', '), n: bookings ? (bookings.get(o.id) || 0) : undefined, src: sources(r, o) }));
-    return { ok: true, rows, total: fit.length, more: fit.length > skip + PAGE, skip, kinds };
+    list.sort((a, b) => (!a.name - !b.name) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    return { list, genie, bulk, sources: r.conns.map(c => ({ handle: c.handle, name: c.name, n: srcN.get(c.handle) || 0 })) };
+  }
+  // Genie on or off for people: { on, people: [handles] } or { on, filter: { q, kind, genie, source } } for everyone the page's
+  // search and filters show. Only team users, home owners and vendors are switched (a guest is on by being one); on writes a
+  // link from @GenieUserActivated to each one it is not on for yet, off voids every link that turned it on, once confirmed.
+  async function setPeopleGenie(site, me, body) {
+    const { r, st } = await begin(me);
+    if (!st) throw new Say(Sx('SayYourConnectionsBroughtInNobodyYetConnectAPMS79os', "Your connections brought in nobody yet: connect a PMS first"));
+    if (!(await ensure(st, ['people', 'listings', 'bookings'], 60000))) throw new Say(Sx('SayThePeopleAreStillBeingReadTryAgainInAMoment7ymu', "The people are still being read. Try again in a moment"));
+    const id = await userGenieId();
+    if (!id) throw new Say(Sx('SayGenieIsNotOnThisLedgerYet', "Genie is not on this ledger yet"));
+    const on = body.on === true || body.on === 'true', now = await peopleOn(st);
+    if (!on && body.confirmed !== true) throw new Say(Sx('SayTurningGenieOffForPeopleIsConfirmedInASecond2oio', "Turning Genie off for people is confirmed in a second step"));
+    let picked;
+    if (body.filter && typeof body.filter === 'object') picked = (await peopleFit(r, st, body.filter, now)).list.map(x => x.o);
+    else { const want = new Set((Array.isArray(body.people) ? body.people : []).slice(0, 20000).map(h => low(String(h).replace(/^@/, '')))); picked = [...st.objs.values()].filter(o => PEOPLE.includes(o.kind) && want.has(low(o.handle))); }
+    picked = picked.filter(o => ENROLLED.includes(o.kind));
+    if (!picked.length) throw new Say(Sx('SayNoneOfThoseIsATeamUserHomeOwnerOrVendorYouRe41eb', "None of those is a team user, home owner or vendor you read"));
+    const mine = on ? [] : (await q(`SELECT id FROM mench.links WHERE user_in = $1 AND creator = $2 AND type = $3 AND user_out = ANY($4::bigint[]) AND ${LIVE('mench.links')}`, [id, me.id, INCLUDE, picked.map(o => o.id)])).map(x => N(x.id));
+    const rows = on ? picked.filter(o => !now.has(o.id)).map(o => ({ t: INCLUDE, a: id, b: o.id })) : [...new Set([...picked.flatMap(o => (now.get(o.id) || { links: [] }).links), ...mine])].map(d => ({ t: VOID, d }));
+    if (!rows.length) return { ok: true, changed: 0, on };
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+      for (const part of slices(rows, 300)) await client.query(`SELECT mench.append($1, $2, x.t, p_user_in => x.a, p_user_out => x.b, p_voids => x.d) FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, t bigint, a bigint, b bigint, d bigint) ORDER BY i) x`,
+        [site.id, me.id, JSON.stringify(part.map((x, i) => ({ i, t: x.t, a: x.a ?? null, b: x.b ?? null, d: x.d ?? null })))]);
+      await client.query('COMMIT');
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    log('[portfolio] member ' + me.id + ' turned Genie ' + (on ? 'on' : 'off') + ' for ' + (on ? rows.length : picked.length) + ' people in ' + rows.length + ' chains');
+    return { ok: true, changed: on ? rows.length : picked.filter(o => now.has(o.id)).length, chains: rows.length, on };
   }
   const bookedBy = st => { const n = new Map(); for (const o of st.objs.values()) if (o.kind === 'Reservations') for (const id of o.rel) n.set(id, (n.get(id) || 0) + 1); return n; };
 
@@ -376,9 +458,13 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
       stays = [...st.objs.values()].filter(x => x.kind === 'Reservations' && x.rel.includes(o.id)).map(x => bookingRow(st, x)).sort((a, b) => String(b.in).localeCompare(String(a.in)));
       owns = [...st.objs.values()].filter(x => x.kind === 'Listings' && x.rel.includes(o.id)).map(x => ({ h: x.handle, t: titleOf(x), where: [x.f.City, x.f.State || x.f.Country].filter(Boolean).join(', ') }));
     }
+    // every listing they are tied to (they own it, or stayed there) and those listings' tags (13 December, 7:38 pm)
+    const tie = ready ? (personTies(st).get(o.id) || new Map()) : new Map(), listings = [...tie].map(([id, how]) => { const x = st.objs.get(id); return x ? { h: x.handle, t: titleOf(x), how, where: [x.f.City, x.f.State || x.f.Country].filter(Boolean).join(', ') } : null; }).filter(Boolean);
+    const on = await peopleOn(st), g = on.get(o.id), who = g ? await peopleById([g.by]) : new Map();
     const given = tasks ? await tasks.naming(me, [o.id], 60).catch(() => []) : [];
-    return { ok: true, person: { h: o.handle, k: o.kind, name: o.f.FullName || o.f.BusinessName || o.f.Company || o.f.Email || '', pic: /^https:\/\//.test(o.f.Picture || '') ? o.f.Picture : '', src: sources(r, o) },
-      fields, stays, staysReady: ready, owns, tasks: given.map(t => ({ hashtag: t.hashtag, title: t.title, state: t.state, due: t.due || '', workspace: t.workspace ? t.workspace.name : '' })) };
+    return { ok: true, person: { h: o.handle, k: o.kind, name: o.f.FullName || o.f.BusinessName || o.f.Company || o.f.Email || '', pic: /^https:\/\//.test(o.f.Picture || '') ? o.f.Picture : '', src: sources(r, o),
+      g: genieSays(o, on), gby: g ? who.get(g.by) || null : null, gat: g ? g.at : null },
+      fields, stays, staysReady: ready, owns, listings, tags: tagsOf(st, [...tie.keys()]), tasks: given.map(t => ({ hashtag: t.hashtag, title: t.title, state: t.state, due: t.due || '', workspace: t.workspace ? t.workspace.name : '' })) };
   }
 
   // Reservations: the bookings of every listing Genie is on for (a unit counts when its multi-unit has Genie), filtered.
@@ -915,6 +1001,6 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, listings, listing, setGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, counts, stats, SECTIONS };
 };
 module.exports.pmsSays = pmsSays;
