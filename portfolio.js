@@ -960,8 +960,10 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
       const o = st.objs.get(N(l.user_in)); if (!o || !name.has(N(l.user_out))) continue;
       const can = await readsOf(N(l.creator)); if (![...o.keepers].some(k => can.has(k))) continue;
       const k = o.id + '|' + N(l.user_out), v = String(l.value || ''), at = l.time ? new Date(l.time).toISOString() : '';
-      if (N(l.type) === K.live) { const m = /^(\d+(?:\.\d+)?)\/(\d+)$/.exec(v); seen.live.set(k, { link: N(l.id), n: N(l.num) || 0, rating: m ? Number(m[1]) : null, of: m ? Number(m[2]) : null, at, said: v }); }
-      else if (N(l.type) === K.gone) seen.gone.set(k, { link: N(l.id), said: v, at });
+      // (every link of a cell is kept, the newest standing: one written twice, as by two runs at once, is taken back whole)
+      const was = (N(l.type) === K.live ? seen.live : N(l.type) === K.gone ? seen.gone : seen.page).get(k), links = [...((was && was.links) || []), N(l.id)];
+      if (N(l.type) === K.live) { const m = /^(\d+(?:\.\d+)?)\/(\d+)$/.exec(v); seen.live.set(k, { link: N(l.id), links, n: N(l.num) || 0, rating: m ? Number(m[1]) : null, of: m ? Number(m[2]) : null, at, said: v }); }
+      else if (N(l.type) === K.gone) seen.gone.set(k, { link: N(l.id), links, said: v, at });
       else if (/^https:\/\/\S+$/.test(v)) seen.page.set(k, { link: N(l.id), url: v, at });
     }
     const takes = new Map();                                 // channel id → the room types it takes
@@ -1112,9 +1114,11 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     for (const f of found) {
       if (f.read) {
         const v = f.read.n ? f.read.rating + '/' + f.read.of : '0/' + f.read.of;
-        if (!f.had || f.had.said !== v || f.had.n !== f.read.n) { if (f.had) rows.push({ t: VOID, d: f.had.link }); rows.push({ t: K.live, a: f.holder, b: f.cid, n: f.read.n, v }); changed++; }
-        if (f.gone) { rows.push({ t: VOID, d: f.gone.link }); back++; }
+        const twice = f.had && f.had.links && f.had.links.length > 1;
+        if (!f.had || f.had.said !== v || f.had.n !== f.read.n || twice) { if (f.had) for (const d of f.had.links || [f.had.link]) rows.push({ t: VOID, d }); rows.push({ t: K.live, a: f.holder, b: f.cid, n: f.read.n, v }); if (!twice || f.had.said !== v || f.had.n !== f.read.n) changed++; }
+        if (f.gone) { for (const d of f.gone.links || [f.gone.link]) rows.push({ t: VOID, d }); back++; }
       } else if (f.goneSaid && !f.gone) { rows.push({ t: K.gone, a: f.holder, b: f.cid, v: f.goneSaid }); gone++; }
+      else if (f.goneSaid && f.gone && f.gone.links && f.gone.links.length > 1) for (const d of f.gone.links.slice(0, -1)) rows.push({ t: VOID, d });      // gone still, written twice: one stands
     }
     if (!rows.length) return { changed, gone, back };
     const client = await pool.connect();
