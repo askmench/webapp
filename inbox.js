@@ -73,6 +73,22 @@ module.exports = ({ q, pool, pub, engine, pms, moved = () => {}, log = () => {},
       out.rows.push({ post: N(r.post), source, kind: kindOf.get(N(r.kind)) || '', last, tail: tail || N(r.post), done: !!r.done });
     }
     out.rows.sort((a, b) => b.last - a.last || b.post - a.post);
+    // the property each thread is about (Shervin, 14 December 2026, 3:27 am: messages filtered and grouped "even by property"):
+    // the listing its first post names, read from the links alone, with its title as the connection that holds it wrote it
+    out.listings = new Map(); out.kinds = new Map();
+    if (out.rows.length) {
+      const LISTING = M.KINDS.Listings.one, posts = out.rows.map(r => r.post), byPost = new Map(out.rows.map(r => [r.post, r]));
+      for (const l of await q(`SELECT l.post_in AS post, l.user_in AS u FROM mench.links l JOIN mench.users u ON u.id = l.user_in
+          WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.user_out IS NULL AND l.post_out IS NULL AND l.value IS NULL AND u.name = $3 AND u.handle ~ '^S[0-9a-f]{14}$' ORDER BY l.id`, [posts, MENTION, LISTING])) {
+        const r = byPost.get(N(l.post)); if (r && !r.listing) r.listing = N(l.u);
+      }
+      const ids = [...new Set(out.rows.map(r => r.listing).filter(Boolean))];
+      if (ids.length) {
+        const titles = await named(at, ids, trusted);
+        for (const u of await q(`SELECT id, handle FROM mench.users WHERE id = ANY($1::bigint[])`, [ids])) out.listings.set(N(u.id), { handle: u.handle, name: (titles.get(N(u.id)) || {}).text || LISTING });
+      }
+      for (const u of await q(`SELECT id, coalesce(nullif(name, ''), handle) AS name FROM mench.users WHERE id = ANY($1::bigint[])`, [kinds])) out.kinds.set(kindOf.get(N(u.id)), u.name);
+    }
     if (kept.size > 500) kept.clear();
     kept.set(me.id, out);
     return out;
@@ -80,32 +96,99 @@ module.exports = ({ q, pool, pub, engine, pms, moved = () => {}, log = () => {},
   const forget = me => { if (me) kept.delete(me.id); else kept.clear(); };
   const sourceSaid = s => ({ handle: s.handle, name: s.name, cover: s.cover || '', app: s.app ? s.app.name : '', own: !!s.own, lines: (s.app && s.app.lines) || undefined });      // (lines: a messaging connection, whose threads are answered from here)
 
-  // A page of the inbox. `source`: a connection's handle, or nothing for all of them; `state`: 'done' or pending;
-  // `before`: where the page above ended ("last.post"). Fifty at a time, each with its title and its newest message as it reads.
-  async function list(site, me, { source = '', state = '', before = '' } = {}) {
+  // A page of the inbox. `source`: a connection's handle, or nothing for all of them; `state`: 'done', 'all' or pending;
+  // `before`: where the page above ended ("last.post", or "@n", the n-th of a grouped list). Fifty at a time, each with its
+  // title, its newest message as it reads, and the property it is about.
+  // Filters and groups (Shervin, 14 December 2026, 3:27 am: "filter those messages based on date, status, etc., and even
+  // property or connection ... grouped in different ways"):
+  //   from, to   days in the reader's own clock (YYYY-MM-DD; `tz`, their getTimezoneOffset in minutes), by a thread's newest message
+  //   kind       the kind of thread a connection brought in (Conversations, GuestReviews, PMSEmails...)
+  //   listing    the handle of the property a thread is about, or 'none' for those about none
+  //   group      'date', 'source', 'listing', 'kind' or 'state': the threads come group by group, each group in the order of
+  //              its newest message, and `groups` says every group's name and count, not only this page's
+  //   ids        every matching thread's hashtag (at most 5,000), for selecting them all: no page, nothing opened
+  // `listings` and `kinds` count what each choice would show with the other filters as they are.
+  const DAY = 86400000, GROUPS = new Set(['date', 'source', 'listing', 'kind', 'state']);
+  const dayStart = (ymd, tz) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(ymd || '')); return m ? Date.UTC(N(m[1]), N(m[2]) - 1, N(m[3])) + tz * 60000 : null; };
+  // which date group a thread's newest message falls in, in the reader's clock: today, yesterday, the last 7 or 30 days, then its month
+  function dateKey(last, tz, nowMs) {
+    const local = nowMs - tz * 60000, today = Date.UTC(new Date(local).getUTCFullYear(), new Date(local).getUTCMonth(), new Date(local).getUTCDate()) + tz * 60000, t = last * 1000;
+    if (t >= today) return 'today';
+    if (t >= today - DAY) return 'yesterday';
+    if (t >= today - 6 * DAY) return 'week';
+    if (t >= today - 29 * DAY) return 'month';
+    const d = new Date(t - tz * 60000); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
+  }
+  async function list(site, me, { source = '', state = '', before = '', from = '', to = '', kind = '', listing = '', group = '', tz = 0, ids = false } = {}) {
     if (!me) return null;
-    const ix = await index(me), PER = 50, want = String(source || '').replace(/^@/, '').toLowerCase(), one = want ? ix.sources.find(s => s.handle.toLowerCase() === want) : null, done = state === 'done';
+    const ix = await index(me), PER = 50, want = String(source || '').replace(/^@/, '').toLowerCase(), one = want ? ix.sources.find(s => s.handle.toLowerCase() === want) : null;
+    const st = state === 'done' ? 'done' : state === 'all' ? 'all' : 'pending', off = Math.max(-840, Math.min(840, Math.round(N(tz) || 0)));
     const byId = new Map(ix.sources.map(s => [s.id, s]));
     const counts = new Map(ix.sources.map(s => [s.id, { pending: 0, done: 0 }]));
     for (const r of ix.rows) counts.get(r.source)[r.done ? 'done' : 'pending']++;
     const sources = ix.sources.map(s => ({ ...sourceSaid(s), ...counts.get(s.id), old: ix.old.get(s.id) || 0 }));
-    if (want && !one) return { ok: true, sources, threads: [], more: '', pending: 0, done: 0 };
-    let rows = ix.rows.filter(r => r.done === done && (!one || r.source === one.id));
-    const total = { pending: ix.rows.filter(r => !r.done && (!one || r.source === one.id)).length, done: ix.rows.filter(r => r.done && (!one || r.source === one.id)).length };
-    const m = /^(\d{1,12})\.(\d{1,18})$/.exec(String(before || ''));
-    if (m) { const l = N(m[1]), p = N(m[2]); rows = rows.filter(r => r.last < l || (r.last === l && r.post < p)); }
-    const page = rows.slice(0, PER), ids = [...new Set(page.flatMap(r => [r.post, r.tail]))];
-    const posts = new Map((ids.length ? await q(`SELECT id, hashtag, creator, body FROM mench.posts WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [ids]) : []).map(p => [N(p.id), p]));
+    const lists = ix.listings || new Map(), kindNames = ix.kinds || new Map();
+    if (want && !one) return { ok: true, sources, threads: [], more: '', pending: 0, done: 0, matching: 0, groups: [], listings: [], kinds: [] };
+    // each filter, apart, so that a choice can be counted with the others as they are
+    const lo = dayStart(from, off), hi = dayStart(to, off), wantList = String(listing || '').replace(/^@/, '').toLowerCase(), listOf = r => r.listing ? lists.get(r.listing) : null;
+    const f = {
+      source: r => !one || r.source === one.id,
+      date: r => (lo === null || r.last * 1000 >= lo) && (hi === null || r.last * 1000 < hi + DAY),
+      kind: r => !kind || r.kind === kind,
+      listing: r => !wantList || (wantList === 'none' ? !listOf(r) : !!listOf(r) && listOf(r).handle.toLowerCase() === wantList),
+      state: r => st === 'all' || r.done === (st === 'done'),
+    };
+    const pass = (r, but) => Object.keys(f).every(k => k === but || f[k](r));
+    const total = { pending: 0, done: 0 }, lc = new Map(), kc = new Map();
+    for (const r of ix.rows) {
+      if (pass(r, 'state')) total[r.done ? 'done' : 'pending']++;
+      if (pass(r, 'listing')) { const l = listOf(r), k = l ? l.handle : ''; lc.set(k, (lc.get(k) || 0) + 1); }
+      if (pass(r, 'kind')) kc.set(r.kind, (kc.get(r.kind) || 0) + 1);
+    }
+    // the property and the kind chosen stay among the choices, with none, where the other filters leave nothing of them
+    if (wantList && ![...lc.keys()].some(h => (h || 'none').toLowerCase() === wantList)) { const l = wantList === 'none' ? null : [...lists.values()].find(x => x.handle.toLowerCase() === wantList); if (l || wantList === 'none') lc.set(l ? l.handle : '', 0); }
+    if (kind && kindNames.has(kind) && !kc.has(kind)) kc.set(kind, 0);
+    let rows = ix.rows.filter(r => pass(r));
+    const matching = rows.length;
+    const listings = [...lc].map(([h, n]) => { const l = h ? [...lists.values()].find(x => x.handle === h) : null; return { handle: h || 'none', name: l ? l.name : '', count: n }; })
+      .sort((a, b) => (a.handle === 'none') - (b.handle === 'none') || a.name.localeCompare(b.name));
+    const kinds = [...kc].map(([k, n]) => ({ kind: k, name: kindNames.get(k) || k, count: n })).sort((a, b) => b.count - a.count);
+    // grouped: every group in the order of its newest message, each one's threads newest first
+    const g = GROUPS.has(group) ? group : '', nowMs = now();
+    const keyOf = r => g === 'date' ? dateKey(r.last, off, nowMs) : g === 'source' ? byId.get(r.source).handle : g === 'listing' ? (listOf(r) ? listOf(r).handle : 'none') : g === 'kind' ? r.kind : g === 'state' ? (r.done ? 'done' : 'pending') : '';
+    let groups = [];
+    if (g) {
+      const at = new Map();
+      for (const r of rows) { const k = keyOf(r), x = at.get(k); if (x) { x.count++; if (r.last > x.newest) x.newest = r.last; } else at.set(k, { key: k, count: 1, newest: r.last }); }
+      groups = [...at.values()].sort((a, b) => b.newest - a.newest || String(a.key).localeCompare(String(b.key)));
+      const rank = new Map(groups.map((x, i) => [x.key, i]));
+      rows = rows.map(r => [rank.get(keyOf(r)), r]).sort((a, b) => a[0] - b[0] || b[1].last - a[1].last || b[1].post - a[1].post).map(x => x[1]);
+      const name = k => g === 'source' ? (ix.sources.find(s => s.handle === k) || {}).name || k : g === 'listing' ? (k === 'none' ? '' : (listings.find(x => x.handle === k) || {}).name || '') : g === 'kind' ? kindNames.get(k) || k : '';
+      groups = groups.map(x => ({ key: x.key, name: name(x.key), count: x.count, newest: new Date(x.newest * 1000).toISOString() }));
+    }
+    if (ids) {
+      const some = rows.slice(0, 5000), tags = some.length ? await q(`SELECT id, hashtag FROM mench.posts WHERE id = ANY($1::bigint[])`, [some.map(r => r.post)]) : [], tagOf = new Map(tags.map(p => [N(p.id), p.hashtag]));
+      return { ok: true, matching, tags: some.map(r => tagOf.get(r.post)).filter(Boolean), cut: rows.length > some.length };
+    }
+    let start = 0;
+    const at = /^@(\d{1,7})$/.exec(String(before || '')), m = /^(\d{1,12})\.(\d{1,18})$/.exec(String(before || ''));
+    if (g && at) start = Math.min(rows.length, N(at[1]));
+    else if (!g && m) { const l = N(m[1]), p = N(m[2]); rows = rows.filter(r => r.last < l || (r.last === l && r.post < p)); }
+    const page = rows.slice(start, start + PER), postIds = [...new Set(page.flatMap(r => [r.post, r.tail]))];
+    const posts = new Map((postIds.length ? await q(`SELECT id, hashtag, creator, body FROM mench.posts WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [postIds]) : []).map(p => [N(p.id), p]));
     const threads = [];
     for (const r of page) {
       const head = posts.get(r.post), tail = posts.get(r.tail) || head; if (!head) continue;
-      const h = read(await open(head)), t = tail === head ? h : read(await open(tail)), src = byId.get(r.source);
+      const h = read(await open(head)), t = tail === head ? h : read(await open(tail)), src = byId.get(r.source), l = listOf(r);
       threads.push({ tag: head.hashtag, source: src.handle, kind: r.kind, title: h.title, time: r.last ? new Date(r.last * 1000).toISOString() : null, done: r.done,
+        listing: l ? { handle: l.handle, name: l.name } : undefined, group: g ? keyOf(r) : undefined,
         last: { way: t.way, who: t.who, via: t.via, text: t.words.replace(/\s+/g, ' ').slice(0, 160) } });
     }
-    const end = page[page.length - 1];
-    return { ok: true, sources, threads, more: rows.length > PER && end ? end.last + '.' + end.post : '', ...total };
+    const end = page[page.length - 1], more = g ? (start + PER < rows.length ? '@' + (start + PER) : '') : rows.length > PER && end ? end.last + '.' + end.post : '';
+    return { ok: true, sources, threads, more, ...total, matching, group: g || undefined, groups, listings, kinds };
   }
+  // how many threads wait for this member: every pending one, of every source (the left menu's number for Messages)
+  async function pending(me) { if (!me) return null; const ix = await index(me); return ix.ready ? ix.rows.filter(r => !r.done).length : null; }
 
   // The first post of a thread this member reads, by its hashtag: its row of the index, or null.
   async function found(me, tag) {
@@ -194,6 +277,6 @@ module.exports = ({ q, pool, pub, engine, pms, moved = () => {}, log = () => {},
     return [...hit].map(([p, us]) => ({ tag: tags.get(p), time: mine.get(p).last ? new Date(mine.get(p).last * 1000).toISOString() : null, names: [...us], done: mine.get(p).done, rank: us.has(ids[0]) ? 0 : 1, last: mine.get(p).last }))
       .filter(x => x.tag).sort((a, b) => a.rank - b.rank || b.last - a.last).slice(0, 10).map(({ rank, last, ...x }) => x);
   }
-  return { list, thread, mark, index, forget, read, found, about, opened: open };
+  return { list, pending, thread, mark, index, forget, read, found, about, opened: open };
 };
 module.exports.read = read;

@@ -3753,9 +3753,10 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 .drvtab { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); font-size: 14px; text-decoration: none; }
 .drvtab svg, .drvtab i { width: 14px; height: 14px; font-size: 13px; } .drvtab b { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
 .drvtab.on { background: var(--ink); border-color: var(--ink); color: var(--bg); } .drvtab.on b { color: inherit; opacity: .75; }
-.drvnew { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 16px 6px; } .drvnew label { font-size: 14px; color: var(--muted); }
-.drvnew .field { flex: 1; min-width: 150px; max-width: 260px; } .drvnew .btn { display: inline-flex; align-items: center; gap: 6px; } .drvnew .btn svg, .drvnew .btn i { width: 14px; height: 14px; font-size: 13px; }
-.drvup { margin-left: auto; } .drvsay { margin: 0; padding: 0 16px 8px; min-height: 0; font-size: 13.5px; } .drvsay:empty { display: none; }
+.drvnew { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; padding: 0 16px 6px; } .drvnew label { font-size: 14px; color: var(--muted); white-space: nowrap; flex: none; }
+.drvnew .field { flex: 1 1 140px; min-width: 0; max-width: 260px; } .drvnew select.field { flex: 0 1 190px; }
+@media (max-width: 560px) { .drvnew { flex-wrap: wrap; } .drvnew label { flex-basis: 100%; } } .drvnew .btn { display: inline-flex; align-items: center; gap: 6px; } .drvnew .btn svg, .drvnew .btn i { width: 14px; height: 14px; font-size: 13px; }
+.drvup { margin-left: auto; flex: none; } .drvup .btn { white-space: nowrap; } .drvsay { margin: 0; padding: 0 16px 8px; min-height: 0; font-size: 13.5px; } .drvsay:empty { display: none; }
 .drvlist { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .drvlist li { display: flex; align-items: center; gap: 10px; padding: 9px 16px; border-bottom: 1px solid var(--line); min-width: 0; }
 .drvmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
@@ -3774,7 +3775,13 @@ dialog.dlg.rtdlg { width: min(680px, calc(100vw - 24px)); }
 
 /* Drive as files and folders (12 December, 4:43 pm): six folders on its first page, and the way back inside one */
 .drvfolds { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding: 12px 16px 14px; }
-.drvfold { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; color: inherit; text-decoration: none; }
+.drvfold { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; color: inherit; text-decoration: none; }
+.drvfold .drvfn { display: block; font-size: 14.5px; line-height: 1.3; overflow-wrap: anywhere; }
+.drvfold .drvfc { display: flex; align-items: center; gap: 8px; }
+.drvfold .drvfc small { font-size: 13.5px; }
+.drvfold .drvfi { width: 28px; height: 28px; place-items: center start; }
+.drvfold .drvfi > svg, .drvfold .drvfi > i, .drvfold .drvfi > .cve { width: 22px; height: 22px; font-size: 20px; }
+.drvfold .drvfi > img { width: 26px; height: 26px; border-radius: 6px; }
 .drvfold:hover, .drvfold:focus-visible { border-color: var(--blue); }
 .drvfi { flex: none; width: 40px; height: 40px; display: inline-grid; place-items: center; color: var(--muted); }
 .drvfi > svg, .drvfi > i, .drvfi > .cve { width: 28px; height: 28px; font-size: 26px; }
@@ -4446,3 +4453,46 @@ dialog.chdlg { white-space: normal; }
 .wdrop.wide .wline > .wage { min-width: 30px; padding: 1px 5px; font-size: 10.5px; }
 .wdrop.wide [data-insline] .wsel svg, .wdrop.wide [data-insline] .wsel i { width: 14px; height: 14px; font-size: 13px; }
 .wdrop.wide .wnote { margin: 2px 2px 8px; }
+/* Messages' list of conversations (Shervin, 14 December 2026, 3:26–3:37 am): its tools stay at the top of the column while
+   the list scrolls under them; filters, grouping, and picking many at once */
+.mside .intop { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); }
+@media (max-width: 690px) { .mside .intop { position: static; } }
+.mside .intop .inbar .inst { flex: 1 1 100%; display: flex; }
+.mside .intop .inbar .inst button { flex: 1 1 0; justify-content: center; white-space: nowrap; }
+.intools { display: flex; align-items: center; gap: 6px; padding: 0 10px 8px; }
+.intools > .btn { flex: none; }
+.intools .btn { gap: 5px; }
+.intools .btn svg.ic { width: 13px; height: 13px; }
+.intools .btn[aria-pressed="true"], .intools .btn[aria-expanded="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.inbadge { min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--ink); color: var(--bg); font-size: 11px; display: inline-grid; place-items: center; }
+.intools .btn[aria-expanded="true"] .inbadge { background: var(--bg); color: var(--ink); }
+.ingroupby { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.ingroupby svg.ic, .ingroupby i { width: 14px; height: 14px; font-size: 13px; flex: none; }
+.ingroupby select.field { width: 100%; min-width: 0; padding: 5px 8px; font-size: 13.5px; }
+.inpanel { display: grid; gap: 8px; padding: 2px 10px 10px; }
+.inpanel label { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.inpanel select.field, .inpanel input.field { width: 100%; min-width: 0; padding: 5px 8px; font-size: 13.5px; }
+.inbetween { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-left: 84px; }
+.inpanel [data-inclear] { justify-self: start; }
+.inmatch { margin: 0; padding: 0 12px 8px; }
+.inpickbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line); background: var(--soft); }
+.inpickbar > b { font-size: 13.5px; margin-right: auto; }
+.inpickbar .btn { gap: 5px; }
+.inpickbar .btn svg.ic { width: 13px; height: 13px; }
+.chats li.inrow.picking { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; }
+.chats li.inrow.picking a { padding-right: 14px; padding-left: 4px; }
+.inpick { display: grid; place-items: center; height: 100%; padding-left: 10px; cursor: pointer; }
+.inpick input { width: 17px; height: 17px; accent-color: var(--ink); cursor: pointer; }
+.chats li.inrow.picked { background: var(--soft); }
+.chats li.ingroup { display: flex; align-items: center; gap: 8px; padding: 14px 14px 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); }
+.chats li.ingroup .inpick { padding-left: 0; height: auto; }
+.chats li.ingroup span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
+.chats li.ingroup b { font-weight: 500; }
+.chatmid .inprop { display: block; font-style: normal; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inlist.reading { opacity: .45; transition: opacity .15s; }
+.chatolder[data-inmore] { display: grid; justify-items: center; gap: 6px; padding: 10px 0 16px; }
+.chatolder[data-inmore] .pagespin { display: none; width: 20px; height: 20px; }
+.chatolder[data-inmore].busy .pagespin { display: block; }
+.chatolder[data-inmore].busy .btn { display: none; }
+.mmain > .pageload { min-height: 40vh; }
+.mcols.f2 .intop, .mcols.f2 .inprop, .mcols.f2 .ingroup span { display: none; }

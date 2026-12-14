@@ -51,5 +51,64 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.deepStrictEqual(await inbox.about(null, [21]), []);
   });
 
+  // Messages' filters and groups (Shervin, 14 December 2026, 3:27 am): by status, date, connection, property and kind
+  await test('the inbox filtered by status, date, property and kind, grouped, counted, and every match listed for picking', async () => {
+    const DAY = 86400, NOW = Date.UTC(2026, 11, 14, 18, 0) / 1000;      // 14 December 2026, 10 am in Vancouver (UTC-8 by its clock here: tz 480)
+    const at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51]]), field: new Map([['LastMessageAt', 60], ['PartNumber', 61], ['Nickname', 70]]) };
+    const rows = [
+      { post: 100, kind: 50, source: 7, act: (NOW - 600) + ':0', done: false },          // today, Beach House
+      { post: 101, kind: 50, source: 7, act: (NOW - DAY) + ':0', done: false },          // yesterday, Beach House
+      { post: 102, kind: 51, source: 8, act: (NOW - 3 * DAY) + ':0', done: false },      // this week, City Loft, a review
+      { post: 103, kind: 50, source: 8, act: (NOW - 10 * DAY) + ':0', done: true },      // done
+      { post: 104, kind: 50, source: 8, act: (NOW - 60 * DAY) + ':0', done: false },     // October, about no property
+    ];
+    const q = async (sql, args) => {
+      if (/AS kind,/.test(sql)) return rows;
+      if (/u\.name = \$3/.test(sql)) { assert.strictEqual(args[2], 'Listing'); return [{ post: 100, u: 31 }, { post: 101, u: 31 }, { post: 102, u: 32 }, { post: 103, u: 32 }]; }
+      if (/l\.user_out = ANY\(\$1::bigint\[\]\) AND l\.user_in = ANY/.test(sql)) return [{ user_in: 70, user_out: 31, creator: 7, value: 'Beach House' }, { user_in: 70, user_out: 32, creator: 8, value: 'City Loft' }];
+      if (/SELECT id, handle FROM mench\.users/.test(sql)) return [{ id: 31, handle: 'S0000000000000a' }, { id: 32, handle: 'S0000000000000b' }];
+      if (/coalesce\(nullif\(name/.test(sql)) return [{ id: 50, name: 'Conversations' }, { id: 51, name: 'Guest Reviews' }];
+      if (/body IS NOT NULL/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id, creator: 7, body: 'Thread ' + id + '\n;@7\n\n[← 2026-12-01 10:00 UTC · Guest · Airbnb]\nHello' }));
+      if (/hashtag FROM mench\.posts/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id }));
+      return [];
+    };
+    const inbox = inboxOf({ q, pool: null, pub, engine: { ids: async () => at }, now: () => NOW * 1000,
+      pms: { readable: async () => [{ id: 7, kin: [], handle: 'GuestyCanada', name: 'Guesty Canada' }, { id: 8, kin: [], handle: 'GuestyUSA', name: 'Guesty USA' }] } });
+    const me = { id: 1 }, site = { id: 1 }, tags = r => r.threads.map(t => t.tag);
+    let r = await inbox.list(site, me, {});
+    assert.deepStrictEqual(tags(r), ['T100', 'T101', 'T102', 'T104'], 'pending, newest first');
+    assert.deepStrictEqual([r.pending, r.done, r.matching], [4, 1, 4]);
+    assert.deepStrictEqual(r.threads[0].listing, { handle: 'S0000000000000a', name: 'Beach House' });
+    assert.strictEqual(r.threads[3].listing, undefined);
+    assert.deepStrictEqual(r.listings.map(l => [l.handle, l.count]), [['S0000000000000a', 2], ['S0000000000000b', 1], ['none', 1]], 'each property with how many it would show, and those about none last');
+    assert.deepStrictEqual(r.kinds.map(k => [k.kind, k.name, k.count]), [['Conversations', 'Conversations', 3], ['GuestReviews', 'Guest Reviews', 1]]);
+    r = await inbox.list(site, me, { state: 'all', listing: 'S0000000000000b' });
+    assert.deepStrictEqual(tags(r), ['T102', 'T103'], 'a property, pending and done');
+    assert.deepStrictEqual(tags(await inbox.list(site, me, { listing: 'none' })), ['T104']);
+    assert.deepStrictEqual(tags(await inbox.list(site, me, { kind: 'GuestReviews' })), ['T102']);
+    assert.deepStrictEqual(tags(await inbox.list(site, me, { source: 'GuestyUSA' })), ['T102', 'T104']);
+    // days in the reader's own clock: 13 December in Vancouver is yesterday's thread alone
+    assert.deepStrictEqual(tags(await inbox.list(site, me, { from: '2026-12-13', to: '2026-12-13', tz: 480 })), ['T101']);
+    assert.deepStrictEqual(tags(await inbox.list(site, me, { from: '2026-12-08', tz: 480 })), ['T100', 'T101', 'T102']);
+    // grouped by date: today, yesterday, the last 7 days, then the month, each with its count
+    r = await inbox.list(site, me, { group: 'date', tz: 480 });
+    assert.deepStrictEqual(r.groups.map(g => [g.key, g.count]), [['today', 1], ['yesterday', 1], ['week', 1], ['2026-10', 1]]);
+    assert.deepStrictEqual(r.threads.map(t => t.group), ['today', 'yesterday', 'week', '2026-10']);
+    // grouped by property: each group in the order of its newest message, named
+    r = await inbox.list(site, me, { group: 'listing', state: 'all' });
+    assert.deepStrictEqual(r.groups.map(g => [g.key, g.name, g.count]), [['S0000000000000a', 'Beach House', 2], ['S0000000000000b', 'City Loft', 2], ['none', '', 1]]);
+    assert.deepStrictEqual(tags(r), ['T100', 'T101', 'T102', 'T103', 'T104']);
+    assert.strictEqual(r.more, '');
+    r = await inbox.list(site, me, { group: 'source' });
+    assert.deepStrictEqual(r.groups.map(g => [g.key, g.name, g.count]), [['GuestyCanada', 'Guesty Canada', 2], ['GuestyUSA', 'Guesty USA', 2]]);
+    // every match, for picking them all at once: tags only
+    r = await inbox.list(site, me, { ids: true, state: 'all' });
+    assert.deepStrictEqual(r.tags, ['T100', 'T101', 'T102', 'T103', 'T104']);
+    assert.strictEqual(r.threads, undefined);
+    // the left menu's number: every pending one, of every source
+    assert.strictEqual(await inbox.pending(me), 4);
+    assert.strictEqual(await inbox.pending(null), null);
+  });
+
   console.log(process.exitCode ? 'inbox: some tests failed' : 'inbox: ' + passed + ' tests passed');
 })();

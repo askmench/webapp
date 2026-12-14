@@ -16,7 +16,7 @@
 const KINDS = {
   search: 'total',          // every user and post active on the chain: what a search can find
   notifications: 'new',     // unread notifications (the bell's own count, read on the page)
-  messages: 'new',          // messages others sent in the member's chats since they last wrote or looked (looked: kept in their browser)
+  messages: 'new',          // what waits for the member: every pending conversation a connection brought in, and each chat with a message from others since they last wrote or looked (looked: kept in their browser)
   saved: 'total',           // the posts they saved
   tasks: 'total',           // their to-do tasks: the Tasks page's own TODO
   apps: 'total',            // the apps live on the Apps page
@@ -55,7 +55,7 @@ const Sx = require('./say');
 const MEANS = {
   search: () => Sx('SayActiveUsersAndPostsOnMench5yvi', "Active users and posts on Mench"),
   notifications: () => Sx('SayUnreadNotifications', "Unread notifications"),
-  messages: () => Sx('SayUnreadMessagesFromOthersInYourChats', "Unread messages from others in your chats"),
+  messages: () => Sx('SayPendingConversationsAndChatsWithUnreadMessag37po', "Pending conversations, and chats with unread messages"),
   saved: () => Sx('SayPostsYouSaved', "Posts you saved"),
   tasks: () => Sx('SayYourOpenTasksNotFinishedOrCancelled37yx', "Your open tasks, not finished or cancelled"),
   apps: () => Sx('SayAppsYouCanOpen', "Apps you can open"),
@@ -99,7 +99,7 @@ module.exports = readers => {
       if (k in fresh.counts) { counts[k] = fresh.counts[k]; continue; }
       let v = null;
       try { v = await readers[k](site, me, { day }); } catch (e) { v = null; }
-      if (k === 'messages') { fresh.chats = v && Array.isArray(v.chats) ? v.chats : null; v = null; }      // not read: no number, rather than 0
+      if (k === 'messages') { fresh.chats = v && Array.isArray(v.chats) ? v.chats : null; v = v && Number.isFinite(v.pending) ? v.pending : null; }      // the pending conversations; the page adds the chats with something unread (chats). Not read: no number, rather than 0
       fresh.counts[k] = counts[k] = Number.isFinite(v) && v >= 0 ? (DECIMAL.has(k) ? Math.round(v * 10) / 10 : Math.round(v)) : null;
     }
     if (memo.size > 300) memo.clear();
