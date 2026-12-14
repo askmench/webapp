@@ -4338,3 +4338,5 @@ dialog.chdlg { white-space: normal; }
 .lcform .lcpick li small { display: block; color: var(--muted); font-size: 12px; }
 @media (max-width: 560px) { .lcform .lcrow { grid-template-columns: 1fr; } }
 .lcgrid td.lc-who { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
+/* Channels: a live listing whose live rating is under 75% needs a reset (14 December 2026, 1:02 am) */
+.chg-c.live.reset b { color: #b86e00; background: rgba(221, 138, 11, .16); border-radius: 5px; padding: 0 3px; }

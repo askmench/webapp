@@ -975,6 +975,9 @@ async function liveRatingsRun(site, me) {
   if (read.length) found.push('read ' + read.length + ' of ' + many(out.length, 'live page', 'live pages') + (wrote.changed ? ': ' + many(wrote.changed, 'rating', 'ratings') + ' new or changed' : ': no rating changed') + (wrote.back ? ', ' + many(wrote.back, 'page', 'pages') + ' back' : ''));
   if (lost.length) found.push(many(lost.length, 'page is', 'pages are') + ' gone or closed' + (wrote.gone ? ' (' + wrote.gone + ' newly)' : ''));
   if (got.nopage) found.push(many(got.nopage, 'listing has', 'listings have') + ' no page address on a channel');
+  // a listing whose live rating fell below the line for a reset gets its task, by itself (Shervin, 14 December 2026, 1:02 am)
+  const resets = await portfolio.resetTasks(site, me).catch(e => { console.error('[channels] the reset tasks were not made: ' + quiet(e)); return { made: 0 }; });
+  if (resets.made) found.push(many(resets.made, 'reset task', 'reset tasks') + ' made');
   if (wrote.shown || wrote.missing) found.push('license numbers shown on ' + many(wrote.shown, 'live page', 'live pages') + (wrote.missing ? ', not on ' + wrote.missing : ''));      // Licenses (14 December 2026)
   for (const [k, n] of refused) trouble.push(k.replace(/ \(/, ': ' + many(n, 'page', 'pages') + ' not read (') );
   if (!out.length && !got.nopage) found.push('no listing has a page address on any channel');
@@ -1001,15 +1004,17 @@ async function liveRatingsLoop() {
 // Hopper gives no page address for a listing (Shervin, 14 December 2026, 12:53 am: "make an exception for Hopper that does not
 // require a URL"): the channel the imports named hopper is placed under @ChannelsWithoutPages, once, as him. A removal stands.
 async function channelsWithoutPages() {
-  const [list, sh] = await Promise.all(['ChannelsWithoutPages', 'Shervin'].map(h => born.idOf(q, h).catch(() => 0)));
-  const E = await pms.engine.ids().catch(() => null), choice = E && E.choice ? Number(E.choice.get('Channels')) : 0; if (!list || !sh || !choice) return;
-  for (const name of ['hopper']) {
+  const [list, sh, reset] = await Promise.all(['ChannelsWithoutPages', 'Shervin', 'ChannelsWithoutReset'].map(h => born.idOf(q, h).catch(() => 0)));
+  const E = await pms.engine.ids().catch(() => null), choice = E && E.choice ? Number(E.choice.get('Channels')) : 0; if (!sh || !choice) return;
+  // and Airbnb, under @ChannelsWithoutReset (1:02 am: "Do not include this listing reset logic for Airbnb")
+  for (const [name, listOf] of [['hopper', list], ['airbnb', reset]]) {
+    if (!listOf) continue;
     const [c] = await q(`SELECT u.id FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND (lower(u.handle) = $3 OR lower(coalesce(u.name, '')) = $3) ORDER BY u.id LIMIT 1`, [choice, pub.INCLUDE, name]);
-    if (!c || (await q(`SELECT 1 FROM mench.chains WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [list, c.id, pub.INCLUDE])).length) continue;
+    if (!c || (await q(`SELECT 1 FROM mench.chains WHERE user_in = $1 AND user_out = $2 AND type = $3 AND post_in IS NULL AND post_out IS NULL LIMIT 1`, [listOf, c.id, pub.INCLUDE])).length) continue;
     const client = await pool.connect();
-    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [HOME.id, Number(sh), pub.INCLUDE, Number(list), Number(c.id)]); await client.query('COMMIT'); }
+    try { await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)'); await client.query(`SELECT mench.append($1, $2, $3, p_user_in => $4, p_user_out => $5)`, [HOME.id, Number(sh), pub.INCLUDE, Number(listOf), Number(c.id)]); await client.query('COMMIT'); }
     catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
-    beat.at = 0; console.log('[channels] ' + name + ' (user ' + c.id + ') needs no page address now: placed under @ChannelsWithoutPages');
+    beat.at = 0; console.log('[channels] ' + name + ' (user ' + c.id + ') placed under @' + (listOf === list ? 'ChannelsWithoutPages: it needs no page address' : 'ChannelsWithoutReset: its listings are never asked for a reset'));
   }
 }
 // The loops already written that are about one app, made to reference it, so the app names them (Shervin, 13 December

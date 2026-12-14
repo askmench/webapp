@@ -8028,6 +8028,7 @@
   // why a channel stands as it does: what the PMS says of that connection (Shervin, 13 December 2026, 7:25 pm), and beside a
   // live one, that no reservation came from it for a while (said, not counted against it: the PMS says it is live)
   const chWhy = c => [c.why === 'inactive' ? Tx('SayInactiveInThePMS6syx', "Inactive in the PMS") : c.why === 'unlisted' ? Tx('SayUnlistedInThePMS32mt', "Unlisted in the PMS") : '',
+    c.reset ? Tx('SayLiveRatingBelowTheListingNeedsAResetThere3nhy', "Live rating {}%, below {}%: the listing needs a reset there", c.reset, (chx.data && chx.data.resetBelow) || 75) : '',
     c.why === 'nopage' ? Tx('SayNoPageAddressSoItsLiveRatingCannotBeRead63p4', "No page address, so its live rating cannot be read") : c.why === 'gone' ? Tx('SayItsPageWasNotThereWhenItWasLastOpened0uwv', "Its page was not there when it was last opened ({})", c.gone || '') : '',
     c.pms ? Tx('SayThePMSSays87im', "the PMS says {}", c.pms) : '', c.quiet ? Tx('SayNoReservationInDays0xq4', "No reservation in {} days", c.quiet) : ''].filter(Boolean).join(' · ');
   function chFit(x) {
@@ -8082,7 +8083,7 @@
     // the dot alone (Shervin, 13 December 2026, 11:11 pm): the average of the reviews a PMS brought in from past stays is not
     // the rating the live listing shows on its channel, so it is not shown as one. (From 11 December a rating stood for the dot.)
     const pct = c.state === 'live' ? chLivePct(c.live) : null, inner = pct !== null ? '<b>' + pct + '</b>' : '<i class="chdot" aria-hidden="true"></i>';
-    return '<td class="chg-c ' + c.state + (c.quiet ? ' quiet q' + c.quiet : '') + (e.forced ? ' forced' : '') + dim + '"' + at + ' aria-label="' + esc(said) + '"><span>' + inner + '</span></td>';
+    return '<td class="chg-c ' + c.state + (c.reset ? ' reset' : '') + (c.quiet ? ' quiet q' + c.quiet : '') + (e.forced ? ' forced' : '') + dim + '"' + at + ' aria-label="' + esc(said) + '"><span>' + inner + '</span></td>';
   }
   // a number of what needs attention: a button that opens the listings behind it, or the plain number when it is 0
   const chNeedBtn = (k, name, h, label) => k ? '<button type="button" class="chneed" data-chneed="' + esc(name) + '" data-chneedh="' + esc(h) + '" title="' + esc(label) + '" aria-haspopup="dialog">' + n(k) + '</button>' : n(k);
@@ -8098,7 +8099,7 @@
           return '<td class="chg-c"><label class="chon" title="' + esc(k.on ? Tx('SayCountsOfTheListingsExpectedOnItAreLiveUntick3gka', "{} counts: {} of the {} listings expected on it are live. Untick it to deactivate its stats", chName(c), n(k.live), n(k.expected)) : Tx('SayStatsAreDeactivatedForTickItToActivateThem5mss', "Stats are deactivated for {}. Tick it to activate them", chName(c))) + '"><input type="checkbox" data-chon="' + esc(String(k.id || '')) + '" data-chname="' + esc(c) + '"' + (k.on ? ' checked' : '') + (k.id && r.can ? '' : ' disabled') + ' aria-label="' + esc(Tx('SayCount2mdj', "Count {}", chName(c))) + '"></label>' + (pct ? '<small class="chpct' + (k.percent === 100 ? ' full' : '') + '">' + pct + '</small>' : '') + '</td>'; }).join('') + '</tr>')
       + '</thead>';
     // every listing shown, added up, of the cells that count: on each channel how many are live, and in its pointer the rest
-    const sum = c => { let live = 0, quiet = 0, soon = 0, off = 0, attention = 0, missing = 0, na = 0; for (const x of shown) { const e = (x.cell || {})[c] || {}, k = x.channels.find(z => z.name === c); if (e.na) { na++; continue; } if (!e.counts) continue; if (!k) missing++; else if (k.state === 'off') off++; else if (k.state === 'attention') attention++; else { live++; if (k.quiet === r.quietDays) quiet++; else if (k.quiet) soon++; } } return { live, quiet, soon, off, attention, missing, na }; };
+    const sum = c => { let live = 0, quiet = 0, soon = 0, off = 0, attention = 0, missing = 0, na = 0; for (const x of shown) { const e = (x.cell || {})[c] || {}, k = x.channels.find(z => z.name === c); if (e.na) { na++; continue; } if (!e.counts) continue; if (!k) missing++; else if (k.state === 'off') off++; else if (k.state === 'attention') attention++; else { live++; if (k.reset) attention++; if (k.quiet === r.quietDays) quiet++; else if (k.quiet) soon++; } } return { live, quiet, soon, off, attention, missing, na }; };
     // two lines add every listing shown up: how many are live on each channel, and how many need attention there
     const all = '<tr class="chg-all"><th scope="row">' + (shown.length === 1 ? Hx('SayLiveOf1Listing95te', "Live, of 1 listing") : Hx('SayLiveOfListings5w6p', "Live, of {} listings", n(shown.length))) + '</th><td class="chg-t live">' + n(shown.reduce((t, x) => t + x.live, 0)) + '</td><td class="chg-t"></td>'
       + cols.map(c => { if (!chCounts(c)) return '<td class="chg-c sum choff" title="' + esc(Tx('SayStatsAreDeactivatedForNothingInItsColumnCoun9n6z', "Stats are deactivated for {}: nothing in its column counts", chName(c))) + '"></td>'; const t = sum(c), said = Tx('SayLiveWithNoReservationInDaysMoreInDaysNeeding7g54', "{}: {} live ({} with no reservation in {} days, {} more in {} days), {} needing attention, {} not live, {} missing, {} not applicable", chName(c), n(t.live), n(t.quiet), r.quietDays, n(t.soon), r.soonDays, n(t.attention), n(t.off), n(t.missing), n(t.na)); return '<td class="chg-c sum live" title="' + esc(said) + '">' + n(t.live) + '</td>'; }).join('') + '</tr>'
@@ -8108,6 +8109,7 @@
       return '<tr><th scope="row"><a class="chg-l" href="/@' + esc(x.h) + '" data-pfone="' + esc(x.h) + '" title="' + esc(x.t + (meta ? ' · ' + meta : '')) + '">' + esc(x.t) + '</a></th><td class="chg-t live' + (x.live ? '' : ' zero') + '">' + n(x.live) + '</td><td class="chg-t need' + (need ? '' : ' zero') + '">' + chNeedBtn(need, '', x.h, Tx('SayWhatNeedsAttentionOn1jgt', "What needs attention on {}", x.t)) + '</td>' + cols.map(c => chCell(x, c)).join('') + '</tr>'; };
     return '<div class="chgrid' + (tucked ? ' tucked' : '') + '"><table>' + head + '<tbody>' + (tucked ? '' : all) + shown.map(row).join('') + '</tbody></table></div>'
       + (tucked ? '' : '<p class="chkey"><span class="chg-c live"><i class="chdot"></i>' + Hx('SayLive', "Live") + '</span><span class="chg-c live quiet q' + r.soonDays + '"><i class="chdot"></i>' + Hx('SayLiveNoReservationInDays6qwk', "Live, no reservation in {} days", r.soonDays) + '</span><span class="chg-c live quiet q' + r.quietDays + '"><i class="chdot"></i>' + Hx('SayLiveNoReservationInDays6qwk', "Live, no reservation in {} days", r.quietDays) + '</span><span class="chg-c attention"><i class="chdot"></i>' + Hx('SayNeedsAttentionThePMSDoesNotCallItLive03dk', "Needs attention: the PMS does not call it live") + '</span><span class="chg-c off"><i class="chdot"></i>' + Hx('SayConnectedNotLive334x', "Connected, not live") + '</span>'
+        + '<span class="chg-c live reset"><b>62</b> ' + Hx('SayLiveRatingUnderTheListingNeedsAResetNeverAsk20q8', "Live rating under {}%: the listing needs a reset (never asked on a channel that does not allow it, as Airbnb)", r.resetBelow || 75) + '</span>'
         + '<span class="chg-c none miss">– ' + Hx('SayMissingNotOnAChannelThatCountsAndCountedAgai75wl', "Missing: not on a channel that counts, and counted against the score") + '</span><span class="chg-c na na-live"><span>' + Hx('SayNA3wz7', "N/A") + '</span> ' + Hx('SayNotApplicableCountedNowhereItsColourAndRingS5zhx', "Not applicable: counted nowhere, its colour and ring still say how the listing stands") + '</span>'
         + '<span class="dim">' + Hx('SayRestOnACellForItsLastReservationsPressCellsT266h', "Rest on a cell for its last reservations. Press cells to pick them, then change them together in the bar at the foot. Press a number that needs attention for the listings behind it.") + '</span></p>');
   }
@@ -8254,7 +8256,8 @@
     const e = (x.cell || {})[name] || {}; if (!e.counts) return null;
     const c = x.channels.find(k => k.name === name);
     if (!c) return { name, kind: 'missing', said: Tx('SayMissingNotOn96xa', "Missing: not on {}", chName(name)), task: e.task };
-    if (c.state === 'live') return null;
+    if (c.state === 'live' && !c.reset) return null;
+    if (c.reset) return { name, kind: 'attention', said: chWhy(c), page: c.page && c.page.url ? c.page.url : '', task: e.task };
     return { name, kind: c.state, said: [chState(c), chWhy(c)].filter(Boolean).join(' · '), page: c.page && c.page.url ? c.page.url : '', task: e.task, nopage: c.why === 'nopage' };
   }
   function chNeedOpen(btn) {

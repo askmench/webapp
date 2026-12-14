@@ -562,6 +562,12 @@ WANT.push(
   { handle: 'ChannelsWithoutPages', name: 'Channels Without Pages', cover: 'far fa-link-slash', by: 'Shervin',
     bio: 'The channels that give no page address for a listing (Hopper): a listing live on one of them by its PMS is live in Channels with none, and its live rating is not read. Placed here as Shervin, once; take one away and it needs a page address again.',
     under: [['ListingChannels', 10]] },
+  // Shervin, 14 December 2026, 1:02 am: "If a listing rating on a given channel ... is below 75%, flag that listing ... as a
+  // listing that needs to be reset ... Do not include this listing reset logic for Airbnb, as it's very strict in listing
+  // resetting." A channel placed here is never asked to reset a listing, whatever its rating there.
+  { handle: 'ChannelsWithoutReset', name: 'Channels Without Listing Resets', cover: 'far fa-rotate-left', by: 'Shervin',
+    bio: 'The channels on which a listing is never reset for its rating (Airbnb): on every other channel, a listing whose live rating is below 75% needs attention, and a task to reset it is made by itself. Placed here as Shervin, once; take one away and its listings can be asked for a reset too.',
+    under: [['ListingChannels', 11]] },
   { handle: 'LiveRatings', name: 'Live Channel Ratings', cover: 'far fa-star-half-stroke', by: 'Shervin',
     bio: 'Reference @LiveRatings in a loop: each run opens the live page of every listing its writer\'s connections hold on every channel it has a page address for, and records the rating that page shows and how many reviews make it. A page that is gone or closed, and a listing with no page address, need attention in Channels.',
     under: [['Loops', 4]] },
