@@ -1877,16 +1877,20 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, media, filesOf, filesAmong = asy
   }
   async function wakeApps(site, me, post) {
     const t = await pub.types(q), kinds = t.kinds.find(k => k.key === MENTION_KIND).types.map(x => x.id), all = await apps();
-    const refs = (await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND type = ANY($2) AND user_out IS NULL`, [post.id, kinds])).map(r => N(r.user_in));
+    // An edited post (Shervin, 13 December 2026, 11:36 pm) asks only what the edit added: `post.added`, the users and posts it
+    // did not reference before (publish.js). A new post has no `added` and asks everything it references, as before.
+    const only = post && post.added ? { users: (post.added.users || []).map(N), posts: (post.added.posts || []).map(N) } : null;
+    const refs = (await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND type = ANY($2) AND user_out IS NULL`, [post.id, kinds])).map(r => N(r.user_in))
+      .filter(id => !only || only.users.includes(id));
     // A reply to a post an AI wrote is asked of that AI as if it were referenced (Shervin, 7 December): the version that
     // wrote it, or the app. As with any reference, only when the member who replies has that AI connected with their own key.
     // `replied`: the writers the post does not reference itself, so that every one of them that is an AI's user is asked
     // (replies.js; Shervin, 13 December: "every time I reply to a post created by an AI, the AI is triggered").
     const replied = [];
-    for (const r of await q(`SELECT DISTINCT o.creator FROM mench.links l JOIN mench.posts o ON o.id = l.post_out WHERE l.post_in = $1 AND l.type = ANY($2) AND l.user_in IS NULL AND l.user_out IS NULL`, [post.id, [31834, 42337, 1734047]]))
+    for (const r of await q(`SELECT DISTINCT o.creator FROM mench.links l JOIN mench.posts o ON o.id = l.post_out WHERE l.post_in = $1 AND l.type = ANY($2) AND l.user_in IS NULL AND l.user_out IS NULL AND ($3::bigint[] IS NULL OR l.post_out = ANY($3::bigint[]))`, [post.id, [31834, 42337, 1734047], only ? only.posts : null]))
       if (!refs.includes(N(r.creator))) { refs.push(N(r.creator)); replied.push(N(r.creator)); }
-    // @AIWorkflow: a reply its writer writes to a workflow of theirs sets off a run on that reply (flowRun)
-    const flowApp = all.find(a => a.flow), above = flowApp ? await flowAbove(me, post.id, flowApp.id) : null;
+    // @AIWorkflow: a reply its writer writes to a workflow of theirs sets off a run on that reply (flowRun); an edit, only where it made the post that reply
+    const flowApp = all.find(a => a.flow), above0 = flowApp && (!only || only.posts.length) ? await flowAbove(me, post.id, flowApp.id) : null, above = above0 && (!only || only.posts.includes(N(above0.id))) ? above0 : null;
     if (!refs.length && !above) return [];
     const [p] = await q(`SELECT p.id, p.hashtag, p.body, p.creator FROM mench.posts p WHERE p.id = $1`, [post.id]);
     if (!p || N(p.creator) !== me.id) return [];

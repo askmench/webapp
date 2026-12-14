@@ -389,6 +389,12 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     const before = current ? await linksOf(run, post, t) : [], kept = new Set();
     if (current && !trusted && editRules.guard) await editRules.guard(run, { me, post: current, before, want: parsed.refs.map(r => wantOf(r, post)) });
     let n = 0, written = 1 + made.size;
+    // What an edit adds (Shervin, 13 December 2026, 11:36 pm: "make sure that everything works consistently whether in
+    // creation or in editing, so that things get triggered as expected"): the users and posts the post did not reference
+    // before. Whatever a new post sets off for what it references (an AI app or agent asked, a reply to an AI's post), an
+    // edit sets off for these, and only these, so a reference already there is not asked twice.
+    const had = current ? { users: new Set(before.filter(l => l.user_in).map(l => l.user_in)), posts: new Set(before.filter(l => l.post_out).map(l => l.post_out)) } : null;
+    const added = { users: [], posts: [] };
     for (const r of parsed.refs) {
       const want = { ...wantOf(r, post), num: ++n };
       if (want.post_out === post) throw new Say(Sx('SayAPostCannotReferenceItself', "A post cannot reference itself"));
@@ -398,12 +404,14 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
       else {
         if (guarded && me.viaKey && want.user_in && await guarded(want.user_in)) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteAddsThatReferenc35px', "Only a person signed in on the site adds that reference: it cannot be added through an API key"));
         await write(want); written++;
+        if (had && want.user_in && !had.users.has(Number(want.user_in)) && !added.users.includes(Number(want.user_in))) added.users.push(Number(want.user_in));
+        if (had && want.post_out && !had.posts.has(Number(want.post_out)) && !added.posts.includes(Number(want.post_out))) added.posts.push(Number(want.post_out));
       }
     }
     for (const l of before) if (!kept.has(l.id)) { await add({ type: VOID, voids: l.id }); written++; }
     const holderOf = await run(`SELECT 1 FROM mench.posts WHERE lower(hashtag) = lower($1) AND id <> $2 LIMIT 1`, [tag, post]);
     if (holderOf.length) throw taken(Sx('SayIsTakenChooseAnotherHashtag9lms', "#{} is taken. Choose another hashtag", tag));
-    return { id: post, hashtag: tag, chains: written, limited: limited || undefined, created: [...made.values()].map(m => m.hashtag), language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined };
+    return { id: post, hashtag: tag, chains: written, limited: limited || undefined, created: [...made.values()].map(m => m.hashtag), language: said.added ? { handle: said.added.handle, name: said.added.name } : undefined, added: current ? added : undefined };
   }
 }
 // A post, written in one transaction. (For a day, 8 December, several posts could be written here at once as a thread;

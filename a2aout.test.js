@@ -89,6 +89,18 @@ test('only a person signed in on the site asks an agent: never an API key, a loo
   const theirs = world(); theirs.posts.get(100).creator = 2;
   assert.deepStrictEqual([[...await theirs.out.wake(site, me, post)], theirs.sent.length], [[], 0], 'a post is its writer\'s to send');
 });
+test('an edit asks the agents it added, and only those: a reference already there before the edit is not asked again', async () => {
+  let w = world(); w.agent.next = done('Flights\nThree.');
+  let r = await w.out.wake(site, me, { ...post, added: { users: [52], posts: [] } });
+  assert.deepStrictEqual([[...r], r.held], [['TripDesk'], []], 'added by the edit: asked, as a new post asks it');
+  assert.ok(await until(() => w.published.length === 1));
+  w = world(); w.agent.next = done('x\ny');
+  r = await w.out.wake(site, me, { ...post, added: { users: [], posts: [] } });
+  assert.deepStrictEqual([[...r], w.sent.length], [[], 0], 'there before the edit: not asked again');
+  w = world(); w.agent.next = done('x\ny');
+  r = await w.out.wake(site, me, { ...post, added: { users: [7], posts: [] } });
+  assert.deepStrictEqual([[...r], w.sent.length], [[], 0], 'the edit added someone else');
+});
 test('an agent that may only be read, a post with nothing to say, and a member who asked a lot are not sent, and the page is told why', async () => {
   let w = world({ perm: 'read' }), r = await w.out.wake(site, me, post);
   assert.deepStrictEqual([[...r], r.held.map(h => [h.handle, /may only be read/.test(h.why)]), w.sent.length], [[], [['TripDesk', true]], 0]);

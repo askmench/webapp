@@ -93,8 +93,10 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
     const out = []; out.held = [];
     if (!me || !me.id || me.viaKey || me.viaLoop) return out;      // asked by a person signed in on the site: never through an API key, an agent or a loop
     const t = await pub.types(q), kinds = (t.kinds.find(k => k.key === 'mentions') || { types: [] }).types.map(x => x.id);
-    const refs = (await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND type = ANY($2) AND user_out IS NULL`, [post.id, kinds])).map(r => N(r.user_in));
-    const above = await q(`SELECT DISTINCT o.id, o.creator FROM mench.links l JOIN mench.posts o ON o.id = l.post_out WHERE l.post_in = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL`, [post.id, REPLY]);
+    // an edited post asks only the agents its edit added, as ai.js does (`post.added`, publish.js); a new post asks all it names
+    const only = post && post.added ? { users: (post.added.users || []).map(N), posts: (post.added.posts || []).map(N) } : null;
+    const refs = (await q(`SELECT DISTINCT user_in FROM mench.links WHERE post_in = $1 AND user_in IS NOT NULL AND type = ANY($2) AND user_out IS NULL`, [post.id, kinds])).map(r => N(r.user_in)).filter(id => !only || only.users.includes(id));
+    const above = (await q(`SELECT DISTINCT o.id, o.creator FROM mench.links l JOIN mench.posts o ON o.id = l.post_out WHERE l.post_in = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL`, [post.id, REPLY])).filter(r => !only || only.posts.includes(N(r.id)));
     const ids = [...new Set([...refs, ...above.map(r => N(r.creator))])];
     if (!ids.length) return out;
     const agents = (await agentsAmong(me, ids)).slice(0, MOST.each);

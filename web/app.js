@@ -4314,7 +4314,7 @@
       + '<button class="btn" id="pub">' + (draft.edit ? Hx('SaySave', "Save") : draft.reply ? esc(W('PublicReply')) : Hx('SayPublish', "Publish")) + '</button></div>'
       + '<div class="wdrop" id="wdrop" role="menu" hidden></div><div class="wsets" id="wsets" hidden></div>'
       // a new post is named when it is done: the hashtag and the posts that may say the same come up under this row at the first press of Publish
-      + (draft.edit ? '' : '<div class="naming" id="naming" hidden>' + tagLine() + '<div class="refs" id="refs"></div><div class="similar" id="similar"></div></div>')
+      + (draft.edit ? '<div class="naming" id="naming" hidden><div class="refs" id="refs"></div></div>' : '<div class="naming" id="naming" hidden>' + tagLine() + '<div class="refs" id="refs"></div><div class="similar" id="similar"></div></div>')      // an edit is read for the users it names too (readEdit)
       + '<div class="emo" id="emo" hidden></div></div></div></form>';
   }
   // A poll's options, under the question: two to ten, one answer or several
@@ -4392,6 +4392,22 @@
     if (mine !== readTurn || !$('refs')) return;
     readDraw(r);
   }
+  // An edit read before it is saved, as a new post is (readIt): the reading is waited for, and only where it found users or
+  // posts to reference is it shown, to be ticked and saved with the next press. Otherwise the edit is saved at once.
+  async function readEdit(f) {
+    const box = $('refs'), btn = $('pub'); if (!box || draft.reply) return false;
+    const text = fullText(f.text.value);
+    let r = draft.read && draft.read.text === text ? draft.read.r : null;
+    if (!r) {
+      btn.disabled = true; btn.textContent = Tx('SayReadingYourPost80yk', "Reading your post…");
+      try { r = await post('/api/ai/read', { text }); } catch (e) { r = null; }
+      btn.disabled = false; btn.textContent = pubWord();
+      if (r && r.ok) draft.read = { text, r };
+    }
+    if (!r || !r.ok || r.none || (!r.things.length && !r.posts.length)) return false;
+    readDraw(r); f.dataset.named = '1'; $('naming').hidden = false; btn.focus(); $('naming').scrollIntoView({ block: 'nearest' });
+    return true;
+  }
   function readDraw(r) {
     const box = $('refs'); if (!box) return;
     if (!r || !r.ok || r.none) { box.innerHTML = ''; return; }
@@ -4424,7 +4440,7 @@
       if (!(draft.edit && draft.tag.toLowerCase() === o.edit.toLowerCase())) {
         const s = await get('/api/source/' + encodeURIComponent(o.edit)).catch(() => null);
         if (!s) return toast(Tx('SayCannotBeChangedHereOnlyItsAuthorCanChangeAPo8grg', "#{} cannot be changed here: only its author can change a post", o.edit));
-        draft = { text: s.text, hashtag: s.hashtag, edit: s.id, tag: s.hashtag };
+        draft = { text: s.text, hashtag: s.hashtag, edit: s.id, tag: s.hashtag, was: s.text };      // was: the words as they stood, so an unchanged edit is not read again
       }
     } else if (o.reply) { if (draft.reply !== o.reply) draft = { ...BLANK(), reply: o.reply }; }
     else if (draft.edit || draft.reply) draft = BLANK();
@@ -10346,12 +10362,15 @@
     if (btn.disabled) return;
     msg.textContent = ''; closeSug();
     if (!draft.edit && f.dataset.named !== '1') return nameIt(f);      // the first press names the post; the second publishes it
+    // an edit whose words changed is read for the users it names, as a new post is (Shervin, 13 December, 11:36 pm: creating
+    // and editing work the same); where the reading finds something, it is shown and the next press saves
+    if (draft.edit && f.dataset.named !== '1' && String(f.text.value).trim() !== String(draft.was || '').trim() && await readEdit(f)) return;
     btn.disabled = true;
     try {
       // the answers typed under a choice, if any (a choice may also name its answers in its own words, as #hashtags)
       const typed = !draft.edit && draft.poll ? draft.poll.options.map(o => o.trim()).filter(Boolean) : [], options = typed.length ? typed : null;
       // what the writer ticked of the reading of their post is referenced in it, each on a line of its own (readIt)
-      const add = draft.edit || draft.reply ? { lines: [] } : await readLines();
+      const add = draft.reply ? { lines: [] } : await readLines();
       if (add.error) { msg.textContent = add.error; btn.disabled = false; return; }
       const words = add.lines.length ? String(f.text.value).replace(/\s+$/, '') + '\n' + add.lines.join('\n') : f.text.value;
       const r = await post('/api/posts', { text: fullText(words), hashtag: f.hashtag.value.trim(), edit: draft.edit, ...(options ? { options, multi: !!draft.poll.multi } : {}) });

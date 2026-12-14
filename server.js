@@ -6009,16 +6009,16 @@ http.createServer(async (req, res) => {
           if (!me) return json(res, 401, { ok: false, error: Sx('SaySignInToPost', "Sign in to post") });
           try {
             const edit = /^\d{1,18}$/.test(String(body.edit || '')) ? String(body.edit) : null;
-            if (url === '/api/posts' && !edit) { const no = await paypalRefused(site, body.text); if (no) return json(res, 400, { ok: false, error: no }); }
+            if (url === '/api/posts') { const no = await paypalRefused(site, body.text); if (no) return json(res, 400, { ok: false, error: no }); }      // a new post and an edit alike (Shervin, 13 December, 11:36 pm)
             if (url === '/api/preview') {
               const pv = await pub.preview(q, body.text, me, edit), files = await filesAmong(pv.refs.filter(x => x.sign === '@' && x.id).map(x => Number(x.id)));
               for (const x of pv.refs) { const f = x.sign === '@' && x.id ? files.get(Number(x.id)) : null; if (f) x.file = { url: f.url, kind: f.kind }; }      // a reference to a photo or a video: shown as one
               return json(res, 200, { ok: true, ...pv });
             }
             if (!mayPost(me.id)) return json(res, 429, { ok: false, error: Sx('SayThatIsALotOfPostsInOneHourTryAgainALittleLat5mlr', "That is a lot of posts in one hour. Try again a little later") });
-            if (!edit && await isFresh(me)) {                                        // a new account: fewer posts an hour, and fewer people named in each
+            if (await isFresh(me)) {                                                 // a new account: fewer posts an hour, and fewer people named in each, written or edited
               if (namesIn(String(body.text || '')).size > 5) return json(res, 400, { ok: false, error: Sx('SayANewAccountNamesFiveUsersInAPostAtMostForIts3ixa', "A new account names five users in a post at most, for its first {} days", FRESH_DAYS) });
-              if (!mayFresh(me.id, 'post', 8)) return json(res, 429, { ok: false, error: Sx('SayANewAccountPosts8TimesAnHourAtMostForItsFirs3mo0', "A new account posts 8 times an hour at most, for its first {} days. Try again a little later", FRESH_DAYS) });
+              if (!edit && !mayFresh(me.id, 'post', 8)) return json(res, 429, { ok: false, error: Sx('SayANewAccountPosts8TimesAnHourAtMostForItsFirs3mo0', "A new account posts 8 times an hour at most, for its first {} days. Try again a little later", FRESH_DAYS) });
             }
             await social.guard(me, body.text);                                       // nobody replies to, or references, the posts of someone who blocked them
             await loopCheck(me, body.text, !!edit);                                  // a loop says when it runs
@@ -6026,7 +6026,10 @@ http.createServer(async (req, res) => {
             const done = await pub.publish(pool, q, { site, me, text: body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi });
             beat.at = 0;                                                             // the server's own write: read the pulse again for the very next answer
             console.log('[post] member ' + me.id + ' ' + (edit ? 'changed' : 'published') + ' #' + done.hashtag + ' in ' + done.chains + ' chains');
-            if (!edit) { try { done.asks = await ai.wake(site, me, done); if (done.asks.batched && done.asks.batched.length) done.batched = done.asks.batched; if (done.asks.stopped) done.stopped = done.asks.stopped; if (done.asks.held && done.asks.held.length) done.held = done.asks.held; } catch (e) { console.error('[ai] ' + quiet(e)); } }      // an AI app the author is connected to, referenced in the post, answers it; the reader does not wait
+            // an AI app or agent the post references answers it, whether the post is new or edited (Shervin, 13 December, 11:36 pm:
+            // "make sure that everything works consistently whether in creation or in editing"); an edit asks only the ones it
+            // added (done.added), so a reference already there is not asked again
+            if (!edit || (done.added && (done.added.users.length || done.added.posts.length))) { try { done.asks = await ai.wake(site, me, done); if (done.asks.batched && done.asks.batched.length) done.batched = done.asks.batched; if (done.asks.stopped) done.stopped = done.asks.stopped; if (done.asks.held && done.asks.held.length) done.held = done.asks.held; } catch (e) { console.error('[ai] ' + quiet(e)); } }      // an AI app the author is connected to, referenced in the post, answers it; the reader does not wait
             return json(res, 200, { ok: true, ...done });
           } catch (e) {
             if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });
