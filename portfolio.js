@@ -481,7 +481,8 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     if (!(await ensure(st, ['listings', 'bookings'], 60000))) return waiting(st);
     const want = low(String(handle || '').replace(/^@/, '')), o = [...st.objs.values()].find(x => x.kind === 'Reservations' && low(x.handle) === want);
     if (!o) throw new Say(Sx('SayThatIsNotABookingYourConnectionsBroughtIn', "That is not a booking your connections brought in"));
-    return { ok: true, booking: bookingRow(st, o), fields: await opened(st, o) };
+    const guest = o.rel.map(id => st.objs.get(id)).find(x => x && x.kind === 'Guests');
+    return { ok: true, booking: bookingRow(st, o), fields: await opened(st, o), about: [o.id, guest ? guest.id : 0].filter(Boolean) };      // (about: whose conversations the server looks for, then leaves out)
   }
 
   /* Ratings, the app born @Channels (Shervin, 11 December, 10:45 am). Its main number is the rolling average: the mean of
@@ -851,6 +852,19 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
         if (o.kind !== 'Reservations' || !o.rel.some(live)) continue;      // of a listing Genie is on for, as the page lists them
         const status = low((o.o.ReservationStatus || [])[0] || ''), out = day(o.f.CheckOutDate);
         if (CONFIRMED.has(status) && out && out > today) n++;
+      }
+      return n;
+    }
+    // Multi Calendar (Shervin, 13 December, 7:23 pm): the guests staying now, checked in on or before today and leaving after it,
+    // in a confirmed reservation of a listing Genie is on for
+    if (what === 'staying') {
+      if (!(await ensure(st, ['listings', 'bookings'], 3000))) return null;
+      const today = day(opts.day) || vancouverDay(), live = liveOf(st, await genieOf(st));
+      let n = 0;
+      for (const o of st.objs.values()) {
+        if (o.kind !== 'Reservations' || !o.rel.some(live)) continue;
+        const status = low((o.o.ReservationStatus || [])[0] || ''), a = day(o.f.CheckInDate), z = day(o.f.CheckOutDate);
+        if (CONFIRMED.has(status) && a && z && a <= today && z > today) n++;
       }
       return n;
     }

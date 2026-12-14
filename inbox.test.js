@@ -34,5 +34,22 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.strictEqual(await inbox.list({ id: 1 }, null, {}), null);
   });
 
+  // Multi Calendar's reservation window (Shervin, 13 December 2026, 7:23 pm): the guest's chat for a reservation
+  await test('the conversations that name a reservation or its guest: only ones the member reads, the reservation\'s first, newest first', async () => {
+    const at = { ready: true, done: 900, kind: new Map([['Conversations', 50], ['GuestReviews', 51]]), field: new Map([['LastMessageAt', 60], ['PartNumber', 61]]) };
+    const q = async (sql, args) => {
+      if (/AS kind,/.test(sql)) return [{ post: 100, kind: 50, source: 7, act: '300:0', done: false }, { post: 101, kind: 50, source: 7, act: '500:0', done: true }, { post: 102, kind: 51, source: 7, act: '600:0', done: false }, { post: 103, kind: 50, source: 7, act: '700:0', done: false }];
+      if (/DISTINCT l\.post_in AS post/.test(sql)) { assert.deepStrictEqual(args[0], [21, 22]); return [{ post: 100, user: 21 }, { post: 101, user: 22 }, { post: 102, user: 21 }, { post: 104, user: 21 }]; }      // 102 is a review, 104 one the member does not read
+      if (/hashtag FROM mench\.posts/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id }));
+      return [];
+    };
+    const inbox = inboxOf({ q, pool: null, pub, engine: { ids: async () => at }, pms: { readable: async () => [{ id: 7, kin: [], handle: 'G', name: 'G' }] } });
+    const got = await inbox.about({ id: 1 }, [21, 22]);
+    assert.deepStrictEqual(got.map(x => x.tag), ['T100', 'T101'], 'the one naming the reservation before the one naming only its guest');
+    assert.deepStrictEqual(got[0].names, [21]);
+    assert.deepStrictEqual(await inbox.about({ id: 1 }, []), []);
+    assert.deepStrictEqual(await inbox.about(null, [21]), []);
+  });
+
   console.log(process.exitCode ? 'inbox: some tests failed' : 'inbox: ' + passed + ' tests passed');
 })();

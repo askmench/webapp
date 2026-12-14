@@ -43,9 +43,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { agreements: 'Agreements', drive: 'Drive', forms: 'Forms', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', backgroundview: 'BackgroundView', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', userdupes: 'SourceDuplicates', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats', mydata: 'MyData' };
+  const APP_VIEWS = { agreements: 'Agreements', drive: 'Drive', forms: 'Forms', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', backgroundview: 'BackgroundView', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', userdupes: 'SourceDuplicates', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', multicalendar: 'MultiCalendar', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats', mydata: 'MyData' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['mydata', 'aichats', 'agreements', 'drive', 'forms', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'userdupes', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['mydata', 'aichats', 'agreements', 'drive', 'forms', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'userdupes', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   /* The app in front (Shervin, 12 December 2026: "anything that must be displayed on Mench must be loaded on an app").
@@ -6972,7 +6972,7 @@
       + '<button type="button" class="fdrop" data-pfrdrop="' + k + '" aria-label="' + Hx('SayRemoveTheFilter2awl', "Remove the filter {}", names[k]) + '" title="' + Hx('SayRemoveTheFilter2awl', "Remove the filter {}", names[k]) + '">' + icon('times') + '</button></span>';
     return '<div class="pfrow"><div class="tfind pffind">' + icon('search') + '<input type="search" name="q" class="field" value="' + esc(s.q) + '" placeholder="' + Hx('SayGuestCodeOrListing3rsi', "Guest, code or listing") + '" aria-label="' + Hx('SaySearchTheBookings', "Search the bookings") + '"></div>'
       + '<div class="pfchips" role="group" aria-label="' + Hx('SayView', "View") + '"><button type="button" class="pfchip" data-pfrview="list" aria-pressed="' + (s.view === 'list') + '">' + icon('list-ul') + Hx('SayList', "List") + '</button>'
-      + '<button type="button" class="pfchip" data-pfrview="calendar" aria-pressed="' + (s.view === 'calendar') + '">' + icon('calendar') + Hx('SayCalendar', "Calendar") + '</button></div>'
+      + '<a class="pfchip" href="' + urlOf('multicalendar') + '">' + pic('MultiCalendar', 'calendar') + esc(W('MultiCalendar')) + '</a></div>'
       + '<button type="button" class="btn small" data-pfnew>' + icon('plus') + '<span>' + Hx('SayNewReservation', "New reservation") + '</span></button></div>'
       // One line (Shervin, 11 December, 6:27 pm): a plus first, which opens the filters there are to add; then the filters
       // that are set, each added here as it is chosen; then the quick dates; and what clears them. No line of its own for adding.
@@ -7062,26 +7062,27 @@
       : '<div class="empty"><b>' + Hx('SayNoBookingFitsTheseFilters', "No booking fits these filters") + '</b></div>');
   }
   // the calendar: a row for each listing, a column for each day, each booking a bar from its check-in to its check-out
-  function pfCal(r) {
+  // (Multi Calendar draws the same calendar with its own state `st` and its own buttons, `k` 'mc': Shervin, 13 December, 7:23 pm)
+  function pfCal(r, st = pf.r, k = 'pfr') {
     const days = r.days, from = r.from, today = pfToday(), cols = [];
     for (let i = 0; i < days; i++) cols.push(pfShift(from, i));
     const at = d => { const i = Math.round((Date.parse(d + 'T12:00:00') - Date.parse(from + 'T12:00:00')) / 86400000); return i; };
     const head = cols.map(d => { const t = new Date(d + 'T12:00:00'), w = t.getDay(); return '<span class="pfcd' + (d === today ? ' now' : '') + (w === 0 || w === 6 ? ' we' : '') + '"><small>' + esc(t.toLocaleDateString(undefined, { weekday: 'narrow' })) + '</small>' + t.getDate() + '</span>'; }).join('');
     // a multi-unit and its units are one group: the multi-unit is the head, its units stand under it, and a group opens and closes
-    const heads = new Map(r.lanes.filter(l => l.multi).map(l => [l.h, []])), shut = pf.r.shut || (pf.r.shut = new Set());
+    const heads = new Map(r.lanes.filter(l => l.multi).map(l => [l.h, []])), shut = st.shut || (st.shut = new Set());
     for (const l of r.lanes) if (l.ph && heads.has(l.ph)) heads.get(l.ph).push(l);
     const off = b => /cancel|declin|expir|inquir|clos/i.test(b.status);
     // on the head's row, each day says how many of its units are booked that night
     const taken = units => '<div class="pfocc" aria-hidden="true">' + cols.map(d => { const n = units.filter(u => u.bars.some(b => !off(b) && b.in <= d && b.out > d)).length; return '<span' + (n ? (n === units.length ? ' class="full"' : '') : ' class="none"') + '>' + (n || '') + '</span>'; }).join('') + '</div>';
     const lane = l => { const units = heads.get(l.h), closed = units && shut.has(l.h), kid = !units && l.ph && heads.has(l.ph);
-      return '<div class="pfcl' + (units ? ' head' : kid ? ' kid' : '') + '"><div class="pfcn">' + (units ? '<button type="button" class="pfctog" data-pfrfold="' + esc(l.h) + '" aria-expanded="' + (closed ? 'false' : 'true') + '" aria-label="' + esc(closed ? Tx('SayShowTheUnitsOf1tm5', "Show the units of {}", l.t) : Tx('SayHideTheUnitsOf0typ', "Hide the units of {}", l.t)) + '">' + icon(closed ? 'chevron-right' : 'chevron-down') + '</button>' : '')
+      return '<div class="pfcl' + (units ? ' head' : kid ? ' kid' : '') + '"><div class="pfcn">' + (units ? '<button type="button" class="pfctog" data-' + k + 'fold="' + esc(l.h) + '" aria-expanded="' + (closed ? 'false' : 'true') + '" aria-label="' + esc(closed ? Tx('SayShowTheUnitsOf1tm5', "Show the units of {}", l.t) : Tx('SayHideTheUnitsOf0typ', "Hide the units of {}", l.t)) + '">' + icon(closed ? 'chevron-right' : 'chevron-down') + '</button>' : '')
       + '<button type="button" class="pfcname" data-pfone="' + esc(l.h) + '" title="' + esc(l.t + (l.parent ? ' · ' + l.parent : '')) + '"><b>' + esc(l.t || '@' + l.h) + '</b>' + (units ? '<small>' + Hx('SayUnits0xo1', "{} units", units.length) + '</small>' : l.parent && !kid ? '<small>' + esc(l.parent) + '</small>' : '') + '</button></div><div class="pfcb">' + (units ? taken(units) : '')
       + l.bars.map(b => { const a = Math.max(0, at(b.in)) + (at(b.in) >= 0 ? .5 : 0), z = Math.min(days, at(b.out) + .5), w = Math.max(.6, z - a);
-        return '<button type="button" class="pfbar2' + (off(b) ? ' off' : '') + '" data-pfbook="' + esc(b.h) + '" style="left:calc(' + a + ' * var(--pfday));width:calc(' + w + ' * var(--pfday))" title="' + esc(b.guest + ' · ' + pfDay(b.in) + ' → ' + pfDay(b.out) + (b.ch ? ' · ' + b.ch : '') + (b.total !== null ? ' · ' + pfMoney(b.total, b.cur) : '')) + '"><span>' + esc(b.guest || b.code) + '</span></button>'; }).join('') + '</div></div>'; };
+        return '<button type="button" class="pfbar2' + (off(b) ? ' off' : b.out <= today ? ' past' : b.in <= today ? ' now' : ' ahead') + '" data-pfbook="' + esc(b.h) + '" style="left:calc(' + a + ' * var(--pfday));width:calc(' + w + ' * var(--pfday))" title="' + esc(b.guest + ' · ' + pfDay(b.in) + ' → ' + pfDay(b.out) + (b.ch ? ' · ' + b.ch : '') + (b.total !== null ? ' · ' + pfMoney(b.total, b.cur) : '')) + '"><span>' + esc(b.guest || b.code) + '</span></button>'; }).join('') + '</div></div>'; };
     const open = [...heads.keys()].some(h => !shut.has(h)), shown = r.lanes.filter(l => !(l.ph && heads.has(l.ph) && shut.has(l.ph)));
-    return '<div class="pfcalnav">' + (heads.size ? '<button type="button" class="btn small line pfcall" data-pfrfoldall="' + (open ? '1' : '0') + '">' + icon(open ? 'chevron-right' : 'chevron-down') + '<span>' + (open ? Hx('SayMinimizeAll', "Minimize all") : Hx('SayExpandAll', "Expand all")) + '</span></button>' : '') + '<button type="button" class="btn small line" data-pfrshift="-1" aria-label="' + Hx('SayEarlier', "Earlier") + '">' + icon('chevron-left') + '</button><b>' + esc(pfDay(from, true)) + ' – ' + esc(pfDay(pfShift(from, days - 1), true)) + '</b>'
-      + '<button type="button" class="btn small line" data-pfrshift="1" aria-label="' + Hx('SayLater', "Later") + '">' + icon('chevron-right') + '</button><button type="button" class="btn small line" data-pfrtoday>' + Hx('SayToday', "Today") + '</button>'
-      + '<select class="field" data-pfrdays aria-label="' + Hx('SayDaysShown', "Days shown") + '">' + [14, 30, 60].map(d => '<option value="' + d + '"' + (d === days ? ' selected' : '') + '>' + Hx('SayDays8xns', "{} days", d) + '</option>').join('') + '</select></div>'
+    return '<div class="pfcalnav">' + (heads.size ? '<button type="button" class="btn small line pfcall" data-' + k + 'foldall="' + (open ? '1' : '0') + '">' + icon(open ? 'chevron-right' : 'chevron-down') + '<span>' + (open ? Hx('SayMinimizeAll', "Minimize all") : Hx('SayExpandAll', "Expand all")) + '</span></button>' : '') + '<button type="button" class="btn small line" data-' + k + 'shift="-1" aria-label="' + Hx('SayEarlier', "Earlier") + '">' + icon('chevron-left') + '</button><b>' + esc(pfDay(from, true)) + ' – ' + esc(pfDay(pfShift(from, days - 1), true)) + '</b>'
+      + '<button type="button" class="btn small line" data-' + k + 'shift="1" aria-label="' + Hx('SayLater', "Later") + '">' + icon('chevron-right') + '</button><button type="button" class="btn small line" data-' + k + 'today>' + Hx('SayToday', "Today") + '</button>'
+      + '<select class="field" data-' + k + 'days aria-label="' + Hx('SayDaysShown', "Days shown") + '">' + [14, 30, 60].map(d => '<option value="' + d + '"' + (d === days ? ' selected' : '') + '>' + Hx('SayDays8xns', "{} days", d) + '</option>').join('') + '</select></div>'
       + (r.lanes.length ? '<div class="pfcal" style="--pfdays:' + days + '"><div class="pfch2"><span class="pfcn"></span><div class="pfcds">' + head + '</div></div>' + shown.map(lane).join('') + '</div>' : '<div class="empty"><b>' + Hx('SayNoBookingInTheseDays', "No booking in these days") + '</b></div>');
   }
   async function pfResLoad(more) {
@@ -7158,9 +7159,51 @@
     if (!r || !r.ok || !r.booking) return dialog(Tx('SayNotFound', "Not found"), '', '<p class="hint">' + esc((r && r.error) || Tx('SayThatBookingCouldNotBeOpened3wx1', "That booking could not be opened.")) + '</p>');
     const b = r.booking;
     dialog((b.guest || b.code) + (b.code && b.guest ? ' · ' + b.code : ''), '', pfX() + '<p class="pfrsum"><b>' + esc(pfDay(b.in, true)) + ' → ' + esc(pfDay(b.out, true)) + '</b>' + (b.listing ? ' · <a href="/@' + esc(b.listing.h) + '" data-pfone="' + esc(b.listing.h) + '">' + esc(b.listing.t) + '</a>' : '') + (b.status ? ' · ' + esc(b.status) : '') + (b.ch ? ' · ' + esc(b.ch) : '') + '</p>'
-      + '<p class="pfbtns">' + pfEditBtn(b.h) + (b.gh ? '<button type="button" class="btn small line" data-pfperson="' + esc(b.gh) + '">' + icon('user') + '<span>' + Hx('SayOpenTheGuest', "Open the guest") + '</span></button>' : '')
+      // its guest's chat, its property and its guest, at hand (Shervin, 13 December, 7:23 pm)
+      + '<p class="pfbtns">' + ((r.chats || [])[0] ? '<a class="btn small" href="' + esc(chatHref('in:' + r.chats[0].tag)) + '">' + pic('Messages', 'comments') + '<span>' + Hx('SayOpenTheGuestsChat0tm3', "Open the guest's chat") + '</span></a>' : '<span class="btn small line" aria-disabled="true">' + pic('Messages', 'comments') + '<span>' + Hx('SayNoChatBroughtInForItYet', "No chat brought in for it yet") + '</span></span>')
+      + (b.listing ? '<button type="button" class="btn small line" data-pfone="' + esc(b.listing.h) + '">' + pic('Listings', 'house') + '<span>' + Hx('SayOpenTheProperty', "Open the property") + '</span></button>' : '')
+      + (b.gh ? '<button type="button" class="btn small line" data-pfperson="' + esc(b.gh) + '">' + icon('user') + '<span>' + Hx('SayOpenTheGuest', "Open the guest") + '</span></button>' : '') + pfEditBtn(b.h)
       + '<button type="button" class="btn small line" data-pfnew data-from="' + esc(b.h) + '">' + icon('copy') + '<span>' + Hx('SayDuplicate', "Duplicate") + '</span></button></p>' + pfFields(r.fields));
   }
+  /* Multi Calendar (Shervin, 13 December 2026, 7:23 pm): "multiple calendars of all the properties that are Genie-activated
+     on the calendar, so that we can see all their existing reservations: the ones that are currently staying, and the ones
+     that would be future check-in ... highlighted in a different color ... per each reservation, start to end. When I click,
+     it would open up a modal of the reservation data with quick link shortcuts": its guest's chat, its property, its guest.
+     The calendar Reservations drew, moved here: a row for each property Genie is on for (a multi-unit at the head of its
+     units), a column for each day, each confirmed reservation a bar from its check-in to its check-out. Green: staying now.
+     Blue: still to come. Gray: checked out. It opens three days back, so a stay begun lately shows where it began. */
+  const mc = { from: '', days: 30, shut: new Set(), last: null, seq: 0 };
+  const mcFrom = () => mc.from || pfShift(pfToday(), -3), mcQuery = () => 'from=' + encodeURIComponent(mcFrom()) + '&days=' + mc.days;
+  const mcKey = () => '<p class="mckey" aria-label="' + Hx('SayWhatTheColorsSay', "What the colors say") + '"><span class="pfbar2 now"><span>' + Hx('SayStayingNow', "Staying now") + '</span></span><span class="pfbar2 ahead"><span>' + Hx('SayStillToCome', "Still to come") + '</span></span><span class="pfbar2 past"><span>' + Hx('SayCheckedOut', "Checked out") + '</span></span></p>';
+  views.multicalendar = async () => {
+    document.title = W('MultiCalendar') + ' | ' + SITE.name;
+    if (!ME) return signInFirst();
+    const r = await get('/api/multicalendar?' + mcQuery());
+    if (r && r.loading) return pfLoading('MultiCalendar', 'multicalendar', r);
+    if (!r || r.none) return pfNone('MultiCalendar');
+    if (!r.ok) return appHead('MultiCalendar') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), r.error || '');
+    mc.last = r;
+    return appHead('MultiCalendar') + '<div class="pf mcal">' + mcKey() + '<div id="mcout">' + pfCal(r, mc, 'mc') + '</div></div>';
+  };
+  async function mcLoad() {
+    const seq = ++mc.seq, r = await ask('/api/multicalendar?' + mcQuery());
+    if (seq !== mc.seq || !r || !$('mcout')) return;
+    if (r.loading) { setTimeout(() => { if (seq === mc.seq) mcLoad(); }, 1200); return; }
+    if (!r.ok) return toast(r.error || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    mc.last = r; $('mcout').innerHTML = pfCal(r, mc, 'mc');
+  }
+  document.addEventListener('change', e => { if (e.target.matches('[data-mcdays]')) { mc.days = Number(e.target.value) || 30; mcLoad(); } });
+  document.addEventListener('click', e => {
+    const shift = e.target.closest('[data-mcshift]'), today = e.target.closest('[data-mctoday]'), fold = e.target.closest('[data-mcfold]'), foldAll = e.target.closest('[data-mcfoldall]'), out = $('mcout');
+    if (shift) { mc.from = pfShift(mcFrom(), Number(shift.dataset.mcshift) * Math.max(7, Math.round(mc.days / 2))); return mcLoad(); }
+    if (today) { mc.from = ''; return mcLoad(); }
+    if ((fold || foldAll) && mc.last && out) {                  // a multi-unit's group opens and closes on the page, from what was last read
+      const left = (out.querySelector('.pfcal') || {}).scrollLeft || 0;
+      if (fold) mc.shut.has(fold.dataset.mcfold) ? mc.shut.delete(fold.dataset.mcfold) : mc.shut.add(fold.dataset.mcfold);
+      else { mc.shut.clear(); if (foldAll.dataset.mcfoldall === '1') for (const l of mc.last.lanes || []) if (l.multi) mc.shut.add(l.h); }
+      out.innerHTML = pfCal(mc.last, mc, 'mc'); const cal = out.querySelector('.pfcal'); if (cal) cal.scrollLeft = left;
+    }
+  });
   /* ---------- making a booking at the PMS (Shervin, 12 December 2026, 3:55 pm): a new one, one like another, an owner's stay ----------
      One window in two steps. The first is filled in and sends nothing: the server answers with what would be made (POST
      /api/reservations/new). The second shows that, with the bookings already on those nights, and makes it only when pressed. */
@@ -9760,7 +9803,7 @@
      place. Nothing is touched while someone is typing, pressing or selecting, and a list the reader lengthened with
      "Show more" is not pulled from under them: they are offered the latest instead. The site's own name and pictures and
      the signed-in member's name are read again the same way. */
-  const QUIET = new Set(['login', 'explore', 'stats', 'about', 'backgroundview', 'ledger', 'feed', 'api', 'agents', 'listings', 'people', 'reservations', 'channels', 'listingchannels']);      // the last four are read again by their own filters and switches: a sync writes often, and a whole list should not be read again each time    // pages someone types on, and the three that already keep themselves current
+  const QUIET = new Set(['login', 'explore', 'stats', 'about', 'backgroundview', 'ledger', 'feed', 'api', 'agents', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar']);      // the last four are read again by their own filters and switches: a sync writes often, and a whole list should not be read again each time    // pages someone types on, and the three that already keep themselves current
   let pulseSeen = '', stale = false, syncing = false, pressed = false, siteSeen = JSON.stringify(window.MENCH_SITE || null);
   document.addEventListener('pointerdown', () => { pressed = true; }, true);
   for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { pressed = false; }, true);

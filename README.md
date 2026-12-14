@@ -1209,6 +1209,17 @@ The Ratings app (born `@Channels`; `portfolio.js`, `ratings.js`, `ratingsread.js
 
 `GET /api/channels?window=&min=&max=&below=&pattern=&feel=&todo=` the list; `GET /api/channels/one?rating=<hashtag>` one rating in full; `?tab=patterns`; `POST /api/channels/read {}` starts a reading (`{ stop: true }` stops it); `POST /api/channels/task { tag, do: make | dismiss | restore }`.
 
+### Multi Calendar
+
+Every property Genie is on for, one calendar each, side by side (Shervin, 13 December 2026, 7:23 pm). It is the calendar Reservations drew, moved to an app of its own (born `@MultiCalendar`, address `/multicalendar`); the Calendar chip in Reservations now opens it. It is in the left menu of everyone on Talk To Genie who may open it (`leftmenu.js` SITE_MENUS, written once as @Shervin).
+
+- **A row for each property** Genie is on for that its PMS keeps active, a multi-unit at the head of its units (a group opens and closes; "Minimize all"), and a column for each day: 14, 30 or 60, opening three days back so a stay begun lately shows where it began. Earlier, Later and Today move it.
+- **Each confirmed reservation is a bar** from its check-in to its check-out. Green: the guest is staying now. Blue: still to come. Gray: checked out. A cancelled, declined or expired one is not drawn.
+- **Pressed, a bar opens the reservation**: its dates, property, status and every field its profile holds, with its shortcuts: the guest's chat (the newest conversation brought in that names the reservation, or else its guest; `inbox.js about()` looks only among the conversations the member reads), the property's window, the guest's window, the editor and Duplicate.
+- **Its number** in the menu is the guests staying now: confirmed reservations of Genie properties checked in on or before the member's today and leaving after it.
+
+`GET /api/multicalendar?from=YYYY-MM-DD&days=30` the calendar (`portfolio.reservations` with `view: 'calendar'`); `GET /api/reservations/one?booking=<handle>` one reservation, now with `chats: [{ tag, time, names, done }]`.
+
 ### Channels
 
 **How Listings, People and Reservations are read, and why Listings was slow to open** (`portfolio.js`; Shervin, 13 December 2026, 4:26 pm). What connections brought in is on the ledger and indexed: the 602 listings of mench.com, with every value these apps show, are read in about a tenth of a second. The apps keep it in the server's memory, one store for each set of connections a member reads, and a store reads one part at a time. The parts used to stand in the order they were asked for, and the left menu's numbers ask for the people (25,000 objects) and the bookings (27,000) at the moment a page opens, so the listings waited behind them for seconds while the page said "Opening what your connections brought in" and asked again every 1.2 seconds. Every start of the server empties the memory, and a store nobody used for twenty minutes was dropped. Now: of the parts waiting, the small one is read first (listings, then people, then bookings; a part being read is not broken off); a store is kept for six hours of no use (six stores at the most, as before); and 25 seconds after a start the server reads the administrators' stores ahead of their first click (`warm`). What a connection writes meanwhile is caught up as before. `portfolio.test.js` holds the order.

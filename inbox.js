@@ -179,6 +179,21 @@ module.exports = ({ q, pool, pub, engine, pms, moved = () => {}, log = () => {},
   }
 
   // (`found` and `opened`: for messaging.js, which answers a thread through the number it runs through)
-  return { list, thread, mark, index, forget, read, found, opened: open };
+  // The conversations this member reads that name any of these users (a reservation, its guest): newest first, each with the
+  // hashtag that opens it in Messages and which of the users it names. A thread names what it is about in its first post
+  // (pmsimport.js threadText), so only first posts are looked at, and only the ones the member reads.
+  async function about(me, userIds) {
+    const ids = [...new Set((userIds || []).map(N).filter(Boolean))];
+    if (!me || !ids.length) return [];
+    const ix = await index(me), mine = new Map(ix.rows.filter(r => r.kind === 'Conversations').map(r => [r.post, r]));
+    if (!mine.size) return [];
+    const named = await q(`SELECT DISTINCT l.post_in AS post, l.user_in AS user FROM mench.links l WHERE l.user_in = ANY($1::bigint[]) AND l.type = $2 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL`, [ids, MENTION]);
+    const hit = new Map(); for (const x of named) { const p = N(x.post); if (!mine.has(p)) continue; (hit.get(p) || hit.set(p, new Set()).get(p)).add(N(x.user)); }
+    if (!hit.size) return [];
+    const tags = new Map((await q(`SELECT id, hashtag FROM mench.posts WHERE id = ANY($1::bigint[])`, [[...hit.keys()]])).map(p => [N(p.id), p.hashtag]));
+    return [...hit].map(([p, us]) => ({ tag: tags.get(p), time: mine.get(p).last ? new Date(mine.get(p).last * 1000).toISOString() : null, names: [...us], done: mine.get(p).done, rank: us.has(ids[0]) ? 0 : 1, last: mine.get(p).last }))
+      .filter(x => x.tag).sort((a, b) => a.rank - b.rank || b.last - a.last).slice(0, 10).map(({ rank, last, ...x }) => x);
+  }
+  return { list, thread, mark, index, forget, read, found, about, opened: open };
 };
 module.exports.read = read;

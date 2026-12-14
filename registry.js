@@ -434,6 +434,13 @@ WANT.push(
     bio: 'The app a chain was written through: the page or the window its writer was in, or the job that ran. A chain written before 12 December 2026 names none.',
     under: [[4341, 15]] });
 
+// Multi Calendar (Shervin, 13 December 2026, 7:23 pm): "multiple calendars of all the properties that are Genie-activated
+// ... their existing reservations: the ones that are currently staying, and the ones that would be future check-in", each
+// reservation a bar from start to end; one pressed opens the reservation with its guest's chat, its property and its guest.
+WANT.push(
+  { handle: 'MultiCalendar', name: 'Multi Calendar', cover: 'far fa-calendar-week', by: 'Shervin',
+    bio: 'Every property Genie is on for, one calendar each, side by side: each reservation a bar from its check-in to its check-out, the guests staying now in green and the ones still to come in blue. Press one for the reservation, its guest\'s chat, its property and its guest.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] });
 // Genie Billing (Shervin, 11 December, 7:02 pm; billing.js, geniebilling.js, stripe.js): what each company owes for the
 // listings Genie works on, its cards kept at Stripe, its invoices and what was paid. The two rates are the numbers of their
 // links under @GenieBilling, in hundredths of a percent (150 is 1.5%): change the number and the rate follows.
