@@ -122,6 +122,7 @@ async function adopt(pool, { domain, creator, sites, app, follow, by = 'Shervin'
 // Shervin, 11 December, 7:02 pm: Genie Billing in the menu of everyone on Talk To Genie.
 // 11 December, 6:37 pm: Credentials there too, for the members who may open it (holders of @SuperpowerOfIdeation).
 // 13 December, 7:23 pm: "Pin the MultiCalendar app to TalkToGenie so it's visible in the left main menu."
-const SITE_MENUS = [{ host: 'talktogenie.ai', follow: ['Listings', 'Reservations', 'Loops', 'GenieBilling', 'Workspaces', 'Credentials', 'MultiCalendar'], block: ['saved'] }];
+// 14 December 2026, 12:30 am: "pin this new licenses app to the left menu of TalkToGenie.ai".
+const SITE_MENUS = [{ host: 'talktogenie.ai', follow: ['Listings', 'Reservations', 'Loops', 'GenieBilling', 'Workspaces', 'Credentials', 'MultiCalendar', 'Licenses'], block: ['saved'] }];
 
 module.exports = { LIST, OWN, BASE, TAIL, REVALUE, ADOPT, SITE_MENUS, spec, says, list, adopt };

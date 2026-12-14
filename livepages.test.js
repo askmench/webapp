@@ -31,5 +31,11 @@ const page = (status, body, url) => async () => ({ status, url, text: async () =
     assert.deepStrictEqual(got, { read: { rating: 8.8, of: 10, n: 12 } });
     assert.ok(/Mench/.test(asked.headers['user-agent']));
   });
+  await t('a license number on the page, as Airbnb writes it', async () => {
+    const html = '"Registration details\\u003c/b>\\u003cbr />Vancouver – STR business licence number\\u003cbr />25-194311\\u003cbr />\\u003cbr />British Columbia registration number\\u003cbr />H087820831"';
+    assert.deepStrictEqual(L.shows(html, ['25-194311', 'h087820831', '25-194312', '', '123']), [true, true, false, false, false]);
+    const got = await L.read('https://www.airbnb.com/rooms/1', { find: ['25-194311', 'H0000000'], fetcher: page(200, '<script type="application/ld+json">{"aggregateRating":{"ratingValue":4.5,"ratingCount":"2"}}</script>' + html, 'https://www.airbnb.ca/rooms/1') });
+    assert.deepStrictEqual(got, { read: { rating: 4.5, of: 5, n: 2 }, found: [true, false] });
+  });
   console.log('livepages: ' + n + ' tests passed');
 })().catch(() => process.exit(1));

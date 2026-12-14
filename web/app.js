@@ -43,9 +43,9 @@
   const H = handle => (word(handle) || {}).handle || handle; // the handle it goes by on the ledger today, for an address that names it
   // The pages of this code that are apps, and the user of the ledger each stands for (a key of the legend's words). A page's
   // address is "/" and that user's handle, as the ledger spells it today: rename the handle and the address follows.
-  const APP_VIEWS = { loginas: 'LoginAs', agreements: 'Agreements', drive: 'Drive', forms: 'Forms', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', backgroundview: 'BackgroundView', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', userdupes: 'SourceDuplicates', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', multicalendar: 'MultiCalendar', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats', mydata: 'MyData' };
+  const APP_VIEWS = { loginas: 'LoginAs', agreements: 'Agreements', drive: 'Drive', forms: 'Forms', presentation: 'presentation', workspaces: 'Workspaces', api: 'API', agents: 'AllAIAgents', testcases: 'TestCases', loops: 'Loops', backgroundview: 'BackgroundView', firststeps: 'FirstSteps', calendar: 'calendar', notifications: 'Notifications', tasks: 'tasks', explore: 'Search', feed: 'feed', stats: 'stats', apps: 'apps', about: 'about', ledger: 'history', login: 'login', logout: 'logout', sheet: 'sheet', doc: 'doc', json: 'JSON', saved: 'saved', reports: 'moderation', pass: 'pass', names: 'NameSearch', suggest: 'WhoToFollow', messages: 'Messages', userdupes: 'SourceDuplicates', usage: 'AIUsage', pms: 'PMSImporter', allmodels: 'AllModels', relaunch: 'Relaunch', fork: 'fork', listings: 'Listings', people: 'People', reservations: 'Reservations', channels: 'Channels', listingchannels: 'ListingChannels', multicalendar: 'MultiCalendar', licenses: 'Licenses', geniebilling: 'GenieBilling', recent: 'RecentlyCreated', vault: 'Credentials', aichats: 'AIChats', mydata: 'MyData' };
   const urlOf = view => '/' + String(H(APP_VIEWS[view])).toLowerCase();
-  const PAGES = ['loginas', 'mydata', 'aichats', 'agreements', 'drive', 'forms', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'userdupes', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
+  const PAGES = ['loginas', 'mydata', 'aichats', 'agreements', 'drive', 'forms', 'presentation', 'vault', 'recent', 'workspaces', 'geniebilling', 'api', 'agents', 'testcases', 'loops', 'backgroundview', 'firststeps', 'explore', 'feed', 'stats', 'apps', 'about', 'ledger', 'login', 'sheet', 'doc', 'saved', 'reports', 'names', 'suggest', 'usage', 'messages', 'tasks', 'notifications', 'calendar', 'userdupes', 'pms', 'allmodels', 'relaunch', 'fork', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses'];      // the apps this page draws itself; the server answers for the rest (logout, json, pass)
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   /* The app in front (Shervin, 12 December 2026: "anything that must be displayed on Mench must be loaded on an app").
@@ -6664,7 +6664,7 @@
       const v = ME ? val(k) : null, isNew = g.kinds[k] === 'new', inBar = !!a.closest('#tabbar');
       b.hidden = !Number.isFinite(v) || (inBar && (!isNew || !v)) || (k === 'notifications' && inBar);      // the bar keeps the bell's own badge
       if (b.hidden) return;
-      b.textContent = isNew && v > 99 ? '99+' : k === 'channels' ? Math.round(Number(v) * 10) + '%' : k === 'listingchannels' ? Math.round(Number(v)) + '%' : shortNum(v); b.classList.toggle('new', isNew); b.classList.toggle('zero', !v);      // Ratings: the average out of 10 as a share of a perfect 10, 8.1 as 81% (Shervin, 13 December, 4:24 pm)
+      b.textContent = isNew && v > 99 ? '99+' : k === 'channels' ? Math.round(Number(v) * 10) + '%' : k === 'listingchannels' || k === 'licenses' ? Math.round(Number(v)) + '%' : shortNum(v); b.classList.toggle('new', isNew); b.classList.toggle('zero', !v);      // Ratings: the average out of 10 as a share of a perfect 10, 8.1 as 81% (Shervin, 13 December, 4:24 pm)
       // where the pointer rests: what the number is, in words (Shervin, 10 December, 4:21 pm), and the whole number
       const said = g.means[k] ? g.means[k] + ': ' + Number(v).toLocaleString() : Number(v).toLocaleString();
       b.title = said; b.setAttribute('aria-label', said);
@@ -7886,6 +7886,127 @@
     if (!r || !r.ok) { sel.disabled = false; sel.value = ''; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
     toast(Tx('SayShared', "Shared")); wsSeen = null; render();
   });
+
+  /* Licenses (Shervin, 14 December 2026, 12:30 am: "a new app called Licenses ... Genie-activated listings that are also
+     PMS-activated and channel-listed on the PMS ... referenced against all the channels that the license is published live
+     ... Airbnb, VRBO, and Booking.com"). A line a listing: who holds its license, its local and its provincial or federal
+     number with when each expires, and a column for each of the three channels: on it with a license the live page shows
+     (a check), shows only in part or not at all (amber), not read yet (a question mark), on it with no license (red), or
+     not on it (a dash). A line opens the license to set; the holder is found among the team users and home owners. */
+  const lc = { q: '', show: '', tab: 'listings', data: null };
+  const lcExp = d => d ? pfDay(d, true) : '';
+  const lcSoon = r => new Date(Date.parse(r.today + 'T00:00:00Z') + r.soonDays * 86400000).toISOString().slice(0, 10);
+  const lcStateSaid = s => s === 'none' ? Tx('SayNoLicense', "No license") : s === 'soon' ? Tx('SayExpiresSoon', "Expires soon") : s === 'expired' ? Tx('SayExpired', "Expired") : Tx('SayLicensed', "Licensed");
+  const lcKind = k => k === 'HomeOwners' ? Tx('SayHomeOwner', "Home owner") : k === 'TeamUsers' ? Tx('SayTeamUser', "Team user") : '';
+  const lcChanSaid = c => c.state === 'off' ? Tx('SayNotLive', "Not live") : c.state === 'attention' ? Tx('SayNeedsAttention', "Needs attention") : Tx('SayLive', "Live");
+  function lcCell(x, c) {
+    if (!c.on) return '<td class="lc-c off" title="' + esc(Tx('SayNotOn5aqg', "Not on {}", c.name)) + '"><span>–</span></td>';
+    const L = x.license; let cls, mark, said;
+    if (!L) { cls = 'bad'; mark = '!'; said = Tx('SayOnWithNoLicenseToShow061d', "On {}, with no license to show", c.name); }
+    else if (c.seen) { const all = c.seen.local && c.seen.fed; cls = all ? 'good' : 'warn'; mark = all ? icon('check') : '!';
+      said = all ? Tx('SayItsLivePageOnShowsTheLicense367j', "Its live page on {} shows the license", c.name) : Tx('SayItsLivePageOnDoesNotShow0qwt', "Its live page on {} does not show {}", c.name, [!c.seen.local ? L.local : '', !c.seen.fed ? L.fed : ''].filter(Boolean).join(', ')); }
+    else { cls = 'unk'; mark = '?'; said = Tx('SayNotCheckedOnItsLivePageHasNotBeenReadYet6zzr', "Not checked on {}: its live page has not been read yet", c.name); }
+    said += ' · ' + lcChanSaid(c);
+    return '<td class="lc-c ' + cls + (c.state === 'live' ? '' : ' notlive') + '" title="' + esc(said) + '">' + (c.page ? '<a href="' + esc(c.page) + '" target="_blank" rel="noopener" aria-label="' + esc(said) + '">' + mark + '</a>' : '<span aria-label="' + esc(said) + '">' + mark + '</span>') + '</td>';
+  }
+  const lcFits = x => {
+    const s = lc.show, L = x.license;
+    if (s === 'none' && L) return false; if (s === 'soon' && x.state !== 'soon') return false; if (s === 'expired' && x.state !== 'expired') return false;
+    if (s === 'unseen' && !(L && x.channels.some(c => c.on && c.seen && !(c.seen.local && c.seen.fed)))) return false;
+    if (!lc.q) return true;
+    const hay = low([x.t, x.where, L && L.holder.name, L && L.local, L && L.fed, L && L.email, L && L.phone].filter(Boolean).join(' '));
+    return low(lc.q).split(/\s+/).filter(Boolean).every(w => hay.includes(w));
+  };
+  function lcGrid(r) {
+    const rows = r.rows.filter(lcFits), chans = (r.rows[0] && r.rows[0].channels) || [];
+    const head = '<thead><tr><th scope="col" class="lc-l">' + esc(W('Listings')) + '</th><th scope="col">' + Hx('SayLicenseHolder', "License holder") + '</th><th scope="col">' + Hx('SayLocal', "Local") + '</th><th scope="col">' + Hx('SayProvincialOrFederal', "Provincial or federal") + '</th>'
+      + chans.map(c => '<th scope="col" class="lc-h"><span class="chv">' + esc(c.name) + '</span></th>').join('') + '</tr></thead>';
+    // a number, and under it when it expires (none: it does not)
+    const num = (v, d) => (v ? esc(v) : '<span class="dim">–</span>') + (d ? '<small class="lcexp' + (d < r.today ? ' gone' : d <= lcSoon(r) ? ' soon' : '') + '">' + esc(Tx('SayExpires', "Expires") + ' ' + lcExp(d)) + '</small>' : '');
+    return '<p class="pfrsum">' + (rows.length === r.rows.length ? Hx('SayListings8f6b', "{} listings", n(rows.length)) : Hx('SayOfListingsShown0c5x', "{} of {} listings shown", n(rows.length), n(r.rows.length))) + '</p>'
+      + (rows.length ? '<div class="pftable lcgrid"><table>' + head + '<tbody>' + rows.map(x => { const L = x.license;
+        return '<tr class="lc-' + x.state + '" data-lc="' + esc(x.h) + '" tabindex="0" role="button"><th scope="row" class="lc-l" title="' + esc([x.t, x.where, x.room].filter(Boolean).join(' · ')) + '">' + esc(x.t) + '</th>'
+          + (L ? '<td class="lc-who">' + esc(L.holder.name) + '<small>' + esc(lcKind(L.holder.kind)) + '</small></td><td class="lc-n">' + num(L.local, L.localExp) + '</td><td class="lc-n">' + num(L.fed, L.fedExp) + '</td>'
+            : '<td colspan="3" class="lc-none">' + Hx('SayNoLicensePressToSetIt0ap8', "No license: press to set it") + '</td>')
+          + x.channels.map(c => lcCell(x, c)).join('') + '</tr>'; }).join('') + '</tbody></table></div>'
+        : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNoListingFits6r0d', "No listing fits.")));
+  }
+  // the map of the license holders: each with the listings they hold a license for, the earliest expiry first
+  function lcHolders(r) {
+    const by = new Map();
+    for (const x of r.rows) { if (!x.license || !lcFits(x)) continue; const k = x.license.holder.h || x.license.holder.name; const t = by.get(k) || { who: x.license.holder, rows: [] }; t.rows.push(x); by.set(k, t); }
+    const list = [...by.values()].sort((a, b) => b.rows.length - a.rows.length || a.who.name.localeCompare(b.who.name));
+    return list.length ? '<ul class="lcholders">' + list.map(t => '<li><div class="lchh"><b>' + esc(t.who.name) + '</b><small>' + esc([lcKind(t.who.kind), t.rows.length === 1 ? Tx('Say1Listing25u1', "1 listing") : Tx('SayListings8f6b', "{} listings", n(t.rows.length))].filter(Boolean).join(' · ')) + '</small></div><ul>'
+      + t.rows.map(x => '<li data-lc="' + esc(x.h) + '" tabindex="0" role="button"><span>' + esc(x.t) + '</span><small>' + esc([x.license.local, x.license.fed].filter(Boolean).join(' · ')) + '</small>' + (x.state === 'ok' ? '' : '<i class="lcst ' + x.state + '">' + esc(lcStateSaid(x.state)) + '</i>') + '</li>').join('') + '</ul></li>').join('') + '</ul>'
+      : empty(Tx('SayNoLicenseHolderYet', "No license holder yet"), Tx('SaySetAListingsLicenseToSeeItsHolderHere3uv0', "Set a listing's license to see its holder here."));
+  }
+  function lcHead(r) {
+    const pct = r.percent === null ? '–' : r.percent + '%';
+    return '<div class="rthead"><span class="rtscore big' + (r.percent === 100 ? ' hi' : r.percent >= 80 ? ' mid' : ' lo') + '">' + pct + '</span><p>'
+      + Hx('SayOfTheListingsGenieIsOnForThatAreActiveAndLis5tjt', "{} of the {} listings Genie is on for that are active and listed in the PMS have a license.", '<b>' + n(r.licensed) + '</b>', n(r.total))
+      + (r.expired ? ' ' + Hx('SayExpired6rt0', "{} expired.", '<b>' + n(r.expired) + '</b>') : '') + (r.soon ? ' ' + Hx('SayExpireWithinDays0pa9', "{} expire within {} days.", '<b>' + n(r.soon) + '</b>', r.soonDays) : '')
+      + (r.unseen ? ' ' + Hx('SayAreNotShownOnALivePageThatWasRead8td4', "{} are not shown on a live page that was read.", '<b>' + n(r.unseen) + '</b>') : '') + '</p></div>';
+  }
+  function lcBar(r) {
+    const chip = (v, label, k) => '<button type="button" class="pfchip' + (lc.show === v ? ' on' : '') + '" data-lcshow="' + v + '"' + (lc.show === v ? ' aria-pressed="true"' : '') + '>' + esc(label) + (k === undefined ? '' : ' <small>' + n(k) + '</small>') + '</button>';
+    const tab = (v, label) => '<a href="#" role="tab" data-lctab="' + v + '"' + (lc.tab === v ? ' aria-current="page"' : '') + '><span>' + esc(label) + '</span></a>';
+    return '<div class="tabs rttabs" role="tablist">' + tab('listings', W('Listings')) + tab('holders', Tx('SayLicenseHolders', "License holders")) + '</div>'
+      + '<div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input class="field" id="lcq" type="search" value="' + esc(lc.q) + '" aria-label="' + esc(Tx('SaySearchByListingHolderOrNumber89ux', "Search by listing, holder or number")) + '"></div>'
+      + '<div class="pfrow lcchips">' + chip('', Tx('SayEveryListing', "Every listing"), r.total) + chip('none', Tx('SayNoLicense', "No license"), r.missing) + chip('soon', Tx('SayExpiresSoon', "Expires soon"), r.soon) + chip('expired', Tx('SayExpired', "Expired"), r.expired) + chip('unseen', Tx('SayNotShownLive', "Not shown live"), r.unseen) + '</div></div>';
+  }
+  const lcBody = r => lcBar(r) + '<div id="lcout">' + (lc.tab === 'holders' ? lcHolders(r) : lcGrid(r)) + '</div>';
+  views.licenses = async () => {
+    document.title = W('Licenses') + ' | ' + SITE.name;
+    if (!ME) return signInFirst();
+    const r = await get('/api/licenses?day=' + pfToday());
+    if (r && r.loading) return pfLoading('Licenses', 'licenses', r);
+    if (!r || r.none) return pfNone('Licenses');
+    lc.data = r;
+    return appHead('Licenses') + '<div class="pf rt lc">' + lcHead(r) + (r.total ? lcBody(r) : empty(Tx('SayNoListingYet', "No listing yet"), Tx('SayLicensesAreSetForTheListingsGenieIsOnForThat9qcj', "Licenses are set for the listings Genie is on for that are active and listed in the PMS."))) + '</div>';
+  };
+  const lcRedraw = () => { const out = $('lcout'); if (out && lc.data) out.innerHTML = lc.tab === 'holders' ? lcHolders(lc.data) : lcGrid(lc.data); };
+  // One listing's license, set or changed: the holder found as it is typed, their email and phone brought along where none is given
+  function lcOpen(h) {
+    const r = lc.data, x = r && r.rows.find(z => z.h === h); if (!x) return;
+    const L = x.license || {}, who = L.holder || null;
+    const d = dialog(Tx('SayLicenseOf1r9l', "License of {}", x.t), icon('id-card'), '<div class="lcform">'
+      + fl('lcwho', Tx('SayLicenseHolder', "License holder"), '<div class="lchold"><input class="field" id="lcwho" name="who" autocomplete="off" value="' + esc(who ? who.name : '') + '" aria-label="' + esc(Tx('SaySearchTheTeamUsersAndHomeOwners', "Search the team users and home owners")) + '"><input type="hidden" name="holder" value="' + esc(who ? who.h : '') + '"><ul class="lcpick" role="listbox" hidden></ul></div>', Hx('SayATeamUserOrAHomeOwnerYourConnectionsBroughtI6g87', "A team user or a home owner your connections brought in"))
+      + '<div class="lcrow">' + fl('lclocal', Tx('SayLocalLicenseNumber', "Local license number"), '<input class="field" id="lclocal" name="local" value="' + esc(L.local || '') + '">') + fl('lclocalexp', Tx('SayExpires', "Expires"), '<input class="field" id="lclocalexp" type="date" name="localExp" value="' + esc(L.localExp || '') + '">') + '</div>'
+      + '<div class="lcrow">' + fl('lcfed', Tx('SayProvincialOrFederalNumber', "Provincial or federal number"), '<input class="field" id="lcfed" name="fed" value="' + esc(L.fed || '') + '">') + fl('lcfedexp', Tx('SayExpires', "Expires"), '<input class="field" id="lcfedexp" type="date" name="fedExp" value="' + esc(L.fedExp || '') + '">') + '</div>'
+      + '<div class="lcrow">' + fl('lcemail', Tx('SayLicenseeEmail', "Licensee email"), '<input class="field" id="lcemail" type="email" name="email" value="' + esc(L.email || '') + '">') + fl('lcphone', Tx('SayLicenseePhone', "Licensee phone"), '<input class="field" id="lcphone" type="tel" name="phone" value="' + esc(L.phone || '') + '">') + '</div>'
+      + '<p class="hint">' + Hx('SayAnExpiryLeftEmptyItDoesNotExpire5aqd', "An expiry left empty: it does not expire.") + '</p>'
+      + (x.license ? '<p><button type="button" class="btn small line bad" data-lcdel>' + Hx('SayTakeThisLicenseBack', "Take this license back") + '</button></p>' : '') + '</div>' + dlgEnd(Tx('SaySave', "Save")));
+    const f = d.querySelector('form'), pick = f.querySelector('.lcpick'), whoIn = f.elements.who, err = f.querySelector('.err');
+    let seq = 0, timer = 0;
+    const find = async () => { const mine = ++seq, got = await ask('/api/licenses/holders?listing=' + encodeURIComponent(x.h) + '&q=' + encodeURIComponent(whoIn.value.trim())); if (mine !== seq || !got) return;
+      const rows = got.rows || []; pick.hidden = false;
+      pick.innerHTML = rows.length ? rows.map(p => '<li role="option" tabindex="-1" data-h="' + esc(p.h) + '" data-name="' + esc(p.name) + '" data-email="' + esc(p.email) + '" data-phone="' + esc(p.phone) + '"><b>' + esc(p.name) + '</b><small>' + esc([lcKind(p.kind), p.owns ? Tx('SayOwnsThisListing8eq8', "owns this listing") : '', p.email, p.phone].filter(Boolean).join(' · ')) + '</small></li>').join('')
+        : '<li class="dim">' + Hx('SayNoTeamUserOrHomeOwnerByThatName', "No team user or home owner by that name") + '</li>'; };
+    whoIn.addEventListener('focus', find); whoIn.addEventListener('click', () => { if (pick.hidden) find(); });
+    if (!who && document.activeElement === whoIn) find();      // the window opens on the holder: with none yet, those who could be one are offered at once
+    whoIn.addEventListener('input', () => { f.elements.holder.value = ''; clearTimeout(timer); timer = setTimeout(find, 200); });
+    pick.addEventListener('mousedown', e => { const li = e.target.closest('li[data-h]'); if (!li) return; e.preventDefault();
+      f.elements.holder.value = li.dataset.h; whoIn.value = li.dataset.name; pick.hidden = true;
+      if (!f.elements.email.value) f.elements.email.value = li.dataset.email; if (!f.elements.phone.value) f.elements.phone.value = li.dataset.phone; });
+    whoIn.addEventListener('blur', () => setTimeout(() => { pick.hidden = true; }, 150));
+    const send = async body => { const got = await post('/api/licenses', { listing: x.h, ...body }).catch(() => null);
+      if (!got || !got.ok) { err.hidden = false; err.textContent = (got && got.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return false; }
+      d.dataset.dirty = ''; d.close(); toast(body.holder ? Tx('SayLicenseSaved', "License saved") : Tx('SayLicenseTakenBack', "License taken back")); render(); return true; };
+    f.addEventListener('submit', async e => { e.preventDefault(); if (!f.elements.holder.value) { err.hidden = false; err.textContent = Tx('SayChooseTheLicenseHolderFromTheList', "Choose the license holder from the list"); return; }
+      const v = k => f.elements[k].value.trim();
+      await send({ holder: v('holder'), local: v('local'), localExp: v('localExp'), fed: v('fed'), fedExp: v('fedExp'), email: v('email'), phone: v('phone') }); });
+    const del = f.querySelector('[data-lcdel]');
+    if (del) del.addEventListener('click', async () => { if (!(await sure(Tx('SayTakeBackTheLicenseOf9h51', "Take back the license of {}?", x.t), Tx('SayTakeItBack', "Take it back"), Tx('SayItsHolderNumbersAndDatesAreTakenOffThisListi403w', "Its holder, numbers and dates are taken off this listing. They can be set again.")))) return; await send({ holder: '', confirmed: true }); });
+  }
+  document.addEventListener('click', e => {
+    if (!e.target.closest || !document.querySelector('.pf.lc')) return;
+    const show = e.target.closest('[data-lcshow]'), tab = e.target.closest('[data-lctab]'), row = e.target.closest('[data-lc]');
+    if (show) { lc.show = show.dataset.lcshow; for (const b of document.querySelectorAll('[data-lcshow]')) { const on = b.dataset.lcshow === lc.show; b.classList.toggle('on', on); if (on) b.setAttribute('aria-pressed', 'true'); else b.removeAttribute('aria-pressed'); } return lcRedraw(); }
+    if (tab) { e.preventDefault(); lc.tab = tab.dataset.lctab; for (const a of document.querySelectorAll('[data-lctab]')) { if (a.dataset.lctab === lc.tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); } return lcRedraw(); }
+    if (row && !e.target.closest('a')) { e.preventDefault(); lcOpen(row.dataset.lc); }
+  });
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-lc]')) { e.preventDefault(); lcOpen(e.target.dataset.lc); } });
+  document.addEventListener('input', e => { if (e.target.id !== 'lcq') return; lc.q = e.target.value.trim(); lcRedraw(); });
 
   /* Channels, the app born @ListingChannels (Shervin, 11 December, 1:06 pm): how far the listings Genie is on for are
      seen. Its number is every live channel of every one of them, added up. Under it, each channel: how many listings
@@ -10170,7 +10291,7 @@
      place. Nothing is touched while someone is typing, pressing or selecting, and a list the reader lengthened with
      "Show more" is not pulled from under them: they are offered the latest instead. The site's own name and pictures and
      the signed-in member's name are read again the same way. */
-  const QUIET = new Set(['login', 'explore', 'stats', 'about', 'backgroundview', 'ledger', 'feed', 'api', 'agents', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar']);      // the last four are read again by their own filters and switches: a sync writes often, and a whole list should not be read again each time    // pages someone types on, and the three that already keep themselves current
+  const QUIET = new Set(['login', 'explore', 'stats', 'about', 'backgroundview', 'ledger', 'feed', 'api', 'agents', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses']);      // the last four are read again by their own filters and switches: a sync writes often, and a whole list should not be read again each time    // pages someone types on, and the three that already keep themselves current
   let pulseSeen = '', stale = false, syncing = false, pressed = false, siteSeen = JSON.stringify(window.MENCH_SITE || null);
   document.addEventListener('pointerdown', () => { pressed = true; }, true);
   for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { pressed = false; }, true);

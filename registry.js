@@ -441,6 +441,27 @@ WANT.push(
   { handle: 'MultiCalendar', name: 'Multi Calendar', cover: 'far fa-calendar-week', by: 'Shervin',
     bio: 'Every property Genie is on for, one calendar each, side by side: each reservation a bar from its check-in to its check-out, the guests staying now in green and the ones still to come in blue. Press one for the reservation, its guest\'s chat, its property and its guest.',
     under: ['apps', 'InputsNothing', 'RequireMemberApps'] });
+// Licenses (Shervin, 14 December 2026, 12:30 am): "a new app called Licenses ... Genie-activated listings that are also
+// PMS-activated and channel-listed on the PMS ... referenced against all the channels that the license is published live
+// ... only ... Airbnb, VRBO, and Booking.com ... Each listing is assumed not to have a license ... one of the team members or
+// homeowners ... as the license holder ... the license local number and then the license federal number ... a potential
+// license expiry date ... the licensee email and the licensee phone number." A listing's license is links from the listing,
+// written by a member who reads its connections, each to the license holder (a team user or a home owner its PMS brought
+// in): the holder alone, then each number, date, email and phone as the value of a link of its own type. The newest stands.
+// What a loop that references @LiveRatings found of the numbers on a live page is a link from the listing to the channel.
+WANT.push(
+  { handle: 'Licenses', name: 'Licenses', cover: 'far fa-id-card', by: 'Shervin',
+    bio: 'The license of each listing Genie is on for that its PMS has active and listed: who holds it (a team user or a home owner), its local and its provincial or federal numbers, when each expires, and the holder\'s email and phone. Against Airbnb, Vrbo and Booking.com: where the listing is live, and whether its live page shows the numbers.',
+    under: ['apps', 'InputsNothing', 'RequireMemberApps'] },
+  ...[['LicenseHolder', 'License Holder', 'far fa-user-tie', 'Who holds a listing\'s license: a link from the listing to a team user or a home owner its PMS brought in. Every other part of the license is a link to the same holder.'],
+    ['LicenseLocalNumber', 'Local License Number', 'far fa-hashtag', 'A listing\'s local license number (a city\'s business licence, say): the value of a link from the listing to its license holder.'],
+    ['LicenseLocalExpires', 'Local License Expires', 'far fa-calendar-xmark', 'The day a listing\'s local license expires, as YYYY-MM-DD: the value of a link from the listing to its license holder. None: it does not expire.'],
+    ['LicenseFederalNumber', 'Provincial or Federal License Number', 'far fa-hashtag', 'A listing\'s provincial, state or federal registration number: the value of a link from the listing to its license holder.'],
+    ['LicenseFederalExpires', 'Provincial or Federal License Expires', 'far fa-calendar-xmark', 'The day a listing\'s provincial or federal registration expires, as YYYY-MM-DD: the value of a link from the listing to its license holder. None: it does not expire.'],
+    ['LicenseEmail', 'Licensee Email', 'far fa-envelope', 'The license holder\'s email for a listing\'s license: the value of a link from the listing to its license holder.'],
+    ['LicensePhone', 'Licensee Phone', 'far fa-phone', 'The license holder\'s phone for a listing\'s license: the value of a link from the listing to its license holder.'],
+    ['LicenseSeen', 'License Seen Live', 'far fa-eye', 'What a loop that references @LiveRatings found of a listing\'s license numbers on its live page on a channel: a link from the listing to the channel, the numbers it looked for as its value and, as its number, 1 where the local one was there and 2 where the other was (3: both). Written again only when it changed.']
+  ].map(([handle, name, cover, bio], i) => ({ handle, name, cover, by: 'Shervin', bio, under: [['Licenses', i + 1], 'Follows', 'HiddenTransaction'] })));
 // Genie Billing (Shervin, 11 December, 7:02 pm; billing.js, geniebilling.js, stripe.js): what each company owes for the
 // listings Genie works on, its cards kept at Stripe, its invoices and what was paid. The two rates are the numbers of their
 // links under @GenieBilling, in hundredths of a percent (150 is 1.5%): change the number and the rate follows.
@@ -842,7 +863,8 @@ const KINDED = [['Follows', 'Draft', 'Shervin'], ['Follows', 'Passkey', 'Shervin
 // what stays private (@PrivateValues): the answers a PMS asks for, what a connection keeps on itself, a member's API keys,
 // drafts and passkeys
 const PRIVATE = [...PMS_FIELDS.map(f => f[0]), 'ClientID', 'ClientSecret', 'AWSRegion', 'AWSBucket', 'PMSAccessToken', 'PMSAccount', 'PMSWebhook', 'PMSLines', 'PMSRunning', 'PMSImportReports',
-  'PMSPriceChanges', 'PMSChanges', 'PMSActions', 'APIKeys', 'Draft', 'Passkey', 'RatingReason', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'WorkspaceNow', 'VaultEntry'].map(h => ['PrivateValues', h, 'Shervin']);
+  'PMSPriceChanges', 'PMSChanges', 'PMSActions', 'APIKeys', 'Draft', 'Passkey', 'RatingReason', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'WorkspaceNow', 'VaultEntry',
+  'LicenseLocalNumber', 'LicenseLocalExpires', 'LicenseFederalNumber', 'LicenseFederalExpires', 'LicenseEmail', 'LicensePhone', 'LicenseSeen', 'ChannelPage'].map(h => ['PrivateValues', h, 'Shervin']);
 // Shervin, 13 December 2026, 7:00 pm: no check in Tasks; a task is done by its status, and "the two statuses that would mark
 // a task as done are finished or cancelled ... map the done to those two statuses and use that user as your logical user to
 // track status, progress, and completion". Both are placed under @CompletedTasks (DONE), written as him: what DONE lists is
@@ -997,6 +1019,8 @@ async function place(pool, { domain, creator, pairs = PLACE, log = () => {} }) {
 const LINK = [['saved', 'SuperhostManagement', 'Block', 'Shervin'], ['feed', 'SuperhostManagement', 'Block', 'Shervin'], ['apps', 'SuperhostManagement', 'Block', 'Shervin'], ['PMSImporter', 'TalkToGenieAI', 'Follow', 'Shervin'],
   // the four apps in the left menu: on Talk to Genie, as Connectors is, and of Shervin's own wherever he is (9 December, 9:35 pm)
   ...['Listings', 'People', 'Reservations', 'Channels'].flatMap(h => [[h, 'TalkToGenieAI', 'Follow', 'Shervin'], [h, 'Shervin', 'Follow', 'Shervin']]),
+  // Licenses (14 December 2026, 12:30 am: "pin this new licenses app to the left menu of TalkToGenie.ai"), and of Shervin's own
+  ['Licenses', 'TalkToGenieAI', 'Follow', 'Shervin'], ['Licenses', 'Shervin', 'Follow', 'Shervin'],
   // Shervin, 13 December 2026, 10:37 pm: "VRBO only accepts entire house listings. If it's a private room in a homestay, that
   // listing does not qualify for VRBO." The channel (born @VRBO, named Vrbo) takes the room type an import named Entire
   // Home/Apt: a link of the type @ChannelAccepts from the channel to it. Where the room type was never imported, nothing is written.

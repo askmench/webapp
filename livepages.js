@@ -45,8 +45,15 @@ function parse(html, url) {
   return null;
 }
 
-// Open one page. { read: { rating, of, n } } | { lost: what said it is gone } | { refused: why it was not read }
-async function read(url, { timeout = 20000, fetcher = fetch } = {}) {
+// Whether a page shows each of these numbers (a license's, Shervin, 14 December 2026): its letters and digits alone, in any
+// case, anywhere on the page, as Airbnb writes "Vancouver – STR business licence number<br />25-194311". A number shorter than
+// five letters and digits is not looked for: it could be anywhere. [] for none looked for.
+const bare = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+function shows(page, find = []) { const all = bare(page); return find.map(x => { const b = bare(x); return b.length >= 5 && all.includes(b); }); }
+
+// Open one page. { read: { rating, of, n } } | { lost: what said it is gone } | { refused: why it was not read }, and with
+// `find`, `found`: whether the page as it came shows each of those numbers
+async function read(url, { timeout = 20000, fetcher = fetch, find = [] } = {}) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeout);
   try {
     const res = await fetcher(url, { redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': UA, accept: 'text/html,application/xhtml+xml', 'accept-language': 'en' } });
@@ -55,11 +62,13 @@ async function read(url, { timeout = 20000, fetcher = fetch } = {}) {
     if (/(^|\.)booking\.com$/.test(hostOf(at)) && /\/searchresults/.test(at) && /[?&]closed_msg=/.test(at)) return { lost: 'closed' };
     if (status >= 400) return { refused: String(status) };
     let html = ''; try { html = (await res.text()).slice(0, MOST); } catch (e) { return { refused: 'cut off' }; }
-    const got = parse(html, at);
-    if (got) return { read: got };
-    return { refused: /captcha|challenge|are you a (robot|human)|access denied|unusual traffic/i.test(html.slice(0, 40000)) ? 'challenge' : 'no rating on the page' };
+    const got = parse(html, at), found = find.length ? shows(html, find) : undefined;
+    const also = found ? { found } : {};
+    if (got) return { read: got, ...also };
+    if (/captcha|challenge|are you a (robot|human)|access denied|unusual traffic/i.test(html.slice(0, 40000))) return { refused: 'challenge' };
+    return { refused: 'no rating on the page', ...also };
   } catch (e) { return { refused: e && e.name === 'AbortError' ? 'no answer' : 'could not be reached' }; }
   finally { clearTimeout(t); }
 }
 
-module.exports = { UA, hostOf, scaleOf, parse, read };
+module.exports = { UA, hostOf, scaleOf, parse, read, shows };

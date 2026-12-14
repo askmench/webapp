@@ -1098,20 +1098,31 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     const { r, st } = await begin(me);
     if (!st || !(await ensure(st, ['listings'], 120000))) return null;
     const { props, units } = propertiesOf(st, await genieOf(st)), plan = await planOf(st, r, me, props, units), out = [];
+    // and each listing's license numbers, to look for on its live pages (Licenses, 14 December 2026)
+    const reads = new Map(), readsOf = async by => { if (!reads.has(by)) reads.set(by, new Set((await readerOf({ id: by, admin: admins.has(by) }, true)).keepers)); return reads.get(by); };
+    const lics = await licensesOf(st, props, readsOf);
     let nopage = 0;
     for (const o of props) for (const [name, holder] of channelsOf(o, units.get(o.id) || [])) {
       const cid = plan.byName.get(name); if (!cid) continue;
       const page = pageOn(holder, name, plan);
       if (!page || !page.url) { if (chanOf(holder, name, plan).why === 'nopage') nopage++; continue; }      // counted where it is live by its PMS, which is where it needs attention for want of one
-      out.push({ listing: o.handle, title: titleOf(o) || o.handle, holder: holder.id, channel: name, cid, url: page.url, had: plan.seen.live.get(holder.id + '|' + cid) || null, gone: plan.seen.gone.get(holder.id + '|' + cid) || null });
+      const t = lics.out.get(o.id), find = t && t.holder ? [t.local || '', t.fed || ''] : [];
+      out.push({ listing: o.handle, title: titleOf(o) || o.handle, holder: holder.id, channel: name, cid, url: page.url, had: plan.seen.live.get(holder.id + '|' + cid) || null, gone: plan.seen.gone.get(holder.id + '|' + cid) || null,
+        find, licSeen: lics.seen.get(holder.id + '|' + cid) || null });
     }
     return { targets: out, nopage, K: plan.K };
   }
   // found: [{ holder, cid, had, gone, read: { rating, of, n } | null, gone$: what the page said when it is gone | '' }]
   async function setLive(site, me, found) {
-    const K = await chanIds(); if (!K.live || !K.gone) return { changed: 0, gone: 0, back: 0 };
-    const rows = []; let changed = 0, gone = 0, back = 0;
+    const K = await chanIds(), L = await licIds(); if (!K.live || !K.gone) return { changed: 0, gone: 0, back: 0 };
+    const rows = []; let changed = 0, gone = 0, back = 0, shown = 0, missing = 0;
     for (const f of found) {
+      // what the page showed of the listing's license numbers: written again only when that changed (f.shows: [local, other])
+      if (L.seen && f.find && f.find.some(Boolean) && Array.isArray(f.shows)) {
+        const v = f.find.filter(Boolean).join(' '), n = (f.find[0] && f.shows[0] ? 1 : 0) + (f.find[1] && f.shows[1] ? 2 : 0), all = (!f.find[0] || f.shows[0]) && (!f.find[1] || f.shows[1]);
+        if (all) shown++; else missing++;
+        if (!f.licSeen || f.licSeen.value !== v || f.licSeen.num !== n) { if (f.licSeen) rows.push({ t: VOID, d: f.licSeen.link }); rows.push({ t: L.seen, a: f.holder, b: f.cid, n, v }); }
+      }
       if (f.read) {
         const v = f.read.n ? f.read.rating + '/' + f.read.of : '0/' + f.read.of;
         const twice = f.had && f.had.links && f.had.links.length > 1;
@@ -1120,7 +1131,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
       } else if (f.goneSaid && !f.gone) { rows.push({ t: K.gone, a: f.holder, b: f.cid, v: f.goneSaid }); gone++; }
       else if (f.goneSaid && f.gone && f.gone.links && f.gone.links.length > 1) for (const d of f.gone.links.slice(0, -1)) rows.push({ t: VOID, d });      // gone still, written twice: one stands
     }
-    if (!rows.length) return { changed, gone, back };
+    if (!rows.length) return { changed, gone, back, shown, missing };
     const client = await pool.connect();
     try {
       await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
@@ -1128,8 +1139,133 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
         [site.id, me.id, JSON.stringify(part.map((x, i) => ({ i, t: x.t, a: x.a ?? null, b: x.b ?? null, d: x.d ?? null, n: x.n ?? null, v: x.v ?? null })))]);
       await client.query('COMMIT');
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
-    log('[channels] the live pages read for member ' + me.id + ': ' + changed + ' ratings changed, ' + gone + ' pages gone, ' + back + ' back, in ' + rows.length + ' chains');
-    return { changed, gone, back };
+    log('[channels] the live pages read for member ' + me.id + ': ' + changed + ' ratings changed, ' + gone + ' pages gone, ' + back + ' back, license numbers shown on ' + shown + ' and not on ' + missing + ', in ' + rows.length + ' chains');
+    return { changed, gone, back, shown, missing };
+  }
+  /* Licenses (Shervin, 14 December 2026, 12:30 am). The listings that count, as in Channels (Genie on, active and listed in
+     the PMS), each with its license: who holds it, its local and its provincial or federal number, when each expires, and the
+     holder's email and phone. Each is a link from the listing (the property) to the holder, the newest of each type standing,
+     counted where its writer reads the listing's connections. Against the three channels that show a listing's registration:
+     where it is on each, how it stands there, and what the live page showed of the numbers (LicenseSeen, from the loop). */
+  const LIC_FIELDS = [['local', 'LicenseLocalNumber'], ['localExp', 'LicenseLocalExpires'], ['fed', 'LicenseFederalNumber'], ['fedExp', 'LicenseFederalExpires'], ['email', 'LicenseEmail'], ['phone', 'LicensePhone']];
+  const LIC_CHANNELS = [['airbnb', 'Airbnb'], ['vrbo', 'Vrbo'], ['bookingcom', 'Booking.com']];      // by the site's name with its marks taken out
+  const LIC_SOON = 60;                                       // days: a license that expires within them is said to expire soon
+  let lic = { at: 0, ids: null };
+  async function licIds() {
+    if (!lic.ids || Date.now() - lic.at > 600000) {
+      const got = await born.idsOf(q, ['Licenses', 'LicenseHolder', 'LicenseSeen', ...LIC_FIELDS.map(f => f[1])]);
+      lic = { at: Date.now(), ids: { app: N(got.licenses), holder: N(got.licenseholder), seen: N(got.licenseseen), ...Object.fromEntries(LIC_FIELDS.map(([k, h]) => [k, N(got[h.toLowerCase()])])) } };
+    }
+    return lic.ids;
+  }
+  // property id → { holder, local, localExp, fed, fedExp, email, phone, links } and holder id|channel id → what was seen
+  async function licensesOf(st, props, readsOf) {
+    const L = await licIds(), out = new Map(), seen = new Map(), ids = props.map(o => o.id);
+    const types = [L.holder, L.seen, ...LIC_FIELDS.map(f => L[f[0]])].filter(Boolean); if (!types.length || !ids.length) return { L, out, seen };
+    const holders = [...new Set([...ids, ...props.flatMap(o => [...st.objs.values()].filter(u => u.kind === 'Listings' && parentOf(st, u) && parentOf(st, u).id === o.id).map(u => u.id))])];
+    const field = new Map(LIC_FIELDS.map(([k]) => [L[k], k]));
+    for (const l of await q(`SELECT l.id, l.type, l.user_in, l.user_out, l.creator, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id
+        WHERE l.user_in = ANY($2::bigint[]) AND l.type = ANY($1::bigint[]) AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [types, holders])) {
+      const o = st.objs.get(N(l.user_in)); if (!o) continue;
+      const can = await readsOf(N(l.creator)); if (![...o.keepers].some(k => can.has(k))) continue;
+      if (N(l.type) === L.seen) { seen.set(o.id + '|' + N(l.user_out), { link: N(l.id), num: N(l.num) || 0, value: String(l.value || ''), at: l.time ? new Date(l.time).toISOString() : '' }); continue; }
+      const t = out.get(o.id) || { links: [] }; t.links.push(N(l.id));
+      if (N(l.type) === L.holder) { if (t.holder !== N(l.user_out)) { for (const [k] of LIC_FIELDS) delete t[k]; } t.holder = N(l.user_out); t.at = l.time ? new Date(l.time).toISOString() : ''; }
+      else if (field.has(N(l.type)) && N(l.user_out) === t.holder) t[field.get(N(l.type))] = String(l.value || '');
+      out.set(o.id, t);
+    }
+    return { L, out, seen };
+  }
+  const licState = (t, today) => {
+    if (!t || !t.holder) return 'none';
+    const soon = new Date(Date.parse(today + 'T00:00:00Z') + LIC_SOON * 86400000).toISOString().slice(0, 10), dates = [t.localExp, t.fedExp].filter(Boolean);
+    return dates.some(d => d < today) ? 'expired' : dates.some(d => d <= soon) ? 'soon' : 'ok';
+  };
+  async function licenses(me, opts = {}) {
+    const { r, st } = await begin(me);
+    if (!st) return { ok: true, none: true, rows: [] };
+    if (!(await ensure(st, ['listings']))) return waiting(st);
+    const people = await ensure(st, ['people'], 2500);
+    const on = await genieOf(st), { props, units } = propertiesOf(st, on), plan = await planOf(st, r, me, props, units), today = day(opts.day) || vancouverDay();
+    const reads = new Map(), readsOf = async by => { if (!reads.has(by)) reads.set(by, new Set((await readerOf({ id: by, admin: admins.has(by) }, true)).keepers)); return reads.get(by); };
+    const { out, seen } = await licensesOf(st, props, readsOf);
+    const who = id => { const p = st.objs.get(id); return p ? { h: p.handle, name: p.f.FullName || p.f.BusinessName || p.f.Company || p.f.Email || '@' + p.handle, kind: p.kind } : { h: '', name: Sx('SaySomeoneThisConnectionDoesNotHold', "Someone this connection does not hold"), kind: '' }; };
+    const sum = { total: 0, licensed: 0, missing: 0, soon: 0, expired: 0, unseen: 0 };      // (missing, not none: none says a member reads no connection)
+    const rows = props.filter(counts_).map(o => {
+      const t = out.get(o.id), state = licState(t, today), chans = channelsOf(o, units.get(o.id) || []);
+      const channels = LIC_CHANNELS.map(([key, label]) => {
+        const name = [...chans.keys()].find(n => siteKey(n) === key), holder = name ? chans.get(name) : null, cid = name ? plan.byName.get(name) : null;
+        if (!holder) return { key, name: label, on: false };
+        const at = chanOf(holder, name, plan), page = pageOn(holder, name, plan), s = cid ? seen.get(holder.id + '|' + cid) : null, want = t ? [t.local, t.fed].filter(Boolean) : [];
+        // what the live page showed of the numbers it has now: a reading of other numbers says nothing of these
+        const looked = s && want.length && s.value === want.join(' ') ? { local: !!(s.num & 1) || !t.local, fed: !!(s.num & 2) || !t.fed, at: s.at } : null;
+        return { key, name, on: true, state: at.state, why: at.why, page: page && page.url ? page.url : '', seen: looked || undefined };
+      });
+      sum.total++; if (state === 'none') sum.missing++; else sum.licensed++; if (state === 'soon') sum.soon++; if (state === 'expired') sum.expired++;
+      if (t && t.holder && channels.some(c => c.on && c.seen && !(c.seen.local && c.seen.fed))) sum.unseen++;
+      return { h: o.handle, t: titleOf(o) || '@' + o.handle, where: [o.f.City, o.f.State || o.f.Country].filter(Boolean).join(', '), room: plan.roomsOf(o).join(', '), state,
+        license: t && t.holder ? { holder: who(t.holder), local: t.local || '', localExp: t.localExp || '', fed: t.fed || '', fedExp: t.fedExp || '', email: t.email || '', phone: t.phone || '', at: t.at || '' } : null, channels };
+    }).sort((a, b) => a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' }));
+    return { ok: true, today, soonDays: LIC_SOON, people: !!people, ...sum, percent: sum.total ? Math.round(sum.licensed / sum.total * 100) : null, can: !me.viaKey, rows };
+  }
+  // Who can hold a license (Shervin: "one of the team members or homeowners ... the two lists that we auto-search"): the team
+  // users and home owners the member's connections brought in, the listing's own owners first, each with their email and phone
+  async function licenseHolders(me, query = {}) {
+    const { st } = await begin(me);
+    if (!st) return { ok: true, rows: [] };
+    if (!(await ensure(st, ['people', 'listings'], 20000))) return waiting(st);
+    const o = query.listing ? [...st.objs.values()].find(x => x.kind === 'Listings' && low(x.handle) === low(String(query.listing).replace(/^@/, ''))) : null;
+    const own = new Set(o ? [o, ...[...st.objs.values()].filter(u => u.kind === 'Listings' && parentOf(st, u) && parentOf(st, u).id === o.id)].flatMap(x => x.rel) : []);
+    const asked = words(String(query.q || '').slice(0, 120)), rows = [];
+    for (const p of st.objs.values()) {
+      if (p.kind !== 'TeamUsers' && p.kind !== 'HomeOwners') continue;
+      const f = p.f, name = f.FullName || f.BusinessName || f.Company || f.Email || f.Phone || ''; if (!name) continue;
+      if (asked.length) { const hay = words([f.FullName, f.BusinessName, f.Company, f.Email, f.Phone, String(f.Phone || '').replace(/\D/g, '')].filter(Boolean).join(' ')).join(' '); if (!asked.every(w => hay.includes(w))) continue; }
+      rows.push({ h: p.handle, name, kind: p.kind, email: f.Email || '', phone: f.Phone || '', owns: own.has(p.id) || undefined });
+    }
+    rows.sort((a, b) => (b.owns ? 1 : 0) - (a.owns ? 1 : 0) || (a.kind === b.kind ? 0 : a.kind === 'HomeOwners' ? -1 : 1) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    return { ok: true, rows: rows.slice(0, 40), more: rows.length > 40 || undefined };
+  }
+  // A listing's license set: body { listing, holder (a team user's or home owner's handle), local, localExp, fed, fedExp,
+  // email, phone }. What stands of it is taken back and the license written anew where any of it changed. With no holder,
+  // the license is taken back, which is confirmed in a second step.
+  async function setLicense(site, me, body = {}) {
+    const { r, st } = await begin(me);
+    if (!st) throw new Say(Sx('SayYouReadNoListingsYetConnectAPMSFirst7bfs', "You read no listings yet: connect a PMS first"));
+    if (!(await ensure(st, ['listings', 'people'], 60000))) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your listings are still being read. Try again in a moment"));
+    const L = await licIds(); if (!L.holder || LIC_FIELDS.some(f => !L[f[0]])) throw new Say(Sx('SayLicensesCannotBeSetOnThisLedgerYet', "Licenses cannot be set on this ledger yet"));
+    const { props } = propertiesOf(st, await genieOf(st)), o = props.find(x => low(x.handle) === low(String(body.listing || '').replace(/^@/, '')));
+    if (!o) throw new Say(Sx('SayThatIsNotAListingGenieIsOnForThatYouRead0xvf', "That is not a listing Genie is on for that you read"));
+    const reads = new Map(), readsOf = async by => { if (!reads.has(by)) reads.set(by, new Set((await readerOf({ id: by, admin: admins.has(by) }, true)).keepers)); return reads.get(by); };
+    const had = (await licensesOf(st, [o], readsOf)).out.get(o.id) || null;
+    const line = (v, most = 120) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, most), date = v => { const x = line(v, 10); if (x && !/^\d{4}-\d{2}-\d{2}$/.test(x)) throw new Say(Sx('SayADateIsWrittenAsYYYYMMDD9k8b', "A date is written as YYYY-MM-DD")); return x; };
+    const rows = [], mine = async () => (await q(`SELECT id FROM mench.links WHERE user_in = $1 AND creator = $2 AND type = ANY($3::bigint[]) AND ${LIVE('mench.links')}`, [o.id, me.id, [L.holder, ...LIC_FIELDS.map(f => L[f[0]])]])).map(x => N(x.id));
+    const gone = async () => { for (const d of new Set([...(had ? had.links : []), ...(await mine())])) rows.push({ t: VOID, d }); };
+    const hh = line(body.holder).replace(/^@/, '');
+    if (!hh) {
+      if (!had || !had.holder) return { ok: true, changed: 0 };
+      if (body.confirmed !== true) throw new Say(Sx('SayTakingALicenseBackIsConfirmedInASecondStep', "Taking a license back is confirmed in a second step"));
+      await gone();
+    } else {
+      const p = [...st.objs.values()].find(x => (x.kind === 'TeamUsers' || x.kind === 'HomeOwners') && low(x.handle) === low(hh));
+      if (!p) throw new Say(Sx('SayChooseTheLicenseHolderAmongTheTeamUsersAndHo0qvo', "Choose the license holder among the team users and home owners your connections brought in"));
+      const want = { local: line(body.local), localExp: date(body.localExp), fed: line(body.fed), fedExp: date(body.fedExp), email: line(body.email, 200), phone: line(body.phone, 40) };
+      if (want.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(want.email)) throw new Say(Sx('SayThatEmailDoesNotLookRight', "That email does not look right"));
+      if (!want.local && !want.fed) throw new Say(Sx('SayGiveAtLeastOneLicenseNumber', "Give at least one license number"));
+      if (had && had.holder === p.id && LIC_FIELDS.every(([k]) => (had[k] || '') === want[k])) return { ok: true, changed: 0 };
+      await gone();
+      rows.push({ t: L.holder, a: o.id, b: p.id });
+      for (const [k] of LIC_FIELDS) if (want[k]) rows.push({ t: L[k], a: o.id, b: p.id, v: want[k] });
+    }
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
+      for (const part of slices(rows, 300)) await client.query(`SELECT mench.append($1, $2, x.t, p_user_in => x.a, p_user_out => x.b, p_voids => x.d, p_value => x.v) FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, t bigint, a bigint, b bigint, d bigint, v text) ORDER BY i) x`,
+        [site.id, me.id, JSON.stringify(part.map((x, i) => ({ i, t: x.t, a: x.a ?? null, b: x.b ?? null, d: x.d ?? null, v: x.v ?? null })))]);
+      await client.query('COMMIT');
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    log('[licenses] member ' + me.id + (hh ? ' set the license of ' : ' took back the license of ') + 'listing ' + o.id + ' in ' + rows.length + ' chains');
+    return { ok: true, changed: rows.length };
   }
   async function setChannels(site, me, body = {}) {
     const { r, st } = await begin(me);
@@ -1253,6 +1389,7 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   async function counts(me, what, opts = {}) {
     const { st } = await begin(me);
     if (!st) return 0;
+    if (what === 'licenses') { const r = await licenses(me, opts); return r && r.ok && !r.loading && !r.none ? r.percent : null; }      // Licenses: the share of the listings that count with a license (14 December 2026)
     if (what === 'reservations') {
       // Confirmed reservations that will check out in the future (Shervin, 10 December, 2:14 pm): every guest staying now
       // and every guest still to arrive, of the listings Genie is on for (11 December). A guest checking out today has left by the count's
@@ -1328,6 +1465,6 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, licenses, licenseHolders, setLicense, counts, stats, SECTIONS };
 };
 module.exports.pmsSays = pmsSays;
