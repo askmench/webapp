@@ -61,6 +61,7 @@ This repository is the new version of the platform. It replaces the PHP code bas
 | `oauth.js` | Signing an AI agent in to a site: OAuth 2.1 as the Model Context Protocol asks for it, with nothing kept between requests. |
 | `mcp.js` | `/mcp`: the endpoints of the API as tools inside an agent, in both forms of the Model Context Protocol. |
 | `a2a.js` | `/a2a` and `/.well-known/agent-card.json`: this site as an agent other agents call, by the Agent2Agent (A2A) protocol, version 1.0, in its JSON-RPC binding. A message is a post written as the key's member, its task is that post, and where the task stands is read from the ledger each time it is asked. |
+| `linkvalues.js` | Mass Edit Links: on a user's page, the value on each line of the posts that reference it, changed in one window and saved as an edit of each post. |
 | `publish.js` | Writing a post on the real ledger: reads what a member typed, turns every name into an id, and appends one post chain and one link chain per reference. What each prefix means is read from the ledger's own type tree. |
 | `server.js` | The web server, with no framework: one process answers for many domains, serves the app, signs members in, publishes posts and reads the ledger's caches. |
 | `genie/` | Genie's dashboard, a second app beside Mench that reads the same ledger and signs its readers in through Mench. It has its own README. |
@@ -1261,6 +1262,18 @@ For members who hold the superpower of Ideation (Shervin, 13 December 2026, 11:0
 - **What is kept**: the session made is the other member's own, as signing in makes it. Each takeover is told to the server's log (`[loginas] member A (@a) signed in as member B (@b)`); nothing is written on the ledger.
 
 `GET /api/loginas?q=` the members one may sign in as; `POST /api/loginas { user, confirmed: true }` the takeover, which sets the session cookie.
+
+### Mass Edit Links
+
+On a user's page (Shervin, 14 December 2026, 4:20 pm: "as long as I'm the admin of that user and also the admin of the posts, I should be given an option to mass edit"): every post that references the user, each with the value written after it on its lines, in one window, saved together (`linkvalues.js`).
+
+- **Where**: "Mass Edit Links" in the dropdown of a user's page (the entry is born `@MassEditLinks`, placed under the user dropdown). It is offered when the profile says so (`linkValues` in `GET /api/user/<handle>`): the member may change the user and at least one post that references it.
+- **Who may**: change the user as the User Editor allows (an administrator, the user itself, the maker of a workspace) and change each post as the Post Editor allows (its author, an administrator, a task's admins). A limited post is listed only to a reader who may open it: an administrator does not change a limited post that is not theirs. The window says how many other posts reference the user.
+- **What a value is**: a post's link to a user carries a value only when the post names the user at the start of a line; the rest of that line is the value (`@FixedPayoutCAD 110`). Each such line is a field. A reference inside a sentence carries none and is only counted. A line that names another user or post after it is shown locked, since a new value would take that reference away.
+- **Saving**: each post that changed is edited once, as the member, through the same publishing as the Post Editor (its rules, a task's guard included): its lines take the new values and nothing else changes. Before writing, the edit is previewed: it must take away and write again exactly as many links as values changed, all of them this user's. A value that names a user or a post is refused. A line that no longer says what the window opened with, or a post the edit would change in any other way, is left as it was and named in the window with why, its fields still changed. 200 posts at most at a time; the window lists 200, and the next ones a press away.
+- **In the window**: one value for every field shown (the find narrows them), a find over titles and hashtags, and how many values and posts are changed. It closes only by its buttons, asking first while something is changed.
+
+`GET /api/manage/linkvalues/<handle>?before=` the posts and their values; `POST /api/manage/linkvalues/<handle> { changes: [{ post, k, was, value }] }` the save (`k`: which of the post's lines that start with the user).
 
 ### People: who is on Genie
 

@@ -571,6 +571,28 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .46); }
 .adder .err { grid-column: 1 / -1; }
 @media (max-width: 520px) { .adder { grid-template-columns: minmax(0, 1fr); } .adder .btn { justify-self: end; } }
 
+/* Mass Edit Links: a user's value on each line of the posts that reference it (Shervin, 14 December 2026, 4:20 pm) */
+.lvhead { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.lvhead b { overflow-wrap: anywhere; }
+.lvall { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.lvall .field, .lvfind, .lvl .field { min-height: 38px; padding: 7px 12px; }
+.lvs { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; max-height: min(52vh, 560px); overflow: auto; }
+.lvp { padding: 10px 14px; border-top: 1px solid var(--line); display: grid; gap: 6px; min-width: 0; }
+.lvp:first-child { border-top: 0; }
+.lvp[hidden] { display: none; }
+.lvt { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-size: 14px; min-width: 0; }
+.lvt a { font-weight: 500; overflow-wrap: anywhere; }
+.lvt a:hover { text-decoration: underline; }
+.lvt .ic { color: var(--muted); align-self: center; }
+.lvl { display: grid; grid-template-columns: minmax(0, 34%) minmax(0, 1fr); gap: 10px; align-items: center; }
+.lvm { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.lvl .field.chg { border-color: var(--blue); box-shadow: inset 3px 0 0 var(--blue); }
+.lvl .field:disabled { background: var(--soft); color: var(--muted); }
+.lvi, .lvwhy, .lvn { margin: 0; }
+.lvwhy { color: var(--red); font-weight: 500; }
+.lvn:empty { display: none; }
+@media (max-width: 560px) { .lvl, .lvall { grid-template-columns: minmax(0, 1fr); gap: 4px; } .lvall .btn { justify-self: end; } }
+
 /* the tree map: a post's whole tree, nested */
 dialog.dlg.wide { width: min(860px, calc(100vw - 24px)); }
 .treebtns { display: flex; gap: 8px; margin: 0; }

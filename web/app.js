@@ -2324,7 +2324,7 @@
   const EXTRA = { post: ['reportPost', 'massEditor'], postLink: ['reportPost'], postUser: ['reportPost'], user: ['subscribe', 'mute', 'block', 'reportUser', 'sortFollowers', 'massEditor'], userLink: ['reportUser'] };      // not in the ledger's dropdown lists; each is a type of link the ledger has
   const EXTRA_WORD = { reportPost: 'ReportPost', reportUser: 'ReportUser', subscribe: Tx('SaySubscribe', "Subscribe"), mute: Tx('SayMute', "Mute"), block: 'Block' };
   const SAYS = { sortFollowers: Tx('SaySortFollowers', "Sort followers"), massEditor: Tx('SayMassEditor', "Mass editor") };      // entries of the code's own, with no user on the ledger
-  const LACKS = { loginAs: 'user-secret', passkeys: 'key', verifyWebsite: 'check', inviteLink: 'user', downloadData: 'chevron-down', copyHandle: 'copy', copyHashtag: 'copy', sortFollowers: 'list-ul', massEditor: 'check', reportPost: 'eye', reportUser: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', duplicate: 'plus', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times', history: 'redo' };      // the picture to fall back on
+  const LACKS = { loginAs: 'user-secret', passkeys: 'key', verifyWebsite: 'check', inviteLink: 'user', downloadData: 'chevron-down', copyHandle: 'copy', copyHashtag: 'copy', sortFollowers: 'list-ul', massEditor: 'check', linkValues: 'feather', reportPost: 'eye', reportUser: 'eye', subscribe: 'bell', mute: 'times', block: 'lock', treeMap: 'list-ul', duplicate: 'plus', editUser: 'feather', editPost: 'feather', unlink: 'link', removeUser: 'times', removePost: 'times', history: 'redo' };      // the picture to fall back on
   const mayDo = (does, c) => does === 'copyHandle' ? !!c.user : does === 'copyHashtag' ? !!c.post : !!ME && (
     does === 'inviteLink' || does === 'downloadData' || does === 'verifyWebsite' || does === 'passkeys' ? !!c.user && !!c.own && !!c.page :      // on a member's own profile: their invite link, and their data
 
@@ -2338,6 +2338,7 @@
     : does === 'unlink' ? !!c.link && !!ME.admin && (!!c.between || !!c.view)
     : does === 'history' ? !!ME.admin && (!!c.link || !!c.post || !!c.user)
     : does === 'loginAs' ? !!c.user && !c.own && !!ME.ideation && !ME.viaKey           // Login As: a holder of the superpower of Ideation, on another user (the server asks again)
+    : does === 'linkValues' ? !!c.user && !!c.lv && !!c.page && !ME.viaKey             // Mass Edit Links: the server says so on the user's page (it may change the user and a post that references it)
     : does === 'reportPost' ? !!c.post && !c.mine : does === 'reportUser' ? !!c.user && !c.own
     : does === 'subscribe' || does === 'mute' || does === 'block' ? !!c.user && !c.own && !!c.rel : false);
   const itemsOf = (kind, c) => { const m = (LEDGER.menus || {})[kind]; if (!m) return [];
@@ -2746,6 +2747,7 @@
     if (does === 'verifyWebsite') return websiteAsk();
     if (does === 'passkeys') return passkeysOpen();
     if (does === 'loginAs') return loginAsAsk(String(c.user).replace(/^@/, ''));
+    if (does === 'linkValues') return linkValuesOpen(String(c.user).replace(/^@/, ''), entryOf(c.k, does));
     if (does === 'inviteLink') return copyText(location.origin + urlOf('login') + '?invite=' + encodeURIComponent(ME.handle));
     if (does === 'downloadData') {
       const d = dialog(W('DownloadMyData') || Tx('SayDownloadMyData', "Download my data"), pic('DownloadMyData', 'chevron-down'), '<p class="dim">' + esc((word('DownloadMyData') || {}).about || '') + '</p>'
@@ -2818,6 +2820,91 @@
         + (r.typed ? fl('rc', Tx('SayTypeToGoOn7ja6', "Type {} to go on", r.name), '<input class="field" id="rc" name="confirm" autocomplete="off" autocapitalize="off" spellcheck="false">') : '')
         + dlgEnd(entry.name, true), { save: user ? 'removeUser' : 'removePost', id: r.id, name: r.name });
     } catch (e) { toast(e.message); }
+  }
+  /* Mass Edit Links (Shervin, 14 December 2026, 4:20 pm): on a user's page, every post that references it that the member may
+     change, with the value written after it on each line that starts with it, in one window. Save writes each post that
+     changed once, as the member, through the Post Editor's rules (linkvalues.js). A post left as it was stays here with why. */
+  const lvRow = (p, handle) => '<li class="lvp" data-lvtag="' + esc(p.hashtag) + '" data-lvfind="' + esc(((p.title || '') + ' #' + p.hashtag).toLowerCase()) + '">'
+    + '<div class="lvt"><a href="/' + esc(p.hashtag) + '" target="_blank" rel="noopener">' + esc(p.title || '#' + p.hashtag) + '</a><span class="dim">#' + esc(p.hashtag) + '</span>' + (p.limited ? icon('lock') : '') + '</div>'
+    + p.lines.map(l => '<label class="lvl"><span class="lvm">' + esc(l.mark + handle) + '</span><input class="field" maxlength="4000" autocomplete="off" spellcheck="false" data-lvk="' + l.k + '" data-was="' + esc(l.value) + '" value="' + esc(l.value) + '"'
+      + (l.names ? ' disabled title="' + esc(Tx('SayItsLineNamesAnotherUserOrPostAfterItChangeIt3q8b', "Its line names another user or post after it: change it in the Post Editor")) + '"' : '') + ' aria-label="' + esc(Tx('SayTheValueOfIn6jmb', "The value of @{} in #{}", handle, p.hashtag)) + '"></label>').join('')
+    + (p.inline ? '<p class="dim small lvi">' + Hx('SayAlsoNamedInsideItsWordsAReferenceThereCarrie2v19', "Also named inside its words ({}): a reference there carries no value", n(p.inline)) + '</p>' : '')
+    + (!p.lines.length && !p.inline ? '<p class="dim small lvi">' + Hx('SayItsTextAndItsLinksDifferOpenItInThePostEdito42ce', "Its text and its links differ. Open it in the Post Editor") + '</p>' : '') + '</li>';
+  const lvCount = form => {
+    const all = [...form.querySelectorAll('[data-lvk]:not(:disabled)')], changed = all.filter(i => i.value.trim() !== i.dataset.was);
+    all.forEach(i => i.classList.toggle('chg', i.value.trim() !== i.dataset.was));
+    const posts = new Set(changed.map(i => i.closest('[data-lvtag]').dataset.lvtag)), out = form.querySelector('.lvn');
+    if (out) out.textContent = !changed.length ? '' : changed.length === 1 ? Tx('Say1ValueChanged96cu', "1 value changed") : Tx('SayValuesChangedInPosts5pdc', "{} values changed, in {} posts", n(changed.length), n(posts.size));
+    return changed;
+  };
+  async function linkValuesOpen(handle, entry) {
+    const title = entry.name || W('MassEditLinks') || Tx('SayMassEditLinks227u', "Mass Edit Links"), cover = coverIcon(entry.cover, LACKS.linkValues);
+    let d = dialog(title, cover, '<p class="say dim">' + Hx('SayReadingThePostsThatReference5q8j', "Reading the posts that reference @{}…", esc(handle)) + '</p>' + dlgEnd(''), {});
+    d.classList.add('wide');
+    d.addEventListener('close', () => d.classList.remove('wide'), { once: true });      // the next window opens at its own width
+    let r = null, why = '';
+    try { r = await get('/api/manage/linkvalues/' + encodeURIComponent(handle)); } catch (e) { why = e.message; }
+    if (!d.open) return;
+    if (!r || !r.ok) { const say = d.querySelector('.say'); if (say) say.textContent = why || Tx('SayNoLongerExists75oh', "@{} no longer exists", handle); return; }
+    const u = r.user, rows = r.posts, values = rows.reduce((a, p) => a + p.lines.length, 0), others = r.total !== undefined ? r.total - rows.length : 0;
+    d = dialog(title, cover,
+      '<div class="lvhead">' + avatar({ handle: u.handle, name: u.name, cover: u.cover }) + '<div><b>' + esc(u.name || u.handle) + '</b><div class="dim">@' + esc(u.handle) + '</div></div></div>'
+      + '<p class="say dim">' + (rows.length ? Hx('SayTheValueWrittenAfterOnEachLineThatStartsWith074h', "The value written after @{} on each line that starts with it, in the {} posts that reference it that you may change. Change any of them and save: each post that changed is edited once, as you.", esc(u.handle), n(rows.length) + (r.more ? '+' : ''))
+        : Hx('SayNoPostThatReferencesIsYoursToChange8c85', "No post that references @{} is yours to change.", esc(u.handle)))
+        + (others > 0 && !r.more ? ' ' + Hx('SayMoreReferenceItThatYouMayNotChangeOrOpen9axc', "{} more reference it that you may not change, or open.", n(others)) : '') + '</p>'
+      + (values > 1 ? '<div class="lvall"><input class="field" id="lvall" maxlength="4000" autocomplete="off" placeholder="' + esc(Tx('SayOneValueForAllOfThem', "One value for all of them")) + '" aria-label="' + esc(Tx('SayOneValueForAllOfThem', "One value for all of them")) + '"><button type="button" class="btn small line" data-lvall>' + Hx('SayApplyToEveryValueShown', "Apply to every value shown") + '</button></div>' : '')
+      + (rows.length > 6 ? '<input class="field lvfind" id="lvfind" type="search" autocomplete="off" placeholder="' + esc(Tx('SayFindAPost', "Find a post")) + '" aria-label="' + esc(Tx('SayFindAPost', "Find a post")) + '">' : '')
+      + '<ul class="lvs">' + rows.map(p => lvRow(p, u.handle)).join('') + '</ul>'
+      + (r.more ? '<div class="more"><button type="button" class="btn line" data-lvmore="' + esc(r.more) + '">' + esc(W('SeeMore')) + '</button></div>' : '')
+      + '<p class="lvn dim" aria-live="polite"></p>'
+      + dlgEnd(rows.length ? Tx('SaySaveValues', "Save values") : '', false, rows.length ? pic('ApplyChanges', 'check') : ''),
+      { save: 'linkvalues', user: u.handle });
+    return d;
+  }
+  document.addEventListener('input', e => {
+    const form = e.target.closest && e.target.closest('#dlg form[data-save="linkvalues"]');
+    if (!form) return;
+    if (e.target.matches('[data-lvk]')) return lvCount(form);
+    if (e.target.id === 'lvfind') { const v = e.target.value.trim().toLowerCase(); form.querySelectorAll('[data-lvfind]').forEach(li => { li.hidden = !!v && !li.dataset.lvfind.includes(v); }); }
+  });
+  document.addEventListener('click', async e => {
+    const form = e.target.closest && e.target.closest('#dlg form[data-save="linkvalues"]');
+    if (!form) return;
+    const all = e.target.closest('[data-lvall]'), more = e.target.closest('[data-lvmore]');
+    if (all) {                                                // the one value into every field shown (the find narrows them); nothing is saved yet
+      const v = ($('lvall') || {}).value || '';
+      form.querySelectorAll('.lvp:not([hidden]) [data-lvk]:not(:disabled)').forEach(i => { i.value = v; });
+      $('dlg').dataset.dirty = '1';
+      return lvCount(form);
+    }
+    if (more) {
+      more.disabled = true;
+      let r = null; try { r = await get('/api/manage/linkvalues/' + encodeURIComponent(form.dataset.user) + '?before=' + encodeURIComponent(more.dataset.lvmore)); } catch (err) { r = null; }
+      if (!r || !r.ok) { more.disabled = false; return sayIn(form, Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
+      form.querySelector('.lvs').insertAdjacentHTML('beforeend', r.posts.map(p => lvRow(p, form.dataset.user)).join(''));
+      if (r.more) { more.dataset.lvmore = r.more; more.disabled = false; } else more.closest('.more').remove();
+      const find = $('lvfind'); if (find && find.value) find.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+  // Saving: the changed values, each with what it was when the window opened. What was saved is taken as the new start; a
+  // post left as it was says why under it, with its values still changed, to try again or put back.
+  async function linkValuesSave(form, btn) {
+    const changed = lvCount(form);
+    if (!changed.length) { btn.disabled = false; return sayIn(form, Tx('SayNothingWasChanged', "Nothing was changed")); }
+    form.querySelectorAll('.lvwhy').forEach(p => p.remove());
+    const changes = changed.map(i => ({ post: i.closest('[data-lvtag]').dataset.lvtag, k: Number(i.dataset.lvk), was: i.dataset.was, value: i.value }));
+    const r = await post('/api/manage/linkvalues/' + encodeURIComponent(form.dataset.user), { changes });
+    if (!r || !r.ok) { btn.disabled = false; return sayIn(form, (r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
+    const left = new Map((r.skipped || []).map(x => [String(x.post).toLowerCase(), x.why]));
+    const said = r.values === 1 ? Tx('SaySaved1Value8i9p', "Saved 1 value") : Tx('SaySavedValuesInPosts2db3', "Saved {} values in {} posts", n(r.values), n(r.done));
+    if (!left.size) { $('dlg').close(); toast(r.values ? said : Tx('SayNothingWasChanged', "Nothing was changed")); return render(); }
+    changed.forEach(i => { const li = i.closest('[data-lvtag]'); if (!left.has(li.dataset.lvtag.toLowerCase())) { i.value = i.value.trim(); i.dataset.was = i.value; } });
+    form.querySelectorAll('[data-lvtag]').forEach(li => { const why = left.get(li.dataset.lvtag.toLowerCase()); if (why) li.insertAdjacentHTML('beforeend', '<p class="small lvwhy" role="note">' + esc(why) + '</p>'); });
+    lvCount(form);
+    btn.disabled = false;
+    $('dlg').dataset.dirty = '1';
+    sayIn(form, (r.values ? said + '. ' : '') + (left.size === 1 ? Tx('SayOnePostWasLeftAsItWasWhyIsUnderIt4v7l', "One post was left as it was: why is under it") : Tx('SayPostsWereLeftAsTheyWereWhyIsUnderEach0lzb', "{} posts were left as they were: why is under each", n(left.size))));
+    const first = form.querySelector('.lvwhy'); if (first) first.scrollIntoView({ block: 'center' });
   }
   // The whole tree of a post in one view: every post it leads to, nested as the author ordered them. A post reached from two
   // places sits under the first and is named again where it is reached once more. A press on a post opens it.
@@ -3055,6 +3142,7 @@
     if (!kind || !btn || btn.disabled) return;
     btn.disabled = true; sayIn(form, '');
     try {
+      if (kind === 'linkvalues') return await linkValuesSave(form, btn);
       if (kind === 'newworkspace') {
         const r = await post('/api/tasks/workspace', { name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio') });
         if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
@@ -6555,7 +6643,7 @@
         : '<span class="dim">' + Hx('SayFollowToConnectItWithYourOwnKey45aa', "Follow @{} to connect it with your own {} key.", esc(u.handle), esc(ai.who)) + '</span>')
         + (ai.last && !ai.last.ok ? '<p class="warn">' + Hx('SayTheLastAnswerDidNotArrive9zjd', "The last answer did not arrive: {}.", esc(ai.last.error)) + '</p>' : '') + '</div>';
       const connected = ME ? await pmsOf(u.handle) : '';      // a PMS's own page lists the member's connections to it
-      return head(u.name || u.handle, true) + connected + '<div class="prof"><div class="top">' + avatar(u, 'l') + '<span class="btns">' + dd('user', { user: u.handle, own: u.own, made: !!u.made, page: true, sortable: u.sortable || undefined, rel: rel ? { subscribe: rel.subscribe, mute: rel.mute, block: rel.block } : null })
+      return head(u.name || u.handle, true) + connected + '<div class="prof"><div class="top">' + avatar(u, 'l') + '<span class="btns">' + dd('user', { user: u.handle, own: u.own, made: !!u.made, page: true, sortable: u.sortable || undefined, lv: u.linkValues || undefined, rel: rel ? { subscribe: rel.subscribe, mute: rel.mute, block: rel.block } : null })
         + (u.own ? '<button type="button" class="btn small line" data-editme="' + esc(u.handle) + '">' + pic('EditProfile', 'feather') + '<span>' + esc(W('EditProfile')) + '</span></button>' : '') + follow + (u.own ? leave() : '') + '</span></div>'
         + '<h2>' + esc(u.name || u.handle) + '</h2><span class="dim">' + who + '</span>'
         + (u.website ? '<a class="vsite" href="https://' + esc(u.website) + '" target="_blank" rel="noopener nofollow" title="' + Hx('SayProvedThatIsTheirs17j7', "{}: @{} proved that {} is theirs", (esc((word('VerifiedWebsite') || {}).name || Tx('SayVerifiedWebsite', "Verified website"))), esc(u.handle), esc(u.website)) + '">' + pic('VerifiedWebsite', 'circle-check') + '<span>' + esc(u.website) + '</span></a>' : '') + '<span hidden></span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + (u.file ? '<div class="media filebig">' + (u.file.kind === 'video' ? '<video src="' + esc(u.file.url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u.file.url) + '" alt="">') + '</div>' : '') + aiLine + '</div>'

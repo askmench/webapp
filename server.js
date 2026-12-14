@@ -2980,6 +2980,7 @@ const api = {
     if (!paging) { const mine = await ai.stateOf(me, u.id); if (mine) out.ai = mine; }      // an AI app: whether this member is connected to it. Never the key
     if (!paging) out.social = await social.around(me, u.id);
     if (!paging) out.website = (await websiteOf(Number(u.id)).catch(() => '')) || undefined;      // a website it has proven is its own
+    if (!paging && mine) out.linkValues = (await linkValues.any(me, u).catch(() => false)) || undefined;      // Mass Edit Links: this member may change the user and a post that references it
     if (!paging && mine && (admin || own || Number(u.creator) === mine)) { const n = counts[LEDGER.followers] || 0; if (n > 1 && n <= ORDER_MOST) out.sortable = n; }      // who follows it can be put in order by hand                         // how many follow and are followed, and what this reader has pressed
     if (!now) return out;
     const k = KNOWN[now.id], e = menu.find(x => x.id === now.id);
@@ -4887,6 +4888,10 @@ const calendar = require('./calendar')({ q, LIMITS, OPEN, GRANTED, CARD, present
 const notify = require('./notify')({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, social, born, noise, messageSql: (...a) => api.messageSql(...a), messageUsers: (...a) => api.messageUsers(...a), members: () => members(), ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // what others did that concerns a member
 const tasks = require('./tasks')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, IS_FILE, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), freeHandle,
   idsOf: born.idsOf, social, wake: (...a) => ai.wake(...a), ACTIVE, NOTIFY, members, ruleFrom: Number(standIn('TASKS_RULE_FROM')) || 0 });      // (ruleFrom: a local check alone; on Render it is never set)
+// Mass Edit Links (linkvalues.js; Shervin, 14 December 2026, 4:20 pm): on a user's page, the value of every line that gives
+// it one in the posts that reference it, changed in one window and saved as an edit of each post, by whoever may change both
+const linkValues = require('./linkvalues')({ pool, q, pub, Refuse: manage.Refuse, GRANT, TITLE_PLAIN: pub.TITLE_PLAIN, named, lookup, read: (rows, me) => readFor(rows, me),
+  source: (...a) => api.source(...a), owns: (me, u) => tasks.ownsWorkspace(me, u), adminOf: (me, p) => tasks.adminOf(me, p), log: line => console.log('[mass edit links] ' + line) });
 // Listings, People, Reservations and Channels (Shervin, 9 December, 9:35 and 10:28 pm): what a member's PMS connections brought in, opened for them
 // A member's own left menu on a site (mymenu.js). What can be put in one: the entries the ledger lists under @LeftMenu
 // that are pages of their own, then every app of @apps the member can open at an address of its own. An entry had by
@@ -6723,11 +6728,12 @@ http.createServer(async (req, res) => {
               : what === 'bulk' && !id ? await manage.bulk(site, me, body)
               : what === 'link' && !id ? await manage.addLink(site, me, body)
               : what === 'link' && verb === 'remove' ? await manage.unlink(site, me, id)
+              : what === 'linkvalues' && id && !verb ? await linkValues.save(site, me, decodeURIComponent(id), body)      // Mass Edit Links: each post edited once, as the member
               : undefined;
             if (done === undefined) return json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") });
             beat.at = 0;                                                             // the server's own write: read the pulse again for the very next answer
             if (what === 'user' && id && !verb && body && body.cover !== undefined) modelIcons().catch(() => {});      // an AI app's new icon is its models' too (it writes only where one differs)
-            console.log('[manage] member ' + me.id + ' ' + (what === 'bulk' ? 'bulk on ' + (Array.isArray(body.ids) ? body.ids.length : 0) + ' ' + String(body.on).replace(/[^a-z]/g, '') + ': ' + done.done + ' changed, ' + done.skipped.length + ' left,'
+            if (what !== 'linkvalues') console.log('[manage] member ' + me.id + ' ' + (what === 'bulk' ? 'bulk on ' + (Array.isArray(body.ids) ? body.ids.length : 0) + ' ' + String(body.on).replace(/[^a-z]/g, '') + ': ' + done.done + ' changed, ' + done.skipped.length + ' left,'
               : (verb || (what === 'link' ? 'linked' : 'saved')) + ' ' + what + ' ' + (id || done.link || '')) + ' in ' + done.chains + ' chains');
             return json(res, 200, done);
           } catch (e) {
@@ -6757,7 +6763,8 @@ http.createServer(async (req, res) => {
         if (!me) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
         try {
           const got = rest[0] === 'user' && rest[1] ? await manage.userEditor(me, rest[1], arg('link'), site)
-            : rest[0] === 'removal' && (arg('user') || arg('post')) ? await manage.removalOf(me, arg('user') ? 'user' : 'post', arg('user') || arg('post')) : undefined;
+            : rest[0] === 'removal' && (arg('user') || arg('post')) ? await manage.removalOf(me, arg('user') ? 'user' : 'post', arg('user') || arg('post'))
+            : rest[0] === 'linkvalues' && rest[1] ? await linkValues.list(site, me, decodeURIComponent(rest[1]), arg('before')) : undefined;      // Mass Edit Links: the posts that reference a user, and the value of each line
           return got === undefined ? json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") }) : got === null ? json(res, 404, { error: Sx('SayNotFound', "Not found") }) : json(res, 200, got);
         } catch (e) {
           if (e instanceof manage.Refuse) return json(res, 403, { error: e.message });
