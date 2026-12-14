@@ -5640,6 +5640,8 @@
     const r = await get('/api/drive?n=40' + (want ? '&tab=' + encodeURIComponent(want) : ''));
     if (!r || !r.rows) return appHead('Drive') + empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     drv.tab = r.tab;
+    const vault = r.tab === 'credentials' ? await get('/api/vault').catch(() => null) : null;
+    if (vault && vault.rows) vaultRows = vault.rows;
     // Files and folders (Shervin, 12 December, 4:43 pm): the Drive opens on its folders, each with how many it holds, and
     // the newest of everything under them; inside a folder, the way back and that folder's own list in the same rows.
     // The folders are the followers of @Drive, in their order, each with its own name and picture as the ledger gives them
@@ -5653,7 +5655,7 @@
       + apps.map(t => '<button type="submit" class="btn small line" data-drvopen="' + esc(t.handle) + '">' + coverIcon(t.cover, 'file') + ' ' + esc(t.name) + '</button>').join('')
       + '<span class="drvup"><input type="file" id="drvfile" accept="image/*,video/*,audio/*" multiple hidden><button type="button" class="btn small" data-drvup>' + icon('upload') + ' ' + Hx('SayUploadFiles', "Upload files") + '</button></span></form><p class="dim drvsay" id="drvsay" role="status"></p>'
       + (here || !r.rows.length ? '' : '<h2 class="sec"><span>' + Hx('SayNewest', "Newest") + '</span></h2>')
-      + (r.rows.length ? '<ul class="drvlist" id="drvlist">' + r.rows.map(drvRow).join('') + '</ul>' + (r.more ? '<p class="lvmore"><button type="button" class="btn small line" data-drvmore="' + esc(r.more) + '">' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
+      + (r.tab === 'credentials' ? (vault && vault.rows ? vaultBody(vault) : empty(Tx('SayTheVaultIsClosed', "The vault is closed"), (vault && vault.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."))) : r.rows.length ? '<ul class="drvlist" id="drvlist">' + r.rows.map(drvRow).join('') + '</ul>' + (r.more ? '<p class="lvmore"><button type="button" class="btn small line" data-drvmore="' + esc(r.more) + '">' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
         : empty(Tx('SayNothingHereYet', "Nothing here yet"), r.tab === 'files' ? Tx('SayAPhotoAVideoOrAVoiceNoteYouSendShowsHereAndT093z', "A photo, a video or a voice note you send shows here, and the file of what you bring in from another AI service with My Data.") : r.tab === 'forms' ? Tx('SayAPostThatReferencesStartIsAFormWriteOneOrOpe4jwy', "A post that references @Start is a form. Write one, or open one, and it is kept here.") : r.tab === 'users' ? Tx('SayAUserYouMakeShowsHere6ufj', "A user you make shows here.") : r.tab === 'posts' ? Tx('SayAPostYouWriteShowsHere8n88', "A post you write shows here.") : Tx('SayOpenAPostAsASheetADocumentOrAPresentationAnd4tk3', "Open a post as a sheet, a document or a presentation and it is kept here. So is every file you send.")));
   };
   document.addEventListener('submit', e => { if (e.target.id !== 'drvnew') return; e.preventDefault();
@@ -8090,17 +8092,19 @@
   });
   document.addEventListener('input', e => { if (!e.target.matches('[data-vfind]')) return; const w = e.target.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     for (const li of document.querySelectorAll('#vlist li[data-vid]')) li.hidden = !w.every(x => li.dataset.vsay.includes(x)); });
+  // The vault, as its own app and as Drive's Credentials folder (Shervin, 13 December 2026, 7:41 pm: "add credentials to the
+  // drive types ... they should be able to import them" from either): the same list, search, Add and Bring in
+  const vaultBody = r => '<p class="sample">' + Hx('SayEachCredentialIsLockedOnTheLedgerAndOpenedOn56qa', "Each credential is locked on the ledger and opened only for you. A password is fetched when you copy or show it, one at a time.") + '</p>'
+      + '<div class="vbar"><div class="tfind">' + icon('search') + '<input type="search" class="field" data-vfind placeholder="' + Hx('SaySearchYourCredentials', "Search your credentials") + '" aria-label="' + Hx('SaySearchYourCredentials', "Search your credentials") + '" autocomplete="off"></div>'
+      + '<button type="button" class="btn small" data-vadd>' + icon('plus') + '<span>' + Hx('SayAdd', "Add") + '</span></button><button type="button" class="btn small line" data-vimport>' + icon('upload') + '<span>' + Hx('SayBringIn', "Bring in") + '</span></button></div>'
+      + '<ul class="vlist" id="vlist">' + (r.rows.map(vRow).join('') || '<li class="mmnone">' + Hx('SayYourVaultIsEmptyAddACredentialOrBringInAnExp3cgg', "Your vault is empty. Add a credential, or bring in an export.") + '</li>') + '</ul>';
   views.vault = async () => {
     if (!ME) return signInFirst();
     document.title = W('Credentials') + ' | ' + SITE.name;
     const r = await get('/api/vault');
     if (!r || r.error || !r.rows) return appHead('Credentials') + empty(Tx('SayTheVaultIsClosed', "The vault is closed"), (r && r.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     vaultRows = r.rows;
-    return appHead('Credentials', '<b class="hnum" data-vtotal>' + n(r.total) + '</b>')
-      + '<p class="sample">' + Hx('SayEachCredentialIsLockedOnTheLedgerAndOpenedOn56qa', "Each credential is locked on the ledger and opened only for you. A password is fetched when you copy or show it, one at a time.") + '</p>'
-      + '<div class="vbar"><div class="tfind">' + icon('search') + '<input type="search" class="field" data-vfind placeholder="' + Hx('SaySearchYourCredentials', "Search your credentials") + '" aria-label="' + Hx('SaySearchYourCredentials', "Search your credentials") + '" autocomplete="off"></div>'
-      + '<button type="button" class="btn small" data-vadd>' + icon('plus') + '<span>' + Hx('SayAdd', "Add") + '</span></button><button type="button" class="btn small line" data-vimport>' + icon('upload') + '<span>' + Hx('SayBringIn', "Bring in") + '</span></button></div>'
-      + '<ul class="vlist" id="vlist">' + (r.rows.map(vRow).join('') || '<li class="mmnone">' + Hx('SayYourVaultIsEmptyAddACredentialOrBringInAnExp3cgg', "Your vault is empty. Add a credential, or bring in an export.") + '</li>') + '</ul>';
+    return appHead('Credentials', '<b class="hnum" data-vtotal>' + n(r.total) + '</b>') + vaultBody(r);
   };
   /* My Data (Shervin, 13 December 2026, 4:29 pm): "import data from any other model company, such as Claude or ChatGPT,
      into MENCH ... It would look at my current connections and see which agents I've already connected ... step-by-step
