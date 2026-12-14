@@ -137,6 +137,7 @@ function weigh(born, rec) {
     if (k.thread) { const ms = (Array.isArray(rec.msgs) ? rec.msgs : []).filter(m => m && String(m.text || '').trim()); return ms.length ? { users: 0, posts: ms.length, links: 5 + filled + chosen + tied + (ms.length - 1) * 3 + ms.filter(m => m.side !== 'in' && m.side !== 'note').length, held: 0 } : { users: 0, posts: 0, links: 0, held: 0 }; }
     return { users: 0, posts: n, links: 3 + filled + chosen + tied + (n - 1) * 5, held: 0 };
   }
+  if (k.as === 'part') return { users: 0, links: Object.values(rec.fields || {}).filter(v => say(v) !== '').length, held: 0 };      // fields on a record its kind brought in
   if (k.as === 'option') return { users: 1, links: 1, held: 1 };
   if (k.as === 'field') return { users: 1, links: 3, held: 1 };
   const filled = Object.values(rec.fields || {}).filter(v => say(v) !== '').length + (rec.custom || []).filter(c => say(c.value) !== '').length;
@@ -472,7 +473,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const theirs = c.adopt ? await adoptOf(c, born) : null;      // a connection that makes nothing of its own: what the PMS connections of its company hold of this kind
     const value = '\n' + (c.covers.get(kindId) || '') + '\n' + spec.one + '\n' + spec.about;
     for (const target of Object.keys(spec.rel || {})) await identOf(c, target);
-    const fieldIds = new Set(M.keysOf(born).map(k => c.at.field.get(k)).filter(Boolean));
+    const parted = M.partKeys(born), fieldIds = new Set(M.keysOf(born).filter(k => !parted.has(k)).map(k => c.at.field.get(k)).filter(Boolean));      // what a part of this kind writes (a listing's license) is left to that part
     const size = Math.max(1, batch);
     const page = async (recs, second) => {
       const todo = [], unplaced = [];
@@ -554,6 +555,45 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     for await (const recs of pages) { row.read += recs.length; await page(recs, false); if (c.stop()) throw new Stop(); }
     if (again.length) await page(again, true);                // what belongs to one of its own kind that came later (a sub-unit before its listing)
     row.gone = [...held.map.keys()].filter(b => !seen.has(b)).length;
+  }
+
+  // A part of another kind's records (PMSLicenses on Listings): each record names the object of that kind its connection
+  // brought in, by its id at the PMS, and its fields are written on it as the connection's, the same values kept and the
+  // rest replaced or taken back. A record whose object this connection did not bring in is left out, and counted.
+  async function parts(c, born, row, pages) {
+    const spec = M.KINDS[born], ofId = c.at.kind.get(spec.of), held = await identOf(c, spec.of);
+    const fids = new Map(spec.keys.map(k => [k, c.at.field.get(k)]).filter(([, id]) => id)), types = [...new Set(fids.values())];
+    for await (const recs of pages) {
+      row.read += recs.length;
+      const todo = [], at = new Set();
+      for (const rec of recs) {
+        if (!rec || rec.id === undefined || rec.id === null || rec.id === '') { row.failed++; continue; }
+        const h = ofId ? held.map.get(blindOf(c, ofId, String(rec.id))) : null;
+        if (!h || at.has(h.id)) { if (!h) row.left = (row.left || 0) + 1; continue; }
+        at.add(h.id); todo.push({ rec, obj: h.id });
+      }
+      if (c.stop()) throw new Stop();
+      if (!todo.length || !types.length) continue;
+      const wrote = await write(async run => {
+        const now = await run(`SELECT l.id, l.user_in, l.user_out, l.value FROM mench.links l WHERE l.user_out = ANY($1::bigint[]) AND l.user_in = ANY($2::bigint[]) AND l.creator = $3 AND l.type = $4 AND ${LIVE('l')} ORDER BY l.id`,
+          [todo.map(t => t.obj), types, c.by, INCLUDE]);
+        const rows = []; let changed = 0, same = 0;
+        for (const t of todo) {
+          const mine = now.filter(l => N(l.user_out) === t.obj), keep = new Set(), add = [];
+          for (const [key, v] of Object.entries(t.rec.fields || {})) {
+            const f = fids.get(key), text = say(v); if (!f || text === '') continue;
+            const hit = mine.find(l => !keep.has(N(l.id)) && N(l.user_in) === f && l.value === text);
+            if (hit) keep.add(N(hit.id)); else add.push(link(f, t.obj, text));
+          }
+          const drop = mine.filter(l => !keep.has(N(l.id))).map(l => gone(N(l.id)));
+          if (add.length || drop.length) { rows.push(...drop, ...add); changed++; } else same++;
+        }
+        const ids = await addMany(run, c.site, c.by, rows);
+        return { chains: ids.length, changed, same };
+      });
+      c.chains += wrote.chains; row.chains = (row.chains || 0) + wrote.chains; row.changed += wrote.changed; row.same += wrote.same;
+      await breathe();
+    }
   }
 
   async function options(c, born, row, pages) {
@@ -1055,7 +1095,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     }
   }
 
-  const WAYS = { object: objects, option: options, field: fields, self, post: (c, born, row, pages) => (M.KINDS[born].thread ? threads : posts)(c, born, row, pages) };
+  const WAYS = { object: objects, part: parts, option: options, field: fields, self, post: (c, born, row, pages) => (M.KINDS[born].thread ? threads : posts)(c, born, row, pages) };
   // Write one kind: `pages` gives arrays of records. Counts go on `row`: read, made, matched, changed, same, failed, gone, chains.
   const kind = (c, born, row, pages) => WAYS[M.KINDS[born].as](c, born, row, pages);
 
@@ -1066,6 +1106,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (!at.ready) return out;
     const kindIds = [...at.kind].filter(([k]) => M.KINDS[k].as !== 'self'), rows = await q(`SELECT l.user_in AS kind, count(DISTINCT l.user_out) AS n FROM mench.links l WHERE l.creator = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = $3 AND l.user_out IS NOT NULL AND ${LIVE('l')} GROUP BY 1`, [connId, kindIds.map(x => x[1]), INCLUDE]);
     for (const [k, id] of kindIds) { const r = rows.find(x => N(x.kind) === id); out.kinds[k] = r ? N(r.n) : 0; }
+    // a part: the records of its kind that hold any of its fields (the listings with a license)
+    for (const [k, spec] of Object.entries(M.KINDS)) if (spec.as === 'part') { const fs = spec.keys.map(x => at.field.get(x)).filter(Boolean);
+      out.kinds[k] = fs.length ? N((await q(`SELECT count(DISTINCT l.user_out) AS n FROM mench.links l WHERE l.creator = $1 AND l.user_in = ANY($2::bigint[]) AND l.type = $3 AND l.user_out IS NOT NULL AND ${LIVE('l')}`, [connId, fs, INCLUDE]))[0].n) : 0; }
     const [acct] = await q(`SELECT 1 FROM mench.links l WHERE l.creator = $1 AND l.user_out = $1 AND l.user_in = $2 AND l.type = $3 AND ${LIVE('l')} LIMIT 1`, [connId, at.field.get('AccountName'), INCLUDE]);
     out.kinds.PMSAccount = acct ? 1 : 0;
     // what was brought in as posts: the posts limited to this connection that name the kind, a long one counted once (by its first part)

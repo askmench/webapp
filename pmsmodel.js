@@ -353,6 +353,11 @@ const KINDS = {
   Listings: { as: 'object', one: 'Listing', group: 'properties', profiles: ['PMSListingProfile'], title: ['Nickname', 'Title'], sub: ['City', 'Title'], custom: true,
     rel: { HomeOwners: {}, Listings: {} },
     about: 'A property a PMS holds. What it is called, where it is and everything else about it are shown to the members of the connection that brought it in.' },
+  // A part of another kind's records (Shervin, 14 December 2026, 2:29 am: licensing is "one of the explicit settings in the
+  // connectors of the PMS"): its own None, Read, or Read and write, read by itself, and written as fields of the records of
+  // `of` that its connection brought in. The kind `of` never writes these fields, nor takes them back.
+  PMSLicenses: { as: 'part', of: 'Listings', one: 'License', keys: ['LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration'],
+    about: 'The license a listing carries in the PMS: its own license number, what Booking.com was given, and where its registration stands with Airbnb.' },
   Complexes: { as: 'object', one: 'Complex', profiles: ['PMSComplexProfile'], title: ['Title', 'Nickname'], sub: ['Nickname'], rel: { Listings: { over: true } },
     about: 'A building or a group of listings in a PMS. Its name is shown to the members of the connection that brought it in.' },
   Guests: { as: 'object', one: 'Guest', people: true, group: 'people', profiles: ['PMSPersonProfile', 'PMSGuestProfile'], title: ['FullName', 'Email', 'Phone'], sub: ['Email', 'Phone'],
@@ -404,7 +409,7 @@ const KINDS = {
   SavedReplies: { as: 'post', one: 'Saved Reply', group: 'posts', names: ['skill', 'Skills'], profiles: ['PMSSavedReplyProfile'], rel: { Listings: {} }, most: 400 }
 };
 // the order kinds are written in: what others point at comes first
-const ORDER = ['PMSAccount', 'ListingCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'Complexes', 'Guests', 'Reservations', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',
+const ORDER = ['PMSAccount', 'ListingCustomFields', 'ListingTags', 'Amenities', 'Channels', 'HomeOwners', 'TeamUsers', 'PhoneBook', 'Vendors', 'Listings', 'PMSLicenses', 'Complexes', 'Guests', 'Reservations', 'PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails',
   'PhoneNumbers', 'PMSTexts', 'PMSWhatsApp', 'PMSServices', 'PMSRepositories', 'PMSTools', 'PMSAgentSkills'];
 // what a task is on the ledger, by the handles the task engine's users were born with
 const TASK = { todo: 'todo', workspace: 'workspace', due: 'DueDate', start: 'StartAfter', states: ['Pending', 'Working', 'Finished', 'Cancelled'] };
@@ -465,6 +470,8 @@ const choiceOf = new Map(CHOICES.map(c => [c[0], { key: c[0], handle: c[1], name
 const profileOf = new Map(PROFILE_LIST.map(p => [p[0], { handle: p[0], name: p[1], cover: p[2], about: p[3], fields: p[4] }]));
 // every field and choice a kind's profiles list, in order, once
 const keysOf = kind => { const k = KINDS[kind], seen = new Set(), out = []; for (const p of (k && k.profiles) || []) for (const key of profileOf.get(p).fields) if (!seen.has(key)) { seen.add(key); out.push(key); } return out; };
+// the fields of a kind's records that a part of it holds, and writes itself (PMSLicenses on Listings)
+const partKeys = kind => new Set(Object.values(KINDS).filter(k => k.as === 'part' && k.of === kind).flatMap(k => k.keys));
 
 // What registry.js writes, once: { users: [{ handle, name, cover, bio, under: [[parent, place]] }], place: [[parent, child, place]] }.
 // A parent or a child is a handle (as it was born) or an id.
@@ -496,4 +503,4 @@ function ledger() {
   return { users, place };
 }
 
-module.exports = { TYPE, FIELDS, CHOICES, KINDS, ORDER, OWN, TASK, PERSON, REWORD, fieldOf, choiceOf, profileOf, keysOf, ledger };
+module.exports = { TYPE, FIELDS, CHOICES, KINDS, ORDER, OWN, TASK, PERSON, REWORD, fieldOf, choiceOf, profileOf, keysOf, partKeys, ledger };

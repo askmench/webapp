@@ -199,7 +199,7 @@ function stub(c, routes) {
     assert.strictEqual(g.hooks.signed(secret, { 'svix-timestamp': stamp, 'svix-signature': sign('', stamp, raw) }, raw), null);
     assert.deepStrictEqual(g.hooks.route(JSON.parse(raw)), [{ born: 'Reservations', id: 'r1', hint: { code: 'HM1', createdAt: '2026-01-01T00:00:00.000Z' } }]);
     assert.deepStrictEqual(g.hooks.route({ event: 'reservation.messageSent', reservationId: 'r2', conversation: { _id: 'c1', guestId: 'g1' } }), [{ born: 'Conversations', id: 'c1', hint: { reservation: 'r2', guest: 'g1' } }]);
-    assert.deepStrictEqual(g.hooks.route({ event: 'listing.updated', listing: { _id: 'l1' } }), [{ born: 'Listings', id: 'l1' }]);
+    assert.deepStrictEqual(g.hooks.route({ event: 'listing.updated', listing: { _id: 'l1' } }), [{ born: 'Listings', id: 'l1' }, { born: 'PMSLicenses', id: 'l1' }]);      // and its license, read by itself
     assert.deepStrictEqual(g.hooks.route({ event: 'guest-folio.updated', data: { reservationId: 'r3' } }).map(x => x.born + ':' + x.id), ['Reservations:r3']);
     assert.deepStrictEqual(g.hooks.route({ event: 'listing.removed', listing: { _id: 'l1' } }), []);      // nothing is taken away because a call said so
     assert.deepStrictEqual(g.hooks.route({ event: 'something.else' }), []);
@@ -273,7 +273,7 @@ function stub(c, routes) {
   });
 
   await test('a listing\'s licensing: its own number, what Booking.com was given, and Airbnb\'s registrations (14 December 2026)', async () => {
-    const g = guesty({}), shape = g.kinds.find(k => k.born === 'Listings').shape;
+    const g = guesty({}), shape = g.kinds.find(k => k.born === 'PMSLicenses').shape;
     const bc = { _id: 'l1', propertyLicenseNumber: '26-162485', license: { licenseNumber: '26-162485' }, integrations: [
       { platform: 'bookingCom', bookingCom: { license: { information: { variantId: 817, contentData: [
         { name: 'CA_British_Columbia_Regional_R_reg_num', value: 'H087820831' }, { name: 'CA_British_Columbia_Regional_R_F_Name', value: 'Atousa' }, { name: 'CA_British_Columbia_Regional_R_L_Name', value: 'Shojaie' },
@@ -291,6 +291,21 @@ function stub(c, routes) {
     const ex = shape({ _id: 'l4', integrations: [{ platform: 'bookingCom', bookingCom: { license: { information: { contentData: [{ name: 'exempt_reg', value: 'Time share properties' }] } } } }] }).fields;
     assert.deepStrictEqual([ex.BookingLicenseExempt, ex.BookingLicenseNumber], ['Time share properties', undefined]);
     assert.strictEqual(shape({ _id: 'l5', integrations: [] }).fields.LicenseNumber, undefined);
+    // a part of the listings, read by itself (14 December 2026, 2:29 am): the listing itself no longer carries it, and Guesty takes no change of it
+    assert.strictEqual(shape(bc).id, 'l1');
+    const listed = g.kinds.find(k => k.born === 'Listings').shape(bc).fields;
+    assert.ok(!['LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'AirbnbRegistration'].some(k => k in listed));
+    assert.ok(!(g.writes && g.writes.PMSLicenses));
+    assert.strictEqual(g.pages.Listings('64f0 3f'), 'https://app.guesty.com/properties/64f0%203f');
+  });
+
+  await test('licenses are read in a few light requests, every listing once, active or not', async () => {
+    const c = clock(), s = stub(c, call => { const q = call.query, rows = q.active === 'false' ? [{ _id: 'b', propertyLicenseNumber: '2' }, { _id: 'a' }] : q.active || q.listed || q.pmsActive ? [] : [{ _id: 'a', propertyLicenseNumber: '1' }];
+      return answer(200, { results: Number(q.skip) ? [] : rows, count: rows.length }); });
+    const g = guesty({ fetch: s.fetch, ...c }), k = g.kinds.find(x => x.born === 'PMSLicenses'), got = [];
+    for await (const rows of k.pull(g.open({ lane: 'a', token: 'T' }), {})) got.push(...rows.map(k.shape));
+    assert.deepStrictEqual(got.map(r => [r.id, r.fields.LicenseNumber]), [['a', '1'], ['b', '2']]);
+    assert.ok(s.calls.every(x => x.query.fields === '_id license propertyLicenseNumber integrations'));
   });
 
   console.log(passed + ' Guesty tests passed' + (process.exitCode ? ', some failed' : ''));

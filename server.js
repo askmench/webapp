@@ -4955,7 +4955,7 @@ async function widgetsFor(site, me) {
   return { ok: true, widgets: out };
 }
 const livepages = require('./livepages');
-const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, admins: ADMINS, Say: pub.Say, Refuse: pms.Refuse, tasks, log: m => console.log(m) });
+const portfolio = require('./portfolio')({ q, pool, engine: pms.engine, readable: pms.readable, admins: ADMINS, Say: pub.Say, Refuse: pms.Refuse, tasks, licensing: pms.licensing, log: m => console.log(m) });
 // What the connections brought in is kept in the server's memory, and every start empties it (portfolio.js, warm; Shervin,
 // 13 December 2026, 4:26 pm: "when I click on the listings app, it takes so long to load"). It is read again for the
 // administrators shortly after a start, so the first click on Listings, People or Reservations finds it there.
@@ -6484,10 +6484,10 @@ http.createServer(async (req, res) => {
             throw e;
           }
         }
-        if (url === '/api/licenses') {                                                 // Licenses: a listing's license set or taken back (portfolio.js setLicense; Shervin, 14 December 2026, 12:30 am): by a member signed in on the site
+        if (url === '/api/licenses') {                                                 // Licenses: a license changed where its PMS takes the change, or every license synchronized with the PMS (portfolio.js setLicense, syncLicenses; Shervin, 14 December 2026, 2:29 am): by a member signed in on the site
           if (!me || me.viaKey) return json(res, 401, { ok: false, error: Sx('SaySignInOnTheSiteFirst', "Sign in on the site first") });
           if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 400, { ok: false, error: Sx('SayAnswerFromThisSite', "Answer from this site") });
-          try { const done = body.do === 'import' ? await portfolio.importLicenses(site, me, body) : await portfolio.setLicense(site, me, body); if (done.changed || done.made) { beat.at = 0; menuCount.forget(me); } return json(res, 200, done); }
+          try { const done = body.do === 'sync' ? await portfolio.syncLicenses(site, me) : await portfolio.setLicense(site, me, body); if (done.changed || (done.started && done.started.length)) { beat.at = 0; menuCount.forget(me); } return json(res, 200, done); }
           catch (e) {
             if (e instanceof pms.Refuse) return json(res, 403, { ok: false, error: e.message });
             if (e instanceof pub.Say) return json(res, 400, { ok: false, error: e.message });

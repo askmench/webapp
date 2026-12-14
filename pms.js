@@ -1740,11 +1740,12 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return v.length > 4000 ? name + ' is 4,000 characters at most' : '';
   };
   // Inside the transaction that saves the user (profiles.js save): list = [{ field: a field's id, name, to }]. Gives the chains written.
-  async function record(run, site, me, objId, list) {
+  // `part`: a part of the record's kind that the change is of (PMSLicenses on a listing), sent and read back as that part
+  async function record(run, site, me, objId, list, part = '') {
     if (!me || me.viaKey) throw new Refuse(Sx('SayWhatAPMSKeepsIsChangedByAMemberSignedInOnThe0e6q', "What a PMS keeps is changed by a member signed in on the site, not through a key"));
-    const at = await ids(), born = await engine.bornOf(objId);
+    const at = await ids(), whole = await engine.bornOf(objId), born = part && M.KINDS[part] && M.KINDS[part].as === 'part' && M.KINDS[part].of === whole ? part : part ? '' : whole;
     if (!born || !at.pmschanges || !(await allowed(me, at))) throw new Say(Sx('SayThisCannotBeChangedFromHere', "This cannot be changed from here"));
-    const all = await pmss(at), keep = await engine.keepers(objId, born), conn = (await connectionsOf(me, at, all)).find(c => keep.includes(c.id) && c.company);
+    const all = await pmss(at), keep = await engine.keepers(objId, whole), conn = (await connectionsOf(me, at, all)).find(c => keep.includes(c.id) && c.company);
     const can = conn ? await writable(conn, born) : new Map();
     if (!conn || !can.size) throw new Say(Sx('SayOnlyTheMemberWhoMadeItsConnectionChangesThis', "Only the member who made its connection changes this"));
     const was = await engine.valuesOf(conn.id, objId, [...can.keys()]), set = {}, from = {};
@@ -1759,9 +1760,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     const own = { id: conn.site };
     let chains = 0;
     // one change waits for a thing at a time: a newer one takes in what an older one set and this one does not, and what was there before either
-    for (const old of await changesOf(at, conn.id, objId)) { for (const [k, v] of Object.entries(old.set || {})) if (!(k in set)) { set[k] = v; from[k] = (old.from || {})[k] || ''; } else if (old.state === 'waiting') from[k] = (old.from || {})[k] ?? from[k]; await add(run, own, me.id, VOID, { voids: old.link }); chains++; }
+    for (const old of (await changesOf(at, conn.id, objId)).filter(o => (o.k || '') === (born === whole ? '' : born))) { for (const [k, v] of Object.entries(old.set || {})) if (!(k in set)) { set[k] = v; from[k] = (old.from || {})[k] || ''; } else if (old.state === 'waiting') from[k] = (old.from || {})[k] ?? from[k]; await add(run, own, me.id, VOID, { voids: old.link }); chains++; }
     for (const k of Object.keys(set)) if (String(set[k]) === String(from[k])) { delete set[k]; delete from[k]; }      // changed back to what the PMS holds: nothing to send
-    if (Object.keys(set).length) { await add(run, own, me.id, INCLUDE, { user_in: at.pmschanges, user_out: N(objId), num: CH.waiting, value: (JSON.stringify({ c: conn.id, set, from, n: 0 })) }); chains++; }
+    if (Object.keys(set).length) { await add(run, own, me.id, INCLUDE, { user_in: at.pmschanges, user_out: N(objId), num: CH.waiting, value: (JSON.stringify({ c: conn.id, set, from, n: 0, ...(born !== whole ? { k: born } : {}) })) }); chains++; }
     for (const ms of [700, 7000]) { const t = setTimeout(() => { sendWaiting(conn.id).catch(e => log('[pms] the changes of connection ' + conn.id + ' were not sent: ' + String(e && e.message).slice(0, 160))); }, ms); if (t.unref) t.unref(); }
     log('[pms] member ' + me.id + ' changed ' + Object.keys(set).length + ' fields of one ' + born + ' of connection ' + conn.id + ': written, waiting to be sent');
     return chains;
@@ -1920,9 +1921,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
       const nameOf = new Map((await usersSaid([...named.field.values()])));
       const rewrite = async (ch, by, num, more) => write(async run => { await add(run, own, by, VOID, { voids: ch.link }); await add(run, own, by, INCLUDE, { user_in: at.pmschanges, user_out: ch.obj, num, value: (JSON.stringify(more)) }); });
       for (const ch of list) {
-        const me = { id: ch.by }, born = await engine.bornOf(ch.obj), w = born && conn.pms.adapter.writes && conn.pms.adapter.writes[born], base = { c: connId, set: ch.set, from: ch.from, n: N(ch.n) || 0 };
+        const me = { id: ch.by }, born = ch.k && M.KINDS[ch.k] && M.KINDS[ch.k].as === 'part' ? ch.k : await engine.bornOf(ch.obj), w = born && conn.pms.adapter.writes && conn.pms.adapter.writes[born], base = { c: connId, set: ch.set, from: ch.from, n: N(ch.n) || 0, ...(ch.k ? { k: ch.k } : {}) };
         if (ch.by !== conn.creator || !w || !(await allowed(me, at))) { await rewrite(ch, ch.by, CH.refused, { ...base, e: 'Only the member who made the connection changes this' }); out.refused++; continue; }
-        const id = await engine.pmsIdOf(connId, born, ch.obj);
+        const id = await engine.pmsIdOf(connId, (M.KINDS[born] && M.KINDS[born].of) || born, ch.obj);
         if (!id) { await rewrite(ch, ch.by, CH.refused, { ...base, e: 'The connection no longer keeps this' }); out.refused++; continue; }
         let client; try { client = await clientOf(own, me, at, conn); } catch (e) { out.waiting++; continue; }
         try { await w.send(client, id, ch.set); }
@@ -2087,7 +2088,63 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     return out;
   }
 
-  return { licenseFields, workspaces, workspaceDo, workspaceCount, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
+  /* ---------- licenses (Shervin, 14 December 2026, 2:29 am) ----------
+     "The only way you want to allow the user to set the license is if you can sync it back to the PMS." A listing's license is
+     a part of the listing (PMSLicenses), with its own None, Read, or Read and write on each connection. Licenses shows it as
+     the PMS holds it, and lets it be changed only through a connection given Read and write whose PMS takes such a change
+     (its adapter's writes.PMSLicenses), sent there as any change is (record, sendWaiting). Elsewhere it is read only, and
+     changed at the PMS: Synchronize reads every listing's license again through each connection that reads them. */
+  const LICENSES = 'PMSLicenses';
+  // the member's connections whose PMS holds licenses, own and shared: { id, handle, name, pms, perm, writes, can, own, running }
+  async function licenseConns(me) {
+    const at = await ids(); if (!me || !at.pmsconnections) return [];
+    const all = await pmss(at), own = await connectionsOf(me, at, all), shared = await sharedWith(me, at, all), out = [];
+    for (const c of [...own, ...shared.filter(x => !own.some(o => o.id === x.id))]) {
+      const ad = c.pms && c.pms.adapter; if (!ad || !offers(ad).some(k => k.born === LICENSES)) continue;
+      const perm = ((await permsOf(at, c).catch(() => new Map())).get(LICENSES) || {}).perm || 'none', mine$ = own.some(o => o.id === c.id), r = runs.get(c.id);
+      const can = mine$ && !me.viaKey && perm === 'write' && mayChange(ad, LICENSES), keys = can && ad.writes && ad.writes[LICENSES] ? ad.writes[LICENSES].fields.map(f => f.key) : [];
+      out.push({ id: c.id, handle: c.handle, name: c.name || c.handle, pms: c.pms.name, perm, writes: mayChange(ad, LICENSES), can, keys,
+        own: mine$, running: !!(r && r.state === 'running'), page: !!(ad.pages && ad.pages.Listings) });
+    }
+    return out;
+  }
+  // The page of each of these objects at its PMS, through a connection that brought it in: Map(object → address)
+  async function licensePages(me, connId, objIds) {
+    const at = await ids(), out = new Map(); if (!me || !objIds.length) return out;
+    const all = await pmss(at), c = [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)].find(x => x.id === N(connId)), ad = c && c.pms && c.pms.adapter, kindId = (await engine.ids()).kind.get('Listings');
+    if (!ad || !ad.pages || !ad.pages.Listings || !kindId) return out;
+    for (const r of await q(`SELECT l.user_out, l.value FROM mench.links l WHERE l.user_in = $1 AND l.user_out = ANY($2::bigint[]) AND l.creator = $3 AND l.type = $4 AND l.num IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [kindId, objIds.map(N), c.id, INCLUDE])) {
+      const id = String(r.value || '').split('\n')[0]; if (id) out.set(N(r.user_out), ad.pages.Listings(id));
+    }
+    return out;
+  }
+  // Synchronize: every license read again now, through each of the member's own connections that reads them (a light read:
+  // a few requests for all the listings). One under way already is left to finish. Gives { started, busy, off }.
+  async function licenseSync(site, me) {
+    if (!me || me.viaKey) throw new Refuse(Sx('SayLicensesAreSynchronizedByAMemberSignedInOnTh9par', "Licenses are synchronized by a member signed in on the site, not through a key"));
+    const at = await ids(), all = await pmss(at), out = { started: [], busy: [], off: [] };
+    if (!(await allowed(me, at))) return out;
+    for (const conn of await connectionsOf(me, at, all)) {
+      const ad = conn.pms && conn.pms.adapter; if (!ad || !offers(ad).some(k => k.born === LICENSES) || !conn.company) continue;
+      const { kinds } = await lastKinds(at, conn), pick = kinds.filter(k => k.born === LICENSES || (M.KINDS[k.born] || {}).as === 'self');
+      if (!pick.some(k => k.born === LICENSES)) { out.off.push(conn.handle); continue; }
+      const had = runs.get(conn.id);
+      if ((had && had.state === 'running') || changing.has(conn.id)) { out.busy.push(conn.handle); continue; }
+      if (!within(starts, me.id, 30)) throw new Say(Sx('SayThatIsALotOfImportsInOneHourTryAgainALittleL239c', "That is a lot of imports in one hour. Try again a little later"));
+      begin({ id: conn.site }, me, at, conn, pick, 0, 'sync'); out.started.push(conn.handle);
+    }
+    log('[pms] member ' + me.id + ' synchronized licenses: ' + (out.started.join(', ') || 'none started') + (out.busy.length ? '; under way: ' + out.busy.join(', ') : ''));
+    return out;
+  }
+  // A listing's license changed from Licenses, where its connection may (licenseConns can): written as a change waiting to be
+  // sent, then sent. set: { a field's key → its new value }.
+  async function licenseChange(site, me, objId, set) {
+    const E = await engine.ids(), list = Object.entries(set || {}).map(([key, to]) => ({ field: E.field.get(key), name: key, to })).filter(x => x.field);
+    if (!list.length) return 0;
+    return write(run => record(run, site, me, objId, list, LICENSES));
+  }
+  const licensing = { conns: licenseConns, pages: licensePages, sync: licenseSync, change: licenseChange };
+  return { licensing, licenseFields, workspaces, workspaceDo, workspaceCount, scopeOf, nowOf, forgetNow, onChange, Refuse, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, health, profileOf, loop, record, sendWaiting, live, hook, readSoon, readable, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, foundBy, busy, hookBase, note: note$, notesOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

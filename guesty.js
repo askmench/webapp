@@ -180,7 +180,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const GUEST_COLUMNS = 'id fullName firstName lastName guestEmail guestOtherEmails guestPhone guestOtherPhones guestHometown address nationality preferredLanguage birthday gender tags notes goodToKnowNotes allergies interests dietaryPreferences returningGuest lastCommunicationDate marketingConsent';
   const TASK_COLUMNS = 'id taskTitle status type listing reservation scheduledFor endTime canStartAfter mustFinishBefore assignee';
   const CHANNEL_FIELDS = '_id platform', channelOnly = i => i && typeof i === 'object' ? { _id: i._id, id: i.id, platform: i.platform } : i;      // of a connection to a booking site, only which site it is
-  const LISTING_FIELDS = '_id accountId title nickname type active isListed listed tags propertyType roomType accommodates bedrooms beds bathrooms areaSquareFeet address timezone defaultCheckInTime defaultCheckOutTime publicDescription prices terms picture pictures amenities integrations owners mtl customFields checkInInstructions cleaning createdAt license propertyLicenseNumber';
+  const LISTING_FIELDS = '_id accountId title nickname type active isListed listed tags propertyType roomType accommodates bedrooms beds bathrooms areaSquareFeet address timezone defaultCheckInTime defaultCheckOutTime publicDescription prices terms picture pictures amenities integrations owners mtl customFields checkInInstructions cleaning createdAt';
   const reviews = r => { const d = r && (r.data || r); return Array.isArray(d) ? d : (d && (d.reviews || d.results)) || []; };
 
   /* ---------- Guesty's answers, in the one shape ---------- */
@@ -302,9 +302,16 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   }
   // The values of the fields an operator added: Guesty cuts a long text short in `value` and gives it whole in `fullText`.
   const customValues = rows => list(rows).filter(x => x && typeof x === 'object').map(x => ({ id: first(x.fieldId, pick(x, 'customField', '_id'), pick(x, 'customField', 'id'), x._id, x.id), value: val(first(x.fullText, x.value)) })).filter(x => x.id);
+  // A listing's license as its fields (PMSLicenses: a part of Listings, read by itself; Shervin, 14 December 2026, 2:29 am)
+  function licenseRec(l) {
+    if (!l || !l._id) return null;
+    const lic = licenseOf(l);
+    return { id: String(l._id), fields: { LicenseNumber: lic.number, BookingLicenseNumber: lic.bnumber, BookingRegistration: lic.reg, BookingLicenseExpires: lic.expires,
+      BookingLicenseHolder: [lic.first, lic.last].filter(Boolean).join(' ') || undefined, BookingLicenseExempt: lic.exempt, AirbnbRegistration: lic.airbnb || undefined } };
+  }
   function listing(l) {
     if (l.unchanged) return { id: l._id, unchanged: true };
-    const a = l.address || {}, pd = l.publicDescription || {}, pr = l.prices || {}, tm = l.terms || {}, at = channelLinks(l), ci = l.checkInInstructions || {}, lic = licenseOf(l);
+    const a = l.address || {}, pd = l.publicDescription || {}, pr = l.prices || {}, tm = l.terms || {}, at = channelLinks(l), ci = l.checkInInstructions || {};
     const typed = String(l.type || '').toUpperCase(), parent = typed === 'MTL_CHILD' || l.mtl ? first(pick(l, 'mtl', 'p'), pick(l, 'mtl', 'parent'), pick(l, 'mtl', 'parentId'), l.parentId) : undefined;
     const told = v => typeof v === 'string' ? v : v && typeof v === 'object' ? first(v.instructions, v.text, v.description, v.type) : undefined;
     return { id: first(l._id, l.id), fields: { Title: l.title, Nickname: l.nickname, Active: l.active, Listed: first(l.isListed, l.listed), Address: a.full, Street: a.street, City: a.city, State: a.state, PostalCode: first(a.zipcode, a.zipCode), Country: a.country,
@@ -314,8 +321,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       BasePrice: pr.basePrice, WeekendPrice: pr.weekendBasePrice, Currency: pr.currency, CleaningFee: pr.cleaningFee, SecurityDeposit: pr.securityDepositFee, ExtraPersonFee: pr.extraPersonFee, GuestsIncluded: pr.guestsIncludedInRegularFee,
       WeeklyFactor: pr.weeklyPriceFactor, MonthlyFactor: pr.monthlyPriceFactor, MinNights: tm.minNights, MaxNights: tm.maxNights, CancellationPolicy: typeof tm.cancellation === 'string' ? tm.cancellation : undefined,
       Picture: picture(l.picture), Pictures: list(l.pictures).map(picture).filter(x => typeof x === 'string').slice(0, 80).join('\n'), AirbnbLink: at.airbnb, BookingLink: at.booking, VrboLink: at.vrbo,
-      LicenseNumber: lic.number, BookingLicenseNumber: lic.bnumber, BookingRegistration: lic.reg, BookingLicenseExpires: lic.expires, BookingLicenseHolder: [lic.first, lic.last].filter(Boolean).join(' ') || undefined,
-      BookingLicenseExempt: lic.exempt, AirbnbRegistration: lic.airbnb || undefined, CreatedAt: l.createdAt, ChannelStatus: channelStates(l) || undefined },
+      CreatedAt: l.createdAt, ChannelStatus: channelStates(l) || undefined },
       options: { ListingType: [LISTING_TYPE[typed] || title(l.type)], PropertyType: [title(l.propertyType)], RoomType: [title(l.roomType)], ListingTags: words(l.tags), Amenities: words(l.amenities), Channels: list(l.integrations).map(i => channel(i && i.platform)) },
       links: { HomeOwners: list(l.owners).map(idOf), Listings: [parent] }, custom: customValues(l.customFieldValues || l.customFields) };
   }
@@ -490,6 +496,17 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
 
   /* ---------- reading every one of a kind ---------- */
   // Guesty leaves inactive and unlisted listings out unless asked: each way is asked for, and a listing is given once.
+  // Every listing's licensing alone, a hundred at a time: what a listing pull asks for, without the rest (a few requests for all of them)
+  const LICENSE_FIELDS = '_id license propertyLicenseNumber integrations';
+  async function* allLicenses(c) {
+    const seen = new Set();
+    for (const more of [{}, { active: false }, { listed: false }, { pmsActive: false }])
+      for await (const page of c.pages('/listings', { ...more, fields: LICENSE_FIELDS, sort: '_id' })) {
+        const rows = page.rows.filter(l => l && l._id && !seen.has(String(l._id)));
+        for (const l of rows) seen.add(String(l._id));
+        if (rows.length) yield rows;
+      }
+  }
   async function* allListings(c, ctx) {
     const seen = new Set();
     for (const more of [{}, { active: false }, { listed: false }, { pmsActive: false }]) {
@@ -561,6 +578,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // call from Guesty says it changed. `hint` is what the call itself said. Null when Guesty does not give it this way.
   const one = {
     Listings: oneListing,
+    PMSLicenses: async (c, ctx, id) => { const l = await c.get('/listings/' + encodeURIComponent(id), { fields: LICENSE_FIELDS }); return l && l._id ? l : null; },
     // the list with each booking's money takes no id: it is narrowed by the booking's code, or started at the moment the booking was made
     Reservations: async (c, ctx, id, hint = {}) => {
       for (const query of [hint.code ? { 'filter[confirmationCode]': hint.code } : null, hint.createdAt ? { sort: 'createdAt', 'filter[createdAt][gte]': hint.createdAt } : null].filter(Boolean)) {
@@ -660,7 +678,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       if (/^reservation\.(created|updated)\.v2$|^reservation\.(new|updated)$|^guest-folio\.|^payments?\.|^reservation\.payments\./.test(e)) { if (res) out.push({ born: 'Reservations', id: String(res), hint: { code: text(first(d.confirmationCode, rv.confirmationCode)), createdAt: text(first(d.createdAt, rv.createdAt)) } }); }
       else if (/^reservation\.message(Received|Sent)$/.test(e)) { const cv = (b && b.conversation) || {}, id = first(cv._id, cv.id); if (id || res) out.push({ born: 'Conversations', id: id ? String(id) : '', hint: { reservation: res ? String(res) : '', guest: text(first(cv.guestId)) } }); }
       else if (/^guest\.(created|updated)$/.test(e)) { const id = first(b.guest && b.guest._id, d.guestId, d._id, b.guestId); if (id) out.push({ born: 'Guests', id: String(id) }); }
-      else if (/^listing\.(new|updated)$/.test(e)) { const id = first(b.listing && b.listing._id, d.listingId, d._id, b.listingId); if (id) out.push({ born: 'Listings', id: String(id) }); }
+      else if (/^listing\.(new|updated)$/.test(e)) { const id = first(b.listing && b.listing._id, d.listingId, d._id, b.listingId); if (id) out.push({ born: 'Listings', id: String(id) }, { born: 'PMSLicenses', id: String(id) }); }
       else if (/^task\.(created|updated)$/.test(e)) { const id = first(b.task && first(b.task._id, b.task.id), d.taskId, d._id, b.taskId); if (id) out.push({ born: 'PMSTasks', id: String(id) }); }
       return out;
     }
@@ -675,6 +693,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       const total = Math.max(all.total, on.total + off.total);
       return { total, exact: all.exact && on.exact && off.exact, sample: all.sample.length >= on.sample.length ? all.sample : [...on.sample, ...off.sample].slice(0, 100), note: Sx('SayActiveNot8fvw', "{} active, {} not", on.total, (Math.max(0, total - on.total))) };
     }, pull: allListings, shape: listing },
+    { born: 'PMSLicenses', read: counted('/listings', { fields: LICENSE_FIELDS }), pull: allLicenses, shape: licenseRec },
     { born: 'ListingCustomFields', read: (c, ctx) => whole('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields')(c), pull: (c, ctx) => once('/accounts/' + encodeURIComponent(ctx.account.id) + '/custom-fields')(c), shape: customField },
     { born: 'ListingTags', read: whole('/listings/tags'), pull: once('/listings/tags'), shape: t => (typeof t === 'string' && t.trim() ? { id: t.trim(), name: t.trim() } : null) },
     { born: 'Amenities', read: whole('/properties-api/amenities/supported'), pull: once('/properties-api/amenities/supported'),
@@ -721,7 +740,9 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     { born: 'SavedReplies', read: counted('/saved-replies', {}), ...shaped('/saved-replies', {}), shape: savedReply }
   ];
 
-  return { born: 'Guesty', who: 'Guesty', asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true, Reservations: true }, answers, books, one, hooks, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In Guesty: Integrations, then OAuth Applications. Make a new application for Mench and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
+  // where a member changes a record at Guesty: a listing's page (its ID is what follows /properties/ in Guesty's own address bar)
+  const pages = { Listings: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) };
+  return { born: 'Guesty', who: 'Guesty', asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true, Reservations: true }, answers, books, one, hooks, pages, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In Guesty: Integrations, then OAuth Applications. Make a new application for Mench and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows the ledger
 };
 module.exports.PmsError = PmsError;
 module.exports.parse = parse;

@@ -71,7 +71,7 @@ const totalOf = f => {
 };
 const TYPE = { 'single unit': 'single', 'multi-unit': 'multi', 'sub-unit': 'sub' };
 
-module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(), Say, Refuse, tasks = null, log = () => {} }) => {
+module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(), Say, Refuse, tasks = null, licensing = null, log = () => {} }) => {
   const stores = new Map();                                  // by the connections read: what they brought in, opened
 
   /* ---------- who reads what ---------- */
@@ -1116,13 +1116,13 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     const { props, units } = propertiesOf(st, await genieOf(st)), plan = await planOf(st, r, me, props, units), out = [];
     // and each listing's license numbers, to look for on its live pages (Licenses, 14 December 2026)
     const reads = new Map(), readsOf = async by => { if (!reads.has(by)) reads.set(by, new Set((await readerOf({ id: by, admin: admins.has(by) }, true)).keepers)); return reads.get(by); };
-    const lics = await licensesOf(st, props, readsOf);
+    const lics = await licSeenOf(st, props, readsOf), src = await licSources(me, props);
     let nopage = 0;
     for (const o of props) for (const [name, holder] of channelsOf(o, units.get(o.id) || [])) {
       const cid = plan.byName.get(name); if (!cid) continue;
       const page = pageOn(holder, name, plan);
       if (!page || !page.url) { if (chanOf(holder, name, plan).why === 'nopage') nopage++; continue; }      // counted where it is live by its PMS, which is where it needs attention for want of one
-      const t = lics.out.get(o.id), find = t && t.holder ? [t.local || '', t.fed || ''] : [];
+      const c = src.of.get(o.id), t = c && c.perm !== 'none' ? licOf(st, licPms(o, units.get(o.id) || [])) : null, find = t ? [t.local || '', t.fed || ''] : [];
       out.push({ listing: o.handle, title: titleOf(o) || o.handle, holder: holder.id, channel: name, cid, url: page.url, had: plan.seen.live.get(holder.id + '|' + cid) || null, gone: plan.seen.gone.get(holder.id + '|' + cid) || null,
         find, licSeen: lics.seen.get(holder.id + '|' + cid) || null });
     }
@@ -1158,42 +1158,38 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     log('[channels] the live pages read for member ' + me.id + ': ' + changed + ' ratings changed, ' + gone + ' pages gone, ' + back + ' back, license numbers shown on ' + shown + ' and not on ' + missing + ', in ' + rows.length + ' chains');
     return { changed, gone, back, shown, missing };
   }
-  /* Licenses (Shervin, 14 December 2026, 12:30 am). The listings that count, as in Channels (Genie on, active and listed in
-     the PMS), each with its license: who holds it, its local and its provincial or federal number, when each expires, and the
-     holder's email and phone. Each is a link from the listing (the property) to the holder, the newest of each type standing,
-     counted where its writer reads the listing's connections. Against the three channels that show a listing's registration:
+  /* Licenses (Shervin, 14 December 2026, 12:30 am; what it shows, 2:29 am). The listings that count, as in Channels (Genie on,
+     active and listed in the PMS), each with its license as its PMS holds it (PMSLicenses, a part of each listing, read through
+     a connection given Read or Read and write for it): its local and its provincial or federal number, when it expires, who
+     holds it (by the name the PMS gives, found among the team users and home owners), and the holder's email and phone.
+     "The only way you want to allow the user to set the license is if you can sync it back to the PMS": a license is changed
+     here only through a connection given Read and write whose PMS takes the change (pms.js licensing); everywhere else it
+     is read only, and changed at the PMS, then synchronized. Against the three channels that show a listing's registration:
      where it is on each, how it stands there, and what the live page showed of the numbers (LicenseSeen, from the loop). */
-  const LIC_FIELDS = [['local', 'LicenseLocalNumber'], ['localExp', 'LicenseLocalExpires'], ['fed', 'LicenseFederalNumber'], ['fedExp', 'LicenseFederalExpires'], ['email', 'LicenseEmail'], ['phone', 'LicensePhone']];
   const LIC_CHANNELS = [['airbnb', 'Airbnb'], ['vrbo', 'Vrbo'], ['bookingcom', 'Booking.com']];      // by the site's name with its marks taken out
   const LIC_SOON = 60;                                       // days: a license that expires within them is said to expire soon
   let lic = { at: 0, ids: null };
   async function licIds() {
     if (!lic.ids || Date.now() - lic.at > 600000) {
-      const got = await born.idsOf(q, ['Licenses', 'LicenseHolder', 'LicenseSeen', ...LIC_FIELDS.map(f => f[1])]);
-      lic = { at: Date.now(), ids: { app: N(got.licenses), holder: N(got.licenseholder), seen: N(got.licenseseen), ...Object.fromEntries(LIC_FIELDS.map(([k, h]) => [k, N(got[h.toLowerCase()])])) } };
+      const got = await born.idsOf(q, ['Licenses', 'LicenseSeen']);
+      lic = { at: Date.now(), ids: { app: N(got.licenses), seen: N(got.licenseseen) } };
     }
     return lic.ids;
   }
-  // property id → { holder, local, localExp, fed, fedExp, email, phone, links } and holder id|channel id → what was seen
-  async function licensesOf(st, props, readsOf) {
-    const L = await licIds(), out = new Map(), seen = new Map(), ids = props.map(o => o.id);
-    const types = [L.holder, L.seen, ...LIC_FIELDS.map(f => L[f[0]])].filter(Boolean); if (!types.length || !ids.length) return { L, out, seen };
-    const holders = [...new Set([...ids, ...props.flatMap(o => [...st.objs.values()].filter(u => u.kind === 'Listings' && parentOf(st, u) && parentOf(st, u).id === o.id).map(u => u.id))])];
-    const field = new Map(LIC_FIELDS.map(([k]) => [L[k], k]));
-    for (const l of await q(`SELECT l.id, l.type, l.user_in, l.user_out, l.creator, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id
-        WHERE l.user_in = ANY($2::bigint[]) AND l.type = ANY($1::bigint[]) AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [types, holders])) {
+  // holder id|channel id → what the live page showed of the license numbers (the loop's LicenseSeen), counted where its writer reads the listing
+  async function licSeenOf(st, props, readsOf) {
+    const L = await licIds(), seen = new Map(), ids = [...new Set(props.flatMap(o => [o.id, ...[...st.objs.values()].filter(u => u.kind === 'Listings' && parentOf(st, u) && parentOf(st, u).id === o.id).map(u => u.id)]))];
+    if (!L.seen || !ids.length) return { L, seen };
+    for (const l of await q(`SELECT l.id, l.user_in, l.user_out, l.creator, l.num, l.value, c.time FROM mench.links l JOIN mench.chains c ON c.id = l.id
+        WHERE l.user_in = ANY($2::bigint[]) AND l.type = $1 AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [L.seen, ids])) {
       const o = st.objs.get(N(l.user_in)); if (!o) continue;
       const can = await readsOf(N(l.creator)); if (![...o.keepers].some(k => can.has(k))) continue;
-      if (N(l.type) === L.seen) { seen.set(o.id + '|' + N(l.user_out), { link: N(l.id), num: N(l.num) || 0, value: String(l.value || ''), at: l.time ? new Date(l.time).toISOString() : '' }); continue; }
-      const t = out.get(o.id) || { links: [] }; t.links.push(N(l.id));
-      if (N(l.type) === L.holder) { if (t.holder !== N(l.user_out)) { for (const [k] of LIC_FIELDS) delete t[k]; } t.holder = N(l.user_out); t.at = l.time ? new Date(l.time).toISOString() : ''; }
-      else if (field.has(N(l.type)) && N(l.user_out) === t.holder) t[field.get(N(l.type))] = String(l.value || '');
-      out.set(o.id, t);
+      seen.set(o.id + '|' + N(l.user_out), { link: N(l.id), num: N(l.num) || 0, value: String(l.value || ''), at: l.time ? new Date(l.time).toISOString() : '' });
     }
-    return { L, out, seen };
+    return { L, seen };
   }
-  // What the PMS holds of a listing's licensing (guesty.js licenseOf; Shervin, 14 December 2026, 1:33 am): on the property, or
-  // where it holds none, on the first of its units that does. null where it holds nothing.
+  // What the PMS holds of a listing's licensing (guesty.js licenseOf): on the property, or where it holds none, on the first
+  // of its units that does. null where it holds nothing.
   const LIC_PMS = ['LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration'];
   const licPms = (o, us) => { const x = [o, ...us].find(u => LIC_PMS.some(k => u.f[k])); if (!x) return null; const f = x.f;
     return { number: f.LicenseNumber || '', booking: f.BookingLicenseNumber || '', reg: f.BookingRegistration || '', expires: day(f.BookingLicenseExpires) || '', holder: f.BookingLicenseHolder || '', exempt: f.BookingLicenseExempt || '',
@@ -1203,18 +1199,24 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const holderNamed = (st, name) => { const want = words(name).sort().join(' '); if (!want) return null;
     const hits = [...st.objs.values()].filter(p => (p.kind === 'TeamUsers' || p.kind === 'HomeOwners') && words(p.f.FullName || p.f.BusinessName || '').sort().join(' ') === want);
     return hits.length === 1 ? hits[0] : hits.find(p => p.kind === 'HomeOwners') || hits[0] || null; };
-  // what the PMS would set where nothing is set yet: the city's number Booking.com was given, else the PMS's own; the
-  // provincial registration; Booking.com's expiry; the holder by name. And where something is set, what differs from it.
-  const licFrom = (st, g) => { if (!g) return null; const local = g.booking || g.number, fed = g.reg; if (!local && !fed) return null;
+  // The license, as the PMS holds it: its local number (the one Booking.com was given, else the PMS's own, the other kept when
+  // they differ), its provincial registration, Booking.com's expiry, and who holds it. null where the PMS holds no number.
+  const licOf = (st, g) => { if (!g) return null; const local = g.booking || g.number, fed = g.reg; if (!local && !fed) return null;
     const p = g.holder ? holderNamed(st, g.holder) : null;
-    return { local, fed, localExp: g.expires, holder: p ? { h: p.handle, name: p.f.FullName || p.f.BusinessName || '@' + p.handle, kind: p.kind, email: p.f.Email || '', phone: p.f.Phone || '' } : null, named: g.holder || '' }; };
-  const licDiff = (t, from) => { if (!t || !t.holder || !from) return [];
-    return [['local', from.local], ['fed', from.fed]].filter(([k, v]) => v && bare(v) !== bare(t[k])).map(([k, v]) => ({ field: k, pms: v })); };
-  const licState = (t, today) => {
-    if (!t || !t.holder) return 'none';
-    const soon = new Date(Date.parse(today + 'T00:00:00Z') + LIC_SOON * 86400000).toISOString().slice(0, 10), dates = [t.localExp, t.fedExp].filter(Boolean);
-    return dates.some(d => d < today) ? 'expired' : dates.some(d => d <= soon) ? 'soon' : 'ok';
+    return { local, also: g.booking && g.number && bare(g.booking) !== bare(g.number) ? g.number : '', fed, localExp: g.expires,
+      holder: p ? { h: p.handle, name: p.f.FullName || p.f.BusinessName || '@' + p.handle, kind: p.kind, email: p.f.Email || '', phone: p.f.Phone || '' } : g.holder ? { h: '', name: g.holder, kind: '' } : null }; };
+  const licState = (t, g, today) => {
+    if (!t) return g && g.exempt ? 'exempt' : 'none';
+    const soon = new Date(Date.parse(today + 'T00:00:00Z') + LIC_SOON * 86400000).toISOString().slice(0, 10), d = t.localExp;
+    return d && d < today ? 'expired' : d && d <= soon ? 'soon' : 'ok';
   };
+  // where each listing's license comes from: the first connection that brought it in and reads licenses, else the first that
+  // brought it in (its licenses not read). Map(listing id → connection) and the connections, as pms.js licensing gives them.
+  async function licSources(me, props) {
+    const conns = licensing ? await licensing.conns(me).catch(() => []) : [], out = new Map();
+    for (const o of props) { const keep = [...o.keepers], c = conns.find(x => keep.includes(x.id) && x.perm !== 'none') || conns.find(x => keep.includes(x.id)); if (c) out.set(o.id, c); }
+    return { conns, of: out };
+  }
   async function licenses(me, opts = {}) {
     const { r, st } = await begin(me);
     if (!st) return { ok: true, none: true, rows: [] };
@@ -1222,11 +1224,13 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     const people = await ensure(st, ['people'], 2500);
     const on = await genieOf(st), { props, units } = propertiesOf(st, on), plan = await planOf(st, r, me, props, units), today = day(opts.day) || vancouverDay();
     const reads = new Map(), readsOf = async by => { if (!reads.has(by)) reads.set(by, new Set((await readerOf({ id: by, admin: admins.has(by) }, true)).keepers)); return reads.get(by); };
-    const { out, seen } = await licensesOf(st, props, readsOf);
-    const who = id => { const p = st.objs.get(id); return p ? { h: p.handle, name: p.f.FullName || p.f.BusinessName || p.f.Company || p.f.Email || '@' + p.handle, kind: p.kind } : { h: '', name: Sx('SaySomeoneThisConnectionDoesNotHold', "Someone this connection does not hold"), kind: '' }; };
-    const sum = { total: 0, licensed: 0, missing: 0, soon: 0, expired: 0, unseen: 0, differs: 0, exempt: 0, importable: 0, waiting: 0 };      // (missing, not none: none says a member reads no connection)
-    const rows = props.filter(counts_).map(o => {
-      const t = out.get(o.id), state = licState(t, today), chans = channelsOf(o, units.get(o.id) || []), g = licPms(o, units.get(o.id) || []), from = licFrom(st, g), differs = licDiff(t, from);
+    const { seen } = await licSeenOf(st, props, readsOf), counted$ = props.filter(counts_), src = await licSources(me, counted$);
+    // each listing's page at its PMS, where a member changes its license
+    const pages = new Map();
+    if (licensing) for (const c of src.conns.filter(x => x.page)) { const objs = counted$.filter(o => src.of.get(o.id) === c).map(o => o.id); if (objs.length) for (const [k, v] of await licensing.pages(me, c.id, objs).catch(() => new Map())) pages.set(k, v); }
+    const sum = { total: 0, licensed: 0, missing: 0, soon: 0, expired: 0, unseen: 0, exempt: 0, unread: 0, editable: 0 };      // (missing, not none: none says a member reads no connection)
+    const rows = counted$.map(o => {
+      const c = src.of.get(o.id) || null, reads$ = !!(c && c.perm !== 'none'), g = reads$ ? licPms(o, units.get(o.id) || []) : null, t = licOf(st, g), state = reads$ ? licState(t, g, today) : 'unread', chans = channelsOf(o, units.get(o.id) || []);
       const channels = LIC_CHANNELS.map(([key, label]) => {
         const name = [...chans.keys()].find(n => siteKey(n) === key), holder = name ? chans.get(name) : null, cid = name ? plan.byName.get(name) : null;
         if (!holder) return { key, name: label, on: false };
@@ -1235,14 +1239,18 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
         const looked = s && want.length && s.value === want.join(' ') ? { local: !!(s.num & 1) || !t.local, fed: !!(s.num & 2) || !t.fed, at: s.at } : null;
         return { key, name, on: true, state: at.state, why: at.why, page: page && page.url ? page.url : '', seen: looked || undefined };
       });
-      sum.total++; if (state === 'none') sum.missing++; else sum.licensed++;
-      if (differs.length) sum.differs++; if (g && g.exempt) sum.exempt++; if (!(t && t.holder) && from) { if (from.holder) sum.importable++; else sum.waiting++; } if (state === 'soon') sum.soon++; if (state === 'expired') sum.expired++;
-      if (t && t.holder && channels.some(c => c.on && c.seen && !(c.seen.local && c.seen.fed))) sum.unseen++;
+      sum.total++; sum[state === 'none' ? 'missing' : state === 'unread' ? 'unread' : state === 'exempt' ? 'exempt' : 'licensed']++;
+      if (state === 'soon') sum.soon++; if (state === 'expired') sum.expired++; if (c && c.can) sum.editable++;
+      if (t && channels.some(x => x.on && x.seen && !(x.seen.local && x.seen.fed))) sum.unseen++;
       return { h: o.handle, t: titleOf(o) || '@' + o.handle, where: [o.f.City, o.f.State || o.f.Country].filter(Boolean).join(', '), room: plan.roomsOf(o).join(', '), state,
-        license: t && t.holder ? { holder: who(t.holder), local: t.local || '', localExp: t.localExp || '', fed: t.fed || '', fedExp: t.fedExp || '', email: t.email || '', phone: t.phone || '', at: t.at || '' } : null, channels,
-        pms: g || undefined, from: from || undefined, differs: differs.length ? differs : undefined };
+        license: t || null, pms: g || undefined, channels,
+        from: c ? { conn: c.handle, name: c.name, pms: c.pms, perm: c.perm, can: c.can || undefined, keys: c.can && c.keys.length ? c.keys : undefined, writes: c.writes || undefined, url: pages.get(o.id) || '' } : null };
     }).sort((a, b) => a.t.localeCompare(b.t, undefined, { numeric: true, sensitivity: 'base' }));
-    return { ok: true, today, soonDays: LIC_SOON, people: !!people, ...sum, percent: sum.total ? Math.round(sum.licensed / sum.total * 100) : null, can: !me.viaKey, rows };
+    const counts$ = sum.total - sum.exempt;
+    return { ok: true, today, soonDays: LIC_SOON, people: !!people, ...sum, percent: counts$ > 0 ? Math.round(sum.licensed / counts$ * 100) : null, can: !me.viaKey,
+      // the connections the licenses come from: what each may do with them, and whether it is reading them right now
+      sources: src.conns.filter(c => [...src.of.values()].includes(c)).map(c => ({ conn: c.handle, name: c.name, pms: c.pms, perm: c.perm, writes: c.writes, can: c.can, own: c.own, running: c.running })),
+      syncing: src.conns.some(c => c.running && c.perm !== 'none') || undefined, rows };
   }
   // Who can hold a license (Shervin: "one of the team members or homeowners ... the two lists that we auto-search"): the team
   // users and home owners the member's connections brought in, the listing's own owners first, each with their email and phone
@@ -1262,46 +1270,28 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
     rows.sort((a, b) => (b.owns ? 1 : 0) - (a.owns ? 1 : 0) || (a.kind === b.kind ? 0 : a.kind === 'HomeOwners' ? -1 : 1) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
     return { ok: true, rows: rows.slice(0, 40), more: rows.length > 40 || undefined };
   }
-  // A listing's license set: body { listing, holder (a team user's or home owner's handle), local, localExp, fed, fedExp,
-  // email, phone }. What stands of it is taken back and the license written anew where any of it changed. With no holder,
-  // the license is taken back, which is confirmed in a second step.
+  // A listing's license changed, where its connection may send the change to its PMS (licensing conns: can): body { listing,
+  // set: { a license field's key → its new value } }, sent as the PMS takes it and read back from it. Anywhere else it is read
+  // only: changed at the PMS, then synchronized.
   async function setLicense(site, me, body = {}) {
-    const { r, st } = await begin(me);
+    const { st } = await begin(me);
     if (!st) throw new Say(Sx('SayYouReadNoListingsYetConnectAPMSFirst7bfs', "You read no listings yet: connect a PMS first"));
-    if (!(await ensure(st, ['listings', 'people'], 60000))) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your listings are still being read. Try again in a moment"));
-    const L = await licIds(); if (!L.holder || LIC_FIELDS.some(f => !L[f[0]])) throw new Say(Sx('SayLicensesCannotBeSetOnThisLedgerYet', "Licenses cannot be set on this ledger yet"));
+    if (!(await ensure(st, ['listings'], 60000))) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your listings are still being read. Try again in a moment"));
     const { props } = propertiesOf(st, await genieOf(st)), o = props.find(x => low(x.handle) === low(String(body.listing || '').replace(/^@/, '')));
     if (!o) throw new Say(Sx('SayThatIsNotAListingGenieIsOnForThatYouRead0xvf', "That is not a listing Genie is on for that you read"));
-    const reads = new Map(), readsOf = async by => { if (!reads.has(by)) reads.set(by, new Set((await readerOf({ id: by, admin: admins.has(by) }, true)).keepers)); return reads.get(by); };
-    const had = (await licensesOf(st, [o], readsOf)).out.get(o.id) || null;
-    const line = (v, most = 120) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, most), date = v => { const x = line(v, 10); if (x && !/^\d{4}-\d{2}-\d{2}$/.test(x)) throw new Say(Sx('SayADateIsWrittenAsYYYYMMDD9k8b', "A date is written as YYYY-MM-DD")); return x; };
-    const rows = [], mine = async () => (await q(`SELECT id FROM mench.links WHERE user_in = $1 AND creator = $2 AND type = ANY($3::bigint[]) AND ${LIVE('mench.links')}`, [o.id, me.id, [L.holder, ...LIC_FIELDS.map(f => L[f[0]])]])).map(x => N(x.id));
-    const gone = async () => { for (const d of new Set([...(had ? had.links : []), ...(await mine())])) rows.push({ t: VOID, d }); };
-    const hh = line(body.holder).replace(/^@/, '');
-    if (!hh) {
-      if (!had || !had.holder) return { ok: true, changed: 0 };
-      if (body.confirmed !== true) throw new Say(Sx('SayTakingALicenseBackIsConfirmedInASecondStep', "Taking a license back is confirmed in a second step"));
-      await gone();
-    } else {
-      const p = [...st.objs.values()].find(x => (x.kind === 'TeamUsers' || x.kind === 'HomeOwners') && low(x.handle) === low(hh));
-      if (!p) throw new Say(Sx('SayChooseTheLicenseHolderAmongTheTeamUsersAndHo0qvo', "Choose the license holder among the team users and home owners your connections brought in"));
-      const want = { local: line(body.local), localExp: date(body.localExp), fed: line(body.fed), fedExp: date(body.fedExp), email: line(body.email, 200), phone: line(body.phone, 40) };
-      if (want.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(want.email)) throw new Say(Sx('SayThatEmailDoesNotLookRight', "That email does not look right"));
-      if (!want.local && !want.fed) throw new Say(Sx('SayGiveAtLeastOneLicenseNumber', "Give at least one license number"));
-      if (had && had.holder === p.id && LIC_FIELDS.every(([k]) => (had[k] || '') === want[k])) return { ok: true, changed: 0 };
-      await gone();
-      rows.push({ t: L.holder, a: o.id, b: p.id });
-      for (const [k] of LIC_FIELDS) if (want[k]) rows.push({ t: L[k], a: o.id, b: p.id, v: want[k] });
-    }
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN'); await client.query('SELECT pg_advisory_xact_lock(64167)');
-      for (const part of slices(rows, 300)) await client.query(`SELECT mench.append($1, $2, x.t, p_user_in => x.a, p_user_out => x.b, p_voids => x.d, p_value => x.v) FROM (SELECT * FROM jsonb_to_recordset($3::jsonb) AS r(i int, t bigint, a bigint, b bigint, d bigint, v text) ORDER BY i) x`,
-        [site.id, me.id, JSON.stringify(part.map((x, i) => ({ i, t: x.t, a: x.a ?? null, b: x.b ?? null, d: x.d ?? null, v: x.v ?? null })))]);
-      await client.query('COMMIT');
-    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
-    log('[licenses] member ' + me.id + (hh ? ' set the license of ' : ' took back the license of ') + 'listing ' + o.id + ' in ' + rows.length + ' chains');
-    return { ok: true, changed: rows.length };
+    const c = (await licSources(me, [o])).of.get(o.id);
+    if (!c) throw new Say(Sx('SayNoneOfYourConnectionsReadsThisListingsLicens65z9', "None of your connections reads this listing's license"));
+    if (!c.can) throw new Say(c.perm === 'none' ? Sx('SayDoesNotReadLicensesGiveItReadInItsSettingsFi1qdt', "{} does not read licenses: give it Read in its settings first", '@' + c.handle) : c.writes ? Sx('SayOnlyReadsLicensesGiveItReadAndWriteInItsSett7xle', "{} only reads licenses: give it Read and write in its settings to change one here", '@' + c.handle)
+      : Sx('SayDoesNotTakeAChangeOfALicenseFromMenchChangeI6u1g', "{} does not take a change of a license from Mench: change it in {}, then Synchronize", c.pms, c.pms));
+    const set = {}; for (const [k, v] of Object.entries(body.set && typeof body.set === 'object' ? body.set : {}).slice(0, 12)) if (LIC_PMS.includes(k)) set[k] = String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    const changed = await licensing.change(site, me, o.id, set);
+    log('[licenses] member ' + me.id + ' changed the license of listing ' + o.id + ' through @' + c.handle + ': ' + changed + ' chains, waiting to be sent');
+    return { ok: true, changed };
+  }
+  // Synchronize: every listing's license read again now from its PMS, through each of the member's connections that reads them
+  async function syncLicenses(site, me) {
+    if (!licensing) throw new Say(Sx('SayLicensesCannotBeSynchronizedOnThisServer', "Licenses cannot be synchronized on this server"));
+    return { ok: true, ...(await licensing.sync(site, me)) };
   }
   // The resets asked for, made into tasks by themselves (Shervin, 14 December 2026, 1:02 am: "A task would be created for that
   // listing to be reset, so the counter starts fresh"): every cell that counts and needs a reset, with no task open for it,
@@ -1315,23 +1305,6 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
       if (chanOf(holder, name, plan).reset) cells.push({ listing: o.handle, channel: plan.byName.get(name) });
     }
     return cells.length ? chanTasksMake(site, me, plan, props, units, { cells }) : { made: 0 };
-  }
-  // Licenses brought in from the PMS (Shervin, 14 December 2026, 1:33 am): for each listing that counts and has no license yet,
-  // where its PMS holds a number and names a holder who is one of the team users or home owners: set as a member sets one,
-  // with the holder's email and phone. A license already set is never touched. Confirmed in a second step.
-  async function importLicenses(site, me, body = {}) {
-    const r = await licenses(me, { day: body.day });
-    if (!r || !r.ok || r.loading || r.none) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your listings are still being read. Try again in a moment"));
-    const want = r.rows.filter(x => !x.license && x.from && x.from.holder);
-    if (body.confirmed !== true) return { ok: true, ask: true, will: want.length, waiting: r.rows.filter(x => !x.license && x.from && !x.from.holder).length };
-    let made = 0; const failed = [];
-    for (const x of want) {
-      const f = x.from, ok = v => v && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? v : '';
-      try { const done = await setLicense(site, me, { listing: x.h, holder: f.holder.h, local: f.local, localExp: f.localExp, fed: f.fed, email: ok(f.holder.email), phone: f.holder.phone }); if (done.changed) made++; }
-      catch (e) { failed.push({ listing: x.t, why: e.message }); }
-    }
-    log('[licenses] member ' + me.id + ' brought in ' + made + ' licenses from the PMS' + (failed.length ? ', ' + failed.length + ' not' : ''));
-    return { ok: true, made, failed: failed.length ? failed : undefined };
   }
   async function setChannels(site, me, body = {}) {
     const { r, st } = await begin(me);
@@ -1532,6 +1505,6 @@ module.exports = ({ q, pool, engine, readable, scopeOf = null, admins = new Set(
   const forget = id => { if (!id) return readers.clear(); readers.delete(String(id)); readers.delete(id + '*'); };
   // the connections whose imported values a member reads in the workspace they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, forget, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, importLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, forget, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingsFresh, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 module.exports.pmsSays = pmsSays;

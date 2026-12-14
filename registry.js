@@ -734,7 +734,9 @@ const PMS_KINDS = [                                          // what a PMS holds
   // AI tool apps (Shervin, 10 December): the tools of an MCP server a member connected
   ['PMSTools', 'Tools', '🧰', 'The tools a connected MCP server offers. Read brings them in and lets an AI app you ask call a tool its server says only reads. Read and write also lets it propose a call to any other tool, made once you approve it.'],
   // the skills of an A2A agent a member connected (a2aagent.js; Shervin, 10 December)
-  ['PMSAgentSkills', 'Agent Skills', '🧩', 'The skills a connected A2A agent says it has. Read brings them in. Read and write also lets you ask the agent: a post you write that names the connection is sent to it, and its answer is published under the post.']];
+  ['PMSAgentSkills', 'Agent Skills', '🧩', 'The skills a connected A2A agent says it has. Read brings them in. Read and write also lets you ask the agent: a post you write that names the connection is sent to it, and its answer is published under the post.'],
+  // a listing's license, as its own setting of a connection (Shervin, 14 December 2026, 2:29 am): a part of each listing, read by itself
+  ['PMSLicenses', 'Licenses', '🪪', 'The license each listing carries in the PMS: its own license number, what Booking.com was given, and where its registration stands with Airbnb. Read brings them into Licenses, where they are shown as the PMS holds them. Read and write also lets Licenses change them, where the PMS takes a change of them.']];
 // What each PMS asks for when it is connected (Shervin, 8 December: "allow a user to connect all of the PMSs, and for each
 // PMS, ask the appropriate questions to collect the credentials"). The questions are a few users under @PMSCredentials
 // that the PMSs share. A PMS lists the ones it asks for under itself, in the order they are asked, and the value of that
