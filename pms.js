@@ -69,6 +69,7 @@
 // and every member may connect their own.
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const { BORN, idsOf } = require('./born');
 const { PmsError } = require('./guesty');
 const M = require('./pmsmodel');
@@ -117,7 +118,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     WHERE mine.user_in = $1 AND mine.user_out = $2 AND mine.type = $3 AND mine.num IS NOT NULL AND ${LIVE('mine')} AND a.user_out <> $2`, [at.pmsaccount, conn.id, INCLUDE, me.id])).map(r => N(r.id)) : [];
   const totalsOf = async id => { const had = totalsMemo.get(id); if (had && now() - had.at < 60000) return had.data; const data = await engine.totals(id); if (totalsMemo.size > 500) totalsMemo.clear(); totalsMemo.set(id, { at: now(), data }); return data; };
   // the kinds, as the ledger names them: the users under @PMSObjects, by the handles they were born with
-  const kindsNamed = async at => at.pmsobjects ? q(`SELECT ${WORD('u')} FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY l.num NULLS LAST, l.id`, [at.pmsobjects, INCLUDE]) : [];
+  const kindsNamed = async at => at.pmsobjects ? q(`SELECT ${WORD('u')} FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [at.pmsobjects, INCLUDE]) : [];
   const adapterFor = u => adapters.find(a => a.born.toLowerCase() === u.born || a.born.toLowerCase() === String(u.handle).toLowerCase()) || null;
   const word = u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '' });
   const kindBorn = u => Object.keys(M.KINDS).find(k => k.toLowerCase() === u.born) || u.born;
@@ -135,7 +136,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   // behind a dropdown of its own): the lists the ledger places under @ConnectorGroups, in its order (connectors.js).
   // Before that list is written, and wherever it holds nothing, @PMSApps alone.
   async function groups(at) {
-    const rows = at.connectorgroups ? await q(`SELECT ${WORD('u')} FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY l.num NULLS LAST, l.id`, [at.connectorgroups, INCLUDE]) : [];
+    const rows = at.connectorgroups ? await q(`SELECT ${WORD('u')} FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [at.connectorgroups, INCLUDE]) : [];
     return rows.length ? rows : at.pmsapps ? await q(`SELECT ${WORD('u')} FROM mench.users u WHERE u.id = $1`, [at.pmsapps]) : [];
   }
   // The apps as the ledger lists them, group by group, each with the fields it asks for and whether this code can
@@ -143,12 +144,12 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
   async function pmss(at) {
     if (!at.pmsapps) return [];
     const lists = await groups(at), order = new Map(lists.map((g, i) => [N(g.id), i])), seen = new Set();
-    const rows = (await q(`SELECT l.user_in AS list, ${WORD('u')} FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = ANY($1::bigint[]) AND l.type = $2 AND ${LIVE('l')} ORDER BY l.num NULLS LAST, l.id`, [lists.map(g => g.id), INCLUDE]))
+    const rows = (await q(`SELECT l.user_in AS list, ${WORD('u')} FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = ANY($1::bigint[]) AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [lists.map(g => g.id), INCLUDE]))
       .sort((a, b) => order.get(N(a.list)) - order.get(N(b.list))).filter(r => !seen.has(N(r.id)) && seen.add(N(r.id)))
       .map(r => ({ ...r, group: lists[order.get(N(r.list))].handle }));
     const fields = rows.length && at.pmscredentials ? await q(`SELECT f.user_in AS pms, f.value AS says, ${WORD('x')} FROM mench.links f JOIN mench.users x ON x.id = f.user_out
       WHERE f.user_in = ANY($1::bigint[]) AND f.type = $2 AND ${LIVE('f')} AND EXISTS (SELECT 1 FROM mench.links s WHERE s.user_in = $3 AND s.user_out = f.user_out AND s.type = $2 AND ${LIVE('s')})
-      ORDER BY f.num NULLS LAST, f.id`, [rows.map(r => r.id), INCLUDE, at.pmscredentials]) : [];
+      ORDER BY ${ledgerOrder.UNDER('f')}`, [rows.map(r => r.id), INCLUDE, at.pmscredentials]) : [];
     // the apps somebody has asked for, each on @ConnectorRequests with the task that reviews it
     const asked = new Set(rows.length && at.connectorrequests ? (await q(`SELECT l.user_out AS id FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')}`, [at.connectorrequests, INCLUDE])).map(x => N(x.id)) : []);
     // and what an administrator decided of it: approved (its connector is being built) or declined
@@ -718,7 +719,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, admins = new Set(),
     // the choice as it stands: the option this administrator picked, the first of the task's two being Yes
     const [p] = await q(`SELECT id, hashtag, creator FROM mench.posts WHERE lower(hashtag) = lower($1)`, [tagOf]);
     if (!p) return null;
-    const options = await q(`SELECT o.id, o.body FROM mench.links n JOIN mench.posts o ON o.id = n.post_out WHERE n.post_in = $1 AND n.type = $2 AND n.user_in IS NULL AND n.user_out IS NULL ORDER BY n.num NULLS LAST, n.id`, [p.id, NEXT]);
+    const options = await q(`SELECT o.id, o.body FROM mench.links n JOIN mench.posts o ON o.id = n.post_out WHERE n.post_in = $1 AND n.type = $2 AND n.user_in IS NULL AND n.user_out IS NULL ORDER BY ${ledgerOrder.LEADS('n')}`, [p.id, NEXT]);
     const [pick] = await q(`SELECT post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = $3 AND post_out = ANY($4::bigint[]) ORDER BY id DESC LIMIT 1`, [CHOOSE, me.id, p.id, options.map(o => N(o.id))]);
     if (!pick) return null;
     const said = String((options.find(o => String(o.id) === String(pick.post_out)) || {}).body || '').split('\n')[0].trim().toLowerCase();

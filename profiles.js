@@ -25,6 +25,7 @@
 // is a link like any other, so it is read as the ledger's links are read.
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const N = Number;
 // Several names said as one: "A", "A and B", "A, B and C". The word that joins the last two is a text like any other, so
 // nothing said here is put together from words that are not on the ledger.
@@ -58,7 +59,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     // the profiles those dynamic users are listed under, in the order @DynamicProfiles keeps
     const links = dyn.length ? await run(`SELECT p.user_in AS id, p.user_out AS via, p.type, x.handle, x.name, coalesce(x.cover, '') AS cover, x.bio, o.num, o.id AS place FROM mench.links p
         JOIN mench.links o ON o.user_in = $2 AND o.user_out = p.user_in AND o.type = ANY($3) AND ${LIVE('o')} JOIN mench.users x ON x.id = p.user_in
-      WHERE p.user_out = ANY($1::bigint[]) AND p.type = ANY($3) AND ${LIVE('p')} ORDER BY o.num NULLS LAST, o.id DESC, p.id`, [[...dynOf.keys()], PROFILES, PLACED]) : [];
+      WHERE p.user_out = ANY($1::bigint[]) AND p.type = ANY($3) AND ${LIVE('p')} ORDER BY ${ledgerOrder.UNDER('o')}, p.id`, [[...dynOf.keys()], PROFILES, PLACED]) : [];
     const profiles = new Map();
     for (const r of links) {
       const p = profiles.get(N(r.id)) || { id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: first(r.bio), via: [], here: false, fields: [] };
@@ -73,7 +74,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     const rows = pids.length ? await run(`SELECT f.user_in AS profile, f.user_out AS id, x.handle, x.name, coalesce(x.cover, '') AS cover, x.bio FROM mench.links f JOIN mench.users x ON x.id = f.user_out
       WHERE f.user_in = ANY($1::bigint[]) AND f.type = ANY($3) AND ${LIVE('f')}
         AND EXISTS (SELECT 1 FROM mench.links s WHERE s.user_in = $2 AND s.user_out = f.user_out AND s.type = ANY($3) AND ${LIVE('s')})
-      ORDER BY f.num NULLS LAST, f.id DESC`, [pids, FIELDS, PLACED]) : [];
+      ORDER BY ${ledgerOrder.UNDER('f')}`, [pids, FIELDS, PLACED]) : [];
     const uni = universal.length ? await run(`SELECT $2::bigint AS profile, x.id, x.handle, x.name, coalesce(x.cover, '') AS cover, x.bio FROM mench.users x WHERE x.id = ANY($1::bigint[])`, [universal, UNIVERSAL]) : [];
     const seen = new Set([...dynOf.keys(), ...pids]), fields = [];
     for (const p of [...pids, UNIVERSAL]) for (const r of [...rows, ...uni].filter(x => N(x.profile) === p)) {
@@ -112,7 +113,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
       const opts = await run(`SELECT o.user_in AS field, x.id, x.handle, x.name, coalesce(x.cover, '') AS cover, x.bio,
           EXISTS (SELECT 1 FROM mench.links s JOIN mench.links g ON g.user_in = $3 AND g.user_out = s.user_in AND ${LIVE('g')} WHERE s.user_out = x.id AND s.type = ANY($2) AND ${LIVE('s')}) AS power,
           ARRAY(SELECT a.id FROM mench.links a WHERE a.user_in = x.id AND a.user_out = $4 AND a.type = ANY($2) AND ${LIVE('a')}) AS links
-        FROM (SELECT o.*, row_number() OVER (PARTITION BY o.user_in ORDER BY o.num NULLS LAST, o.id DESC) AS place FROM mench.links o WHERE o.user_in = ANY($1::bigint[]) AND o.type = ANY($2) AND ${LIVE('o')}) o
+        FROM (SELECT o.*, row_number() OVER (PARTITION BY o.user_in ORDER BY ${ledgerOrder.UNDER('o')}) AS place FROM mench.links o WHERE o.user_in = ANY($1::bigint[]) AND o.type = ANY($2) AND ${LIVE('o')}) o
         JOIN mench.users x ON x.id = o.user_out WHERE o.place <= ${MOST} ORDER BY o.user_in, o.place`, [choices, PLACED, SUPERPOWERS, id]);
       for (const f of ready) if (f.kind === 'choice') { const had = new Set();
         f.options = opts.filter(o => N(o.field) === f.id && (!o.power || me.admin) && !had.has(N(o.id)) && had.add(N(o.id)))
@@ -242,7 +243,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
         EXISTS (SELECT 1 FROM mench.links s WHERE s.user_in = $3 AND s.user_out = c.user_out AND s.type = ANY($4) AND ${LIVE('s')}) AS field,
         (SELECT string_agg(tu.handle || ':' || t.user_in, '+' ORDER BY t.id) FROM mench.links t JOIN mench.users tu ON tu.id = t.user_in WHERE t.user_out = c.user_out AND t.user_in = ANY($5::bigint[]) AND t.type = ANY($4) AND ${LIVE('t')}) AS types
       FROM mench.links p JOIN mench.users pu ON pu.id = p.user_out JOIN mench.links c ON c.user_in = p.user_out AND c.type = ANY($4) AND ${LIVE('c')} JOIN mench.users cu ON cu.id = c.user_out
-      WHERE p.user_in = $1 AND p.type = ANY($4) AND ${LIVE('p')} ORDER BY p.num NULLS LAST, p.id DESC, c.num NULLS LAST, c.id DESC`, [PROFILES, DYNAMIC_USERS, FIELDS, PLACED, kinds]);
+      WHERE p.user_in = $1 AND p.type = ANY($4) AND ${LIVE('p')} ORDER BY ${ledgerOrder.UNDER('p')}, ${ledgerOrder.UNDER('c')}`, [PROFILES, DYNAMIC_USERS, FIELDS, PLACED, kinds]);
     const by = new Map();
     for (const r of rows) { const e = by.get(r.profile) || { users: [], fields: [], out: [] }; by.set(r.profile, e);
       if (r.dynamic) { e.users.push('@' + r.handle); continue; }

@@ -30,6 +30,7 @@
 // leaves it out of their menu, as before.
 'use strict';
 const born = require('./born');
+const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const N = Number, INCLUDE = 4230;
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
 
@@ -80,7 +81,7 @@ async function list(q) {
   const rows = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value, ${born.BORN('u')} AS born,
       EXISTS (SELECT 1 FROM mench.links m WHERE m.user_in = $3 AND m.user_out = u.id AND m.type = $2 AND ${LIVE('m')}) AS members,
       EXISTS (SELECT 1 FROM mench.links x JOIN mench.users g ON g.id = x.user_in WHERE x.user_out = u.id AND x.type = $2 AND ${LIVE('x')} AND ${born.BORN('g')} LIKE 'superpowerof%') AS gated
-    FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY l.num NULLS LAST, l.id LIMIT 200`, [id, INCLUDE, need]);
+    FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')} LIMIT 200`, [id, INCLUDE, need]);
   return rows.filter(r => !seen.has(N(r.id)) && seen.add(N(r.id))).map(r => ({ id: N(r.id), born: r.born || String(r.handle).toLowerCase(), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about,
     says: says(r.value), members: !!r.members, gated: !!r.gated }));
 }

@@ -5,6 +5,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const applayer = require('./applayer');                      // the app layer: which app the work in hand belongs to, said on every chain
+const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
 const WEB = path.join(__dirname, 'web');
 const FILES = { '/engine/mench.js': path.join(__dirname, 'engine', 'mench.js') };
@@ -181,7 +182,7 @@ const lists = new Map();                                     // a user's list, r
 async function under(id) {
   if (lists.has(id)) return lists.get(id);
   const rows = (await q(`SELECT u.id, u.handle, u.name, u.cover, u.bio, l.value FROM mench.links l JOIN mench.users u ON u.id = l.user_out
-    WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id DESC`, [id, pub.INCLUDE])).map(r => ({ ...asWord(r), value: r.value || '' }));
+    WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [id, pub.INCLUDE])).map(r => ({ ...asWord(r), value: r.value || '' }));
   lists.set(id, rows);
   return rows;
 }
@@ -284,7 +285,7 @@ async function formTypesSetRight() {
   const per = await born.idOf(q, 'ViewPerStart').catch(() => 0);
   let made = { users: 0, links: 0 };
   if (per) {
-    const forms = await q(`SELECT l.user_out AS id FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [4737, pub.INCLUDE]);
+    const forms = await q(`SELECT l.user_out AS id FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [4737, pub.INCLUDE]);
     made = await registry.model(pool, { ...base, spec: { users: [], place: [[FORM_SETTINGS, Number(per), null], ...forms.filter(f => Number(f.id) !== Number(per)).map(f => [Number(f.id), Number(per), null])] } });
     if (made.links) log('@ViewPerStart is a setting of ' + (made.links - 1 < 0 ? 0 : made.links) + ' placements: under the settings of forms and under each form');
   }
@@ -371,7 +372,7 @@ async function orderOf(me, handle) {
   const rows = await q(`SELECT l.id, l.type, l.num, l.user_out, l.value, o.handle, o.name, coalesce(o.cover, '') AS cover,
       (SELECT c.time FROM mench.chains c WHERE c.id = (SELECT min(f.id) FROM mench.chains f WHERE f.type = l.type AND f.user_in = l.user_in AND f.user_out = l.user_out AND f.post_in IS NULL AND f.post_out IS NULL)) AS since
     FROM mench.links l JOIN mench.users o ON o.id = l.user_out WHERE l.user_in = $1 AND l.type = ANY($2) AND l.post_in IS NULL AND l.post_out IS NULL
-    ORDER BY nullif(l.num, 0) NULLS LAST, l.id DESC LIMIT ${ORDER_MOST + 1}`, [u.id, types]);
+    ORDER BY ${ledgerOrder.UNDER('l')} LIMIT ${ORDER_MOST + 1}`, [u.id, types]);
   return { u, rows };
 }
 async function orderRead(me, handle) {
@@ -1508,11 +1509,11 @@ async function formSettings() {
   if (settingsMemo.key === key && settingsMemo.data) return settingsMemo.data;
   const rows = await q(`SELECT pl.user_out AS form, s.id, s.handle, s.name, coalesce(s.cover, '') AS cover, split_part(coalesce(s.bio, ''), E'\n', 1) AS about, fl.value AS says,
       (SELECT dl.user_in FROM mench.links dl JOIN mench.links dd ON dd.user_in = $3 AND dd.user_out = dl.user_in AND dd.type = $2 AND dd.post_in IS NULL AND dd.post_out IS NULL
-        WHERE dl.user_out = s.id AND dl.type = $2 AND dl.post_in IS NULL AND dl.post_out IS NULL ORDER BY dd.num NULLS LAST, dd.id LIMIT 1) AS kind
+        WHERE dl.user_out = s.id AND dl.type = $2 AND dl.post_in IS NULL AND dl.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('dd')} LIMIT 1) AS kind
     FROM mench.links pl JOIN mench.links fl ON fl.user_in = pl.user_out AND fl.type = $2 AND fl.post_in IS NULL AND fl.post_out IS NULL JOIN mench.users s ON s.id = fl.user_out
     WHERE pl.user_in = $1 AND pl.type = $2 AND pl.post_in IS NULL AND pl.post_out IS NULL
       AND EXISTS (SELECT 1 FROM mench.links x WHERE x.user_in = $4 AND x.user_out = s.id AND x.type = $2 AND x.post_in IS NULL AND x.post_out IS NULL)
-    ORDER BY pl.user_out, fl.num NULLS LAST, fl.id DESC`, [4737, pub.INCLUDE, DATA_TYPES, FORM_SETTINGS]);
+    ORDER BY pl.user_out, ${ledgerOrder.UNDER('fl')}`, [4737, pub.INCLUDE, DATA_TYPES, FORM_SETTINGS]);
   const kinds = new Map((await q(`SELECT d.id, d.handle, d.name, l.value AS sample FROM mench.links l JOIN mench.users d ON d.id = l.user_out
     WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL`, [DATA_TYPES, pub.INCLUDE])).map(d => [Number(d.id), { handle: d.handle, name: d.name, sample: d.sample || '' }]));
   const forms = {};
@@ -1530,7 +1531,7 @@ async function ledgerList(id) {
   const [head] = await q(`SELECT id, handle, name, cover, split_part(coalesce(bio, ''), E'\n', 1) AS about FROM mench.users WHERE id = $1`, [id]);
   if (!head) return null;
   const items = await q(`SELECT u.id, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about FROM mench.links l JOIN mench.users u ON u.id = l.user_out
-    WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id DESC`, [id, pub.INCLUDE]);
+    WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [id, pub.INCLUDE]);
   return { id: Number(head.id), handle: head.handle, name: head.name, cover: head.cover || '', about: head.about || '', items: items.map(u => ({ id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', about: u.about || '' })) };
 }
 // The address of a page that is an app: "/" and the handle of its user on the ledger, as @URLStructure lays it down for
@@ -1589,6 +1590,19 @@ async function orgHandles() {
     WHERE k.user_in = $1 AND k.type = ANY($2) AND k.user_out IS NOT NULL AND k.post_in IS NULL AND k.post_out IS NULL
       AND m.type = ANY($2) AND m.post_in IS NULL AND m.post_out IS NULL ORDER BY 1`, [LEDGER.orgTypes, [4230, 41011]])).map(r => r.h);      // placed: Include or Pin
 }
+// { list: [the users under it] }, each by the name this code has for it (lower case), for every list among those users
+async function listsInOrder(keyById) {
+  const ids = [...keyById.keys()], out = {};
+  if (!ids.length) return out;
+  for (const r of await q(`SELECT l.user_in, l.user_out FROM mench.links l WHERE l.type = $2 AND l.user_in = ANY($1::bigint[]) AND l.user_out = ANY($1::bigint[]) AND l.post_in IS NULL AND l.post_out IS NULL
+      ORDER BY l.user_in, ${ledgerOrder.UNDER('l')}`, [ids, pub.INCLUDE])) {
+    const list = keyById.get(Number(r.user_in)), one = keyById.get(Number(r.user_out));
+    if (!list || !one) continue;
+    const at = out[list] || (out[list] = []);
+    if (!at.includes(one)) at.push(one);
+  }
+  return out;
+}
 async function legend() {
   const key = await pulse();
   if (legendMemo.data && legendMemo.key === key) return legendMemo.data;
@@ -1610,6 +1624,9 @@ async function legend() {
       says: e.says, members: e.members || undefined, gated: e.gated || undefined, page: !!(APP_STATE[e.born] && APP_STATE[e.born][0] === 'live' && APP_STATE[e.born][1] === 'self') || undefined })),
     // what a post can reference to become something more: the forms of @PostType, and the AI apps of @AIApps, as the ledger lists them
     lists: { forms: await ledgerList(4737), ai: await aiList() },
+    // every list among the users this code names, in the order of its followers (ledgerorder.js): the page draws a menu made
+    // of a list's users in this order and in no order of its own (Shervin, 13 December 2026, 6:30 pm)
+    under: await listsInOrder(keyById),
     orgs: await orgHandles() };                                                       // the organisations, drawn square (see orgHandles)
   legendMemo = { key, data };
   return data;
@@ -1765,7 +1782,7 @@ async function present(rows) {
   const quoting = new Map();
   if (ids.length) for (const x of await q(`SELECT l.post_in, p.hashtag, ${TITLE('p.body')} AS title, u.handle, u.name, u.cover FROM mench.links l JOIN mench.posts p ON p.id = l.post_out
       JOIN mench.posts o ON o.id = l.post_in JOIN mench.users u ON u.id = p.creator
-      WHERE l.post_in = ANY($1) AND l.type = $2 AND p.creator <> o.creator AND ${OPEN.replace('$L', '$3')} ORDER BY l.post_in, l.num NULLS LAST, l.id`, [ids, T.next, LIMITS])) {
+      WHERE l.post_in = ANY($1) AND l.type = $2 AND p.creator <> o.creator AND ${OPEN.replace('$L', '$3')} ORDER BY l.post_in, ${ledgerOrder.LEADS('l')}`, [ids, T.next, LIMITS])) {
     const k = String(x.post_in), l = quoting.get(k) || [];
     if (l.length < 2) l.push({ hashtag: x.hashtag, title: x.title || '#' + x.hashtag, author: { handle: x.handle, name: x.name || '', cover: x.cover || '' } });
     quoting.set(k, l);
@@ -1802,7 +1819,7 @@ async function pollsOf(ids) {
   const polls = (await q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1) AND type = $2 AND user_in = $3 AND user_out IS NULL AND post_out IS NULL`, [ids, T.mention, pid])).map(r => String(r.post_in));
   if (!polls.length) return new Map();
   const [opts, votes, multi, voters] = await Promise.all([
-    q(`SELECT l.post_in, l.post_out AS oid, p.hashtag, ${TITLE('p.body')} AS title FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = ANY($1) AND l.type = $2 ORDER BY l.post_in, l.num NULLS LAST, l.id`, [polls, T.next]),
+    q(`SELECT l.post_in, l.post_out AS oid, p.hashtag, ${TITLE('p.body')} AS title FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = ANY($1) AND l.type = $2 ORDER BY l.post_in, ${ledgerOrder.LEADS('l')}`, [polls, T.next]),
     q(`SELECT post_in, post_out, count(DISTINCT user_in) AS n FROM mench.links WHERE post_in = ANY($1) AND type = $2 AND post_out IS NOT NULL GROUP BY 1, 2`, [polls, T.choose]),
     q(`SELECT DISTINCT post_in FROM mench.links WHERE post_in = ANY($1) AND type = $2 AND user_in = $3`, [polls, T.mention, T.multi]),
     q(`SELECT post_in, count(DISTINCT user_in) AS n FROM mench.links WHERE post_in = ANY($1) AND type = $2 AND post_out IS NOT NULL GROUP BY 1`, [polls, T.choose])]);
@@ -2000,7 +2017,7 @@ async function shapes(roots) {
     const kids = new Map(), met = new Set(want);
     let front = want;
     for (let level = 0; front.length && level < 1000 && met.size < TREE_MOST * 10; level++) {
-      const rows = await q(`SELECT l.post_in AS parent, l.post_out AS id FROM mench.links l WHERE l.type = $2 AND l.post_in = ANY($1) AND l.post_out IS NOT NULL AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [front, T.next]);
+      const rows = await q(`SELECT l.post_in AS parent, l.post_out AS id FROM mench.links l WHERE l.type = $2 AND l.post_in = ANY($1) AND l.post_out IS NOT NULL AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY ${ledgerOrder.LEADS('l')}`, [front, T.next]);
       front = [];
       for (const r of rows) {
         const p = String(r.parent), id = String(r.id);
@@ -2196,7 +2213,7 @@ const api = {
   async feed(site, before) {
     const paging = /^\d{1,18}$/.test(before || ''), BATCH = (await legend()).perPage;      // a batch is as long as the ledger says a page is (@ItemsPerPage)
     const pinned = await q(`SELECT ${CARD}, true AS pinned FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $1 AND l.user_in = $2 AND ${OPEN.replace('$L', '$3')} ORDER BY l.id DESC LIMIT 10`, [T.pin, site.id, LIMITS]);
-    const led = pinned.length ? await q(`SELECT ${CARD} FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $1 AND l.post_in = ANY($2) AND ${OPEN.replace('$L', '$3')} ORDER BY l.post_in, l.num NULLS LAST, l.id LIMIT 40`, [T.next, pinned.map(x => x.id), LIMITS]) : [];
+    const led = pinned.length ? await q(`SELECT ${CARD} FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.type = $1 AND l.post_in = ANY($2) AND ${OPEN.replace('$L', '$3')} ORDER BY l.post_in, ${ledgerOrder.LEADS('l')} LIMIT 40`, [T.next, pinned.map(x => x.id), LIMITS]) : [];
     const top = [...pinned, ...led].map(x => x.id);
     const started = site.id !== HOME.id ? [] : await q(`SELECT ${CARD} FROM mench.posts p
       WHERE p.id IN (SELECT l.post_in FROM mench.links l WHERE l.type = $1 AND l.user_in = $2 AND l.post_in IS NOT NULL) AND NOT p.id = ANY($4) AND ${OPEN.replace('$L', '$3')}${paging ? ' AND p.id < $5' : ''}
@@ -2250,17 +2267,17 @@ const api = {
     // 2. the columns
     typeTree = await pub.types(q);
     const mentionTypes = typeTree.kinds.find(k => k.key === 'mentions').types.map(x => x.id);
-    const pins = (await q(`SELECT user_in FROM mench.links WHERE type = $1 AND post_out = $2 AND user_in IS NOT NULL ORDER BY num NULLS LAST, id`, [T.pin, post])).map(r => N(r.user_in)).filter(g => !sites.has(g));
+    const pins = (await q(`SELECT user_in FROM mench.links WHERE type = $1 AND post_out = $2 AND user_in IS NOT NULL ORDER BY ${ledgerOrder.LEADS('')}`, [T.pin, post])).map(r => N(r.user_in)).filter(g => !sites.has(g));
     let cols = [];                                         // ['u', id] or ['p', id], in the order they are shown
     if (pins.length) {
       const us = await q(`SELECT l.user_out AS id FROM mench.links l WHERE l.user_in = ANY($1) AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL AND l.type = $2
-        ORDER BY array_position($1::bigint[], l.user_in), l.num NULLS LAST, l.id`, [pins, pub.INCLUDE]);
+        ORDER BY array_position($1::bigint[], l.user_in), ${ledgerOrder.UNDER('l')}`, [pins, pub.INCLUDE]);
       const ps = await q(`SELECT x.id FROM mench.posts x WHERE x.id <> $2 AND x.id IN (SELECT l.post_in FROM mench.links l WHERE l.user_in = ANY($1) AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.type = ANY($3)) ORDER BY x.hashtag`, [pins, post, mentionTypes]);
       cols = [...us.map(r => ['u', N(r.id)]), ...ps.map(r => ['p', N(r.id)])];
     } else {
       const own = await q(`SELECT l.type, l.user_in, l.post_out FROM mench.links l WHERE l.post_in = $1 AND l.user_out IS NULL
           AND ((l.type = ANY($2) AND l.post_out IS NOT NULL AND l.user_in IS NULL) OR (l.type = ANY($3) AND l.user_in IS NOT NULL AND l.post_out IS NULL AND NOT l.user_in = ANY($4)))
-        ORDER BY l.num NULLS LAST, l.id`, [post, under(T.sheetPosts), under(T.sheetUsers), [T.single, T.multi, T.text, T.required, T.startUser]]);
+        ORDER BY ${ledgerOrder.LEADS('l')}`, [post, under(T.sheetPosts), under(T.sheetUsers), [T.single, T.multi, T.text, T.required, T.startUser]]);
       cols = own.map(l => l.post_out ? ['p', N(l.post_out)] : ['u', N(l.user_in)]);
     }
     const once = new Set(); cols = cols.filter(([k, id]) => !once.has(k + id) && once.add(k + id));
@@ -2347,7 +2364,7 @@ const api = {
     if (!p.open && !p.granted && Number(p.creator) !== mine && !admin) return { locked: true, hashtag: p.hashtag };
     const quick = tab === COUNTS_ONLY;                                              // a glance: only the entries of its menu and their counts
     const [card] = quick ? [null] : await present([p]);
-    const nexts = quick ? [] : await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = $1 AND l.type = $2 ORDER BY l.num NULLS LAST, l.id`, [p.id, T.next, LIMITS]);
+    const nexts = quick ? [] : await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$3')}) AS open, ${GRANTED('p', mine)} AS granted FROM mench.links l JOIN mench.posts p ON p.id = l.post_out WHERE l.post_in = $1 AND l.type = $2 ORDER BY ${ledgerOrder.LEADS('l')}`, [p.id, T.next, LIMITS]);
     const prev = quick ? [] : await q(`SELECT p.hashtag FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = $1 AND l.type = $2 AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5 OR ${GRANTED('p', '$4')}) ORDER BY l.id LIMIT 1`, [p.id, T.next, LIMITS, mine, admin]);
     const marks = (await q(`SELECT user_in FROM mench.links WHERE post_in = $1 AND type = $2 AND user_in = ANY($3)`, [p.id, T.mention, [T.single, T.multi, T.text, T.required, T.startUser]])).map(x => Number(x.user_in));
     const [size] = quick ? [{ n: 0 }] : await q(REACH, [p.id, T.next]);
@@ -2405,7 +2422,7 @@ const api = {
       list.only = pick;
       const skip = k.byNum && /^o\d+$/.test(before || '') ? Number(String(before).slice(1)) : 0;
       const cut = (pick ? ` AND l.type = ${pick}` : '') + (!k.byNum && /^\d+$/.test(before || '') ? ` AND l.id < ${before}` : '');
-      const ORDER = k.byNum ? `ORDER BY l.num NULLS LAST, l.id LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY l.id DESC LIMIT ${PER + 1}`;
+      const ORDER = k.byNum ? `ORDER BY ${ledgerOrder.LEADS('l')} LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY l.id DESC LIMIT ${PER + 1}`;
       const page = rows => { list.more = rows.length > PER ? (k.byNum ? 'o' + (skip + PER) : String(rows[PER - 1].link ?? rows[PER - 1].id)) : null; return rows.slice(0, PER); };
       // a value on a link is the member's own (what they answered, a name they gave): read by its author and administrators only
       const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, typeOf = r => viaOf(r.type) || { name: '' }, plain = v => shut || NOISE.test(v || '') || (!every && k.shape === 'views') ? '' : String(v || '').slice(0, 400);
@@ -2791,7 +2808,7 @@ const api = {
     // a page of a list: by id, newest first, going on from the last one shown; a list the ledger keeps in its own order goes on by position
     const skip = k.byNum && /^o\d+$/.test(before || '') ? Number(String(before).slice(1)) : 0;
     const cut = (pick ? ` AND l.type = ${pick}` : '') + (!k.byNum && /^\d+$/.test(before || '') ? ` AND ${k.at} < ${before}` : '');
-    const ORDER = k.byNum ? `ORDER BY nullif(l.num, 0) NULLS LAST, l.id DESC LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY ${k.at} DESC LIMIT ${PER + 1}`;      // sorted by hand (1, 2, 3 ...), else the newest first
+    const ORDER = k.byNum ? `ORDER BY ${ledgerOrder.UNDER('l')} LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY ${k.at} DESC LIMIT ${PER + 1}`;      // sorted by hand (1, 2, 3 ...), else the newest first
     const page = (rows, id) => { out.more = rows.length > PER ? (k.byNum ? 'o' + (skip + PER) : String(rows[PER - 1][id])) : null; return rows.slice(0, PER); };
     await privateFields();
     const TIME = `(SELECT c.time FROM mench.chains c WHERE c.id = l.id) AS time`, shown = r => hiddenValue(r) || NOISE.test(r.value || '') ? '' : (answersOf.unpack(r.value) ? answersOf.plain(r.value) : String(r.value || '')).slice(0, 400);
@@ -2912,7 +2929,7 @@ const api = {
     // Connectors' groups. What works on Mench itself (stats, sheets, messages, All AI Agents, which asks the member's own
     // connections) stays an app. Its page and its place on the ledger are as they were.
     const connector = r => r.connector === true || !!(talks.get(Number(r.id)) || {}).service;
-    const fid = await born.idOf(q, 'FeaturedApps'), featured = new Map(fid ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL ORDER BY num NULLS LAST, id DESC`, [fid, pub.INCLUDE])).map((x, i) => [Number(x.user_out), i + 1]) : []);
+    const fid = await born.idOf(q, 'FeaturedApps'), featured = new Map(fid ? (await q(`SELECT user_out FROM mench.links WHERE user_in = $1 AND type = $2 AND post_in IS NULL AND post_out IS NULL ORDER BY ${ledgerOrder.UNDER('')}`, [fid, pub.INCLUDE])).map((x, i) => [Number(x.user_out), i + 1]) : []);
     // an app with a page of its own opens that page, an AI app among them (All AI Agents asks for no post: Shervin, 8 December)
     const connectors = new Set(rows.filter(connector).map(r => Number(r.id)));
     const apps = rows.map(r => { const bot = talks.get(Number(r.id)), own = APP_STATE[r.born], paged = !!own && own[0] === 'live' && own[1] === 'self',
@@ -3364,7 +3381,7 @@ const api = {
     const edges = [], met = new Set([String(root.id)]);
     let front = [String(root.id)], cut = false;
     for (let level = 0; front.length && !cut && level < 1000; level++) {
-      const rows = await q(`SELECT l.post_in AS parent, l.post_out AS id, l.num FROM mench.links l WHERE l.type = $2 AND l.post_in = ANY($1) AND l.post_out IS NOT NULL AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [front, T.next]);
+      const rows = await q(`SELECT l.post_in AS parent, l.post_out AS id, l.num FROM mench.links l WHERE l.type = $2 AND l.post_in = ANY($1) AND l.post_out IS NOT NULL AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY ${ledgerOrder.LEADS('l')}`, [front, T.next]);
       front = [];
       for (const r of rows) {
         const id = String(r.id);
@@ -4764,7 +4781,7 @@ async function leadsOf(cards, mine, admin) {
   const ids = cards.filter(c => c.counts.next > 0).map(c => c.id);
   if (!ids.length) return cards;
   const rows = await q(`SELECT l.post_in AS at, p.hashtag, ${TITLE('p.body')} AS title FROM mench.links l JOIN mench.posts p ON p.id = l.post_out
-    WHERE l.post_in = ANY($1) AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5 OR ${GRANTED('p', '$4')}) ORDER BY l.num NULLS LAST, l.id`, [ids, T.next, LIMITS, mine || 0, !!admin]);
+    WHERE l.post_in = ANY($1) AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND (${OPEN.replace('$L', '$3')} OR p.creator = $4 OR $5 OR ${GRANTED('p', '$4')}) ORDER BY ${ledgerOrder.LEADS('l')}`, [ids, T.next, LIMITS, mine || 0, !!admin]);
   const names = await lookup(rows.map(r => r.title), []), by = new Map();
   for (const r of rows) { const k = String(r.at); if (!by.has(k)) by.set(k, []); if (by.get(k).length < 8) by.get(k).push({ hashtag: r.hashtag, title: named(r.title || '', names) || '#' + r.hashtag }); }
   return cards.map(c => by.has(String(c.id)) ? { ...c, leads: by.get(String(c.id)) } : c);
@@ -5501,7 +5518,7 @@ async function apiNames() {
     const byId = new Map(rows.map(r => [Number(r.id), r])), map = new Map();
     // where each one stands in its list: the ledger's order (the number on the link that places it), which the page, /api.md and the index follow
     const lists = ['apiendpoints', 'apiscopes', 'apiusecases'].map(h => ids[h]).filter(Boolean);
-    const placed = lists.length ? await q(`SELECT l.user_out AS id, row_number() OVER (PARTITION BY l.user_in ORDER BY nullif(l.num, 0) NULLS LAST, l.id DESC) AS at FROM mench.links l
+    const placed = lists.length ? await q(`SELECT l.user_out AS id, row_number() OVER (PARTITION BY l.user_in ORDER BY ${ledgerOrder.UNDER('l')}) AS at FROM mench.links l
       WHERE l.user_in = ANY($1) AND l.type = $2 AND l.user_out IS NOT NULL AND l.post_in IS NULL AND l.post_out IS NULL`, [lists, pub.INCLUDE]) : [];
     const at = new Map(); for (const r of placed) if (!at.has(Number(r.id))) at.set(Number(r.id), Number(r.at));
     for (const w of apiv1.SEED) { const r = byId.get(ids[w.handle.toLowerCase()]); map.set(w.handle, r ? { handle: r.handle, name: r.name || w.name, cover: r.cover, about: r.bio.trim(), on: true, at: at.get(Number(r.id)) } : { handle: w.handle, name: w.name, cover: w.cover || '', about: w.bio || '', on: false }); }

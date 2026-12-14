@@ -44,6 +44,7 @@
 // it is given to read them (named ;@ there, since _@ on a comment would make them its admins).
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
 module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, wake, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], source, read, ruleFrom = 0 }) => {
   const { Say } = pub;
@@ -103,7 +104,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   async function termsList() {
     if (Date.now() - termsMemo.at < 60000) return termsMemo.list;
     const got = await idsOf(q, ['TaskTerms']).catch(() => ({})), list = got.taskterms ? await q(`SELECT u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out
-      WHERE l.type = ${INCLUDE} AND l.user_in = $1 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [got.taskterms]) : [];
+      WHERE l.type = ${INCLUDE} AND l.user_in = $1 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [got.taskterms]) : [];
     termsMemo = { at: Date.now(), list: list.map(u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover })) };
     return termsMemo.list;
   }
@@ -129,11 +130,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   async function workspaces(run, me, k) {
     const rows = await run(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.creator,
         EXISTS (SELECT 1 FROM mench.links f WHERE f.type = $3 AND f.user_in = u.id AND f.user_out = $2 AND f.post_in IS NULL AND f.post_out IS NULL) AS follows,
-        EXISTS (SELECT 1 FROM mench.links m WHERE m.type = $4 AND m.user_in = u.id AND m.user_out = $2 AND m.post_in IS NULL AND m.post_out IS NULL) AS member, nullif(w.num, 0) AS num
+        EXISTS (SELECT 1 FROM mench.links m WHERE m.type = $4 AND m.user_in = u.id AND m.user_out = $2 AND m.post_in IS NULL AND m.post_out IS NULL) AS member, w.num, w.id AS link
       FROM mench.links w JOIN mench.users u ON u.id = w.user_out
       WHERE w.type = $4 AND w.user_in = $1 AND w.post_in IS NULL AND w.post_out IS NULL`, [k.workspace, me.id, FOLLOW, INCLUDE]);
     return new Map(rows.map(r => [N(r.id), { id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, creator: N(r.creator),
-      mine: N(r.creator) === me.id, follows: !!r.follows, member: !!r.member, num: r.num === null ? null : N(r.num) }]));
+      mine: N(r.creator) === me.id, follows: !!r.follows, member: !!r.member, num: N(r.num) || 0, link: N(r.link) }]));
   }
 
   // The steps of tasks. A task's steps are the posts it leads to and the posts those lead to, level by level, each taken
@@ -154,7 +155,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const opened = new Set(), isTask = new Map();
     for (let level = 0; level < DEPTH && front.size; level++) {
       const from = [...new Set([...front.values()].flat())], kids = new Map(), fresh = new Set();
-      for (const e of await run(`SELECT post_in, post_out FROM mench.links WHERE type = $1 AND post_in = ANY($2::bigint[]) AND post_out IS NOT NULL AND user_in IS NULL AND user_out IS NULL ORDER BY num NULLS LAST, id`, [NEXT, from])) {
+      for (const e of await run(`SELECT post_in, post_out FROM mench.links WHERE type = $1 AND post_in = ANY($2::bigint[]) AND post_out IS NOT NULL AND user_in IS NULL AND user_out IS NULL ORDER BY ${ledgerOrder.LEADS('')}`, [NEXT, from])) {
         const a = String(e.post_in), b = String(e.post_out);
         if (!kids.has(a)) kids.set(a, []);
         if (!kids.get(a).includes(b)) kids.get(a).push(b);
@@ -251,7 +252,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     await add(INCLUDE, { user_in: k.time.list, user_out: id });
     await add(k.time.link, { user_in: me.id, user_out: id });
     const [ws] = await run(`SELECT r.user_in FROM mench.links r WHERE r.post_in = $1 AND r.type = ANY($2::bigint[]) AND r.user_out IS NULL AND r.post_out IS NULL
-        AND EXISTS (SELECT 1 FROM mench.links g WHERE g.type = $3 AND g.user_in = $4 AND g.user_out = r.user_in AND g.post_in IS NULL AND g.post_out IS NULL) ORDER BY r.num NULLS LAST, r.id LIMIT 1`, [task.id, ASSIGN, INCLUDE, k.workspace]);
+        AND EXISTS (SELECT 1 FROM mench.links g WHERE g.type = $3 AND g.user_in = $4 AND g.user_out = r.user_in AND g.post_in IS NULL AND g.post_out IS NULL) ORDER BY ${ledgerOrder.LEADS('r')} LIMIT 1`, [task.id, ASSIGN, INCLUDE, k.workspace]);
     if (ws) { await add(k.time.link, { user_in: N(ws.user_in), user_out: id }); chains++; }
     await add(INCLUDE, { user_in: k.time.from, user_out: id, value: start });
     if (end) { await add(INCLUDE, { user_in: k.time.to, user_out: id, value: end }); chains++; }
@@ -299,7 +300,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   async function describe(rows, me, k, spaces) {
     if (!rows.length) return [];
     const ids = rows.map(r => r.id), cards = new Map((await present(rows)).map(c => [String(c.id), c]));
-    const refs = await q(`SELECT l.post_in, l.type, l.user_in, l.value FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [ids]);
+    const refs = await q(`SELECT l.post_in, l.type, l.user_in, l.value FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.LEADS('l')}`, [ids]);
     const spent = await stretchesOf(q, k, ids);
     const userIds = [...new Set([...refs.map(r => N(r.user_in)), ...rows.map(r => N(r.creator)), ...spent.map(x => N(x.creator))])];
     const users = new Map((await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [userIds])).map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }]));
@@ -366,9 +367,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     }
     // the workspaces to filter by: the member's own, and every other one their tasks are in
     const shown = new Set(theirs), onTasks = new Set(tasks.filter(t => t.workspace).map(t => t.workspace.handle.toLowerCase()));
-    const left = [...spaces.values()].filter(w => shown.has(w.id) || onTasks.has(w.handle.toLowerCase()))
-      // in the order @workspace's list is sorted in (the num on the links under it), when it has been; else theirs first, by name
-      .sort((a, b) => (a.num !== null || b.num !== null ? (a.num ?? Infinity) - (b.num ?? Infinity) : 0) || (b.mine - a.mine) || a.name.localeCompare(b.name));
+    // in the order of @workspace's followers on the ledger (Shervin, 13 December 2026: a menu is in the order of the followers
+    // of its user, and re-sorting them re-sorts it): numbered by hand first, then the newest first
+    const left = ledgerOrder.under([...spaces.values()].filter(w => shown.has(w.id) || onTasks.has(w.handle.toLowerCase())).map(w => ({ ...w, id: w.link, project: w.id })))
+      .map(w => ({ ...w, id: w.project }));
     // who is in each: the members placed under it. They are offered when a task of it is given to someone.
     const members = new Map();
     const made = left.map(w => w.id);
@@ -452,7 +454,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     let form;
     const marks = (await q(`SELECT user_in FROM mench.links WHERE user_in = ANY($1::bigint[]) AND post_in = $2 AND user_out IS NULL AND post_out IS NULL`, [CHOICE_MARKS, row.id])).map(r => N(r.user_in));
     if (marks.length) {
-      const opts = await q(`SELECT o.id, o.hashtag, o.body FROM mench.links n JOIN mench.posts o ON o.id = n.post_out WHERE n.post_in = $1 AND n.type = $2 AND n.user_in IS NULL AND n.user_out IS NULL ORDER BY n.num NULLS LAST, n.id LIMIT 20`, [row.id, NEXT]);
+      const opts = await q(`SELECT o.id, o.hashtag, o.body FROM mench.links n JOIN mench.posts o ON o.id = n.post_out WHERE n.post_in = $1 AND n.type = $2 AND n.user_in IS NULL AND n.user_out IS NULL ORDER BY ${ledgerOrder.LEADS('n')} LIMIT 20`, [row.id, NEXT]);
       const picked = new Set(opts.length ? (await q(`SELECT post_out FROM mench.links WHERE type = $1 AND user_in = $2 AND post_in = $3 AND post_out = ANY($4::bigint[])`, [CHOOSE, me.id, row.id, opts.map(o => o.id)])).map(r => String(r.post_out)) : []);
       const byAll = opts.length ? await q(`SELECT l.post_out, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.type = $1 AND l.post_in = $2 AND l.post_out = ANY($3::bigint[]) ORDER BY l.id`, [CHOOSE, row.id, opts.map(o => o.id)]) : [];
       if (opts.length) form = { multi: marks.includes(7231) && !marks.includes(6684), options: opts.map(o => ({ hashtag: o.hashtag, title: String(o.body || '').split('\n')[0].trim() || o.hashtag, picked: picked.has(String(o.id)) || undefined,
@@ -810,7 +812,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That task no longer exists"));
     if (!may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That task is not open to you"));
     const t = await pub.types(q), markOf = id => { const x = t.byId.get(id); return x && x.prefix !== null ? x.prefix + x.sign : null; };
-    const limits = await q(`SELECT l.type, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = $1 AND l.type = ANY($2::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [task.id, [...LIMITS, GRANT]]);
+    const limits = await q(`SELECT l.type, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_in WHERE l.post_in = $1 AND l.type = ANY($2::bigint[]) AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.LEADS('l')}`, [task.id, [...LIMITS, GRANT]]);
     // a task that is not private has nothing to carry. On one that is, whoever it names with _@ (the people it is given
     // to) reads the comment as they read the task: named ;@ there, because _@ would make them admins of the comment
     const kept = !limits.some(r => LIMITS.includes(N(r.type))) ? [] : [...new Set(limits.map(r => { const mk = markOf(N(r.type) === GRANT ? NAMED : N(r.type)); return mk ? mk + r.handle : null; }).filter(Boolean))];

@@ -19,6 +19,7 @@
 //                     or an answer a stranger tacked on, is not read
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const M = require('./pmsmodel');
 const N = Number;
 const MENTION = 31835, ONLY = 27984;
@@ -136,7 +137,7 @@ module.exports = ({ q, pool, pub, engine, pms, moved = () => {}, log = () => {},
     const posts = new Map((page.length ? await q(`SELECT id, hashtag, creator, body FROM mench.posts WHERE id = ANY($1::bigint[]) AND body IS NOT NULL`, [page.map(r => r.id)]) : []).map(p => [N(p.id), p]));
     const users = new Map(), who = [...new Set([...posts.values()].map(p => N(p.creator)))];
     // what the first post names: the things the thread is about (a guest, a booking, a listing), and whom its messages are for
-    const refs = (await q(`SELECT l.post_in, l.user_in FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.value IS NULL ORDER BY l.num NULLS LAST, l.id`, [[f.row.post, ...page.map(r => r.id)], MENTION]));
+    const refs = (await q(`SELECT l.post_in, l.user_in FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.value IS NULL ORDER BY ${ledgerOrder.LEADS('l')}`, [[f.row.post, ...page.map(r => r.id)], MENTION]));
     const about = [...new Set(refs.filter(l => N(l.post_in) === f.row.post).map(l => N(l.user_in)))].filter(id => id !== at.done);
     for (const u of await q(`SELECT id, handle, name, coalesce(cover, '') AS cover FROM mench.users WHERE id = ANY($1::bigint[])`, [[...new Set([...who, ...about, ...refs.map(l => N(l.user_in))])]])) users.set(N(u.id), u);
     const opaque = id => { const u = users.get(id); return !!u && /^S[0-9a-f]{14}$/.test(u.handle); };

@@ -20,6 +20,7 @@
 // Who opened what stays hidden, as visits do; that a post has been opened as a sheet, a document or a presentation is all a
 // reader of the post is shown.
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const { idsOf } = require('./born');
 
 const INCLUDE = 4230, VOID = 44395;
@@ -65,7 +66,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     const at = await idsOf(q, [BORN.app, BORN.type, ...COLLECTS]), app = N(at[BORN.app.toLowerCase()] || at[BORN.app]) || 0, type = N(at[BORN.type.toLowerCase()] || at[BORN.type]) || 0;
     const bornOf = new Map(COLLECTS.map(h => [N(at[h] || at[keyOf(h)]) || 0, keyOf(h)]).filter(x => x[0])), kept = new Set(KEEPS.map(keyOf));
     const rows = app ? await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.links l JOIN mench.users u ON u.id = l.user_out
-      WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [app, INCLUDE]) : [];
+      WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [app, INCLUDE]) : [];
     const apps = rows.filter(r => bornOf.has(N(r.id))).map(r => ({ id: N(r.id), key: bornOf.get(N(r.id)), handle: r.handle, name: r.name, cover: r.cover }));
     const v = { app, type, apps, kept, byId: new Map(apps.map(a => [a.id, a])), byKey: new Map(apps.map(a => [a.key, a])) };
     if (app && type) held = { at: Date.now(), v };

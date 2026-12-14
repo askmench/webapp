@@ -68,6 +68,7 @@
 //                    when it writes a first post again, and takes it away when the other side writes once more
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const crypto = require('crypto');
 const M = require('./pmsmodel');
 const { idsOf } = require('./born');
@@ -766,7 +767,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
                 // A task someone took (Shervin, 9 December): being given a task is a _@ line on its post, added by the member, not
                 // by the connection. When the PMS changes the task and it is written again, those lines are written with it, at
                 // its end where they were, so who has it stays as it was. They are no part of its print.
-                const given = spec.task && had && part.k === 1 ? (await run(`SELECT l.user_in FROM mench.links l WHERE l.post_in = $1 AND l.type = $2 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.creator <> ALL($3::bigint[]) ORDER BY l.num NULLS LAST, l.id`, [had.post, ADMIN_USER, [c.by, ...c.kin]])).map(r => '_@' + N(r.user_in)) : [];
+                const given = spec.task && had && part.k === 1 ? (await run(`SELECT l.user_in FROM mench.links l WHERE l.post_in = $1 AND l.type = $2 AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL AND l.creator <> ALL($3::bigint[]) ORDER BY ${ledgerOrder.LEADS('l')}`, [had.post, ADMIN_USER, [c.by, ...c.kin]])).map(r => '_@' + N(r.user_in)) : [];
                 const lineAt = text.indexOf('\n\n'), whole$ = (lineAt < 0 ? text : text.slice(0, lineAt)) + '\n@' + printField + ' ' + print + (lineAt < 0 ? '' : text.slice(lineAt)) + (given.length ? '\n' + [...new Set(given)].join('\n') : '');
                 const res = await pub.writeOne(run, { site: { id: c.site }, me: { id: c.by, admin: true }, text: whole$, edit: had ? had.post : undefined, language: t.rec.lang || undefined });
                 if (!res.limited) throw new Error('A post from a PMS was not limited to its readers');      // never written in the open: the change is taken back
@@ -1163,7 +1164,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       return { title: head.split('\n')[0].replace(/\u2060/g, ''), body: body.replace(/\u2060/g, '').trim() }; };
     const more = await q(`SELECT l.post_out AS head, p.id, p.creator, p.body, (SELECT x.value FROM mench.links x WHERE x.post_in = p.id AND x.user_in = $3 AND x.type = $4 AND x.user_out IS NULL AND x.post_out IS NULL ORDER BY x.id DESC LIMIT 1) AS n
       FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.post_out = ANY($1::bigint[]) AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND ${OWNED('p.id', '$5')} AND p.body IS NOT NULL`, [ids$, REPLY, part, MENTION, connId]);
-    const links = await q(`SELECT l.post_in, l.user_in, l.type, l.value FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [ids$]);
+    const links = await q(`SELECT l.post_in, l.user_in, l.type, l.value FROM mench.links l WHERE l.post_in = ANY($1::bigint[]) AND l.user_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.LEADS('l')}`, [ids$]);
     const users = new Map((await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.creator FROM mench.users u WHERE u.id = ANY($1::bigint[])`, [[...new Set(links.map(l => N(l.user_in)))]])).map(u => [N(u.id), u]));
     const fieldKey = new Map([...at.field].map(([k, id]) => [id, k])), kindOf = new Map([...at.kind].map(([k, id]) => [id, k]));
     const held = new Set([...(await q(`SELECT DISTINCT domain FROM mench.chains WHERE id = ANY($1::bigint[])`, [mine])).map(r => N(r.domain)), ...holders.map(N).filter(Boolean)]);
@@ -1232,7 +1233,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const at = await ids(), field = at.choice.get('UpdateSchedule');
     if (!field) return { field: 0, options: [] };
     const rows = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, lower(substr(split_part((SELECT bc.value FROM mench.chains bc WHERE bc.id = u.id), E'\n', 1), 2)) AS born
-      FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY l.num NULLS LAST, l.id`, [field, INCLUDE]);
+      FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [field, INCLUDE]);
     return { field, options: rows.filter(r => EVERY[r.born]).map(r => ({ id: N(r.id), born: r.born, handle: r.handle, name: r.name || r.handle, cover: r.cover, every: EVERY[r.born] })) };
   }
   // Which option each connection is placed under, and by whom: [{ conn, option, by }].

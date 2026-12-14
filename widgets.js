@@ -25,6 +25,7 @@
 // there are, their names, pictures and order are read from the list, so one added or renamed on the ledger follows.
 // What each new widget shows is read by server.js (it knows who may open what); this file knows only the list.
 const born = require('./born');
+const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
 const INCLUDE = 4230, N = Number;
 const LIVE = a => `${a}.post_in IS NULL AND ${a}.post_out IS NULL`;
@@ -55,7 +56,7 @@ module.exports = ({ pool, q, registry, pulse = async () => 0, log = () => {} }) 
     if (memo.at === v && v) return memo.rows;
     const hold = N(await born.idOf(q, HOLD).catch(() => 0)) || 0;
     memo.rows = !hold ? [] : (await q(`SELECT u.id, ${born.BORN('u')} AS born, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value
-      FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY l.num NULLS LAST, l.id`, [hold, INCLUDE]))
+      FROM mench.links l JOIN mench.users u ON u.id = l.user_out WHERE l.user_in = $1 AND l.type = $2 AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [hold, INCLUDE]))
       .map(r => ({ id: N(r.id), born: r.born, handle: r.handle, name: r.name, cover: r.cover, about: r.about, on: String(r.value || '').trim().toLowerCase() === 'on' }));
     memo.at = v;
     return memo.rows;

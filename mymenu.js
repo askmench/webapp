@@ -18,6 +18,7 @@
 // that folds the menu and the list at its foot are not entries to choose: they stay where the ledger puts them.
 'use strict';
 const born = require('./born');
+const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
 
 const N = Number, INCLUDE = 4230, VOID = 44395, USER = 12274, MOST = 40;
@@ -46,7 +47,7 @@ module.exports = ({ pool, q, pub, freeHandle, offer, pulse = async () => '', mov
       WHERE u.creator = $3 ORDER BY u.id LIMIT 1`, [kind, N(site.id), N(me.id), INCLUDE]);
     return { kind, user: u ? { id: N(u.id), handle: u.handle, name: u.name || u.handle } : null };
   }
-  const entries = (run, id) => run(`SELECT l.id, l.user_out, l.num, l.value FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.num NULLS LAST, l.id`, [id, INCLUDE]);
+  const entries = (run, id) => run(`SELECT l.id, l.user_out, l.num, l.value FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.user_out IS NOT NULL AND ${LIVE('l')} ORDER BY ${ledgerOrder.UNDER('l')}`, [id, INCLUDE]);
   const shown = a => ({ born: a.born, handle: a.handle, name: a.name, cover: a.cover, href: a.href, num: a.num ?? undefined });
   // what the member chose for each widget on this site: Map(widget id -> on?), empty until they choose
   async function chosen(site, me) {

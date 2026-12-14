@@ -23,6 +23,7 @@
 // is a number between 0.7 and 1.6, and a value that is anything else is not used.
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const born = require('./born');
 const N = Number;
 const INCLUDE = 4230, PIN = 41011, PLACED = [INCLUDE, PIN];
@@ -148,7 +149,7 @@ module.exports = ({ q, pulse = async () => '', log = () => {} }) => {
         (SELECT s.value FROM mench.links s WHERE s.user_in = $5 AND s.user_out = x.id AND s.type = ANY($2) AND ${LIVE('s')} ORDER BY s.id DESC LIMIT 1) AS scale,
         (SELECT count(*) FROM mench.links m WHERE m.user_in = x.id AND m.type = ANY($2) AND ${LIVE('m')}) AS chosen
       FROM mench.links f JOIN mench.users x ON x.id = f.user_out WHERE f.user_in = ANY($1::bigint[]) AND f.type = ANY($2) AND ${LIVE('f')}
-      ORDER BY f.user_in, f.num NULLS LAST, f.id DESC LIMIT 600`, [Object.values(FIELD), PLACED, GOOGLE, CSS_FAMILY, N(sizes) || 0]);
+      ORDER BY f.user_in, ${ledgerOrder.UNDER('f')} LIMIT 600`, [Object.values(FIELD), PLACED, GOOGLE, CSS_FAMILY, N(sizes) || 0]);
     const data = { head: [], body: [], size: [], by: new Map(), left: [] }, kindOf = id => Object.keys(FIELD).find(k => FIELD[k] === N(id));
     for (const r of rows) {
       const kind = kindOf(r.field), id = N(r.id), base = { id, handle: r.handle, name: r.name || r.handle, chosen: N(r.chosen) };

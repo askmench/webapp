@@ -32,6 +32,7 @@
 //
 // On the chain. The answer says what it was told: a mention of each kind, with the names of the posts as its value.
 'use strict';
+const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const N = Number;
 const BORN = { instructions: 'aiinstructions', skills: 'aiskills', memory: 'aimemory', knowledge: 'aiknowledge' };
 const PACK = 'aipacks', COPY_MOST = 24;                      // the user a pack mentions, and how many posts one copy writes at most
@@ -181,7 +182,7 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
     for (let depth = 0; depth < 5 && level.length && out.length < most; depth++) {
       const rootOf = new Map(level.map(x => [x.id, x.root]));
       const got = await q(`SELECT l.post_in AS up, b.id, b.hashtag, b.body, b.creator, u.handle FROM mench.links l JOIN mench.posts b ON b.id = l.post_out JOIN mench.users u ON u.id = b.creator
-        WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.post_in, l.num NULLS LAST, l.id`, [[...rootOf.keys()], NEXT]);
+        WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.post_in, ${ledgerOrder.LEADS('l')}`, [[...rootOf.keys()], NEXT]);
       const next = [];
       for (const r of got) { const id = N(r.id); if (seen.has(id) || out.length >= most) continue; seen.add(id);
         const part = { id, hashtag: r.hashtag, body: r.body, creator: N(r.creator), by: r.handle, from: rootOf.get(N(r.up)).from, root: rootOf.get(N(r.up)) }; out.push(part); next.push({ id, root: part.root }); }
@@ -269,7 +270,7 @@ module.exports = ({ q, pub, idsOf, LIMITS, openBody, INCLUDE = 4230, NEXT = 4228
     const kindOf = new Map(Object.entries(K).map(([k, u]) => [u.id, { kind: k, name: u.name, handle: u.handle }]));
     const kids = await q(`SELECT b.id, b.hashtag, b.body, b.creator, u.handle, (SELECT k.user_in FROM mench.links k WHERE k.post_in = b.id AND k.user_in = ANY($3::bigint[]) AND k.user_out IS NULL AND k.post_out IS NULL AND coalesce(k.value, '') = '' ORDER BY k.id LIMIT 1) AS kind
       FROM mench.links l JOIN mench.posts b ON b.id = l.post_out JOIN mench.users u ON u.id = b.creator
-      WHERE l.post_in = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY l.num NULLS LAST, l.id LIMIT 60`, [p.id, NEXT, [...kindOf.keys()]]);
+      WHERE l.post_in = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL ORDER BY ${ledgerOrder.LEADS('l')} LIMIT 60`, [p.id, NEXT, [...kindOf.keys()]]);
     const rows = kids.filter(r => r.kind).map(r => ({ id: N(r.id), hashtag: r.hashtag, body: r.body, creator: N(r.creator), by: r.handle, kind: N(r.kind) }));
     const texts = new Map((await read(me, rows, [])).map(x => [x.id, x]));
     const made = me && rows.length ? await q(`SELECT c.post_out AS of, p.hashtag FROM mench.links c JOIN mench.posts p ON p.id = c.post_in WHERE c.type = $1 AND c.post_out = ANY($2::bigint[]) AND p.creator = $3 AND c.user_in IS NULL AND c.user_out IS NULL ORDER BY c.id`, [COPY, rows.map(r => r.id), me.id]) : [];

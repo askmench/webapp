@@ -61,7 +61,7 @@ const NONE = { site: false, follow: false, nobar: false, profile: false, button:
     const list = await menu.list(async (sql, params) => { asked.push(sql); return /min\(u\.id\)/.test(sql) ? params[0].map(h => ({ id: h === 'leftmenu' ? 77 : 78, born: h })) : rows; });
     assert.deepStrictEqual(list.map(e => [e.id, e.born, e.handle, e.name, e.members, e.gated]), [[5, 'search', 'Search', 'Search', false, false], [6, 'saved', 'Keepsakes', 'Keepsakes', true, false], [7, 'pmsimporter', 'Connectors', 'Connectors', true, true]]);
     assert.deepStrictEqual([list[0].says, list[1].says.nobar, list[2].says.follow], [NONE, true, true]);
-    assert.ok(asked.some(s => /ORDER BY l\.num NULLS LAST, l\.id/.test(s)), 'in the order of the numbers on its links');
+    assert.ok(asked.some(s => s.includes('ORDER BY ' + require('./ledgerorder').UNDER('l'))), 'in the order of its followers on the ledger (ledgerorder.js)');
     assert.deepStrictEqual(await menu.list(async () => []), [], 'a ledger without the list has no menu of its own');
   });
 

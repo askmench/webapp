@@ -5,6 +5,7 @@
 
 const USER = 12274, INCLUDE = 4230;
 const { BORN } = require('./born');
+const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 // A user this file names (a list, a type, a model) is the one born with that handle, whatever it is called today; failing
 // that, the one that holds the handle now. Every handle on Mench can change, so a renamed user is still found.
 const NAMED = `(${BORN('u')} = lower($1) OR lower(u.handle) = lower($1)) ORDER BY (${BORN('u')} = lower($1)) DESC, u.id LIMIT 1`;                           // the type of a user chain, and of the link that places one user under another
@@ -1234,7 +1235,7 @@ async function arrange(pool, { domain, creator, lists = ARRANGE, log = () => {} 
       const idOf = async h => { const [u] = await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [h]); return u ? Number(u.id) : 0; };      // by the handle it was born with, else the one it has
       const [g] = await run(`SELECT id FROM mench.users u WHERE ${NAMED}`, [list]);
       const rows = g ? await run(`SELECT l.id, l.num, u.id AS uid, u.handle FROM mench.links l JOIN mench.users u ON u.id = l.user_out
-        WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id DESC`, [g.id, INCLUDE]) : [];
+        WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [g.id, INCLUDE]) : [];
       const wasIds = []; for (const h of was) wasIds.push(await idOf(h));
       if (!g || rows.map(r => Number(r.uid)).join() !== wasIds.join()) { await client.query('ROLLBACK'); continue; }
       const author = by ? (await idOf(by)) || creator : creator;                       // whoever asked for the order writes it

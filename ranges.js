@@ -17,6 +17,7 @@
 // clock, and asks the server for that stretch of time.
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 
 const LIST = { handle: 'TimeRange', name: 'Time Range', cover: 'far fa-calendar-range',
   bio: 'The stretches of time a page offers to add its numbers up over, in order. What each means is the value of the link that places it here: today, yesterday, last 7 (any number of days), all, custom; the one marked default is where a page opens.' };
@@ -81,7 +82,7 @@ async function list(q, born) {
   const id = await born.idOf(q, LIST.handle).catch(() => 0);
   if (!id) return [];
   const rows = await q(`SELECT u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value FROM mench.links l JOIN mench.users u ON u.id = l.user_out
-    WHERE l.user_in = $1 AND l.type = 4230 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id`, [id]);
+    WHERE l.user_in = $1 AND l.type = 4230 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [id]);
   return rows.map(r => { const s = says(r.value); return s ? { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about, ...s } : null; }).filter(Boolean);
 }
 

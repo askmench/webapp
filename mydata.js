@@ -31,6 +31,7 @@
 // No AI is asked anything here. A post that is brought in is written by the ledger's own writer (publish.js, writeOne)
 // and never handed to ai.wake: an import costs its member nothing.
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const crypto = require('crypto');
 const { idsOf } = require('./born');
 const sitekey = require('./sitekey');
@@ -239,7 +240,7 @@ module.exports = ({ pool, q, pub, keys, ai, admin = () => false, fresh = async (
   async function rootOf(run, me, mine, kind, blind) {
     const [r] = mine.length ? await run(`SELECT l.post_in AS post, l.user_in AS imp, l.value FROM mench.links l JOIN mench.posts p ON p.id = l.post_in WHERE l.user_in = ANY($1::bigint[]) AND ${MARKED('l', KINDS[kind], '$2')} AND l.creator = $3 AND p.creator = $3 AND l.post_in IS NOT NULL AND l.user_out IS NULL AND l.post_out IS NULL ORDER BY l.id LIMIT 1`, [mine, [blind], me.id]) : [];
     if (!r) return null;
-    const leads = (await run(`SELECT post_out FROM mench.links WHERE post_in = $1 AND type = $2 AND user_in IS NULL AND user_out IS NULL ORDER BY num NULLS LAST, id`, [r.post, NEXT])).map(x => N(x.post_out));
+    const leads = (await run(`SELECT post_out FROM mench.links WHERE post_in = $1 AND type = $2 AND user_in IS NULL AND user_out IS NULL ORDER BY ${ledgerOrder.LEADS('')}`, [r.post, NEXT])).map(x => N(x.post_out));
     return { post: N(r.post), imp: N(r.imp), mark: String(r.value), leads };
   }
   // Which of these conversations are on the ledger already, and how far: { id: how many of its messages }. One not there is left out.
@@ -369,7 +370,7 @@ module.exports = ({ pool, q, pub, keys, ai, admin = () => false, fresh = async (
         if (posts >= MOST.step) break;
         const led = await run(`SELECT n.post_out AS post FROM mench.links n JOIN mench.posts p ON p.id = n.post_out WHERE n.post_in = $1 AND n.type = $2 AND n.user_in IS NULL AND n.user_out IS NULL
             AND (p.creator = $3 OR (p.creator = ANY($4::bigint[]) AND EXISTS (SELECT 1 FROM mench.links m WHERE m.post_in = p.id AND m.type = $5 AND m.user_in = $3 AND m.creator = $3 AND m.user_out IS NULL AND m.post_out IS NULL)))
-          ORDER BY n.num DESC NULLS LAST, n.id DESC LIMIT $6`, [root.post, NEXT, me.id, apps, ANY, MOST.step - posts]);
+          ORDER BY ${ledgerOrder.BACK('n')} LIMIT $6`, [root.post, NEXT, me.id, apps, ANY, MOST.step - posts]);
         for (const x of led) await drop(N(x.post));
         if (posts >= MOST.step) break;
         const [more] = await run(`SELECT count(*)::int AS n FROM mench.links n JOIN mench.posts p ON p.id = n.post_out WHERE n.post_in = $1 AND n.type = $2 AND n.user_in IS NULL AND n.user_out IS NULL
@@ -414,7 +415,7 @@ module.exports = ({ pool, q, pub, keys, ai, admin = () => false, fresh = async (
       const began = r.mark ? (markRead(r.mark) || { at: 0 }).at : 0;
       if (r.mark) {                                          // brought in: the posts it leads to, in their order, each as it came, under the time it began at its service
         for (const x of await q(`SELECT b.body, b.creator, (SELECT time FROM mench.chains c WHERE c.id = b.id) AS at FROM mench.links l JOIN mench.posts b ON b.id = l.post_out
-            WHERE l.post_in = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND b.body IS NOT NULL ORDER BY l.num NULLS LAST, l.id LIMIT $3`, [r.id, NEXT, MOST.turns])) {
+            WHERE l.post_in = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND b.body IS NOT NULL ORDER BY ${ledgerOrder.LEADS('l')} LIMIT $3`, [r.id, NEXT, MOST.turns])) {
           const ai$ = ids.has(N(x.creator)); if (!ai$ && N(x.creator) !== me.id) continue;
           const t = wordsOf(x.body); if (!t) continue;
           if (ai$ && !by) by = await who(N(x.creator));
@@ -427,7 +428,7 @@ module.exports = ({ pool, q, pub, keys, ai, admin = () => false, fresh = async (
         const kept = under.filter(x => ids.has(N(x.creator)) || N(x.creator) === me.id);      // what somebody else wrote under it is theirs, and is left out
         const ideas = new Map();
         const led = kept.length ? await q(`SELECT l.post_in AS up, b.body FROM mench.links l JOIN mench.posts b ON b.id = l.post_out JOIN mench.posts a ON a.id = l.post_in AND a.creator = b.creator
-            WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND b.body IS NOT NULL ORDER BY l.post_in, l.num NULLS LAST, l.id`, [kept.filter(x => ids.has(N(x.creator))).map(x => x.id), NEXT]) : [];
+            WHERE l.post_in = ANY($1::bigint[]) AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND b.body IS NOT NULL ORDER BY l.post_in, ${ledgerOrder.LEADS('l')}`, [kept.filter(x => ids.has(N(x.creator))).map(x => x.id), NEXT]) : [];
         const more = await said(led.map(x => x.body), false);
         led.forEach((x, i) => { if (more[i]) { if (!ideas.has(String(x.up))) ideas.set(String(x.up), []); ideas.get(String(x.up)).push(more[i]); } });
         const mineWords = await said(kept.filter(x => N(x.creator) === me.id).map(x => x.body), true), theirs = await said(kept.filter(x => N(x.creator) !== me.id).map(x => x.body), false);
@@ -457,7 +458,7 @@ module.exports = ({ pool, q, pub, keys, ai, admin = () => false, fresh = async (
     const m = markRead(p.value) || { kind: 'c', at: 0 }, imp = list.find(x => x.id === N(p.imp)), prov = imp ? await provider(me, imp.provider) : null;
     const apps = await ai.apps().catch(() => []), isAi = new Set(apps.map(a => N(a.id))), names = new Map(apps.map(a => [N(a.id), a.name]));
     const rows = await q(`SELECT b.hashtag, b.body, b.creator FROM mench.links l JOIN mench.posts b ON b.id = l.post_out WHERE l.post_in = $1 AND l.type = $2 AND l.user_in IS NULL AND l.user_out IS NULL AND b.body IS NOT NULL
-      AND (b.creator = $3 OR b.creator = ANY($4::bigint[])) ORDER BY l.num NULLS LAST, l.id LIMIT $5`, [p.id, NEXT, me.id, [...isAi], MOST.turns]);
+      AND (b.creator = $3 OR b.creator = ANY($4::bigint[])) ORDER BY ${ledgerOrder.LEADS('l')} LIMIT $5`, [p.id, NEXT, me.id, [...isAi], MOST.turns]);
     const head = wordsOf(p.body).split('\n'), mine = await ai.mine(me).catch(() => []);
     return { ok: true, post: p.hashtag, kind: m.kind === 'd' ? 'doc' : 'chat', title: head[0] || '', about: head.slice(1).join('\n').trim(), at: m.at || 0,
       provider: prov ? { key: prov.key, name: prov.app ? prov.app.name : '', handle: prov.app ? prov.app.handle : '', cover: prov.app ? prov.app.cover : '' } : null,

@@ -16,6 +16,7 @@
 // addresses it sends a member back to.
 'use strict';
 const { BORN, idsOf } = require('./born');
+const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const oauth = require('./oauth');
 
 const ROOT = 'ConnectAnAIAgent', MOST = 20;                 // the post the others answer; the connections a member may hold
@@ -130,7 +131,7 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, admi
     const rows = Object.keys(ids).length ? await q(`SELECT id, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about FROM mench.users WHERE id = ANY($1)`, [Object.values(ids)]) : [];
     const of = h => { const r = rows.find(x => N(x.id) === ids[h]); return r ? { id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about.trim() } : null; };
     // an address is taken from the ledger only where an administrator wrote the link
-    const returns = ids.agentreturns ? (await q(`SELECT l.user_out AS agent, l.value FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND l.creator = ANY($3) AND coalesce(l.value, '') <> '' ORDER BY l.num NULLS LAST, l.id`, [ids.agentreturns, pub.INCLUDE, admins()]))
+    const returns = ids.agentreturns ? (await q(`SELECT l.user_out AS agent, l.value FROM mench.links l WHERE l.user_in = $1 AND l.type = $2 AND l.post_in IS NULL AND l.post_out IS NULL AND l.creator = ANY($3) AND coalesce(l.value, '') <> '' ORDER BY ${ledgerOrder.UNDER('l')}`, [ids.agentreturns, pub.INCLUDE, admins()]))
       .map(r => ({ agent: N(r.agent), at: String(r.value).split(/\s+/).filter(x => /^https:\/\/[^\s]+$/.test(x)) })) : [];
     memo = { key, data: { app: of('allaiagents'), partial: of('partialaccess'), full: of('fullaccess'), returns } };
     return memo.data;

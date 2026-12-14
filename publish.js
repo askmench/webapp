@@ -4,6 +4,7 @@
 // "+#" is a public reply, and so on) is not written here: it is read from the ledger's own type tree.
 'use strict';
 const Sx = require('./say');                                  // what the server says in its own words: each text a user on the ledger
+const ledgerOrder = require('./ledgerorder');      // the one order of a list on the ledger, as its followers are shown
 const Mench = require('./engine/mench.js');
 const lang = require('./lang.js');
 const born = require('./born');
@@ -53,15 +54,15 @@ async function types(q) {
   // Everything a kind or a type is called comes from its user on the ledger: name, cover, the first line of its bio.
   // The order is the ledger's as well: the number on the link that lists it, and among equal numbers the newest link first.
   const heads = await q(`SELECT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio,
-      (SELECT row_number FROM (SELECT l.user_out, row_number() OVER (ORDER BY l.num NULLS LAST, l.id DESC) FROM mench.links l
+      (SELECT row_number FROM (SELECT l.user_out, row_number() OVER (ORDER BY ${ledgerOrder.UNDER('l')}) FROM mench.links l
          WHERE l.user_in = $2 AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL) o WHERE o.user_out = u.id LIMIT 1) AS place
     FROM mench.users u WHERE u.id = ANY($1)`, [Object.values(KIND), LINKS, INCLUDE]);
   const rows = await q(`SELECT l.user_in AS kind, l.user_out AS id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio,
       (SELECT g.name FROM mench.links gl JOIN mench.users g ON g.id = gl.user_in
          JOIN mench.links gg ON gg.user_out = g.id AND gg.user_in = $2 AND gg.type = $3 AND gg.post_in IS NULL AND gg.post_out IS NULL
-        WHERE gl.user_out = l.user_out AND gl.type = $3 AND gl.post_in IS NULL AND gl.post_out IS NULL ORDER BY gg.num NULLS LAST LIMIT 1) AS grp
+        WHERE gl.user_out = l.user_out AND gl.type = $3 AND gl.post_in IS NULL AND gl.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('gg')} LIMIT 1) AS grp
     FROM mench.links l JOIN mench.users u ON u.id = l.user_out
-    WHERE l.user_in = ANY($1) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY l.num NULLS LAST, l.id DESC`, [Object.values(KIND), GROUPS, INCLUDE]);
+    WHERE l.user_in = ANY($1) AND l.type = $3 AND l.post_in IS NULL AND l.post_out IS NULL ORDER BY ${ledgerOrder.UNDER('l')}`, [Object.values(KIND), GROUPS, INCLUDE]);
   const kinds = Object.entries(KIND).map(([key, id]) => { const h = heads.find(x => Number(x.id) === id) || {};
     return { key, id, handle: h.handle || key, name: h.name || key, cover: h.cover || '', about: String(h.bio || '').split('\n')[0], place: Number(h.place || 99), types: [] }; })
     .sort((x, y) => x.place - y.place);
@@ -233,7 +234,7 @@ async function spoken(q, text, parsed, code) {
 const num = x => x === null || x === undefined ? null : Number(x);
 async function linksOf(run, post, t) {
   return (await run(`SELECT id, type, user_in, post_out, num, value FROM mench.links
-    WHERE post_in = $1 AND type = ANY($2) AND user_out IS NULL AND num_nonnulls(user_in, post_out) = 1 ORDER BY num NULLS LAST, id`, [post, t.refIds]))
+    WHERE post_in = $1 AND type = ANY($2) AND user_out IS NULL AND num_nonnulls(user_in, post_out) = 1 ORDER BY ${ledgerOrder.LEADS('')}`, [post, t.refIds]))
     .map(l => ({ id: Number(l.id), type: Number(l.type), user_in: num(l.user_in), post_out: num(l.post_out), num: num(l.num), value: l.value }));
 }
 const wantOf = (r, post) => ({ type: r.as.id, post_in: post, user_in: r.sign === '@' ? r.node.id : null, post_out: r.sign === '#' ? r.node.id : null, value: r.value || null });
